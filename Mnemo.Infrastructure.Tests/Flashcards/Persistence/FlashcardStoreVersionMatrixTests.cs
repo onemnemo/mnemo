@@ -28,6 +28,8 @@ public sealed class FlashcardStoreVersionMatrixTests
         ("FlashcardReviews", "Origin"),
         ("FlashcardCards", "SweptTrashId"),
         ("FlashcardCards", "SweptMaskJson"),
+        ("FlashcardReviews", "Uid"),
+        ("FlashcardScheduling", "LastReviewUid"),
     ];
 
     [Theory]
@@ -44,6 +46,7 @@ public sealed class FlashcardStoreVersionMatrixTests
     [InlineData(11)]
     [InlineData(12)]
     [InlineData(13)]
+    [InlineData(14)]
     public async Task Opening_a_database_from_any_version_reaches_current_with_every_column_present(int fromVersion)
     {
         var path = Path.Combine(Path.GetTempPath(), $"mnemo_fc_matrix_v{fromVersion}_{Guid.NewGuid():N}.db");
@@ -67,6 +70,12 @@ public sealed class FlashcardStoreVersionMatrixTests
             Assert.NotNull(occlusionType);
             Assert.Equal(FlashcardGenerators.Occlusion, occlusionType!.Generator);
 
+            Assert.True(
+                await FlashcardStoreUpgradeTests.IndexExistsAsync(store, "UX_Reviews_Uid"),
+                $"UX_Reviews_Uid is missing after opening a v{fromVersion} database.");
+            Assert.True(
+                await FlashcardStoreUpgradeTests.IndexExistsAsync(store, "IX_Reviews_NoUid"),
+                $"IX_Reviews_NoUid is missing after opening a v{fromVersion} database.");
             Assert.True(
                 await FlashcardStoreUpgradeTests.IndexExistsAsync(store, "IX_Decks_Live"),
                 $"IX_Decks_Live is missing after opening a v{fromVersion} database.");
@@ -95,6 +104,7 @@ public sealed class FlashcardStoreVersionMatrixTests
     {
         await FlashcardStoreUpgradeTests.WriteRealCollectionAsync(path, deckId, cardId);
 
+        if (targetVersion < 15) await StripReviewUidAsync(path);
         if (targetVersion < 13) await StripOcclusionAsync(path);
         if (targetVersion < 12) await StripSweptTrashIdAsync(path);
         if (targetVersion < 10) await StripLiveIndexesAsync(path);
@@ -110,6 +120,42 @@ public sealed class FlashcardStoreVersionMatrixTests
         await FlashcardStoreUpgradeTests.SetVersionAsync(path, targetVersion);
     }
 
+    // --- Strip steps, one per version transition, applied high to low. ---
+    // Each removes exactly what the commit introducing that version added to
+    // FlashcardStoreSchema (verified against git history), nothing more.
+
+    /// <summary>
+    /// v15 added FlashcardReviews.Uid, FlashcardScheduling.LastReviewUid and the two indexes over
+    /// the first. The scheduling table is rebuilt for the reason <see cref="StripBuriedUntilAsync"/>
+    /// gives: the stored text of its last columns cannot be rewritten by DROP COLUMN.
+    /// </summary>
+    internal static Task StripReviewUidAsync(string path) =>
+        ExecuteAsync(
+            path,
+            """
+            DROP INDEX IF EXISTS UX_Reviews_Uid;
+            DROP INDEX IF EXISTS IX_Reviews_NoUid;
+            ALTER TABLE FlashcardReviews DROP COLUMN Uid;
+            CREATE TABLE FlashcardScheduling_v13 (
+                CardId            TEXT PRIMARY KEY REFERENCES FlashcardCards(Id) ON DELETE CASCADE,
+                DueDate           TEXT NOT NULL,
+                Stability         REAL NULL,
+                Difficulty        REAL NULL,
+                Reps              INTEGER NOT NULL DEFAULT 0,
+                Lapses            INTEGER NOT NULL DEFAULT 0,
+                FsrsState         INTEGER NOT NULL DEFAULT 0,
+                LearningStepIndex INTEGER NOT NULL DEFAULT 0,
+                LastReviewedAt    TEXT NULL,
+                BuriedUntil       TEXT NULL
+            );
+            INSERT INTO FlashcardScheduling_v13
+                SELECT CardId, DueDate, Stability, Difficulty, Reps, Lapses, FsrsState, LearningStepIndex, LastReviewedAt, BuriedUntil
+                FROM FlashcardScheduling;
+            DROP TABLE FlashcardScheduling;
+            ALTER TABLE FlashcardScheduling_v13 RENAME TO FlashcardScheduling;
+            """);
+
+    /// <summary>v13 added FlashcardCards.SweptMaskJson and seeded the image occlusion card type.</summary>
     private static Task StripOcclusionAsync(string path) =>
         ExecuteAsync(
             path,
@@ -223,7 +269,7 @@ public sealed class FlashcardStoreVersionMatrixTests
     private static Task StripIconAsync(string path) =>
         ExecuteAsync(path, "ALTER TABLE FlashcardDecks DROP COLUMN Icon;");
 
-    private static async Task ExecuteAsync(string path, string sql)
+    internal static async Task ExecuteAsync(string path, string sql)
     {
         SqliteTestPools.ClearPoolFor(path);
         await using var conn = new SqliteConnection($"Data Source={path}");

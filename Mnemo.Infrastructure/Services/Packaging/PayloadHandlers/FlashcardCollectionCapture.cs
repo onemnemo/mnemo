@@ -167,6 +167,7 @@ internal sealed class FlashcardCollectionCapture
             LayoutKey = card.LayoutKey,
             LearningStepIndex = schedule.LearningStepIndex,
             BuriedUntil = schedule.BuriedUntil,
+            LastReviewUid = schedule.LastReviewUid,
             CreatedAt = card.CreatedAt,
             UpdatedAt = card.UpdatedAt,
         };
@@ -345,6 +346,7 @@ internal sealed class FlashcardCollectionCapture
         StateBefore = log.StateBefore is { } before ? (int)before : null,
         StateAfter = (int)log.StateAfter,
         Origin = (int)log.Origin,
+        Uid = log.Uid,
     };
 
     private static SourceSnapshotDto? ToSource(FlashcardSourceInfo? source) =>

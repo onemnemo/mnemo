@@ -4,8 +4,8 @@ namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
 internal static class FlashcardStoreSchema
 {
-    /// <summary>Bump alongside a migration step in the store.</summary>
-    public const int TargetVersion = 14;
+    /// <summary>Target schema version. Bump alongside a migration step in the store.</summary>
+    public const int TargetVersion = 15;
 
     /// <remarks>CREATE TABLE IF NOT EXISTS does nothing to an existing database. New columns are added this second way too.</remarks>
     public static readonly (string Table, string Column, string Definition)[] AddedColumns =
@@ -28,6 +28,10 @@ internal static class FlashcardStoreSchema
         ("FlashcardCards", "SweptTrashId", "TEXT NULL"),
         // Masks an occlusion card was made from. Kept while a save's sweep holds it so a restore can put them back.
         ("FlashcardCards", "SweptMaskJson", "TEXT NULL"),
+        // The review's id across devices, and the review a schedule last moved for. Both stay null
+        // on a database an older build wrote to, until the open-time repair fills them.
+        ("FlashcardReviews", "Uid", "TEXT NULL"),
+        ("FlashcardScheduling", "LastReviewUid", "TEXT NULL"),
     ];
 
     /// <summary>Runs after AddedColumns because these indexes name the columns it adds.</summary>
@@ -46,6 +50,9 @@ internal static class FlashcardStoreSchema
         -- The trash indexes above cover TrashId IS NOT NULL only; the ordinary deck listing filters
         -- IS NULL and sorts by SortOrder, Name, so it needs its own composite.
         CREATE INDEX IF NOT EXISTS IX_Decks_Live   ON FlashcardDecks(TrashId, SortOrder, Name);
+
+        CREATE UNIQUE INDEX IF NOT EXISTS UX_Reviews_Uid ON FlashcardReviews(Uid);
+        CREATE INDEX IF NOT EXISTS IX_Reviews_NoUid ON FlashcardReviews(Id) WHERE Uid IS NULL;
         """;
 
     /// <summary>FolderId has no foreign key. A folder that is gone reads as the root.</summary>
@@ -164,7 +171,8 @@ internal static class FlashcardStoreSchema
             LastReviewedAt    TEXT NULL,
             -- When set and still ahead, the card is held back from the queue and the counts
             -- because another card off the same material was answered. Null means never buried.
-            BuriedUntil       TEXT NULL
+            BuriedUntil       TEXT NULL,
+            LastReviewUid     TEXT NULL
         );
 
         -- Origin is zero for an answer given here and one for history an import carried in.
@@ -187,7 +195,8 @@ internal static class FlashcardStoreSchema
             -- Null on rows written before the column existed: those reviews genuinely have no
             -- recorded starting state, and guessing one would be worse than admitting it.
             StateBefore     INTEGER NULL,
-            Origin          INTEGER NOT NULL DEFAULT 0
+            Origin          INTEGER NOT NULL DEFAULT 0,
+            Uid             TEXT NULL
         );
 
         CREATE TABLE IF NOT EXISTS FlashcardTestAttempts (

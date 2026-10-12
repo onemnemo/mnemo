@@ -83,6 +83,10 @@ internal sealed class CardSnapshotDto
     public int? LearningStepIndex { get; set; }
 
     public DateTimeOffset? BuriedUntil { get; set; }
+
+    /// <summary>The Uid of the review this schedule last moved for. Absent from an older package.</summary>
+    public string? LastReviewUid { get; set; }
+
     public DateTimeOffset? CreatedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
 }
@@ -187,6 +191,9 @@ internal sealed class ReviewSnapshotDto
 
     /// <summary>Zero means answered here as every review in an older package was.</summary>
     public int Origin { get; set; }
+
+    /// <summary>The review's id across devices. Absent from a package written before it existed.</summary>
+    public string? Uid { get; set; }
 }
 
 internal sealed class DailyStatSnapshotDto

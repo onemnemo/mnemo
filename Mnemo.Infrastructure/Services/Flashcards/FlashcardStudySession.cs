@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Mnemo.Core.Identity;
 using Mnemo.Core.Models.Flashcards;
 using Mnemo.Core.Services;
 
@@ -113,9 +114,12 @@ internal sealed class FlashcardStudySession : IFlashcardSession
             // A card with no prior review logs 0 elapsed days rather than its age.
             var elapsedDays = current.Schedule.LastReviewedAt is null ? 0d : _scheduler.ElapsedDays(current.Schedule, now);
             var scheduledDays = Math.Max(0d, (current.Schedule.DueDate - (current.Schedule.LastReviewedAt ?? current.Schedule.DueDate)).TotalDays);
+            // The schedule has to name the review it was moved for, so the id exists before either is written.
+            var uid = ReviewUid.For(current.Card.Id, now, grade, FlashcardReviewOrigin.Studied);
+            updatedSchedule = updatedSchedule with { LastReviewUid = uid };
             var log = new FlashcardReviewLog(FlashcardReviewLog.Unassigned, current.Card.Id, DeckId, _sessionId,
                 grade, now, elapsedDays, scheduledDays, updatedSchedule.Stability, updatedSchedule.Difficulty,
-                current.Schedule.FsrsState, updatedSchedule.FsrsState);
+                current.Schedule.FsrsState, updatedSchedule.FsrsState, FlashcardReviewOrigin.Studied, uid);
             receipt = await _service.RecordReviewAsync(new FlashcardReviewEntry(updatedSchedule, log, wasNew, localDay, leech, buryUntil, !_ahead), cancellationToken).ConfigureAwait(false);
         }
 

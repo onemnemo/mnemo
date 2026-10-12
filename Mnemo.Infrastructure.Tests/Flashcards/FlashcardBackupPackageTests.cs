@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Enums;
+using Mnemo.Core.Identity;
 using Mnemo.Core.Models;
 using Mnemo.Core.Models.Flashcards;
 using Mnemo.Infrastructure.Services;
@@ -485,7 +486,8 @@ public sealed class FlashcardBackupPackageTests
         {
             await harness.Schedules.UpsertAsync(conn, tx, new FlashcardSchedule(
                 studied.Id, Now.AddDays(9), 41.5, 5.25, 4, 1, FlashcardFsrsState.Review, 2, Now.AddDays(-1),
-                Now.AddDays(-3)), ct);
+                Now.AddDays(-3),
+                ReviewUid.For(studied.Id, Now.AddDays(-1), FlashcardReviewGrade.Again, FlashcardReviewOrigin.Studied)), ct);
             await harness.Reviews.AppendAsync(conn, tx, new FlashcardReviewLog(
                 FlashcardReviewLog.Unassigned, studied.Id, "deck-1", "session-1", FlashcardReviewGrade.Good,
                 Now.AddDays(-2), 3.0, 4.0, 30.1, 5.0, FlashcardFsrsState.Review, FlashcardFsrsState.Review), ct);
@@ -519,7 +521,7 @@ public sealed class FlashcardBackupPackageTests
                 $"due={view.Schedule.DueDate:O} stability={view.Schedule.Stability} difficulty={view.Schedule.Difficulty} " +
                 $"reps={view.Schedule.Reps} lapses={view.Schedule.Lapses} fsrs={view.Schedule.FsrsState} " +
                 $"step={view.Schedule.LearningStepIndex} lastReviewed={view.Schedule.LastReviewedAt?.ToString("O")} " +
-                $"buried={view.Schedule.BuriedUntil?.ToString("O")}");
+                $"buried={view.Schedule.BuriedUntil?.ToString("O")} lastReviewUid={view.Schedule.LastReviewUid}");
         }
 
         var facts = await h.Store.ReadAsync((conn, ct) => h.Facts.ListByDeckAsync(conn, deckId, ct));
@@ -534,7 +536,7 @@ public sealed class FlashcardBackupPackageTests
             lines.Add(
                 $"review {review.Id} card={review.CardId} grade={review.Grade} before={review.StateBefore} " +
                 $"at={review.ReviewedAt:O} after={review.StateAfter} elapsed={review.ElapsedDays} " +
-                $"scheduled={review.ScheduledDays} stabilityAfter={review.StabilityAfter} difficultyAfter={review.DifficultyAfter}");
+                $"scheduled={review.ScheduledDays} stabilityAfter={review.StabilityAfter} difficultyAfter={review.DifficultyAfter} uid={review.Uid}");
 
         var stats = await h.Store.ReadAsync((conn, ct) => h.DailyStats.ListAllForDeckAsync(conn, deckId, ct));
         foreach (var stat in stats)

@@ -59,7 +59,7 @@ public sealed class LibraryMigratorTests
         Assert.Equal(1, await p.CountAsync("SELECT COUNT(*) FROM LibrarySchemaVersion WHERE Version = 1;"));
         Assert.NotNull(migrator.SnapshotPath);
         Assert.True(File.Exists(migrator.SnapshotPath));
-        Assert.Equal(14, await p.CountAsync("SELECT MAX(Version) FROM FlashcardSchemaVersion;"));
+        Assert.Equal(1, await p.CountAsync("SELECT COUNT(*) FROM FlashcardSchemaVersion WHERE Version = 14;"));
     }
 
     [Fact]

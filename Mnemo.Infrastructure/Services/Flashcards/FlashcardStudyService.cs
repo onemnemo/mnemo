@@ -274,8 +274,9 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
         ArgumentNullException.ThrowIfNull(entry);
         return _store.WriteAsync(async (conn, tx, ct) =>
         {
-            await _schedules.UpsertAsync(conn, tx, entry.UpdatedSchedule, ct).ConfigureAwait(false);
-            var reviewId = await _reviews.AppendAsync(conn, tx, entry.Review, ct).ConfigureAwait(false);
+            var uid = await _reviews.FreeUidAsync(conn, tx, entry.Review, ct).ConfigureAwait(false);
+            await _schedules.UpsertAsync(conn, tx, entry.UpdatedSchedule with { LastReviewUid = uid }, ct).ConfigureAwait(false);
+            var reviewId = await _reviews.AppendAsync(conn, tx, entry.Review with { Uid = uid }, ct).ConfigureAwait(false);
             await _dailyStats.IncrementAsync(conn, tx, entry.Review.DeckId, entry.LocalDay,
                 entry.IntroducedNewCard ? 1 : 0, entry.ChargesReviewCap && ChargesReviewCap(entry.Review.StateBefore) ? 1 : 0, ct).ConfigureAwait(false);
             await _decks.SetLastStudiedAsync(conn, tx, entry.Review.DeckId, entry.Review.ReviewedAt, ct).ConfigureAwait(false);
@@ -298,6 +299,9 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             if (await _schedules.GetAsync(conn, restoredSchedule.CardId, ct).ConfigureAwait(false) is not null)
                 await _schedules.UpsertAsync(conn, tx, restoredSchedule, ct).ConfigureAwait(false);
             await _reviews.DeleteAsync(conn, tx, reviewId, ct).ConfigureAwait(false);
+            // The upsert above keeps the stored value when the restored one is null, which would
+            // leave a card that had no earlier review pointing at the one just removed.
+            await _schedules.SetLastReviewUidAsync(conn, tx, restoredSchedule.CardId, restoredSchedule.LastReviewUid, ct).ConfigureAwait(false);
             if (releaseSiblings is { Count: > 0 })
                 await _schedules.SetBuriedAsync(conn, tx, releaseSiblings, null, ct).ConfigureAwait(false);
             // The restored state is the one the grade was charged against.

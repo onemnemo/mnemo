@@ -1,4 +1,5 @@
 using Mnemo.Core.Enums;
+using Mnemo.Core.Identity;
 using Mnemo.Core.Models;
 using Mnemo.Core.Models.Flashcards;
 using Mnemo.Core.Services;
@@ -502,20 +503,40 @@ internal sealed class FlashcardCollectionRestore
         IReadOnlyDictionary<string, string> cardMap,
         CancellationToken cancellationToken)
     {
+        var lastReviewedAt = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+        foreach (var deck in snapshot.Decks)
+        {
+            foreach (var card in deck.Cards ?? new List<CardSnapshotDto>())
+            {
+                if (card.LastReviewedAt is { } at && !string.IsNullOrWhiteSpace(card.Id))
+                    lastReviewedAt[card.Id] = at;
+            }
+        }
+
+        // The card a package schedule names may have landed under a new id, which gives its
+        // reviews new Uids, so the schedule is pointed at whichever Uid its newest review ended up with.
+        var latest = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var review in snapshot.Reviews)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!deckMap.TryGetValue(review.DeckId, out var deckId))
                 continue;
 
-            // A review of a skipped card keeps its id because it still belongs to the deck's history.
-            var cardId = cardMap.TryGetValue(review.CardId, out var mapped) ? mapped : review.CardId;
+            // A review of a card the import skipped still belongs to the deck's history, so it keeps
+            // the card id it was answered under rather than being dropped.
+            var landed = cardMap.TryGetValue(review.CardId, out var mapped);
+            var cardId = landed ? mapped! : review.CardId;
+            var grade = (FlashcardReviewGrade)review.Grade;
+            var origin = (FlashcardReviewOrigin)review.Origin;
+            var uid = review.Uid is not null && string.Equals(cardId, review.CardId, StringComparison.Ordinal)
+                ? review.Uid
+                : ReviewUid.For(cardId, review.ReviewedAt, grade, origin);
             await _reviews.RestoreAsync(conn, tx, new FlashcardReviewLog(
                 Id: review.Id,
                 CardId: cardId,
                 DeckId: deckId,
                 SessionId: review.SessionId,
-                Grade: (FlashcardReviewGrade)review.Grade,
+                Grade: grade,
                 ReviewedAt: review.ReviewedAt,
                 ElapsedDays: review.ElapsedDays,
                 ScheduledDays: review.ScheduledDays,
@@ -523,8 +544,15 @@ internal sealed class FlashcardCollectionRestore
                 DifficultyAfter: review.DifficultyAfter,
                 StateBefore: review.StateBefore is { } before ? (FlashcardFsrsState)before : null,
                 StateAfter: (FlashcardFsrsState)review.StateAfter,
-                Origin: (FlashcardReviewOrigin)review.Origin), cancellationToken).ConfigureAwait(false);
+                Origin: origin,
+                Uid: uid), cancellationToken).ConfigureAwait(false);
+
+            if (landed && lastReviewedAt.TryGetValue(review.CardId, out var last) && last == review.ReviewedAt)
+                latest[cardId] = uid;
         }
+
+        foreach (var (cardId, uid) in latest)
+            await _schedules.SetLastReviewUidAsync(conn, tx, cardId, uid, cancellationToken).ConfigureAwait(false);
 
         foreach (var stat in snapshot.DailyStats)
         {
@@ -599,7 +627,8 @@ internal sealed class FlashcardCollectionRestore
         FsrsState: (FlashcardFsrsState)(card.FsrsState ?? 0),
         LearningStepIndex: card.LearningStepIndex ?? 0,
         LastReviewedAt: card.LastReviewedAt,
-        BuriedUntil: card.BuriedUntil);
+        BuriedUntil: card.BuriedUntil,
+        LastReviewUid: string.Equals(cardId, card.Id, StringComparison.Ordinal) ? card.LastReviewUid : null);
 
     private static FlashcardFact ToFact(FactSnapshotDto fact, string id, string deckId, Func<string, string> filePath)
     {
