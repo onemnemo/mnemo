@@ -19,6 +19,7 @@ internal sealed class FlashcardStudySession : IFlashcardSession
     private readonly IFsrsScheduler _scheduler;
     private readonly FlashcardClock _clock;
     private readonly FlashcardPreset _preset;
+    private readonly FlashcardSchedulingSettings? _settings;
     private readonly string _sessionId = Guid.NewGuid().ToString("N");
     private readonly List<FlashcardView> _queue;
     private readonly Stack<UndoRecord> _undo = new();
@@ -34,13 +35,24 @@ internal sealed class FlashcardStudySession : IFlashcardSession
         FlashcardSessionMode mode,
         string deckId,
         IReadOnlyList<FlashcardView> initialQueue,
-        bool ahead = false)
+        bool ahead = false,
+        ILoggerService? logger = null)
     {
         _ahead = ahead;
         _service = service;
         _scheduler = scheduler;
         _clock = clock;
         _preset = preset;
+        try
+        {
+            _settings = FlashcardSchedulingParams.For(preset);
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            // A preset the settings cannot describe must not stop the study.
+            logger?.Warning("Flashcards", $"Reviews will not record scheduling settings for preset {preset.Id}: {ex.Message}");
+        }
+
         Mode = mode;
         DeckId = deckId;
         _queue = new List<FlashcardView>(initialQueue);
@@ -119,8 +131,10 @@ internal sealed class FlashcardStudySession : IFlashcardSession
             updatedSchedule = updatedSchedule with { LastReviewUid = uid };
             var log = new FlashcardReviewLog(FlashcardReviewLog.Unassigned, current.Card.Id, DeckId, _sessionId,
                 grade, now, elapsedDays, scheduledDays, updatedSchedule.Stability, updatedSchedule.Difficulty,
-                current.Schedule.FsrsState, updatedSchedule.FsrsState, FlashcardReviewOrigin.Studied, uid);
-            receipt = await _service.RecordReviewAsync(new FlashcardReviewEntry(updatedSchedule, log, wasNew, localDay, leech, buryUntil, !_ahead), cancellationToken).ConfigureAwait(false);
+                current.Schedule.FsrsState, updatedSchedule.FsrsState, FlashcardReviewOrigin.Studied, uid,
+                TzId: FlashcardSchedulingParams.ZoneId(_clock.Zone), TzOffsetMinutes: FlashcardSchedulingParams.OffsetMinutes(_clock.Zone, now),
+                StepIndexAfter: updatedSchedule.LearningStepIndex, DueAfter: updatedSchedule.DueDate);
+            receipt = await _service.RecordReviewAsync(new FlashcardReviewEntry(updatedSchedule, log, wasNew, localDay, leech, buryUntil, !_ahead, _settings), cancellationToken).ConfigureAwait(false);
         }
 
         _queue.RemoveAt(0);

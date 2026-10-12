@@ -8,4 +8,5 @@ public sealed record FlashcardReviewEntry(
     string LocalDay,
     FlashcardLeechAction? Leech = null,
     DateTimeOffset? BurySiblingsUntil = null,
-    bool ChargesReviewCap = true);
+    bool ChargesReviewCap = true,
+    FlashcardSchedulingSettings? Settings = null);

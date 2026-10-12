@@ -28,6 +28,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
     private readonly FlashcardClock _clock;
     private readonly FlashcardSharedBudget? _shared;
     private readonly IStudyDayService? _studyDay;
+    private readonly ILoggerService? _logger;
 
     public FlashcardStudyService(
         IFlashcardStore store,
@@ -41,8 +42,10 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
         IFsrsScheduler scheduler,
         FlashcardClock clock,
         FlashcardSharedBudget? shared = null,
-        IStudyDayService? studyDay = null)
+        IStudyDayService? studyDay = null,
+        ILoggerService? logger = null)
     {
+        _logger = logger;
         _store = store;
         _decks = decks;
         _schedules = schedules;
@@ -252,7 +255,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             return (deckPreset, items);
         }, cancellationToken).ConfigureAwait(false);
 
-        return new FlashcardStudySession(this, _scheduler, _clock, preset, request.Mode, request.DeckId, queue, request.AheadDays is not null);
+        return new FlashcardStudySession(this, _scheduler, _clock, preset, request.Mode, request.DeckId, queue, request.AheadDays is not null, _logger);
     }
 
     /// <summary>Shuffle inside a band only so learning cards and reviews keep their order ahead of new cards.</summary>
@@ -275,8 +278,10 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
         return _store.WriteAsync(async (conn, tx, ct) =>
         {
             var uid = await _reviews.FreeUidAsync(conn, tx, entry.Review, ct).ConfigureAwait(false);
+            if (entry.Settings is { } settings)
+                await _reviews.EnsureSettingsAsync(conn, tx, settings, ct).ConfigureAwait(false);
             await _schedules.UpsertAsync(conn, tx, entry.UpdatedSchedule with { LastReviewUid = uid }, ct).ConfigureAwait(false);
-            var reviewId = await _reviews.AppendAsync(conn, tx, entry.Review with { Uid = uid }, ct).ConfigureAwait(false);
+            var reviewId = await _reviews.AppendAsync(conn, tx, entry.Review with { Uid = uid, ParamsId = entry.Settings?.Id }, ct).ConfigureAwait(false);
             await _dailyStats.IncrementAsync(conn, tx, entry.Review.DeckId, entry.LocalDay,
                 entry.IntroducedNewCard ? 1 : 0, entry.ChargesReviewCap && ChargesReviewCap(entry.Review.StateBefore) ? 1 : 0, ct).ConfigureAwait(false);
             await _decks.SetLastStudiedAsync(conn, tx, entry.Review.DeckId, entry.Review.ReviewedAt, ct).ConfigureAwait(false);

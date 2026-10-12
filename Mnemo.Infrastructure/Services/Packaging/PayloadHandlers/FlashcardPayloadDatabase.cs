@@ -35,6 +35,10 @@ internal static class FlashcardPayloadDatabase
             ReviewId INTEGER PRIMARY KEY,
             Json TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS SchedulingSettings (
+            SettingsId TEXT PRIMARY KEY,
+            Json TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS DailyStats (
             DeckId TEXT NOT NULL,
             Day TEXT NOT NULL,
@@ -65,6 +69,7 @@ internal static class FlashcardPayloadDatabase
                 InsertAll(connection, tx, "CardTypes", "TypeId", snapshot.CardTypes, t => t.Id);
                 InsertAll(connection, tx, "Facts", "FactId", snapshot.Facts, f => f.Id);
                 InsertAll(connection, tx, "Reviews", "ReviewId", snapshot.Reviews, r => r.Id);
+                InsertAll(connection, tx, "SchedulingSettings", "SettingsId", snapshot.SchedulingSettings, r => r.Id);
                 InsertDailyStats(connection, tx, snapshot.DailyStats);
                 tx.Commit();
             }
@@ -95,6 +100,7 @@ internal static class FlashcardPayloadDatabase
             ReadInto(connection, present, "CardTypes", snapshot.CardTypes);
             ReadInto(connection, present, "Facts", snapshot.Facts);
             ReadInto(connection, present, "Reviews", snapshot.Reviews);
+            ReadInto(connection, present, "SchedulingSettings", snapshot.SchedulingSettings);
             ReadInto(connection, present, "DailyStats", snapshot.DailyStats);
             return snapshot;
         }

@@ -20,7 +20,14 @@ public sealed record FlashcardReviewLog(
     FlashcardReviewOrigin Origin = FlashcardReviewOrigin.Studied,
     // The stable id of this review across devices. Null until the repository stamps it, so a
     // caller only sets it when the id has to be known before the row is written.
-    string? Uid = null)
+    string? Uid = null,
+    // Settings row and zone the schedule was computed under; null where unknown.
+    string? ParamsId = null,
+    string? TzId = null,
+    int? TzOffsetMinutes = null,
+    // Where the card sat after this grade, so a replay can resume its step machine.
+    int? StepIndexAfter = null,
+    DateTimeOffset? DueAfter = null)
 {
     public const long Unassigned = 0;
 }

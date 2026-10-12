@@ -5,7 +5,7 @@ namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 internal static class FlashcardStoreSchema
 {
     /// <summary>Target schema version. Bump alongside a migration step in the store.</summary>
-    public const int TargetVersion = 15;
+    public const int TargetVersion = 16;
 
     /// <remarks>CREATE TABLE IF NOT EXISTS does nothing to an existing database. New columns are added this second way too.</remarks>
     public static readonly (string Table, string Column, string Definition)[] AddedColumns =
@@ -32,6 +32,12 @@ internal static class FlashcardStoreSchema
         // on a database an older build wrote to, until the open-time repair fills them.
         ("FlashcardReviews", "Uid", "TEXT NULL"),
         ("FlashcardScheduling", "LastReviewUid", "TEXT NULL"),
+        // Settings row and zone a review was scheduled under; null on older and imported reviews.
+        ("FlashcardReviews", "ParamsId", "TEXT NULL"),
+        ("FlashcardReviews", "TzId", "TEXT NULL"),
+        ("FlashcardReviews", "TzOffsetMinutes", "INTEGER NULL"),
+        ("FlashcardReviews", "StepIndexAfter", "INTEGER NULL"),
+        ("FlashcardReviews", "DueAfter", "TEXT NULL"),
     ];
 
     /// <summary>Runs after AddedColumns because these indexes name the columns it adds.</summary>
@@ -53,6 +59,7 @@ internal static class FlashcardStoreSchema
 
         CREATE UNIQUE INDEX IF NOT EXISTS UX_Reviews_Uid ON FlashcardReviews(Uid);
         CREATE INDEX IF NOT EXISTS IX_Reviews_NoUid ON FlashcardReviews(Id) WHERE Uid IS NULL;
+        CREATE INDEX IF NOT EXISTS IX_Reviews_Params ON FlashcardReviews(ParamsId) WHERE ParamsId IS NOT NULL;
         """;
 
     /// <summary>FolderId has no foreign key. A folder that is gone reads as the root.</summary>
@@ -196,7 +203,18 @@ internal static class FlashcardStoreSchema
             -- recorded starting state, and guessing one would be worse than admitting it.
             StateBefore     INTEGER NULL,
             Origin          INTEGER NOT NULL DEFAULT 0,
-            Uid             TEXT NULL
+            Uid             TEXT NULL,
+            ParamsId        TEXT NULL,
+            TzId            TEXT NULL,
+            TzOffsetMinutes INTEGER NULL,
+            StepIndexAfter  INTEGER NULL,
+            DueAfter        TEXT NULL
+        );
+
+        -- One row per distinct set of settings, named by a hash of its canonical text.
+        CREATE TABLE IF NOT EXISTS FlashcardSchedulingParams (
+            Id   TEXT PRIMARY KEY,
+            Json TEXT NOT NULL
         );
 
         CREATE TABLE IF NOT EXISTS FlashcardTestAttempts (

@@ -248,10 +248,15 @@ internal sealed class FlashcardCollectionCapture
     {
         await _store.ReadAsync(async (conn, ct) =>
         {
+            var settingsIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var deckId in deckIds)
             {
                 foreach (var review in await _reviews.ListAllForDeckAsync(conn, deckId, ct).ConfigureAwait(false))
+                {
                     snapshot.Reviews.Add(ToReview(review));
+                    if (review.ParamsId is { } paramsId)
+                        settingsIds.Add(paramsId);
+                }
 
                 foreach (var stat in await _dailyStats.ListAllForDeckAsync(conn, deckId, ct).ConfigureAwait(false))
                 {
@@ -264,6 +269,9 @@ internal sealed class FlashcardCollectionCapture
                     });
                 }
             }
+
+            foreach (var (id, json) in await _reviews.GetSettingsAsync(conn, settingsIds, ct).ConfigureAwait(false))
+                snapshot.SchedulingSettings.Add(new SchedulingSettingsSnapshotDto { Id = id, Json = json });
 
             return true;
         }, cancellationToken).ConfigureAwait(false);
@@ -347,6 +355,11 @@ internal sealed class FlashcardCollectionCapture
         StateAfter = (int)log.StateAfter,
         Origin = (int)log.Origin,
         Uid = log.Uid,
+        ParamsId = log.ParamsId,
+        TzId = log.TzId,
+        TzOffsetMinutes = log.TzOffsetMinutes,
+        StepIndexAfter = log.StepIndexAfter,
+        DueAfter = log.DueAfter,
     };
 
     private static SourceSnapshotDto? ToSource(FlashcardSourceInfo? source) =>

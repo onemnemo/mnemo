@@ -434,7 +434,7 @@ public sealed class FlashcardStoreUpgradeTests
             return await cmd.ExecuteScalarAsync(ct) is not null;
         });
 
-    private static Task<bool> TableExistsAsync(FlashcardStore store, string table) =>
+    internal static Task<bool> TableExistsAsync(FlashcardStore store, string table) =>
         ExistsInMasterAsync(store, "table", table);
 
     internal static Task<bool> IndexExistsAsync(FlashcardStore store, string index) =>

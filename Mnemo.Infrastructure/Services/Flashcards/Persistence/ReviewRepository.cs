@@ -37,7 +37,13 @@ public interface IReviewRepository
     /// </summary>
     Task<string> FreeUidAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewLog log, CancellationToken cancellationToken);
 
-    /// <summary>Removes a review row by id (undo path).</summary>
+    /// <summary>Stores a settings row once; a row with that id already there is left as it is.</summary>
+    Task EnsureSettingsAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardSchedulingSettings settings, CancellationToken cancellationToken);
+
+    /// <summary>The canonical text of each stored settings row among <paramref name="ids"/>, keyed by id.</summary>
+    Task<IReadOnlyDictionary<string, string>> GetSettingsAsync(SqliteConnection conn, IReadOnlyCollection<string> ids, CancellationToken cancellationToken);
+
+    /// <summary>Removes a review row by id (undo path), and any settings row no review uses any more.</summary>
     Task<bool> DeleteAsync(SqliteConnection conn, SqliteTransaction tx, long reviewId, CancellationToken cancellationToken);
 
     /// <summary>Returns every row on purpose because the table has no trash column.</summary>
@@ -71,8 +77,8 @@ public sealed class ReviewRepository : IReviewRepository
         cmd.Transaction = tx;
         cmd.CommandText = """
             INSERT INTO FlashcardReviews
-                (CardId, DeckId, SessionId, Grade, ReviewedAt, ElapsedDays, ScheduledDays, StabilityAfter, DifficultyAfter, StateBefore, StateAfter, Origin, Uid)
-            VALUES ($card, $deck, $session, $grade, $at, $elapsed, $scheduled, $stab, $diff, $before, $state, $origin, $uid);
+                (CardId, DeckId, SessionId, Grade, ReviewedAt, ElapsedDays, ScheduledDays, StabilityAfter, DifficultyAfter, StateBefore, StateAfter, Origin, Uid, ParamsId, TzId, TzOffsetMinutes, StepIndexAfter, DueAfter)
+            VALUES ($card, $deck, $session, $grade, $at, $elapsed, $scheduled, $stab, $diff, $before, $state, $origin, $uid, $params, $tz, $tzoff, $step, $dueafter);
             SELECT last_insert_rowid();
             """;
         BindReview(cmd, log, uid);
@@ -112,6 +118,11 @@ public sealed class ReviewRepository : IReviewRepository
         cmd.Parameters.AddWithValue("$state", (int)log.StateAfter);
         cmd.Parameters.AddWithValue("$origin", (int)log.Origin);
         cmd.Parameters.AddWithValue("$uid", uid);
+        cmd.Parameters.AddWithValue("$params", (object?)log.ParamsId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$tz", (object?)log.TzId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$tzoff", log.TzOffsetMinutes is { } offset ? offset : DBNull.Value);
+        cmd.Parameters.AddWithValue("$step", log.StepIndexAfter is { } step ? step : DBNull.Value);
+        cmd.Parameters.AddWithValue("$dueafter", (object?)FlashcardSqlMap.TsN(log.DueAfter) ?? DBNull.Value);
     }
 
     public async Task<long> RestoreAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewLog log, CancellationToken cancellationToken)
@@ -139,8 +150,8 @@ public sealed class ReviewRepository : IReviewRepository
             cmd.Transaction = tx;
             cmd.CommandText = """
                 INSERT INTO FlashcardReviews
-                    (Id, CardId, DeckId, SessionId, Grade, ReviewedAt, ElapsedDays, ScheduledDays, StabilityAfter, DifficultyAfter, StateBefore, StateAfter, Origin, Uid)
-                VALUES ($id, $card, $deck, $session, $grade, $at, $elapsed, $scheduled, $stab, $diff, $before, $state, $origin, $uid)
+                    (Id, CardId, DeckId, SessionId, Grade, ReviewedAt, ElapsedDays, ScheduledDays, StabilityAfter, DifficultyAfter, StateBefore, StateAfter, Origin, Uid, ParamsId, TzId, TzOffsetMinutes, StepIndexAfter, DueAfter)
+                VALUES ($id, $card, $deck, $session, $grade, $at, $elapsed, $scheduled, $stab, $diff, $before, $state, $origin, $uid, $params, $tz, $tzoff, $step, $dueafter)
                 ON CONFLICT(Id) DO NOTHING;
                 """;
             cmd.Parameters.AddWithValue("$id", log.Id);
@@ -158,7 +169,7 @@ public sealed class ReviewRepository : IReviewRepository
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             SELECT Id, CardId, DeckId, SessionId, Grade, ReviewedAt, ElapsedDays, ScheduledDays,
-                   StabilityAfter, DifficultyAfter, StateBefore, StateAfter, Origin, Uid
+                   StabilityAfter, DifficultyAfter, StateBefore, StateAfter, Origin, Uid, ParamsId, TzId, TzOffsetMinutes, StepIndexAfter, DueAfter
             FROM FlashcardReviews
             WHERE DeckId = $deck
             ORDER BY Id;
@@ -182,7 +193,12 @@ public sealed class ReviewRepository : IReviewRepository
                 StateBefore: reader.IsDBNull(10) ? null : (FlashcardFsrsState)reader.GetInt32(10),
                 StateAfter: (FlashcardFsrsState)reader.GetInt32(11),
                 Origin: (FlashcardReviewOrigin)reader.GetInt32(12),
-                Uid: FlashcardSqlMap.ReadStringN(reader, 13)));
+                Uid: FlashcardSqlMap.ReadStringN(reader, 13),
+                ParamsId: FlashcardSqlMap.ReadStringN(reader, 14),
+                TzId: FlashcardSqlMap.ReadStringN(reader, 15),
+                TzOffsetMinutes: reader.IsDBNull(16) ? null : reader.GetInt32(16),
+                StepIndexAfter: reader.IsDBNull(17) ? null : reader.GetInt32(17),
+                DueAfter: FlashcardSqlMap.ReadTsN(reader, 18)));
         }
 
         return logs;
@@ -190,20 +206,81 @@ public sealed class ReviewRepository : IReviewRepository
 
     public async Task DeleteForDeckAsync(SqliteConnection conn, SqliteTransaction tx, string deckId, CancellationToken cancellationToken)
     {
+        var used = new List<string>();
+        await using (var select = conn.CreateCommand())
+        {
+            select.Transaction = tx;
+            select.CommandText = "SELECT DISTINCT ParamsId FROM FlashcardReviews WHERE DeckId = $deck AND ParamsId IS NOT NULL;";
+            select.Parameters.AddWithValue("$deck", deckId);
+            await using var reader = await select.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                used.Add(reader.GetString(0));
+        }
+
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = "DELETE FROM FlashcardReviews WHERE DeckId = $deck;";
         cmd.Parameters.AddWithValue("$deck", deckId);
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var id in used)
+            await DeleteSettingsIfUnusedAsync(conn, tx, id, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task EnsureSettingsAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardSchedulingSettings settings, CancellationToken cancellationToken)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "INSERT INTO FlashcardSchedulingParams (Id, Json) VALUES ($id, $json) ON CONFLICT(Id) DO NOTHING;";
+        cmd.Parameters.AddWithValue("$id", settings.Id);
+        cmd.Parameters.AddWithValue("$json", settings.Json);
+        await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyDictionary<string, string>> GetSettingsAsync(SqliteConnection conn, IReadOnlyCollection<string> ids, CancellationToken cancellationToken)
+    {
+        var found = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var id in ids)
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT Json FROM FlashcardSchedulingParams WHERE Id = $id;";
+            cmd.Parameters.AddWithValue("$id", id);
+            if (await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is string json)
+                found[id] = json;
+        }
+
+        return found;
+    }
+
+    private static async Task DeleteSettingsIfUnusedAsync(SqliteConnection conn, SqliteTransaction tx, string paramsId, CancellationToken cancellationToken)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            DELETE FROM FlashcardSchedulingParams
+            WHERE Id = $id AND NOT EXISTS (SELECT 1 FROM FlashcardReviews r WHERE r.ParamsId = $id);
+            """;
+        cmd.Parameters.AddWithValue("$id", paramsId);
+        await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<bool> DeleteAsync(SqliteConnection conn, SqliteTransaction tx, long reviewId, CancellationToken cancellationToken)
     {
+        string? paramsId;
+        await using (var select = conn.CreateCommand())
+        {
+            select.Transaction = tx;
+            select.CommandText = "SELECT ParamsId FROM FlashcardReviews WHERE Id = $id;";
+            select.Parameters.AddWithValue("$id", reviewId);
+            paramsId = await select.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+        }
+
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = "DELETE FROM FlashcardReviews WHERE Id = $id;";
         cmd.Parameters.AddWithValue("$id", reviewId);
         var rows = await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        if (rows > 0 && paramsId is not null)
+            await DeleteSettingsIfUnusedAsync(conn, tx, paramsId, cancellationToken).ConfigureAwait(false);
         return rows > 0;
     }
 

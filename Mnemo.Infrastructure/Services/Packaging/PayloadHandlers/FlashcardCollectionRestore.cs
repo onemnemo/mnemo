@@ -513,6 +513,16 @@ internal sealed class FlashcardCollectionRestore
             }
         }
 
+        // A row whose text does not hash to its id is dropped, and its reviews fall back to unknown.
+        var usable = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var settings in snapshot.SchedulingSettings)
+        {
+            if (!FlashcardSchedulingParams.IsValid(settings.Id, settings.Json))
+                continue;
+            await _reviews.EnsureSettingsAsync(conn, tx, new FlashcardSchedulingSettings(settings.Id, settings.Json!), cancellationToken).ConfigureAwait(false);
+            usable.Add(settings.Id);
+        }
+
         // The card a package schedule names may have landed under a new id, which gives its
         // reviews new Uids, so the schedule is pointed at whichever Uid its newest review ended up with.
         var latest = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -545,7 +555,12 @@ internal sealed class FlashcardCollectionRestore
                 StateBefore: review.StateBefore is { } before ? (FlashcardFsrsState)before : null,
                 StateAfter: (FlashcardFsrsState)review.StateAfter,
                 Origin: origin,
-                Uid: uid), cancellationToken).ConfigureAwait(false);
+                Uid: uid,
+                ParamsId: review.ParamsId is { } named && usable.Contains(named) ? named : null,
+                TzId: review.TzId is { Length: > 0 and <= FlashcardSchedulingParams.MaxZoneIdLength } zone ? zone : null,
+                TzOffsetMinutes: review.TzOffsetMinutes is { } offset && Math.Abs(offset) <= FlashcardSchedulingParams.MaxOffsetMinutes ? offset : null,
+                StepIndexAfter: review.StepIndexAfter,
+                DueAfter: review.DueAfter), cancellationToken).ConfigureAwait(false);
 
             if (landed && lastReviewedAt.TryGetValue(review.CardId, out var last) && last == review.ReviewedAt)
                 latest[cardId] = uid;
