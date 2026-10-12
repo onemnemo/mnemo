@@ -154,7 +154,7 @@ internal sealed class FlashcardStudySession : IFlashcardSession
         // Buried cards leave the total so the sitting can still finish.
         _total -= buried.Length;
 
-        _undo.Push(new UndoRecord(current, receipt?.ReviewId ?? 0, wasNew, localDay, requeued, receipt?.Leech, receipt?.SiblingsHeld ?? Array.Empty<string>(), buried));
+        _undo.Push(new UndoRecord(current, updatedSchedule, receipt?.ReviewId ?? 0, wasNew, localDay, requeued, receipt?.Leech, receipt?.SiblingsHeld ?? Array.Empty<string>(), buried));
         return true;
     }
 
@@ -203,8 +203,12 @@ internal sealed class FlashcardStudySession : IFlashcardSession
             // A card deleted after its grade has no schedule row left. The rest of the undo still applies.
             deleted = await _service.GetScheduleAsync(record.Before.Card.Id, cancellationToken).ConfigureAwait(false) is null;
             // The lift follows the receipt because the store holds every card of the material.
-            await _service.UndoReviewAsync(DeckId, record.Before.Schedule, record.ReviewId, record.LocalDay, record.WasNew,
-                record.Leech, record.SiblingsHeld, !_ahead, cancellationToken).ConfigureAwait(false);
+            if (!await _service.UndoReviewAsync(DeckId, record.Before.Schedule, record.ReviewId, record.LocalDay, record.WasNew,
+                    record.Leech, record.SiblingsHeld, !_ahead, record.AfterGrade, cancellationToken).ConfigureAwait(false))
+            {
+                _undo.Pop();
+                return false;
+            }
         }
 
         _undo.Pop();
@@ -231,5 +235,5 @@ internal sealed class FlashcardStudySession : IFlashcardSession
     private readonly record struct BuriedCard(int Position, FlashcardView View);
 
     /// <summary>SiblingsHeld may name cards that were never in the queue.</summary>
-    private sealed record UndoRecord(FlashcardView Before, long ReviewId, bool WasNew, string LocalDay, bool Requeued, FlashcardLeechMark? Leech, IReadOnlyList<string> SiblingsHeld, BuriedCard[] Buried);
+    private sealed record UndoRecord(FlashcardView Before, FlashcardSchedule AfterGrade, long ReviewId, bool WasNew, string LocalDay, bool Requeued, FlashcardLeechMark? Leech, IReadOnlyList<string> SiblingsHeld, BuriedCard[] Buried);
 }

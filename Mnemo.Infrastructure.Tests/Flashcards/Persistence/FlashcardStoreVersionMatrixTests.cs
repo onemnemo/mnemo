@@ -53,6 +53,7 @@ public sealed class FlashcardStoreVersionMatrixTests
     [InlineData(13)]
     [InlineData(14)]
     [InlineData(15)]
+    [InlineData(16)]
     public async Task Opening_a_database_from_any_version_reaches_current_with_every_column_present(int fromVersion)
     {
         var path = Path.Combine(Path.GetTempPath(), $"mnemo_fc_matrix_v{fromVersion}_{Guid.NewGuid():N}.db");
@@ -85,6 +86,12 @@ public sealed class FlashcardStoreVersionMatrixTests
             Assert.True(
                 await FlashcardStoreUpgradeTests.IndexExistsAsync(store, "IX_Reviews_Params"),
                 $"IX_Reviews_Params is missing after opening a v{fromVersion} database.");
+            Assert.True(
+                await FlashcardStoreUpgradeTests.TableExistsAsync(store, "FlashcardReviewEvents"),
+                $"FlashcardReviewEvents is missing after opening a v{fromVersion} database.");
+            Assert.True(
+                await FlashcardStoreUpgradeTests.IndexExistsAsync(store, "UX_ReviewEvents_Uid"),
+                $"UX_ReviewEvents_Uid is missing after opening a v{fromVersion} database.");
             Assert.True(
                 await FlashcardStoreUpgradeTests.TableExistsAsync(store, "FlashcardSchedulingParams"),
                 $"FlashcardSchedulingParams is missing after opening a v{fromVersion} database.");
@@ -152,6 +159,7 @@ public sealed class FlashcardStoreVersionMatrixTests
     {
         await FlashcardStoreUpgradeTests.WriteRealCollectionAsync(path, deckId, cardId);
 
+        if (targetVersion < 17) await StripReviewEventsAsync(path);
         if (targetVersion < 16) await StripSchedulingSettingsAsync(path);
         if (targetVersion < 15) await StripReviewUidAsync(path);
         if (targetVersion < 13) await StripOcclusionAsync(path);
@@ -172,6 +180,10 @@ public sealed class FlashcardStoreVersionMatrixTests
     // --- Strip steps, one per version transition, applied high to low. ---
     // Each removes exactly what the commit introducing that version added to
     // FlashcardStoreSchema (verified against git history), nothing more.
+
+    /// <summary>v17 added the review events table and its indexes, and nothing else.</summary>
+    internal static Task StripReviewEventsAsync(string path) =>
+        ExecuteAsync(path, "DROP TABLE IF EXISTS FlashcardReviewEvents;");
 
     /// <summary>v16 added FlashcardReviews.ParamsId, TzId, TzOffsetMinutes, StepIndexAfter and DueAfter, an index over the first, and the settings table.</summary>
     internal static Task StripSchedulingSettingsAsync(string path) =>

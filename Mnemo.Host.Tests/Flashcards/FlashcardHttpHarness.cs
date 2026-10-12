@@ -73,7 +73,7 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
         var libraryService = new FlashcardLibraryService(
             Store, folders, decks, cards, facts, schedules, reviews, dailyStats, presets, clock);
         var cardService = new FlashcardCardService(Store, cards, schedules, facts, clock);
-        var rescheduleService = new FlashcardRescheduleService(Store, cards, schedules, decks, presets, scheduler, clock);
+        var rescheduleService = new FlashcardRescheduleService(Store, cards, schedules, decks, presets, reviews, scheduler, clock);
         var presetService = new FlashcardPresetService(Store, presets, decks, clock);
         var optimizerService = new FlashcardOptimizerService(Store, presets, reviews);
         var studyService = new FlashcardStudyService(

@@ -402,7 +402,7 @@ public sealed class FlashcardRescheduleTests
     }
 
     private static FlashcardRescheduleService Service(FlashcardStoreHarness h) =>
-        new(h.Store, h.Cards, h.Schedules, h.Decks, h.Presets, new FsrsScheduler(h.Clock), h.Clock);
+        new(h.Store, h.Cards, h.Schedules, h.Decks, h.Presets, h.Reviews, new FsrsScheduler(h.Clock), h.Clock);
 
     private static Task AddNewAsync(FlashcardStoreHarness h, string id, DateTimeOffset createdAt, string deckId = Deck) =>
         h.AddCardAsync(FlashcardStoreHarness.Card(id, deckId, "Q", "A"), FlashcardSchedule.NewFor(id, createdAt));

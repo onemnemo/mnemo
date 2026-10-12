@@ -5,7 +5,7 @@ namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 internal static class FlashcardStoreSchema
 {
     /// <summary>Target schema version. Bump alongside a migration step in the store.</summary>
-    public const int TargetVersion = 16;
+    public const int TargetVersion = 17;
 
     /// <remarks>CREATE TABLE IF NOT EXISTS does nothing to an existing database. New columns are added this second way too.</remarks>
     public static readonly (string Table, string Column, string Definition)[] AddedColumns =
@@ -216,6 +216,43 @@ internal static class FlashcardStoreSchema
             Id   TEXT PRIMARY KEY,
             Json TEXT NOT NULL
         );
+
+        -- Kept out of FlashcardReviews, whose readers treat every row as an answer.
+        CREATE TABLE IF NOT EXISTS FlashcardReviewEvents (
+            Id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+            Uid                  TEXT NOT NULL,
+            CardId               TEXT NOT NULL,
+            DeckId               TEXT NOT NULL,
+            SessionId            TEXT NOT NULL,
+            Kind                 INTEGER NOT NULL,
+            At                   TEXT NOT NULL,
+            ParamsId             TEXT NULL,
+            TzId                 TEXT NULL,
+            TzOffsetMinutes      INTEGER NULL,
+            BeforeState          INTEGER NOT NULL,
+            BeforeDue            TEXT NOT NULL,
+            BeforeStability      REAL NULL,
+            BeforeDifficulty     REAL NULL,
+            BeforeReps           INTEGER NOT NULL,
+            BeforeLapses         INTEGER NOT NULL,
+            BeforeStep           INTEGER NOT NULL,
+            BeforeLastReviewedAt TEXT NULL,
+            BeforeBuriedUntil    TEXT NULL,
+            AfterState           INTEGER NOT NULL,
+            AfterDue             TEXT NOT NULL,
+            AfterStability       REAL NULL,
+            AfterDifficulty      REAL NULL,
+            AfterReps            INTEGER NOT NULL,
+            AfterLapses          INTEGER NOT NULL,
+            AfterStep            INTEGER NOT NULL,
+            AfterLastReviewedAt  TEXT NULL,
+            AfterBuriedUntil     TEXT NULL
+        );
+
+        CREATE UNIQUE INDEX IF NOT EXISTS UX_ReviewEvents_Uid ON FlashcardReviewEvents(Uid);
+        CREATE INDEX IF NOT EXISTS IX_ReviewEvents_Card ON FlashcardReviewEvents(CardId, At);
+        CREATE INDEX IF NOT EXISTS IX_ReviewEvents_Deck ON FlashcardReviewEvents(DeckId);
+        CREATE INDEX IF NOT EXISTS IX_ReviewEvents_Params ON FlashcardReviewEvents(ParamsId) WHERE ParamsId IS NOT NULL;
 
         CREATE TABLE IF NOT EXISTS FlashcardTestAttempts (
             Id           TEXT PRIMARY KEY,

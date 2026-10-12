@@ -21,6 +21,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
     private readonly IScheduleRepository _schedules;
     private readonly IDeckRepository _decks;
     private readonly IPresetRepository _presets;
+    private readonly IReviewRepository _reviews;
     private readonly IFsrsScheduler _scheduler;
     private readonly FlashcardClock _clock;
     private readonly IStudyDayService? _studyDay;
@@ -31,6 +32,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
         IScheduleRepository schedules,
         IDeckRepository decks,
         IPresetRepository presets,
+        IReviewRepository reviews,
         IFsrsScheduler scheduler,
         FlashcardClock clock,
         IStudyDayService? studyDay = null)
@@ -40,6 +42,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
         _schedules = schedules;
         _decks = decks;
         _presets = presets;
+        _reviews = reviews;
         _scheduler = scheduler;
         _clock = clock;
         _studyDay = studyDay;
@@ -56,6 +59,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
         return _store.WriteAsync(async (conn, tx, ct) =>
         {
             var presets = new PresetLookup(_decks, _presets, now, await StudyDayHour.ResolveAsync(_studyDay, ct).ConfigureAwait(false));
+            var sessionId = FlashcardReviewEvent.NewSessionId();
             foreach (var (card, schedule) in await ActiveAsync(conn, cardIds, ct).ConfigureAwait(false))
             {
                 var preset = await presets.ForDeckAsync(conn, card.DeckId, ct).ConfigureAwait(false);
@@ -75,7 +79,11 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
                     next = next with { Stability = _scheduler.StabilityForInterval(interval, preset) };
                 }
 
+                if (next == schedule)
+                    continue;
+
                 await _schedules.UpsertAsync(conn, tx, next, ct).ConfigureAwait(false);
+                await LogAsync(conn, tx, FlashcardReviewEventKind.SetDue, card, schedule, next, sessionId, now, FlashcardSchedulingParams.For(preset), ct).ConfigureAwait(false);
             }
         }, cancellationToken);
     }
@@ -89,7 +97,8 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
         var now = _clock.Now;
         return _store.WriteAsync(async (conn, tx, ct) =>
         {
-            foreach (var (_, schedule) in await ActiveAsync(conn, cardIds, ct).ConfigureAwait(false))
+            var sessionId = FlashcardReviewEvent.NewSessionId();
+            foreach (var (card, schedule) in await ActiveAsync(conn, cardIds, ct).ConfigureAwait(false))
             {
                 if (schedule.FsrsState == FlashcardFsrsState.New)
                     continue;
@@ -99,6 +108,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
                     ? fresh with { Reps = schedule.Reps, Lapses = schedule.Lapses, LastReviewedAt = schedule.LastReviewedAt }
                     : fresh;
                 await _schedules.UpsertAsync(conn, tx, next, ct).ConfigureAwait(false);
+                await LogAsync(conn, tx, FlashcardReviewEventKind.Reset, card, schedule, next, sessionId, now, null, ct).ConfigureAwait(false);
             }
         }, cancellationToken);
     }
@@ -134,6 +144,23 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
     {
         ArgumentNullException.ThrowIfNull(deckId);
         return _store.ReadAsync((conn, ct) => _schedules.CountNewQueueAsync(conn, deckId, ct), cancellationToken);
+    }
+
+    /// <summary>Writes the event for one card in the transaction that changed its schedule.</summary>
+    private async Task LogAsync(
+        SqliteConnection conn, SqliteTransaction tx, FlashcardReviewEventKind kind, Flashcard card,
+        FlashcardSchedule before, FlashcardSchedule after, string sessionId, DateTimeOffset now,
+        FlashcardSchedulingSettings? settings, CancellationToken ct)
+    {
+        if (settings is not null)
+            await _reviews.EnsureSettingsAsync(conn, tx, settings, ct).ConfigureAwait(false);
+
+        await _reviews.AppendEventAsync(conn, tx, new FlashcardReviewEvent(
+            FlashcardReviewEvent.Unassigned, card.Id, card.DeckId, sessionId, kind, now,
+            FlashcardScheduleImage.Of(before), FlashcardScheduleImage.Of(after),
+            ParamsId: settings?.Id,
+            TzId: FlashcardSchedulingParams.ZoneId(_clock.Zone),
+            TzOffsetMinutes: FlashcardSchedulingParams.OffsetMinutes(_clock.Zone, now)), ct).ConfigureAwait(false);
     }
 
     internal static IReadOnlyList<FlashcardQueueEntry> Reorder(

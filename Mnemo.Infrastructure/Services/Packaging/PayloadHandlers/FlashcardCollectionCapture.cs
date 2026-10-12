@@ -258,6 +258,13 @@ internal sealed class FlashcardCollectionCapture
                         settingsIds.Add(paramsId);
                 }
 
+                foreach (var reviewEvent in await _reviews.ListEventsForDeckAsync(conn, deckId, ct).ConfigureAwait(false))
+                {
+                    snapshot.ReviewEvents.Add(ToReviewEvent(reviewEvent));
+                    if (reviewEvent.ParamsId is { } paramsId)
+                        settingsIds.Add(paramsId);
+                }
+
                 foreach (var stat in await _dailyStats.ListAllForDeckAsync(conn, deckId, ct).ConfigureAwait(false))
                 {
                     snapshot.DailyStats.Add(new DailyStatSnapshotDto
@@ -360,6 +367,35 @@ internal sealed class FlashcardCollectionCapture
         TzOffsetMinutes = log.TzOffsetMinutes,
         StepIndexAfter = log.StepIndexAfter,
         DueAfter = log.DueAfter,
+    };
+
+    private static ReviewEventSnapshotDto ToReviewEvent(FlashcardReviewEvent e) => new()
+    {
+        Id = e.Id,
+        Uid = e.Uid,
+        CardId = e.CardId,
+        DeckId = e.DeckId,
+        SessionId = e.SessionId,
+        Kind = (int)e.Kind,
+        At = e.At,
+        ParamsId = e.ParamsId,
+        TzId = e.TzId,
+        TzOffsetMinutes = e.TzOffsetMinutes,
+        Before = ToImage(e.Before),
+        After = ToImage(e.After),
+    };
+
+    private static ScheduleImageSnapshotDto ToImage(FlashcardScheduleImage image) => new()
+    {
+        State = (int)image.State,
+        DueDate = image.DueDate,
+        Stability = image.Stability,
+        Difficulty = image.Difficulty,
+        Reps = image.Reps,
+        Lapses = image.Lapses,
+        LearningStepIndex = image.LearningStepIndex,
+        LastReviewedAt = image.LastReviewedAt,
+        BuriedUntil = image.BuriedUntil,
     };
 
     private static SourceSnapshotDto? ToSource(FlashcardSourceInfo? source) =>

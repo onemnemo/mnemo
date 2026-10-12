@@ -24,5 +24,5 @@ public interface IFlashcardStudyService
 
     /// <param name="liftLeech">Undo removes only the leech tag and suspension.</param>
     /// <param name="releaseSiblings">Undo releases exactly these sibling cards.</param>
-    Task UndoReviewAsync(string deckId, FlashcardSchedule restoredSchedule, long reviewId, string localDay, bool wasNewIntroduction, FlashcardLeechMark? liftLeech = null, IReadOnlyList<string>? releaseSiblings = null, bool chargesReviewCap = true, CancellationToken cancellationToken = default);
+    Task<bool> UndoReviewAsync(string deckId, FlashcardSchedule restoredSchedule, long reviewId, string localDay, bool wasNewIntroduction, FlashcardLeechMark? liftLeech = null, IReadOnlyList<string>? releaseSiblings = null, bool chargesReviewCap = true, FlashcardSchedule? expectedCurrent = null, CancellationToken cancellationToken = default);
 }

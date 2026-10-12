@@ -71,7 +71,7 @@ public sealed class FlashcardRescheduleSessionTests
         new(h.Store, h.Decks, h.Schedules, h.Presets, h.Reviews, h.DailyStats, h.Cards, h.Facts, new FsrsScheduler(h.Clock), h.Clock);
 
     private static FlashcardRescheduleService Reschedule(FlashcardStoreHarness h) =>
-        new(h.Store, h.Cards, h.Schedules, h.Decks, h.Presets, new FsrsScheduler(h.Clock), h.Clock);
+        new(h.Store, h.Cards, h.Schedules, h.Decks, h.Presets, h.Reviews, new FsrsScheduler(h.Clock), h.Clock);
 
     private static Task AddReviewAsync(FlashcardStoreHarness h, string id, double stability, int reps) =>
         h.AddCardAsync(

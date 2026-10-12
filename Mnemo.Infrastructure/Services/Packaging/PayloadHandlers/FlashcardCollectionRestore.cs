@@ -566,6 +566,13 @@ internal sealed class FlashcardCollectionRestore
                 latest[cardId] = uid;
         }
 
+        foreach (var row in FlashcardReviewEventRestore.Bounded(snapshot.ReviewEvents))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (FlashcardReviewEventRestore.TryConvert(row, deckMap, cardMap, usable) is { } reviewEvent)
+                await _reviews.RestoreEventAsync(conn, tx, reviewEvent, cancellationToken).ConfigureAwait(false);
+        }
+
         foreach (var (cardId, uid) in latest)
             await _schedules.SetLastReviewUidAsync(conn, tx, cardId, uid, cancellationToken).ConfigureAwait(false);
 

@@ -295,13 +295,17 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
         }, cancellationToken);
     }
 
-    public Task UndoReviewAsync(string deckId, FlashcardSchedule restoredSchedule, long reviewId, string localDay, bool wasNewIntroduction, FlashcardLeechMark? liftLeech = null, IReadOnlyList<string>? releaseSiblings = null, bool chargesReviewCap = true, CancellationToken cancellationToken = default)
+    public Task<bool> UndoReviewAsync(string deckId, FlashcardSchedule restoredSchedule, long reviewId, string localDay, bool wasNewIntroduction, FlashcardLeechMark? liftLeech = null, IReadOnlyList<string>? releaseSiblings = null, bool chargesReviewCap = true, FlashcardSchedule? expectedCurrent = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(restoredSchedule);
         return _store.WriteAsync(async (conn, tx, ct) =>
         {
+            var stored = await _schedules.GetAsync(conn, restoredSchedule.CardId, ct).ConfigureAwait(false);
+            if (stored is not null && expectedCurrent is not null && !SameAfterGrade(stored, expectedCurrent))
+                return false;
+
             // Only deleting the card removes its schedule row. Writing one back would break the foreign key.
-            if (await _schedules.GetAsync(conn, restoredSchedule.CardId, ct).ConfigureAwait(false) is not null)
+            if (stored is not null)
                 await _schedules.UpsertAsync(conn, tx, restoredSchedule, ct).ConfigureAwait(false);
             await _reviews.DeleteAsync(conn, tx, reviewId, ct).ConfigureAwait(false);
             // The upsert above keeps the stored value when the restored one is null, which would
@@ -314,8 +318,13 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
                 wasNewIntroduction ? -1 : 0, chargesReviewCap && ChargesReviewCap(restoredSchedule.FsrsState) ? -1 : 0, ct).ConfigureAwait(false);
             if (liftLeech is not null)
                 await LiftLeechAsync(conn, tx, restoredSchedule.CardId, liftLeech, ct).ConfigureAwait(false);
+            return true;
         }, cancellationToken);
     }
+
+    // The hold and the review id are left out: a sibling's grade can hold the card, and the stored id may be stepped.
+    private static bool SameAfterGrade(FlashcardSchedule stored, FlashcardSchedule expected) =>
+        stored with { BuriedUntil = null, LastReviewUid = null } == expected with { BuriedUntil = null, LastReviewUid = null };
 
     /// <summary>Writes only the mark so an edit made since queueing is kept.</summary>
     private async Task<FlashcardLeechMark?> MarkLeechAsync(SqliteConnection conn, SqliteTransaction tx, string cardId, FlashcardLeechAction action, DateTimeOffset now, CancellationToken ct)

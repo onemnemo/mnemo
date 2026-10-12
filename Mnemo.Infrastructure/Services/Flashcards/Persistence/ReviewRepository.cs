@@ -37,18 +37,31 @@ public interface IReviewRepository
     /// </summary>
     Task<string> FreeUidAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewLog log, CancellationToken cancellationToken);
 
+    /// <summary>Appends a reset or due date event, under its own Uid or a free derived one, and returns its row id.</summary>
+    Task<long> AppendEventAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewEvent reviewEvent, CancellationToken cancellationToken);
+
+    /// <summary>Writes an event back for a restore; one whose Uid is already stored is skipped.</summary>
+    Task<long> RestoreEventAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewEvent reviewEvent, CancellationToken cancellationToken);
+
+    /// <summary>The event's own Uid or its derived one, stepped a tick at a time until none stores it.</summary>
+    Task<string> FreeEventUidAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewEvent reviewEvent, CancellationToken cancellationToken);
+
+    /// <summary>Every event of a deck, oldest first, held cards included.</summary>
+    Task<IReadOnlyList<FlashcardReviewEvent>> ListEventsForDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
+
     /// <summary>Stores a settings row once; a row with that id already there is left as it is.</summary>
     Task EnsureSettingsAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardSchedulingSettings settings, CancellationToken cancellationToken);
 
     /// <summary>The canonical text of each stored settings row among <paramref name="ids"/>, keyed by id.</summary>
     Task<IReadOnlyDictionary<string, string>> GetSettingsAsync(SqliteConnection conn, IReadOnlyCollection<string> ids, CancellationToken cancellationToken);
 
-    /// <summary>Removes a review row by id (undo path), and any settings row no review uses any more.</summary>
+    /// <summary>Removes a review row by id (undo path), and any settings row no review or event uses any more.</summary>
     Task<bool> DeleteAsync(SqliteConnection conn, SqliteTransaction tx, long reviewId, CancellationToken cancellationToken);
 
     /// <summary>Returns every row on purpose because the table has no trash column.</summary>
     Task<IReadOnlyList<FlashcardReviewLog>> ListAllForDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
 
+    /// <summary>Removes every review row and event of a deck, for a replace that is putting its history back.</summary>
     Task DeleteForDeckAsync(SqliteConnection conn, SqliteTransaction tx, string deckId, CancellationToken cancellationToken);
 
     Task<int> CountForDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
@@ -68,7 +81,7 @@ public interface IReviewRepository
 }
 
 /// <inheritdoc />
-public sealed class ReviewRepository : IReviewRepository
+public sealed partial class ReviewRepository : IReviewRepository
 {
     public async Task<long> AppendAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewLog log, CancellationToken cancellationToken)
     {
@@ -210,7 +223,11 @@ public sealed class ReviewRepository : IReviewRepository
         await using (var select = conn.CreateCommand())
         {
             select.Transaction = tx;
-            select.CommandText = "SELECT DISTINCT ParamsId FROM FlashcardReviews WHERE DeckId = $deck AND ParamsId IS NOT NULL;";
+            select.CommandText = """
+                SELECT ParamsId FROM FlashcardReviews WHERE DeckId = $deck AND ParamsId IS NOT NULL
+                UNION
+                SELECT ParamsId FROM FlashcardReviewEvents WHERE DeckId = $deck AND ParamsId IS NOT NULL;
+                """;
             select.Parameters.AddWithValue("$deck", deckId);
             await using var reader = await select.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -219,7 +236,10 @@ public sealed class ReviewRepository : IReviewRepository
 
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
-        cmd.CommandText = "DELETE FROM FlashcardReviews WHERE DeckId = $deck;";
+        cmd.CommandText = """
+            DELETE FROM FlashcardReviews WHERE DeckId = $deck;
+            DELETE FROM FlashcardReviewEvents WHERE DeckId = $deck;
+            """;
         cmd.Parameters.AddWithValue("$deck", deckId);
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         foreach (var id in used)
@@ -257,7 +277,9 @@ public sealed class ReviewRepository : IReviewRepository
         cmd.Transaction = tx;
         cmd.CommandText = """
             DELETE FROM FlashcardSchedulingParams
-            WHERE Id = $id AND NOT EXISTS (SELECT 1 FROM FlashcardReviews r WHERE r.ParamsId = $id);
+            WHERE Id = $id
+              AND NOT EXISTS (SELECT 1 FROM FlashcardReviews r WHERE r.ParamsId = $id)
+              AND NOT EXISTS (SELECT 1 FROM FlashcardReviewEvents e WHERE e.ParamsId = $id);
             """;
         cmd.Parameters.AddWithValue("$id", paramsId);
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);

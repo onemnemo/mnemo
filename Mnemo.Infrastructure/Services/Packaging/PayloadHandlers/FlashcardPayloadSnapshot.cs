@@ -20,6 +20,9 @@ internal sealed class FlashcardPayloadSnapshot
     /// <summary>The scheduling settings rows the reviews point at. Absent from an older package.</summary>
     public List<SchedulingSettingsSnapshotDto> SchedulingSettings { get; } = new();
 
+    /// <summary>Absent from an older package.</summary>
+    public List<ReviewEventSnapshotDto> ReviewEvents { get; } = new();
+
     public List<DailyStatSnapshotDto> DailyStats { get; } = new();
 }
 
