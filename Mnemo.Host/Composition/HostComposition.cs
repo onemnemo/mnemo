@@ -253,6 +253,10 @@ public static class HostComposition
         services.AddSingleton<IAssetCleanupOwner, Flashcards.FlashcardAssetCleanupOwner>();
 
         services.AddSingleton<Mindmap.MindmapChangeBridge>();
+        services.AddSingleton<Notes.NoteChangeBridge>();
+        services.AddSingleton<Flashcards.FlashcardChangeBridge>();
+        services.AddSingleton<Events.LibraryFolderChangeBridge>();
+        services.AddSingleton<IChangeOriginAccessor, ChangeOriginAccessor>();
 
         services.AddSingleton<AppEventHub>();
         services.AddSingleton<IAppEventPublisher>(sp => sp.GetRequiredService<AppEventHub>());
@@ -387,6 +391,9 @@ public static class HostComposition
 
         // Resolved for its constructor. A bridge nobody resolves never subscribes.
         _ = services.GetRequiredService<Mindmap.MindmapChangeBridge>();
+        _ = services.GetRequiredService<Notes.NoteChangeBridge>();
+        _ = services.GetRequiredService<Flashcards.FlashcardChangeBridge>();
+        _ = services.GetRequiredService<Events.LibraryFolderChangeBridge>();
 
         try
         {

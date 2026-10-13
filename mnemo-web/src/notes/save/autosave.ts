@@ -37,6 +37,8 @@ export interface AutosaveOptions {
 export interface Autosave {
   /** It does not retry. */
   flush(): Promise<SaveResult>;
+  /** Lets saving run again after a version conflict, for the user choosing to overwrite. */
+  resume(): void;
   /** Does not save. Call flush first if that is wanted. */
   destroy(): void;
 }
@@ -59,7 +61,7 @@ export function startAutosave(options: AutosaveOptions): Autosave {
   let failures = 0;
   /** The revision retries gave up on. A changed document resumes autosave. */
   let exhaustedAt: number | null = null;
-  /** Set by a version conflict and never cleared. Only a reload resolves that. */
+  /** Set by a version conflict. Cleared by resume, when the user keeps their own text. */
   let conflicted = false;
   let destroyed = false;
 
@@ -176,6 +178,10 @@ export function startAutosave(options: AutosaveOptions): Autosave {
       if (conflicted) return { status: 'conflict', ver: authority.status().ver };
       if (!authority.status().dirty) return { status: 'skipped' };
       return run();
+    },
+
+    resume(): void {
+      conflicted = false;
     },
 
     destroy(): void {

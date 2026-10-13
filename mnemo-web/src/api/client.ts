@@ -1,5 +1,7 @@
 // Requests use the same origin because the desktop host serves the frontend and the API together.
 
+import { getPageOrigin, ORIGIN_HEADER } from "@/events/origin"
+
 declare global {
   interface Window {
     // Absent in dev because the Vite proxy adds the header instead.
@@ -49,8 +51,10 @@ export function apiToken(): string | undefined {
   return window.__MNEMO_TOKEN__
 }
 
-function send(path: string, init?: RequestInit): Promise<Response> {
+/** The one way a request leaves the app: it carries the token and names this window as the origin. */
+export function apiRequest(path: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers)
+  headers.set(ORIGIN_HEADER, getPageOrigin())
 
   const token = apiToken()
   if (token) {
@@ -71,7 +75,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   const headers = new Headers(init?.headers)
   headers.set("Accept", "application/json")
 
-  const response = await send(path, { ...init, headers })
+  const response = await apiRequest(path, { ...init, headers })
   if (!response.ok) {
     await fail(response)
   }
@@ -81,7 +85,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 }
 
 export async function apiSend(path: string, init?: RequestInit): Promise<void> {
-  const response = await send(path, init)
+  const response = await apiRequest(path, init)
   if (!response.ok) {
     await fail(response)
   }
@@ -91,7 +95,7 @@ export async function apiFetchOptional<T>(path: string, init?: RequestInit): Pro
   const headers = new Headers(init?.headers)
   headers.set("Accept", "application/json")
 
-  const response = await send(path, { ...init, headers })
+  const response = await apiRequest(path, { ...init, headers })
   if (!response.ok) {
     await fail(response)
   }
@@ -110,7 +114,7 @@ export async function apiFetchExpecting<T>(
   const headers = new Headers(init?.headers)
   headers.set("Accept", "application/json")
 
-  const response = await send(path, { ...init, headers })
+  const response = await apiRequest(path, { ...init, headers })
   if (!response.ok && !expected.includes(response.status)) {
     await fail(response)
   }

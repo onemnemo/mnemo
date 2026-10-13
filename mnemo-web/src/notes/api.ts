@@ -54,6 +54,36 @@ export async function refreshNotesAfterImport(client: QueryClient): Promise<void
   }
 }
 
+/** Refetches the tree and the summaries, leaving the bodies of open notes to their own editors. */
+export function invalidateNoteLibrary(client: QueryClient): Promise<void> {
+  return client.invalidateQueries({ queryKey: notesKey, predicate: (query) => query.queryKey[1] !== "note" })
+}
+
+/** Refetches one note, so its title, tags and cover follow a change made elsewhere. */
+export function invalidateNote(client: QueryClient, id: string): Promise<void> {
+  return client.invalidateQueries({ queryKey: noteKey(id) })
+}
+
+/** The stored version of a note, or null when the library no longer lists it. Shares the list fetch. */
+export async function fetchStoredNoteVersion(client: QueryClient, id: string): Promise<number | null> {
+  const list = await client.fetchQuery({
+    queryKey: noteListKey,
+    queryFn: () => apiFetch<NoteSummaryDto[]>("/notes"),
+    staleTime: 0,
+  })
+  return list.find((note) => note.id === id)?.ver ?? null
+}
+
+/** Forgets every cached note nobody is showing. */
+export function dropAllIdleNotes(client: QueryClient): void {
+  client.removeQueries({ queryKey: [...notesKey, "note"], type: "inactive" })
+}
+
+/** Forgets a cached note nobody is showing, so the next open reads what is stored now. */
+export function dropIdleNote(client: QueryClient, id: string): void {
+  client.removeQueries({ queryKey: noteKey(id), type: "inactive" })
+}
+
 function json(body: unknown): RequestInit {
   return {
     method: "POST",

@@ -323,6 +323,7 @@ public static class Program
         app.Use(new IdleMemoryTrim().InvokeAsync);
         app.UseLoopbackHostGuard();
         app.UseApiBearerToken(bearerToken, imageCookie, "/api/health");
+        app.UseChangeOrigin();
         app.Use((context, next) => context.RequestServices.GetRequiredService<Assets.StartupAssetSweep>().GateAsync(context, next));
 
         app.MapGet("/api/health", () => new HealthDto("ok"));

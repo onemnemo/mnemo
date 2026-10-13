@@ -54,7 +54,7 @@ const EMPTY_FOLDERS: LibraryFolder[] = []
 const EMPTY_ITEMS: LibraryItem[] = []
 
 // Note, deck and map queries are separate and must refresh too.
-function refreshAfterFolderWrite(client: QueryClient): void {
+export function refreshAfterFolderWrite(client: QueryClient): void {
   invalidateLibrary(client)
   for (const queryKey of [["notes"], ["flashcards"], ["mindmap"]]) void client.invalidateQueries({ queryKey })
 }

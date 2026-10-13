@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { getPageOrigin, ORIGIN_HEADER } from "@/events/origin"
 import { ApiError, apiFetch, apiFetchExpecting, apiFetchOptional } from "./client"
 
 function respondWith(status: number, body: unknown): void {
@@ -70,6 +71,14 @@ describe("apiFetch", () => {
     respondWith(200, {})
     await apiFetch("/notes")
     expect(new Headers(lastRequest().init.headers).get("Authorization")).toBe("Bearer tok")
+  })
+})
+
+describe("the window's origin", () => {
+  it("names this window on every call, so its own writes can be told from another's", async () => {
+    respondWith(200, {})
+    await apiFetch("/notes")
+    expect(new Headers(lastRequest().init.headers).get(ORIGIN_HEADER)).toBe(getPageOrigin())
   })
 })
 

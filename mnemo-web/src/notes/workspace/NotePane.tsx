@@ -143,6 +143,7 @@ export function NotePane({ noteId }: { noteId: string }) {
       mapper={loaded.edit.mapper}
       services={loaded.services}
       onReload={reload}
+      onRefetch={() => query.refetch()}
       onRemount={() => setReloadNonce((n) => n + 1)}
       note={note}
     />

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
 import { apiFetch, apiSend, ApiError } from "@/api/client"
 import type {
@@ -24,6 +24,15 @@ const foldersKey = [...libraryKey, "folders"] as const
 const DECKS_STALE_MS = 2_000
 export const aggregateDueKey = [...libraryKey, "due"] as const
 export const forecastKey = (days: number) => [...libraryKey, "forecast", days] as const
+
+/** Refetches the library, every open deck and the card browser after a change made elsewhere. */
+export function invalidateFlashcardLibrary(client: QueryClient): Promise<void[]> {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: libraryKey }),
+    client.invalidateQueries({ queryKey: ["flashcards", "deck"] }),
+    client.invalidateQueries({ queryKey: ["flashcards", "browse"] }),
+  ])
+}
 
 function json(body: unknown): RequestInit {
   return {

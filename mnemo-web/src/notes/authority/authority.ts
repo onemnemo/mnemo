@@ -117,7 +117,7 @@ export function createNoteAuthority(options: AuthorityOptions): NoteAuthority {
     if (!changed) return { rev, changed: false };
 
     rev += 1;
-    // version_conflict stays until reload because autosave has stopped.
+    // version_conflict stays until the user reloads or keeps their text, because autosave has stopped.
     if (saveState !== 'saving' && saveState !== 'version_conflict') saveState = 'dirty';
     notify();
     return { rev, changed: true };

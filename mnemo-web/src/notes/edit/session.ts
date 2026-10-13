@@ -62,6 +62,8 @@ export interface NoteSession {
    * abandoned. {@link close} is for the exits that are.
    */
   flush(): Promise<SaveResult>;
+  /** Saves this text as the newest version, on top of whatever another writer stored. */
+  keepMine(): Promise<SaveResult>;
   /** Saves now, waits for it, and releases everything. Idempotent. */
   close(): Promise<SaveResult>;
 }
@@ -144,6 +146,15 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
       // A close already under way owns the last write; joining it reports what
       // that one did rather than racing it with a second.
       return closing ?? autosave.flush();
+    },
+
+    async keepMine(): Promise<SaveResult> {
+      // The note may have been written again since the conflict. The first write then learns that version and the second is based on it.
+      autosave.resume();
+      const first = await autosave.flush();
+      if (first.status !== 'conflict') return first;
+      autosave.resume();
+      return autosave.flush();
     },
 
     close(): Promise<SaveResult> {

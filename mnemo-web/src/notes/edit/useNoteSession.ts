@@ -5,7 +5,7 @@ import type { RefObject } from 'react';
 import type { EditorView } from 'prosemirror-view';
 import { onDirtyCheck, onShutdown } from '@/app/shutdown';
 import { whenIdle } from '@/lib/idle';
-import type { NoteStatus, SaveState } from '../authority/authority';
+import type { NoteStatus, SaveResult, SaveState } from '../authority/authority';
 import { closeNoteAssetSession, openNoteAssetSession } from '../assets/api';
 import { flushForExit, reportLostSave } from '../save/lost-exit';
 import { createNoteSession, type NoteSession, type NoteSessionOptions } from './session';
@@ -17,9 +17,13 @@ export interface UseNoteSessionResult {
   readonly saveState: SaveState;
   readonly view: EditorView | null;
   readonly save: () => void;
+  /** The session's bookkeeping without its document, or null before mount and after teardown. */
   readonly status: () => NoteStatus | null;
   /** Calls back after each change to the open note. */
   readonly subscribe: (listener: () => void) => () => void;
+  /** Saves the text on screen over the stored version; for the conflict banner. */
+  /** Null when no session is open or it closed during the save. */
+  readonly keepMine: () => Promise<SaveResult | null>;
 }
 
 export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionResult {
@@ -106,5 +110,7 @@ export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionRe
     [],
   );
 
-  return { ref, saveState, view, save, status, subscribe };
+  const keepMine = useCallback(async () => (await sessionRef.current?.keepMine().catch(() => null)) ?? null, []);
+
+  return { ref, saveState, view, save, status, subscribe, keepMine };
 }

@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { AppIcon } from '@/components/icon/AppIcon';
 import { useT } from '@/i18n/useT';
 import { cn } from '@/lib/utils';
@@ -9,15 +11,19 @@ export function SaveStateIndicator({
   state,
   autosave,
   onReload,
+  onKeepMine,
   onSave,
 }: {
   state: SaveState;
   autosave: boolean;
   onReload: () => void;
+  onKeepMine: () => void;
   onSave: () => void;
 }) {
   const t = useT();
   const nt = (key: string) => t('Notes', key);
+  // Reloading drops the text on screen, so it asks first.
+  const [confirming, setConfirming] = useState(false);
   const view = describeSaveState(state, { autosave });
   if (!view) return null;
 
@@ -42,7 +48,17 @@ export function SaveStateIndicator({
         {nt(view.labelKey)}
       </span>
       {view.showRetrySave ? <ChromeButton label={nt('Retry')} onClick={onSave} /> : null}
-      {view.showReload ? <ChromeButton label={nt('SaveStateReload')} onClick={onReload} /> : null}
+      {view.showKeepMine ? <ChromeButton label={nt('SaveStateKeepMine')} onClick={onKeepMine} /> : null}
+      {view.showReload && !confirming ? (
+        <ChromeButton label={nt('SaveStateReload')} onClick={() => setConfirming(true)} />
+      ) : null}
+      {view.showReload && confirming ? (
+        <>
+          <span className="whitespace-nowrap text-[10.5px] text-text-faded">{nt('SaveStateReloadConfirm')}</span>
+          <ChromeButton label={nt('SaveStateReloadDiscard')} onClick={onReload} />
+          <ChromeButton label={nt('SaveStateReloadCancel')} onClick={() => setConfirming(false)} />
+        </>
+      ) : null}
     </span>
   );
 }

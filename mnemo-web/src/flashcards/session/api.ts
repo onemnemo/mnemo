@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, apiSend, apiToken } from "@/api/client"
+import { ApiError, apiFetch, apiRequest, apiSend } from "@/api/client"
 import type { CardDto, GradeCardDto, StartStudySessionDto, StudySessionDto } from "@/api/types"
 import { afterStudyWrite } from "@/flashcards/api"
 
@@ -25,12 +25,7 @@ export function gradeCard(sessionId: string, body: GradeCardDto): Promise<StudyS
 
 async function postGrade(sessionId: string, body: GradeCardDto): Promise<StudySessionDto> {
   const headers = new Headers({ "Content-Type": "application/json", Accept: "application/json" })
-  const token = apiToken()
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`)
-  }
-
-  const response = await fetch(`/api${BASE}/${encodeURIComponent(sessionId)}/grade`, {
+  const response = await apiRequest(`${BASE}/${encodeURIComponent(sessionId)}/grade`, {
     method: "POST",
     headers,
     body: JSON.stringify(body),

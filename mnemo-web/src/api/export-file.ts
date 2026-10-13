@@ -1,7 +1,7 @@
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
-import { apiFetch, ApiError, apiToken } from "./client"
+import { apiFetch, ApiError, apiRequest } from "./client"
 
 // A browser download cannot report where the file went.
 
@@ -163,10 +163,7 @@ function exportReport(outcome: ExportOutcome, downloadedText: string): string | 
 }
 
 export function exportRequest(path: string, init?: RequestInit): Promise<Response> {
-  const headers = new Headers(init?.headers)
-  const token = apiToken()
-  if (token) headers.set("Authorization", `Bearer ${token}`)
-  return fetch(`/api${path}`, { ...init, headers })
+  return apiRequest(path, init)
 }
 
 export type ChosenTarget =

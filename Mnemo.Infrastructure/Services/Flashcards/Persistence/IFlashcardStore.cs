@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Data.Sqlite;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
@@ -5,6 +6,9 @@ namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 /// <summary>Repositories never own a connection. Multi-table writes go through WriteAsync so they commit atomically.</summary>
 public interface IFlashcardStore
 {
+    /// <summary>Raised after a write commits, with the writing window's origin or null; a throwing handler is logged.</summary>
+    event EventHandler<string?>? Committed;
+
     Task InitializeAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Reads are not serialized so several may run concurrently under WAL.</summary>
