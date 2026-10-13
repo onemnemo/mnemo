@@ -35,6 +35,12 @@ public sealed class FlashcardStoreVersionMatrixTests
         ("FlashcardReviews", "TzOffsetMinutes"),
         ("FlashcardReviews", "StepIndexAfter"),
         ("FlashcardReviews", "DueAfter"),
+        ("FlashcardPresets", "ExtraJson"),
+        ("FlashcardDecks", "ExtraJson"),
+        ("FlashcardCardTypes", "ExtraJson"),
+        ("FlashcardFacts", "ExtraJson"),
+        ("FlashcardCards", "ExtraJson"),
+        ("FlashcardScheduling", "ExtraJson"),
     ];
 
     [Theory]
@@ -54,6 +60,7 @@ public sealed class FlashcardStoreVersionMatrixTests
     [InlineData(14)]
     [InlineData(15)]
     [InlineData(16)]
+    [InlineData(17)]
     public async Task Opening_a_database_from_any_version_reaches_current_with_every_column_present(int fromVersion)
     {
         var path = Path.Combine(Path.GetTempPath(), $"mnemo_fc_matrix_v{fromVersion}_{Guid.NewGuid():N}.db");
@@ -159,6 +166,7 @@ public sealed class FlashcardStoreVersionMatrixTests
     {
         await FlashcardStoreUpgradeTests.WriteRealCollectionAsync(path, deckId, cardId);
 
+        if (targetVersion < 18) await StripExtraJsonAsync(path);
         if (targetVersion < 17) await StripReviewEventsAsync(path);
         if (targetVersion < 16) await StripSchedulingSettingsAsync(path);
         if (targetVersion < 15) await StripReviewUidAsync(path);
@@ -180,6 +188,19 @@ public sealed class FlashcardStoreVersionMatrixTests
     // --- Strip steps, one per version transition, applied high to low. ---
     // Each removes exactly what the commit introducing that version added to
     // FlashcardStoreSchema (verified against git history), nothing more.
+
+    /// <summary>v18 added ExtraJson to the six tables that hold library rows.</summary>
+    internal static Task StripExtraJsonAsync(string path) =>
+        ExecuteAsync(
+            path,
+            """
+            ALTER TABLE FlashcardPresets DROP COLUMN ExtraJson;
+            ALTER TABLE FlashcardDecks DROP COLUMN ExtraJson;
+            ALTER TABLE FlashcardCardTypes DROP COLUMN ExtraJson;
+            ALTER TABLE FlashcardFacts DROP COLUMN ExtraJson;
+            ALTER TABLE FlashcardCards DROP COLUMN ExtraJson;
+            ALTER TABLE FlashcardScheduling DROP COLUMN ExtraJson;
+            """);
 
     /// <summary>v17 added the review events table and its indexes, and nothing else.</summary>
     internal static Task StripReviewEventsAsync(string path) =>

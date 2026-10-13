@@ -266,7 +266,7 @@ public sealed class FlashcardCardSweepTests
             await using var cmd = conn.CreateCommand();
             cmd.Transaction = tx;
             cmd.CommandText = """
-                INSERT INTO TrashEntries
+                INSERT INTO TrashEntries (Id, Kind, ItemId, Title, Origin, ContainedCount, BatchId, State, DeletedAt, ExpiresAt)
                 SELECT 'stray', Kind, 'stray-item', Title, Origin, ContainedCount, 'stray-batch', State, DeletedAt, ExpiresAt
                 FROM TrashEntries LIMIT 1;
                 """;

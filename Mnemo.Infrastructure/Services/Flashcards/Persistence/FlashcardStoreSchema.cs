@@ -5,7 +5,7 @@ namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 internal static class FlashcardStoreSchema
 {
     /// <summary>Target schema version. Bump alongside a migration step in the store.</summary>
-    public const int TargetVersion = 17;
+    public const int TargetVersion = 18;
 
     /// <remarks>CREATE TABLE IF NOT EXISTS does nothing to an existing database. New columns are added this second way too.</remarks>
     public static readonly (string Table, string Column, string Definition)[] AddedColumns =
@@ -38,6 +38,13 @@ internal static class FlashcardStoreSchema
         ("FlashcardReviews", "TzOffsetMinutes", "INTEGER NULL"),
         ("FlashcardReviews", "StepIndexAfter", "INTEGER NULL"),
         ("FlashcardReviews", "DueAfter", "TEXT NULL"),
+        // Fields a newer build wrote that this one does not read, kept so an update here cannot drop them.
+        ("FlashcardPresets", "ExtraJson", "TEXT NULL"),
+        ("FlashcardDecks", "ExtraJson", "TEXT NULL"),
+        ("FlashcardCardTypes", "ExtraJson", "TEXT NULL"),
+        ("FlashcardFacts", "ExtraJson", "TEXT NULL"),
+        ("FlashcardCards", "ExtraJson", "TEXT NULL"),
+        ("FlashcardScheduling", "ExtraJson", "TEXT NULL"),
     ];
 
     /// <summary>Runs after AddedColumns because these indexes name the columns it adds.</summary>
@@ -76,7 +83,8 @@ internal static class FlashcardStoreSchema
             Icon        TEXT NULL,
             CreatedAt   TEXT NOT NULL,
             UpdatedAt   TEXT NOT NULL,
-            TrashId     TEXT NULL
+            TrashId     TEXT NULL,
+            ExtraJson   TEXT NULL
         );
         """;
 
@@ -105,7 +113,8 @@ internal static class FlashcardStoreSchema
             UpdatedAt         TEXT NOT NULL,
             NextDayStartsAtHour INTEGER NOT NULL DEFAULT 4,
             LeechThreshold    INTEGER NOT NULL DEFAULT 8,
-            LeechAction       INTEGER NOT NULL DEFAULT 1
+            LeechAction       INTEGER NOT NULL DEFAULT 1,
+            ExtraJson         TEXT NULL
         );
 
         {{DecksTableSql}}
@@ -120,7 +129,8 @@ internal static class FlashcardStoreSchema
             Generator    TEXT NULL,
             GenerateFrom TEXT NULL,
             CreatedAt    TEXT NOT NULL,
-            UpdatedAt    TEXT NOT NULL
+            UpdatedAt    TEXT NOT NULL,
+            ExtraJson    TEXT NULL
         );
 
         -- TypeId carries no foreign key on purpose: a fact whose type has been deleted still has
@@ -139,7 +149,8 @@ internal static class FlashcardStoreSchema
             SourceLabel TEXT NULL,
             CreatedAt   TEXT NOT NULL,
             UpdatedAt   TEXT NOT NULL,
-            TrashId     TEXT NULL
+            TrashId     TEXT NULL,
+            ExtraJson   TEXT NULL
         );
 
         CREATE TABLE IF NOT EXISTS FlashcardCards (
@@ -163,7 +174,8 @@ internal static class FlashcardStoreSchema
             LayoutKey      TEXT NULL,
             TrashId        TEXT NULL,
             SweptTrashId   TEXT NULL,
-            SweptMaskJson  TEXT NULL
+            SweptMaskJson  TEXT NULL,
+            ExtraJson      TEXT NULL
         );
 
         CREATE TABLE IF NOT EXISTS FlashcardScheduling (
@@ -179,7 +191,8 @@ internal static class FlashcardStoreSchema
             -- When set and still ahead, the card is held back from the queue and the counts
             -- because another card off the same material was answered. Null means never buried.
             BuriedUntil       TEXT NULL,
-            LastReviewUid     TEXT NULL
+            LastReviewUid     TEXT NULL,
+            ExtraJson         TEXT NULL
         );
 
         -- Origin is zero for an answer given here and one for history an import carried in.

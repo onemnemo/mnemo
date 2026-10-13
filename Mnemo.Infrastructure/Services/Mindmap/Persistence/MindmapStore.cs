@@ -517,8 +517,10 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
             await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.AddMapSidColumnSql, cancellationToken).ConfigureAwait(false);
         await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.MapSidIndexSql, cancellationToken).ConfigureAwait(false);
 
-        if (!await SqliteCommands.ColumnExistsAsync(writer, null, "Mindmaps", "IsFavorite", cancellationToken).ConfigureAwait(false))
-            await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.AddFavoriteColumnSql, cancellationToken).ConfigureAwait(false);
+        await SqliteCommands.AddColumnOnceAsync(writer, "Mindmaps", "IsFavorite", MindmapStoreSchema.AddFavoriteColumnSql, cancellationToken).ConfigureAwait(false);
+
+        // v7 → v8: the passthrough column on maps. Existing rows get NULL, meaning nothing to carry.
+        await SqliteCommands.AddColumnOnceAsync(writer, "Mindmaps", "ExtraJson", MindmapStoreSchema.AddMapExtraJsonColumnSql, cancellationToken).ConfigureAwait(false);
 
         await using var insert = writer.CreateCommand();
         insert.CommandText = "INSERT OR IGNORE INTO MindmapSchemaVersion (Version, AppliedAt) VALUES ($v, $at);";

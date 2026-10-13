@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Common;
+using Mnemo.Infrastructure.Storage;
 
 namespace Mnemo.Infrastructure.Services.Trash;
 
@@ -50,6 +51,8 @@ public sealed class TrashDatabase : IAsyncDisposable
                 cmd.CommandText = TrashSchema.CreateSql;
                 await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
+
+            await SqliteCommands.AddColumnOnceAsync(writer, "TrashEntries", "ExtraJson", TrashSchema.AddExtraJsonColumnSql, cancellationToken).ConfigureAwait(false);
 
             _writer = writer;
             _initialized = true;
