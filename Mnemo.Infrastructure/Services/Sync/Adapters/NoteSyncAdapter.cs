@@ -1,0 +1,169 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Mnemo.Core.Models;
+using Mnemo.Core.Models.Trash;
+using Mnemo.Core.Services;
+using Mnemo.Core.Services.Sync;
+using Mnemo.Infrastructure.Services.Notes.Trash;
+using Mnemo.Infrastructure.Services.Sync.Merge;
+
+namespace Mnemo.Infrastructure.Services.Sync.Adapters;
+
+/// <summary>
+/// Syncs notes. A note travels as its stored row without the sid, version, modified time and
+/// derived folder path: the sid is minted on the device that stores the note, so two devices can
+/// never disagree about it, and the version counts local body revisions. A remote delete goes to
+/// the local trash, so a note removed on another device can still be recovered here.
+/// </summary>
+public sealed class NoteSyncAdapter : ISyncEntityAdapter
+{
+    public const string KindName = "note";
+
+    internal static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+    };
+
+    private static readonly string[] LocalOnly = { "sid", "ver", "modifiedAt", "folderPath" };
+
+    private readonly INoteService _notes;
+    private readonly INoteFolderService _folders;
+    private readonly ITrashService _trash;
+
+    public NoteSyncAdapter(INoteService notes, INoteFolderService folders, ITrashService trash)
+    {
+        _notes = notes;
+        _folders = folders;
+        _trash = trash;
+    }
+
+    public string Kind => KindName;
+
+    public int SchemaVersion => 1;
+
+    public int Tier => 20;
+
+    public async Task<IReadOnlyList<SyncEntity>> ScanAsync(CancellationToken cancellationToken)
+    {
+        var notes = await _notes.GetAllNotesAsync().ConfigureAwait(false);
+        return notes
+            .Select(n => new SyncEntity(n.NoteId, Project(n)))
+            .OrderBy(e => e.Id, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    public async Task<SyncApplyResult> ApplyAsync(string entityId, string? body, string? expectedLocalBody, CancellationToken cancellationToken)
+    {
+        var existing = await _notes.GetNoteAsync(entityId).ConfigureAwait(false);
+        if ((existing is null ? null : Project(existing)) != expectedLocalBody)
+            return new SyncApplyResult(SyncApplyStatus.Stale);
+
+        if (body is null)
+        {
+            if (existing is not null)
+                await _trash.DeleteAsync(new[] { new TrashDeleteRequest(NoteTrashSource.TrashKind, entityId) }, cancellationToken).ConfigureAwait(false);
+            return new SyncApplyResult(SyncApplyStatus.Applied);
+        }
+
+        var note = Read(body);
+        note.NoteId = entityId;
+        if (note.FolderId is { } folderId && await _folders.GetFolderAsync(folderId).ConfigureAwait(false) is null)
+            return new SyncApplyResult(SyncApplyStatus.MissingDependency);
+
+        if (existing is not null)
+        {
+            // Identity and counters stay with the stored row, the store advances the version.
+            note.Sid = existing.Sid;
+            note.Ver = existing.Ver;
+            note.CreatedAt = existing.CreatedAt;
+            KeepBlockSids(existing.Blocks, note.Blocks);
+        }
+        var saved = await _notes.SaveNoteAsync(note).ConfigureAwait(false);
+        if (!saved.IsSuccess)
+            return new SyncApplyResult(SyncApplyStatus.Stale);
+
+        var stored = await _notes.GetNoteAsync(entityId).ConfigureAwait(false);
+        return new SyncApplyResult(SyncApplyStatus.Applied, stored is null ? null : Project(stored));
+    }
+
+    public string Merge(SyncMergeInput input)
+    {
+        var merged = JsonMerge.MergeBlockDocument(
+            input.BaseBody, input.LocalBody, input.LocalHlc, input.RemoteBody, input.RemoteHlc);
+        return Project(Read(merged));
+    }
+
+    // The editor renumbers every block's order on each save, so one insert would otherwise clash with
+    // any concurrent edit further down. Position in the array is the order.
+    private static void Renumber(List<Block>? blocks)
+    {
+        if (blocks is null)
+            return;
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            blocks[i].Order = i;
+            Renumber(blocks[i].Children);
+        }
+    }
+
+    internal static string Project(Note note)
+    {
+        var node = (JsonObject)JsonSerializer.SerializeToNode(note, Json)!;
+        foreach (var key in LocalOnly)
+            node.Remove(key);
+        StripBlockSids(node["blocks"] as JsonArray);
+        return JsonMerge.Canonical(node);
+    }
+
+    // Block sids are minted by the device that stores the block, like the note sid.
+    private static void StripBlockSids(JsonArray? blocks)
+    {
+        if (blocks is null)
+            return;
+        foreach (var block in blocks.OfType<JsonObject>())
+        {
+            block.Remove("sid");
+            block.Remove("order");
+            StripBlockSids(block["children"] as JsonArray);
+        }
+    }
+
+    private static void KeepBlockSids(List<Block>? stored, List<Block>? incoming)
+    {
+        if (stored is null || incoming is null)
+            return;
+        var sids = new Dictionary<string, string>(StringComparer.Ordinal);
+        void Collect(IEnumerable<Block> blocks)
+        {
+            foreach (var block in blocks)
+            {
+                if (block.Sid.Length > 0)
+                    sids[block.Id] = block.Sid;
+                if (block.Children is { } children)
+                    Collect(children);
+            }
+        }
+        void Assign(IEnumerable<Block> blocks)
+        {
+            foreach (var block in blocks)
+            {
+                if (sids.TryGetValue(block.Id, out var sid))
+                    block.Sid = sid;
+                if (block.Children is { } children)
+                    Assign(children);
+            }
+        }
+        Collect(stored);
+        Assign(incoming);
+    }
+
+    internal static Note Read(string body) =>
+        Ordered(JsonSerializer.Deserialize<Note>(body, Json) ?? throw new InvalidOperationException("A synced note body was empty."));
+
+    private static Note Ordered(Note note)
+    {
+        Renumber(note.Blocks);
+        return note;
+    }
+}
