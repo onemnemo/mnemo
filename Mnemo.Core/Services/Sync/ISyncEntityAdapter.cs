@@ -47,6 +47,12 @@ public interface ISyncEntityAdapter
     /// <summary>Apply order across kinds, parents before children.</summary>
     int Tier { get; }
 
+    /// <summary>
+    /// Order of remote deletes across kinds, lowest first. Children go first by default; a kind whose
+    /// delete takes its children along, such as a deck going to the trash with its cards, goes first.
+    /// </summary>
+    int DeleteTier => -Tier;
+
     /// <summary>Every live entity of the kind. Deleted ones are found by their absence.</summary>
     Task<IReadOnlyList<SyncEntity>> ScanAsync(CancellationToken cancellationToken);
 
@@ -63,4 +69,11 @@ public interface ISyncEntityAdapter
     /// the two sides swapped, so every device that merges the same pair reaches the same body.
     /// </summary>
     string Merge(SyncMergeInput input);
+
+    /// <summary>
+    /// False for an entity that disappeared only because something it belongs to was deleted, such
+    /// as a card in a deleted deck. The bulk-delete guard counts only deletes the user made directly.
+    /// The entity is already gone, so the adapter gets the last projection it synced to find its parent.
+    /// </summary>
+    bool CountsAsDirectDelete(string entityId, string? lastKnownBody) => true;
 }

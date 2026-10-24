@@ -1,0 +1,94 @@
+using Mnemo.Core.Services.Sync;
+using Mnemo.Infrastructure.Services.Sync.State;
+
+namespace Mnemo.Infrastructure.Services.Sync.Engine;
+
+internal sealed partial class SyncRun
+{
+    /// <summary>
+    /// Finds local edits by comparing what each adapter holds with what the state last recorded.
+    /// While <paramref name="joining"/>, an entity that the cloud also has is emitted as the oldest
+    /// version, so the cloud's value wins any field that differs.
+    /// </summary>
+    private async Task<List<SyncRecord>> ScanAsync(bool joining, CancellationToken ct)
+    {
+        var remoteKeys = joining
+            ? _state.Pending.Select(r => EntityKey(r.Kind, r.EntityId)).ToHashSet(StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
+
+        var found = new List<(ISyncEntityAdapter Adapter, SyncEntity Entity)>();
+        var missing = new List<(ISyncEntityAdapter Adapter, EntityState State)>();
+        foreach (var adapter in _adapters.Values)
+        {
+            var entities = await adapter.ScanAsync(ct).ConfigureAwait(false);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var entity in entities)
+            {
+                seen.Add(entity.Id);
+                _state.Entities.TryGetValue(EntityKey(adapter.Kind, entity.Id), out var known);
+                if (known is null || known.Deleted || known.Hash != HashOf(entity.Body))
+                    found.Add((adapter, entity));
+            }
+
+            var live = _state.Entities.Values.Where(s => s.Kind == adapter.Kind && !s.Deleted).ToList();
+            var gone = live.Where(s => !seen.Contains(s.Id)).ToList();
+            var direct = gone.Count(g => adapter.CountsAsDirectDelete(g.Id, g.Body));
+            if (!_confirmBulkDelete
+                && direct > _options.BulkDeleteMinimum
+                && direct > live.Count * _options.BulkDeleteFraction)
+            {
+                throw new SyncPausedException(
+                    SyncPauseReason.BulkDelete,
+                    $"{direct} of {live.Count} {adapter.Kind} items are gone at once.");
+            }
+            missing.AddRange(gone.Select(g => (adapter, g)));
+        }
+
+        var records = new List<SyncRecord>();
+        foreach (var (adapter, entity) in found)
+            records.Add(Emit(adapter, entity.Id, entity.Body, joining && remoteKeys.Contains(EntityKey(adapter.Kind, entity.Id))));
+        foreach (var (adapter, gone) in missing)
+            records.Add(Emit(adapter, gone.Id, null, false));
+        return records;
+    }
+
+    /// <summary>
+    /// Records a local edit. The new record descends from every head the device holds, so it
+    /// replaces them all, and the value it started from is its merge base.
+    /// </summary>
+    private SyncRecord Emit(ISyncEntityAdapter adapter, string id, string? body, bool oldest)
+    {
+        var key = EntityKey(adapter.Kind, id);
+        _state.Entities.TryGetValue(key, out var state);
+        state ??= new EntityState { Kind = adapter.Kind, Id = id };
+
+        var known = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var head in state.Heads)
+            known = VersionVector.Join(known, head.Vv);
+        var newest = state.Heads.OrderByDescending(h => h.Hlc, StringComparer.Ordinal).FirstOrDefault();
+        var older = new List<SyncAncestor>();
+        if (newest?.BaseVv is not null && newest.BaseBody is not null)
+            older.Add(new SyncAncestor(newest.BaseVv, newest.BaseBody));
+        older.AddRange(newest?.OlderBases ?? new List<SyncAncestor>());
+
+        var record = new SyncRecord(
+            adapter.Kind,
+            id,
+            oldest ? Hlc.Format(0, 0, _state.DeviceId) : _clock.Next(),
+            VersionVector.Increment(known, _state.DeviceId),
+            adapter.SchemaVersion,
+            body is null,
+            body,
+            known.Count > 0 && state.Body is not null ? known : null,
+            state.Body,
+            older.Take(2).ToList());
+        state.Heads = new List<SyncRecord> { record };
+        state.Body = body;
+        state.Deleted = body is null;
+        state.Hash = HashOf(body);
+        _state.Entities[key] = state;
+        _state.DirtyEntities.Add(key);
+        _emitted++;
+        return record;
+    }
+}

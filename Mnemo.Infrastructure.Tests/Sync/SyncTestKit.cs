@@ -132,14 +132,24 @@ public sealed class MemoryAdapter : ISyncEntityAdapter
 
     public int Applies { get; private set; }
 
+    /// <summary>Says whether a vanished entity counts as a delete the user made directly.</summary>
+    public Func<string, string?, bool>? Direct { get; set; }
+
+    public bool CountsAsDirectDelete(string entityId, string? lastKnownBody) => Direct?.Invoke(entityId, lastKnownBody) ?? true;
+
     public Task<IReadOnlyList<SyncEntity>> ScanAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<SyncEntity>>(Items.OrderBy(i => i.Key, StringComparer.Ordinal).Select(i => new SyncEntity(i.Key, i.Value)).ToList());
 
     /// <summary>Runs once, just before the next apply, to stand in for a user edit made after the scan.</summary>
     public Action? BeforeApply { get; set; }
 
+    /// <summary>An entity whose apply throws, standing in for a store fault.</summary>
+    public string? FailApplyFor { get; set; }
+
     public Task<SyncApplyResult> ApplyAsync(string entityId, string? body, string? expectedLocalBody, CancellationToken cancellationToken)
     {
+        if (entityId == FailApplyFor)
+            throw new InvalidOperationException($"The store refused '{entityId}'.");
         if (BeforeApply is { } hook)
         {
             BeforeApply = null;
@@ -182,7 +192,7 @@ public sealed class SyncDevice
     private readonly ManualTimeProvider _time;
     private LibrarySession? _library;
 
-    public SyncDevice(string id, FakeSyncStore remote, ManualTimeProvider time, int docSchema = 1)
+    public SyncDevice(string id, FakeSyncStore remote, ManualTimeProvider time, int docSchema = 1, ISyncStateStore? state = null)
     {
         Id = id;
         _remote = remote;
@@ -190,7 +200,7 @@ public sealed class SyncDevice
         Transport = new FakeSyncTransport(remote);
         Rows = new MemoryAdapter("row", 0);
         Docs = new MemoryAdapter("doc", 1, isDoc: true, parentExists: p => Rows.Items.ContainsKey(p), schemaVersion: docSchema);
-        State = new InMemorySyncStateStore();
+        State = state ?? new InMemorySyncStateStore();
     }
 
     public string Id { get; }
@@ -203,11 +213,18 @@ public sealed class SyncDevice
 
     public ISyncStateStore State { get; set; }
 
-    public async Task<SyncRunResult> RunAsync(SyncOptions? options = null)
+    public async Task<SyncRunResult> RunAsync(SyncOptions? options = null, bool confirmBulkDelete = false)
     {
         _library ??= await LibrarySession.OpenOrCreateAsync(Transport, Passphrase, 0, 1000, default, minimumIterations: 1000);
         var engine = new SyncEngine(Transport, _library, new[] { Rows, Docs }, State, _time, Id, options);
-        return await engine.SyncOnceAsync(default);
+        return await engine.SyncOnceAsync(default, confirmBulkDelete);
+    }
+
+    public async Task ClearQuarantineAsync(string? deviceId)
+    {
+        _library ??= await LibrarySession.OpenOrCreateAsync(Transport, Passphrase, 0, 1000, default, minimumIterations: 1000);
+        var engine = new SyncEngine(Transport, _library, new[] { Rows, Docs }, State, _time, Id);
+        await engine.ClearQuarantineAsync(deviceId, default);
     }
 
     /// <summary>Runs rounds over all devices until a whole round changes nothing.</summary>

@@ -39,6 +39,9 @@ public sealed class LibrarySession
 
     public const int DefaultIterations = 600_000;
 
+    /// <summary>Upper bound on the stretch, so a tampered header cannot hang a device.</summary>
+    public const int MaximumIterations = 10_000_000;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private LibrarySession(string libraryId, int headerVersion, RecordSealer sealer)
@@ -84,6 +87,8 @@ public sealed class LibrarySession
             throw new SyncIntegrityException("The library header does not match its name.");
         if (header.Version < pinnedVersion)
             throw new SyncIntegrityException("The cloud library went back to an older key version.");
+        if (header.Kdf.Iterations > MaximumIterations)
+            throw new SyncIntegrityException("The library asks for more passphrase stretching than this app will run.");
         if (header.Kdf.Iterations < minimumIterations)
             throw new SyncIntegrityException("The library asks for a weaker passphrase stretch than this app allows.");
 
@@ -110,7 +115,19 @@ public sealed class LibrarySession
 
     private static LibrarySession Unlock(LibraryHeader header, string passphrase)
     {
-        var wrapped = Convert.FromBase64String(header.WrappedRing);
+        if (header.Format != 1)
+            throw new SyncIntegrityException($"The library header format {header.Format} is not supported by this version.");
+        byte[] wrapped;
+        try
+        {
+            wrapped = Convert.FromBase64String(header.WrappedRing);
+        }
+        catch (FormatException ex)
+        {
+            throw new SyncIntegrityException("The wrapped key ring is not valid.", ex);
+        }
+        if (wrapped.Length <= 28)
+            throw new SyncIntegrityException("The wrapped key ring is too short.");
         var key = Derive(passphrase, header.Kdf);
         byte[] plain;
         try
@@ -142,8 +159,11 @@ public sealed class LibrarySession
         return Convert.ToBase64String(output);
     }
 
-    private static byte[] Derive(string passphrase, PassphraseKdf kdf) =>
-        Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(passphrase), Convert.FromBase64String(kdf.Salt), kdf.Iterations, HashAlgorithmName.SHA256, 32);
+    private static byte[] Derive(string passphrase, PassphraseKdf kdf) => kdf.Name switch
+    {
+        "pbkdf2-sha256" => Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(passphrase), Convert.FromBase64String(kdf.Salt), kdf.Iterations, HashAlgorithmName.SHA256, 32),
+        _ => throw new SyncIntegrityException($"The library uses the key derivation \"{kdf.Name}\", which this version does not know."),
+    };
 
     private static byte[] RingAad(string libraryId, int version) =>
         Encoding.UTF8.GetBytes($"mnemo/ring/v1|{libraryId}|{version}");

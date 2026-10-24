@@ -1,5 +1,8 @@
 namespace Mnemo.Core.Services.Sync;
 
+/// <summary>An earlier version of an entity, kept in a record so another device can merge against it.</summary>
+public sealed record SyncAncestor(Dictionary<string, long> Vv, string Body);
+
 /// <summary>
 /// One version of one entity as it travels between devices. The body is the adapter's canonical
 /// projection of the entity, never a local-only field such as a revision counter.
@@ -16,6 +19,10 @@ namespace Mnemo.Core.Services.Sync;
 /// Body of that version. A device that meets a concurrent edit has often never held the common
 /// ancestor, and the writer's own previous version is a real ancestor it can merge against.
 /// </param>
+/// <param name="OlderBases">
+/// The two versions before the base. Two quick edits on each of two devices leave no single base
+/// that both sides contain, and a longer chain gives the merge one that they do.
+/// </param>
 public sealed record SyncRecord(
     string Kind,
     string EntityId,
@@ -25,7 +32,8 @@ public sealed record SyncRecord(
     bool Deleted,
     string? Body,
     Dictionary<string, long>? BaseVv = null,
-    string? BaseBody = null);
+    string? BaseBody = null,
+    List<SyncAncestor>? OlderBases = null);
 
 /// <summary>All records one device wrote in one sync run, stored as one remote object.</summary>
 public sealed record SyncChangeset(string DeviceId, long Seq, List<SyncRecord> Records);

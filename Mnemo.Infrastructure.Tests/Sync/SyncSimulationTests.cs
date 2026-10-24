@@ -18,12 +18,33 @@ public sealed class SyncSimulationTests
 
     [Theory]
     [MemberData(nameof(Seeds))]
-    public async Task Devices_converge_and_keep_every_added_block(int seed)
+    public Task Devices_converge_and_keep_every_added_block(int seed) => RunSeedAsync(seed, _ => null);
+
+    /// <summary>The same simulation with every device keeping its state in its own SQLite file.</summary>
+    [Theory]
+    [InlineData(3)]
+    [InlineData(11)]
+    [InlineData(29)]
+    public async Task Devices_converge_with_state_kept_in_sqlite(int seed)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "mnemo_sync_sim_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            await RunSeedAsync(seed, i => new Mnemo.Infrastructure.Services.Sync.State.SqliteSyncStateStore(Path.Combine(dir, $"d{i}.db")));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private static async Task RunSeedAsync(int seed, Func<int, Mnemo.Infrastructure.Services.Sync.State.ISyncStateStore?> stores)
     {
         var random = new Random(seed);
         var remote = new FakeSyncStore();
         var time = new ManualTimeProvider();
-        var devices = Enumerable.Range(0, 2 + random.Next(3)).Select(i => new SyncDevice("d" + i, remote, time)).ToList();
+        var devices = Enumerable.Range(0, 2 + random.Next(3)).Select(i => new SyncDevice("d" + i, remote, time, 1, stores(i))).ToList();
         var added = new HashSet<string>();
         var edited = new HashSet<string>();
         var counter = 0;

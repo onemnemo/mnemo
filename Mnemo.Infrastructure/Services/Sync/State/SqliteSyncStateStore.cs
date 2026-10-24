@@ -1,0 +1,223 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Mnemo.Core.Services.Sync;
+
+namespace Mnemo.Infrastructure.Services.Sync.State;
+
+/// <summary>
+/// Keeps the engine state in its own SQLite file. Entities, the outbox and pending records are
+/// rows, and a save writes only what changed since the last one, all in one transaction. The sync
+/// file is separate from the library database on purpose: the library has several independent
+/// writers, and sync bookkeeping must never wait on them or be rolled back with them.
+/// </summary>
+public sealed class SqliteSyncStateStore : ISyncStateStore
+{
+    private const int SchemaVersion = 1;
+    private const string Schema = """
+        CREATE TABLE IF NOT EXISTS sync_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS sync_cursor (device TEXT PRIMARY KEY, seq INTEGER NOT NULL) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS sync_entity (kind TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (kind, id)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS sync_outbox (seq INTEGER PRIMARY KEY, bytes BLOB NOT NULL, hash TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS sync_pending (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, json TEXT NOT NULL);
+        """;
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private readonly string _connectionString;
+    private readonly SemaphoreSlim _lock = new(1, 1);
+    private readonly HashSet<long> _storedOutbox = new();
+    private readonly HashSet<string> _storedPending = new(StringComparer.Ordinal);
+
+    public SqliteSyncStateStore(string path)
+    {
+        _connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString();
+    }
+
+    public async Task<SyncState?> LoadAsync(CancellationToken cancellationToken)
+    {
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await LoadCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task SaveAsync(SyncState state, CancellationToken cancellationToken)
+    {
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await SaveCoreAsync(state, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    private async Task<SyncState?> LoadCoreAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        var meta = new Dictionary<string, string>(StringComparer.Ordinal);
+        await ReadAsync(connection, "SELECT key, value FROM sync_meta", r => meta[r.GetString(0)] = r.GetString(1), cancellationToken).ConfigureAwait(false);
+        if (!meta.TryGetValue("deviceId", out var deviceId))
+            return null;
+
+        var state = new SyncState
+        {
+            DeviceId = deviceId,
+            NextSeq = long.Parse(meta.GetValueOrDefault("nextSeq", "1"), CultureInfo.InvariantCulture),
+            ClockWall = long.Parse(meta.GetValueOrDefault("clockWall", "0"), CultureInfo.InvariantCulture),
+            ClockCounter = int.Parse(meta.GetValueOrDefault("clockCounter", "0"), CultureInfo.InvariantCulture),
+            PinnedLibraryVersion = int.Parse(meta.GetValueOrDefault("pinnedVersion", "0"), CultureInfo.InvariantCulture),
+            LibraryId = meta.GetValueOrDefault("libraryId", ""),
+            Applying = meta.TryGetValue("applying", out var applying) && applying.Length > 0 ? applying : null,
+            ApplyingHash = meta.TryGetValue("applyingHash", out var applyingHash) && applyingHash.Length > 0 ? applyingHash : null,
+        };
+        if (meta.TryGetValue("quarantined", out var quarantined))
+            state.Quarantined = JsonSerializer.Deserialize<Dictionary<string, string>>(quarantined, Json) ?? new();
+
+        await ReadAsync(connection, "SELECT device, seq FROM sync_cursor", r => state.Cursors[r.GetString(0)] = r.GetInt64(1), cancellationToken).ConfigureAwait(false);
+        await ReadAsync(
+            connection,
+            "SELECT kind, id, json FROM sync_entity",
+            r => state.Entities[r.GetString(0) + "/" + r.GetString(1)] = JsonSerializer.Deserialize<EntityState>(r.GetString(2), Json)!,
+            cancellationToken).ConfigureAwait(false);
+
+        _storedOutbox.Clear();
+        await ReadAsync(
+            connection,
+            "SELECT seq, bytes, hash FROM sync_outbox ORDER BY seq",
+            r =>
+            {
+                state.Outbox.Add(new OutboxItem { Seq = r.GetInt64(0), Bytes = (byte[])r[1], Hash = r.GetString(2) });
+                _storedOutbox.Add(r.GetInt64(0));
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        _storedPending.Clear();
+        await ReadAsync(
+            connection,
+            "SELECT key, json FROM sync_pending ORDER BY id",
+            r =>
+            {
+                state.Pending.Add(JsonSerializer.Deserialize<SyncRecord>(r.GetString(1), Json)!);
+                _storedPending.Add(r.GetString(0));
+            },
+            cancellationToken).ConfigureAwait(false);
+        return state;
+    }
+
+    private async Task SaveCoreAsync(SyncState state, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        await SetMetaAsync(connection, transaction, "deviceId", state.DeviceId, cancellationToken).ConfigureAwait(false);
+        await SetMetaAsync(connection, transaction, "nextSeq", state.NextSeq.ToString(CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
+        await SetMetaAsync(connection, transaction, "clockWall", state.ClockWall.ToString(CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
+        await SetMetaAsync(connection, transaction, "clockCounter", state.ClockCounter.ToString(CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
+        await SetMetaAsync(connection, transaction, "pinnedVersion", state.PinnedLibraryVersion.ToString(CultureInfo.InvariantCulture), cancellationToken).ConfigureAwait(false);
+        await SetMetaAsync(connection, transaction, "libraryId", state.LibraryId, cancellationToken).ConfigureAwait(false);
+        await SetMetaAsync(connection, transaction, "applying", state.Applying ?? "", cancellationToken).ConfigureAwait(false);
+        await SetMetaAsync(connection, transaction, "applyingHash", state.ApplyingHash ?? "", cancellationToken).ConfigureAwait(false);
+        await SetMetaAsync(connection, transaction, "quarantined", JsonSerializer.Serialize(state.Quarantined, Json), cancellationToken).ConfigureAwait(false);
+
+        foreach (var (device, seq) in state.Cursors)
+        {
+            await ExecuteAsync(
+                connection, transaction,
+                "INSERT INTO sync_cursor (device, seq) VALUES ($d, $s) ON CONFLICT(device) DO UPDATE SET seq = excluded.seq",
+                cancellationToken, ("$d", device), ("$s", seq)).ConfigureAwait(false);
+        }
+
+        foreach (var key in state.DirtyEntities)
+        {
+            if (!state.Entities.TryGetValue(key, out var entity))
+                continue;
+            await ExecuteAsync(
+                connection, transaction,
+                "INSERT INTO sync_entity (kind, id, json) VALUES ($k, $i, $j) ON CONFLICT(kind, id) DO UPDATE SET json = excluded.json",
+                cancellationToken, ("$k", entity.Kind), ("$i", entity.Id), ("$j", JsonSerializer.Serialize(entity, Json))).ConfigureAwait(false);
+        }
+
+        var outboxNow = state.Outbox.Select(o => o.Seq).ToHashSet();
+        foreach (var item in state.Outbox.Where(o => !_storedOutbox.Contains(o.Seq)))
+        {
+            await ExecuteAsync(
+                connection, transaction,
+                "INSERT OR REPLACE INTO sync_outbox (seq, bytes, hash) VALUES ($s, $b, $h)",
+                cancellationToken, ("$s", item.Seq), ("$b", item.Bytes), ("$h", item.Hash)).ConfigureAwait(false);
+        }
+        foreach (var seq in _storedOutbox.Where(s => !outboxNow.Contains(s)))
+            await ExecuteAsync(connection, transaction, "DELETE FROM sync_outbox WHERE seq = $s", cancellationToken, ("$s", seq)).ConfigureAwait(false);
+
+        var pendingNow = new Dictionary<string, SyncRecord>(StringComparer.Ordinal);
+        foreach (var record in state.Pending)
+            pendingNow.TryAdd(PendingKey(record), record);
+        foreach (var (key, record) in pendingNow.Where(p => !_storedPending.Contains(p.Key)))
+        {
+            await ExecuteAsync(
+                connection, transaction,
+                "INSERT OR REPLACE INTO sync_pending (key, json) VALUES ($k, $j)",
+                cancellationToken, ("$k", key), ("$j", JsonSerializer.Serialize(record, Json))).ConfigureAwait(false);
+        }
+        foreach (var key in _storedPending.Where(k => !pendingNow.ContainsKey(k)))
+            await ExecuteAsync(connection, transaction, "DELETE FROM sync_pending WHERE key = $k", cancellationToken, ("$k", key)).ConfigureAwait(false);
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        // Only after the commit, so a failed save leaves both the file and the bookkeeping as they were.
+        _storedOutbox.Clear();
+        _storedOutbox.UnionWith(outboxNow);
+        _storedPending.Clear();
+        _storedPending.UnionWith(pendingNow.Keys);
+        state.DirtyEntities.Clear();
+    }
+
+    private static string PendingKey(SyncRecord record) => $"{record.Kind}/{record.EntityId}/{record.Hlc}";
+
+    private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
+    {
+        var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await ExecuteAsync(connection, null, Schema, cancellationToken).ConfigureAwait(false);
+        await ExecuteAsync(connection, null, $"PRAGMA user_version = {SchemaVersion}", cancellationToken).ConfigureAwait(false);
+        return connection;
+    }
+
+    private static Task SetMetaAsync(SqliteConnection connection, SqliteTransaction transaction, string key, string value, CancellationToken cancellationToken) =>
+        ExecuteAsync(
+            connection, transaction,
+            "INSERT INTO sync_meta (key, value) VALUES ($k, $v) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            cancellationToken, ("$k", key), ("$v", value));
+
+    private static async Task ExecuteAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        string sql,
+        CancellationToken cancellationToken,
+        params (string Name, object Value)[] parameters)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        foreach (var (name, value) in parameters)
+            command.Parameters.AddWithValue(name, value);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task ReadAsync(SqliteConnection connection, string sql, Action<SqliteDataReader> row, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            row(reader);
+    }
+}
