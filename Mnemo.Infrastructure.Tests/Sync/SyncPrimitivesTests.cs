@@ -124,29 +124,29 @@ public sealed class SyncPrimitivesTests
     {
         var store = new FakeSyncStore();
         var first = new FakeSyncTransport(store);
-        var created = await LibrarySession.OpenOrCreateAsync(first, "pw", 0, 1000, default, minimumIterations: 1000);
+        var created = await LibrarySession.OpenOrCreateAsync(first, "pw", 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
 
-        var opened = await LibrarySession.OpenOrCreateAsync(new FakeSyncTransport(store), "pw", 1, 1000, default, minimumIterations: 1000);
+        var opened = await LibrarySession.OpenOrCreateAsync(new FakeSyncTransport(store), "pw", 1, SyncDevice.FastKdf, default, minimumIterations: 1000);
 
         Assert.Equal(created.LibraryId, opened.LibraryId);
         Assert.Equal(created.Sealer.Seal("x"u8, "a").Length, opened.Sealer.Seal("x"u8, "a").Length);
         var sealedByFirst = created.Sealer.Seal("hello"u8, "slot");
         Assert.Equal("hello"u8.ToArray(), opened.Sealer.Open(sealedByFirst, "slot"));
         await Assert.ThrowsAsync<WrongPassphraseException>(() =>
-            LibrarySession.OpenOrCreateAsync(new FakeSyncTransport(store), "other", 1, 1000, default, minimumIterations: 1000));
+            LibrarySession.OpenOrCreateAsync(new FakeSyncTransport(store), "other", 1, SyncDevice.FastKdf, default, minimumIterations: 1000));
     }
 
     [Fact]
     public async Task A_store_cannot_force_a_weak_stretch_or_hide_a_library_the_device_knew()
     {
         var store = new FakeSyncStore();
-        await LibrarySession.OpenOrCreateAsync(new FakeSyncTransport(store), "pw", 0, 1000, default, minimumIterations: 1000);
+        await LibrarySession.OpenOrCreateAsync(new FakeSyncTransport(store), "pw", 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
 
         await Assert.ThrowsAsync<SyncIntegrityException>(() =>
-            LibrarySession.OpenOrCreateAsync(new FakeSyncTransport(store), "pw", 1, 1000, default));
+            LibrarySession.OpenOrCreateAsync(new FakeSyncTransport(store), "pw", 1, SyncDevice.FastKdf, default));
 
         store.Objects.Clear();
         await Assert.ThrowsAsync<LibraryMissingException>(() =>
-            LibrarySession.OpenOrCreateAsync(new FakeSyncTransport(store), "pw", 1, 1000, default, minimumIterations: 1000));
+            LibrarySession.OpenOrCreateAsync(new FakeSyncTransport(store), "pw", 1, SyncDevice.FastKdf, default, minimumIterations: 1000));
     }
 }

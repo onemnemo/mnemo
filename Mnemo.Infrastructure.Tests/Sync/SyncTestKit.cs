@@ -188,6 +188,9 @@ public sealed class SyncDevice
 {
     public const string Passphrase = "correct horse";
 
+    /// <summary>A cheap stretch so the many engine tests do not each pay for a real one.</summary>
+    public static readonly PassphraseKdf FastKdf = new("pbkdf2-sha256", 1000, "");
+
     private readonly FakeSyncStore _remote;
     private readonly ManualTimeProvider _time;
     private LibrarySession? _library;
@@ -215,14 +218,14 @@ public sealed class SyncDevice
 
     public async Task<SyncRunResult> RunAsync(SyncOptions? options = null, bool confirmBulkDelete = false)
     {
-        _library ??= await LibrarySession.OpenOrCreateAsync(Transport, Passphrase, 0, 1000, default, minimumIterations: 1000);
+        _library ??= await LibrarySession.OpenOrCreateAsync(Transport, Passphrase, 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
         var engine = new SyncEngine(Transport, _library, new[] { Rows, Docs }, State, _time, Id, options);
         return await engine.SyncOnceAsync(default, confirmBulkDelete);
     }
 
     public async Task ClearQuarantineAsync(string? deviceId)
     {
-        _library ??= await LibrarySession.OpenOrCreateAsync(Transport, Passphrase, 0, 1000, default, minimumIterations: 1000);
+        _library ??= await LibrarySession.OpenOrCreateAsync(Transport, Passphrase, 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
         var engine = new SyncEngine(Transport, _library, new[] { Rows, Docs }, State, _time, Id);
         await engine.ClearQuarantineAsync(deviceId, default);
     }

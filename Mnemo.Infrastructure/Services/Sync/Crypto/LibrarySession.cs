@@ -5,8 +5,12 @@ using Mnemo.Core.Services.Sync;
 
 namespace Mnemo.Infrastructure.Services.Sync.Crypto;
 
-/// <summary>Why the passphrase is stretched the way it is. Stored in the header so any device can unlock it.</summary>
-public sealed record PassphraseKdf(string Name, int Iterations, string Salt);
+/// <summary>
+/// How the passphrase is stretched, stored in the header so any device can unlock it. For Argon2id
+/// <see cref="Iterations"/> is the number of passes. Headers written before Argon2id have no memory
+/// or lane count and use PBKDF2.
+/// </summary>
+public sealed record PassphraseKdf(string Name, int Iterations, string Salt, int MemoryKiB = 0, int Parallelism = 0);
 
 /// <summary>The one plaintext object of a library. It holds the key ring wrapped under the passphrase.</summary>
 public sealed record LibraryHeader(int Format, int Version, string LibraryId, PassphraseKdf Kdf, string WrappedRing);
@@ -67,7 +71,7 @@ public sealed class LibrarySession
         ISyncTransport transport,
         string passphrase,
         int pinnedVersion,
-        int iterations,
+        PassphraseKdf? newLibraryKdf,
         CancellationToken cancellationToken,
         int minimumIterations = MinimumIterations)
     {
@@ -76,7 +80,7 @@ public sealed class LibrarySession
         {
             if (pinnedVersion > 0)
                 throw new LibraryMissingException("The cloud copy of this library was removed. Nothing was recreated.");
-            return await CreateAsync(transport, passphrase, iterations, cancellationToken).ConfigureAwait(false);
+            return await CreateAsync(transport, passphrase, newLibraryKdf ?? DefaultKdf(), cancellationToken).ConfigureAwait(false);
         }
 
         var newest = headers.OrderBy(h => h.Name, StringComparer.Ordinal).Last();
@@ -87,22 +91,48 @@ public sealed class LibrarySession
             throw new SyncIntegrityException("The library header does not match its name.");
         if (header.Version < pinnedVersion)
             throw new SyncIntegrityException("The cloud library went back to an older key version.");
-        if (header.Kdf.Iterations > MaximumIterations)
-            throw new SyncIntegrityException("The library asks for more passphrase stretching than this app will run.");
-        if (header.Kdf.Iterations < minimumIterations)
-            throw new SyncIntegrityException("The library asks for a weaker passphrase stretch than this app allows.");
+        ValidateKdf(header.Kdf, minimumIterations);
 
         return Unlock(header, passphrase);
+    }
+
+    /// <summary>The stretch a new library uses. The salt is filled in when the library is created.</summary>
+    public static PassphraseKdf DefaultKdf() =>
+        new(Argon2Kdf.Name, Argon2Kdf.DefaultPasses, "", Argon2Kdf.DefaultMemoryKiB, Argon2Kdf.DefaultParallelism);
+
+    private static void ValidateKdf(PassphraseKdf kdf, int minimumIterations)
+    {
+        switch (kdf.Name)
+        {
+            case Argon2Kdf.Name:
+                if (kdf.Iterations > Argon2Kdf.MaximumPasses
+                    || kdf.MemoryKiB > Argon2Kdf.MaximumMemoryKiB
+                    || kdf.Parallelism > Argon2Kdf.MaximumParallelism)
+                    throw new SyncIntegrityException("The library asks for more passphrase stretching than this app will run.");
+                if (kdf.Iterations < Argon2Kdf.MinimumPasses
+                    || kdf.MemoryKiB < Argon2Kdf.MinimumMemoryKiB
+                    || kdf.Parallelism < 1)
+                    throw new SyncIntegrityException("The library asks for a weaker passphrase stretch than this app allows.");
+                break;
+            case "pbkdf2-sha256":
+                if (kdf.Iterations > MaximumIterations)
+                    throw new SyncIntegrityException("The library asks for more passphrase stretching than this app will run.");
+                if (kdf.Iterations < minimumIterations)
+                    throw new SyncIntegrityException("The library asks for a weaker passphrase stretch than this app allows.");
+                break;
+            default:
+                throw new SyncIntegrityException($"The library uses the key derivation \"{kdf.Name}\", which this version does not know.");
+        }
     }
 
     private static async Task<LibrarySession> CreateAsync(
         ISyncTransport transport,
         string passphrase,
-        int iterations,
+        PassphraseKdf template,
         CancellationToken cancellationToken)
     {
         var libraryId = Guid.NewGuid().ToString("N");
-        var kdf = new PassphraseKdf("pbkdf2-sha256", iterations, Convert.ToBase64String(RandomNumberGenerator.GetBytes(16)));
+        var kdf = template with { Salt = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16)) };
         var ring = LibraryKeyRing.CreateNew();
         var header = new LibraryHeader(1, 1, libraryId, kdf, Wrap(ring, passphrase, kdf, libraryId, 1));
         var created = await transport
@@ -159,11 +189,17 @@ public sealed class LibrarySession
         return Convert.ToBase64String(output);
     }
 
-    private static byte[] Derive(string passphrase, PassphraseKdf kdf) => kdf.Name switch
+    private static byte[] Derive(string passphrase, PassphraseKdf kdf)
     {
-        "pbkdf2-sha256" => Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(passphrase), Convert.FromBase64String(kdf.Salt), kdf.Iterations, HashAlgorithmName.SHA256, 32),
-        _ => throw new SyncIntegrityException($"The library uses the key derivation \"{kdf.Name}\", which this version does not know."),
-    };
+        var password = Encoding.UTF8.GetBytes(passphrase);
+        var salt = Convert.FromBase64String(kdf.Salt);
+        return kdf.Name switch
+        {
+            Argon2Kdf.Name => Argon2Kdf.Derive(password, salt, kdf.Iterations, kdf.MemoryKiB, kdf.Parallelism, 32),
+            "pbkdf2-sha256" => Rfc2898DeriveBytes.Pbkdf2(password, salt, kdf.Iterations, HashAlgorithmName.SHA256, 32),
+            _ => throw new SyncIntegrityException($"The library uses the key derivation \"{kdf.Name}\", which this version does not know."),
+        };
+    }
 
     private static byte[] RingAad(string libraryId, int version) =>
         Encoding.UTF8.GetBytes($"mnemo/ring/v1|{libraryId}|{version}");
