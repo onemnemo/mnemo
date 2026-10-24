@@ -687,7 +687,7 @@ public sealed class MindmapDocumentService : IMindmapService
         return touched;
     }
 
-    private static MindmapSearchDelta FullSearchDelta(MindmapDocument document)
+    internal static MindmapSearchDelta FullSearchDelta(MindmapDocument document)
     {
         var upserts = new List<MindmapSearchEntry>();
         foreach (var element in document.Elements)
@@ -710,7 +710,7 @@ public sealed class MindmapDocumentService : IMindmapService
         return Validate(before) is null ? error : null;
     }
 
-    private static MindmapEditError? Validate(MindmapDocument document)
+    internal static MindmapEditError? Validate(MindmapDocument document)
     {
         var elements = new Dictionary<string, MindmapElement>(StringComparer.Ordinal);
         foreach (var element in document.Elements)

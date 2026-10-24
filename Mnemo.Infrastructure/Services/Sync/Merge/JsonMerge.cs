@@ -35,67 +35,95 @@ public static class JsonMerge
         string remoteJson,
         string remoteHlc,
         string blocksProperty = "blocks",
-        string idProperty = "id")
-    {
-        var b = AsObject(baseJson);
-        var l = AsObject(localJson);
-        var r = AsObject(remoteJson);
-        var result = MergeFields(b, l, localHlc, r, remoteHlc, skip: blocksProperty);
+        string idProperty = "id") =>
+        Canonical(MergeKeyedDocument(
+            AsObject(baseJson), AsObject(localJson), localHlc, AsObject(remoteJson), remoteHlc,
+            new[] { new KeyedArray(blocksProperty, idProperty) }, keepBothOnClash: true));
 
-        var baseBlocks = Index(b, blocksProperty, idProperty);
-        var localBlocks = Index(l, blocksProperty, idProperty);
-        var remoteBlocks = Index(r, blocksProperty, idProperty);
+    /// <summary>An array of objects that are told apart by one id property.</summary>
+    public readonly record struct KeyedArray(string Property, string IdProperty);
+
+    /// <summary>
+    /// Merges an object whose listed properties are arrays of id-keyed objects, such as the elements
+    /// and edges of a mind map. Items merge by id. With <paramref name="keepBothOnClash"/> false an
+    /// item changed differently on both sides takes the newer stamp, which suits items whose ids are
+    /// validated elsewhere and cannot carry a copy. An edit beats a delete either way.
+    /// </summary>
+    public static JsonObject MergeKeyedDocument(
+        JsonObject b,
+        JsonObject l,
+        string localHlc,
+        JsonObject r,
+        string remoteHlc,
+        IReadOnlyList<KeyedArray> arrays,
+        bool keepBothOnClash)
+    {
+        var result = MergeFields(b, l, localHlc, r, remoteHlc, skip: null, skipMany: arrays.Select(a => a.Property).ToHashSet(StringComparer.Ordinal));
         var localWins = Hlc.Compare(localHlc, remoteHlc) > 0;
 
-        var chosen = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
-        var copyOf = new Dictionary<string, string>(StringComparer.Ordinal);
-        var ids = new SortedSet<string>(localBlocks.Keys.Concat(remoteBlocks.Keys), StringComparer.Ordinal);
-        foreach (var id in ids)
+        foreach (var (blocksProperty, idProperty) in arrays)
         {
-            localBlocks.TryGetValue(id, out var lb);
-            remoteBlocks.TryGetValue(id, out var rb);
-            baseBlocks.TryGetValue(id, out var bb);
+            var baseBlocks = Index(b, blocksProperty, idProperty);
+            var localBlocks = Index(l, blocksProperty, idProperty);
+            var remoteBlocks = Index(r, blocksProperty, idProperty);
+            if (baseBlocks.Count == 0 && localBlocks.Count == 0 && remoteBlocks.Count == 0
+                && l[blocksProperty] is null && r[blocksProperty] is null)
+                continue;
 
-            if (JsonNode.DeepEquals(lb, rb))
+            var chosen = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
+            var copyOf = new Dictionary<string, string>(StringComparer.Ordinal);
+            var ids = new SortedSet<string>(localBlocks.Keys.Concat(remoteBlocks.Keys), StringComparer.Ordinal);
+            foreach (var id in ids)
             {
-                Add(chosen, id, lb);
+                localBlocks.TryGetValue(id, out var lb);
+                remoteBlocks.TryGetValue(id, out var rb);
+                baseBlocks.TryGetValue(id, out var bb);
+
+                if (JsonNode.DeepEquals(lb, rb))
+                {
+                    Add(chosen, id, lb);
+                }
+                else if (JsonNode.DeepEquals(lb, bb))
+                {
+                    Add(chosen, id, rb);
+                }
+                else if (JsonNode.DeepEquals(rb, bb))
+                {
+                    Add(chosen, id, lb);
+                }
+                else if (lb is null || rb is null)
+                {
+                    Add(chosen, id, lb ?? rb);
+                }
+                else if (!keepBothOnClash)
+                {
+                    Add(chosen, id, localWins ? lb : rb);
+                }
+                else
+                {
+                    var winner = localWins ? lb : rb;
+                    var loser = localWins ? rb : lb;
+                    var copyId = ConflictId(id, loser, idProperty);
+                    var copy = loser.DeepClone().AsObject();
+                    copy[idProperty] = copyId;
+                    copy["conflict"] = true;
+                    Add(chosen, id, winner);
+                    chosen[copyId] = copy;
+                    copyOf[copyId] = id;
+                }
             }
-            else if (JsonNode.DeepEquals(lb, bb))
-            {
-                Add(chosen, id, rb);
-            }
-            else if (JsonNode.DeepEquals(rb, bb))
-            {
-                Add(chosen, id, lb);
-            }
-            else if (lb is null || rb is null)
-            {
-                Add(chosen, id, lb ?? rb);
-            }
-            else
-            {
-                var winner = localWins ? lb : rb;
-                var loser = localWins ? rb : lb;
-                var copyId = ConflictId(id, loser, idProperty);
-                var copy = loser.DeepClone().AsObject();
-                copy[idProperty] = copyId;
-                copy["conflict"] = true;
-                Add(chosen, id, winner);
-                chosen[copyId] = copy;
-                copyOf[copyId] = id;
-            }
+
+            var order = Order(
+                chosen.Keys,
+                IdsInOrder(l, blocksProperty, idProperty),
+                IdsInOrder(r, blocksProperty, idProperty),
+                copyOf);
+            var array = new JsonArray();
+            foreach (var id in order)
+                array.Add(chosen[id].DeepClone());
+            result[blocksProperty] = array;
         }
-
-        var order = Order(
-            chosen.Keys,
-            IdsInOrder(l, blocksProperty, idProperty),
-            IdsInOrder(r, blocksProperty, idProperty),
-            copyOf);
-        var array = new JsonArray();
-        foreach (var id in order)
-            array.Add(chosen[id].DeepClone());
-        result[blocksProperty] = array;
-        return Canonical(result);
+        return result;
     }
 
     /// <summary>Re-serializes JSON with object keys in ordinal order, so equal content gives equal text.</summary>
@@ -107,14 +135,15 @@ public static class JsonMerge
         string localHlc,
         JsonObject r,
         string remoteHlc,
-        string? skip)
+        string? skip,
+        HashSet<string>? skipMany = null)
     {
         var keys = new SortedSet<string>(l.Select(p => p.Key).Concat(r.Select(p => p.Key)), StringComparer.Ordinal);
         var localWins = Hlc.Compare(localHlc, remoteHlc) > 0;
         var merged = new JsonObject();
         foreach (var key in keys)
         {
-            if (key == skip)
+            if (key == skip || (skipMany?.Contains(key) ?? false))
                 continue;
             l.TryGetPropertyValue(key, out var lv);
             r.TryGetPropertyValue(key, out var rv);
@@ -233,7 +262,7 @@ public static class JsonMerge
     private static JsonObject AsObject(string? json) =>
         json is null ? new JsonObject() : JsonNode.Parse(json) as JsonObject ?? new JsonObject();
 
-    private static string Canonical(JsonNode? node) => Sort(node)?.ToJsonString() ?? "null";
+    public static string Canonical(JsonNode? node) => Sort(node)?.ToJsonString() ?? "null";
 
     private static JsonNode? Sort(JsonNode? node)
     {
