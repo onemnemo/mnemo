@@ -1,0 +1,59 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Numerics;
+using System.Text.Json;
+using Mnemo.Core.Services.Sync;
+using Mnemo.Infrastructure.Services.Sync.Crypto;
+
+namespace Mnemo.Infrastructure.Services.Sync.Codec;
+
+/// <summary>
+/// Turns a changeset into the bytes that get encrypted: JSON, compressed, then padded so the
+/// stored size only reveals a size bucket.
+/// </summary>
+public static class SyncCodec
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public static byte[] Pack(SyncChangeset changeset)
+    {
+        var json = JsonSerializer.SerializeToUtf8Bytes(changeset, Json);
+        using var compressed = new MemoryStream();
+        using (var brotli = new BrotliStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
+            brotli.Write(json);
+
+        var body = compressed.ToArray();
+        var padded = new byte[PaddedLength(4 + body.Length)];
+        BinaryPrimitives.WriteInt32BigEndian(padded, body.Length);
+        body.CopyTo(padded, 4);
+        return padded;
+    }
+
+    public static SyncChangeset Unpack(ReadOnlySpan<byte> packed)
+    {
+        if (packed.Length < 4)
+            throw new SyncIntegrityException("The changeset is too short.");
+        var length = BinaryPrimitives.ReadInt32BigEndian(packed);
+        if (length < 0 || length > packed.Length - 4)
+            throw new SyncIntegrityException("The changeset length is invalid.");
+
+        using var compressed = new MemoryStream(packed.Slice(4, length).ToArray());
+        using var brotli = new BrotliStream(compressed, CompressionMode.Decompress);
+        using var json = new MemoryStream();
+        brotli.CopyTo(json);
+        return JsonSerializer.Deserialize<SyncChangeset>(json.ToArray(), Json)
+            ?? throw new SyncIntegrityException("The changeset is empty.");
+    }
+
+    /// <summary>PADME padding: at most 12 percent overhead, and the length leaks only a bucket.</summary>
+    internal static int PaddedLength(int length)
+    {
+        if (length < 2)
+            return length;
+        var e = BitOperations.Log2((uint)length);
+        var s = BitOperations.Log2((uint)e) + 1;
+        var lastBits = e - s;
+        var mask = (1 << lastBits) - 1;
+        return (length + mask) & ~mask;
+    }
+}
