@@ -20,7 +20,8 @@ public static class GoogleSecretKeys
 internal sealed record GoogleTokenResponse(
     [property: JsonPropertyName("access_token")] string? AccessToken,
     [property: JsonPropertyName("expires_in")] int ExpiresIn,
-    [property: JsonPropertyName("refresh_token")] string? RefreshToken)
+    [property: JsonPropertyName("refresh_token")] string? RefreshToken,
+    [property: JsonPropertyName("scope")] string? Scope = null)
 {
     // The generated text would print both tokens.
     public override string ToString() => nameof(GoogleTokenResponse);
@@ -39,6 +40,7 @@ public sealed class GoogleTokenSource : IGoogleTokenSource
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _token;
     private DateTimeOffset _expires;
+    private string? _unsaved;
 
     public GoogleTokenSource(HttpClient http, GoogleOAuthClient client, ISecretStore secrets, TimeProvider time)
     {
@@ -56,14 +58,21 @@ public sealed class GoogleTokenSource : IGoogleTokenSource
             if (!forceRefresh && _token is not null && _time.GetUtcNow() < _expires - Margin)
                 return _token;
 
-            string? refresh;
-            try
+            var refresh = _unsaved;
+            if (refresh is not null)
             {
-                refresh = await _secrets.GetAsync(GoogleSecretKeys.RefreshToken, cancellationToken).ConfigureAwait(false);
+                await StoreRotatedAsync(refresh, cancellationToken).ConfigureAwait(false);
             }
-            catch (IOException ex)
+            else
             {
-                throw new SyncTransportException(SyncTransportFailure.Transient, "The stored sign-in could not be read.", inner: ex);
+                try
+                {
+                    refresh = await _secrets.GetAsync(GoogleSecretKeys.RefreshToken, cancellationToken).ConfigureAwait(false);
+                }
+                catch (IOException ex)
+                {
+                    throw new SyncTransportException(SyncTransportFailure.Transient, "The stored sign-in could not be read.", inner: ex);
+                }
             }
 
             if (refresh is null)
@@ -81,11 +90,30 @@ public sealed class GoogleTokenSource : IGoogleTokenSource
                     ["client_secret"] = _client.ClientSecret,
                 },
                 cancellationToken).ConfigureAwait(false);
-            return Remember(response);
+            var access = Remember(response);
+
+            // Google may hand out a new refresh token with a refresh, and the old one can stop working.
+            if (response.RefreshToken is { Length: > 0 } rotated && rotated != refresh)
+                await StoreRotatedAsync(rotated, cancellationToken).ConfigureAwait(false);
+            return access;
         }
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>Keeps a rotated refresh token. One the store cannot take yet is held here and stored with the next refresh.</summary>
+    private async Task StoreRotatedAsync(string refresh, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _secrets.SetAsync(GoogleSecretKeys.RefreshToken, refresh, cancellationToken).ConfigureAwait(false);
+            _unsaved = null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            _unsaved = refresh;
         }
     }
 
@@ -96,6 +124,7 @@ public sealed class GoogleTokenSource : IGoogleTokenSource
         try
         {
             _token = null;
+            _unsaved = null;
         }
         finally
         {
@@ -144,7 +173,9 @@ public sealed class GoogleTokenSource : IGoogleTokenSource
                 var error = await ReadErrorAsync(reply, cancellationToken).ConfigureAwait(false);
                 if (error is "invalid_grant" or "invalid_client" or "unauthorized_client" or null)
                     throw new SyncTransportException(SyncTransportFailure.Unauthorized, "Google refused the sign-in.");
-                throw new SyncTransportException(SyncTransportFailure.Transient, $"Google sign-in was rejected ({error}).");
+                var rejected = new SyncTransportException(SyncTransportFailure.Transient, $"Google sign-in was rejected ({error}).");
+                rejected.Data[DriveApi.SignInRejectedKey] = true;
+                throw rejected;
             }
 
             try

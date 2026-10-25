@@ -39,4 +39,24 @@ public sealed class SyncPauseStatusTests
 
         Assert.Equal(SyncPauseReason.SignedOut, ex.Reason);
     }
+
+    [Fact]
+    public async Task A_change_set_the_cloud_refuses_for_size_pauses_and_waits_in_the_outbox()
+    {
+        var remote = new FakeSyncStore();
+        var a = new SyncDevice("a", remote, new ManualTimeProvider());
+        await a.RunAsync();
+        var body = "{\"text\":\"" + string.Concat(Enumerable.Range(0, 100).Select(i => Guid.NewGuid().ToString("N"))) + "\"}";
+        a.Rows.Put("r1", body);
+        a.Transport.RefuseBeyondBytes = 1000;
+
+        var ex = await Assert.ThrowsAsync<SyncPausedException>(() => a.RunAsync());
+
+        Assert.Equal(SyncPauseReason.ChangesTooLarge, ex.Reason);
+        a.Transport.RefuseBeyondBytes = null;
+        await a.RunAsync();
+        var b = new SyncDevice("b", remote, new ManualTimeProvider());
+        await b.RunAsync();
+        Assert.Equal(a.Rows.Items["r1"], b.Rows.Items["r1"]);
+    }
 }

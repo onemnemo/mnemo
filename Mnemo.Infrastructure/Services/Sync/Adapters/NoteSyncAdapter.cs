@@ -4,6 +4,7 @@ using Mnemo.Core.Models;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Core.Services.Sync;
+using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Trash;
 using Mnemo.Infrastructure.Services.Sync.Merge;
 
@@ -27,15 +28,23 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
 
     private static readonly string[] LocalOnly = { "sid", "ver", "modifiedAt", "folderPath" };
 
+    private const string IndexKey = "notes_index";
+
     private readonly INoteService _notes;
     private readonly INoteFolderService _folders;
     private readonly ITrashService _trash;
+    private readonly IStorageProvider _storage;
+    private readonly INoteTrashStore _held;
 
-    public NoteSyncAdapter(INoteService notes, INoteFolderService folders, ITrashService trash)
+    /// <param name="storage">The store the note service keeps its index and bodies in.</param>
+    /// <param name="held">The note service's trash store, which says which notes are held.</param>
+    public NoteSyncAdapter(INoteService notes, INoteFolderService folders, ITrashService trash, IStorageProvider storage, INoteTrashStore held)
     {
         _notes = notes;
         _folders = folders;
         _trash = trash;
+        _storage = storage;
+        _held = held;
     }
 
     public string Kind => KindName;
@@ -44,25 +53,37 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
 
     public int Tier => 20;
 
-    public async Task<IReadOnlyList<SyncEntity>> ScanAsync(CancellationToken cancellationToken)
-    {
-        var notes = await _notes.GetAllNotesAsync().ConfigureAwait(false);
-        return notes
-            .Select(n => new SyncEntity(n.NoteId, Project(n)))
-            .OrderBy(e => e.Id, StringComparer.Ordinal)
-            .ToList();
-    }
+    public Task<IReadOnlyList<SyncEntity>> ScanAsync(CancellationToken cancellationToken) =>
+        ReadAsync(null, cancellationToken);
 
-    public async Task<IReadOnlyList<SyncEntity>> ScanAsync(IReadOnlySet<string> entityIds, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<SyncEntity>> ScanAsync(IReadOnlySet<string> entityIds, CancellationToken cancellationToken) =>
+        ReadAsync(entityIds, cancellationToken);
+
+    /// <summary>
+    /// Both scans read the library the way the note list does: the index says what exists and the
+    /// trash says what is hidden. A partial scan that asked each note on its own could see a note
+    /// the index has lost, and the two scans would then take turns deleting and restoring it.
+    /// </summary>
+    private async Task<IReadOnlyList<SyncEntity>> ReadAsync(IReadOnlySet<string>? only, CancellationToken cancellationToken)
     {
+        if (only is { Count: 0 })
+            return Array.Empty<SyncEntity>();
+        var index = await _storage.LoadAsync<List<string>>(IndexKey).ConfigureAwait(false);
+        if (!index.IsSuccess || index.Value is null)
+            return Array.Empty<SyncEntity>();
+        var held = await _held.HeldNoteIdsAsync(cancellationToken).ConfigureAwait(false);
+
         var found = new List<SyncEntity>();
-        foreach (var id in entityIds.Order(StringComparer.Ordinal))
+        foreach (var id in index.Value.Distinct(StringComparer.Ordinal))
         {
+            if ((only is not null && !only.Contains(id)) || held.ContainsKey(id))
+                continue;
             cancellationToken.ThrowIfCancellationRequested();
-            if (await _notes.GetNoteAsync(id).ConfigureAwait(false) is { } note)
-                found.Add(new SyncEntity(note.NoteId, Project(note)));
+            var note = await _storage.LoadAsync<Note>($"note_{id}").ConfigureAwait(false);
+            if (note.IsSuccess && note.Value is { } value)
+                found.Add(new SyncEntity(value.NoteId, Project(value)));
         }
-        return found;
+        return found.OrderBy(e => e.Id, StringComparer.Ordinal).ToList();
     }
 
     public async Task<SyncApplyResult> ApplyAsync(string entityId, string? body, string? expectedLocalBody, CancellationToken cancellationToken)

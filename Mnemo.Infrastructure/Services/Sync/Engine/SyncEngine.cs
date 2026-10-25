@@ -37,6 +37,9 @@ public enum SyncPauseReason
 
     /// <summary>The cloud account refused the device. Signing in again lets the run go on.</summary>
     SignedOut,
+
+    /// <summary>The cloud refused a sealed change set for its size although it has room. The change set waits in the outbox.</summary>
+    ChangesTooLarge,
 }
 
 /// <summary>The engine stopped on purpose and needs the user to look. Nothing was changed.</summary>
@@ -58,6 +61,7 @@ public sealed class SyncPausedException : Exception
     {
         SyncTransportFailure.QuotaExceeded => new SyncPausedException(SyncPauseReason.StorageFull, "The cloud storage is full.", ex),
         SyncTransportFailure.Unauthorized => new SyncPausedException(SyncPauseReason.SignedOut, "The cloud account needs to be signed in again.", ex),
+        SyncTransportFailure.TooLarge => new SyncPausedException(SyncPauseReason.ChangesTooLarge, "The cloud refused a set of changes as too large.", ex),
         _ => null,
     };
 }

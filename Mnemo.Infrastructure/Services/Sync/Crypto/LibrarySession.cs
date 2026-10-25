@@ -78,22 +78,50 @@ public sealed class LibrarySession
         var headers = await transport.ListAsync("library/", null, cancellationToken).ConfigureAwait(false);
         if (headers.Count == 0)
         {
+            // A listing can trail a write, so an empty one is checked against the header this device
+            // knows, or the first header, before anything is concluded from it.
+            var expected = HeaderName(Math.Max(1, pinnedVersion));
+            if (await TryGetAsync(transport, expected, cancellationToken).ConfigureAwait(false) is { } found)
+                return Open(expected, found, passphrase, pinnedVersion, minimumIterations);
             if (pinnedVersion > 0)
                 throw new LibraryMissingException("The cloud copy of this library was removed. Nothing was recreated.");
-            return await CreateAsync(transport, passphrase, newLibraryKdf ?? DefaultKdf(), cancellationToken).ConfigureAwait(false);
+            var created = await CreateAsync(transport, passphrase, newLibraryKdf ?? DefaultKdf(), cancellationToken).ConfigureAwait(false);
+            if (created is not null)
+                return created;
+
+            // Another device created it first, so this one joins that library.
+            var theirs = await transport.GetAsync(HeaderName(1), cancellationToken).ConfigureAwait(false);
+            return Open(HeaderName(1), theirs, passphrase, pinnedVersion, minimumIterations);
         }
 
         var newest = headers.OrderBy(h => h.Name, StringComparer.Ordinal).Last();
         var bytes = await transport.GetAsync(newest.Name, cancellationToken).ConfigureAwait(false);
+        return Open(newest.Name, bytes, passphrase, pinnedVersion, minimumIterations);
+    }
+
+    private static LibrarySession Open(string name, byte[] bytes, string passphrase, int pinnedVersion, int minimumIterations)
+    {
         var header = JsonSerializer.Deserialize<LibraryHeader>(bytes, Json)
             ?? throw new SyncIntegrityException("The library header is empty.");
-        if (newest.Name != HeaderName(header.Version))
+        if (name != HeaderName(header.Version))
             throw new SyncIntegrityException("The library header does not match its name.");
         if (header.Version < pinnedVersion)
             throw new SyncIntegrityException("The cloud library went back to an older key version.");
         ValidateKdf(header.Kdf, minimumIterations);
 
         return Unlock(header, passphrase);
+    }
+
+    private static async Task<byte[]?> TryGetAsync(ISyncTransport transport, string name, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await transport.GetAsync(name, cancellationToken).ConfigureAwait(false);
+        }
+        catch (SyncTransportException ex) when (ex.Failure == SyncTransportFailure.NotFound)
+        {
+            return null;
+        }
     }
 
     /// <summary>The stretch a new library uses. The salt is filled in when the library is created.</summary>
@@ -125,7 +153,8 @@ public sealed class LibrarySession
         }
     }
 
-    private static async Task<LibrarySession> CreateAsync(
+    /// <summary>Creates the first header, or returns null when another device already wrote one.</summary>
+    private static async Task<LibrarySession?> CreateAsync(
         ISyncTransport transport,
         string passphrase,
         PassphraseKdf template,
@@ -138,9 +167,7 @@ public sealed class LibrarySession
         var created = await transport
             .PutNewAsync(HeaderName(1), JsonSerializer.SerializeToUtf8Bytes(header, Json), cancellationToken)
             .ConfigureAwait(false);
-        if (!created)
-            throw new SyncIntegrityException("Another device created the library at the same moment.");
-        return new LibrarySession(libraryId, 1, new RecordSealer(ring));
+        return created ? new LibrarySession(libraryId, 1, new RecordSealer(ring)) : null;
     }
 
     private static LibrarySession Unlock(LibraryHeader header, string passphrase)

@@ -77,11 +77,11 @@ public sealed class NoteSyncAdapterTests
     private static (NoteSyncAdapter Notes, NoteFolderSyncAdapter Folders, DeletingTrash Trash) Adapters(NoteSidMigrationHarness h)
     {
         var trash = new DeletingTrash(h.Notes, h.Folders);
-        return (new NoteSyncAdapter(h.Notes, h.Folders, trash), new NoteFolderSyncAdapter(h.Folders, trash), trash);
+        return (new NoteSyncAdapter(h.Notes, h.Folders, trash, h.Storage, h.Store), new NoteFolderSyncAdapter(h.Folders, trash), trash);
     }
 
     private static string Merge(string? baseBody, string local, string localHlc, string remote, string remoteHlc) =>
-        new NoteSyncAdapter(null!, null!, null!).Merge(new SyncMergeInput("n1", baseBody, local, localHlc, remote, remoteHlc));
+        new NoteSyncAdapter(null!, null!, null!, null!, null!).Merge(new SyncMergeInput("n1", baseBody, local, localHlc, remote, remoteHlc));
 
     [Fact]
     public async Task A_scan_leaves_out_the_sid_version_and_modified_time()

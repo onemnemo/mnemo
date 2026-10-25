@@ -14,6 +14,9 @@ internal sealed class DriveApi
     /// <summary>Marks a client error that retrying cannot fix.</summary>
     internal const string RejectedKey = "rejected";
 
+    /// <summary>Marks a refusal from the sign-in endpoint, which retrying cannot fix and which says nothing about Drive.</summary>
+    internal const string SignInRejectedKey = "signInRejected";
+
     /// <summary>Carries the HTTP status of a classified failure.</summary>
     internal const string StatusKey = "status";
 
@@ -21,8 +24,15 @@ internal sealed class DriveApi
 
     internal static readonly TimeSpan UploadTimeout = TimeSpan.FromMinutes(10);
 
-    private const int MaxAttempts = 5;
-    private static readonly TimeSpan MaxWait = TimeSpan.FromSeconds(60);
+    internal const int MaxAttempts = 5;
+
+    private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// The most one request waits across its retries. A longer wait Drive asks for goes back to the
+    /// engine with the failure, which schedules the next run instead of holding this one open.
+    /// </summary>
+    internal static readonly TimeSpan MaxTotalWait = TimeSpan.FromMinutes(5);
 
     private readonly HttpClient _http;
     private readonly IGoogleTokenSource _tokens;
@@ -37,21 +47,64 @@ internal sealed class DriveApi
         _delay = delay ?? Task.Delay;
     }
 
+    public Task DelayAsync(TimeSpan wait, CancellationToken cancellationToken) => _delay(wait, cancellationToken);
+
     /// <summary>
     /// Sends a request built fresh for each attempt and returns the successful response. Each attempt
     /// has its own time limit, because the shared HttpClient limit cannot suit both a listing and a 30 MB upload.
     /// </summary>
     public async Task<HttpResponseMessage> SendAsync(Func<HttpRequestMessage> build, CancellationToken cancellationToken, TimeSpan? timeout = null)
     {
-        var refreshed = false;
+        var waited = TimeSpan.Zero;
         for (var attempt = 1; ; attempt++)
         {
-            var token = await _tokens.GetAccessTokenAsync(false, cancellationToken).ConfigureAwait(false);
+            SyncTransportException failure;
+            try
+            {
+                var response = await SendOnceAsync(build, cancellationToken, timeout).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode)
+                    return response;
+                using (response)
+                    failure = await ClassifyAsync(response, _time, cancellationToken).ConfigureAwait(false);
+            }
+            catch (SyncTransportException ex)
+            {
+                failure = ex;
+            }
+
+            waited += await BackOffAsync(failure, attempt, waited, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Waits before the next attempt and returns how long, or throws <paramref name="failure"/> when
+    /// it cannot be retried, the attempts are used up, or the wait would pass <see cref="MaxTotalWait"/>.
+    /// </summary>
+    public async Task<TimeSpan> BackOffAsync(SyncTransportException failure, int attempt, TimeSpan waited, CancellationToken cancellationToken)
+    {
+        if (!IsRetryable(failure) || attempt >= MaxAttempts)
+            throw failure;
+        var wait = WaitFor(failure.RetryAfter, attempt);
+        if (waited + wait > MaxTotalWait)
+            throw failure;
+        await _delay(wait, cancellationToken).ConfigureAwait(false);
+        return wait;
+    }
+
+    /// <summary>
+    /// One attempt, whatever status it ends with. A 401 refreshes the token and goes once more. A
+    /// network failure, a timeout and a failed token fetch come back as a classified exception.
+    /// </summary>
+    public async Task<HttpResponseMessage> SendOnceAsync(Func<HttpRequestMessage> build, CancellationToken cancellationToken, TimeSpan? timeout = null)
+    {
+        var refresh = false;
+        while (true)
+        {
+            var token = await _tokens.GetAccessTokenAsync(refresh, cancellationToken).ConfigureAwait(false);
             using var request = build();
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-            HttpResponseMessage? response = null;
-            SyncTransportException? failure = null;
+            HttpResponseMessage response;
             using (var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
                 limit.CancelAfter(timeout ?? DefaultTimeout);
@@ -61,44 +114,29 @@ internal sealed class DriveApi
                 }
                 catch (HttpRequestException ex)
                 {
-                    failure = new SyncTransportException(SyncTransportFailure.Transient, "Google Drive could not be reached.", inner: ex);
+                    throw new SyncTransportException(SyncTransportFailure.Transient, "Google Drive could not be reached.", inner: ex);
                 }
                 catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
                 {
-                    failure = new SyncTransportException(SyncTransportFailure.Transient, "Google Drive did not answer in time.", inner: ex);
+                    throw new SyncTransportException(SyncTransportFailure.Transient, "Google Drive did not answer in time.", inner: ex);
                 }
             }
 
-            if (response is not null)
-            {
-                if (response.IsSuccessStatusCode)
-                    return response;
-
-                if (response.StatusCode == HttpStatusCode.Unauthorized && !refreshed)
-                {
-                    refreshed = true;
-                    response.Dispose();
-                    await _tokens.GetAccessTokenAsync(true, cancellationToken).ConfigureAwait(false);
-                    attempt--;
-                    continue;
-                }
-
-                using (response)
-                    failure = await ClassifyAsync(response, _time, cancellationToken).ConfigureAwait(false);
-            }
-
-            var retryable = failure!.Failure == SyncTransportFailure.RateLimited
-                || (failure.Failure == SyncTransportFailure.Transient && !failure.Data.Contains(RejectedKey));
-            if (!retryable || attempt >= MaxAttempts)
-                throw failure;
-
-            await _delay(WaitFor(failure.RetryAfter, attempt), cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode != HttpStatusCode.Unauthorized || refresh)
+                return response;
+            response.Dispose();
+            refresh = true;
         }
     }
 
     public async Task<JsonDocument> SendJsonAsync(Func<HttpRequestMessage> build, CancellationToken cancellationToken, TimeSpan? timeout = null)
     {
         using var response = await SendAsync(build, cancellationToken, timeout).ConfigureAwait(false);
+        return await ReadJsonAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    public static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
         try
         {
             return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false), cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -109,17 +147,22 @@ internal sealed class DriveApi
         }
     }
 
+    internal static bool IsRetryable(SyncTransportException failure) =>
+        failure.Failure == SyncTransportFailure.RateLimited
+        || (failure.Failure == SyncTransportFailure.Transient && !failure.Data.Contains(RejectedKey) && !failure.Data.Contains(SignInRejectedKey));
+
+    /// <summary>The wait Drive asked for, as asked, or a growing backoff of at most a minute.</summary>
     internal static TimeSpan WaitFor(TimeSpan? retryAfter, int attempt)
     {
         if (retryAfter is { } asked)
-            return asked > MaxWait ? MaxWait : asked;
+            return asked;
         var backoff = TimeSpan.FromMilliseconds(500 * Math.Pow(2, attempt - 1));
         var jitter = TimeSpan.FromMilliseconds(Random.Shared.Next(0, 250));
         var wait = backoff + jitter;
-        return wait > MaxWait ? MaxWait : wait;
+        return wait > MaxBackoff ? MaxBackoff : wait;
     }
 
-    private static async Task<SyncTransportException> ClassifyAsync(HttpResponseMessage response, TimeProvider time, CancellationToken cancellationToken)
+    internal static async Task<SyncTransportException> ClassifyAsync(HttpResponseMessage response, TimeProvider time, CancellationToken cancellationToken)
     {
         var status = (int)response.StatusCode;
         var retryAfter = ReadRetryAfter(response, time);
@@ -170,17 +213,19 @@ internal sealed class DriveApi
         try
         {
             using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false), cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (document.RootElement.TryGetProperty("error", out var error)
+            return document.RootElement.TryGetProperty("error", out var error)
                 && error.TryGetProperty("errors", out var errors)
                 && errors.ValueKind == JsonValueKind.Array
                 && errors.GetArrayLength() > 0
-                && errors[0].TryGetProperty("reason", out var reason))
-                return reason.GetString();
+                && errors[0].TryGetProperty("reason", out var reason)
+                    ? reason.GetString()
+                    : null;
         }
         catch (JsonException)
         {
+            // An error body that is not JSON carries no reason, and the status alone classifies it.
+            return null;
         }
-        return null;
     }
 
     internal static string Quote(string value) =>

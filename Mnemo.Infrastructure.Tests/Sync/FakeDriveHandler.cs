@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Web;
-using Mnemo.Infrastructure.Services.Sync.Transports.GoogleDrive;
 
 namespace Mnemo.Infrastructure.Tests.Sync;
 
@@ -13,14 +12,14 @@ namespace Mnemo.Infrastructure.Tests.Sync;
 /// status codes Drive documents for files.list, files.create, changes.list and its error bodies.
 /// It also keeps its own state, so tests can run whole sync scenarios against it.
 /// </summary>
-public sealed class FakeDriveHandler : HttpMessageHandler
+public sealed partial class FakeDriveHandler : HttpMessageHandler
 {
     private readonly object _lock = new();
     private readonly List<FakeFile> _files = new();
     private readonly List<(string FileId, bool Removed)> _changes = new();
-    private readonly Dictionary<string, (string Id, string Name)> _sessions = new();
     private readonly Queue<Func<HttpRequestMessage, HttpResponseMessage?>> _faults = new();
     private readonly List<(Func<HttpRequestMessage, bool> Match, HttpStatusCode Status, string? Reason)> _conditional = new();
+    private readonly List<Func<HttpRequestMessage, bool>> _lostReplies = new();
     private int _nextId = 1;
     private long _clock = 1;
 
@@ -49,6 +48,22 @@ public sealed class FakeDriveHandler : HttpMessageHandler
 
     /// <summary>Runs after a create is stored and before it is answered, to stage a racing writer.</summary>
     public Action<FakeFile>? OnCreated { get; set; }
+
+    /// <summary>The permission id the about endpoint reports for the signed-in user.</summary>
+    public string Account { get; set; } = "account-1";
+
+    /// <summary>The newest this many changes are not in the changes feed yet, as when Drive's feed runs late.</summary>
+    public int FeedLag { get; set; }
+
+    /// <summary>The newest this many files are missing from every file listing, as when a listing trails a write.</summary>
+    public int ListingLag { get; set; }
+
+    /// <summary>The next request that matches is carried out, and then its answer is lost.</summary>
+    public void LoseReplyWhen(Func<HttpRequestMessage, bool> match)
+    {
+        lock (_lock)
+            _lostReplies.Add(match);
+    }
 
     public IReadOnlyList<FakeFile> Live
     {
@@ -106,9 +121,6 @@ public sealed class FakeDriveHandler : HttpMessageHandler
     {
         var path = request.RequestUri!.AbsolutePath;
         var query = HttpUtility.ParseQueryString(request.RequestUri.Query);
-        string? body = null;
-        if (request.Content is not null and not MultipartContent)
-            body = await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
         lock (_lock)
         {
@@ -127,8 +139,28 @@ public sealed class FakeDriveHandler : HttpMessageHandler
                 return fault;
         }
 
+        var response = await RouteAsync(request, path, query, cancellationToken).ConfigureAwait(false);
+        lock (_lock)
+        {
+            var lost = _lostReplies.FindIndex(m => m(request));
+            if (lost < 0)
+                return response;
+            _lostReplies.RemoveAt(lost);
+        }
+        response.Dispose();
+        return Error(HttpStatusCode.ServiceUnavailable, null, null);
+    }
+
+    private async Task<HttpResponseMessage> RouteAsync(HttpRequestMessage request, string path, System.Collections.Specialized.NameValueCollection query, CancellationToken cancellationToken)
+    {
+        string? body = null;
+        if (request.Content is not null and not MultipartContent)
+            body = await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+
         if (NotJson)
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<html>sign in to the wifi</html>", Encoding.UTF8, "text/html") };
+        if (path == "/drive/v3/about")
+            return Json(new { user = new { permissionId = Account } });
         if (path == "/drive/v3/changes/startPageToken")
             return Json(new { startPageToken = ChangeCount().ToString() });
         if (path == "/drive/v3/changes")
@@ -140,13 +172,7 @@ public sealed class FakeDriveHandler : HttpMessageHandler
         if (path == "/upload/drive/v3/files" && request.Method == HttpMethod.Post)
             return await Upload(request, query, body, cancellationToken).ConfigureAwait(false);
         if (path.StartsWith("/upload/session/", StringComparison.Ordinal) && request.Method == HttpMethod.Put)
-        {
-            var bytes = await request.Content!.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-            (string Id, string Name) session;
-            lock (_lock)
-                session = _sessions[path];
-            return CreateWithId(session.Id, session.Name, bytes);
-        }
+            return await PutSessionAsync(request, path, cancellationToken).ConfigureAwait(false);
 
         var match = Regex.Match(path, "^/drive/v3/files/([^/]+)$");
         if (match.Success)
@@ -184,7 +210,8 @@ public sealed class FakeDriveHandler : HttpMessageHandler
 
         lock (_lock)
         {
-            var page = _changes.Skip(from).Take(PageSize).ToList();
+            var visible = Math.Max(from, _changes.Count - FeedLag);
+            var page = _changes.Take(visible).Skip(from).Take(PageSize).ToList();
             var items = page.Select(c =>
             {
                 var file = _files.First(f => f.Id == c.FileId);
@@ -196,7 +223,7 @@ public sealed class FakeDriveHandler : HttpMessageHandler
                 };
             }).ToList();
             var end = from + page.Count;
-            return end < _changes.Count
+            return end < visible
                 ? Json(new { nextPageToken = end.ToString(), changes = items })
                 : Json(new { newStartPageToken = end.ToString(), changes = items });
         }
@@ -211,7 +238,8 @@ public sealed class FakeDriveHandler : HttpMessageHandler
             return Error(HttpStatusCode.BadRequest, "invalid", null);
         lock (_lock)
         {
-            IEnumerable<FakeFile> found = _files.Where(f => !f.Trashed);
+            var lagging = _files.Skip(Math.Max(0, _files.Count - ListingLag)).ToHashSet();
+            IEnumerable<FakeFile> found = _files.Where(f => !f.Trashed && !lagging.Contains(f));
             if (exact.Success)
             {
                 var name = exact.Groups[1].Value.Replace("\\'", "'", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal);
@@ -225,31 +253,6 @@ public sealed class FakeDriveHandler : HttpMessageHandler
                 ? Json(new { nextPageToken = (skip + page.Count).ToString(), files = items })
                 : Json(new { files = items });
         }
-    }
-
-    private async Task<HttpResponseMessage> Upload(HttpRequestMessage request, System.Collections.Specialized.NameValueCollection query, string? body, CancellationToken cancellationToken)
-    {
-        if (query["uploadType"] == "multipart")
-        {
-            var parts = ((MultipartContent)request.Content!).ToList();
-            var meta = JsonDocument.Parse(await parts[0].ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
-            var parent = meta.RootElement.GetProperty("parents")[0].GetString();
-            if (parent != "appDataFolder")
-                return Error(HttpStatusCode.BadRequest, "invalid", null);
-            var content = await parts[1].ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-            return CreateWithId(meta.RootElement.GetProperty("id").GetString()!, meta.RootElement.GetProperty("name").GetString()!, content);
-        }
-
-        var started = JsonDocument.Parse(body!).RootElement;
-        string session;
-        lock (_lock)
-        {
-            session = "/upload/session/" + _nextId++;
-            _sessions[session] = (started.GetProperty("id").GetString()!, started.GetProperty("name").GetString()!);
-        }
-        var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("") };
-        response.Headers.Location = new Uri("https://www.googleapis.com" + session);
-        return response;
     }
 
     private HttpResponseMessage CreateWithId(string id, string name, byte[] content)
@@ -274,7 +277,7 @@ public sealed class FakeDriveHandler : HttpMessageHandler
             return Json(new { kind = "drive#generatedIds", space = "appDataFolder", ids = Enumerable.Range(0, count).Select(_ => "gen" + _nextId++).ToList() });
     }
 
-    private static string Time(long created) => new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddSeconds(created).ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+    private static string Time(long created) => new DateTimeOffset(2026, 10, 24, 12, 0, 0, TimeSpan.Zero).AddSeconds(created).ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
 
     private static HttpResponseMessage Created(FakeFile file) =>
         Json(new { id = file.Id, name = file.Name, size = file.Content.Length.ToString(), createdTime = Time(file.Created) });
@@ -297,18 +300,5 @@ public sealed class FakeDriveHandler : HttpMessageHandler
         if (retryAfter is { } wait)
             response.Headers.RetryAfter = new RetryConditionHeaderValue(wait);
         return response;
-    }
-}
-
-/// <summary>A token source that hands out a fixed token and counts forced refreshes.</summary>
-public sealed class FakeTokenSource : IGoogleTokenSource
-{
-    public int Refreshes { get; private set; }
-
-    public Task<string> GetAccessTokenAsync(bool forceRefresh, CancellationToken cancellationToken)
-    {
-        if (forceRefresh)
-            Refreshes++;
-        return Task.FromResult("test-token-" + Refreshes);
     }
 }

@@ -43,6 +43,7 @@ public sealed class GoogleDriveLiveSmokeTests
         var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
         var tokens = new GoogleTokenSource(http, client, secrets, TimeProvider.System);
         GoogleDriveTransport? transport = null;
+        GoogleDriveTransport? otherTransport = null;
         var ownsTheFolder = false;
         try
         {
@@ -57,7 +58,7 @@ public sealed class GoogleDriveLiveSmokeTests
 
             transport = new GoogleDriveTransport(http, tokens);
             // A second transport with its own index so the changes feed is what carries one device's files to the other.
-            var otherTransport = new GoogleDriveTransport(http, tokens);
+            otherTransport = new GoogleDriveTransport(http, tokens);
             if (Environment.GetEnvironmentVariable("SYNC_LIVE_CLEAN") == "1")
             {
                 // Removes what an earlier failed run of this check left behind. Only for an account used for nothing else.
@@ -105,11 +106,18 @@ public sealed class GoogleDriveLiveSmokeTests
         }
         finally
         {
-            if (transport is not null && ownsTheFolder)
+            if (transport is not null && otherTransport is not null && ownsTheFolder)
             {
                 // The folder was empty at the start, so everything in it now was written by this check.
-                foreach (var info in await transport.ListAsync("", null, default))
-                    await transport.DeleteAsync(info.Name, default);
+                // Each transport lists its own writes for certain, so the two listings together cover everything.
+                var names = (await transport.ListAsync("", null, default)).Concat(await otherTransport.ListAsync("", null, default))
+                    .Select(o => o.Name)
+                    .ToHashSet(StringComparer.Ordinal);
+                foreach (var name in names)
+                    await transport.DeleteAsync(name, default);
+                await Task.Delay(TimeSpan.FromSeconds(5));
+                var left = (await transport.ListAsync("", null, default)).Concat(await otherTransport.ListAsync("", null, default)).ToList();
+                _output.WriteLine($"{left.Count} objects left after the cleanup.");
             }
             if (Directory.Exists(secretsDirectory))
                 Directory.Delete(secretsDirectory, true);

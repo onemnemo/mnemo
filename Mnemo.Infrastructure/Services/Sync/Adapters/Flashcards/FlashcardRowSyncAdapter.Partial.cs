@@ -8,13 +8,32 @@ internal sealed partial class FlashcardRowSyncAdapter
 {
     private const int Chunk = 500;
 
-    public async Task<IReadOnlyList<SyncEntity>> ScanAsync(IReadOnlySet<string> entityIds, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<SyncEntity>> ScanAsync(IReadOnlySet<string> entityIds, CancellationToken cancellationToken) =>
+        ScanAsync(entityIds, new Dictionary<string, string>(), cancellationToken);
+
+    public async Task<IReadOnlyList<SyncEntity>> ScanAsync(
+        IReadOnlySet<string> entityIds, IReadOnlyDictionary<string, string> lastKnownBodies, CancellationToken cancellationToken)
     {
         var ids = entityIds.Order(StringComparer.Ordinal).ToList();
         var (entities, live, looked) = await _store.ReadAsync(async (conn, ct) =>
         {
             var found = new List<SyncEntity>();
             var parentIds = _spec.Parents.ToDictionary(p => p.Column, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
+            if (_spec.DirectDeletes)
+            {
+                // A row removed outright left no row to read its parents from, only its last synced body.
+                foreach (var (id, body) in lastKnownBodies)
+                {
+                    if (!entityIds.Contains(id))
+                        continue;
+                    var row = Parse(body);
+                    foreach (var parent in _spec.Parents)
+                    {
+                        if (ParentValue(parent, id, row) is { } parentId)
+                            parentIds[parent.Column].Add(parentId);
+                    }
+                }
+            }
             for (var offset = 0; offset < ids.Count; offset += Chunk)
             {
                 var chunk = ids.Skip(offset).Take(Chunk).ToList();
