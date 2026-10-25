@@ -47,6 +47,7 @@ vi.mock("@/stores/dialog", () => ({ dialog: {} }))
 vi.mock("@/stores/palette", () => ({ usePaletteStore: { getState: () => ({ toggle: noop, openIn: noop }) } }))
 vi.mock("@/stores/toast", () => ({ toast: {} }))
 vi.mock("@/updates/store", () => ({ watchUpdateEvents: uninstall, runLaunchUpdateCheck: noop }))
+vi.mock("@/sync/store", () => ({ startSyncWatch: uninstall }))
 
 const { default: App } = await import("./App")
 const { useSettingsDialog } = await import("@/settings/dialog-store")

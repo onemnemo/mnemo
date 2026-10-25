@@ -23,7 +23,7 @@ describe("Settings rows for what's new", () => {
 
   it("keeps the preview behind developer mode", () => {
     const category = SETTINGS_SCHEMA.find((c) => c.id === "Developer")!
-    expect(category.visible?.({ developerGateUnlocked: true, developerMode: false })).toBe(false)
+    expect(category.visible?.({ developerGateUnlocked: true, developerMode: false, syncAvailable: false })).toBe(false)
     expect(rows("Developer").some((r) => "action" in r && r.action === "preview-whats-new")).toBe(true)
   })
 })

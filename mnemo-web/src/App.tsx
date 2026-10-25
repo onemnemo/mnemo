@@ -32,6 +32,7 @@ import { dialog } from "@/stores/dialog"
 import { startRecentRecording } from "@/search/recent"
 import { usePaletteStore } from "@/stores/palette"
 import { toast } from "@/stores/toast"
+import { startSyncWatch } from "@/sync/store"
 import { watchUpdateEvents } from "@/updates/store"
 import { WhatsNewHost } from "@/whats-new/WhatsNewHost"
 
@@ -62,6 +63,9 @@ function App() {
   useEffect(() => watchUpdateEvents(), [])
 
   useEffect(() => watchMapChanges(queryClient), [])
+
+  // What a sync run applied has to reach every open list, and the focus nudge has to run whether or not the sync page is open.
+  useEffect(() => startSyncWatch(), [])
 
   // Started in an effect rather than at import so prefetching never delays the paint.
   useEffect(() => startRoutePrefetch(), [])

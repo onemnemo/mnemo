@@ -14,7 +14,26 @@ export const EventType = {
   UpdateStatus: "update-status",
   // The payload is empty so clients refetch.
   InboxChanged: "inbox-changed",
+  /**
+   * Sync changed state; payload is the whole status, see `@/sync/types`. Sent on a run starting
+   * or ending, a pause, a sign-in result and a command result, never as progress ticks.
+   */
+  SyncStatus: "sync-status",
+  /** A sync run wrote into this library; payload is {@link SyncAppliedEventData}. */
+  SyncApplied: "sync-applied",
 } as const
+
+/**
+ * Payload of a `sync-applied` event, mirrors Mnemo.Host/Sync.
+ *
+ * `kinds` lists every entity kind the run applied. `ids` holds the applied ids of a kind only
+ * while they fit under the host's cap; a kind listed without ids means anything of that kind may
+ * have changed.
+ */
+export interface SyncAppliedEventData {
+  kinds: string[]
+  ids: Record<string, string[]>
+}
 
 export interface ToastEventData {
   type: "info" | "success" | "warning" | "action" | "progress"

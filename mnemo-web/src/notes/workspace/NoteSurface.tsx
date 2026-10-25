@@ -32,6 +32,7 @@ import type { EditorServices } from '../editor/registry/types';
 import { documentWordCount } from '../editor/projection/word-count';
 import { useNoteSession } from '../edit/useNoteSession';
 import { useReloadAfterImport } from '../edit/useReloadAfterImport';
+import { useSyncReload } from './useSyncReload';
 import { useSpellcheck } from '../edit/useSpellcheck';
 import { useEquationAlign } from '../page/useEquationAlign';
 import { useProofing } from '../proofing/useProofing';
@@ -159,6 +160,7 @@ export function NoteSurface({
   // Read reactively so a change to autosave applies to an unsaved edit at once.
   const autosave = useSettingValue('Editor.AutoSave', true);
   useSaveShortcut(save);
+  useSyncReload(noteId, saveState, onReload);
 
   const [wordCount, setWordCount] = useState(0);
   const refreshWordCount = useCallback(
