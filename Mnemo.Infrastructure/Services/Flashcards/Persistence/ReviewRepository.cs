@@ -26,7 +26,8 @@ public interface IReviewRepository
     /// appending under a fresh id when that id is already taken, so history is never dropped for
     /// the sake of a number nothing outside this table refers to. A review whose Uid is already
     /// stored is the same review and is skipped: nothing is appended and the stored row's id is
-    /// returned. A derived id that is taken is stepped to a free one instead.
+    /// returned. A review whose Uid an undo tombstoned is skipped too, returning
+    /// <see cref="FlashcardReviewLog.Unassigned"/>. A derived id that is taken is stepped to a free one instead.
     /// </summary>
     Task<long> RestoreAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewLog log, CancellationToken cancellationToken);
 
@@ -55,7 +56,10 @@ public interface IReviewRepository
     /// <summary>The canonical text of each stored settings row among <paramref name="ids"/>, keyed by id.</summary>
     Task<IReadOnlyDictionary<string, string>> GetSettingsAsync(SqliteConnection conn, IReadOnlyCollection<string> ids, CancellationToken cancellationToken);
 
-    /// <summary>Removes a review row by id (undo path), and any settings row no review or event uses any more.</summary>
+    /// <summary>
+    /// Removes a review row by id (undo path), and any settings row no review or event uses any more.
+    /// The removed review's Uid is kept as an undo tombstone in the same transaction.
+    /// </summary>
     Task<bool> DeleteAsync(SqliteConnection conn, SqliteTransaction tx, long reviewId, CancellationToken cancellationToken);
 
     /// <summary>Returns every row on purpose because the table has no trash column.</summary>
@@ -149,6 +153,13 @@ public sealed partial class ReviewRepository : IReviewRepository
             exists.Parameters.AddWithValue("$uid", packaged);
             if (await exists.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is { } existing)
                 return Convert.ToInt64(existing);
+
+            await using var undone = conn.CreateCommand();
+            undone.Transaction = tx;
+            undone.CommandText = "SELECT 1 FROM FlashcardReviewUndone WHERE Uid = $uid LIMIT 1;";
+            undone.Parameters.AddWithValue("$uid", packaged);
+            if (await undone.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null)
+                return FlashcardReviewLog.Unassigned;
             uid = packaged;
         }
         else
@@ -294,6 +305,19 @@ public sealed partial class ReviewRepository : IReviewRepository
             select.CommandText = "SELECT ParamsId FROM FlashcardReviews WHERE Id = $id;";
             select.Parameters.AddWithValue("$id", reviewId);
             paramsId = await select.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+        }
+
+        // The tombstone keeps the undo from being reversed by a device that still holds the answer.
+        await using (var tombstone = conn.CreateCommand())
+        {
+            tombstone.Transaction = tx;
+            tombstone.CommandText = """
+                INSERT OR IGNORE INTO FlashcardReviewUndone (Uid, CardId, ReviewedAt, UndoneAt)
+                SELECT Uid, CardId, ReviewedAt, $now FROM FlashcardReviews WHERE Id = $id AND Uid IS NOT NULL;
+                """;
+            tombstone.Parameters.AddWithValue("$id", reviewId);
+            tombstone.Parameters.AddWithValue("$now", FlashcardSqlMap.Ts(DateTimeOffset.UtcNow));
+            await tombstone.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         await using var cmd = conn.CreateCommand();
