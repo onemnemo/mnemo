@@ -125,6 +125,7 @@ public static class HostComposition
         services.AddSingleton<ISyncPendingAssets>(sp => sp.GetRequiredService<SyncPendingAssets>());
         services.AddSingleton<SyncHints>();
         services.AddSingleton<ISyncChangeHints>(sp => sp.GetRequiredService<SyncHints>());
+        Sync.SyncComposition.AddMnemoSync(services);
         services.AddSingleton<ImageFileLocks>();
         services.AddSingleton<ISpellDictionaryCatalogService, SpellDictionaryCatalogService>();
         services.AddSingleton<IUserSpellbookService, UserSpellbookService>();

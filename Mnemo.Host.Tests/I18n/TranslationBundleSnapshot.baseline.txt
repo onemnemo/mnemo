@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 a4cee5d9d55eac03d7026cb90888e36c2502c93672587f5c5f88c7e3d06d9dec
+sha256 95bd7bd12d604cd7824ef93c002216950cabbf4ce0e12d6288d01b31bcc28018
 namespaces 38
-keys 3042
+keys 3046
   App 78
   Common 107
   EmojiPicker 16
@@ -28,7 +28,7 @@ keys 3042
   Settings 305
   Sidebar 32
   StudyGoals 14
-  Sync 75
+  Sync 79
   Topbar 22
   TransferWarnings 115
   Trash 83
@@ -46,9 +46,9 @@ keys 3042
   WidgetToday 13
 
 culture de
-sha256 cb6b7699244e653178986e2f0524a1baa0c9823982ec872cde4c9f22addec522
+sha256 8ab62fbf2592180399fc403ffb222de5779259f72633f6b47d276793582deaa0
 namespaces 38
-keys 3042
+keys 3046
   App 78
   Common 107
   EmojiPicker 16
@@ -71,7 +71,7 @@ keys 3042
   Settings 305
   Sidebar 32
   StudyGoals 14
-  Sync 75
+  Sync 79
   Topbar 22
   TransferWarnings 115
   Trash 83
@@ -89,9 +89,9 @@ keys 3042
   WidgetToday 13
 
 culture es
-sha256 644b06dca85058ea78a29e07b005f4a8817f581f1e78c9d005ef98cf9b4dd17a
+sha256 d79714ae53e183a45aef382cc2d9600fc37a1e936300274a8d6d5dcc1bd5af58
 namespaces 38
-keys 3042
+keys 3046
   App 78
   Common 107
   EmojiPicker 16
@@ -114,7 +114,7 @@ keys 3042
   Settings 305
   Sidebar 32
   StudyGoals 14
-  Sync 75
+  Sync 79
   Topbar 22
   TransferWarnings 115
   Trash 83
@@ -132,9 +132,9 @@ keys 3042
   WidgetToday 13
 
 culture ja
-sha256 f268e7cff73c13efa18c93485d398967ae2977ab825cf5c2e4992e36ced5ae57
+sha256 bb4255bb67428911ee788d069e2fda56c5e984b73eaba69ddc3ad8552b48ef7d
 namespaces 38
-keys 3042
+keys 3046
   App 78
   Common 107
   EmojiPicker 16
@@ -157,7 +157,7 @@ keys 3042
   Settings 305
   Sidebar 32
   StudyGoals 14
-  Sync 75
+  Sync 79
   Topbar 22
   TransferWarnings 115
   Trash 83
@@ -175,9 +175,9 @@ keys 3042
   WidgetToday 13
 
 culture nb
-sha256 dd21f24e253b37a6e43aa9827986292555265b161b6cc3dbf9202996268138f2
+sha256 9c5f6b51ed49e4c26f3e35a1533008fa994b532a9d695810351b79ab50357e0e
 namespaces 38
-keys 3042
+keys 3046
   App 78
   Common 107
   EmojiPicker 16
@@ -200,7 +200,7 @@ keys 3042
   Settings 305
   Sidebar 32
   StudyGoals 14
-  Sync 75
+  Sync 79
   Topbar 22
   TransferWarnings 115
   Trash 83

@@ -1634,6 +1634,10 @@
     "NotSignedIn": "Koble til Google Disk først.",
     "SignInInProgress": "En pålogging hos Google er allerede åpen i nettleseren.",
     "NothingToResolve": "Synkroniseringen venter ikke på noe fra deg.",
+    "CloudUnavailable": "Fikk ikke kontakt med Google Disk. Prøv igjen om litt.",
+    "ConfirmRequired": "Bekreft at kopien i skyen kan slettes, og prøv igjen.",
+    "InvalidRequest": "Synkroniseringen forsto ikke den forespørselen.",
+    "AlreadyConnected": "Google Disk er allerede tilkoblet.",
     "BrowserSignedIn": "Mnemo er tilkoblet. Du kan lukke denne fanen.",
     "BrowserSignInFailed": "Mnemo kunne ikke koble til. Gå tilbake til Mnemo for å prøve igjen."
   },

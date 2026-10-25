@@ -56,7 +56,7 @@ public sealed class BlobSyncTestKit : IDisposable
     public List<string> BlobNames() => Remote.Objects.Keys.Where(k => k.StartsWith("blobs/", StringComparison.Ordinal)).ToList();
 
     public async Task<LibrarySession> LibraryAsync() =>
-        await LibrarySession.OpenOrCreateAsync(new FakeSyncTransport(Remote), SyncDevice.Passphrase, 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
+        await LibraryTestKit.OpenOrCreateAsync(new FakeSyncTransport(Remote), SyncDevice.Passphrase, 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
 
     public async Task<string> BlobObjectNameAsync(string contentName) =>
         "blobs/" + (await LibraryAsync()).Sealer.BlobId(contentName);

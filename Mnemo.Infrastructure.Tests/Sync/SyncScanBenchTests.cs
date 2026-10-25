@@ -89,7 +89,7 @@ public sealed class SyncScanBenchTests
         try
         {
             var state = new SqliteSyncStateStore(Path.Combine(dir, "sync.db"));
-            var library = await LibrarySession.OpenOrCreateAsync(transport, "bench", 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
+            var library = await LibraryTestKit.OpenOrCreateAsync(transport, "bench", 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
             var engine = new SyncEngine(transport, library, new ISyncEntityAdapter[] { adapter, folders }, state, TimeProvider.System, "bench");
 
             await TimedAsync("engine first run, full scan", () => engine.SyncOnceAsync(default), r => Assert.Equal(count, r.Emitted), r => $"emitted {r.Emitted}");

@@ -69,6 +69,8 @@ describe("Sync translations", () => {
     expect(KEYS).toContainEqual(["Sync", "NothingToResolve"])
     expect(KEYS).toContainEqual(["Sync", "ReplaceTitle"])
     expect(KEYS).toContainEqual(["Sync", "AddItemsPassphrase"])
+    for (const key of ["CloudUnavailable", "ConfirmRequired", "InvalidRequest", "AlreadyConnected"])
+      expect(KEYS).toContainEqual(["Sync", key])
   })
 
   it.each(KEYS)("resolves %s/%s", (namespace, key) => {

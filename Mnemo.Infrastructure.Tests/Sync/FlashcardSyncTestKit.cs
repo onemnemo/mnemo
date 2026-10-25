@@ -133,7 +133,7 @@ internal sealed class FlashcardSyncDevice : IAsyncDisposable
 
     public async Task<SyncRunResult> RunAsync()
     {
-        _library ??= await LibrarySession.OpenOrCreateAsync(Transport, SyncDevice.Passphrase, 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
+        _library ??= await LibraryTestKit.OpenOrCreateAsync(Transport, SyncDevice.Passphrase, 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
         var engine = new SyncEngine(Transport, _library, H.Adapters.Values, State, _time, Id);
         return await engine.SyncOnceAsync(default);
     }

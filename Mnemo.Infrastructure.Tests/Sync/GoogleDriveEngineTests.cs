@@ -32,7 +32,7 @@ public sealed class GoogleDriveEngineTests
         public async Task<SyncRunResult> RunAsync()
         {
             _time.Advance(TimeSpan.FromSeconds(5));
-            _library ??= await LibrarySession.OpenOrCreateAsync(Transport, SyncDevice.Passphrase, 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
+            _library ??= await LibraryTestKit.OpenOrCreateAsync(Transport, SyncDevice.Passphrase, 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
             return await new SyncEngine(Transport, _library, new[] { Rows }, State, _time, _id).SyncOnceAsync(default);
         }
     }

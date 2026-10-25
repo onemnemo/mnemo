@@ -1634,6 +1634,10 @@
     "NotSignedIn": "Verbinde zuerst Google Drive.",
     "SignInInProgress": "In deinem Browser ist bereits eine Google-Anmeldung geöffnet.",
     "NothingToResolve": "Die Synchronisierung wartet gerade auf nichts von dir.",
+    "CloudUnavailable": "Google Drive ist nicht erreichbar. Versuche es gleich noch einmal.",
+    "ConfirmRequired": "Bestätige, dass die Cloud-Kopie gelöscht werden darf, und versuche es dann erneut.",
+    "InvalidRequest": "Die Synchronisierung konnte diese Anfrage nicht verstehen.",
+    "AlreadyConnected": "Google Drive ist bereits verbunden.",
     "BrowserSignedIn": "Mnemo ist verbunden. Du kannst diesen Tab schließen.",
     "BrowserSignInFailed": "Mnemo konnte sich nicht verbinden. Kehre zu Mnemo zurück, um es erneut zu versuchen."
   },

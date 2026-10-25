@@ -58,7 +58,12 @@ internal sealed partial class SyncRun
             {
                 throw new SyncPausedException(
                     SyncPauseReason.BulkDelete,
-                    $"{direct} of {live.Count} {adapter.Kind} items are gone at once.");
+                    $"{direct} of {live.Count} {adapter.Kind} items are gone at once.")
+                {
+                    Kind = adapter.Kind,
+                    Count = direct,
+                    Total = live.Count,
+                };
             }
             missing.AddRange(gone.Select(g => (adapter, g)));
         }

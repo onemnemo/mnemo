@@ -35,6 +35,7 @@ using Mnemo.Host.Profile;
 using Mnemo.Host.Settings;
 using Mnemo.Host.Startup;
 using Mnemo.Host.Statistics;
+using Mnemo.Host.Sync;
 using Mnemo.Host.Trash;
 using Mnemo.Host.Updates;
 using Mnemo.Host.Web;
@@ -367,6 +368,7 @@ public static class Program
         app.MapStatistics();
         app.MapTrash();
         app.MapUpdates();
+        app.MapSync();
 
         if (options.DevMode)
         {

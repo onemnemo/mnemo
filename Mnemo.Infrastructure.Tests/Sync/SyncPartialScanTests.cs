@@ -44,7 +44,7 @@ public sealed class SyncPartialScanTests
     private static async Task<Func<SyncScan, Task<SyncRunResult>>> EngineAsync(ISyncEntityAdapter adapter)
     {
         var transport = new FakeSyncTransport(new FakeSyncStore());
-        var library = await LibrarySession.OpenOrCreateAsync(transport, SyncDevice.Passphrase, 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
+        var library = await LibraryTestKit.OpenOrCreateAsync(transport, SyncDevice.Passphrase, 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
         var engine = new SyncEngine(transport, library, new[] { adapter }, new InMemorySyncStateStore(), new ManualTimeProvider(), "a");
         return scan => engine.SyncOnceAsync(default, false, scan);
     }

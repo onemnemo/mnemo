@@ -1634,6 +1634,10 @@
     "NotSignedIn": "Connect Google Drive first.",
     "SignInInProgress": "A Google sign-in is already open in your browser.",
     "NothingToResolve": "Sync has nothing waiting on you.",
+    "CloudUnavailable": "Could not reach Google Drive. Try again in a moment.",
+    "ConfirmRequired": "Confirm that the cloud copy may be deleted, then try again.",
+    "InvalidRequest": "Sync could not understand that request.",
+    "AlreadyConnected": "Google Drive is already connected.",
     "BrowserSignedIn": "Mnemo is connected. You can close this tab.",
     "BrowserSignInFailed": "Mnemo could not connect. Go back to Mnemo to try again."
   },

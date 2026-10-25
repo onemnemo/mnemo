@@ -25,9 +25,12 @@ public sealed class GoogleOAuthClient
     public string TokenUri { get; }
 
     /// <summary>Reads the JSON file Google Cloud offers for a Desktop client.</summary>
-    public static GoogleOAuthClient FromFile(string path)
+    public static GoogleOAuthClient FromFile(string path) => FromJson(File.ReadAllText(path));
+
+    /// <summary>Reads the same JSON from text, for a client a release build carries inside itself.</summary>
+    public static GoogleOAuthClient FromJson(string json)
     {
-        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        using var document = JsonDocument.Parse(json);
         if (!document.RootElement.TryGetProperty("installed", out var installed))
             throw new InvalidDataException("The OAuth client file has no installed client.");
         return new GoogleOAuthClient(

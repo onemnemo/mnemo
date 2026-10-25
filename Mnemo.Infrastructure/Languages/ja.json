@@ -1617,6 +1617,10 @@
     "NotSignedIn": "先に Google ドライブに接続してください。",
     "SignInInProgress": "ブラウザーで Google へのサインインがすでに開いています。",
     "NothingToResolve": "同期であなたの操作を待っているものはありません。",
+    "CloudUnavailable": "Google ドライブに接続できませんでした。少し待ってからもう一度お試しください。",
+    "ConfirmRequired": "クラウドのコピーを削除してよいことを確認してから、もう一度お試しください。",
+    "InvalidRequest": "同期でこのリクエストを理解できませんでした。",
+    "AlreadyConnected": "Google ドライブはすでに接続されています。",
     "BrowserSignedIn": "Mnemo に接続しました。このタブは閉じてかまいません。",
     "BrowserSignInFailed": "Mnemo に接続できませんでした。Mnemo に戻ってもう一度お試しください。"
   },

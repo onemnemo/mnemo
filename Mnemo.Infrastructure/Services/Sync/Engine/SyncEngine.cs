@@ -19,7 +19,14 @@ public sealed record SyncRunResult(
     int BlobsDownloaded = 0,
     int BlobsWanted = 0,
     int BlobsRejected = 0,
-    int BlobsSkipped = 0);
+    int BlobsSkipped = 0)
+{
+    /// <summary>The ids this run wrote into the local stores, by kind.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> AppliedIds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+
+    /// <summary>The hint sequence read once the applies were done, for <see cref="SyncHints.Discard"/>. Zero without hints.</summary>
+    public long HintMark { get; init; }
+}
 
 public enum SyncPauseReason
 {
@@ -53,6 +60,15 @@ public sealed class SyncPausedException : Exception
 
     public SyncPauseReason Reason { get; }
 
+    /// <summary>The kind a bulk delete was found in.</summary>
+    public string? Kind { get; init; }
+
+    /// <summary>How many items of <see cref="Kind"/> are gone, for a bulk delete.</summary>
+    public int? Count { get; init; }
+
+    /// <summary>How many items of <see cref="Kind"/> there were, for a bulk delete.</summary>
+    public int? Total { get; init; }
+
     /// <summary>
     /// The pause a transport failure stands for, or null when it is an ordinary failure to retry.
     /// A host that opens the library outside the engine uses it the same way.
@@ -83,8 +99,10 @@ public sealed class SyncEngine
     private readonly SyncOptions _options;
     private readonly ISyncAssetStore? _assets;
     private readonly SyncPendingAssets? _pending;
+    private readonly SyncHints? _hints;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    /// <param name="hints">Read once the applies are done, so the caller can tell their echo from a later edit.</param>
     public SyncEngine(
         ISyncTransport transport,
         LibrarySession library,
@@ -94,8 +112,10 @@ public sealed class SyncEngine
         string newDeviceId,
         SyncOptions? options = null,
         ISyncAssetStore? assets = null,
-        SyncPendingAssets? pending = null)
+        SyncPendingAssets? pending = null,
+        SyncHints? hints = null)
     {
+        _hints = hints;
         _transport = transport;
         _library = library;
         _adapters = adapters.ToDictionary(a => a.Kind, StringComparer.Ordinal);
@@ -151,7 +171,11 @@ public sealed class SyncEngine
             }
             state.LibraryId = _library.LibraryId;
             state.PinnedLibraryVersion = Math.Max(state.PinnedLibraryVersion, _library.HeaderVersion);
-            var run = new SyncRun(_transport, _library, _adapters, _store, _time, _options, state, confirmBulkDelete, _assets, _pending) { Scan = scan ?? SyncScan.Full };
+            var run = new SyncRun(_transport, _library, _adapters, _store, _time, _options, state, confirmBulkDelete, _assets, _pending)
+            {
+                Scan = scan ?? SyncScan.Full,
+                Hints = _hints,
+            };
             try
             {
                 return await run.ExecuteAsync(cancellationToken).ConfigureAwait(false);

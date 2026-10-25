@@ -141,7 +141,7 @@ public sealed class GoogleDriveLiveSmokeTests
 
         public async Task RunAsync()
         {
-            _library ??= await LibrarySession.OpenOrCreateAsync(_transport, "live smoke check", 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
+            _library ??= await LibraryTestKit.OpenOrCreateAsync(_transport, "live smoke check", 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
             await new SyncEngine(_transport, _library, new[] { Rows }, _state, TimeProvider.System, _id).SyncOnceAsync(default);
         }
     }
