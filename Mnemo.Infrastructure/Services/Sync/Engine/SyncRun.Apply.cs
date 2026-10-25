@@ -82,6 +82,7 @@ internal sealed partial class SyncRun
                     return false;
                 }
                 stored = applied.StoredBody;
+                NoteWantedBlobs(stored);
             }
             _applied++;
         }

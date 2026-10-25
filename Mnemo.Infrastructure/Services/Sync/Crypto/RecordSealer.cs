@@ -40,8 +40,10 @@ public sealed class RecordSealer
     private const int HeaderLength = 3 + 4 + SaltLength + NonceLength + TagLength;
     private static readonly byte[] Magic = "MS1"u8.ToArray();
     private static readonly byte[] Info = "mnemo/record/v1"u8.ToArray();
+    private static readonly byte[] BlobIdInfo = "mnemo/blob-id/v1"u8.ToArray();
 
     private readonly LibraryKeyRing _ring;
+    private byte[]? _blobIdKey;
 
     public RecordSealer(LibraryKeyRing ring)
     {
@@ -89,6 +91,24 @@ public sealed class RecordSealer
             throw new SyncIntegrityException("The object failed authentication.", ex);
         }
         return plain;
+    }
+
+    /// <summary>
+    /// The remote id of an asset, a keyed hash of its local name, so the store never sees the
+    /// content hash. It comes from key 1, which a rotation adds to rather than replaces.
+    /// Throws <see cref="InvalidOperationException"/> when the ring lacks key 1.
+    /// </summary>
+    public string BlobId(string contentName)
+    {
+        if (_blobIdKey is null)
+        {
+            if (!_ring.Keys.TryGetValue(1, out var first))
+                throw new InvalidOperationException("The key ring has no key 1, so asset ids cannot be derived.");
+            var key = new byte[LibraryKeyRing.KeyLength];
+            HKDF.DeriveKey(HashAlgorithmName.SHA256, first, key, ReadOnlySpan<byte>.Empty, BlobIdInfo);
+            _blobIdKey = key;
+        }
+        return Convert.ToHexStringLower(HMACSHA256.HashData(_blobIdKey, Encoding.UTF8.GetBytes(contentName)));
     }
 
     private static byte[] SubKey(byte[] ringKey, ReadOnlySpan<byte> salt)

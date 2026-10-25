@@ -18,8 +18,11 @@ public sealed class SqliteSyncStateStore : ISyncStateStore
         CREATE TABLE IF NOT EXISTS sync_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS sync_cursor (device TEXT PRIMARY KEY, seq INTEGER NOT NULL) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS sync_entity (kind TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (kind, id)) WITHOUT ROWID;
-        CREATE TABLE IF NOT EXISTS sync_outbox (seq INTEGER PRIMARY KEY, bytes BLOB NOT NULL, hash TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS sync_outbox (seq INTEGER PRIMARY KEY, bytes BLOB NOT NULL, hash TEXT NOT NULL, blobs TEXT NOT NULL DEFAULT '[]');
         CREATE TABLE IF NOT EXISTS sync_pending (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, json TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS sync_wanted (name TEXT PRIMARY KEY, attempts INTEGER NOT NULL, next_try INTEGER NOT NULL) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS sync_blob_uploaded (name TEXT PRIMARY KEY) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS sync_blob_unsent (name TEXT PRIMARY KEY) WITHOUT ROWID;
         """;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -28,6 +31,7 @@ public sealed class SqliteSyncStateStore : ISyncStateStore
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly HashSet<long> _storedOutbox = new();
     private readonly HashSet<string> _storedPending = new(StringComparer.Ordinal);
+    private bool _outboxChecked;
 
     public SqliteSyncStateStore(string path)
     {
@@ -81,6 +85,7 @@ public sealed class SqliteSyncStateStore : ISyncStateStore
         };
         if (meta.TryGetValue("quarantined", out var quarantined))
             state.Quarantined = JsonSerializer.Deserialize<Dictionary<string, string>>(quarantined, Json) ?? new();
+        state.BlobSeedDone = meta.GetValueOrDefault("blobSeed") == "1";
 
         await ReadAsync(connection, "SELECT device, seq FROM sync_cursor", r => state.Cursors[r.GetString(0)] = r.GetInt64(1), cancellationToken).ConfigureAwait(false);
         await ReadAsync(
@@ -92,13 +97,27 @@ public sealed class SqliteSyncStateStore : ISyncStateStore
         _storedOutbox.Clear();
         await ReadAsync(
             connection,
-            "SELECT seq, bytes, hash FROM sync_outbox ORDER BY seq",
+            "SELECT seq, bytes, hash, blobs FROM sync_outbox ORDER BY seq",
             r =>
             {
-                state.Outbox.Add(new OutboxItem { Seq = r.GetInt64(0), Bytes = (byte[])r[1], Hash = r.GetString(2) });
+                state.Outbox.Add(new OutboxItem
+                {
+                    Seq = r.GetInt64(0),
+                    Bytes = (byte[])r[1],
+                    Hash = r.GetString(2),
+                    Blobs = JsonSerializer.Deserialize<List<string>>(r.GetString(3), Json) ?? new(),
+                });
                 _storedOutbox.Add(r.GetInt64(0));
             },
             cancellationToken).ConfigureAwait(false);
+
+        await ReadAsync(
+            connection,
+            "SELECT name, attempts, next_try FROM sync_wanted",
+            r => state.WantedBlobs[r.GetString(0)] = new WantedBlob { Attempts = r.GetInt32(1), NextTryMs = r.GetInt64(2) },
+            cancellationToken).ConfigureAwait(false);
+        await ReadAsync(connection, "SELECT name FROM sync_blob_uploaded", r => state.UploadedBlobs.Add(r.GetString(0)), cancellationToken).ConfigureAwait(false);
+        await ReadAsync(connection, "SELECT name FROM sync_blob_unsent", r => state.UnsentBlobs.Add(r.GetString(0)), cancellationToken).ConfigureAwait(false);
 
         _storedPending.Clear();
         await ReadAsync(
@@ -127,6 +146,8 @@ public sealed class SqliteSyncStateStore : ISyncStateStore
         await SetMetaAsync(connection, transaction, "applying", state.Applying ?? "", cancellationToken).ConfigureAwait(false);
         await SetMetaAsync(connection, transaction, "applyingHash", state.ApplyingHash ?? "", cancellationToken).ConfigureAwait(false);
         await SetMetaAsync(connection, transaction, "quarantined", JsonSerializer.Serialize(state.Quarantined, Json), cancellationToken).ConfigureAwait(false);
+        if (state.BlobSeedDone)
+            await SetMetaAsync(connection, transaction, "blobSeed", "1", cancellationToken).ConfigureAwait(false);
 
         foreach (var (device, seq) in state.Cursors)
         {
@@ -151,8 +172,8 @@ public sealed class SqliteSyncStateStore : ISyncStateStore
         {
             await ExecuteAsync(
                 connection, transaction,
-                "INSERT OR REPLACE INTO sync_outbox (seq, bytes, hash) VALUES ($s, $b, $h)",
-                cancellationToken, ("$s", item.Seq), ("$b", item.Bytes), ("$h", item.Hash)).ConfigureAwait(false);
+                "INSERT OR REPLACE INTO sync_outbox (seq, bytes, hash, blobs) VALUES ($s, $b, $h, $l)",
+                cancellationToken, ("$s", item.Seq), ("$b", item.Bytes), ("$h", item.Hash), ("$l", JsonSerializer.Serialize(item.Blobs, Json))).ConfigureAwait(false);
         }
         foreach (var seq in _storedOutbox.Where(s => !outboxNow.Contains(s)))
             await ExecuteAsync(connection, transaction, "DELETE FROM sync_outbox WHERE seq = $s", cancellationToken, ("$s", seq)).ConfigureAwait(false);
@@ -170,6 +191,8 @@ public sealed class SqliteSyncStateStore : ISyncStateStore
         foreach (var key in _storedPending.Where(k => !pendingNow.ContainsKey(k)))
             await ExecuteAsync(connection, transaction, "DELETE FROM sync_pending WHERE key = $k", cancellationToken, ("$k", key)).ConfigureAwait(false);
 
+        await SaveBlobsAsync(connection, transaction, state, cancellationToken).ConfigureAwait(false);
+
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
         // Only after the commit, so a failed save leaves both the file and the bookkeeping as they were.
@@ -178,6 +201,37 @@ public sealed class SqliteSyncStateStore : ISyncStateStore
         _storedPending.Clear();
         _storedPending.UnionWith(pendingNow.Keys);
         state.DirtyEntities.Clear();
+        state.DirtyBlobs.Clear();
+    }
+
+    private static async Task SaveBlobsAsync(SqliteConnection connection, SqliteTransaction transaction, SyncState state, CancellationToken cancellationToken)
+    {
+        foreach (var name in state.DirtyBlobs)
+        {
+            if (state.WantedBlobs.TryGetValue(name, out var wanted))
+            {
+                await ExecuteAsync(
+                    connection, transaction,
+                    "INSERT INTO sync_wanted (name, attempts, next_try) VALUES ($n, $a, $t) ON CONFLICT(name) DO UPDATE SET attempts = excluded.attempts, next_try = excluded.next_try",
+                    cancellationToken, ("$n", name), ("$a", wanted.Attempts), ("$t", wanted.NextTryMs)).ConfigureAwait(false);
+            }
+            else
+            {
+                await ExecuteAsync(connection, transaction, "DELETE FROM sync_wanted WHERE name = $n", cancellationToken, ("$n", name)).ConfigureAwait(false);
+            }
+            await ExecuteAsync(
+                connection, transaction,
+                state.UploadedBlobs.Contains(name)
+                    ? "INSERT OR IGNORE INTO sync_blob_uploaded (name) VALUES ($n)"
+                    : "DELETE FROM sync_blob_uploaded WHERE name = $n",
+                cancellationToken, ("$n", name)).ConfigureAwait(false);
+            await ExecuteAsync(
+                connection, transaction,
+                state.UnsentBlobs.Contains(name)
+                    ? "INSERT OR IGNORE INTO sync_blob_unsent (name) VALUES ($n)"
+                    : "DELETE FROM sync_blob_unsent WHERE name = $n",
+                cancellationToken, ("$n", name)).ConfigureAwait(false);
+        }
     }
 
     private static string PendingKey(SyncRecord record) => $"{record.Kind}/{record.EntityId}/{record.Hlc}";
@@ -187,6 +241,15 @@ public sealed class SqliteSyncStateStore : ISyncStateStore
         var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         await ExecuteAsync(connection, null, Schema, cancellationToken).ConfigureAwait(false);
+        if (!_outboxChecked)
+        {
+            // A file written before outbox items named their assets lacks the column.
+            var columns = new List<string>();
+            await ReadAsync(connection, "SELECT name FROM pragma_table_info('sync_outbox')", r => columns.Add(r.GetString(0)), cancellationToken).ConfigureAwait(false);
+            if (!columns.Contains("blobs"))
+                await ExecuteAsync(connection, null, "ALTER TABLE sync_outbox ADD COLUMN blobs TEXT NOT NULL DEFAULT '[]'", cancellationToken).ConfigureAwait(false);
+            _outboxChecked = true;
+        }
         await ExecuteAsync(connection, null, $"PRAGMA user_version = {SchemaVersion}", cancellationToken).ConfigureAwait(false);
         return connection;
     }

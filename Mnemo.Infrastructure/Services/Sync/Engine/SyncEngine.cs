@@ -1,12 +1,25 @@
 using Mnemo.Core.Services.Sync;
+using Mnemo.Infrastructure.Services.Sync.Assets;
 using Mnemo.Infrastructure.Services.Sync.Crypto;
 using Mnemo.Infrastructure.Services.Sync.State;
 
 namespace Mnemo.Infrastructure.Services.Sync.Engine;
 
-public sealed record SyncOptions(int BulkDeleteMinimum = 50, double BulkDeleteFraction = 0.2);
+public sealed record SyncOptions(int BulkDeleteMinimum = 50, double BulkDeleteFraction = 0.2, int MaxBlobDownloadsPerRun = 500);
 
-public sealed record SyncRunResult(int Emitted, int Fetched, int Applied, int Merged, int Pending, int Quarantined = 0, int Failed = 0);
+public sealed record SyncRunResult(
+    int Emitted,
+    int Fetched,
+    int Applied,
+    int Merged,
+    int Pending,
+    int Quarantined = 0,
+    int Failed = 0,
+    int BlobsUploaded = 0,
+    int BlobsDownloaded = 0,
+    int BlobsWanted = 0,
+    int BlobsRejected = 0,
+    int BlobsSkipped = 0);
 
 public enum SyncPauseReason
 {
@@ -47,6 +60,8 @@ public sealed class SyncEngine
     private readonly TimeProvider _time;
     private readonly string _newDeviceId;
     private readonly SyncOptions _options;
+    private readonly ISyncAssetStore? _assets;
+    private readonly SyncPendingAssets? _pending;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public SyncEngine(
@@ -56,7 +71,9 @@ public sealed class SyncEngine
         ISyncStateStore store,
         TimeProvider time,
         string newDeviceId,
-        SyncOptions? options = null)
+        SyncOptions? options = null,
+        ISyncAssetStore? assets = null,
+        SyncPendingAssets? pending = null)
     {
         _transport = transport;
         _library = library;
@@ -65,6 +82,8 @@ public sealed class SyncEngine
         _time = time;
         _newDeviceId = newDeviceId;
         _options = options ?? new SyncOptions();
+        _assets = assets;
+        _pending = pending;
     }
 
     /// <summary>
@@ -110,7 +129,7 @@ public sealed class SyncEngine
             }
             state.LibraryId = _library.LibraryId;
             state.PinnedLibraryVersion = Math.Max(state.PinnedLibraryVersion, _library.HeaderVersion);
-            var run = new SyncRun(_transport, _library, _adapters, _store, _time, _options, state, confirmBulkDelete);
+            var run = new SyncRun(_transport, _library, _adapters, _store, _time, _options, state, confirmBulkDelete, _assets, _pending);
             return await run.ExecuteAsync(cancellationToken).ConfigureAwait(false);
         }
         finally

@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Mnemo.Core.Services.Sync;
 using Mnemo.Host.Assets;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Web;
@@ -82,7 +84,7 @@ public static class CardAssetEndpoints
         });
 
         // Only a content name in the shared store is cached for good. Other shapes can change.
-        endpoints.MapGet("/api/flashcards/assets/{assetId}", (string assetId, HttpResponse response, SharedImageStore images) =>
+        endpoints.MapGet("/api/flashcards/assets/{assetId}", (string assetId, HttpResponse response, SharedImageStore images, [FromServices] ISyncPendingAssets? pending = null) =>
         {
             if (images.Locate(assetId) is { } shared)
                 return SharedImageStore.IsContentName(assetId)
@@ -90,7 +92,9 @@ public static class CardAssetEndpoints
                     : ImageFileResults.Revalidated(response, shared);
 
             var path = FlashcardAssetStore.ResolvePath(assetId);
-            return path is not null && File.Exists(path) ? ImageFileResults.Revalidated(response, path) : Results.NotFound();
+            return path is not null && File.Exists(path)
+                ? ImageFileResults.Revalidated(response, path)
+                : PendingImageResults.Placeholder(response, assetId, pending) ?? Results.NotFound();
         }).AllowImageCookie();
     }
 }

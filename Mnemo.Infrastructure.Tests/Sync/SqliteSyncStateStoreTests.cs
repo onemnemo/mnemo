@@ -102,4 +102,77 @@ public sealed class SqliteSyncStateStoreTests : IDisposable
         Assert.Equal(2, loaded!.Outbox.Single().Seq);
         Assert.Equal("p2", loaded.Pending.Single().EntityId);
     }
+
+    [Fact]
+    public async Task Asset_bookkeeping_survives_a_restart()
+    {
+        var store = new SqliteSyncStateStore(Path1);
+        var state = new SyncState { DeviceId = "dev", BlobSeedDone = true };
+        state.Outbox.Add(new OutboxItem { Seq = 1, Bytes = new byte[] { 1 }, Hash = "a", Blobs = { "x.png", "y.png" } });
+        state.Want("w.png", new WantedBlob { Attempts = 2, NextTryMs = 99 });
+        state.Want("v.png", new WantedBlob());
+        state.MarkUploaded("u.png");
+        state.MarkUnsent("s.png");
+        state.MarkUnsent("gone.png");
+        await store.SaveAsync(state, default);
+
+        state.Unwant("v.png");
+        state.DropUnsent("gone.png");
+        await store.SaveAsync(state, default);
+        var loaded = await new SqliteSyncStateStore(Path1).LoadAsync(default);
+
+        Assert.Equal(new[] { "x.png", "y.png" }, loaded!.Outbox.Single().Blobs);
+        var wanted = Assert.Single(loaded.WantedBlobs);
+        Assert.Equal("w.png", wanted.Key);
+        Assert.Equal(2, wanted.Value.Attempts);
+        Assert.Equal(99, wanted.Value.NextTryMs);
+        Assert.Equal(new[] { "u.png" }, loaded.UploadedBlobs);
+        Assert.Equal(new[] { "s.png" }, loaded.UnsentBlobs);
+        Assert.True(loaded.BlobSeedDone);
+    }
+
+    [Fact]
+    public async Task A_save_writes_only_the_asset_names_that_changed()
+    {
+        var store = new SqliteSyncStateStore(Path1);
+        var state = new SyncState { DeviceId = "dev" };
+        state.Want("a.png", new WantedBlob());
+        state.Want("b.png", new WantedBlob());
+        await store.SaveAsync(state, default);
+
+        state.WantedBlobs["a.png"] = new WantedBlob { Attempts = 9 };
+        state.Want("b.png", new WantedBlob { Attempts = 3 });
+        await store.SaveAsync(state, default);
+
+        var loaded = await new SqliteSyncStateStore(Path1).LoadAsync(default);
+        Assert.Equal(0, loaded!.WantedBlobs["a.png"].Attempts);
+        Assert.Equal(3, loaded.WantedBlobs["b.png"].Attempts);
+        Assert.Empty(state.DirtyBlobs);
+    }
+
+    [Fact]
+    public async Task A_file_from_before_outbox_assets_still_loads()
+    {
+        await using (var connection = new SqliteConnection($"Data Source={Path1};Pooling=False"))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE sync_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+                CREATE TABLE sync_outbox (seq INTEGER PRIMARY KEY, bytes BLOB NOT NULL, hash TEXT NOT NULL);
+                INSERT INTO sync_meta (key, value) VALUES ('deviceId', 'dev');
+                INSERT INTO sync_outbox (seq, bytes, hash) VALUES (1, x'01', 'a');
+                """;
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var store = new SqliteSyncStateStore(Path1);
+        var loaded = await store.LoadAsync(default);
+
+        Assert.Empty(loaded!.Outbox.Single().Blobs);
+        Assert.Empty(loaded.WantedBlobs);
+        loaded.Outbox.Add(new OutboxItem { Seq = 2, Bytes = new byte[] { 2 }, Hash = "b", Blobs = { "z.png" } });
+        await store.SaveAsync(loaded, default);
+        Assert.Equal(new[] { "z.png" }, (await new SqliteSyncStateStore(Path1).LoadAsync(default))!.Outbox.Last().Blobs);
+    }
 }
