@@ -11,6 +11,9 @@ public enum SyncTransportFailure
     RateLimited,
     Transient,
     QuotaExceeded,
+
+    /// <summary>The store refuses this one object because of its size. The storage itself still has room.</summary>
+    TooLarge,
     NotFound,
 }
 

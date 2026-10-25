@@ -31,18 +31,35 @@ public enum SyncPauseReason
 
     /// <summary>The cloud holds a different library than the one this device was linked to.</summary>
     LibraryChanged,
+
+    /// <summary>The cloud storage has no room left. Sealed changes wait in the outbox.</summary>
+    StorageFull,
+
+    /// <summary>The cloud account refused the device. Signing in again lets the run go on.</summary>
+    SignedOut,
 }
 
 /// <summary>The engine stopped on purpose and needs the user to look. Nothing was changed.</summary>
 public sealed class SyncPausedException : Exception
 {
-    public SyncPausedException(SyncPauseReason reason, string message)
-        : base(message)
+    public SyncPausedException(SyncPauseReason reason, string message, Exception? inner = null)
+        : base(message, inner)
     {
         Reason = reason;
     }
 
     public SyncPauseReason Reason { get; }
+
+    /// <summary>
+    /// The pause a transport failure stands for, or null when it is an ordinary failure to retry.
+    /// A host that opens the library outside the engine uses it the same way.
+    /// </summary>
+    public static SyncPausedException? From(SyncTransportException ex) => ex.Failure switch
+    {
+        SyncTransportFailure.QuotaExceeded => new SyncPausedException(SyncPauseReason.StorageFull, "The cloud storage is full.", ex),
+        SyncTransportFailure.Unauthorized => new SyncPausedException(SyncPauseReason.SignedOut, "The cloud account needs to be signed in again.", ex),
+        _ => null,
+    };
 }
 
 /// <summary>
@@ -131,7 +148,14 @@ public sealed class SyncEngine
             state.LibraryId = _library.LibraryId;
             state.PinnedLibraryVersion = Math.Max(state.PinnedLibraryVersion, _library.HeaderVersion);
             var run = new SyncRun(_transport, _library, _adapters, _store, _time, _options, state, confirmBulkDelete, _assets, _pending) { Scan = scan ?? SyncScan.Full };
-            return await run.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await run.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (SyncTransportException ex) when (SyncPausedException.From(ex) is not null)
+            {
+                throw SyncPausedException.From(ex)!;
+            }
         }
         finally
         {
