@@ -5,6 +5,7 @@ using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Trash;
+using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 
@@ -51,6 +52,7 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
     public Task<TrashSnapshot?> CaptureAsync(string itemId, string entryId, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
+            _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
             string name;
             string? origin;
 
@@ -92,6 +94,7 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
         CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
+            _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
             string? folderId;
             string? liveFolderId;
             string? liveFolderName;
@@ -166,6 +169,7 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
     public Task ReleaseAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
+            _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
             foreach (var entryId in entryIds)
                 await FlashcardTrashContents.ForgetMovesAsync(writer, tx, entryId, ct).ConfigureAwait(false);
 

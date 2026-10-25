@@ -27,67 +27,6 @@ public enum SyncTrigger
     Changed,
 }
 
-/// <summary>Collects which kinds and entities store events say changed, until a run takes them.</summary>
-public sealed class SyncHints
-{
-    /// <summary>Past this many ids a kind is read whole, which is cheaper than a long id list.</summary>
-    public const int MaxIdsPerKind = 1000;
-
-    private readonly object _lock = new();
-    private readonly Dictionary<string, HashSet<string>?> _kinds = new(StringComparer.Ordinal);
-
-    public bool Any
-    {
-        get
-        {
-            lock (_lock)
-                return _kinds.Count > 0;
-        }
-    }
-
-    /// <summary>Marks one entity as changed, or the whole kind when <paramref name="entityId"/> is null.</summary>
-    public void Hint(string kind, string? entityId = null)
-    {
-        lock (_lock)
-            Add(kind, entityId is null ? null : new[] { entityId });
-    }
-
-    /// <summary>Everything hinted since the last take, a null set meaning the whole kind.</summary>
-    public IReadOnlyDictionary<string, IReadOnlySet<string>?> Take()
-    {
-        lock (_lock)
-        {
-            var taken = _kinds.ToDictionary(k => k.Key, k => (IReadOnlySet<string>?)k.Value, StringComparer.Ordinal);
-            _kinds.Clear();
-            return taken;
-        }
-    }
-
-    /// <summary>Puts hints back, for a run that failed before it could scan them.</summary>
-    public void Restore(IReadOnlyDictionary<string, IReadOnlySet<string>?> hints)
-    {
-        lock (_lock)
-        {
-            foreach (var (kind, ids) in hints)
-                Add(kind, ids);
-        }
-    }
-
-    private void Add(string kind, IEnumerable<string>? ids)
-    {
-        if (ids is null)
-        {
-            _kinds[kind] = null;
-            return;
-        }
-        if (_kinds.TryGetValue(kind, out var known) && known is null)
-            return;
-        known ??= new HashSet<string>(StringComparer.Ordinal);
-        known.UnionWith(ids);
-        _kinds[kind] = known.Count > MaxIdsPerKind ? null : known;
-    }
-}
-
 /// <summary>
 /// Decides how much a run scans. Events are only hints, so a missed one costs nothing: the start,
 /// a manual sync, a reconcile and the slow timer read everything, the remote timer reads nothing

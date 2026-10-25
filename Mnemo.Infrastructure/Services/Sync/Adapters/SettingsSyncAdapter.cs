@@ -38,6 +38,9 @@ public sealed class SettingsSyncAdapter : ISyncPartialScanAdapter
 
     private static readonly HashSet<string> Allowed = new(SyncedKeys, StringComparer.Ordinal);
 
+    /// <summary>Whether a change to <paramref name="key"/> is worth a sync hint.</summary>
+    public static bool IsSynced(string key) => Allowed.Contains(key);
+
     private readonly IStorageProvider _storage;
     private readonly ISettingsCacheInvalidator _cache;
 
@@ -80,7 +83,7 @@ public sealed class SettingsSyncAdapter : ISyncPartialScanAdapter
     {
         // A key this build does not sync is accepted and left alone, so a newer build's preference
         // neither blocks the run nor gets written where nothing reads it.
-        if (!Allowed.Contains(entityId))
+        if (!IsSynced(entityId))
             return new SyncApplyResult(SyncApplyStatus.Applied, body);
 
         if (await ReadAsync(entityId).ConfigureAwait(false) != expectedLocalBody)

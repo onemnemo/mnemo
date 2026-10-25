@@ -7,6 +7,7 @@ using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models.Flashcards;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
+using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards;
 
@@ -291,6 +292,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             var held = entry.BurySiblingsUntil is { } until
                 ? await HoldSiblingsAsync(conn, tx, entry.Review.CardId, entry.Review.ReviewedAt, until, ct).ConfigureAwait(false)
                 : Array.Empty<string>();
+            _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay, FlashcardReviewDayBody.EntityId(entry.Review.CardId, entry.Review.ReviewedAt));
             return new FlashcardReviewReceipt(reviewId, mark, held);
         }, cancellationToken);
     }
@@ -307,7 +309,8 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             // Only deleting the card removes its schedule row. Writing one back would break the foreign key.
             if (stored is not null)
                 await _schedules.UpsertAsync(conn, tx, restoredSchedule, ct).ConfigureAwait(false);
-            await _reviews.DeleteAsync(conn, tx, reviewId, ct).ConfigureAwait(false);
+            if (await _reviews.DeleteAsync(conn, tx, reviewId, ct).ConfigureAwait(false) is { } removed && DayIdOf(removed.CardId, removed.ReviewedAt) is { } dayId)
+                _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay, dayId);
             // The upsert above keeps the stored value when the restored one is null, which would
             // leave a card that had no earlier review pointing at the one just removed.
             await _schedules.SetLastReviewUidAsync(conn, tx, restoredSchedule.CardId, restoredSchedule.LastReviewUid, ct).ConfigureAwait(false);
@@ -320,6 +323,19 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
                 await LiftLeechAsync(conn, tx, restoredSchedule.CardId, liftLeech, ct).ConfigureAwait(false);
             return true;
         }, cancellationToken);
+    }
+
+    /// <summary>The study day a removed answer belonged to; an unreadable stamp must not fail the undo over a hint.</summary>
+    private static string? DayIdOf(string cardId, string reviewedAt)
+    {
+        try
+        {
+            return FlashcardReviewDayBody.EntityId(cardId, reviewedAt);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
     }
 
     // The hold and the review id are left out: a sibling's grade can hold the card, and the stored id may be stepped.

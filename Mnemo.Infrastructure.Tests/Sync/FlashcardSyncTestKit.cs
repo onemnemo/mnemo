@@ -17,9 +17,9 @@ internal sealed class FlashcardSyncHarness : IAsyncDisposable
 {
     public static readonly DateTimeOffset Now = new(2026, 10, 24, 12, 0, 0, TimeSpan.Zero);
 
-    public FlashcardSyncHarness()
+    public FlashcardSyncHarness(ISyncChangeHints? hints = null)
     {
-        Fc = new FlashcardStoreHarness(Now);
+        Fc = new FlashcardStoreHarness(Now, hints: hints);
         Adapters = FlashcardSyncAdapters.Create(Fc.Store, Fc.Trash).ToDictionary(a => a.Kind, StringComparer.Ordinal);
     }
 

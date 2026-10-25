@@ -92,11 +92,11 @@ public sealed class SyncPartialScanTests
     public void Hints_name_ids_and_a_whole_kind_wins_over_them()
     {
         var hints = new SyncHints();
-        hints.Hint("row", "r1");
-        hints.Hint("row", "r2");
-        hints.Hint("doc", "d1");
-        hints.Hint("doc");
-        hints.Hint("doc", "d2");
+        hints.Changed("row", "r1");
+        hints.Changed("row", "r2");
+        hints.Changed("doc", "d1");
+        hints.Changed("doc");
+        hints.Changed("doc", "d2");
 
         var scan = SyncScan.Hinted(hints.Take());
 
@@ -113,7 +113,7 @@ public sealed class SyncPartialScanTests
     {
         var hints = new SyncHints();
         for (var i = 0; i <= SyncHints.MaxIdsPerKind; i++)
-            hints.Hint("row", "r" + i);
+            hints.Changed("row", "r" + i);
 
         Assert.Null(Assert.Single(hints.Take()).Value);
     }
@@ -122,9 +122,9 @@ public sealed class SyncPartialScanTests
     public void Restored_hints_merge_with_new_ones()
     {
         var hints = new SyncHints();
-        hints.Hint("row", "r1");
+        hints.Changed("row", "r1");
         var taken = hints.Take();
-        hints.Hint("row", "r2");
+        hints.Changed("row", "r2");
 
         hints.Restore(taken);
 
@@ -136,7 +136,7 @@ public sealed class SyncPartialScanTests
     {
         var hints = new SyncHints();
         for (var i = 0; i < SyncHints.MaxIdsPerKind; i++)
-            hints.Hint("row", "r" + i);
+            hints.Changed("row", "r" + i);
 
         Assert.Equal(SyncHints.MaxIdsPerKind, Assert.Single(hints.Take()).Value!.Count);
     }

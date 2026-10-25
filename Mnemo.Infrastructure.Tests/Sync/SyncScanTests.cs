@@ -87,7 +87,7 @@ public sealed class SyncScanTests
         var planner = new SyncPlanner(hints);
         foreach (var trigger in new[] { SyncTrigger.Start, SyncTrigger.Manual, SyncTrigger.Reconcile, SyncTrigger.SlowTimer })
         {
-            hints.Hint("row");
+            hints.Changed("row");
             Assert.Equal(SyncScanMode.Full, planner.Plan(trigger).Mode);
             Assert.False(hints.Any);
         }
@@ -101,9 +101,9 @@ public sealed class SyncScanTests
         foreach (var trigger in new[] { SyncTrigger.Focus, SyncTrigger.Network, SyncTrigger.Changed })
         {
             Assert.Equal(SyncScanMode.None, planner.Plan(trigger).Mode);
-            hints.Hint("row");
-            hints.Hint("doc");
-            hints.Hint("row");
+            hints.Changed("row");
+            hints.Changed("doc");
+            hints.Changed("row");
 
             var plan = planner.Plan(trigger);
 
@@ -119,7 +119,7 @@ public sealed class SyncScanTests
     {
         var hints = new SyncHints();
         var planner = new SyncPlanner(hints);
-        hints.Hint("row", "r1");
+        hints.Changed("row", "r1");
 
         Assert.Equal(SyncScanMode.None, planner.Plan(SyncTrigger.RemoteTimer).Mode);
 
@@ -133,7 +133,7 @@ public sealed class SyncScanTests
         var a = await SyncedAsync("a", new FakeSyncStore(), new ManualTimeProvider());
         var hints = new SyncHints();
         var planner = new SyncPlanner(hints);
-        hints.Hint("row");
+        hints.Changed("row");
         a.Transport.FailEverything = true;
 
         await Assert.ThrowsAnyAsync<Exception>(() => planner.RunAsync(a.Engine(), SyncTrigger.Changed, default));
@@ -152,7 +152,7 @@ public sealed class SyncScanTests
 
         Assert.Equal(0, (await planner.RunAsync(a.Engine(), SyncTrigger.RemoteTimer, default)).Emitted);
 
-        hints.Hint("row");
+        hints.Changed("row");
         Assert.Equal(1, (await planner.RunAsync(a.Engine(), SyncTrigger.Changed, default)).Emitted);
     }
 }

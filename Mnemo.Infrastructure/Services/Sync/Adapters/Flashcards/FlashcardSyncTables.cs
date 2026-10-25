@@ -13,6 +13,9 @@ public static class FlashcardSyncKinds
     public const string Card = "flashcard-card";
     public const string Schedule = "flashcard-schedule";
     public const string ReviewDay = "flashcard-review-day";
+
+    /// <summary>Every kind but review days: cheap enough to read whole after any flashcard write.</summary>
+    public static readonly IReadOnlyList<string> Rows = new[] { Preset, CardType, Deck, Fact, Card, Schedule };
 }
 
 /// <summary>The table specs, parents before children. The tiers give the same order to the engine.</summary>

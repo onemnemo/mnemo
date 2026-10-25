@@ -13,4 +13,10 @@ public interface IFlashcardStore
     Task WriteAsync(Func<SqliteConnection, SqliteTransaction, CancellationToken, Task> write, CancellationToken cancellationToken = default);
 
     Task<T> WriteAsync<T>(Func<SqliteConnection, SqliteTransaction, CancellationToken, Task<T>> write, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Called from inside a write: tells sync about <paramref name="kind"/> once that write commits,
+    /// and forgets it if the write rolls back. The row kinds are hinted after every write anyway.
+    /// </summary>
+    void HintAfterCommit(string kind, string? entityId = null) { }
 }

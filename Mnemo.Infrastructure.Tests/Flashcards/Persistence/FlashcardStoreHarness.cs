@@ -46,13 +46,13 @@ internal sealed class FlashcardStoreHarness : IAsyncDisposable
 
     public FlashcardFactService FactService { get; }
 
-    public FlashcardStoreHarness(DateTimeOffset? now = null, TimeZoneInfo? zone = null)
+    public FlashcardStoreHarness(DateTimeOffset? now = null, TimeZoneInfo? zone = null, Mnemo.Core.Services.Sync.ISyncChangeHints? hints = null)
     {
         Time = new TestTimeProvider(now ?? DateTimeOffset.UtcNow, zone);
         Clock = new FlashcardClock(Time);
         _dbPath = Path.Combine(Path.GetTempPath(), $"mnemo_fc_{Guid.NewGuid():N}.db");
         var logger = new TestLogger();
-        Store = new FlashcardStore(logger, _dbPath, Time);
+        Store = new FlashcardStore(logger, _dbPath, Time, hints);
         LibraryStore = new LibraryStore(logger, _dbPath);
         LibraryFolders = new LibraryFolderTrashSource(LibraryStore, logger);
         Materializer = new FlashcardCardMaterializer(Cards, Schedules, Facts);

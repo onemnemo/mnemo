@@ -10,6 +10,7 @@ using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Flashcards.Generation;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Trash;
+using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 
@@ -74,6 +75,7 @@ public sealed class FlashcardCardTrashSource : ITrashSource
         var swept = Sweeping.Value;
         return _store.WriteAsync(async (writer, tx, ct) =>
         {
+            _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
             TrashSnapshot? snapshot;
             await using (var read = writer.CreateCommand())
             {
@@ -116,6 +118,7 @@ public sealed class FlashcardCardTrashSource : ITrashSource
         var swept = Sweeping.Value;
         return _store.WriteAsync(async (writer, tx, ct) =>
         {
+            _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
             var rows = await ReadCardsAsync(writer, tx, entryIdsByItem.Keys.ToList(), ct).ConfigureAwait(false);
             var captured = new Dictionary<string, TrashSnapshot>(StringComparer.Ordinal);
             var live = new List<KeyValuePair<string, string>>();
@@ -161,6 +164,7 @@ public sealed class FlashcardCardTrashSource : ITrashSource
         CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
+            _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
             // Every refusal is decided before the first write. A refused restore changes nothing.
             var now = DateTimeOffset.UtcNow;
             var check = await FlashcardOcclusionRestore
@@ -244,7 +248,10 @@ public sealed class FlashcardCardTrashSource : ITrashSource
 
     public Task ReleaseAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) =>
         _store.WriteAsync((writer, tx, ct) =>
-            TrashSql.ClearMarksAsync(writer, tx, "FlashcardCards", entryIds, ct), cancellationToken);
+        {
+            _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
+            return TrashSql.ClearMarksAsync(writer, tx, "FlashcardCards", entryIds, ct);
+        }, cancellationToken);
 
     /// <summary>A card whose layout is gone would come back live with nothing to regenerate it.</summary>
     private async Task<bool> LayoutIsGoneAsync(

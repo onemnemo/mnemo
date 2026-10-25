@@ -12,7 +12,7 @@ namespace Mnemo.Infrastructure.Services.Sync.Adapters;
 /// which are local bookkeeping. Folder placement and linked decks stay on the device until folders
 /// and decks sync, because the ids they name may not exist on the other side.
 /// </summary>
-public sealed class MindmapSyncAdapter : ISyncEntityAdapter
+public sealed class MindmapSyncAdapter : ISyncPartialScanAdapter
 {
     public const string KindName = "mindmap";
 
@@ -39,6 +39,30 @@ public sealed class MindmapSyncAdapter : ISyncEntityAdapter
             .Select(entry => new SyncEntity(entry.Document.Id, Project(entry.Document)))
             .OrderBy(e => e.Id, StringComparer.Ordinal)
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<SyncEntity>> ScanAsync(IReadOnlySet<string> entityIds, CancellationToken cancellationToken)
+    {
+        var found = new List<SyncEntity>();
+        foreach (var id in entityIds.Order(StringComparer.Ordinal))
+        {
+            if (await TryLoadAsync(id, cancellationToken).ConfigureAwait(false) is { } document && document.Id == id)
+                found.Add(new SyncEntity(id, Project(document)));
+        }
+        return found;
+    }
+
+    /// <summary>The live map, or null for one the library leaves out as unreadable, so both scans agree.</summary>
+    private async Task<MindmapDocument?> TryLoadAsync(string id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _store.LoadAsync(id, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     public async Task<SyncApplyResult> ApplyAsync(string entityId, string? body, string? expectedLocalBody, CancellationToken cancellationToken)

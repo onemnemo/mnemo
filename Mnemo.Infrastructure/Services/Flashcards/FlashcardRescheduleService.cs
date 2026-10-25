@@ -7,6 +7,7 @@ using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models.Flashcards;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
+using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards;
 
@@ -84,6 +85,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
 
                 await _schedules.UpsertAsync(conn, tx, next, ct).ConfigureAwait(false);
                 await LogAsync(conn, tx, FlashcardReviewEventKind.SetDue, card, schedule, next, sessionId, now, FlashcardSchedulingParams.For(preset), ct).ConfigureAwait(false);
+                HintEventDay(card.Id, now);
             }
         }, cancellationToken);
     }
@@ -109,6 +111,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
                     : fresh;
                 await _schedules.UpsertAsync(conn, tx, next, ct).ConfigureAwait(false);
                 await LogAsync(conn, tx, FlashcardReviewEventKind.Reset, card, schedule, next, sessionId, now, null, ct).ConfigureAwait(false);
+                HintEventDay(card.Id, now);
             }
         }, cancellationToken);
     }
@@ -145,6 +148,10 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
         ArgumentNullException.ThrowIfNull(deckId);
         return _store.ReadAsync((conn, ct) => _schedules.CountNewQueueAsync(conn, deckId, ct), cancellationToken);
     }
+
+    // Past SyncHints.MaxIdsPerKind cards a bulk change falls back to reading the review days whole.
+    private void HintEventDay(string cardId, DateTimeOffset at) =>
+        _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay, FlashcardReviewDayBody.EntityId(cardId, at));
 
     /// <summary>Writes the event for one card in the transaction that changed its schedule.</summary>
     private async Task LogAsync(

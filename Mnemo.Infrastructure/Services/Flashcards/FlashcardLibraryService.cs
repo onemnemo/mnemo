@@ -8,6 +8,7 @@ using Mnemo.Core.Models.Flashcards;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Flashcards.Trash;
+using Mnemo.Infrastructure.Services.Sync.Adapters;
 using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Flashcards;
@@ -116,7 +117,11 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
     public Task SaveFolderAsync(FlashcardFolder folder, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(folder);
-        return _store.WriteAsync((conn, tx, ct) => _folders.UpsertAsync(conn, tx, folder, _clock.Now, ct), cancellationToken);
+        return _store.WriteAsync((conn, tx, ct) =>
+        {
+            _store.HintAfterCommit(NoteFolderSyncAdapter.KindName);
+            return _folders.UpsertAsync(conn, tx, folder, _clock.Now, ct);
+        }, cancellationToken);
     }
 
     public async Task<FlashcardDeckHeader> CreateDeckAsync(string name, string? folderId = null, string? presetId = null, CancellationToken cancellationToken = default)

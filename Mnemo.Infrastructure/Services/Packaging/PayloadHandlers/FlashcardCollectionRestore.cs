@@ -8,6 +8,7 @@ using Mnemo.Infrastructure.Services.Flashcards;
 using Mnemo.Infrastructure.Services.Flashcards.Optimizer;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Library;
+using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
 using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
@@ -339,6 +340,7 @@ internal sealed class FlashcardCollectionRestore
         }
 
         await _reviews.DeleteForDeckAsync(conn, tx, deckId, cancellationToken).ConfigureAwait(false);
+        _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
         await _dailyStats.DeleteForDeckAsync(conn, tx, deckId, cancellationToken).ConfigureAwait(false);
 
         await AssetCleanupQueue.EnqueueAsync(
@@ -526,6 +528,7 @@ internal sealed class FlashcardCollectionRestore
         // The card a package schedule names may have landed under a new id, which gives its
         // reviews new Uids, so the schedule is pointed at whichever Uid its newest review ended up with.
         var latest = new Dictionary<string, string>(StringComparer.Ordinal);
+        var wrote = false;
         foreach (var review in snapshot.Reviews)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -561,6 +564,7 @@ internal sealed class FlashcardCollectionRestore
                 TzOffsetMinutes: review.TzOffsetMinutes is { } offset && Math.Abs(offset) <= FlashcardSchedulingParams.MaxOffsetMinutes ? offset : null,
                 StepIndexAfter: review.StepIndexAfter,
                 DueAfter: review.DueAfter), cancellationToken).ConfigureAwait(false);
+            wrote = true;
 
             if (landed && lastReviewedAt.TryGetValue(review.CardId, out var last) && last == review.ReviewedAt)
                 latest[cardId] = uid;
@@ -570,8 +574,15 @@ internal sealed class FlashcardCollectionRestore
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (FlashcardReviewEventRestore.TryConvert(row, deckMap, cardMap, usable) is { } reviewEvent)
+            {
                 await _reviews.RestoreEventAsync(conn, tx, reviewEvent, cancellationToken).ConfigureAwait(false);
+                wrote = true;
+            }
         }
+
+        // History lands on many days at once, so the whole kind is read once.
+        if (wrote)
+            _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
 
         foreach (var (cardId, uid) in latest)
             await _schedules.SetLastReviewUidAsync(conn, tx, cardId, uid, cancellationToken).ConfigureAwait(false);
