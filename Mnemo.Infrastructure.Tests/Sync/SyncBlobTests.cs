@@ -235,6 +235,26 @@ public sealed class SyncBlobTests : IDisposable
     }
 
     [Fact]
+    public async Task A_blob_the_cloud_refuses_as_too_large_is_dropped_and_does_not_block_the_outbox()
+    {
+        var a = _kit.Device("a");
+        var b = _kit.Device("b");
+        a.Transport.RefuseBeyondBytes = 6000;
+        var (big, _) = await _kit.ImageAsync("a", length: 20000, seed: 7);
+        a.Rows.Put("r1", Body(big));
+        a.Rows.Put("r2", "{\"title\":\"plain\"}");
+
+        var first = await a.RunAsync();
+        var second = await a.RunAsync();
+        await b.RunAsync();
+
+        Assert.Equal(1, first.BlobsSkipped);
+        Assert.Equal(0, second.BlobsSkipped);
+        Assert.Equal("{\"title\":\"plain\"}", b.Rows.Items["r2"]);
+        Assert.Equal(Body(big), b.Rows.Items["r1"]);
+    }
+
+    [Fact]
     public void References_are_whole_content_names_only_each_once()
     {
         var store = new ImageSyncAssetStore(new SharedImageStore(new ImageFileLocks(), new TestLogger(), Path.Combine(_kit.Root, "refs")));
