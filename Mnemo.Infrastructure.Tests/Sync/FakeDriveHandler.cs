@@ -117,8 +117,19 @@ public sealed partial class FakeDriveHandler : HttpMessageHandler
         }
     }
 
+    /// <summary>Every request takes this long in real time, standing in for a round trip to Google.</summary>
+    public TimeSpan Latency { get; set; }
+
+    /// <summary>Runs after each request's latency, so a test clock can move with it.</summary>
+    public Action<TimeSpan>? OnLatency { get; set; }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        if (Latency > TimeSpan.Zero)
+        {
+            await Task.Delay(Latency, cancellationToken).ConfigureAwait(false);
+            OnLatency?.Invoke(Latency);
+        }
         var path = request.RequestUri!.AbsolutePath;
         var query = HttpUtility.ParseQueryString(request.RequestUri.Query);
 

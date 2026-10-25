@@ -60,36 +60,53 @@ internal sealed partial class SyncRun
         _pending = pending;
     }
 
+    /// <summary>Time per step of this run, and how many state saves it made.</summary>
+    public SyncTally Profile { get; init; } = new();
+
+    public Action? Working { get; init; }
+
+    private bool _working;
+
+    private void NoteWork()
+    {
+        if (_working)
+            return;
+        _working = true;
+        Working?.Invoke();
+    }
+
     public async Task<SyncRunResult> ExecuteAsync(CancellationToken ct)
     {
         _pending?.Replace(_state.WantedBlobs.Keys);
-        await CheckIdentityAsync(ct).ConfigureAwait(false);
+        await Profile.TimeAsync("identity", () => CheckIdentityAsync(ct)).ConfigureAwait(false);
         await RecoverInterruptedApplyAsync(ct).ConfigureAwait(false);
-        await UploadAsync(ct).ConfigureAwait(false);
+        await Profile.TimeAsync("upload.first", () => UploadAsync(ct)).ConfigureAwait(false);
 
         // A device with no history of its own, such as a reinstall, reads the cloud first so its
         // local copies join the library as the oldest versions instead of overwriting newer ones.
         var joining = _state.IsFresh;
         if (joining)
-            await PullAsync(ct).ConfigureAwait(false);
+            await Profile.TimeAsync("pull", () => PullAsync(ct)).ConfigureAwait(false);
 
         var scanned = await ScanAsync(joining, joining ? SyncScan.Full : Scan, ct).ConfigureAwait(false);
-        await SealAsync(scanned, ct).ConfigureAwait(false);
+        await Profile.TimeAsync("seal", () => SealAsync(scanned, ct)).ConfigureAwait(false);
 
         if (!joining)
-            await PullAsync(ct).ConfigureAwait(false);
-        await ApplyPendingAsync(ct).ConfigureAwait(false);
+            await Profile.TimeAsync("pull", () => PullAsync(ct)).ConfigureAwait(false);
+        await Profile.TimeAsync("apply", () => ApplyPendingAsync(ct)).ConfigureAwait(false);
         _hintMark = Hints?.Sequence ?? 0;
         await SeedBlobsAsync(ct).ConfigureAwait(false);
-        await DownloadWantedAsync(ct).ConfigureAwait(false);
+        await Profile.TimeAsync("blobs.download", () => DownloadWantedAsync(ct)).ConfigureAwait(false);
 
-        await UploadAsync(ct).ConfigureAwait(false);
+        await Profile.TimeAsync("upload", () => UploadAsync(ct)).ConfigureAwait(false);
         return new SyncRunResult(
             _emitted, _fetched, _applied, _merged, _state.Pending.Count, _state.Quarantined.Count, _failed,
             _blobsUploaded, _blobsDownloaded, _state.WantedBlobs.Count, _blobsRejected, _blobsSkipped)
         {
             AppliedIds = _appliedIds.ToDictionary(k => k.Key, k => (IReadOnlyList<string>)k.Value, StringComparer.Ordinal),
             HintMark = _hintMark,
+            Profile = Profile,
+            Scan = joining ? SyncScan.Full : Scan,
         };
     }
 
@@ -123,7 +140,7 @@ internal sealed partial class SyncRun
     {
         _state.ClockWall = _clock.WallMs;
         _state.ClockCounter = _clock.Counter;
-        await _store.SaveAsync(_state, ct).ConfigureAwait(false);
+        await Profile.TimeAsync("state.save", () => _store.SaveAsync(_state, ct)).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -89,7 +89,7 @@ public sealed partial class SyncCoordinator
                 var (_, _, pause, _) = await ClassifyAsync(ex).ConfigureAwait(false);
                 return Update(() => _pause = pause);
             }
-            await BuildEngine(session).ClearQuarantineAsync(null, ct).ConfigureAwait(false);
+            await BuildEngine(session, null).ClearQuarantineAsync(null, ct).ConfigureAwait(false);
             var status = Update(() => _quarantined = 0);
             _loop.Trigger(SyncTrigger.Manual);
             return status;

@@ -64,6 +64,9 @@ public sealed class LibrarySession
 
     public RecordSealer Sealer { get; }
 
+    /// <summary>The header object a resume read, by name and size, so a later remote check can tell it changed. Null otherwise.</summary>
+    public SyncObjectInfo? Header { get; private init; }
+
     public static string HeaderName(int version) => $"library/{version:D8}.json";
 
     /// <summary>
@@ -129,7 +132,7 @@ public sealed class LibrarySession
             throw new PassphraseNeededException("The library has a newer key version than this device holds.");
         if (header.Version < saved.Version)
             throw new SyncIntegrityException("The cloud library went back to an older key version.");
-        return new LibrarySession(saved.LibraryId, saved.Version, RingFrom(saved.Ring));
+        return new LibrarySession(saved.LibraryId, saved.Version, RingFrom(saved.Ring)) { Header = new SyncObjectInfo(name, bytes.Length) };
     }
 
     /// <summary>The unlocked key ring as text, to keep in a secret store. It never holds the passphrase.</summary>
