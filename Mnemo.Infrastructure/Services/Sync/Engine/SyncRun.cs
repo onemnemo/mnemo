@@ -28,6 +28,9 @@ internal sealed partial class SyncRun
     private int _merged;
     private int _failed;
 
+    /// <summary>Which adapters this run scans for local edits. A device that is joining always scans everything.</summary>
+    public SyncScan Scan { get; init; } = SyncScan.Full;
+
     public SyncRun(
         ISyncTransport transport,
         LibrarySession library,
@@ -66,7 +69,7 @@ internal sealed partial class SyncRun
         if (joining)
             await PullAsync(ct).ConfigureAwait(false);
 
-        var scanned = await ScanAsync(joining, ct).ConfigureAwait(false);
+        var scanned = await ScanAsync(joining, joining ? SyncScan.Full : Scan, ct).ConfigureAwait(false);
         await SealAsync(scanned, ct).ConfigureAwait(false);
 
         if (!joining)
@@ -141,7 +144,10 @@ internal sealed partial class SyncRun
         var id = separator > 0 ? key[(separator + 1)..] : "";
         if (_adapters.TryGetValue(kind, out var adapter))
         {
-            var local = (await adapter.ScanAsync(ct).ConfigureAwait(false)).FirstOrDefault(e => e.Id == id)?.Body;
+            var scanned = adapter is ISyncPartialScanAdapter partial
+                ? await partial.ScanAsync(new HashSet<string>(StringComparer.Ordinal) { id }, ct).ConfigureAwait(false)
+                : await adapter.ScanAsync(ct).ConfigureAwait(false);
+            var local = scanned.FirstOrDefault(e => e.Id == id)?.Body;
             _state.Entities.TryGetValue(key, out var entity);
             var recorded = entity?.Hash ?? "";
             if (HashOf(local) != recorded && (local is not null || entity is not null))
@@ -159,6 +165,10 @@ internal sealed partial class SyncRun
                     _state.Entities[key] = entity;
                     _state.DirtyEntities.Add(key);
                     NoteWantedBlobs(local);
+                }
+                else
+                {
+                    _state.RescanIds.Add(key);
                 }
             }
         }

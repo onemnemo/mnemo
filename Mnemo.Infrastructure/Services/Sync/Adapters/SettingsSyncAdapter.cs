@@ -11,7 +11,7 @@ namespace Mnemo.Infrastructure.Services.Sync.Adapters;
 /// storage provider, so a setting keeps the exact shape its owner stored, and the settings cache is
 /// told afterwards so open views see the change.
 /// </summary>
-public sealed class SettingsSyncAdapter : ISyncEntityAdapter
+public sealed class SettingsSyncAdapter : ISyncPartialScanAdapter
 {
     public const string KindName = "setting";
 
@@ -60,6 +60,17 @@ public sealed class SettingsSyncAdapter : ISyncEntityAdapter
         {
             var body = await ReadAsync(key).ConfigureAwait(false);
             if (body is not null)
+                found.Add(new SyncEntity(key, body));
+        }
+        return found;
+    }
+
+    public async Task<IReadOnlyList<SyncEntity>> ScanAsync(IReadOnlySet<string> entityIds, CancellationToken cancellationToken)
+    {
+        var found = new List<SyncEntity>();
+        foreach (var key in SyncedKeys.Where(entityIds.Contains))
+        {
+            if (await ReadAsync(key).ConfigureAwait(false) is { } body)
                 found.Add(new SyncEntity(key, body));
         }
         return found;

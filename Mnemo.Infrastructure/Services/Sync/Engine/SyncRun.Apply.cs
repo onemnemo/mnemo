@@ -77,6 +77,9 @@ internal sealed partial class SyncRun
                 var applied = await adapter.ApplyAsync(record.EntityId, resolved, state.Deleted ? null : state.Body, ct).ConfigureAwait(false);
                 if (applied.Status != SyncApplyStatus.Applied)
                 {
+                    // The local copy changed since the scan; the next run reads it whatever it scans.
+                    if (applied.Status == SyncApplyStatus.Stale)
+                        _state.RescanIds.Add(key);
                     _state.Applying = null;
                     _state.ApplyingHash = null;
                     return false;

@@ -238,12 +238,18 @@ public sealed class SyncDevice
 
     public SyncPendingAssets? PendingAssets { get; set; }
 
+    public SyncScan? Scan { get; set; }
+
     public async Task<SyncRunResult> RunAsync(SyncOptions? options = null, bool confirmBulkDelete = false)
     {
         _library ??= await LibrarySession.OpenOrCreateAsync(Transport, Passphrase, 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
         var engine = new SyncEngine(Transport, _library, new[] { Rows, Docs }, State, _time, Id, options, Assets, PendingAssets);
-        return await engine.SyncOnceAsync(default, confirmBulkDelete);
+        return await engine.SyncOnceAsync(default, confirmBulkDelete, Scan);
     }
+
+    /// <summary>An engine over this device's stores, for tests that drive it through a planner. Run the device once first.</summary>
+    public SyncEngine Engine() =>
+        new(Transport, _library ?? throw new InvalidOperationException("Run the device once first."), new[] { Rows, Docs }, State, _time, Id, null, Assets, PendingAssets);
 
     public async Task ClearQuarantineAsync(string? deviceId)
     {

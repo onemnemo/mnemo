@@ -41,6 +41,14 @@ internal sealed class FlashcardReviewDayBody
         cardId + "/" + DateTimeOffset.Parse(instant, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
             .UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+    /// <summary>Splits a review day id, or returns false when it is not one.</summary>
+    public static bool TrySplitId(string entityId, out string cardId)
+    {
+        var slash = entityId.LastIndexOf('/');
+        cardId = slash > 0 ? entityId[..slash] : "";
+        return slash > 0 && DateOnly.TryParseExact(entityId[(slash + 1)..], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+    }
+
     public static (string CardId, DateOnly Day) SplitId(string entityId)
     {
         var slash = entityId.LastIndexOf('/');

@@ -87,6 +87,9 @@ public sealed class SyncState
     /// <summary>Hash of the body the pending write was going to leave in the store.</summary>
     public string? ApplyingHash { get; set; }
 
+    /// <summary>Entity keys to read again on the next run whatever it scans, because an apply found them changed.</summary>
+    public HashSet<string> RescanIds { get; set; } = new(StringComparer.Ordinal);
+
     /// <summary>Assets that applied records name and this device does not hold yet.</summary>
     public Dictionary<string, WantedBlob> WantedBlobs { get; set; } = new(StringComparer.Ordinal);
 

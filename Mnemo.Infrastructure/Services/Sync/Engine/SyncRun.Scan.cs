@@ -10,7 +10,7 @@ internal sealed partial class SyncRun
     /// While <paramref name="joining"/>, an entity that the cloud also has is emitted as the oldest
     /// version, so the cloud's value wins any field that differs.
     /// </summary>
-    private async Task<List<SyncRecord>> ScanAsync(bool joining, CancellationToken ct)
+    private async Task<List<SyncRecord>> ScanAsync(bool joining, SyncScan scan, CancellationToken ct)
     {
         var remoteKeys = joining
             ? _state.Pending.Select(r => EntityKey(r.Kind, r.EntityId)).ToHashSet(StringComparer.Ordinal)
@@ -20,7 +20,25 @@ internal sealed partial class SyncRun
         var missing = new List<(ISyncEntityAdapter Adapter, EntityState State)>();
         foreach (var adapter in _adapters.Values)
         {
-            var entities = await adapter.ScanAsync(ct).ConfigureAwait(false);
+            var rescan = RescanFor(adapter.Kind);
+            if (!scan.Includes(adapter.Kind) && rescan.Count == 0)
+                continue;
+
+            // A partial read only speaks for the ids it was asked about, so only those can be gone.
+            IReadOnlySet<string>? ids = null;
+            if (adapter is ISyncPartialScanAdapter)
+            {
+                if (!scan.Includes(adapter.Kind))
+                    ids = rescan;
+                else if (scan.IdsFor(adapter.Kind) is { } hinted)
+                    ids = hinted.Concat(rescan).ToHashSet(StringComparer.Ordinal);
+            }
+            foreach (var id in rescan)
+                _state.RescanIds.Remove(EntityKey(adapter.Kind, id));
+
+            var entities = ids is not null
+                ? await ((ISyncPartialScanAdapter)adapter).ScanAsync(ids, ct).ConfigureAwait(false)
+                : await adapter.ScanAsync(ct).ConfigureAwait(false);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var entity in entities)
             {
@@ -30,8 +48,9 @@ internal sealed partial class SyncRun
                     found.Add((adapter, entity));
             }
 
+            // The guard weighs the deletes against every live entity of the kind, however much was read.
             var live = _state.Entities.Values.Where(s => s.Kind == adapter.Kind && !s.Deleted).ToList();
-            var gone = live.Where(s => !seen.Contains(s.Id)).ToList();
+            var gone = live.Where(s => (ids is null || ids.Contains(s.Id)) && !seen.Contains(s.Id)).ToList();
             var direct = gone.Count(g => adapter.CountsAsDirectDelete(g.Id, g.Body));
             if (!_confirmBulkDelete
                 && direct > _options.BulkDeleteMinimum
@@ -50,6 +69,15 @@ internal sealed partial class SyncRun
         foreach (var (adapter, gone) in missing)
             records.Add(Emit(adapter, gone.Id, null, false));
         return records;
+    }
+
+    private HashSet<string> RescanFor(string kind)
+    {
+        var prefix = kind + "/";
+        return _state.RescanIds
+            .Where(k => k.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(k => k[prefix.Length..])
+            .ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>

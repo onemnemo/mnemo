@@ -15,7 +15,7 @@ namespace Mnemo.Infrastructure.Services.Sync.Adapters;
 /// never disagree about it, and the version counts local body revisions. A remote delete goes to
 /// the local trash, so a note removed on another device can still be recovered here.
 /// </summary>
-public sealed class NoteSyncAdapter : ISyncEntityAdapter
+public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
 {
     public const string KindName = "note";
 
@@ -51,6 +51,18 @@ public sealed class NoteSyncAdapter : ISyncEntityAdapter
             .Select(n => new SyncEntity(n.NoteId, Project(n)))
             .OrderBy(e => e.Id, StringComparer.Ordinal)
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<SyncEntity>> ScanAsync(IReadOnlySet<string> entityIds, CancellationToken cancellationToken)
+    {
+        var found = new List<SyncEntity>();
+        foreach (var id in entityIds.Order(StringComparer.Ordinal))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (await _notes.GetNoteAsync(id).ConfigureAwait(false) is { } note)
+                found.Add(new SyncEntity(note.NoteId, Project(note)));
+        }
+        return found;
     }
 
     public async Task<SyncApplyResult> ApplyAsync(string entityId, string? body, string? expectedLocalBody, CancellationToken cancellationToken)
