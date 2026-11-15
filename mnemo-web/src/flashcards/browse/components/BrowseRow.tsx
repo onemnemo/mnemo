@@ -98,7 +98,7 @@ export function BrowseRow({
             size={12}
             className={cn(
               "shrink-0",
-              card.isFlagged ? "text-state-due [&>svg]:fill-current" : "text-transparent",
+              card.isFlagged ? "text-state-due fill-current" : "text-transparent",
             )}
           />
 

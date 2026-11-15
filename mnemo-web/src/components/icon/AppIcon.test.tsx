@@ -40,15 +40,45 @@ describe("AppIcon", () => {
   })
 
   it("renders a project icon at the requested size", () => {
-    const host = render(<AppIcon name="common/search" size={20} />).firstElementChild as HTMLElement
+    const host = render(<AppIcon name="common/book" size={20} />).firstElementChild as HTMLElement
     expect(host.querySelector("svg")).not.toBeNull()
     expect(host.style.width).toBe("20px")
     expect(host.style.height).toBe("20px")
   })
 
-  it("defaults lucide glyphs to the thinner stroke, and lets a caller override it", () => {
-    expect(render(<AppIcon name="house" />).querySelector("svg")?.getAttribute("stroke-width")).toBe("1.5")
+  it("defaults to the 1.75 stroke for lucide and drawn art, and lets a caller override it", () => {
+    expect(render(<AppIcon name="house" />).querySelector("svg")?.getAttribute("stroke-width")).toBe("1.75")
+    expect(render(<AppIcon name="notes/text" />).querySelector("svg")?.getAttribute("stroke-width")).toBe("1.75")
     expect(render(<AppIcon name="house" strokeWidth={2} />).querySelector("svg")?.getAttribute("stroke-width")).toBe("2")
+  })
+
+  it("renders a project name aliased to lucide as the lucide glyph", () => {
+    const svg = render(<AppIcon name="notes/quote" />).querySelector("svg")
+    expect(svg?.getAttribute("class")).toContain("lucide-quote")
+  })
+
+  it("draws the page marks at the lighter 1.3 weight", () => {
+    for (const name of ["mark-notes", "mark-decks", "mark-maps"]) {
+      const svg = render(<AppIcon name={name} />).querySelector("svg")
+      expect(svg?.getAttribute("viewBox"), name).toBe("0 0 14 14")
+      expect(svg?.getAttribute("stroke-width"), name).toBe("1.3")
+    }
+  })
+
+  it("draws the owner's lasso at the app stroke", () => {
+    const svg = render(<AppIcon name="lasso" />).querySelector("svg")
+    expect(svg?.getAttribute("stroke-width")).toBe("1.75")
+    expect(svg?.querySelector("path")?.getAttribute("d")).toContain("M10.89 13.82")
+  })
+
+  it("puts a caller's class on the svg of a lucide glyph, so a utility like fill-current applies", () => {
+    const svg = render(<AppIcon name="common/flag" className="fill-current" />).querySelector("svg")
+    expect(svg?.getAttribute("class")).toContain("fill-current")
+  })
+
+  it("leaves colour art alone when asked to keep its colours", () => {
+    const host = render(<AppIcon name="toast/system_error" preserveColors />).firstElementChild as HTMLElement
+    expect(host.querySelector("svg")?.getAttribute("stroke-width")).not.toBe("1.75")
   })
 
   it("is decorative unless given a title", () => {

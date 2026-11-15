@@ -184,7 +184,7 @@ function StateChip({
       )}
     >
       {/* Filled only while this chip is the active filter, matching the row's own flag. */}
-      {flag ? <AppIcon name="common/flag" size={12} className={active ? "[&>svg]:fill-current" : undefined} /> : null}
+      {flag ? <AppIcon name="common/flag" size={12} className={active ? "fill-current" : undefined} /> : null}
       {label}
     </button>
   )

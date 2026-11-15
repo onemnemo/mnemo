@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { allWidgets } from "@/overview/widgets/registry"
 
 import { getIconMarkup, getLucideIcon, hasIcon } from "./icon-registry"
+import { LUCIDE_ALIASES } from "./lucide-aliases"
 
 describe("lucide lookup", () => {
   it("resolves a single-word name", () => {
@@ -32,12 +33,12 @@ describe("lucide lookup", () => {
 
 describe("project icons", () => {
   it("resolves a categorised name to inline markup", () => {
-    const markup = getIconMarkup("common/search")
+    const markup = getIconMarkup("common/book")
     expect(markup).toContain("<svg")
   })
 
   it("tints to currentColor and drops the root size so the component owns it", () => {
-    const markup = getIconMarkup("common/search") ?? ""
+    const markup = getIconMarkup("common/book") ?? ""
     expect(markup).toContain("currentColor")
     expect(markup).not.toMatch(/<svg[^>]*\swidth=/i)
     expect(markup).not.toMatch(/<svg[^>]*\sheight=/i)
@@ -91,8 +92,41 @@ describe("project icons", () => {
 
 describe("hasIcon", () => {
   it("covers both sources", () => {
-    expect(hasIcon("common/search")).toBe(true)
+    expect(hasIcon("common/book")).toBe(true)
     expect(hasIcon("house")).toBe(true)
     expect(hasIcon("definitely-not-an-icon")).toBe(false)
+  })
+})
+
+describe("one weight", () => {
+  it("points a project name at the lucide glyph that draws the same idea", () => {
+    expect(getIconMarkup("notes/quote")).toContain("<path")
+    expect(getLucideIcon("notes/quote")).toBe(getLucideIcon("quote"))
+    expect(getLucideIcon("common/layout-sidebar")).toBe(getLucideIcon("panel-left"))
+    expect(hasIcon("common/copy")).toBe(true)
+  })
+
+  it("keeps the old art for the names the owner chose to keep", () => {
+    for (const name of ["notes/text", "notes/width", "common/play"]) {
+      expect(LUCIDE_ALIASES[name], name).toBeUndefined()
+      expect(getIconMarkup(name), name).toContain("<svg")
+    }
+  })
+
+  it("points every alias at a lucide glyph that ships", () => {
+    for (const [name, target] of Object.entries(LUCIDE_ALIASES)) expect(getLucideIcon(target), name).not.toBeNull()
+  })
+
+  it("rewrites the root stroke of kept art, and leaves colour art alone", () => {
+    expect(getIconMarkup("notes/text", false, 1.75)).toMatch(/<svg[^>]*stroke-width="1.75"/)
+    expect(getIconMarkup("notes/text")).toMatch(/<svg[^>]*stroke-width="2"/)
+    expect(getIconMarkup("notes/text", true, 1.75)).toMatch(/<svg[^>]*stroke-width="2"/)
+  })
+
+  it("registers the three page marks at 1.3 and the owner's lasso under the toolbar's name", () => {
+    for (const name of ["mark-notes", "mark-decks", "mark-maps"]) {
+      expect(getIconMarkup(name), name).toMatch(/viewBox="0 0 14 14"[^>]*stroke-width="1.3"/)
+    }
+    expect(getIconMarkup("lasso")).toContain("M10.89 13.82A6.6 4.9 -12 0 1 7.84 14.17")
   })
 })

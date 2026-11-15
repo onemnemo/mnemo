@@ -1,22 +1,18 @@
-import { getIconMarkup, getLucideIcon, type IconName } from "@/components/icon/icon-registry"
+import { getIconMarkup, getLucideIcon, isAliased, isMark, type IconName } from "@/components/icon/icon-registry"
 import { cn } from "@/lib/utils"
 
-/**
- * Icons are deliberately thinner than their default and a step lighter than the label
- * they sit beside. At full weight they compete with the words instead of supporting
- * them, which is what makes a dense interface feel heavy.
- */
-const DEFAULT_STROKE = 1.5
+/** Line weight for every glyph, lucide or drawn, so the set reads as one. Page marks keep their own. */
+const DEFAULT_STROKE = 1.75
 
 export interface AppIconProps {
-  /** A lucide name ("house"), or a project icon ("sidebar/overview"). */
+  /** An icon name ("house", "trash-2"), or a project icon ("sidebar/overview"). */
   name: IconName
   /** Square size in px. Overridden by width/height. */
   size?: number
   width?: number
   height?: number
   className?: string
-  /** Line weight. Lucide glyphs only; project SVGs carry their own. */
+  /** Line weight. Defaults to 1.75, or the art's own 1.3 for a page mark; colour art keeps its own. */
   strokeWidth?: number
   /** Keep the source SVG's own colors (the multi-color badges) instead of tinting. */
   preserveColors?: boolean
@@ -37,7 +33,7 @@ export function AppIcon({
   width,
   height,
   className,
-  strokeWidth = DEFAULT_STROKE,
+  strokeWidth,
   preserveColors,
   title,
 }: AppIconProps) {
@@ -48,7 +44,7 @@ export function AppIcon({
   }
 
   // Project art first, so a bare name can be claimed by a custom file.
-  const markup = getIconMarkup(name, preserveColors)
+  const markup = isAliased(name) ? null : getIconMarkup(name, preserveColors, strokeWidth ?? (isMark(name) ? undefined : DEFAULT_STROKE))
   if (markup != null) {
     return (
       <span
@@ -68,7 +64,7 @@ export function AppIcon({
         className={cn("inline-block shrink-0", className)}
         width={width ?? size}
         height={height ?? size}
-        strokeWidth={strokeWidth}
+        strokeWidth={strokeWidth ?? DEFAULT_STROKE}
       />
     )
   }

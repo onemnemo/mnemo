@@ -200,7 +200,7 @@ function StateChip({
         active ? "bg-frame-active font-medium text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink",
       )}
     >
-      {flag ? <AppIcon name="common/flag" size={12} className={active ? "[&>svg]:fill-current" : undefined} /> : null}
+      {flag ? <AppIcon name="common/flag" size={12} className={active ? "fill-current" : undefined} /> : null}
       {label}
     </button>
   )

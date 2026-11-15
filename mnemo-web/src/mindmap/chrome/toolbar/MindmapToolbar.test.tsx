@@ -389,7 +389,7 @@ describe("the toolbar", () => {
     const tray = stage.querySelector('[role="group"][aria-label="ToolSelect"]')!
     expect(button("ToolLasso", tray).getAttribute("aria-pressed")).toBe("true")
     const tool = stage.querySelector('[role="toolbar"] [data-tb-tool][aria-label="ToolSelect"]')!
-    expect(tool.querySelector(".lucide-lasso")).not.toBeNull()
+    expect(tool.querySelector("path")?.getAttribute("d")).toContain("M10.89 13.82")
   })
 
   it("wears the shape it will plant", () => {

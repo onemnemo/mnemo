@@ -84,7 +84,7 @@ export function CardRow({
               "shrink-0",
               // A flag reads as flagged when it is filled, not merely tinted; the source SVG
               // carries fill="none", so the fill has to be forced on from here.
-              card.isFlagged ? "text-state-due [&>svg]:fill-current" : "text-transparent",
+              card.isFlagged ? "text-state-due fill-current" : "text-transparent",
             )}
           />
 
