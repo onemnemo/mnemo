@@ -1,11 +1,8 @@
 import { cn } from "@/lib/utils"
 
-/**
- * A small on/off toggle. A plain accessible button rather than a checkbox so the two read
- * differently on screen: a checkbox is "include this", a switch is "this behaviour is on".
- *
- * On is `solid`, not the brand orange, so the accent keeps meaning Mnemo rather than "on".
- */
+import { DISABLED, FOCUS } from "./interaction"
+
+/** An on/off toggle: "this behaviour is on", where a checkbox is "include this". */
 export function Switch({
   checked,
   onChange,
@@ -28,16 +25,21 @@ export function Switch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative inline-flex h-[20px] w-[34px] shrink-0 items-center rounded-full outline-none transition-colors",
-        "disabled:pointer-events-none disabled:opacity-40",
-        checked ? "bg-solid" : "bg-frame-active",
+        "group relative inline-flex h-5 w-[34px] shrink-0 items-center rounded-full bg-ink-3",
+        "transition-colors duration-[var(--duration-switch)]",
+        checked && "bg-accent",
+        FOCUS,
+        DISABLED,
         className,
       )}
     >
       <span
         className={cn(
-          "pointer-events-none inline-block size-[14px] rounded-full bg-canvas shadow-sm transition-transform",
-          checked ? "translate-x-[16px]" : "translate-x-[3px]",
+          "pointer-events-none block size-4 rounded-full bg-white shadow-[0_1px_2px_oklch(0_0_0/0.25)]",
+          "transition-[transform,width] duration-[var(--duration-switch)] ease-[var(--ease-switch)]",
+          checked
+            ? "translate-x-4 group-active:w-[19px] group-active:translate-x-[13px]"
+            : "translate-x-0.5 group-active:w-[19px]",
         )}
       />
     </button>

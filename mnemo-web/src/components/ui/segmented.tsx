@@ -1,10 +1,13 @@
+import { useLayoutEffect, useRef, useState } from "react"
+
 import { AppIcon } from "@/components/icon/AppIcon"
 import type { IconName } from "@/components/icon/icon-registry"
 import { cn } from "@/lib/utils"
 
+import { DISABLED, FOCUS } from "./interaction"
 import { Tooltip } from "./tooltip"
 
-/** Which way each arrow key moves through the group. Both axes, since the track is one row. */
+/** Arrow key to step direction. */
 const ARROW_STEPS: Record<string, number | undefined> = {
   ArrowRight: 1,
   ArrowDown: 1,
@@ -21,14 +24,7 @@ export interface SegmentedOption<T extends string> {
   detail?: string
 }
 
-/**
- * A small set of exclusive choices, all of them visible: a recessed rail with the chosen option
- * lifted onto the surface.
- *
- * The line it holds against a dropdown: use this when there are two to four options, the labels
- * are short, and seeing the alternatives is part of making the choice. "Narrow / Normal / Wide"
- * is a scale, and a dropdown reading "Normal" hides the fact that it is the middle of one.
- */
+/** Two to four short exclusive choices, all visible, with a chip that slides to the chosen one. */
 export function Segmented<T extends string>({
   value,
   options,
@@ -46,16 +42,42 @@ export function Segmented<T extends string>({
   mono?: boolean
   className?: string
 }) {
-  // No option checked has no natural tab stop, so the first one takes it instead, the way a
-  // native radio group with nothing checked still lands on its first member.
+  // With nothing checked the first option is the tab stop.
   const checkedIndex = options.findIndex((option) => option.value === value)
+
+  const rail = useRef<HTMLDivElement>(null)
+  const [chip, setChip] = useState<{ left: number; width: number } | null>(null)
+
+  // Measured before paint; re-measured when the rail or any option resizes.
+  useLayoutEffect(() => {
+    const el = rail.current
+    if (!el) return
+    const measure = () => {
+      const target = el.querySelectorAll<HTMLElement>('[role="radio"]')[checkedIndex]
+      setChip(target ? { left: target.offsetLeft, width: target.offsetWidth } : null)
+    }
+    measure()
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    el.querySelectorAll('[role="radio"]').forEach((option) => observer.observe(option))
+    return () => observer.disconnect()
+  }, [checkedIndex, options.length])
 
   return (
     <div
+      ref={rail}
       role="radiogroup"
       aria-label={label}
-      className={cn("flex h-8 items-center gap-0.5 rounded-lg bg-canvas-sunken p-0.5", className)}
+      className={cn("relative flex h-8 items-center rounded-[7px] bg-frame p-0.5", className)}
     >
+      {chip ? (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute top-0.5 bottom-0.5 rounded-[5px] bg-surface-float shadow-[0_1px_2px_oklch(0_0_0/0.1)] transition-[left,width] duration-[var(--duration-segment)] ease-[var(--ease-segment)]"
+          style={{ left: chip.left, width: chip.width }}
+        />
+      ) : null}
       {options.map((option, index) => {
         const on = option.value === value
         const isTabStop = checkedIndex === -1 ? index === 0 : on
@@ -66,35 +88,32 @@ export function Segmented<T extends string>({
               role="radio"
               aria-checked={on}
               disabled={option.disabled}
-              // A radiogroup is one tab stop whose members are reached with the arrow keys. Without
-              // the roving index and the handler below, the role would promise a way of moving
-              // between these that does not exist.
+              // Roving tab stop: arrows move between options.
               tabIndex={isTabStop ? 0 : -1}
               onKeyDown={(event) => {
                 const step = ARROW_STEPS[event.key]
                 if (!step) return
                 event.preventDefault()
 
-                // Wraps, and steps over disabled options rather than stopping on one.
+                // Wraps and skips disabled options.
                 const count = options.length
                 for (let hop = 1; hop <= count; hop++) {
                   const at = (((index + step * hop) % count) + count) % count
                   if (options[at].disabled) continue
                   onChange(options[at].value)
-                  // Focus follows the selection, which is the half of the arrow-key contract that
-                  // choosing a value alone does not satisfy.
-                  const buttons = event.currentTarget.parentElement?.querySelectorAll("button")
-                  buttons?.[at]?.focus()
+                  // Focus follows the selection.
+                  rail.current?.querySelectorAll<HTMLElement>('[role="radio"]')[at]?.focus()
                   break
                 }
               }}
               onClick={() => onChange(option.value)}
               className={cn(
-                "flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[7px] px-2.5",
-                "whitespace-nowrap transition-colors duration-120",
-                "disabled:pointer-events-none disabled:opacity-40",
-                mono ? "font-mono text-[11.5px]" : "text-[12.5px] font-medium",
-                on ? "bg-canvas text-ink shadow-canvas" : "text-ink-3 hover:text-ink-2",
+                "relative z-[1] flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[5px] px-3",
+                "whitespace-nowrap transition-colors duration-[var(--duration-fast)]",
+                FOCUS,
+                DISABLED,
+                mono ? "font-mono text-[11.5px]" : "text-[13px] font-medium",
+                on ? "text-ink" : "text-ink-3 hover:text-ink-2",
               )}
             >
               {option.icon ? <AppIcon name={option.icon} size={14} strokeWidth={1.8} /> : null}

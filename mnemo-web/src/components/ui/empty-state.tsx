@@ -23,11 +23,11 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("mx-auto flex max-w-[360px] flex-col items-center gap-3 text-center", className)}>
-      <div className="grid size-14 place-items-center rounded-xl border border-line bg-surface-subtle text-text-faded">
+      <div className="grid size-14 place-items-center rounded-xl bg-frame text-ink-3">
         <AppIcon name={icon} size={22} />
       </div>
-      <h2 className="text-heading-6 font-semibold text-text-primary">{title}</h2>
-      {description ? <p className="text-body-small text-text-tertiary">{description}</p> : null}
+      <h2 className="text-[20px] font-bold tracking-[-0.012em] text-ink">{title}</h2>
+      {description ? <p className="text-body-small text-ink-3">{description}</p> : null}
       {action ? <div className="pt-1">{action}</div> : null}
     </div>
   )
