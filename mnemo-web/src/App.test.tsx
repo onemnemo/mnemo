@@ -41,7 +41,6 @@ vi.mock("@/lib/native-menu", () => ({ installContextMenuGuard: uninstall }))
 vi.mock("@/onboarding/OnboardingWizard", () => ({ OnboardingWizard: none }))
 vi.mock("@/stores/dialog", () => ({ dialog: {} }))
 vi.mock("@/stores/palette", () => ({ usePaletteStore: { getState: () => ({ toggle: noop }) } }))
-vi.mock("@/stores/soma", () => ({ useSomaStore: { getState: () => ({ toggleDock: noop }) } }))
 vi.mock("@/stores/toast", () => ({ toast: {} }))
 vi.mock("@/updates/store", () => ({ startUpdateWatch: uninstall }))
 

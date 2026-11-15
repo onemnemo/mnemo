@@ -5,8 +5,8 @@
  * somebody else, and two cases decide the rule. The note editor leaves one press
  * unhandled, a caret in prose with nothing selected and no find bar open, so without a
  * guard the panel would take a key aimed at the document. And a field inside the panel
- * is still a field: the assistant's composer holds its draft in component state and
- * answers only Enter, so closing on that press would unmount what was typed.
+ * is still a field: one holding a draft in component state would lose it if the panel
+ * closed on that press.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -59,8 +59,7 @@ describe("escape rules", () => {
     expect(escapeShouldClosePeek({ ...OPEN, focusIsEditable: true })).toBe(false)
   })
 
-  // The panel's own field counts too. The assistant's composer is the one that exists,
-  // and closing the panel there discards the draft rather than dismissing anything.
+  // The panel's own field counts too: closing the panel there would discard a draft.
   it("does not close on a field inside the panel", () => {
     expect(escapeShouldClosePeek({ ...OPEN, focusIsEditable: true })).toBe(false)
   })

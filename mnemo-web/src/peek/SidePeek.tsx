@@ -7,13 +7,11 @@ import { useT } from "@/i18n/useT"
 import { startEdgeResize, widthFromArrowKey } from "@/lib/edge-resize"
 import { cn } from "@/lib/utils"
 import { Z_LAYERS } from "@/lib/z-layers"
-import { useAiEnabled } from "@/settings/aiEnabled"
-import { clampDockWidth, useSomaStore } from "@/stores/soma"
 
 import { PeekBody } from "./PeekBody"
 import { PeekHeader } from "./PeekHeader"
 import { escapeContextOf, escapeShouldClosePeek } from "./escape"
-import { overlayGeometry } from "./overlay-geometry"
+import { overlayWidth } from "./overlay-geometry"
 import { escapeClosesPeek, PEEK_MAX_WIDTH, PEEK_MIN_WIDTH, PEEK_RAIL_WIDTH, usePeekStore } from "./store"
 import { usePeekSubject } from "./usePeekSubject"
 
@@ -26,13 +24,9 @@ import { usePeekSubject } from "./usePeekSubject"
  * would move the sentence the reader was on, which is the one thing a panel called
  * "don't lose my place" may not do. **Docked** takes a column and the canvas reflows,
  * which is the right trade once the panel is open for an hour rather than for a glance.
- * It is the argument the assistant dock makes about itself.
  *
  * One DOM position for both, because switching placement must not remount: the note
- * renderer's document and its scroll position are the whole value of the panel. Docked
- * right it sits between the canvas and the assistant dock and never past it, since the
- * dock resizes itself from the window's right edge and would jump by this panel's width
- * the first time it was dragged.
+ * renderer's document and its scroll position are the whole value of the panel.
  */
 export function SidePeek() {
   const t = useT()
@@ -43,13 +37,6 @@ export function SidePeek() {
   const side = usePeekStore((s) => s.side)
   const collapsed = usePeekStore((s) => s.collapsed)
   const alpha = usePeekStore((s) => s.alpha)
-
-  // The assistant dock is the peek's only neighbour in this row, so an overlay insets
-  // past it rather than covering a panel somebody deliberately opened.
-  const assistantOn = useAiEnabled()
-  const dockOpen = useSomaStore((s) => s.dockOpen)
-  const dockWidth = useSomaStore((s) => s.dockWidth)
-  const neighbour = assistantOn && dockOpen ? clampDockWidth(dockWidth) : 0
 
   const subject = usePeekSubject(item)
   const panel = useRef<HTMLElement | null>(null)
@@ -131,8 +118,7 @@ export function SidePeek() {
 
   if (!item) return null
 
-  const overlay = overlayGeometry(row, neighbour, width)
-  const expanded = docked ? width : overlay.width
+  const expanded = docked ? width : overlayWidth(row, width)
   const shown = collapsed ? PEEK_RAIL_WIDTH : expanded
 
   const railLabel = subject.title
@@ -161,11 +147,11 @@ export function SidePeek() {
     width: shown,
     // One DOM node on either side of the canvas. Everything else in the row keeps the
     // default order, so a negative one puts the panel first and zero leaves it where
-    // the markup does, between the canvas and the assistant dock.
+    // the markup does, after the canvas.
     order: docked && side === "left" ? -1 : 0,
     ...(docked
       ? {}
-      : { zIndex: Z_LAYERS.peek, ...(side === "right" ? { right: overlay.inset } : { left: 0 }) }),
+      : { zIndex: Z_LAYERS.peek, ...(side === "right" ? { right: 0 } : { left: 0 }) }),
     ["--peek-surface-alpha" as string]: alpha / 100,
   }
 

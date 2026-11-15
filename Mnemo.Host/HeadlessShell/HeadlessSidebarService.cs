@@ -35,12 +35,10 @@ public sealed class HeadlessSidebarService : ISidebarService
 
     public void RegisterItem(string labelKey, string route, string icon, string categoryKey = "General",
         int? categoryOrder = null, int itemOrder = int.MaxValue, string ns = "Sidebar",
-        SidebarItemVisibilityRequirement visibilityRequirement = SidebarItemVisibilityRequirement.None,
         string[]? childRoutes = null)
     {
         _registrations.Add(new Registration(
-            labelKey, route, icon, categoryKey, categoryOrder, itemOrder, ns, visibilityRequirement,
-            childRoutes ?? []));
+            labelKey, route, icon, categoryKey, categoryOrder, itemOrder, ns, childRoutes ?? []));
     }
 
     /// <summary>The registered items grouped into ordered categories.</summary>
@@ -72,14 +70,14 @@ public sealed class HeadlessSidebarService : ISidebarService
                 c.Footer,
                 c.Items
                     .OrderBy(i => i.ItemOrder)
-                    .Select(i => new NavItemModel(i.LabelKey, i.Route, i.Icon, i.ItemOrder, i.Ns, i.Visibility, i.ChildRoutes))
+                    .Select(i => new NavItemModel(i.LabelKey, i.Route, i.Icon, i.ItemOrder, i.Ns, i.ChildRoutes))
                     .ToList()))
             .ToList();
     }
 
     private sealed record Registration(
         string LabelKey, string Route, string Icon, string CategoryKey, int? CategoryOrder, int ItemOrder,
-        string Ns, SidebarItemVisibilityRequirement Visibility, IReadOnlyList<string> ChildRoutes);
+        string Ns, IReadOnlyList<string> ChildRoutes);
 
     private sealed class CategoryAccumulator
     {
@@ -105,4 +103,4 @@ public sealed record NavCategoryModel(string Key, string Ns, int Order, bool Foo
 /// <summary>One sidebar item; <see cref="Icon"/> is the raw resource path from the module registration.</summary>
 public sealed record NavItemModel(
     string LabelKey, string Route, string Icon, int Order, string Ns,
-    SidebarItemVisibilityRequirement Visibility, IReadOnlyList<string> ChildRoutes);
+    IReadOnlyList<string> ChildRoutes);

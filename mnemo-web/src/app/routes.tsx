@@ -8,7 +8,7 @@ import { OverviewRoute } from "@/overview/page/OverviewRoute"
  * Every page except Overview is loaded on demand. The entry chunk is what the window
  * waits on before it can paint anything, so a module that most launches never open has
  * no business being in it: the notes editor drags in ProseMirror and the mapper, the
- * mindmap its render substrate, Soma react-markdown, and the flashcards pages KaTeX.
+ * mindmap its render substrate, and the flashcards pages KaTeX.
  *
  * Overview is deliberately absent: it is DEFAULT_ROUTE, so loading it on demand would
  * put a round trip in front of the most common launch of all.
@@ -24,7 +24,6 @@ const LOAD = {
   mindmap: () => import("@/mindmap/page/MindmapRoute").then((m) => ({ default: m.MindmapRoute })),
   mindmapLibrary: () =>
     import("@/mindmap/page/MindmapLibraryRoute").then((m) => ({ default: m.MindmapLibraryRoute })),
-  soma: () => import("@/chat/components/ChatPage").then((m) => ({ default: m.ChatPage })),
   flashcards: () =>
     import("@/flashcards/library/LibraryPage").then((m) => ({ default: m.LibraryPage })),
   flashcardBrowse: () =>
@@ -40,7 +39,6 @@ const PAGE = {
   notes: lazy(LOAD.notes),
   mindmap: lazy(LOAD.mindmap),
   mindmapLibrary: lazy(LOAD.mindmapLibrary),
-  soma: lazy(LOAD.soma),
   flashcards: lazy(LOAD.flashcards),
   flashcardBrowse: lazy(LOAD.flashcardBrowse),
   flashcardDeck: lazy(LOAD.flashcardDeck),
@@ -105,11 +103,6 @@ const PAGES: Record<string, PageRenderer> = {
       <PAGE.settings />
     </Suspense>
   ),
-  soma: () => (
-    <Suspense fallback={<div className="min-h-full" />}>
-      <PAGE.soma />
-    </Suspense>
-  ),
 }
 
 /** Every route key the app knows. */
@@ -125,13 +118,6 @@ const CHUNKS: Record<string, (params: readonly string[]) => Promise<unknown>> = 
   "flashcard-session": LOAD.flashcardSession,
   "flashcard-test": LOAD.flashcardTest,
   settings: LOAD.settings,
-  soma: LOAD.soma,
-}
-
-// Routes that were renamed. Kept so a bookmark, a stored last-route or a link in
-// an old note still lands somewhere instead of silently falling back to Overview.
-const ALIASES: Record<string, string> = {
-  chat: "soma",
 }
 
 export interface ResolvedRoute {
@@ -146,8 +132,7 @@ export interface ResolvedRoute {
  */
 function matchRoute(hash: string): { key: string; params: readonly string[] } {
   const segments = hash.replace(/^#\/?/, "").split("/").filter(Boolean)
-  const raw = segments[0] ?? DEFAULT_ROUTE
-  const key = ALIASES[raw] ?? raw
+  const key = segments[0] ?? DEFAULT_ROUTE
   if (!Object.hasOwn(PAGES, key)) return { key: DEFAULT_ROUTE, params: [] }
   return { key, params: segments.slice(1) }
 }

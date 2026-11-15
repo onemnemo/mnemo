@@ -73,7 +73,7 @@ public sealed class MindmapStyleResolverTests
     [InlineData("#112233")]
     public void Resolve_StrokeChosenForTheRoot_ReplacesAColourTheRootNamesItself(string fill)
     {
-        // A map the assistant writes carries `accent` on the root element rather than on a template.
+        // A map written outside the editor carries `accent` on the root element rather than on a template.
         var own = new ElementStyle { Stroke = MindmapStyleTokens.Palette(3), Fill = fill };
 
         var style = _resolver.Resolve(own, StyleContext.Root, Chain(MindmapBuiltInTemplates.DawnClassic));

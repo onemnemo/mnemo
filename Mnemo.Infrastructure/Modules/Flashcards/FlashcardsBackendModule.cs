@@ -40,10 +40,6 @@ public sealed class FlashcardsBackendModule : IModule
             childRoutes: ["flashcard-deck", "flashcard-session", "flashcard-test"]);
     }
 
-    public void RegisterTools(IFunctionRegistry registry, IServiceProvider services)
-    {
-    }
-
     public void RegisterWidgets(IWidgetRegistry registry, IServiceProvider services)
     {
     }

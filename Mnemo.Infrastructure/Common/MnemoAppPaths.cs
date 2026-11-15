@@ -87,14 +87,6 @@ public static class MnemoAppPaths
         => Path.Combine(GetLocalUserDataRoot(), "avatar");
 
     /// <summary>
-    /// Returns the directory where chat attachments uploaded through the web host are
-    /// stored: <c>%LocalAppData%\Mnemo\chat-attachments\</c>. Files land here as managed
-    /// copies so the host can serve them back by id without exposing arbitrary paths.
-    /// </summary>
-    public static string GetChatAttachmentsDirectory()
-        => Path.Combine(GetLocalUserDataRoot(), "chat-attachments");
-
-    /// <summary>
     /// Returns the directory where note image assets uploaded through the web host are
     /// stored: <c>%LocalAppData%\Mnemo\note-assets\</c>. Deliberately separate from
     /// <see cref="GetImagesDirectory"/>: that directory is shared with flashcard and mindmap
@@ -121,12 +113,6 @@ public static class MnemoAppPaths
     /// </summary>
     public static bool IsPathUnderImagesDirectory(string absolutePath)
         => IsPathUnderDirectory(absolutePath, GetImagesDirectory());
-
-    /// <summary>
-    /// True when <paramref name="absolutePath"/> resolves to a file under <see cref="GetChatAttachmentsDirectory"/>.
-    /// </summary>
-    public static bool IsPathUnderChatAttachmentsDirectory(string absolutePath)
-        => IsPathUnderDirectory(absolutePath, GetChatAttachmentsDirectory());
 
     /// <summary>
     /// True when <paramref name="absolutePath"/> resolves to a file under <see cref="GetNoteAssetsDirectory"/>.

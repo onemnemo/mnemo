@@ -13,7 +13,7 @@ namespace Mnemo.Host.Tests.Mindmap;
 /// The ops endpoint against a real store, executed rather than asserted about.
 /// <para>
 /// Three things here are load-bearing and none of them can be checked by reading the handler. The
-/// batch has to survive the compact op grammar the AI tool layer also speaks. A contended revision
+/// batch has to survive the compact op grammar. A contended revision
 /// has to come back as a 409 the client can rebase on rather than a 400 it would treat as its own
 /// mistake. And the response has to carry a delta pair plus the document order, because the client
 /// folds the redo delta into the map it already holds instead of refetching, and sibling order lives

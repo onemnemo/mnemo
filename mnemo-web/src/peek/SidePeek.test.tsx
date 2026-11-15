@@ -16,8 +16,6 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { NoteSummaryDto } from "@/api/types"
-import { useSettingsStore } from "@/settings/store"
-import { useSomaStore } from "@/stores/soma"
 
 import { SidePeek } from "./SidePeek"
 import { PEEK_MAX_WIDTH, usePeekStore } from "./store"
@@ -130,8 +128,6 @@ beforeEach(() => {
   mocks.notes = [summary("n1", "Cranial nerves")]
   mocks.bodyKeys = []
   usePeekStore.setState({ ...initial, item: null, nonce: 0 })
-  useSomaStore.setState({ dockOpen: false })
-  useSettingsStore.setState({ values: {} })
 
   container = document.createElement("div")
   document.body.append(container)
@@ -357,8 +353,7 @@ describe("escape", () => {
     expect(usePeekStore.getState().item).toEqual(NOTE)
   })
 
-  // The assistant's composer is the field this arises for: it holds its draft in
-  // component state and answers only Enter, so closing here unmounts what was typed.
+  // A field holding a draft in component state would lose it if the panel closed here.
   it("leaves the key alone for a field inside the panel", () => {
     usePeekStore.setState({ item: NOTE })
     render()

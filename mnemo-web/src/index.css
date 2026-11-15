@@ -383,8 +383,7 @@
 }
 
 /*
- * Rendered prose: the assistant's markdown (react-markdown output) and the card
- * surfaces, which render the format bar's own markers. Token-based; no typography
+ * Rendered prose for the card surfaces, which render the format bar's own markers. Token-based; no typography
  * plugin. Line height matches the desktop MarkdownView (~1.6).
  */
 .chat-prose {

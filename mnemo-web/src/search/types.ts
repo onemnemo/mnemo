@@ -22,7 +22,6 @@ export interface ActionContext {
   navigate: (href: string) => void
   toggleTheme: () => void
   toggleSidebar: () => void
-  askSoma: (question: string) => void
 }
 
 /**

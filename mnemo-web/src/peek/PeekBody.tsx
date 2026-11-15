@@ -1,7 +1,5 @@
 import { lazy, Suspense } from "react"
 
-import { cn } from "@/lib/utils"
-
 import type { PeekItem } from "./store"
 
 // Every renderer is loaded on demand, for the reason the routes are: the panel is frame
@@ -12,21 +10,10 @@ const NotePeek = lazy(() => import("./renderers/NotePeek").then((m) => ({ defaul
 const CardPeekPane = lazy(() =>
   import("./renderers/CardPeekPane").then((m) => ({ default: m.CardPeekPane })),
 )
-const SomaPeek = lazy(() => import("./renderers/SomaPeek").then((m) => ({ default: m.SomaPeek })))
-
-/** Surfaces that manage their own scrolling and pinned chrome. */
-function ownsScroll(item: PeekItem): boolean {
-  return item.kind === "soma"
-}
 
 export function PeekBody({ item, refresh }: { item: PeekItem; refresh: number }) {
   return (
-    <div
-      className={cn(
-        "flex min-h-0 flex-1 flex-col",
-        ownsScroll(item) ? "overflow-hidden" : "scroll-thin overflow-y-auto",
-      )}
-    >
+    <div className="scroll-thin flex min-h-0 flex-1 flex-col overflow-y-auto">
       <Suspense fallback={<div className="min-h-0 flex-1" />}>{renderItem(item, refresh)}</Suspense>
     </div>
   )
@@ -38,7 +25,5 @@ function renderItem(item: PeekItem, refresh: number) {
       return <NotePeek noteId={item.id} refresh={refresh} />
     case "card":
       return <CardPeekPane view={item.view} />
-    case "soma":
-      return <SomaPeek />
   }
 }

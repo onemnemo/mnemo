@@ -8,8 +8,8 @@ using Microsoft.Data.Sqlite;
 namespace Mnemo.Infrastructure.Services.Mindmap.Persistence;
 
 /// <summary>
-/// The FTS half of the mindmap store: the in-map query the find bar and the assistant's find tool
-/// share, and the cross-map query behind the global search. Both read the same mirror; neither
+/// The FTS half of the mindmap store: the in-map query the find bar uses, and the cross-map query
+/// behind the global search. Both read the same mirror; neither
 /// deserializes a document.
 /// </summary>
 public sealed partial class MindmapStore

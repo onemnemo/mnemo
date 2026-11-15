@@ -2,7 +2,6 @@ import { forgetRouteMemory } from "@/app/route-memory"
 import { useHashRoute } from "@/app/router"
 import { resolveRoute } from "@/app/routes"
 import { RouteErrorBoundary } from "@/components/error/RouteErrorBoundary"
-import { SomaDock } from "@/components/shell/dock/SomaDock"
 import { ResizeEdges } from "@/components/shell/chrome/ResizeEdges"
 import { Sidebar } from "@/components/shell/sidebar/Sidebar"
 import { ToastHost } from "@/components/shell/ToastHost"
@@ -59,15 +58,10 @@ export function AppShell() {
               </RouteErrorBoundary>
             </main>
             {/* Scoped to the canvas rather than the window, so a toast can only
-                ever cover a module's own content, never the rail, the titlebar
-                or the dock. */}
+                ever cover a module's own content, never the rail or the titlebar. */}
             <ToastHost />
           </div>
-          {/* Between the canvas and the dock, always. The dock measures its own width
-              from the window's right edge, so a panel docked to the right of it would
-              make the first drag of its separator jump by this panel's width. */}
           <SidePeek />
-          <SomaDock />
         </div>
       </div>
 

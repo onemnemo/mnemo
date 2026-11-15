@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 /**
- * A setting can gate a nav item's visibility server-side (AI.EnableAssistant is
- * the shipped case), and the nav endpoint recomputes that live on every call. So a
+ * A setting can gate a nav item's visibility server-side, and the nav endpoint
+ * recomputes that live on every call. So a
  * successful write has to pull a fresh nav model, or the sidebar shows stale
  * visibility until the app restarts.
  */
@@ -43,7 +43,7 @@ describe("setValue", () => {
     })
     vi.stubGlobal("fetch", fetchMock)
 
-    await useSettingsStore.getState().setValue("AI.EnableAssistant", true)
+    await useSettingsStore.getState().setValue("Editor.AutoSave", true)
     // The PUT resolves before the nav refetch's promise chain finishes.
     await vi.waitFor(() => expect(useNavStore.getState().categories).toHaveLength(1))
 
@@ -56,7 +56,7 @@ describe("setValue", () => {
       vi.fn(() => Promise.resolve(respondWith(500, { error: "boom" }))),
     )
 
-    await useSettingsStore.getState().setValue("AI.EnableAssistant", true)
+    await useSettingsStore.getState().setValue("Editor.AutoSave", true)
 
     expect(useNavStore.getState().categories).toEqual([])
   })

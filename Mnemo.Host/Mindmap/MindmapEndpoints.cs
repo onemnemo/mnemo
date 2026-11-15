@@ -9,7 +9,7 @@ using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Lifecycle;
 using Mnemo.Host.Trash;
-using Mnemo.Infrastructure.Services.Mindmap.Tools;
+using Mnemo.Infrastructure.Services.Mindmap;
 using Mnemo.Infrastructure.Services.Mindmap.Trash;
 using Mnemo.Infrastructure.Services.Notes.Markdown;
 
@@ -305,7 +305,7 @@ public static class MindmapEndpoints
         if (!ok)
             return error!;
 
-        if (!MindmapToolOpParser.TryParse(body!.Ops, out var ops, out var parseError, out var failedOpIndex))
+        if (!MindmapOpParser.TryParse(body!.Ops, out var ops, out var parseError, out var failedOpIndex))
             return MindmapJson.Json(
                 new MindmapEditErrorDto("validation_error", parseError, body.ExpectedRevision,
                     failedOpIndex >= 0 ? failedOpIndex : null, null, null),

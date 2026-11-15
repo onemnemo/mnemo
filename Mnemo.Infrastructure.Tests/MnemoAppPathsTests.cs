@@ -67,6 +67,5 @@ public sealed class MnemoAppPathsTests
         Assert.Equal(Path.Combine(root, "logs"), MnemoAppPaths.GetLogsDirectory());
         Assert.Equal(Path.Combine(root, "note-assets"), MnemoAppPaths.GetNoteAssetsDirectory());
         Assert.Equal(Path.Combine(root, "mindmap-assets"), MnemoAppPaths.GetMindmapAssetsDirectory());
-        Assert.Equal(Path.Combine(root, "chat-attachments"), MnemoAppPaths.GetChatAttachmentsDirectory());
     }
 }

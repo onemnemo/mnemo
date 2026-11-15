@@ -105,7 +105,7 @@ public sealed record MindmapRestoreResultDto(long Revision, long BaseRevision, M
 /// <summary>
 /// A rejected batch. <paramref name="Code"/> is the machine-readable reason
 /// (<c>rev_conflict</c>, <c>not_found</c>, <c>would_cycle</c>, <c>bad_content_type</c>,
-/// <c>validation_error</c>), matching the codes the AI tool layer already returns.
+/// <c>validation_error</c>), matching the codes the ops endpoint returns.
 /// </summary>
 public sealed record MindmapEditErrorDto(
     string Code,

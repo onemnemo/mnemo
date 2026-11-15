@@ -71,9 +71,7 @@ public static class SpaHosting
     /// The policy the page is served under.
     /// </summary>
     /// <remarks>
-    /// Scripts are the point of it. The chat renderer puts model output on the page, so a
-    /// nonce that output cannot know is what keeps any script arriving that way from
-    /// running, whatever route it took to get there.
+    /// Scripts are the point of it: only code carrying the per-response nonce runs.
     ///
     /// Styles keep unsafe-inline: components and editor libraries add style elements at
     /// runtime, and an injected stylesheet is a much smaller problem than an injected

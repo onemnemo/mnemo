@@ -3,7 +3,7 @@ using System;
 namespace Mnemo.Core.Services;
 
 /// <summary>
-/// Defines a module that can register services, widgets, and AI tools.
+/// Defines a module that can register services, sidebar items, and widgets.
 /// </summary>
 public interface IModule
 {
@@ -13,12 +13,6 @@ public interface IModule
     /// </summary>
     void RegisterTranslationSources(ITranslationSourceRegistry registry);
     void RegisterSidebarItems(ISidebarService sidebarService);
-    /// <summary>
-    /// Registers AI tools. <paramref name="services"/> provides access to resolved services
-    /// (e.g. INoteService) needed to implement tool handlers.
-    /// </summary>
-    void RegisterTools(IFunctionRegistry registry, IServiceProvider services);
-
     /// <summary>
     /// Registers dashboard widgets. <paramref name="services"/> provides access to resolved services
     /// (e.g. <see cref="IStatisticsManager"/>) so widget factories can wire data dependencies.

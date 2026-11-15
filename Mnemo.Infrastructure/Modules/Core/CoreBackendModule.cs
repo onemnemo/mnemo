@@ -2,14 +2,12 @@ using System;
 using Mnemo.Core.Models.Keybinds;
 using Mnemo.Core.Services;
 using Mnemo.Core.Services.Keybinds;
-using Microsoft.Extensions.DependencyInjection;
-using Mnemo.Infrastructure.Services.Tools;
 
 namespace Mnemo.Infrastructure.Modules.Core;
 
 /// <summary>
 /// The application-wide registrations that belong to no single feature: the global chords and
-/// the editor chord catalog, plus the tools the assistant uses to act on the app itself. The
+/// the editor chord catalog. The
 /// shell's own view models are registered by the Avalonia half of this module.
 /// </summary>
 public sealed class CoreBackendModule : IModule
@@ -24,13 +22,6 @@ public sealed class CoreBackendModule : IModule
 
     public void RegisterSidebarItems(ISidebarService sidebarService)
     {
-    }
-
-    public void RegisterTools(IFunctionRegistry registry, IServiceProvider services)
-    {
-        var app = services.GetRequiredService<ApplicationToolService>();
-        ApplicationToolRegistrar.Register(registry, app);
-        SkillDiscoveryToolRegistrar.Register(registry, services.GetRequiredService<SkillDiscoveryToolService>());
     }
 
     public void RegisterWidgets(IWidgetRegistry registry, IServiceProvider services)
@@ -56,27 +47,6 @@ public sealed class CoreBackendModule : IModule
                 {
                     Kind = KeybindBindingKind.Chord,
                     Chord = CanonicalKeyGestureCodec.ParseChord("Primary+K")
-                }
-            ]
-        });
-
-        registry.Register(new KeybindActionDefinition
-        {
-            ActionId = "global.assistant",
-            Namespace = "global",
-            Scope = KeybindScope.Global,
-            Module = "core",
-            DisplayLabelKey = "global.assistant",
-            DisplayDescriptionKey = "global.assistant.description",
-            DisplayCategoryKey = "category.general",
-            AllowedDuringTextCapture = true,
-            ToggleOnRepeat = true,
-            Bindings =
-            [
-                new KeybindBindingEntry
-                {
-                    Kind = KeybindBindingKind.Chord,
-                    Chord = CanonicalKeyGestureCodec.ParseChord("Primary+J")
                 }
             ]
         });

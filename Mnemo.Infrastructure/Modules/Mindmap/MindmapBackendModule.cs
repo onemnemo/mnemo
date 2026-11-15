@@ -10,16 +10,14 @@ using Mnemo.Infrastructure.Services.Mindmap;
 using Mnemo.Infrastructure.Services.Mindmap.Layout;
 using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 using Mnemo.Infrastructure.Services.Mindmap.Style;
-using Mnemo.Infrastructure.Services.Mindmap.Tools;
 using Mnemo.Infrastructure.Services.Search;
-using Mnemo.Infrastructure.Services.Tools;
 
 namespace Mnemo.Infrastructure.Modules.Mindmap;
 
 /// <summary>
 /// Schema v2 mindmap module: registers the document store and service, the layout engine, the
-/// style cascade, the search provider, the translations, the navigation entry, the assistant's map
-/// tools and the canvas chords.
+/// style cascade, the search provider, the translations, the navigation entry
+/// and the canvas chords.
 /// </summary>
 public sealed class MindmapBackendModule : IModule
 {
@@ -52,12 +50,6 @@ public sealed class MindmapBackendModule : IModule
     public void RegisterSidebarItems(ISidebarService sidebarService)
     {
         sidebarService.RegisterItem("Mindmap", "mindmap", "avares://Mnemo.UI/Icons/Sidebar/mindmap.svg", "Modules", 1, 50, childRoutes: ["mindmap-detail"]);
-    }
-
-    public void RegisterTools(IFunctionRegistry registry, IServiceProvider services)
-    {
-        var toolService = services.GetRequiredService<MindmapToolService>();
-        MindmapToolRegistrar.Register(registry, toolService);
     }
 
     public void RegisterWidgets(IWidgetRegistry registry, IServiceProvider services)

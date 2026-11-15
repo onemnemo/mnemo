@@ -3,15 +3,13 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Mnemo.Core.Models.Mindmap;
-using Mnemo.Core.Models.Tools;
-using Mnemo.Infrastructure.Services.Mindmap.Tools;
 using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
 /// <summary>
 /// The single contract every writer answers to: revision in, write, delta out. A canvas gesture, a rename,
-/// an AI tool call and an import all commit through the same gate and hand back the same shape, so whoever
+/// and an import all commit through the same gate and hand back the same shape, so whoever
 /// has the map open can take any of them back without having watched it happen.
 /// </summary>
 public sealed class MindmapWriteContractTests
@@ -322,37 +320,6 @@ public sealed class MindmapWriteContractTests
 
         Assert.False((await h.Service.GetAsync(mapId)).IsSuccess);
         Assert.DoesNotContain((await h.Service.ListAsync()).Value!, m => m.Id == mapId);
-    }
-
-    // ---------------------------------------------------------------- headless writers are undoable
-
-    [Fact]
-    public async Task ToolEdit_IsAnnouncedWithADeltaTheOpenEditorCanUndo()
-    {
-        await using var h = new MindmapTestHarness();
-        var (mapId, a, _) = await TwoNodesAsync(h);
-        var before = await DocAsync(h, mapId);
-
-        MindmapChangedEventArgs? seen = null;
-        h.Service.Changed += (_, e) => seen = e;
-
-        var tool = new MindmapToolService(h.Service);
-        var edited = await tool.EditMindmapAsync(new EditMindmapParameters
-        {
-            MapId = mapId,
-            Rev = before.Revision,
-            Ops = JsonDocument.Parse($$"""[{ "op": "set", "id": "{{a}}", "t": "written by the assistant" }]""").RootElement,
-        });
-
-        Assert.True(edited.Ok);
-        Assert.NotNull(seen);
-        // Without this the only honest answer to an assistant rewriting the map is a refetch and an empty
-        // undo stack, which leaves the user with nothing to press.
-        Assert.NotNull(seen!.Change);
-        Assert.Equal(before.Revision, seen.Change!.BaseRevision);
-
-        Assert.True((await h.Service.RestoreAsync(mapId, seen.Change.Revision, seen.Change.Undo!)).Value!.Success);
-        Assert.NotEqual("written by the assistant", Text((await DocAsync(h, mapId)).Elements.Single(e => e.Id == a)));
     }
 
     /// <summary>A map at revision 2 with two independent root nodes, so a stale batch can miss or hit.</summary>

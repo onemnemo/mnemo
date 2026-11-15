@@ -6,7 +6,10 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { readLastRoute, resetToOverview } from "./router"
+import { DEFAULT_ROUTE } from "@/app/routes"
+import { useSettingsStore } from "@/settings/store"
+
+import { landingRoute, readLastRoute, resetToOverview } from "./router"
 
 beforeEach(() => {
   localStorage.clear()
@@ -14,6 +17,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  useSettingsStore.setState({ values: {} })
   localStorage.clear()
   window.location.hash = ""
 })
@@ -43,5 +47,27 @@ describe("resetToOverview", () => {
 
     expect(readLastRoute()).toBeNull()
     expect(window.location.hash).toBe("#/overview")
+  })
+})
+
+describe("landingRoute", () => {
+  it("opens the page the preference names", () => {
+    useSettingsStore.setState({ values: { "App.OpenTo": "flashcards" } })
+
+    expect(landingRoute()).toBe("flashcards")
+  })
+
+  it("falls back to the default route for a stored page that was removed", () => {
+    useSettingsStore.setState({ values: { "App.OpenTo": "soma" } })
+
+    expect(landingRoute()).toBe(DEFAULT_ROUTE)
+  })
+
+  it("resumes the last route unless it names a removed page", () => {
+    localStorage.setItem("mnemo.last-route", "#/notes/abc")
+    expect(landingRoute()).toBe("notes/abc")
+
+    localStorage.setItem("mnemo.last-route", "#/soma")
+    expect(landingRoute()).toBe(DEFAULT_ROUTE)
   })
 })

@@ -104,7 +104,7 @@ internal static class MindmapStoreSchema
     public const string FoldersLiveIndexSql =
         "CREATE INDEX IF NOT EXISTS IX_MindmapFolders_Live ON MindmapFolders(TrashId, SortOrder);";
 
-    /// <summary>v5 to v6: the corpus-unique short id the AI tools address a map by.</summary>
+    /// <summary>v5 to v6: the corpus-unique short id a map is addressed by outside callers.</summary>
     public const string AddMapSidColumnSql = "ALTER TABLE Mindmaps ADD COLUMN Sid TEXT NULL;";
 
     /// <summary>

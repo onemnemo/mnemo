@@ -25,7 +25,7 @@ public sealed record MindmapFindHit
 
     /// <summary>
     /// Ancestor node texts from root to the hit's parent, joined with " &gt; ". Empty for root nodes and
-    /// free (non-tree) elements. Lets the agent jump to the right branch of a large map without a full read.
+    /// free (non-tree) elements. Lets a caller jump to the right branch of a large map without a full read.
     /// </summary>
     public string Path { get; init; } = string.Empty;
 }

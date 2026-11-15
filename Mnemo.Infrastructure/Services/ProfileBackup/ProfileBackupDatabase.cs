@@ -148,7 +148,7 @@ internal static class ProfileBackupDatabase
             TrashEntries = await CountTableAsync(connection, "TrashEntries", cancellationToken).ConfigureAwait(false),
             Conversations = await CountConversationsAsync(connection, cancellationToken).ConfigureAwait(false),
             PortableSettings = keys.Count(key => ProfileBackupSettingsCatalog.All.TryGetValue(key, out var classification) &&
-                classification == ProfileSettingClassification.Portable),
+                classification is ProfileSettingClassification.Portable or ProfileSettingClassification.Retired),
         };
     }
 

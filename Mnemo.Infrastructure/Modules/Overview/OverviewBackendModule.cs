@@ -33,10 +33,6 @@ public sealed class OverviewBackendModule : IModule
         sidebarService.RegisterItem("Overview", "overview", "avares://Mnemo.UI/Icons/Sidebar/overview.svg", "MainHub", 0, 0);
     }
 
-    public void RegisterTools(IFunctionRegistry registry, IServiceProvider services)
-    {
-    }
-
     public void RegisterWidgets(IWidgetRegistry registry, IServiceProvider services)
     {
         // Descriptors are stateless; widgets receive their services through IWidgetContext at creation time.

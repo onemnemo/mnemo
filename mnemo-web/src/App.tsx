@@ -26,7 +26,6 @@ import { OnboardingWizard } from "@/onboarding/OnboardingWizard"
 import { announcePendingRestoreOutcome } from "@/settings/restore-outcome"
 import { dialog } from "@/stores/dialog"
 import { usePaletteStore } from "@/stores/palette"
-import { useSomaStore } from "@/stores/soma"
 import { toast } from "@/stores/toast"
 import { startUpdateWatch } from "@/updates/store"
 
@@ -75,13 +74,6 @@ function App() {
   useEffect(() => startRoutePrefetch(), [])
 
   useBrandIconSync()
-
-  // global.assistant toggles the dock rather than navigating: the point of Soma is
-  // that it comes to the work, and a shortcut that throws away the page you were
-  // on is the opposite of that. The rail still navigates to the full surface.
-  useEffect(() => registerKeybindAction("global.assistant", () => {
-    useSomaStore.getState().toggleDock()
-  }), [])
 
   useEffect(() => registerKeybindAction("global.search", () => {
     usePaletteStore.getState().toggle()

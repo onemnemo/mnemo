@@ -16,6 +16,10 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+### Removed
+
+- **Soma.** The assistant has been removed, along with its settings, its chat page and its stored chat history. Saved keys for it are deleted on the next start.
+
 ## 0.8.2
 
 Mnemo 0.8.2 adds folder and multi-file import, a redesigned transfer dialog and a leaner image store, along with a round of fixes to notes, flashcards and mind maps. Close Mnemo and back up your data folder before upgrading, because stored images are reorganized on first launch.

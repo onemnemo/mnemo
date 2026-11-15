@@ -38,10 +38,6 @@ public sealed class ProofingBackendModule : IModule
     {
     }
 
-    public void RegisterTools(IFunctionRegistry registry, IServiceProvider services)
-    {
-    }
-
     public void RegisterWidgets(IWidgetRegistry registry, IServiceProvider services)
     {
     }

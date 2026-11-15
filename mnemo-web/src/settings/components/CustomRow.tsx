@@ -5,15 +5,12 @@ import type { CustomRow as CustomRowSchema } from "../types"
 import { AboutIdentityRow } from "./custom/AboutIdentityRow"
 import { AccentRow } from "./custom/AccentRow"
 import { CheckForUpdatesRow } from "./custom/CheckForUpdatesRow"
-import { ClearChatHistoryRow } from "./custom/ClearChatHistoryRow"
 import { LanguageRow } from "./custom/LanguageRow"
 import { LogoGalleryRow } from "./custom/LogoGalleryRow"
-import { ModelPickerRow } from "./custom/ModelPickerRow"
 import { ProfileColourRow } from "./custom/ProfileColourRow"
 import { ProfilePictureRow } from "./custom/ProfilePictureRow"
 import { ReduceMotionRow } from "./custom/ReduceMotionRow"
 import { ReleaseChannelRow } from "./custom/ReleaseChannelRow"
-import { TestConnectionRow } from "./custom/TestConnectionRow"
 import { ThemeGalleryRow } from "./custom/ThemeGalleryRow"
 
 /**
@@ -47,18 +44,6 @@ export function CustomRow({ row, divider }: { row: CustomRowSchema; divider: boo
 
     case "profile-colour":
       return <ProfileColourRow {...shared} />
-
-    case "assistant-model":
-      return <ModelPickerRow {...shared} settingKey="AI.OpenRouter.AssistantModel" />
-
-    case "utility-model":
-      return <ModelPickerRow {...shared} settingKey="AI.OpenRouter.UtilityModel" />
-
-    case "test-connection":
-      return <TestConnectionRow {...shared} />
-
-    case "clear-chat-history":
-      return <ClearChatHistoryRow {...shared} />
 
     case "check-for-updates":
       return <CheckForUpdatesRow title={title} divider={divider} />

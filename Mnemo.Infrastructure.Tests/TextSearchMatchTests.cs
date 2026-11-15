@@ -1,4 +1,4 @@
-using Mnemo.Infrastructure.Services.Tools;
+using Mnemo.Infrastructure.Services.Search;
 
 namespace Mnemo.Infrastructure.Tests;
 

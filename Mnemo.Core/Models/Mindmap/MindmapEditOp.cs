@@ -4,10 +4,9 @@ using System.Collections.Generic;
 namespace Mnemo.Core.Models.Mindmap;
 
 /// <summary>
-/// One operation in an edit batch. The editor and the AI agent drive this same command vocabulary.
-/// Every UI gesture and every tool op is one of these, so agent edits are undoable and the
-/// tool surface never lags behind features. The compact AI wire projection is a separate concern;
-/// these are the strongly-typed commands the service applies.
+/// One operation in an edit batch. The editor drives this command vocabulary.
+/// Every UI gesture and every op is one of these, so edits are undoable. The compact wire
+/// projection is a separate concern; these are the strongly-typed commands the service applies.
 /// </summary>
 public abstract record MindmapEditOp;
 

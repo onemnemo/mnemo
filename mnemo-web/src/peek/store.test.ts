@@ -9,9 +9,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { useSomaStore } from "@/stores/soma"
-import { useSettingsStore } from "@/settings/store"
-
 import {
   clampPeekAlpha,
   clampPeekWidth,
@@ -37,8 +34,6 @@ const initial = usePeekStore.getState()
 beforeEach(() => {
   localStorage.clear()
   usePeekStore.setState({ ...initial, item: null, nonce: 0 })
-  useSomaStore.setState({ dockOpen: false })
-  useSettingsStore.setState({ values: { "App.DeveloperMode": true, "AI.EnableAssistant": true } })
 })
 
 afterEach(() => {
@@ -171,45 +166,6 @@ describe("peek store behaviour", () => {
     expect(usePeekStore.getState().item).toEqual(NOTE)
 
     closePeekForItem("note", NOTE.id)
-    expect(usePeekStore.getState().item).toBeNull()
-  })
-})
-
-describe("Soma in the peek and Soma in the dock", () => {
-  it("closes the dock when Soma opens in the peek", () => {
-    useSomaStore.getState().setDockOpen(true)
-    usePeekStore.getState().openPeek({ kind: "soma" })
-
-    expect(useSomaStore.getState().dockOpen).toBe(false)
-    expect(usePeekStore.getState().item).toEqual({ kind: "soma" })
-  })
-
-  it("closes a Soma peek when the dock opens", () => {
-    usePeekStore.getState().openPeek({ kind: "soma" })
-    useSomaStore.getState().setDockOpen(true)
-
-    expect(usePeekStore.getState().item).toBeNull()
-  })
-
-  it("leaves a note peek alone when the dock opens", () => {
-    usePeekStore.getState().openPeek(NOTE)
-    useSomaStore.getState().setDockOpen(true)
-
-    expect(usePeekStore.getState().item).toEqual(NOTE)
-    expect(useSomaStore.getState().dockOpen).toBe(true)
-  })
-
-  it("refuses to open Soma at all while the assistant is off", () => {
-    useSettingsStore.setState({ values: { "App.DeveloperMode": true, "AI.EnableAssistant": false } })
-    usePeekStore.getState().openPeek({ kind: "soma" })
-
-    expect(usePeekStore.getState().item).toBeNull()
-  })
-
-  it("refuses to open Soma with developer mode off, whatever the assistant switch says", () => {
-    useSettingsStore.setState({ values: { "App.DeveloperMode": false, "AI.EnableAssistant": true } })
-    usePeekStore.getState().openPeek({ kind: "soma" })
-
     expect(usePeekStore.getState().item).toBeNull()
   })
 })

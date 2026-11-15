@@ -31,7 +31,7 @@ public sealed record SettingKeyDescriptor(string Key, SettingValueKind Kind, boo
 /// <summary>
 /// The allowlist behind the generic settings key/value endpoints.
 /// <para>
-/// Settings share one storage table with chat history, mindmap documents and the
+/// Settings share one storage table with mindmap documents and the
 /// overview layout, so an unrestricted key/value API would expose all of it. This
 /// registry is the boundary: only these keys are readable or writable over HTTP.
 /// </para>
@@ -99,20 +99,6 @@ public static class SettingsKeyRegistry
         new("Markdown.CodeFontSize", SettingValueKind.Text),
         new("Markdown.MathFontSize", SettingValueKind.Text),
         new("Markdown.RenderMath", SettingValueKind.Boolean),
-
-        new("AI.EnableAssistant", SettingValueKind.Boolean),
-        new("AI.Provider.Mode", SettingValueKind.Text),
-        new("AI.OpenRouter.ApiKey", SettingValueKind.Text, WriteOnly: true),
-        new("AI.OpenRouter.AssistantModel", SettingValueKind.Text),
-        new("AI.OpenRouter.UtilityModel", SettingValueKind.Text),
-        new("AI.AgentMode", SettingValueKind.Boolean),
-        new("Chat.StreamingReveal", SettingValueKind.Text),
-        new("AI.WebSearch.Enabled", SettingValueKind.Boolean),
-        new("AI.WebSearch.Provider", SettingValueKind.Text),
-        new("AI.WebSearch.SearxngUrl", SettingValueKind.Text),
-        // Plaintext in the desktop's textbox, but the process boundary makes every
-        // stored credential write-only over the API.
-        new("AI.WebSearch.BraveApiKey", SettingValueKind.Text, WriteOnly: true),
 
         // Mindmap.GridType, Mindmap.GridSize, Mindmap.GridDotSize and Mindmap.GridOpacity are
         // deliberately absent, not forgotten: they are real settings, backed by the same

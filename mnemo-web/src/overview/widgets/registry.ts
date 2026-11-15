@@ -32,8 +32,6 @@ import { RecentWidget } from "./recent/RecentWidget"
 import { recentManifest } from "./recent/manifest"
 import { RecentNotesWidget } from "./recent-notes/RecentNotesWidget"
 import { recentNotesManifest } from "./recent-notes/manifest"
-import { SomaWidget } from "./soma/SomaWidget"
-import { somaManifest } from "./soma/manifest"
 import { StreakWidget } from "./streak/StreakWidget"
 import { streakManifest } from "./streak/manifest"
 import { StudyGoalsWidget } from "./study-goals/StudyGoalsWidget"
@@ -80,7 +78,6 @@ const REGISTRATIONS: readonly WidgetRegistration[] = [
   { manifest: flashcardTestsManifest, component: FlashcardTestsWidget },
   { manifest: recentNotesManifest, component: RecentNotesWidget },
   { manifest: usageSummaryManifest, component: UsageSummaryWidget },
-  { manifest: somaManifest, component: SomaWidget },
 ]
 
 const REGISTRY: ReadonlyMap<string, WidgetRegistration> = new Map(

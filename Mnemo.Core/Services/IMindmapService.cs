@@ -9,7 +9,7 @@ namespace Mnemo.Core.Services;
 
 /// <summary>
 /// Schema v2 mindmap service: document lifecycle plus the single batch-first mutation entry point that
-/// backs UI gestures, AI tool ops and import alike. There is no method that does not serve an op or a
+/// backs UI gestures, ops and import alike. There is no method that does not serve an op or a
 /// document-lifecycle need.
 /// </summary>
 /// <remarks>
@@ -48,7 +48,7 @@ public interface IMindmapService
     Task<Result<IReadOnlyList<MindmapDocumentSummary>>> ListAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Resolves a sid or a raw document id to the map's identity, for a caller such as the AI tools that
+    /// Resolves a sid or a raw document id to the map's identity, for a caller that
     /// addresses a map by its short id. The value is null, not a failure, when nothing live matches.
     /// </summary>
     Task<Result<MindmapIdentity?>> ResolveAsync(string sidOrId, CancellationToken cancellationToken = default);

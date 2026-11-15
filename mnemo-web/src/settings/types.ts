@@ -154,10 +154,6 @@ export type CustomRowId =
   | "logo-gallery"
   | "profile-picture"
   | "profile-colour"
-  | "assistant-model"
-  | "utility-model"
-  | "test-connection"
-  | "clear-chat-history"
   | "check-for-updates"
   | "release-channel"
   | "about-identity"
@@ -175,23 +171,11 @@ export type SettingsRow =
 /** A row that carries a value the user can change, and is therefore searchable and persisted. */
 export type ValueRow = ToggleRow | DropdownRow | TextRow | StepSliderRow
 
-/**
- * A run of rows under an optional heading. When `master` is set the group collapses
- * to a single switch plus a notice while that switch is off, matching the AI category.
- */
+/** A run of rows under an optional heading. */
 export interface SettingsGroup {
   id: string
-  /** Key in the Settings i18n namespace. Empty for the AI category's single unnamed group. */
+  /** Key in the Settings i18n namespace. Empty for a single unnamed group. */
   title?: string
-  /** The toggle gating this group's rows. */
-  master?: ToggleRow
-  /** Key in the Settings i18n namespace for the body shown while the master is off. */
-  offNotice?: string
-  /**
-   * Turning the master on asks first (turning it off never does). Values are keys in
-   * the Settings i18n namespace.
-   */
-  confirmEnable?: { title: string; message: string; confirm: string }
   rows: SettingsRow[]
 }
 

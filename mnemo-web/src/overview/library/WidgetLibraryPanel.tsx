@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button"
 import { Modal } from "@/components/ui/modal"
 import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
-import { useAiEnabled } from "@/settings/aiEnabled"
 
 import { useOverviewStore } from "../store"
 import { allWidgets } from "../widgets/registry"
@@ -29,10 +28,6 @@ export function WidgetLibraryPanel() {
   const addWidget = useOverviewStore((state) => state.addWidget)
   const draft = useOverviewStore((state) => state.draft)
 
-  // Soma is a whole thing behind the assistant's switches, so its widget goes with the rest of
-  // the surface rather than sitting in the gallery advertising an assistant this build has off.
-  const aiEnabled = useAiEnabled()
-
   const [filter, setFilter] = useState<LibraryFilter>("all")
   const [query, setQuery] = useState("")
 
@@ -45,7 +40,6 @@ export function WidgetLibraryPanel() {
 
   const entries = useMemo(() => {
     return allWidgets()
-      .filter(({ manifest }) => aiEnabled || manifest.category !== "soma")
       .map(({ manifest }) => {
         const title = t(manifest.ns, manifest.displayNameKey ?? "Title")
         const description = t(manifest.ns, manifest.descriptionKey ?? "Description")
@@ -59,7 +53,7 @@ export function WidgetLibraryPanel() {
           blob: searchBlob({ title, description, gallery, author: manifest.author }),
         }
       })
-  }, [t, bundle, aiEnabled])
+  }, [t, bundle])
 
   const shown = entries.filter(
     (entry) => (filter === "all" || entry.manifest.category === filter) && matches(entry.blob, query),

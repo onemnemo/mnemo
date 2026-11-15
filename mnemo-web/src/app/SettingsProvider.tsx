@@ -26,8 +26,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
     async function hydrate(): Promise<void> {
       // The settings snapshot joins the startup fetch because two things need it
-      // before first paint: the first-run gate, and the user's display name in the
-      // chat greeting.
+      // before first paint: the first-run gate and the user's display name.
       const [settings, nav] = await Promise.all([
         fetchAppSettings().catch(() => null),
         fetchNav().catch(() => []),

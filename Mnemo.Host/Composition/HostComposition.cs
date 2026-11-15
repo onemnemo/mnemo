@@ -2,7 +2,6 @@ using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Core.History;
 using Mnemo.Core.Services;
-using Mnemo.Core.Services.Ai;
 using Mnemo.Core.Services.Search;
 using Mnemo.Host.Backup;
 using Mnemo.Host.Events;
@@ -13,7 +12,6 @@ using Mnemo.Host.Trash;
 using Mnemo.Infrastructure.History;
 using Mnemo.Infrastructure.Modules.Core;
 using Mnemo.Infrastructure.Services;
-using Mnemo.Infrastructure.Services.AI;
 using Mnemo.Infrastructure.Services.Flashcards;
 using Mnemo.Infrastructure.Services.Flashcards.Generation;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
@@ -23,7 +21,6 @@ using Mnemo.Infrastructure.Services.ImportExport.Adapters;
 using Mnemo.Infrastructure.Services.Keybinds;
 using Mnemo.Infrastructure.Services.Mindmap;
 using Mnemo.Infrastructure.Services.Mindmap.Persistence;
-using Mnemo.Infrastructure.Services.Mindmap.Tools;
 using Mnemo.Infrastructure.Services.Mindmap.Trash;
 using Mnemo.Infrastructure.Services.Notes;
 using Mnemo.Infrastructure.Services.Notes.Pdf;
@@ -35,7 +32,6 @@ using Mnemo.Infrastructure.Services.ProfileBackup;
 using Mnemo.Infrastructure.Services.Search;
 using Mnemo.Infrastructure.Services.Spellcheck;
 using Mnemo.Infrastructure.Services.Statistics;
-using Mnemo.Infrastructure.Services.Tools;
 using Mnemo.Infrastructure.Services.Trash;
 using Mnemo.Infrastructure.Services.Updates;
 using Mnemo.Infrastructure.Services.Widgets;
@@ -105,7 +101,7 @@ public static class HostComposition
     /// Registers the Core/Infrastructure service graph plus the headless shell
     /// bindings, and runs the backend-side module registrations (translation
     /// sources, ConfigureServices, keybind manifests). The UI-side module hooks
-    /// (routes, sidebar, widgets, tools) are not replayed here; the two that are
+    /// (routes, sidebar, widgets) are not replayed here; the two that are
     /// pure metadata run from <see cref="InitializeBackendAsync"/> once the
     /// provider exists.
     /// </summary>
@@ -123,9 +119,8 @@ public static class HostComposition
         else
             services.AddSingleton(startupLogger);
         services.AddSingleton<IStorageProvider, SqliteStorageProvider>();
-        services.AddSingleton<IChatModuleHistoryService, ChatModuleHistoryService>();
-        services.AddSingleton<IChatHistoryClearService, ChatHistoryClearService>();
         services.AddSingleton<ISettingsService, SettingsService>();
+        services.AddSingleton<RetiredAssistantDataCleanup>();
         services.AddSingleton<IProfileBackupService, ProfileBackupService>();
         services.AddSingleton<IPerfDiagnostics, PerfDiagnosticsService>();
         services.AddSingleton<IUpdateService, VelopackUpdateService>();
@@ -140,53 +135,6 @@ public static class HostComposition
         services.AddSingleton<ISpellDictionaryCatalogService, SpellDictionaryCatalogService>();
         services.AddSingleton<IUserSpellbookService, UserSpellbookService>();
         services.AddSingleton<ISpellcheckService, HunspellSpellcheckService>();
-
-        // Tool surface (skills + dispatcher; consumed in-process by the AI gateway)
-        services.AddSingleton<ISkillRegistry, SkillRegistry>();
-        services.AddSingleton<ISkillSystemPromptComposer, SkillSystemPromptComposer>();
-        services.AddSingleton<IToolResultFormatter, ToolResultFormatter>();
-        services.AddSingleton<IMainThreadDispatcher, HeadlessMainThreadDispatcher>();
-        services.AddSingleton(sp => new NotesToolService(
-            sp.GetRequiredService<INoteService>(),
-            sp.GetRequiredService<INoteCommitStore>(),
-            sp.GetRequiredService<INavigationService>(),
-            sp.GetRequiredService<IMainThreadDispatcher>(),
-            sp.GetService<INoteFolderService>()));
-        services.AddSingleton<ApplicationToolService>();
-        services.AddSingleton<IToolDispatchAmbient, ToolDispatchAmbient>();
-        services.AddSingleton<ISkillInjectionOverrideStore, SkillInjectionOverrideStore>();
-        services.AddSingleton<SkillDiscoveryToolService>();
-        services.AddSingleton<SettingsToolService>();
-        services.AddSingleton<IMindmapIntegrityService, MindmapIntegrityService>();
-        services.AddSingleton(sp => new MindmapToolService(
-            sp.GetRequiredService<IMindmapService>(),
-            sp.GetRequiredService<IMindmapIntegrityService>()));
-        services.AddSingleton<IToolDispatcher, ToolDispatcher>();
-
-        // Conversation memory
-        services.AddSingleton<IConversationMemoryStore>(sp =>
-            new ConversationMemoryStore(sp.GetRequiredService<ILoggerService>()));
-        services.AddSingleton<IConversationSummarizer>(sp =>
-            new ConversationSummarizer(sp.GetRequiredService<IAIOrchestrator>()));
-        services.AddSingleton<IConversationMemoryInjector, ConversationMemoryInjector>();
-
-        // Mnemo AI stack: orchestrator + tool gateway over the v2 contracts.
-        // Chat responses can stream for minutes, so the shared HttpClient must not impose
-        // its default 100s overall timeout; the chat client bounds time-to-first-headers.
-        services.AddHttpClient(OpenRouterChatClient.HttpClientName,
-            client => client.Timeout = System.Threading.Timeout.InfiniteTimeSpan);
-        services.AddSingleton<IChatModelClient, OpenRouterChatClient>();
-        services.AddSingleton<IModelRouter, ModelRouter>();
-        services.AddSingleton<IModelCatalogService, OpenRouterModelCatalog>();
-        services.AddSingleton<IAiKeyValidator, OpenRouterKeyValidator>();
-        services.AddSingleton<IAiToolGateway, AiToolGateway>();
-        services.AddSingleton<IAIOrchestrator, AIOrchestrator>();
-
-        services.AddSingleton<IAITaskManager, AITaskManager>();
-        services.AddSingleton<IAiSystemMonitor, StubAiSystemMonitor>();
-
-        // Tracks in-flight chat turns so the SSE stream endpoint and the stop button share cancellation.
-        services.AddSingleton<Chat.ChatTurnRegistry>();
 
         // Notes: the transactional writer, the sid/version backfill that gates note access, then the
         // services that depend on both.
@@ -357,21 +305,18 @@ public static class HostComposition
         services.AddSingleton<HeadlessSidebarService>();
         services.AddSingleton<ISidebarService>(sp => sp.GetRequiredService<HeadlessSidebarService>());
 
-        services.AddSingleton<IFunctionRegistry, FunctionRegistry>();
         services.AddSingleton<IWidgetRegistry, WidgetRegistry>();
         services.AddSingleton<IWidgetLayoutEngine, WidgetLayoutEngine>();
         services.AddSingleton<IOverviewLayoutStore, OverviewLayoutStore>();
         services.AddSingleton<IWidgetContext, WidgetContext>();
 
         services.AddSingleton<IStatisticsManager, StatisticsManager>();
-        services.AddSingleton<StatisticsToolService>();
         services.AddSingleton<NavigationStatisticsTracker>();
         services.AddSingleton<IGlobalSearchService, GlobalSearchService>();
         services.AddSingleton<ISearchProvider, NavigationSearchProvider>();
 
         // 3. Modules: backend-side registrations only.
         services.AddSingleton<IReadOnlyList<IModule>>(modules);
-        services.AddSingleton<IAiAssistantToolHost, AiAssistantToolHost>();
         var translationRegistry = new TranslationSourceRegistry();
         translationRegistry.Add(new EmbeddedBuiltInTranslationSource());
         foreach (var module in modules)
@@ -438,7 +383,7 @@ public static class HostComposition
 
         RegisterModuleWidgets(modules, services.GetRequiredService<IWidgetRegistry>(), services);
 
-        // Load the saved UI language so server-emitted strings (e.g. the persisted chat trace)
+        // Load the saved UI language so server-emitted strings
         // resolve in the language the user chose rather than the default.
         var settings = services.GetRequiredService<ISettingsService>();
         var localization = services.GetRequiredService<ILocalizationService>();
@@ -458,6 +403,14 @@ public static class HostComposition
             logger.Error("Mnemo.Host", "Flashcard store migration failed during startup.", ex);
         }
 
+        try
+        {
+            await services.GetRequiredService<RetiredAssistantDataCleanup>().RunAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.Error("Mnemo.Host", "Removing the retired assistant data failed during startup.", ex);
+        }
         try
         {
             // After the import, because on the launch that imports it is the import that leaves the
@@ -482,7 +435,7 @@ public static class HostComposition
         catch (Exception ex)
         {
             // Same policy as the migration above. The store logs and rethrows by design, and
-            // one corrupt or locked flashcards table must not take Notes, Chat and Settings
+            // one corrupt or locked flashcards table must not take Notes and Settings
             // down with it; every read retries the open, so the flashcard endpoints are the
             // only ones that fail.
             logger.Error("Mnemo.Host", "Flashcard store initialization failed during startup.", ex);

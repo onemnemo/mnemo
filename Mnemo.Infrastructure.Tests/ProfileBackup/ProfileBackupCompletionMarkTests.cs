@@ -18,7 +18,7 @@ public sealed class ProfileBackupCompletionMarkTests
         var status = await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.8.0-beta");
 
         Assert.True(status?.Success);
-        Assert.Equal(10, created.Contents.PortableSettings);
+        Assert.Equal(9, created.Contents.PortableSettings);
         Assert.Equal("true", await target.StoredValueAsync("Onboarding.Completed"));
         Assert.Null(await target.StoredValueAsync("App.BetaNoticeSeenVersion"));
     }
@@ -38,7 +38,7 @@ public sealed class ProfileBackupCompletionMarkTests
         var status = await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.8.0-beta");
 
         Assert.True(status?.Success);
-        Assert.Equal(10, created.Contents.PortableSettings);
+        Assert.Equal(9, created.Contents.PortableSettings);
         Assert.Equal("\"Source\"", await target.StoredValueAsync("User.DisplayName"));
         Assert.Equal("true", await target.StoredValueAsync("Onboarding.Completed"));
     }

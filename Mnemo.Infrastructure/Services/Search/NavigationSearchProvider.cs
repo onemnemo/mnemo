@@ -3,7 +3,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Mnemo.Core.Services;
 using Mnemo.Core.Services.Search;
-using Mnemo.Infrastructure.Services.Tools;
 
 namespace Mnemo.Infrastructure.Services.Search;
 

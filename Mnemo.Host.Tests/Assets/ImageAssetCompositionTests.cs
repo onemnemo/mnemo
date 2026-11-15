@@ -33,7 +33,6 @@ public sealed class ImageAssetCompositionTests
     [InlineData("POST", "/api/deck-folders", true)]
     [InlineData("POST", "/api/facts", true)]
     [InlineData("POST", "/api/note-folders", true)]
-    [InlineData("POST", "/api/chat/conversations/c1/turns", true)]
     [InlineData("POST", "/api/trash/e1/restore", true)]
     [InlineData("GET", "/api/notes/n1", false)]
     [InlineData("POST", "/api/app/shutdown-ready", false)]

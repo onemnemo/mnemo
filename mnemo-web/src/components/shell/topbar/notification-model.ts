@@ -5,11 +5,7 @@ import type { ToastType } from "@/stores/toast"
  * colours the app already uses for those meanings, so this introduces no new
  * vocabulary and just reuses it one level up.
  *
- * The inverted mark (`solid` on `solid-fg`) is deliberately unused here. It is
- * reserved for Soma, whose hue is the same 40 degrees as the brand and as the
- * due state: an accent-washed Soma row and a due row would be indistinguishable
- * in dark mode, so Soma speaks in the app's own ink instead, and nothing else in
- * the list is allowed to look like it.
+ * The inverted mark (`solid` on `solid-fg`) is deliberately unused here.
  */
 export const NOTIFICATION_MARK: Record<ToastType, { icon: string; fg: string; bg: string; spin?: boolean }> = {
   info: { icon: "info", fg: "text-ink-2", bg: "bg-frame-active" },

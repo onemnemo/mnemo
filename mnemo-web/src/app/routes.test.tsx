@@ -31,7 +31,6 @@ vi.mock("@/mindmap/page/MindmapRoute", () => ({
 vi.mock("@/mindmap/page/MindmapLibraryRoute", () => ({
   MindmapLibraryRoute: () => <div data-page="mindmap-library" />,
 }))
-vi.mock("@/chat/components/ChatPage", () => ({ ChatPage: () => <div data-page="soma" /> }))
 vi.mock("@/flashcards/library/LibraryPage", () => ({
   LibraryPage: () => <div data-page="flashcards" />,
 }))
@@ -83,7 +82,6 @@ const ROUTES: readonly RouteCase[] = [
   },
   { hash: "#/flashcard-test/d1", key: "flashcard-test", page: "flashcard-test", deferred: true },
   { hash: "#/settings", key: "settings", page: "settings", deferred: true },
-  { hash: "#/soma", key: "soma", page: "soma", deferred: true },
 ]
 
 let container: HTMLElement
@@ -137,8 +135,11 @@ describe("resolveRoute", () => {
     ])
   })
 
-  it("resolves a renamed route through its alias", () => {
-    expect(resolveRoute("#/chat").key).toBe("soma")
+  it.each(["#/soma", "#/chat"])("falls back to the landing route for the removed %s page", (hash) => {
+    const resolved = resolveRoute(hash)
+
+    expect(resolved.key).toBe(DEFAULT_ROUTE)
+    expect(resolved.params).toEqual([])
   })
 
   it("falls back to the landing route for a hash naming nothing", () => {

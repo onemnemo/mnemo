@@ -1,8 +1,6 @@
 import { create } from "zustand"
 
 import type { CardViewDto } from "@/api/types"
-import { getAiEnabled } from "@/settings/aiEnabled"
-import { useSomaStore } from "@/stores/soma"
 
 /**
  * The side peek: a second, read-only workspace beside or over the canvas.
@@ -11,9 +9,8 @@ import { useSomaStore } from "@/stores/soma"
  * moment it is one it owes reordering and reopen-closed; the entry points already
  * name the thing to look at, so there is nothing for history to recover.
  *
- * Shape (width, placement, side, pinned, collapsed, background) is persisted the way
- * the assistant dock persists its width: someone splitting their screen a certain way
- * has made a decision, and re-taking it on every launch is a worse default than any we
+ * Shape (width, placement, side, pinned, collapsed, background) is persisted: someone
+ * splitting their screen a certain way has made a decision, and re-taking it on every launch is a worse default than any we
  * could pick. The item is never persisted; a panel that reopens onto whatever was last
  * glanced at is furniture holding a stale answer.
  */
@@ -43,7 +40,6 @@ export type PeekItem =
       readonly deckName: string
       readonly view: CardViewDto
     }
-  | { readonly kind: "soma" }
 
 export const PEEK_MIN_WIDTH = 400
 export const PEEK_MAX_WIDTH = 760
@@ -161,12 +157,6 @@ export const usePeekStore = create<PeekState>((set, get) => ({
   alpha: readNumber(KEYS.alpha, PEEK_MAX_ALPHA, clampPeekAlpha),
 
   openPeek: (item) => {
-    // The assistant toggle hides Soma everywhere rather than disabling it, so with it
-    // off there is no Soma surface for the peek to host either.
-    if (item.kind === "soma") {
-      if (!getAiEnabled()) return
-      useSomaStore.getState().setDockOpen(false)
-    }
     set((s) => ({ item, nonce: s.nonce + 1, collapsed: false }))
   },
 
@@ -237,12 +227,3 @@ export function closePeekForItem(kind: PeekItem["kind"], id: string): void {
   if (!item || item.kind !== kind || !("id" in item) || item.id !== id) return
   usePeekStore.getState().closePeek()
 }
-
-// Soma is one conversation with one composer, so it is either in the dock or in the
-// peek and never in both. The rule lives here rather than in the dock's store because
-// the peek already knows about the dock, and putting it there would have the two
-// importing each other.
-useSomaStore.subscribe((state, previous) => {
-  if (!state.dockOpen || previous.dockOpen) return
-  if (usePeekStore.getState().item?.kind === "soma") usePeekStore.getState().closePeek()
-})

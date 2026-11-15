@@ -18,7 +18,6 @@ public sealed class TranslationNamespaceGuardTests
     private static readonly string[] ServedNamespaces =
     [
         "App",
-        "Chat",
         "Common",
         "EmojiPicker",
         "Errors",
@@ -27,7 +26,6 @@ public sealed class TranslationNamespaceGuardTests
         "FlashcardTests",
         "Flashcards",
         "GlobalSearch",
-        "Hardware",
         "Keybinds",
         "Mindmap",
         "Notes",
@@ -53,7 +51,6 @@ public sealed class TranslationNamespaceGuardTests
         "WidgetLibrary",
         "WidgetRecent",
         "WidgetRetention",
-        "WidgetSoma",
         "WidgetStreak",
         "WidgetToday",
     ];

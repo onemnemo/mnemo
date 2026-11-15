@@ -5,7 +5,6 @@ import { ProfileMark } from "@/profile/ProfileMark"
 import { useProfileIdentity } from "@/profile/useProfileIdentity"
 import { useTrashCountQuery } from "@/trash/api"
 
-import { useAiEnabled } from "../aiEnabled"
 import { useDeveloperGateTap } from "../developerGate"
 import { UNTRANSLATED_CATEGORY_TITLES } from "../schema"
 import type { SettingsCategory, SettingsSection } from "../types"
@@ -110,17 +109,10 @@ function NavItem({
   onSelect: () => void
 }) {
   const t = useT()
-  const aiEnabled = useAiEnabled()
 
   const title = UNTRANSLATED_CATEGORY_TITLES[category.id] ?? t("Settings", category.title)
-  // Two rows report their own state so it is visible without opening them: the AI page when its
-  // master switch is off, and the trash when it is holding something recoverable.
-  const statusTag =
-    category.id === "AITools" && !aiEnabled
-      ? t("Settings", "StatusOff")
-      : category.id === "Trash" && trashCount > 0
-        ? String(trashCount)
-        : null
+  // The trash reports what it is holding without being opened.
+  const statusTag = category.id === "Trash" && trashCount > 0 ? String(trashCount) : null
 
   return (
     <button

@@ -16,6 +16,6 @@ public sealed record MindmapDocumentSummary
 
     public DateTime ModifiedAt { get; init; }
 
-    /// <summary>The corpus-unique short id external callers, such as the AI tools, address this map by.</summary>
+    /// <summary>The corpus-unique short id external callers, such as links and exports, address this map by.</summary>
     public string Sid { get; init; } = string.Empty;
 }

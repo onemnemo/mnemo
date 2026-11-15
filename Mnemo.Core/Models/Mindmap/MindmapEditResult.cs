@@ -43,7 +43,7 @@ public sealed record MindmapEditError
 }
 
 /// <summary>
-/// What a write answers with, whoever made it: a canvas gesture, an arrange, a rename, an AI tool call or
+/// What a write answers with, whoever made it: a canvas gesture, an arrange, a rename or
 /// an import. On success, <see cref="CreatedIds"/> maps caller ref keys to assigned short ids,
 /// <see cref="Revision"/> is the new document revision, and the delta pair plus <see cref="Order"/> are
 /// everything a holder of the previous state needs to catch up without refetching. On failure,

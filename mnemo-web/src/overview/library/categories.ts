@@ -21,6 +21,5 @@ export const LIBRARY_CATEGORIES: readonly LibraryCategory[] = [
   { id: "study", labelKey: "CategoryStudy" },
   { id: "cards", labelKey: "CategoryCards" },
   { id: "notes", labelKey: "CategoryNotes" },
-  { id: "soma", labelKey: "CategorySoma" },
   { id: "community", labelKey: "CategoryCommunity" },
 ]

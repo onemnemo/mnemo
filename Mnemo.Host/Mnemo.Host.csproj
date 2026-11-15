@@ -16,7 +16,7 @@
          FileDescription. AssemblyDescription, AssemblyCompany, AssemblyProduct and
          AssemblyCopyright are not SDK properties and stamp nothing into the exe. -->
     <AssemblyTitle>Mnemo</AssemblyTitle>
-    <Description>Local-first AI-powered learning environment.</Description>
+    <Description>Local-first learning environment for notes, flashcards and mind maps.</Description>
     <Company>Mnemo</Company>
     <Product>Mnemo</Product>
     <Copyright>Copyright (c) Mnemo 2026</Copyright>

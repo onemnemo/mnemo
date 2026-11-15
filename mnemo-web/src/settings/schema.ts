@@ -82,7 +82,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
               { value: "overview", label: "OpenToOverview" },
               { value: "notes", label: "OpenToNotes" },
               { value: "flashcards", label: "OpenToFlashcards" },
-              { value: "soma", label: "OpenToSoma" },
             ],
           },
         ],
@@ -111,7 +110,7 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             key: "App.DeveloperMode",
             titleText: "Developer mode",
             descriptionText:
-              "Shows the AI & Tools and Developer pages in Settings. Tap the Settings title seven times within two seconds to reveal this switch.",
+              "Shows the Developer page in Settings. Tap the Settings title seven times within two seconds to reveal this switch.",
             defaultValue: false,
           },
         ],
@@ -212,142 +211,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             title: "RenderLatexMath",
             description: "RenderLatexMathDescription",
             defaultValue: true,
-          },
-        ],
-      },
-    ],
-  },
-
-  {
-    id: "AITools",
-    icon: "orbit",
-    title: "AITools",
-    subtitle: "AIToolsSubtitle",
-    section: "modules",
-    // Behind developer mode as well as its own master switch. The assistant is unfinished,
-    // and a page advertising it to somebody who was looking for something else invites them
-    // to try it; hiding the page means the switch is only found by someone who went looking
-    // for the developer gate first.
-    visible: (context) => context.developerMode,
-    groups: [
-      {
-        // One unnamed group: everything AI lives behind the master switch.
-        id: "AI",
-        offNotice: "AIOffNotice",
-        confirmEnable: {
-          title: "EnableAIAssistantWarningTitle",
-          message: "EnableAIAssistantWarningMessage",
-          confirm: "EnableAIAssistantWarningConfirm",
-        },
-        master: {
-          kind: "toggle",
-          key: "AI.EnableAssistant",
-          title: "EnableAIAssistant",
-          description: "EnableAIAssistantDescription",
-          defaultValue: false,
-        },
-        rows: [
-          { kind: "subheader", id: "sub-model-provider", title: "ModelProvider" },
-          {
-            kind: "dropdown",
-            key: "AI.Provider.Mode",
-            title: "ProviderMode",
-            description: "ProviderModeDescription",
-            defaultValue: "Cloud",
-            // Visible but not selectable, mirroring the desktop: local models are not shipped yet.
-            disabled: true,
-            options: [
-              { value: "Cloud", label: "ProviderModeCloud" },
-              { value: "Local", label: "ProviderModeLocal" },
-              { value: "Auto", label: "ProviderModeAuto" },
-            ],
-          },
-          {
-            kind: "text",
-            key: "AI.OpenRouter.ApiKey",
-            title: "OpenRouterApiKey",
-            description: "OpenRouterApiKeyDescription",
-            defaultValue: "",
-            secret: true,
-          },
-          {
-            kind: "custom",
-            id: "test-connection",
-            title: "TestConnection",
-            description: "TestConnectionDescription",
-          },
-          {
-            kind: "custom",
-            id: "assistant-model",
-            title: "AssistantModel",
-            description: "AssistantModelDescription",
-          },
-          {
-            kind: "custom",
-            id: "utility-model",
-            title: "UtilityModel",
-            description: "UtilityModelDescription",
-          },
-
-          { kind: "subheader", id: "sub-intelligence", title: "Intelligence" },
-          {
-            kind: "toggle",
-            key: "AI.AgentMode",
-            title: "AgentMode",
-            description: "AgentModeDescription",
-            defaultValue: false,
-          },
-          {
-            kind: "dropdown",
-            key: "Chat.StreamingReveal",
-            title: "ChatStreamingReveal",
-            description: "ChatStreamingRevealDescription",
-            defaultValue: "balanced",
-            options: [
-              { value: "instant", label: "StreamingInstant" },
-              { value: "balanced", label: "StreamingBalanced" },
-              { value: "smooth", label: "StreamingSmooth" },
-            ],
-          },
-          {
-            kind: "custom",
-            id: "clear-chat-history",
-            title: "ClearChatHistory",
-            description: "ClearChatHistoryDescription",
-          },
-
-          { kind: "subheader", id: "sub-web-search", title: "WebSearch" },
-          {
-            kind: "toggle",
-            key: "AI.WebSearch.Enabled",
-            title: "WebSearchEnabled",
-            description: "WebSearchEnabledDescription",
-            defaultValue: true,
-          },
-          {
-            kind: "dropdown",
-            key: "AI.WebSearch.Provider",
-            title: "WebSearchProvider",
-            description: "WebSearchProviderDescription",
-            defaultValue: "DuckDuckGo",
-            options: ["None", "DuckDuckGo", "SearXNG", "Brave"].map((v) => ({ value: v })),
-          },
-          {
-            kind: "text",
-            key: "AI.WebSearch.SearxngUrl",
-            title: "SearxngUrl",
-            description: "SearxngUrlDescription",
-            defaultValue: "http://localhost:8888",
-          },
-          {
-            kind: "text",
-            key: "AI.WebSearch.BraveApiKey",
-            title: "BraveApiKey",
-            description: "BraveApiKeyDescription",
-            defaultValue: "",
-            // Plaintext in the desktop's field, but every stored credential is
-            // write-only across the process boundary the port introduces.
-            secret: true,
           },
         ],
       },
@@ -643,10 +506,6 @@ const UNWIRED_ROW_IDS = new Set<string>([
   "Markdown.RenderMath",
   "App.EnableGamification",
   "App.PerformanceDiagnostics",
-  "Chat.StreamingReveal",
-  "AI.WebSearch.Provider",
-  "AI.WebSearch.SearxngUrl",
-  "AI.WebSearch.BraveApiKey",
 ])
 
 /**

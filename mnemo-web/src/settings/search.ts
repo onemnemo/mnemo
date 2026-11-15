@@ -20,8 +20,7 @@ export interface SettingsSearchMatch {
  * Rows whose title or description contains `query`, case-insensitively.
  *
  * Substring only, matching the desktop: no fuzzy matching, and storage keys are not
- * searched. Subheaders and notices are skipped (nothing to change); a group's master
- * toggle is included, so the AI switch is findable by name.
+ * searched. Subheaders and notices are skipped (nothing to change).
  */
 export function searchSettings(
   query: string,
@@ -40,7 +39,7 @@ export function searchSettings(
       const groupTitle = group.title ? t("Settings", group.title) : ""
       const breadcrumb = groupTitle ? `${categoryTitle} › ${groupTitle}` : categoryTitle
 
-      const candidates: SettingsRow[] = group.master ? [group.master, ...group.rows] : group.rows
+      const candidates: SettingsRow[] = group.rows
       for (const row of candidates) {
         if (row.kind === "subheader" || row.kind === "notice") continue
         if (isRowHidden(row, context)) continue

@@ -32,9 +32,8 @@ export interface EscapeContext {
 }
 
 /**
- * A field inside the panel is as much a field as one outside it. The assistant's composer
- * holds its draft in component state and answers only Enter, so closing the panel on that
- * press would unmount the draft rather than dismiss anything. The read-only document the
+ * A field inside the panel is as much a field as one outside it. A field holding a draft
+ * in component state would lose it if the panel closed on that press. The read-only document the
  * panel usually shows is `contenteditable="false"` and so is not a field, which is why
  * Escape still closes a peeked note with the caret sitting in it.
  */

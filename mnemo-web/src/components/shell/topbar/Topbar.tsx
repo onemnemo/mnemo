@@ -6,9 +6,7 @@ import { useT } from "@/i18n/useT"
 import { useShortcutLabel } from "@/keybinds/store"
 import { onTitlebarPointerDown } from "@/lib/window"
 import type { Crumb } from "@/nav/trail"
-import { useAiEnabled } from "@/settings/aiEnabled"
 import { usePaletteStore } from "@/stores/palette"
-import { useSomaStore } from "@/stores/soma"
 
 interface TopbarProps {
   crumbs: Crumb[]
@@ -31,13 +29,9 @@ interface TopbarProps {
  */
 export function Topbar({ crumbs, collapsed, onExpand }: TopbarProps) {
   const t = useT()
-  const aiEnabled = useAiEnabled()
-  const dockOpen = useSomaStore((s) => s.dockOpen)
-  const toggleDock = useSomaStore((s) => s.toggleDock)
   const togglePalette = usePaletteStore((s) => s.toggle)
 
   const searchShortcut = useShortcutLabel("global.search")
-  const assistantShortcut = useShortcutLabel("global.assistant")
 
   return (
     <header
@@ -69,16 +63,6 @@ export function Topbar({ crumbs, collapsed, onExpand }: TopbarProps) {
           hint={hint(t("Topbar", "SearchLabel"), searchShortcut)}
           onClick={togglePalette}
         />
-
-        {aiEnabled && (
-          <FrameButton
-            icon="orbit"
-            label="Soma"
-            hint={hint("Soma", assistantShortcut)}
-            pressed={dockOpen}
-            onClick={toggleDock}
-          />
-        )}
 
         <NotificationBell />
       </div>

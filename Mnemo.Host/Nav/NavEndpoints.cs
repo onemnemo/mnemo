@@ -16,12 +16,8 @@ public static class NavEndpoints
 {
     public static void MapNav(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/nav", async (HeadlessSidebarService sidebar, ISettingsService settings) =>
+        endpoints.MapGet("/api/nav", (HeadlessSidebarService sidebar) =>
         {
-            // The assistant entry appears only while the assistant does, which means both
-            // its own switch and the developer mode that switch lives behind.
-            var aiEnabled = await AiAvailability.IsEnabledAsync(settings).ConfigureAwait(false);
-
             return sidebar.BuildNavModel()
                 .Select(category => new NavCategoryDto(
                     category.Key,
@@ -36,14 +32,11 @@ public static class NavEndpoints
                             NormalizeIcon(item.Icon),
                             item.Order,
                             item.ChildRoutes,
-                            IsVisible(item.Visibility, aiEnabled)))
+                            true))
                         .ToList()))
                 .ToList();
         });
     }
-
-    private static bool IsVisible(SidebarItemVisibilityRequirement requirement, bool aiEnabled) =>
-        requirement != SidebarItemVisibilityRequirement.AiAssistantEnabled || aiEnabled;
 
     /// <summary>
     /// Maps a desktop icon resource path (<c>avares://Mnemo.UI/Icons/Sidebar/overview.svg</c>)

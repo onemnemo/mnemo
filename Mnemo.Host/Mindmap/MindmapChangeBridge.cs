@@ -9,7 +9,7 @@ namespace Mnemo.Host.Mindmap;
 
 /// <summary>
 /// Forwards <see cref="IMindmapService.Changed"/> onto the app-events channel, so an editor that is open
-/// on a map learns about an edit it did not make (an AI tool call, an import) without polling.
+/// on a map learns about an edit it did not make (an import) without polling.
 /// <para>
 /// The notice carries the map id, the revision it landed on, the revision it applied against, and, when
 /// the change is small enough to be worth sending, the delta pair and the document order. A client that

@@ -27,7 +27,7 @@ function registeredKeys(): Set<string> {
 
 function everyRow(): SettingsRow[] {
   return SETTINGS_SCHEMA.flatMap((category) =>
-    category.groups.flatMap((group) => (group.master ? [group.master, ...group.rows] : group.rows)),
+    category.groups.flatMap((group) => group.rows),
   )
 }
 
@@ -102,10 +102,6 @@ describe("isRowHidden", () => {
     "Markdown.MathFontSize",
     "Markdown.RenderMath",
     "App.EnableGamification",
-    "Chat.StreamingReveal",
-    "AI.WebSearch.Provider",
-    "AI.WebSearch.SearxngUrl",
-    "AI.WebSearch.BraveApiKey",
   ]
 
   it.each(unwiredKeys)("hides %s", (key) => {
@@ -115,12 +111,6 @@ describe("isRowHidden", () => {
   })
 
   it("does not hide a sibling row that happens to share a namespace", () => {
-    // AI.WebSearch.Enabled is wired server-side; only the provider it selects between
-    // is not. Hiding by prefix would have caught this one by accident.
-    const enabled = everyRow().find((r) => "key" in r && r.key === "AI.WebSearch.Enabled")
-    expect(enabled).toBeDefined()
-    expect(isRowHidden(enabled as SettingsRow, context)).toBe(false)
-
     // Markdown.FontSize is read by flashcards; only its Markdown-rendering siblings
     // above are unwired there.
     const baseFontSize = everyRow().find((r) => "key" in r && r.key === "Markdown.FontSize")
@@ -135,11 +125,19 @@ describe("isRowHidden", () => {
     expect(isRowHidden(row as SettingsRow, { developerGateUnlocked: true })).toBe(false)
   })
 
-  it("lists the AI page only in developer mode, so nobody finds the assistant by browsing", () => {
+  it("lists the Developer page only in developer mode", () => {
     const listed = (developerMode: boolean) =>
       visibleCategories({ developerGateUnlocked: true, developerMode }).map((c) => c.id)
 
-    expect(listed(false)).not.toContain("AITools")
-    expect(listed(true)).toContain("AITools")
+    expect(listed(false)).not.toContain("Developer")
+    expect(listed(true)).toContain("Developer")
+  })
+
+  it("has no assistant page or assistant keys", () => {
+    expect(SETTINGS_SCHEMA.map((c) => c.id)).not.toContain("AITools")
+    const keys = everyRow().flatMap((r) => ("key" in r ? [r.key] : []))
+    expect(keys.filter((k) => k.startsWith("AI.") || k.startsWith("Chat."))).toEqual([])
+    const openTo = everyRow().find((r) => "key" in r && r.key === "App.OpenTo")
+    expect(JSON.stringify(openTo)).not.toContain("soma")
   })
 })

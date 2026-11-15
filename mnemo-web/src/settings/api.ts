@@ -24,8 +24,3 @@ export function putSettingValue(key: string, value: SettingValue): Promise<void>
 export function fetchAppInfo(): Promise<AppInfo> {
   return apiFetch<AppInfo>("/app/info")
 }
-
-/** Deletes every saved conversation, its memory, and related embeddings. Not undoable. */
-export function clearChatHistory(): Promise<void> {
-  return apiSend("/chat/history", { method: "DELETE" })
-}

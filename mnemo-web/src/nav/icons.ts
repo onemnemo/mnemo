@@ -12,11 +12,10 @@ import type { NavItemModel } from "./types"
  * its own SVG still renders without being named here.
  *
  * The set reads as what you do in a module rather than what it contains: a house
- * for the place you start, an orbit for something travelling alongside you.
+ * for the place you start.
  */
 const NAV_ICONS: Record<string, string> = {
   overview: "house",
-  soma: "orbit",
   notes: "notebook-text",
   flashcards: "square-stack",
   mindmap: "network",

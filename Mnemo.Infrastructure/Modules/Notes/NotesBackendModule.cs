@@ -7,13 +7,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Infrastructure.Services;
 using Mnemo.Infrastructure.Services.Notes;
 using Mnemo.Infrastructure.Services.Search;
-using Mnemo.Infrastructure.Services.Tools;
 
 namespace Mnemo.Infrastructure.Modules.Notes;
 
 /// <summary>
 /// Everything the notes module contributes that is not a screen: its translations, its place
-/// in the navigation, the search provider, the assistant's note tools and the editor chords.
+/// in the navigation, the search provider and the editor chords.
 /// The editor itself is registered by the Avalonia half of this module.
 /// </summary>
 public sealed class NotesBackendModule : IModule
@@ -32,12 +31,6 @@ public sealed class NotesBackendModule : IModule
     public void RegisterSidebarItems(ISidebarService sidebarService)
     {
         sidebarService.RegisterItem("Notes", "notes", "avares://Mnemo.UI/Icons/Sidebar/notes.svg", "Modules", 1, 10);
-    }
-
-    public void RegisterTools(IFunctionRegistry registry, IServiceProvider services)
-    {
-        var notesToolService = services.GetRequiredService<NotesToolService>();
-        NotesToolRegistrar.Register(registry, notesToolService);
     }
 
     public void RegisterWidgets(IWidgetRegistry registry, IServiceProvider services)

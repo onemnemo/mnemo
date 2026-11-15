@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react"
 
-import { DEFAULT_ROUTE } from "@/app/routes"
+import { DEFAULT_ROUTE, ROUTE_KEYS } from "@/app/routes"
 import { getSettingValue } from "@/settings/store"
 
 /**
@@ -66,12 +66,13 @@ export function useRouteNormalization(): void {
  * Read once, not subscribed to: it decides what to do with an empty hash, and by the
  * time the setting could change the window is already somewhere.
  */
-function landingRoute(): string {
+export function landingRoute(): string {
   const preference = getSettingValue("App.OpenTo", "last")
-  if (preference !== "last") return preference
+  if (preference !== "last") return ROUTE_KEYS.includes(preference) ? preference : DEFAULT_ROUTE
 
-  const stored = readLastRoute()
-  if (stored) return stored.replace(/^#\/?/, "")
+  // A stored route for a page that no longer exists lands on the default one instead.
+  const stored = readLastRoute()?.replace(/^#\/?/, "")
+  if (stored && ROUTE_KEYS.includes(stored.split("/")[0])) return stored
   return DEFAULT_ROUTE
 }
 

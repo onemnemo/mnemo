@@ -46,7 +46,7 @@ export function usePeekSubject(item: PeekItem | null): PeekSubject {
   const missed = noteId !== null && notes.isSuccess && entry === undefined
 
   // A miss against the list the peek opened on is asked about once before it counts: a note
-  // created since that list was fetched, by the assistant say, is new rather than gone, and
+  // created since that list was fetched is new rather than gone, and
   // nothing else would ever refresh a list the cache calls fresh. A miss against a list
   // refreshed since the peek opened is the answer itself, which is what the trash's own
   // invalidation produces, so it closes at once and costs no second fetch. The ask is flagged
@@ -85,8 +85,5 @@ export function usePeekSubject(item: PeekItem | null): PeekSubject {
         subtitle: item.deckName,
         openFull: promote("flashcard-deck", item.deckId),
       }
-    case "soma":
-      // A proper noun, the way the assistant dock's own label is.
-      return { title: "Soma", openFull: promote("soma") }
   }
 }

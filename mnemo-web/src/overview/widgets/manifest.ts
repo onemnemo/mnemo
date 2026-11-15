@@ -21,7 +21,7 @@ import type { IconName } from "@/components/icon/icon-registry"
  * "Insights" were a distinction only the person who wrote them could apply, and a reader
  * looking for their streak has no way to guess which one it lives under.
  */
-export type WidgetCategory = "study" | "cards" | "notes" | "soma" | "community"
+export type WidgetCategory = "study" | "cards" | "notes" | "community"
 
 export type WidgetSettingType = "toggle" | "range" | "choice"
 

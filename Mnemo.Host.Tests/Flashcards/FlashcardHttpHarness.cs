@@ -27,8 +27,7 @@ namespace Mnemo.Host.Tests.Flashcards;
 /// <summary>
 /// The flashcards service stack, wired by hand over a throwaway database and mapped onto its
 /// real HTTP routes through TestServer. Built directly rather than through
-/// <c>HostComposition.AddMnemoBackend</c>, which registers the whole backend graph (chat, AI,
-/// notes, the single-instance lock) that nothing here exercises; a request still runs the
+/// <c>HostComposition.AddMnemoBackend</c>, which registers the whole backend graph (notes, the single-instance lock) that nothing here exercises; a request still runs the
 /// production endpoint code, model binding included, just over a service graph scoped to
 /// flashcards and search.
 /// </summary>

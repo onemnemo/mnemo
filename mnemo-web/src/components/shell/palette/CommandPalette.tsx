@@ -2,18 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
 import { AppIcon } from "@/components/icon/AppIcon"
-import { SomaMark } from "@/chat/components/SomaMark"
 import { PaletteRow } from "@/components/shell/palette/PaletteRow"
 import { useT } from "@/i18n/useT"
-import { cn } from "@/lib/utils"
 import { getActions } from "@/search/actions"
 import { defaultGroups, runSearch, scopeFor } from "@/search/score"
 import type { ActionContext, Group, Hit, Scope } from "@/search/types"
 import { useSearchPool } from "@/search/useSearchPool"
-import { useAiEnabled } from "@/settings/aiEnabled"
 import { usePaletteStore } from "@/stores/palette"
 import { useShellStore } from "@/stores/shell"
-import { useSomaStore } from "@/stores/soma"
 import { useThemeStore } from "@/stores/theme"
 
 /**
@@ -23,10 +19,7 @@ import { useThemeStore } from "@/stores/theme"
  * on a `>` prompt. Everything is one index, and the two scopes (`>` actions,
  * `#` tags) are the whole of the advanced interface.
  *
- * Two rules do most of the work. It is useful before you type: recents and
- * destinations, not a blank box. And where the assistant is available it never
- * dead-ends: the last row is Soma, so a search that finds nothing still goes
- * somewhere.
+ * It is useful before you type: recents and destinations, not a blank box.
  */
 export function CommandPalette() {
   const open = usePaletteStore((s) => s.open)
@@ -37,7 +30,6 @@ export function CommandPalette() {
 
 function PaletteBody() {
   const t = useT()
-  const aiEnabled = useAiEnabled()
   const close = () => usePaletteStore.getState().setOpen(false)
 
   const [raw, setRaw] = useState("")
@@ -63,10 +55,6 @@ function PaletteBody() {
   // One flat list underneath the headings: arrows should never stop on a group
   // label, and the index has to survive regrouping as the query changes.
   const flat = useMemo(() => groups.flatMap((group) => group.hits), [groups])
-  // The last-resort row goes where Soma is, so it can only be offered where Soma is:
-  // with the assistant unavailable it opened a dock that renders nothing.
-  const askRow = aiEnabled && raw.trim().length > 0
-  const total = flat.length + (askRow ? 1 : 0)
 
   useEffect(() => setActive(0), [raw, scope])
 
@@ -92,16 +80,9 @@ function PaletteBody() {
       setPreference(theme === "dark" ? "light" : "dark")
     },
     toggleSidebar: () => useShellStore.getState().toggleSidebar(),
-    askSoma: () => useSomaStore.getState().setDockOpen(true),
   }
 
   function choose(index: number): void {
-    if (askRow && index === flat.length) {
-      close()
-      ctx.askSoma(raw.trim())
-      return
-    }
-
     const hit = flat[index]
     if (!hit) return
     close()
@@ -127,12 +108,12 @@ function PaletteBody() {
     }
     if (event.key === "ArrowDown") {
       event.preventDefault()
-      setActive((i) => (total ? (i + 1) % total : 0))
+      setActive((i) => (flat.length ? (i + 1) % flat.length : 0))
       return
     }
     if (event.key === "ArrowUp") {
       event.preventDefault()
-      setActive((i) => (total ? (i - 1 + total) % total : 0))
+      setActive((i) => (flat.length ? (i - 1 + flat.length) % flat.length : 0))
       return
     }
     if (event.key === "Enter") {
@@ -209,7 +190,7 @@ function PaletteBody() {
         <div className="h-px shrink-0 bg-line-soft" />
 
         <div ref={listRef} className="scroll-thin min-h-0 flex-1 overflow-y-auto p-1.5">
-          {groups.length === 0 && !askRow && (
+          {groups.length === 0 && (
             <p className="px-3 py-8 text-center text-[13px] text-ink-3">{t("GlobalSearch", "NoResults")}</p>
           )}
 
@@ -234,8 +215,6 @@ function PaletteBody() {
               })}
             </div>
           ))}
-
-          {askRow && <AskSomaRow query={raw.trim()} active={active === flat.length} onHover={() => setActive(flat.length)} onPick={() => choose(flat.length)} />}
         </div>
 
         <footer className="flex h-9 shrink-0 items-center gap-3 border-t border-line-soft px-3 text-[11.5px] text-ink-3">
@@ -248,44 +227,6 @@ function PaletteBody() {
       </div>
     </div>,
     document.body,
-  )
-}
-
-function AskSomaRow({
-  query,
-  active,
-  onHover,
-  onPick,
-}: {
-  query: string
-  active: boolean
-  onHover: () => void
-  onPick: () => void
-}) {
-  const t = useT()
-  return (
-    <>
-      <div className="mx-1.5 my-1.5 h-px bg-line-soft" />
-      <button
-        type="button"
-        data-active={active}
-        onPointerEnter={onHover}
-        onClick={onPick}
-        className={cn(
-          "flex h-11 w-full items-center gap-3 rounded-lg px-2.5 text-left transition-colors",
-          active && "bg-frame-hover",
-        )}
-        style={{ transitionDuration: "var(--duration-fast)" }}
-      >
-        <span className="grid size-6 shrink-0 place-items-center rounded-md">
-          <SomaMark size={18} />
-        </span>
-        <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">
-          {t("GlobalSearch", "AskSoma")} <span className="font-medium">{query}</span>
-        </span>
-        {active && <AppIcon name="corner-down-left" size={14} strokeWidth={1.8} className="shrink-0 text-ink-3" />}
-      </button>
-    </>
   )
 }
 

@@ -8,8 +8,7 @@ public sealed record NavCategoryDto(string Key, string Namespace, int Order, boo
 
 /// <summary>
 /// One sidebar item. <see cref="Icon"/> is the SPA icon id (e.g. <c>sidebar/overview</c>).
-/// <see cref="Visible"/> already accounts for visibility requirements such as the
-/// AI-assistant toggle, so the SPA renders items where it is true.
+/// The SPA renders items where <see cref="Visible"/> is true.
 /// </summary>
 public sealed record NavItemDto(
     string Route,

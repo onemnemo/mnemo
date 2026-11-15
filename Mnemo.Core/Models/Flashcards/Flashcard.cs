@@ -3,7 +3,7 @@ using Mnemo.Core.Models;
 namespace Mnemo.Core.Models.Flashcards;
 
 /// <summary>
-/// Content-only flashcard record: the surface AI/MCP tools touch. Scheduling lives separately in
+/// Content-only flashcard record: the surface external callers touch. Scheduling lives separately in
 /// <see cref="FlashcardSchedule"/>; the two are joined in <see cref="FlashcardView"/> for callers
 /// that need both. The canonical body is the plaintext/markdown <see cref="Front"/>/<see cref="Back"/>;
 /// <see cref="FrontBlocks"/>/<see cref="BackBlocks"/> are a derived convenience for rich rendering.
