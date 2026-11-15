@@ -30,6 +30,8 @@
     --radius-lg: var(--radius-lg);
     --radius-xl: var(--radius-xl);
     --radius-pill: var(--radius-pill);
+    --radius-pop: var(--radius-pop);
+    --radius-dialog: var(--radius-dialog);
 
     --text-heading-1: var(--font-size-heading-1);
     --text-heading-2: var(--font-size-heading-2);
@@ -118,6 +120,33 @@
     --color-ink-2: var(--ink-2);
     --color-ink-3: var(--ink-3);
     --color-ink-icon: var(--ink-icon);
+    --color-ink-4: var(--ink-4);
+    --color-desk: var(--desk);
+    --color-scrim: var(--scrim);
+    --color-due: var(--due);
+    --color-avatar: var(--avatar);
+    --color-avatar-fg: var(--avatar-fg);
+
+    --color-tone-grey: var(--tone-grey);
+    --color-tone-grey-wash: var(--tone-grey-wash);
+    --color-tone-blue: var(--tone-blue);
+    --color-tone-blue-wash: var(--tone-blue-wash);
+    --color-tone-green: var(--tone-green);
+    --color-tone-green-wash: var(--tone-green-wash);
+    --color-tone-amber: var(--tone-amber);
+    --color-tone-amber-wash: var(--tone-amber-wash);
+    --color-tone-red: var(--tone-red);
+    --color-tone-red-wash: var(--tone-red-wash);
+    --color-tone-violet: var(--tone-violet);
+    --color-tone-violet-wash: var(--tone-violet-wash);
+    --color-tone-teal: var(--tone-teal);
+    --color-tone-teal-wash: var(--tone-teal-wash);
+
+    --color-tip: var(--tip);
+    --color-tip-ink: var(--tip-ink);
+    --color-tip-ink-2: var(--tip-ink-2);
+    --color-tip-art: var(--tip-art);
+    --color-tip-art-ink: var(--tip-art-ink);
     --color-accent-hover: var(--accent-hover);
     --color-accent-ink: var(--accent-ink);
     --color-accent-wash: var(--accent-wash);
@@ -127,6 +156,7 @@
     --color-solid-fg: var(--solid-fg);
     --color-danger: var(--danger);
     --color-danger-wash: var(--danger-wash);
+    --color-danger-ink: var(--danger-ink);
     --color-ok: var(--ok);
     --color-ok-hover: var(--ok-hover);
     --color-ok-fg: var(--ok-fg);
@@ -175,6 +205,9 @@
     --animate-fade-in: fade-in var(--duration-fast) ease-out;
     --animate-rise: rise var(--duration-normal) var(--ease-out);
     --animate-toast-in: toast-in var(--duration-slow) var(--ease-out);
+    --animate-menu-in: menu-in var(--duration-menu) var(--ease-out);
+    --animate-dialog-in: dialog-in var(--duration-dialog) var(--ease-out);
+    --animate-scrim-in: fade-in var(--duration-dialog) ease-out;
 
     @keyframes pop-in {
         from { opacity: 0; transform: scale(0.97); }
@@ -184,6 +217,12 @@
     }
     @keyframes rise {
         from { opacity: 0; transform: translateY(var(--travel-pop)); }
+    }
+    @keyframes menu-in {
+        from { opacity: 0; transform: translateY(calc(var(--travel-pop) * -0.5)) scale(0.97); }
+    }
+    @keyframes dialog-in {
+        from { opacity: 0; transform: translateY(var(--travel-pop)) scale(0.985); }
     }
     @keyframes toast-in {
         from { opacity: 0; transform: translateY(var(--travel-toast)) scale(0.96); }
