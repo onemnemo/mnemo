@@ -342,7 +342,7 @@ export function NoteTabs({
                     key={tab.id}
                     onSelect={() => onSelect(tab.id)}
                     aria-current={active ? 'page' : undefined}
-                    className={cn(itemClass(), 'group/row gap-2 pr-1', active && 'bg-surface-subtle font-medium text-foreground')}
+                    className={cn(itemClass(), 'group/row gap-2 pr-1', active && 'bg-frame-active font-medium text-foreground')}
                   >
                     <TabGlyph tab={tab} />
                     <span className="min-w-0 flex-1 truncate">

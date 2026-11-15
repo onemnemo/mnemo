@@ -166,7 +166,7 @@ export function Modal({
   return createPortal(
     <div
       aria-hidden={suspended || undefined}
-      className="animate-fade-in fixed inset-0 flex items-center justify-center p-8 transition-opacity"
+      className="fixed inset-0 flex items-center justify-center p-8 transition-opacity"
       style={{
         zIndex: Z_LAYERS.modal,
         transitionDuration: "var(--duration-normal)",
@@ -177,7 +177,7 @@ export function Modal({
       {/* A wash rather than a heavy scrim: the app behind stays legible, which is the point of a
           dialog you opened from a specific tile. */}
       <div
-        className="absolute inset-0 bg-ink/25 backdrop-blur-[2px]"
+        className="animate-scrim-in absolute inset-0 bg-scrim"
         onClick={dismissOnBackdrop ? onClose : undefined}
       />
 
@@ -191,7 +191,7 @@ export function Modal({
         style={{ width, maxHeight }}
         {...surface}
         className={cn(
-          "animate-pop-in relative flex max-w-full flex-col overflow-hidden rounded-2xl bg-canvas shadow-pop",
+          "animate-dialog-in relative flex max-w-full flex-col overflow-hidden rounded-dialog bg-surface-float shadow-pop",
           className,
         )}
       >

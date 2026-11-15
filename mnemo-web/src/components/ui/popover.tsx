@@ -46,7 +46,8 @@ export function PopoverContent({
         onEscapeKeyDown={onEscapeKeyDown}
         className={cn(
           // Z_LAYERS.menu, spelled out because Tailwind reads class names from the source.
-          "z-[95] rounded-lg border border-line bg-popover p-1 shadow-elevation-2 outline-none",
+          "z-[95] origin-[var(--radix-popper-transform-origin)] rounded-pop bg-surface-float p-1 text-ink shadow-pop outline-none",
+          "max-h-[var(--radix-popper-available-height)] data-[state=open]:animate-menu-in data-[state=closed]:pointer-events-none data-[state=closed]:animate-[fade-in_var(--duration-instant)_ease-in_reverse_forwards]",
           className,
         )}
       >
@@ -59,7 +60,7 @@ export function PopoverContent({
 /** A heading over one group of choices. Small, quiet, and never a control. */
 export function PopoverGroupLabel({ children }: { children: ReactNode }) {
   return (
-    <h3 className="px-2 pb-1 pt-2 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-ink-3 first:pt-1">
+    <h3 className="px-2 pb-1 pt-2 text-[11.5px] font-medium tracking-[0.01em] text-ink-3 first:pt-1">
       {children}
     </h3>
   )

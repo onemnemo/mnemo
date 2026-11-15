@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 
 import { MenuItemBody } from "./menu"
 import { closeFocusHandler, type OpensDialog } from "./menu-focus"
-import { CONTENT_CLASS, ITEM_CLASS, itemClass } from "./menu-styles"
+import { CONTENT_CLASS, ICON_CLASS, ITEM_CLASS, LABEL_CLASS, SEPARATOR_CLASS, itemClass } from "./menu-styles"
 
 // The right-click twin of ./menu. Shares its styling so a context menu and a
 // flyout are indistinguishable, which is what the desktop does - the card row's
@@ -109,7 +109,7 @@ export function ContextMenuCheckItem({
         trailing={
           <span className="grid size-[14px] shrink-0 place-items-center">
             <RadixContextMenu.ItemIndicator>
-              <AppIcon name="common/check" size={13} className="text-text-secondary" />
+              <AppIcon name="common/check" size={13} className="text-ink-2" />
             </RadixContextMenu.ItemIndicator>
           </span>
         }
@@ -138,11 +138,11 @@ export function ContextMenuSubMenu({
       <RadixContextMenu.SubTrigger
         className={cn(
           ITEM_CLASS,
-          "text-text-secondary data-[highlighted]:bg-surface-subtle data-[highlighted]:text-foreground data-[state=open]:bg-surface-subtle",
-          emphasis && "font-medium text-foreground",
+          "text-ink-2 data-[highlighted]:bg-frame-hover data-[highlighted]:text-ink data-[state=open]:bg-frame-hover data-[state=open]:text-ink",
+          emphasis && "font-medium text-ink",
         )}
       >
-        <MenuItemBody icon={icon} hint={hint} trailing={<AppIcon name="common/chevron-right" size={12} />}>
+        <MenuItemBody icon={icon} hint={hint} trailing={<AppIcon name="common/chevron-right" size={12} className={ICON_CLASS} />}>
           {label}
         </MenuItemBody>
       </RadixContextMenu.SubTrigger>
@@ -156,13 +156,13 @@ export function ContextMenuSubMenu({
 }
 
 export function ContextMenuSeparator() {
-  return <RadixContextMenu.Separator className="my-1 h-px bg-divider-subtle" />
+  return <RadixContextMenu.Separator className={SEPARATOR_CLASS} />
 }
 
 /** A non-interactive grouping caption, e.g. "PRACTICE / NO SCHEDULE". */
 export function ContextMenuSectionLabel({ children }: { children: ReactNode }) {
   return (
-    <RadixContextMenu.Label className="px-2 pt-2 pb-1 text-caption font-semibold tracking-wide text-text-faded uppercase">
+    <RadixContextMenu.Label className={LABEL_CLASS}>
       {children}
     </RadixContextMenu.Label>
   )

@@ -97,7 +97,7 @@ function ToastRow({ toast, paused }: { toast: Toast; paused: boolean }) {
           role="status"
           className={cn(
             "animate-toast-in group/toast pointer-events-auto relative flex items-start gap-2.5",
-            "overflow-hidden rounded-xl bg-canvas py-2 pl-3 pr-2 shadow-pop transition-transform",
+            "overflow-hidden rounded-pop bg-surface-float py-2 pl-3 pr-2 shadow-pop transition-transform",
             leaving && "scale-[0.97]",
           )}
           style={{ transitionDuration: "var(--duration-normal)" }}
@@ -107,8 +107,8 @@ function ToastRow({ toast, paused }: { toast: Toast; paused: boolean }) {
           </span>
 
           <div className="min-w-0 flex-1 py-px">
-            <p className="text-[13px] font-medium leading-[17px] tracking-[-0.006em] text-ink">{toast.title}</p>
-            {toast.description && <p className="mt-0.5 text-[12px] leading-[16px] text-ink-3">{toast.description}</p>}
+            <p className="text-[13.5px] font-medium leading-[18px] text-ink">{toast.title}</p>
+            {toast.description && <p className="mt-0.5 text-[12.5px] leading-[17px] text-ink-3">{toast.description}</p>}
           </div>
 
           <div className="flex shrink-0 items-center gap-0.5">

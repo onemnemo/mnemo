@@ -6,7 +6,7 @@ import type { IconName } from "@/components/icon/icon-registry"
 import { cn } from "@/lib/utils"
 
 import { closeFocusHandler, type OpensDialog } from "./menu-focus"
-import { CONTENT_CLASS, ITEM_CLASS, itemClass } from "./menu-styles"
+import { CONTENT_CLASS, HINT_CLASS, ICON_CLASS, ITEM_CLASS, LABEL_CLASS, SEPARATOR_CLASS, itemClass } from "./menu-styles"
 
 // The app's flyout menu, styled once. Mirrors the desktop MenuFlyout: an icon
 // column, an optional right-aligned gesture hint, danger and section-header
@@ -92,11 +92,11 @@ export function MenuSubMenu({
       <DropdownMenu.SubTrigger
         className={cn(
           ITEM_CLASS,
-          "text-text-secondary data-[highlighted]:bg-surface-subtle data-[highlighted]:text-foreground data-[state=open]:bg-surface-subtle",
-          emphasis && "font-medium text-foreground",
+          "text-ink-2 data-[highlighted]:bg-frame-hover data-[highlighted]:text-ink data-[state=open]:bg-frame-hover data-[state=open]:text-ink",
+          emphasis && "font-medium text-ink",
         )}
       >
-        <MenuItemBody icon={icon} hint={hint} trailing={<AppIcon name="common/chevron-right" size={12} />}>
+        <MenuItemBody icon={icon} hint={hint} trailing={<AppIcon name="common/chevron-right" size={12} className={ICON_CLASS} />}>
           {label}
         </MenuItemBody>
       </DropdownMenu.SubTrigger>
@@ -135,7 +135,7 @@ export function MenuRadioItem({ value, children }: { value: string; children: Re
     <DropdownMenu.RadioItem value={value} className={itemClass()}>
       <span className="grid size-[14px] shrink-0 place-items-center">
         <DropdownMenu.ItemIndicator>
-          <AppIcon name="common/check" size={13} className="text-text-secondary" />
+          <AppIcon name="common/check" size={13} className="text-ink-2" />
         </DropdownMenu.ItemIndicator>
       </span>
       <span className="flex-1 truncate">{children}</span>
@@ -202,7 +202,7 @@ export function MenuCheckItem({
             className={cn("grid size-[14px] shrink-0 place-items-center", description && "mt-[3px]")}
           >
             <DropdownMenu.ItemIndicator>
-              <AppIcon name="common/check" size={13} className="text-text-secondary" />
+              <AppIcon name="common/check" size={13} className="text-ink-2" />
             </DropdownMenu.ItemIndicator>
           </span>
         }
@@ -232,29 +232,29 @@ export function MenuItemBody({
 }) {
   return (
     <>
-      {leading ?? (icon ? <AppIcon name={icon} size={14} className="text-text-faded" /> : null)}
+      {leading ?? (icon ? <AppIcon name={icon} size={15} className={ICON_CLASS} /> : null)}
       {description ? (
         <span className="min-w-0 flex-1">
           <span className="block truncate">{children}</span>
-          <span className="mt-0.5 block text-caption leading-snug text-text-faded">{description}</span>
+          <span className="mt-0.5 block text-caption leading-snug text-ink-3">{description}</span>
         </span>
       ) : (
         <span className="flex-1 truncate">{children}</span>
       )}
-      {hint ? <span className="text-caption text-text-faded tabular-nums">{hint}</span> : null}
+      {hint ? <span className={HINT_CLASS}>{hint}</span> : null}
       {trailing}
     </>
   )
 }
 
 export function MenuSeparator() {
-  return <DropdownMenu.Separator className="my-1 h-px bg-divider-subtle" />
+  return <DropdownMenu.Separator className={SEPARATOR_CLASS} />
 }
 
 /** A non-interactive grouping caption, e.g. "PRACTICE · NO SCHEDULE". */
 export function MenuSectionLabel({ children }: { children: ReactNode }) {
   return (
-    <DropdownMenu.Label className="px-2 pt-2 pb-1 text-caption font-semibold tracking-wide text-text-faded uppercase">
+    <DropdownMenu.Label className={LABEL_CLASS}>
       {children}
     </DropdownMenu.Label>
   )

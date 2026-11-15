@@ -275,7 +275,7 @@ export function TooltipHost() {
       role="presentation"
       aria-hidden
       className={cn(
-        "animate-pop-in pointer-events-none fixed z-[300] flex items-center gap-2 rounded-[10px]",
+        "animate-pop-in pointer-events-none fixed z-[300] flex items-center gap-2 rounded-pop",
         shown.detail ? "py-[5px] leading-[1.3]" : "h-[30px]",
         "bg-tooltip-surface text-[12.5px] font-medium tracking-[-0.004em] text-tooltip-ink shadow-pop",
         // The caps carry their own inset, so the right side closes up when there are any.
