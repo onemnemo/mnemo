@@ -1,5 +1,6 @@
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
+using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Host.Notes;
 
@@ -18,7 +19,7 @@ internal sealed class NoteFolderPathResolver(INoteFolderService folders, string?
         foreach (var name in (path ?? string.Empty).Split('/').Select(s => s.Trim()).Where(s => s.Length > 0))
         {
             var siblings = _known.Where(f => (f.ParentId ?? string.Empty) == (parentId ?? string.Empty)).ToList();
-            var folder = siblings.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase));
+            var folder = siblings.FirstOrDefault(f => LibraryTree.SameName(f.Name, name));
             if (folder is null)
             {
                 folder = new NoteFolder

@@ -11,6 +11,13 @@ public static class LibraryTree
     /// </summary>
     public const int MaxWalkDepth = 512;
 
+    /// <summary>The comparison key for a folder name: trimmed and composed. Compare keys ignoring case.</summary>
+    public static string NameKey(string name) => LibraryFolderPlanner.NameKey(name);
+
+    /// <summary>True when two folder names are the same folder name: trimmed, composed, ignoring case.</summary>
+    public static bool SameName(string? a, string? b) =>
+        string.Equals(NameKey(a ?? string.Empty), NameKey(b ?? string.Empty), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// True when <paramref name="candidateId"/> is <paramref name="folderId"/> itself or sits
     /// underneath it, the two ways moving a folder there would close a loop.

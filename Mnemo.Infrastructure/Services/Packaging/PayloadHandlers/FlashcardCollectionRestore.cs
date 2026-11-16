@@ -195,6 +195,10 @@ internal sealed class FlashcardCollectionRestore
 
         var existing = await _folders.ListAsync(conn, cancellationToken).ConfigureAwait(false);
         var existingIds = new HashSet<string>(existing.Select(f => f.Id), StringComparer.Ordinal);
+        var before = existing.ToList();
+        var targetSubtree = target is null
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : PackageFolderTree.Subtree(before, f => f.Id, f => f.ParentId, [target]);
 
         var packageIds = new HashSet<string>(snapshot.Folders.Select(f => f.Id), StringComparer.Ordinal);
         foreach (var (folder, isRoot) in PackageFolderTree.ParentFirst(snapshot.Folders, f => f.Id, f => f.ParentId))
@@ -203,23 +207,22 @@ internal sealed class FlashcardCollectionRestore
             var id = folder.Id;
             if (existingIds.Contains(id))
             {
-                if (policy == ImportConflictPolicy.Skip || (policy == ImportConflictPolicy.Replace && target is not null))
+                // The tree is shared with notes and maps, so a folder that is already there stays as it is.
+                // Only KeepBoth into a folder files a copy under it when that folder lies outside it.
+                if (policy != ImportConflictPolicy.KeepBoth || target is null || targetSubtree.Contains(id))
                 {
                     map[folder.Id] = id;
                     continue;
                 }
 
-                if (policy == ImportConflictPolicy.KeepBoth)
-                {
-                    id = NewId();
-                    result.DuplicatedCount++;
-                }
+                id = NewId();
             }
 
-            // A top-level folder of the package keeps its parent only where the library has that
-            // parent. An export of a nested folder names a parent the package does not carry, and the
-            // folder table refuses a row pointing at nothing. A root whose parent is in the package
-            // closes a loop in a damaged package, so it goes to the top level as well.
+            // A top-level folder of the package goes under the destination when there is one. Without
+            // one it keeps its parent only where the library has that parent. An export of a nested
+            // folder names a parent the package does not carry, and a parent that is not live leaves
+            // the folder at the top level. A root whose parent is in the package closes a loop in a
+            // damaged package, so it goes to the top level as well.
             var parentId = folder.ParentId;
             if (isRoot)
             {
@@ -231,6 +234,13 @@ internal sealed class FlashcardCollectionRestore
             else if (!string.IsNullOrWhiteSpace(parentId) && map.TryGetValue(parentId, out var remappedParent))
             {
                 parentId = remappedParent;
+            }
+
+            var sameName = PackageFolderTree.FindSameName(before, f => f.Id, f => f.ParentId, f => f.Name, parentId, folder.Name);
+            if (sameName is not null)
+            {
+                map[folder.Id] = sameName;
+                continue;
             }
 
             await _folders.UpsertAsync(conn, tx, new FlashcardFolder(id, folder.Name, parentId, folder.Order), now, cancellationToken)

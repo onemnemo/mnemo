@@ -31,6 +31,36 @@ public sealed class FlashcardImportIntoFolderTests
     }
 
     [Fact]
+    public async Task Package_KeepBothIntoAFolder_CopiesAnExistingFolderUnderTheDestinationOnce()
+    {
+        await using var h = new FlashcardStoreHarness();
+        await SeedAsync(h, [Folder("lang", "Languages"), Folder("es", "Spanish", "lang"), Folder("dest", "Destination")], [("d1", "es")]);
+        var handler = FlashcardPackageFixture.Handler(h);
+        var exported = await handler.ExportAsync(Selection(["d1"], ["es"]));
+
+        await handler.ImportAsync(Into(exported, ImportConflictPolicy.KeepBoth, "dest"));
+        await handler.ImportAsync(Into(exported, ImportConflictPolicy.KeepBoth, "dest"));
+
+        var folders = await FoldersAsync(h);
+        Assert.Equal(4, folders.Count);
+        Assert.Equal("lang", folders["es"].ParentId);
+        Assert.Equal("Spanish", Assert.Single(folders.Values, f => f.ParentId == "dest").Name);
+    }
+
+    [Fact]
+    public async Task Package_ARootWhoseParentIsNotInTheLibrary_GoesToTheTopLevel()
+    {
+        await using var source = new FlashcardStoreHarness();
+        await SeedAsync(source, [Folder("lang", "Languages"), Folder("es", "Spanish", "lang")], [("d1", "es")]);
+        var exported = await FlashcardPackageFixture.Handler(source).ExportAsync(Selection(["d1"], ["es"]));
+
+        await using var target = new FlashcardStoreHarness();
+        await FlashcardPackageFixture.Handler(target).ImportAsync(FlashcardPackageFixture.ImportContext(exported));
+
+        Assert.Null((await FoldersAsync(target))["es"].ParentId);
+    }
+
+    [Fact]
     public async Task Package_ReplaceIntoAFolder_MovesNothingThatAlreadyExists()
     {
         await using var h = new FlashcardStoreHarness();
@@ -78,6 +108,21 @@ public sealed class FlashcardImportIntoFolderTests
 
         Assert.Equal(1, result.ImportedCount);
         Assert.Null((await FoldersAsync(target))["es"].ParentId);
+    }
+
+    [Fact]
+    public async Task DeckPaths_MatchExistingFoldersByTheSharedNameRule()
+    {
+        await using var h = new FlashcardStoreHarness();
+        await SeedAsync(h, [Folder("cafe", "Caf\u00e9"), Folder("sub", "Notes", "cafe")], []);
+        var library = new FlashcardLibraryService(
+            h.Store, h.Folders, h.Decks, h.Cards, h.Facts, h.Schedules, h.Reviews, h.DailyStats, h.Presets, h.Clock);
+
+        var resolver = await DeckFolderResolver.CreateAsync(library, CancellationToken.None);
+        var (folderId, _) = await resolver.ResolvePathAsync(" CAFE\u0301 ::notes::Deck", CancellationToken.None);
+
+        Assert.Equal("sub", folderId);
+        Assert.Equal(2, (await FoldersAsync(h)).Count);
     }
 
     [Fact]

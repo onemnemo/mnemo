@@ -42,9 +42,15 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         if (selectedNoteIds.Count > 0)
         {
             notes = notes.Where(n => selectedNoteIds.Contains(n.NoteId)).ToList();
-            var keep = PackageFolderTree.Subtree(folders, f => f.FolderId, f => f.ParentId,
-                ResolveIds(context.Options.PayloadOptions, MnemoPayloadOptionKeys.FolderIds));
-            keep.UnionWith(notes.Where(n => !string.IsNullOrWhiteSpace(n.FolderId)).Select(n => n.FolderId!));
+        }
+
+        // The tree is shared with decks and maps, so a notes package takes only the folders it needs.
+        // A profile wide backup keeps the whole tree so empty folders survive a restore.
+        if (!PackageFolderTree.KeepsWholeTree(context.Options))
+        {
+            var keep = PackageFolderTree.Needed(folders, f => f.FolderId, f => f.ParentId,
+                ResolveIds(context.Options.PayloadOptions, MnemoPayloadOptionKeys.FolderIds),
+                notes.Select(n => n.FolderId));
             folders = folders.Where(f => keep.Contains(f.FolderId)).ToList();
         }
         var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
@@ -79,12 +85,19 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         var heldNoteIds = await HeldIdsAsync(t => t.HeldNoteIdsAsync(cancellationToken)).ConfigureAwait(false);
         var heldFolderIds = await HeldIdsAsync(t => t.HeldFolderIdsAsync(cancellationToken)).ConfigureAwait(false);
 
-        // An import into a folder never moves what is already there. Under KeepBoth a folder that
-        // collides comes in as a copy; under Replace it is reused where it stands, and a replaced note
-        // keeps its place.
+        // An import into a folder never moves what is already there. A folder that already has the
+        // package id is reused where it stands. Only KeepBoth into a folder files a copy under the
+        // destination when that folder lies outside it. A replaced note keeps its place.
         var targetFolderId = ImportExportOptionKeys.GetStringOption(context.Options.PayloadOptions, MnemoPayloadOptionKeys.TargetFolderId);
         var packageFolderIds = new HashSet<string>(snapshot.Folders.Select(f => f.FolderId), StringComparer.Ordinal);
         var packageNoteIds = new HashSet<string>(snapshot.Notes.Select(n => n.NoteId), StringComparer.Ordinal);
+
+        // Same-name joins look only at folders that existed before this import, so two folders of
+        // the package that share a name stay two folders.
+        var foldersBefore = existingFolders.Values.ToList();
+        var targetSubtree = targetFolderId is null
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : PackageFolderTree.Subtree(foldersBefore, f => f.FolderId, f => f.ParentId, [targetFolderId]);
 
         foreach (var (folder, isRoot) in PackageFolderTree.ParentFirst(snapshot.Folders, f => f.FolderId, f => f.ParentId))
         {
@@ -96,17 +109,14 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
             }
             else if (existingFolders.ContainsKey(imported.FolderId))
             {
-                if (policy == ImportConflictPolicy.Skip || (policy == ImportConflictPolicy.Replace && targetFolderId is not null))
+                // The tree is shared with decks and maps, so a folder that is already there stays as it is.
+                if (policy != ImportConflictPolicy.KeepBoth || targetFolderId is null || targetSubtree.Contains(imported.FolderId))
                 {
                     folderIdMap[folder.FolderId] = imported.FolderId;
                     continue;
                 }
 
-                if (policy == ImportConflictPolicy.KeepBoth)
-                {
-                    imported.FolderId = Guid.NewGuid().ToString();
-                    result.DuplicatedCount++;
-                }
+                imported.FolderId = Guid.NewGuid().ToString();
             }
 
             folderIdMap[folder.FolderId] = imported.FolderId;
@@ -114,12 +124,22 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
             {
                 if (targetFolderId is not null)
                     imported.ParentId = targetFolderId;
-                else if (imported.ParentId is { } parent && packageFolderIds.Contains(parent))
+                else if (string.IsNullOrWhiteSpace(imported.ParentId)
+                    || packageFolderIds.Contains(imported.ParentId)
+                    || !existingFolders.ContainsKey(imported.ParentId))
                     imported.ParentId = null;
             }
             else if (!string.IsNullOrWhiteSpace(imported.ParentId) && folderIdMap.TryGetValue(imported.ParentId, out var remappedParent))
             {
                 imported.ParentId = remappedParent;
+            }
+
+            var sameName = PackageFolderTree.FindSameName(
+                foldersBefore, f => f.FolderId, f => f.ParentId, f => f.Name, imported.ParentId, imported.Name);
+            if (sameName is not null)
+            {
+                folderIdMap[folder.FolderId] = sameName;
+                continue;
             }
 
             var save = await _folderService.SaveFolderAsync(imported).ConfigureAwait(false);

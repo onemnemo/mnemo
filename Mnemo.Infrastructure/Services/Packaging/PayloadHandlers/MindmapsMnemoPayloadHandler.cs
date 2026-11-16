@@ -80,7 +80,13 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             });
         }
 
-        var folders = (selected.Count > 0 ? SelectedFolders(context.Options, chosen, allFolders) : allFolders)
+        // The tree is shared with notes and decks, so a map package takes only the folders it needs.
+        // A profile wide backup keeps the whole tree so empty folders survive a restore.
+        var keepFolders = PackageFolderTree.KeepsWholeTree(context.Options)
+            ? null
+            : PackageFolderTree.Needed(allFolders, f => f.Id, f => f.ParentId,
+                ResolveIds(context.Options, MnemoPayloadOptionKeys.MapFolderIds), chosen.Select(e => e.FolderId));
+        var folders = (keepFolders is null ? allFolders : allFolders.Where(f => keepFolders.Contains(f.Id)).ToList())
             .Select(f => new FolderSnapshotDto { Id = f.Id, Name = f.Name, ParentId = f.ParentId, Order = f.Order })
             .ToList();
 
@@ -306,34 +312,6 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         throw new ArgumentException($"Payload option '{key}' must be a collection of ids.", nameof(options));
     }
 
-    // A folder exported whole goes out with everything under it, empty folders included, and without
-    // its own parents. A map picked on its own brings its full folder chain, as it always has.
-    private static IReadOnlyList<MindmapFolder> SelectedFolders(
-        MnemoPackageExportOptions options, IReadOnlyList<MindmapLibraryEntry> chosen, IReadOnlyList<MindmapFolder> allFolders)
-    {
-        var subtree = PackageFolderTree.Subtree(allFolders, f => f.Id, f => f.ParentId, ResolveIds(options, MnemoPayloadOptionKeys.MapFolderIds));
-        var outside = chosen.Where(e => e.FolderId is not { } folder || !subtree.Contains(folder)).ToList();
-        var keep = new HashSet<string>(CollectReferencedFolders(outside, allFolders).Select(f => f.Id), StringComparer.Ordinal);
-        keep.UnionWith(subtree);
-        return allFolders.Where(f => keep.Contains(f.Id)).ToList();
-    }
-
-    // Every folder that a chosen map lives in, plus its ancestor chain, so the restored folder tree resolves.
-    private static IReadOnlyList<MindmapFolder> CollectReferencedFolders(
-        IReadOnlyList<MindmapLibraryEntry> chosen, IReadOnlyList<MindmapFolder> allFolders)
-    {
-        var byId = allFolders.ToDictionary(f => f.Id, StringComparer.Ordinal);
-        var kept = new Dictionary<string, MindmapFolder>(StringComparer.Ordinal);
-        foreach (var entry in chosen)
-        {
-            var folderId = entry.FolderId;
-            while (!string.IsNullOrWhiteSpace(folderId) && byId.TryGetValue(folderId, out var folder) && kept.TryAdd(folder.Id, folder))
-                folderId = folder.ParentId;
-        }
-
-        return kept.Values.ToList();
-    }
-
     private async Task<IReadOnlyList<StyleTemplate>> CollectUserTemplatesAsync(
         IReadOnlyList<MindmapLibraryEntry> chosen, CancellationToken cancellationToken)
     {
@@ -454,9 +432,14 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             return folderIdMap;
 
         var existingResult = await _mindmaps.GetFoldersAsync(cancellationToken).ConfigureAwait(false);
-        var existingIds = new HashSet<string>(
-            existingResult.IsSuccess && existingResult.Value is not null ? existingResult.Value.Select(f => f.Id) : Enumerable.Empty<string>(),
-            StringComparer.Ordinal);
+        var live = existingResult.IsSuccess && existingResult.Value is not null
+            ? existingResult.Value.ToList()
+            : new List<MindmapFolder>();
+        var existingIds = new HashSet<string>(live.Select(f => f.Id), StringComparer.Ordinal);
+        var before = live.ToList();
+        var targetSubtree = target is null
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : PackageFolderTree.Subtree(before, f => f.Id, f => f.ParentId, [target]);
 
         // A folder the trash is holding refuses the write, and a map filed under it would vanish with
         // it, so the package's folder takes a fresh id instead.
@@ -476,17 +459,15 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             }
             else if (existingIds.Contains(id))
             {
-                if (policy == ImportConflictPolicy.Skip || (policy == ImportConflictPolicy.Replace && target is not null))
+                // The tree is shared with notes and decks, so a folder that is already there stays as it is.
+                // Only KeepBoth into a folder files a copy under it when that folder lies outside it.
+                if (policy != ImportConflictPolicy.KeepBoth || target is null || targetSubtree.Contains(id))
                 {
                     folderIdMap[folder.Id] = id;
                     continue;
                 }
 
-                if (policy == ImportConflictPolicy.KeepBoth)
-                {
-                    id = Guid.NewGuid().ToString();
-                    result.DuplicatedCount++;
-                }
+                id = Guid.NewGuid().ToString();
             }
 
             var parentId = folder.ParentId;
@@ -507,6 +488,13 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             else if (!string.IsNullOrWhiteSpace(parentId) && folderIdMap.TryGetValue(parentId, out var remappedParent))
             {
                 parentId = remappedParent;
+            }
+
+            var sameName = PackageFolderTree.FindSameName(before, f => f.Id, f => f.ParentId, f => f.Name, parentId, folder.Name);
+            if (sameName is not null)
+            {
+                folderIdMap[folder.Id] = sameName;
+                continue;
             }
 
             folderIdMap[folder.Id] = id;

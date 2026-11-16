@@ -202,6 +202,26 @@ public sealed class NoteTransferImportTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task FolderPathsThatDifferOnlyInUnicodeFormShareOneFolder()
+    {
+        var client = await ClientAsync();
+        var composed = Stage("Composed.md");
+        var decomposed = Stage("Decomposed.md");
+
+        var response = await client.PostAsJsonAsync("/api/notes/transfer/import", new
+        {
+            uploadIds = new[] { composed, decomposed },
+            targetFolderId = KnownFolder,
+            folderPaths = new Dictionary<string, string> { [composed] = "Caf\u00e9", [decomposed] = " CAFE\u0301 " },
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var targets = _transfer.Imports.Select(r => (string)r.Options[ImportExportOptionKeys.TargetFolderId]!).ToList();
+        Assert.Equal(targets[0], targets[1]);
+        Assert.Equal(1, _folders.Folders.Count(f => f.Name.Trim().Normalize(System.Text.NormalizationForm.FormC).Equals("café", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
     public async Task NoFolderNamesNoDestinationSoTheImportLandsAtTheRoot()
     {
         var client = await ClientAsync();

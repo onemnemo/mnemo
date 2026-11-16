@@ -36,6 +36,76 @@ internal static class PackageFolderTree
     }
 
     /// <summary>
+    /// True for a profile wide backup, which carries every payload and so the whole folder tree. A
+    /// backup of one module, such as a whole deck collection, takes only the folders it needs.
+    /// </summary>
+    public static bool KeepsWholeTree(Mnemo.Core.Models.MnemoPackageExportOptions options)
+    {
+        if (!Mnemo.Core.Models.MnemoPackageKinds.IsBackup(options.Kind))
+            return false;
+        if (options.PayloadTypes is not { Count: > 0 } types)
+            return true;
+        return types.Count(t => ModulePayloads.Contains(t)) > 1;
+    }
+
+    private static readonly HashSet<string> ModulePayloads =
+        new(["notes", "flashcards", "mindmaps"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The id of the live folder under <paramref name="parentId"/> that carries the same name, by the
+    /// library's name rule. An import joins that folder instead of making a second one.
+    /// </summary>
+    public static string? FindSameName<T>(
+        IEnumerable<T> live,
+        Func<T, string> idOf,
+        Func<T, string?> parentOf,
+        Func<T, string> nameOf,
+        string? parentId,
+        string name)
+    {
+        var parent = string.IsNullOrWhiteSpace(parentId) ? null : parentId;
+        foreach (var folder in live)
+        {
+            var folderParent = string.IsNullOrWhiteSpace(parentOf(folder)) ? null : parentOf(folder);
+            if (string.Equals(folderParent, parent, StringComparison.Ordinal)
+                && Library.LibraryTree.SameName(nameOf(folder), name))
+                return idOf(folder);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The folders an export needs: the subtree under <paramref name="roots"/>, plus the full ancestor
+    /// chain of every item folder that sits outside that subtree. A folder in the library that holds
+    /// none of it stays out of the package.
+    /// </summary>
+    public static HashSet<string> Needed<T>(
+        IReadOnlyList<T> all,
+        Func<T, string> idOf,
+        Func<T, string?> parentOf,
+        IEnumerable<string> roots,
+        IEnumerable<string?> itemFolderIds)
+    {
+        var keep = Subtree(all, idOf, parentOf, roots);
+        var byId = new Dictionary<string, T>(StringComparer.Ordinal);
+        foreach (var folder in all)
+            byId.TryAdd(idOf(folder), folder);
+
+        var inSubtree = new HashSet<string>(keep, StringComparer.Ordinal);
+        foreach (var start in itemFolderIds)
+        {
+            if (string.IsNullOrWhiteSpace(start) || inSubtree.Contains(start))
+                continue;
+            var current = start;
+            while (!string.IsNullOrWhiteSpace(current) && byId.TryGetValue(current, out var folder) && keep.Add(current))
+                current = parentOf(folder);
+        }
+
+        return keep;
+    }
+
+    /// <summary>
     /// The package's folders with every parent ahead of its children. A folder is a root when its
     /// parent is not in the package, or when its parent chain loops back on itself, which only a
     /// damaged package can hold; the loop is broken at the folder where it was found.

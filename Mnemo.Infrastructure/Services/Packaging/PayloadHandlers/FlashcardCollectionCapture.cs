@@ -63,9 +63,15 @@ internal sealed class FlashcardCollectionCapture
         if (selectedDeckIds.Count > 0)
         {
             summaries = summaries.Where(d => selectedDeckIds.Contains(d.Id)).ToArray();
-            var keep = PackageFolderTree.Subtree(folders, f => f.Id, f => f.ParentId,
-                ResolveIds(options, MnemoPayloadOptionKeys.DeckFolderIds));
-            keep.UnionWith(summaries.Where(d => !string.IsNullOrWhiteSpace(d.Header.FolderId)).Select(d => d.Header.FolderId!));
+        }
+
+        // The tree is shared with notes and maps, so a deck package takes only the folders it needs.
+        // A profile wide backup keeps the whole tree so empty folders survive a restore.
+        if (!PackageFolderTree.KeepsWholeTree(options))
+        {
+            var keep = PackageFolderTree.Needed(folders, f => f.Id, f => f.ParentId,
+                ResolveIds(options, MnemoPayloadOptionKeys.DeckFolderIds),
+                summaries.Select(d => d.Header.FolderId));
             folders = folders.Where(f => keep.Contains(f.Id)).ToArray();
         }
 

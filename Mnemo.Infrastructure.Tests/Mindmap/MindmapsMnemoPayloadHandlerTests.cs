@@ -323,7 +323,7 @@ public sealed class MindmapsMnemoPayloadHandlerTests
     }
 
     [Fact]
-    public async Task Import_NestedFoldersCollideUnderKeepBoth_NestsTheCopiesTheSameWay()
+    public async Task Import_NestedFoldersThatAlreadyExist_AreReusedAndTheMapJoinsThem()
     {
         await using var source = new MindmapTestHarness();
         await using var target = new MindmapTestHarness();
@@ -333,20 +333,16 @@ public sealed class MindmapsMnemoPayloadHandlerTests
         var files = (await ExportHandler(source).ExportAsync(Context())).Files;
 
         await ImportAsync(target, files);
-        await ImportAsync(target, files); // same folder ids as the first import, so every one collides
+        await ImportAsync(target, files); // same folder ids as the first import, so every one exists
 
         var folders = (await target.Service.GetFoldersAsync()).Value!;
-        Assert.Equal(4, folders.Count);
+        Assert.Equal(2, folders.Count);
+        Assert.Equal("f1", folders.Single(f => f.Id == "f2").ParentId);
 
-        // The second copy of the subfolder sits under the second copy of its parent, not under the first.
-        var copiedChild = folders.Single(f => f.Name == "Rocks" && f.Id != "f2");
-        var copiedParent = folders.Single(f => f.Name == "Geology" && f.Id != "f1");
-        Assert.Equal(copiedParent.Id, copiedChild.ParentId);
-
-        // And the map that came with it is in the copy rather than in the user's original.
+        // The map that came with the second import joins the folder that was already there.
         var copiedMap = (await target.Service.ListAsync()).Value!.Single(m => m.Id != map.Id);
         var entry = (await target.Service.GetLibraryAsync()).Value!.Single(e => e.Document.Id == copiedMap.Id);
-        Assert.Equal(copiedChild.Id, entry.FolderId);
+        Assert.Equal("f2", entry.FolderId);
     }
 
     [Fact]

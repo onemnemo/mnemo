@@ -1,5 +1,6 @@
 using Mnemo.Core.Models.Flashcards;
 using Mnemo.Core.Services;
+using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Infrastructure.Services.ImportExport.Adapters;
 
@@ -50,7 +51,7 @@ internal sealed class DeckFolderResolver
             var start = baseFolderId is null ? 0 : chain.FindIndex(f => f.Id == baseFolderId) + 1;
             if (start == 0 && baseFolderId is not null)
                 continue;
-            var names = chain.Skip(start).Select(f => f.Name).ToList();
+            var names = chain.Skip(start).Select(f => LibraryTree.NameKey(f.Name)).ToList();
             if (names.Count > 0)
                 resolver._folderIdByChain.TryAdd(string.Join(KeySeparator, names), folder.Id);
         }
@@ -87,7 +88,7 @@ internal sealed class DeckFolderResolver
         var parentId = _baseFolderId;
         for (var i = 0; i < chain.Count; i++)
         {
-            var key = string.Join(KeySeparator, chain.Take(i + 1));
+            var key = string.Join(KeySeparator, chain.Take(i + 1).Select(LibraryTree.NameKey));
             if (!_folderIdByChain.TryGetValue(key, out var folderId))
             {
                 folderId = Guid.NewGuid().ToString();

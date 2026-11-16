@@ -27,7 +27,7 @@ public sealed class NotesMnemoPayloadHandlerTests
         var result = await handler.ImportAsync(BuildContext(bytes, ImportConflictPolicy.KeepBoth)).ConfigureAwait(false);
 
         Assert.Equal(1, result.ImportedCount);
-        Assert.Equal(2, result.DuplicatedCount);
+        Assert.Equal(1, result.DuplicatedCount);
         Assert.Equal(0, result.SkippedCount);
         var all = (await noteService.GetAllNotesAsync().ConfigureAwait(false)).ToList();
         Assert.Equal(2, all.Count);

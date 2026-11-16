@@ -35,7 +35,7 @@ public sealed class NotesMnemoPayloadHandlerFolderTests
     }
 
     [Fact]
-    public async Task ExportAsync_NotesOnly_CarriesJustTheFoldersHoldingThem()
+    public async Task ExportAsync_NotesOnly_CarriesTheFoldersHoldingThemAndTheirParents()
     {
         var source = await Profile.CreateAsync(
             [Folder("med", "Medicine"), Folder("arm", "Arm", "med"), Folder("empty", "Empty", "med")],
@@ -45,11 +45,11 @@ public sealed class NotesMnemoPayloadHandlerFolderTests
         var target = await Profile.CreateAsync([], []);
         await target.Handler.ImportAsync(Context(data, ImportConflictPolicy.KeepBoth));
 
-        Assert.Equal(["arm"], (await target.FolderMap()).Keys);
+        Assert.Equal(["arm", "med"], (await target.FolderMap()).Keys.Order(StringComparer.Ordinal));
     }
 
     [Fact]
-    public async Task ExportAsync_NoSelection_CarriesEverything()
+    public async Task ExportAsync_NoSelection_CarriesEveryNoteAndOnlyTheFoldersItNeeds()
     {
         var source = await Profile.CreateAsync(
             [Folder("a", "A"), Folder("b", "B", "a"), Folder("empty", "Empty")],
@@ -59,8 +59,72 @@ public sealed class NotesMnemoPayloadHandlerFolderTests
         var target = await Profile.CreateAsync([], []);
         await target.Handler.ImportAsync(Context(data, ImportConflictPolicy.KeepBoth));
 
-        Assert.Equal(["a", "b", "empty"], (await target.FolderMap()).Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["a", "b"], (await target.FolderMap()).Keys.Order(StringComparer.Ordinal));
         Assert.Equal(2, (await target.Notes.GetAllNotesAsync()).Count());
+    }
+
+    [Fact]
+    public async Task ExportAsync_ABackupOfNotesAlone_CarriesOnlyTheFoldersItNeeds()
+    {
+        var source = await Profile.CreateAsync([Folder("a", "A"), Folder("empty", "Empty")], [Note("n1", "a")]);
+        var options = new MnemoPackageExportOptions { Kind = MnemoPackageKinds.Backup, PayloadTypes = ["notes", "proofing"] };
+
+        var data = await source.Handler.ExportAsync(new MnemoPayloadExportContext { Options = options });
+        var target = await Profile.CreateAsync([], []);
+        await target.Handler.ImportAsync(Context(data, ImportConflictPolicy.KeepBoth));
+
+        Assert.Equal(["a"], (await target.FolderMap()).Keys);
+    }
+
+    [Fact]
+    public async Task ImportAsync_KeepBothIntoAFolder_CopiesAnExistingFolderUnderTheDestinationOnce()
+    {
+        var profile = await Profile.CreateAsync([Folder("dest", "Destination"), Folder("top", "Top")], []);
+        var bytes = NotesMnemoPayloadHandlerTests.BuildNotesDb([Note("n1", "top")], [Folder("top", "Top")]);
+
+        await profile.Handler.ImportAsync(Context(bytes, ImportConflictPolicy.KeepBoth, "dest"));
+        await profile.Handler.ImportAsync(Context(bytes, ImportConflictPolicy.KeepBoth, "dest"));
+
+        var folders = await profile.FolderMap();
+        Assert.Equal(3, folders.Count);
+        Assert.Null(folders["top"].ParentId);
+        var copy = Assert.Single(folders.Values, f => f.ParentId == "dest");
+        Assert.Equal("Top", copy.Name);
+    }
+
+    [Fact]
+    public async Task ImportAsync_ARootWhoseParentIsNotInTheLibrary_GoesToTheTopLevel()
+    {
+        var profile = await Profile.CreateAsync([], []);
+        var bytes = NotesMnemoPayloadHandlerTests.BuildNotesDb([], [Folder("child", "Child", "not-here")]);
+
+        await profile.Handler.ImportAsync(Context(bytes, ImportConflictPolicy.KeepBoth));
+
+        Assert.Null((await profile.FolderMap())["child"].ParentId);
+    }
+
+    [Fact]
+    public async Task ImportAsync_TwoFoldersOfThePackageWithOneName_StayTwoFolders()
+    {
+        var profile = await Profile.CreateAsync([], []);
+        var bytes = NotesMnemoPayloadHandlerTests.BuildNotesDb([], [Folder("one", "Same"), Folder("two", "same")]);
+
+        await profile.Handler.ImportAsync(Context(bytes, ImportConflictPolicy.KeepBoth));
+
+        Assert.Equal(2, (await profile.FolderMap()).Count);
+    }
+
+    [Fact]
+    public async Task ExportAsync_Backup_CarriesTheWholeTree()
+    {
+        var source = await Profile.CreateAsync([Folder("a", "A"), Folder("empty", "Empty")], [Note("n1", "a")]);
+
+        var data = await source.Handler.ExportAsync(
+            new MnemoPayloadExportContext { Options = new MnemoPackageExportOptions { Kind = MnemoPackageKinds.Backup } });
+        var target = await Profile.CreateAsync([], []);
+        await target.Handler.ImportAsync(Context(data, ImportConflictPolicy.KeepBoth));
+
+        Assert.Equal(["a", "empty"], (await target.FolderMap()).Keys.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -96,20 +160,55 @@ public sealed class NotesMnemoPayloadHandlerFolderTests
     }
 
     [Fact]
-    public async Task ImportAsync_KeepBoth_AChildListedBeforeItsParentFollowsTheCopy()
+    public async Task ImportAsync_AChildListedBeforeItsParent_StillNestsUnderIt()
     {
-        var profile = await Profile.CreateAsync([Folder("top", "Top"), Folder("sub", "Sub", "top")], []);
+        var profile = await Profile.CreateAsync([], []);
         var bytes = NotesMnemoPayloadHandlerTests.BuildNotesDb(
             [],
             [Folder("sub", "Sub", "top"), Folder("top", "Top")]);
 
         await profile.Handler.ImportAsync(Context(bytes, ImportConflictPolicy.KeepBoth));
 
-        var folders = (await profile.Folders.GetAllFoldersAsync()).ToList();
-        Assert.Equal(4, folders.Count);
-        var topCopy = folders.Single(f => f.Name == "Top" && f.FolderId != "top");
-        var subCopy = folders.Single(f => f.Name == "Sub" && f.FolderId != "sub");
-        Assert.Equal(topCopy.FolderId, subCopy.ParentId);
+        var folders = await profile.FolderMap();
+        Assert.Equal("top", folders["sub"].ParentId);
+    }
+
+    [Theory]
+    [InlineData(ImportConflictPolicy.KeepBoth)]
+    [InlineData(ImportConflictPolicy.Replace)]
+    [InlineData(ImportConflictPolicy.Skip)]
+    public async Task ImportAsync_ExistingFolderId_IsReusedWithoutARenameOrMove(ImportConflictPolicy policy)
+    {
+        var profile = await Profile.CreateAsync(
+            [Folder("home", "Home"), Folder("shared", "Shared", "home"), Folder("elsewhere", "Elsewhere")], []);
+        var bytes = NotesMnemoPayloadHandlerTests.BuildNotesDb(
+            [Note("n1", "shared")],
+            [Folder("shared", "Renamed by the package", "elsewhere")]);
+
+        var result = await profile.Handler.ImportAsync(Context(bytes, policy));
+
+        var folders = await profile.FolderMap();
+        Assert.Equal(3, folders.Count);
+        Assert.Equal("Shared", folders["shared"].Name);
+        Assert.Equal("home", folders["shared"].ParentId);
+        Assert.Equal(0, result.DuplicatedCount);
+        Assert.Equal("shared", (await profile.Notes.GetNoteAsync("n1"))?.FolderId);
+    }
+
+    [Fact]
+    public async Task ImportAsync_NewFolderIdWithTheNameOfASibling_JoinsThatFolder()
+    {
+        var profile = await Profile.CreateAsync([Folder("bio", "Biology")], []);
+        var bytes = NotesMnemoPayloadHandlerTests.BuildNotesDb(
+            [Note("n1", "other-bio"), Note("n2", "other-cells")],
+            [Folder("other-bio", "  biology ", null), Folder("other-cells", "Cells", "other-bio")]);
+
+        await profile.Handler.ImportAsync(Context(bytes, ImportConflictPolicy.KeepBoth));
+
+        var folders = await profile.FolderMap();
+        Assert.Equal(2, folders.Count);
+        Assert.Equal("bio", folders.Single(f => f.Value.Name == "Cells").Value.ParentId);
+        Assert.Equal("bio", (await profile.Notes.GetNoteAsync("n1"))?.FolderId);
     }
 
     [Fact]

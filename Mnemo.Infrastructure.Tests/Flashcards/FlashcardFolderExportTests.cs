@@ -1,6 +1,7 @@
 using Mnemo.Core.Enums;
 using Mnemo.Core.Models;
 using Mnemo.Core.Models.Flashcards;
+using Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
 using Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
@@ -30,10 +31,8 @@ public sealed class FlashcardFolderExportTests
     }
 
     [Fact]
-    public async Task DeckExport_FromANestedFolder_ImportsIntoAnotherLibrary()
+    public async Task DeckExport_FromANestedFolder_CarriesTheParentsAndImportsIntoAnotherLibrary()
     {
-        // The package carries the deck's own folder, whose parent it does not carry. Writing that
-        // parent as it was would point the row at a folder this library does not have.
         await using var source = new FlashcardStoreHarness();
         await SeedAsync(source, [Folder("lang", "Languages"), Folder("es", "Spanish", "lang")], [("d1", "es")]);
 
@@ -42,8 +41,87 @@ public sealed class FlashcardFolderExportTests
         var result = await FlashcardPackageFixture.Handler(target).ImportAsync(FlashcardPackageFixture.ImportContext(exported));
 
         Assert.Equal(1, result.ImportedCount);
-        var folder = Assert.Single((await FoldersAsync(target)).Values);
-        Assert.Null(folder.ParentId);
+        var folders = await FoldersAsync(target);
+        Assert.Equal(2, folders.Count);
+        Assert.Null(folders["lang"].ParentId);
+        Assert.Equal("lang", folders["es"].ParentId);
+    }
+
+    [Fact]
+    public async Task WholeCollectionBackup_CarriesNoFoldersTheDecksDoNotNeed()
+    {
+        await using var source = new FlashcardStoreHarness();
+        await SeedAsync(source, [Folder("a", "A"), Folder("private-notes", "Private notes")], [("d1", "a")]);
+        var context = FlashcardPackageFixture.ExportContext();
+        context.Options.PayloadTypes = ["flashcards"];
+
+        var exported = await FlashcardPackageFixture.Handler(source).ExportAsync(context);
+        await using var target = new FlashcardStoreHarness();
+        await FlashcardPackageFixture.Handler(target).ImportAsync(FlashcardPackageFixture.ImportContext(exported));
+
+        Assert.Equal(["a"], (await FoldersAsync(target)).Keys);
+    }
+
+    [Theory]
+    [InlineData("backup", null, true)]
+    [InlineData("backup", new[] { "notes", "flashcards", "mindmaps" }, true)]
+    [InlineData("backup", new[] { "flashcards" }, false)]
+    [InlineData("backup", new[] { "notes", "proofing" }, false)]
+    [InlineData("export", null, false)]
+    public void KeepsWholeTree_OnlyForAProfileWideBackup(string kind, string[]? payloadTypes, bool expected)
+    {
+        var options = new MnemoPackageExportOptions { Kind = kind, PayloadTypes = payloadTypes };
+
+        Assert.Equal(expected, PackageFolderTree.KeepsWholeTree(options));
+    }
+
+    [Fact]
+    public async Task DeckExport_LeavesOutFoldersTheDecksDoNotNeed()
+    {
+        await using var source = new FlashcardStoreHarness();
+        await SeedAsync(source, [Folder("a", "A"), Folder("b", "B", "a"), Folder("other", "Other"), Folder("empty", "Empty", "other")], [("d1", "b")]);
+
+        var exported = await FlashcardPackageFixture.Handler(source).ExportAsync(Selection([], []));
+        await using var target = new FlashcardStoreHarness();
+        await FlashcardPackageFixture.Handler(target).ImportAsync(FlashcardPackageFixture.ImportContext(exported));
+
+        Assert.Equal(["a", "b"], (await FoldersAsync(target)).Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(ImportConflictPolicy.KeepBoth)]
+    [InlineData(ImportConflictPolicy.Replace)]
+    [InlineData(ImportConflictPolicy.Skip)]
+    public async Task Import_ExistingFolderId_IsReusedWithoutARenameOrMove(ImportConflictPolicy policy)
+    {
+        await using var source = new FlashcardStoreHarness();
+        await SeedAsync(source, [Folder("shared", "Renamed by the package")], [("d1", "shared")]);
+        var exported = await FlashcardPackageFixture.Handler(source).ExportAsync(Selection(["d1"], []));
+
+        await using var target = new FlashcardStoreHarness();
+        await SeedAsync(target, [Folder("home", "Home"), Folder("shared", "Shared", "home")], []);
+        await FlashcardPackageFixture.Handler(target).ImportAsync(FlashcardPackageFixture.ImportContext(exported, policy));
+
+        var folders = await FoldersAsync(target);
+        Assert.Equal(2, folders.Count);
+        Assert.Equal("Shared", folders["shared"].Name);
+        Assert.Equal("home", folders["shared"].ParentId);
+    }
+
+    [Fact]
+    public async Task Import_NewFolderIdWithTheNameOfASibling_JoinsThatFolder()
+    {
+        await using var source = new FlashcardStoreHarness();
+        await SeedAsync(source, [Folder("src", "  biology "), Folder("srcSub", "Cells", "src")], [("d1", "srcSub")]);
+        var exported = await FlashcardPackageFixture.Handler(source).ExportAsync(Selection(["d1"], []));
+
+        await using var target = new FlashcardStoreHarness();
+        await SeedAsync(target, [Folder("bio", "Biology")], []);
+        await FlashcardPackageFixture.Handler(target).ImportAsync(FlashcardPackageFixture.ImportContext(exported));
+
+        var folders = await FoldersAsync(target);
+        Assert.Equal(2, folders.Count);
+        Assert.Equal("bio", folders.Values.Single(f => f.Name == "Cells").ParentId);
     }
 
     [Fact]
@@ -60,21 +138,19 @@ public sealed class FlashcardFolderExportTests
     }
 
     [Fact]
-    public async Task KeepBoth_AChildListedBeforeItsParentFollowsTheCopy()
+    public async Task Import_AChildListedBeforeItsParent_StillNestsUnderIt()
     {
         // Sort orders put the child ahead of its parent in the package.
-        await using var h = new FlashcardStoreHarness();
-        await SeedAsync(h, [Folder("top", "Top", order: 5), Folder("sub", "Sub", "top", order: 0)], [("d1", "sub")]);
-        var handler = FlashcardPackageFixture.Handler(h);
+        await using var source = new FlashcardStoreHarness();
+        await SeedAsync(source, [Folder("top", "Top", order: 5), Folder("sub", "Sub", "top", order: 0)], [("d1", "sub")]);
+        var exported = await FlashcardPackageFixture.Handler(source).ExportAsync(Selection(["d1"], ["top"]));
 
-        var exported = await handler.ExportAsync(Selection(["d1"], ["top"]));
-        await handler.ImportAsync(FlashcardPackageFixture.ImportContext(exported));
+        await using var target = new FlashcardStoreHarness();
+        await FlashcardPackageFixture.Handler(target).ImportAsync(FlashcardPackageFixture.ImportContext(exported));
 
-        var folders = (await FoldersAsync(h)).Values.ToList();
-        Assert.Equal(4, folders.Count);
-        var topCopy = folders.Single(f => f.Name == "Top" && f.Id != "top");
-        var subCopy = folders.Single(f => f.Name == "Sub" && f.Id != "sub");
-        Assert.Equal(topCopy.Id, subCopy.ParentId);
+        var folders = await FoldersAsync(target);
+        Assert.Equal(2, folders.Count);
+        Assert.Equal("top", folders["sub"].ParentId);
     }
 
     [Fact]
