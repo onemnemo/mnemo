@@ -62,7 +62,7 @@ public sealed class DeckRepository : IDeckRepository
     /// of sight. A folder id with no row behind it yet is left as it is.
     /// </summary>
     private const string LiveFolder =
-        "(SELECT $folder WHERE NOT EXISTS (SELECT 1 FROM FlashcardFolders WHERE Id = $folder AND TrashId IS NOT NULL))";
+        "(SELECT $folder WHERE NOT EXISTS (SELECT 1 FROM LibraryFolders WHERE Id = $folder AND TrashId IS NOT NULL))";
 
     public async Task UpsertAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardDeckHeader deck, CancellationToken cancellationToken)
     {

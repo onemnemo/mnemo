@@ -9,6 +9,7 @@ using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services;
 using Mnemo.Infrastructure.Services.ImportExport.Adapters;
+using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Trash;
 using Mnemo.Infrastructure.Services.Trash;
@@ -33,7 +34,7 @@ internal sealed class NotesMarkdownImportHarness : IAsyncDisposable
         Storage = new SqliteStorageProvider(logger, databasePath);
         Store = new NoteCommitStore(logger, databasePath);
         Notes = new NoteService(Storage, Store, Store, Store);
-        Folders = new NoteFolderService(Storage, Store, Store);
+        Folders = new NoteFolderService(new LibraryStore(logger, databasePath));
 
         TrashDatabase = new TrashDatabase(logger, databasePath);
         Trash = new TrashService(

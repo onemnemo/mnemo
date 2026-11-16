@@ -17,6 +17,7 @@ using Mnemo.Infrastructure.Services.Flashcards;
 using Mnemo.Infrastructure.Services.Flashcards.Generation;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Flashcards.Trash;
+using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Search;
 using Mnemo.Infrastructure.Services.Statistics;
 using Mnemo.Infrastructure.Services.Trash;
@@ -36,6 +37,7 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
     private readonly string _dbPath;
     private readonly WebApplication _app;
     private readonly TrashDatabase _trashDatabase;
+    private readonly bool _libraryOpen;
     private bool _started;
     private HttpClient? _client;
 
@@ -48,8 +50,9 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
     public HttpClient Client => _client ?? throw new InvalidOperationException(
         "Call StartAsync before using Client.");
 
-    public FlashcardHttpHarness()
+    public FlashcardHttpHarness(ILibraryMigrator? migrator = null)
     {
+        _libraryOpen = migrator is null or { IsReady: true };
         _dbPath = Path.Combine(Path.GetTempPath(), $"mnemo_host_fc_{Guid.NewGuid():N}.db");
 
         var folders = new FolderRepository();
@@ -89,6 +92,9 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
 
+        if (migrator is not null)
+            builder.Services.AddSingleton(migrator);
+
         builder.Services.AddSingleton(clock);
         builder.Services.AddSingleton<ILoggerService>(logger);
         builder.Services.AddSingleton<IFlashcardLibraryService>(libraryService);
@@ -115,7 +121,7 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
         builder.Services.AddSingleton<ITrashStore>(new TrashStore(_trashDatabase));
         builder.Services.AddSingleton<IAssetCleanupStore>(new AssetCleanupStore(_trashDatabase));
         builder.Services.AddSingleton(new TrashSourceRegistry([
-            new FlashcardDeckFolderTrashSource(Store, logger),
+            new LibraryFolderTrashSource(new LibraryStore(logger, _dbPath), logger),
             new FlashcardDeckTrashSource(Store, logger),
             new FlashcardFactTrashSource(Store, logger),
             new FlashcardCardTrashSource(Store, logger),
@@ -155,6 +161,9 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
 
         // Every trash route, and so every delete route, stays closed until the first reconciliation
         // pass finishes.
+        if (!_libraryOpen)
+            return;
+
         await TrashStartup.StartAsync(_app.Services.GetRequiredService<TrashMaintenance>(), _trashDatabase)
             .ConfigureAwait(false);
     }

@@ -7,6 +7,7 @@ using Mnemo.Core.Models.Trash;
 using Mnemo.Infrastructure.Services.Flashcards;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Flashcards.Trash;
+using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 using Xunit;
 
@@ -396,19 +397,24 @@ public sealed class FlashcardTrashTests
     // ---- Cascades from an outright delete -----------------------------------------------------
 
     [Fact]
-    public async Task Deleting_a_folder_outright_lifts_a_held_folder_inside_it_to_the_root()
+    public async Task A_held_folder_whose_parent_is_deleted_outright_reads_as_the_root()
     {
         await using var h = await OpenAsync();
         await SeedFolderAsync(h, "parent", null);
         await SeedFolderAsync(h, "child", "parent");
         await Sources(h).Folders.CaptureAsync("child", "e1");
 
-        Assert.True(await Library(h).DeleteFolderAsync("parent"));
+        await h.Store.WriteAsync(async (conn, tx, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "DELETE FROM LibraryFolders WHERE Id = 'parent';";
+            await cmd.ExecuteNonQueryAsync(ct);
+        });
 
-        // The held folder is still there to restore, and no longer points at a folder that is gone.
-        Assert.Equal(1, await CountAsync(h, "SELECT COUNT(*) FROM FlashcardFolders WHERE Id = $p;", "child"));
-        Assert.Equal(0, await CountAsync(h, "SELECT COUNT(*) FROM FlashcardFolders WHERE Id = $p AND ParentId IS NOT NULL;", "child"));
-        Assert.Equal(TrashRestoreOutcome.Restored, (await Sources(h).Folders.RestoreAsync("e1")).Outcome);
+        // The held folder is still there to restore, and reads as the root because its parent is gone.
+        Assert.Equal(1, await CountAsync(h, "SELECT COUNT(*) FROM LibraryFolders WHERE Id = $p;", "child"));
+        Assert.Equal(TrashRestoreOutcome.Rooted, (await Sources(h).Folders.RestoreAsync("e1")).Outcome);
     }
 
     [Fact]
@@ -492,13 +498,13 @@ public sealed class FlashcardTrashTests
     // ---- Plumbing ----------------------------------------------------------------------------
 
     private readonly record struct TrashSources(
-        FlashcardDeckFolderTrashSource Folders,
+        LibraryFolderTrashSource Folders,
         FlashcardDeckTrashSource Decks,
         FlashcardFactTrashSource Facts,
         FlashcardCardTrashSource Cards);
 
     private static TrashSources Sources(FlashcardStoreHarness h) => new(
-        new FlashcardDeckFolderTrashSource(h.Store),
+        h.LibraryFolders,
         new FlashcardDeckTrashSource(h.Store),
         new FlashcardFactTrashSource(h.Store),
         new FlashcardCardTrashSource(h.Store));

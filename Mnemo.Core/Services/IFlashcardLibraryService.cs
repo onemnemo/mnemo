@@ -10,6 +10,11 @@ public interface IFlashcardLibraryService
 {
     Task<IReadOnlyList<FlashcardFolder>> ListFoldersAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<FlashcardDeckSummary>> ListDecksAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The deck headers alone, without the counts and due numbers a summary computes.</summary>
+    async Task<IReadOnlyList<FlashcardDeckHeader>> ListDeckHeadersAsync(CancellationToken cancellationToken = default) =>
+        (await ListDecksAsync(cancellationToken).ConfigureAwait(false)).Select(d => d.Header).ToList();
+
     Task<FlashcardDeckSummary?> GetDeckAsync(string deckId, CancellationToken cancellationToken = default);
 
     Task SaveFolderAsync(FlashcardFolder folder, CancellationToken cancellationToken = default);
@@ -19,5 +24,4 @@ public interface IFlashcardLibraryService
     Task MoveDeckAsync(string deckId, string? folderId, int sortOrder, CancellationToken cancellationToken = default);
 
     Task<bool> DeleteDeckAsync(string deckId, CancellationToken cancellationToken = default);
-    Task<bool> DeleteFolderAsync(string folderId, CancellationToken cancellationToken = default);
 }

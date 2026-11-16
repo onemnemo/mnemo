@@ -20,7 +20,7 @@ public sealed class FlashcardFactTrashSource : ITrashSource
     public const string TrashKind = "fact";
 
     /// <summary>Tables that, holding the same entry, mean the entry is not a material entry.</summary>
-    private static readonly string[] Above = ["FlashcardFolders", "FlashcardDecks"];
+    private static readonly string[] Above = ["LibraryFolders", "FlashcardDecks"];
 
     private const string SnapshotSql = """
         SELECT f.ValuesJson, t.SortFieldId, d.Name, f.TypeId, t.Name FROM FlashcardFacts f

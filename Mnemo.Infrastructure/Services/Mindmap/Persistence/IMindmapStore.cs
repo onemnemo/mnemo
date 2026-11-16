@@ -55,9 +55,6 @@ public interface IMindmapStore
     /// <summary>Upserts a folder.</summary>
     Task SaveFolderAsync(MindmapFolder folder, CancellationToken cancellationToken = default);
 
-    /// <summary>Deletes a folder (subfolders cascade; maps orphan to the root).</summary>
-    Task DeleteFolderAsync(string id, CancellationToken cancellationToken = default);
-
     /// <summary>Assigns a map to a folder, or to the root when <paramref name="folderId"/> is null.</summary>
     Task SetFolderAsync(string mapId, string? folderId, CancellationToken cancellationToken = default);
 

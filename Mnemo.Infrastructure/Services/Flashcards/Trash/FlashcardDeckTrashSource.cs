@@ -18,7 +18,7 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
     public const string TrashKind = "deck";
 
     /// <summary>Tables that, holding the same entry, mean the entry is not a deck entry.</summary>
-    private static readonly string[] Above = ["FlashcardFolders"];
+    private static readonly string[] Above = ["LibraryFolders"];
 
     private readonly IFlashcardStore _store;
     private readonly ILoggerService? _logger;
@@ -41,7 +41,7 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
                 SELECT d.Name, f.Name,
                        (SELECT COUNT(*) FROM FlashcardCards c WHERE c.DeckId = d.Id AND c.TrashId IS NULL)
                 FROM FlashcardDecks d
-                LEFT JOIN FlashcardFolders f ON f.Id = d.FolderId AND f.TrashId IS NULL
+                LEFT JOIN LibraryFolders f ON f.Id = d.FolderId AND f.TrashId IS NULL
                 WHERE d.Id = $id AND d.TrashId IS NULL;
                 """;
             cmd.Parameters.AddWithValue("$id", itemId);
@@ -70,7 +70,7 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
                 // the same entry report what it already took rather than find nothing.
                 read.CommandText = """
                     SELECT d.Name, f.Name FROM FlashcardDecks d
-                    LEFT JOIN FlashcardFolders f ON f.Id = d.FolderId AND f.TrashId IS NULL
+                    LEFT JOIN LibraryFolders f ON f.Id = d.FolderId AND f.TrashId IS NULL
                     WHERE d.Id = $id AND (d.TrashId IS NULL OR d.TrashId = $entry);
                     """;
                 read.Parameters.AddWithValue("$id", itemId);
@@ -113,8 +113,8 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
                 read.Transaction = tx;
                 read.CommandText = """
                     SELECT d.FolderId, live.Id, live.Name, held.Id FROM FlashcardDecks d
-                    LEFT JOIN FlashcardFolders live ON live.Id = d.FolderId AND live.TrashId IS NULL
-                    LEFT JOIN FlashcardFolders held ON held.Id = d.FolderId AND held.TrashId IS NOT NULL
+                    LEFT JOIN LibraryFolders live ON live.Id = d.FolderId AND live.TrashId IS NULL
+                    LEFT JOIN LibraryFolders held ON held.Id = d.FolderId AND held.TrashId IS NOT NULL
                     WHERE d.TrashId = $entry LIMIT 1;
                     """;
                 read.Parameters.AddWithValue("$entry", entryId);

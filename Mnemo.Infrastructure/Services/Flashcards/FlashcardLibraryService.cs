@@ -58,6 +58,9 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
     public Task<IReadOnlyList<FlashcardFolder>> ListFoldersAsync(CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) => _folders.ListAsync(conn, ct), cancellationToken);
 
+    public Task<IReadOnlyList<FlashcardDeckHeader>> ListDeckHeadersAsync(CancellationToken cancellationToken = default) =>
+        _store.ReadAsync((conn, ct) => _decks.ListHeadersAsync(conn, ct), cancellationToken);
+
     public Task<IReadOnlyList<FlashcardDeckSummary>> ListDecksAsync(CancellationToken cancellationToken = default) =>
         _store.ReadAsync(async (conn, ct) =>
         {
@@ -215,44 +218,6 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
 
         return byId.Values.ToList();
     }
-
-    /// <summary>
-    /// Deletes a folder. Its direct child folders and decks are lifted to the root rather than
-    /// cascading, and that reparenting happens in the same transaction as the delete, so a failure
-    /// partway through cannot leave some of the folder's contents reparented, or any of them still
-    /// pointing at a folder that is about to stop existing.
-    /// </summary>
-    public Task<bool> DeleteFolderAsync(string folderId, CancellationToken cancellationToken = default) =>
-        _store.WriteAsync(async (conn, tx, ct) =>
-        {
-            var folders = await _folders.ListAsync(conn, ct).ConfigureAwait(false);
-            if (!folders.Any(f => f.Id == folderId))
-                return false;
-
-            var now = _clock.Now;
-            var nextRootOrder = folders.Where(f => f.ParentId is null).Select(f => f.Order).DefaultIfEmpty(-1).Max() + 1;
-            var orphanedFolders = folders
-                .Where(f => f.ParentId == folderId)
-                .OrderBy(f => f.Order)
-                .ThenBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase)
-                .ToList();
-
-            for (var i = 0; i < orphanedFolders.Count; i++)
-            {
-                await _folders.UpsertAsync(conn, tx, orphanedFolders[i] with { ParentId = null, Order = nextRootOrder + i }, now, ct)
-                    .ConfigureAwait(false);
-            }
-
-            var decks = await _decks.ListHeadersAsync(conn, ct).ConfigureAwait(false);
-            foreach (var deck in decks.Where(d => d.FolderId == folderId))
-                await _decks.MoveAsync(conn, tx, deck.Id, null, deck.SortOrder, now, ct).ConfigureAwait(false);
-
-            // Neither list above can show a folder the trash is holding, and a deck it holds is
-            // sent to the root by its own foreign key. Only held folders need lifting by hand.
-            await FlashcardTrashCascade.LiftHeldFoldersAsync(conn, tx, folderId, ct).ConfigureAwait(false);
-
-            return await _folders.DeleteAsync(conn, tx, folderId, ct).ConfigureAwait(false);
-        }, cancellationToken);
 
     private async Task<FlashcardDeckSummary> BuildSummaryAsync(
         SqliteConnection conn, FlashcardDeckHeader header, FlashcardPreset preset,

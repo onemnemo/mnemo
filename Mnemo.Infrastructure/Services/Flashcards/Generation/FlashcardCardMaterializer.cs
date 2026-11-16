@@ -191,7 +191,7 @@ public sealed class FlashcardCardMaterializer
                 JOIN TrashEntries e ON e.Id = c.TrashId AND e.Kind = $kind AND e.State IN ('prepared', 'held')
                 WHERE c.Id = $id AND c.TrashId IS NOT NULL AND c.SweptTrashId = c.TrashId
                   AND NOT EXISTS (SELECT 1 FROM FlashcardDecks x WHERE x.TrashId = c.TrashId)
-                  AND NOT EXISTS (SELECT 1 FROM FlashcardFolders x WHERE x.TrashId = c.TrashId)
+                  AND NOT EXISTS (SELECT 1 FROM LibraryFolders x WHERE x.TrashId = c.TrashId)
                   AND NOT EXISTS (SELECT 1 FROM FlashcardFacts x WHERE x.TrashId = c.TrashId);
                 """;
             read.Parameters.AddWithValue("$id", cardId);

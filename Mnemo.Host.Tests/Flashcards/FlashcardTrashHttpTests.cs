@@ -81,7 +81,7 @@ public sealed class FlashcardTrashHttpTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var action = Parse<TrashActionDto>(await response.Content.ReadAsStringAsync());
         var entry = Assert.Single(action.Entries);
-        Assert.Equal("deck-folder", entry.Kind);
+        Assert.Equal("library-folder", entry.Kind);
         Assert.Equal(1, entry.ContainedCount);
         Assert.Empty((await h.Client.GetFromJsonAsync<DeckSummaryDto[]>("/api/decks", Json))!);
 

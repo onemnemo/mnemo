@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Mindmap;
 using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 using Mnemo.Infrastructure.Tests.Widgets;
@@ -18,10 +19,19 @@ internal sealed class MindmapTestHarness : IAsyncDisposable
 
     public MindmapStore Store { get; }
 
+    /// <summary>The shared folder tree's writer on this database, with the trash source for its folders.</summary>
+    public LibraryStore LibraryStore { get; }
+
+    public LibraryFolderTrashSource FolderTrash { get; }
+
     public MindmapDocumentService Service { get; }
 
     /// <summary>The database file, so a test can put a row in it that no write path would produce.</summary>
     public string DatabasePath => _dbPath;
+
+    /// <summary>Removes a folder outright, as a hard delete outside the trash would.</summary>
+    public Task DeleteFolderAsync(string id) =>
+        LibraryStore.WriteAsync(async (conn, tx, ct) => await LibraryFolderSql.DeleteAsync(conn, tx, id, ct));
 
     /// <summary>
     /// Runs one statement against the database directly, for tests that need a row no write path
@@ -42,10 +52,13 @@ internal sealed class MindmapTestHarness : IAsyncDisposable
         _dbPath = Path.Combine(Path.GetTempPath(), $"mnemo_mm_{Guid.NewGuid():N}.db");
         Store = new MindmapStore(new TestLogger(), _dbPath);
         Service = new MindmapDocumentService(Store, new TestLogger(), idGenerator);
+        LibraryStore = new LibraryStore(new TestLogger(), _dbPath);
+        FolderTrash = new LibraryFolderTrashSource(LibraryStore);
     }
 
     public async ValueTask DisposeAsync()
     {
+        await LibraryStore.DisposeAsync();
         await Store.DisposeAsync();
         foreach (var suffix in new[] { "", "-wal", "-shm" })
         {

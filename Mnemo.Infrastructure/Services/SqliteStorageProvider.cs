@@ -13,15 +13,16 @@ namespace Mnemo.Infrastructure.Services;
 public class SqliteStorageProvider : IStorageProvider
 {
     /// <summary>
-    /// The schema version this build writes and knows how to read.
+    /// The newest schema version this build reads. Version 2 is the shared folder tree, which only
+    /// the library migration writes. A build that reads less refuses such a profile.
     /// </summary>
-    /// <remarks>
-    /// Raise this in the same change that alters the shape of what is stored. It has stayed
-    /// at 1 because every change so far has been additive, which an older build tolerates by
-    /// ignoring what it does not recognise. A change that is not additive is the one that
-    /// needs the number, and the guard in the initializer is what makes it mean something.
-    /// </remarks>
-    private const int SchemaVersion = 1;
+    private const int SchemaVersion = 2;
+
+    /// <summary>
+    /// What a database with no version yet is stamped with. It stays below <see cref="SchemaVersion"/>
+    /// because this runs on every first open, long before the migration that earns version 2.
+    /// </summary>
+    private const int FirstOpenVersion = 1;
 
     private readonly string _connectionString;
     private readonly ILoggerService _logger;
@@ -108,11 +109,11 @@ public class SqliteStorageProvider : IStorageProvider
                     + $"understands {SchemaVersion}). Update Mnemo, or start it against a different data folder.");
             }
 
-            if (stored < SchemaVersion)
+            if (stored == 0)
             {
                 command.CommandText = "INSERT INTO DbVersion (Version, AppliedAt) VALUES ($version, $date)";
                 command.Parameters.Clear();
-                command.Parameters.AddWithValue("$version", SchemaVersion);
+                command.Parameters.AddWithValue("$version", FirstOpenVersion);
                 command.Parameters.AddWithValue("$date", DateTime.UtcNow.ToString("O"));
                 await command.ExecuteNonQueryAsync(CancellationToken.None).ConfigureAwait(false);
             }

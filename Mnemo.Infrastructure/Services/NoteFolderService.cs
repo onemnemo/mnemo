@@ -2,73 +2,75 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Mnemo.Core.Models;
+using Mnemo.Core.Models.Library;
 using Mnemo.Core.Services;
-using Mnemo.Infrastructure.Services.Notes.Persistence;
+using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Infrastructure.Services;
 
+/// <summary>The notes view of the folder tree notes, decks and mind maps share.</summary>
 public class NoteFolderService : INoteFolderService
 {
-    private readonly IStorageProvider _storage;
-    private readonly INoteFolderStore _folders;
-    private readonly INoteTrashStore _trash;
-    private const string IndexKey = "note_folders_index";
+    private readonly LibraryStore _store;
+    private readonly TimeProvider _time;
 
-    public NoteFolderService(IStorageProvider storage, INoteFolderStore folders, INoteTrashStore trash)
+    public NoteFolderService(LibraryStore store, TimeProvider? time = null)
     {
-        _storage = storage;
-        _folders = folders;
-        _trash = trash;
+        _store = store;
+        _time = time ?? TimeProvider.System;
     }
 
     public async Task<IEnumerable<NoteFolder>> GetAllFoldersAsync()
     {
-        var indexResult = await _storage.LoadAsync<List<string>>(IndexKey);
-        if (!indexResult.IsSuccess || indexResult.Value == null)
-            return Enumerable.Empty<NoteFolder>();
-
-        var held = await _trash.HeldFolderIdsAsync();
-
-        var folders = new List<NoteFolder>();
-        foreach (var id in indexResult.Value)
-        {
-            if (held.ContainsKey(id))
-                continue;
-
-            var folderResult = await _storage.LoadAsync<NoteFolder>($"note_folder_{id}");
-            if (folderResult.IsSuccess && folderResult.Value != null)
-                folders.Add(folderResult.Value);
-        }
-
-        return folders.OrderBy(f => f.Order).ThenBy(f => f.Name);
+        var folders = await _store.ReadAsync((conn, ct) => LibraryFolderSql.ListLiveAsync(conn, null, ct)).ConfigureAwait(false);
+        return folders.Select(ToNoteFolder).ToList();
     }
 
     public async Task<NoteFolder?> GetFolderAsync(string folderId)
     {
-        var held = await _trash.HeldFolderIdsAsync();
-        if (held.ContainsKey(folderId))
-            return null;
-
-        var result = await _storage.LoadAsync<NoteFolder>($"note_folder_{folderId}");
-        return result.IsSuccess ? result.Value : null;
+        var folder = await _store.ReadAsync((conn, ct) => LibraryFolderSql.GetLiveAsync(conn, null, folderId, ct)).ConfigureAwait(false);
+        return folder is null ? null : ToNoteFolder(folder);
     }
 
-    // Writes go through the note writer rather than the key/value provider, so the folder row and the
-    // index it appears in land in one transaction and a write to a folder the trash holds can be
-    // refused against the same view of the data it is checked against.
     public async Task<Result> SaveFolderAsync(NoteFolder folder)
     {
-        var saved = await _folders.SaveFolderAsync(folder);
-        return saved
-            ? Result.Success()
-            : Result.Failure($"Folder {folder.FolderId} could not be saved.");
+        var now = _time.GetUtcNow();
+        var written = await _store.WriteAsync((conn, tx, ct) => LibraryFolderSql.UpsertAsync(
+            conn,
+            tx,
+            new LibraryFolder(folder.FolderId, folder.ParentId, folder.Name, folder.Order, now, now),
+            ct)).ConfigureAwait(false);
+
+        return written switch
+        {
+            LibraryFolderWrite.Written => Result.Success(),
+            LibraryFolderWrite.WouldLoop => Result.Failure($"Folder {folder.FolderId} cannot be moved inside itself."),
+            _ => Result.Failure($"Folder {folder.FolderId} could not be saved."),
+        };
     }
 
     public async Task<Result> DeleteFolderAsync(string folderId)
     {
-        var deleted = await _folders.DeleteFolderAsync(folderId);
+        var deleted = await _store.WriteAsync(async (conn, tx, ct) =>
+        {
+            if (await LibraryFolderSql.DeleteAsync(conn, tx, folderId, ct).ConfigureAwait(false))
+                return true;
+
+            // Nothing to delete is a success, but a folder the trash holds is refused.
+            var rows = await LibraryFolderSql.ReadParentsAsync(conn, tx, ct).ConfigureAwait(false);
+            return !rows.ContainsKey(folderId);
+        }).ConfigureAwait(false);
+
         return deleted
             ? Result.Success()
             : Result.Failure($"Folder {folderId} could not be deleted.");
     }
+
+    private static NoteFolder ToNoteFolder(LibraryFolder folder) => new()
+    {
+        FolderId = folder.Id,
+        Name = folder.Name,
+        ParentId = folder.ParentId,
+        Order = folder.SortOrder,
+    };
 }

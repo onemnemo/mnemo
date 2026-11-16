@@ -176,13 +176,13 @@ public sealed class NoteTrashTests
 
         // Deleted on its own first, so the folder capture below leaves this entry alone.
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
-        await h.Store.CaptureFolderAsync(folder.FolderId, "e2");
+        await h.FolderTrash.CaptureAsync(folder.FolderId, "e2");
 
         // Rooting the note here would quietly undo an arrangement the user is about to recover.
         Assert.Equal(TrashRestoreOutcome.BlockedByContainer, (await h.Store.RestoreNoteAsync("e1")).Outcome);
         Assert.Null(await h.Notes.GetNoteAsync(note.NoteId));
 
-        await h.Store.RestoreFolderAsync("e2");
+        await h.FolderTrash.RestoreAsync("e2");
         Assert.Equal(TrashRestoreOutcome.Restored, (await h.Store.RestoreNoteAsync("e1")).Outcome);
         Assert.Equal(folder.FolderId, (await h.Notes.GetNoteAsync(note.NoteId))!.FolderId);
     }
@@ -193,7 +193,7 @@ public sealed class NoteTrashTests
         await using var h = new NoteSidMigrationHarness();
 
         Assert.Equal(TrashRestoreOutcome.Missing, (await h.Store.RestoreNoteAsync("e1")).Outcome);
-        Assert.Equal(TrashRestoreOutcome.Missing, (await h.Store.RestoreFolderAsync("e1")).Outcome);
+        Assert.Equal(TrashRestoreOutcome.Missing, (await h.FolderTrash.RestoreAsync("e1")).Outcome);
     }
 
     [Fact]
@@ -255,7 +255,7 @@ public sealed class NoteTrashTests
         var elsewhere = await NoteAsync(h, "Alkali metals", outside.FolderId);
         var root = await NoteAsync(h, "Reading list");
 
-        var snapshot = await h.Store.CaptureFolderAsync(top.FolderId, "e1");
+        var snapshot = await h.FolderTrash.CaptureAsync(top.FolderId, "e1");
 
         Assert.Equal("Geology", snapshot!.Title);
         Assert.Null(snapshot.Origin);
@@ -280,12 +280,12 @@ public sealed class NoteTrashTests
         var inner = await FolderAsync(h, "Geology", top.FolderId);
         await NoteAsync(h, "Rock cycle", inner.FolderId);
 
-        var snapshot = await h.Store.PrepareFolderAsync(inner.FolderId);
+        var snapshot = await h.FolderTrash.PrepareAsync(inner.FolderId);
 
         Assert.Equal("Geology", snapshot!.Title);
         Assert.Equal("Science", snapshot.Origin);
         Assert.Equal(1, snapshot.ContainedCount);
-        Assert.Null(await h.Store.PrepareFolderAsync("nope"));
+        Assert.Null(await h.FolderTrash.PrepareAsync("nope"));
     }
 
     [Fact]
@@ -297,12 +297,12 @@ public sealed class NoteTrashTests
         var note = await NoteAsync(h, "Granite", inner.FolderId);
 
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
-        var snapshot = await h.Store.CaptureFolderAsync(top.FolderId, "e2");
+        var snapshot = await h.FolderTrash.CaptureAsync(top.FolderId, "e2");
 
         // The note was already deleted in its own right, so the folder does not count it and does not
         // take it over. Restoring the folder must not bring back something separately deleted.
         Assert.Equal(0, snapshot!.ContainedCount);
-        await h.Store.RestoreFolderAsync("e2");
+        await h.FolderTrash.RestoreAsync("e2");
         Assert.Null(await h.Notes.GetNoteAsync(note.NoteId));
         Assert.True(await h.Store.NoteHoldsAsync("e1"));
     }
@@ -315,15 +315,15 @@ public sealed class NoteTrashTests
         var inner = await FolderAsync(h, "Igneous", top.FolderId);
         var deep = await FolderAsync(h, "Basalt", inner.FolderId);
 
-        await h.Store.CaptureFolderAsync(inner.FolderId, "e1");
-        await h.Store.CaptureFolderAsync(top.FolderId, "e2");
+        await h.FolderTrash.CaptureAsync(inner.FolderId, "e1");
+        await h.FolderTrash.CaptureAsync(top.FolderId, "e2");
 
-        await h.Store.RestoreFolderAsync("e2");
+        await h.FolderTrash.RestoreAsync("e2");
 
         // Only the folder that was deleted second comes back; the earlier entry keeps its own subtree.
         var live = (await h.Folders.GetAllFoldersAsync()).Select(f => f.FolderId).ToList();
         Assert.Equal(new[] { top.FolderId }, live);
-        Assert.True(await h.Store.FolderHoldsAsync("e1"));
+        Assert.True(await h.FolderTrash.HoldsAsync("e1"));
         Assert.Contains(deep.FolderId, (await h.Store.HeldFolderIdsAsync()).Keys);
     }
 
@@ -335,9 +335,9 @@ public sealed class NoteTrashTests
         var top = await FolderAsync(h, "Geology", science.FolderId);
         var inner = await FolderAsync(h, "Igneous", top.FolderId);
         var note = await NoteAsync(h, "Granite", inner.FolderId);
-        await h.Store.CaptureFolderAsync(top.FolderId, "e1");
+        await h.FolderTrash.CaptureAsync(top.FolderId, "e1");
 
-        var restore = await h.Store.RestoreFolderAsync("e1");
+        var restore = await h.FolderTrash.RestoreAsync("e1");
 
         Assert.Equal(TrashRestoreOutcome.Restored, restore.Outcome);
         Assert.Equal(science.FolderId, restore.DestinationId);
@@ -356,10 +356,18 @@ public sealed class NoteTrashTests
         await using var h = new NoteSidMigrationHarness();
         var science = await FolderAsync(h, "Science");
         var top = await FolderAsync(h, "Geology", science.FolderId);
-        await h.Store.CaptureFolderAsync(top.FolderId, "e1");
-        await h.Folders.DeleteFolderAsync(science.FolderId);
+        await h.FolderTrash.CaptureAsync(top.FolderId, "e1");
+        await h.LibraryStore.WriteAsync(async (conn, tx, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "DELETE FROM LibraryFolders WHERE Id = $id;";
+            cmd.Parameters.AddWithValue("$id", science.FolderId);
+            await cmd.ExecuteNonQueryAsync(ct);
+            return true;
+        });
 
-        var restore = await h.Store.RestoreFolderAsync("e1");
+        var restore = await h.FolderTrash.RestoreAsync("e1");
 
         Assert.Equal(TrashRestoreOutcome.Rooted, restore.Outcome);
         var back = (await h.Folders.GetAllFoldersAsync()).Single();
@@ -375,17 +383,17 @@ public sealed class NoteTrashTests
         var inner = await FolderAsync(h, "Igneous", top.FolderId);
         var note = await NoteAsync(h, "Granite", inner.FolderId);
         var kept = await NoteAsync(h, "Reading list");
-        await h.Store.CaptureFolderAsync(top.FolderId, "e1");
+        await h.FolderTrash.CaptureAsync(top.FolderId, "e1");
 
-        var purge = await h.Store.PurgeFolderAsync("e1");
+        var purge = await h.FolderTrash.PurgeAsync("e1");
 
         Assert.True(purge.Completed);
         Assert.Empty(purge.BlockingEntryIds);
-        Assert.Null((await h.Storage.LoadAsync<NoteFolder>($"note_folder_{top.FolderId}")).Value);
-        Assert.Null((await h.Storage.LoadAsync<NoteFolder>($"note_folder_{inner.FolderId}")).Value);
+        Assert.Null(await h.FolderNameAsync(top.FolderId));
+        Assert.Null(await h.FolderNameAsync(inner.FolderId));
         Assert.Null((await h.Storage.LoadAsync<Note>($"note_{note.NoteId}")).Value);
         Assert.Equal(new[] { kept.NoteId }, await IndexAsync(h));
-        Assert.False(await h.Store.FolderHoldsAsync("e1"));
+        Assert.False(await h.FolderTrash.HoldsAsync("e1"));
     }
 
     [Fact]
@@ -393,14 +401,14 @@ public sealed class NoteTrashTests
     {
         await using var h = new NoteSidMigrationHarness();
         var folder = await FolderAsync(h, "Geology");
-        await h.Store.CaptureFolderAsync(folder.FolderId, "e1");
+        await h.FolderTrash.CaptureAsync(folder.FolderId, "e1");
 
         var saved = await h.Folders.SaveFolderAsync(new NoteFolder { FolderId = folder.FolderId, Name = "Renamed" });
         var deleted = await h.Folders.DeleteFolderAsync(folder.FolderId);
 
         Assert.False(saved.IsSuccess);
         Assert.False(deleted.IsSuccess);
-        Assert.Equal("Geology", (await h.Storage.LoadAsync<NoteFolder>($"note_folder_{folder.FolderId}")).Value!.Name);
+        Assert.Equal("Geology", await h.FolderNameAsync(folder.FolderId));
     }
 
     [Fact]
@@ -411,17 +419,17 @@ public sealed class NoteTrashTests
         await NoteAsync(h, "Granite", folder.FolderId);
         var loose = await NoteAsync(h, "Reading list");
 
-        await h.Store.CaptureFolderAsync(folder.FolderId, "e1");
+        await h.FolderTrash.CaptureAsync(folder.FolderId, "e1");
         await h.Store.CaptureNoteAsync(loose.NoteId, "e2");
 
         // A folder capture marks the notes inside it under the folder's own entry, so the note source
         // has to disown any entry a folder row also carries or both sources would claim it.
-        Assert.True(await h.Store.FolderHoldsAsync("e1"));
+        Assert.True(await h.FolderTrash.HoldsAsync("e1"));
         Assert.False(await h.Store.NoteHoldsAsync("e1"));
-        Assert.False(await h.Store.FolderHoldsAsync("e2"));
+        Assert.False(await h.FolderTrash.HoldsAsync("e2"));
         Assert.True(await h.Store.NoteHoldsAsync("e2"));
 
-        Assert.Equal(new[] { "e1" }, await h.Store.HeldFolderEntryIdsAsync());
+        Assert.Equal(new[] { "e1" }, await h.FolderTrash.HeldEntryIdsAsync());
         Assert.Equal(new[] { "e2" }, await h.Store.HeldNoteEntryIdsAsync());
     }
 
@@ -431,13 +439,13 @@ public sealed class NoteTrashTests
         await using var h = new NoteSidMigrationHarness();
         var folder = await FolderAsync(h, "Geology");
         var note = await NoteAsync(h, "Granite", folder.FolderId);
-        await h.Store.CaptureFolderAsync(folder.FolderId, "e1");
+        await h.FolderTrash.CaptureAsync(folder.FolderId, "e1");
 
-        await h.Store.ReleaseFoldersAsync(["e1"]);
+        await h.FolderTrash.ReleaseAsync(["e1"]);
 
         Assert.Single(await h.Folders.GetAllFoldersAsync());
         Assert.Equal(folder.FolderId, (await h.Notes.GetNoteAsync(note.NoteId))!.FolderId);
-        Assert.Empty(await h.Store.HeldFolderEntryIdsAsync());
+        Assert.Empty(await h.FolderTrash.HeldEntryIdsAsync());
         Assert.Empty(await h.Store.HeldNoteEntryIdsAsync());
     }
 
@@ -456,7 +464,7 @@ public sealed class NoteTrashTests
         Assert.Empty(await h.Store.HeldNoteIdsAsync());
         Assert.Empty(await h.Store.HeldFolderIdsAsync());
         Assert.Empty(await h.Store.HeldNoteEntryIdsAsync());
-        Assert.Empty(await h.Store.HeldFolderEntryIdsAsync());
+        Assert.Empty(await h.FolderTrash.HeldEntryIdsAsync());
         Assert.NotNull(await h.Notes.GetNoteAsync(note.NoteId));
         Assert.Single(await h.Folders.GetAllFoldersAsync());
     }

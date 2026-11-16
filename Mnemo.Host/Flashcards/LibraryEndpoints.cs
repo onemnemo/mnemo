@@ -6,7 +6,9 @@ using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Trash;
+using Mnemo.Host.Library;
 using Mnemo.Infrastructure.Services.Flashcards.Trash;
+using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Host.Flashcards;
 
@@ -29,7 +31,7 @@ public static class LibraryEndpoints
         {
             var folders = await library.ListFoldersAsync(cancellationToken).ConfigureAwait(false);
             return folders.Select(FolderDto.FromModel).ToList();
-        });
+        }).RequireLibraryReady();
 
         endpoints.MapPost("/api/deck-folders", async (SaveFolderDto body, IFlashcardLibraryService library, CancellationToken cancellationToken) =>
         {
@@ -40,7 +42,7 @@ public static class LibraryEndpoints
             var folder = new FlashcardFolder(Guid.NewGuid().ToString("N"), name, body.ParentId, body.Order);
             await library.SaveFolderAsync(folder, cancellationToken).ConfigureAwait(false);
             return Results.Ok(FolderDto.FromModel(folder));
-        });
+        }).RequireLibraryReady();
 
         endpoints.MapPut("/api/deck-folders/{id}", async (string id, SaveFolderDto body, IFlashcardLibraryService library, CancellationToken cancellationToken) =>
         {
@@ -52,10 +54,14 @@ public static class LibraryEndpoints
             if (FlashcardTextValidation.TooLong(name, FlashcardTextLimits.MaxNameLength, "invalid_name", "A folder name", out var error))
                 return error;
 
+            var parentId = string.IsNullOrWhiteSpace(body.ParentId) ? null : body.ParentId;
+            if (LibraryTree.IsSelfOrDescendant(folders.ToDictionary(f => f.Id, f => f.ParentId, StringComparer.Ordinal), id, parentId))
+                return Results.BadRequest(new ErrorDto("invalid_parent", "A folder cannot be moved inside itself."));
+
             await library.SaveFolderAsync(new FlashcardFolder(id, name, body.ParentId, body.Order), cancellationToken)
                 .ConfigureAwait(false);
             return Results.NoContent();
-        });
+        }).RequireLibraryReady();
 
         // Deleting a folder takes the decks and subfolders inside it, all under one entry, so Undo
         // puts the arrangement back rather than leaving its contents scattered at the root. Nothing
@@ -66,13 +72,13 @@ public static class LibraryEndpoints
             CancellationToken cancellationToken) =>
         {
             var action = await trash
-                .DeleteAsync([new TrashDeleteRequest(FlashcardDeckFolderTrashSource.TrashKind, id)], cancellationToken)
+                .DeleteAsync([new TrashDeleteRequest(LibraryFolderTrashSource.TrashKind, id)], cancellationToken)
                 .ConfigureAwait(false);
 
             return action.Entries.Count == 0
                 ? Results.NotFound(new ErrorDto("unknown_folder", $"No folder '{id}'."))
                 : Results.Ok(TrashActionDto.FromModel(action));
-        }).RequireTrash();
+        }).RequireLibraryReady().RequireTrash();
     }
 
     private static void MapDecks(IEndpointRouteBuilder endpoints)
@@ -81,7 +87,7 @@ public static class LibraryEndpoints
         {
             var decks = await library.ListDecksAsync(cancellationToken).ConfigureAwait(false);
             return decks.Select(DeckSummaryDto.FromModel).ToList();
-        });
+        }).RequireLibraryReady();
 
         endpoints.MapPost("/api/decks", async (
             CreateDeckDto body,
@@ -170,7 +176,7 @@ public static class LibraryEndpoints
 
             await library.MoveDeckAsync(id, body.FolderId, body.SortOrder, cancellationToken).ConfigureAwait(false);
             return Results.NoContent();
-        });
+        }).RequireLibraryReady();
     }
 
     private static void MapStudyCounts(IEndpointRouteBuilder endpoints)

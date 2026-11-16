@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Mnemo.Core.Enums;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
+using Mnemo.Host.Library;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Lifecycle;
 using Mnemo.Host.Transfer;
@@ -327,7 +328,7 @@ public static class NoteTransferEndpoints
                     errors,
                     openNoteId));
             })
-            .RequireNotesMigrated().RequireTrash();
+            .RequireNotesMigrated().RequireLibraryReady().RequireTrash();
     }
 
     private static void MapExport(IEndpointRouteBuilder endpoints)

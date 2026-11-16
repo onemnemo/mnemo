@@ -12,6 +12,84 @@ namespace Mnemo.Infrastructure.Tests.ProfileBackup;
 public sealed class ProfileBackupServiceTests
 {
     [Fact]
+    public async Task CreateAsync_CountsTheSharedFolderTableAndInspectAcceptsIt()
+    {
+        using var profile = await TestProfile.CreateAsync();
+        await AddSharedFoldersAsync(profile, 2);
+        var archive = Path.Combine(profile.Parent, "profile.mnemo-backup");
+        var service = profile.Service();
+
+        var manifest = await service.CreateAsync(archive, "0.8.0-beta");
+        var inspection = await service.InspectAsync(archive, "0.8.0-beta");
+
+        Assert.Equal(2, manifest.Contents.LibraryFolders);
+        Assert.Equal(2, inspection.Manifest.Contents.LibraryFolders);
+        Assert.True(inspection.CanRestore);
+    }
+
+    [Fact]
+    public async Task InspectAsync_AcceptsABackupThatDeclaresNoSharedFolderCount()
+    {
+        using var profile = await TestProfile.CreateAsync();
+        var archive = Path.Combine(profile.Parent, "profile.mnemo-backup");
+        var service = profile.Service();
+        await service.CreateAsync(archive, "0.8.0-beta");
+        RewriteLibraryFolderCount(archive, null);
+
+        var inspection = await service.InspectAsync(archive, "0.8.0-beta");
+
+        Assert.Null(inspection.Manifest.Contents.LibraryFolders);
+        Assert.Equal(1, inspection.Manifest.Contents.NoteFolders);
+        Assert.Equal(1, inspection.Manifest.Contents.MindmapFolders);
+        Assert.True(inspection.CanRestore);
+    }
+
+    [Fact]
+    public async Task InspectAsync_RejectsADeclaredSharedFolderCountThatDoesNotMatch()
+    {
+        using var profile = await TestProfile.CreateAsync();
+        await AddSharedFoldersAsync(profile, 2);
+        var archive = Path.Combine(profile.Parent, "profile.mnemo-backup");
+        var service = profile.Service();
+        await service.CreateAsync(archive, "0.8.0-beta");
+        RewriteLibraryFolderCount(archive, 7);
+
+        await Assert.ThrowsAsync<ProfileBackupException>(() => service.InspectAsync(archive, "0.8.0-beta"));
+    }
+
+    private static async Task AddSharedFoldersAsync(TestProfile profile, int count)
+    {
+        await using var database = new SqliteConnection($"Data Source={profile.DatabasePath};Pooling=False");
+        await database.OpenAsync();
+        await using var command = database.CreateCommand();
+        command.CommandText = "CREATE TABLE LibraryFolders (Id TEXT PRIMARY KEY, ParentId TEXT, Name TEXT, TrashId TEXT);";
+        for (var i = 0; i < count; i++)
+            command.CommandText += $"INSERT INTO LibraryFolders VALUES ('lf{i}', NULL, 'Folder {i}', NULL);";
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static void RewriteLibraryFolderCount(string archive, int? count)
+    {
+        using var zip = ZipFile.Open(archive, ZipArchiveMode.Update);
+        var entry = zip.GetEntry("manifest.json")!;
+        string json;
+        using (var reader = new StreamReader(entry.Open(), Encoding.UTF8))
+            json = reader.ReadToEnd();
+        entry.Delete();
+
+        var root = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+        var contents = root.First(p => string.Equals(p.Key, "contents", StringComparison.OrdinalIgnoreCase)).Value!.AsObject();
+        var key = contents.Select(p => p.Key).FirstOrDefault(k => string.Equals(k, "libraryFolders", StringComparison.OrdinalIgnoreCase)) ?? "libraryFolders";
+        contents.Remove(key);
+        if (count is { } value)
+            contents[key] = value;
+
+        var rewritten = zip.CreateEntry("manifest.json");
+        using var writer = new StreamWriter(rewritten.Open(), new UTF8Encoding(false));
+        writer.Write(root.ToJsonString());
+    }
+
+    [Fact]
     public async Task CreateAsync_RoundTripsDurableProfileAndExcludesSecretsAndMachineState()
     {
         using var profile = await TestProfile.CreateAsync();

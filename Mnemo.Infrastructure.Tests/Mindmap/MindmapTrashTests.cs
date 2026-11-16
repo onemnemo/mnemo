@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models.Mindmap;
 using Mnemo.Core.Models.Trash;
+using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Mindmap;
 using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 using Xunit;
@@ -113,7 +114,7 @@ public sealed class MindmapTrashTests
         await SaveAsync(h, Doc("m1", "Rock cycle", 1));
         await h.Store.SetFolderAsync("m1", "f1");
         await h.Store.CaptureMapAsync("m1", "e1");
-        await h.Store.DeleteFolderAsync("f1");
+        await h.DeleteFolderAsync("f1");
 
         var restore = await h.Store.RestoreMapAsync("e1");
 
@@ -170,7 +171,7 @@ public sealed class MindmapTrashTests
         await h.Store.SetFolderAsync("m1", "f1");
         await h.Store.SetFolderAsync("m2", "f2");
 
-        var snapshot = await h.Store.CaptureFolderAsync("f1", "e1");
+        var snapshot = await h.FolderTrash.CaptureAsync("f1", "e1");
 
         Assert.Equal("Geology", snapshot!.Title);
         Assert.Equal(2, snapshot.ContainedCount);
@@ -189,13 +190,13 @@ public sealed class MindmapTrashTests
         await h.Store.SetFolderAsync("m2", "f1");
         await h.Store.CaptureMapAsync("m1", "e1");
 
-        var snapshot = await h.Store.CaptureFolderAsync("f1", "e2");
+        var snapshot = await h.FolderTrash.CaptureAsync("f1", "e2");
 
         Assert.Equal(1, snapshot!.ContainedCount);
 
         // The map is still recoverable, but not before the folder it would land in comes back.
         Assert.Equal(TrashRestoreOutcome.BlockedByContainer, (await h.Store.RestoreMapAsync("e1")).Outcome);
-        await h.Store.RestoreFolderAsync("e2");
+        await h.FolderTrash.RestoreAsync("e2");
         Assert.Equal(TrashRestoreOutcome.Restored, (await h.Store.RestoreMapAsync("e1")).Outcome);
         Assert.Equal(2, (await h.Store.ListAsync()).Count);
     }
@@ -208,9 +209,9 @@ public sealed class MindmapTrashTests
         await h.Store.SaveFolderAsync(new MindmapFolder("f2", "Igneous", "f1", 0));
         await SaveAsync(h, Doc("m1", "Granite", 1));
         await h.Store.SetFolderAsync("m1", "f2");
-        await h.Store.CaptureFolderAsync("f1", "e1");
+        await h.FolderTrash.CaptureAsync("f1", "e1");
 
-        var restore = await h.Store.RestoreFolderAsync("e1");
+        var restore = await h.FolderTrash.RestoreAsync("e1");
 
         Assert.Equal(TrashRestoreOutcome.Restored, restore.Outcome);
         var folders = await h.Store.GetFoldersAsync();
@@ -227,12 +228,12 @@ public sealed class MindmapTrashTests
         await h.Store.SaveFolderAsync(new MindmapFolder("f2", "Igneous", "f1", 0));
         await SaveAsync(h, Doc("m1", "Granite", 1));
         await h.Store.SetFolderAsync("m1", "f2");
-        await h.Store.CaptureFolderAsync("f2", "e1");
+        await h.FolderTrash.CaptureAsync("f2", "e1");
 
         // A live delete cascades to subfolders, which would take the held one with it.
-        await h.Store.DeleteFolderAsync("f1");
+        await h.DeleteFolderAsync("f1");
 
-        var restore = await h.Store.RestoreFolderAsync("e1");
+        var restore = await h.FolderTrash.RestoreAsync("e1");
 
         Assert.Equal(TrashRestoreOutcome.Restored, restore.Outcome);
         var folder = Assert.Single(await h.Store.GetFoldersAsync());
@@ -247,13 +248,13 @@ public sealed class MindmapTrashTests
         await using var h = new MindmapTestHarness();
         await h.Store.SaveFolderAsync(new MindmapFolder("f1", "Geology", null, 0));
         await h.Store.SaveFolderAsync(new MindmapFolder("f2", "Igneous", "f1", 0));
-        await h.Store.CaptureFolderAsync("f2", "e1");
+        await h.FolderTrash.CaptureAsync("f2", "e1");
 
         // A parent that is simply gone, which is what an older database or a delete that ran without
         // foreign keys leaves behind.
-        await h.DamageAsync("PRAGMA foreign_keys=OFF; DELETE FROM MindmapFolders WHERE Id = $id;", "f1");
+        await h.DamageAsync("DELETE FROM LibraryFolders WHERE Id = $id;", "f1");
 
-        var restore = await h.Store.RestoreFolderAsync("e1");
+        var restore = await h.FolderTrash.RestoreAsync("e1");
 
         Assert.Equal(TrashRestoreOutcome.Rooted, restore.Outcome);
         Assert.Null(Assert.Single(await h.Store.GetFoldersAsync()).ParentId);
@@ -267,9 +268,9 @@ public sealed class MindmapTrashTests
         await h.Store.SaveFolderAsync(new MindmapFolder("f2", "Igneous", "f1", 0));
         await SaveAsync(h, Doc("m1", "Granite", 1, Image("n1", "granite.png")));
         await h.Store.SetFolderAsync("m1", "f2");
-        await h.Store.CaptureFolderAsync("f1", "e1");
+        await h.FolderTrash.CaptureAsync("f1", "e1");
 
-        var purge = await h.Store.PurgeFolderAsync("e1");
+        var purge = await h.FolderTrash.PurgeAsync("e1");
 
         Assert.True(purge.Completed);
         Assert.Empty(await h.Store.ListAllOwnedIdsAsync());
@@ -283,14 +284,14 @@ public sealed class MindmapTrashTests
         await using var h = new MindmapTestHarness();
         await h.Store.SaveFolderAsync(new MindmapFolder("f1", "Geology", null, 0));
         await h.Store.SaveFolderAsync(new MindmapFolder("f2", "Igneous", "f1", 0));
-        await h.Store.CaptureFolderAsync("f2", "child");
-        await h.Store.CaptureFolderAsync("f1", "parent");
+        await h.FolderTrash.CaptureAsync("f2", "child");
+        await h.FolderTrash.CaptureAsync("f1", "parent");
 
-        var purge = await h.Store.PurgeFolderAsync("parent");
+        var purge = await h.FolderTrash.PurgeAsync("parent");
 
         Assert.False(purge.Completed);
         Assert.Equal(["child"], purge.BlockingEntryIds);
-        Assert.True(await h.Store.FolderHoldsAsync("parent"));
+        Assert.True(await h.FolderTrash.HoldsAsync("parent"));
     }
 
     [Fact]
@@ -298,10 +299,10 @@ public sealed class MindmapTrashTests
     {
         await using var h = new MindmapTestHarness();
         await h.Store.SaveFolderAsync(new MindmapFolder("f1", "Geology", null, 0));
-        await h.Store.CaptureFolderAsync("f1", "e1");
+        await h.FolderTrash.CaptureAsync("f1", "e1");
         await h.Store.SaveFolderAsync(new MindmapFolder("f2", "Igneous", "f1", 0));
 
-        var purge = await h.Store.PurgeFolderAsync("e1");
+        var purge = await h.FolderTrash.PurgeAsync("e1");
 
         Assert.True(purge.Completed);
         var survivor = Assert.Single(await h.Store.GetFoldersAsync());
@@ -317,15 +318,15 @@ public sealed class MindmapTrashTests
         await SaveAsync(h, Doc("m1", "Rock cycle", 1));
         await SaveAsync(h, Doc("m2", "Elsewhere", 1));
         await h.Store.SetFolderAsync("m1", "f1");
-        await h.Store.CaptureFolderAsync("f1", "folderEntry");
+        await h.FolderTrash.CaptureAsync("f1", "folderEntry");
         await h.Store.CaptureMapAsync("m2", "mapEntry");
 
         Assert.Equal(["mapEntry"], await h.Store.HeldMapEntryIdsAsync());
-        Assert.Equal(["folderEntry"], await h.Store.HeldFolderEntryIdsAsync());
+        Assert.Equal(["folderEntry"], await h.FolderTrash.HeldEntryIdsAsync());
         Assert.True(await h.Store.MapHoldsAsync("mapEntry"));
         Assert.False(await h.Store.MapHoldsAsync("folderEntry"));
-        Assert.True(await h.Store.FolderHoldsAsync("folderEntry"));
-        Assert.False(await h.Store.FolderHoldsAsync("mapEntry"));
+        Assert.True(await h.FolderTrash.HoldsAsync("folderEntry"));
+        Assert.False(await h.FolderTrash.HoldsAsync("mapEntry"));
     }
 
     [Fact]
@@ -336,16 +337,16 @@ public sealed class MindmapTrashTests
         await SaveAsync(h, Doc("m1", "Rock cycle", 1));
         await h.Store.SetFolderAsync("m1", "f1");
         await SaveAsync(h, Doc("m2", "Elsewhere", 1));
-        await h.Store.CaptureFolderAsync("f1", "folderEntry");
+        await h.FolderTrash.CaptureAsync("f1", "folderEntry");
         await h.Store.CaptureMapAsync("m2", "mapEntry");
 
         await h.Store.ReleaseMapsAsync(["mapEntry"]);
-        await h.Store.ReleaseFoldersAsync(["folderEntry"]);
+        await h.FolderTrash.ReleaseAsync(["folderEntry"]);
 
         Assert.Equal(2, (await h.Store.ListAsync()).Count);
         Assert.Single(await h.Store.GetFoldersAsync());
         Assert.Empty(await h.Store.HeldMapEntryIdsAsync());
-        Assert.Empty(await h.Store.HeldFolderEntryIdsAsync());
+        Assert.Empty(await h.FolderTrash.HeldEntryIdsAsync());
     }
 
     [Fact]
@@ -361,7 +362,12 @@ public sealed class MindmapTrashTests
 
             var loaded = await store.LoadAsync("m1");
             Assert.Equal("Rock cycle", loaded!.Title);
+
+            var migrator = new LibraryMigrator(new TestLogger(), dbPath);
+            await migrator.MigrateAsync();
+            Assert.True(migrator.IsReady);
             Assert.Equal("Geology", Assert.Single(await store.GetFoldersAsync()).Name);
+            Assert.Equal("f1", Assert.Single(await store.GetLibraryAsync()).FolderId);
 
             // The column the migration adds is what everything else in this file depends on.
             Assert.NotNull(await store.CaptureMapAsync("m1", "e1"));

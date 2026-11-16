@@ -76,7 +76,6 @@ public static class NoteEndpoints
                 Title = Blank(body.Title) ?? DefaultTitle,
                 FolderId = folderId,
                 ParentNoteId = parentNoteId,
-                FolderPath = NoteTree.BuildFolderPath(folders, folderId),
                 Order = NoteTree.NextNoteOrder(existing, folderId),
             };
 
@@ -126,11 +125,7 @@ public static class NoteEndpoints
                 body.Tags is null
                     ? []
                     : [.. body.Tags.Select(t => t.Trim()).Where(t => t.Length > 0).Distinct()],
-                // Recomputed on every write rather than only at creation, so the stored
-                // breadcrumb still matches the tree after a note moves. The desktop app
-                // writes it once and leaves it, which is why old notes can carry a path
-                // naming a folder they no longer live in.
-                NoteTree.BuildFolderPath(folders, folderId));
+                string.Empty);
 
             var result = await commits.UpdateMetadataAsync(id, metadata).ConfigureAwait(false);
             return result.Outcome switch

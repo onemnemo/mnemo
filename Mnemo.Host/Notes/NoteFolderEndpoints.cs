@@ -5,8 +5,9 @@ using Mnemo.Core.Models;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
+using Mnemo.Host.Library;
 using Mnemo.Host.Trash;
-using Mnemo.Infrastructure.Services.Notes.Trash;
+using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Host.Notes;
 
@@ -21,7 +22,7 @@ public static class NoteFolderEndpoints
         {
             var all = await folders.GetAllFoldersAsync().ConfigureAwait(false);
             return all.Select(NoteFolderDto.FromModel).ToList();
-        }).RequireNotesMigrated();
+        }).RequireNotesMigrated().RequireLibraryReady();
 
         endpoints.MapPost("/api/note-folders", async (SaveNoteFolderDto body, INoteFolderService folders) =>
         {
@@ -41,7 +42,7 @@ public static class NoteFolderEndpoints
             return saved.IsSuccess
                 ? Results.Ok(NoteFolderDto.FromModel(folder))
                 : Results.StatusCode(StatusCodes.Status500InternalServerError);
-        }).RequireNotesMigrated();
+        }).RequireNotesMigrated().RequireLibraryReady();
 
         endpoints.MapPut("/api/note-folders/{id}", async (string id, SaveNoteFolderDto body, INoteFolderService folders) =>
         {
@@ -68,7 +69,7 @@ public static class NoteFolderEndpoints
             return saved.IsSuccess
                 ? Results.NoContent()
                 : Results.StatusCode(StatusCodes.Status500InternalServerError);
-        }).RequireNotesMigrated();
+        }).RequireNotesMigrated().RequireLibraryReady();
 
         // Deleting a folder takes the notes and subfolders inside it, all under one entry, so Undo
         // puts the arrangement back rather than leaving its contents scattered at the root. Nothing
@@ -79,13 +80,13 @@ public static class NoteFolderEndpoints
             CancellationToken cancellationToken) =>
         {
             var action = await trash
-                .DeleteAsync([new TrashDeleteRequest(NoteFolderTrashSource.TrashKind, id)], cancellationToken)
+                .DeleteAsync([new TrashDeleteRequest(LibraryFolderTrashSource.TrashKind, id)], cancellationToken)
                 .ConfigureAwait(false);
 
             return action.Entries.Count == 0
                 ? Results.NotFound(new ErrorDto("unknown_folder", $"No note folder '{id}'."))
                 : Results.Ok(TrashActionDto.FromModel(action));
-        }).RequireNotesMigrated().RequireTrash();
+        }).RequireNotesMigrated().RequireLibraryReady().RequireTrash();
     }
 
     /// <summary>Null and empty both mean the root, and a client may send either.</summary>

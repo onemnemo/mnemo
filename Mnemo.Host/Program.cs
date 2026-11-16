@@ -23,6 +23,7 @@ using Mnemo.Host.Events;
 using Mnemo.Host.Flashcards;
 using Mnemo.Host.I18n;
 using Mnemo.Host.Keybinds;
+using Mnemo.Host.Library;
 using Mnemo.Host.Lifecycle;
 using Mnemo.Host.Mindmap;
 using Mnemo.Host.Nav;
@@ -370,6 +371,7 @@ public static class Program
         app.MapProofing();
         app.MapNotes();
         app.MapNoteFolders();
+        app.MapLibraryTree();
         app.MapNoteAssets();
         app.MapNoteTransfer();
         app.MapNotePdf();

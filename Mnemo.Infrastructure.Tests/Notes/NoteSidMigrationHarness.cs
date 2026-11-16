@@ -3,6 +3,7 @@ using Mnemo.Core.Enums;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 
 namespace Mnemo.Infrastructure.Tests.Notes;
@@ -25,7 +26,9 @@ internal sealed class NoteSidMigrationHarness : IAsyncDisposable
         Storage = new SqliteStorageProvider(Logger, DatabasePath);
         Store = new NoteCommitStore(Logger, DatabasePath);
         Notes = new NoteService(Storage, Store, Store, Store);
-        Folders = new NoteFolderService(Storage, Store, Store);
+        LibraryStore = new LibraryStore(Logger, DatabasePath);
+        Folders = new NoteFolderService(LibraryStore);
+        FolderTrash = new LibraryFolderTrashSource(LibraryStore, Logger);
     }
 
     public string DatabasePath { get; }
@@ -34,6 +37,18 @@ internal sealed class NoteSidMigrationHarness : IAsyncDisposable
     public NoteService Notes { get; }
     public NoteCommitStore Store { get; }
     public NoteFolderService Folders { get; }
+    public LibraryStore LibraryStore { get; }
+    public LibraryFolderTrashSource FolderTrash { get; }
+
+    /// <summary>A folder's name whether or not the trash holds it, or null when no row exists.</summary>
+    public async Task<string?> FolderNameAsync(string folderId) =>
+        await LibraryStore.ReadAsync(async (conn, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT Name FROM LibraryFolders WHERE Id = $id;";
+            cmd.Parameters.AddWithValue("$id", folderId);
+            return await cmd.ExecuteScalarAsync(ct) as string;
+        });
 
     public string BackupDirectory => Path.Combine(_directory, "backups");
 
@@ -64,6 +79,7 @@ internal sealed class NoteSidMigrationHarness : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        await LibraryStore.DisposeAsync();
         await Store.DisposeAsync();
         try
         {

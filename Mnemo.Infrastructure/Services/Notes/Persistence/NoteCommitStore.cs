@@ -9,6 +9,7 @@ using Mnemo.Core.Identity;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Common;
+using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Infrastructure.Services.Notes.Persistence;
 
@@ -53,8 +54,8 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
     public static string NoteKey(string noteId) => $"note_{noteId}";
 
     /// <summary>
-    /// Deliberately not <c>note_commit_</c>: the folder rows are already <c>note_folder_</c>, and a
-    /// third key sharing that prefix is how a prefix scan ends up counting the wrong rows.
+    /// Deliberately not <c>note_commit_</c>: a key sharing the <c>note_</c> prefix with the retired
+    /// folder rows is how a prefix scan ends up counting the wrong rows.
     /// </summary>
     internal static string CommitKey(string noteId) => $"notecommit_{noteId}";
 
@@ -75,7 +76,8 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             {
                 cmd.CommandText =
                     "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;" +
-                    "CREATE TABLE IF NOT EXISTS Storage (Key TEXT PRIMARY KEY, Value TEXT);";
+                    "CREATE TABLE IF NOT EXISTS Storage (Key TEXT PRIMARY KEY, Value TEXT);" +
+                    LibrarySchema.CreateSql;
                 await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 

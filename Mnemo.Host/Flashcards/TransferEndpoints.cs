@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Mnemo.Core.Enums;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
+using Mnemo.Host.Library;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Lifecycle;
 using Mnemo.Host.Transfer;
@@ -314,7 +315,7 @@ public static class TransferEndpoints
                 Math.Max(0, importedCards),
                 warnings,
                 errors));
-        });
+        }).RequireLibraryReady();
     }
 
     private static void MapExport(IEndpointRouteBuilder endpoints)

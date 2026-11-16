@@ -6,8 +6,8 @@ using Mnemo.Core.Models.Trash;
 namespace Mnemo.Infrastructure.Services.Notes.Persistence;
 
 /// <summary>
-/// The note writer's trash surface: taking a note or a folder out of the library without destroying
-/// it, putting it back, and finishing the job.
+/// The note writer's trash surface: taking a note out of the library without destroying it, putting it
+/// back, and finishing the job.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -26,7 +26,7 @@ public interface INoteTrashStore
     /// <summary>Every held note id mapped to the entry holding it.</summary>
     Task<IReadOnlyDictionary<string, string>> HeldNoteIdsAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Every held folder id mapped to the entry holding it.</summary>
+    /// <summary>Every held library folder id mapped to the entry holding it.</summary>
     Task<IReadOnlyDictionary<string, string>> HeldFolderIdsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>What a live note would show in the trash, or null when it is not live.</summary>
@@ -44,30 +44,9 @@ public interface INoteTrashStore
     /// <summary>Whether a note carries this entry's mark.</summary>
     Task<bool> NoteHoldsAsync(string entryId, CancellationToken cancellationToken = default);
 
-    /// <summary>Every entry id currently marking a note and nothing else.</summary>
+    /// <summary>Every entry id currently marking a note and no folder.</summary>
     Task<IReadOnlyCollection<string>> HeldNoteEntryIdsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Clears note marks without emitting restore copy, for reconciliation.</summary>
     Task ReleaseNotesAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default);
-
-    /// <summary>What a live folder would show in the trash, or null when it is not live.</summary>
-    Task<TrashSnapshot?> PrepareFolderAsync(string folderId, CancellationToken cancellationToken = default);
-
-    /// <summary>Marks a live folder and its live subtree as held by the entry.</summary>
-    Task<TrashSnapshot?> CaptureFolderAsync(string folderId, string entryId, CancellationToken cancellationToken = default);
-
-    /// <summary>Clears the entry's marks from the folder subtree it holds.</summary>
-    Task<TrashRestore> RestoreFolderAsync(string entryId, CancellationToken cancellationToken = default);
-
-    /// <summary>Destroys the folder subtree the entry holds, unless a cascade would reach another entry.</summary>
-    Task<TrashPurge> PurgeFolderAsync(string entryId, CancellationToken cancellationToken = default);
-
-    /// <summary>Whether a folder carries this entry's mark.</summary>
-    Task<bool> FolderHoldsAsync(string entryId, CancellationToken cancellationToken = default);
-
-    /// <summary>Every entry id currently marking a folder.</summary>
-    Task<IReadOnlyCollection<string>> HeldFolderEntryIdsAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>Clears folder marks without emitting restore copy, for reconciliation.</summary>
-    Task ReleaseFoldersAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default);
 }

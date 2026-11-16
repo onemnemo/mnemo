@@ -129,7 +129,7 @@ public sealed class ReimportAfterDeleteTests
         var handler = new MindmapsMnemoPayloadHandler(h.Service, h.Store, h.Store, new TestLogger(), TestImages.Store());
         var exported = await handler.ExportAsync(new MnemoPayloadExportContext { Options = new MnemoPackageExportOptions() });
 
-        await h.Store.CaptureFolderAsync("f1", "e1");
+        await h.FolderTrash.CaptureAsync("f1", "e1");
 
         var result = await handler.ImportAsync(new MnemoPayloadImportContext
         {
@@ -157,7 +157,7 @@ public sealed class ReimportAfterDeleteTests
         Assert.True((await h.Notes.SaveNoteAsync(note)).IsSuccess);
         var packaged = BuildNotesDb(note, folder);
 
-        await h.Store.CaptureFolderAsync("f1", "e1");
+        await h.FolderTrash.CaptureAsync("f1", "e1");
 
         var result = await new NotesMnemoPayloadHandler(h.Notes, h.Folders, TestImages.Store(), h.Store)
             .ImportAsync(NotesContext(packaged, ImportConflictPolicy.KeepBoth));

@@ -11,7 +11,7 @@ using Xunit;
 namespace Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
 /// <summary>
-/// Every schema version from 1 through <see cref="FlashcardStoreSchema.TargetVersion"/> (13), opened
+/// Every schema version from 1 through <see cref="FlashcardStoreSchema.TargetVersion"/> (14), opened
 /// from a real per-version fixture and checked against a column list this file owns rather than
 /// reads from production.
 /// </summary>
@@ -53,7 +53,6 @@ public sealed class FlashcardStoreVersionMatrixTests
         ("FlashcardCards", "FactId"),
         ("FlashcardCards", "LayoutKey"),
         ("FlashcardScheduling", "BuriedUntil"),
-        ("FlashcardFolders", "TrashId"),
         ("FlashcardDecks", "TrashId"),
         ("FlashcardFacts", "TrashId"),
         ("FlashcardCards", "TrashId"),
@@ -75,6 +74,7 @@ public sealed class FlashcardStoreVersionMatrixTests
     [InlineData(10)]
     [InlineData(11)]
     [InlineData(12)]
+    [InlineData(13)]
     public async Task Opening_a_database_from_any_version_reaches_current_with_every_column_present(int fromVersion)
     {
         var path = Path.Combine(Path.GetTempPath(), $"mnemo_fc_matrix_v{fromVersion}_{Guid.NewGuid():N}.db");
@@ -101,9 +101,6 @@ public sealed class FlashcardStoreVersionMatrixTests
             Assert.True(
                 await FlashcardStoreUpgradeTests.IndexExistsAsync(store, "IX_Decks_Live"),
                 $"IX_Decks_Live is missing after opening a v{fromVersion} database.");
-            Assert.True(
-                await FlashcardStoreUpgradeTests.IndexExistsAsync(store, "IX_Folders_Live"),
-                $"IX_Folders_Live is missing after opening a v{fromVersion} database.");
 
             // The fixture's own content survived the round trip rather than being lost by a strip
             // step reaching further than the column or table it was meant to remove.
@@ -206,7 +203,6 @@ public sealed class FlashcardStoreVersionMatrixTests
             DROP INDEX IF EXISTS IX_Decks_Live;
             DROP INDEX IF EXISTS IX_Folders_Live;
             DROP TABLE IF EXISTS FlashcardTrashFactHomes;
-            ALTER TABLE FlashcardFolders DROP COLUMN TrashId;
             ALTER TABLE FlashcardDecks   DROP COLUMN TrashId;
             ALTER TABLE FlashcardFacts   DROP COLUMN TrashId;
             ALTER TABLE FlashcardCards   DROP COLUMN TrashId;

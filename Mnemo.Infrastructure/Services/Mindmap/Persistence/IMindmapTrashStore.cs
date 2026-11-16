@@ -13,8 +13,8 @@ namespace Mnemo.Infrastructure.Services.Mindmap.Persistence;
 /// </summary>
 /// <remarks>
 /// Every method here commits on the store's own writer, so a capture and a save can never interleave.
-/// The two halves are separate because a map and a folder answer different questions: a folder takes
-/// a subtree with it and can be blocked by a cascade, a map takes only itself and never is.
+/// A map takes only itself and is never blocked by a cascade. Folders are held by the library's trash
+/// source, which marks maps through the store's folder capture methods.
 /// </remarks>
 public interface IMindmapTrashStore
 {
@@ -39,27 +39,6 @@ public interface IMindmapTrashStore
     /// <summary>Clears map marks without emitting restore copy, for reconciliation.</summary>
     Task ReleaseMapsAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default);
 
-    /// <summary>What a live folder would show in the trash, or null when it is not live.</summary>
-    Task<TrashSnapshot?> PrepareFolderAsync(string folderId, CancellationToken cancellationToken = default);
-
-    /// <summary>Marks a live folder and its live subtree as held by the entry.</summary>
-    Task<TrashSnapshot?> CaptureFolderAsync(string folderId, string entryId, CancellationToken cancellationToken = default);
-
-    /// <summary>Clears the entry's marks from the folder subtree it holds.</summary>
-    Task<TrashRestore> RestoreFolderAsync(string entryId, CancellationToken cancellationToken = default);
-
-    /// <summary>Destroys the folder subtree the entry holds, unless a cascade would reach another entry.</summary>
-    Task<TrashPurge> PurgeFolderAsync(string entryId, CancellationToken cancellationToken = default);
-
-    /// <summary>Whether a folder row carries this entry's mark.</summary>
-    Task<bool> FolderHoldsAsync(string entryId, CancellationToken cancellationToken = default);
-
-    /// <summary>Every entry id currently marking a folder.</summary>
-    Task<IReadOnlyCollection<string>> HeldFolderEntryIdsAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>Clears folder marks without emitting restore copy, for reconciliation.</summary>
-    Task ReleaseFoldersAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default);
-
     /// <summary>
     /// Every map id in the database, held ones included. For a walk that has to see everything the
     /// store owns rather than everything the library shows, such as deciding whether a file is still
@@ -76,6 +55,6 @@ public interface IMindmapTrashStore
     /// </summary>
     Task<IReadOnlySet<string>> HeldMapIdsAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Ids of the folders the trash is holding, on the same terms as <see cref="HeldMapIdsAsync"/>.</summary>
+    /// <summary>Ids of the library folders the trash is holding, on the same terms as <see cref="HeldMapIdsAsync"/>.</summary>
     Task<IReadOnlySet<string>> HeldFolderIdsAsync(CancellationToken cancellationToken = default);
 }

@@ -29,7 +29,7 @@ public sealed class FlashcardCardTrashSource : ITrashSource
     public const string TrashKind = "card";
 
     /// <summary>Tables that, holding the same entry, mean the entry is not a card entry.</summary>
-    private static readonly string[] Above = ["FlashcardFolders", "FlashcardDecks", "FlashcardFacts"];
+    private static readonly string[] Above = ["LibraryFolders", "FlashcardDecks", "FlashcardFacts"];
 
     /// <summary>Set while a save sweeps cards nothing generates any more into the trash.</summary>
     private static readonly AsyncLocal<bool> Sweeping = new();

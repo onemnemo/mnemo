@@ -244,7 +244,6 @@ public sealed class FlashcardStoreUpgradeTests
             await store.InitializeAsync();
 
             Assert.True(await IndexExistsAsync(store, "IX_Decks_Live"), "IX_Decks_Live is missing after opening a collection written before it.");
-            Assert.True(await IndexExistsAsync(store, "IX_Folders_Live"), "IX_Folders_Live is missing after opening a collection written before it.");
 
             // Nothing in an existing collection was ever deleted, so the deck and the folder both
             // come back exactly as they were before the index was added.
@@ -414,7 +413,6 @@ public sealed class FlashcardStoreUpgradeTests
             DROP INDEX IF EXISTS IX_Decks_Live;
             DROP INDEX IF EXISTS IX_Folders_Live;
             DROP TABLE IF EXISTS FlashcardTrashFactHomes;
-            ALTER TABLE FlashcardFolders DROP COLUMN TrashId;
             ALTER TABLE FlashcardDecks   DROP COLUMN TrashId;
             ALTER TABLE FlashcardFacts   DROP COLUMN TrashId;
             ALTER TABLE FlashcardCards   DROP COLUMN TrashId;

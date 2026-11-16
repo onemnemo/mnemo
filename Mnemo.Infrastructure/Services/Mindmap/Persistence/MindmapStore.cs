@@ -7,9 +7,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Identity;
+using Mnemo.Core.Models.Library;
 using Mnemo.Core.Models.Mindmap;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Common;
+using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Infrastructure.Services.Mindmap.Persistence;
 
@@ -62,7 +64,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
 
             await using (var cmd = writer.CreateCommand())
             {
-                cmd.CommandText = MindmapStoreSchema.CreateSql;
+                cmd.CommandText = MindmapStoreSchema.CreateSql + LibrarySchema.CreateSql;
                 await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
@@ -112,7 +114,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         await ApplyPragmasAsync(connection, isWriter: false, cancellationToken).ConfigureAwait(false);
 
         await using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT Id, Title, Revision, ModifiedAt, Sid FROM Mindmaps WHERE TrashId IS NULL ORDER BY ModifiedAt DESC;";
+        cmd.CommandText = "SELECT Id, Title, Revision, ModifiedAt, Sid, FolderId FROM Mindmaps WHERE TrashId IS NULL ORDER BY ModifiedAt DESC, Id;";
 
         var results = new List<MindmapDocumentSummary>();
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -129,6 +131,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
                 Revision = reader.IsDBNull(2) ? 0 : reader.GetInt64(2),
                 ModifiedAt = ReadDate(reader, 3),
                 Sid = reader.IsDBNull(4) ? string.Empty : reader.GetString(4),
+                FolderId = reader.IsDBNull(5) ? null : reader.GetString(5),
             });
         }
 
@@ -267,57 +270,23 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         await ApplyPragmasAsync(connection, isWriter: false, cancellationToken).ConfigureAwait(false);
 
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT Id, Name, ParentId, SortOrder FROM MindmapFolders WHERE TrashId IS NULL ORDER BY SortOrder;";
-
-        var folders = new List<MindmapFolder>();
-        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            folders.Add(new MindmapFolder(
-                reader.GetString(0),
-                reader.GetString(1),
-                reader.IsDBNull(2) ? null : reader.GetString(2),
-                reader.GetInt32(3)));
-        }
-
-        return folders;
+        var live = await LibraryFolderSql.ListLiveAsync(connection, null, cancellationToken).ConfigureAwait(false);
+        return live.Select(f => new MindmapFolder(f.Id, f.Name, f.ParentId, f.SortOrder)).ToList();
     }
 
+    /// <exception cref="InvalidOperationException">The save would put a folder inside itself.</exception>
     public Task SaveFolderAsync(MindmapFolder folder, CancellationToken cancellationToken = default) =>
         WriteAsync(async (writer, tx) =>
         {
-            await using var cmd = writer.CreateCommand();
-            cmd.Transaction = tx;
-            cmd.CommandText = """
-                INSERT INTO MindmapFolders (Id, ParentId, Name, SortOrder)
-                VALUES ($id, $parent, $name, $order)
-                ON CONFLICT(Id) DO UPDATE SET
-                    ParentId = excluded.ParentId,
-                    Name = excluded.Name,
-                    SortOrder = excluded.SortOrder
-                WHERE MindmapFolders.TrashId IS NULL;
-                """;
-            cmd.Parameters.AddWithValue("$id", folder.Id);
-            cmd.Parameters.AddWithValue("$parent", (object?)folder.ParentId ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("$name", folder.Name);
-            cmd.Parameters.AddWithValue("$order", folder.Order);
-            await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        }, cancellationToken);
+            var now = DateTimeOffset.UtcNow;
+            var written = await LibraryFolderSql.UpsertAsync(
+                writer,
+                tx,
+                new LibraryFolder(folder.Id, folder.ParentId, folder.Name, folder.Order, now, now),
+                cancellationToken).ConfigureAwait(false);
 
-    public Task DeleteFolderAsync(string id, CancellationToken cancellationToken = default) =>
-        WriteAsync(async (writer, tx) =>
-        {
-            // The cascade below reaches held rows as readily as live ones, so anything the trash is
-            // holding underneath moves out of its path first.
-            await LiftHeldDescendantsAsync(writer, tx, id, cancellationToken).ConfigureAwait(false);
-
-            // Subfolders cascade (FK); maps keep their now-dangling FolderId and surface at the root.
-            await using var cmd = writer.CreateCommand();
-            cmd.Transaction = tx;
-            cmd.CommandText = "DELETE FROM MindmapFolders WHERE Id = $id AND TrashId IS NULL;";
-            cmd.Parameters.AddWithValue("$id", id);
-            await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            if (written == LibraryFolderWrite.WouldLoop)
+                throw new InvalidOperationException($"Folder '{folder.Id}' cannot be moved inside itself.");
         }, cancellationToken);
 
     public Task SetFolderAsync(string mapId, string? folderId, CancellationToken cancellationToken = default) =>
@@ -536,7 +505,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
     private static async Task ApplyPragmasAsync(SqliteConnection connection, bool isWriter, CancellationToken cancellationToken)
     {
         await using var cmd = connection.CreateCommand();
-        // foreign_keys must be on per connection so MindmapFolders' ON DELETE CASCADE fires.
+        // foreign_keys is per connection and stays on so every store on this database behaves alike.
         cmd.CommandText = isWriter
             ? "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;"
             : "PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;";
@@ -559,16 +528,10 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         if (!await ColumnExistsAsync(writer, "Mindmaps", "LinkedDecksJson", cancellationToken).ConfigureAwait(false))
             await ExecuteAsync(writer, MindmapStoreSchema.AddLinkedDecksColumnSql, cancellationToken).ConfigureAwait(false);
 
-        // v3 → v4: the trash column on both tables. Existing rows get NULL, which is what live means,
-        // so an upgraded library reads exactly as it did before.
+        // v3 → v4: the trash column. Existing rows get NULL, which is what live means, so an upgraded
+        // library reads exactly as it did before.
         if (!await ColumnExistsAsync(writer, "Mindmaps", "TrashId", cancellationToken).ConfigureAwait(false))
             await ExecuteAsync(writer, MindmapStoreSchema.AddMapTrashIdColumnSql, cancellationToken).ConfigureAwait(false);
-        if (!await ColumnExistsAsync(writer, "MindmapFolders", "TrashId", cancellationToken).ConfigureAwait(false))
-            await ExecuteAsync(writer, MindmapStoreSchema.AddFolderTrashIdColumnSql, cancellationToken).ConfigureAwait(false);
-
-        // v4 → v5: the folder listing's live-row index. No new column, so the statement's own IF
-        // NOT EXISTS is guard enough.
-        await ExecuteAsync(writer, MindmapStoreSchema.FoldersLiveIndexSql, cancellationToken).ConfigureAwait(false);
 
         // v5 → v6: the sid column and its uniqueness index. Existing rows get NULL here; the backfill
         // step that runs right after this mints one for every row still missing it.

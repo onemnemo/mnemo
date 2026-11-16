@@ -14,7 +14,7 @@ namespace Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
 /// <summary>
 /// Proves the live-row indexes actually change the query plan <see cref="DeckRepository.ListHeadersAsync"/>
-/// and <see cref="FolderRepository.ListAsync"/> run, and that dropping the index back out changes
+/// and the shared folder listing run, and that dropping the index back out changes
 /// nothing about what the two queries return.
 /// </summary>
 /// <remarks>
@@ -31,7 +31,7 @@ public sealed class FlashcardLiveIndexPlanTests
         "FROM FlashcardDecks WHERE TrashId IS NULL ORDER BY SortOrder, Name;";
 
     private const string FolderQuery =
-        "SELECT Id, ParentId, Name, SortOrder FROM FlashcardFolders WHERE TrashId IS NULL ORDER BY SortOrder, Name;";
+        "SELECT Id, ParentId, Name, SortOrder, CreatedAt, UpdatedAt FROM LibraryFolders WHERE TrashId IS NULL ORDER BY SortOrder, Name;";
 
     private readonly ITestOutputHelper _output;
 
@@ -63,7 +63,7 @@ public sealed class FlashcardLiveIndexPlanTests
             var beforeFolderRows = await CaptureFolderRowsAsync(path);
 
             Report("FlashcardDecks: DeckRepository.ListHeadersAsync", "IX_Decks_Live", beforeDeckPlan, afterDeckPlan);
-            Report("FlashcardFolders: FolderRepository.ListAsync", "IX_Folders_Live", beforeFolderPlan, afterFolderPlan);
+            Report("LibraryFolders: LibraryFolderSql.ListLiveAsync", "IX_LibraryFolders_Live", beforeFolderPlan, afterFolderPlan);
 
             var beforeDeckText = string.Join(" | ", beforeDeckPlan);
             var afterDeckText = string.Join(" | ", afterDeckPlan);
@@ -76,7 +76,7 @@ public sealed class FlashcardLiveIndexPlanTests
             var afterFolderText = string.Join(" | ", afterFolderPlan);
             Assert.Contains("SCAN", beforeFolderText);
             Assert.Contains("TEMP B-TREE", beforeFolderText);
-            Assert.Contains("IX_Folders_Live", afterFolderText);
+            Assert.Contains("IX_LibraryFolders_Live", afterFolderText);
             Assert.DoesNotContain("TEMP B-TREE", afterFolderText);
 
             // An index that changes results is a bug: same rows, same order, with or without it.
@@ -143,7 +143,7 @@ public sealed class FlashcardLiveIndexPlanTests
 
             await using var trashFolder = conn.CreateCommand();
             trashFolder.Transaction = tx;
-            trashFolder.CommandText = "UPDATE FlashcardFolders SET TrashId = 'trash-1' WHERE Id = 'folder-c';";
+            trashFolder.CommandText = "UPDATE LibraryFolders SET TrashId = 'trash-1' WHERE Id = 'folder-c';";
             await trashFolder.ExecuteNonQueryAsync(ct);
         });
     }
@@ -185,7 +185,7 @@ public sealed class FlashcardLiveIndexPlanTests
         await using var conn = new SqliteConnection($"Data Source={path}");
         await conn.OpenAsync();
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "DROP INDEX IF EXISTS IX_Decks_Live; DROP INDEX IF EXISTS IX_Folders_Live;";
+        cmd.CommandText = "DROP INDEX IF EXISTS IX_Decks_Live; DROP INDEX IF EXISTS IX_LibraryFolders_Live;";
         await cmd.ExecuteNonQueryAsync();
     }
 }

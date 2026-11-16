@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Mnemo.Core.Enums;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
+using Mnemo.Host.Library;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Lifecycle;
 using Mnemo.Host.Transfer;
@@ -281,7 +282,7 @@ public static class MindmapTransferEndpoints
                 Math.Max(0, importedMaps),
                 warnings,
                 errors));
-        });
+        }).RequireLibraryReady();
     }
 
     private static void MapExport(IEndpointRouteBuilder endpoints)

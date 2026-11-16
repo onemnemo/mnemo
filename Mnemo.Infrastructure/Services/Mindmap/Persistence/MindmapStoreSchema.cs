@@ -3,8 +3,8 @@ namespace Mnemo.Infrastructure.Services.Mindmap.Persistence;
 /// <summary>
 /// DDL for the relational mindmap store. The document JSON is canonical (one row per map); the FTS5
 /// mirror indexes element text for in-map search and is maintained incrementally from each commit's
-/// touched-id set. Library organization (folders, folder membership, linked decks) is stored
-/// alongside as row metadata, kept off the pure document model. Kept out of <see cref="MindmapStore"/>
+/// touched-id set. Folder membership and linked decks are stored alongside as row metadata, kept off
+/// the pure document model. Folders themselves live in <c>LibraryFolders</c>. Kept out of <see cref="MindmapStore"/>
 /// so the store body stays focused on connection and transaction mechanics.
 /// </summary>
 internal static class MindmapStoreSchema
@@ -34,17 +34,6 @@ internal static class MindmapStoreSchema
             LinkedDecksJson TEXT NOT NULL DEFAULT '[]',
             TrashId         TEXT NULL,
             Sid             TEXT NULL
-        );
-
-        -- Library folders. Subfolders cascade on delete; a deleted folder's maps keep a dangling FolderId
-        -- and surface at the library root (resolved in the UI), so Mindmaps.FolderId is intentionally not
-        -- a foreign key.
-        CREATE TABLE IF NOT EXISTS MindmapFolders (
-            Id        TEXT PRIMARY KEY,
-            ParentId  TEXT NULL REFERENCES MindmapFolders(Id) ON DELETE CASCADE,
-            Name      TEXT NOT NULL,
-            SortOrder INTEGER NOT NULL DEFAULT 0,
-            TrashId   TEXT NULL
         );
 
         -- User style templates, global across all maps. The whole template is stored as JSON; Name is
@@ -77,9 +66,6 @@ internal static class MindmapStoreSchema
     /// <summary>v3 to v4: the column the trash marks a held map with.</summary>
     public const string AddMapTrashIdColumnSql = "ALTER TABLE Mindmaps ADD COLUMN TrashId TEXT NULL;";
 
-    /// <summary>v3 to v4: the same column on folders, so a folder can be held with its subtree.</summary>
-    public const string AddFolderTrashIdColumnSql = "ALTER TABLE MindmapFolders ADD COLUMN TrashId TEXT NULL;";
-
     /// <summary>
     /// Indexes over the trash column, applied after the migration has added it so an upgrade of an
     /// existing database does not index a column that is not there yet.
@@ -93,16 +79,7 @@ internal static class MindmapStoreSchema
     public const string TrashIndexSql = """
         CREATE INDEX IF NOT EXISTS IX_Mindmaps_Live ON Mindmaps(TrashId, ModifiedAt DESC);
         CREATE INDEX IF NOT EXISTS IX_Mindmaps_Trash ON Mindmaps(TrashId) WHERE TrashId IS NOT NULL;
-        CREATE INDEX IF NOT EXISTS IX_MindmapFolders_Trash ON MindmapFolders(TrashId) WHERE TrashId IS NOT NULL;
         """;
-
-    /// <summary>
-    /// v4 to v5: live-row index for the folder listing, the same gap <see cref="TrashIndexSql"/>
-    /// already closed for maps. TrashId and SortOrder both exist on this table by v4, so the step
-    /// is index-only; GetFoldersAsync's only ORDER BY key is SortOrder, so the index carries it.
-    /// </summary>
-    public const string FoldersLiveIndexSql =
-        "CREATE INDEX IF NOT EXISTS IX_MindmapFolders_Live ON MindmapFolders(TrashId, SortOrder);";
 
     /// <summary>v5 to v6: the corpus-unique short id a map is addressed by outside callers.</summary>
     public const string AddMapSidColumnSql = "ALTER TABLE Mindmaps ADD COLUMN Sid TEXT NULL;";

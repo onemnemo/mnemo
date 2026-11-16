@@ -125,9 +125,6 @@ public interface IMindmapService
     /// <summary>Creates or updates a folder.</summary>
     Task<Result> SaveFolderAsync(MindmapFolder folder, CancellationToken cancellationToken = default);
 
-    /// <summary>Deletes a folder; subfolders cascade and its maps orphan to the library root.</summary>
-    Task<Result> DeleteFolderAsync(string folderId, CancellationToken cancellationToken = default);
-
     /// <summary>Moves a map into a folder, or to the root when <paramref name="folderId"/> is null.</summary>
     Task<Result> MoveToFolderAsync(string mapId, string? folderId, CancellationToken cancellationToken = default);
 

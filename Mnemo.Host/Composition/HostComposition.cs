@@ -19,6 +19,7 @@ using Mnemo.Infrastructure.Services.Flashcards.Trash;
 using Mnemo.Infrastructure.Services.ImportExport;
 using Mnemo.Infrastructure.Services.ImportExport.Adapters;
 using Mnemo.Infrastructure.Services.Keybinds;
+using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Mindmap;
 using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 using Mnemo.Infrastructure.Services.Mindmap.Trash;
@@ -136,12 +137,15 @@ public static class HostComposition
         services.AddSingleton<IUserSpellbookService, UserSpellbookService>();
         services.AddSingleton<ISpellcheckService, HunspellSpellcheckService>();
 
+        services.AddSingleton<LibraryStore>();
+        services.AddSingleton<ILibraryFolderService, LibraryFolderService>();
+        services.AddSingleton<ILibraryMigrator, LibraryMigrator>();
+
         // Notes: the transactional writer, the sid/version backfill that gates note access, then the
         // services that depend on both.
         services.AddSingleton<NoteCommitStore>();
         services.AddSingleton<INoteCommitStore>(sp => sp.GetRequiredService<NoteCommitStore>());
         services.AddSingleton<INoteTrashStore>(sp => sp.GetRequiredService<NoteCommitStore>());
-        services.AddSingleton<INoteFolderStore>(sp => sp.GetRequiredService<NoteCommitStore>());
         services.AddSingleton<INoteSummaryStore>(sp => sp.GetRequiredService<NoteCommitStore>());
         services.AddSingleton<INoteSidMigrator, NoteSidMigrator>();
         services.AddSingleton<INoteService, NoteService>();
@@ -245,11 +249,9 @@ public static class HostComposition
         // an ordinary save share a writer and cannot interleave.
         services.AddSingleton<IMindmapTrashStore>(sp => (IMindmapTrashStore)sp.GetRequiredService<IMindmapStore>());
         services.AddSingleton<ITrashSource, MindmapTrashSource>();
-        services.AddSingleton<ITrashSource, MindmapFolderTrashSource>();
+        services.AddSingleton<ITrashSource, LibraryFolderTrashSource>();
         services.AddSingleton<IAssetCleanupOwner, Mindmap.MindmapAssetCleanupOwner>();
         services.AddSingleton<ITrashSource, NoteTrashSource>();
-        services.AddSingleton<ITrashSource, NoteFolderTrashSource>();
-        services.AddSingleton<ITrashSource, FlashcardDeckFolderTrashSource>();
         services.AddSingleton<ITrashSource, FlashcardDeckTrashSource>();
         services.AddSingleton<ITrashSource, FlashcardFactTrashSource>();
         services.AddSingleton<ITrashSource, FlashcardCardTrashSource>();
@@ -444,10 +446,32 @@ public static class HostComposition
         _ = await services.GetRequiredService<IStorageProvider>()
             .LoadAsync<object>("__host_warmup__").ConfigureAwait(false);
 
+        var libraryReady = false;
         try
         {
-            await services.GetRequiredService<INoteSidMigrator>()
-                .MigrateAsync().ConfigureAwait(false);
+            // After every store that owns an old folder layout has created its tables, and before
+            // anything reads folders. A failure leaves the old layout intact and keeps the folder
+            // routes and the trash closed, so the app never runs half migrated.
+            await services.GetRequiredService<IMindmapStore>().InitializeAsync().ConfigureAwait(false);
+            var library = services.GetRequiredService<ILibraryMigrator>();
+            await library.MigrateAsync().ConfigureAwait(false);
+            libraryReady = library.IsReady;
+            if (!libraryReady)
+                logger.Error("Mnemo.Host", $"Folder migration failed; folders, notes and the trash stay closed. {library.FailureMessage}");
+        }
+        catch (Exception ex)
+        {
+            logger.Error("Mnemo.Host", "Folder migration failed during startup; folders, notes and the trash stay closed.", ex);
+        }
+
+        try
+        {
+            // Notes read folders, so they stay closed while the folder migration is outstanding.
+            if (libraryReady)
+            {
+                await services.GetRequiredService<INoteSidMigrator>()
+                    .MigrateAsync().ConfigureAwait(false);
+            }
         }
         catch (Exception ex)
         {

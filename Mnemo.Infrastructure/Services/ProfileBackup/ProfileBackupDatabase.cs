@@ -100,6 +100,7 @@ internal static class ProfileBackupDatabase
         declared.FlashcardTestAttempts == actual.FlashcardTestAttempts &&
         declared.Mindmaps == actual.Mindmaps &&
         declared.MindmapFolders == actual.MindmapFolders &&
+        (declared.LibraryFolders is null || declared.LibraryFolders == actual.LibraryFolders) &&
         declared.TrashEntries == actual.TrashEntries &&
         declared.Conversations == actual.Conversations &&
         declared.ManagedFiles == actual.ManagedFiles &&
@@ -145,6 +146,7 @@ internal static class ProfileBackupDatabase
                 .ConfigureAwait(false),
             Mindmaps = await CountTableAsync(connection, "Mindmaps", cancellationToken).ConfigureAwait(false),
             MindmapFolders = await CountTableAsync(connection, "MindmapFolders", cancellationToken).ConfigureAwait(false),
+            LibraryFolders = await CountTableAsync(connection, "LibraryFolders", cancellationToken).ConfigureAwait(false),
             TrashEntries = await CountTableAsync(connection, "TrashEntries", cancellationToken).ConfigureAwait(false),
             Conversations = await CountConversationsAsync(connection, cancellationToken).ConfigureAwait(false),
             PortableSettings = keys.Count(key => ProfileBackupSettingsCatalog.All.TryGetValue(key, out var classification) &&

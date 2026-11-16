@@ -10,6 +10,7 @@ using Mnemo.Infrastructure.Services.Flashcards;
 using Mnemo.Infrastructure.Services.Flashcards.Generation;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Flashcards.Trash;
+using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Trash;
 using Mnemo.Infrastructure.Tests.Widgets;
 
@@ -25,6 +26,12 @@ internal sealed class FlashcardStoreHarness : IAsyncDisposable
     private readonly TrashDatabase _trashDatabase;
 
     public FlashcardStore Store { get; }
+
+    /// <summary>The shared folder tree's writer on this collection's file.</summary>
+    public LibraryStore LibraryStore { get; }
+
+    /// <summary>The trash source for a folder, registered with the application trash below.</summary>
+    public LibraryFolderTrashSource LibraryFolders { get; }
     public FolderRepository Folders { get; } = new();
     public PresetRepository Presets { get; } = new();
     public DeckRepository Decks { get; } = new();
@@ -61,6 +68,8 @@ internal sealed class FlashcardStoreHarness : IAsyncDisposable
         _dbPath = Path.Combine(Path.GetTempPath(), $"mnemo_fc_{Guid.NewGuid():N}.db");
         var logger = new TestLogger();
         Store = new FlashcardStore(logger, _dbPath, Time);
+        LibraryStore = new LibraryStore(logger, _dbPath);
+        LibraryFolders = new LibraryFolderTrashSource(LibraryStore, logger);
         Materializer = new FlashcardCardMaterializer(Cards, Schedules, Facts);
 
         // The ledger lives in the collection's own file, as it does in the app.
@@ -68,7 +77,7 @@ internal sealed class FlashcardStoreHarness : IAsyncDisposable
         Trash = new TrashService(
             new TrashStore(_trashDatabase),
             new TrashSourceRegistry([
-                new FlashcardDeckFolderTrashSource(Store, logger),
+                LibraryFolders,
                 new FlashcardDeckTrashSource(Store, logger),
                 new FlashcardFactTrashSource(Store, logger),
                 new FlashcardCardTrashSource(Store, logger),
@@ -116,6 +125,7 @@ internal sealed class FlashcardStoreHarness : IAsyncDisposable
     {
         Trash.Dispose();
         await _trashDatabase.DisposeAsync();
+        await LibraryStore.DisposeAsync();
         await Store.DisposeAsync();
         foreach (var suffix in new[] { "", "-wal", "-shm" })
         {

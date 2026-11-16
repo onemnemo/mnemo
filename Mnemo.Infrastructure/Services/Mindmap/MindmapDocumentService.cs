@@ -423,20 +423,6 @@ public sealed class MindmapDocumentService : IMindmapService
         }
     }
 
-    public async Task<Result> DeleteFolderAsync(string folderId, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            await _store.DeleteFolderAsync(folderId, cancellationToken).ConfigureAwait(false);
-            return Result.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.Error("Mindmap", $"Failed to delete mindmap folder '{folderId}'.", ex);
-            return Result.Failure("Failed to delete mindmap folder.", ex);
-        }
-    }
-
     public async Task<Result> MoveToFolderAsync(string mapId, string? folderId, CancellationToken cancellationToken = default)
     {
         try

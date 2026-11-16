@@ -18,4 +18,7 @@ public sealed record MindmapDocumentSummary
 
     /// <summary>The corpus-unique short id external callers, such as links and exports, address this map by.</summary>
     public string Sid { get; init; } = string.Empty;
+
+    /// <summary>The library folder holding the map, or null at the root.</summary>
+    public string? FolderId { get; init; }
 }

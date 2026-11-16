@@ -22,18 +22,6 @@ public sealed class MindmapLibraryTests
     }
 
     [Fact]
-    public async Task DeleteFolder_CascadesSubfolders()
-    {
-        await using var h = new MindmapTestHarness();
-        await h.Service.SaveFolderAsync(new MindmapFolder("f1", "Parent", null, 0));
-        await h.Service.SaveFolderAsync(new MindmapFolder("f2", "Child", "f1", 0));
-
-        await h.Service.DeleteFolderAsync("f1");
-
-        Assert.Empty((await h.Service.GetFoldersAsync()).Value!);
-    }
-
-    [Fact]
     public async Task CreateInFolder_SurfacesInLibraryEntry()
     {
         await using var h = new MindmapTestHarness();

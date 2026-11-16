@@ -5,16 +5,19 @@ using System.Threading.Tasks;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Core.Services.Search;
+using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Infrastructure.Services.Search;
 
 public sealed class NotesSearchProvider : ISearchProvider
 {
     private readonly INoteService _noteService;
+    private readonly ILibraryFolderService _folders;
 
-    public NotesSearchProvider(INoteService noteService)
+    public NotesSearchProvider(INoteService noteService, ILibraryFolderService folders)
     {
         _noteService = noteService;
+        _folders = folders;
     }
 
     public string ProviderId => "notes";
@@ -25,6 +28,7 @@ public sealed class NotesSearchProvider : ISearchProvider
     public async Task<IReadOnlyList<SearchResultItem>> SearchAsync(SearchQuery query, CancellationToken cancellationToken)
     {
         var notes = await _noteService.GetAllNotesAsync().ConfigureAwait(false);
+        var folders = (await _folders.ListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(f => f.Id, StringComparer.Ordinal);
         var results = new List<SearchResultItem>();
 
         foreach (var note in notes)
@@ -38,7 +42,8 @@ public sealed class NotesSearchProvider : ISearchProvider
                 continue;
             }
 
-            var score = SimpleSearchScorer.Compute(note.Title, note.FolderPath, body, query.Tokens, query.Fuzzy, query.MatchAllTokens);
+            var folderPath = LibraryTree.BuildPath(folders, note.FolderId);
+            var score = SimpleSearchScorer.Compute(note.Title, folderPath, body, query.Tokens, query.Fuzzy, query.MatchAllTokens);
             var snippet = BuildSnippet(body, query.Tokens, query.Fuzzy);
 
             results.Add(new SearchResultItem
@@ -47,9 +52,9 @@ public sealed class NotesSearchProvider : ISearchProvider
                 Type = SearchResultType.Note,
                 ProviderId = ProviderId,
                 Title = note.Title,
-                Subtitle = string.IsNullOrWhiteSpace(note.FolderPath) ? null : note.FolderPath,
+                Subtitle = string.IsNullOrWhiteSpace(folderPath) ? null : folderPath,
                 Preview = snippet,
-                GroupName = string.IsNullOrWhiteSpace(note.FolderPath) ? GroupDisplayName : note.FolderPath,
+                GroupName = string.IsNullOrWhiteSpace(folderPath) ? GroupDisplayName : folderPath,
                 GroupId = note.FolderId,
                 Score = score,
                 NavigationTarget = new SearchNavigationTarget

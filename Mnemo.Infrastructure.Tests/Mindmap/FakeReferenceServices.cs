@@ -65,5 +65,4 @@ internal sealed class FakeDeckLibrary : IFlashcardLibraryService
 
     public Task<bool> DeleteDeckAsync(string deckId, CancellationToken cancellationToken = default) => Task.FromResult(false);
 
-    public Task<bool> DeleteFolderAsync(string folderId, CancellationToken cancellationToken = default) => Task.FromResult(false);
 }

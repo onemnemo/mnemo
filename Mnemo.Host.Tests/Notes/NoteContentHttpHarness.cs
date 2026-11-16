@@ -10,6 +10,7 @@ using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Notes;
 using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using LogLevel = Mnemo.Core.Enums.LogLevel;
 
@@ -37,7 +38,7 @@ internal sealed class NoteContentHttpHarness : IAsyncDisposable
         var storage = new SqliteStorageProvider(Logger, databasePath);
         Store = new NoteCommitStore(Logger, databasePath);
         Notes = new NoteService(storage, Store, Store, Store);
-        var folders = new NoteFolderService(storage, Store, Store);
+        var folders = new NoteFolderService(new LibraryStore(Logger, databasePath));
         Migrator = new NoteSidMigrator(storage, Notes, Store, Logger, databasePath);
 
         var builder = WebApplication.CreateBuilder();

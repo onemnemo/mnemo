@@ -16,30 +16,12 @@ namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 /// A held row is invisible to every ordinary list, so the delete paths that lift children out of the
 /// way before removing their parent cannot see it and would leave it to the foreign key. That is
 /// silent destruction of something the user asked to be able to get back, so each cascade is met
-/// here first: a held folder is lifted to the root, a held card of deleted material becomes a
+/// here first: a held card of deleted material becomes a
 /// freeform card, and a held card in a deleted deck, which has nowhere to go because a card must
 /// have a deck, is destroyed deliberately with its files accounted for.
 /// </remarks>
 internal static class FlashcardTrashCascade
 {
-    /// <summary>
-    /// Lifts held folders out of a folder about to be deleted. The live ones are already reparented
-    /// by the caller; these are the ones no list it reads can show it.
-    /// </summary>
-    public static async Task LiftHeldFoldersAsync(
-        SqliteConnection writer,
-        SqliteTransaction tx,
-        string folderId,
-        CancellationToken cancellationToken)
-    {
-        await using var cmd = writer.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText =
-            "UPDATE FlashcardFolders SET ParentId = NULL WHERE ParentId = $folder AND TrashId IS NOT NULL;";
-        cmd.Parameters.AddWithValue("$folder", folderId);
-        await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-    }
-
     /// <summary>
     /// Cuts held cards loose from material about to be deleted, so they survive as freeform cards
     /// carrying the wording they had rather than going down with it.

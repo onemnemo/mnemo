@@ -41,9 +41,19 @@ public sealed class TrashMaintenance : ITrashMaintenance, IDisposable
     /// <summary>Whether the first reconciliation pass has finished, successfully or not.</summary>
     public bool IsReady { get; private set; }
 
-    /// <summary>Starts the loop. Calling it more than once does nothing.</summary>
+    /// <summary>
+    /// Starts the loop. Calling it more than once does nothing. It does not start while the folder
+    /// migration is outstanding: reconciling against the old folder layout would release every item a
+    /// deleted folder holds, so the trash stays closed until the next launch migrates.
+    /// </summary>
     public void StartInBackground()
     {
+        if (_services.GetService<ILibraryMigrator>() is { IsReady: false })
+        {
+            _logger.Error("Trash", "The trash stays closed because the folder migration has not completed.");
+            return;
+        }
+
         lock (_startLock)
         {
             _loop ??= Task.Run(RunAsync);

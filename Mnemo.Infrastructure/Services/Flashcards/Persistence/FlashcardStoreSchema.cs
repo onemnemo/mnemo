@@ -1,3 +1,5 @@
+using Mnemo.Infrastructure.Services.Library;
+
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 internal static class FlashcardStoreSchema
 {
     /// <summary>Target schema version. Bump alongside a migration step in the store.</summary>
-    public const int TargetVersion = 13;
+    public const int TargetVersion = 14;
 
     /// <summary>
     /// Columns added after v1, for databases that already exist.
@@ -29,7 +31,6 @@ internal static class FlashcardStoreSchema
         ("FlashcardScheduling", "BuriedUntil", "TEXT NULL"),
         // Non-null names the trash entry holding the row. Null is the only default, so every row
         // that already exists reads as live and no backfill is needed.
-        ("FlashcardFolders", "TrashId", "TEXT NULL"),
         ("FlashcardDecks", "TrashId", "TEXT NULL"),
         ("FlashcardFacts", "TrashId", "TEXT NULL"),
         ("FlashcardCards", "TrashId", "TEXT NULL"),
@@ -58,7 +59,6 @@ internal static class FlashcardStoreSchema
         CREATE UNIQUE INDEX IF NOT EXISTS UX_Cards_Fact_Layout ON FlashcardCards(FactId, LayoutKey);
         CREATE INDEX IF NOT EXISTS IX_Cards_Fact ON FlashcardCards(FactId);
 
-        CREATE INDEX IF NOT EXISTS IX_Folders_Trash ON FlashcardFolders(TrashId) WHERE TrashId IS NOT NULL;
         CREATE INDEX IF NOT EXISTS IX_Decks_Trash   ON FlashcardDecks(TrashId)   WHERE TrashId IS NOT NULL;
         CREATE INDEX IF NOT EXISTS IX_Facts_Trash   ON FlashcardFacts(TrashId)   WHERE TrashId IS NOT NULL;
         CREATE INDEX IF NOT EXISTS IX_Cards_Trash   ON FlashcardCards(TrashId)   WHERE TrashId IS NOT NULL;
@@ -66,27 +66,39 @@ internal static class FlashcardStoreSchema
         CREATE INDEX IF NOT EXISTS IX_Cards_Live_Deck ON FlashcardCards(DeckId, TrashId);
         CREATE INDEX IF NOT EXISTS IX_Facts_Live_Deck ON FlashcardFacts(DeckId, TrashId);
 
-        -- The trash indexes above cover TrashId IS NOT NULL only; the ordinary deck and folder
-        -- listings filter IS NULL and sort by SortOrder, Name, so they need their own composite.
+        -- The trash indexes above cover TrashId IS NOT NULL only; the ordinary deck listing filters
+        -- IS NULL and sorts by SortOrder, Name, so it needs its own composite.
         CREATE INDEX IF NOT EXISTS IX_Decks_Live   ON FlashcardDecks(TrashId, SortOrder, Name);
-        CREATE INDEX IF NOT EXISTS IX_Folders_Live ON FlashcardFolders(TrashId, SortOrder, Name);
+        """;
+
+    /// <summary>
+    /// The decks table. FolderId names a row in <c>LibraryFolders</c> and carries no foreign key, so a
+    /// folder that is gone reads as the root.
+    /// </summary>
+    public const string DecksTableSql = """
+        CREATE TABLE IF NOT EXISTS FlashcardDecks (
+            Id          TEXT PRIMARY KEY,
+            FolderId    TEXT NULL,
+            PresetId    TEXT NOT NULL REFERENCES FlashcardPresets(Id),
+            Name        TEXT NOT NULL,
+            Description TEXT NULL,
+            TagsJson    TEXT NOT NULL DEFAULT '[]',
+            SortOrder   INTEGER NOT NULL DEFAULT 0,
+            LastStudied TEXT NULL,
+            Icon        TEXT NULL,
+            CreatedAt   TEXT NOT NULL,
+            UpdatedAt   TEXT NOT NULL,
+            TrashId     TEXT NULL
+        );
         """;
 
     /// <summary>Every table, index, FTS virtual table and trigger, created if absent.</summary>
-    public const string CreateSql = """
+    public const string CreateSql = $$"""
+        {{LibrarySchema.CreateSql}}
+
         CREATE TABLE IF NOT EXISTS FlashcardSchemaVersion (
             Version   INTEGER PRIMARY KEY,
             AppliedAt TEXT NOT NULL
-        );
-
-        CREATE TABLE IF NOT EXISTS FlashcardFolders (
-            Id         TEXT PRIMARY KEY,
-            ParentId   TEXT NULL REFERENCES FlashcardFolders(Id) ON DELETE CASCADE,
-            Name       TEXT NOT NULL,
-            SortOrder  INTEGER NOT NULL DEFAULT 0,
-            CreatedAt  TEXT NOT NULL,
-            UpdatedAt  TEXT NOT NULL,
-            TrashId    TEXT NULL
         );
 
         CREATE TABLE IF NOT EXISTS FlashcardPresets (
@@ -109,20 +121,7 @@ internal static class FlashcardStoreSchema
             LeechAction       INTEGER NOT NULL DEFAULT 1
         );
 
-        CREATE TABLE IF NOT EXISTS FlashcardDecks (
-            Id          TEXT PRIMARY KEY,
-            FolderId    TEXT NULL REFERENCES FlashcardFolders(Id) ON DELETE SET NULL,
-            PresetId    TEXT NOT NULL REFERENCES FlashcardPresets(Id),
-            Name        TEXT NOT NULL,
-            Description TEXT NULL,
-            TagsJson    TEXT NOT NULL DEFAULT '[]',
-            SortOrder   INTEGER NOT NULL DEFAULT 0,
-            LastStudied TEXT NULL,
-            Icon        TEXT NULL,
-            CreatedAt   TEXT NOT NULL,
-            UpdatedAt   TEXT NOT NULL,
-            TrashId     TEXT NULL
-        );
+        {{DecksTableSql}}
 
         CREATE TABLE IF NOT EXISTS FlashcardCardTypes (
             Id           TEXT PRIMARY KEY,

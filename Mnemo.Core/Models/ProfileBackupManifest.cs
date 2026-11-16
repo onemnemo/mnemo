@@ -24,6 +24,10 @@ public sealed class ProfileBackupContentSummary
     public int FlashcardTestAttempts { get; set; }
     public int Mindmaps { get; set; }
     public int MindmapFolders { get; set; }
+
+    /// <summary>Folders in the shared library tree. Absent in backups made before the tree was shared, and then not compared.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? LibraryFolders { get; set; }
     public int TrashEntries { get; set; }
     public int Conversations { get; set; }
     public int ManagedFiles { get; set; }

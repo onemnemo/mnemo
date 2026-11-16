@@ -61,6 +61,25 @@ public sealed class SqliteStorageProviderSchemaTests
     }
 
     [Fact]
+    public async Task A_database_at_the_shared_folder_version_opens_and_keeps_it()
+    {
+        var path = TempDatabasePath();
+        try
+        {
+            await WriteSchemaVersionAsync(path, 2);
+            var provider = new SqliteStorageProvider(new TestLogger(), path);
+
+            Assert.True((await provider.SaveAsync("App.Theme", "dark")).IsSuccess);
+
+            Assert.Equal(2, await ReadSchemaVersionAsync(path));
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task A_database_this_build_creates_records_its_version()
     {
         var path = TempDatabasePath();
