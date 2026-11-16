@@ -1556,5 +1556,27 @@
     "MindmapFolderRestoredAtRoot": "La carpeta «{folderName}» se restauró en el nivel superior porque su carpeta principal no estaba en el paquete.",
     "UploadPreviewFailed": "No se pudo leer el archivo: {error}",
     "UploadPreviewUnavailable": "No se pudo leer el archivo."
+  },
+  "Library": {
+    "TreeLabel": "Biblioteca",
+    "Empty": "Todavía no hay nada",
+    "NewPage": "Nueva página",
+    "NewFolder": "Nueva carpeta",
+    "NewFolderInside": "Nueva carpeta dentro",
+    "Rename": "Renombrar",
+    "DeleteFolder": "Eliminar carpeta",
+    "PagesOne": "{count} página",
+    "PagesMany": "{count} páginas",
+    "DecksOne": "{count} mazo",
+    "DecksMany": "{count} mazos",
+    "MapsOne": "{count} mapa",
+    "MapsMany": "{count} mapas",
+    "JoinTwo": "{0} y {1}",
+    "HoldsTitle": "¿Eliminar esta carpeta?",
+    "HoldsMessage": "{0} también contiene {1}. Irán a la papelera con ella.",
+    "MoveErrorTitle": "No se pudo mover",
+    "MoveErrorMessage": "No se cambió nada. Inténtalo de nuevo.",
+    "LoadFailedTitle": "No se pudo leer la biblioteca",
+    "LoadFailedDescription": "No se ha eliminado nada. Inténtalo de nuevo."
   }
 }

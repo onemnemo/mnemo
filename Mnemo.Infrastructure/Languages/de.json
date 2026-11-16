@@ -1556,5 +1556,27 @@
     "MindmapFolderRestoredAtRoot": "Der Ordner „{folderName}“ wurde auf oberster Ebene wiederhergestellt, da sein übergeordneter Ordner nicht im Paket enthalten war.",
     "UploadPreviewFailed": "Die Datei konnte nicht gelesen werden: {error}",
     "UploadPreviewUnavailable": "Die Datei konnte nicht gelesen werden."
+  },
+  "Library": {
+    "TreeLabel": "Bibliothek",
+    "Empty": "Noch nichts hier",
+    "NewPage": "Neue Seite",
+    "NewFolder": "Neuer Ordner",
+    "NewFolderInside": "Neuer Ordner darin",
+    "Rename": "Umbenennen",
+    "DeleteFolder": "Ordner löschen",
+    "PagesOne": "{count} Seite",
+    "PagesMany": "{count} Seiten",
+    "DecksOne": "{count} Stapel",
+    "DecksMany": "{count} Stapel",
+    "MapsOne": "{count} Karte",
+    "MapsMany": "{count} Karten",
+    "JoinTwo": "{0} und {1}",
+    "HoldsTitle": "Diesen Ordner löschen?",
+    "HoldsMessage": "{0} enthält auch {1}. Sie wandern mit in den Papierkorb.",
+    "MoveErrorTitle": "Verschieben nicht möglich",
+    "MoveErrorMessage": "Es wurde nichts geändert. Versuche es erneut.",
+    "LoadFailedTitle": "Die Bibliothek konnte nicht gelesen werden",
+    "LoadFailedDescription": "Es wurde nichts gelöscht. Versuche es erneut."
   }
 }

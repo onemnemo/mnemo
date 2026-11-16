@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 66b3b4a7f9f24f46f26059e5a6f10f7e49ab74a3ca4fecac9c19f7a176d1cbcc
-namespaces 36
-keys 2565
+sha256 bfba462466503d6b946caeef1b008d42687b2a0a03932e7c476ea2b6c7713370
+namespaces 37
+keys 2585
   App 58
   Common 117
   EmojiPicker 14
@@ -16,6 +16,7 @@ keys 2565
   Flashcards 542
   GlobalSearch 17
   Keybinds 141
+  Library 20
   Mindmap 404
   Notes 222
   NotesEditor 226
@@ -44,9 +45,9 @@ keys 2565
   WidgetToday 9
 
 culture de
-sha256 19abe09d20841430016a1618fbcc18310a65eb811c87c9a5c29efcfddeedc09a
-namespaces 36
-keys 2565
+sha256 2fbde45f49f1cd13aeff0fe21c7d568d2e3f9022722cac695672cc994eec896d
+namespaces 37
+keys 2585
   App 58
   Common 117
   EmojiPicker 14
@@ -57,6 +58,7 @@ keys 2565
   Flashcards 542
   GlobalSearch 17
   Keybinds 141
+  Library 20
   Mindmap 404
   Notes 222
   NotesEditor 226
@@ -85,9 +87,9 @@ keys 2565
   WidgetToday 9
 
 culture es
-sha256 2978fae1ad43b29c0991cbb84a72783a9d0a68ecb90fb0f5f930d5e3c04aba20
-namespaces 36
-keys 2565
+sha256 917a5e65cc8107b4563b90b51a61eabc93163a164eaf9cdfc003760e80a49cfb
+namespaces 37
+keys 2585
   App 58
   Common 117
   EmojiPicker 14
@@ -98,6 +100,7 @@ keys 2565
   Flashcards 542
   GlobalSearch 17
   Keybinds 141
+  Library 20
   Mindmap 404
   Notes 222
   NotesEditor 226
@@ -126,9 +129,9 @@ keys 2565
   WidgetToday 9
 
 culture ja
-sha256 38bb6a07dbceec1e2ce3b599a60a36f200b64faafa32421390c65d071c1f92c2
-namespaces 36
-keys 2565
+sha256 0a61d11791347ca5d45eccab665a9da404bdd1a7e88c42773918559ee52784e1
+namespaces 37
+keys 2585
   App 58
   Common 117
   EmojiPicker 14
@@ -139,6 +142,7 @@ keys 2565
   Flashcards 542
   GlobalSearch 17
   Keybinds 141
+  Library 20
   Mindmap 404
   Notes 222
   NotesEditor 226
@@ -167,9 +171,9 @@ keys 2565
   WidgetToday 9
 
 culture nb
-sha256 f721768739d950cd009eb1af2ffb3462d89ed65309c5ae92080a6b597a802a2e
-namespaces 36
-keys 2565
+sha256 97b84ded71e73d3e049b654d754e4703312b758d75ec71fd47e3d7ff36f3102d
+namespaces 37
+keys 2585
   App 58
   Common 117
   EmojiPicker 14
@@ -180,6 +184,7 @@ keys 2565
   Flashcards 542
   GlobalSearch 17
   Keybinds 141
+  Library 20
   Mindmap 404
   Notes 222
   NotesEditor 226

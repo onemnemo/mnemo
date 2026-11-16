@@ -12,6 +12,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
 import { apiFetch, apiFetchExpecting, apiSend } from "@/api/client"
+import { invalidateLibrary } from "@/library/keys"
 import type { TrashActionDto } from "@/trash/types"
 
 import { applyDelta, type MindmapDocumentOrder, type MindmapRestoreDelta } from "./model/delta"
@@ -493,6 +494,7 @@ export function useCreateMindmap() {
     onSuccess: (document) => {
       client.setQueryData(mapKey(document.id), document)
       void client.invalidateQueries({ queryKey: mindmapKey })
+      invalidateLibrary(client)
     },
   })
 }
@@ -514,6 +516,7 @@ export function useRenameMindmap() {
         void client.invalidateQueries({ queryKey: mapKey(id) })
       }
       void client.invalidateQueries({ queryKey: mindmapLibraryKey })
+      invalidateLibrary(client)
       void client.invalidateQueries({ queryKey: mindmapListKey })
     },
   })
@@ -523,7 +526,10 @@ export function useDuplicateMindmap() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: ({ id, title }: { id: string; title?: string }) => duplicateMindmap(id, title),
-    onSuccess: () => void client.invalidateQueries({ queryKey: mindmapKey }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: mindmapKey })
+      invalidateLibrary(client)
+    },
   })
 }
 
@@ -534,6 +540,7 @@ export function useDeleteMindmap() {
     onSuccess: (_action, id) => {
       client.removeQueries({ queryKey: mapKey(id) })
       void client.invalidateQueries({ queryKey: mindmapKey })
+      invalidateLibrary(client)
     },
   })
 }
@@ -543,7 +550,10 @@ export function useMoveMindmapToFolder() {
   return useMutation({
     mutationFn: ({ id, folderId }: { id: string; folderId: string | null }) => moveMindmapToFolder(id, folderId),
     // Filing changes where a map sits, not what is in it, so the open document is left alone.
-    onSuccess: () => void client.invalidateQueries({ queryKey: mindmapLibraryKey }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: mindmapLibraryKey })
+      invalidateLibrary(client)
+    },
   })
 }
 
@@ -553,7 +563,9 @@ export function useSaveMindmapFolder() {
     mutationFn: saveMindmapFolder,
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: mindmapFoldersKey })
+      invalidateLibrary(client)
       void client.invalidateQueries({ queryKey: mindmapLibraryKey })
+      invalidateLibrary(client)
     },
   })
 }
@@ -565,7 +577,9 @@ export function useDeleteMindmapFolder() {
     // The folder takes its maps with it, so the library moves too.
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: mindmapFoldersKey })
+      invalidateLibrary(client)
       void client.invalidateQueries({ queryKey: mindmapLibraryKey })
+      invalidateLibrary(client)
     },
   })
 }

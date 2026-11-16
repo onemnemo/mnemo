@@ -1556,5 +1556,27 @@
     "MindmapFolderRestoredAtRoot": "フォルダー「{folderName}」は、親フォルダーがパッケージ内になかったため、ライブラリのトップレベルに復元されました。",
     "UploadPreviewFailed": "ファイルを読み込めませんでした: {error}",
     "UploadPreviewUnavailable": "ファイルを読み込めませんでした。"
+  },
+  "Library": {
+    "TreeLabel": "ライブラリ",
+    "Empty": "まだ何もありません",
+    "NewPage": "新しいページ",
+    "NewFolder": "新しいフォルダ",
+    "NewFolderInside": "中に新しいフォルダ",
+    "Rename": "名前を変更",
+    "DeleteFolder": "フォルダを削除",
+    "PagesOne": "{count} ページ",
+    "PagesMany": "{count} ページ",
+    "DecksOne": "{count} デッキ",
+    "DecksMany": "{count} デッキ",
+    "MapsOne": "{count} マップ",
+    "MapsMany": "{count} マップ",
+    "JoinTwo": "{0} と {1}",
+    "HoldsTitle": "このフォルダを削除しますか？",
+    "HoldsMessage": "{0} には {1} も入っています。一緒にゴミ箱へ移動します。",
+    "MoveErrorTitle": "移動できませんでした",
+    "MoveErrorMessage": "何も変更されていません。もう一度お試しください。",
+    "LoadFailedTitle": "ライブラリを読み込めませんでした",
+    "LoadFailedDescription": "何も削除されていません。もう一度お試しください。"
   }
 }

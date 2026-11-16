@@ -32,7 +32,7 @@ export function LibraryMenuItems({ entries }: { entries: readonly LibraryMenuEnt
 }
 
 /** Renders the verb list with the right-click family. */
-function renderContextMenu(entries: readonly LibraryMenuEntry[]): ReactNode {
+export function renderContextMenu(entries: readonly LibraryMenuEntry[]): ReactNode {
   return entries.map((entry) =>
     entry.kind === "separator" ? (
       <ContextMenuSeparator key={entry.id} />

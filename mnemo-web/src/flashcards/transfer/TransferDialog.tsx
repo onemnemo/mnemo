@@ -25,6 +25,7 @@ import { useImportPicker } from "@/components/transfer/useImportPicker"
 import { announceImport, useImportQueue } from "@/components/transfer/useImportQueue"
 import { useConflictChoice, useExportFormat, useFormatsErrorToast, useItemPhrase, useResetConflict } from "@/components/transfer/useTransferDialog"
 import { useT } from "@/i18n/useT"
+import { invalidateLibrary } from "@/library/keys"
 import { useFileDropCount } from "@/lib/useFileDrop"
 import { toast } from "@/stores/toast"
 
@@ -112,6 +113,7 @@ export function TransferDialog({ target, onClose }: { target: TransferTarget; on
     )
     // An import can create folders, decks and cards, so the whole key is stale.
     await client.invalidateQueries({ queryKey: ["flashcards"] })
+    invalidateLibrary(client)
     setBusy(false)
     if (announceImport(t, outcome, (result) => itemPhrase(result.importedCards))) onClose()
   }

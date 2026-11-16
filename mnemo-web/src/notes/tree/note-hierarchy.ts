@@ -1,11 +1,17 @@
 import type { NoteSummaryDto } from '@/api/types';
 
+/** The part of a note the hierarchy reads, so a lighter record than the full summary can use it. */
+export interface HierarchyNote {
+  id: string;
+  parentNoteId: string | null;
+}
+
 /** Which note sits under which, as the sidebar draws it. */
-export interface NoteHierarchy {
+export interface NoteHierarchy<T extends HierarchyNote = NoteSummaryDto> {
   /** Notes drawn at the top level of their folder, in input order. */
-  tops: readonly NoteSummaryDto[];
+  tops: readonly T[];
   /** Direct children per drawn parent, in input order. */
-  childrenOf: ReadonlyMap<string, readonly NoteSummaryDto[]>;
+  childrenOf: ReadonlyMap<string, readonly T[]>;
   /** The drawn parent of every nested note. Top-level notes have no entry. */
   parentOf: ReadonlyMap<string, string>;
 }
@@ -15,10 +21,10 @@ export interface NoteHierarchy {
  * trashed parent, a parent in another folder or the cut point of a loop puts it at the top
  * of its own folder. Every note lands once and siblings keep the input order.
  */
-export function buildNoteHierarchy(
-  notes: readonly NoteSummaryDto[],
-  folderOf: (note: NoteSummaryDto) => string | null,
-): NoteHierarchy {
+export function buildNoteHierarchy<T extends HierarchyNote>(
+  notes: readonly T[],
+  folderOf: (note: T) => string | null,
+): NoteHierarchy<T> {
   const byId = new Map(notes.map((note) => [note.id, note]));
   const parentOf = new Map<string, string>();
   for (const note of notes) {
@@ -58,8 +64,8 @@ export function buildNoteHierarchy(
     reach(loopId);
   }
 
-  const tops: NoteSummaryDto[] = [];
-  const childrenOf = new Map<string, NoteSummaryDto[]>();
+  const tops: T[] = [];
+  const childrenOf = new Map<string, T[]>();
   for (const note of notes) {
     const parentId = parentOf.get(note.id);
     if (parentId === undefined) {

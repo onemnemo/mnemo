@@ -1556,5 +1556,27 @@
     "MindmapFolderRestoredAtRoot": "Folder '{folderName}' was restored at the library root because its parent folder was not in the package.",
     "UploadPreviewFailed": "The file could not be read: {error}",
     "UploadPreviewUnavailable": "The file could not be read."
+  },
+  "Library": {
+    "TreeLabel": "Library",
+    "Empty": "Nothing here yet",
+    "NewPage": "New page",
+    "NewFolder": "New folder",
+    "NewFolderInside": "New folder inside",
+    "Rename": "Rename",
+    "DeleteFolder": "Delete folder",
+    "PagesOne": "{count} page",
+    "PagesMany": "{count} pages",
+    "DecksOne": "{count} deck",
+    "DecksMany": "{count} decks",
+    "MapsOne": "{count} map",
+    "MapsMany": "{count} maps",
+    "JoinTwo": "{0} and {1}",
+    "HoldsTitle": "Delete this folder?",
+    "HoldsMessage": "{0} also holds {1}. They go to the trash with it.",
+    "MoveErrorTitle": "Could not move that",
+    "MoveErrorMessage": "Nothing was changed. Try again.",
+    "LoadFailedTitle": "The library could not be read",
+    "LoadFailedDescription": "Nothing was deleted. Try again."
   }
 }

@@ -13,7 +13,7 @@ import {
 import type { DeckMenuEntry } from "./deck-row-menu-items"
 
 /** Renders the deck's verb list with the right-click family. */
-function renderDeckContextMenu(entries: readonly DeckMenuEntry[]): ReactNode {
+export function renderDeckContextMenu(entries: readonly DeckMenuEntry[]): ReactNode {
   return entries.map((entry) => {
     switch (entry.kind) {
       case "separator":

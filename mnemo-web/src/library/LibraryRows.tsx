@@ -1,0 +1,432 @@
+import type { ReactNode } from "react"
+
+import { navigate } from "@/app/router"
+import { AppIcon } from "@/components/icon/AppIcon"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu"
+import { useInlineEditor } from "@/components/ui/useInlineEditor"
+import { useDecksQuery } from "@/flashcards/api"
+import { renderDeckContextMenu } from "@/flashcards/library/components/DeckRowContextMenu"
+import { useDeckMenuEntries } from "@/flashcards/library/components/useDeckMenuEntries"
+import { useT } from "@/i18n/useT"
+import { cn } from "@/lib/utils"
+import { mapMenuItems } from "@/mindmap/library/menu-items"
+import { renderContextMenu } from "@/mindmap/library/components/LibraryMenu"
+import { useLibraryActions } from "@/mindmap/library/useLibraryActions"
+import { readNoteSummary, useCreateNote, useDeleteNote, useDuplicateNote, useUpdateNoteMetadata } from "@/notes/api"
+import { metadataUpdateOf } from "@/notes/note-metadata"
+import { ChildToggle } from "@/notes/tree/ChildToggle"
+import { RenameInput } from "@/notes/tree/RenameInput"
+import { useTabStop } from "@/notes/tree/useTabStop"
+import type { TreeDrag } from "@/notes/tree/useNoteTreeDrag"
+import { useNoteTransfer } from "@/notes/transfer/store"
+import { useMindmapTransfer } from "@/mindmap/transfer/store"
+import { openNoteInPeek } from "@/peek/store"
+import { useUndoDelete } from "@/trash/undo"
+
+import type { LibraryDragHandle } from "./plan"
+import { routeOfItem } from "./selection"
+import type { FolderRowModel, ItemRowModel } from "./tree-model"
+import type { LibraryItem } from "./types"
+
+const INDENT = 14
+
+/**
+ * One 30px tree row: a leading mark, a label, and what trails it. States in order of precedence are
+ * dragging (faded), current (active chip), hover (hover chip), rest.
+ */
+function Row({
+  treeKey,
+  rowKind,
+  id,
+  depth,
+  folderId,
+  selected,
+  expanded,
+  drag,
+  handle,
+  editing,
+  onActivate,
+  onKeyActivate,
+  onDoubleClick,
+  leading,
+  label,
+  title,
+  trailing,
+  menu,
+  opensDialog,
+}: {
+  treeKey: string
+  rowKind: "folder" | "note" | "child"
+  id: string
+  depth: number
+  folderId: string | null
+  selected?: boolean
+  expanded?: boolean
+  drag: TreeDrag
+  handle: LibraryDragHandle | null
+  editing: ReactNode | null
+  onActivate: (event: React.MouseEvent) => void
+  onKeyActivate: (event: React.KeyboardEvent) => void
+  onDoubleClick?: () => void
+  leading: ReactNode
+  label: string
+  title?: string
+  trailing?: ReactNode
+  menu: ReactNode
+  opensDialog?: () => boolean
+}) {
+  const tabIndex = useTabStop(treeKey)
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div
+          role="treeitem"
+          aria-selected={selected}
+          aria-level={depth + 1}
+          aria-expanded={expanded}
+          tabIndex={tabIndex}
+          data-tree-key={treeKey}
+          data-row-key={handle ? treeKey : undefined}
+          data-row-kind={rowKind}
+          data-row-id={id}
+          data-row-depth={depth}
+          data-row-folder={folderId ?? ""}
+          onPointerDown={(event) => handle && !editing && drag.press(event, handle)}
+          onClick={(event) => {
+            if (editing || (handle && drag.suppressClick(treeKey))) return
+            onActivate(event)
+          }}
+          onDoubleClick={onDoubleClick}
+          onKeyDown={(event) => {
+            if (editing) return
+            onKeyActivate(event)
+          }}
+          style={{
+            paddingLeft: 8 + depth * INDENT,
+            opacity: handle && drag.sourceKey === treeKey ? 0.35 : undefined,
+          }}
+          className={cn(
+            "group relative flex h-[30px] w-full cursor-pointer items-center gap-[9px] rounded-md pr-1.5 text-[14px] font-medium outline-none transition-colors",
+            "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+            selected ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover",
+          )}
+        >
+          {leading}
+          {editing ?? (
+            <span className="min-w-0 flex-1 truncate" title={title ?? label}>
+              {label}
+            </span>
+          )}
+          {trailing}
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent opensDialog={opensDialog}>{menu}</ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
+const MARK = "grid size-4 shrink-0 place-items-center text-ink-3"
+
+function keyOpens(open: () => void) {
+  return (event: React.KeyboardEvent) => {
+    if (event.key !== "Enter" && event.key !== " ") return
+    event.preventDefault()
+    open()
+  }
+}
+
+export function FolderRow({
+  row,
+  drag,
+  onToggle,
+  onDelete,
+  onRename,
+  onNewFolder,
+}: {
+  row: FolderRowModel
+  drag: TreeDrag
+  onToggle: (id: string) => void
+  onDelete: (row: FolderRowModel) => void
+  onRename: (folderId: string, name: string) => Promise<void>
+  onNewFolder: (parentId: string) => void
+}) {
+  const t = useT()
+  const lt = (key: string) => t("Library", key)
+  const rename = useInlineEditor()
+  const createNote = useCreateNote()
+  const { folder } = row
+  const treeKey = `folder:${folder.id}`
+  const handle: LibraryDragHandle = { key: treeKey, kind: "folder", id: folder.id, label: folder.name }
+
+  const newPage = async () => {
+    const created = await createNote.mutateAsync({ folderId: folder.id })
+    if (created && typeof created === "object" && "id" in created) navigate("notes", String(created.id))
+  }
+  const commit = async (name: string) => {
+    rename.close()
+    const trimmed = name.trim()
+    if (trimmed && trimmed !== folder.name) await onRename(folder.id, trimmed)
+  }
+
+  return (
+    <Row
+      treeKey={treeKey}
+      rowKind="folder"
+      id={folder.id}
+      depth={row.depth}
+      folderId={folder.id}
+      expanded={row.expanded}
+      drag={drag}
+      handle={handle}
+      editing={rename.editing ? <RenameInput initial={folder.name} onCommit={commit} onCancel={rename.close} /> : null}
+      onActivate={() => onToggle(folder.id)}
+      onKeyActivate={keyOpens(() => onToggle(folder.id))}
+      onDoubleClick={rename.open}
+      leading={
+        <span
+          aria-hidden
+          className={cn(MARK, "transition-transform ease-out", row.expanded && "rotate-90")}
+          style={{ transitionDuration: "var(--duration-turn)" }}
+        >
+          <AppIcon name="common/chevron-right" size={15} />
+        </span>
+      }
+      label={folder.name}
+      trailing={
+        <>
+          <em className="shrink-0 pr-1 text-[12.5px] font-normal not-italic tabular-nums text-ink-3 group-hover:hidden">
+            {row.count}
+          </em>
+          <span
+            role="button"
+            aria-label={lt("NewPage")}
+            title={lt("NewPage")}
+            onClick={(event) => {
+              event.stopPropagation()
+              void newPage()
+            }}
+            onPointerDown={(event) => event.stopPropagation()}
+            className="hidden size-5 shrink-0 place-items-center rounded text-ink-3 hover:bg-frame-active hover:text-ink group-hover:grid"
+          >
+            <AppIcon name="notes/compose" size={14} />
+          </span>
+        </>
+      }
+      opensDialog={rename.opensEditor}
+      menu={
+        <>
+          <ContextMenuItem icon="notes/compose" onSelect={() => void newPage()}>
+            {lt("NewPage")}
+          </ContextMenuItem>
+          <ContextMenuItem icon="common/folder" onSelect={() => onNewFolder(folder.id)}>
+            {lt("NewFolderInside")}
+          </ContextMenuItem>
+          <ContextMenuItem icon="flyout/rename" onSelect={rename.openFromMenu}>
+            {lt("Rename")}
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem icon="common/trash" danger onSelect={() => onDelete(row)}>
+            {lt("DeleteFolder")}
+          </ContextMenuItem>
+        </>
+      }
+    />
+  )
+}
+
+export function ItemRow({
+  row,
+  selected,
+  drag,
+  onToggleNote,
+}: {
+  row: ItemRowModel
+  selected: boolean
+  drag: TreeDrag
+  onToggleNote: (id: string) => void
+}) {
+  const { item } = row
+  if (item.kind === "note") return <NoteRow row={row} selected={selected} drag={drag} onToggleNote={onToggleNote} />
+  return <KindRow row={row} selected={selected} drag={drag} />
+}
+
+function NoteRow({
+  row,
+  selected,
+  drag,
+  onToggleNote,
+}: {
+  row: ItemRowModel
+  selected: boolean
+  drag: TreeDrag
+  onToggleNote: (id: string) => void
+}) {
+  const t = useT()
+  const nt = (key: string, params?: Record<string, string | number>) => t("Notes", key, params)
+  const undo = useUndoDelete()
+  const rename = useInlineEditor()
+  const updateNote = useUpdateNoteMetadata()
+  const deleteNote = useDeleteNote()
+  const duplicateNote = useDuplicateNote()
+  const openTransfer = useNoteTransfer((state) => state.open)
+  const { item } = row
+
+  const title = item.title.trim() || nt("Untitled")
+  const treeKey = `note:${item.id}`
+  // A child page is only navigated to, never dragged.
+  const child = Boolean(item.parentNoteId)
+  const handle: LibraryDragHandle | null = child
+    ? null
+    : { key: treeKey, kind: "note", itemKind: "note", id: item.id, label: title }
+
+  const open = (alt: boolean) => (alt ? openNoteInPeek(item.id) : navigate("notes", item.id))
+
+  const commit = async (value: string) => {
+    rename.close()
+    const trimmed = value.trim()
+    if (trimmed === item.title.trim()) return
+    const note = await readNoteSummary(item.id)
+    if (note) await updateNote.mutateAsync(metadataUpdateOf(note, { title: trimmed }))
+  }
+
+  const duplicate = async () => {
+    const copy = await duplicateNote.mutateAsync({ id: item.id, title: nt("DuplicateNoteTitleFormat", { 0: title }) })
+    if (copy && typeof copy === "object" && "id" in copy) navigate("notes", String(copy.id))
+  }
+
+  return (
+    <Row
+      treeKey={treeKey}
+      rowKind={child ? "child" : "note"}
+      id={item.id}
+      depth={row.depth}
+      folderId={item.folderId}
+      selected={selected}
+      expanded={row.childCount > 0 ? row.expanded : undefined}
+      drag={drag}
+      handle={handle ?? null}
+      editing={rename.editing ? <RenameInput initial={item.title} onCommit={commit} onCancel={rename.close} /> : null}
+      onActivate={(event) => open(event.altKey)}
+      onKeyActivate={(event) => {
+        if (event.key !== "Enter") return
+        event.preventDefault()
+        open(event.altKey)
+      }}
+      onDoubleClick={rename.open}
+      leading={
+        <ChildToggle
+          icon={<AppIcon name="common/file-text" size={16} className="text-ink-3" preserveColors={false} />}
+          expanded={row.expanded}
+          toggleable={!rename.editing && row.childCount > 0}
+          onToggle={() => onToggleNote(item.id)}
+        />
+      }
+      label={title}
+      opensDialog={rename.opensEditor}
+      menu={
+        <>
+          <ContextMenuItem icon="flyout/rename" onSelect={rename.openFromMenu}>
+            {nt("Rename")}
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem icon="common/panel-right" onSelect={() => openNoteInPeek(item.id)}>
+            {t("App", "PeekOpenInSidePeek")}
+          </ContextMenuItem>
+          <ContextMenuItem icon="common/copy" onSelect={() => void duplicate()}>
+            {nt("Duplicate")}
+          </ContextMenuItem>
+          <ContextMenuItem
+            icon="common/upload"
+            onSelect={() => openTransfer({ direction: "export", scope: { label: title, noteIds: [item.id] } })}
+          >
+            {nt("Export")}
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem
+            icon="common/trash"
+            danger
+            onSelect={() => void deleteNote.mutateAsync(item.id).then(undo)}
+          >
+            {nt("DeleteNote")}
+          </ContextMenuItem>
+        </>
+      }
+    />
+  )
+}
+
+const KIND_ICON = { deck: "square-stack", map: "network" } as const
+
+function KindRow({ row, selected, drag }: { row: ItemRowModel; selected: boolean; drag: TreeDrag }) {
+  const { item } = row
+  const kind = item.kind as "deck" | "map"
+  const treeKey = `${kind}:${item.id}`
+  const handle: LibraryDragHandle = { key: treeKey, kind: "note", itemKind: kind, id: item.id, label: item.title }
+  const open = () => {
+    const [route, id] = routeOfItem(kind, item.id)
+    navigate(route, id)
+  }
+
+  return (
+    <Row
+      treeKey={treeKey}
+      rowKind="note"
+      id={item.id}
+      depth={row.depth}
+      folderId={item.folderId}
+      selected={selected}
+      drag={drag}
+      handle={handle}
+      editing={null}
+      onActivate={open}
+      onKeyActivate={(event) => {
+        if (event.key !== "Enter") return
+        event.preventDefault()
+        open()
+      }}
+      leading={
+        <span aria-hidden className={MARK}>
+          <AppIcon name={KIND_ICON[kind]} size={16} />
+        </span>
+      }
+      label={item.title}
+      menu={kind === "deck" ? <DeckMenu item={item} /> : <MapMenu item={item} />}
+    />
+  )
+}
+
+/** Mounted only while the menu is open, so a closed row costs no deck query. */
+function DeckMenu({ item }: { item: LibraryItem }) {
+  const decks = useDecksQuery()
+  const deck = decks.data?.find((candidate) => candidate.id === item.id)
+  return deck ? <DeckMenuEntries deck={deck} /> : null
+}
+
+function DeckMenuEntries({ deck }: { deck: NonNullable<ReturnType<typeof useDecksQuery>["data"]>[number] }) {
+  const entries = useDeckMenuEntries(deck, deck.dueCounts.total === 0)
+  return <>{renderDeckContextMenu(entries)}</>
+}
+
+function MapMenu({ item }: { item: LibraryItem }) {
+  const t = useT()
+  const actions = useLibraryActions()
+  const openTransfer = useMindmapTransfer((state) => state.open)
+  const title = item.title || t("Mindmap", "UntitledMap")
+  const entries = mapMenuItems({
+    t,
+    on: {
+      rename: () => void actions.renameMap(item.id, item.title),
+      duplicate: () => void actions.duplicateMap(item.id),
+      export: () => openTransfer({ direction: "export", scope: { label: title, mapIds: [item.id] } }),
+      remove: () => void actions.deleteMap(item.id),
+    },
+  })
+  return <>{renderContextMenu(entries)}</>
+}

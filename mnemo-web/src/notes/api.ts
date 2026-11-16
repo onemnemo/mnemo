@@ -13,6 +13,7 @@ import type {
   SaveNoteFolderDto,
   UpdateNoteMetadataDto,
 } from "@/api/types"
+import { invalidateLibrary } from "@/library/keys"
 import type { TrashActionDto } from "@/trash/types"
 
 // Query keys for the notes tree. Mutations invalidate the whole tree rather than
@@ -76,8 +77,21 @@ function useNotesMutation<TArgs, TResult = unknown>(mutationFn: (args: TArgs) =>
   const client = useQueryClient()
   return useMutation<TResult, ApiError, TArgs>({
     mutationFn,
-    onSuccess: () => client.invalidateQueries({ queryKey: notesKey }),
+    onSuccess: () => {
+      invalidateLibrary(client)
+      return client.invalidateQueries({ queryKey: notesKey })
+    },
   })
+}
+
+/** One note's summary from the cached list, fetched when the list is not held. */
+export async function readNoteSummary(id: string): Promise<NoteSummaryDto | undefined> {
+  const list = await queryClient.fetchQuery({
+    queryKey: noteListKey,
+    queryFn: () => apiFetch<NoteSummaryDto[]>("/notes"),
+    staleTime: 5_000,
+  })
+  return list.find((note) => note.id === id)
 }
 
 export function useCreateNote() {
@@ -129,6 +143,7 @@ export async function createChildNote(parentNoteId: string): Promise<string> {
     "/notes",
     json({ parentNoteId: parentNoteId || null, folderId: parent?.folderId ?? null } satisfies CreateNoteDto),
   )
+  invalidateLibrary(queryClient)
   await queryClient.invalidateQueries({ queryKey: notesKey })
   return created.id
 }
@@ -276,7 +291,10 @@ export function useApplyNoteReorder() {
         await apiSend(`/notes/${id}/metadata`, { ...json(body), method: "PUT" })
       }
     },
-    onSettled: () => client.invalidateQueries({ queryKey: notesKey }),
+    onSettled: () => {
+      invalidateLibrary(client)
+      return client.invalidateQueries({ queryKey: notesKey })
+    },
     // The sidebar's drop handler already reports this one.
     meta: { silentError: true },
   })

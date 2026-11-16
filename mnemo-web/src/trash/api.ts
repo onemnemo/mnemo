@@ -28,7 +28,7 @@ const listKey = [...trashKey, "list"] as const
  * in the library counts, and an undo that refreshed only the list would leave whichever of those
  * the user is looking at showing content that is back but not on screen.
  */
-const OWNER_KEYS = [["flashcards"], ["notes"], ["mindmap"]] as const
+const OWNER_KEYS = [["flashcards"], ["notes"], ["mindmap"], ["library"]] as const
 
 function json(body: unknown): RequestInit {
   return {

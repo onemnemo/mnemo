@@ -12,6 +12,7 @@ import type {
   SaveFolderDto,
   UpdateDeckDto,
 } from "@/api/types"
+import { invalidateLibrary } from "@/library/keys"
 import type { TrashActionDto } from "@/trash/types"
 
 // Query keys for the library. Every mutation invalidates the whole library key
@@ -105,6 +106,7 @@ function useLibraryMutation<TArgs, TResult = unknown>(
     mutationFn,
     onSuccess: (_result, args) => {
       void client.invalidateQueries({ queryKey: libraryKey })
+      invalidateLibrary(client)
       for (const queryKey of alsoInvalidate?.(args) ?? []) void client.invalidateQueries({ queryKey })
     },
   })

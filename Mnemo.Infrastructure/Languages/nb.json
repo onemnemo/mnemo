@@ -1556,5 +1556,27 @@
     "MindmapFolderRestoredAtRoot": "Mappen «{folderName}» ble gjenopprettet på øverste nivå fordi den overordnede mappen ikke var i pakken.",
     "UploadPreviewFailed": "Filen kunne ikke leses: {error}",
     "UploadPreviewUnavailable": "Filen kunne ikke leses."
+  },
+  "Library": {
+    "TreeLabel": "Bibliotek",
+    "Empty": "Ingenting her ennå",
+    "NewPage": "Ny side",
+    "NewFolder": "Ny mappe",
+    "NewFolderInside": "Ny mappe inni",
+    "Rename": "Endre navn",
+    "DeleteFolder": "Slett mappe",
+    "PagesOne": "{count} side",
+    "PagesMany": "{count} sider",
+    "DecksOne": "{count} kortstokk",
+    "DecksMany": "{count} kortstokker",
+    "MapsOne": "{count} kart",
+    "MapsMany": "{count} kart",
+    "JoinTwo": "{0} og {1}",
+    "HoldsTitle": "Slette denne mappen?",
+    "HoldsMessage": "{0} inneholder også {1}. De havner i papirkurven sammen med den.",
+    "MoveErrorTitle": "Kunne ikke flytte det",
+    "MoveErrorMessage": "Ingenting ble endret. Prøv igjen.",
+    "LoadFailedTitle": "Biblioteket kunne ikke leses",
+    "LoadFailedDescription": "Ingenting er slettet. Prøv igjen."
   }
 }

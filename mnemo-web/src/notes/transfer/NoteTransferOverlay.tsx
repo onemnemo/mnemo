@@ -29,6 +29,7 @@ import { dropRoots, pickedFolder, walkDrop } from "@/components/transfer/folder-
 import type { PickedFile } from "@/components/transfer/import-queue"
 import { useConflictChoice, useExportFormat, useFormatsErrorToast, useItemPhrase, useResetConflict } from "@/components/transfer/useTransferDialog"
 import { useT } from "@/i18n/useT"
+import { invalidateLibrary } from "@/library/keys"
 import { useFileDropCount } from "@/lib/useFileDrop"
 import { notesKey, useNoteFoldersQuery, useNotesQuery } from "@/notes/api"
 import { toast } from "@/stores/toast"
@@ -146,6 +147,7 @@ function NoteTransfer({ target, onClose }: { target: NoteTransferTarget; onClose
     })
     // An import can create folders and notes, so the whole key is stale.
     await client.invalidateQueries({ queryKey: notesKey })
+    invalidateLibrary(client)
     setBusy(false)
     if (!announceImport(t, outcome, (result) => itemPhrase(result.importedNotes))) return
     onClose()
