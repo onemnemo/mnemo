@@ -15,7 +15,7 @@ vi.mock("@/api/client", () => client)
 const { checkLegacyInstallWarning } = await import("./legacy-install-warning")
 
 beforeEach(() => {
-  useToastStore.setState({ toasts: [], history: [] })
+  useToastStore.setState({ toasts: [] })
   useI18nStore.setState({
     bundle: {
       App: {

@@ -23,7 +23,7 @@ function status(overrides: Partial<RestoreStatus>): RestoreStatus {
 
 beforeEach(() => {
   resetRestoreOutcomeCheckForTests()
-  useToastStore.setState({ toasts: [], history: [] })
+  useToastStore.setState({ toasts: [] })
   useI18nStore.setState({
     bundle: {
       Settings: {

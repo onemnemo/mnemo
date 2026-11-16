@@ -30,6 +30,7 @@ vi.mock("@/library/LibraryTree", () => ({
   },
 }))
 vi.mock("@/library/transfer", () => ({ openImport: mocks.openImport }))
+vi.mock("@/inbox/InboxButton", () => ({ InboxButton: () => <button type="button" aria-label="InboxStub" /> }))
 vi.mock("@/flashcards/api", () => ({
   useDecksQuery: () => ({ data: mocks.decks }),
   useAggregateDueQuery: () => ({ data: { total: mocks.due } }),
@@ -220,6 +221,12 @@ describe("Sidebar", () => {
     show("overview")
     await act(async () => button("NewPage").click())
     expect(mocks.navigate).toHaveBeenCalledWith("notes", "n7")
+  })
+
+  it("puts the inbox in the header, right before the new page icon", () => {
+    show("overview")
+    const header = Array.from(host.querySelectorAll("button")).slice(0, 3).map((el) => el.getAttribute("aria-label"))
+    expect(header).toEqual(["CollapseSidebar", "InboxStub", "NewPage"])
   })
 
   it("hides every control from the keyboard while collapsed", () => {

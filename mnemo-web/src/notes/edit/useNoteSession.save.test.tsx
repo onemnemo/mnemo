@@ -142,7 +142,7 @@ beforeEach(() => {
   probe.saveState = 'loading';
   // Autosave off is the state this whole feature exists for.
   useSettingsStore.setState({ values: { 'Editor.AutoSave': false }, loaded: true });
-  useToastStore.setState({ toasts: [], history: [] });
+  useToastStore.setState({ toasts: [] });
   // Use stand-in translations to check key selection and parameter substitution.
   useI18nStore.setState({
     bundle: {
@@ -161,7 +161,7 @@ afterEach(() => {
   unmount();
   container.remove();
   useSettingsStore.setState({ values: {}, loaded: false });
-  useToastStore.setState({ toasts: [], history: [] });
+  useToastStore.setState({ toasts: [] });
   useI18nStore.setState({ bundle: {} });
   resetShutdownForTests();
 });

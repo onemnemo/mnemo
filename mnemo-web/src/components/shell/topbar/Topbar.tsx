@@ -1,7 +1,7 @@
 import { WindowControls } from "@/components/shell/chrome/WindowControls"
+import { InboxButton } from "@/inbox/InboxButton"
 import { Breadcrumbs } from "@/components/shell/topbar/Breadcrumbs"
 import { FrameButton } from "@/components/shell/topbar/FrameButton"
-import { NotificationBell } from "@/components/shell/topbar/NotificationBell"
 import { useT } from "@/i18n/useT"
 import { useShortcutLabel } from "@/keybinds/store"
 import { onTitlebarPointerDown } from "@/lib/window"
@@ -43,13 +43,19 @@ export function Topbar({ crumbs, collapsed, onExpand }: TopbarProps) {
           stands in for the sidebar that is folded away, so it reads as part of
           the sidebar rather than as another global control. */}
       {collapsed && (
-        <FrameButton
-          icon="panel-left"
-          label={t("Sidebar", "ExpandSidebar")}
-          onClick={onExpand}
-          strokeWidth={1.6}
-          className="size-7 rounded-md text-ink-3 hover:bg-frame-active"
-        />
+        <>
+          <FrameButton
+            icon="panel-left"
+            label={t("Sidebar", "ExpandSidebar")}
+            onClick={onExpand}
+            strokeWidth={1.6}
+            className="size-7 rounded-md text-ink-3 hover:bg-frame-active"
+          />
+          {/* The inbox stays one click away with the sidebar folded, badge and all. */}
+          <span className="flex items-center">
+            <InboxButton />
+          </span>
+        </>
       )}
 
       <Breadcrumbs crumbs={crumbs} />
@@ -63,8 +69,6 @@ export function Topbar({ crumbs, collapsed, onExpand }: TopbarProps) {
           hint={hint(t("Topbar", "SearchLabel"), searchShortcut)}
           onClick={togglePalette}
         />
-
-        <NotificationBell />
       </div>
 
       {/* A direct child of the header so it can stretch to the full bar height:

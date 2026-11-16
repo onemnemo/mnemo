@@ -18,6 +18,7 @@ import { useT } from "@/i18n/useT"
 import { Z_LAYERS } from "@/lib/z-layers"
 import { cn } from "@/lib/utils"
 import { OverlayScrollArea } from "@/components/ui/overlay-scroll-area"
+import { InboxButton } from "@/inbox/InboxButton"
 import { useShortcutLabel } from "@/keybinds/store"
 import { LibraryTree } from "@/library/LibraryTree"
 import { openImport } from "@/library/transfer"
@@ -143,7 +144,9 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
       }
     >
       <div className="flex h-full flex-col px-2 pb-2" style={{ width: "var(--sidebar-w)" }}>
-        <SidebarBrand hovered={hovered} onToggle={onToggle} onNewPage={() => void newPage()} />
+        <SidebarBrand hovered={hovered} onToggle={onToggle} onNewPage={() => void newPage()}>
+          <InboxButton />
+        </SidebarBrand>
         <SidebarSearch onOpen={togglePalette} label={t("Topbar", "SearchLabel")} chord={searchChord} />
         <SidebarModes value={mode} modes={modes} label={sb("ModesLabel")} onChange={chooseMode} />
 

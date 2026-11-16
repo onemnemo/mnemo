@@ -32,6 +32,8 @@ export const EventType = {
    * and the window that started it may not be the one watching.
    */
   UpdateStatus: "update-status",
+  /** The inbox changed, from any window or source. The payload is empty: clients refetch. */
+  InboxChanged: "inbox-changed",
 } as const
 
 /** Payload of a `toast` event - mirrors Mnemo.Host/Contracts/ToastEventDto. */

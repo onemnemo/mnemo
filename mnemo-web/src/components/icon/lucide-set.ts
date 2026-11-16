@@ -10,6 +10,7 @@
 
 import {
   AlignCenter,
+  Archive,
   AlignLeft,
   AlignRight,
   ArrowDown,
@@ -58,6 +59,7 @@ import {
   Folder,
   FolderOpen,
   Frame,
+  GraduationCap,
   Hand,
   Hash,
   HardDrive,
@@ -66,6 +68,7 @@ import {
   House,
   Image,
   ImagePlus,
+  Inbox,
   Info,
   Italic,
   Keyboard,
@@ -289,6 +292,10 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   "hard-drive": HardDrive,
   keyboard: Keyboard,
   download: Download,
+  // The sidebar: the inbox, what it archives, and the Study row.
+  inbox: Inbox,
+  archive: Archive,
+  "graduation-cap": GraduationCap,
   // The theme picker's "match system" card.
   monitor: Monitor,
 

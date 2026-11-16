@@ -14,5 +14,6 @@ describe("server event names", () => {
     expect(EventType.Toast).toBe("toast")
     expect(EventType.MindmapChanged).toBe("mindmap-changed")
     expect(EventType.UpdateStatus).toBe("update-status")
+    expect(EventType.InboxChanged).toBe("inbox-changed")
   })
 })

@@ -68,7 +68,7 @@ function gate<T>(): { promise: Promise<T>; resolve: (value: T) => void; reject: 
 
 beforeEach(() => {
   useUpdateStore.setState({ status: null, busy: false })
-  useToastStore.setState({ toasts: [], history: [] })
+  useToastStore.setState({ toasts: [] })
   useI18nStore.setState({ bundle: {} })
   resetSubscribersForTests()
   api.fetchUpdateStatus.mockResolvedValue(status())
@@ -141,9 +141,6 @@ describe("check", () => {
 
     const [toast] = useToastStore.getState().toasts
     expect(toast.description).toBe("Version 0.9.0 is available.")
-    // The toast outlives itself in the bell list, where a label with nowhere to go
-    // would be a dead end.
-    expect(toast.notificationAction).toEqual({ label: "Updates", href: "/settings/Updates" })
   })
 
   it("stays quiet about a check the user pressed", async () => {

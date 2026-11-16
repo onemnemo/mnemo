@@ -150,7 +150,6 @@ function announce(status: UpdateStatus): void {
   toast.info(t("Settings", "UpdateAvailableTitle"), {
     description: t("Settings", "UpdateAvailableVersionFormat", { 0: status.availableVersion }),
     durationMs: 0,
-    notificationAction: { label: t("Settings", "UpdatesCategoryTitle"), href: UPDATES_SETTINGS_ROUTE },
     primary: { label: t("Settings", "UpdateNow"), onClick: () => openUpdate(status) },
     secondary: { label: t("Settings", "UpdateToastLater"), onClick: later },
     onDismissed: later,

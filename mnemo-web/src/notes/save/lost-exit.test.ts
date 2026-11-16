@@ -38,7 +38,7 @@ function sentBody(fetchMock: ReturnType<typeof vi.fn>): unknown {
 
 beforeEach(() => {
   mocks.title.mockReturnValue(undefined);
-  useToastStore.setState({ toasts: [], history: [] });
+  useToastStore.setState({ toasts: [] });
   useI18nStore.setState({
     bundle: {
       Notes: {
@@ -56,7 +56,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  useToastStore.setState({ toasts: [], history: [] });
+  useToastStore.setState({ toasts: [] });
   useI18nStore.setState({ bundle: {} });
 });
 
