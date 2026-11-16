@@ -64,12 +64,15 @@ export function useLibraryDrag<TPlan>({
   plan,
   onDrop,
   retarget,
+  fullRows,
 }: {
   surfaceRef: RefObject<HTMLElement | null>
   scrollRef: RefObject<HTMLElement | null>
   folders: readonly LibraryFolder[]
   plan: (handle: LibraryDragHandle, target: TreeDropTarget) => TPlan | null
   onDrop: (planned: TPlan) => void
+  /** Every row of a list that draws only some, given the surface and one drawn row's box. */
+  fullRows?: (surface: Box, sample: Box) => readonly MeasuredRow[]
   /** Reshapes the geometric target before it is drawn or planned. */
   retarget?: (target: TreeDropTarget, context: { rows: readonly MeasuredRow[]; surface: Box; source: LibraryDragHandle }) => TreeDropTarget | null
 }): TreeDrag {
@@ -81,10 +84,17 @@ export function useLibraryDrag<TPlan>({
       const rect = surface.getBoundingClientRect()
       const rows = measureRows(surface)
       const box = { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
-      const target = resolveTreeDrop({ pointer, rows, surface: box, source, folders })
+      const target = resolveTreeDrop({
+        pointer,
+        rows,
+        surface: box,
+        source,
+        folders,
+        fullRows: fullRows && rows[0] ? () => fullRows(box, rows[0].box) : undefined,
+      })
       return target && retarget ? retarget(target, { rows, surface: box, source }) : target
     },
-    [surfaceRef, folders, retarget],
+    [surfaceRef, folders, retarget, fullRows],
   )
 
   const drag = usePointerDrag<LibraryDragHandle, TreeDropTarget, TPlan>({

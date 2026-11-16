@@ -18,6 +18,8 @@ import type { TrashActionDto } from "@/trash/types"
 // patching caches by hand: a move changes ordering, folder membership and the
 // breadcrumb of everything below it at once, so a partial update goes stale.
 export const notesKey = ["notes"] as const
+/** How long a mounting reader trusts a list that was just fetched, so the sidebar and a page do not each ask. */
+const LIST_STALE_MS = 5_000
 const noteListKey = [...notesKey, "list"] as const
 const noteFoldersKey = [...notesKey, "folders"] as const
 const noteKey = (id: string) => [...notesKey, "note", id] as const
@@ -45,7 +47,7 @@ export function useNotesQuery(enabled = true, options: { staleTime?: number } = 
     queryKey: noteListKey,
     queryFn: () => apiFetch<NoteSummaryDto[]>("/notes"),
     enabled,
-    staleTime: options.staleTime,
+    staleTime: options.staleTime ?? LIST_STALE_MS,
   })
 }
 

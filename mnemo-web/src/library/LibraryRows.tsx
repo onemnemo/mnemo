@@ -24,6 +24,8 @@ import { metadataUpdateOf } from "@/notes/note-metadata"
 import { ChildToggle } from "@/library/tree/ChildToggle"
 import { NoteMark } from "@/library/tree/NoteMark"
 import { RenameInput } from "@/library/tree/RenameInput"
+import { usePinWhileEditing } from "@/library/tree/renaming"
+import type { RowPosition } from "@/library/tree/row-model"
 import { useTabStop } from "@/library/tree/useTabStop"
 import type { TreeDrag } from "@/library/useLibraryDrag"
 import { useNoteTransfer } from "@/notes/transfer/store"
@@ -50,6 +52,7 @@ function Row({
   rowKind,
   id,
   depth,
+  position,
   folderId,
   itemKind,
   selected,
@@ -71,6 +74,7 @@ function Row({
   rowKind: "folder" | "note" | "child"
   id: string
   depth: number
+  position?: RowPosition
   folderId: string | null
   itemKind?: LibraryKind
   selected?: boolean
@@ -97,6 +101,8 @@ function Row({
           role="treeitem"
           aria-selected={selected}
           aria-level={depth + 1}
+          aria-posinset={position?.pos}
+          aria-setsize={position?.size}
           aria-expanded={expanded}
           tabIndex={tabIndex}
           data-tree-key={treeKey}
@@ -166,6 +172,7 @@ const KIND_KEY: Record<LibraryKind, string> = { note: "KindPages", deck: "KindDe
 
 export function FolderRow({
   row,
+  position,
   drag,
   actions,
   onToggle,
@@ -174,6 +181,7 @@ export function FolderRow({
   onNewFolder,
 }: {
   row: FolderRowModel
+  position?: RowPosition
   drag: TreeDrag
   actions: FolderActions
   onToggle: (id: string) => void
@@ -186,6 +194,7 @@ export function FolderRow({
   const rename = useInlineEditor()
   const { folder } = row
   const treeKey = `folder:${folder.id}`
+  usePinWhileEditing(treeKey, rename.editing)
   const handle: LibraryDragHandle = { key: treeKey, kind: "folder", id: folder.id, label: folder.name }
   const { kinds } = actions
   // The hover plus makes the first kind on offer: a page on Home, the one kind in a filtered tree.
@@ -204,6 +213,7 @@ export function FolderRow({
       rowKind="folder"
       id={folder.id}
       depth={row.depth}
+      position={position}
       folderId={folder.id}
       expanded={row.expanded}
       drag={drag}
@@ -304,27 +314,33 @@ export function FolderRow({
 
 export function ItemRow({
   row,
+  position,
   selected,
   drag,
   onToggleNote,
 }: {
   row: ItemRowModel
+  position?: RowPosition
   selected: boolean
   drag: TreeDrag
   onToggleNote: (id: string) => void
 }) {
   const { item } = row
-  if (item.kind === "note") return <NoteRow row={row} selected={selected} drag={drag} onToggleNote={onToggleNote} />
-  return <KindRow row={row} selected={selected} drag={drag} />
+  if (item.kind === "note") {
+    return <NoteRow row={row} position={position} selected={selected} drag={drag} onToggleNote={onToggleNote} />
+  }
+  return <KindRow row={row} position={position} selected={selected} drag={drag} />
 }
 
 function NoteRow({
   row,
+  position,
   selected,
   drag,
   onToggleNote,
 }: {
   row: ItemRowModel
+  position?: RowPosition
   selected: boolean
   drag: TreeDrag
   onToggleNote: (id: string) => void
@@ -342,6 +358,7 @@ function NoteRow({
 
   const title = item.title.trim() || nt("Untitled")
   const treeKey = `note:${item.id}`
+  usePinWhileEditing(treeKey, rename.editing)
   // A child page is only navigated to, never dragged.
   const child = Boolean(item.parentNoteId)
   const handle: LibraryDragHandle | null = child
@@ -374,6 +391,7 @@ function NoteRow({
       rowKind={child ? "child" : "note"}
       id={item.id}
       depth={row.depth}
+      position={position}
       folderId={item.folderId}
       itemKind="note"
       selected={selected}
@@ -435,7 +453,17 @@ function NoteRow({
 
 const KIND_ICON = { deck: "square-stack", map: "network" } as const
 
-function KindRow({ row, selected, drag }: { row: ItemRowModel; selected: boolean; drag: TreeDrag }) {
+function KindRow({
+  row,
+  position,
+  selected,
+  drag,
+}: {
+  row: ItemRowModel
+  position?: RowPosition
+  selected: boolean
+  drag: TreeDrag
+}) {
   const { item } = row
   const kind = item.kind as "deck" | "map"
   const treeKey = `${kind}:${item.id}`
@@ -451,6 +479,7 @@ function KindRow({ row, selected, drag }: { row: ItemRowModel; selected: boolean
       rowKind="note"
       id={item.id}
       depth={row.depth}
+      position={position}
       folderId={item.folderId}
       itemKind={kind}
       selected={selected}

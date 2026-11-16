@@ -116,3 +116,27 @@ describe('resolveTreeDrop', () => {
     expect(target?.line?.top).toBe(-1);
   });
 });
+
+describe('resolveTreeDrop landing among a kind', () => {
+  const folders = [folder({ id: 'f1' })];
+  const deckHandle: TreeDragHandle = { key: 'deck:d', kind: 'note', id: 'd', label: 'd', itemKind: 'deck' };
+  const item = (id: string, itemKind: 'note' | 'deck', top: number) =>
+    row({ id, kind: 'note', top, folderId: 'f1', itemKind, depth: 1 });
+
+  it('lands after the last page of the folder when that page is not drawn', () => {
+    const full = [
+      row({ id: 'f1', kind: 'folder', top: 0 }),
+      ...['p1', 'p2', 'p3', 'p4'].map((id, index) => item(id, 'note', 20 + index * 20)),
+    ];
+    const drawn = [full[0], full[1], full[2]];
+    const target = resolveTreeDrop({
+      pointer: { x: 10, y: 25 },
+      rows: drawn,
+      surface,
+      source: deckHandle,
+      folders,
+      fullRows: () => full,
+    });
+    expect(target).toMatchObject({ mode: 'below', parentId: 'f1', refId: 'p4' });
+  });
+});

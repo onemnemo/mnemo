@@ -16,6 +16,7 @@ import { useDecksQuery, useAggregateDueQuery } from "@/flashcards/api"
 import { sortDecks } from "@/flashcards/library/tree"
 import { useT } from "@/i18n/useT"
 import { Z_LAYERS } from "@/lib/z-layers"
+import { useIdleReady } from "@/lib/useIdleReady"
 import { cn } from "@/lib/utils"
 import { OverlayScrollArea } from "@/components/ui/overlay-scroll-area"
 import { InboxButton } from "@/inbox/InboxButton"
@@ -91,7 +92,7 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
 
   const decks = useDecksQuery()
   const due = useAggregateDueQuery().data?.total ?? 0
-  const trash = useTrashCountQuery().data?.count ?? 0
+  const trash = useTrashCountQuery(useIdleReady()).data?.count ?? 0
 
   const modes = MODES.map((entry) => ({ ...entry, label: sb(`Mode${entry.label}`) }))
   const sectionLabel = sb({ home: "SectionLibrary", notes: "SectionPages", decks: "SectionDecks", maps: "SectionMaps" }[mode])

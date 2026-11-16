@@ -17,10 +17,11 @@ function put(): RequestInit {
   return { method: "PUT" }
 }
 
-export function useInboxQuery(view: InboxView) {
+export function useInboxQuery(view: InboxView, enabled = true) {
   return useQuery<InboxItem[], ApiError>({
     queryKey: [...inboxKey, view],
     queryFn: () => apiFetch<InboxItem[]>(`/inbox?view=${view}`),
+    enabled,
   })
 }
 

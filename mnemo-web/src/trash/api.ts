@@ -106,10 +106,11 @@ export function useTrashQuery(filters: { kind?: string; query?: string } = {}) {
  * Refetched whenever the window is focused, because the count also moves without anybody
  * touching this app: expiry runs on the host, and content deleted in another window lands here.
  */
-export function useTrashCountQuery() {
+export function useTrashCountQuery(enabled = true) {
   return useQuery<TrashCountDto, ApiError>({
     queryKey: countKey,
     queryFn: fetchTrashCount,
+    enabled,
     refetchOnWindowFocus: true,
   })
 }

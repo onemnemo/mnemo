@@ -174,6 +174,8 @@ export interface ResolveTreeOptions {
   surface: Box;
   source: TreeDragHandle;
   folders: readonly LibraryFolder[];
+  /** Every row of a list that draws only some of them, for a landing that reaches past the drawn ones. */
+  fullRows?: () => readonly MeasuredRow[];
 }
 
 /**
@@ -181,7 +183,7 @@ export interface ResolveTreeOptions {
  * no-op (dropping where nothing changes) is not filtered here, it falls out of
  * `planReorder` returning no writes, which the drag hook reads as "draw nothing".
  */
-export function resolveTreeDrop({ pointer, rows, surface, source, folders }: ResolveTreeOptions): TreeDropTarget | null {
+export function resolveTreeDrop({ pointer, rows, surface, source, folders, fullRows }: ResolveTreeOptions): TreeDropTarget | null {
   if (!contains(surface, pointer)) return null;
   const known = new Set(folders.map((f) => f.id));
   const index = rows.findIndex((row) => contains(row.box, pointer));
@@ -203,7 +205,7 @@ export function resolveTreeDrop({ pointer, rows, surface, source, folders }: Res
     const owner = hit.folderId && known.has(hit.folderId) ? hit.folderId : null;
     if (source.kind === 'note') {
       if (source.itemKind && hit.itemKind && source.itemKind !== hit.itemKind) {
-        return landAmongOwnKind(rows, hit, owner, known, source.itemKind);
+        return landAmongOwnKind(fullRows?.() ?? rows, hit, owner, known, source.itemKind);
       }
       // Reorder relative to the hovered note, inside that note's folder.
       const relative = (pointer.y - hit.box.top) / Math.max(hit.box.height, 1);

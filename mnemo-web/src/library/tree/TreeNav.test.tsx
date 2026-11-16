@@ -65,3 +65,89 @@ describe('TreeNav tab stop', () => {
     expect(rerendered).toEqual(['a', 'c']);
   });
 });
+
+describe('TreeNav with rows that are not all drawn', () => {
+  it('steps through the whole tree and hands the focus to the caller', () => {
+    const focused: string[] = [];
+    const all = ['a', 'b', 'c', 'd', 'e', 'f'].map((key) => ({ key, depth: 0 }));
+    act(() =>
+      root.render(
+        <TreeNav
+          label="t"
+          keys={all.map((entry) => entry.key)}
+          items={all}
+          fallbackKey="a"
+          onToggle={() => {}}
+          onFocusRow={(key) => focused.push(key)}
+          isDrawn={(key) => key !== 'f'}
+        >
+          {rows}
+        </TreeNav>,
+      ),
+    );
+    const press = (key: string) =>
+      act(() => {
+        item('a').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      });
+    press('End');
+    press('ArrowDown');
+    expect(focused).toEqual(['f', 'b']);
+  });
+});
+
+
+describe('TreeNav when the focused row is removed', () => {
+  it('keeps focus on the tree and moves on from the stop row', () => {
+    const focused: string[] = [];
+    const all = keys.map((key) => ({ key, depth: 0 }));
+    const show = (drawn: string[]) =>
+      act(() =>
+        root.render(
+          <TreeNav
+            label="t"
+            keys={keys}
+            items={all}
+            fallbackKey="a"
+            onToggle={() => {}}
+            onFocusRow={(key) => focused.push(key)}
+            isDrawn={(key) => drawn.includes(key)}
+          >
+            {drawn.map((key) => (
+              <Row key={key} treeKey={key} />
+            ))}
+          </TreeNav>,
+        ),
+      );
+    show(keys);
+    act(() => item('c').focus());
+    show(['a', 'b', 'd', 'e']);
+
+    const tree = container.querySelector<HTMLElement>('[role="tree"]')!;
+    expect(document.activeElement).toBe(tree);
+    expect(tree.tabIndex).toBe(0);
+    act(() => {
+      tree.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    });
+    expect(focused).toEqual(['d']);
+  });
+
+  it('hands focus to the stop row when it is drawn again', () => {
+    const all = keys.map((key) => ({ key, depth: 0 }));
+    const show = (drawn: string[]) =>
+      act(() =>
+        root.render(
+          <TreeNav label="t" keys={keys} items={all} fallbackKey="a" onToggle={() => {}} onFocusRow={() => {}} isDrawn={(key) => drawn.includes(key)}>
+            {drawn.map((key) => (
+              <Row key={key} treeKey={key} />
+            ))}
+          </TreeNav>,
+        ),
+      );
+    show(keys);
+    act(() => item('c').focus());
+    show(['a', 'b', 'd', 'e']);
+    expect(document.activeElement).toBe(container.querySelector('[role="tree"]'));
+    show(keys);
+    expect(document.activeElement).toBe(item('c'));
+  });
+});

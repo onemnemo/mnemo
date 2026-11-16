@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { ReactNode, RefObject } from "react"
 
 import { useHashRoute } from "@/app/router"
@@ -8,6 +8,10 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useT } from "@/i18n/useT"
 import { TreeDragLayer } from "@/library/tree/TreeDragLayer"
 import { TreeNav } from "@/library/tree/TreeNav"
+import { RenamingContext } from "@/library/tree/renaming"
+import { modelMeasuredRows, rowPositions } from "@/library/tree/row-model"
+import { ROW_STRIDE, useRowWindow } from "@/library/tree/useRowWindow"
+import type { NavItem } from "@/library/tree/tree-keys"
 import { toast } from "@/stores/toast"
 
 import {
@@ -72,28 +76,83 @@ export function LibraryTree({
     [folders, items, filter, collapsed, expandedNotes],
   )
   const keys = useMemo(() => rows.map(treeKeyOf), [rows])
+  const navItems = useMemo<NavItem[]>(
+    () =>
+      rows.map((row, index) => ({
+        key: keys[index],
+        depth: row.depth,
+        expanded: row.kind === "folder" || row.childCount > 0 ? row.expanded : undefined,
+      })),
+    [rows, keys],
+  )
+  const indexOfKey = useMemo(() => new Map(keys.map((key, index) => [key, index])), [keys])
   const selectedKey = selection ? `${selection.kind}:${selection.id}` : null
 
   const surfaceRef = useRef<HTMLDivElement>(null)
   const folderActions = useFolderActions({ filter, folders, items })
 
+  // Only the rows near the viewport are drawn, so a library of any size costs the same to mount.
+  const windowed = useRowWindow({ count: rows.length, scrollRef, listRef: surfaceRef })
+  const { scrollToIndex } = windowed
+  // The row being renamed stays drawn, because a field that unmounts mid edit would lose the draft.
+  const [renamingKey, setRenamingKey] = useState<string | null>(null)
+  const renamingIndex = renamingKey === null ? undefined : indexOfKey.get(renamingKey)
+  const { start, end } = windowed
+  // Outside the slice the renamed row is drawn on its own with a spacer between, so the slice stays small and the row keeps its place.
+  const pinnedIndex = renamingIndex !== undefined && (renamingIndex < start || renamingIndex >= end) ? renamingIndex : undefined
+  const before = pinnedIndex !== undefined && pinnedIndex < start
+  const after = pinnedIndex !== undefined && pinnedIndex >= end
+  const positions = useMemo(() => rowPositions(rows.map((row) => row.depth)), [rows])
+  const rowElement = (key: string) =>
+    Array.from(surfaceRef.current?.querySelectorAll<HTMLElement>("[data-tree-key]") ?? []).find(
+      (element) => element.dataset.treeKey === key,
+    )
+
   // Bring the open item into view once, when it is first drawn, as the notes sidebar did. Later
   // renders leave the scroll alone so a person scrolling the list is not fought.
   const revealed = useRef<string | null>(null)
   useEffect(() => {
-    if (!selectedKey || revealed.current === selectedKey || !keys.includes(selectedKey)) return
-    const row = Array.from(scrollRef.current?.querySelectorAll<HTMLElement>("[data-tree-key]") ?? []).find(
-      (element) => element.dataset.treeKey === selectedKey,
-    )
-    if (!row) return
+    const index = selectedKey ? indexOfKey.get(selectedKey) : undefined
+    if (!selectedKey || index === undefined || revealed.current === selectedKey) return
+    const element = rowElement(selectedKey)
+    if (!element) {
+      scrollToIndex(index)
+      return
+    }
     revealed.current = selectedKey
-    row.scrollIntoView?.({ block: "nearest" })
-  }, [selectedKey, keys])
+    element.scrollIntoView?.({ block: "nearest" })
+  }, [selectedKey, indexOfKey, start, end, pinnedIndex, scrollToIndex])
+
+  // A key press that moves to a row outside the drawn slice scrolls there and focuses it once drawn.
+  const pendingFocus = useRef<string | null>(null)
+  const focusRow = (key: string) => {
+    const element = rowElement(key)
+    if (element) return element.focus()
+    const index = indexOfKey.get(key)
+    if (index === undefined) return
+    pendingFocus.current = key
+    scrollToIndex(index)
+  }
+  useLayoutEffect(() => {
+    const key = pendingFocus.current
+    if (!key) return
+    const element = rowElement(key)
+    if (!element) return
+    pendingFocus.current = null
+    element.focus()
+  }, [start, end, pinnedIndex])
+
+  const fullRows = useCallback(
+    (surface: Parameters<typeof modelMeasuredRows>[1], sample: Parameters<typeof modelMeasuredRows>[2]) =>
+      modelMeasuredRows(rows, surface, sample, ROW_STRIDE),
+    [rows],
+  )
 
   const drag = useLibraryDrag({
     surfaceRef,
     scrollRef,
     folders,
+    fullRows,
     // Planned from the data in hand: while a move settles there is nothing to plan against.
     plan: (handle: LibraryDragHandle, target) => {
       if (applyMove.isPending) return null
@@ -113,50 +172,53 @@ export function LibraryTree({
 
   const toggleRow = (kind: string, id: string) => (kind === "folder" ? toggleFolder(id) : toggleNote(id))
 
-  const level = (start: number, end: number): ReactNode[] => {
-    const out: ReactNode[] = []
-    let i = start
-    while (i < end) {
-      const row = rows[i]
-      let next = i + 1
-      while (next < end && rows[next].depth > row.depth) next++
-      out.push(
-        <Fragment key={treeKeyOf(row)}>
-          {row.kind === "folder" ? (
-            <FolderRow
-              row={row}
-              drag={drag}
-              actions={folderActions}
-              onToggle={toggleFolder}
-              onDelete={(target) => void removeFolder(target.folder)}
-              onRename={(id, name) => {
-                const folder = folders.find((candidate) => candidate.id === id)
-                return folder ? renameFolder.mutateAsync({ folder, name }) : Promise.resolve()
-              }}
-              onNewFolder={addFolder}
-            />
-          ) : (
-            <ItemRow
-              row={row}
-              selected={selectedKey === `${row.item.kind}:${row.id}`}
-              drag={drag}
-              onToggleNote={toggleNote}
-            />
-          )}
-          {next > i + 1 ? (
-            <div role="group" className="flex flex-col gap-px">
-              {level(i + 1, next)}
-            </div>
-          ) : null}
-        </Fragment>,
-      )
-      i = next
-    }
-    return out
+  // One flat list, so the renamed row keeps its place in the tree as it moves in or out of the slice.
+  const drawnChildren: ReactNode[] = []
+  const pushGap = (rowsInGap: number) =>
+    rowsInGap > 0 && drawnChildren.push(<div aria-hidden key="gap" style={{ height: rowsInGap * ROW_STRIDE - 1 }} />)
+
+  const renderRow = (row: TreeRow, index: number) => {
+    const position = positions[index]
+    return row.kind === "folder" ? (
+      <FolderRow
+        key={treeKeyOf(row)}
+        row={row}
+        position={position}
+        drag={drag}
+        actions={folderActions}
+        onToggle={toggleFolder}
+        onDelete={(target) => void removeFolder(target.folder)}
+        onRename={(id, name) => {
+          const folder = folders.find((candidate) => candidate.id === id)
+          return folder ? renameFolder.mutateAsync({ folder, name }) : Promise.resolve()
+        }}
+        onNewFolder={addFolder}
+      />
+    ) : (
+      <ItemRow
+        key={treeKeyOf(row)}
+        row={row}
+        position={position}
+        selected={selectedKey === `${row.item.kind}:${row.id}`}
+        drag={drag}
+        onToggleNote={toggleNote}
+      />
+    )
+  }
+
+  if (before) {
+    drawnChildren.push(renderRow(rows[pinnedIndex], pinnedIndex))
+    pushGap(start - pinnedIndex - 1)
+  }
+  for (let index = start; index < end; index++) drawnChildren.push(renderRow(rows[index], index))
+  if (after) {
+    pushGap(pinnedIndex - end)
+    drawnChildren.push(renderRow(rows[pinnedIndex], pinnedIndex))
   }
 
   return (
     <FavouriteIdsContext.Provider value={favouriteIds}>
+      <RenamingContext.Provider value={setRenamingKey}>
       <div>
         {data.failed ? (
           // A read that did not answer looks exactly like an empty library, and telling someone
@@ -183,11 +245,21 @@ export function LibraryTree({
               <TreeNav
                 label={lt("TreeLabel")}
                 keys={keys}
-                fallbackKey={selectedKey && keys.includes(selectedKey) ? selectedKey : (keys[0] ?? null)}
+                items={navItems}
+                fallbackKey={selectedKey && indexOfKey.has(selectedKey) ? selectedKey : (keys[0] ?? null)}
                 onToggle={toggleRow}
+                onFocusRow={focusRow}
+                isDrawn={(key) => {
+                  const index = indexOfKey.get(key)
+                  return index !== undefined && ((index >= start && index < end) || index === pinnedIndex)
+                }}
               >
-                <div ref={surfaceRef} className="flex flex-col gap-px">
-                  {level(0, rows.length)}
+                <div
+                  ref={surfaceRef}
+                  className="flex flex-col gap-px"
+                  style={{ paddingTop: (before ? pinnedIndex : start) * ROW_STRIDE, paddingBottom: (rows.length - (after ? pinnedIndex + 1 : end)) * ROW_STRIDE }}
+                >
+                  {drawnChildren}
                 </div>
               </TreeNav>
             )}
@@ -205,6 +277,7 @@ export function LibraryTree({
         )}
         <TreeDragLayer {...drag} />
       </div>
+      </RenamingContext.Provider>
     </FavouriteIdsContext.Provider>
   )
 }

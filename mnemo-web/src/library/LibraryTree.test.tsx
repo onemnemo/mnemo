@@ -310,4 +310,106 @@ describe("LibraryTree", () => {
     expect(names).toEqual(expect.arrayContaining(["Library.NewPage", "Library.NewDeck", "Library.NewMap"]))
     expect(names.filter((name) => name?.startsWith("Library.ImportHere")).length).toBe(1)
   })
+
+  describe("long libraries", () => {
+    const many = Array.from({ length: 5000 }, (_, i) => item(`p${i}`, "note", `Page ${i}`))
+
+    it("draws only the rows near the viewport and keeps the full height", () => {
+      setData([], many)
+      show("all")
+      const drawn = host.querySelectorAll('[role="treeitem"]').length
+      expect(drawn).toBeGreaterThan(0)
+      expect(drawn).toBeLessThan(100)
+      const list = host.querySelector<HTMLElement>('[role="tree"] > div')!
+      const padded = parseFloat(list.style.paddingTop || "0") + parseFloat(list.style.paddingBottom || "0")
+      expect(padded + drawn * 31).toBe(5000 * 31)
+    })
+
+    it("draws the rows at the scroll position", async () => {
+      setData([], many)
+      show("all")
+      const view = scroller.current!
+      const list = host.querySelector<HTMLElement>('[role="tree"] > div')!
+      Object.defineProperty(view, "clientHeight", { configurable: true, value: 600 })
+      let scrolled = 0
+      Object.defineProperty(view, "scrollTop", { configurable: true, get: () => scrolled, set: (value: number) => (scrolled = value) })
+      // A layout-less DOM: the list moves up by exactly what the view scrolled.
+      list.getBoundingClientRect = () => ({ top: -view.scrollTop, left: 0, width: 200, height: 0, right: 200, bottom: 0, x: 0, y: -view.scrollTop, toJSON: () => ({}) })
+      await act(async () => {
+        view.scrollTop = 31 * 2000
+        view.dispatchEvent(new Event("scroll"))
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+      })
+      const sorted = [...many].sort((a, b) => new Intl.Collator(undefined, { sensitivity: "base" }).compare(a.title, b.title))
+      expect(row(`note:${sorted[2000].id}`)).not.toBeNull()
+      expect(row(`note:${sorted[0].id}`)).toBeNull()
+    })
+
+    it("lets the tree take the tab stop while the open row is not drawn", () => {
+      mocks.hash = "#/notes/p4000"
+      setData([], many)
+      show("all")
+      expect(row("note:p4000")).toBeNull()
+      expect(host.querySelector<HTMLElement>('[role="tree"]')!.tabIndex).toBe(0)
+    })
+  })
+})
+
+describe("LibraryTree with a long list", () => {
+  const many = Array.from({ length: 300 }, (_, index) => item(`p${index}`, "note", `Page ${String(index).padStart(4, "0")}`))
+
+  function scrollTo(top: number) {
+    const view = scroller.current!
+    Object.defineProperty(view, "scrollTop", { configurable: true, value: top })
+    // A layout-less DOM: the list moves up by exactly what the view scrolled.
+    host.querySelector<HTMLElement>('[role="tree"] > div')!.getBoundingClientRect = () =>
+      ({ top: -top, left: 0, width: 200, height: 0, right: 200, bottom: 0, x: 0, y: -top, toJSON: () => ({}) })
+    act(() => {
+      view.dispatchEvent(new Event("scroll"))
+    })
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal("requestAnimationFrame", (run: () => void) => (run(), 1))
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("sets each drawn row's place among all its siblings", () => {
+    setData([], many)
+    show("all")
+    scrollTo(31 * 150)
+    const drawn = host.querySelector<HTMLElement>('[data-tree-key="note:p150"]')!
+    expect(drawn.getAttribute("aria-posinset")).toBe("151")
+    expect(drawn.getAttribute("aria-setsize")).toBe("300")
+  })
+
+  it("keeps the row being renamed drawn when it scrolls out of the window", async () => {
+    setData([], many)
+    show("all")
+    act(() => {
+      row("note:p2")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
+    })
+    expect(host.querySelector("input")).not.toBeNull()
+    scrollTo(31 * 250)
+    expect(row("note:p250")).not.toBeNull()
+    expect(host.querySelector("input")).not.toBeNull()
+  })
+
+  it("draws a renamed early row on its own after a long scroll", () => {
+    setData([], many)
+    show("all")
+    act(() => {
+      row("note:p2")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
+    })
+    scrollTo(31 * 290)
+    expect(row("note:p2")).not.toBeNull()
+    expect(host.querySelector("input")).not.toBeNull()
+    expect(host.querySelectorAll('[role="treeitem"]').length).toBeLessThan(60)
+    const list = host.querySelector<HTMLElement>('[role="tree"] > div')!
+    const spacers = Array.from(list.children).filter((el) => !(el as HTMLElement).dataset.treeKey) as HTMLElement[]
+    const height = parseFloat(list.style.paddingTop) + parseFloat(list.style.paddingBottom) + spacers.reduce((sum, el) => sum + parseFloat(el.style.height), 0)
+    // Every row plus the 1px gaps between the drawn children makes the full stride height.
+    const children = list.children.length
+    expect(height + (children - spacers.length) * 30 + (children - 1)).toBe(300 * 31 - 1)
+  })
 })

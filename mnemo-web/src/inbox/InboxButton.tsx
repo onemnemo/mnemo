@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useT } from "@/i18n/useT"
+import { useIdleReady } from "@/lib/useIdleReady"
 import { cn } from "@/lib/utils"
 import { navigate } from "@/app/router"
 import { useUpdateStore } from "@/updates/store"
@@ -30,7 +31,7 @@ export function InboxButton() {
   useInboxEvents()
   const t = useT()
   const [open, setOpen] = useState(false)
-  const unread = useInboxQuery("unread")
+  const unread = useInboxQuery("unread", useIdleReady())
   const badge = badgeOf(unread.data ?? [])
   const unreadCount = (unread.data ?? []).length
   // The count is in the name too, so a screen reader hears it and not only the badge.

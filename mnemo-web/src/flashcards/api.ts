@@ -20,6 +20,8 @@ import type { TrashActionDto } from "@/trash/types"
 export const libraryKey = ["flashcards", "library"] as const
 const decksKey = [...libraryKey, "decks"] as const
 const foldersKey = [...libraryKey, "folders"] as const
+/** The sidebar and the page that opens with it both read the list. This keeps the second mount from asking again. */
+const DECKS_STALE_MS = 2_000
 const aggregateDueKey = [...libraryKey, "due"] as const
 
 function json(body: unknown): RequestInit {
@@ -41,6 +43,7 @@ export function useDecksQuery(enabled = true) {
     queryKey: decksKey,
     queryFn: () => apiFetch<DeckSummaryDto[]>("/decks"),
     enabled,
+    staleTime: DECKS_STALE_MS,
   })
 }
 
