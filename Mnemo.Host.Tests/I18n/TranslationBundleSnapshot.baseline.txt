@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 616114fc9826345b12b687470468d706c344ce6bfb15cc1e6da2ae3d71347c40
+sha256 14787e4af5c8330b74697ec4622f7b858c76e37f7d985adecb1f4817bec9af11
 namespaces 36
-keys 2548
+keys 2546
   App 41
   Common 117
   EmojiPicker 14
@@ -29,7 +29,7 @@ keys 2548
   StudyGoals 14
   Topbar 28
   TransferWarnings 88
-  Trash 50
+  Trash 48
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 4
@@ -44,9 +44,9 @@ keys 2548
   WidgetToday 9
 
 culture de
-sha256 916963fbc984774f33b2c82fa49791107e5868880c9913e0a8ca9014f425badb
+sha256 2b7ef92a5aa48c4a5632d4b50dc18a3438d1024ba2cc7cadfd2bda50ed77d1e2
 namespaces 36
-keys 2548
+keys 2546
   App 41
   Common 117
   EmojiPicker 14
@@ -70,7 +70,7 @@ keys 2548
   StudyGoals 14
   Topbar 28
   TransferWarnings 88
-  Trash 50
+  Trash 48
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 4
@@ -85,9 +85,9 @@ keys 2548
   WidgetToday 9
 
 culture es
-sha256 90da020165101858f093f431fe9319acabe90cdb2eab12daff4acd2d4b56bb9e
+sha256 861bb3241a7970b19ce7f1e43dec64b75a55b5c785c522c424a9b79bd6fedf3f
 namespaces 36
-keys 2548
+keys 2546
   App 41
   Common 117
   EmojiPicker 14
@@ -111,7 +111,7 @@ keys 2548
   StudyGoals 14
   Topbar 28
   TransferWarnings 88
-  Trash 50
+  Trash 48
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 4
@@ -126,9 +126,9 @@ keys 2548
   WidgetToday 9
 
 culture ja
-sha256 89e573ce41bd40e715bcc945519ef19b3cbdf1c878899272cec5f34dd7376161
+sha256 b17b6183c6c066fd8ba33d2980a3029f40f1fdf3f5aa8950a327917d4d330038
 namespaces 36
-keys 2548
+keys 2546
   App 41
   Common 117
   EmojiPicker 14
@@ -152,7 +152,7 @@ keys 2548
   StudyGoals 14
   Topbar 28
   TransferWarnings 88
-  Trash 50
+  Trash 48
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 4
@@ -167,9 +167,9 @@ keys 2548
   WidgetToday 9
 
 culture nb
-sha256 c3b669f5680cad8f819a989f458fae2cbac8d10c51e428b68dd771b8236abfc7
+sha256 50375fe44069744fb4fad4d07cf27e59967319832670a683b7379086fb8791bb
 namespaces 36
-keys 2548
+keys 2546
   App 41
   Common 117
   EmojiPicker 14
@@ -193,7 +193,7 @@ keys 2548
   StudyGoals 14
   Topbar 28
   TransferWarnings 88
-  Trash 50
+  Trash 48
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 4

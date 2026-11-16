@@ -4,7 +4,7 @@
 /** One recoverable item. */
 export interface TrashEntryDto {
   id: string
-  /** Which module owns it: "note", "note-folder", "mindmap", "mindmap-folder", "deck", "deck-folder", "card", "fact". */
+  /** Which module owns it: "note", "mindmap", "deck", "card", "fact", "library-folder". */
   kind: string
   itemId: string
   title: string

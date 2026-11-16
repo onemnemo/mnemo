@@ -1340,11 +1340,9 @@
   },
   "Trash": {
     "KindNote": "Nota",
-    "KindNoteFolder": "Carpeta de notas",
+    "KindLibraryFolder": "Carpeta",
     "KindMindmap": "Mapa mental",
-    "KindMindmapFolder": "Carpeta de mapas mentales",
     "KindDeck": "Mazo",
-    "KindDeckFolder": "Carpeta de mazos",
     "KindCard": "Tarjeta",
     "KindFact": "Material",
     "ExpiresSoon": "vence pronto",

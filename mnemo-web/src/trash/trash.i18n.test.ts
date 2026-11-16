@@ -13,13 +13,11 @@ import { mergedEnglishBundle, resolves } from "@/i18n/test-bundle"
 /** Chosen by kind, in kinds.ts, so no call site names them. */
 const KIND_KEYS = [
   "KindNote",
-  "KindNoteFolder",
   "KindMindmap",
-  "KindMindmapFolder",
   "KindDeck",
-  "KindDeckFolder",
   "KindCard",
   "KindFact",
+  "KindLibraryFolder",
 ] as const
 
 /** Chosen by how much time is left, in retention.ts. */

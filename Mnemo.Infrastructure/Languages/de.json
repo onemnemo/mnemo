@@ -1340,11 +1340,9 @@
   },
   "Trash": {
     "KindNote": "Notiz",
-    "KindNoteFolder": "Notizordner",
+    "KindLibraryFolder": "Ordner",
     "KindMindmap": "Mindmap",
-    "KindMindmapFolder": "Mindmap-Ordner",
     "KindDeck": "Stapel",
-    "KindDeckFolder": "Stapelordner",
     "KindCard": "Karte",
     "KindFact": "Material",
     "ExpiresSoon": "läuft bald ab",

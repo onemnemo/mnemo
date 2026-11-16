@@ -15,19 +15,15 @@ interface TrashKind {
  * rather than throwing, and why the entry's own `sourceAvailable` decides what can be done with
  * a row, not this table.
  *
- * Every folder kind is named after what it holds. They are separate kinds on the server and a
- * filter picks exactly one, so three rows all reading "Folder" would be three different filters
- * wearing one name.
+ * Folders are one shared tree, so one kind covers every folder whatever it held.
  */
 const KINDS: Record<string, TrashKind> = {
   note: { icon: "common/file-text", labelKey: "KindNote" },
-  "note-folder": { icon: "common/folder", labelKey: "KindNoteFolder" },
   mindmap: { icon: "sidebar/mindmap", labelKey: "KindMindmap" },
-  "mindmap-folder": { icon: "common/folder", labelKey: "KindMindmapFolder" },
   deck: { icon: "sidebar/flashcard", labelKey: "KindDeck" },
-  "deck-folder": { icon: "common/folder", labelKey: "KindDeckFolder" },
   card: { icon: "square-stack", labelKey: "KindCard" },
   fact: { icon: "layers", labelKey: "KindFact" },
+  "library-folder": { icon: "common/folder", labelKey: "KindLibraryFolder" },
 }
 
 export function kindIcon(kind: string): string {
@@ -44,15 +40,6 @@ export function kindLabel(kind: string, t: TranslateFn): string {
  * The kinds offered as filters, module by module.
  *
  * Each one is a kind the server matches exactly, so there is no grouped "Notes" option: it would
- * quietly hide deleted note folders from somebody who picked it to find them.
+ * quietly hide deleted folders from somebody who picked it to find them.
  */
-export const FILTER_KINDS = [
-  "note",
-  "note-folder",
-  "mindmap",
-  "mindmap-folder",
-  "deck",
-  "deck-folder",
-  "card",
-  "fact",
-] as const
+export const FILTER_KINDS = ["note", "mindmap", "deck", "card", "fact", "library-folder"] as const

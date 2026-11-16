@@ -1340,11 +1340,9 @@
   },
   "Trash": {
     "KindNote": "ノート",
-    "KindNoteFolder": "ノートフォルダー",
+    "KindLibraryFolder": "フォルダー",
     "KindMindmap": "マインドマップ",
-    "KindMindmapFolder": "マインドマップフォルダー",
     "KindDeck": "デッキ",
-    "KindDeckFolder": "デッキフォルダー",
     "KindCard": "カード",
     "KindFact": "素材",
     "ExpiresSoon": "まもなく完全削除",

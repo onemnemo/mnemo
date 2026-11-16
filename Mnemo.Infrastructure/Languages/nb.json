@@ -1340,11 +1340,9 @@
   },
   "Trash": {
     "KindNote": "Notat",
-    "KindNoteFolder": "Notatmappe",
+    "KindLibraryFolder": "Mappe",
     "KindMindmap": "Tankekart",
-    "KindMindmapFolder": "Tankekartmappe",
     "KindDeck": "Kortstokk",
-    "KindDeckFolder": "Kortstokkmappe",
     "KindCard": "Kort",
     "KindFact": "Materiale",
     "ExpiresSoon": "utløper snart",

@@ -1340,11 +1340,9 @@
   },
   "Trash": {
     "KindNote": "Note",
-    "KindNoteFolder": "Note folder",
+    "KindLibraryFolder": "Folder",
     "KindMindmap": "Mindmap",
-    "KindMindmapFolder": "Mindmap folder",
     "KindDeck": "Deck",
-    "KindDeckFolder": "Deck folder",
     "KindCard": "Card",
     "KindFact": "Material",
     "ExpiresSoon": "expires shortly",
