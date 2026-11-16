@@ -6,6 +6,7 @@ import { metadataUpdateOf } from "@/notes/note-metadata"
 import type { TrashActionDto } from "@/trash/types"
 
 import { libraryKey } from "./keys"
+import { effectiveParentId } from "./tree-model"
 import type { QueryClient } from "@tanstack/react-query"
 import type { LibraryFolder, LibraryItem } from "./types"
 
@@ -89,7 +90,11 @@ export function useDeleteLibraryFolder() {
 export function useRenameLibraryFolder() {
   const client = useQueryClient()
   return useMutation<void, ApiError, { folder: LibraryFolder; name: string }>({
-    mutationFn: ({ folder, name }) => writeFolder({ id: folder.id, name, parentId: folder.parentId }),
+    mutationFn: ({ folder, name }) => {
+      const cached = client.getQueryData<LibraryFolder[]>(foldersKey)
+      const parentId = cached ? effectiveParentId(folder, new Set(cached.map((other) => other.id))) : folder.parentId
+      return writeFolder({ id: folder.id, name, parentId })
+    },
     onSuccess: () => refreshAfterFolderWrite(client),
   })
 }

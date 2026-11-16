@@ -6,6 +6,8 @@ import { useT } from "@/i18n/useT"
 import { formatSmart } from "@/lib/relative-date"
 import { cn } from "@/lib/utils"
 
+import { carriesMap, draggedMapId, startMapDrag } from "../drag"
+import { folderMeta } from "../folder-meta"
 import type { FolderCardModel, MapCardModel } from "../shelf"
 import type { LibraryActions } from "../useLibraryActions"
 import { LibraryContextMenu, LibraryMenuButton } from "./LibraryMenu"
@@ -33,19 +35,17 @@ export function FolderRow({
 }) {
   const t = useT()
   const language = useI18nStore((state) => state.language)
-  const mm = (key: string) => t("Mindmap", key)
+  const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)
   const [over, setOver] = useState(false)
   const entries = useFolderMenuEntries(folder, actions)
-
-  const meta = mm("FolderMetaFormat")
-    .replace("{0}", String(folder.mapCount))
-    .replace("{1}", folder.modifiedAt ? formatSmart(folder.modifiedAt, Date.now(), t, language) : "—")
+  const meta = folderMeta(t, language, folder)
 
   return (
     <LibraryContextMenu entries={entries}>
       <div
         className="group/card relative"
         onDragOver={(event) => {
+          if (!carriesMap(event.dataTransfer)) return
           event.preventDefault()
           event.dataTransfer.dropEffect = "move"
           setOver(true)
@@ -54,7 +54,7 @@ export function FolderRow({
         onDrop={(event) => {
           event.preventDefault()
           setOver(false)
-          const id = event.dataTransfer.getData("text/plain")
+          const id = draggedMapId(event.dataTransfer)
           if (id) {
             void actions.fileMap(id, folder.id)
           }
@@ -98,7 +98,7 @@ export function MapRow({
 }) {
   const t = useT()
   const language = useI18nStore((state) => state.language)
-  const mm = (key: string) => t("Mindmap", key)
+  const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)
   const entries = useMapMenuEntries(map, actions)
 
   return (
@@ -107,8 +107,7 @@ export function MapRow({
         className="group/card relative"
         draggable
         onDragStart={(event) => {
-          event.dataTransfer.setData("text/plain", map.id)
-          event.dataTransfer.effectAllowed = "move"
+          startMapDrag(event, map.id)
         }}
       >
         <button type="button" onClick={() => onOpen(map.id)} className={ROW_CLASS}>
@@ -118,9 +117,7 @@ export function MapRow({
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-medium text-ink">{map.title || mm("UntitledMap")}</span>
             <span className="mt-0.5 block truncate text-[11.5px] text-ink-3">
-              {mm("MapMetaFormat")
-                .replace("{0}", String(map.nodeCount))
-                .replace("{1}", formatSmart(map.modifiedAt, Date.now(), t, language))}
+              {mm("MapMetaFormat", { 0: map.nodeCount, 1: formatSmart(map.modifiedAt, Date.now(), t, language) })}
             </span>
           </span>
           {due > 0 ? <DueBadge due={due} className="shrink-0" /> : null}

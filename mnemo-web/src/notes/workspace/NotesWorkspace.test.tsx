@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 /**
- * Checks library load failures, initial note selection, and keyboard search focus.
+ * Checks library load failures, initial note selection, and the search chord.
  */
 
 import { StrictMode, act } from 'react';
@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NoteSummaryDto } from '@/api/types';
 
 import { installNativeKeyGuard } from '@/lib/native-keys';
+import { usePaletteStore } from '@/stores/palette';
 
 import { NotesWorkspace } from './NotesWorkspace';
 import { readLastNoteId, rememberLastNoteId } from './session';
@@ -85,12 +86,12 @@ async function settle(): Promise<void> {
   }
 }
 
-function failure(): HTMLElement | null {
-  return container.querySelector('[data-testid="tree-load-failed"]');
+function failed(): boolean {
+  return container.textContent?.includes('ListErrorTitle') ?? false;
 }
 
 function retryButton(): HTMLButtonElement | null {
-  const buttons = Array.from(failure()?.querySelectorAll('button') ?? []);
+  const buttons = Array.from(container.querySelectorAll('button'));
   return (buttons.find((b) => b.textContent?.includes('Retry')) as HTMLButtonElement | undefined) ?? null;
 }
 
@@ -131,14 +132,13 @@ afterEach(() => {
 });
 
 describe('a library that could not be read', () => {
-  it('says so rather than drawing an empty tree', async () => {
+  it('says so rather than drawing an empty pane', async () => {
     render();
     await settle();
 
-    expect(failure()).not.toBeNull();
-    expect(failure()?.textContent).toContain('ListErrorTitle');
-    // Never the wording for a user who simply has no notes yet.
-    expect(container.textContent).not.toContain('TreeEmpty');
+    expect(failed()).toBe(true);
+    // Never the wording for a user who simply has no note open.
+    expect(container.textContent).not.toContain('NoNoteSelectedTitle');
   });
 
   it('offers a way back, and takes it', async () => {
@@ -152,16 +152,7 @@ describe('a library that could not be read', () => {
     await settle();
 
     expect(fetchCalls).toBeGreaterThan(before);
-    expect(failure()).toBeNull();
-  });
-
-  it('does not send the reader to a sidebar that has nothing in it', async () => {
-    render();
-    await settle();
-
-    // With no note open the pane would otherwise say "pick one from the sidebar",
-    // which is not advice anyone can act on while the sidebar is the error.
-    expect(container.textContent).not.toContain('NoNoteSelectedTitle');
+    expect(failed()).toBe(false);
   });
 });
 
@@ -202,7 +193,7 @@ describe('the note the last visit was on', () => {
 });
 
 describe('the print chord', () => {
-  it('still focuses the search after the key guard has refused the engine', async () => {
+  it('still opens the search after the key guard has refused the engine', async () => {
     reads = 'succeed';
     render();
     await settle();
@@ -210,16 +201,9 @@ describe('the print chord', () => {
     // Set the platform explicitly because the guard reads it on each event.
     Object.defineProperty(navigator, 'platform', { value: 'Win32', configurable: true });
     const disposeGuard = installNativeKeyGuard();
-    // Run the scheduled focus callback synchronously in this test.
-    vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => {
-      run(0);
-      return 0;
-    });
+    usePaletteStore.setState({ open: false });
 
     try {
-      const search = container.querySelector<HTMLInputElement>('input[placeholder="SearchPlaceholder"]');
-      expect(search).not.toBeNull();
-
       // Dispatch inside the tree to exercise window capture before the workspace listener.
       const press = new KeyboardEvent('keydown', {
         key: 'p',
@@ -233,7 +217,7 @@ describe('the print chord', () => {
       });
 
       expect(press.defaultPrevented).toBe(true);
-      expect(document.activeElement).toBe(search);
+      expect(usePaletteStore.getState().open).toBe(true);
     } finally {
       vi.unstubAllGlobals();
       disposeGuard();
@@ -293,15 +277,14 @@ describe('the print chord', () => {
 });
 
 describe('a library that read fine', () => {
-  it('shows the tree, empty or not, and no failure', async () => {
+  it('shows the empty pane and no failure', async () => {
     reads = 'succeed';
     render();
     await settle();
 
-    expect(failure()).toBeNull();
-    expect(container.textContent).toContain('TreeEmpty');
+    expect(failed()).toBe(false);
     // The counterpart to the check above: this wording is the one that belongs
-    // to a working, empty library, so its absence there means something.
+    // to a working library with nothing open, so its absence there means something.
     expect(container.textContent).toContain('NoNoteSelectedTitle');
   });
 });

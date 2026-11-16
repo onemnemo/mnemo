@@ -1,14 +1,6 @@
 // @vitest-environment jsdom
 
-/**
- * Right-click is the one gesture the folder row's verbs cannot be reached by in a
- * headless check, so it is checked here: a real contextmenu event on the row. That
- * the overflow button offers the same list is checked against the row itself, in
- * FolderRow.test.tsx.
- *
- * The webview's own menu is suppressed app-wide by installContextMenuGuard, which
- * is deliberately not installed here: this pins the component, not the guard.
- */
+/** A real contextmenu event on a folder row opens its verbs. */
 
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"

@@ -1,13 +1,6 @@
 // @vitest-environment jsdom
 
-/**
- * Right-click is the one gesture the library's verbs cannot be reached by in a headless
- * check, so it is checked here: a real contextmenu event on a map card and on a folder
- * card, against the same list each card's overflow button renders.
- *
- * The webview's own menu is suppressed app-wide by installContextMenuGuard, which is
- * deliberately not installed here: this pins the components, not the guard.
- */
+/** A real contextmenu event on a map card and a folder card opens the same list as the overflow button. */
 
 import { act, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"

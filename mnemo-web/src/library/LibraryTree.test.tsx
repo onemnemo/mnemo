@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, StrictMode } from "react"
+import { act, createRef, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -15,6 +15,11 @@ const mocks = vi.hoisted(() => ({
   createFolder: vi.fn(),
   confirm: vi.fn(),
   undo: vi.fn(),
+  prompt: vi.fn(),
+  createDeck: vi.fn(),
+  createMap: vi.fn(),
+  importInto: vi.fn(),
+  exportFrom: vi.fn(),
 }))
 
 vi.mock("./api", () => ({
@@ -28,9 +33,10 @@ vi.mock("@/app/router", () => ({ navigate: mocks.navigate, useHashRoute: () => m
 vi.mock("@/i18n/useT", () => ({ useT: () => (ns: string, key: string, params?: Record<string, string | number>) => `${ns}.${key}${params ? JSON.stringify(params) : ""}` }))
 vi.mock("@/i18n/plural", () => ({ tPlural: (_t: unknown, _ns: string, keys: { one: string }, count: number) => `${count} ${keys.one}` }))
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => mocks.undo }))
-vi.mock("@/stores/dialog", () => ({ dialog: { confirm: mocks.confirm, prompt: vi.fn() } }))
+vi.mock("@/stores/dialog", () => ({ dialog: { confirm: mocks.confirm, prompt: mocks.prompt } }))
 vi.mock("@/notes/api", () => ({
   readNoteSummary: vi.fn(),
+  useNotesQuery: () => ({ data: [] }),
   useCreateNote: () => ({ mutateAsync: vi.fn() }),
   useDeleteNote: () => ({ mutateAsync: vi.fn() }),
   useDuplicateNote: () => ({ mutateAsync: vi.fn() }),
@@ -38,7 +44,9 @@ vi.mock("@/notes/api", () => ({
 }))
 vi.mock("@/notes/transfer/store", () => ({ useNoteTransfer: (select: (s: { open: unknown }) => unknown) => select({ open: vi.fn() }) }))
 vi.mock("@/mindmap/transfer/store", () => ({ useMindmapTransfer: (select: (s: { open: unknown }) => unknown) => select({ open: vi.fn() }) }))
-vi.mock("@/flashcards/api", () => ({ useDecksQuery: () => ({ data: [] }) }))
+vi.mock("@/flashcards/api", () => ({ useDecksQuery: () => ({ data: [] }), useCreateDeck: () => ({ mutateAsync: mocks.createDeck }) }))
+vi.mock("@/mindmap/api", () => ({ useCreateMindmap: () => ({ mutateAsync: mocks.createMap }) }))
+vi.mock("./transfer", () => ({ importIntoFolder: mocks.importInto, exportFolderOf: mocks.exportFrom }))
 vi.mock("@/flashcards/library/components/useDeckMenuEntries", () => ({ useDeckMenuEntries: () => [] }))
 vi.mock("@/mindmap/library/useLibraryActions", () => ({ useLibraryActions: () => ({}) }))
 vi.mock("@/peek/store", () => ({ openNoteInPeek: vi.fn() }))
@@ -66,11 +74,15 @@ const item = (id: string, kind: LibraryItem["kind"], title: string, folderId: st
 let host: HTMLDivElement
 let root: Root
 
+const scroller = createRef<HTMLDivElement>()
+
 function show(filter: LibraryFilter) {
   act(() => {
     root.render(
       <StrictMode>
-        <LibraryTree filter={filter} />
+        <div ref={scroller}>
+          <LibraryTree filter={filter} scrollRef={scroller} />
+        </div>
       </StrictMode>,
     )
   })
@@ -109,6 +121,20 @@ describe("LibraryTree", () => {
     setData(folders, items)
     show("all")
     expect(labels()).toEqual(["Biology", "Cells", "Genes", "Organelles", "Art", "Colours"])
+  })
+
+  it("shows a note's own icon, the page mark without one, and never an icon on a deck or map", () => {
+    setData(folders, [
+      { ...item("n1", "note", "Cells", "bio"), icon: "\u{1F9EC}" },
+      item("n2", "note", "Plain", "bio"),
+      { ...item("d1", "deck", "Genes", "bio"), icon: "\u{1F9EC}" },
+      { ...item("m1", "map", "Organelles", "bio"), icon: "\u{1F9EC}" },
+    ])
+    show("all")
+    expect(row("note:n1")!.querySelector("[data-note-icon]")?.textContent).toBe("\u{1F9EC}")
+    expect(row("note:n2")!.querySelector("[data-note-icon]")).toBeNull()
+    expect(row("deck:d1")!.querySelector("[data-note-icon]")).toBeNull()
+    expect(row("map:m1")!.querySelector("[data-note-icon]")).toBeNull()
   })
 
   it("filters to one kind and hides the folder that holds only other kinds", () => {
@@ -205,5 +231,83 @@ describe("LibraryTree", () => {
     const add = Array.from(host.querySelectorAll("button")).find((button) => button.textContent === "Library.NewFolder")!
     act(() => add.click())
     expect(mocks.createFolder).toHaveBeenCalledWith({ name: "Library.NewFolder", parentId: null })
+  })
+
+  it("measures a child page as a drop row even though it cannot be dragged", () => {
+    const parent = item("n1", "note", "Cells", "bio")
+    const child = { ...item("n2", "note", "Nucleus", "bio"), parentNoteId: "n1" }
+    mocks.hash = "#/notes/n2"
+    setData(folders, [parent, child])
+    show("all")
+    const childRow = row("note:n2")!
+    expect(childRow.getAttribute("data-row-key")).toBe("note:n2")
+    expect(childRow.getAttribute("data-row-kind")).toBe("child")
+  })
+
+  it("scrolls the open item into view once", () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    mocks.hash = "#/flashcard-deck/d1"
+    setData(folders, items)
+    show("all")
+    expect(scroll).toHaveBeenCalledWith({ block: "nearest" })
+    const calls = scroll.mock.calls.length
+    show("all")
+    expect(scroll.mock.calls.length).toBe(calls)
+  })
+
+  async function chooseFromFolderMenu(key: string, label: string) {
+    act(() => {
+      row(key)!.focus()
+      row(key)!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+    })
+    const entry = Array.from(document.querySelectorAll("[role='menuitem']")).find(
+      (el) => el.textContent?.trim() === label,
+    ) as HTMLElement
+    expect(entry).toBeTruthy()
+    await act(async () => {
+      entry.click()
+    })
+  }
+
+  it("offers import and export for the one kind of a filtered tree", async () => {
+    setData(folders, items)
+    show("deck")
+    await chooseFromFolderMenu("folder:bio", "Library.ImportHere")
+    expect(mocks.importInto).toHaveBeenCalledWith("deck", folders[0], folders)
+    await chooseFromFolderMenu("folder:bio", "Library.Export")
+    expect(mocks.exportFrom).toHaveBeenCalledWith("deck", folders[0], folders, items)
+  })
+
+  it("creates the filtered kind inside a folder, and only offers that kind", async () => {
+    mocks.prompt.mockResolvedValue("Genes 2")
+    mocks.createDeck.mockResolvedValue({ id: "d9" })
+    setData(folders, items)
+    show("deck")
+    act(() => {
+      row("folder:bio")!.focus()
+      row("folder:bio")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+    })
+    const names = Array.from(document.querySelectorAll("[role='menuitem']"), (el) => el.textContent?.trim())
+    expect(names).toContain("Library.NewDeck")
+    expect(names).not.toContain("Library.NewPage")
+    expect(names).not.toContain("Library.NewMap")
+    await act(async () => {
+      ;(Array.from(document.querySelectorAll("[role='menuitem']")).find((el) => el.textContent?.trim() === "Library.NewDeck") as HTMLElement).click()
+    })
+    expect(mocks.createDeck).toHaveBeenCalledWith({ name: "Genes 2", folderId: "bio", presetId: null })
+    expect(mocks.navigate).toHaveBeenCalledWith("flashcard-deck", "d9")
+  })
+
+  it("offers every kind on Home, with import and export per kind in submenus", () => {
+    setData(folders, items)
+    show("all")
+    act(() => {
+      row("folder:bio")!.focus()
+      row("folder:bio")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+    })
+    const names = Array.from(document.querySelectorAll("[role='menuitem']"), (el) => el.textContent?.trim())
+    expect(names).toEqual(expect.arrayContaining(["Library.NewPage", "Library.NewDeck", "Library.NewMap"]))
+    expect(names.filter((name) => name?.startsWith("Library.ImportHere")).length).toBe(1)
   })
 })

@@ -9,6 +9,10 @@ export const Z_LAYERS = {
    * every layer here and below the window resize edges too.
    */
   peek: 90,
+  /** The collapsed sidebar's edge strip, just above the peek. */
+  sidebarStrip: 91,
+  /** The collapsed sidebar sliding in as a sheet: over the peek, under menus. */
+  sidebarSheet: 92,
   /**
    * Menus, context menus and popovers. They portal to the body, so without a tier of
    * their own they compare against the whole app from the root stacking context, and a

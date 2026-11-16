@@ -1,13 +1,22 @@
 import { useCallback } from "react"
-import type { RefObject } from "react"
+import type { PointerEvent as ReactPointerEvent, RefObject } from "react"
 
 import { usePointerDrag, DRAG_START_THRESHOLD, COMMIT_DISTANCE } from "@/lib/dnd/usePointerDrag"
 import type { Point } from "@/lib/dnd/usePointerDrag"
-import { resolveTreeDrop, type Box, type MeasuredRow, type TreeDropTarget } from "@/notes/tree/reorder"
-import type { TreeDrag } from "@/notes/tree/useNoteTreeDrag"
+import { resolveTreeDrop, type Box, type MeasuredRow, type TreeDropTarget } from "./tree/geometry"
 
 import type { LibraryDragHandle } from "./plan"
-import type { LibraryFolder } from "./types"
+import type { LibraryFolder, LibraryKind } from "./types"
+
+export interface TreeDrag {
+  sourceKey: string | null
+  handle: LibraryDragHandle | null
+  target: TreeDropTarget | null
+  ghostRef: RefObject<HTMLDivElement | null>
+  placeGhost: () => void
+  press: (event: ReactPointerEvent, handle: LibraryDragHandle) => void
+  suppressClick: (key: string) => boolean
+}
 
 const GHOST_OFFSET_X = 20
 const GHOST_OFFSET_Y = 14
@@ -24,6 +33,7 @@ function measureRows(surface: HTMLElement): MeasuredRow[] {
       id: element.dataset.rowId ?? "",
       depth: Number(element.dataset.rowDepth ?? 0),
       folderId: element.dataset.rowFolder || null,
+      itemKind: (element.dataset.rowItemKind as LibraryKind | undefined) || undefined,
       box: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
     } satisfies MeasuredRow
   })
@@ -53,12 +63,15 @@ export function useLibraryDrag<TPlan>({
   folders,
   plan,
   onDrop,
+  retarget,
 }: {
   surfaceRef: RefObject<HTMLElement | null>
   scrollRef: RefObject<HTMLElement | null>
   folders: readonly LibraryFolder[]
   plan: (handle: LibraryDragHandle, target: TreeDropTarget) => TPlan | null
   onDrop: (planned: TPlan) => void
+  /** Reshapes the geometric target before it is drawn or planned. */
+  retarget?: (target: TreeDropTarget, context: { rows: readonly MeasuredRow[]; surface: Box; source: LibraryDragHandle }) => TreeDropTarget | null
 }): TreeDrag {
   // Read fresh on every move: a refetch can replace the folders mid drag.
   const resolve = useCallback(
@@ -66,15 +79,12 @@ export function useLibraryDrag<TPlan>({
       const surface = surfaceRef.current
       if (!surface) return null
       const rect = surface.getBoundingClientRect()
-      return resolveTreeDrop({
-        pointer,
-        rows: measureRows(surface),
-        surface: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
-        source,
-        folders,
-      })
+      const rows = measureRows(surface)
+      const box = { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
+      const target = resolveTreeDrop({ pointer, rows, surface: box, source, folders })
+      return target && retarget ? retarget(target, { rows, surface: box, source }) : target
     },
-    [surfaceRef, folders],
+    [surfaceRef, folders, retarget],
   )
 
   const drag = usePointerDrag<LibraryDragHandle, TreeDropTarget, TPlan>({

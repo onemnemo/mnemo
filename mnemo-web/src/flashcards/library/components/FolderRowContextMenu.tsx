@@ -33,18 +33,7 @@ function renderFolderContextMenu(entries: readonly FolderMenuEntry[]) {
   })
 }
 
-/**
- * Right-click anywhere on a folder row and get the same verbs its overflow button
- * offers, because both surfaces render one list.
- *
- * Disabled while the name is being edited: the webview keeps its own menu over a
- * text field, which is where the clipboard commands and the spelling suggestions
- * live, and two menus would answer the one click.
- *
- * `opensEditor` answers whether the verb just chosen was rename, which raises the inline
- * editor and needs the menu to leave focus alone on the way out or the field is blurred,
- * and committed, the instant it appears.
- */
+/** Right-click menu for a folder row. Disabled while the name is edited so the webview keeps its own menu. */
 export function FolderRowContextMenu({
   entries,
   disabled,

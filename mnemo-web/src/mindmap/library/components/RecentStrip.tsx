@@ -31,7 +31,7 @@ export function RecentStrip({
   onOpen: (id: string) => void
 }) {
   const t = useT()
-  const mm = (key: string) => t("Mindmap", key)
+  const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)
 
   return (
     <section className="flex flex-col gap-2.5">
@@ -74,7 +74,7 @@ function RecentTile({
 }) {
   const t = useT()
   const language = useI18nStore((state) => state.language)
-  const mm = (key: string) => t("Mindmap", key)
+  const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)
   const entries = useMapMenuEntries(map, actions)
   const when = formatSmart(map.modifiedAt, Date.now(), t, language)
 
@@ -91,7 +91,7 @@ function RecentTile({
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-medium text-ink">{map.title || mm("UntitledMap")}</p>
           <p className="mt-0.5 truncate text-[11.5px] text-ink-3">
-            {folderName ? mm("MapContextFormat").replace("{0}", folderName).replace("{1}", when) : when}
+            {folderName ? mm("MapContextFormat", { 0: folderName, 1: when }) : when}
           </p>
         </div>
       </button>

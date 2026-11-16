@@ -40,8 +40,8 @@ export function Topbar({ crumbs, collapsed, onExpand }: TopbarProps) {
       style={{ height: "var(--topbar-h)" }}
     >
       {/* Quieter and tighter than the frame buttons on the right: this one
-          stands in for the rail that is not there, so it reads as part of the
-          sidebar rather than as another global control. */}
+          stands in for the sidebar that is folded away, so it reads as part of
+          the sidebar rather than as another global control. */}
       {collapsed && (
         <FrameButton
           icon="panel-left"

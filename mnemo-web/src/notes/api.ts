@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { apiFetch, apiFetchExpecting, apiSend, ApiError } from "@/api/client"
 import { queryClient } from "@/app/query-client"
-import type { ReorderPlan } from "./tree/reorder"
 import type {
   CommitNoteContentDto,
   CreateNoteDto,
@@ -10,7 +9,6 @@ import type {
   NoteDto,
   NoteFolderDto,
   NoteSummaryDto,
-  SaveNoteFolderDto,
   UpdateNoteMetadataDto,
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
@@ -257,45 +255,3 @@ export function useDeleteNote() {
   return useNotesMutation((id: string) => apiFetch<TrashActionDto>(`/notes/${id}`, { method: "DELETE" }))
 }
 
-export function useCreateNoteFolder() {
-  return useNotesMutation((body: SaveNoteFolderDto) => apiFetch<NoteFolderDto>("/note-folders", json(body)))
-}
-
-export function useSaveNoteFolder() {
-  return useNotesMutation(({ id, ...body }: SaveNoteFolderDto & { id: string }) =>
-    apiSend(`/note-folders/${id}`, { ...json(body), method: "PUT" }),
-  )
-}
-
-/** Moves a folder to the trash, taking the notes and subfolders inside it under one entry. */
-export function useDeleteNoteFolder() {
-  return useNotesMutation((id: string) => apiFetch<TrashActionDto>(`/note-folders/${id}`, { method: "DELETE" }))
-}
-
-/**
- * Applies one tree drag as a batch of metadata and folder writes.
- *
- * A reorder renumbers a whole sibling list, so it is many small PUTs, not one
- * call. They run in series and the cache is invalidated once at the end rather
- * than per write: a partial refetch mid-batch would render the tree in a state
- * that never existed on the server, ordering half-applied.
- */
-export function useApplyNoteReorder() {
-  const client = useQueryClient()
-  return useMutation<void, ApiError, ReorderPlan>({
-    mutationFn: async ({ folderUpdates, noteUpdates }) => {
-      for (const { id, ...body } of folderUpdates) {
-        await apiSend(`/note-folders/${id}`, { ...json(body), method: "PUT" })
-      }
-      for (const { id, ...body } of noteUpdates) {
-        await apiSend(`/notes/${id}/metadata`, { ...json(body), method: "PUT" })
-      }
-    },
-    onSettled: () => {
-      invalidateLibrary(client)
-      return client.invalidateQueries({ queryKey: notesKey })
-    },
-    // The sidebar's drop handler already reports this one.
-    meta: { silentError: true },
-  })
-}

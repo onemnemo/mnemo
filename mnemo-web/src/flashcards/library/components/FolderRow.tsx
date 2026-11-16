@@ -5,11 +5,10 @@ import { useInlineEditor } from "@/components/ui/useInlineEditor"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
-import { useUndoDelete } from "@/trash/undo"
+import { useRenameLibraryFolder } from "@/library/api"
+import type { LibraryDragHandle } from "@/library/plan"
+import type { TreeDrag } from "@/library/useLibraryDrag"
 
-import { useDeleteFolder, useSaveFolder } from "../../api"
-import type { DragHandle } from "../dnd/model"
-import type { LibraryDrag } from "../dnd/useLibraryDrag"
 import type { FolderRowModel } from "../tree"
 import { Counts } from "../../bits"
 import { folderMenuItems } from "./folder-row-menu-items"
@@ -23,39 +22,28 @@ export function FolderRow({
   onToggle,
   onImport,
   onExport,
+  onDelete,
   drag,
 }: {
   row: FolderRowModel
   onToggle: (id: string) => void
   onImport: (row: FolderRowModel) => void
   onExport: (row: FolderRowModel) => void
-  drag: LibraryDrag
+  onDelete: (row: FolderRowModel) => void
+  drag: TreeDrag
 }) {
   const t = useT()
-  const undo = useUndoDelete()
-  const saveFolder = useSaveFolder()
-  const deleteFolder = useDeleteFolder()
+  const renameFolder = useRenameLibraryFolder()
   const rename = useInlineEditor()
   const { folder, counts } = row
 
-  const handle: DragHandle = {
-    key: `folder:${folder.id}`,
-    kind: "folder",
-    id: folder.id,
-    parentId: folder.parentId,
-    label: folder.name,
-    subtitle: tPlural(t, "Flashcards", { one: "DeckCountOne", many: "DeckCountMany" }, counts.deckCount),
-  }
+  const handle: LibraryDragHandle = { key: `folder:${folder.id}`, kind: "folder", id: folder.id, label: folder.name }
 
   const commitRename = async (name: string) => {
     rename.close()
     const trimmed = name.trim()
     if (!trimmed || trimmed === folder.name) return
-    await saveFolder.mutateAsync({ id: folder.id, name: trimmed, parentId: folder.parentId, order: folder.order })
-  }
-
-  const remove = async () => {
-    undo(await deleteFolder.mutateAsync(folder.id))
+    await renameFolder.mutateAsync({ folder, name: trimmed })
   }
 
   const entries = folderMenuItems({
@@ -66,7 +54,7 @@ export function FolderRow({
       rename: rename.openFromMenu,
       import: () => onImport(row),
       export: () => onExport(row),
-      remove: () => void remove(),
+      remove: () => onDelete(row),
     },
   })
 

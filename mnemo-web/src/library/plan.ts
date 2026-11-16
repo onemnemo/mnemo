@@ -2,14 +2,14 @@ import {
   isFolderDescendant,
   type TreeDragHandle,
   type TreeDropTarget,
-} from "@/notes/tree/reorder"
+} from "@/library/tree/geometry"
 
 import type { FolderWrite, ItemMove, LibraryMovePlan } from "./api"
 import { compareFolders, compareItems, effectiveFolderId, effectiveParentId } from "./tree-model"
-import type { LibraryFolder, LibraryItem, LibraryKind } from "./types"
+import type { LibraryFolder, LibraryItem } from "./types"
 
 /** What a drag carries. Folders and every kind of item share one handle shape. */
-export type LibraryDragHandle = TreeDragHandle & { itemKind?: LibraryKind }
+export type LibraryDragHandle = TreeDragHandle
 
 const EMPTY: LibraryMovePlan = { folderWrites: [], itemMoves: [] }
 
@@ -27,6 +27,23 @@ function insertionIndex(siblings: readonly { id: string }[], target: TreeDropTar
     return target.mode === "above" ? at : at + 1
   }
   return siblings.length
+}
+
+/** A drop that files an item last in the folder the target names, as one write. A no-op when it stays put. */
+export function planAppendMove(
+  handle: LibraryDragHandle,
+  target: TreeDropTarget,
+  data: { folders: readonly LibraryFolder[]; items: readonly LibraryItem[] },
+): LibraryMovePlan {
+  if (handle.kind === "folder") return EMPTY
+  const known = new Set(data.folders.map((folder) => folder.id))
+  const destination = target.mode === "root" ? null : target.parentId
+  const item = data.items.find((candidate) => candidate.id === handle.id && candidate.kind === handle.itemKind)
+  if (!item || effectiveFolderId(item, known) === destination) return EMPTY
+  const last = data.items
+    .filter((other) => other.kind === item.kind && other.id !== item.id && effectiveFolderId(other, known) === destination)
+    .reduce((highest, other) => Math.max(highest, other.order), -1)
+  return { folderWrites: [], itemMoves: [{ kind: item.kind, id: item.id, folderId: destination, order: last + 1 }] }
 }
 
 /**

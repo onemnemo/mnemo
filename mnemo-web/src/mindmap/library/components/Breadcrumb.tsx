@@ -4,14 +4,10 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
+import { carriesMap, draggedMapId } from "../drag"
 import type { Crumb } from "../shelf"
 
-/**
- * The trail back out of a folder, and the only way to file a map upward.
- *
- * Every crumb takes a drop, including the root, so moving a map out of a folder is the same gesture
- * as moving one in. Without that a map could go down the tree and never come back up without a menu.
- */
+/** The trail back out of a folder. Every crumb, root included, takes a map drop. */
 export function Breadcrumb({
   crumbs,
   onOpen,
@@ -74,6 +70,7 @@ function CrumbButton({
       onClick={onOpen}
       aria-current={current ? "page" : undefined}
       onDragOver={(event) => {
+        if (!carriesMap(event.dataTransfer)) return
         event.preventDefault()
         event.dataTransfer.dropEffect = "move"
         setOver(true)
@@ -82,7 +79,7 @@ function CrumbButton({
       onDrop={(event) => {
         event.preventDefault()
         setOver(false)
-        const id = event.dataTransfer.getData("text/plain")
+        const id = draggedMapId(event.dataTransfer)
         if (id) {
           onDropMap(id)
         }

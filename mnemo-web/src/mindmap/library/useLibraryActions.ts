@@ -1,25 +1,21 @@
-import { useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 
 import { navigate } from "@/app/router"
 import { useT } from "@/i18n/useT"
+import {
+  useApplyLibraryMove,
+  useCreateLibraryFolder,
+  useLibraryData,
+  useRenameLibraryFolder,
+} from "@/library/api"
+import { useRemoveFolder } from "@/library/folder-removal"
+import { exportFolderOf, importIntoFolder } from "@/library/transfer"
 import { dialog } from "@/stores/dialog"
+import { toast } from "@/stores/toast"
 import { useUndoDelete } from "@/trash/undo"
 
-import {
-  mindmapFoldersKey,
-  mindmapLibraryKey,
-  useCreateMindmap,
-  useDeleteMindmap,
-  useDeleteMindmapFolder,
-  useDuplicateMindmap,
-  useMoveMindmapToFolder,
-  useRenameMindmap,
-  useSaveMindmapFolder,
-} from "../api"
-import type { MindmapFolder, MindmapLibraryEntry } from "../model/document"
-import { useMindmapTransfer } from "../transfer/store"
-import { mapsInFolderSubtree } from "./shelf"
+import { useCreateMindmap, useDeleteMindmap, useDuplicateMindmap, useRenameMindmap } from "../api"
+import type { MindmapFolder } from "../model/document"
 import { useLibraryView } from "./store"
 
 /**
@@ -35,14 +31,15 @@ export function useLibraryActions() {
   const mm = (key: string) => t("Mindmap", key)
 
   const undo = useUndoDelete()
-  const queryClient = useQueryClient()
   const create = useCreateMindmap()
   const rename = useRenameMindmap()
   const duplicate = useDuplicateMindmap()
   const remove = useDeleteMindmap()
-  const move = useMoveMindmapToFolder()
-  const saveFolder = useSaveMindmapFolder()
-  const removeFolder = useDeleteMindmapFolder()
+  const { folders, items } = useLibraryData()
+  const move = useApplyLibraryMove()
+  const createLibraryFolder = useCreateLibraryFolder()
+  const renameLibraryFolder = useRenameLibraryFolder()
+  const removeLibraryFolder = useRemoveFolder({ filter: "map", folders, items })
 
   const folderId = useLibraryView((state) => state.folderId)
   const openFolder = useLibraryView((state) => state.openFolder)
@@ -63,9 +60,7 @@ export function useLibraryActions() {
     if (!trimmed) {
       return
     }
-    // The id is minted here because the folder endpoint is a PUT: the store writes whatever id it is
-    // handed, and there is no server-side create call to mint one instead.
-    await saveFolder.mutateAsync({ id: crypto.randomUUID(), name: trimmed, parentId })
+    await createLibraryFolder.mutateAsync({ name: trimmed, parentId })
   }
 
   return {
@@ -75,8 +70,9 @@ export function useLibraryActions() {
       rename.isPending ||
       duplicate.isPending ||
       remove.isPending ||
-      saveFolder.isPending ||
-      removeFolder.isPending,
+      createLibraryFolder.isPending ||
+      renameLibraryFolder.isPending ||
+      move.isPending,
 
     /** Whether the new-map dialog is up. The route mounts it; every "new map" control opens it. */
     creating,
@@ -121,25 +117,13 @@ export function useLibraryActions() {
     },
 
     importIntoFolder(folder: MindmapFolder) {
-      useMindmapTransfer.getState().open({
-        direction: "import",
-        scope: null,
-        destination: { folderId: folder.id, label: folder.name },
-      })
+      const full = folders.find((candidate) => candidate.id === folder.id)
+      if (full) importIntoFolder("map", full, folders)
     },
 
-    /** Reads the library the gallery already loaded, so the menu never waits on a fetch. */
     exportFolder(folder: MindmapFolder) {
-      const entries = queryClient.getQueryData<MindmapLibraryEntry[]>(mindmapLibraryKey) ?? []
-      const folders = queryClient.getQueryData<MindmapFolder[]>(mindmapFoldersKey) ?? []
-      useMindmapTransfer.getState().open({
-        direction: "export",
-        scope: {
-          label: folder.name,
-          mapIds: mapsInFolderSubtree(folder.id, folders, entries).map((entry) => entry.document.id),
-          folderIds: [folder.id],
-        },
-      })
+      const full = folders.find((candidate) => candidate.id === folder.id)
+      if (full) exportFolderOf("map", full, folders, items)
     },
 
     async renameFolder(folder: MindmapFolder) {
@@ -154,20 +138,24 @@ export function useLibraryActions() {
       if (!trimmed || trimmed === folder.name) {
         return
       }
-      await saveFolder.mutateAsync({ ...folder, name: trimmed })
+      const full = folders.find((candidate) => candidate.id === folder.id)
+      if (full) await renameLibraryFolder.mutateAsync({ folder: full, name: trimmed })
     },
 
     async deleteFolder(folder: MindmapFolder, leaving: boolean) {
-      // Walking out first when the folder being deleted is the one on screen. Deleting it underneath
-      // the view would leave the page showing a folder that no longer exists until the refetch lands.
-      if (leaving) {
-        openFolder(folder.parentId ?? null)
-      }
-      undo(await removeFolder.mutateAsync(folder.id))
+      // Walk out of the folder being deleted once it is gone, so the view never shows a dead folder.
+      const removed = await removeLibraryFolder(folder)
+      if (removed && leaving) openFolder(folder.parentId ?? null)
     },
 
     async fileMap(id: string, target: string | null) {
-      await move.mutateAsync({ id, folderId: target })
+      const current = items.find((item) => item.kind === "map" && item.id === id)
+      if (!current || current.folderId === target) return
+      try {
+        await move.mutateAsync({ folderWrites: [], itemMoves: [{ kind: "map", id, folderId: target, order: 0 }] })
+      } catch {
+        toast.warning(t("Library", "MoveErrorTitle"), { description: t("Library", "MoveErrorMessage") })
+      }
     },
   }
 }

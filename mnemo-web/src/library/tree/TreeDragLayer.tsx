@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 
 import { AppIcon } from '@/components/icon/AppIcon';
 
-import type { Box } from './reorder';
-import type { TreeDrag } from './useNoteTreeDrag';
+import type { Box } from './geometry';
+import type { TreeDrag } from '../useLibraryDrag';
 
 /**
  * Everything a tree drag paints over the page: the pill under the cursor, the

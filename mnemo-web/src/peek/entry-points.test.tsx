@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 /**
- * The three ways into the peek from the notes tree, checked against the real row: the
+ * The three ways into the peek from the library tree, checked against the real row: the
  * right-click entry, Alt and Enter on a focused row, and Alt and click. All three have to
  * open the row's own note and none of them may navigate, which is the whole difference
  * from clicking the row.
@@ -11,9 +11,9 @@ import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { NoteRowModel } from "@/notes/tree/tree-model"
-import type { TreeDrag } from "@/notes/tree/useNoteTreeDrag"
-import { NoteRow } from "@/notes/tree/NoteTreeRow"
+import { ItemRow } from "@/library/LibraryRows"
+import type { ItemRowModel } from "@/library/tree-model"
+import type { TreeDrag } from "@/library/useLibraryDrag"
 
 import { usePeekStore } from "./store"
 
@@ -24,9 +24,14 @@ const mocks = vi.hoisted(() => ({
   mutate: vi.fn(async () => ({ id: "n9" })),
 }))
 
+vi.mock("@/flashcards/api", () => ({ useDecksQuery: () => ({ data: [] }) }))
+vi.mock("@/flashcards/library/components/useDeckMenuEntries", () => ({ useDeckMenuEntries: () => [] }))
+vi.mock("@/mindmap/library/useLibraryActions", () => ({ useLibraryActions: () => ({}) }))
+vi.mock("@/mindmap/transfer/store", () => ({
+  useMindmapTransfer: (select: (state: { open: unknown }) => unknown) => select({ open: vi.fn() }),
+}))
 vi.mock("@/notes/api", () => ({
-  useSaveNoteFolder: () => ({ mutateAsync: mocks.mutate }),
-  useDeleteNoteFolder: () => ({ mutateAsync: mocks.mutate }),
+  readNoteSummary: vi.fn(),
   useCreateNote: () => ({ mutateAsync: mocks.mutate }),
   useUpdateNoteMetadata: () => ({ mutateAsync: mocks.mutate }),
   useDeleteNote: () => ({ mutateAsync: mocks.mutate }),
@@ -51,23 +56,14 @@ const drag = {
   suppressClick: () => false,
 } as unknown as TreeDrag
 
-const row: NoteRowModel = {
-  kind: "note",
+const row: ItemRowModel = {
+  kind: "item",
   id: "n1",
   depth: 0,
-  parentTitles: [],
   childCount: 0,
   expanded: false,
-  expandable: true,
-  note: {
-    id: "n1",
-    title: "Cranial nerves",
-    folderId: null,
-    parentNoteId: null,
-    order: 0,
-    isFavorite: false,
-  },
-} as unknown as NoteRowModel
+  item: { id: "n1", kind: "note", title: "Cranial nerves", folderId: null, parentNoteId: null, order: 0 },
+}
 
 let container: HTMLElement
 let root: Root
@@ -100,7 +96,7 @@ afterEach(() => {
 
 describe("opening a note in the side peek from the tree", () => {
   it("offers the entry in the note actions", () => {
-    mount(<NoteRow row={row} selected={false} drag={drag} />)
+    mount(<ItemRow row={row} selected={false} drag={drag} onToggleNote={() => {}} />)
     act(() => {
       rowElement().focus()
       rowElement().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
@@ -112,7 +108,7 @@ describe("opening a note in the side peek from the tree", () => {
   })
 
   it("opens the row's own note from the menu, without navigating", () => {
-    mount(<NoteRow row={row} selected={false} drag={drag} />)
+    mount(<ItemRow row={row} selected={false} drag={drag} onToggleNote={() => {}} />)
     act(() => {
       rowElement().focus()
       rowElement().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
@@ -128,7 +124,7 @@ describe("opening a note in the side peek from the tree", () => {
   })
 
   it("opens it on Alt and Enter, and navigates on Enter alone", () => {
-    mount(<NoteRow row={row} selected={false} drag={drag} />)
+    mount(<ItemRow row={row} selected={false} drag={drag} onToggleNote={() => {}} />)
 
     act(() => {
       rowElement().dispatchEvent(
@@ -147,7 +143,7 @@ describe("opening a note in the side peek from the tree", () => {
   })
 
   it("opens it on Alt and click, and navigates on a plain click", () => {
-    mount(<NoteRow row={row} selected={false} drag={drag} />)
+    mount(<ItemRow row={row} selected={false} drag={drag} onToggleNote={() => {}} />)
 
     act(() => {
       rowElement().dispatchEvent(new MouseEvent("click", { altKey: true, bubbles: true, cancelable: true }))

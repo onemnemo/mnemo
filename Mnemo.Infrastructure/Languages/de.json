@@ -527,7 +527,21 @@
     "ExpandSidebar": "Seitenleiste ausklappen",
     "QuickActions": "Schnellaktionen",
     "KeyboardShortcuts": "Tastaturkürzel",
-    "DevelopmentBuild": "Entwicklungsversion - Alpha"
+    "DevelopmentBuild": "Entwicklungsversion - Alpha",
+    "Label": "Seitenleiste",
+    "ModesLabel": "Ansicht der Seitenleiste",
+    "ModeHome": "Start",
+    "ModeNotes": "Notizen",
+    "ModeDecks": "Stapel",
+    "ModeMaps": "Karten",
+    "SectionLibrary": "Bibliothek",
+    "SectionPages": "Seiten",
+    "SectionDecks": "Stapel",
+    "SectionMaps": "Karten",
+    "Study": "Lernen",
+    "Trash": "Papierkorb",
+    "Import": "Importieren",
+    "NewPage": "Neue Seite"
   },
   "Overview": {
     "Title": "Übersicht",
@@ -635,7 +649,6 @@
     "NoSearchResults": "Keine passenden Notizen",
     "Saved": "Gespeichert",
     "Index": "Index",
-    "NewNote": "Neue Notiz",
     "Notes": "Notizen",
     "ToggleSidebar": "Seitenleiste ein-/ausblenden",
     "Search": "Suche",
@@ -1072,8 +1085,9 @@
     "DueCountFormat": "{0} fällig",
     "RootCountFormat": "{0} Mindmaps · {1} Ordner",
     "FolderMetaFormat": "{0} Mindmaps · aktualisiert {1}",
-    "FolderHeaderFormat": "{0} Mindmaps · aktualisiert {1}",
     "FolderHeaderDueFormat": "{0} Mindmaps · {1} fällig in verknüpften Stapeln · aktualisiert {2}",
+    "FolderCountFormat": "{0} Mindmaps",
+    "FolderHeaderDueUndatedFormat": "{0} Mindmaps · {1} fällig in verknüpften Stapeln",
     "AllMaps": "Alle Mindmaps",
     "MapsLabel": "Mindmaps",
     "SearchInFolder": "In {0} suchen",
@@ -1577,6 +1591,13 @@
     "MoveErrorTitle": "Verschieben nicht möglich",
     "MoveErrorMessage": "Es wurde nichts geändert. Versuche es erneut.",
     "LoadFailedTitle": "Die Bibliothek konnte nicht gelesen werden",
-    "LoadFailedDescription": "Es wurde nichts gelöscht. Versuche es erneut."
+    "LoadFailedDescription": "Es wurde nichts gelöscht. Versuche es erneut.",
+    "NewDeck": "Neuer Stapel",
+    "NewMap": "Neue Karte",
+    "ImportHere": "Hier importieren",
+    "Export": "Exportieren",
+    "KindPages": "Seiten",
+    "KindDecks": "Stapel",
+    "KindMaps": "Karten"
   }
 }

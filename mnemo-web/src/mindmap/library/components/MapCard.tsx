@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import { formatSmart } from "@/lib/relative-date"
 import { cn } from "@/lib/utils"
 
+import { startMapDrag } from "../drag"
 import type { StyleTemplate } from "../../model/document"
 import { MindmapThumbnail } from "../../page/MindmapThumbnail"
 import type { MapCardModel } from "../shelf"
@@ -35,7 +36,7 @@ export function MapCard({
 }) {
   const t = useT()
   const language = useI18nStore((state) => state.language)
-  const mm = (key: string) => t("Mindmap", key)
+  const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)
   const title = map.title || mm("UntitledMap")
   const entries = useMapMenuEntries(map, actions)
 
@@ -45,8 +46,7 @@ export function MapCard({
         className="group/card relative"
         draggable
         onDragStart={(event) => {
-          event.dataTransfer.setData("text/plain", map.id)
-          event.dataTransfer.effectAllowed = "move"
+          startMapDrag(event, map.id)
         }}
       >
         <button
@@ -62,9 +62,7 @@ export function MapCard({
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-medium text-ink">{title}</p>
               <p className="mt-0.5 truncate text-[11.5px] text-ink-3">
-                {mm("MapMetaFormat")
-                  .replace("{0}", String(map.nodeCount))
-                  .replace("{1}", formatSmart(map.modifiedAt, Date.now(), t, language))}
+                {mm("MapMetaFormat", { 0: map.nodeCount, 1: formatSmart(map.modifiedAt, Date.now(), t, language) })}
               </p>
             </div>
           </div>
@@ -90,7 +88,7 @@ export function DueBadge({ due, className }: { due: number; className?: string }
       )}
     >
       <AppIcon name="sidebar/flashcard" size={10} />
-      {t("Mindmap", "DueCountFormat").replace("{0}", String(due))}
+      {t("Mindmap", "DueCountFormat", { 0: due })}
     </span>
   )
 }

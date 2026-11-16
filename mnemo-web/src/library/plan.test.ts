@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { planLibraryMove, type LibraryDragHandle } from "./plan"
+import { planAppendMove, planLibraryMove, type LibraryDragHandle } from "./plan"
 import type { LibraryFolder, LibraryItem } from "./types"
 
 const folder = (id: string, parentId: string | null, order: number): LibraryFolder => ({ id, name: id, parentId, order })
@@ -86,5 +86,33 @@ describe("item moves", () => {
     const items = [item("d", "deck", "f", 0)]
     const plan = planLibraryMove(itemHandle("deck", "d"), { mode: "root", parentId: null }, { folders, items })
     expect(plan.itemMoves).toEqual([{ kind: "deck", id: "d", folderId: null, order: 0 }])
+  })
+})
+
+describe("append moves", () => {
+  const folders = [folder("f", null, 0), folder("g", null, 1)]
+  const items = [item("d1", "deck", "f", 0), item("d2", "deck", "f", 4), item("d3", "deck", null, 0)]
+
+  it("files a deck last in the folder as one write, whatever the drop mode", () => {
+    for (const target of [
+      { mode: "into" as const, parentId: "f" },
+      { mode: "above" as const, parentId: "f", refId: "d1" },
+      { mode: "below" as const, parentId: "f", refId: "d1" },
+    ]) {
+      expect(planAppendMove(itemHandle("deck", "d3"), target, { folders, items })).toEqual({
+        folderWrites: [],
+        itemMoves: [{ kind: "deck", id: "d3", folderId: "f", order: 5 }],
+      })
+    }
+  })
+
+  it("does nothing when the deck is already in that folder", () => {
+    const plan = planAppendMove(itemHandle("deck", "d1"), { mode: "above", parentId: "f", refId: "d2" }, { folders, items })
+    expect(plan).toEqual({ folderWrites: [], itemMoves: [] })
+  })
+
+  it("moves a deck to the root with a single write", () => {
+    const plan = planAppendMove(itemHandle("deck", "d1"), { mode: "root", parentId: null }, { folders, items })
+    expect(plan.itemMoves).toEqual([{ kind: "deck", id: "d1", folderId: null, order: 1 }])
   })
 })

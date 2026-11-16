@@ -18,6 +18,7 @@ import { CardTypeOverlay } from "@/flashcards/cardtypes/CardTypeOverlay"
 import { FactEditorOverlay } from "@/flashcards/facts/FactEditorOverlay"
 import { ReviewSettingsOverlay } from "@/flashcards/presets/ReviewSettingsOverlay"
 import { TransferOverlay } from "@/flashcards/transfer/TransferOverlay"
+import { LibraryTransferOverlays } from "@/library/transfer"
 import { registerKeybindAction } from "@/keybinds/registry"
 import { installNativeDropGuard } from "@/lib/native-drop"
 import { installNativeKeyGuard } from "@/lib/native-keys"
@@ -96,6 +97,7 @@ function App() {
       <CardTypeOverlay />
       <ReviewSettingsOverlay />
       <TransferOverlay />
+      <LibraryTransferOverlays />
       <OnboardingWizard />
       <BetaNoticeHost />
       <WhatsNewHost />

@@ -8,7 +8,7 @@ import {
   rememberCollapsedFolders,
   rememberExpandedNotes,
 } from "@/notes/workspace/session"
-import type { NoteHierarchy } from "@/notes/tree/note-hierarchy"
+import type { NoteHierarchy } from "@/library/tree/note-hierarchy"
 
 import type { LibrarySelection } from "./selection"
 import { effectiveFolderId, effectiveParentId } from "./tree-model"

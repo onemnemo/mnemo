@@ -1,44 +1,33 @@
 import { RouteLink } from "@/app/RouteLink"
+import { AppIcon } from "@/components/icon/AppIcon"
 import { Tooltip } from "@/components/ui/tooltip"
 import { useT } from "@/i18n/useT"
-import { cn } from "@/lib/utils"
 import { ProfileMark } from "@/profile/ProfileMark"
 import { useProfileIdentity } from "@/profile/useProfileIdentity"
 
 /**
- * The single home for identity.
- *
- * It moved out of the topbar because identity belongs at the bottom of the rail
- * with the other things that are about you rather than about what you are
- * looking at. The mark and name come from settings, so onboarding shows up here
- * immediately.
+ * The single home for identity: the mark and name from settings, with the way into settings at the
+ * row's end. Onboarding shows up here immediately.
  */
-export function ProfileRow({ collapsed }: { collapsed: boolean }) {
+export function ProfileRow() {
   const t = useT()
   const label = t("Topbar", "ProfileTooltip")
   const profile = useProfileIdentity()
 
   return (
-    <Tooltip label={collapsed ? profile.name || label : label} side={collapsed ? "right" : "top"}>
-      <RouteLink
-        to="#/settings"
-        aria-label={label}
-        className={cn(
-          "flex h-8 w-full items-center rounded-md transition-colors hover:bg-frame-hover",
-          collapsed ? "justify-center px-0" : "gap-2.5 px-2",
-        )}
-        style={{ transitionDuration: "var(--duration-fast)" }}
-      >
-        <ProfileMark
-          name={profile.name}
-          colour={profile.colour}
-          pictureUrl={profile.pictureUrl}
-          size={18}
-        />
-        {!collapsed && (
-          <span className="flex-1 truncate text-left text-[14px] text-ink-2">{profile.name || label}</span>
-        )}
-      </RouteLink>
-    </Tooltip>
+    <div className="mt-1.5 flex h-[38px] items-center gap-2.5 rounded-md pl-2 pr-1">
+      <ProfileMark name={profile.name} colour={profile.colour} pictureUrl={profile.pictureUrl} size={22} />
+      <b className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{profile.name || label}</b>
+      <Tooltip label={label} side="top">
+        <RouteLink
+          to="#/settings"
+          aria-label={label}
+          className="grid size-7 place-items-center rounded-md text-ink-3 transition-colors hover:bg-frame-active hover:text-ink"
+          style={{ transitionDuration: "var(--duration-fast)" }}
+        >
+          <AppIcon name="settings" size={16} />
+        </RouteLink>
+      </Tooltip>
+    </div>
   )
 }

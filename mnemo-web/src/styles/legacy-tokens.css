@@ -96,9 +96,8 @@
   --elevation-3: var(--e-pop);
   --elevation-4: var(--e-pop);
 
-  /* Layout. Superseded by --sidebar-w / --sidebar-w-collapsed / --topbar-h. */
+  /* Layout. Superseded by --sidebar-w / --topbar-h. */
   --sidebar-width: var(--sidebar-w);
-  --sidebar-collapsed-width: var(--sidebar-w-collapsed);
   --sidebar-inset: 10px 14px 12px 14px;
   --topbar-height: var(--topbar-h);
   --topbar-inset: 0 14px 0 20px;

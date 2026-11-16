@@ -1,8 +1,4 @@
-/**
- * The library's verb lists, checked without a DOM: what a map and a folder offer, in what
- * order, and that every label resolves against the real bundle, because translate.ts
- * answers a miss with the bare key and a menu row reading `Duplicate` would ship unnoticed.
- */
+/** What a map and a folder offer, in order, with every label resolving against the real bundle. */
 
 import { describe, expect, it, vi } from "vitest"
 

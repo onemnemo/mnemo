@@ -2,8 +2,7 @@ import { create } from "zustand"
 
 import type { SortMode } from "./tree"
 
-// View state for the library table. Like the desktop app this is session-only, 
-// nothing here is persisted, so a restart reopens the tree fully expanded.
+// Session-only view state for the library table.
 
 /** Rows or cards. The list carries the folder tree; the grid is flat. */
 export type LibraryLayout = "list" | "grid"

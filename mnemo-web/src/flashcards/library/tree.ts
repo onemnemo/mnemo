@@ -1,4 +1,6 @@
-import type { DeckSummaryDto, FolderDto } from "@/api/types"
+import type { DeckSummaryDto } from "@/api/types"
+import { compareFolders, effectiveParentId } from "@/library/tree-model"
+import type { LibraryFolder } from "@/library/types"
 
 // Pure derivation of the library table: nest the folders, sort and filter the
 // decks, then flatten the result into the row list the tree renders. Keeping it
@@ -28,7 +30,7 @@ export interface FolderRowModel {
   kind: "folder"
   id: string
   depth: number
-  folder: FolderDto
+  folder: LibraryFolder
   counts: FolderCounts
   expanded: boolean
 }
@@ -60,7 +62,7 @@ export interface LibraryModel {
 }
 
 interface FolderNode {
-  folder: FolderDto
+  folder: LibraryFolder
   children: FolderNode[]
   counts: FolderCounts
   /** True when this folder or any descendant holds a deck matching the search. */
@@ -89,13 +91,8 @@ export function sortDecks(decks: DeckSummaryDto[], mode: SortMode): DeckSummaryD
   }
 }
 
-/** Sibling order among folders: the stored order, with name breaking ties. */
-export function compareFolders(a: FolderDto, b: FolderDto): number {
-  return a.order - b.order || collator.compare(a.name, b.name)
-}
-
 /** Nests the flat folder list, ordering siblings by their stored order then name. */
-function buildFolderNodes(folders: FolderDto[]): FolderNode[] {
+function buildFolderNodes(folders: LibraryFolder[]): FolderNode[] {
   const known = new Set(folders.map((f) => f.id))
   const nodes = new Map<string, FolderNode>(
     folders.map((f) => [
@@ -108,8 +105,7 @@ function buildFolderNodes(folders: FolderDto[]): FolderNode[] {
   for (const folder of folders) {
     const node = nodes.get(folder.id)
     if (!node) continue
-    // A parent that no longer exists would strand the whole subtree, so treat it as root.
-    const parent = folder.parentId && known.has(folder.parentId) ? nodes.get(folder.parentId) : undefined
+    const parent = nodes.get(effectiveParentId(folder, known) ?? "")
     if (parent) parent.children.push(node)
     else roots.push(node)
   }
@@ -156,7 +152,7 @@ function applyMatches(nodes: FolderNode[], visibleByFolder: Map<string, DeckSumm
 }
 
 export interface BuildLibraryOptions {
-  folders: FolderDto[]
+  folders: LibraryFolder[]
   decks: DeckSummaryDto[]
   search: string
   sort: SortMode
@@ -164,32 +160,7 @@ export interface BuildLibraryOptions {
   collapsed: ReadonlySet<string>
 }
 
-/** Every deck under a folder, subfolders included: the set its deck count reads. */
-export function decksInFolderSubtree(
-  folderId: string,
-  folders: FolderDto[],
-  decks: DeckSummaryDto[],
-): DeckSummaryDto[] {
-  const known = new Set(folders.map((f) => f.id))
-  const subtree = new Set<string>()
-  const pending = [folderId]
-  while (pending.length > 0) {
-    const id = pending.pop()!
-    if (subtree.has(id)) continue
-    subtree.add(id)
-    for (const folder of folders) {
-      if (folder.parentId === id) pending.push(folder.id)
-    }
-  }
-  return decks.filter((deck) => deck.folderId !== null && known.has(deck.folderId) && subtree.has(deck.folderId))
-}
-
-/**
- * The decks a search leaves in scope, collapsed folders included. Separate from the row list
- * because a collapsed folder hides its decks from the table without taking them out of scope -
- * anything acting on "what the library is showing", like an export, has to ask this rather than
- * count rows, or twirling a folder shut would quietly change what it operates on.
- */
+/** The decks a search leaves in scope, collapsed folders included. */
 export function decksInScope(decks: DeckSummaryDto[], search: string): DeckSummaryDto[] {
   const term = search.trim().toLowerCase()
   return term.length === 0 ? decks : decks.filter((d) => d.name.toLowerCase().includes(term))

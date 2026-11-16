@@ -527,7 +527,21 @@
     "ExpandSidebar": "Expand sidebar",
     "QuickActions": "Quick actions",
     "KeyboardShortcuts": "Keyboard shortcuts",
-    "DevelopmentBuild": "Development Build - Alpha"
+    "DevelopmentBuild": "Development Build - Alpha",
+    "Label": "Sidebar",
+    "ModesLabel": "Sidebar view",
+    "ModeHome": "Home",
+    "ModeNotes": "Notes",
+    "ModeDecks": "Decks",
+    "ModeMaps": "Maps",
+    "SectionLibrary": "Library",
+    "SectionPages": "Pages",
+    "SectionDecks": "Decks",
+    "SectionMaps": "Maps",
+    "Study": "Study",
+    "Trash": "Trash",
+    "Import": "Import",
+    "NewPage": "New page"
   },
   "Overview": {
     "Title": "Overview",
@@ -635,7 +649,6 @@
     "NoSearchResults": "No matching notes",
     "Saved": "Saved",
     "Index": "Index",
-    "NewNote": "New Note",
     "Notes": "Notes",
     "ToggleSidebar": "Toggle sidebar",
     "Search": "Search",
@@ -1072,8 +1085,9 @@
     "DueCountFormat": "{0} due",
     "RootCountFormat": "{0} map(s) · {1} folder(s)",
     "FolderMetaFormat": "{0} map(s) · updated {1}",
-    "FolderHeaderFormat": "{0} map(s) · updated {1}",
     "FolderHeaderDueFormat": "{0} map(s) · {1} due across linked decks · updated {2}",
+    "FolderCountFormat": "{0} map(s)",
+    "FolderHeaderDueUndatedFormat": "{0} map(s) · {1} due across linked decks",
     "AllMaps": "All maps",
     "MapsLabel": "Maps",
     "SearchInFolder": "Search in {0}",
@@ -1577,6 +1591,13 @@
     "MoveErrorTitle": "Could not move that",
     "MoveErrorMessage": "Nothing was changed. Try again.",
     "LoadFailedTitle": "The library could not be read",
-    "LoadFailedDescription": "Nothing was deleted. Try again."
+    "LoadFailedDescription": "Nothing was deleted. Try again.",
+    "NewDeck": "New deck",
+    "NewMap": "New map",
+    "ImportHere": "Import here",
+    "Export": "Export",
+    "KindPages": "Pages",
+    "KindDecks": "Decks",
+    "KindMaps": "Maps"
   }
 }

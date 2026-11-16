@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils"
 import { formatRelative } from "@/lib/relative-date"
 
 import { Counts, Retention, retentionReading } from "../../bits"
-import type { DragHandle } from "../dnd/model"
-import type { LibraryDrag } from "../dnd/useLibraryDrag"
+import type { LibraryDragHandle } from "@/library/plan"
+import type { TreeDrag } from "@/library/useLibraryDrag"
 import type { DeckRowModel } from "../tree"
 import { DeckRowContextMenu } from "./DeckRowContextMenu"
 import { DeckRowMenu } from "./DeckRowMenu"
@@ -28,7 +28,7 @@ export function DeckRow({
 }: {
   row: DeckRowModel
   onOpen: (id: string) => void
-  drag: LibraryDrag
+  drag: TreeDrag
 }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
@@ -40,16 +40,7 @@ export function DeckRow({
   const idle = dueToday === 0 && started
   const menuEntries = useDeckMenuEntries(deck, idle)
 
-  const handle: DragHandle = {
-    key: `deck:${deck.id}`,
-    kind: "deck",
-    id: deck.id,
-    parentId: deck.folderId,
-    label: deck.name,
-    subtitle: fc(pluralKey({ one: "DeckCardCountOne", many: "DeckCardCountMany" }, deck.totalCards), {
-      count: formatCount(deck.totalCards),
-    }),
-  }
+  const handle: LibraryDragHandle = { key: `deck:${deck.id}`, kind: "note", itemKind: "deck", id: deck.id, label: deck.name }
 
   return (
     <DeckRowContextMenu entries={menuEntries}>
@@ -57,7 +48,8 @@ export function DeckRow({
         role="row"
         tabIndex={0}
         data-row-key={handle.key}
-        data-row-kind="deck"
+        data-row-kind="note"
+        data-row-item-kind="deck"
         data-row-id={deck.id}
         data-row-depth={row.depth}
         data-row-folder={deck.folderId ?? ""}

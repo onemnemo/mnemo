@@ -2,7 +2,7 @@ import type { RefObject } from "react"
 
 import { useT } from "@/i18n/useT"
 
-import type { LibraryDrag } from "../dnd/useLibraryDrag"
+import type { TreeDrag } from "@/library/useLibraryDrag"
 import type { FolderRowModel, LibraryRow } from "../tree"
 import { DeckRow } from "./DeckRow"
 import { FolderRow } from "./FolderRow"
@@ -15,6 +15,7 @@ export function LibraryTree({
   onToggleFolder,
   onImportFolder,
   onExportFolder,
+  onDeleteFolder,
   drag,
   surfaceRef,
 }: {
@@ -23,7 +24,8 @@ export function LibraryTree({
   onToggleFolder: (id: string) => void
   onImportFolder: (row: FolderRowModel) => void
   onExportFolder: (row: FolderRowModel) => void
-  drag: LibraryDrag
+  onDeleteFolder: (row: FolderRowModel) => void
+  drag: TreeDrag
   /** The whole surface is a drop target: anywhere on it that is not a row means the root. */
   surfaceRef: RefObject<HTMLDivElement | null>
 }) {
@@ -48,7 +50,7 @@ export function LibraryTree({
       <div role="rowgroup">
         {rows.map((row) =>
           row.kind === "folder" ? (
-            <FolderRow key={`folder:${row.id}`} row={row} onToggle={onToggleFolder} onImport={onImportFolder} onExport={onExportFolder} drag={drag} />
+            <FolderRow key={`folder:${row.id}`} row={row} onToggle={onToggleFolder} onImport={onImportFolder} onExport={onExportFolder} onDelete={onDeleteFolder} drag={drag} />
           ) : (
             <DeckRow key={`deck:${row.id}`} row={row} onOpen={onOpenDeck} drag={drag} />
           ),

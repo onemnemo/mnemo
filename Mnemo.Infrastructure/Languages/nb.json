@@ -527,7 +527,21 @@
     "ExpandSidebar": "Vis sidepanel",
     "QuickActions": "Hurtighandlinger",
     "KeyboardShortcuts": "Hurtigtaster",
-    "DevelopmentBuild": "Utviklingsversjon - Alpha"
+    "DevelopmentBuild": "Utviklingsversjon - Alpha",
+    "Label": "Sidefelt",
+    "ModesLabel": "Visning i sidefeltet",
+    "ModeHome": "Hjem",
+    "ModeNotes": "Notater",
+    "ModeDecks": "Kortstokker",
+    "ModeMaps": "Kart",
+    "SectionLibrary": "Bibliotek",
+    "SectionPages": "Sider",
+    "SectionDecks": "Kortstokker",
+    "SectionMaps": "Kart",
+    "Study": "Studer",
+    "Trash": "Papirkurv",
+    "Import": "Importer",
+    "NewPage": "Ny side"
   },
   "Overview": {
     "Title": "Oversikt",
@@ -635,7 +649,6 @@
     "NoSearchResults": "Ingen samsvarende notater",
     "Saved": "Lagret",
     "Index": "Indeks",
-    "NewNote": "Nytt notat",
     "Notes": "Notater",
     "ToggleSidebar": "Vis/skjul sidepanel",
     "Search": "Søk",
@@ -1072,8 +1085,9 @@
     "DueCountFormat": "{0} forfalt",
     "RootCountFormat": "{0} kart · {1} mapper",
     "FolderMetaFormat": "{0} kart · oppdatert {1}",
-    "FolderHeaderFormat": "{0} kart · oppdatert {1}",
     "FolderHeaderDueFormat": "{0} kart · {1} forfalt i tilknyttede kortstokker · oppdatert {2}",
+    "FolderCountFormat": "{0} kart",
+    "FolderHeaderDueUndatedFormat": "{0} kart · {1} forfalt i tilknyttede kortstokker",
     "AllMaps": "Alle kart",
     "MapsLabel": "Kart",
     "SearchInFolder": "Søk i {0}",
@@ -1577,6 +1591,13 @@
     "MoveErrorTitle": "Kunne ikke flytte det",
     "MoveErrorMessage": "Ingenting ble endret. Prøv igjen.",
     "LoadFailedTitle": "Biblioteket kunne ikke leses",
-    "LoadFailedDescription": "Ingenting er slettet. Prøv igjen."
+    "LoadFailedDescription": "Ingenting er slettet. Prøv igjen.",
+    "NewDeck": "Ny kortstokk",
+    "NewMap": "Nytt kart",
+    "ImportHere": "Importer hit",
+    "Export": "Eksporter",
+    "KindPages": "Sider",
+    "KindDecks": "Kortstokker",
+    "KindMaps": "Kart"
   }
 }

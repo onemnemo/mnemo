@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { buildLibraryTree, hiddenKindCounts, noteHierarchyOf, treeKeyOf, type TreeRow } from "./tree-model"
+import { buildLibraryTree, foldersForFilter, hiddenKindCounts, noteHierarchyOf, treeKeyOf, type TreeRow } from "./tree-model"
 import type { LibraryFilter, LibraryFolder, LibraryItem } from "./types"
 
 const folder = (id: string, parentId: string | null = null, order = 0, name = id): LibraryFolder => ({ id, name, parentId, order })
@@ -140,5 +140,45 @@ describe("note hierarchy", () => {
       [],
     )
     expect(hierarchy.tops).toHaveLength(1)
+  })
+})
+
+describe("foldersForFilter", () => {
+  const folders = [folder("docs"), folder("deep", "docs"), folder("cards"), folder("empty"), folder("emptyKid", "cards")]
+  const items = [item("n", "note", "deep"), item("d", "deck", "cards")]
+  const ids = (list: LibraryFolder[]) => list.map((f) => f.id).sort()
+
+  it("keeps every folder for Home", () => {
+    expect(ids(foldersForFilter(folders, items, "all"))).toEqual(["cards", "deep", "docs", "empty", "emptyKid"])
+  })
+
+  it("keeps folders holding the kind below them and empty folders", () => {
+    expect(ids(foldersForFilter(folders, items, "deck"))).toEqual(["cards", "empty", "emptyKid"])
+    expect(ids(foldersForFilter(folders, items, "map"))).toEqual(["empty"])
+  })
+
+  it("drops an empty folder whose parent is hidden", () => {
+    expect(ids(foldersForFilter(folders, items, "note"))).toEqual(["deep", "docs", "empty"])
+  })
+
+  it("keeps an empty folder three levels down under a folder holding the kind", () => {
+    const nested = [folder("a"), folder("b", "a"), folder("c", "b"), folder("d", "c")]
+    expect(ids(foldersForFilter(nested, [item("deck1", "deck", "a")], "deck"))).toEqual(["a", "b", "c", "d"])
+    expect(ids(foldersForFilter(nested, [item("n1", "note", "a")], "deck"))).toEqual([])
+  })
+
+  it("draws a cycle once and keeps it out of the way", () => {
+    const loop = [folder("x", "y"), folder("y", "x"), folder("solo")]
+    expect(ids(foldersForFilter(loop, [item("d", "deck", "solo")], "deck"))).toEqual(["solo"])
+  })
+
+  it("treats a folder that is its own parent or has a missing parent as a root", () => {
+    const odd = [folder("self", "self"), folder("orphan", "gone"), folder("kid", "orphan")]
+    expect(ids(foldersForFilter(odd, [item("d", "deck", "kid")], "deck"))).toEqual(["kid", "orphan", "self"])
+  })
+
+  it("files an item in an unknown folder at the root", () => {
+    expect(ids(foldersForFilter([folder("f")], [item("d", "deck", "ghost")], "deck"))).toEqual(["f"])
+    expect(ids(foldersForFilter([folder("f")], [item("n", "note", "ghost")], "deck"))).toEqual(["f"])
   })
 })

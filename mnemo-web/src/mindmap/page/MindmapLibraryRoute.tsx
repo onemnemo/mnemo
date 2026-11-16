@@ -5,7 +5,10 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { useT } from "@/i18n/useT"
 
-import { useMindmapFolders, useMindmapLibrary, useMindmapTemplates } from "../api"
+import { useLibraryData } from "@/library/api"
+import { effectiveParentId, folderSubtreeIds, foldersForFilter } from "@/library/tree-model"
+
+import { useMindmapLibrary, useMindmapTemplates } from "../api"
 import { Breadcrumb } from "../library/components/Breadcrumb"
 import { CreateMapDialog } from "../library/components/CreateMapDialog"
 import { FolderCard } from "../library/components/FolderCard"
@@ -19,7 +22,6 @@ import { buildShelf, folderNames, recentMaps, resolveFolderId } from "../library
 import { useLibraryView } from "../library/store"
 import { useDueByMap } from "../library/useDueByMap"
 import { useLibraryActions } from "../library/useLibraryActions"
-import { MindmapTransferOverlay } from "../transfer/MindmapTransferOverlay"
 
 const RECENT_COUNT = 3
 
@@ -32,10 +34,10 @@ const RECENT_COUNT = 3
  */
 export function MindmapLibraryRoute() {
   const t = useT()
-  const mm = (key: string) => t("Mindmap", key)
+  const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)
 
   const library = useMindmapLibrary()
-  const foldersQuery = useMindmapFolders()
+  const shared = useLibraryData()
   const templatesQuery = useMindmapTemplates()
   const actions = useLibraryActions()
 
@@ -46,7 +48,10 @@ export function MindmapLibraryRoute() {
   const openFolder = useLibraryView((state) => state.openFolder)
 
   const entries = useMemo(() => library.data ?? [], [library.data])
-  const folders = useMemo(() => foldersQuery.data ?? [], [foldersQuery.data])
+  const folders = useMemo(
+    () => foldersForFilter(shared.folders, shared.items, "map"),
+    [shared.folders, shared.items],
+  )
   const dueByMap = useDueByMap(entries)
 
   const shelf = useMemo(
@@ -69,8 +74,7 @@ export function MindmapLibraryRoute() {
   const openMap = (id: string) => navigate("mindmap", id)
   const searching = search.trim().length > 0
 
-  // The card for the folder being shown, which the header needs for its own overflow menu and its
-  // subtree count. Built from the parent's level so it carries the same counts a card there would.
+  // The folder being shown as a card, for the header's menu and counts.
   const currentFolder = useMemo(() => {
     if (folderId === null) {
       return null
@@ -80,7 +84,7 @@ export function MindmapLibraryRoute() {
       return null
     }
     const parent = buildShelf(entries, folders, {
-      folderId: folder.parentId ?? null,
+      folderId: effectiveParentId(folder, new Set(folders.map((candidate) => candidate.id))),
       sort: "name",
       search: "",
     })
@@ -91,19 +95,17 @@ export function MindmapLibraryRoute() {
     if (!currentFolder) {
       return 0
     }
-    // Every map in the subtree, which is what the header counts. The shelf already walked the tree
-    // for the count, so this walks the maps once more rather than threading ids back out of it.
+    const subtree = folderSubtreeIds(currentFolder.id, folders)
     let total = 0
-    for (const [mapId, due] of dueByMap) {
-      const entry = entries.find((candidate) => candidate.document.id === mapId)
-      if (entry && inSubtree(entry.folderId, folderId, folders)) {
-        total += due
+    for (const entry of entries) {
+      if (entry.folderId && subtree.has(entry.folderId)) {
+        total += dueByMap.get(entry.document.id) ?? 0
       }
     }
     return total
-  }, [currentFolder, dueByMap, entries, folderId, folders])
+  }, [currentFolder, dueByMap, entries, folders])
 
-  const loaded = library.isSuccess && foldersQuery.isSuccess
+  const loaded = library.isSuccess && !shared.loading && !shared.failed
   const hasAnything = entries.length > 0 || folders.length > 0
   const nothingHere = shelf.folders.length === 0 && shelf.maps.length === 0
   const showEmpty = loaded && !hasAnything
@@ -112,7 +114,7 @@ export function MindmapLibraryRoute() {
   // A failed fetch and an empty library render the same list (nothing), so without this
   // branch a backend outage reads as "you have no mindmaps" rather than as the fetch it
   // actually was.
-  if (library.isError || foldersQuery.isError) {
+  if (library.isError || shared.failed) {
     return (
       <div className="min-h-full bg-canvas-sunken">
         <div className="mx-auto max-w-[1232px] px-8 pt-16">
@@ -126,7 +128,7 @@ export function MindmapLibraryRoute() {
                 size="sm"
                 onClick={() => {
                   void library.refetch()
-                  void foldersQuery.refetch()
+                  shared.retry()
                 }}
               >
                 {mm("Retry")}
@@ -138,7 +140,7 @@ export function MindmapLibraryRoute() {
     )
   }
 
-  if (library.isLoading || foldersQuery.isLoading) {
+  if (library.isLoading || shared.loading) {
     return <p className="py-20 text-center text-[13px] text-ink-3">{mm("Loading")}</p>
   }
 
@@ -181,7 +183,7 @@ export function MindmapLibraryRoute() {
             // total beside one result would be counting something the page is no longer showing.
             count={atRoot && !searching ? entries.length : shelf.maps.length}
             searchPlaceholder={
-              atRoot ? mm("SearchMindmaps") : mm("SearchInFolder").replace("{0}", currentFolder?.folder.name ?? "")
+              atRoot ? mm("SearchMindmaps") : mm("SearchInFolder", { 0: currentFolder?.folder.name ?? "" })
             }
           />
         )}
@@ -213,7 +215,7 @@ export function MindmapLibraryRoute() {
                 create tile mixed into filtered results reads as a result that matched. */}
             {!atRoot && !searching ? (
               <NewTile
-                label={mm("NewMapInFolder").replace("{0}", currentFolder?.folder.name ?? "")}
+                label={mm("NewMapInFolder", { 0: currentFolder?.folder.name ?? "" })}
                 onClick={actions.createMapHere}
               />
             ) : null}
@@ -259,8 +261,6 @@ export function MindmapLibraryRoute() {
         ) : null}
       </div>
 
-      <MindmapTransferOverlay />
-
       <CreateMapDialog
         open={actions.creating}
         busy={actions.busy}
@@ -269,26 +269,4 @@ export function MindmapLibraryRoute() {
       />
     </div>
   )
-}
-
-/** True when a map filed in `folderId` sits anywhere beneath `root`. */
-function inSubtree(
-  folderId: string | null | undefined,
-  root: string | null,
-  folders: readonly { id: string; parentId?: string | null }[],
-): boolean {
-  if (root === null) {
-    return true
-  }
-  const byId = new Map(folders.map((folder) => [folder.id, folder]))
-  const seen = new Set<string>()
-  let cursor = folderId ?? null
-  while (cursor !== null && !seen.has(cursor)) {
-    if (cursor === root) {
-      return true
-    }
-    seen.add(cursor)
-    cursor = byId.get(cursor)?.parentId ?? null
-  }
-  return false
 }

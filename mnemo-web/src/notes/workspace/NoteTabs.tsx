@@ -10,7 +10,6 @@ import { usePointerDrag } from '@/lib/dnd/usePointerDrag';
 import { useMeasuredWidth } from '@/lib/useMeasuredWidth';
 import { cn } from '@/lib/utils';
 
-import { SidebarExpandButton } from './SidebarExpandButton';
 import { TabContextMenu } from './TabContextMenu';
 import { tabMenuItems } from './tab-menu-items';
 import { survivingNeighbour, tabsToClose, type TabCloseScope } from './tabs';
@@ -71,7 +70,6 @@ export function NoteTabs({
   onClose,
   onCloseScope,
   onReorder,
-  onExpandSidebar,
   onOpenInPeek,
   onMoveToWindow,
 }: {
@@ -81,8 +79,6 @@ export function NoteTabs({
   onClose: (id: string) => void;
   onCloseScope: (id: string, scope: TabCloseScope) => void;
   onReorder: (id: string, toIndex: number) => void;
-  /** Present only while the tree is collapsed: the bar hosts the reopen control. */
-  onExpandSidebar?: () => void;
   /** Offered only where a side panel exists to show the note in. */
   onOpenInPeek?: (id: string) => void;
   /** Offered only where the app can put a note in a window of its own. */
@@ -114,8 +110,7 @@ export function NoteTabs({
     setMoreRight(bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 1);
   }, []);
 
-  const hasExpandButton = onExpandSidebar !== undefined;
-  useLayoutEffect(measureOverflow, [measureOverflow, barWidth, tabs, activeId, hasExpandButton]);
+  useLayoutEffect(measureOverflow, [measureOverflow, barWidth, tabs, activeId]);
 
   useEffect(() => {
     void document.fonts?.ready.then(measureOverflow);
@@ -242,8 +237,6 @@ export function NoteTabs({
           moreRight && '[mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)]',
         )}
       >
-        {onExpandSidebar ? <SidebarExpandButton onExpand={onExpandSidebar} className="mr-0.5" /> : null}
-
         {drag.target ? (
           <span
             aria-hidden

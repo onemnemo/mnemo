@@ -120,7 +120,7 @@ describe('the tab overflow menu', () => {
     }
   });
 
-  it('does not measure again when the parent hands in a new expand callback on each render', () => {
+  it('does not measure again when the parent renders the same tabs again', () => {
     const reads = vi.fn();
     vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => {
       reads();
@@ -137,7 +137,6 @@ describe('the tab overflow menu', () => {
               onClose={() => {}}
               onCloseScope={() => {}}
               onReorder={() => {}}
-              onExpandSidebar={() => {}}
             />
           </StrictMode>,
         );

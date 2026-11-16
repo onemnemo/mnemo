@@ -1,4 +1,6 @@
-import { beginWindowResize, type WindowEdge } from "@/lib/window"
+import { useEffect, useState, type PointerEvent } from "react"
+
+import { beginWindowResize, onMaximizeChange, type WindowEdge } from "@/lib/window"
 
 /**
  * The border the OS is no longer drawing.
@@ -25,16 +27,28 @@ const EDGES: Array<{ edge: WindowEdge; cursor: string; style: React.CSSPropertie
   { edge: "bottom-right", cursor: "nwse-resize", style: { bottom: 0, right: 0, width: CORNER, height: CORNER } },
 ]
 
-export function ResizeEdges() {
+const LEFT_EDGES: ReadonlySet<WindowEdge> = new Set(["left", "bottom-left"])
+
+interface ResizeEdgesProps {
+  /** Pointer entry on the left edge counts as entry on the sidebar reveal strip beneath it. */
+  revealProps?: { onPointerEnter: (event: PointerEvent) => void; onPointerLeave: () => void; onPointerDown: () => void }
+}
+
+export function ResizeEdges({ revealProps }: ResizeEdgesProps) {
+  const [maximized, setMaximized] = useState(false)
+  useEffect(() => onMaximizeChange(setMaximized), [])
+
   return (
     <>
-      {EDGES.map(({ edge, cursor, style }) => (
+      {EDGES.filter(({ edge }) => !(maximized && LEFT_EDGES.has(edge))).map(({ edge, cursor, style }) => (
         <div
           key={edge}
           aria-hidden
+          {...(edge === "left" ? revealProps : undefined)}
           onPointerDown={(event) => {
             if (event.button !== 0) return
             event.preventDefault()
+            if (edge === "left") revealProps?.onPointerDown()
             beginWindowResize(edge)
           }}
           className="fixed z-[100]"

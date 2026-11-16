@@ -42,13 +42,6 @@ export interface FolderDto {
   order: number
 }
 
-/** Body for creating or updating a folder. */
-export interface SaveFolderDto {
-  name: string
-  parentId: string | null
-  order: number
-}
-
 /** Body for creating a deck. A null preset falls back to the shared Standard preset. */
 export interface CreateDeckDto {
   name: string

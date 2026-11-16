@@ -1,4 +1,4 @@
-import { buildNoteHierarchy, type NoteHierarchy } from "@/notes/tree/note-hierarchy"
+import { buildNoteHierarchy, type NoteHierarchy } from "@/library/tree/note-hierarchy"
 
 import { KIND_ORDER, type LibraryFilter, type LibraryFolder, type LibraryItem, type LibraryKind } from "./types"
 
@@ -42,8 +42,8 @@ export type KindCounts = Record<LibraryKind, number>
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base" })
 
-export function compareFolders(a: LibraryFolder, b: LibraryFolder): number {
-  return a.order - b.order || collator.compare(a.name, b.name)
+export function compareFolders(a: { name: string; order?: number }, b: { name: string; order?: number }): number {
+  return (a.order ?? 0) - (b.order ?? 0) || collator.compare(a.name, b.name)
 }
 
 export function compareItems(a: LibraryItem, b: LibraryItem): number {
@@ -55,7 +55,10 @@ export function effectiveFolderId(item: { folderId: string | null }, known: Read
   return item.folderId && known.has(item.folderId) ? item.folderId : null
 }
 
-export function effectiveParentId(folder: LibraryFolder, known: ReadonlySet<string>): string | null {
+export function effectiveParentId(
+  folder: { id: string; parentId?: string | null },
+  known: ReadonlySet<string>,
+): string | null {
   return folder.parentId && known.has(folder.parentId) && folder.parentId !== folder.id ? folder.parentId : null
 }
 
@@ -235,4 +238,33 @@ export function hiddenKindCounts(
     out[item.kind] = (out[item.kind] ?? 0) + 1
   }
   return out
+}
+
+/**
+ * The folders a kind filter draws: those holding that kind somewhere below them, and empty ones,
+ * kept only while every folder above them shows too. Home keeps them all.
+ */
+export function foldersForFilter(
+  folders: readonly LibraryFolder[],
+  items: readonly LibraryItem[],
+  filter: LibraryFilter,
+): LibraryFolder[] {
+  if (filter === "all") return [...folders]
+  const known = new Set(folders.map((folder) => folder.id))
+  const { roots, byId } = buildNodes(folders, known)
+  for (const item of items) {
+    const node = byId.get(effectiveFolderId(item, known) ?? "")
+    if (node) node.own[item.kind]++
+  }
+  addCounts(roots)
+  const shown: LibraryFolder[] = []
+  const walk = (list: FolderNode[]) => {
+    for (const node of list) {
+      if (!folderShows(node.counts, filter)) continue
+      shown.push(node.folder)
+      walk(node.children)
+    }
+  }
+  walk(roots)
+  return shown
 }

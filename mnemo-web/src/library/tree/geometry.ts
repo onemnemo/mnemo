@@ -1,22 +1,15 @@
-import type { NoteFolderDto, NoteSummaryDto, SaveNoteFolderDto, UpdateNoteMetadataDto } from '@/api/types';
-
-import { metadataUpdateOf } from '../note-metadata';
-
-import { compareFolders, compareNotes, effectiveFolderId, effectiveParentId, isSidebarNote } from './tree-model';
+import { KIND_ORDER, type LibraryFolder, type LibraryKind } from "../types"
+import { effectiveParentId } from "../tree-model"
 
 /**
- * Where a tree drag would land, and the concrete writes it turns into. The
- * geometry (`resolveTreeDrop`) and the write-planning (`planReorder`) both live
- * here so the bands, the legality rules and the reindexing are readable in one
- * place, and the pointer plumbing in the drag hook carries no decisions.
+ * Where a tree drag would land. The geometry lives here so the bands and the legality rules are
+ * readable in one place, and the pointer plumbing in the drag hook carries no decisions. The
+ * concrete writes a drop turns into are planned in plan.ts.
  *
- * A folder nests folders and holds notes as leaves; the two carry independent
- * `order` sequences, so reindexing a note list never touches a folder's order
- * and vice versa. A move that would change nothing plans to nothing, which is
- * how the indicator stays honest: `plan` returning empty means no indicator.
+ * A folder nests folders and holds items as leaves. A move that would change nothing plans to
+ * nothing, which is how the indicator stays honest.
  */
 
-/** The share of a folder row, top and bottom, that reorders instead of nesting. */
 export const INSERT_BAND = 0.25;
 
 export interface Point {
@@ -31,6 +24,7 @@ export interface Box {
   height: number;
 }
 
+/** An item row of any kind measures as a note, the one leaf a folder holds. */
 export type RowKind = 'folder' | 'note';
 
 /** What a drag is carrying. `key` matches the row's `data-row-key`. */
@@ -39,6 +33,8 @@ export interface TreeDragHandle {
   kind: RowKind;
   id: string;
   label: string;
+  /** What an item is, so a drop can tell which siblings it sorts among. Absent for a folder. */
+  itemKind?: LibraryKind;
 }
 
 export interface MeasuredRow {
@@ -49,6 +45,8 @@ export interface MeasuredRow {
   depth: number;
   /** A folder row carries its own id here; a note row carries the folder holding it. */
   folderId: string | null;
+  /** What an item row is. Rows of one kind sort together, after the kinds before them. */
+  itemKind?: LibraryKind;
   box: Box;
 }
 
@@ -78,7 +76,7 @@ function contains(box: Box, point: Point): boolean {
 export function isFolderDescendant(
   folderId: string,
   ancestorId: string,
-  folders: readonly NoteFolderDto[],
+  folders: readonly LibraryFolder[],
 ): boolean {
   const byId = new Map(folders.map((f) => [f.id, f]));
   const seen = new Set<string>();
@@ -96,7 +94,7 @@ export function isFolderDescendant(
  * rectangle. Rows are in tree order, so the subtree ends at the first row no
  * deeper than its head.
  */
-function subtreeBox(rows: readonly MeasuredRow[], index: number): Box {
+export function subtreeBox(rows: readonly MeasuredRow[], index: number): Box {
   const head = rows[index];
   if (!head) return { top: 0, left: 0, width: 0, height: 0 };
   let left = head.box.left;
@@ -146,12 +144,36 @@ function insertBeside(
   };
 }
 
+/**
+ * A deck or map dropped over a row of another kind lands after the items of its own kind, not at the
+ * row under the pointer. The line is drawn there: below the last row that sorts at or before the
+ * dragged kind in that folder, or above the folder's first item when none does.
+ */
+function landAmongOwnKind(
+  rows: readonly MeasuredRow[],
+  hit: MeasuredRow,
+  owner: string | null,
+  known: ReadonlySet<string>,
+  kind: LibraryKind,
+): TreeDropTarget {
+  const rank = KIND_ORDER.indexOf(kind);
+  let first = -1;
+  let last = -1;
+  rows.forEach((row, index) => {
+    if (row.kind !== 'note' || row.depth !== hit.depth) return;
+    if ((row.folderId && known.has(row.folderId) ? row.folderId : null) !== owner) return;
+    if (first < 0) first = index;
+    if (row.itemKind && KIND_ORDER.indexOf(row.itemKind) <= rank) last = index;
+  });
+  return last >= 0 ? insertBeside(rows, last, 'below', owner) : insertBeside(rows, first, 'above', owner);
+}
+
 export interface ResolveTreeOptions {
   pointer: Point;
   rows: readonly MeasuredRow[];
   surface: Box;
   source: TreeDragHandle;
-  folders: readonly NoteFolderDto[];
+  folders: readonly LibraryFolder[];
 }
 
 /**
@@ -180,6 +202,9 @@ export function resolveTreeDrop({ pointer, rows, surface, source, folders }: Res
   if (hit.kind === 'note') {
     const owner = hit.folderId && known.has(hit.folderId) ? hit.folderId : null;
     if (source.kind === 'note') {
+      if (source.itemKind && hit.itemKind && source.itemKind !== hit.itemKind) {
+        return landAmongOwnKind(rows, hit, owner, known, source.itemKind);
+      }
       // Reorder relative to the hovered note, inside that note's folder.
       const relative = (pointer.y - hit.box.top) / Math.max(hit.box.height, 1);
       const mode = relative < 0.5 ? 'above' : 'below';
@@ -214,87 +239,4 @@ export function resolveTreeDrop({ pointer, rows, surface, source, folders }: Res
   }
   if (illegalFolderNest(hit.id)) return null;
   return intoFolder(hit.id, subtreeBox(rows, index));
-}
-
-export interface ReorderPlan {
-  noteUpdates: (UpdateNoteMetadataDto & { id: string })[];
-  folderUpdates: (SaveNoteFolderDto & { id: string })[];
-}
-
-function insertAt<T>(list: T[], item: T, index: number): T[] {
-  const next = [...list];
-  next.splice(Math.max(0, Math.min(index, next.length)), 0, item);
-  return next;
-}
-
-/**
- * The concrete writes a drop turns into: a compact 0..n-1 reindex of the
- * destination sibling list, emitting only the rows whose container or order
- * actually changes. Reindexing the whole list rather than nudging one order
- * keeps the result deterministic and free of fractional-order drift, and the
- * "only changed" filter keeps a reorder from rewriting a folder that did not move.
- */
-export function planReorder(
-  handle: TreeDragHandle,
-  target: TreeDropTarget,
-  data: { notes: readonly NoteSummaryDto[]; folders: readonly NoteFolderDto[] },
-): ReorderPlan {
-  const empty: ReorderPlan = { noteUpdates: [], folderUpdates: [] };
-  const known = new Set(data.folders.map((f) => f.id));
-
-  if (handle.kind === 'note') {
-    const note = data.notes.find((n) => n.id === handle.id);
-    if (!note) return empty;
-    const destFolderId = target.mode === 'root' ? null : target.parentId;
-
-    const siblings = data.notes
-      .filter((n) => n.id !== note.id && isSidebarNote(n) && effectiveFolderId(n, known) === destFolderId)
-      .sort(compareNotes);
-
-    const index = insertionIndex(siblings, target);
-    const ordered = insertAt(siblings, note, index);
-
-    const updates: (UpdateNoteMetadataDto & { id: string })[] = [];
-    ordered.forEach((n, order) => {
-      const currentFolder = effectiveFolderId(n, known);
-      if (n.id === note.id ? currentFolder === destFolderId && n.order === order : n.order === order && currentFolder === destFolderId) {
-        return;
-      }
-      updates.push(metadataUpdateOf(n, { folderId: destFolderId, order }));
-    });
-    return { noteUpdates: updates, folderUpdates: [] };
-  }
-
-  const folder = data.folders.find((f) => f.id === handle.id);
-  if (!folder) return empty;
-  const destParentId = target.mode === 'root' ? null : target.parentId;
-
-  // Refuse a move that would strand the subtree; resolve should never offer this,
-  // but planning independently means a stale target cannot slip a bad write through.
-  if (destParentId === folder.id) return empty;
-  if (destParentId !== null && isFolderDescendant(destParentId, folder.id, data.folders)) return empty;
-
-  const siblings = data.folders
-    .filter((f) => f.id !== folder.id && effectiveParentId(f, known) === destParentId)
-    .sort(compareFolders);
-
-  const index = insertionIndex(siblings, target);
-  const ordered = insertAt(siblings, folder, index);
-
-  const updates: (SaveNoteFolderDto & { id: string })[] = [];
-  ordered.forEach((f, order) => {
-    const currentParent = effectiveParentId(f, known);
-    if (currentParent === destParentId && f.order === order) return;
-    updates.push({ id: f.id, name: f.name, parentId: destParentId, order });
-  });
-  return { noteUpdates: [], folderUpdates: updates };
-}
-
-function insertionIndex(siblings: readonly { id: string }[], target: TreeDropTarget): number {
-  if (target.mode === 'above' || target.mode === 'below') {
-    const at = siblings.findIndex((s) => s.id === target.refId);
-    if (at < 0) return siblings.length;
-    return target.mode === 'above' ? at : at + 1;
-  }
-  return siblings.length;
 }

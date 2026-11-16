@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { navigate } from '@/app/router';
 import { Button } from '@/components/ui/button';
@@ -7,67 +7,39 @@ import { useT } from '@/i18n/useT';
 import { isEditableTarget, isMac } from '@/keybinds/chord';
 import { isModalOpen } from '@/lib/modal';
 import { isNativeKeyRefusal } from '@/lib/native-keys';
+import { useLibraryData } from '@/library/api';
+import { storedAncestors } from '@/library/tree/note-hierarchy';
 import { usePublishTrail } from '@/nav/trail';
 import { openNoteInPeek } from '@/peek/store';
+import { usePaletteStore } from '@/stores/palette';
 import type { NoteSummaryDto } from '@/api/types';
 
-import { useCreateNote, useNoteFoldersQuery, useNoteQuery, useNotesQuery } from '../api';
+import { useCreateNote, useNoteQuery, useNotesQuery } from '../api';
 import { NotePdfExportOverlay } from '../pdf/NotePdfExportOverlay';
-import { NoteTransferOverlay } from '../transfer/NoteTransferOverlay';
-import { storedAncestors } from '../tree/note-hierarchy';
-import { NoteTreeSidebar, SIDEBAR_WIDTH } from '../tree/NoteTreeSidebar';
-import { hierarchyOf } from '../tree/tree-model';
 import { NotePane } from './NotePane';
 import { NoteTabs, type NoteTab } from './NoteTabs';
 import { readLastNoteId, rememberLastNoteId } from './session';
 import { survivingNeighbour, tabsToClose, useNoteTabs, type TabCloseScope } from './tabs';
-import { SidebarExpandButton } from './SidebarExpandButton';
 import { notesTrailCrumbs } from './trail';
-import { useTreeExpansion } from './useTreeExpansion';
 
 /**
- * The notes workspace: the tree sidebar beside the editor, one surface rather
- * than a list that navigates away to a note. Which note is open and which
- * folders are shut are remembered across visits, as on the desktop; the
- * sidebar's own open state and the search are this visit's, in memory.
+ * The notes workspace: the tabs and the editor. Browsing lives in the shell's one sidebar, so this
+ * surface is the same whether or not a note is open; `noteId` only decides what fills the editor.
+ * Which note is open is remembered across visits, as on the desktop.
  */
 export function NotesWorkspace({ noteId }: { noteId?: string }) {
   const t = useT();
   const nt = (key: string) => t('Notes', key);
 
   const notesQuery = useNotesQuery();
-  const foldersQuery = useNoteFoldersQuery();
   const createNote = useCreateNote();
-
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [search, setSearch] = useState('');
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const { folders } = useLibraryData();
 
   const notes = notesQuery.data ?? [];
-  const folders = foldersQuery.data ?? [];
-  // Rebuilt only for a new library, not on an expand or a search keystroke.
-  const hierarchy = useMemo(
-    () => hierarchyOf(notesQuery.data ?? [], foldersQuery.data ?? []),
-    [notesQuery.data, foldersQuery.data],
-  );
-  const { collapsed, expandedNotes, toggleFolder, toggleNote } = useTreeExpansion({
-    noteId,
-    notes: notesQuery.data,
-    folders: foldersQuery.data,
-    hierarchy,
-  });
-  const loading = notesQuery.isPending || foldersQuery.isPending;
-  // Tracked separately from `loading`, because a failed read leaves both queries
-  // settled with no data and would otherwise paint as a library with nothing in
-  // it, which reads as every note being gone.
-  const loadFailed = notesQuery.isError || foldersQuery.isError;
-
-  // Only the reads that failed; a refetch of a query that succeeded would throw
-  // away a good list to ask for it again.
-  const retryLoad = useCallback(() => {
-    if (notesQuery.isError) void notesQuery.refetch();
-    if (foldersQuery.isError) void foldersQuery.refetch();
-  }, [notesQuery, foldersQuery]);
+  // Tracked separately from "no notes", because a failed read leaves the query settled with no
+  // data and would otherwise paint as a library with nothing in it.
+  const loadFailed = notesQuery.isError;
+  const retryLoad = useCallback(() => void notesQuery.refetch(), [notesQuery]);
 
   // The note's place in the tree is published to the shared topbar breadcrumb,
   // the same slot every module fills, rather than a bar of its own over the editor.
@@ -202,11 +174,7 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
     if (created && typeof created === 'object' && 'id' in created) navigate('notes', String(created.id));
   }, [createNote]);
 
-  const focusSearch = useCallback(() => {
-    setSidebarOpen(true);
-    // Next frame: the input may have just mounted with the sidebar.
-    requestAnimationFrame(() => searchInputRef.current?.focus());
-  }, []);
+  const focusSearch = useCallback(() => usePaletteStore.getState().setOpen(true), []);
 
   // The workspace shortcuts, guarded the way the global keybind matcher guards its own: a
   // chord another handler has already answered, a dialog holding the keyboard, or a caret in
@@ -235,37 +203,6 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
 
   return (
     <div className="flex h-full min-h-0 w-full overflow-hidden">
-      {/* The tree slides rather than blinking out: it stays mounted at its own
-          width inside a wrapper that animates to zero, so the contents keep their
-          layout instead of reflowing narrower and narrower on the way out. */}
-      {/* min-w-0 is load-bearing: a flex item defaults to min-width:auto, which
-          holds the wrapper open at the tree's own width and the collapse does
-          nothing at all. */}
-      <div
-        className="min-w-0 shrink-0 overflow-hidden transition-[width] motion-reduce:transition-none"
-        style={{ width: sidebarOpen ? SIDEBAR_WIDTH : 0, transitionDuration: 'var(--duration-normal)' }}
-        aria-hidden={!sidebarOpen}
-        inert={!sidebarOpen}
-      >
-        <NoteTreeSidebar
-          notes={notes}
-          folders={folders}
-          hierarchy={hierarchy}
-          loading={loading}
-          failed={loadFailed}
-          onRetry={retryLoad}
-          selectedNoteId={noteId}
-          search={search}
-          onSearchChange={setSearch}
-          collapsed={collapsed}
-          expandedNotes={expandedNotes}
-          onToggleFolder={toggleFolder}
-          onToggleNote={toggleNote}
-          onCollapseSidebar={() => setSidebarOpen(false)}
-          searchInputRef={searchInputRef}
-        />
-      </div>
-
       <div className="flex min-w-0 flex-1 flex-col">
         {noteId && tabs.length > 0 ? (
           <NoteTabs
@@ -275,7 +212,6 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
             onClose={closeTab}
             onCloseScope={closeTabs}
             onReorder={moveTab}
-            onExpandSidebar={sidebarOpen ? undefined : () => setSidebarOpen(true)}
             onOpenInPeek={openNoteInPeek}
           />
         ) : null}
@@ -285,9 +221,6 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
           </div>
         ) : (
           <div className="relative flex h-full min-h-0 flex-col">
-            {!sidebarOpen ? (
-              <SidebarExpandButton onExpand={() => setSidebarOpen(true)} className="absolute left-2 top-2 z-10" />
-            ) : null}
             <div className="flex flex-1 items-center justify-center">
               {loadFailed ? (
                 // "Pick a note from the sidebar" is not advice that can be taken
@@ -315,7 +248,6 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
         )}
       </div>
 
-      <NoteTransferOverlay />
       <NotePdfExportOverlay />
     </div>
   );

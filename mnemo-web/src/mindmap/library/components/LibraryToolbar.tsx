@@ -17,7 +17,7 @@ const VIEWS: readonly { id: LibraryView; icon: IconName; labelKey: string }[] = 
 /** What is below, how many of it, and how it is arranged. */
 export function LibraryToolbar({ label, count, searchPlaceholder }: { label: string; count: number; searchPlaceholder: string }) {
   const t = useT()
-  const mm = (key: string) => t("Mindmap", key)
+  const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)
 
   const search = useLibraryView((state) => state.search)
   const setSearch = useLibraryView((state) => state.setSearch)
@@ -45,7 +45,7 @@ export function LibraryToolbar({ label, count, searchPlaceholder }: { label: str
       <Menu>
         <MenuTrigger asChild>
           <Button variant="ghost" trailing={<AppIcon name="chevron-down" size={13} strokeWidth={1.7} />}>
-            {mm("SortLabelFormat").replace("{0}", mm(SORT_LABEL_KEYS[sort]))}
+            {mm("SortLabelFormat", { 0: mm(SORT_LABEL_KEYS[sort]) })}
           </Button>
         </MenuTrigger>
         <MenuContent align="end">

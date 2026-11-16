@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { MindmapFolder, MindmapLibraryEntry } from "../model/document"
-import { buildShelf, folderNames, mapsInFolderSubtree, recentMaps, resolveFolderId } from "./shelf"
+import { buildShelf, folderNames, recentMaps, resolveFolderId } from "./shelf"
 
 function map(
   id: string,
@@ -103,8 +103,9 @@ describe("buildShelf", () => {
     const orphan = [map("stray", { folderId: "deleted-folder" })]
     const shelf = buildShelf(orphan, [], { folderId: null, sort: "recent", search: "" })
 
-    expect(shelf.maps.map((entry) => entry.id)).toEqual([])
-    expect(buildShelf(orphan, [], { folderId: "deleted-folder", sort: "recent", search: "" }).maps).toEqual([])
+    expect(shelf.maps.map((entry) => entry.id)).toEqual(["stray"])
+    const stranded = buildShelf(orphan, [], { folderId: "deleted-folder", sort: "recent", search: "" })
+    expect(stranded.maps.map((entry) => entry.id)).toEqual(["stray"])
   })
 
   it("shows a folder whose parent is gone at the root", () => {
@@ -141,17 +142,23 @@ describe("folderNames", () => {
   })
 })
 
-describe("mapsInFolderSubtree", () => {
-  it("collects maps at every depth and nothing outside the folder", () => {
-    const entries = [map("brief", { folderId: "work" }), map("spec", { folderId: "deep" }), map("old", { folderId: "archive" }), map("loose")]
-    expect(mapsInFolderSubtree("work", folders, entries).map((e) => e.document.id)).toEqual(["brief", "spec"])
+describe("folder order and self parents", () => {
+  it("lists folders by stored order and then name", () => {
+    const ordered: MindmapFolder[] = [
+      { id: "z", name: "Zed", order: 0 },
+      { id: "a", name: "Alpha", order: 1 },
+      { id: "b", name: "Beta", order: 1 },
+    ]
+    const shelf = buildShelf([], ordered, { folderId: null, sort: "recent", search: "" })
+    expect(shelf.folders.map((folder) => folder.id)).toEqual(["z", "a", "b"])
   })
 
-  it("survives folders that name each other as parent", () => {
-    const looped: MindmapFolder[] = [
-      { id: "x", name: "X", parentId: "y" },
-      { id: "y", name: "Y", parentId: "x" },
-    ]
-    expect(mapsInFolderSubtree("x", looped, [map("a", { folderId: "y" })]).map((e) => e.document.id)).toEqual(["a"])
+  it("shows a folder that is its own parent at the root", () => {
+    const shelf = buildShelf([], [{ id: "loop", name: "Loop", parentId: "loop" }], {
+      folderId: null,
+      sort: "recent",
+      search: "",
+    })
+    expect(shelf.folders.map((folder) => folder.id)).toEqual(["loop"])
   })
 })

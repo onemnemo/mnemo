@@ -3,20 +3,15 @@ import { Button } from "@/components/ui/button"
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
-import { formatSmart } from "@/lib/relative-date"
 
 import { useMindmapTransfer } from "../../transfer/store"
+import { folderMeta } from "../folder-meta"
 import type { FolderCardModel } from "../shelf"
 import type { LibraryActions } from "../useLibraryActions"
 import { LibraryMenuItems } from "./LibraryMenu"
 import { useFolderMenuEntries } from "./useLibraryMenuEntries"
 
-/**
- * The page head: what you are looking at, what is in it, and what you can add.
- *
- * The root and a folder are the same header with different subjects, which is why one component
- * draws both. Splitting them duplicated the New menu, and the two copies drifted on the desktop.
- */
+/** The page head for the root and for a folder. */
 export function LibraryHeader({
   folder,
   mapCount,
@@ -36,18 +31,12 @@ export function LibraryHeader({
 }) {
   const t = useT()
   const language = useI18nStore((state) => state.language)
-  const mm = (key: string) => t("Mindmap", key)
+  const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)
   const openTransfer = useMindmapTransfer((state) => state.open)
 
-  const updated = folder?.modifiedAt ? formatSmart(folder.modifiedAt, Date.now(), t, language) : "—"
   const countLine = folder
-    ? dueCount > 0
-      ? mm("FolderHeaderDueFormat")
-          .replace("{0}", String(folder.mapCount))
-          .replace("{1}", String(dueCount))
-          .replace("{2}", updated)
-      : mm("FolderHeaderFormat").replace("{0}", String(folder.mapCount)).replace("{1}", updated)
-    : mm("RootCountFormat").replace("{0}", String(mapCount)).replace("{1}", String(folderCount))
+    ? folderMeta(t, language, folder, dueCount)
+    : mm("RootCountFormat", { 0: mapCount, 1: folderCount })
 
   return (
     <header className="flex items-start justify-between gap-4">
@@ -69,8 +58,7 @@ export function LibraryHeader({
         {folder ? (
           <FolderHeaderMenu folder={folder} actions={actions} />
         ) : (
-          // Root only. An imported package restores the folders its maps were filed in, so there is
-          // nothing a folder's own Transfer button would do differently than this one.
+          // Root only, since an import restores folders.
           <Button
             variant="ghost"
             icon={<AppIcon name="common/download" size={14} />}
@@ -105,10 +93,7 @@ export function LibraryHeader({
   )
 }
 
-/**
- * The open folder's verbs, behind the header's own button. Deleting the folder you are standing in
- * has to walk out of it first, which is what the flag tells the action.
- */
+/** The open folder's verbs. Deleting the open folder walks out of it first. */
 function FolderHeaderMenu({ folder, actions }: { folder: FolderCardModel; actions: LibraryActions }) {
   const t = useT()
   const label = t("Mindmap", "FolderActions")

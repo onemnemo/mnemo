@@ -130,7 +130,7 @@ beforeEach(() => {
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url.endsWith('/notes')) return json(library);
-    if (url.endsWith('/note-folders')) return json([]);
+    if (url.endsWith('/library/folders') || url.endsWith('/library/items')) return json([]);
     const id = /\/notes\/([^/?]+)$/.exec(url)?.[1];
     if (id && gone.has(id)) return new Response(JSON.stringify({ code: 'not_found', message: 'gone' }), { status: 404 });
     return json({ ...note('note-1'), blocks: [] });

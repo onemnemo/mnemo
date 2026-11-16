@@ -1,12 +1,6 @@
 import { AppIcon } from "@/components/icon/AppIcon"
 
-/**
- * The dashed tile that sits after the last card inside a folder.
- *
- * Only inside a folder, and only when nothing is being searched for: at the root the New button in
- * the header is already in view, and a create affordance mixed into filtered results reads as a
- * result that matched.
- */
+/** The dashed tile after the last card inside a folder. */
 export function NewTile({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button

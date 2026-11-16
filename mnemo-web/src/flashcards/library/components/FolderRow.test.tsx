@@ -1,43 +1,30 @@
 // @vitest-environment jsdom
 
-/**
- * Renaming is the one folder verb that puts a caret on screen, and both menus
- * close over the top of it, so it is checked against the real row rather than a
- * stand-in: mount FolderRow, drive rename the way a user does, and look for the
- * field afterwards.
- */
+/** Renaming from either menu leaves the inline field mounted on the real row. */
 
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { LibraryDrag } from "../dnd/useLibraryDrag"
+import type { TreeDrag } from "@/library/useLibraryDrag"
 import type { FolderRowModel } from "../tree"
 import { FolderRow } from "./FolderRow"
 
 const mocks = vi.hoisted(() => ({
   saveFolder: vi.fn(async () => {}),
-  deleteFolder: vi.fn(async () => {}),
-  undo: vi.fn(),
 }))
 
-vi.mock("../../api", () => ({
-  useSaveFolder: () => ({ mutateAsync: mocks.saveFolder }),
-  useDeleteFolder: () => ({ mutateAsync: mocks.deleteFolder }),
+vi.mock("@/library/api", () => ({
+  useRenameLibraryFolder: () => ({ mutateAsync: mocks.saveFolder }),
 }))
 
 vi.mock("@/i18n/useT", () => ({
   useT: () => (_ns: string, key: string) => key,
 }))
 
-// Deleting raises the undo toast, which reaches for the query cache this row is mounted without.
-vi.mock("@/trash/undo", () => ({
-  useUndoDelete: () => mocks.undo,
-}))
-
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const drag: LibraryDrag = {
+const drag: TreeDrag = {
   sourceKey: null,
   handle: null,
   target: null,
@@ -76,15 +63,10 @@ function mount(node: ReactNode): void {
 }
 
 function mountRow(expanded = true): void {
-  mount(<FolderRow row={row(expanded)} onToggle={() => {}} onImport={() => {}} onExport={() => {}} drag={drag} />)
+  mount(<FolderRow row={row(expanded)} onToggle={() => {}} onImport={() => {}} onExport={() => {}} onDelete={() => {}} drag={drag} />)
 }
 
-/**
- * A closing menu settles in two steps and the order is what the bug lives in: the row mounts its
- * editor on a microtask, then Radix restores focus from a timeout. Render the first before
- * running the second, or the timeout finds nothing to steal focus from and the check passes
- * against code a browser would break.
- */
+/** The editor mounts on a microtask, then Radix restores focus from a timeout. Run both in order. */
 async function settle(): Promise<void> {
   await act(async () => {})
   await act(async () => {
@@ -200,10 +182,8 @@ describe("FolderRow rename", () => {
     await settle()
 
     expect(mocks.saveFolder).toHaveBeenCalledWith({
-      id: "f1",
+      folder: expect.objectContaining({ id: "f1" }),
       name: "Physiology",
-      parentId: null,
-      order: 0,
     })
     expect(nameInput()).toBeNull()
   })

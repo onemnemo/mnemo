@@ -16,6 +16,8 @@ export interface LibraryItem {
   folderId: string | null
   order: number
   parentNoteId: string | null
+  /** The page emoji. Only notes carry one. */
+  icon?: string | null
 }
 
 /** What the tree shows: everything, or one kind of item. */

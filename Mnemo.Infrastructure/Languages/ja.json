@@ -527,7 +527,21 @@
     "ExpandSidebar": "サイドバーを開く",
     "QuickActions": "クイックアクション",
     "KeyboardShortcuts": "キーボードショートカット",
-    "DevelopmentBuild": "開発版 - アルファ"
+    "DevelopmentBuild": "開発版 - アルファ",
+    "Label": "サイドバー",
+    "ModesLabel": "サイドバーの表示",
+    "ModeHome": "ホーム",
+    "ModeNotes": "ノート",
+    "ModeDecks": "デッキ",
+    "ModeMaps": "マップ",
+    "SectionLibrary": "ライブラリ",
+    "SectionPages": "ページ",
+    "SectionDecks": "デッキ",
+    "SectionMaps": "マップ",
+    "Study": "学習",
+    "Trash": "ゴミ箱",
+    "Import": "インポート",
+    "NewPage": "新しいページ"
   },
   "Overview": {
     "Title": "概要",
@@ -635,7 +649,6 @@
     "NoSearchResults": "一致するノートがありません",
     "Saved": "保存済み",
     "Index": "目次",
-    "NewNote": "新しいノート",
     "Notes": "ノート",
     "ToggleSidebar": "サイドバーの表示/非表示",
     "Search": "検索",
@@ -1072,8 +1085,9 @@
     "DueCountFormat": "{0} 件",
     "RootCountFormat": "{0} マップ · {1} フォルダー",
     "FolderMetaFormat": "{0} マップ · 更新 {1}",
-    "FolderHeaderFormat": "{0} マップ · 更新 {1}",
     "FolderHeaderDueFormat": "{0} マップ · リンク済みデッキで {1} 件 · 更新 {2}",
+    "FolderCountFormat": "{0} マップ",
+    "FolderHeaderDueUndatedFormat": "{0} マップ · リンク済みデッキで {1} 件",
     "AllMaps": "すべてのマップ",
     "MapsLabel": "マップ",
     "SearchInFolder": "{0} 内を検索",
@@ -1577,6 +1591,13 @@
     "MoveErrorTitle": "移動できませんでした",
     "MoveErrorMessage": "何も変更されていません。もう一度お試しください。",
     "LoadFailedTitle": "ライブラリを読み込めませんでした",
-    "LoadFailedDescription": "何も削除されていません。もう一度お試しください。"
+    "LoadFailedDescription": "何も削除されていません。もう一度お試しください。",
+    "NewDeck": "新しいデッキ",
+    "NewMap": "新しいマップ",
+    "ImportHere": "ここにインポート",
+    "Export": "エクスポート",
+    "KindPages": "ページ",
+    "KindDecks": "デッキ",
+    "KindMaps": "マップ"
   }
 }

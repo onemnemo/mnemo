@@ -19,7 +19,6 @@ import { applyDelta, type MindmapDocumentOrder, type MindmapRestoreDelta } from 
 import type {
   MindmapDocument,
   MindmapDocumentSummary,
-  MindmapFolder,
   MindmapLibraryEntry,
   StyleTemplate,
 } from "./model/document"
@@ -27,7 +26,6 @@ import type { MindmapOp } from "./model/ops"
 
 export const mindmapKey = ["mindmap"] as const
 export const mindmapLibraryKey = [...mindmapKey, "library"] as const
-export const mindmapFoldersKey = [...mindmapKey, "folders"] as const
 export const mindmapListKey = [...mindmapKey, "list"] as const
 export const mindmapTemplatesKey = [...mindmapKey, "templates"] as const
 
@@ -94,10 +92,6 @@ export function fetchMindmap(id: string): Promise<MindmapDocument> {
 
 export function fetchMindmapLibrary(): Promise<MindmapLibraryEntry[]> {
   return apiFetch<MindmapLibraryEntry[]>("/mindmaps/library")
-}
-
-export function fetchMindmapFolders(): Promise<MindmapFolder[]> {
-  return apiFetch<MindmapFolder[]>("/mindmaps/folders")
 }
 
 export function fetchMindmapList(): Promise<MindmapDocumentSummary[]> {
@@ -312,27 +306,6 @@ export function deleteMindmap(id: string): Promise<TrashActionDto> {
   return apiFetch<TrashActionDto>(`/mindmaps/${encodeURIComponent(id)}`, { method: "DELETE" })
 }
 
-export function moveMindmapToFolder(id: string, folderId: string | null): Promise<void> {
-  return apiSend(`/mindmaps/${encodeURIComponent(id)}/folder`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ folderId }),
-  })
-}
-
-export function saveMindmapFolder(folder: MindmapFolder): Promise<void> {
-  return apiSend(`/mindmaps/folders/${encodeURIComponent(folder.id)}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(folder),
-  })
-}
-
-/** Moves a folder to the trash, taking the maps and subfolders inside it under one entry. */
-export function deleteMindmapFolder(id: string): Promise<TrashActionDto> {
-  return apiFetch<TrashActionDto>(`/mindmaps/folders/${encodeURIComponent(id)}`, { method: "DELETE" })
-}
-
 /* -------------------------------------------------------------------------- */
 /* Cache                                                                      */
 /* -------------------------------------------------------------------------- */
@@ -402,10 +375,6 @@ function foldInto(
 
 export function useMindmapLibrary() {
   return useQuery({ queryKey: mindmapLibraryKey, queryFn: fetchMindmapLibrary })
-}
-
-export function useMindmapFolders() {
-  return useQuery({ queryKey: mindmapFoldersKey, queryFn: fetchMindmapFolders })
 }
 
 /**
@@ -545,41 +514,3 @@ export function useDeleteMindmap() {
   })
 }
 
-export function useMoveMindmapToFolder() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, folderId }: { id: string; folderId: string | null }) => moveMindmapToFolder(id, folderId),
-    // Filing changes where a map sits, not what is in it, so the open document is left alone.
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: mindmapLibraryKey })
-      invalidateLibrary(client)
-    },
-  })
-}
-
-export function useSaveMindmapFolder() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: saveMindmapFolder,
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: mindmapFoldersKey })
-      invalidateLibrary(client)
-      void client.invalidateQueries({ queryKey: mindmapLibraryKey })
-      invalidateLibrary(client)
-    },
-  })
-}
-
-export function useDeleteMindmapFolder() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: deleteMindmapFolder,
-    // The folder takes its maps with it, so the library moves too.
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: mindmapFoldersKey })
-      invalidateLibrary(client)
-      void client.invalidateQueries({ queryKey: mindmapLibraryKey })
-      invalidateLibrary(client)
-    },
-  })
-}

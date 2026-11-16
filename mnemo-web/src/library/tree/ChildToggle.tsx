@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { AppIcon } from '@/components/icon/AppIcon';
 
-import { useNotesT } from './useNotesT';
+import { useT } from '@/i18n/useT';
 
 /** The note icon. A note with children shows the fold arrow in its place on hover. */
 export function ChildToggle({
@@ -16,12 +16,12 @@ export function ChildToggle({
   toggleable: boolean;
   onToggle: () => void;
 }) {
-  const nt = useNotesT();
+  const t = useT();
   if (!toggleable) return <span className="grid size-4 shrink-0 place-items-center">{icon}</span>;
   return (
     <span
       aria-hidden
-      title={expanded ? nt('CollapseChildren') : nt('ExpandChildren')}
+      title={expanded ? t('Notes', 'CollapseChildren') : t('Notes', 'ExpandChildren')}
       onClick={(event) => {
         event.stopPropagation();
         onToggle();

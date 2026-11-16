@@ -1,6 +1,6 @@
 import type { NoteFolderDto, NoteSummaryDto } from '@/api/types';
 
-import { storedAncestors } from '../tree/note-hierarchy';
+import { storedAncestors } from '@/library/tree/note-hierarchy';
 
 /**
  * The note's place in the tree, as a chain of crumbs, and how that chain

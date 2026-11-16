@@ -19,7 +19,7 @@ interface FrameButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>,
  *
  * Its own component rather than the shared IconButton because the frame's
  * treatment is deliberately quieter than a module's: larger target, softer
- * corner, and a hover fill that reads against the rail rather than the canvas.
+ * corner, and a hover fill that reads against the sidebar rather than the canvas.
  */
 export const FrameButton = forwardRef<HTMLButtonElement, FrameButtonProps>(function FrameButton(
   { icon, label, hint, pressed, strokeWidth = 1.7, className, ...props },

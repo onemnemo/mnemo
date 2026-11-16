@@ -3,20 +3,23 @@ import { useHashRoute } from "@/app/router"
 import { resolveRoute } from "@/app/routes"
 import { RouteErrorBoundary } from "@/components/error/RouteErrorBoundary"
 import { ResizeEdges } from "@/components/shell/chrome/ResizeEdges"
+import { EdgeStrip, useEdgeReveal } from "@/components/shell/sidebar/EdgeReveal"
 import { Sidebar } from "@/components/shell/sidebar/Sidebar"
 import { ToastHost } from "@/components/shell/ToastHost"
 import { Topbar } from "@/components/shell/topbar/Topbar"
+import { cn } from "@/lib/utils"
 import { useT } from "@/i18n/useT"
 import { activeNavRoute, navItemForRoute, useNavCategories } from "@/nav/store"
 import { navIcon } from "@/nav/icons"
 import { useTrail, type Crumb } from "@/nav/trail"
 import { SidePeek } from "@/peek/SidePeek"
+import { useSettingValue } from "@/settings/store"
 import { useShellStore } from "@/stores/shell"
 
 /**
- * The application frame: rail, titlebar, canvas, dock.
+ * The application frame: sidebar, titlebar, canvas, dock.
  *
- * The rail and the canvas sit flush with a hairline between them. Modules own the
+ * The sidebar and the canvas sit flush with a hairline between them. Modules own the
  * canvas and the breadcrumb trail; they touch nothing else in here.
  */
 export function AppShell() {
@@ -25,6 +28,8 @@ export function AppShell() {
   const categories = useNavCategories()
   const published = useTrail()
   const collapsed = useShellStore((s) => s.sidebarCollapsed)
+  const edgeEnabled = useSettingValue("Appearance.EdgeReveal", true)
+  const edge = useEdgeReveal({ enabled: edgeEnabled, collapsed })
 
   const resolved = resolveRoute(hash)
   const activeRoute = activeNavRoute(categories, resolved.key)
@@ -38,10 +43,19 @@ export function AppShell() {
       : [{ label: activeRoute }])
 
   return (
-    <div className="flex h-screen overflow-hidden bg-canvas">
-      <Sidebar activeRoute={activeRoute} collapsed={collapsed} onToggle={useShellStore.getState().toggleSidebar} />
+    <div className="relative flex h-screen overflow-hidden bg-canvas">
+      {edge.active ? <EdgeStrip stripProps={edge.stripProps} /> : null}
+      <Sidebar
+        activeRoute={activeRoute}
+        collapsed={collapsed}
+        onToggle={useShellStore.getState().toggleSidebar}
+        floating={edge.active}
+        shown={edge.shown}
+        sheetProps={edge.active ? edge.sheetProps : undefined}
+        sheetRef={edge.sheetRef}
+      />
 
-      <div className="flex min-w-0 flex-1 flex-col border-l border-line-soft">
+      <div className={cn("flex min-w-0 flex-1 flex-col", !edge.active && "border-l border-line-soft")}>
         <Topbar crumbs={crumbs} collapsed={collapsed} onExpand={() => useShellStore.getState().setSidebarCollapsed(false)} />
 
         {/* Positioned, so an overlaying side peek covers the canvas and the dock and
@@ -58,14 +72,14 @@ export function AppShell() {
               </RouteErrorBoundary>
             </main>
             {/* Scoped to the canvas rather than the window, so a toast can only
-                ever cover a module's own content, never the rail or the titlebar. */}
+                ever cover a module's own content, never the sidebar or the titlebar. */}
             <ToastHost />
           </div>
           <SidePeek />
         </div>
       </div>
 
-      <ResizeEdges />
+      <ResizeEdges revealProps={edge.active ? edge.stripProps : undefined} />
     </div>
   )
 }

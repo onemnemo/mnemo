@@ -8,39 +8,39 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatCount } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
+import { useApplyLibraryMove, useCreateLibraryFolder, useLibraryData } from "@/library/api"
+import { useRemoveFolder } from "@/library/folder-removal"
+import { planAppendMove, planLibraryMove, type LibraryDragHandle } from "@/library/plan"
+import { deckDropTarget } from "./deckDropTarget"
+import { TreeDragLayer } from "@/library/tree/TreeDragLayer"
+import { foldersForFilter } from "@/library/tree-model"
+import { useLibraryDrag } from "@/library/useLibraryDrag"
+import { exportFolderOf, importIntoFolder } from "@/library/transfer"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
-import {
-  useAggregateDueQuery,
-  useApplyLibraryMove,
-  useCreateDeck,
-  useCreateFolder,
-  useDecksQuery,
-  useFoldersQuery,
-  type LibraryWrites,
-} from "../api"
+import { useAggregateDueQuery, useCreateDeck, useDecksQuery } from "../api"
 import { DeckGrid } from "./components/DeckGrid"
 import { DuePanel } from "./components/DuePanel"
 import { LibraryToolbar } from "./components/LibraryToolbar"
 import { LibraryTree } from "./components/LibraryTree"
-import { DragLayer } from "./dnd/DragLayer"
-import type { DragHandle, DropTarget } from "./dnd/model"
-import { planDeckMove, planFolderMove } from "./dnd/plan"
-import { useLibraryDrag } from "./dnd/useLibraryDrag"
 import { useTransfer } from "../transfer/store"
 import { useLibraryView } from "./store"
-import { buildLibrary, decksInFolderSubtree, decksInScope, sortDecks, type FolderRowModel } from "./tree"
+import { buildLibrary, decksInScope, sortDecks, type FolderRowModel } from "./tree"
 
 export function LibraryPage() {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
 
   const decks = useDecksQuery()
-  const folders = useFoldersQuery()
+  const shared = useLibraryData()
+  const folders = useMemo(
+    () => foldersForFilter(shared.folders, shared.items, "deck"),
+    [shared.folders, shared.items],
+  )
   const aggregateDue = useAggregateDueQuery()
   const createDeck = useCreateDeck()
-  const createFolder = useCreateFolder()
+  const createFolder = useCreateLibraryFolder()
 
   const search = useLibraryView((s) => s.search)
   const sort = useLibraryView((s) => s.sort)
@@ -50,8 +50,8 @@ export function LibraryPage() {
   const toggleAll = useLibraryView((s) => s.toggleAll)
 
   const model = useMemo(
-    () => buildLibrary({ folders: folders.data ?? [], decks: decks.data ?? [], search, sort, collapsed }),
-    [folders.data, decks.data, search, sort, collapsed],
+    () => buildLibrary({ folders, decks: decks.data ?? [], search, sort, collapsed }),
+    [folders, decks.data, search, sort, collapsed],
   )
 
   // The grid is flat, so it takes everything the search leaves in scope rather than
@@ -61,12 +61,12 @@ export function LibraryPage() {
     [decks.data, search, sort],
   )
   const folderNames = useMemo(
-    () => new Map((folders.data ?? []).map((folder) => [folder.id, folder.name])),
-    [folders.data],
+    () => new Map(shared.folders.map((folder) => [folder.id, folder.name])),
+    [shared.folders],
   )
 
-  const loaded = decks.isSuccess && folders.isSuccess
-  const isError = decks.isError || folders.isError
+  const loaded = decks.isSuccess && !shared.loading && !shared.failed
+  const isError = decks.isError || shared.failed
   const deckCount = decks.data?.length ?? 0
   const shownCount = layout === "grid" ? gridDecks.length : model.rows.length
   const showEmpty = loaded && deckCount === 0
@@ -95,59 +95,41 @@ export function LibraryPage() {
     if (deck && typeof deck === "object" && "id" in deck) navigate("flashcard-deck", String(deck.id))
   }
 
-  // No prompt, matching the desktop: the folder lands named "New folder" and is
-  // renamed inline from the row.
+  // No prompt: the folder lands named "New folder" and is renamed inline from the row.
   const onCreateFolder = async () => {
-    const rootOrder = Math.max(-1, ...(folders.data ?? []).filter((f) => f.parentId === null).map((f) => f.order)) + 1
-    await createFolder.mutateAsync({ name: fc("NewFolderName"), parentId: null, order: rootOrder })
+    await createFolder.mutateAsync({ name: t("Library", "NewFolder"), parentId: null })
   }
 
-  const folderIds = useMemo(() => (folders.data ?? []).map((f) => f.id), [folders.data])
+  const folderIds = useMemo(() => folders.map((f) => f.id), [folders])
 
   const surfaceRef = useRef<HTMLDivElement>(null)
   const applyMove = useApplyLibraryMove()
+  const removeFolder = useRemoveFolder({ filter: "deck", folders: shared.folders, items: shared.items })
 
-  const plan = (handle: DragHandle, target: DropTarget): LibraryWrites | null => {
-    // Planned from the orders currently in hand, so while a move is still settling there is
-    // nothing to plan against: a second drop would renumber using figures the server has
-    // already replaced and undo the one in flight.
-    if (applyMove.isPending) return null
+  const drag = useLibraryDrag({
+    surfaceRef,
+    scrollRef: surfaceRef,
+    folders: shared.folders,
+    retarget: deckDropTarget,
+    // Planned from the data in hand: while a move settles there is nothing to plan against.
+    plan: (handle: LibraryDragHandle, target) => {
+      if (applyMove.isPending) return null
+      const data = { folders: shared.folders, items: shared.items }
+      // The table sorts decks by due or name, so a deck drop files last rather than reordering siblings.
+      const planned = handle.kind === "folder" ? planLibraryMove(handle, target, data) : planAppendMove(handle, target, data)
+      return planned.folderWrites.length === 0 && planned.itemMoves.length === 0 ? null : planned
+    },
+    onDrop: (planned) =>
+      applyMove.mutate(planned, {
+        onError: () =>
+          toast.warning(t("Library", "MoveErrorTitle"), { description: t("Library", "MoveErrorMessage") }),
+      }),
+  })
 
-    const writes =
-      handle.kind === "deck"
-        ? planDeckMove(handle.id, target.parentId, decks.data ?? [])
-        : planFolderMove(handle.id, target, folders.data ?? [])
-
-    return writes.folders.length === 0 && !writes.deck ? null : writes
-  }
-
-  const onDrop = (writes: LibraryWrites) =>
-    applyMove.mutate(writes, {
-      onError: () =>
-        toast.warning(fc("LibraryMoveErrorTitle"), { description: fc("LibraryMoveErrorMessage") }),
-    })
-
-  const drag = useLibraryDrag({ surfaceRef, folders: folders.data ?? [], plan, onDrop })
-
-  // Export from here covers what the search leaves in scope, the way the desktop scopes it -
-  // deliberately NOT the visible rows, because a collapsed folder hides its decks from the table
-  // while they are still very much part of "All decks".
-  const importIntoFolder = (row: FolderRowModel) =>
-    useTransfer.getState().open({
-      direction: "import",
-      scope: null,
-      destination: { folderId: row.id, label: row.folder.name },
-    })
-
+  // Import and export reach everything under the folder, collapsed or not.
+  const importHere = (row: FolderRowModel) => importIntoFolder("deck", row.folder, shared.folders)
   const exportFolder = (row: FolderRowModel) =>
-    useTransfer.getState().open({
-      direction: "export",
-      scope: {
-        label: row.folder.name,
-        deckIds: decksInFolderSubtree(row.id, folders.data ?? [], decks.data ?? []).map((deck) => deck.id),
-        folderIds: [row.id],
-      },
-    })
+    exportFolderOf("deck", row.folder, shared.folders, shared.items)
 
   const openTransfer = () =>
     useTransfer.getState().open({
@@ -219,7 +201,7 @@ export function LibraryPage() {
             className="mt-1"
             onClick={() => {
               void decks.refetch()
-              void folders.refetch()
+              shared.retry()
             }}
           >
             {fc("Retry")}
@@ -258,14 +240,15 @@ export function LibraryPage() {
               rows={model.rows}
               onOpenDeck={(id) => navigate("flashcard-deck", id)}
               onToggleFolder={toggleFolder}
-              onImportFolder={importIntoFolder}
+              onImportFolder={importHere}
               onExportFolder={exportFolder}
+              onDeleteFolder={(row) => void removeFolder(row.folder)}
               drag={drag}
               surfaceRef={surfaceRef}
             />
           ) : null}
 
-          <DragLayer {...drag} />
+          <TreeDragLayer {...drag} />
 
           {showEmpty ? (
             <EmptyState

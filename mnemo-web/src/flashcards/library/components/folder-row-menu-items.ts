@@ -3,16 +3,7 @@ import type { TranslateFn } from "@/i18n/types"
 
 import type { FolderRowModel } from "../tree"
 
-/**
- * The folder row's verbs, described once.
- *
- * The overflow button and the row's right-click menu are two Radix families that
- * cannot share components, so they share this instead: one list, rendered twice.
- * Every handler is injected, which keeps the list free of React.
- *
- * A folder holds a handful of verbs and no submenu, so the entry kinds stop at an item
- * and a rule.
- */
+/** The folder row's verbs, shared by its overflow button and its right-click menu. */
 
 export interface FolderMenuItem {
   readonly kind: "item"
@@ -41,11 +32,6 @@ export interface FolderMenuHandlers {
   readonly remove: () => void
 }
 
-/**
- * Twirling the folder leads, because that is what a click on the row already does
- * and a right click has no other way to reach it. It is the suggested action only
- * while the folder is shut, where there is something behind it to show.
- */
 export function folderMenuItems({
   row,
   t,
@@ -62,7 +48,6 @@ export function folderMenuItems({
       kind: "item",
       id: "toggle",
       label: row.expanded ? fc("CollapseFolder") : fc("ExpandFolder"),
-      // The chevron points the way the row's own will after the click.
       icon: row.expanded ? "common/chevron-right" : "common/chevron-down",
       emphasis: !row.expanded,
       run: on.toggle,

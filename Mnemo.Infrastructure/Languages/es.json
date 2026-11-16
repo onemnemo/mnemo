@@ -527,7 +527,21 @@
     "ExpandSidebar": "Expandir barra lateral",
     "QuickActions": "Acciones rápidas",
     "KeyboardShortcuts": "Atajos de teclado",
-    "DevelopmentBuild": "Versión de desarrollo - Alfa"
+    "DevelopmentBuild": "Versión de desarrollo - Alfa",
+    "Label": "Barra lateral",
+    "ModesLabel": "Vista de la barra lateral",
+    "ModeHome": "Inicio",
+    "ModeNotes": "Notas",
+    "ModeDecks": "Mazos",
+    "ModeMaps": "Mapas",
+    "SectionLibrary": "Biblioteca",
+    "SectionPages": "Páginas",
+    "SectionDecks": "Mazos",
+    "SectionMaps": "Mapas",
+    "Study": "Estudiar",
+    "Trash": "Papelera",
+    "Import": "Importar",
+    "NewPage": "Nueva página"
   },
   "Overview": {
     "Title": "Resumen",
@@ -635,7 +649,6 @@
     "NoSearchResults": "No hay notas coincidentes",
     "Saved": "Guardado",
     "Index": "Índice",
-    "NewNote": "Nueva nota",
     "Notes": "Notas",
     "ToggleSidebar": "Alternar barra lateral",
     "Search": "Buscar",
@@ -1072,8 +1085,9 @@
     "DueCountFormat": "{0} pendientes",
     "RootCountFormat": "{0} mapas · {1} carpetas",
     "FolderMetaFormat": "{0} mapas · actualizado {1}",
-    "FolderHeaderFormat": "{0} mapas · actualizado {1}",
     "FolderHeaderDueFormat": "{0} mapas · {1} pendientes en mazos vinculados · actualizado {2}",
+    "FolderCountFormat": "{0} mapas",
+    "FolderHeaderDueUndatedFormat": "{0} mapas · {1} pendientes en mazos vinculados",
     "AllMaps": "Todos los mapas",
     "MapsLabel": "Mapas",
     "SearchInFolder": "Buscar en {0}",
@@ -1577,6 +1591,13 @@
     "MoveErrorTitle": "No se pudo mover",
     "MoveErrorMessage": "No se cambió nada. Inténtalo de nuevo.",
     "LoadFailedTitle": "No se pudo leer la biblioteca",
-    "LoadFailedDescription": "No se ha eliminado nada. Inténtalo de nuevo."
+    "LoadFailedDescription": "No se ha eliminado nada. Inténtalo de nuevo.",
+    "NewDeck": "Nuevo mazo",
+    "NewMap": "Nuevo mapa",
+    "ImportHere": "Importar aquí",
+    "Export": "Exportar",
+    "KindPages": "Páginas",
+    "KindDecks": "Mazos",
+    "KindMaps": "Mapas"
   }
 }

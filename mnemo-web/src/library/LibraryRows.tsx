@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { createContext, useContext, type ReactNode } from "react"
 
 import { navigate } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
@@ -7,6 +7,7 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuSubMenu,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { useInlineEditor } from "@/components/ui/useInlineEditor"
@@ -18,12 +19,13 @@ import { cn } from "@/lib/utils"
 import { mapMenuItems } from "@/mindmap/library/menu-items"
 import { renderContextMenu } from "@/mindmap/library/components/LibraryMenu"
 import { useLibraryActions } from "@/mindmap/library/useLibraryActions"
-import { readNoteSummary, useCreateNote, useDeleteNote, useDuplicateNote, useUpdateNoteMetadata } from "@/notes/api"
+import { readNoteSummary, useDeleteNote, useDuplicateNote, useUpdateNoteMetadata } from "@/notes/api"
 import { metadataUpdateOf } from "@/notes/note-metadata"
-import { ChildToggle } from "@/notes/tree/ChildToggle"
-import { RenameInput } from "@/notes/tree/RenameInput"
-import { useTabStop } from "@/notes/tree/useTabStop"
-import type { TreeDrag } from "@/notes/tree/useNoteTreeDrag"
+import { ChildToggle } from "@/library/tree/ChildToggle"
+import { NoteMark } from "@/library/tree/NoteMark"
+import { RenameInput } from "@/library/tree/RenameInput"
+import { useTabStop } from "@/library/tree/useTabStop"
+import type { TreeDrag } from "@/library/useLibraryDrag"
 import { useNoteTransfer } from "@/notes/transfer/store"
 import { useMindmapTransfer } from "@/mindmap/transfer/store"
 import { openNoteInPeek } from "@/peek/store"
@@ -32,9 +34,12 @@ import { useUndoDelete } from "@/trash/undo"
 import type { LibraryDragHandle } from "./plan"
 import { routeOfItem } from "./selection"
 import type { FolderRowModel, ItemRowModel } from "./tree-model"
-import type { LibraryItem } from "./types"
+import type { LibraryFolder, LibraryItem, LibraryKind } from "./types"
 
 const INDENT = 14
+
+/** The ids of favourite pages, so a page row can offer the right star verb without its own query. */
+export const FavouriteIdsContext = createContext<ReadonlySet<string>>(new Set())
 
 /**
  * One 30px tree row: a leading mark, a label, and what trails it. States in order of precedence are
@@ -46,6 +51,7 @@ function Row({
   id,
   depth,
   folderId,
+  itemKind,
   selected,
   expanded,
   drag,
@@ -66,6 +72,7 @@ function Row({
   id: string
   depth: number
   folderId: string | null
+  itemKind?: LibraryKind
   selected?: boolean
   expanded?: boolean
   drag: TreeDrag
@@ -93,7 +100,8 @@ function Row({
           aria-expanded={expanded}
           tabIndex={tabIndex}
           data-tree-key={treeKey}
-          data-row-key={handle ? treeKey : undefined}
+          data-row-key={treeKey}
+          data-row-item-kind={itemKind}
           data-row-kind={rowKind}
           data-row-id={id}
           data-row-depth={depth}
@@ -111,6 +119,7 @@ function Row({
           style={{
             paddingLeft: 8 + depth * INDENT,
             opacity: handle && drag.sourceKey === treeKey ? 0.35 : undefined,
+            transitionDuration: "var(--duration-instant)",
           }}
           className={cn(
             "group relative flex h-[30px] w-full cursor-pointer items-center gap-[9px] rounded-md pr-1.5 text-[14px] font-medium outline-none transition-colors",
@@ -142,9 +151,23 @@ function keyOpens(open: () => void) {
   }
 }
 
+/** What a folder row can do for each kind it shows. Every verb takes the kind, so a filtered tree offers one. */
+export interface FolderActions {
+  kinds: readonly LibraryKind[]
+  create: (kind: LibraryKind, folderId: string) => void
+  importInto: (kind: LibraryKind, folder: LibraryFolder) => void
+  exportFrom: (kind: LibraryKind, folder: LibraryFolder) => void
+  hasItems: (kind: LibraryKind, folderId: string) => boolean
+}
+
+const CREATE_ICON: Record<LibraryKind, string> = { note: "notes/compose", deck: "square-stack", map: "network" }
+const CREATE_KEY: Record<LibraryKind, string> = { note: "NewPage", deck: "NewDeck", map: "NewMap" }
+const KIND_KEY: Record<LibraryKind, string> = { note: "KindPages", deck: "KindDecks", map: "KindMaps" }
+
 export function FolderRow({
   row,
   drag,
+  actions,
   onToggle,
   onDelete,
   onRename,
@@ -152,6 +175,7 @@ export function FolderRow({
 }: {
   row: FolderRowModel
   drag: TreeDrag
+  actions: FolderActions
   onToggle: (id: string) => void
   onDelete: (row: FolderRowModel) => void
   onRename: (folderId: string, name: string) => Promise<void>
@@ -160,15 +184,14 @@ export function FolderRow({
   const t = useT()
   const lt = (key: string) => t("Library", key)
   const rename = useInlineEditor()
-  const createNote = useCreateNote()
   const { folder } = row
   const treeKey = `folder:${folder.id}`
   const handle: LibraryDragHandle = { key: treeKey, kind: "folder", id: folder.id, label: folder.name }
+  const { kinds } = actions
+  // The hover plus makes the first kind on offer: a page on Home, the one kind in a filtered tree.
+  const primary = kinds[0] ?? "note"
+  const several = kinds.length > 1
 
-  const newPage = async () => {
-    const created = await createNote.mutateAsync({ folderId: folder.id })
-    if (created && typeof created === "object" && "id" in created) navigate("notes", String(created.id))
-  }
   const commit = async (name: string) => {
     rename.close()
     const trimmed = name.trim()
@@ -192,7 +215,7 @@ export function FolderRow({
       leading={
         <span
           aria-hidden
-          className={cn(MARK, "transition-transform ease-out", row.expanded && "rotate-90")}
+          className={cn(MARK, "transition-transform ease-[var(--ease-out)]", row.expanded && "rotate-90")}
           style={{ transitionDuration: "var(--duration-turn)" }}
         >
           <AppIcon name="common/chevron-right" size={15} />
@@ -200,34 +223,72 @@ export function FolderRow({
       }
       label={folder.name}
       trailing={
-        <>
-          <em className="shrink-0 pr-1 text-[12.5px] font-normal not-italic tabular-nums text-ink-3 group-hover:hidden">
+        <span className="grid shrink-0 grid-cols-1 items-center justify-items-end">
+          <em className="col-start-1 row-start-1 min-w-5 pr-1 text-right text-[12.5px] font-normal not-italic tabular-nums text-ink-3 group-hover:invisible">
             {row.count}
           </em>
           <span
             role="button"
-            aria-label={lt("NewPage")}
-            title={lt("NewPage")}
+            aria-label={lt(CREATE_KEY[primary])}
+            title={lt(CREATE_KEY[primary])}
             onClick={(event) => {
               event.stopPropagation()
-              void newPage()
+              actions.create(primary, folder.id)
             }}
             onPointerDown={(event) => event.stopPropagation()}
-            className="hidden size-5 shrink-0 place-items-center rounded text-ink-3 hover:bg-frame-active hover:text-ink group-hover:grid"
+            className="invisible col-start-1 row-start-1 grid size-5 place-items-center rounded text-ink-3 hover:bg-frame-active hover:text-ink group-hover:visible"
           >
-            <AppIcon name="notes/compose" size={14} />
+            <AppIcon name={CREATE_ICON[primary]} size={14} />
           </span>
-        </>
+        </span>
       }
       opensDialog={rename.opensEditor}
       menu={
         <>
-          <ContextMenuItem icon="notes/compose" onSelect={() => void newPage()}>
-            {lt("NewPage")}
-          </ContextMenuItem>
+          {kinds.map((kind) => (
+            <ContextMenuItem key={kind} icon={CREATE_ICON[kind]} onSelect={() => actions.create(kind, folder.id)}>
+              {lt(CREATE_KEY[kind])}
+            </ContextMenuItem>
+          ))}
           <ContextMenuItem icon="common/folder" onSelect={() => onNewFolder(folder.id)}>
             {lt("NewFolderInside")}
           </ContextMenuItem>
+          <ContextMenuSeparator />
+          {several ? (
+            <>
+              <ContextMenuSubMenu icon="common/download" label={lt("ImportHere")}>
+                {kinds.map((kind) => (
+                  <ContextMenuItem key={kind} onSelect={() => actions.importInto(kind, folder)}>
+                    {lt(KIND_KEY[kind])}
+                  </ContextMenuItem>
+                ))}
+              </ContextMenuSubMenu>
+              <ContextMenuSubMenu icon="common/upload" label={lt("Export")}>
+                {kinds.map((kind) => (
+                  <ContextMenuItem
+                    key={kind}
+                    disabled={!actions.hasItems(kind, folder.id)}
+                    onSelect={() => actions.exportFrom(kind, folder)}
+                  >
+                    {lt(KIND_KEY[kind])}
+                  </ContextMenuItem>
+                ))}
+              </ContextMenuSubMenu>
+            </>
+          ) : (
+            <>
+              <ContextMenuItem icon="common/download" onSelect={() => actions.importInto(primary, folder)}>
+                {lt("ImportHere")}
+              </ContextMenuItem>
+              <ContextMenuItem
+                icon="common/upload"
+                disabled={!actions.hasItems(primary, folder.id)}
+                onSelect={() => actions.exportFrom(primary, folder)}
+              >
+                {lt("Export")}
+              </ContextMenuItem>
+            </>
+          )}
           <ContextMenuItem icon="flyout/rename" onSelect={rename.openFromMenu}>
             {lt("Rename")}
           </ContextMenuItem>
@@ -277,6 +338,7 @@ function NoteRow({
   const duplicateNote = useDuplicateNote()
   const openTransfer = useNoteTransfer((state) => state.open)
   const { item } = row
+  const favourite = useContext(FavouriteIdsContext).has(item.id)
 
   const title = item.title.trim() || nt("Untitled")
   const treeKey = `note:${item.id}`
@@ -296,6 +358,11 @@ function NoteRow({
     if (note) await updateNote.mutateAsync(metadataUpdateOf(note, { title: trimmed }))
   }
 
+  const toggleFavourite = async () => {
+    const note = await readNoteSummary(item.id)
+    if (note) await updateNote.mutateAsync(metadataUpdateOf(note, { isFavorite: !favourite }))
+  }
+
   const duplicate = async () => {
     const copy = await duplicateNote.mutateAsync({ id: item.id, title: nt("DuplicateNoteTitleFormat", { 0: title }) })
     if (copy && typeof copy === "object" && "id" in copy) navigate("notes", String(copy.id))
@@ -308,6 +375,7 @@ function NoteRow({
       id={item.id}
       depth={row.depth}
       folderId={item.folderId}
+      itemKind="note"
       selected={selected}
       expanded={row.childCount > 0 ? row.expanded : undefined}
       drag={drag}
@@ -322,7 +390,7 @@ function NoteRow({
       onDoubleClick={rename.open}
       leading={
         <ChildToggle
-          icon={<AppIcon name="common/file-text" size={16} className="text-ink-3" preserveColors={false} />}
+          icon={<NoteMark icon={item.icon} />}
           expanded={row.expanded}
           toggleable={!rename.editing && row.childCount > 0}
           onToggle={() => onToggleNote(item.id)}
@@ -334,6 +402,9 @@ function NoteRow({
         <>
           <ContextMenuItem icon="flyout/rename" onSelect={rename.openFromMenu}>
             {nt("Rename")}
+          </ContextMenuItem>
+          <ContextMenuItem icon={favourite ? "common/star-filled" : "common/star"} onSelect={() => void toggleFavourite()}>
+            {favourite ? nt("Unfavourite") : nt("Favourite")}
           </ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem icon="common/panel-right" onSelect={() => openNoteInPeek(item.id)}>
@@ -381,6 +452,7 @@ function KindRow({ row, selected, drag }: { row: ItemRowModel; selected: boolean
       id={item.id}
       depth={row.depth}
       folderId={item.folderId}
+      itemKind={kind}
       selected={selected}
       drag={drag}
       handle={handle}

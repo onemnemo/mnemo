@@ -264,6 +264,13 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
           // represent, not two: on, off, and following the operating system because the
           // user has not chosen. A toggle cannot show the third.
           { kind: "custom", id: "reduce-motion", title: "ReduceMotion", description: "ReduceMotionDescription" },
+          {
+            kind: "toggle",
+            key: "Appearance.EdgeReveal",
+            title: "EdgeReveal",
+            description: "EdgeRevealDescription",
+            defaultValue: true,
+          },
         ],
       },
       {

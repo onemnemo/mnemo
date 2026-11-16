@@ -3,23 +3,18 @@ import { useState } from "react"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
-import { formatSmart } from "@/lib/relative-date"
 import { cn } from "@/lib/utils"
 
 import type { StyleTemplate } from "../../model/document"
+import { folderMeta } from "../folder-meta"
 import { MindmapThumbnail } from "../../page/MindmapThumbnail"
+import { carriesMap, draggedMapId } from "../drag"
 import type { FolderCardModel } from "../shelf"
 import type { LibraryActions } from "../useLibraryActions"
 import { LibraryContextMenu, LibraryMenuButton } from "./LibraryMenu"
 import { useFolderMenuEntries } from "./useLibraryMenuEntries"
 
-/**
- * A folder, wearing the newest map inside it.
- *
- * The borrowed thumbnail is deliberate: a wall of identical folder glyphs tells the user nothing,
- * while the shape of the map they last worked on inside a folder is often how they recognise it.
- * An empty folder falls back to the glyph, which is then meaningful rather than redundant.
- */
+/** A folder card showing the newest map inside it. An empty folder shows the glyph. */
 export function FolderCard({
   folder,
   templates,
@@ -39,18 +34,14 @@ export function FolderCard({
   const [over, setOver] = useState(false)
   const entries = useFolderMenuEntries(folder, actions)
 
-  // An empty folder gets a dash where its date would be, the way the desktop writes it: it has no
-  // date of its own to fall back to, and "updated just now" would be a lie about a folder nobody has
-  // put anything in.
-  const meta = mm("FolderMetaFormat")
-    .replace("{0}", String(folder.mapCount))
-    .replace("{1}", folder.modifiedAt ? formatSmart(folder.modifiedAt, Date.now(), t, language) : "—")
+  const meta = folderMeta(t, language, folder)
 
   return (
     <LibraryContextMenu entries={entries}>
       <div
         className="group/card relative"
         onDragOver={(event) => {
+          if (!carriesMap(event.dataTransfer)) return
           event.preventDefault()
           event.dataTransfer.dropEffect = "move"
           setOver(true)
@@ -59,7 +50,7 @@ export function FolderCard({
         onDrop={(event) => {
           event.preventDefault()
           setOver(false)
-          const id = event.dataTransfer.getData("text/plain")
+          const id = draggedMapId(event.dataTransfer)
           if (id) {
             void actions.fileMap(id, folder.id)
           }

@@ -27,13 +27,7 @@ function renderFolderMenu(entries: readonly FolderMenuEntry[]) {
   })
 }
 
-/**
- * The per-folder flyout, behind the row's overflow button.
- *
- * `opensEditor` answers whether the verb just chosen was rename, which raises the inline
- * editor and needs the menu to leave focus alone on the way out or the field is blurred,
- * and committed, the instant it appears.
- */
+/** The per-folder flyout behind the row's overflow button. */
 export function FolderRowMenu({
   entries,
   opensEditor,
