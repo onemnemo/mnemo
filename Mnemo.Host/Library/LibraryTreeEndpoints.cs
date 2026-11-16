@@ -103,10 +103,10 @@ public static class LibraryTreeEndpoints
             var items = new List<LibraryItemDto>();
 
             foreach (var note in await notes.GetAllNoteSummariesAsync().ConfigureAwait(false))
-                items.Add(new LibraryItemDto(note.NoteId, "note", note.Title, note.FolderId, note.Order, note.ParentNoteId));
+                items.Add(new LibraryItemDto(note.NoteId, "note", note.Title, note.FolderId, note.Order, note.ParentNoteId, note.Emoji));
 
             foreach (var deck in await decks.ListDeckHeadersAsync(cancellationToken).ConfigureAwait(false))
-                items.Add(new LibraryItemDto(deck.Id, "deck", deck.Name, deck.FolderId, deck.SortOrder, null));
+                items.Add(new LibraryItemDto(deck.Id, "deck", deck.Name, deck.FolderId, deck.SortOrder, null, null));
 
             var listed = await maps.ListAsync(cancellationToken).ConfigureAwait(false);
             if (!listed.IsSuccess || listed.Value is null)
@@ -115,7 +115,7 @@ public static class LibraryTreeEndpoints
             // Maps have no stored position, so they keep the order the store lists them in, newest first.
             var position = 0;
             foreach (var map in listed.Value)
-                items.Add(new LibraryItemDto(map.Id, "map", map.Title, map.FolderId, position++, null));
+                items.Add(new LibraryItemDto(map.Id, "map", map.Title, map.FolderId, position++, null, null));
 
             return Results.Ok(items);
         }).RequireNotesMigrated().RequireLibraryReady();
@@ -149,5 +149,5 @@ public sealed record LibraryFolderDto(string Id, string Name, string? ParentId, 
 /// <summary>Create and update body. The id comes from the route on update. A missing name keeps the name and a missing order keeps the place or goes last under a new parent.</summary>
 public sealed record SaveLibraryFolderDto(string? Name, string? ParentId, int? Order);
 
-/// <summary>One note, deck or map. Only pages carry a parent page.</summary>
-public sealed record LibraryItemDto(string Id, string Kind, string Title, string? FolderId, int Order, string? ParentNoteId);
+/// <summary>One note, deck or map. Only pages carry a parent page and an icon.</summary>
+public sealed record LibraryItemDto(string Id, string Kind, string Title, string? FolderId, int Order, string? ParentNoteId, string? Icon = null);

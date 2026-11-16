@@ -182,7 +182,7 @@ public sealed class LibraryTreeEndpointTests
         var folder = await CreateAsync(rig, "Shared");
 
         var notes = rig.Services.GetRequiredService<INoteService>();
-        var parent = new Note { NoteId = Guid.NewGuid().ToString(), Title = "Page", FolderId = folder };
+        var parent = new Note { NoteId = Guid.NewGuid().ToString(), Title = "Page", FolderId = folder, Emoji = "🧬" };
         var child = new Note { NoteId = Guid.NewGuid().ToString(), Title = "Sub page", FolderId = folder, ParentNoteId = parent.NoteId };
         Assert.True((await notes.SaveNoteAsync(parent)).IsSuccess);
         Assert.True((await notes.SaveNoteAsync(child)).IsSuccess);
@@ -202,6 +202,10 @@ public sealed class LibraryTreeEndpointTests
         Assert.Equal("note", Find(parent.NoteId).GetProperty("kind").GetString());
         Assert.Equal(folder, Find(parent.NoteId).GetProperty("folderId").GetString());
         Assert.Equal(parent.NoteId, Find(child.NoteId).GetProperty("parentNoteId").GetString());
+        Assert.Equal("🧬", Find(parent.NoteId).GetProperty("icon").GetString());
+        Assert.Equal(JsonValueKind.Null, Find(child.NoteId).GetProperty("icon").ValueKind);
+        Assert.Equal(JsonValueKind.Null, Find(deck.Id).GetProperty("icon").ValueKind);
+        Assert.Equal(JsonValueKind.Null, Find(map.Id).GetProperty("icon").ValueKind);
         Assert.Equal("deck", Find(deck.Id).GetProperty("kind").GetString());
         Assert.Equal(folder, Find(deck.Id).GetProperty("folderId").GetString());
         Assert.Equal("map", Find(map.Id).GetProperty("kind").GetString());
