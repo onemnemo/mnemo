@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
+using Mnemo.Host.Inbox;
 using Mnemo.Host.Events;
 using Mnemo.Infrastructure.Services.Updates;
 
@@ -123,14 +124,20 @@ public sealed class UpdateCoordinator
     private int _launchHandled;
 
     private readonly UpdateCheckOptions _options;
+    private readonly IInboxService? _inbox;
+    private readonly object _inboxGate = new();
+    private Task _inboxWrites = Task.CompletedTask;
+    private string? _inboxOffered;
 
     public UpdateCoordinator(
         IUpdateService updates,
         ISettingsService settings,
         IAppEventPublisher events,
         ILoggerService logger,
-        UpdateCheckOptions options)
+        UpdateCheckOptions options,
+        IInboxService? inbox = null)
     {
+        _inbox = inbox;
         _updates = updates;
         _settings = settings;
         _events = events;
@@ -260,6 +267,8 @@ public sealed class UpdateCoordinator
     {
         if (Interlocked.Exchange(ref _launchHandled, 1) == 1)
             return null;
+
+        ClearStaleUpdateRows();
 
         var launches = await _settings.GetAsync<int?>(UpdateSettingsKeys.SnoozeLaunchesRemaining).ConfigureAwait(false);
         if (launches is > 0)
@@ -539,8 +548,84 @@ public sealed class UpdateCoordinator
 
     private void SetStage(UpdateStage stage, string channel, DateTime? lastChecked)
     {
+        var previous = _stage;
         _stage = stage;
         Publish(BuildStatus(channel, lastChecked));
+
+        RecordInbox(previous, stage);
+    }
+
+    /// <summary>
+    /// The inbox keeps an offered or waiting update after its toast is gone, and lets go of it when
+    /// it is not there any more. The writes run in order behind each other and off the caller, so a
+    /// stage change never holds on the database and a Ready followed by a clear cannot land the
+    /// wrong way round. Only a change of state writes.
+    /// </summary>
+    private void RecordInbox(UpdateStage previous, UpdateStage stage)
+    {
+        if (_inbox is null)
+            return;
+
+        var steps = new List<Func<Task>>();
+        var version = _available?.Version ?? _updates.CurrentDisplayVersion;
+
+        switch (stage)
+        {
+            case UpdateStage.Ready:
+                _inboxOffered = null;
+                steps.Add(() => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateAvailable));
+                steps.Add(() => InboxSources.UpdateOfferedAsync(_inbox, _logger, InboxKinds.UpdateReady, version, InboxKinds.RestartAction));
+                break;
+            case UpdateStage.Available when _inboxOffered != version:
+                _inboxOffered = version;
+                steps.Add(() => InboxSources.UpdateOfferedAsync(_inbox, _logger, InboxKinds.UpdateAvailable, version, InboxKinds.OpenUpdatesAction));
+                break;
+            case UpdateStage.UpToDate when _inboxOffered is not null:
+                _inboxOffered = null;
+                steps.Add(() => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateAvailable));
+                break;
+        }
+
+        if (previous == UpdateStage.Ready && stage != UpdateStage.Ready)
+            steps.Add(() => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateReady));
+
+        Enqueue(steps);
+    }
+
+    /// <summary>Neither update state outlives the process, so a row left by an earlier run is stale.</summary>
+    private void ClearStaleUpdateRows()
+    {
+        if (_inbox is null)
+            return;
+
+        Enqueue(
+        [
+            () => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateReady),
+            () => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateAvailable),
+        ]);
+    }
+
+    private void Enqueue(List<Func<Task>> steps)
+    {
+        if (steps.Count == 0)
+            return;
+
+        lock (_inboxGate)
+            _inboxWrites = WriteInboxAsync(_inboxWrites, steps);
+    }
+
+    private async Task WriteInboxAsync(Task previous, List<Func<Task>> steps)
+    {
+        try
+        {
+            await previous.ConfigureAwait(false);
+            foreach (var step in steps)
+                await step().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning("Updates", $"Could not update the inbox: {ex.Message}");
+        }
     }
 
     private void Publish(UpdateStatus status) => _events.Publish(new AppEvent("update-status", status));

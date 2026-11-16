@@ -1,0 +1,71 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Mnemo.Core.Models.Inbox;
+using Mnemo.Core.Services;
+using Mnemo.Host.Contracts;
+
+namespace Mnemo.Host.Inbox;
+
+/// <summary>The things that wait for the user, and the verbs the inbox popover offers on them.</summary>
+public static class InboxEndpoints
+{
+    public static void MapInbox(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet("/api/inbox", async (string? view, IInboxService inbox, CancellationToken cancellationToken) =>
+        {
+            if (!TryParseView(view, out var parsed))
+                return Results.BadRequest(new ErrorDto("invalid_view", "The view must be all, unread or archived."));
+
+            var items = await inbox.ListAsync(parsed, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(items.Select(InboxItemDto.FromModel).ToList());
+        });
+
+        endpoints.MapPut("/api/inbox/{id}/read", async (string id, IInboxService inbox, CancellationToken cancellationToken) =>
+            await inbox.MarkReadAsync(id, cancellationToken).ConfigureAwait(false)
+                ? Results.NoContent()
+                : Results.NotFound(new ErrorDto("unknown_item", $"No inbox item '{id}'.")));
+
+        endpoints.MapPut("/api/inbox/{id}/archive", async (string id, IInboxService inbox, CancellationToken cancellationToken) =>
+            await inbox.ArchiveAsync(id, cancellationToken).ConfigureAwait(false)
+                ? Results.NoContent()
+                : Results.NotFound(new ErrorDto("unknown_item", $"No inbox item '{id}'.")));
+
+        endpoints.MapPost("/api/inbox/read-all", async (IInboxService inbox, CancellationToken cancellationToken) =>
+        {
+            await inbox.MarkAllReadAsync(cancellationToken).ConfigureAwait(false);
+            return Results.NoContent();
+        });
+
+        endpoints.MapPost("/api/inbox/archive-read", async (IInboxService inbox, CancellationToken cancellationToken) =>
+        {
+            await inbox.ArchiveReadAsync(cancellationToken).ConfigureAwait(false);
+            return Results.NoContent();
+        });
+    }
+
+    private static bool TryParseView(string? text, out InboxView view)
+    {
+        view = InboxView.All;
+        if (string.IsNullOrWhiteSpace(text))
+            return true;
+
+        return Enum.TryParse(text, ignoreCase: true, out view) && Enum.IsDefined(view);
+    }
+}
+
+/// <summary>One inbox row. The times are UTC.</summary>
+public sealed record InboxItemDto(
+    string Id,
+    string Kind,
+    string Title,
+    string? Detail,
+    string? Action,
+    string? ActionArg,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? ReadAt,
+    DateTimeOffset? ArchivedAt)
+{
+    public static InboxItemDto FromModel(InboxItem item) => new(
+        item.Id, item.Kind, item.Title, item.Detail, item.Action, item.ActionArg, item.CreatedAt, item.ReadAt, item.ArchivedAt);
+}

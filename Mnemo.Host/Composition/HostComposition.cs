@@ -16,6 +16,7 @@ using Mnemo.Infrastructure.Services.Flashcards;
 using Mnemo.Infrastructure.Services.Flashcards.Generation;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Flashcards.Trash;
+using Mnemo.Infrastructure.Services.Inbox;
 using Mnemo.Infrastructure.Services.ImportExport;
 using Mnemo.Infrastructure.Services.ImportExport.Adapters;
 using Mnemo.Infrastructure.Services.Keybinds;
@@ -136,6 +137,15 @@ public static class HostComposition
         services.AddSingleton<ISpellDictionaryCatalogService, SpellDictionaryCatalogService>();
         services.AddSingleton<IUserSpellbookService, UserSpellbookService>();
         services.AddSingleton<ISpellcheckService, HunspellSpellcheckService>();
+
+        services.AddSingleton<InboxStore>();
+        services.AddSingleton<IInboxService>(sp =>
+        {
+            var service = new InboxService(sp.GetRequiredService<InboxStore>());
+            var events = sp.GetRequiredService<IAppEventPublisher>();
+            service.Changed += () => events.Publish(new AppEvent("inbox-changed", null));
+            return service;
+        });
 
         services.AddSingleton<LibraryStore>();
         services.AddSingleton<ILibraryFolderService, LibraryFolderService>();

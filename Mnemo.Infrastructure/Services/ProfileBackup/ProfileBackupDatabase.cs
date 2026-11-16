@@ -93,6 +93,14 @@ internal static class ProfileBackupDatabase
             await cleanup.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        // The inbox is this machine's own notices, so a restore must not bring old ones back.
+        if (await TableExistsAsync(connection, "InboxItems", cancellationToken).ConfigureAwait(false))
+        {
+            await using var inbox = connection.CreateCommand();
+            inbox.CommandText = "DELETE FROM InboxItems";
+            await inbox.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         await using (var vacuum = connection.CreateCommand())
         {
             vacuum.CommandText = "VACUUM;";

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Mnemo.Core.Enums;
@@ -7,6 +8,7 @@ using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Host.Library;
 using Mnemo.Host.Contracts;
+using Mnemo.Host.Inbox;
 using Mnemo.Host.Lifecycle;
 using Mnemo.Host.Transfer;
 
@@ -167,6 +169,7 @@ public static class TransferEndpoints
             TransferImportDto body,
             IImportExportCoordinator transfer,
             IFlashcardLibraryService library,
+            [FromServices] IInboxService? inbox,
             ILoggerService logger,
             CancellationToken cancellationToken) =>
         {
@@ -307,6 +310,7 @@ public static class TransferEndpoints
             }
 
             // The notification groups repeats; the app log keeps the full list.
+            await InboxSources.ImportFailedAsync(inbox, logger, errors).ConfigureAwait(false);
             TransferWarningLog.Log(logger, LogCategory, warnings);
 
             return Results.Ok(new TransferImportResultDto(

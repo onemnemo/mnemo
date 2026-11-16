@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
+using Mnemo.Host.Inbox;
 using Mnemo.Host.Lifecycle;
 using Mnemo.Host.Transfer;
 using Mnemo.Infrastructure.Common;
@@ -37,6 +39,7 @@ public static class ProfileBackupEndpoints
         IUpdateService updates,
         ExportGrants grants,
         ISettingsService settings,
+        [FromServices] IInboxService? inbox,
         ILoggerService logger,
         CancellationToken cancellationToken)
     {
@@ -63,10 +66,12 @@ public static class ProfileBackupEndpoints
         {
             ExportDestination.Discard(path);
             logger.Warning(LogCategory, $"Backup failed with {ex.Code}: {ex.Message}");
+            await InboxSources.BackupFailedAsync(inbox, logger, ex.Message).ConfigureAwait(false);
             return Results.Json(new ErrorDto(ex.Code, ex.Message), statusCode: StatusCodes.Status409Conflict);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            await InboxSources.BackupFailedAsync(inbox, logger, ex.Message).ConfigureAwait(false);
             if (target is not null)
                 return ExportDestination.Failed(target, path, logger, LogCategory, ex);
             ExportDestination.Discard(path);

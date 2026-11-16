@@ -5,9 +5,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Mnemo.Core.Enums;
 using Mnemo.Core.Models;
+using Mnemo.Core.Models.Inbox;
 using Mnemo.Core.Services;
 using Mnemo.Host.Composition;
 using Mnemo.Host.Events;
+using Mnemo.Host.Inbox;
 using Mnemo.Host.Updates;
 using Mnemo.Infrastructure.Services.Updates;
 using Microsoft.Extensions.DependencyInjection;
@@ -873,6 +875,143 @@ public sealed class UpdateCoordinatorTests
         Assert.Equal(UpdateChannels.Stable, AppUpdateInfoPersistence.Read((await world.Settings.GetAsync<string?>(UpdateSettingsKeys.PendingOfferJson))!)?.Channel);
     }
 
+    [Fact]
+    public async Task A_staged_update_is_recorded_in_the_inbox_with_a_restart_action()
+    {
+        var inbox = new RecordingInbox();
+        var world = new World(inbox: inbox);
+
+        await world.ReachReady();
+
+        var item = await inbox.WaitForAsync(InboxKinds.UpdateReady);
+        Assert.Equal(InboxKinds.UpdateReady, item.Kind);
+        Assert.Equal("0.9.0", item.Detail);
+        Assert.Equal(InboxKinds.RestartAction, item.Action);
+        Assert.Equal("0.9.0", item.ActionArg);
+    }
+
+    [Fact]
+    public async Task An_offered_update_is_recorded_once_per_version_as_available()
+    {
+        var inbox = new RecordingInbox();
+        var world = new World(inbox: inbox);
+        world.Updates.Available = new AppUpdateInfo("0.9.0", null, null, false);
+
+        await world.Coordinator.CheckAsync(automatic: false);
+        var item = await inbox.Added.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await world.Coordinator.CheckAsync(automatic: false);
+        await inbox.Settled();
+
+        Assert.Equal(InboxKinds.UpdateAvailable, item.Kind);
+        Assert.Equal(InboxKinds.OpenUpdatesAction, item.Action);
+        Assert.Equal(1, inbox.AddCount);
+    }
+
+    [Fact]
+    public async Task The_launch_clears_update_rows_an_earlier_run_left_behind()
+    {
+        var inbox = new RecordingInbox();
+        var world = new World(inbox: inbox);
+
+        await world.Coordinator.BeginLaunchAsync();
+        await inbox.Settled();
+
+        Assert.Contains(InboxKinds.UpdateReady, inbox.Resolved);
+        Assert.Contains(InboxKinds.UpdateAvailable, inbox.Resolved);
+    }
+
+    [Fact]
+    public async Task A_check_that_finds_nothing_writes_nothing_to_the_inbox()
+    {
+        var inbox = new RecordingInbox();
+        var world = new World(inbox: inbox);
+
+        await world.Coordinator.CheckAsync(automatic: false);
+        await inbox.Settled();
+
+        Assert.Empty(inbox.Resolved);
+        Assert.Equal(0, inbox.AddCount);
+    }
+
+    [Fact]
+    public async Task A_failed_inbox_write_is_logged_and_does_not_break_the_stage_change()
+    {
+        var inbox = new RecordingInbox { Fails = true };
+        var world = new World(inbox: inbox);
+
+        await world.ReachReady();
+
+        await world.Logger.WaitForWarningAsync("inbox", TimeSpan.FromSeconds(5));
+    }
+
+    /// <summary>Records what the coordinator puts in the inbox.</summary>
+    private sealed class RecordingInbox : IInboxService
+    {
+        public bool Fails { get; init; }
+
+        public List<string> Resolved { get; } = [];
+
+        public int AddCount { get; private set; }
+
+        private readonly List<InboxItemDraft> _drafts = [];
+
+        public async Task<InboxItemDraft> WaitForAsync(string kind)
+        {
+            var until = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+            while (DateTime.UtcNow < until)
+            {
+                lock (_drafts)
+                {
+                    var found = _drafts.FirstOrDefault(draft => draft.Kind == kind);
+                    if (found is not null)
+                        return found;
+                }
+                await Task.Delay(20);
+            }
+            throw new TimeoutException($"No inbox item of kind {kind} was added.");
+        }
+
+        /// <summary>Lets the coordinator's queued writes land before the test looks.</summary>
+        public Task Settled() => Task.Delay(300);
+
+        public TaskCompletionSource<InboxItemDraft> Added { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public event Action? Changed
+        {
+            add { }
+            remove { }
+        }
+
+        public Task<IReadOnlyList<InboxItem>> ListAsync(InboxView view, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<InboxItem>>([]);
+
+        public Task<InboxItem> AddAsync(InboxItemDraft draft, CancellationToken cancellationToken = default)
+        {
+            AddCount++;
+            lock (_drafts)
+                _drafts.Add(draft);
+            Added.TrySetResult(draft);
+            return Task.FromResult(new InboxItem("1", draft.Kind, draft.Title, draft.Detail, draft.Action, draft.ActionArg, DateTimeOffset.UtcNow, null, null));
+        }
+
+        public Task<bool> MarkReadAsync(string id, CancellationToken cancellationToken = default) => Task.FromResult(true);
+
+        public Task<bool> ArchiveAsync(string id, CancellationToken cancellationToken = default) => Task.FromResult(true);
+
+        public Task<int> MarkAllReadAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+
+        public Task<int> ArchiveReadAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+
+        public Task<int> ResolveKindAsync(string kind, CancellationToken cancellationToken = default)
+        {
+            if (Fails)
+                throw new InvalidOperationException("inbox is down");
+            lock (Resolved)
+                Resolved.Add(kind);
+            return Task.FromResult(0);
+        }
+    }
+
     /// <summary>The coordinator and the four things it talks to.</summary>
     private sealed class World
     {
@@ -881,8 +1020,10 @@ public sealed class UpdateCoordinatorTests
         public RecordingEvents Events { get; } = new();
         public UpdateCoordinator Coordinator { get; }
 
-        public World(bool automaticChecks = true) =>
-            Coordinator = new UpdateCoordinator(Updates, Settings, Events, new SilentLogger(), new UpdateCheckOptions(automaticChecks));
+        public SilentLogger Logger { get; } = new();
+
+        public World(bool automaticChecks = true, IInboxService? inbox = null) =>
+            Coordinator = new UpdateCoordinator(Updates, Settings, Events, Logger, new UpdateCheckOptions(automaticChecks), inbox);
 
         /// <summary>
         /// A second coordinator over the same settings, standing in for the next run of the
@@ -1041,6 +1182,27 @@ public sealed class UpdateCoordinatorTests
 
     private sealed class SilentLogger : ILoggerService
     {
-        public void Log(LogLevel level, string category, string message, Exception? exception = null) { }
+        private readonly List<string> _warnings = [];
+
+        public void Log(LogLevel level, string category, string message, Exception? exception = null)
+        {
+            if (level != LogLevel.Warning)
+                return;
+            lock (_warnings)
+                _warnings.Add(message);
+        }
+
+        public async Task WaitForWarningAsync(string fragment, TimeSpan timeout)
+        {
+            var until = DateTime.UtcNow + timeout;
+            while (DateTime.UtcNow < until)
+            {
+                lock (_warnings)
+                    if (_warnings.Any(w => w.Contains(fragment, StringComparison.OrdinalIgnoreCase)))
+                        return;
+                await Task.Delay(20);
+            }
+            Assert.Fail($"No warning mentioning '{fragment}' was logged.");
+        }
     }
 }
