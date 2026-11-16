@@ -39,6 +39,11 @@ describe('metadataUpdateOf', () => {
     expect(update.coverCrop).toBeNull();
   });
 
+  it('leaves the tags out so the host keeps the stored ones', () => {
+    const update = metadataUpdateOf({ ...note, tags: ['a'] }, { title: 'Renamed' });
+    expect('tags' in update).toBe(false);
+  });
+
   it('sends coverCrop as null for a note stored before the field existed', () => {
     const legacy = { ...note, coverCrop: undefined as unknown as string | null };
     const update = metadataUpdateOf(legacy, { title: 'Still renamed' });

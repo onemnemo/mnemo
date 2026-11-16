@@ -160,6 +160,67 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         }, cancellationToken);
     }
 
+    public Task<NoteCommitResult> EditTagsAsync(string noteId, IReadOnlyList<string> add, IReadOnlyList<string> remove, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
+        ArgumentNullException.ThrowIfNull(add);
+        ArgumentNullException.ThrowIfNull(remove);
+
+        return WriteAsync(async (conn, tx, ct) =>
+        {
+            var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
+            if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
+                return new NoteCommitResult(NoteCommitOutcome.NotFound, 0);
+
+            var tags = (stored.Tags ?? []).Where(t => !remove.Contains(t, StringComparer.OrdinalIgnoreCase)).ToList();
+            foreach (var tag in add)
+            {
+                if (!tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
+                    tags.Add(tag);
+            }
+
+            if (!tags.SequenceEqual(stored.Tags ?? [], StringComparer.Ordinal))
+            {
+                stored.Tags = tags;
+                stored.ModifiedAt = DateTime.UtcNow;
+                await WriteValueAsync(conn, tx, NoteKey(noteId), stored, ct).ConfigureAwait(false);
+            }
+
+            return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Ver);
+        }, cancellationToken);
+    }
+
+    public Task<NoteCommitResult> RenameTagAsync(string noteId, string from, string to, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(from);
+        ArgumentException.ThrowIfNullOrWhiteSpace(to);
+
+        return WriteAsync(async (conn, tx, ct) =>
+        {
+            var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
+            if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
+                return new NoteCommitResult(NoteCommitOutcome.NotFound, 0);
+
+            var tags = (stored.Tags ?? []).ToList();
+            var at = tags.FindIndex(t => string.Equals(t, from, StringComparison.OrdinalIgnoreCase));
+            if (at >= 0)
+            {
+                var existing = tags.FindIndex(t => string.Equals(t, to, StringComparison.OrdinalIgnoreCase));
+                if (existing >= 0 && existing != at)
+                    tags.RemoveAt(at);
+                else
+                    tags[at] = to;
+
+                stored.Tags = tags;
+                stored.ModifiedAt = DateTime.UtcNow;
+                await WriteValueAsync(conn, tx, NoteKey(noteId), stored, ct).ConfigureAwait(false);
+            }
+
+            return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Ver);
+        }, cancellationToken);
+    }
+
     public Task<NoteCommitResult> PutAsync(Note note, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(note);

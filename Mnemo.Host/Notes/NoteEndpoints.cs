@@ -123,7 +123,7 @@ public static class NoteEndpoints
                 Blank(body.Cover),
                 Blank(body.CoverCrop),
                 body.Tags is null
-                    ? []
+                    ? null
                     : [.. body.Tags.Select(t => t.Trim()).Where(t => t.Length > 0).Distinct()],
                 string.Empty);
 
@@ -134,6 +134,31 @@ public static class NoteEndpoints
                 NoteCommitOutcome.NotFound => Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'.")),
                 _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
             };
+        }).RequireNotesMigrated();
+
+        // Touches only the tags, read fresh inside the transaction, so a tag edit made from a stale
+        // snapshot cannot undo a rename or any other metadata change.
+        endpoints.MapPost("/api/notes/{id}/tags", async (string id, EditNoteTagsDto body, INoteCommitStore commits) =>
+        {
+            var result = await commits
+                .EditTagsAsync(id, CleanTags(body.Add), CleanTags(body.Remove))
+                .ConfigureAwait(false);
+            return result.Outcome == NoteCommitOutcome.Applied
+                ? Results.NoContent()
+                : Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
+        }).RequireNotesMigrated();
+
+        endpoints.MapPost("/api/notes/{id}/tags/rename", async (string id, RenameNoteTagDto body, INoteCommitStore commits) =>
+        {
+            var from = body.From?.Trim() ?? string.Empty;
+            var to = body.To?.Trim() ?? string.Empty;
+            if (from.Length == 0 || to.Length == 0)
+                return Results.BadRequest(new ErrorDto("invalid_name", "A tag rename needs both names."));
+
+            var result = await commits.RenameTagAsync(id, from, to).ConfigureAwait(false);
+            return result.Outcome == NoteCommitOutcome.Applied
+                ? Results.NoContent()
+                : Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
         }).RequireNotesMigrated();
 
         // This note only. Child pages and page blocks pointing here are left alone and render as a
@@ -202,6 +227,9 @@ public static class NoteEndpoints
 
         return false;
     }
+
+    private static List<string> CleanTags(IReadOnlyList<string>? tags) =>
+        tags is null ? [] : [.. tags.Select(t => t.Trim()).Where(t => t.Length > 0)];
 
     /// <summary>Null and empty both mean "unset", and a client may send either.</summary>
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

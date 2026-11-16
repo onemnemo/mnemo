@@ -160,6 +160,23 @@ export function useUpdateNoteMetadata() {
 }
 
 /**
+ * Adds and removes tags on one note. The host applies the change to the tags it has stored, so it
+ * is safe to call from a snapshot that is a moment old, unlike the full metadata replace.
+ */
+export function useEditNoteTags() {
+  return useNotesMutation(({ id, ...body }: { id: string; add?: string[]; remove?: string[] }) =>
+    apiSend(`/notes/${id}/tags`, json(body)),
+  )
+}
+
+/** Renames one tag where it sits in the note's list, merging into an existing tag of that name. */
+export function useRenameNoteTag() {
+  return useNotesMutation(({ id, ...body }: { id: string; from: string; to: string }) =>
+    apiSend(`/notes/${id}/tags/rename`, json(body)),
+  )
+}
+
+/**
  * Writes a note's body. The only call that does.
  *
  * Send the `ver` the editor loaded as `baseVer`. A 409 means someone else committed first

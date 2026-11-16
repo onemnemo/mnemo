@@ -85,6 +85,9 @@ public static class SettingsEndpoints
             if (RejectUnknownProofingLanguage(key, body.Value, services) is { } rejected)
                 return rejected;
 
+            if (RejectBadTagColours(key, body.Value) is { } badColours)
+                return badColours;
+
             switch (descriptor.Kind)
             {
                 case SettingValueKind.Boolean when body.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
@@ -164,6 +167,39 @@ public static class SettingsEndpoints
             return null;
 
         return [.. ProofingLanguages.Canonical(catalog, capped)];
+    }
+
+    private const string TagColoursKey = "Notes.TagColours";
+    private const int MaxTagColoursLength = 64 * 1024;
+
+    /// <summary>
+    /// Refuses a tag colour map that is not a JSON object of tag name to number, or is unreasonably
+    /// large. Returns null for every other key and for an empty value, which clears the map.
+    /// </summary>
+    internal static IResult? RejectBadTagColours(string key, JsonElement value)
+    {
+        if (!string.Equals(key, TagColoursKey, StringComparison.Ordinal) || value.ValueKind is not JsonValueKind.String)
+            return null;
+
+        var raw = value.GetString() ?? string.Empty;
+        if (raw.Length == 0)
+            return null;
+        if (raw.Length > MaxTagColoursLength)
+            return InvalidValue($"'{key}' is too large.");
+
+        try
+        {
+            using var doc = JsonDocument.Parse(raw);
+            if (doc.RootElement.ValueKind is not JsonValueKind.Object
+                || doc.RootElement.EnumerateObject().Any(p => p.Value.ValueKind is not JsonValueKind.Number))
+                return InvalidValue($"'{key}' is a JSON object of tag name to colour number.");
+        }
+        catch (JsonException)
+        {
+            return InvalidValue($"'{key}' is a JSON object of tag name to colour number.");
+        }
+
+        return null;
     }
 
     private static IResult InvalidValue(string message) =>

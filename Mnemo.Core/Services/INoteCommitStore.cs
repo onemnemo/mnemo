@@ -49,7 +49,7 @@ public sealed record NoteMetadata(
     string? Emoji,
     string? Cover,
     string? CoverCrop,
-    IReadOnlyList<string> Tags,
+    IReadOnlyList<string>? Tags,
     string FolderPath)
 {
     /// <summary>Reads the current metadata off a note, for a caller changing only part of it.</summary>
@@ -69,7 +69,7 @@ public sealed record NoteMetadata(
             note.FolderPath);
     }
 
-    /// <summary>Writes this metadata onto a note, leaving its body, identity and version alone.</summary>
+    /// <summary>Writes this metadata onto a note, leaving its body, identity and version alone. Null tags keep the stored ones.</summary>
     public void ApplyTo(Note note)
     {
         ArgumentNullException.ThrowIfNull(note);
@@ -81,7 +81,8 @@ public sealed record NoteMetadata(
         note.Emoji = Emoji;
         note.Cover = Cover;
         note.CoverCrop = CoverCrop;
-        note.Tags = Tags is null ? [] : [.. Tags];
+        if (Tags is not null)
+            note.Tags = [.. Tags];
         note.FolderPath = FolderPath;
     }
 }
@@ -121,6 +122,19 @@ public interface INoteCommitStore
     /// </para>
     /// </summary>
     Task<NoteCommitResult> UpdateMetadataAsync(string noteId, NoteMetadata metadata, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adds and removes tags on one note, reading the stored tags inside the transaction so an edit
+    /// made from an older snapshot cannot bring back a tag that was renamed or removed since.
+    /// Tags match case-insensitively, and the version is left alone like any metadata write.
+    /// </summary>
+    Task<NoteCommitResult> EditTagsAsync(string noteId, IReadOnlyList<string> add, IReadOnlyList<string> remove, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Renames one tag where it sits in the note's list. When the note already carries the new name
+    /// the existing one keeps its place and the old tag is dropped. Matching is case-insensitive.
+    /// </summary>
+    Task<NoteCommitResult> RenameTagAsync(string noteId, string from, string to, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Writes a whole note and its index entry in one transaction without a version check, for the

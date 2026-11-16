@@ -13,11 +13,11 @@ import { formatRelative } from '@/lib/relative-date';
 import { useSettingValue } from '@/settings/store';
 import type { NoteSummaryDto } from '@/api/types';
 
-import { useNoteContentCommitter, useUpdateNoteMetadata } from '../api';
+import { useEditNoteTags, useRenameNoteTag, useNoteContentCommitter, useUpdateNoteMetadata } from '../api';
 import { metadataUpdateOf } from '../note-metadata';
 import { hasCover } from './covers';
 import { AddHeaderChrome, COVER_BANNER_HEIGHT, CoverBanner, NoteIcon } from './NoteHeaderChrome';
-import { NoteTags } from './NoteTags';
+import { NoteTags } from '@/notes/tags/NoteTags';
 import { NoteTitle } from './NoteTitle';
 import { PasteProgressOverlay } from '../clipboard/PasteProgressOverlay';
 import type { DocumentMapper } from '../editor/mapper/document';
@@ -83,12 +83,14 @@ export function NoteSurface({
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);
   const commit = useNoteContentCommitter();
   const updateNote = useUpdateNoteMetadata();
+  const editTags = useEditNoteTags();
+  const renameTag = useRenameNoteTag();
   const paneRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Metadata edits are a full replace; route every one through the carry so a
   // cover change never blanks the tags, or an emoji change the folder.
-  const patch = (next: Partial<Pick<NoteSummaryDto, 'title' | 'emoji' | 'cover' | 'coverCrop' | 'tags'>>) =>
+  const patch = (next: Partial<Pick<NoteSummaryDto, 'title' | 'emoji' | 'cover' | 'coverCrop'>>) =>
     void updateNote.mutateAsync(metadataUpdateOf(note, next));
 
   // The banner's own measured width, read fresh whenever the cover picker opens the editor.
@@ -217,7 +219,12 @@ export function NoteSurface({
               view.focus();
             }}
           />
-          <NoteTags tags={note.tags} onChange={(tags) => patch({ tags })} />
+          <NoteTags
+            tags={note.tags}
+            onAdd={(tag) => void editTags.mutateAsync({ id: noteId, add: [tag] })}
+            onRemove={(tag) => void editTags.mutateAsync({ id: noteId, remove: [tag] })}
+            onRename={(from, to) => void renameTag.mutateAsync({ id: noteId, from, to })}
+          />
           <div className="mb-6 mt-2 text-[0.8125rem] text-ink-3">
             {nt(pluralKey(WORD_COUNT, wordCount), { count: wordCount.toLocaleString() })}
             {' · '}

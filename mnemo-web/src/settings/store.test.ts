@@ -60,4 +60,25 @@ describe("setValue", () => {
 
     expect(useNavStore.getState().categories).toEqual([])
   })
+
+  it("does not undo a newer write to the same key when an older one fails", async () => {
+    let failFirst: () => void = () => {}
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes("/nav")) return Promise.resolve(respondWith(200, []))
+      if (String(init?.body).includes("first")) {
+        return new Promise<Response>((resolve) => {
+          failFirst = () => resolve(respondWith(500, { error: "boom" }))
+        })
+      }
+      return Promise.resolve(new Response(null, { status: 204 }))
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    const first = useSettingsStore.getState().setValue("Editor.Width", "first")
+    await useSettingsStore.getState().setValue("Editor.Width", "second")
+    failFirst()
+    await first
+
+    expect(useSettingsStore.getState().values["Editor.Width"]).toBe("second")
+  })
 })

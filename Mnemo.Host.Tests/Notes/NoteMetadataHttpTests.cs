@@ -96,7 +96,7 @@ public sealed class NoteMetadataHttpTests
         Assert.Null(stored.Emoji);
         Assert.Null(stored.Cover);
         Assert.Null(stored.CoverCrop);
-        Assert.Empty(stored.Tags);
+        Assert.Equal(["exam"], stored.Tags);
     }
 
     [Fact]

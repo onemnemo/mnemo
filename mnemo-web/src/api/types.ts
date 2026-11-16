@@ -872,7 +872,8 @@ export interface UpdateNoteMetadataDto {
   cover: string | null
   /** See NoteSummaryDto.coverCrop. */
   coverCrop: string | null
-  tags: string[]
+  /** Omitted keeps the stored tags. A list replaces them. */
+  tags?: string[]
 }
 
 /** Mirrors Mnemo.Host/Contracts/NoteAssetDto.cs. The id is what an image block stores in `path`. */

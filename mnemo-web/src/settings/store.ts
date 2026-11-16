@@ -69,6 +69,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         .catch(() => {})
     } catch {
       set((s) => {
+        // A newer write to the same key owns the value now, so this failure leaves it be.
+        if (s.values[key] !== value) return s
         const values = { ...s.values }
         if (previous === undefined) delete values[key]
         else values[key] = previous

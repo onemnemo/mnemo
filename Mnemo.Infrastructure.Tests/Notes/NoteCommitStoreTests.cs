@@ -270,6 +270,20 @@ public class NoteCommitStoreTests
     }
 
     [Fact]
+    public async Task A_metadata_write_with_null_tags_keeps_the_stored_tags_and_a_list_replaces_them()
+    {
+        var (h, note) = await MigratedNoteAsync();
+        await using var _ = h;
+        await h.Store.UpdateMetadataAsync(note.NoteId, NoteMetadata.FromNote(note) with { Tags = ["a", "b"] });
+
+        await h.Store.UpdateMetadataAsync(note.NoteId, NoteMetadata.FromNote(note) with { Title = "Renamed", Tags = null });
+        Assert.Equal(["a", "b"], (await h.Notes.GetNoteAsync(note.NoteId))!.Tags);
+
+        await h.Store.UpdateMetadataAsync(note.NoteId, NoteMetadata.FromNote(note) with { Tags = ["c"] });
+        Assert.Equal(["c"], (await h.Notes.GetNoteAsync(note.NoteId))!.Tags);
+    }
+
+    [Fact]
     public async Task A_metadata_write_built_before_a_commit_does_not_undo_that_commit()
     {
         var (h, note) = await MigratedNoteAsync();

@@ -35,6 +35,14 @@ public sealed class ProfileBackupSettingsCatalogTests
     }
 
     [Fact]
+    public void TagColoursAreTextAndTravelWithTheProfile()
+    {
+        Assert.True(SettingsKeyRegistry.TryGet("Notes.TagColours", out var descriptor));
+        Assert.Equal(SettingValueKind.Text, descriptor.Kind);
+        Assert.Equal(ProfileSettingClassification.Portable, ProfileBackupSettingsCatalog.Classify("Notes.TagColours"));
+    }
+
+    [Fact]
     public void EveryPersistedUpdateValueHasAnExplicitBackupClassification()
     {
         var updateKeys = typeof(UpdateSettingsKeys)

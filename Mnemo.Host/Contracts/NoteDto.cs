@@ -98,6 +98,10 @@ public sealed record CreateNoteDto(string? Title, string? FolderId, string? Pare
 /// content write endpoint anywhere: the versioned commit contract is the only way a
 /// body is ever written, and a general update shape would quietly become a second one.
 /// <para>
+/// Tags are the one exception: null keeps the stored tags, so a client holding a stale
+/// summary cannot overwrite them. Send a list only to replace them.
+/// </para>
+/// <para>
 /// A replace rather than a patch for the same reason deck updates are: in JSON an
 /// absent field and an explicit null read the same, so a patch shape could never move
 /// a note back to the root or unlink it from its parent page.
@@ -112,7 +116,13 @@ public sealed record UpdateNoteMetadataDto(
     string? Emoji,
     string? Cover,
     string? CoverCrop,
-    IReadOnlyList<string> Tags);
+    IReadOnlyList<string>? Tags);
+
+/// <summary>Tags to add to and remove from one note, applied against the stored tags.</summary>
+public sealed record EditNoteTagsDto(IReadOnlyList<string>? Add, IReadOnlyList<string>? Remove);
+
+/// <summary>Renames one tag on one note in place.</summary>
+public sealed record RenameNoteTagDto(string From, string To);
 
 /// <summary>
 /// A complete replacement body for a note, and the only shape that writes note content.

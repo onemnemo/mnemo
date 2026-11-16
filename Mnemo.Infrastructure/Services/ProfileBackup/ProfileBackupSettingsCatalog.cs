@@ -34,6 +34,7 @@ internal static class ProfileBackupSettingsCatalog
             ["App.DeveloperMode"] = ProfileSettingClassification.Portable,
             ["Editor.AutoSave"] = ProfileSettingClassification.Portable,
             ["Editor.Width"] = ProfileSettingClassification.Portable,
+            ["Notes.TagColours"] = ProfileSettingClassification.Portable,
             ["Proofing.Enabled"] = ProfileSettingClassification.Portable,
             ["Proofing.Language"] = ProfileSettingClassification.Portable,
             ["Proofing.Languages"] = ProfileSettingClassification.Portable,
