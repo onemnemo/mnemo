@@ -99,6 +99,8 @@ public static class ProfileRestoreStartup
             await ProfileBackupDatabase.ValidateAsync(restoredDatabase, cancellationToken).ConfigureAwait(false);
             await ProfileBackupDatabase.MarkOnboardingCompletedAsync(restoredDatabase, cancellationToken)
                 .ConfigureAwait(false);
+            await ProfileBackupDatabase.MarkWhatsNewSeenAsync(restoredDatabase, currentAppVersion, cancellationToken)
+                .ConfigureAwait(false);
 
             Directory.CreateDirectory(recovery);
             var existing = ExistingTargets(root).ToArray();

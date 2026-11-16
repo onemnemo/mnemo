@@ -1,4 +1,4 @@
-import { NEW_ISSUE_URL, RELEASES_URL, REPOSITORY_URL } from "@/app/links"
+import { NEW_ISSUE_URL, REPOSITORY_URL } from "@/app/links"
 
 import type { SettingsCategory, SettingsRow } from "./types"
 
@@ -335,12 +335,19 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
           { kind: "custom", id: "check-for-updates", title: "CheckForUpdatesNow" },
           { kind: "custom", id: "release-channel", title: "ReleaseChannel" },
           {
+            kind: "toggle",
+            key: "Updates.ShowWhatsNew",
+            title: "ShowWhatsNew",
+            description: "ShowWhatsNewDescription",
+            defaultValue: true,
+          },
+          {
             kind: "action",
             id: "release-notes",
             title: "ReleaseNotes",
             description: "ReleaseNotesDescription",
-            buttonLabel: "ViewOnGitHub",
-            href: RELEASES_URL,
+            buttonLabel: "View",
+            action: "open-release-notes",
           },
         ],
       },
@@ -475,6 +482,14 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             titleText: "Performance diagnostics",
             descriptionText: "Record timings for navigation, rendering and storage operations.",
             defaultValue: false,
+          },
+          {
+            kind: "action",
+            id: "preview-whats-new",
+            titleText: "Preview what's new",
+            descriptionText: "Opens the what's new dialog with placeholder highlights.",
+            buttonLabelText: "Preview",
+            action: "preview-whats-new",
           },
         ],
       },

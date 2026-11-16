@@ -112,7 +112,11 @@ export interface NoticeRow extends RowBase {
 }
 
 /** Everything an action row can do in the app instead of opening a link. */
-export type ActionRowAction = "open-log-folder" | "open-data-folder"
+export type ActionRowAction =
+  | "open-log-folder"
+  | "open-data-folder"
+  | "open-release-notes"
+  | "preview-whats-new"
 
 /** A button row. What it does comes from {@link ActionRow.href} or {@link ActionRow.action}. */
 export interface ActionRow extends RowBase {

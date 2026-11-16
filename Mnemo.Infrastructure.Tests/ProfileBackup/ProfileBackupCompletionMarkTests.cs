@@ -24,6 +24,23 @@ public sealed class ProfileBackupCompletionMarkTests
     }
 
     [Fact]
+    public async Task Restore_MarksTheRunningReleaseAsIntroducedSoNoUpdateDialogOpens()
+    {
+        using var source = await TestProfile.CreateAsync("source");
+        await source.SetStorageAsync("Onboarding.Completed", "true");
+        await source.SetStorageAsync("App.WhatsNewSeenVersion", "\"0.1.0\"");
+        var archive = Path.Combine(source.Parent, "source.mnemo-backup");
+        await source.Service().CreateAsync(archive, "0.9.0-beta.2+abc");
+
+        using var target = await TestProfile.CreateAsync("target");
+        await target.Service().StageRestoreAsync(archive, "0.9.0-beta.2+abc");
+        var status = await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.9.0-beta.2+abc");
+
+        Assert.True(status?.Success);
+        Assert.Equal("\"0.9.0\"", await target.StoredValueAsync("App.WhatsNewSeenVersion"));
+    }
+
+    [Fact]
     public async Task Restore_OfABackupWithoutTheOnboardingMarkStillSkipsOnboarding()
     {
         // Backups leave the mark out, so the restore has to put it back.

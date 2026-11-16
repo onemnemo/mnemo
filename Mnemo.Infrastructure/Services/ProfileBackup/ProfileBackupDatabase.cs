@@ -37,6 +37,25 @@ internal static class ProfileBackupDatabase
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Records the running release as already introduced in a restored database. The marker is
+    /// left out of backups, and a restore is not an update, so without this the what's new dialog
+    /// would open on the first launch after one.
+    /// </summary>
+    public static async Task MarkWhatsNewSeenAsync(
+        string databasePath,
+        string appVersion,
+        CancellationToken cancellationToken)
+    {
+        var baseVersion = appVersion.Split('+')[0].Split('-')[0];
+        await using var connection = new SqliteConnection($"Data Source={databasePath};Pooling=False");
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "INSERT OR REPLACE INTO Storage (Key, Value) VALUES ('App.WhatsNewSeenVersion', $value)";
+        command.Parameters.AddWithValue("$value", "\"" + baseVersion + "\"");
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public static async Task<ProfileBackupContentSummary> SanitizeAndDescribeAsync(
         string databasePath,
         CancellationToken cancellationToken)

@@ -2,7 +2,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
+
+import { parseChangelog } from './src/whats-new/changelog.ts'
 
 // Mnemo.Host's dev-mode listen port, used until the host has written its
 // handshake file. The host honours MNEMO_DEV_API_PORT, which is how a second
@@ -68,9 +71,30 @@ function readDevToken(): string | undefined {
 // pointing at a different host is a restart either way.
 const API_PROXY_TARGET = `http://127.0.0.1:${readDevApiConfig()?.port ?? DEFAULT_API_PORT}`
 
+// The newest sections are enough: the dialog reads the installed version, and older ones are a link away.
+const CHANGELOG_PATH = path.resolve(import.meta.dirname, '../CHANGELOG.md')
+const CHANGELOG_SECTIONS = 6
+const CHANGELOG_ID = 'virtual:changelog'
+const CHANGELOG_RESOLVED = `\0${CHANGELOG_ID}`
+
+// Parses the repository's CHANGELOG.md at build time, so the app carries the release notes of the
+// version it ships as and needs no network to show them.
+function changelog(): Plugin {
+  return {
+    name: 'mnemo-changelog',
+    resolveId: (id) => (id === CHANGELOG_ID ? CHANGELOG_RESOLVED : undefined),
+    load(id) {
+      if (id !== CHANGELOG_RESOLVED) return undefined
+      this.addWatchFile(CHANGELOG_PATH)
+      const releases = parseChangelog(fs.readFileSync(CHANGELOG_PATH, 'utf-8')).slice(0, CHANGELOG_SECTIONS)
+      return `export default ${JSON.stringify(releases)}`
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), changelog()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

@@ -31,7 +31,7 @@ vi.mock("@/app/shutdown", () => shutdown)
 const router = vi.hoisted(() => ({ navigateTo: vi.fn() }))
 vi.mock("@/app/router", () => router)
 
-const { startUpdateWatch, useUpdateStore } = await import("./store")
+const { dismissInstalledToast, startUpdateWatch, useUpdateStore } = await import("./store")
 
 
 function status(patch: Partial<UpdateStatus> = {}): UpdateStatus {
@@ -340,6 +340,17 @@ describe("startUpdateWatch", () => {
     const [toast] = useToastStore.getState().toasts
     expect(toast.title).toBe("Update installed")
     expect(toast.description).toBe("Updated to version 0.9.0.")
+    stop()
+  })
+
+  it("takes the post-update toast down when the what's new dialog opens", async () => {
+    useI18nStore.setState({ bundle: { Settings: { PostUpdateToastTitle: "Update installed" } } })
+    api.reportUpdateLaunch.mockResolvedValue({ updatedToVersion: "0.9.0" })
+
+    const stop = startUpdateWatch()
+    await vi.waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1))
+    dismissInstalledToast()
+    expect(useToastStore.getState().toasts).toHaveLength(0)
     stop()
   })
 

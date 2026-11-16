@@ -171,10 +171,21 @@ function openUpdate(status: UpdateStatus): void {
   if (status.supportsInAppApply) void useUpdateStore.getState().download()
 }
 
+let installedToastId: string | null = null
+
+/**
+ * Takes the post-update toast down again. The what's new dialog says the same thing with more to
+ * show, and two signals for one update would stack.
+ */
+export function dismissInstalledToast(): void {
+  if (installedToastId) toast.dismiss(installedToastId)
+  installedToastId = null
+}
+
 /** Says once that the app came up as a newer version than it went down as. */
 function announceInstalled(version: string): void {
   const t = createTranslate(useI18nStore.getState().bundle)
-  toast.success(t("Settings", "PostUpdateToastTitle"), {
+  installedToastId = toast.success(t("Settings", "PostUpdateToastTitle"), {
     description: t("Settings", "PostUpdateToastDescriptionFormat", { 0: version }),
   })
 }

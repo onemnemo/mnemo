@@ -17,6 +17,7 @@ const uninstall = () => noop
 
 vi.mock("@/settings/restore-outcome", () => launch)
 vi.mock("@/app/BetaNoticeHost", () => ({ BetaNoticeHost: none }))
+vi.mock("@/whats-new/WhatsNewHost", () => ({ WhatsNewHost: none }))
 vi.mock("@/app/client-info", () => ({ reportClientInfo: noop }))
 vi.mock("@/app/exit-confirm", () => ({ installExitConfirm: uninstall }))
 vi.mock("@/app/legacy-install-warning", () => ({ checkLegacyInstallWarning: noop }))

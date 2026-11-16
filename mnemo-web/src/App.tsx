@@ -28,6 +28,7 @@ import { dialog } from "@/stores/dialog"
 import { usePaletteStore } from "@/stores/palette"
 import { toast } from "@/stores/toast"
 import { startUpdateWatch } from "@/updates/store"
+import { WhatsNewHost } from "@/whats-new/WhatsNewHost"
 
 // Dev-only console handles for exercising the toast/dialog systems by hand
 // (window.mnemo.toast.success("hi"), await window.mnemo.dialog.confirm({...})).
@@ -97,6 +98,7 @@ function App() {
       <TransferOverlay />
       <OnboardingWizard />
       <BetaNoticeHost />
+      <WhatsNewHost />
       {/* Last, so its portal is the topmost thing in the body and a hint is never drawn
           under the overlay whose button raised it. */}
       <TooltipHost />

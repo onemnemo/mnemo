@@ -3,10 +3,10 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 14787e4af5c8330b74697ec4622f7b858c76e37f7d985adecb1f4817bec9af11
+sha256 66b3b4a7f9f24f46f26059e5a6f10f7e49ab74a3ca4fecac9c19f7a176d1cbcc
 namespaces 36
-keys 2546
-  App 41
+keys 2565
+  App 58
   Common 117
   EmojiPicker 14
   Errors 58
@@ -24,7 +24,7 @@ keys 2546
   Permissions 6
   RecentDecks 8
   RecentNotes 9
-  Settings 343
+  Settings 345
   Sidebar 13
   StudyGoals 14
   Topbar 28
@@ -44,10 +44,10 @@ keys 2546
   WidgetToday 9
 
 culture de
-sha256 2b7ef92a5aa48c4a5632d4b50dc18a3438d1024ba2cc7cadfd2bda50ed77d1e2
+sha256 19abe09d20841430016a1618fbcc18310a65eb811c87c9a5c29efcfddeedc09a
 namespaces 36
-keys 2546
-  App 41
+keys 2565
+  App 58
   Common 117
   EmojiPicker 14
   Errors 58
@@ -65,7 +65,7 @@ keys 2546
   Permissions 6
   RecentDecks 8
   RecentNotes 9
-  Settings 343
+  Settings 345
   Sidebar 13
   StudyGoals 14
   Topbar 28
@@ -85,10 +85,10 @@ keys 2546
   WidgetToday 9
 
 culture es
-sha256 861bb3241a7970b19ce7f1e43dec64b75a55b5c785c522c424a9b79bd6fedf3f
+sha256 2978fae1ad43b29c0991cbb84a72783a9d0a68ecb90fb0f5f930d5e3c04aba20
 namespaces 36
-keys 2546
-  App 41
+keys 2565
+  App 58
   Common 117
   EmojiPicker 14
   Errors 58
@@ -106,7 +106,7 @@ keys 2546
   Permissions 6
   RecentDecks 8
   RecentNotes 9
-  Settings 343
+  Settings 345
   Sidebar 13
   StudyGoals 14
   Topbar 28
@@ -126,10 +126,10 @@ keys 2546
   WidgetToday 9
 
 culture ja
-sha256 b17b6183c6c066fd8ba33d2980a3029f40f1fdf3f5aa8950a327917d4d330038
+sha256 38bb6a07dbceec1e2ce3b599a60a36f200b64faafa32421390c65d071c1f92c2
 namespaces 36
-keys 2546
-  App 41
+keys 2565
+  App 58
   Common 117
   EmojiPicker 14
   Errors 58
@@ -147,7 +147,7 @@ keys 2546
   Permissions 6
   RecentDecks 8
   RecentNotes 9
-  Settings 343
+  Settings 345
   Sidebar 13
   StudyGoals 14
   Topbar 28
@@ -167,10 +167,10 @@ keys 2546
   WidgetToday 9
 
 culture nb
-sha256 50375fe44069744fb4fad4d07cf27e59967319832670a683b7379086fb8791bb
+sha256 f721768739d950cd009eb1af2ffb3462d89ed65309c5ae92080a6b597a802a2e
 namespaces 36
-keys 2546
-  App 41
+keys 2565
+  App 58
   Common 117
   EmojiPicker 14
   Errors 58
@@ -188,7 +188,7 @@ keys 2546
   Permissions 6
   RecentDecks 8
   RecentNotes 9
-  Settings 343
+  Settings 345
   Sidebar 13
   StudyGoals 14
   Topbar 28

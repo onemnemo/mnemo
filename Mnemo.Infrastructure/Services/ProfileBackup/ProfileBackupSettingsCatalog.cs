@@ -61,6 +61,7 @@ internal static class ProfileBackupSettingsCatalog
             ["overview_dashboard_layout"] = ProfileSettingClassification.Portable,
             ["flashcards.state.v2"] = ProfileSettingClassification.Portable,
             ["Updates.AutoCheck"] = ProfileSettingClassification.Portable,
+            ["Updates.ShowWhatsNew"] = ProfileSettingClassification.Portable,
             ["Updates.Channel"] = ProfileSettingClassification.Portable,
 
             // Left behind by the removed assistant. Old backups still hold them; new ones leave them out.
@@ -82,6 +83,7 @@ internal static class ProfileBackupSettingsCatalog
             ["flashcards.factless-card-repair"] = ProfileSettingClassification.Derived,
             ["App.DeveloperModeGateUnlocked"] = ProfileSettingClassification.Derived,
             ["App.BetaNoticeSeenVersion"] = ProfileSettingClassification.Derived,
+            ["App.WhatsNewSeenVersion"] = ProfileSettingClassification.Derived,
             ["Onboarding.Completed"] = ProfileSettingClassification.Derived,
             ["Updates.RemindAtUtc"] = ProfileSettingClassification.Derived,
             ["Updates.SnoozeLaunchesRemaining"] = ProfileSettingClassification.Derived,

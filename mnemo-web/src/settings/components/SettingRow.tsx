@@ -6,6 +6,7 @@ import { useT } from "@/i18n/useT"
 import type { TranslateFn } from "@/i18n/types"
 import { openExternally } from "@/lib/external"
 import { toast } from "@/stores/toast"
+import { openReleaseNotes } from "@/whats-new/store"
 
 import { openHostFolder, type HostFolder } from "../folders"
 import { optionLabel, optionValue, rowDescription, rowTitle } from "../labels"
@@ -174,6 +175,12 @@ function actionPress(row: ActionRow, t: TranslateFn): { run: () => void; icon: R
 
     case "open-data-folder":
       return { run: () => revealFolder("data", t), icon: <ActionIcon name="folder-open" /> }
+
+    case "open-release-notes":
+      return { run: openReleaseNotes, icon: undefined }
+
+    case "preview-whats-new":
+      return { run: () => void import("@/whats-new/preview").then((m) => m.previewWhatsNew()), icon: undefined }
   }
 
   // Same guard the custom rows use: an unhandled name is a build failure rather than a

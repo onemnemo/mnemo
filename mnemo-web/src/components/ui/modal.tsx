@@ -22,12 +22,19 @@ interface ModalBaseProps {
    * the click they were already making should not be the one that answers it.
    */
   dismissOnBackdrop?: boolean
+  /** What a click on the wash does when it differs from closing, as when Escape steps back instead. */
+  onBackdropClick?: () => void
   /**
    * Another surface owns the window for now, a queued confirmation say. The dialog stays mounted
    * but fades, ignores keys and pointer input, and is hidden from assistive technology, so it
    * comes back exactly as it was once that surface settles.
    */
   suspended?: boolean
+  /**
+   * Leaves the header out, for a dialog that draws its own: a picture across the top, say. The
+   * title still names the dialog for assistive technology, and the caller supplies a way to close.
+   */
+  bare?: boolean
   width?: number
   /**
    * Overrides the default ceiling. For a dialog whose content has a fixed aspect (a page
@@ -84,7 +91,9 @@ export function Modal({
   closeButton = true,
   closeLabel,
   dismissOnBackdrop = true,
+  onBackdropClick,
   suspended = false,
+  bare = false,
   width = 720,
   maxHeight = "min(680px, 88vh)",
   surface,
@@ -178,7 +187,7 @@ export function Modal({
           dialog you opened from a specific tile. */}
       <div
         className="animate-scrim-in absolute inset-0 bg-scrim"
-        onClick={dismissOnBackdrop ? onClose : undefined}
+        onClick={dismissOnBackdrop ? (onBackdropClick ?? onClose) : undefined}
       />
 
       <div
@@ -195,32 +204,34 @@ export function Modal({
           className,
         )}
       >
-        <header
-          className={cn(
-            "flex shrink-0 gap-3 px-5 pb-3 pt-4",
-            headerExtra || headerRight ? "items-center" : "items-start justify-between",
-          )}
-        >
-          <div className={cn("min-w-0", headerExtra && "shrink-0")}>
-            {eyebrow && <div className="mb-3">{eyebrow}</div>}
-            <h2 className="whitespace-nowrap text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
-            {subtitle && <p className="mt-0.5 truncate text-[12.5px] text-ink-3">{subtitle}</p>}
-          </div>
-          {headerExtra}
-          {(headerExtra || headerRight) && <div className="flex-1" />}
-          {headerRight}
-          {closeButton && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={closeLabel}
-              className="grid size-7 shrink-0 place-items-center rounded-md text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink"
-              style={{ transitionDuration: "var(--duration-fast)" }}
-            >
-              <AppIcon name="x" size={16} strokeWidth={1.8} />
-            </button>
-          )}
-        </header>
+        {!bare && (
+          <header
+            className={cn(
+              "flex shrink-0 gap-3 px-5 pb-3 pt-4",
+              headerExtra || headerRight ? "items-center" : "items-start justify-between",
+            )}
+          >
+            <div className={cn("min-w-0", headerExtra && "shrink-0")}>
+              {eyebrow && <div className="mb-3">{eyebrow}</div>}
+              <h2 className="whitespace-nowrap text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
+              {subtitle && <p className="mt-0.5 truncate text-[12.5px] text-ink-3">{subtitle}</p>}
+            </div>
+            {headerExtra}
+            {(headerExtra || headerRight) && <div className="flex-1" />}
+            {headerRight}
+            {closeButton && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={closeLabel}
+                className="grid size-7 shrink-0 place-items-center rounded-md text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink"
+                style={{ transitionDuration: "var(--duration-fast)" }}
+              >
+                <AppIcon name="x" size={16} strokeWidth={1.8} />
+              </button>
+            )}
+          </header>
+        )}
 
         <div className="flex min-h-0 flex-1">{children}</div>
 

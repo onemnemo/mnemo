@@ -75,6 +75,9 @@ public static class SettingsKeyRegistry
         // The beta build whose first-launch notice has been answered, as the exact running
         // version: the next beta asks once more, and relaunching the same one does not.
         new("App.BetaNoticeSeenVersion", SettingValueKind.Text),
+        // The release whose what's new dialog has been closed, as its base version without any
+        // prerelease tag or build metadata.
+        new("App.WhatsNewSeenVersion", SettingValueKind.Text),
 
         new("Editor.AutoSave", SettingValueKind.Boolean),
         // Editor.Width and Markdown.BlockSpacing store the *translated* option label,
@@ -114,6 +117,7 @@ public static class SettingsKeyRegistry
         new("Mindmap.ToolConnector", SettingValueKind.Text),
 
         new("Updates.AutoCheck", SettingValueKind.Boolean),
+        new("Updates.ShowWhatsNew", SettingValueKind.Boolean),
         // The update track, as one of UpdateChannels' names. Written through the generic
         // endpoint like any dropdown: the update service reads the setting on each check
         // rather than caching it, so the switch needs no side effect of its own.
