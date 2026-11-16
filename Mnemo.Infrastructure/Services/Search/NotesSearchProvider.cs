@@ -56,6 +56,8 @@ public sealed class NotesSearchProvider : ISearchProvider
                 Preview = snippet,
                 GroupName = string.IsNullOrWhiteSpace(folderPath) ? GroupDisplayName : folderPath,
                 GroupId = note.FolderId,
+                FolderId = note.FolderId,
+                ModifiedAt = note.ModifiedAt,
                 Score = score,
                 NavigationTarget = new SearchNavigationTarget
                 {

@@ -1025,6 +1025,12 @@ export interface SearchResultItemDto {
   score: number
   href: string | null
   flashcard: SearchFlashcardMetadataDto | null
+  /** The library folder of a note or map hit, null at the root and on other kinds. */
+  folderId: string | null
+  /** The deck of a card hit. */
+  deckId: string | null
+  /** When a note or map hit last changed, an ISO UTC instant. */
+  modifiedAt: string | null
 }
 
 /** Mirrors Mnemo.Host/Contracts/SearchDto.cs SearchResultGroupDto. One provider's results. */

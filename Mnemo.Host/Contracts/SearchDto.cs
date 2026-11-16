@@ -44,7 +44,9 @@ public sealed record SearchFlashcardMetadataDto(
 /// settings key); flashcard hits navigate on <see cref="Flashcard"/>'s <c>DeckId</c>, opening the
 /// card at <see cref="Id"/> within it; deck-card-summary (topic cluster) hits navigate on
 /// <see cref="GroupId"/>, which carries the cluster's dominant deck id; navigation hits go
-/// straight to <see cref="Href"/>.
+/// straight to <see cref="Href"/>. Note and map hits carry their <see cref="FolderId"/> and
+/// <see cref="ModifiedAt"/>, and card hits their <see cref="DeckId"/>, so a client can filter and
+/// order without a second lookup.
 /// </summary>
 public sealed record SearchResultItemDto(
     string Id,
@@ -57,7 +59,10 @@ public sealed record SearchResultItemDto(
     string? GroupId,
     double Score,
     string? Href,
-    SearchFlashcardMetadataDto? Flashcard)
+    SearchFlashcardMetadataDto? Flashcard,
+    string? FolderId,
+    string? DeckId,
+    DateTime? ModifiedAt)
 {
     public static SearchResultItemDto FromModel(SearchResultItem model) => new(
         model.Id,
@@ -70,7 +75,10 @@ public sealed record SearchResultItemDto(
         model.GroupId,
         model.Score,
         model.Href,
-        model.Flashcard is { } metadata ? SearchFlashcardMetadataDto.FromModel(metadata) : null);
+        model.Flashcard is { } metadata ? SearchFlashcardMetadataDto.FromModel(metadata) : null,
+        model.FolderId,
+        model.DeckId,
+        model.ModifiedAt is { } modified ? DtoTime.AsUtc(modified) : null);
 }
 
 /// <summary>

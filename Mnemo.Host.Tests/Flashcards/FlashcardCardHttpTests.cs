@@ -22,6 +22,56 @@ public sealed class FlashcardCardHttpTests
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     [Fact]
+    public async Task TheViewRouteAnswersTheCardWithItsSchedule()
+    {
+        await using var h = new FlashcardHttpHarness();
+        await h.StartAsync();
+        var deckId = await CreateDeckAsync(h, "Spanish");
+        var created = await h.Client.PostAsync($"/api/decks/{deckId}/cards", JsonBody(new { type = "classic", front = "gato", back = "cat" }));
+        var cardId = JsonSerializer.Deserialize<CardDto>(await created.Content.ReadAsStringAsync(), Json)!.Id;
+
+        var response = await h.Client.GetAsync($"/api/flashcards/cards/{cardId}/view");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var view = JsonSerializer.Deserialize<CardViewDto>(await response.Content.ReadAsStringAsync(), Json)!;
+        Assert.Equal(cardId, view.Card.Id);
+        Assert.Equal(deckId, view.Card.DeckId);
+        Assert.Equal("gato", view.Card.Front);
+        Assert.Equal(0, view.Schedule.Reps);
+        Assert.Equal("New", view.Schedule.FsrsState, ignoreCase: true);
+    }
+
+    [Fact]
+    public async Task TheViewRouteMatchesTheDeckListRow()
+    {
+        await using var h = new FlashcardHttpHarness();
+        await h.StartAsync();
+        var deckId = await CreateDeckAsync(h, "Spanish");
+        await h.Client.PostAsync($"/api/decks/{deckId}/cards", JsonBody(new { type = "classic", front = "gato", back = "cat" }));
+        var page = JsonSerializer.Deserialize<CardPageDto>(await h.Client.GetStringAsync($"/api/decks/{deckId}/cards"), Json)!;
+        var row = Assert.Single(page.Items);
+
+        var view = JsonSerializer.Deserialize<CardViewDto>(await h.Client.GetStringAsync($"/api/flashcards/cards/{row.Card.Id}/view"), Json)!;
+
+        Assert.Equal(row.Card.Front, view.Card.Front);
+        Assert.Equal(row.Card.Back, view.Card.Back);
+        Assert.Equal(row.Schedule.DueDate, view.Schedule.DueDate);
+        Assert.Equal(row.Schedule.FsrsState, view.Schedule.FsrsState);
+    }
+
+    [Fact]
+    public async Task TheViewRouteAnswers404ForAnUnknownCard()
+    {
+        await using var h = new FlashcardHttpHarness();
+        await h.StartAsync();
+
+        var response = await h.Client.GetAsync("/api/flashcards/cards/nope/view");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Contains("unknown_card", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task CreatingADeckThenACardRoundTripsThroughTheRealRoutes()
     {
         await using var h = new FlashcardHttpHarness();

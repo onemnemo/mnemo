@@ -65,6 +65,7 @@ public sealed class FlashcardsSearchProvider : ISearchProvider
                 Preview = preview,
                 GroupName = deckName ?? string.Empty,
                 GroupId = card.DeckId,
+                DeckId = card.DeckId,
                 Score = score,
                 NavigationTarget = new SearchNavigationTarget
                 {

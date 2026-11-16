@@ -30,6 +30,7 @@ public sealed class GlobalSearchService : IGlobalSearchService
         }
 
         var searchTasks = _providers
+            .Where(provider => query.Includes(provider.GroupKey))
             .Select(async provider => new
             {
                 Provider = provider,

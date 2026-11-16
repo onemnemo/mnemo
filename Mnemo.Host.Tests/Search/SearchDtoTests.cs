@@ -39,6 +39,46 @@ public sealed class SearchDtoTests
     }
 
     [Fact]
+    public void NoteHit_CarriesItsFolderAndEditTimeAsUtc()
+    {
+        var model = new SearchResultItem
+        {
+            Id = "note-1",
+            Type = SearchResultType.Note,
+            ProviderId = "notes",
+            Title = "Rocks",
+            FolderId = "folder-1",
+            ModifiedAt = new DateTime(2026, 11, 17, 8, 30, 0, DateTimeKind.Unspecified),
+        };
+
+        var dto = SearchResultItemDto.FromModel(model);
+
+        Assert.Equal("folder-1", dto.FolderId);
+        Assert.Null(dto.DeckId);
+        Assert.Equal(DateTimeKind.Utc, dto.ModifiedAt!.Value.Kind);
+        Assert.Equal(new DateTime(2026, 11, 17, 8, 30, 0, DateTimeKind.Utc), dto.ModifiedAt);
+    }
+
+    [Fact]
+    public void CardHit_CarriesItsDeckAndNoEditTime()
+    {
+        var model = new SearchResultItem
+        {
+            Id = "card-1",
+            Type = SearchResultType.Flashcard,
+            ProviderId = "flashcards",
+            Title = "Amiodarone",
+            DeckId = "deck-1",
+        };
+
+        var dto = SearchResultItemDto.FromModel(model);
+
+        Assert.Equal("deck-1", dto.DeckId);
+        Assert.Null(dto.FolderId);
+        Assert.Null(dto.ModifiedAt);
+    }
+
+    [Fact]
     public void DeckHit_NavigatesOnItsOwnId()
     {
         var model = new SearchResultItem

@@ -87,6 +87,22 @@ public sealed class MindmapSearchProviderTests
     }
 
     [Fact]
+    public async Task MatchAllPoolsTheTitleAndTheNodesOfAMap()
+    {
+        await using var h = new MindmapTestHarness();
+        await SaveAsync(h, Doc("m1", "Biology", Node("n1", "cells")));
+        await SaveAsync(h, Doc("m2", "Cell biology", Node("n2", "Mitochondria"), Node("n3", "Ribosome")));
+        await SaveAsync(h, Doc("m3", "Geology", Node("n4", "cells")));
+        var provider = new MindmapSearchProvider(h.Store);
+
+        var titleAndNode = await provider.SearchAsync(SearchQuery.Create("biology cells", fuzzy: false, matchAllTokens: true), CancellationToken.None);
+        var twoNodes = await provider.SearchAsync(SearchQuery.Create("mitochondria ribosome", fuzzy: false, matchAllTokens: true), CancellationToken.None);
+
+        Assert.Equal(["m1"], titleAndNode.Select(item => item.Id));
+        Assert.Equal(["m2"], twoNodes.Select(item => item.Id));
+    }
+
+    [Fact]
     public async Task PreviewsTheNodeThatSaysTheMostOfTheQuery()
     {
         await using var h = new MindmapTestHarness();

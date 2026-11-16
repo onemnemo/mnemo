@@ -9,7 +9,8 @@ namespace Mnemo.Host.Flashcards;
 /// <summary>
 /// The command-palette global search, fanned out across every registered
 /// <see cref="ISearchProvider"/> (decks, flashcards, notes, settings, navigation) by
-/// <see cref="IGlobalSearchService"/>. One HTTP surface for a search architecture that already
+/// <see cref="IGlobalSearchService"/>. <c>kinds</c> narrows the providers by group key, so a caller can ask for
+/// cards and maps apart from page text. One HTTP surface for a search architecture that already
 /// exists; this maps it rather than building a second one.
 /// </summary>
 public static class SearchEndpoints
@@ -17,21 +18,41 @@ public static class SearchEndpoints
     private const int DefaultLimitPerGroup = 10;
     private const int MaxLimitPerGroup = 50;
 
+    private static readonly HashSet<string> KnownKinds =
+        new(["notes", "flashcards", "mindmaps", "settings", "decks", "navigation"], StringComparer.OrdinalIgnoreCase);
+
     public static void MapSearch(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/api/search", async (
             string? q,
             int? limit,
+            string? kinds,
+            bool? matchAll,
+            bool? fuzzy,
             IGlobalSearchService search,
             CancellationToken cancellationToken) =>
         {
             var text = q?.Trim() ?? string.Empty;
             if (text.Length == 0)
-                return GlobalSearchResponseDto.Empty;
+                return Results.Ok(GlobalSearchResponseDto.Empty);
 
-            var query = SearchQuery.Create(text, Math.Clamp(limit ?? DefaultLimitPerGroup, 1, MaxLimitPerGroup));
+            string[]? kindList = null;
+            if (!string.IsNullOrWhiteSpace(kinds))
+            {
+                kindList = kinds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                var unknown = kindList.FirstOrDefault(kind => !KnownKinds.Contains(kind));
+                if (unknown is not null)
+                    return Results.BadRequest(new ErrorDto("unknown_search_kind", $"No search kind '{unknown}'."));
+            }
+
+            var query = SearchQuery.Create(
+                text,
+                Math.Clamp(limit ?? DefaultLimitPerGroup, 1, MaxLimitPerGroup),
+                fuzzy: fuzzy ?? true,
+                matchAllTokens: matchAll ?? false,
+                kinds: kindList);
             var response = await search.SearchAsync(query, cancellationToken).ConfigureAwait(false);
-            return GlobalSearchResponseDto.FromModel(response);
+            return Results.Ok(GlobalSearchResponseDto.FromModel(response));
         });
     }
 }

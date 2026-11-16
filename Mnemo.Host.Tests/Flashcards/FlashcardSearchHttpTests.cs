@@ -30,7 +30,8 @@ public sealed class FlashcardSearchHttpTests
 
         var result = JsonSerializer.Deserialize<GlobalSearchResponseDto>(await response.Content.ReadAsStringAsync(), Json)!;
         var group = Assert.Single(result.Groups, g => g.GroupKey == "flashcards");
-        Assert.Contains(group.Items, item => item.Title == "atomic number of carbon");
+        var hit = Assert.Single(group.Items, item => item.Title == "atomic number of carbon");
+        Assert.Equal(deckId, hit.DeckId);
     }
 
     [Fact]
@@ -60,6 +61,48 @@ public sealed class FlashcardSearchHttpTests
 
         var result = JsonSerializer.Deserialize<GlobalSearchResponseDto>(await response.Content.ReadAsStringAsync(), Json)!;
         Assert.Empty(result.Groups);
+    }
+
+    [Fact]
+    public async Task KindsNamingFlashcardsStillFindsTheCard()
+    {
+        await using var h = new FlashcardHttpHarness();
+        await h.StartAsync();
+        var deckId = await CreateDeckAsync(h, "Chemistry");
+        await CreateCardAsync(h, deckId, "atomic number of carbon", "6");
+
+        var response = await h.Client.GetAsync("/api/search?q=carbon&kinds=flashcards&matchAll=true&fuzzy=false");
+        response.EnsureSuccessStatusCode();
+
+        var result = JsonSerializer.Deserialize<GlobalSearchResponseDto>(await response.Content.ReadAsStringAsync(), Json)!;
+        Assert.Single(result.Groups, g => g.GroupKey == "flashcards");
+    }
+
+    [Fact]
+    public async Task KindsLeavingOutFlashcardsSkipsTheCardProvider()
+    {
+        await using var h = new FlashcardHttpHarness();
+        await h.StartAsync();
+        var deckId = await CreateDeckAsync(h, "Chemistry");
+        await CreateCardAsync(h, deckId, "atomic number of carbon", "6");
+
+        var response = await h.Client.GetAsync("/api/search?q=carbon&kinds=notes,mindmaps");
+        response.EnsureSuccessStatusCode();
+
+        var result = JsonSerializer.Deserialize<GlobalSearchResponseDto>(await response.Content.ReadAsStringAsync(), Json)!;
+        Assert.Empty(result.Groups);
+    }
+
+    [Fact]
+    public async Task AnUnknownKindIsRefused()
+    {
+        await using var h = new FlashcardHttpHarness();
+        await h.StartAsync();
+
+        var response = await h.Client.GetAsync("/api/search?q=carbon&kinds=notes,bogus");
+
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("unknown_search_kind", await response.Content.ReadAsStringAsync());
     }
 
     private static async Task<string> CreateDeckAsync(FlashcardHttpHarness h, string name)

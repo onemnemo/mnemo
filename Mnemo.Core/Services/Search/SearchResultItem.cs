@@ -13,6 +13,15 @@ public sealed class SearchResultItem
     public string? Preview { get; init; }
     public string GroupName { get; init; } = string.Empty;
     public string? GroupId { get; init; }
+
+    /// <summary>The library folder holding a note or map hit, null at the root.</summary>
+    public string? FolderId { get; init; }
+
+    /// <summary>The deck holding a card hit.</summary>
+    public string? DeckId { get; init; }
+
+    /// <summary>When a note or map hit last changed.</summary>
+    public DateTime? ModifiedAt { get; init; }
     public double Score { get; init; }
     public string? Href { get; init; }
     public SearchNavigationTarget? NavigationTarget { get; init; }

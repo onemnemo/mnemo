@@ -13,6 +13,11 @@ public sealed class SearchQuery
     public bool Fuzzy { get; init; } = true;
     public bool MatchAllTokens { get; init; }
 
+    /// <summary>The group keys to search. Null runs every provider.</summary>
+    public IReadOnlySet<string>? Kinds { get; init; }
+
+    public bool Includes(string groupKey) => Kinds is null || Kinds.Contains(groupKey);
+
     public int GetLimitForGroup(string groupKey)
     {
         if (GroupLimits != null &&
@@ -30,7 +35,8 @@ public sealed class SearchQuery
         int limitPerGroup = 10,
         IReadOnlyDictionary<string, int>? groupLimits = null,
         bool fuzzy = true,
-        bool matchAllTokens = false)
+        bool matchAllTokens = false,
+        IEnumerable<string>? kinds = null)
     {
         var normalized = text?.Trim() ?? string.Empty;
         var tokens = normalized
@@ -45,7 +51,8 @@ public sealed class SearchQuery
             LimitPerGroup = limitPerGroup,
             GroupLimits = groupLimits,
             Fuzzy = fuzzy,
-            MatchAllTokens = matchAllTokens
+            MatchAllTokens = matchAllTokens,
+            Kinds = kinds is null ? null : new HashSet<string>(kinds, StringComparer.OrdinalIgnoreCase)
         };
     }
 }

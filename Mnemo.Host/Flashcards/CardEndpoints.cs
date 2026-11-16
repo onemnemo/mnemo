@@ -160,6 +160,23 @@ public static class CardEndpoints
             return Results.Ok(CardDto.FromModel(card) with { Occlusion = occlusion });
         });
 
+        // One card with its schedule, the shape a deck row and the side peek render.
+        endpoints.MapGet("/api/flashcards/cards/{id}/view", async (
+            string id,
+            IFlashcardCardService cards,
+            IFlashcardStudyService study,
+            IFlashcardFactService facts,
+            CancellationToken cancellationToken) =>
+        {
+            var card = await cards.GetCardAsync(id, cancellationToken).ConfigureAwait(false);
+            var schedule = card is null ? null : await study.GetScheduleAsync(id, cancellationToken).ConfigureAwait(false);
+            if (card is null || schedule is null)
+                return Results.NotFound(new ErrorDto("unknown_card", $"No card '{id}'."));
+
+            var occlusion = await new OcclusionPayloadReader(facts).ReadAsync(card, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new CardViewDto(CardDto.FromModel(card) with { Occlusion = occlusion }, CardScheduleDto.FromModel(schedule)));
+        });
+
         endpoints.MapPost("/api/decks/{deckId}/cards", async (
             string deckId,
             CreateCardDto body,
