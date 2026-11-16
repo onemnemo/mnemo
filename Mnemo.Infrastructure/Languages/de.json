@@ -295,6 +295,8 @@
     "Motion": "Bewegung",
     "ReduceMotion": "Bewegung reduzieren",
     "ReduceMotionDescription": "Animationen und Übergänge in der gesamten App begrenzen.",
+    "EdgeReveal": "Seitenleiste am Rand einblenden",
+    "EdgeRevealDescription": "Die Seitenleiste anzeigen, wenn der Zeiger den linken Rand erreicht.",
     "MotionSystem": "System übernehmen",
     "MotionFull": "Volle Bewegung",
     "MotionReduced": "Reduzierte Bewegung",

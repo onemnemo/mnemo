@@ -295,6 +295,8 @@
     "Motion": "Motion",
     "ReduceMotion": "Reduce motion",
     "ReduceMotionDescription": "Limit animations and transitions across the app.",
+    "EdgeReveal": "Reveal the sidebar at the edge",
+    "EdgeRevealDescription": "Show the sidebar when the pointer reaches the left edge.",
     "MotionSystem": "Match system",
     "MotionFull": "Full motion",
     "MotionReduced": "Reduced motion",

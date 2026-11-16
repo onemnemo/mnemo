@@ -295,6 +295,8 @@
     "Motion": "Movimiento",
     "ReduceMotion": "Reducir movimiento",
     "ReduceMotionDescription": "Limita las animaciones y transiciones en toda la aplicación.",
+    "EdgeReveal": "Mostrar la barra lateral en el borde",
+    "EdgeRevealDescription": "Muestra la barra lateral cuando el puntero llega al borde izquierdo.",
     "MotionSystem": "Seguir el sistema",
     "MotionFull": "Movimiento completo",
     "MotionReduced": "Movimiento reducido",

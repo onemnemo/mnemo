@@ -56,6 +56,7 @@ public static class SettingsKeyRegistry
 
         new("Appearance.Accent", SettingValueKind.Text),
         new("Appearance.Logo", SettingValueKind.Text),
+        new("Appearance.EdgeReveal", SettingValueKind.Boolean),
 
         new("App.LaunchAtStartup", SettingValueKind.Boolean),
         // Which route a launch lands on: a route key, or "last" to resume where the

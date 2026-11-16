@@ -295,6 +295,8 @@
     "Motion": "Bevegelse",
     "ReduceMotion": "Reduser bevegelse",
     "ReduceMotionDescription": "Begrens animasjoner og overganger i hele appen.",
+    "EdgeReveal": "Vis sidepanelet ved kanten",
+    "EdgeRevealDescription": "Vis sidepanelet når pekeren når venstre kant.",
     "MotionSystem": "Følg systemet",
     "MotionFull": "Full bevegelse",
     "MotionReduced": "Redusert bevegelse",

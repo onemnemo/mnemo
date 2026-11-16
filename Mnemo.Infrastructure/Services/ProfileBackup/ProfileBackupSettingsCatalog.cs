@@ -25,6 +25,7 @@ internal static class ProfileBackupSettingsCatalog
             ["Appearance.Theme"] = ProfileSettingClassification.Portable,
             ["Appearance.Accent"] = ProfileSettingClassification.Portable,
             ["Appearance.Logo"] = ProfileSettingClassification.Portable,
+            ["Appearance.EdgeReveal"] = ProfileSettingClassification.Portable,
             ["App.OpenTo"] = ProfileSettingClassification.Portable,
             ["App.ConfirmExit"] = ProfileSettingClassification.Portable,
             ["App.EnableToasts"] = ProfileSettingClassification.Portable,

@@ -295,6 +295,8 @@
     "Motion": "モーション",
     "ReduceMotion": "モーションを減らす",
     "ReduceMotionDescription": "アプリ全体のアニメーションとトランジションを制限します。",
+    "EdgeReveal": "端でサイドバーを表示",
+    "EdgeRevealDescription": "ポインターが左端に届いたときにサイドバーを表示します。",
     "MotionSystem": "システムに合わせる",
     "MotionFull": "通常のモーション",
     "MotionReduced": "控えめなモーション",
