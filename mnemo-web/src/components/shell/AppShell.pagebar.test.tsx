@@ -13,7 +13,10 @@ const mocks = vi.hoisted(() => ({ hash: "#/notes/x" }))
 vi.mock("@/app/router", () => ({ useHashRoute: () => mocks.hash, navigateTo: vi.fn() }))
 vi.mock("@/app/routes", () => ({
   DEFAULT_ROUTE: "overview",
-  resolveRoute: (hash: string) => ({ key: hash.replace(/^#\//, "").split("/")[0], params: [], element: <p>page</p> }),
+  resolveRoute: (hash: string) => {
+    const [key, ...params] = hash.replace(/^#\//, "").split("/")
+    return { key, params, element: <p>page</p> }
+  },
 }))
 vi.mock("@/app/route-memory", () => ({ forgetRouteMemory: vi.fn() }))
 vi.mock("@/components/shell/sidebar/Sidebar", () => ({ Sidebar: () => <nav>rail</nav> }))
@@ -66,5 +69,15 @@ describe("the page bar in the shell", () => {
   it.each(["#/flashcard-session/x", "#/flashcard-test/x"])("is hidden on %s", (hash) => {
     show(hash)
     expect(container.textContent).not.toContain("crumbs")
+  })
+
+  it.each(["#/notes", "#/flashcards", "#/mindmap"])("is hidden on the module home %s", (hash) => {
+    show(hash)
+    expect(container.textContent).not.toContain("crumbs")
+  })
+
+  it.each(["#/notes/x", "#/mindmap/x", "#/flashcard-deck/x", "#/settings"])("stays on %s", (hash) => {
+    show(hash)
+    expect(container.textContent).toContain("crumbs")
   })
 })

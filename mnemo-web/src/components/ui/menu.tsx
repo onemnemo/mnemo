@@ -133,15 +133,25 @@ export function MenuRadioGroup({
   )
 }
 
-export function MenuRadioItem({ value, children }: { value: string; children: ReactNode }) {
+export function MenuRadioItem({ value, icon, children }: { value: string; icon?: IconName; children: ReactNode }) {
+  const check = (
+    <DropdownMenu.ItemIndicator className="flex">
+      <AppIcon name="common/check" size={13} className="text-ink-2" />
+    </DropdownMenu.ItemIndicator>
+  )
+  // With an icon the glyph takes the left column and the check moves to the right edge.
   return (
     <DropdownMenu.RadioItem value={value} className={itemClass()}>
-      <span className="grid size-[14px] shrink-0 place-items-center">
-        <DropdownMenu.ItemIndicator>
-          <AppIcon name="common/check" size={13} className="text-ink-2" />
-        </DropdownMenu.ItemIndicator>
-      </span>
-      <span className="flex-1 truncate">{children}</span>
+      {icon ? (
+        <MenuItemBody icon={icon} trailing={<span className="grid size-[14px] shrink-0 place-items-center">{check}</span>}>
+          {children}
+        </MenuItemBody>
+      ) : (
+        <>
+          <span className="grid size-[14px] shrink-0 place-items-center">{check}</span>
+          <MenuItemBody>{children}</MenuItemBody>
+        </>
+      )}
     </DropdownMenu.RadioItem>
   )
 }
@@ -204,7 +214,7 @@ export function MenuCheckItem({
           <span
             className={cn("grid size-[14px] shrink-0 place-items-center", description && "mt-[3px]")}
           >
-            <DropdownMenu.ItemIndicator>
+            <DropdownMenu.ItemIndicator className="flex">
               <AppIcon name="common/check" size={13} className="text-ink-2" />
             </DropdownMenu.ItemIndicator>
           </span>

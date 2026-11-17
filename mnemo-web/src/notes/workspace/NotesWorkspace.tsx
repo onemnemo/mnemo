@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react';
 
 import { navigate } from '@/app/router';
-import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
 import { useT } from '@/i18n/useT';
 import { isEditableTarget, isMac } from '@/keybinds/chord';
 import { isModalOpen } from '@/lib/modal';
@@ -12,15 +10,12 @@ import { usePublishTrail } from '@/nav/trail';
 import { usePaletteStore } from '@/stores/palette';
 
 import { useCreateNote, useNoteQuery, useNotesQuery } from '../api';
+import { NotesOverview } from '../overview/NotesOverview';
 import { NotePdfExportOverlay } from '../pdf/NotePdfExportOverlay';
 import { NotePane } from './NotePane';
 import { notesTrailCrumbs } from './trail';
 
-/**
- * The notes workspace: the editor. Browsing lives in the shell's one sidebar and the open pages in
- * the title bar, so this surface is the same whether or not a note is open; `noteId` only decides
- * what fills the editor.
- */
+/** The notes workspace: the editor, or the pages overview when no note is open. */
 export function NotesWorkspace({ noteId }: { noteId?: string }) {
   const t = useT();
   const nt = (key: string) => t('Notes', key);
@@ -30,10 +25,6 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
   const { folders } = useLibraryData();
 
   const notes = notesQuery.data ?? [];
-  // Tracked separately from "no notes", because a failed read leaves the query settled with no
-  // data and would otherwise paint as a library with nothing in it.
-  const loadFailed = notesQuery.isError;
-  const retryLoad = useCallback(() => void notesQuery.refetch(), [notesQuery]);
 
   // The note's place in the tree is published to the shared topbar breadcrumb,
   // the same slot every module fills, rather than a bar of its own over the editor.
@@ -95,31 +86,7 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
             <NotePane noteId={noteId} />
           </div>
         ) : (
-          <div className="relative flex h-full min-h-0 flex-col">
-            <div className="flex flex-1 items-center justify-center">
-              {loadFailed ? (
-                // "Pick a note from the sidebar" is not advice that can be taken
-                // when the sidebar could not be read, so the pane carries the
-                // failure too rather than sending the user somewhere empty.
-                <EmptyState
-                  icon="common/triangle-alert"
-                  title={nt('ListErrorTitle')}
-                  description={nt('ListErrorDescription')}
-                  action={
-                    <Button size="sm" variant="outline" onClick={retryLoad}>
-                      {nt('Retry')}
-                    </Button>
-                  }
-                />
-              ) : (
-                <EmptyState
-                  icon="common/file-text"
-                  title={nt('NoNoteSelectedTitle')}
-                  description={nt('NoNoteSelectedDescription')}
-                />
-              )}
-            </div>
-          </div>
+          <NotesOverview />
         )}
       </div>
 

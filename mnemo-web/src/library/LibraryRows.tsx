@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils"
 import { mapMenuItems } from "@/mindmap/library/menu-items"
 import { renderContextMenu } from "@/mindmap/library/components/LibraryMenu"
 import { useLibraryActions } from "@/mindmap/library/useLibraryActions"
-import { readNoteSummary, useDeleteNote, useDuplicateNote, useUpdateNoteMetadata } from "@/notes/api"
+import { readNoteSummary, useUpdateNoteMetadata } from "@/notes/api"
 import { metadataUpdateOf } from "@/notes/note-metadata"
 import { ChildToggle } from "@/library/tree/ChildToggle"
 import { NoteMark } from "@/library/tree/NoteMark"
@@ -30,11 +30,10 @@ import { usePinWhileEditing } from "@/library/tree/renaming"
 import type { RowPosition } from "@/library/tree/row-model"
 import { useTabStop } from "@/library/tree/useTabStop"
 import type { TreeDrag } from "@/library/useLibraryDrag"
-import { useNoteTransfer } from "@/notes/transfer/store"
 import { useMindmapTransfer } from "@/mindmap/transfer/store"
 import { openNoteInPeek } from "@/peek/store"
-import { useUndoDelete } from "@/trash/undo"
 
+import { NoteMenuItems } from "./NoteMenuItems"
 import type { LibraryDragHandle } from "./plan"
 import { routeOfItem } from "./selection"
 import type { FolderRowModel, ItemRowModel } from "./tree-model"
@@ -357,12 +356,8 @@ function NoteRow({
 }) {
   const t = useT()
   const nt = (key: string, params?: Record<string, string | number>) => t("Notes", key, params)
-  const undo = useUndoDelete()
   const rename = useInlineEditor()
   const updateNote = useUpdateNoteMetadata()
-  const deleteNote = useDeleteNote()
-  const duplicateNote = useDuplicateNote()
-  const openTransfer = useNoteTransfer((state) => state.open)
   const { item } = row
   const favourite = useContext(FavouriteIdsContext).has(item.id)
 
@@ -383,16 +378,6 @@ function NoteRow({
     if (trimmed === item.title.trim()) return
     const note = await readNoteSummary(item.id)
     if (note) await updateNote.mutateAsync(metadataUpdateOf(note, { title: trimmed }))
-  }
-
-  const toggleFavourite = async () => {
-    const note = await readNoteSummary(item.id)
-    if (note) await updateNote.mutateAsync(metadataUpdateOf(note, { isFavorite: !favourite }))
-  }
-
-  const duplicate = async () => {
-    const copy = await duplicateNote.mutateAsync({ id: item.id, title: nt("DuplicateNoteTitleFormat", { 0: title }) })
-    if (copy && typeof copy === "object" && "id" in copy) navigate("notes", String(copy.id))
   }
 
   return (
@@ -427,36 +412,16 @@ function NoteRow({
       label={title}
       opensDialog={rename.opensEditor}
       menu={
-        <>
-          <ContextMenuItem icon="flyout/rename" onSelect={rename.openFromMenu}>
-            {nt("Rename")}
-          </ContextMenuItem>
-          <ContextMenuItem icon={favourite ? "common/star-filled" : "common/star"} onSelect={() => void toggleFavourite()}>
-            {favourite ? nt("Unfavourite") : nt("Favourite")}
-          </ContextMenuItem>
-          <ContextMenuSeparator />
-          <OpenInNewTabItem route={`notes/${item.id}`} />
-          <ContextMenuItem icon="common/panel-right" onSelect={() => openNoteInPeek(item.id)}>
-            {t("App", "PeekOpenInSidePeek")}
-          </ContextMenuItem>
-          <ContextMenuItem icon="common/copy" onSelect={() => void duplicate()}>
-            {nt("Duplicate")}
-          </ContextMenuItem>
-          <ContextMenuItem
-            icon="common/upload"
-            onSelect={() => openTransfer({ direction: "export", scope: { label: title, noteIds: [item.id] } })}
-          >
-            {nt("Export")}
-          </ContextMenuItem>
-          <ContextMenuSeparator />
-          <ContextMenuItem
-            icon="common/trash"
-            danger
-            onSelect={() => void deleteNote.mutateAsync(item.id).then(undo)}
-          >
-            {nt("DeleteNote")}
-          </ContextMenuItem>
-        </>
+        <NoteMenuItems
+          id={item.id}
+          title={title}
+          favourite={favourite}
+          leading={
+            <ContextMenuItem icon="flyout/rename" onSelect={rename.openFromMenu}>
+              {nt("Rename")}
+            </ContextMenuItem>
+          }
+        />
       }
     />
   )

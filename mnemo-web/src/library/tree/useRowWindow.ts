@@ -22,10 +22,13 @@ export function useRowWindow({
   count,
   scrollRef,
   listRef,
+  stride = ROW_STRIDE,
 }: {
   count: number
   scrollRef: RefObject<HTMLElement | null>
   listRef: RefObject<HTMLElement | null>
+  /** Row height plus gap. The tree default is 31. */
+  stride?: number
 }) {
   const [range, setRange] = useState<RowWindow>({ start: 0, end: Math.min(count, 48) })
   const frame = useRef(0)
@@ -36,12 +39,12 @@ export function useRowWindow({
     if (!view || !list) return
     const listTop = list.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop
     const height = view.clientHeight || UNMEASURED_HEIGHT
-    const first = Math.floor((view.scrollTop - listTop) / ROW_STRIDE) - OVERSCAN
-    const last = Math.ceil((view.scrollTop + height - listTop) / ROW_STRIDE) + OVERSCAN
+    const first = Math.floor((view.scrollTop - listTop) / stride) - OVERSCAN
+    const last = Math.ceil((view.scrollTop + height - listTop) / stride) + OVERSCAN
     const start = Math.min(count, Math.max(0, Math.floor(first / QUANTUM) * QUANTUM))
     const end = Math.min(count, Math.max(start, Math.ceil(last / QUANTUM) * QUANTUM))
     setRange((prev) => (prev.start === start && prev.end === end ? prev : { start, end }))
-  }, [count, scrollRef, listRef])
+  }, [count, scrollRef, listRef, stride])
 
   useLayoutEffect(measure)
 
@@ -93,12 +96,12 @@ export function useRowWindow({
       const list = listRef.current
       if (!view || !list) return
       const listTop = list.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop
-      const top = listTop + index * ROW_STRIDE
-      const bottom = top + ROW_STRIDE - 1
+      const top = listTop + index * stride
+      const bottom = top + stride - 1
       if (top < view.scrollTop) view.scrollTop = top
       else if (bottom > view.scrollTop + view.clientHeight) view.scrollTop = bottom - view.clientHeight
     },
-    [scrollRef, listRef],
+    [scrollRef, listRef, stride],
   )
 
   return { start: Math.min(range.start, count), end: Math.min(range.end, count), scrollToIndex }

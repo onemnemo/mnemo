@@ -1,6 +1,24 @@
 {
   "Notes": {
     "Title": "Notizen",
+    "OverviewFolderCreated": "Ordner erstellt",
+    "OverviewCountOne": "{count} Seite",
+    "OverviewCountMany": "{count} Seiten",
+    "OverviewFolderCountOne": "{count} Ordner",
+    "OverviewFolderCountMany": "{count} Ordner",
+    "OverviewJumpBackIn": "Zuletzt geöffnet",
+    "OverviewSearch": "Seiten suchen",
+    "OverviewSortFormat": "Sortierung: {0}",
+    "OverviewSortEdited": "Bearbeitet",
+    "OverviewSortName": "Name",
+    "OverviewColName": "Name",
+    "OverviewColFolder": "Ordner",
+    "OverviewColTags": "Tags",
+    "OverviewColEdited": "Bearbeitet",
+    "OverviewTable": "Alle Seiten",
+    "OverviewLoading": "Seiten werden geladen",
+    "OverviewNoMatchTitle": "Keine passenden Seiten",
+    "OverviewNoMatchDescription": "Versuche einen anderen Titel.",
     "NoteCountFormat": "{0} Notizen",
     "Untitled": "Unbenannte Notiz",
     "Retry": "Erneut versuchen",
@@ -166,9 +184,7 @@
     "PdfExportCompleteTitle": "Export abgeschlossen",
     "PdfExportCompleteMessage": "Das PDF wurde gespeichert.",
     "PdfExportFailedTitle": "Export fehlgeschlagen",
-    "ToolbarExportPdf": "Als PDF exportieren…",
-    "NoNoteSelectedTitle": "Keine Notiz ausgewählt",
-    "NoNoteSelectedDescription": "Wähle eine Notiz aus der Seitenleiste oder erstelle eine neue, um zu schreiben."
+    "ToolbarExportPdf": "Als PDF exportieren…"
   },
   "Keybinds": {
     "module.editor": "Editor",

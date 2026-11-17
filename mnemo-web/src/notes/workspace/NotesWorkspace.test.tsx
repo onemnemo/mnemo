@@ -117,8 +117,6 @@ describe('a library that could not be read', () => {
     await settle();
 
     expect(failed()).toBe(true);
-    // Never the wording for a user who simply has no note open.
-    expect(container.textContent).not.toContain('NoNoteSelectedTitle');
   });
 
   it('offers a way back, and takes it', async () => {
@@ -221,14 +219,12 @@ describe('the print chord', () => {
 });
 
 describe('a library that read fine', () => {
-  it('shows the empty pane and no failure', async () => {
+  it('shows the pages overview and no failure when no note is open', async () => {
     reads = 'succeed';
     render();
     await settle();
 
     expect(failed()).toBe(false);
-    // The counterpart to the check above: this wording is the one that belongs
-    // to a working library with nothing open, so its absence there means something.
-    expect(container.textContent).toContain('NoNoteSelectedTitle');
+    expect(container.textContent).toContain('ListEmptyTitle');
   });
 });

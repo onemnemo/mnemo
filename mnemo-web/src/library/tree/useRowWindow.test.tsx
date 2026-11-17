@@ -4,7 +4,7 @@ import { act, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useRowWindow } from './useRowWindow';
+import { ROW_STRIDE, useRowWindow } from './useRowWindow';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -25,10 +25,10 @@ class FakeObserver {
 
 let seen = { start: -1, end: -1 };
 
-function Probe() {
+function Probe({ stride }: { stride?: number }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  seen = useRowWindow({ count: 1000, scrollRef, listRef });
+  seen = useRowWindow({ count: 1000, scrollRef, listRef, stride });
   return (
     <div ref={scrollRef} data-testid="scroll">
       <div data-testid="content">
@@ -67,5 +67,28 @@ describe('useRowWindow', () => {
     act(() => root.unmount());
     host.remove();
     spy.mockRestore();
+  });
+
+  it('keeps the tree stride at 31 unless a row height is given', () => {
+    expect(ROW_STRIDE).toBe(31);
+    const draw = (stride?: number) => {
+      listTop = 0;
+      const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        () => ({ top: 0, left: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON: () => ({}) }),
+      );
+      const host = document.createElement('div');
+      document.body.append(host);
+      const root = createRoot(host);
+      act(() => root.render(<Probe stride={stride} />));
+      const end = seen.end;
+      act(() => root.unmount());
+      host.remove();
+      spy.mockRestore();
+      return end;
+    };
+    // An unmeasured pane is 900px tall: ceil(900 / stride) rows plus the overscan, rounded up to a multiple of 4.
+    expect(draw()).toBe(44);
+    expect(draw(ROW_STRIDE)).toBe(44);
+    expect(draw(38)).toBe(36);
   });
 });

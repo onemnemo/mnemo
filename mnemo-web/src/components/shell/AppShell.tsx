@@ -8,6 +8,7 @@ import { EdgeStrip, useEdgeReveal } from "@/components/shell/sidebar/EdgeReveal"
 import { Sidebar } from "@/components/shell/sidebar/Sidebar"
 import { ToastHost } from "@/components/shell/ToastHost"
 import { TitleBar } from "@/components/shell/titlebar/TitleBar"
+import { isModuleHome } from "@/components/module-home/is-module-home"
 import { PageBar } from "@/components/shell/pagebar/PageBar"
 import { cn } from "@/lib/utils"
 import { useT } from "@/i18n/useT"
@@ -60,8 +61,10 @@ export function AppShell() {
       <div className={cn("flex min-w-0 flex-1 flex-col", !edge.active && "border-l border-line-soft")}>
         <TitleBar collapsed={collapsed} onExpand={() => useShellStore.getState().setSidebarCollapsed(false)} />
 
-        {/* Study and test sessions have bars of their own. */}
-        {isTransientRoute(resolved.key) ? null : <PageBar crumbs={crumbs} />}
+        {/* Study and test sessions have bars of their own, and the module homes draw a header. */}
+        {isTransientRoute(resolved.key) || isModuleHome(resolved.key, resolved.params) ? null : (
+          <PageBar crumbs={crumbs} />
+        )}
 
         {/* Positioned, so an overlaying side peek covers the canvas and the dock and
             nothing else. No z-index of its own: this must not become a stacking context,
