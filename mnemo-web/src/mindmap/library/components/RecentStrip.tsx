@@ -1,3 +1,5 @@
+import { ModuleHomeSection } from "@/components/module-home/ModuleHomePage"
+import { MODULE_HOME_SECTION_LABEL } from "@/components/module-home/ModuleHomeToolbar"
 import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 import { formatSmart } from "@/lib/relative-date"
@@ -34,8 +36,8 @@ export function RecentStrip({
   const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)
 
   return (
-    <section className="flex flex-col gap-2.5">
-      <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-3">{mm("JumpBackIn")}</h2>
+    <ModuleHomeSection>
+      <h2 className={MODULE_HOME_SECTION_LABEL}>{mm("JumpBackIn")}</h2>
       <div className="grid grid-cols-3 gap-3">
         {maps.map((map) => (
           <RecentTile
@@ -49,7 +51,7 @@ export function RecentStrip({
           />
         ))}
       </div>
-    </section>
+    </ModuleHomeSection>
   )
 }
 

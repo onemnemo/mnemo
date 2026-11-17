@@ -176,6 +176,49 @@ describe('usePointerDrag state machine', () => {
     expect(api!.suppressClick('a')).toBe(false);
   });
 
+  describe('stale click suppression', () => {
+    function dragOnA() {
+      render(baseOptions());
+      act(() => {
+        api!.press(pressEvent(100, 100), { id: 'a' });
+      });
+      fire(windowEvent('pointermove', 140, 140));
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('expires on the next tick after the release when no click follows', () => {
+      dragOnA();
+      fire(windowEvent('pointerup', 140, 140));
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(api!.suppressClick('a')).toBe(false);
+    });
+
+    it('expires after an Escape cancel once the button is released', () => {
+      dragOnA();
+      fire(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      fire(windowEvent('pointerup', 140, 140));
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(api!.suppressClick('a')).toBe(false);
+    });
+
+    it('expires on the next key after an Escape cancel', () => {
+      dragOnA();
+      fire(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      fire(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      expect(api!.suppressClick('a')).toBe(false);
+    });
+  });
+
   it('ignores anything but the left button, so a right-click menu never arms a drag', () => {
     const onDrop = vi.fn();
     render(baseOptions({ onDrop }));

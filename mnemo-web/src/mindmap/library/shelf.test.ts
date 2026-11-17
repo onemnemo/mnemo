@@ -50,12 +50,30 @@ describe("buildShelf", () => {
     expect(work?.mapCount).toBe(2)
   })
 
-  it("dates a folder by the newest map beneath it, and borrows that map as its preview", () => {
+  it("dates a folder by the newest map beneath it", () => {
     const shelf = buildShelf(entries, folders, { folderId: null, sort: "recent", search: "" })
     const work = shelf.folders.find((folder) => folder.id === "work")
 
     expect(work?.modifiedAt).toBe("2026-08-09")
-    expect(work?.preview?.id).toBe("spec")
+    expect(work?.previews[0]?.id).toBe("spec")
+  })
+
+  it("keeps up to four of the newest maps beneath a folder as its album, newest first", () => {
+    const many = [
+      map("a", { folderId: "work", modifiedAt: "2026-01-01" }),
+      map("b", { folderId: "work", modifiedAt: "2026-02-01" }),
+      map("c", { folderId: "deep", modifiedAt: "2026-03-01" }),
+      map("d", { folderId: "work", modifiedAt: "2026-04-01" }),
+    ]
+    const stackOf = (list: MindmapLibraryEntry[], id: string) =>
+      buildShelf(list, folders, { folderId: null, sort: "recent", search: "" })
+        .folders.find((folder) => folder.id === id)
+        ?.previews.map((doc) => doc.id)
+
+    expect(stackOf(many, "work")).toEqual(["d", "c", "b", "a"])
+    expect(stackOf(many.slice(0, 2), "work")).toEqual(["b", "a"])
+    expect(stackOf(many.slice(0, 1), "work")).toEqual(["a"])
+    expect(stackOf(many, "archive")).toEqual([])
   })
 
   it("leaves an empty folder undated rather than dating it now", () => {
@@ -64,7 +82,7 @@ describe("buildShelf", () => {
 
     expect(archive?.mapCount).toBe(0)
     expect(archive?.modifiedAt).toBe("")
-    expect(archive?.preview).toBeNull()
+    expect(archive?.previews).toEqual([])
   })
 
   it("trails back to the root through every parent", () => {

@@ -46,7 +46,7 @@ export function TreeDragLayer({ handle, target, ghostRef, placeGhost }: TreeDrag
         className="absolute left-0 top-0 flex max-w-[240px] items-center gap-2 rounded-lg border border-line bg-popover px-3 py-1.5 shadow-elevation-4"
       >
         <AppIcon
-          name={handle.kind === 'folder' ? 'common/folder' : 'common/file-text'}
+          name={handle.kind === 'folder' ? 'common/folder' : handle.itemKind === 'map' ? 'common/sitemap' : 'common/file-text'}
           size={13}
           className="shrink-0 text-text-faded"
         />

@@ -6,12 +6,14 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { useT } from "@/i18n/useT"
 
 import { useLibraryData } from "@/library/api"
+import { TreeDragLayer } from "@/library/tree/TreeDragLayer"
 import { effectiveParentId, folderSubtreeIds, foldersForFilter } from "@/library/tree-model"
 
 import { useMindmapLibrary, useMindmapTemplates } from "../api"
 import { Breadcrumb } from "../library/components/Breadcrumb"
 import { CreateMapDialog } from "../library/components/CreateMapDialog"
 import { FolderCard } from "../library/components/FolderCard"
+import { ModuleHomePage, ModuleHomeSection } from "@/components/module-home/ModuleHomePage"
 import { LibraryHeader } from "../library/components/LibraryHeader"
 import { FolderRow, MapRow } from "../library/components/LibraryRows"
 import { LibraryToolbar } from "../library/components/LibraryToolbar"
@@ -22,6 +24,7 @@ import { buildShelf, folderNames, recentMaps, resolveFolderId } from "../library
 import { useLibraryView } from "../library/store"
 import { useDueByMap } from "../library/useDueByMap"
 import { useLibraryActions } from "../library/useLibraryActions"
+import { useMapDrag } from "../library/useMapDrag"
 
 const RECENT_COUNT = 3
 
@@ -40,6 +43,7 @@ export function MindmapLibraryRoute() {
   const shared = useLibraryData()
   const templatesQuery = useMindmapTemplates()
   const actions = useLibraryActions()
+  const drag = useMapDrag()
 
   const requestedFolderId = useLibraryView((state) => state.folderId)
   const search = useLibraryView((state) => state.search)
@@ -146,13 +150,9 @@ export function MindmapLibraryRoute() {
 
   return (
     <div className="min-h-full">
-      <div className="mx-auto flex max-w-[980px] flex-col gap-5 px-8 pb-20 pt-7">
+      <ModuleHomePage>
         {atRoot ? null : (
-          <Breadcrumb
-            crumbs={shelf.crumbs}
-            onOpen={openFolder}
-            onDropMap={(mapId, target) => void actions.fileMap(mapId, target)}
-          />
+          <Breadcrumb crumbs={shelf.crumbs} onOpen={openFolder} />
         )}
 
         <LibraryHeader
@@ -164,7 +164,7 @@ export function MindmapLibraryRoute() {
           actions={actions}
         />
 
-        {atRoot && !searching && recents.length > 0 ? (
+        {atRoot && recents.length > 0 ? (
           <RecentStrip
             maps={recents}
             folderNames={names}
@@ -176,65 +176,65 @@ export function MindmapLibraryRoute() {
         ) : null}
 
         {showEmpty ? null : (
-          <LibraryToolbar
-            label={atRoot ? mm("AllMaps") : mm("MapsLabel")}
-            // "All maps" means the whole library, so at rest the root counts every map and not just
-            // the unfiled ones on screen. A search makes the grid a filtered view of itself, and a
-            // total beside one result would be counting something the page is no longer showing.
-            count={atRoot && !searching ? entries.length : shelf.maps.length}
-            searchPlaceholder={
-              atRoot ? mm("SearchMindmaps") : mm("SearchInFolder", { 0: currentFolder?.folder.name ?? "" })
-            }
-          />
-        )}
-
-        {view === "grid" ? (
-          <div className="grid grid-cols-3 gap-4">
-            {shelf.folders.map((folder) => (
-              <FolderCard
-                key={folder.id}
-                folder={folder}
-                templates={templates}
-                defaultTemplateId={defaultTemplateId}
-                actions={actions}
-                onOpen={openFolder}
-              />
-            ))}
-            {shelf.maps.map((map) => (
-              <MapCard
-                key={map.id}
-                map={map}
-                templates={templates}
-                defaultTemplateId={defaultTemplateId}
-                due={dueByMap.get(map.id) ?? 0}
-                actions={actions}
-                onOpen={openMap}
-              />
-            ))}
-            {/* Inside a folder only: at the root the header's New button is already in view, and a
-                create tile mixed into filtered results reads as a result that matched. */}
-            {!atRoot && !searching ? (
-              <NewTile
-                label={mm("NewMapInFolder", { 0: currentFolder?.folder.name ?? "" })}
-                onClick={actions.createMapHere}
-              />
-            ) : null}
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {shelf.folders.map((folder) => (
-              <FolderRow key={folder.id} folder={folder} actions={actions} onOpen={openFolder} />
-            ))}
-            {shelf.maps.map((map) => (
-              <MapRow
-                key={map.id}
-                map={map}
-                due={dueByMap.get(map.id) ?? 0}
-                actions={actions}
-                onOpen={openMap}
-              />
-            ))}
-          </div>
+          <ModuleHomeSection>
+            <LibraryToolbar
+              label={atRoot ? mm("AllMaps") : mm("MapsLabel")}
+              searchPlaceholder={
+                atRoot ? mm("SearchMindmaps") : mm("SearchInFolder", { 0: currentFolder?.folder.name ?? "" })
+              }
+            />
+            {view === "grid" ? (
+              <div className="grid grid-cols-3 gap-4">
+                {shelf.folders.map((folder) => (
+                  <FolderCard
+                    key={folder.id}
+                    folder={folder}
+                    templates={templates}
+                    defaultTemplateId={defaultTemplateId}
+                    actions={actions}
+                    drag={drag}
+                    onOpen={openFolder}
+                  />
+                ))}
+                {shelf.maps.map((map) => (
+                  <MapCard
+                    key={map.id}
+                    map={map}
+                    templates={templates}
+                    defaultTemplateId={defaultTemplateId}
+                    due={dueByMap.get(map.id) ?? 0}
+                    actions={actions}
+                    drag={drag}
+                    onOpen={openMap}
+                  />
+                ))}
+                {/* Inside a folder only: at the root the header's New button is already in view, and a
+                    create tile mixed into filtered results reads as a result that matched. */}
+                {!atRoot && !searching ? (
+                  <NewTile
+                    label={mm("NewMapInFolder", { 0: currentFolder?.folder.name ?? "" })}
+                    onClick={actions.createMapHere}
+                  />
+                ) : null}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {shelf.folders.map((folder) => (
+                  <FolderRow key={folder.id} folder={folder} actions={actions} drag={drag} onOpen={openFolder} />
+                ))}
+                {shelf.maps.map((map) => (
+                  <MapRow
+                    key={map.id}
+                    map={map}
+                    due={dueByMap.get(map.id) ?? 0}
+                    actions={actions}
+                    drag={drag}
+                    onOpen={openMap}
+                  />
+                ))}
+              </div>
+            )}
+          </ModuleHomeSection>
         )}
 
         {showEmpty ? (
@@ -259,7 +259,9 @@ export function MindmapLibraryRoute() {
             description={mm("NoResultsDescription")}
           />
         ) : null}
-      </div>
+      </ModuleHomePage>
+
+      <TreeDragLayer {...drag} />
 
       <CreateMapDialog
         open={actions.creating}

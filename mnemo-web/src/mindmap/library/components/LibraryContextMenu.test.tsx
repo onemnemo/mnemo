@@ -8,15 +8,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { FolderCardModel, MapCardModel } from "../shelf"
 import type { LibraryActions } from "../useLibraryActions"
+import { IDLE_DRAG } from "./idleDrag"
 import { FolderCard } from "./FolderCard"
 import { MapCard } from "./MapCard"
 
 vi.mock("@/i18n/useT", () => ({ useT: () => (_ns: string, key: string) => key }))
 vi.mock("@/i18n/store", () => ({
-  useI18nStore: (select: (state: { language: string }) => unknown) => select({ language: "en" }),
+  useI18nStore: Object.assign((select: (state: { language: string }) => unknown) => select({ language: "en" }), {
+    getState: () => ({ language: "en" }),
+  }),
 }))
 vi.mock("@/lib/relative-date", () => ({ formatSmart: () => "today" }))
-vi.mock("../../page/MindmapThumbnail", () => ({ MindmapThumbnail: () => null }))
+vi.mock("../../page/MindmapThumbnail", () => ({ MindmapThumbnail: () => <span data-thumb /> }))
 vi.mock("../../transfer/store", () => ({
   useMindmapTransfer: (select: (state: { open: unknown }) => unknown) => select({ open: vi.fn() }),
 }))
@@ -37,7 +40,7 @@ const folder = {
   folder: { id: "f1", name: "Anatomy" },
   mapCount: 2,
   modifiedAt: "2026-01-01T00:00:00Z",
-  preview: null,
+  previews: [],
 } as unknown as FolderCardModel
 
 let container: HTMLElement
@@ -98,7 +101,7 @@ describe("a map card", () => {
   it("opens the map's verbs on a right click and runs the one chosen", () => {
     const on = actions()
     mount(
-      <MapCard map={map} templates={[]} defaultTemplateId="" due={0} actions={on} onOpen={() => {}} />,
+      <MapCard map={map} templates={[]} defaultTemplateId="" due={0} actions={on} drag={IDLE_DRAG} onOpen={() => {}} />,
     )
     expect(rowLabels()).toEqual([])
 
@@ -112,7 +115,7 @@ describe("a map card", () => {
   it("keeps the delete row destructive and wired to the map", () => {
     const on = actions()
     mount(
-      <MapCard map={map} templates={[]} defaultTemplateId="" due={0} actions={on} onOpen={() => {}} />,
+      <MapCard map={map} templates={[]} defaultTemplateId="" due={0} actions={on} drag={IDLE_DRAG} onOpen={() => {}} />,
     )
 
     rightClick(container.querySelector("button")!)
@@ -125,7 +128,7 @@ describe("a folder card", () => {
   it("offers rename, import, export and delete on a right click", () => {
     const on = actions()
     mount(
-      <FolderCard folder={folder} templates={[]} defaultTemplateId="" actions={on} onOpen={() => {}} />,
+      <FolderCard folder={folder} templates={[]} defaultTemplateId="" actions={on} drag={IDLE_DRAG} onOpen={() => {}} />,
     )
 
     rightClick(container.querySelector("button")!)
@@ -138,5 +141,48 @@ describe("a folder card", () => {
     choose("Delete")
     // Not the open folder, so the delete has nowhere to walk out of.
     expect(on.deleteFolder).toHaveBeenCalledWith(folder.folder, false)
+  })
+})
+
+describe("a map card meta line", () => {
+  it("shows only the edit time and keeps the node count in a tooltip", () => {
+    mount(<MapCard map={map} templates={[]} defaultTemplateId="" due={0} actions={actions()} drag={IDLE_DRAG} onOpen={() => {}} />)
+
+    const meta = container.querySelector("p[title]")!
+    expect(meta.textContent).toBe("today")
+    expect(meta.getAttribute("title")).toBe("NodeCountMany")
+  })
+})
+
+describe("a folder card album", () => {
+  const stackOf = (count: number) =>
+    ({
+      ...folder,
+      mapCount: count,
+      previews: Array.from({ length: count }, (_unused, index) => ({ id: `m${index}` })),
+    }) as unknown as FolderCardModel
+
+  it.each([1, 2, 3, 4])("draws %i previews of the maps inside", (count) => {
+    mount(<FolderCard folder={stackOf(count)} templates={[]} defaultTemplateId="" actions={actions()} drag={IDLE_DRAG} onOpen={() => {}} />)
+
+    const stack = container.querySelector("[data-folder-stack]")!
+    expect(stack.getAttribute("data-folder-stack")).toBe(String(count))
+    expect(stack.querySelectorAll("[data-thumb]")).toHaveLength(count)
+    expect(stack.querySelectorAll("[data-album-empty]")).toHaveLength(4 - count)
+  })
+
+  it("draws four empty slots for an empty folder", () => {
+    mount(<FolderCard folder={stackOf(0)} templates={[]} defaultTemplateId="" actions={actions()} drag={IDLE_DRAG} onOpen={() => {}} />)
+
+    expect(container.querySelector("[data-thumb]")).toBeNull()
+    expect(container.querySelectorAll("[data-album-empty]")).toHaveLength(4)
+  })
+
+  it("names the folder and counts its maps", () => {
+    mount(<FolderCard folder={stackOf(3)} templates={[]} defaultTemplateId="" actions={actions()} drag={IDLE_DRAG} onOpen={() => {}} />)
+
+    const text = container.textContent
+    expect(text).toContain("Anatomy")
+    expect(text).toContain("MapsCountMany")
   })
 })

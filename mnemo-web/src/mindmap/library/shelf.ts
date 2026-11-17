@@ -35,8 +35,8 @@ export interface FolderCardModel {
   mapCount: number
   /** The newest map in the subtree, which is the only thing a folder can be dated by. */
   modifiedAt: string
-  /** The newest map's document, borrowed as the folder's thumbnail. */
-  preview: MindmapDocument | null
+  /** Up to three of the newest maps beneath it, oldest first, which is the order a stack is drawn in. */
+  previews: MindmapDocument[]
 }
 
 export interface Crumb {
@@ -123,6 +123,8 @@ export function folderNames(
 /** Stands in for "no parent" so the root shares one index with every real folder id. */
 const ROOT = "\u0000root"
 
+const ALBUM_SIZE = 4
+
 function childFolderIndex(folders: readonly MindmapFolder[]): Map<string, MindmapFolder[]> {
   const index = new Map<string, MindmapFolder[]>()
   const known = new Set(folders.map((folder) => folder.id))
@@ -175,7 +177,7 @@ function describeFolder(
   mapsByFolder: Map<string, MindmapLibraryEntry[]>,
 ): FolderCardModel {
   let mapCount = 0
-  let newest: MindmapDocument | null = null
+  const docs: MindmapDocument[] = []
 
   // Breadth-first over the subtree with a seen set: a folder cycle is not something the store can
   // produce, but walking one would hang the gallery rather than misdraw a card.
@@ -185,9 +187,7 @@ function describeFolder(
     const id = queue.shift()!
     for (const entry of mapsByFolder.get(id) ?? []) {
       mapCount++
-      if (newest === null || (entry.document.modifiedAt ?? "") > (newest.modifiedAt ?? "")) {
-        newest = entry.document
-      }
+      docs.push(entry.document)
     }
     for (const child of childrenOf.get(id) ?? []) {
       if (!seen.has(child.id)) {
@@ -197,7 +197,15 @@ function describeFolder(
     }
   }
 
-  return { id: folder.id, folder, mapCount, modifiedAt: newest?.modifiedAt ?? "", preview: newest }
+  const newestFirst = docs.sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? ""))
+  const newest = newestFirst[0] ?? null
+  return {
+    id: folder.id,
+    folder,
+    mapCount,
+    modifiedAt: newest?.modifiedAt ?? "",
+    previews: newestFirst.slice(0, ALBUM_SIZE),
+  }
 }
 
 function trailTo(folders: readonly MindmapFolder[], folderId: string | null): Crumb[] {

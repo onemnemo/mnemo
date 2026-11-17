@@ -1,15 +1,14 @@
-import { useState } from "react"
-
 import { AppIcon } from "@/components/icon/AppIcon"
+import { tPlural } from "@/i18n/plural"
 import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 import { formatSmart } from "@/lib/relative-date"
 import { cn } from "@/lib/utils"
 
-import { carriesMap, draggedMapId, startMapDrag } from "../drag"
 import { folderMeta } from "../folder-meta"
 import type { FolderCardModel, MapCardModel } from "../shelf"
 import type { LibraryActions } from "../useLibraryActions"
+import { DROP_ATTRIBUTE, NO_DRAG_ATTRIBUTE, folderHandle, mapHandle, type useMapDrag } from "../useMapDrag"
 import { LibraryContextMenu, LibraryMenuButton } from "./LibraryMenu"
 import { DueBadge } from "./MapCard"
 import { useFolderMenuEntries, useMapMenuEntries } from "./useLibraryMenuEntries"
@@ -27,43 +26,34 @@ const ROW_CLASS =
 export function FolderRow({
   folder,
   actions,
+  drag,
   onOpen,
 }: {
   folder: FolderCardModel
   actions: LibraryActions
+  drag: ReturnType<typeof useMapDrag>
   onOpen: (id: string) => void
 }) {
   const t = useT()
   const language = useI18nStore((state) => state.language)
   const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)
-  const [over, setOver] = useState(false)
   const entries = useFolderMenuEntries(folder, actions)
   const meta = folderMeta(t, language, folder)
+  const handle = folderHandle(folder.id, folder.folder.name)
 
   return (
     <LibraryContextMenu entries={entries}>
       <div
-        className="group/card relative"
-        onDragOver={(event) => {
-          if (!carriesMap(event.dataTransfer)) return
-          event.preventDefault()
-          event.dataTransfer.dropEffect = "move"
-          setOver(true)
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(event) => {
-          event.preventDefault()
-          setOver(false)
-          const id = draggedMapId(event.dataTransfer)
-          if (id) {
-            void actions.fileMap(id, folder.id)
-          }
-        }}
+        className={cn("group/card relative", drag.sourceKey === handle.key && "opacity-40")}
+        {...{ [DROP_ATTRIBUTE]: folder.id }}
+        onPointerDown={(event) => drag.press(event, handle)}
       >
         <button
           type="button"
-          onClick={() => onOpen(folder.id)}
-          className={cn(ROW_CLASS, over && "shadow-[0_0_0_2px_var(--accent)]")}
+          onClick={() => {
+            if (!drag.suppressClick(handle.key)) onOpen(folder.id)
+          }}
+          className={ROW_CLASS}
         >
           <span className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-canvas-sunken text-ink-icon">
             <AppIcon name="common/folder" size={17} />
@@ -77,7 +67,7 @@ export function FolderRow({
           <span className="size-7 shrink-0" />
         </button>
 
-        <div className="absolute right-3 top-1/2 -translate-y-1/2">
+        <div className="absolute right-3 top-1/2 -translate-y-1/2" {...{ [NO_DRAG_ATTRIBUTE]: "" }}>
           <LibraryMenuButton label={mm("FolderActions")} entries={entries} className={MENU_CLASS} />
         </div>
       </div>
@@ -89,42 +79,49 @@ export function MapRow({
   map,
   due,
   actions,
+  drag,
   onOpen,
 }: {
   map: MapCardModel
   due: number
   actions: LibraryActions
+  drag: ReturnType<typeof useMapDrag>
   onOpen: (id: string) => void
 }) {
   const t = useT()
   const language = useI18nStore((state) => state.language)
   const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)
   const entries = useMapMenuEntries(map, actions)
+  const nodes = tPlural(t, "Mindmap", { one: "NodeCountOne", many: "NodeCountMany" }, map.nodeCount)
+  const handle = mapHandle(map.id, map.title || mm("UntitledMap"))
 
   return (
     <LibraryContextMenu entries={entries}>
       <div
-        className="group/card relative"
-        draggable
-        onDragStart={(event) => {
-          startMapDrag(event, map.id)
-        }}
+        className={cn("group/card relative", drag.sourceKey === handle.key && "opacity-40")}
+        onPointerDown={(event) => drag.press(event, handle)}
       >
-        <button type="button" onClick={() => onOpen(map.id)} className={ROW_CLASS}>
+        <button
+          type="button"
+          onClick={() => {
+            if (!drag.suppressClick(handle.key)) onOpen(map.id)
+          }}
+          className={ROW_CLASS}
+        >
           <span className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-canvas-sunken text-ink-icon">
             <AppIcon name="common/sitemap" size={17} />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-medium text-ink">{map.title || mm("UntitledMap")}</span>
-            <span className="mt-0.5 block truncate text-[11.5px] text-ink-3">
-              {mm("MapMetaFormat", { 0: map.nodeCount, 1: formatSmart(map.modifiedAt, Date.now(), t, language) })}
+            <span className="mt-0.5 block truncate text-[11.5px] text-ink-3" title={nodes}>
+              {formatSmart(map.modifiedAt, Date.now(), t, language)}
             </span>
           </span>
           {due > 0 ? <DueBadge due={due} className="shrink-0" /> : null}
           <span className="size-7 shrink-0" />
         </button>
 
-        <div className="absolute right-3 top-1/2 -translate-y-1/2">
+        <div className="absolute right-3 top-1/2 -translate-y-1/2" {...{ [NO_DRAG_ATTRIBUTE]: "" }}>
           <LibraryMenuButton label={mm("MapActions")} entries={entries} className={MENU_CLASS} />
         </div>
       </div>

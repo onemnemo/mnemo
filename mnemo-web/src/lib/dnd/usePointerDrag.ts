@@ -251,6 +251,35 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
     else container.scrollTop = clamp(container.scrollTop + delta, 0, container.scrollHeight - container.clientHeight)
   }, [])
 
+  // The click that ends a drag arrives within the pointerup task. Anything later is a real click.
+  const expireSuppression = useCallback(() => {
+    const key = dragged.current
+    if (key === null) return
+    setTimeout(() => {
+      if (dragged.current === key) dragged.current = null
+    }, 0)
+  }, [])
+
+  // Escape ends the drag with the button held, so the release and the next key are what end the wait.
+  const expireSuppressionAfterEscape = useCallback(() => {
+    const clear = () => {
+      window.removeEventListener("pointerup", onRelease, true)
+      window.removeEventListener("pointercancel", onRelease, true)
+      window.removeEventListener("keydown", onKey, true)
+    }
+    const onRelease = () => {
+      clear()
+      expireSuppression()
+    }
+    const onKey = () => {
+      clear()
+      dragged.current = null
+    }
+    window.addEventListener("pointerup", onRelease, true)
+    window.addEventListener("pointercancel", onRelease, true)
+    window.addEventListener("keydown", onKey, true)
+  }, [expireSuppression])
+
   const finish = useCallback(() => {
     stopAutoScroll()
     teardown.current?.()
@@ -358,6 +387,7 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
         const planned = plannedRef.current
         const { onDrop } = latest.current
         finish()
+        expireSuppression()
 
         // The plan the indicator was drawn from, not a fresh one: what the user
         // saw is what runs.
@@ -365,7 +395,9 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
       }
 
       const onCancel = (cancelEvent: PointerEvent) => {
-        if (cancelEvent.pointerId === event.pointerId) finish()
+        if (cancelEvent.pointerId !== event.pointerId) return
+        finish()
+        expireSuppression()
       }
 
       // A drag owns the keyboard while it is up, so app shortcuts cannot navigate
@@ -375,7 +407,10 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
         if (!active.current) return
         keyEvent.preventDefault()
         keyEvent.stopPropagation()
-        if (keyEvent.key === "Escape") finish()
+        if (keyEvent.key === "Escape") {
+          finish()
+          expireSuppressionAfterEscape()
+        }
       }
 
       // Right-clicking mid-drag would drop a menu on top of the ghost with no way to finish.
@@ -399,7 +434,7 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
         window.removeEventListener("scroll", onScroll, true)
       }
     },
-    [finish, placeGhost, autoScrollTick],
+    [finish, placeGhost, autoScrollTick, expireSuppression, expireSuppressionAfterEscape],
   )
 
   const suppressClick = useCallback((key: string) => {
