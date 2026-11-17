@@ -46,11 +46,14 @@ export interface TabMenuHandlers {
 export function tabMenuItems({
   index,
   count,
+  canClose = count > 1,
   t,
   on,
 }: {
   index: number;
   count: number;
+  /** False when closing would leave the same Home tab behind. */
+  canClose?: boolean;
   t: TranslateFn;
   on: TabMenuHandlers;
 }): readonly TabMenuEntry[] {
@@ -79,7 +82,7 @@ export function tabMenuItems({
   if (entries.length > 0) entries.push({ kind: 'separator', id: 'sep.close' });
 
   entries.push(
-    { kind: 'item', id: 'close', label: nt('CloseTab'), icon: 'common/x', run: on.close },
+    { kind: 'item', id: 'close', label: nt('CloseTab'), icon: 'common/x', disabled: !canClose, run: on.close },
     {
       kind: 'item',
       id: 'close-others',

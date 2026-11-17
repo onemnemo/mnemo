@@ -195,6 +195,11 @@ export function reopen(model: TabsModel): TabsModel {
   if (!last) return model
   const tab = createTab(last.route)
   const base = settleActive(model)
+  const lone = base.tabs.length === 1 ? base.tabs[0] : undefined
+  if (lone && lone.history.length === 1 && lone.history[0] === DEFAULT_ROUTE) {
+    // A fresh Home tab left by closing the last tab gives way to the reopened page.
+    return { ...base, tabs: [tab], activeKey: tab.key, closed: model.closed.slice(0, -1) }
+  }
   const index = Math.min(last.index, base.tabs.length)
   return {
     ...base,

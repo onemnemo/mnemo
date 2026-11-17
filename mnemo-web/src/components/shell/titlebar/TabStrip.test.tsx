@@ -55,9 +55,9 @@ afterEach(() => {
 });
 
 /** A minimal stand-in for the workspace: owns `activeId` and the strip, feeds both straight back in. */
-function Harness({ initial }: { initial: string }) {
+function Harness({ initial, start = tabs }: { initial: string; start?: readonly StripTab[] }) {
   const [activeId, setActiveId] = useState(initial);
-  const [list, setList] = useState<readonly StripTab[]>(tabs);
+  const [list, setList] = useState<readonly StripTab[]>(start);
   return (
     <TabStrip
       tabs={list}
@@ -83,9 +83,9 @@ function Harness({ initial }: { initial: string }) {
   );
 }
 
-function mount(initial: string): void {
+function mount(initial: string, start?: readonly StripTab[]): void {
   act(() => {
-    root.render(<StrictMode><Harness initial={initial} /></StrictMode>);
+    root.render(<StrictMode><Harness initial={initial} start={start} /></StrictMode>);
   });
 }
 
@@ -314,5 +314,80 @@ describe('TabStrip context menu', () => {
     expect(scoped).toEqual([{ id: 'b', scope: 'right' }]);
     expect(tabElements().map((el) => el.dataset.tabId)).toEqual(['a', 'b']);
     expect(document.activeElement?.getAttribute('data-tab-id')).toBe('b');
+  });
+});
+
+describe('TabStrip with a single tab', () => {
+  const only = [{ ...tabs[0], home: true }];
+
+  it('shows no close button, no close shortcuts and still shows it with two tabs', () => {
+    mount('a', only);
+    expect(container.querySelector('button[aria-label="CloseTabFormat"]')).toBeNull();
+    expect(tabElements()[0].hasAttribute('aria-keyshortcuts')).toBe(false);
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    mount('a', tabs.slice(0, 2));
+    expect(container.querySelectorAll('button[aria-label="CloseTabFormat"]').length).toBe(2);
+    expect(tabElements()[0].getAttribute('aria-keyshortcuts')).toBe('Delete Control+W');
+  });
+
+  it('ignores Delete and the middle button', () => {
+    mount('a', only);
+    const [a] = tabElements();
+    const del = new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true });
+    act(() => {
+      a.dispatchEvent(del);
+    });
+    act(() => {
+      a.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 1, pointerId: 1, isPrimary: true }),
+      );
+    });
+    expect(closed).toEqual([]);
+    expect(tabElements()).toHaveLength(1);
+  });
+
+  it('disables every close verb in the menu', async () => {
+    mount('a', only);
+    openContextMenu(tabElements()[0]);
+    await settle();
+    const closeItems = menuItems().filter((el) => /^Close/.test(el.textContent ?? ''));
+    expect(closeItems).toHaveLength(4);
+    for (const item of closeItems) expect(item.getAttribute('aria-disabled') ?? item.getAttribute('data-disabled')).not.toBeNull();
+  });
+});
+
+describe('TabStrip with a single tab that is not Home', () => {
+  const only = [tabs[0]];
+
+  it('shows the close button and the close shortcuts', () => {
+    mount('a', only);
+    expect(container.querySelectorAll('button[aria-label="CloseTabFormat"]').length).toBe(1);
+    expect(tabElements()[0].getAttribute('aria-keyshortcuts')).toBe('Delete Control+W');
+  });
+
+  it('closes on the button', () => {
+    mount('a', only);
+    act(() => {
+      container.querySelector<HTMLElement>('button[aria-label="CloseTabFormat"]')!.click();
+    });
+    expect(closed).toEqual(['a']);
+  });
+
+  it('closes on Delete', () => {
+    mount('a', only);
+    keydown(tabElements()[0], 'Delete');
+    expect(closed).toEqual(['a']);
+  });
+
+  it('closes on the middle button', () => {
+    mount('a', only);
+    act(() => {
+      tabElements()[0].dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 1, pointerId: 1, isPrimary: true }),
+      );
+    });
+    expect(closed).toEqual(['a']);
   });
 });

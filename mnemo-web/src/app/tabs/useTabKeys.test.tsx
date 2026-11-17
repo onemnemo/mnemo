@@ -102,6 +102,23 @@ describe("tab shortcuts", () => {
     expect(activeRoute()).toBe("notes/a")
   })
 
+  it("leave a lone Home tab open on Ctrl+W", () => {
+    useTabs.setState({ ...modelOf(["overview"], 0), ready: true })
+    const key = useTabs.getState().activeKey
+    press({ key: "w", code: "KeyW", ctrlKey: true })
+
+    expect(useTabs.getState().tabs.map(currentRoute)).toEqual(["overview"])
+    expect(useTabs.getState().activeKey).toBe(key)
+  })
+
+  it("turn a lone page into Home on Ctrl+W", () => {
+    useTabs.setState({ ...modelOf(["notes/a"], 0), ready: true })
+    press({ key: "w", code: "KeyW", ctrlKey: true })
+
+    expect(useTabs.getState().tabs.map(currentRoute)).toEqual(["overview"])
+    expect(useTabs.getState().tabs[0].history).toEqual(["overview"])
+  })
+
   it("cycle with the literal Ctrl+Tab and Ctrl+Shift+Tab, wrapping at the ends", () => {
     press({ key: "Tab", code: "Tab", ctrlKey: true })
     expect(activeRoute()).toBe("mindmap/m1")

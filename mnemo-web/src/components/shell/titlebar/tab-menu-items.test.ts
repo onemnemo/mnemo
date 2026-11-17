@@ -66,8 +66,13 @@ describe('the note tab menu', () => {
     expect(ids(build(1, 3, handlers({ moveToWindow: vi.fn() })))).not.toContain('peek');
   });
 
-  it('always lets the tab itself be closed', () => {
-    expect(item(build(0, 1), 'close').disabled).toBeFalsy();
+  it('lets the tab be closed unless it is the only one', () => {
+    expect(item(build(0, 2), 'close').disabled).toBeFalsy();
+    expect(item(build(0, 1), 'close').disabled).toBe(true);
+  });
+
+  it('lets a lone tab close unless it is Home', () => {
+    expect(item(tabMenuItems({ index: 0, count: 1, canClose: true, t, on: handlers() }), 'close').disabled).toBe(false);
   });
 
   it('greys out closing the others when this is the only tab', () => {

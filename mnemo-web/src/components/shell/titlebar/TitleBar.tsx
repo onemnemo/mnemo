@@ -2,7 +2,8 @@ import { warmTabRoute } from "@/app/prefetch"
 import { canStep } from "@/app/tabs/model"
 import { tabs, useTabs } from "@/app/tabs/store"
 import { useTabItems } from "@/app/tabs/useTabItems"
-import { itemOfRoute } from "@/app/tabs/route"
+import { DEFAULT_ROUTE } from "@/app/route-keys"
+import { itemOfRoute, routeKeyOf } from "@/app/tabs/route"
 import { TrafficLights, WindowControls } from "@/components/shell/chrome/WindowControls"
 import { TabStrip, type StripTab } from "@/components/shell/titlebar/TabStrip"
 import { FrameButton } from "@/components/shell/topbar/FrameButton"
@@ -42,6 +43,7 @@ export function TitleBar({ collapsed, onExpand }: TitleBarProps) {
     icon: item.icon,
     emoji: item.emoji,
     parents: item.parents,
+    home: routeKeyOf(item.route) === DEFAULT_ROUTE,
     peekNoteId: itemOfRoute(item.route)?.kind === "note" ? itemOfRoute(item.route)?.id : undefined,
   }))
 

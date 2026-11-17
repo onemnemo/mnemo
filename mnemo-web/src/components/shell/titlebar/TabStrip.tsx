@@ -27,6 +27,8 @@ export interface StripTab {
   readonly parents?: readonly string[];
   /** Set when the tab shows a note, which is what a side peek can open. */
   readonly peekNoteId?: string;
+  /** Set when the tab shows Home, which a lone tab cannot close. */
+  readonly home?: boolean;
 }
 
 /** The glyph a tab leads with, shared by the strip and the menu. */
@@ -113,6 +115,7 @@ export function TabStrip({
   const tt = (key: string) => t('Topbar', key);
   const barRef = useRef<HTMLDivElement | null>(null);
   const ids = tabs.map((tab) => tab.id);
+  const canClose = tabs.length > 1 || tabs[0]?.home !== true;
   const { ref: measureStrip, width: stripWidth } = useMeasuredWidth<HTMLDivElement>();
   const shown = visibleTabs(tabs, visibleCount(tabs.length, stripWidth), activeId);
   const hidden = tabs.filter((tab) => !shown.includes(tab));
@@ -201,6 +204,7 @@ export function TabStrip({
       return;
     }
     if (event.key === 'Delete') {
+      if (!canClose) return;
       event.preventDefault();
       closeVerb(shown[index].id, null)();
       return;
@@ -240,6 +244,7 @@ export function TabStrip({
           const entries = tabMenuItems({
             index,
             count: tabs.length,
+            canClose,
             t,
             on: {
               close: closeVerb(tab.id, null),
@@ -257,7 +262,7 @@ export function TabStrip({
                 aria-selected={active}
                 aria-posinset={index + 1}
                 aria-setsize={tabs.length}
-                aria-keyshortcuts={isMac ? 'Delete Meta+W' : 'Delete Control+W'}
+                aria-keyshortcuts={canClose ? (isMac ? 'Delete Meta+W' : 'Delete Control+W') : undefined}
                 tabIndex={active ? 0 : -1}
                 onFocus={() => {
                   focusedTab.current = tab.id;
@@ -275,7 +280,7 @@ export function TabStrip({
                   // Middle click closes, and preventDefault stops the platform scroll widget.
                   if (event.button === 1) {
                     event.preventDefault();
-                    closeVerb(tab.id, null)();
+                    if (canClose) closeVerb(tab.id, null)();
                     return;
                   }
                   drag.press(event, { id: tab.id });
@@ -293,6 +298,7 @@ export function TabStrip({
                 <TabGlyph tab={tab} />
                 <span className="min-w-0 flex-1 truncate">{tab.title}</span>
                 {/* The active tab keeps its button in the row. The others lay it over the title's end. */}
+                {canClose ? (
                 <span
                   className={cn(
                     active
@@ -313,6 +319,7 @@ export function TabStrip({
                     <AppIcon name="x" size={13} />
                   </button>
                 </span>
+                ) : null}
               </div>
             </TabContextMenu>
           );

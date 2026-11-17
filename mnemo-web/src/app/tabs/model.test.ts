@@ -254,6 +254,19 @@ describe("reopening closed tabs", () => {
     expect(model.closed[0].route).toBe("notes/2")
   })
 
+  it("puts a closed last tab back in place of the Home tab that replaced it", () => {
+    const base = modelOf(["notes/a"], 0)
+    const back = reopen(close(base, [base.tabs[0].key]))
+    expect(routes(back)).toEqual(["notes/a"])
+    expect(activeRoute(back)).toBe("notes/a")
+  })
+
+  it("keeps a lone Home tab that has been used", () => {
+    const base = modelOf(["notes/a", "notes/b"], 1)
+    const closed = visit(close(base, [base.tabs[0].key]), "overview")
+    expect(routes(reopen(closed))).toEqual(["notes/a", "overview"])
+  })
+
   it("does nothing when nothing was closed", () => {
     const base = modelOf(["a"], 0)
     expect(reopen(base)).toBe(base)
