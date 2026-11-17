@@ -377,6 +377,11 @@ export function useMindmapLibrary() {
   return useQuery({ queryKey: mindmapLibraryKey, queryFn: fetchMindmapLibrary })
 }
 
+/** Every map by title and edit time, without the documents themselves. */
+export function useMindmapListQuery() {
+  return useQuery({ queryKey: mindmapListKey, queryFn: fetchMindmapList })
+}
+
 /**
  * Templates change when the user saves one and at no other time, so they are fetched once and kept.
  * Every open map's cascade reads them, and refetching per map would be one request per open for data

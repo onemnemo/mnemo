@@ -1,35 +1,33 @@
 import { useMemo } from "react"
 
-import { useDecksQuery, useFoldersQuery } from "@/flashcards/api"
+import { useDecksQuery } from "@/flashcards/api"
 import { useT } from "@/i18n/useT"
+import { useLibraryData } from "@/library/api"
+import { useMindmapListQuery } from "@/mindmap/api"
 import { navIcon } from "@/nav/icons"
 import { useNavCategories } from "@/nav/store"
-import { useNoteFoldersQuery, useNotesQuery } from "@/notes/api"
+import { useNotesQuery } from "@/notes/api"
 import type { Hit } from "./types"
 
-/**
- * Everything the palette can find, built from the same data the modules render,
- * so a result can never describe something that is not there.
- *
- * The hook only runs while the palette is open, because the component that calls
- * it is only mounted then. That is deliberate: opening search is what should pay
- * for loading the note and deck lists, not starting the app.
- *
- * Cards and note bodies are absent on purpose. There is no card-search endpoint
- * and no full-text index anywhere yet, and a palette that quietly searches titles
- * while looking like it searches everything is worse than one that does not
- * pretend.
- */
-export function useSearchPool(): Hit[] {
+export interface SearchPool {
+  hits: Hit[]
+  hasDecks: boolean
+}
+
+// Mounted only while the palette is open, so opening search pays for the lists and starting the app does not.
+export function useSearchPool(): SearchPool {
   const t = useT()
   const categories = useNavCategories()
   const notes = useNotesQuery()
-  const noteFolders = useNoteFoldersQuery()
   const decks = useDecksQuery()
-  const deckFolders = useFoldersQuery()
+  const maps = useMindmapListQuery()
+  const library = useLibraryData()
 
   return useMemo(() => {
     const hits: Hit[] = []
+    const folderName = new Map(library.folders.map((folder) => [folder.id, folder.name]))
+    // No module-name fallback: context is scored, so every note in "Notes" would match "note".
+    const contextOf = (folderId: string | null | undefined) => (folderId && folderName.get(folderId)) || undefined
 
     for (const category of categories) {
       for (const item of category.items) {
@@ -37,6 +35,7 @@ export function useSearchPool(): Hit[] {
         hits.push({
           id: `route:${item.route}`,
           kind: "route",
+          entityId: item.route,
           title: t(item.namespace, item.labelKey),
           icon: navIcon(item),
           href: `#/${item.route}`,
@@ -44,36 +43,51 @@ export function useSearchPool(): Hit[] {
       }
     }
 
-    // The context line is the folder, or nothing. Falling back to the module name
-    // would repeat the group heading directly above the row, and worse, it is
-    // scored: with every note contexted "Notes", searching for "note" returns the
-    // entire corpus.
-    const noteFolderName = new Map((noteFolders.data ?? []).map((folder) => [folder.id, folder.name]))
     for (const note of notes.data ?? []) {
       hits.push({
         id: `note:${note.id}`,
         kind: "note",
+        entityId: note.id,
         title: note.title,
-        context: (note.folderId && noteFolderName.get(note.folderId)) || undefined,
-        icon: "notebook-text",
+        context: contextOf(note.folderId),
+        icon: "common/file-text",
+        emoji: note.emoji,
+        tags: note.tags,
         href: `#/notes/${note.id}`,
+        touchedAt: Date.parse(note.modifiedAt) || undefined,
       })
     }
 
-    const deckFolderName = new Map((deckFolders.data ?? []).map((folder) => [folder.id, folder.name]))
     for (const deck of decks.data ?? []) {
       hits.push({
         id: `deck:${deck.id}`,
         kind: "deck",
+        entityId: deck.id,
         title: deck.name,
-        context: (deck.folderId && deckFolderName.get(deck.folderId)) || undefined,
+        context: contextOf(deck.folderId),
         icon: "square-stack",
         href: `#/flashcard-deck/${deck.id}`,
+        touchedAt: deck.lastStudied ? Date.parse(deck.lastStudied) || undefined : undefined,
         tags: deck.tags,
         keywords: [deck.description ?? "", ...deck.tags].join(" "),
       })
     }
 
-    return hits
-  }, [categories, notes.data, noteFolders.data, decks.data, deckFolders.data, t])
+    const mapFolder = new Map(library.items.filter((item) => item.kind === "map").map((item) => [item.id, item.folderId]))
+    for (const map of maps.data ?? []) {
+      const folderId = mapFolder.get(map.id) ?? null
+      hits.push({
+        id: `map:${map.id}`,
+        kind: "map",
+        entityId: map.id,
+        title: map.title,
+        context: contextOf(folderId),
+        icon: "network",
+        href: `#/mindmap/${map.id}`,
+        touchedAt: map.modifiedAt ? Date.parse(map.modifiedAt) || undefined : undefined,
+      })
+    }
+
+    return { hits, hasDecks: (decks.data?.length ?? 0) > 0 }
+  }, [categories, notes.data, decks.data, maps.data, library.folders, library.items, t])
 }

@@ -14,7 +14,7 @@ import {
   type SidebarMode,
 } from "@/components/shell/sidebar/SidebarParts"
 import { useDecksQuery, useAggregateDueQuery } from "@/flashcards/api"
-import { sortDecks } from "@/flashcards/library/tree"
+import { pickStudyDeck, sortDecks } from "@/flashcards/library/tree"
 import { useT } from "@/i18n/useT"
 import { Z_LAYERS } from "@/lib/z-layers"
 import { useIdleReady } from "@/lib/useIdleReady"
@@ -98,10 +98,8 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
   const sectionLabel = sb({ home: "SectionLibrary", notes: "SectionPages", decks: "SectionDecks", maps: "SectionMaps" }[mode])
   const showStudy = (mode === "home" || mode === "decks") && (decks.data?.length ?? 0) > 0
 
-  // Study opens the deck with the most waiting, which is what the library's own study button does.
   const study = () => {
-    const withWork = (decks.data ?? []).filter((deck) => deck.dueCounts.total > 0)
-    const target = sortDecks(withWork.length > 0 ? withWork : (decks.data ?? []), "due")[0]
+    const target = pickStudyDeck(decks.data ?? []) ?? sortDecks(decks.data ?? [], "due")[0]
     if (target) navigate("flashcard-session", target.id, "review", due > 0 ? "due" : "all")
   }
 

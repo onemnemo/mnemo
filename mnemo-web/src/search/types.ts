@@ -1,37 +1,31 @@
-/** Everything the palette can find. Kinds are also the grouping, in the order in ORDER. */
-export type HitKind = "action" | "note" | "deck" | "route"
+export type HitKind = "note" | "card" | "deck" | "map" | "route"
 
 export interface Hit {
+  /** Unique across kinds: `note:<id>`, `card:<id>`, `deck:<id>`, `map:<id>`, `route:<route>`. */
   id: string
   kind: HitKind
+  entityId: string
   title: string
-  /** The line under the title: where the thing lives, or what it does. */
   context?: string
   icon?: string
-  /** Where choosing it goes. Hits with a `run` do something instead. */
+  emoji?: string | null
   href?: string
-  run?: (ctx: ActionContext) => void
-  /** Extra words that should match without being displayed. */
   keywords?: string
-  /** Tags, for the `#` scope. */
   tags?: string[]
+  deckId?: string
+  /** When a page or map last changed, or a deck was last studied, in epoch milliseconds. */
+  touchedAt?: number
+  /** Text around the match, from the Host. */
+  snippet?: string
+  front?: string
+  back?: string
 }
 
-/** What an action is allowed to reach. Passed in so the index stays free of store imports. */
-export interface ActionContext {
-  navigate: (href: string) => void
-  toggleTheme: () => void
-  toggleSidebar: () => void
-}
+export type Scope = null | "tags"
 
-/**
- * Typing `>` or `#` turns the prefix into a chip and narrows the search. Nothing
- * about the palette requires knowing them, and knowing them makes it twice as fast.
- */
-export type Scope = null | "actions" | "tags"
+export type GroupKey = "note" | "card" | "deck" | "map" | "route" | "recent"
 
 export interface Group {
-  key: string
-  label: string
+  key: GroupKey
   hits: Hit[]
 }

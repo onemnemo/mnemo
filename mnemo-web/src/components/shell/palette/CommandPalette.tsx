@@ -1,227 +1,494 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 
-import { navigateTo } from "@/app/router"
+import { navigate, navigateTo } from "@/app/router"
+import { canonicalRoute } from "@/app/tabs/route"
+import { tabs } from "@/app/tabs/store"
 import { AppIcon } from "@/components/icon/AppIcon"
-import { PaletteRow } from "@/components/shell/palette/PaletteRow"
+import { useDecksQuery } from "@/flashcards/api"
 import { useT } from "@/i18n/useT"
-import { getActions } from "@/search/actions"
-import { defaultGroups, runSearch, scopeFor } from "@/search/score"
-import type { ActionContext, Group, Hit, Scope } from "@/search/types"
+import { isMac } from "@/keybinds/chord"
+import { firstChord, useKeybindStore } from "@/keybinds/store"
+import { cn } from "@/lib/utils"
+import { openNoteInPeek, usePeekStore } from "@/peek/store"
+import {
+  availableCommands,
+  commandSections,
+  COMMANDS,
+  rankChoices,
+  SUGGESTED,
+  type Command,
+  type CommandEntry,
+  type CommandGroup,
+  type RankedChoice,
+} from "@/search/commands"
+import { backspaceStep, escapeStep, leadsIntoCommands, type PaletteView } from "@/search/flow"
+import { fetchCardView, warmSearch } from "@/search/host"
+import { activeIndex, NO_FILTERS, searchView, settledActive, tagList, tagView, tokensOf, type Filters } from "@/search/model"
+import { readRecent, resolveRecent } from "@/search/recent"
+import { scopeFor } from "@/search/score"
+import type { GroupKey, Hit, Scope } from "@/search/types"
+import { useHostSearch } from "@/search/useHostSearch"
 import { useSearchPool } from "@/search/useSearchPool"
 import { usePaletteStore } from "@/stores/palette"
-import { useShellStore } from "@/stores/shell"
-import { useThemeStore } from "@/stores/theme"
 
-/**
- * The global search.
- *
- * Search first, commands second, which is why it opens on the magnifier and not
- * on a `>` prompt. Everything is one index, and the two scopes (`>` actions,
- * `#` tags) are the whole of the advanced interface.
- *
- * It is useful before you type: recents and destinations, not a blank box.
- */
+import { ChoiceRow, CommandRow, HitRow, SectionLabel, TagRow } from "./PaletteRow"
+import { howOf, type OpenHow } from "./open-how"
+import { PaletteFilters } from "./PaletteFilters"
+import { PalettePreview } from "./PalettePreview"
+import { useCommandRunner } from "./useCommandRunner"
+
+const GROUP_LABEL: Record<GroupKey | CommandGroup, string> = {
+  note: "GroupNotes",
+  card: "GroupCards",
+  deck: "GroupDecks",
+  map: "GroupMaps",
+  route: "GroupGoTo",
+  recent: "GroupRecent",
+  create: "GroupCreate",
+  study: "GroupStudy",
+  goto: "GroupGoTo",
+  appearance: "GroupAppearance",
+}
+
+type Row =
+  | { k: "hit"; key: string; hit: Hit }
+  | { k: "command"; key: string; entry: CommandEntry; count?: number }
+  | { k: "choice"; key: string; ranked: RankedChoice }
+  | { k: "tag"; key: string; tag: string; count: number }
+
+interface Section {
+  key: string
+  label?: string
+  rows: Row[]
+}
+
+/** The global search, and with the `>` token the command list. */
 export function CommandPalette() {
   const open = usePaletteStore((s) => s.open)
-  // The body is a separate component so that opening the palette is what pays for
-  // loading the note and deck lists, rather than starting the app.
+  // A separate body, so opening the palette is what loads the lists.
   return open ? <PaletteBody /> : null
 }
 
 function PaletteBody() {
   const t = useT()
+  const gs = (key: string, params?: Record<string, string | number>) => t("GlobalSearch", key, params)
   const close = () => usePaletteStore.getState().setOpen(false)
+  const listId = useId()
 
-  const [raw, setRaw] = useState("")
+  const storeMode = usePaletteStore((s) => s.mode)
+  const [view, setView] = useState<PaletteView>(() => (storeMode === "commands" ? { kind: "commands" } : { kind: "search" }))
+  const [query, setQuery] = useState("")
   const [scope, setScope] = useState<Scope>(null)
-  const [active, setActive] = useState(0)
-  /** Session-local, so the palette remembers what you opened last time. */
-  const recentRef = useRef<Hit[]>([])
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS)
+  const [activeKey, setActiveKey] = useState<string | null>(null)
+  const [now] = useState(() => Date.now())
+  const [recentRefs] = useState(readRecent)
+  const [dialog, setDialog] = useState<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const menuOpen = useRef(false)
+  const scrimFoundMenu = useRef(false)
 
-  const indexed = useSearchPool()
-  const pool = useMemo(() => [...getActions(t), ...indexed], [indexed, t])
-  const scopeLabel: Record<"actions" | "tags", string> = {
-    actions: t("GlobalSearch", "ScopeActions"),
-    tags: t("GlobalSearch", "ScopeTags"),
-  }
+  const pool = useSearchPool()
+  const decks = useDecksQuery()
+  const runner = useCommandRunner()
+  const byAction = useKeybindStore((s) => s.byAction)
 
-  const groups: Group[] = useMemo(() => {
-    if (!raw.trim() && !scope) return defaultGroups(pool, recentRef.current)
-    return runSearch(pool, raw, scope)
-  }, [pool, raw, scope])
-
-  // One flat list underneath the headings: arrows should never stop on a group
-  // label, and the index has to survive regrouping as the query changes.
-  const flat = useMemo(() => groups.flatMap((group) => group.hits), [groups])
-
-  useEffect(() => setActive(0), [raw, scope])
+  const searching = view.kind === "search"
+  const trimmed = query.trim()
+  const host = useHostSearch(searching && !scope ? query : "")
+  const tokens = useMemo(() => tokensOf(query), [query])
 
   useEffect(() => {
-    // After paint, or the browser hands focus back to whatever had it.
+    warmSearch()
+    // After paint, or the browser hands focus back to what had it.
     const handle = window.setTimeout(() => inputRef.current?.focus(), 0)
     return () => window.clearTimeout(handle)
   }, [])
 
+  // The shortcut can ask for commands while the palette is open.
   useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: "nearest" })
-  }, [active, groups])
+    setView((current) => {
+      if ((storeMode === "commands") === (current.kind !== "search")) return current
+      return storeMode === "commands" ? { kind: "commands" } : { kind: "search" }
+    })
+  }, [storeMode])
 
-  const ctx: ActionContext = {
-    navigate: (href) => navigateTo(href),
-    toggleTheme: () => {
-      // Toggling off the theme on screen rather than off the preference: from "system"
-      // it means "the other one to what I am looking at", which is also what makes the
-      // toggle an explicit choice and stops the OS overriding it a moment later.
-      const { theme, setPreference } = useThemeStore.getState()
-      setPreference(theme === "dark" ? "light" : "dark")
-    },
-    toggleSidebar: () => useShellStore.getState().toggleSidebar(),
+  useEffect(() => {
+    usePaletteStore.getState().setMode(view.kind === "search" ? "search" : "commands")
+  }, [view.kind])
+
+  const results = useMemo(
+    () =>
+      searching && !scope && trimmed
+        ? searchView({ pool: pool.hits, host: host.answer, query, filters, now })
+        : null,
+    [searching, scope, trimmed, pool.hits, host.answer, query, filters, now],
+  )
+
+  const sections = useMemo<Section[]>(() => {
+    const hitRows = (hits: Hit[]): Row[] => hits.map((hit) => ({ k: "hit", key: hit.id, hit }))
+    const entries: CommandEntry[] = availableCommands(COMMANDS, { hasDecks: pool.hasDecks }).map((command) => ({
+      command,
+      label: t(command.label[0], command.label[1]),
+      chord: (command.chordAction && firstChord(byAction[command.chordAction])) || null,
+      disabled: command.id === "cram" && runner.choices("decks").length === 0 ? t("GlobalSearch", "PreviewNothingDue") : undefined,
+    }))
+    const commandRows = (list: CommandEntry[]): Row[] =>
+      list.map((entry) => ({
+        k: "command",
+        key: `command:${entry.command.id}`,
+        entry,
+        count: entry.command.id === "study" && runner.due > 0 ? runner.due : undefined,
+      }))
+
+    if (view.kind === "choose") {
+      const ranked = rankChoices(runner.choices(view.command.choice ?? "theme"), query)
+      return ranked.length > 0
+        ? [{ key: "choices", rows: ranked.map((entry) => ({ k: "choice", key: `choice:${entry.choice.value}`, ranked: entry })) }]
+        : []
+    }
+    if (view.kind === "commands") {
+      return commandSections(entries, query).map((section) => ({
+        key: section.group ?? "ranked",
+        label: section.group ? t("GlobalSearch", GROUP_LABEL[section.group]) : undefined,
+        rows: commandRows(section.entries),
+      }))
+    }
+    if (scope === "tags" && !trimmed) {
+      const counts = tagList(pool.hits).map((entry): Row => ({ k: "tag", key: `tag:${entry.tag}`, tag: entry.tag, count: entry.count }))
+      return counts.length > 0 ? [{ key: "tags", rows: counts }] : []
+    }
+    if (scope === "tags") {
+      return tagView(pool.hits, query).map((group) => ({ key: group.key, label: t("GlobalSearch", GROUP_LABEL[group.key]), rows: hitRows(group.hits) }))
+    }
+    if (!trimmed) {
+      const recent = resolveRecent(recentRefs, pool.hits)
+      const suggested = SUGGESTED.flatMap((id) => entries.filter((entry) => entry.command.id === id))
+      return [
+        ...(recent.length > 0 ? [{ key: "recent", label: t("GlobalSearch", "GroupRecent"), rows: hitRows(recent) }] : []),
+        ...(suggested.length > 0 ? [{ key: "suggested", label: t("GlobalSearch", "GroupSuggested"), rows: commandRows(suggested) }] : []),
+      ]
+    }
+    return (results?.groups ?? []).map((group) => ({ key: group.key, label: t("GlobalSearch", GROUP_LABEL[group.key]), rows: hitRows(group.hits) }))
+  }, [view, scope, query, trimmed, pool.hits, pool.hasDecks, recentRefs, results, runner, byAction, t])
+
+  const flat = useMemo(() => sections.flatMap((section) => section.rows), [sections])
+  const keys = useMemo(() => flat.map((row) => row.key), [flat])
+  const at = activeIndex(keys, activeKey)
+  const active = at >= 0 ? flat[at] : undefined
+  // Typing activates the first row, which is then kept by key as Host rows land above it.
+  const autoActive = Boolean(trimmed) || Boolean(scope)
+
+  useEffect(() => {
+    const next = settledActive(keys, activeKey, autoActive)
+    if (next !== activeKey) setActiveKey(next)
+  }, [keys, activeKey, autoActive])
+
+  useEffect(() => {
+    if (at >= 0) listRef.current?.querySelector<HTMLElement>(`[data-index="${at}"]`)?.scrollIntoView({ block: "nearest" })
+  }, [at, flat])
+
+  function refocus(): void {
+    inputRef.current?.focus()
   }
 
-  function choose(index: number): void {
-    const hit = flat[index]
-    if (!hit) return
+  function enter(next: PaletteView): void {
+    setView(next)
+    setQuery("")
+    setActiveKey(null)
+    refocus()
+  }
+
+  function changeFilters(patch: Partial<Filters>): void {
+    setFilters((current) => ({ ...current, ...patch }))
+    setActiveKey(null)
+  }
+
+  async function peekCard(hit: Hit): Promise<void> {
+    try {
+      const view = await fetchCardView(hit.entityId)
+      usePeekStore.getState().openPeek({
+        kind: "card",
+        id: hit.entityId,
+        deckId: hit.deckId ?? view.card.deckId,
+        deckName: hit.context ?? "",
+        view,
+      })
+    } catch {
+      if (hit.href) navigateTo(hit.href)
+    }
+  }
+
+  function openHit(hit: Hit, how: OpenHow): void {
     close()
-
-    // Recents are what you opened, not what you searched for. Actions and routes
-    // are excluded: "Toggle theme" at the top of a fresh palette is noise.
-    if (hit.kind !== "action" && hit.kind !== "route") {
-      recentRef.current = [hit, ...recentRef.current.filter((other) => other.id !== hit.id)].slice(0, 4)
-    }
-
-    if (hit.run) hit.run(ctx)
-    else if (hit.href) ctx.navigate(hit.href)
+    if (how === "peek" && hit.kind === "note") openNoteInPeek(hit.entityId)
+    else if (how === "peek" && hit.kind === "card") void peekCard(hit)
+    else if (how === "tab" && hit.kind !== "route" && hit.href) tabs.openBeside(canonicalRoute(hit.href))
+    else if (hit.href) navigateTo(hit.href)
   }
 
-  function onKeyDown(event: React.KeyboardEvent): void {
-    if (event.key === "Escape") {
-      event.preventDefault()
-      // Escape peels one layer at a time: the scope chip first, the dialog
-      // second. Closing outright would throw away the query you just refined.
-      if (scope) setScope(null)
-      else close()
+  function runRow(row: Row | undefined, how: OpenHow): void {
+    if (!row) return
+    if (row.k === "hit") return openHit(row.hit, how)
+    if (row.k === "tag") {
+      setQuery(row.tag)
+      setActiveKey(null)
       return
     }
-    if (event.key === "ArrowDown") {
-      event.preventDefault()
-      setActive((i) => (flat.length ? (i + 1) % flat.length : 0))
-      return
+    if (row.k === "choice") {
+      if (view.kind !== "choose") return
+      close()
+      return runner.run(view.command.id, row.ranked.choice.value)
     }
-    if (event.key === "ArrowUp") {
-      event.preventDefault()
-      setActive((i) => (flat.length ? (i - 1 + flat.length) % flat.length : 0))
-      return
-    }
-    if (event.key === "Enter") {
-      event.preventDefault()
-      choose(active)
-      return
-    }
-    if (event.key === "Backspace" && !raw && scope) {
-      event.preventDefault()
+    if (row.entry.disabled) return
+    const command: Command = row.entry.command
+    if (command.choice) return enter({ kind: "choose", command })
+    close()
+    runner.run(command.id)
+  }
+
+  function leave(step: "back-to-commands" | "back-to-search" | "clear-scope"): void {
+    if (step === "clear-scope") {
       setScope(null)
+      setQuery("")
+      setActiveKey(null)
+      refocus()
+    } else enter(step === "back-to-commands" ? { kind: "commands" } : { kind: "search" })
+  }
+
+  function onKeyDown(event: KeyboardEvent): void {
+    if (event.key === "Escape") {
+      // A menu that closed on this press already marked the event handled.
+      const step = escapeStep(view, scope, event.defaultPrevented)
+      if (step === "close-picker") return
+      event.preventDefault()
+      if (step === "close") close()
+      else leave(step)
+      return
+    }
+    if (event.key === "Tab" && !(event.target as HTMLElement).closest('[role="menu"]')) {
+      const stops = [...(dialog?.querySelectorAll<HTMLElement>('input, button, [tabindex="0"]') ?? [])].filter(
+        (node) => !node.hasAttribute("disabled") && node.tabIndex >= 0,
+      )
+      const edge = event.shiftKey ? stops[0] : stops[stops.length - 1]
+      if (stops.length > 0 && event.target === edge) {
+        event.preventDefault()
+        stops[event.shiftKey ? stops.length - 1 : 0].focus()
+      }
+      return
+    }
+    // Keys inside a menu or on a chip are theirs. Only the field drives the list.
+    if (event.target !== inputRef.current) return
+
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault()
+      if (flat.length === 0) return
+      const down = event.key === "ArrowDown"
+      const next = at < 0 ? (down ? 0 : flat.length - 1) : (at + (down ? 1 : -1) + flat.length) % flat.length
+      setActiveKey(flat[next].key)
+    } else if (event.key === "Enter") {
+      if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+      event.preventDefault()
+      runRow(active, howOf(event))
+    } else if (event.key === "Backspace") {
+      const step = backspaceStep(view, scope, query)
+      if (!step) return
+      event.preventDefault()
+      leave(step)
     }
   }
 
   function onChange(value: string): void {
-    // A leading `>` or `#` becomes a chip instead of a character: the prefix is a
-    // way to type a mode, not something you should have to look at afterwards.
-    if (!scope && !raw) {
+    setActiveKey(null)
+    if (leadsIntoCommands(view, scope, query, value)) {
+      setView({ kind: "commands" })
+      setQuery(value.slice(1))
+      return
+    }
+    if (view.kind === "search" && !scope && !query) {
       const next = scopeFor(value.slice(0, 1))
       if (next) {
         setScope(next)
-        setRaw(value.slice(1))
+        setQuery(value.slice(1))
         return
       }
     }
-    setRaw(value)
+    setQuery(value)
   }
 
+  const activeHit = active?.k === "hit" ? active.hit : null
+  const openable = searching && Boolean(activeHit?.href) && activeHit?.kind !== "route"
+  const peekable = searching && (activeHit?.kind === "note" || activeHit?.kind === "card")
+  const token =
+    view.kind === "commands" ? gs("TokenCommands") : view.kind === "choose" ? t(view.command.label[0], view.command.label[1]).replace(/…$/, "") : scope === "tags" ? t("GlobalSearch", "ScopeTags") : null
+  const placeholder =
+    view.kind === "commands" ? gs("PlaceholderCommands") : view.kind === "choose" ? gs("PlaceholderChoose") : t("Topbar", "SearchPlaceholder")
+
+  const searched = view.kind !== "search" || Boolean(trimmed) || Boolean(scope)
+  const none =
+    flat.length > 0 || !searched
+      ? null
+      : !trimmed
+        ? gs("NoResults")
+        : gs(view.kind === "commands" ? "NoCommandsFor" : "NoResultsFor", { 0: trimmed })
+
   let index = -1
+  const rowProps = (row: Row) => {
+    index += 1
+    return {
+      id: `${listId}-${index}`,
+      index,
+      active: index === at,
+      onHover: (i: number) => setActiveKey(flat[i].key),
+      onPick: (i: number, how: OpenHow) => runRow(flat[i], how),
+      key: row.key,
+    }
+  }
+
+  const rows = (list: Row[]): ReactNode =>
+    list.map((row) => {
+      const { key, ...props } = rowProps(row)
+      if (row.k === "hit") return <HitRow
+            key={key}
+            {...props}
+            hit={row.hit}
+            tokens={tokens}
+            showTags={scope === "tags"}
+            onMenuOpenChange={(open) => (menuOpen.current = open)}
+            onMenuClosed={refocus}
+          />
+      if (row.k === "tag") return <TagRow key={key} {...props} tag={row.tag} count={row.count} />
+      if (row.k === "command") return <CommandRow key={key} {...props} entry={row.entry} count={row.count} />
+      return <ChoiceRow key={key} {...props} ranked={row.ranked} />
+    })
 
   return createPortal(
-    <div className="animate-fade-in fixed inset-0 z-[160] flex justify-center px-4 pt-[13vh]">
-      <div className="absolute inset-0 bg-ink/25 backdrop-blur-[2px]" onClick={close} />
+    <div className="fixed inset-0 z-[160] flex justify-center px-6 pt-[72px]">
+      <div
+        className="animate-scrim-in absolute inset-0 bg-scrim"
+        onPointerDownCapture={() => (scrimFoundMenu.current = menuOpen.current)}
+        onClick={() => {
+          const onlyMenu = scrimFoundMenu.current
+          scrimFoundMenu.current = false
+          if (!onlyMenu) close()
+        }}
+      />
 
       <div
+        ref={setDialog}
         role="dialog"
         aria-modal="true"
         aria-label={t("Topbar", "SearchLabel")}
         onKeyDown={onKeyDown}
-        className="animate-pop-in relative flex h-max max-h-[68vh] w-full max-w-[640px] flex-col overflow-hidden rounded-2xl bg-canvas shadow-pop"
+        className={cn(
+          "animate-dialog-in relative flex w-[880px] max-w-full flex-col overflow-hidden rounded-xl bg-surface-float text-[14px] text-ink shadow-pop",
+          view.kind === "choose" ? "h-max max-h-[calc(100vh-96px)]" : "h-[560px] max-h-[calc(100vh-96px)]",
+        )}
       >
-        <div className="flex shrink-0 items-center gap-2.5 px-4">
-          <AppIcon name="search" size={18} strokeWidth={1.8} className="shrink-0 text-ink-icon" />
+        <div className="flex h-14 shrink-0 items-center gap-3 pl-5 pr-[18px] text-ink-3">
+          <AppIcon name="search" size={19} />
 
-          {scope && (
-            <span className="flex h-6 shrink-0 items-center gap-1 rounded-md bg-frame-active pl-2 pr-1 text-[12.5px] font-medium text-ink">
-              {scopeLabel[scope]}
-              <button
-                type="button"
-                onClick={() => {
-                  setScope(null)
-                  inputRef.current?.focus()
-                }}
-                aria-label={t("Common", "Close")}
-                className="grid size-4 place-items-center rounded text-ink-3 hover:text-ink"
-              >
-                <AppIcon name="x" size={12} strokeWidth={2.4} />
-              </button>
-            </span>
-          )}
+          {token ? (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={`${token}, ${t("Common", "Close")}`}
+              onClick={() => leave(view.kind === "choose" ? "back-to-commands" : view.kind === "commands" ? "back-to-search" : "clear-scope")}
+              className="inline-flex h-[26px] shrink-0 items-center whitespace-nowrap rounded-md bg-frame-active px-2.5 text-[13.5px] font-medium text-ink"
+            >
+              {token}
+            </button>
+          ) : null}
 
           <input
             ref={inputRef}
-            value={raw}
+            role="combobox"
+            aria-label={t("Topbar", "SearchLabel")}
+            aria-expanded
+            aria-controls={`${listId}-list`}
+            aria-activedescendant={active ? `${listId}-${at}` : undefined}
+            aria-autocomplete="list"
+            autoComplete="off"
+            spellCheck={false}
+            value={query}
+            placeholder={placeholder}
             onChange={(event) => onChange(event.target.value)}
-            placeholder={t("Topbar", "SearchPlaceholder")}
-            className="h-[54px] min-w-0 flex-1 bg-transparent text-[15px] tracking-[-0.01em] text-ink outline-none placeholder:text-ink-3"
+            className="min-w-0 flex-1 bg-transparent text-[17px] text-ink outline-none placeholder:text-ink-3"
           />
 
-          <kbd className="shrink-0 rounded-md px-1.5 py-1 font-sans text-[11px] text-ink-3 shadow-[0_0_0_1px_var(--line-soft)]">
-            Esc
-          </kbd>
+          <kbd className="shrink-0 rounded-md px-1.5 py-1 font-sans text-[11px] text-ink-3 shadow-[0_0_0_1px_var(--line-soft)]">Esc</kbd>
         </div>
 
-        <div className="h-px shrink-0 bg-line-soft" />
+        {searching && !scope ? (
+          <PaletteFilters
+            filters={filters}
+            counts={
+              results?.counts ?? {
+                note: { n: null, capped: false },
+                card: { n: null, capped: false },
+                deck: { n: null, capped: false },
+                map: { n: null, capped: false },
+              }
+            }
+            typed={Boolean(trimmed)}
+            onChange={changeFilters}
+            container={dialog}
+            onRefocus={refocus}
+          />
+        ) : null}
 
-        <div ref={listRef} className="scroll-thin min-h-0 flex-1 overflow-y-auto p-1.5">
-          {groups.length === 0 && (
-            <p className="px-3 py-8 text-center text-[13px] text-ink-3">{t("GlobalSearch", "NoResults")}</p>
-          )}
+        <div className="flex min-h-0 flex-1 border-t border-line">
+          <div
+            ref={listRef}
+            id={`${listId}-list`}
+            role="listbox"
+            aria-label={gs("ResultsLabel")}
+            className="scroll-thin min-w-0 flex-1 overflow-y-auto px-2 pb-2"
+          >
+            {sections.map((section) => (
+              <div key={section.key} role={section.label ? "group" : undefined} aria-labelledby={section.label ? `${listId}-${section.key}` : undefined}>
+                {section.label ? <SectionLabel id={`${listId}-${section.key}`}>{section.label}</SectionLabel> : <div className="h-1.5" />}
+                {rows(section.rows)}
+              </div>
+            ))}
 
-          {groups.map((group) => (
-            <div key={group.key}>
-              <p className="px-2.5 pb-1 pt-2.5 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-ink-3">
-                {group.label}
+            {none ? <p className="m-0 px-2.5 py-8 text-center text-[13px] text-ink-3">{none}</p> : null}
+
+            {host.pending ? (
+              <p role="status" className="m-0 px-2.5 py-2 text-[12.5px] text-ink-3">
+                {gs("Searching")}
               </p>
-              {group.hits.map((hit) => {
-                index += 1
-                return (
-                  <PaletteRow
-                    key={hit.id}
-                    hit={hit}
-                    query={raw}
-                    active={index === active}
-                    index={index}
-                    onHover={setActive}
-                    onPick={choose}
-                  />
-                )
-              })}
-            </div>
-          ))}
+            ) : null}
+          </div>
+
+          {searching ? (
+            <aside aria-label={gs("PreviewLabel")} className="w-[340px] shrink-0 overflow-hidden border-l border-line bg-frame max-[760px]:hidden">
+              <PalettePreview
+                hit={activeHit}
+                command={active?.k === "command" ? active.entry : null}
+                tokens={tokens}
+                decks={decks.data ?? []}
+                canPeek={peekable}
+                onPeek={() => activeHit && openHit(activeHit, "peek")}
+                onNewTab={() => activeHit && openHit(activeHit, "tab")}
+                onStudy={(deckId) => {
+                  close()
+                  navigate("flashcard-session", deckId, "review", "due")
+                }}
+              />
+            </aside>
+          ) : null}
         </div>
 
-        <footer className="flex h-9 shrink-0 items-center gap-3 border-t border-line-soft px-3 text-[11.5px] text-ink-3">
-          <Hint keys="↑↓" what={t("GlobalSearch", "HintMove")} />
-          <Hint keys="↵" what={t("GlobalSearch", "HintOpen")} />
+        <footer className="flex h-[34px] shrink-0 items-center gap-5 border-t border-line px-[18px] text-[12.5px] text-ink-3">
+          <Hint keys="↑↓">{gs("HintMove")}</Hint>
+          <Hint keys="↵">{view.kind === "commands" ? gs("HintRun") : view.kind === "choose" ? gs("HintSelect") : gs("HintOpen")}</Hint>
+          {openable ? <Hint keys={isMac ? "⌘ ↵" : "Ctrl ↵"}>{gs("HintNewTab")}</Hint> : null}
+          {peekable ? <Hint keys="⇧ ↵">{t("App", "PeekLabel")}</Hint> : null}
           <div className="flex-1" />
-          <Hint keys=">" what={scopeLabel.actions} />
-          <Hint keys="#" what={scopeLabel.tags} />
+          {searching ? <Hint keys=">">{gs("HintCommands")}</Hint> : null}
         </footer>
       </div>
     </div>,
@@ -229,13 +496,11 @@ function PaletteBody() {
   )
 }
 
-function Hint({ keys, what }: { keys: string; what: string }) {
+function Hint({ keys, children }: { keys: string; children: ReactNode }) {
   return (
-    <span className="flex items-center gap-1.5">
-      <kbd className="rounded px-1 py-px font-sans text-[11px] text-ink-2 shadow-[0_0_0_1px_var(--line-soft)]">
-        {keys}
-      </kbd>
-      {what}
+    <span className="inline-flex items-center gap-[7px]">
+      <kbd className="rounded px-1 py-px font-sans text-[11px] text-ink-2 shadow-[0_0_0_1px_var(--line-soft)]">{keys}</kbd>
+      {children}
     </span>
   )
 }

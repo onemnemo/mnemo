@@ -27,6 +27,7 @@ export function MenuContent({
   side,
   className,
   opensDialog,
+  container,
 }: {
   children: ReactNode
   align?: "start" | "center" | "end"
@@ -35,9 +36,11 @@ export function MenuContent({
   className?: string
   /** Set on a menu whose items put a caret on screen, a dialog or an inline editor. */
   opensDialog?: OpensDialog
+  /** Portals into this element instead of the body, for a menu that must stay inside an overlay above its tier. */
+  container?: HTMLElement | null
 }) {
   return (
-    <DropdownMenu.Portal>
+    <DropdownMenu.Portal container={container ?? undefined}>
       <DropdownMenu.Content
         align={align}
         side={side}

@@ -53,6 +53,27 @@ public sealed class CoreBackendModule : IModule
 
         registry.Register(new KeybindActionDefinition
         {
+            ActionId = "global.commands",
+            Namespace = "global",
+            Scope = KeybindScope.Global,
+            Module = "core",
+            DisplayLabelKey = "global.commands",
+            DisplayDescriptionKey = "global.commands.description",
+            DisplayCategoryKey = "category.general",
+            AllowedDuringTextCapture = true,
+            ToggleOnRepeat = true,
+            Bindings =
+            [
+                new KeybindBindingEntry
+                {
+                    Kind = KeybindBindingKind.Chord,
+                    Chord = CanonicalKeyGestureCodec.ParseChord("Primary+Shift+P")
+                }
+            ]
+        });
+
+        registry.Register(new KeybindActionDefinition
+        {
             ActionId = "global.quick-actions",
             Namespace = "global",
             Scope = KeybindScope.Global,

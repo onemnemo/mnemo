@@ -34,14 +34,17 @@ export const ContextMenuTrigger = RadixContextMenu.Trigger
 export function ContextMenuContent({
   children,
   opensDialog,
+  onCloseAutoFocus,
 }: {
   children: ReactNode
+  /** Runs as the menu closes and may take focus itself with `preventDefault`. */
+  onCloseAutoFocus?: (event: Event) => void
   /** Set on a menu whose items put a caret on screen, a dialog or an inline editor. */
   opensDialog?: OpensDialog
 }) {
   return (
     <RadixContextMenu.Portal>
-      <RadixContextMenu.Content className={CONTENT_CLASS} onCloseAutoFocus={closeFocusHandler(opensDialog)}>
+      <RadixContextMenu.Content className={CONTENT_CLASS} onCloseAutoFocus={onCloseAutoFocus ?? closeFocusHandler(opensDialog)}>
         {children}
       </RadixContextMenu.Content>
     </RadixContextMenu.Portal>

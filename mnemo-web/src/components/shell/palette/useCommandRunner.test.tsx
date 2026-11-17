@@ -1,0 +1,99 @@
+// @vitest-environment jsdom
+
+import { act } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { modelOf } from "@/app/tabs/model"
+import { tabs } from "@/app/tabs/store"
+
+import { useCommandRunner, type CommandRunner } from "./useCommandRunner"
+
+const mocks = vi.hoisted(() => ({
+  navigate: vi.fn(),
+  setPreference: vi.fn(),
+  createNote: vi.fn(),
+  decks: [] as Array<{ id: string; name: string; dueCounts: { total: number } }>,
+  items: [] as Array<{ id: string; kind: string; folderId: string | null }>,
+}))
+
+vi.mock("@/app/router", () => ({ navigate: mocks.navigate }))
+vi.mock("@/flashcards/api", () => ({
+  useDecksQuery: () => ({ data: mocks.decks }),
+  useAggregateDueQuery: () => ({ data: { total: 7 } }),
+  useCreateDeck: () => ({ mutateAsync: vi.fn() }),
+}))
+vi.mock("@/library/api", () => ({
+  useCreateLibraryFolder: () => ({ mutateAsync: vi.fn() }),
+  useLibraryData: () => ({ items: mocks.items }),
+}))
+vi.mock("@/mindmap/api", () => ({ useCreateMindmap: () => ({ mutateAsync: vi.fn() }) }))
+vi.mock("@/notes/api", () => ({ useCreateNote: () => ({ mutateAsync: mocks.createNote }) }))
+vi.mock("@/stores/theme", () => ({
+  useThemeStore: Object.assign((select: (s: { preference: string }) => unknown) => select({ preference: "dark" }), {
+    getState: () => ({ setPreference: mocks.setPreference }),
+  }),
+}))
+
+let root: Root
+let runner: CommandRunner
+
+function Probe() {
+  runner = useCommandRunner()
+  return null
+}
+
+function deck(id: string, total: number) {
+  return { id, name: id, dueCounts: { total } }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.decks = [deck("quiet", 0), deck("busy", 30), deck("some", 5)]
+  mocks.items = []
+  tabs.start(modelOf(["overview"], 0))
+  root = createRoot(document.createElement("div"))
+  act(() => root.render(<Probe />))
+})
+
+describe("useCommandRunner", () => {
+  it("goes to the trash and to the card browser", () => {
+    runner.run("go-trash")
+    runner.run("browse")
+    expect(mocks.navigate.mock.calls).toEqual([["settings", "Trash"], ["flashcard-browse"]])
+  })
+
+  it("studies the deck with the most due cards", () => {
+    runner.run("study")
+    expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "busy", "review", "due")
+  })
+
+  it("opens the decks page when nothing is due", () => {
+    mocks.decks = [deck("quiet", 0)]
+    act(() => root.render(<Probe />))
+    runner.run("study")
+    expect(mocks.navigate).toHaveBeenCalledWith("flashcards")
+  })
+
+  it("crams the chosen deck on its due cards, and offers only decks with some", () => {
+    expect(runner.choices("decks").map((choice) => choice.value)).toEqual(["busy", "some"])
+    runner.run("cram", "some")
+    expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "some", "cram", "due")
+  })
+
+  it("sets the chosen theme", () => {
+    runner.run("theme", "light")
+    expect(mocks.setPreference).toHaveBeenCalledWith("light")
+  })
+
+  it("creates a page in the folder of the page being looked at", async () => {
+    mocks.items = [{ id: "n1", kind: "note", folderId: "f1" }]
+    mocks.createNote.mockResolvedValue({ id: "new" })
+    tabs.visit("notes/n1")
+    act(() => root.render(<Probe />))
+    runner.run("new-page")
+    await act(async () => undefined)
+    expect(mocks.createNote).toHaveBeenCalledWith({ folderId: "f1" })
+    expect(mocks.navigate).toHaveBeenCalledWith("notes", "new")
+  })
+})

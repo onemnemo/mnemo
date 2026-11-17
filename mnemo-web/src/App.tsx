@@ -28,6 +28,7 @@ import { installContextMenuGuard } from "@/lib/native-menu"
 import { OnboardingWizard } from "@/onboarding/OnboardingWizard"
 import { announcePendingRestoreOutcome } from "@/settings/restore-outcome"
 import { dialog } from "@/stores/dialog"
+import { startRecentRecording } from "@/search/recent"
 import { usePaletteStore } from "@/stores/palette"
 import { toast } from "@/stores/toast"
 import { startUpdateWatch } from "@/updates/store"
@@ -79,10 +80,17 @@ function App() {
   // paint. Cancelled on unmount, so it cannot outlive the shell that wanted it.
   useEffect(() => startRoutePrefetch(), [])
 
+  // The palette's Recent list is the pages, decks and maps the tabs landed on.
+  useEffect(() => startRecentRecording(), [])
+
   useBrandIconSync()
 
   useEffect(() => registerKeybindAction("global.search", () => {
     usePaletteStore.getState().toggle()
+  }), [])
+
+  useEffect(() => registerKeybindAction("global.commands", () => {
+    usePaletteStore.getState().openIn("commands")
   }), [])
 
   // The quick-actions catalogue is a settings page, not a modal, so this keybind navigates
