@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImageCrop } from '@/components/ui/image-editor/geometry';
 import { toast } from '@/stores/toast';
 
-import { CoverPicker } from './NoteHeaderChrome';
+import { AddHeaderChrome, CoverPicker } from './NoteHeaderChrome';
 
 vi.mock('@/stores/toast', () => ({
   toast: { warning: vi.fn() },
@@ -135,8 +135,9 @@ function openPicker(): void {
   click(container.querySelector("[data-testid='trigger']"));
 }
 
-function swatch(token: string): Element | null {
-  return document.querySelector(`[aria-label='${token}']`);
+function swatch(token: string): HTMLButtonElement | null {
+  const name = `Cover${token[0].toUpperCase()}${token.slice(1)}`;
+  return document.querySelector<HTMLButtonElement>(`[role=radio][aria-label='${name}']`);
 }
 
 /** A button in the open popover by its label, which is the i18n key on an empty bundle. */
@@ -241,7 +242,7 @@ describe('CoverPicker upload', () => {
     expect(onChange.mock.calls).toEqual([[{ cover: 'ocean', coverCrop: null }]]);
   });
 
-  it('keeps a removal chosen while an upload was in flight', async () => {
+  it('does not let a removal cut in while an upload is in flight', async () => {
     const onChange = vi.fn();
     mount(picker(onChange, 'sunset'));
     openPicker();
@@ -252,7 +253,7 @@ describe('CoverPicker upload', () => {
     click(button('RemoveCover'));
     await settleUpload('late.png');
 
-    expect(onChange.mock.calls).toEqual([[{ cover: null, coverCrop: null }]]);
+    expect(onChange.mock.calls).toEqual([[{ cover: 'asset:late.png', coverCrop: JSON.stringify(fakeCrop()) }]]);
   });
 
   it('leaves the picker usable after a superseded upload', async () => {
@@ -419,5 +420,130 @@ describe('CoverPicker presets and removal', () => {
     click(button('RemoveCover'));
 
     expect(onChange.mock.calls).toEqual([[{ cover: null, coverCrop: null }]]);
+  });
+});
+
+function key(target: Element | null, name: string): void {
+  act(() => {
+    target?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+  });
+}
+
+describe('CoverPicker swatch group', () => {
+  it('names each swatch by its translated name rather than its token', () => {
+    mount(picker(vi.fn()));
+    openPicker();
+
+    const names = [...document.querySelectorAll('[role=radio]')].map((el) => el.getAttribute('aria-label'));
+    expect(names).toEqual(['CoverSunset', 'CoverDawn', 'CoverMeadow', 'CoverOcean', 'CoverBerry', 'CoverSlate']);
+    expect(document.querySelector("[role=radiogroup]")?.getAttribute('aria-label')).toBe('CoverPresets');
+  });
+
+  it('ticks only the chosen swatch', () => {
+    mount(picker(vi.fn(), 'ocean'));
+    openPicker();
+
+    const checked = [...document.querySelectorAll('[role=radio]')].filter((el) => el.getAttribute('aria-checked') === 'true');
+    expect(checked).toEqual([swatch('ocean')]);
+    expect(swatch('ocean')?.querySelector('svg')).not.toBeNull();
+    expect(swatch('dawn')?.querySelector('svg')).toBeNull();
+  });
+
+  it('keeps one tab stop, on the chosen swatch or the first when none is chosen', () => {
+    mount(picker(vi.fn(), 'berry'));
+    openPicker();
+    const stops = () => [...document.querySelectorAll('[role=radio]')].filter((el) => el.getAttribute('tabindex') === '0');
+    expect(stops()).toEqual([swatch('berry')]);
+
+    act(() => root.render(<StrictMode>{picker(vi.fn(), null)}</StrictMode>));
+    expect(stops()).toEqual([swatch('sunset')]);
+  });
+
+  it('moves focus to the first and last swatch with Home and End', () => {
+    mount(picker(vi.fn(), 'sunset'));
+    openPicker();
+
+    key(swatch('sunset'), 'End');
+    expect(document.activeElement).toBe(swatch('slate'));
+    key(swatch('slate'), 'Home');
+    expect(document.activeElement).toBe(swatch('sunset'));
+  });
+
+  it('marks only the chosen swatch with the selection ring', () => {
+    mount(picker(vi.fn(), 'berry'));
+    openPicker();
+
+    expect(swatch('berry')?.className).toContain('0_0_0_4px_var(--solid)');
+    expect(swatch('sunset')?.className).not.toContain('0_0_0_4px_var(--solid)');
+  });
+
+  it('moves focus with the arrow keys and stops at the ends', () => {
+    mount(picker(vi.fn(), 'sunset'));
+    openPicker();
+
+    key(swatch('sunset'), 'ArrowRight');
+    swatch('dawn')?.focus();
+    expect(document.activeElement).toBe(swatch('dawn'));
+
+    key(swatch('dawn'), 'ArrowDown');
+    expect(document.activeElement).toBe(swatch('berry'));
+    key(swatch('berry'), 'ArrowRight');
+    expect(document.activeElement).toBe(swatch('slate'));
+    key(swatch('slate'), 'ArrowRight');
+    expect(document.activeElement).toBe(swatch('slate'));
+    key(swatch('slate'), 'ArrowUp');
+    expect(document.activeElement).toBe(swatch('meadow'));
+    key(swatch('meadow'), 'ArrowLeft');
+    expect(document.activeElement).toBe(swatch('dawn'));
+    key(swatch('dawn'), 'ArrowLeft');
+    key(swatch('sunset'), 'ArrowLeft');
+    expect(document.activeElement).toBe(swatch('sunset'));
+  });
+});
+
+describe('CoverPicker rows', () => {
+  it('disables Remove and the other rows while an upload is running', async () => {
+    mount(picker(vi.fn(), 'asset:current.png'));
+    openPicker();
+    click(button('UploadCover'));
+    await confirmEditor({ file: fakeFile(), crop: fakeCrop() });
+
+    // The popover closed for the editor, so reopen it to see the busy state.
+    openPicker();
+    expect(button('RemoveCover')?.disabled).toBe(true);
+    expect(button('UploadCover')?.disabled).toBe(true);
+    expect(button('RepositionCover')?.disabled).toBe(true);
+  });
+
+  it('offers Remove only when a cover is set', () => {
+    mount(picker(vi.fn(), null));
+    openPicker();
+    expect(button('RemoveCover')).toBeNull();
+  });
+
+  it('announces a failure as an alert', async () => {
+    mount(picker(vi.fn()));
+    openPicker();
+    click(button('UploadCover'));
+    await confirmEditor({ file: fakeFile(), crop: fakeCrop() });
+    await act(async () => {
+      uploads.fail(new Error('boom'));
+      await Promise.resolve();
+    });
+    openPicker();
+
+    expect(document.querySelector("[role=alert]")?.textContent).toBe('CoverUploadFailed');
+  });
+});
+
+describe('CoverPicker entry points', () => {
+  it('opens from the header affordance and applies a choice', () => {
+    const onCover = vi.fn();
+    mount(<AddHeaderChrome cover={null} coverCrop={null} hasIcon={false} onCover={onCover} onIcon={vi.fn()} measureBandAspect={() => 3} />);
+
+    click(button('AddCover'));
+    click(swatch('dawn'));
+
+    expect(onCover.mock.calls).toEqual([[{ cover: 'dawn', coverCrop: null }]]);
   });
 });

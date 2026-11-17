@@ -11,15 +11,17 @@ import { isCustomCover } from './cover-upload';
 export interface NoteCover {
   readonly token: string;
   readonly css: string;
+  /** The Notes translation key for the swatch name. */
+  readonly labelKey: string;
 }
 
 export const NOTE_COVERS: readonly NoteCover[] = [
-  { token: 'sunset', css: 'linear-gradient(120deg, oklch(0.72 0.14 28) 0%, oklch(0.6 0.16 350) 55%, oklch(0.55 0.15 275) 100%)' },
-  { token: 'dawn', css: 'linear-gradient(120deg, oklch(0.82 0.11 70) 0%, oklch(0.68 0.14 30) 100%)' },
-  { token: 'meadow', css: 'linear-gradient(120deg, oklch(0.75 0.12 145) 0%, oklch(0.62 0.13 190) 100%)' },
-  { token: 'ocean', css: 'linear-gradient(120deg, oklch(0.72 0.12 230) 0%, oklch(0.55 0.14 275) 100%)' },
-  { token: 'berry', css: 'linear-gradient(120deg, oklch(0.7 0.15 350) 0%, oklch(0.58 0.15 315) 100%)' },
-  { token: 'slate', css: 'linear-gradient(120deg, oklch(0.62 0.03 250) 0%, oklch(0.45 0.02 260) 100%)' },
+  { token: 'sunset', css: 'linear-gradient(120deg, oklch(0.72 0.14 28) 0%, oklch(0.6 0.16 350) 55%, oklch(0.55 0.15 275) 100%)', labelKey: 'CoverSunset' },
+  { token: 'dawn', css: 'linear-gradient(120deg, oklch(0.82 0.11 70) 0%, oklch(0.68 0.14 30) 100%)', labelKey: 'CoverDawn' },
+  { token: 'meadow', css: 'linear-gradient(120deg, oklch(0.75 0.12 145) 0%, oklch(0.62 0.13 190) 100%)', labelKey: 'CoverMeadow' },
+  { token: 'ocean', css: 'linear-gradient(120deg, oklch(0.72 0.12 230) 0%, oklch(0.55 0.14 275) 100%)', labelKey: 'CoverOcean' },
+  { token: 'berry', css: 'linear-gradient(120deg, oklch(0.7 0.15 350) 0%, oklch(0.58 0.15 315) 100%)', labelKey: 'CoverBerry' },
+  { token: 'slate', css: 'linear-gradient(120deg, oklch(0.62 0.03 250) 0%, oklch(0.45 0.02 260) 100%)', labelKey: 'CoverSlate' },
 ];
 
 /** The gradient for a stored token, or null when it names no known preset. */

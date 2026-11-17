@@ -1,12 +1,13 @@
 import { Popover } from 'radix-ui';
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 
 import { fetchAssetBlobUrl, useAssetObjectUrl } from '@/api/asset-blob';
 import { EmojiPickerPopover } from '@/components/emoji/EmojiPickerPopover';
 import { AppIcon } from '@/components/icon/AppIcon';
 import { fitCropToContainer, isWholeCrop, type ImageCrop, type Size } from '@/components/ui/image-editor/geometry';
 import { editImage } from '@/components/ui/image-editor/store';
+import { FOCUS, PRESS } from '@/components/ui/interaction';
 import { useT } from '@/i18n/useT';
 import { useMeasuredWidth } from '@/lib/useMeasuredWidth';
 import { toast } from '@/stores/toast';
@@ -353,59 +354,89 @@ export function CoverPicker({
           align="start"
           sideOffset={6}
           collisionPadding={8}
-          className="animate-pop-in z-[145] w-[232px] rounded-xl bg-canvas p-2.5 shadow-pop focus:outline-none"
+          className="animate-pop-in z-[145] w-[256px] rounded-xl bg-canvas p-2 shadow-pop focus:outline-none"
         >
-          <div className="grid grid-cols-3 gap-1.5">
-            {NOTE_COVERS.map((cover) => (
-              <button
-                key={cover.token}
-                type="button"
-                aria-label={cover.token}
-                onClick={() => pick({ cover: cover.token, coverCrop: null })}
-                style={{ background: cover.css }}
-                className={
-                  'h-12 rounded-lg transition-transform hover:scale-[1.03]' +
-                  (cover.token === token ? ' ring-2 ring-[var(--solid)] ring-offset-2 ring-offset-[var(--canvas)]' : '')
-                }
-              />
-            ))}
+          <div role="radiogroup" aria-label={nt('CoverPresets')} className="grid grid-cols-3 gap-1.5 p-0.5">
+            {NOTE_COVERS.map((cover, i) => {
+              const selected = cover.token === token;
+              return (
+                <button
+                  key={cover.token}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  aria-label={nt(cover.labelKey)}
+                  tabIndex={selected || (!NOTE_COVERS.some((c) => c.token === token) && i === 0) ? 0 : -1}
+                  onClick={() => pick({ cover: cover.token, coverCrop: null })}
+                  onKeyDown={(e) => moveSwatchFocus(e)}
+                  style={{ background: cover.css }}
+                  className={
+                    'relative grid h-[46px] place-items-center rounded-lg text-white transition-[transform,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:scale-[1.03] ' +
+                    PRESS +
+                    ' ' +
+                    FOCUS +
+                    (selected
+                      ? ' shadow-[inset_0_0_0_1px_oklch(0_0_0/0.08),0_0_0_2px_var(--canvas),0_0_0_4px_var(--solid)]'
+                      : ' shadow-[inset_0_0_0_1px_oklch(0_0_0/0.08)]')
+                  }
+                >
+                  {selected ? <AppIcon name="check" size={16} className="drop-shadow-[0_1px_2px_oklch(0_0_0/0.35)]" /> : null}
+                </button>
+              );
+            })}
           </div>
-          <button
-            type="button"
-            disabled={uploading}
-            onClick={() => void openUpload()}
-            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md py-1 text-[12px] text-text-tertiary hover:bg-frame-hover hover:text-text-primary disabled:pointer-events-none disabled:opacity-45"
-          >
-            <AppIcon
-              name={uploading ? 'loader-circle' : 'common/image'}
-              size={13}
-              className={uploading ? 'animate-spin' : undefined}
-            />
-            {nt('UploadCover')}
-          </button>
-          {isCustomCover(token) ? (
-            <button
-              type="button"
-              disabled={uploading}
-              onClick={() => void openReposition()}
-              className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-md py-1 text-[12px] text-text-tertiary hover:bg-frame-hover hover:text-text-primary disabled:pointer-events-none disabled:opacity-45"
-            >
-              <AppIcon name="crop" size={13} />
-              {nt('RepositionCover')}
+          <div className="mt-2 border-t border-line-soft pt-1.5">
+            <button type="button" disabled={uploading} onClick={() => void openUpload()} className={COVER_ROW}>
+              <AppIcon
+                name={uploading ? 'loader-circle' : 'upload'}
+                size={15}
+                className={'text-ink-3' + (uploading ? ' animate-spin' : '')}
+              />
+              {nt('UploadCover')}
             </button>
-          ) : null}
-          {problem === null ? null : <p className="mt-1.5 text-[12px] text-danger">{nt(problem)}</p>}
-          {token ? (
-            <button
-              type="button"
-              onClick={() => pick({ cover: null, coverCrop: null })}
-              className="mt-2 w-full rounded-md py-1 text-[12px] text-text-tertiary hover:bg-frame-hover hover:text-text-primary"
-            >
-              {nt('RemoveCover')}
-            </button>
-          ) : null}
+            {isCustomCover(token) ? (
+              <button type="button" disabled={uploading} onClick={() => void openReposition()} className={COVER_ROW}>
+                <AppIcon name="crop" size={15} className="text-ink-3" />
+                {nt('RepositionCover')}
+              </button>
+            ) : null}
+            {token ? (
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => pick({ cover: null, coverCrop: null })}
+                className={COVER_ROW + ' hover:bg-danger-wash hover:text-danger'}
+              >
+                <AppIcon name="trash-2" size={15} className="text-ink-3" />
+                {nt('RemoveCover')}
+              </button>
+            ) : null}
+            {problem === null ? null : (
+              <p role="alert" className="mt-1 flex items-start gap-1.5 px-2 py-1 text-[12px] leading-snug text-danger">
+                <AppIcon name="circle-alert" size={13} className="mt-px shrink-0" />
+                {nt(problem)}
+              </p>
+            )}
+          </div>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
   );
+}
+
+const COVER_ROW =
+  'flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-left text-[13.5px] text-ink-2 transition-colors duration-[var(--duration-instant)] hover:bg-frame-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45 ' +
+  FOCUS;
+
+const SWATCH_STEP: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 };
+
+/** Arrow keys, Home and End move focus between swatches, clamped at the ends. */
+function moveSwatchFocus(e: KeyboardEvent<HTMLElement>) {
+  const all = Array.from(e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role=radio]') ?? []);
+  const at = all.indexOf(e.currentTarget);
+  const step = SWATCH_STEP[e.key];
+  const to = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : step === undefined ? undefined : at + step;
+  if (to === undefined) return;
+  e.preventDefault();
+  all[Math.min(all.length - 1, Math.max(0, to))]?.focus();
 }
