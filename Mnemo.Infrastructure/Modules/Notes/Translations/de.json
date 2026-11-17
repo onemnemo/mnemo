@@ -57,7 +57,7 @@
     "IndexEmpty": "Noch keine Überschriften",
     "WordCountOne": "{count} Wort",
     "WordCountMany": "{count} Wörter",
-    "EditedRelativeFormat": "bearbeitet {0}",
+    "EditedFormat": "Bearbeitet {0}",
     "AddCover": "Titelbild hinzufügen",
     "ChangeCover": "Titelbild ändern",
     "RemoveCover": "Titelbild entfernen",

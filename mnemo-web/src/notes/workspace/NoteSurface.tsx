@@ -7,8 +7,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Selection, type EditorState } from 'prosemirror-state';
 
 import { useTabScroll } from '@/app/tabs/scroll';
-import { pluralKey } from '@/i18n/plural'
 import { useT } from '@/i18n/useT';
+import { PageBarSlot } from '@/components/shell/pagebar/page-bar-slots';
 import { cn } from '@/lib/utils';
 import { formatRelative } from '@/lib/relative-date';
 import { useSettingValue } from '@/settings/store';
@@ -46,14 +46,12 @@ import { IndexChip } from './IndexChip';
 import { NodeViewPortals } from '../editor/view/NodeViewPortal';
 import { createPortalRegistry } from '../editor/view/portal-registry';
 
-const WORD_COUNT = { one: 'WordCountOne', many: 'WordCountMany' };
-
 /**
- * One note's whole editing surface: the breadcrumb over it, the document itself,
- * the word count and the floating index, all sharing the one live view and save
+ * One note's whole editing surface: the document itself, its title and tags, the floating
+ * index, and the save state and page menu it publishes into the page bar, all sharing the one live view and save
  * state the session owns. Splitting the chrome out into its own components would
  * have meant lifting the view and the save state up past this boundary on every
- * keystroke; keeping them here is what lets the breadcrumb and the index read the
+ * keystroke; keeping them here is what lets the page bar content and the index read the
  * same view the editor is dispatching through.
  *
  * `key` upstream is the note identity, so switching notes destroys and remounts
@@ -178,14 +176,17 @@ export function NoteSurface({
 
   return (
     <div ref={paneRef} className="group/pane relative flex h-full min-h-0 flex-col">
-      {/* The note's chrome, pinned to the pane rather than a bar over it: the
-          breadcrumb now lives in the shared topbar. The row is anchored to the
-          right with the actions last, so the save label changing length moves
-          its own left edge into empty chrome and nothing else. */}
-      <div className="absolute right-3 top-2.5 z-30 flex items-center gap-2">
+      {/* The note's chrome lives in the page bar: the save state and edit time sit left of
+          the favourite star and the page menu, so a label changing length moves only its own edge. */}
+      <PageBarSlot slot="meta">
         <SaveStateIndicator state={saveState} autosave={autosave} onReload={onReload} onSave={save} />
-        <PaneActions note={note} measureBandAspect={measureBandAspect} />
-      </div>
+        <span className="whitespace-nowrap text-[13px] tabular-nums text-ink-3">
+          {nt('EditedFormat', { 0: formatRelative(note.modifiedAt, Date.now(), t) })}
+        </span>
+      </PageBarSlot>
+      <PageBarSlot slot="actions">
+        <PaneActions note={note} wordCount={wordCount} measureBandAspect={measureBandAspect} />
+      </PageBarSlot>
       {/* A stable gutter so the centered column does not jump left the first time
           the note grows tall enough to want a scrollbar (and back when it shrinks). */}
       <div ref={scrollRef} className="scroll-thin relative min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
@@ -227,25 +228,19 @@ export function NoteSurface({
             onRemove={(tag) => void editTags.mutateAsync({ id: noteId, remove: [tag] })}
             onRename={(from, to) => void renameTag.mutateAsync({ id: noteId, from, to })}
           />
-          <div className="mb-6 mt-2 text-[0.8125rem] text-ink-3">
-            {nt(pluralKey(WORD_COUNT, wordCount), { count: wordCount.toLocaleString() })}
-            {' · '}
-            {nt('EditedRelativeFormat', { 0: formatRelative(note.modifiedAt, Date.now(), t) })}
-            {proofing.paused ? (
-              <>
-                {' · '}
-                {t('NotesEditor', 'ProofingPausedNotice')}
-              </>
-            ) : null}
-            {titleIssues.length > 0 ? (
-              <>
-                {' · '}
-                {t('NotesEditor', 'ProofingTitleFlaggedFormat', {
-                  0: titleIssues.map((issue) => issue.text).join(', '),
-                })}
-              </>
-            ) : null}
-          </div>
+          {proofing.paused || titleIssues.length > 0 ? (
+            <div className="mb-6 mt-2 text-[0.8125rem] text-ink-3">
+              {proofing.paused ? t('NotesEditor', 'ProofingPausedNotice') : null}
+              {proofing.paused && titleIssues.length > 0 ? ' · ' : null}
+              {titleIssues.length > 0
+                ? t('NotesEditor', 'ProofingTitleFlaggedFormat', {
+                    0: titleIssues.map((issue) => issue.text).join(', '),
+                  })
+                : null}
+            </div>
+          ) : (
+            <div className="mb-4" />
+          )}
           {/* Rendered whether or not the view exists yet: this owns the element
               ProseMirror mounts into, so it must never come and go under it. */}
           <EditorContextMenu view={view} registry={registry} services={viewServices}>

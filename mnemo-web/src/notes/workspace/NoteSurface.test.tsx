@@ -24,6 +24,8 @@ import { proofingStatusOf } from '../proofing/fixtures';
 import { PROOFING_STATUS_KEY } from '../proofing/status';
 import type { ProofingStatus } from '../proofing/types';
 import { COVER_BANNER_HEIGHT } from './NoteHeaderChrome';
+import { PageBar } from '@/components/shell/pagebar/PageBar';
+
 import { NoteSurface } from './NoteSurface';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -114,7 +116,19 @@ function edit(): void {
 }
 
 function render(node: ReactNode, client = new QueryClient()): void {
-  act(() => root.render(<StrictMode>{withClient(node, client)}</StrictMode>));
+  act(() =>
+    root.render(
+      <StrictMode>
+        {withClient(
+          <>
+            <PageBar crumbs={[]} />
+            {node}
+          </>,
+          client,
+        )}
+      </StrictMode>,
+    ),
+  );
 }
 
 function proseMirror(): HTMLElement {
@@ -256,15 +270,14 @@ describe('the save chrome', () => {
     expect(saveState()).toBeNull();
   });
 
-  it('sits before the pane actions, which stay anchored as the wording changes length', () => {
+  it('sits in the page bar ahead of the actions, beside when the note was edited', () => {
     autosave(false);
     render(surface(block('Text', [span('x')])));
     edit();
-    const row = saveState()?.parentElement;
-    expect(row?.className).toContain('right-3');
-    // Last in a right-anchored row means the actions keep their place and the
-    // label grows leftwards into empty chrome instead of pushing anything.
-    expect(row?.lastElementChild).not.toBe(saveState());
+    const meta = saveState()?.parentElement;
+    expect(meta?.textContent).toContain('EditedFormat');
+    // The meta slot comes first, so a label changing length moves only its own left edge.
+    expect(meta?.nextElementSibling?.querySelector('button[aria-label="NoteActions"]')).not.toBeNull();
   });
 });
 

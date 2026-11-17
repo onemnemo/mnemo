@@ -125,7 +125,7 @@
     "IndexEmpty": "No headings yet",
     "WordCountOne": "{count} word",
     "WordCountMany": "{count} words",
-    "EditedRelativeFormat": "edited {0}",
+    "EditedFormat": "Edited {0}",
     "AddCover": "Add cover",
     "ChangeCover": "Change cover",
     "RemoveCover": "Remove cover",

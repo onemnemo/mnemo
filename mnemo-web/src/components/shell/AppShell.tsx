@@ -1,3 +1,4 @@
+import { isTransientRoute } from "@/app/tabs/route"
 import { forgetRouteMemory } from "@/app/route-memory"
 import { useHashRoute } from "@/app/router"
 import { resolveRoute } from "@/app/routes"
@@ -7,7 +8,7 @@ import { EdgeStrip, useEdgeReveal } from "@/components/shell/sidebar/EdgeReveal"
 import { Sidebar } from "@/components/shell/sidebar/Sidebar"
 import { ToastHost } from "@/components/shell/ToastHost"
 import { TitleBar } from "@/components/shell/titlebar/TitleBar"
-import { Breadcrumbs } from "@/components/shell/topbar/Breadcrumbs"
+import { PageBar } from "@/components/shell/pagebar/PageBar"
 import { cn } from "@/lib/utils"
 import { useT } from "@/i18n/useT"
 import { activeNavRoute, navItemForRoute, useNavCategories } from "@/nav/store"
@@ -59,10 +60,8 @@ export function AppShell() {
       <div className={cn("flex min-w-0 flex-1 flex-col", !edge.active && "border-l border-line-soft")}>
         <TitleBar collapsed={collapsed} onExpand={() => useShellStore.getState().setSidebarCollapsed(false)} />
 
-        {/* The breadcrumb's temporary home until the page bar takes it over. */}
-        <div className="flex h-9 shrink-0 items-center border-b border-line-soft bg-canvas px-3">
-          <Breadcrumbs crumbs={crumbs} />
-        </div>
+        {/* Study and test sessions have bars of their own. */}
+        {isTransientRoute(resolved.key) ? null : <PageBar crumbs={crumbs} />}
 
         {/* Positioned, so an overlaying side peek covers the canvas and the dock and
             nothing else. No z-index of its own: this must not become a stacking context,

@@ -57,7 +57,7 @@
     "IndexEmpty": "見出しがまだありません",
     "WordCountOne": "{count} 語",
     "WordCountMany": "{count} 語",
-    "EditedRelativeFormat": "最終編集：{0}",
+    "EditedFormat": "最終編集：{0}",
     "AddCover": "カバーを追加",
     "ChangeCover": "カバーを変更",
     "RemoveCover": "カバーを削除",

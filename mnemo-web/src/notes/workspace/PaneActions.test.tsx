@@ -64,6 +64,7 @@ const NOTE = {
   cover: null,
   coverCrop: null,
   isFavorite: false,
+  modifiedAt: '2026-03-05T10:30:00Z',
 } as unknown as NoteSummaryDto;
 
 let container: HTMLElement;
@@ -82,17 +83,17 @@ afterEach(() => {
 });
 
 /** The menu's own rows and separators, in the order they are drawn. */
-function openMenu(): Element[] {
+function openMenu(note: NoteSummaryDto = NOTE): Element[] {
   act(() =>
     root.render(
       <StrictMode>
         <QueryClientProvider client={new QueryClient()}>
-          <PaneActions note={NOTE} measureBandAspect={() => 1} />
+          <PaneActions note={note} wordCount={1234} measureBandAspect={() => 1} />
         </QueryClientProvider>
       </StrictMode>,
     ),
   );
-  const trigger = container.querySelector<HTMLElement>('button');
+  const trigger = container.querySelector<HTMLElement>('button[aria-label="NoteActions"]');
   act(() => {
     trigger!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   });
@@ -143,4 +144,26 @@ it('returns to the note when the delete fails', async () => {
   const row = rows.find((_, index) => labelAt(rows, index) === 'DeleteNote') as HTMLElement;
   await act(async () => row.click());
   expect(navigate).toHaveBeenLastCalledWith('notes', NOTE.id);
+});
+
+it('ends the menu with when the note was edited and how long it is', () => {
+  openMenu();
+  const footer = document.querySelector("[data-testid='note-menu-footer']");
+  expect(footer?.textContent).toContain('EditedFormat');
+  expect(footer?.textContent).toContain('WordCountMany');
+});
+
+it('shows the favourite star beside the menu, outlined until the note is a favourite', () => {
+  openMenu();
+  const star = container.querySelector<HTMLElement>('button[aria-label="Favourite"]');
+  expect(star?.getAttribute('aria-pressed')).toBe('false');
+  expect(star?.className).not.toContain('text-tone-amber');
+});
+
+it('fills the star in amber for a favourite note', () => {
+  openMenu({ ...NOTE, isFavorite: true });
+  const star = container.querySelector<HTMLElement>('button[aria-label="Favourite"]');
+  expect(star?.getAttribute('aria-pressed')).toBe('true');
+  expect(star?.className).toContain('text-tone-amber');
+  expect(star?.title).toBe('Unfavourite');
 });

@@ -11,6 +11,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { Modal } from "@/components/ui/modal"
 import { useT } from "@/i18n/useT"
+import { intlLocale } from "@/i18n/intl-locale"
 import { useI18nStore } from "@/i18n/store"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
@@ -160,7 +161,7 @@ export function StorageDataPage() {
       {selection ? (
         <BackupPreviewDialog
           inspection={selection.inspection}
-          locale={language === "nb" ? "nb-NO" : language}
+          locale={intlLocale(language)}
           busy={busy === "restore"}
           onClose={() => {
             if (busy === null) setSelection(null)

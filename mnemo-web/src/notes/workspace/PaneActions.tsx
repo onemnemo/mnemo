@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { navigate } from '@/app/router';
 import { tabs } from '@/app/tabs/store';
@@ -14,6 +14,9 @@ import {
   MenuSubMenu,
   MenuTrigger,
 } from '@/components/ui/menu';
+import { useI18nStore } from '@/i18n/store';
+import { formatCount, pluralKey } from '@/i18n/plural';
+import { intlLocale } from '@/i18n/intl-locale';
 import { useT } from '@/i18n/useT';
 import { cn } from '@/lib/utils';
 import { dialog } from '@/stores/dialog';
@@ -31,18 +34,19 @@ import { ProofingIgnoresDialog } from './ProofingIgnoresDialog';
 import { CoverPicker } from './NoteHeaderChrome';
 import { EDITOR_WIDTH_KEY, useEditorMeasure, useEditorWidthOptions } from './useEditorMeasure';
 
+const WORD_COUNT = { one: 'WordCountOne', many: 'WordCountMany' };
+
 /**
- * The note's own actions, behind one glyph pinned to the top-right of the pane
- * rather than a toolbar row: it costs no vertical space and stays put while the
- * document scrolls. Hidden until the pointer enters the pane, the same contract
- * as the block gutter, so the reading surface comes first. Over a cover it takes
- * just enough ground to stay legible.
+ * The note's own actions for the page bar: the favourite star and the page menu.
+ * The menu ends with a quiet footer saying when the note was edited and how long it is.
  */
 export function PaneActions({
   note,
+  wordCount,
   measureBandAspect,
 }: {
   note: NoteSummaryDto;
+  wordCount: number;
   /** The cover banner's live width over its fixed height, read fresh each time its editor opens. */
   measureBandAspect: () => number;
 }) {
@@ -54,6 +58,7 @@ export function PaneActions({
   const duplicateNote = useDuplicateNote();
   const openTransfer = useNoteTransfer((state) => state.open);
   const openPdf = useNotePdf((state) => state.open);
+  const language = useI18nStore((state) => state.language);
 
   const setSetting = useSettingsStore((state) => state.setValue);
   const widthOptions = useEditorWidthOptions();
@@ -86,6 +91,11 @@ export function PaneActions({
   }, [menuOpen, pending]);
 
   const title = note.title.trim() || nt('Untitled');
+  const dateFormat = useMemo(
+    () => new Intl.DateTimeFormat(intlLocale(language), { dateStyle: 'medium', timeStyle: 'short' }),
+    [language],
+  );
+  const editedAt = dateFormat.format(new Date(note.modifiedAt));
   const overCover = hasCover(note.cover);
   const toggleFavourite = () => void updateNote.mutateAsync(metadataUpdateOf(note, { isFavorite: !note.isFavorite }));
   const patch = (next: Partial<Pick<NoteSummaryDto, 'emoji' | 'cover' | 'coverCrop'>>) =>
@@ -125,7 +135,20 @@ export function PaneActions({
   };
 
   return (
-    <div className="relative">
+    <div className="relative flex items-center gap-0.5">
+      <button
+        type="button"
+        aria-label={nt('Favourite')}
+        title={note.isFavorite ? nt('Unfavourite') : nt('Favourite')}
+        aria-pressed={note.isFavorite}
+        onClick={toggleFavourite}
+        className={cn(
+          'grid size-7 place-items-center rounded-md transition-[color,background-color] hover:bg-frame-hover',
+          note.isFavorite ? 'text-tone-amber' : 'text-ink-3 hover:text-ink',
+        )}
+      >
+        <AppIcon name={note.isFavorite ? 'common/star-filled' : 'common/star'} size={16} />
+      </button>
       <Menu open={menuOpen} onOpenChange={setMenuOpen}>
         <MenuTrigger asChild>
           <button
@@ -133,12 +156,8 @@ export function PaneActions({
             aria-label={nt('NoteActions')}
             title={nt('NoteActions')}
             className={cn(
-              'grid size-7 place-items-center rounded-md text-ink-3 transition-[opacity,color,background-color]',
-              'hover:bg-frame-hover hover:text-ink',
-              // Reading surface first: revealed on pane hover, on keyboard focus,
-              // and while the menu is open, but never left stuck on after a click.
-              'opacity-0 group-hover/pane:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100',
-              overCover && 'bg-canvas/70 text-ink-2 backdrop-blur-sm',
+              'grid size-7 place-items-center rounded-md text-ink-3 transition-[color,background-color]',
+              'hover:bg-frame-hover hover:text-ink aria-expanded:bg-frame-hover aria-expanded:text-ink',
             )}
           >
             <AppIcon name="common/ellipsis" size={16} />
@@ -177,6 +196,7 @@ export function PaneActions({
           <MenuSeparator />
           <MenuItem
             icon="common/upload"
+           
             onSelect={() => openTransfer({ direction: 'export', scope: { label: title, noteIds: [note.id] } })}
           >
             {nt('Export')}
@@ -192,6 +212,11 @@ export function PaneActions({
           <MenuItem icon="common/trash" danger onSelect={() => void remove()}>
             {nt('DeleteNote')}
           </MenuItem>
+          <MenuSeparator />
+          <div className="px-3 pb-1.5 pt-1 text-[12px] leading-5 text-ink-3" data-testid="note-menu-footer">
+            <div>{nt('EditedFormat', { 0: editedAt })}</div>
+            <div>{nt(pluralKey(WORD_COUNT, wordCount), { count: formatCount(wordCount) })}</div>
+          </div>
         </MenuContent>
       </Menu>
 

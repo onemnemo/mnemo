@@ -21,7 +21,7 @@
     "IndexEmpty": "Ingen overskrifter ennå",
     "WordCountOne": "{count} ord",
     "WordCountMany": "{count} ord",
-    "EditedRelativeFormat": "redigert {0}",
+    "EditedFormat": "Redigert {0}",
     "AddCover": "Legg til omslag",
     "ChangeCover": "Bytt omslag",
     "RemoveCover": "Fjern omslag",
