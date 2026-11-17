@@ -2,11 +2,12 @@ import { useMemo, useRef } from "react"
 
 import { navigate } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
+import { ModuleHomePage, ModuleHomeSection } from "@/components/module-home/ModuleHomePage"
+import { ModuleHomeHeader } from "@/components/module-home/ModuleHomeHeader"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { Skeleton } from "@/components/ui/skeleton"
-import { formatCount } from "@/i18n/plural"
+import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { useApplyLibraryMove, useCreateLibraryFolder, useLibraryData } from "@/library/api"
 import { useRemoveFolder } from "@/library/folder-removal"
@@ -72,6 +73,11 @@ export function LibraryPage() {
   const showEmpty = loaded && deckCount === 0
   const showNoResults = loaded && deckCount > 0 && shownCount === 0
   const due = aggregateDue.data
+  const cardCount = (decks.data ?? []).reduce((sum, deck) => sum + deck.totalCards, 0)
+  const totals = [
+    tPlural(t, "Flashcards", { one: "DeckCountOne", many: "DeckCountMany" }, deckCount),
+    tPlural(t, "Flashcards", { one: "DeckCardCountOne", many: "DeckCardCountMany" }, cardCount),
+  ]
 
   // Study all opens the deck with the most waiting, which is what the sort already
   // put first when it is sorting by due. There is no cross-deck session to start.
@@ -144,19 +150,10 @@ export function LibraryPage() {
     })
 
   return (
-    <div className="mx-auto max-w-[980px] px-8 pt-7 pb-20">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">{fc("Title")}</h1>
-          <p className="mt-0.5 text-[13px] text-ink-2">
-            {fc("DeckCountCardCountFormat", {
-              0: formatCount(model.totals.deckCount),
-              1: formatCount(model.totals.cardCount),
-            })}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
+    <ModuleHomePage>
+      <ModuleHomeHeader
+        title={fc("Title")}
+        secondary={
           <Button
             variant="ghost"
             icon={<AppIcon name="table" size={14} />}
@@ -164,28 +161,20 @@ export function LibraryPage() {
           >
             {fc("BrowseTitle")}
           </Button>
-          <Button variant="ghost" icon={<AppIcon name="common/download" size={14} />} onClick={openTransfer}>
-            {fc("Import")}
-          </Button>
-          {/* Neutral, not solid: creating a deck is not the reason anyone opens this
-              screen, and it should not outrank the study button below it. */}
-          <Menu>
-            <MenuTrigger asChild>
-              <Button variant="outline" icon={<AppIcon name="plus" size={14} strokeWidth={1.9} />}>
-                {fc("NewButton")}
-              </Button>
-            </MenuTrigger>
-            <MenuContent align="end">
-              <MenuItem icon="common/file-text" onSelect={() => void onCreateDeck()}>
-                {fc("NewMenuDeck")}
-              </MenuItem>
-              <MenuItem icon="common/folder" onSelect={() => void onCreateFolder()}>
-                {fc("NewMenuFolder")}
-              </MenuItem>
-            </MenuContent>
-          </Menu>
-        </div>
-      </header>
+        }
+        menuLabel={fc("MoreActions")}
+        menuItems={[
+          { id: "import", label: fc("Import"), icon: "common/download", opensDialog: true, onSelect: openTransfer },
+          {
+            id: "new-folder",
+            label: t("Library", "NewFolder"),
+            icon: "common/folder",
+            onSelect: () => void onCreateFolder(),
+          },
+        ]}
+        menuFooter={loaded ? totals : null}
+        primary={{ label: fc("NewDeck"), onSelect: () => void onCreateDeck() }}
+      />
 
       {isError ? (
         <div className="mx-auto flex max-w-[360px] flex-col items-center gap-3 py-16 text-center">
@@ -208,7 +197,7 @@ export function LibraryPage() {
           </Button>
         </div>
       ) : !loaded ? (
-        <div className="mt-6 flex flex-col gap-2">
+        <div className="flex flex-col gap-2">
           {Array.from({ length: 6 }, (_, i) => (
             <Skeleton key={i} className="h-11 w-full rounded-lg" />
           ))}
@@ -225,27 +214,30 @@ export function LibraryPage() {
             />
           ) : null}
 
-          {!showEmpty ? <LibraryToolbar onToggleAll={() => toggleAll(folderIds)} /> : null}
-
-          {layout === "grid" ? (
-            gridDecks.length > 0 ? (
-              <DeckGrid
-                decks={gridDecks}
-                folderNames={folderNames}
+          {!showEmpty ? (
+            <ModuleHomeSection>
+            <LibraryToolbar onToggleAll={() => toggleAll(folderIds)} />
+            {layout === "grid" ? (
+              gridDecks.length > 0 ? (
+                <DeckGrid
+                  decks={gridDecks}
+                  folderNames={folderNames}
+                  onOpenDeck={(id) => navigate("flashcard-deck", id)}
+                />
+              ) : null
+            ) : model.rows.length > 0 ? (
+              <LibraryTree
+                rows={model.rows}
                 onOpenDeck={(id) => navigate("flashcard-deck", id)}
+                onToggleFolder={toggleFolder}
+                onImportFolder={importHere}
+                onExportFolder={exportFolder}
+                onDeleteFolder={(row) => void removeFolder(row.folder)}
+                drag={drag}
+                surfaceRef={surfaceRef}
               />
-            ) : null
-          ) : model.rows.length > 0 ? (
-            <LibraryTree
-              rows={model.rows}
-              onOpenDeck={(id) => navigate("flashcard-deck", id)}
-              onToggleFolder={toggleFolder}
-              onImportFolder={importHere}
-              onExportFolder={exportFolder}
-              onDeleteFolder={(row) => void removeFolder(row.folder)}
-              drag={drag}
-              surfaceRef={surfaceRef}
-            />
+            ) : null}
+            </ModuleHomeSection>
           ) : null}
 
           <TreeDragLayer {...drag} />
@@ -274,6 +266,6 @@ export function LibraryPage() {
           ) : null}
         </>
       )}
-    </div>
+    </ModuleHomePage>
   )
 }

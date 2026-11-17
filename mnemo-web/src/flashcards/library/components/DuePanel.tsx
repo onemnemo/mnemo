@@ -29,7 +29,7 @@ export function DuePanel({
 
   if (due.total === 0) {
     return (
-      <div className="mt-5 flex items-center gap-4 rounded-xl bg-canvas-sunken px-5 py-5">
+      <div className="flex items-center gap-4 rounded-xl bg-canvas-sunken px-5 py-5">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-canvas shadow-[0_0_0_1px_var(--line-soft)]">
           <AppIcon name="sparkles" size={18} strokeWidth={1.6} className="text-ink-2" />
         </span>
@@ -45,7 +45,7 @@ export function DuePanel({
   }
 
   return (
-    <div className="mt-5 flex items-center gap-6 rounded-xl bg-canvas-sunken px-5 py-4">
+    <div className="flex items-center gap-6 rounded-xl bg-canvas-sunken px-5 py-4">
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline gap-2">
           <span className="text-[28px] leading-none font-semibold tracking-[-0.02em] tabular-nums text-ink">

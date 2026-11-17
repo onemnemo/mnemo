@@ -33,7 +33,7 @@ export function LibraryTree({
   const fc = (key: string) => t("Flashcards", key)
 
   return (
-    <div ref={surfaceRef} className="mt-3">
+    <div ref={surfaceRef}>
       {/* Only the columns that are numbers get a heading. Naming the name column
           says nothing the rows do not already say. */}
       <div className="flex h-7 items-center gap-3 pr-2 pl-2.5 text-[11.5px] text-ink-3">

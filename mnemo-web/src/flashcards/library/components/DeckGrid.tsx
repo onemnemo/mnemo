@@ -24,7 +24,7 @@ export function DeckGrid({
   onOpenDeck: (id: string) => void
 }) {
   return (
-    <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(268px,1fr))] gap-3">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(268px,1fr))] gap-3">
       {decks.map((deck) => (
         <DeckTile
           key={deck.id}
