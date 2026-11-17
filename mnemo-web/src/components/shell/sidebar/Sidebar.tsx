@@ -141,7 +141,7 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
       }
     >
       <div className="flex h-full flex-col px-2 pb-2" style={{ width: "var(--sidebar-w)" }}>
-        <SidebarBrand hovered={hovered} onToggle={onToggle} onNewPage={() => void newPage()}>
+        <SidebarBrand hovered={hovered} docked={!collapsed} onToggle={onToggle} onNewPage={() => void newPage()}>
           <InboxButton />
         </SidebarBrand>
         <SidebarSearch onOpen={togglePalette} label={t("Topbar", "SearchLabel")} chord={searchChord} />

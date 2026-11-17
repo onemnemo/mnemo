@@ -15,7 +15,7 @@ import { usePeekStore } from "@/peek/store"
 
 import { TitleBar } from "./TitleBar"
 
-vi.mock("@/components/shell/chrome/WindowControls", () => ({ WindowControls: () => null }))
+vi.mock("@/components/shell/chrome/WindowControls", () => ({ WindowControls: () => null, TrafficLights: () => null }))
 vi.mock("@/components/shell/topbar/FrameButton", () => ({
   FrameButton: ({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) => (
     <button type="button" aria-label={label} onClick={onClick} disabled={disabled} />

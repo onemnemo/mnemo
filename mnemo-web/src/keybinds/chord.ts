@@ -12,8 +12,9 @@ export interface ParsedChord {
 }
 
 /** Whether the primary modifier is Cmd rather than Ctrl, and how shortcuts should be spelled. */
-export const isMac =
-  typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
+export const MAC_PATTERN = /Mac|iPhone|iPad|iPod/
+
+export const isMac = typeof navigator !== "undefined" && MAC_PATTERN.test(navigator.platform || navigator.userAgent)
 
 /** Keys typed into a field are the field's, not a shortcut's. */
 export function isEditableTarget(target: EventTarget | null): boolean {

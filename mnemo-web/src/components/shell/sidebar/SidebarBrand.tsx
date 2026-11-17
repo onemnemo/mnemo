@@ -1,4 +1,5 @@
 import { BrandLogo } from "@/components/brand/BrandLogo"
+import { TrafficLights } from "@/components/shell/chrome/WindowControls"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
@@ -14,11 +15,14 @@ const ICON_BUTTON =
  */
 export function SidebarBrand({
   hovered,
+  docked = false,
   onToggle,
   onNewPage,
   children,
 }: {
   hovered: boolean
+  /** Docked beside the page, so the window's own corner is in this row. */
+  docked?: boolean
   onToggle: () => void
   onNewPage: () => void
   /** Actions that sit between the spacer and the new page icon. */
@@ -28,6 +32,9 @@ export function SidebarBrand({
 
   return (
     <div className="drag-region flex shrink-0 items-center gap-0.5 pl-1" style={{ height: "var(--topbar-h)" }}>
+      {/* macOS only. The title bar draws them instead while the sidebar is folded away. */}
+      {docked ? <TrafficLights /> : null}
+
       {/* The mark is not a control, and swallowing the press would leave a hole in the titlebar
           you cannot grab the window by. The mark alone, because the wordmark crowds the icons.
           Sizes are the mark's own aspect ratio (60x50). */}

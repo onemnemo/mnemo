@@ -3,7 +3,7 @@ import { canStep } from "@/app/tabs/model"
 import { tabs, useTabs } from "@/app/tabs/store"
 import { useTabItems } from "@/app/tabs/useTabItems"
 import { itemOfRoute } from "@/app/tabs/route"
-import { WindowControls } from "@/components/shell/chrome/WindowControls"
+import { TrafficLights, WindowControls } from "@/components/shell/chrome/WindowControls"
 import { TabStrip, type StripTab } from "@/components/shell/titlebar/TabStrip"
 import { FrameButton } from "@/components/shell/topbar/FrameButton"
 import { useNewPage } from "@/components/shell/useNewPage"
@@ -51,6 +51,8 @@ export function TitleBar({ collapsed, onExpand }: TitleBarProps) {
       className="drag-region flex shrink-0 items-stretch bg-frame pl-2"
       style={{ height: "var(--topbar-h)" }}
     >
+      {collapsed ? <TrafficLights /> : null}
+
       {/* Quieter and tighter than the frame buttons on the right: these stand in for the
           sidebar that is folded away, so they read as part of the sidebar. */}
       {collapsed && (

@@ -2,7 +2,7 @@ import { useState } from "react"
 
 import { BrandLogo } from "@/components/brand/BrandLogo"
 import { AppIcon } from "@/components/icon/AppIcon"
-import { WindowControls } from "@/components/shell/chrome/WindowControls"
+import { TrafficLights, WindowControls } from "@/components/shell/chrome/WindowControls"
 import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
@@ -105,10 +105,13 @@ export function OnboardingWizard() {
         className="drag-region flex shrink-0 items-center justify-between pl-3.5"
         style={{ height: "var(--topbar-h)" }}
       >
-        {/* The icon, not the wordmark: the wordmark is on the welcome screen two inches
-            below, and saying it twice makes the second one look like a header that forgot
-            it had already introduced itself. */}
-        <BrandLogo variant="icon" width={20} height={17} className="pointer-events-none" />
+        <div className="flex items-center">
+          <TrafficLights className="-ml-2 mr-1" />
+          {/* The icon, not the wordmark: the wordmark is on the welcome screen two inches
+              below, and saying it twice makes the second one look like a header that forgot
+              it had already introduced itself. */}
+          <BrandLogo variant="icon" width={20} height={17} className="pointer-events-none" />
+        </div>
 
         <div className="flex h-full items-center">
           {/* Welcome offers skipping as one of its two answers and the closing screen has
