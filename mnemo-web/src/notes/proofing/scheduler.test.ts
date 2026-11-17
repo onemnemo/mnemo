@@ -615,7 +615,7 @@ describe('the proofing scheduler', () => {
     await flush();
     const [located] = proofingIssues(host.current());
 
-    // Accepted from the card: the mark goes in the same write as the fix.
+    // Accepted from the menu: the mark goes in the same write as the fix.
     host.edit((tr) =>
       withProofingMeta(tr.replaceWith(2, 5, schema.text('the')), { type: 'resolve', issue: located.issue }),
     );

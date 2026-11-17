@@ -28,7 +28,6 @@ import { documentWordCount } from '../editor/projection/word-count';
 import { useNoteSession } from '../edit/useNoteSession';
 import { useSpellcheck } from '../edit/useSpellcheck';
 import { useProofing } from '../proofing/useProofing';
-import { useTitleProofing } from '../proofing/useTitleProofing';
 import { LEAVE_TOP_EVENT } from '../selection/gap-cursor-plugin';
 import { BlockGutter } from '../editor/chrome/BlockGutter';
 import { CalloutIconPicker } from '../editor/chrome/CalloutIconPicker';
@@ -165,14 +164,6 @@ export function NoteSurface({
   // a chunked mount on the spot, and proofing must never be what does that.
   const proofing = useProofing({ view, registry, noteId });
   const { spellCheck, lang } = useSpellcheck(proofing.language);
-  // The title is outside the document, so it is asked about on its own, once per saved
-  // title, and the words flagged are named in the line under it.
-  const titleIssues = useTitleProofing({
-    noteId,
-    title: note.title,
-    active: proofing.active,
-    languages: proofing.languages,
-  });
 
   return (
     <div ref={paneRef} className="group/pane relative flex h-full min-h-0 flex-col">
@@ -228,22 +219,14 @@ export function NoteSurface({
             onRemove={(tag) => void editTags.mutateAsync({ id: noteId, remove: [tag] })}
             onRename={(from, to) => void renameTag.mutateAsync({ id: noteId, from, to })}
           />
-          {proofing.paused || titleIssues.length > 0 ? (
-            <div className="mb-6 mt-2 text-[0.8125rem] text-ink-3">
-              {proofing.paused ? t('NotesEditor', 'ProofingPausedNotice') : null}
-              {proofing.paused && titleIssues.length > 0 ? ' · ' : null}
-              {titleIssues.length > 0
-                ? t('NotesEditor', 'ProofingTitleFlaggedFormat', {
-                    0: titleIssues.map((issue) => issue.text).join(', '),
-                  })
-                : null}
-            </div>
+          {proofing.paused ? (
+            <div className="mb-6 mt-2 text-[0.8125rem] text-ink-3">{t('NotesEditor', 'ProofingPausedNotice')}</div>
           ) : (
             <div className="mb-4" />
           )}
           {/* Rendered whether or not the view exists yet: this owns the element
               ProseMirror mounts into, so it must never come and go under it. */}
-          <EditorContextMenu view={view} registry={registry} services={viewServices}>
+          <EditorContextMenu view={view} registry={registry} services={viewServices} proofing={proofing.actions}>
             <div ref={ref} className="notes-doc inline-marks" lang={lang} spellCheck={spellCheck} />
           </EditorContextMenu>
         </div>

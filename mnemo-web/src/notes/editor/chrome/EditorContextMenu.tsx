@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -21,7 +22,9 @@ import {
 import type { TranslateFn } from '@/i18n/types';
 import { useT } from '@/i18n/useT';
 
-import { markForRightClick } from '../../proofing/card-triggers';
+import { issueAtSelection, markUnder, type ProofingActions } from '../../proofing/proofing-actions';
+import type { LocatedIssue } from '../../proofing/proofing-plugin';
+import type { ProofingSuggestion } from '../../proofing/types';
 import { getBlockSelection } from '../../selection/block-selection-plugin';
 import { captionRevealFor } from '../blocks/image-caption-reveal';
 import { deepestBlockAt } from '../pipeline/block-locate';
@@ -56,8 +59,9 @@ import { canPasteFromMenu, hasClipboardSelection, runClipboardVerb, runPasteVerb
  * out, so the menu keeps one shape over prose and a reader who meant to select
  * first can see what the verbs are waiting for.
  *
- * A right click on a proofing mark with nothing selected opens the spelling card,
- * so this menu stays shut. With a selection the menu opens instead.
+ * On a proofing mark, or with the caret in one when the keyboard asks, the menu
+ * starts with up to five suggestions, then Add to dictionary and Ignore in this
+ * note, then a separator before the rows it would have had anyway.
  *
  * A picture is the one block that answers about itself. Right-clicking one offers the same rows
  * its own pill does, in place of the generic block menu, because "crop this" and "align this" are
@@ -82,6 +86,18 @@ interface MenuSnapshot {
   readonly paste: boolean;
   readonly blocks: readonly BlockMenuEntry[];
   readonly target: { pos: number; sid: string } | null;
+  /** The marked word the press was on, whose fixes lead the menu. */
+  readonly spelling: LocatedIssue | null;
+}
+
+/** The most suggestions the menu lists. */
+const MAX_SUGGESTIONS = 5;
+
+/** What is known about one issue's fixes. `settled` is set once the checker has answered. */
+interface Suggestions {
+  readonly for: LocatedIssue['issue'];
+  readonly list: readonly ProofingSuggestion[];
+  readonly settled: boolean;
 }
 
 /**
@@ -130,7 +146,7 @@ function blockSnapshot(
   // selection leaves the caret collapsed. A picture's rows are about that
   // picture, and its press selects nothing, so a paste there would land at
   // whatever caret was left elsewhere in the note.
-  return { text: null, paste: !isImage && canPasteFromMenu(), blocks, target: { pos: located.pos, sid } };
+  return { text: null, paste: !isImage && canPasteFromMenu(), blocks, target: { pos: located.pos, sid }, spelling: null };
 }
 
 /**
@@ -146,6 +162,7 @@ function snapshotAt(
   t: TranslateFn,
   coords: { left: number; top: number } | null,
   press: ImagePress | null,
+  spelling: LocatedIssue | null,
 ): MenuSnapshot | null {
   const state = view.state;
 
@@ -167,22 +184,27 @@ function snapshotAt(
   }
 
   const paste = canPasteFromMenu();
-  if (hasClipboardSelection(state)) return { text: { live: true }, paste, blocks: [], target: null };
+  const base = { paste, blocks: [], target: null, spelling };
+  if (hasClipboardSelection(state)) return { ...base, text: { live: true } };
   // A caret has nothing to cut or copy, so paste is the whole menu; where it
-  // cannot be offered there is no menu to draw and the press does nothing.
-  return paste ? { text: { live: false }, paste, blocks: [], target: null } : null;
+  // cannot be offered there is no menu to draw and the press does nothing,
+  // unless a marked word has fixes to show.
+  return paste || spelling ? { ...base, text: { live: false } } : null;
 }
 
 export function EditorContextMenu({
   view,
   registry,
   services,
+  proofing = null,
   children,
 }: {
   view: EditorView | null;
   registry: BlockRegistry;
   /** The same handles the node views get; the image rows upload, fetch and bake through them. */
   services?: Partial<EditorServices>;
+  /** What a marked word offers; null where nothing is checking the note. */
+  proofing?: ProofingActions | null;
   children: ReactNode;
 }) {
   const t = useT();
@@ -191,9 +213,40 @@ export function EditorContextMenu({
   // Whether the snapshot beside it was taken by a press. False means the menu was
   // asked for from the keyboard, which has no press and no coordinate behind it.
   const pressed = useRef(false);
+  // A keyboard open moves focus to the first choosable row.
+  const byKeyboard = useRef(false);
+  const contentRef = useRef<HTMLDivElement>(null);
 
-  const snapshotFor = (coords: { left: number; top: number } | null, press: ImagePress | null) =>
-    view ? snapshotAt(view, registry, resolveServices(services), t, coords, press) : null;
+  const [answer, setAnswer] = useState<Suggestions | null>(null);
+  const spelling = snapshot?.spelling ?? null;
+  // An answer for another word is not this word's, so it counts as none.
+  const suggestions = answer && spelling && answer.for === spelling.issue ? answer : null;
+
+  useEffect(() => {
+    if (!spelling || !proofing) return;
+    const issue = spelling.issue;
+    setAnswer({ for: issue, list: proofing.fixes(issue).slice(0, MAX_SUGGESTIONS), settled: false });
+    let current = true;
+    void proofing.suggest(issue).then((list) => {
+      if (current) setAnswer({ for: issue, list: list.slice(0, MAX_SUGGESTIONS), settled: true });
+    });
+    return () => {
+      current = false;
+    };
+  }, [spelling, proofing]);
+
+  // Add and Ignore wait for the answer, so a menu opened before it lands is not chosen from by mistake.
+  const choosable = suggestions !== null && (suggestions.list.length > 0 || suggestions.settled);
+  useEffect(() => {
+    if (!choosable || !byKeyboard.current) return;
+    contentRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus();
+  }, [choosable, suggestions?.for]);
+
+  const snapshotFor = (
+    coords: { left: number; top: number } | null,
+    press: ImagePress | null,
+    word: LocatedIssue | null,
+  ) => (view ? snapshotAt(view, registry, resolveServices(services), t, coords, press, word) : null);
 
   const onPointerDown = (event: ReactPointerEvent) => {
     // Taken on every press, not only the one that opens a menu: a picture records its press
@@ -202,18 +255,18 @@ export function EditorContextMenu({
     const press = takeImagePress();
     pressed.current = event.button === 2;
     if (!pressed.current) return;
-    // A marked word answers this press with its card, so the menu declines it.
-    const marked = view !== null && markForRightClick(view, event.target) !== null;
-    setSnapshot(marked ? null : snapshotFor({ left: event.clientX, top: event.clientY }, press));
+    const marked = proofing && view ? (markUnder(view, event.target)?.located ?? null) : null;
+    setSnapshot(snapshotFor({ left: event.clientX, top: event.clientY }, press, marked));
   };
 
   const onContextMenu = (event: ReactMouseEvent) => {
     const fromPress = pressed.current;
     pressed.current = false;
-    const offer = fromPress ? snapshot : snapshotFor(null, null);
+    byKeyboard.current = !fromPress;
+    const offer = fromPress ? snapshot : snapshotFor(null, null, proofing && view ? issueAtSelection(view) : null);
     if (!fromPress) setSnapshot(offer);
     // Radix opens on this event unless it has already been answered, which is how
-    // a press with nothing to offer, and one the proofing card took, stay shut.
+    // a press with nothing to offer stays shut.
     if (offer === null) event.preventDefault();
   };
 
@@ -231,6 +284,16 @@ export function EditorContextMenu({
   const raise = (entry: BlockMenuRequest) => {
     if (!snapshot?.target) return;
     runBlockRequest(snapshot.target, entry);
+  };
+
+  const chooseSuggestion = (replacement: string) => {
+    if (spelling) proofing?.apply(spelling.issue, replacement);
+  };
+
+  const resolveWord = (work: (issue: LocatedIssue['issue']) => Promise<void>) => {
+    if (!spelling) return;
+    // The word stays marked when the write fails, which is the honest report.
+    work(spelling.issue).catch(() => undefined);
   };
 
   const renderVerb = (verb: BlockMenuVerb) => (
@@ -277,7 +340,40 @@ export function EditorContextMenu({
         <ContextMenuTrigger asChild onPointerDown={onPointerDown} onContextMenu={onContextMenu}>
           {children}
         </ContextMenuTrigger>
-        <ContextMenuContent>
+        <ContextMenuContent contentRef={contentRef}>
+          {spelling && proofing ? (
+            <>
+              {suggestions === null || (suggestions.list.length === 0 && !suggestions.settled) ? (
+                <ContextMenuItem disabled>{t('NotesEditor', 'ProofingSuggestionsLoading')}</ContextMenuItem>
+              ) : suggestions.list.length === 0 ? (
+                <ContextMenuItem disabled>{t('NotesEditor', 'ProofingNoSuggestions')}</ContextMenuItem>
+              ) : (
+                suggestions.list.map((fix, index) => (
+                  <ContextMenuItem
+                    emphasis
+                    key={`${String(index)}-${fix.replacement}`}
+                    onSelect={() => chooseSuggestion(fix.replacement)}
+                  >
+                    {fix.label ?? fix.replacement}
+                  </ContextMenuItem>
+                ))
+              )}
+              <ContextMenuItem
+                icon="common/book-plus"
+                disabled={!choosable}
+                onSelect={() => resolveWord((issue) => proofing.addToDictionary(issue))}
+              >
+                {t('NotesEditor', 'ProofingAddToDictionary')}
+              </ContextMenuItem>
+              <ContextMenuItem
+                icon="common/eye-off"
+                disabled={!choosable}
+                onSelect={() => resolveWord((issue) => proofing.ignoreInNote(issue))}>
+                {t('NotesEditor', 'ProofingIgnoreInNote')}
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+            </>
+          ) : null}
           {snapshot?.text && view ? (
             <>
               <ContextMenuItem

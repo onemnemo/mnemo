@@ -5,8 +5,8 @@
 //
 // Text is not the exception it once was. The menu was left alone over inputs and
 // editable prose because the webview's spelling suggestions live in it and
-// nothing else offered them; proofing marks its own words and answers a click on
-// the mark or Alt+Enter, so what was left over text was a browser menu naming
+// nothing else offered them; proofing marks its own words and the note editor's menu
+// offers their fixes, so what was left over text was a browser menu naming
 // Back and Inspect on a page that has neither.
 //
 // Paste by mouse is the note editor's own menu now. Everywhere else the chord is

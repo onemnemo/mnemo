@@ -12,7 +12,7 @@
  * Each issue lives in its own decoration's spec rather than in a second list
  * beside the set. One structure means one map per transaction: an ordinary
  * keystroke pays for the decoration set alone, and every untouched issue comes
- * through as the same object it was, which is also what lets a card find the
+ * through as the same object it was, which is also what lets the menu find the
  * issue it was opened for after the document has moved under it.
  *
  * A note is capped. Nothing stops a checker from flagging every word (a writer
@@ -24,7 +24,6 @@
 
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import type { Node as PMNode } from 'prosemirror-model';
 import { isHistoryRestore } from '../editor/history';
 import type { ProofingFix, ProofingTone } from './types';
 
@@ -36,7 +35,7 @@ import type { ProofingFix, ProofingTone } from './types';
  */
 export const MAX_ISSUES_PER_NOTE = 2000;
 
-/** What the answer said about one flagged range, plus the context a card needs. */
+/** What the answer said about one flagged range, plus the context a fix needs. */
 export interface ProofingIssue {
   readonly segmentId: string;
   readonly text: string;
@@ -65,14 +64,11 @@ interface MarkSpec {
 }
 
 export interface ProofingPluginState {
-  /** The marks alone, one decoration per issue. */
+  /** One decoration per issue, which is what the view draws. */
   readonly marks: DecorationSet;
-  /** The marks plus the open card's highlight, which is what the view draws. */
-  readonly decorations: DecorationSet;
   readonly count: number;
   /** The cap was reached: no more marks are added and the note says so. */
   readonly paused: boolean;
-  readonly openId: string | null;
   /** Segments whose marks the last transaction took out because history changed the word under them. */
   readonly droppedSegmentIds: readonly string[];
 }
@@ -94,17 +90,14 @@ export type ProofingMeta =
   | { readonly type: 'dropWord'; readonly word: string }
   /** Drops one issue's mark, matched by identity, as its fix is written. */
   | { readonly type: 'resolve'; readonly issue: ProofingIssue }
-  | { readonly type: 'clear' }
-  | { readonly type: 'open'; readonly openId: string | null };
+  | { readonly type: 'clear' };
 
 export const proofingKey = new PluginKey<ProofingPluginState>('notes-proofing');
 
 const EMPTY: ProofingPluginState = {
   marks: DecorationSet.empty,
-  decorations: DecorationSet.empty,
   count: 0,
   paused: false,
-  openId: null,
   droppedSegmentIds: [],
 };
 
@@ -118,11 +111,6 @@ export function dispatchProofing(view: EditorView, meta: ProofingMeta): void {
 
 export function withProofingMeta(tr: Transaction, meta: ProofingMeta): Transaction {
   return tr.setMeta(proofingKey, meta);
-}
-
-/** A stable identity for one issue, so the open card survives a remap. */
-export function issueIdOf(issue: ProofingIssue): string {
-  return `${issue.segmentId}:${String(issue.segmentStart)}`;
 }
 
 function markFor(located: LocatedIssue): Decoration {
@@ -183,23 +171,6 @@ function locate(decoration: Decoration): LocatedIssue | null {
   return spec ? { from: decoration.from, to: decoration.to, issue: spec.issue } : null;
 }
 
-/**
- * The set the view draws: the marks, plus an outline over the word the open
- * card belongs to. An outline rather than a deeper tint, because it takes no
- * room in the line box, so marking the active word cannot reflow the paragraph
- * the card is pointing at.
- */
-function rendered(doc: PMNode, marks: DecorationSet, openId: string | null): DecorationSet {
-  if (openId === null) return marks;
-  const open = marks
-    .find(undefined, undefined, (spec: Partial<MarkSpec>) =>
-      Boolean(spec.issue && issueIdOf(spec.issue) === openId),
-    )
-    .at(0);
-  if (!open) return marks;
-  return marks.add(doc, [Decoration.inline(open.from, open.to, { class: 'is-open' })]);
-}
-
 /** Every issue currently marked, in document order. */
 export function proofingIssues(state: EditorState): LocatedIssue[] {
   const out: LocatedIssue[] = [];
@@ -234,8 +205,8 @@ export function issueAt(state: EditorState, pos: number): LocatedIssue | null {
  *
  * Matched by object identity, which survives every remap because the payload
  * rides in the decoration's spec and mapping never rebuilds it. A suggestion is
- * applied against this, never against the range the card was opened with, so an
- * edit that landed while the card was open cannot make the replacement
+ * applied against this, never against the range the menu was opened with, so an
+ * edit that landed while the menu was open cannot make the replacement
  * overwrite the wrong text.
  */
 export function currentIssue(state: EditorState, issue: ProofingIssue): LocatedIssue | null {
@@ -275,16 +246,12 @@ export function proofingPlugin(): Plugin<ProofingPluginState> {
         const meta = tr.getMeta(proofingKey) as ProofingMeta | undefined;
 
         let marks = old.marks;
-        let decorations = old.decorations;
         let mappedCount = old.count;
         let mappedPaused = old.paused;
         // Drops carry over into appended transactions. The listener sees only the last state.
         let dropped: readonly string[] = tr.getMeta('appendedTransaction') ? old.droppedSegmentIds : [];
         if (tr.docChanged) {
           marks = old.marks.map(tr.mapping, tr.doc);
-          // One map in the ordinary case: with no card open the two sets are
-          // the same object, so a keystroke pays for the marks alone.
-          decorations = old.openId === null ? marks : old.decorations.map(tr.mapping, tr.doc);
 
           // Mapping silently drops a mark whose range the edit collapsed, and
           // nothing tells the set's holder that it did. Without recounting, a
@@ -304,7 +271,6 @@ export function proofingPlugin(): Plugin<ProofingPluginState> {
             if (stale.length > 0) {
               dropped = [...new Set([...dropped, ...stale.flatMap((decoration) => specOf(decoration)?.segmentId ?? [])])];
               marks = marks.remove(stale);
-              decorations = rendered(tr.doc, marks, old.openId);
               mappedCount = countIn(marks);
               mappedPaused = mappedPaused && mappedCount >= MAX_ISSUES_PER_NOTE;
             }
@@ -313,7 +279,6 @@ export function proofingPlugin(): Plugin<ProofingPluginState> {
         const mapped: ProofingPluginState = {
           ...old,
           marks,
-          decorations,
           count: mappedCount,
           paused: mappedPaused,
           droppedSegmentIds: dropped,
@@ -321,14 +286,6 @@ export function proofingPlugin(): Plugin<ProofingPluginState> {
 
         if (!meta) return mapped;
         if (meta.type === 'clear') return EMPTY;
-
-        if (meta.type === 'open') {
-          return {
-            ...mapped,
-            openId: meta.openId,
-            decorations: rendered(newState.doc, mapped.marks, meta.openId),
-          };
-        }
 
         let next = mapped.marks;
         let paused = mapped.paused;
@@ -374,17 +331,15 @@ export function proofingPlugin(): Plugin<ProofingPluginState> {
 
         return {
           marks: next,
-          decorations: rendered(newState.doc, next, mapped.openId),
           count,
           paused,
-          openId: mapped.openId,
           droppedSegmentIds: mapped.droppedSegmentIds,
         };
       },
     },
     props: {
       decorations(this: Plugin<ProofingPluginState>, state) {
-        return this.getState(state)?.decorations ?? DecorationSet.empty;
+        return this.getState(state)?.marks ?? DecorationSet.empty;
       },
     },
     view(editorView) {

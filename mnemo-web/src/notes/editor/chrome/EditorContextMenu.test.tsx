@@ -18,10 +18,12 @@ import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { buildNoteEditState } from '../../edit/build-edit-state';
 import { liveSegmentIds, locatedIssueFor } from '../../proofing/fixtures';
+import type { ProofingActions } from '../../proofing/proofing-actions';
+import { installMenuTrigger } from '../../proofing/menu-trigger';
 import { proofingKey } from '../../proofing/proofing-plugin';
 import { setBlockSelection } from '../../selection/block-selection-plugin';
 import { block, span } from '../mapper/fixtures';
@@ -54,9 +56,13 @@ interface Mounted {
  * picture, where jsdom and Chromium agree that there is no position to answer with. A `null`
  * `selectIndex` is the other live case, a press with nothing selected behind it.
  */
-function mount(selectIndex: number | null, coordsIndex: number | null = selectIndex): Mounted {
+function mount(
+  selectIndex: number | null,
+  coordsIndex: number | null = selectIndex,
+  proofing: ProofingActions | null = null,
+): Mounted {
   const built = buildNoteEditState([
-    block('Text', [span('prose')]),
+    block('Text', [span('prose here')]),
     block('Image', [span('')], { kind: 'image', path: 'a.png', alt: '', width: 0, align: 'left', crop: null }),
   ]);
   if (!built.ok) throw new Error('fixture did not build');
@@ -92,7 +98,7 @@ function mount(selectIndex: number | null, coordsIndex: number | null = selectIn
   act(() =>
     root?.render(
       <StrictMode>
-        <EditorContextMenu view={mountedView} registry={built.registry}>
+        <EditorContextMenu view={mountedView} registry={built.registry} proofing={proofing}>
           <div data-testid="surface" />
         </EditorContextMenu>
       </StrictMode>,
@@ -143,6 +149,16 @@ function rightClick(target: Element) {
   contextMenu(target);
   // No bundle is loaded in a test, so a translated label renders as its own key.
   return document.body.textContent ?? '';
+}
+
+function fakeActions(replacements: readonly string[]): ProofingActions {
+  return {
+    fixes: () => [],
+    suggest: () => Promise.resolve(replacements.map((replacement) => ({ replacement }))),
+    apply: vi.fn(),
+    addToDictionary: vi.fn(() => Promise.resolve()),
+    ignoreInNote: vi.fn(() => Promise.resolve()),
+  };
 }
 
 /** Every row the open menu is showing, and whether it can be chosen. */
@@ -264,17 +280,191 @@ describe('EditorContextMenu', () => {
     expect(labels()).not.toContain('Paste');
   });
 
-  it('leaves a right press on a marked word to the proofing card', () => {
+  it('leads with suggestions, the two word actions and a separator on a marked word', async () => {
+    allowPaste();
+    const actions = fakeActions(['proses', 'prose', 'pros', 'prone', 'probe', 'prowse']);
+    const mounted = mount(null, 0, actions);
+    const mark = mounted.markWord('prose');
+
+    press(mark, 2);
+    contextMenu(mark);
+    await act(() => Promise.resolve());
+
+    expect(labels()).toEqual([
+      'proses',
+      'prose',
+      'pros',
+      'prone',
+      'probe',
+      'ProofingAddToDictionary',
+      'ProofingIgnoreInNote',
+      'Cut',
+      'Copy',
+      'Paste',
+    ]);
+    expect(document.querySelectorAll('[role="separator"]')).toHaveLength(1);
+  });
+
+  it('shows the fixes that came with the issue before the checker answers', () => {
+    const actions: ProofingActions = {
+      ...fakeActions([]),
+      fixes: () => [{ replacement: 'seeded' }],
+      suggest: () => new Promise(() => undefined),
+    };
+    const mounted = mount(null, 0, actions);
+    const mark = mounted.markWord('prose');
+
+    press(mark, 2);
+    contextMenu(mark);
+
+    expect(labels()).toContain('seeded');
+    expect(labels()).not.toContain('ProofingSuggestionsLoading');
+  });
+
+  it('does not show the previous words suggestions on the next one', async () => {
+    const answers = new Map<string, (list: { replacement: string }[]) => void>();
+    const actions: ProofingActions = {
+      ...fakeActions([]),
+      suggest: (issue) => new Promise((resolve) => answers.set(issue.text, resolve)),
+    };
+    const mounted = mount(null, 0, actions);
+    const doc = mounted.view.state.doc;
+    const first = locatedIssueFor(doc, mounted.sidOf(0), 'prose');
+    const second = locatedIssueFor(doc, mounted.sidOf(0), 'here');
+    act(() => {
+      mounted.view.dispatch(
+        mounted.view.state.tr.setMeta(proofingKey, {
+          type: 'answers',
+          liveSegmentIds: liveSegmentIds(doc),
+          segmentIds: [first.issue.segmentId],
+          issues: [first, second],
+        }),
+      );
+    });
+    const marks = Array.from(mounted.view.dom.querySelectorAll('.proof-mark'));
+    expect(marks).toHaveLength(2);
+
+    press(marks[0], 2);
+    contextMenu(marks[0]);
+    await act(async () => {
+      answers.get('prose')?.([{ replacement: 'proses' }]);
+      await Promise.resolve();
+    });
+    expect(labels()).toContain('proses');
+
+    press(marks[1], 2);
+    contextMenu(marks[1]);
+    expect(labels()).not.toContain('proses');
+    expect(rows()[0]).toEqual({ label: 'ProofingSuggestionsLoading', disabled: true });
+    expect(rows().find((row) => row.label === 'ProofingAddToDictionary')?.disabled).toBe(true);
+
+    await act(async () => {
+      answers.get('here')?.([{ replacement: 'there' }]);
+      await Promise.resolve();
+    });
+    expect(labels()).toContain('there');
+  });
+
+  it('offers the word on a right press when a range is selected elsewhere', async () => {
+    const mounted = mount(null, 0, fakeActions(['proses']));
+    const mark = mounted.markWord('prose');
+    act(() => {
+      mounted.view.dispatch(
+        mounted.view.state.tr.setSelection(TextSelection.create(mounted.view.state.doc, 8, 10)),
+      );
+    });
+
+    press(mark, 2);
+    contextMenu(mark);
+    await act(() => Promise.resolve());
+
+    expect(labels()[0]).toBe('proses');
+    expect(labels()).toContain('ProofingAddToDictionary');
+  });
+
+  it('writes a chosen suggestion through the actions', async () => {
+    const actions = fakeActions(['proses']);
+    const mounted = mount(null, 0, actions);
+    const mark = mounted.markWord('prose');
+
+    press(mark, 2);
+    contextMenu(mark);
+    await act(() => Promise.resolve());
+    const row = Array.from(document.querySelectorAll('[role="menuitem"]')).find((item) =>
+      item.textContent?.includes('proses'),
+    );
+    act(() => {
+      row?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    expect(actions.apply).toHaveBeenCalledWith(expect.objectContaining({ text: 'prose' }), 'proses');
+  });
+
+  it('says so when the checker has no suggestion, and still offers the word actions', async () => {
+    const mounted = mount(null, 0, fakeActions([]));
+    const mark = mounted.markWord('prose');
+
+    press(mark, 2);
+    contextMenu(mark);
+    await act(() => Promise.resolve());
+
+    expect(rows()[0]).toEqual({ label: 'ProofingNoSuggestions', disabled: true });
+    expect(labels()).toContain('ProofingAddToDictionary');
+  });
+
+  it('offers the same menu from the keyboard with the caret in a marked word', async () => {
+    const mounted = mount(null, 0, fakeActions(['proses']));
+    mounted.markWord('prose');
+    act(() => {
+      mounted.view.dispatch(mounted.view.state.tr.setSelection(TextSelection.create(mounted.view.state.doc, 3)));
+    });
+
+    contextMenu(mounted.surface);
+    await act(() => Promise.resolve());
+
+    expect(labels()[0]).toBe('proses');
+    expect(labels()).toContain('ProofingIgnoreInNote');
+  });
+
+  it('opens the menu with suggestions on Alt+Enter in a marked word', async () => {
+    const mounted = mount(null, 0, fakeActions(['proses']));
+    mounted.markWord('prose');
+    const uninstall = installMenuTrigger(mounted.view);
+    const alt = () =>
+      act(() => {
+        mounted.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', altKey: true, bubbles: true, cancelable: true }));
+      });
+    act(() => {
+      mounted.view.dispatch(mounted.view.state.tr.setSelection(TextSelection.create(mounted.view.state.doc, 3)));
+    });
+    alt();
+    await act(() => Promise.resolve());
+    expect(labels()[0]).toBe('proses');
+    uninstall();
+  });
+
+  it('puts keyboard focus on Add to dictionary when there is no suggestion', async () => {
+    const mounted = mount(null, 0, fakeActions([]));
+    mounted.markWord('prose');
+    act(() => {
+      mounted.view.dispatch(mounted.view.state.tr.setSelection(TextSelection.create(mounted.view.state.doc, 3)));
+    });
+
+    contextMenu(mounted.surface);
+    await act(() => Promise.resolve());
+
+    expect(document.activeElement?.textContent).toContain('ProofingAddToDictionary');
+  });
+
+  it('keeps the plain menu on a marked word when nothing is checking the note', () => {
     allowPaste();
     const mounted = mount(null, 0);
     const mark = mounted.markWord('prose');
 
     press(mark, 2);
-    const event = contextMenu(mark);
+    contextMenu(mark);
 
-    expect(rows()).toHaveLength(0);
-    // Answered here, so the webview's own menu does not get it either.
-    expect(event.defaultPrevented).toBe(true);
+    expect(labels()).toEqual(['Cut', 'Copy', 'Paste']);
   });
 
   it('opens over a marked word when a range is selected, because the verbs are the point', () => {

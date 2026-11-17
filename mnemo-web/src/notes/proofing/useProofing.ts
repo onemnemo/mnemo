@@ -25,8 +25,8 @@ import type { EditorView } from 'prosemirror-view';
 
 import { useSettingValue } from '@/settings/store';
 import type { BlockRegistry } from '../editor/registry/build';
-import { installCardTriggers } from './card-triggers';
-import { createProofingCard, type ProofingCardHandle } from './issue-card';
+import { installMenuTrigger } from './menu-trigger';
+import { createProofingActions, type ProofingActions } from './proofing-actions';
 import { dispatchProofing, subscribeProofing } from './proofing-plugin';
 import { createProofingScheduler, type ProofingSchedule, type ProofingScheduler } from './scheduler';
 import {
@@ -71,11 +71,8 @@ export interface ProofingSurface {
    * checked in nothing.
    */
   readonly language?: string;
-  /**
-   * The languages the marks are made against, in order: the note's effective set
-   * narrowed to the dictionaries that are read. What the title is checked in too.
-   */
-  readonly languages: readonly string[];
+  /** What the right-click menu offers on a marked word, or null while nothing is checking. */
+  readonly actions: ProofingActions | null;
 }
 
 export function useProofing(options: UseProofingOptions): ProofingSurface {
@@ -100,7 +97,7 @@ export function useProofing(options: UseProofingOptions): ProofingSurface {
   const invalidateRef = useRef(invalidate);
   invalidateRef.current = invalidate;
 
-  const [card, setCard] = useState<ProofingCardHandle | null>(null);
+  const [actions, setActions] = useState<ProofingActions | null>(null);
   const [paused, setPaused] = useState(false);
   const schedulerRef = useRef<ProofingScheduler | null>(null);
 
@@ -124,15 +121,15 @@ export function useProofing(options: UseProofingOptions): ProofingSurface {
       schedule,
     });
     schedulerRef.current = scheduler;
-    const handle = createProofingCard({
+    const wiring = {
       view,
       client,
       noteId,
       languages: () => languagesRef.current,
       onWordResolved: () => invalidateRef.current(),
-      onIssueResolved: (segmentId) => scheduler.forgetDrawn(segmentId),
-    });
-    setCard(handle);
+      onIssueResolved: (segmentId: string) => scheduler.forgetDrawn(segmentId),
+    };
+    setActions(createProofingActions(wiring));
     setPaused(false);
 
     const unsubscribe = subscribeProofing(view, (state, docChanged) => {
@@ -145,8 +142,7 @@ export function useProofing(options: UseProofingOptions): ProofingSurface {
       unsubscribe();
       schedulerRef.current = null;
       scheduler.destroy();
-      handle.destroy();
-      setCard(null);
+      setActions(null);
       setPaused(false);
       if (!view.isDestroyed) dispatchProofing(view, { type: 'clear' });
     };
@@ -161,22 +157,16 @@ export function useProofing(options: UseProofingOptions): ProofingSurface {
   useWordListRefresh(schedulerRef, personalWords);
   useWordListRefresh(schedulerRef, ignored);
 
-  // The triggers live on the document rather than in the plugin stack, because
-  // opening the card needs the network and the plugin is not allowed to.
   useEffect(() => {
-    if (!view || !card) return;
-    return installCardTriggers(view, {
-      isOpen: () => card.isOpen(),
-      openIssueId: () => card.openIssueId(),
-      open: (hit) => card.openFor(hit.located, hit.rect, hit.trigger),
-    });
-  }, [view, card]);
+    if (!view || !active) return;
+    return installMenuTrigger(view);
+  }, [view, active]);
 
   const language = effectiveLanguages(status)[0];
 
   return useMemo(
-    () => ({ active, paused: active && paused, suppressed, language, languages }),
-    [active, paused, suppressed, language, languages],
+    () => ({ active, paused: active && paused, suppressed, language, actions }),
+    [active, paused, suppressed, language, actions],
   );
 }
 

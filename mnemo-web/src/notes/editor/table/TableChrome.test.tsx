@@ -561,6 +561,45 @@ describe('the context-menu key', () => {
     expect(band!.style.top).toBe(`${CELL_H}px`);
   });
 
+  it('leaves a right press on a spelling mark to the editor menu', () => {
+    const scroll = document.querySelector<HTMLElement>('.notes-table-scroll')!;
+    const mark = document.createElement('span');
+    mark.className = 'proof-mark';
+    scroll.appendChild(mark);
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 });
+    act(() => {
+      mark.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(false);
+    expect(document.querySelector('.notes-table-band')).toBeNull();
+    mark.remove();
+  });
+
+  it('leaves the key to the editor menu when the caret is in a spelling mark', () => {
+    const { view } = harness!;
+    const table = view.state.doc.firstChild!;
+    const at = cellCaretPos(table, 0, 0, 0)!;
+    act(() => {
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+    });
+    const mark = document.createElement('span');
+    mark.className = 'proof-mark';
+    mark.textContent = 'wrold';
+    view.dom.appendChild(mark);
+    const range = document.createRange();
+    range.setStart(mark.firstChild!, 2);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    act(() => {
+      view.dom.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(false);
+    expect(document.querySelector('.notes-table-band')).toBeNull();
+    mark.remove();
+  });
+
   it('ignores the key when it belongs to something outside this table', () => {
     // An element that neither contains the table nor sits inside it. A press in
     // another block while the caret happens to be in a cell must not answer about

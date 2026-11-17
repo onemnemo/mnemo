@@ -249,7 +249,7 @@ describe('the proofing plugin', () => {
     });
   });
 
-  it('finds the issue under a position, which is how the card is opened', () => {
+  it('finds the issue under a position, which is how the menu is offered', () => {
     let state = stateOf({ sid: 'a', value: 'teh cat' });
     const located = issueFor(state, 'a', 'teh');
     state = send(state, answers(state, ['a:0'], [located]));

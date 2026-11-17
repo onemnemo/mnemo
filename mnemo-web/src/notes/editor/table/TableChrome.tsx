@@ -145,6 +145,12 @@ export interface TableChromeProps {
   atTextEdge: (dir: 'up' | 'down') => boolean
 }
 
+/** Whether a node sits inside a spelling mark. */
+function onProofMark(node: EventTarget | null): boolean {
+  const element = node instanceof Element ? node : node instanceof Node ? node.parentElement : null
+  return element?.closest('.proof-mark') != null
+}
+
 /** Which band a coordinate lands in, or -1 outside the run. */
 function bandAt(edges: readonly number[], value: number): number {
   if (value < 0 || value >= edges[edges.length - 1]) return -1
@@ -326,6 +332,8 @@ export function TableChrome({
 
     const onContextMenu = (event: MouseEvent): void => {
       if (!editable) return
+      // A misspelled word's fixes are the editor menu's, and there is no other way to reach them in a cell.
+      if (onProofMark(event.target)) return
       event.preventDefault()
       // Stopped here so the editor's own menu does not also open: two menus for
       // one press, one of them about the wrong thing.
@@ -370,7 +378,7 @@ export function TableChrome({
       const target = event.target
       if (!(target instanceof Node) || !target.contains(frame)) return
       const here = caretCell()
-      if (!here) return
+      if (!here || onProofMark(window.getSelection()?.focusNode ?? null)) return
       event.preventDefault()
       event.stopPropagation()
       // Keep a range that already holds the caret's cell, for the same reason a

@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react"
+import type { ComponentProps, ReactNode, Ref } from "react"
 import { ContextMenu as RadixContextMenu } from "radix-ui"
 
 import { AppIcon } from "@/components/icon/AppIcon"
@@ -35,7 +35,10 @@ export function ContextMenuContent({
   children,
   opensDialog,
   onCloseAutoFocus,
+  contentRef,
 }: {
+  /** The menu's own element, for a caller that has to move focus inside it. */
+  contentRef?: Ref<HTMLDivElement>
   children: ReactNode
   /** Runs as the menu closes and may take focus itself with `preventDefault`. */
   onCloseAutoFocus?: (event: Event) => void
@@ -44,7 +47,7 @@ export function ContextMenuContent({
 }) {
   return (
     <RadixContextMenu.Portal>
-      <RadixContextMenu.Content className={CONTENT_CLASS} onCloseAutoFocus={onCloseAutoFocus ?? closeFocusHandler(opensDialog)}>
+      <RadixContextMenu.Content ref={contentRef} className={CONTENT_CLASS} onCloseAutoFocus={onCloseAutoFocus ?? closeFocusHandler(opensDialog)}>
         {children}
       </RadixContextMenu.Content>
     </RadixContextMenu.Portal>

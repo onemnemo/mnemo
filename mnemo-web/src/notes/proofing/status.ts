@@ -147,7 +147,7 @@ function usePersonalWordWrite<V>(
 /**
  * The lists a word write touches, and nothing else.
  *
- * The editor's card writes straight through the client rather than through the
+ * The editor's menu writes straight through the client rather than through the
  * mutations below, so this is what settles the caches afterwards. It leaves the
  * status alone on purpose: a word is not a language change.
  */
