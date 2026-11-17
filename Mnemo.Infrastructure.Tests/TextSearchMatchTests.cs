@@ -29,11 +29,58 @@ public class TextSearchMatchTests
     }
 
     [Fact]
-    public void TryGetSnippetSpan_FindsTypoWord()
+    public void TryFindFirstMatch_FindsTypoWord()
     {
         var tokens = TextSearchMatch.ResolveSearchTokens("Germany");
         var text = "We visited Gemany last year.";
-        Assert.True(TextSearchMatch.TryGetSnippetSpan(text, tokens, fuzzy: true, out var start, out var len));
-        Assert.Contains("Gemany", text.AsSpan(start, len).ToString());
+        Assert.True(TextSearchMatch.TryFindFirstMatch(text, tokens, fuzzy: true, out var start, out var len));
+        Assert.Equal("Gemany", text.AsSpan(start, len).ToString());
+    }
+
+    [Theory]
+    [InlineData("Rocks", "granite basalt", "granite basalt", true, false)]
+    [InlineData("Rocks", "granite", "granite basalt", true, false)]
+    [InlineData("Rocks", "granite", "granite basalt", false, false)]
+    [InlineData("Granite notes", "basalt", "granite basalt", true, false)]
+    [InlineData("Rocks", "a granyte here", "granite", false, true)]
+    [InlineData("Rocks", "a granyte here", "granite", false, false)]
+    [InlineData("", "", "granite", false, true)]
+    public void MatchTokens_TitleAndBody_AgreesWithTheJoinedString(string title, string body, string query, bool matchAll, bool fuzzy)
+    {
+        var tokens = TextSearchMatch.ResolveSearchTokens(query);
+
+        Assert.Equal(
+            TextSearchMatch.MatchTokens(title + "\n" + body, tokens, matchAll, fuzzy),
+            TextSearchMatch.MatchTokens(title, body, tokens, matchAll, fuzzy));
+    }
+
+    [Fact]
+    public void TryFindFirstMatch_PrefersTheEarliestExactHit()
+    {
+        var tokens = TextSearchMatch.ResolveSearchTokens("basalt granite");
+
+        Assert.True(TextSearchMatch.TryFindFirstMatch("a granite then basalt", tokens, fuzzy: false, out var index, out var length));
+        Assert.Equal(2, index);
+        Assert.Equal(7, length);
+    }
+
+    [Fact]
+    public void TryFindFirstMatch_FindsATypoOnlyWhenFuzzy()
+    {
+        var tokens = TextSearchMatch.ResolveSearchTokens("granite");
+
+        Assert.False(TextSearchMatch.TryFindFirstMatch("a granyte here", tokens, fuzzy: false, out _, out _));
+        Assert.True(TextSearchMatch.TryFindFirstMatch("a granyte here", tokens, fuzzy: true, out var index, out var length));
+        Assert.Equal(2, index);
+        Assert.Equal(7, length);
+    }
+
+    [Fact]
+    public void MatchTokens_Fuzzy_SplitsWordsOnPunctuation()
+    {
+        var tokens = TextSearchMatch.ResolveSearchTokens("Germany");
+
+        Assert.True(TextSearchMatch.MatchTokens("(Gemany)/France", tokens, matchAll: true, fuzzy: true));
+        Assert.True(TextSearchMatch.MatchTokens("trip_to-GERMANY!", tokens, matchAll: true, fuzzy: true));
     }
 }

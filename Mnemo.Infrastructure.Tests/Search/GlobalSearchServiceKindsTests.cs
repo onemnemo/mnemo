@@ -64,6 +64,20 @@ public sealed class GlobalSearchServiceKindsTests
     }
 
     [Fact]
+    public async Task ALargeMatchSetKeepsItsTotalAndShowsTheBestItems()
+    {
+        var provider = new BulkProvider("notes", 500);
+
+        var response = await new GlobalSearchService([provider]).SearchAsync(SearchQuery.Create("rock", limitPerGroup: 5), CancellationToken.None);
+
+        var group = Assert.Single(response.Groups);
+        Assert.Equal(500, group.TotalMatched);
+        Assert.True(group.HasMore);
+        Assert.Equal(["n499", "n498", "n497", "n496", "n495"], group.Items.Select(i => i.Id));
+        Assert.Equal("n499", response.BestMatches[0].Id);
+    }
+
+    [Fact]
     public void TheFlagsReachTheQuery()
     {
         var query = SearchQuery.Create("rock cycle", fuzzy: false, matchAllTokens: true);
@@ -71,6 +85,22 @@ public sealed class GlobalSearchServiceKindsTests
         Assert.False(query.Fuzzy);
         Assert.True(query.MatchAllTokens);
         Assert.Equal(2, query.Tokens.Count);
+    }
+
+    private sealed class BulkProvider(string key, int count) : ISearchProvider
+    {
+        public string ProviderId => key;
+        public string GroupKey => key;
+        public string GroupDisplayName => key;
+        public int GroupOrder => 1;
+
+        public Task<IReadOnlyList<SearchResultItem>> SearchAsync(SearchQuery query, CancellationToken cancellationToken)
+        {
+            IReadOnlyList<SearchResultItem> items = Enumerable.Range(0, count)
+                .Select(i => new SearchResultItem { Id = "n" + i, ProviderId = key, Title = "rock " + i, Type = SearchResultType.Note, Score = i / (double)count })
+                .ToList();
+            return Task.FromResult(items);
+        }
     }
 
     private sealed class RecordingProvider(string key) : ISearchProvider

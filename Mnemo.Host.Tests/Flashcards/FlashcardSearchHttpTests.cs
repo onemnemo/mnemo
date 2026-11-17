@@ -94,6 +94,18 @@ public sealed class FlashcardSearchHttpTests
     }
 
     [Fact]
+    public async Task TheWarmRouteStartsTheIndexAndAnswersAtOnce()
+    {
+        await using var h = new FlashcardHttpHarness();
+        await h.StartAsync();
+
+        var response = await h.Client.PostAsync("/api/search/warm", null);
+
+        Assert.Equal(System.Net.HttpStatusCode.Accepted, response.StatusCode);
+        Assert.Equal(1, h.NoteIndex.Warms);
+    }
+
+    [Fact]
     public async Task AnUnknownKindIsRefused()
     {
         await using var h = new FlashcardHttpHarness();

@@ -47,6 +47,8 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
     /// Only valid once <see cref="StartAsync"/> has run: <c>TestServer</c> refuses to hand out a
     /// client for an application that has not been started yet.
     /// </summary>
+    public RecordingNoteTextIndex NoteIndex { get; } = new();
+
     public HttpClient Client => _client ?? throw new InvalidOperationException(
         "Call StartAsync before using Client.");
 
@@ -114,6 +116,7 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
         builder.Services.AddSingleton<ImageFileLocks>();
         builder.Services.AddSingleton<ISearchProvider>(searchProvider);
         builder.Services.AddSingleton<IGlobalSearchService, GlobalSearchService>();
+        builder.Services.AddSingleton<INoteTextIndex>(NoteIndex);
 
         // The real trash coordinator over the four flashcard sources, so a delete route runs the
         // production path rather than a stand in: nothing here is destroyed, it is held.
@@ -202,4 +205,14 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
         {
         }
     }
+}
+
+internal sealed class RecordingNoteTextIndex : INoteTextIndex
+{
+    public int Warms { get; private set; }
+
+    public Task<IReadOnlyList<NoteText>> GetAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<NoteText>>([]);
+
+    public void Warm() => Warms++;
 }

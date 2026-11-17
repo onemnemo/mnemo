@@ -101,7 +101,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         if (string.IsNullOrWhiteSpace(requestId))
             throw new ArgumentException("A commit needs a request id to be idempotent on retry.", nameof(requestId));
 
-        return WriteAsync(async (conn, tx, ct) =>
+        return WriteNoteAsync(noteId, async (conn, tx, ct) =>
         {
             var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
             // A held note is deleted as far as everything outside the recovery screen is concerned, so
@@ -139,7 +139,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
         ArgumentNullException.ThrowIfNull(metadata);
 
-        return WriteAsync(async (conn, tx, ct) =>
+        return WriteNoteAsync(noteId, async (conn, tx, ct) =>
         {
             var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
             // A held note is deleted as far as everything outside the recovery screen is concerned, so
@@ -166,7 +166,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(add);
         ArgumentNullException.ThrowIfNull(remove);
 
-        return WriteAsync(async (conn, tx, ct) =>
+        return WriteNoteAsync(noteId, async (conn, tx, ct) =>
         {
             var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
             if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
@@ -196,7 +196,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(from);
         ArgumentException.ThrowIfNullOrWhiteSpace(to);
 
-        return WriteAsync(async (conn, tx, ct) =>
+        return WriteNoteAsync(noteId, async (conn, tx, ct) =>
         {
             var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
             if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
@@ -225,7 +225,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(note);
 
-        return WriteAsync(async (conn, tx, ct) =>
+        return WriteNoteAsync(note.NoteId, async (conn, tx, ct) =>
         {
             var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(note.NoteId), ct).ConfigureAwait(false);
 
@@ -313,7 +313,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(note);
 
-        return WriteAsync(async (conn, tx, ct) =>
+        return WriteNoteAsync(note.NoteId, async (conn, tx, ct) =>
         {
             await WriteValueAsync(conn, tx, NoteKey(note.NoteId), note, ct).ConfigureAwait(false);
             await EnsureIndexedAsync(conn, tx, note.NoteId, ct).ConfigureAwait(false);
@@ -323,7 +323,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
     public Task<bool> DeleteAsync(string noteId, CancellationToken cancellationToken = default)
     {
-        return WriteAsync(async (conn, tx, ct) =>
+        return WriteNoteAsync(noteId, async (conn, tx, ct) =>
         {
             // The trash owns a held note's row until it is restored or the thirty days run out, so a
             // hard delete of one is refused rather than quietly destroying what recovery would return.
@@ -379,6 +379,13 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         cmd.CommandText = "DELETE FROM Storage WHERE Key = $key";
         cmd.Parameters.AddWithValue("$key", key);
         await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task<T> WriteNoteAsync<T>(string noteId, Func<SqliteConnection, SqliteTransaction, CancellationToken, Task<T>> write, CancellationToken cancellationToken)
+    {
+        var result = await WriteAsync(write, cancellationToken).ConfigureAwait(false);
+        NotesChanged?.Invoke(noteId);
+        return result;
     }
 
     private async Task<T> WriteAsync<T>(Func<SqliteConnection, SqliteTransaction, CancellationToken, Task<T>> write, CancellationToken cancellationToken)

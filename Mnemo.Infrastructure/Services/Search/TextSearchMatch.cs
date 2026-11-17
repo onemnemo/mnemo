@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 
 namespace Mnemo.Infrastructure.Services.Search;
@@ -6,10 +7,7 @@ namespace Mnemo.Infrastructure.Services.Search;
 /// <summary>Keyword and optional fuzzy (typo-tolerant) matching for search strings.</summary>
 public static class TextSearchMatch
 {
-    private static readonly char[] WordSeparators =
-    {
-        ' ', '\n', '\r', '\t', '.', ',', ';', ':', '!', '?', '(', ')', '[', ']', '{', '}', '\"', '\'', '/', '-', '_'
-    };
+    private static readonly SearchValues<char> AsciiSeparators = SearchValues.Create(".,;:!?()[]{}\"'/-_");
 
     public static List<string> SplitSearchTokens(string q)
     {
@@ -44,34 +42,47 @@ public static class TextSearchMatch
         return tokens.Any(t => TokenMatches(haystack, t, fuzzy));
     }
 
-    public static bool TryGetSnippetSpan(string text, IReadOnlyList<string> tokens, bool fuzzy, out int start, out int length)
+    /// <summary>Matches over a title and a body as if they were one string, without joining them.</summary>
+    public static bool MatchTokens(string title, string body, IReadOnlyList<string> tokens, bool matchAll, bool fuzzy)
     {
-        start = 0;
+        if (tokens.Count == 0)
+            return false;
+
+        foreach (var token in tokens)
+        {
+            var found = TokenMatches(title, token, fuzzy) || TokenMatches(body, token, fuzzy);
+            if (matchAll != found)
+                return found;
+        }
+
+        return matchAll;
+    }
+
+    /// <summary>The first place a token occurs, as the earliest exact hit and failing that the first fuzzy word.</summary>
+    public static bool TryFindFirstMatch(string text, IReadOnlyList<string> tokens, bool fuzzy, out int index, out int length)
+    {
+        index = 0;
         length = 0;
         if (text.Length == 0 || tokens.Count == 0)
             return false;
 
-        var bestStart = -1;
-        var bestLen = 0;
-
+        var best = -1;
         foreach (var t in tokens)
         {
             if (t.Length == 0)
                 continue;
 
             var ix = text.IndexOf(t, StringComparison.OrdinalIgnoreCase);
-            if (ix >= 0 && (bestStart < 0 || ix < bestStart))
+            if (ix >= 0 && (best < 0 || ix < best))
             {
-                bestStart = ix;
-                bestLen = t.Length;
+                best = ix;
+                length = t.Length;
             }
         }
 
-        if (bestStart >= 0)
+        if (best >= 0)
         {
-            start = Math.Max(0, bestStart - 40);
-            var end = Math.Min(text.Length, bestStart + Math.Max(bestLen, 1) + 40);
-            length = end - start;
+            index = best;
             return true;
         }
 
@@ -84,17 +95,15 @@ public static class TextSearchMatch
                 continue;
 
             var max = MaxEditsForToken(t.Length);
+            var lower = t.ToLowerInvariant();
             foreach (var (wordStart, wordLen, word) in EnumerateWordSpans(text))
             {
                 if (word.Length < 3)
                     continue;
-                if (LevenshteinLimited(word, t, max) <= max)
+                if (LevenshteinLimited(word.AsSpan(), lower, max) <= max)
                 {
-                    bestStart = wordStart;
-                    bestLen = wordLen;
-                    start = Math.Max(0, bestStart - 40);
-                    var end = Math.Min(text.Length, bestStart + bestLen + 40);
-                    length = end - start;
+                    index = wordStart;
+                    length = wordLen;
                     return true;
                 }
             }
@@ -115,11 +124,22 @@ public static class TextSearchMatch
             return false;
 
         var max = MaxEditsForToken(token.Length);
-        foreach (var (_, _, word) in EnumerateWordSpans(haystack))
+        var text = haystack.AsSpan();
+        var needle = token.ToLowerInvariant().AsSpan();
+        var i = 0;
+        while (i < text.Length)
         {
-            if (word.Length < 3)
+            while (i < text.Length && IsSeparator(text[i]))
+                i++;
+
+            var start = i;
+            while (i < text.Length && !IsSeparator(text[i]))
+                i++;
+
+            var length = i - start;
+            if (length < 3 || Math.Abs(length - needle.Length) > max)
                 continue;
-            if (LevenshteinLimited(word, token, max) <= max)
+            if (LevenshteinLimited(text.Slice(start, length), needle, max) <= max)
                 return true;
         }
 
@@ -155,22 +175,12 @@ public static class TextSearchMatch
         }
     }
 
-    private static bool IsSeparator(char c)
-    {
-        if (char.IsWhiteSpace(c))
-            return true;
-        foreach (var s in WordSeparators)
-        {
-            if (s == c)
-                return true;
-        }
+    private static bool IsSeparator(char c) =>
+        c < 128
+            ? c == ' ' || (c >= '\t' && c <= '\r') || (c >= '\u001C' && c <= '\u001F') || AsciiSeparators.Contains(c)
+            : char.IsWhiteSpace(c);
 
-        return false;
-    }
-
-    private static int LevenshteinLimited(string a, string b, int max) =>
-        LevenshteinLimited(a.AsSpan(), b.AsSpan(), max);
-
+    /// <summary>Edit distance up to <paramref name="max"/>. <paramref name="b"/> must already be lower case.</summary>
     private static int LevenshteinLimited(ReadOnlySpan<char> a, ReadOnlySpan<char> b, int max)
     {
         if (a.Length == 0)
@@ -183,8 +193,8 @@ public static class TextSearchMatch
         if (Math.Abs(al - bl) > max)
             return max + 1;
 
-        var prev = new int[bl + 1];
-        var curr = new int[bl + 1];
+        Span<int> prev = bl < 128 ? stackalloc int[bl + 1] : new int[bl + 1];
+        Span<int> curr = bl < 128 ? stackalloc int[bl + 1] : new int[bl + 1];
         for (var j = 0; j <= bl; j++)
             prev[j] = j;
 
@@ -195,7 +205,7 @@ public static class TextSearchMatch
             var ac = char.ToLowerInvariant(a[i - 1]);
             for (var j = 1; j <= bl; j++)
             {
-                var cost = ac == char.ToLowerInvariant(b[j - 1]) ? 0 : 1;
+                var cost = ac == b[j - 1] ? 0 : 1;
                 var del = prev[j] + 1;
                 var ins = curr[j - 1] + 1;
                 var sub = prev[j - 1] + cost;

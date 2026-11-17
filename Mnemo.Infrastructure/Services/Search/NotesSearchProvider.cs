@@ -1,8 +1,10 @@
+using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Core.Services.Search;
 using Mnemo.Infrastructure.Services.Library;
@@ -11,12 +13,16 @@ namespace Mnemo.Infrastructure.Services.Search;
 
 public sealed class NotesSearchProvider : ISearchProvider
 {
-    private readonly INoteService _noteService;
+    private const int SnippetLength = 120;
+    private const int SnippetLeadIn = 40;
+    private const int PreviewedHits = 10;
+
+    private readonly INoteTextIndex _index;
     private readonly ILibraryFolderService _folders;
 
-    public NotesSearchProvider(INoteService noteService, ILibraryFolderService folders)
+    public NotesSearchProvider(INoteTextIndex index, ILibraryFolderService folders)
     {
-        _noteService = noteService;
+        _index = index;
         _folders = folders;
     }
 
@@ -27,25 +33,48 @@ public sealed class NotesSearchProvider : ISearchProvider
 
     public async Task<IReadOnlyList<SearchResultItem>> SearchAsync(SearchQuery query, CancellationToken cancellationToken)
     {
-        var notes = await _noteService.GetAllNotesAsync().ConfigureAwait(false);
+        var notes = await _index.GetAsync(cancellationToken).ConfigureAwait(false);
         var folders = (await _folders.ListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(f => f.Id, StringComparer.Ordinal);
-        var results = new List<SearchResultItem>();
+        var paths = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
+        var scores = new double[notes.Count];
+        var matched = new bool[notes.Count];
 
-        foreach (var note in notes)
+        string PathOf(NoteText note) => note.FolderId is { } folderId
+            ? paths.GetOrAdd(folderId, id => LibraryTree.BuildPath(folders, id))
+            : string.Empty;
+
+        // Matching is independent per note and dominates the cost, so it fans out over the cores.
+        var options = new ParallelOptions
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            CancellationToken = cancellationToken,
+            MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1)
+        };
+        Parallel.For(0, notes.Count, options, i =>
+        {
+            var note = notes[i];
+            if (!TextSearchMatch.MatchTokens(note.Title, note.Body, query.Tokens, query.MatchAllTokens, query.Fuzzy))
+                return;
 
-            var body = BuildNoteBodyText(note);
-            var haystack = $"{note.Title}\n{body}";
-            if (!TextSearchMatch.MatchTokens(haystack, query.Tokens, query.MatchAllTokens, query.Fuzzy))
-            {
+            matched[i] = true;
+            scores[i] = SimpleSearchScorer.Compute(note.Title, PathOf(note), note.Body, query.Tokens, query.Fuzzy, query.MatchAllTokens);
+        });
+
+        // Only the best few hits are ever shown, so only they pay for a snippet.
+        var previewed = new HashSet<int>(
+            Enumerable.Range(0, notes.Count)
+                .Where(i => matched[i])
+                .OrderByDescending(i => scores[i])
+                .ThenBy(i => notes[i].Title, StringComparer.OrdinalIgnoreCase)
+                .Take(Math.Max(query.GetLimitForGroup(GroupKey), PreviewedHits)));
+
+        var results = new List<SearchResultItem>();
+        for (var i = 0; i < notes.Count; i++)
+        {
+            if (!matched[i])
                 continue;
-            }
 
-            var folderPath = LibraryTree.BuildPath(folders, note.FolderId);
-            var score = SimpleSearchScorer.Compute(note.Title, folderPath, body, query.Tokens, query.Fuzzy, query.MatchAllTokens);
-            var snippet = BuildSnippet(body, query.Tokens, query.Fuzzy);
-
+            var note = notes[i];
+            var folderPath = PathOf(note);
             results.Add(new SearchResultItem
             {
                 Id = note.NoteId,
@@ -53,12 +82,12 @@ public sealed class NotesSearchProvider : ISearchProvider
                 ProviderId = ProviderId,
                 Title = note.Title,
                 Subtitle = string.IsNullOrWhiteSpace(folderPath) ? null : folderPath,
-                Preview = snippet,
+                Preview = previewed.Contains(i) ? BuildSnippet(note.Body, query.Tokens, query.Fuzzy) : null,
                 GroupName = string.IsNullOrWhiteSpace(folderPath) ? GroupDisplayName : folderPath,
                 GroupId = note.FolderId,
                 FolderId = note.FolderId,
                 ModifiedAt = note.ModifiedAt,
-                Score = score,
+                Score = scores[i],
                 NavigationTarget = new SearchNavigationTarget
                 {
                     Route = "notes",
@@ -73,34 +102,6 @@ public sealed class NotesSearchProvider : ISearchProvider
         return results;
     }
 
-    private static string BuildNoteBodyText(Note note)
-    {
-        if (note.Blocks is not { Count: > 0 })
-        {
-            return note.Content ?? string.Empty;
-        }
-
-        var segments = new List<string>();
-        AppendBlockTexts(note.Blocks, segments);
-        return string.Join('\n', segments.Where(s => !string.IsNullOrWhiteSpace(s)));
-    }
-
-    private static void AppendBlockTexts(IEnumerable<Block> blocks, ICollection<string> segments)
-    {
-        foreach (var block in blocks)
-        {
-            if (!string.IsNullOrWhiteSpace(block.Content))
-            {
-                segments.Add(block.Content);
-            }
-
-            if (block.Children is { Count: > 0 })
-            {
-                AppendBlockTexts(block.Children, segments);
-            }
-        }
-    }
-
     private static string? BuildSnippet(string content, IReadOnlyList<string> tokens, bool fuzzy)
     {
         if (string.IsNullOrWhiteSpace(content))
@@ -108,12 +109,43 @@ public sealed class NotesSearchProvider : ISearchProvider
             return null;
         }
 
-        if (!TextSearchMatch.TryGetSnippetSpan(content, tokens, fuzzy, out var start, out var length))
+        var start = 0;
+        if (TextSearchMatch.TryFindFirstMatch(content, tokens, fuzzy, out var index, out _))
         {
-            return content.Length <= 120 ? content : $"{content[..120]}...";
+            start = Math.Max(0, index - SnippetLeadIn);
         }
 
-        var snippet = content.Substring(start, length).Trim();
-        return snippet.Length <= 120 ? snippet : $"{snippet[..120]}...";
+        var length = Math.Min(SnippetLength, content.Length - start);
+        var snippet = Flatten(content.AsSpan(start, length));
+        if (start > 0)
+        {
+            snippet = "..." + snippet;
+        }
+
+        return start + length < content.Length ? snippet + "..." : snippet;
+    }
+
+    private static string Flatten(ReadOnlySpan<char> text)
+    {
+        var builder = new StringBuilder(text.Length);
+        var gap = false;
+        foreach (var c in text)
+        {
+            if (char.IsWhiteSpace(c))
+            {
+                gap = builder.Length > 0;
+                continue;
+            }
+
+            if (gap)
+            {
+                builder.Append(' ');
+                gap = false;
+            }
+
+            builder.Append(c);
+        }
+
+        return builder.ToString();
     }
 }

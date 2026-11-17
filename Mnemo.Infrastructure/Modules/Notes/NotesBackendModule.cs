@@ -19,6 +19,7 @@ public sealed class NotesBackendModule : IModule
 {
     public void ConfigureServices(IServiceRegistrar services)
     {
+        services.AddSingleton<INoteTextIndex, NoteTextIndex>();
         services.AddSingleton<ISearchProvider, NotesSearchProvider>();
     }
 

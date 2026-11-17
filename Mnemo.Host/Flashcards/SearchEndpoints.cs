@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Mnemo.Core.Services.Search;
 using Mnemo.Host.Contracts;
+using Mnemo.Infrastructure.Services.Search;
 
 namespace Mnemo.Host.Flashcards;
 
@@ -23,6 +24,13 @@ public static class SearchEndpoints
 
     public static void MapSearch(this IEndpointRouteBuilder endpoints)
     {
+        // The palette calls this when it opens, so the first keystroke does not pay for the note text build.
+        endpoints.MapPost("/api/search/warm", (INoteTextIndex index) =>
+        {
+            index.Warm();
+            return Results.Accepted();
+        });
+
         endpoints.MapGet("/api/search", async (
             string? q,
             int? limit,

@@ -80,8 +80,10 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             return snapshot;
         }, cancellationToken);
 
-    public Task<TrashRestore> RestoreNoteAsync(string entryId, CancellationToken cancellationToken = default) =>
-        WriteAsync(async (conn, tx, ct) =>
+    public async Task<TrashRestore> RestoreNoteAsync(string entryId, CancellationToken cancellationToken = default)
+    {
+        string? rewritten = null;
+        var restore = await WriteAsync(async (conn, tx, ct) =>
         {
             var held = await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
             var noteId = held.FirstOrDefault(pair => pair.Value == entryId).Key;
@@ -106,6 +108,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             {
                 note.FolderId = null;
                 await WriteValueAsync(conn, tx, NoteKey(noteId), note, ct).ConfigureAwait(false);
+                rewritten = noteId;
             }
 
             held.Remove(noteId);
@@ -114,7 +117,13 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             return placement.Outcome == TrashRestoreOutcome.Rooted
                 ? new TrashRestore(TrashRestoreOutcome.Rooted)
                 : new TrashRestore(TrashRestoreOutcome.Restored, placement.FolderId, placement.FolderName);
-        }, cancellationToken);
+        }, cancellationToken).ConfigureAwait(false);
+
+        if (rewritten is not null)
+            NotesChanged?.Invoke(rewritten);
+
+        return restore;
+    }
 
     public Task PurgeNoteAsync(string entryId, CancellationToken cancellationToken = default) =>
         WriteAsync(async (conn, tx, ct) =>

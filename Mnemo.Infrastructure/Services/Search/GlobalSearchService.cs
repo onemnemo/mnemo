@@ -11,6 +11,9 @@ namespace Mnemo.Infrastructure.Services.Search;
 
 public sealed class GlobalSearchService : IGlobalSearchService
 {
+    // A group's best items are all that can be shown or ranked, so a very large match set is cut here.
+    private const int RankedWindow = 200;
+
     private readonly IReadOnlyList<ISearchProvider> _providers;
 
     public GlobalSearchService(IEnumerable<ISearchProvider> providers)
@@ -31,11 +34,11 @@ public sealed class GlobalSearchService : IGlobalSearchService
 
         var searchTasks = _providers
             .Where(provider => query.Includes(provider.GroupKey))
-            .Select(async provider => new
+            .Select(provider => Task.Run(async () => new
             {
                 Provider = provider,
                 Items = await provider.SearchAsync(query, cancellationToken).ConfigureAwait(false)
-            })
+            }, cancellationToken))
             .ToArray();
 
         var providerResults = await Task.WhenAll(searchTasks).ConfigureAwait(false);
@@ -47,6 +50,7 @@ public sealed class GlobalSearchService : IGlobalSearchService
             var orderedItems = result.Items
                 .OrderByDescending(item => item.Score)
                 .ThenBy(item => item.Title, System.StringComparer.OrdinalIgnoreCase)
+                .Take(RankedWindow)
                 .ToList();
 
             allItems.AddRange(orderedItems);
@@ -61,7 +65,7 @@ public sealed class GlobalSearchService : IGlobalSearchService
                 GroupOrder = result.Provider.GroupOrder,
                 ResultType = orderedItems.FirstOrDefault()?.Type ?? SearchResultType.Unknown,
                 Items = visibleItems,
-                TotalMatched = orderedItems.Count
+                TotalMatched = result.Items.Count
             });
         }
 
