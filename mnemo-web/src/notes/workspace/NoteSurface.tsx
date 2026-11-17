@@ -28,6 +28,8 @@ import { documentWordCount } from '../editor/projection/word-count';
 import { useNoteSession } from '../edit/useNoteSession';
 import { useSpellcheck } from '../edit/useSpellcheck';
 import { useProofing } from '../proofing/useProofing';
+import { useTitleProofing } from '../proofing/useTitleProofing';
+import { useProofingPausedToast } from './useProofingPausedToast';
 import { LEAVE_TOP_EVENT } from '../selection/gap-cursor-plugin';
 import { BlockGutter } from '../editor/chrome/BlockGutter';
 import { CalloutIconPicker } from '../editor/chrome/CalloutIconPicker';
@@ -163,7 +165,16 @@ export function NoteSurface({
   // Given the view rather than the session: reading the session's state drains
   // a chunked mount on the spot, and proofing must never be what does that.
   const proofing = useProofing({ view, registry, noteId });
+  useProofingPausedToast(noteId, proofing.paused);
   const { spellCheck, lang } = useSpellcheck(proofing.language);
+  // The title is outside the document, so it is asked about on its own, once per saved title.
+  const titleProofing = useTitleProofing({
+    noteId,
+    title: note.title,
+    active: proofing.active,
+    languages: proofing.languages,
+    onWordResolved: proofing.dropWord,
+  });
 
   return (
     <div ref={paneRef} className="group/pane relative flex h-full min-h-0 flex-col">
@@ -207,6 +218,7 @@ export function NoteSurface({
             placeholder={nt('Untitled')}
             onCommit={(next) => patch({ title: next })}
             elementRef={titleRef}
+            proofing={proofing.active ? titleProofing : null}
             onEnter={() => {
               if (!view) return;
               view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)));
@@ -219,11 +231,7 @@ export function NoteSurface({
             onRemove={(tag) => void editTags.mutateAsync({ id: noteId, remove: [tag] })}
             onRename={(from, to) => void renameTag.mutateAsync({ id: noteId, from, to })}
           />
-          {proofing.paused ? (
-            <div className="mb-6 mt-2 text-[0.8125rem] text-ink-3">{t('NotesEditor', 'ProofingPausedNotice')}</div>
-          ) : (
-            <div className="mb-4" />
-          )}
+          <div className="mb-4" />
           {/* Rendered whether or not the view exists yet: this owns the element
               ProseMirror mounts into, so it must never come and go under it. */}
           <EditorContextMenu view={view} registry={registry} services={viewServices} proofing={proofing.actions}>

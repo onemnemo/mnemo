@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -24,7 +23,8 @@ import { useT } from '@/i18n/useT';
 
 import { issueAtSelection, markUnder, type ProofingActions } from '../../proofing/proofing-actions';
 import type { LocatedIssue } from '../../proofing/proofing-plugin';
-import type { ProofingSuggestion } from '../../proofing/types';
+import { SpellingMenuRows } from '../../proofing/SpellingMenuRows';
+import { useSpellingSuggestions } from '../../proofing/useSpellingSuggestions';
 import { getBlockSelection } from '../../selection/block-selection-plugin';
 import { captionRevealFor } from '../blocks/image-caption-reveal';
 import { deepestBlockAt } from '../pipeline/block-locate';
@@ -88,16 +88,6 @@ interface MenuSnapshot {
   readonly target: { pos: number; sid: string } | null;
   /** The marked word the press was on, whose fixes lead the menu. */
   readonly spelling: LocatedIssue | null;
-}
-
-/** The most suggestions the menu lists. */
-const MAX_SUGGESTIONS = 5;
-
-/** What is known about one issue's fixes. `settled` is set once the checker has answered. */
-interface Suggestions {
-  readonly for: LocatedIssue['issue'];
-  readonly list: readonly ProofingSuggestion[];
-  readonly settled: boolean;
 }
 
 /**
@@ -217,30 +207,8 @@ export function EditorContextMenu({
   const byKeyboard = useRef(false);
   const contentRef = useRef<HTMLDivElement>(null);
 
-  const [answer, setAnswer] = useState<Suggestions | null>(null);
   const spelling = snapshot?.spelling ?? null;
-  // An answer for another word is not this word's, so it counts as none.
-  const suggestions = answer && spelling && answer.for === spelling.issue ? answer : null;
-
-  useEffect(() => {
-    if (!spelling || !proofing) return;
-    const issue = spelling.issue;
-    setAnswer({ for: issue, list: proofing.fixes(issue).slice(0, MAX_SUGGESTIONS), settled: false });
-    let current = true;
-    void proofing.suggest(issue).then((list) => {
-      if (current) setAnswer({ for: issue, list: list.slice(0, MAX_SUGGESTIONS), settled: true });
-    });
-    return () => {
-      current = false;
-    };
-  }, [spelling, proofing]);
-
-  // Add and Ignore wait for the answer, so a menu opened before it lands is not chosen from by mistake.
-  const choosable = suggestions !== null && (suggestions.list.length > 0 || suggestions.settled);
-  useEffect(() => {
-    if (!choosable || !byKeyboard.current) return;
-    contentRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus();
-  }, [choosable, suggestions?.for]);
+  const spellingState = useSpellingSuggestions(spelling?.issue ?? null, proofing, contentRef, byKeyboard, snapshot);
 
   const snapshotFor = (
     coords: { left: number; top: number } | null,
@@ -343,35 +311,12 @@ export function EditorContextMenu({
         <ContextMenuContent contentRef={contentRef}>
           {spelling && proofing ? (
             <>
-              {suggestions === null || (suggestions.list.length === 0 && !suggestions.settled) ? (
-                <ContextMenuItem disabled>{t('NotesEditor', 'ProofingSuggestionsLoading')}</ContextMenuItem>
-              ) : suggestions.list.length === 0 ? (
-                <ContextMenuItem disabled>{t('NotesEditor', 'ProofingNoSuggestions')}</ContextMenuItem>
-              ) : (
-                suggestions.list.map((fix, index) => (
-                  <ContextMenuItem
-                    emphasis
-                    key={`${String(index)}-${fix.replacement}`}
-                    onSelect={() => chooseSuggestion(fix.replacement)}
-                  >
-                    {fix.label ?? fix.replacement}
-                  </ContextMenuItem>
-                ))
-              )}
-              <ContextMenuItem
-                icon="common/book-plus"
-                disabled={!choosable}
-                onSelect={() => resolveWord((issue) => proofing.addToDictionary(issue))}
-              >
-                {t('NotesEditor', 'ProofingAddToDictionary')}
-              </ContextMenuItem>
-              <ContextMenuItem
-                icon="common/eye-off"
-                disabled={!choosable}
-                onSelect={() => resolveWord((issue) => proofing.ignoreInNote(issue))}>
-                {t('NotesEditor', 'ProofingIgnoreInNote')}
-              </ContextMenuItem>
-              <ContextMenuSeparator />
+              <SpellingMenuRows
+                state={spellingState}
+                onChoose={chooseSuggestion}
+                onAdd={() => resolveWord((issue) => proofing.addToDictionary(issue))}
+                onIgnore={() => resolveWord((issue) => proofing.ignoreInNote(issue))}
+              />
             </>
           ) : null}
           {snapshot?.text && view ? (

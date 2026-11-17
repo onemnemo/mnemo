@@ -21,3 +21,15 @@
   background-color: var(--proof-unknown-wash);
   text-decoration-color: var(--proof-unknown);
 }
+
+/* The same two tones on the title, which is painted as highlights because it holds no markup. */
+::highlight(mnemo-title-proof-error) {
+  color: var(--proof-error);
+  background-color: var(--proof-error-wash);
+  text-decoration: underline 1px var(--proof-error);
+}
+::highlight(mnemo-title-proof-unknown) {
+  color: var(--proof-unknown);
+  background-color: var(--proof-unknown-wash);
+  text-decoration: underline 1px var(--proof-unknown);
+}

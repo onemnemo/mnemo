@@ -20,7 +20,7 @@
  * scheduler to ask about again.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorView } from 'prosemirror-view';
 
 import { useSettingValue } from '@/settings/store';
@@ -71,8 +71,15 @@ export interface ProofingSurface {
    * checked in nothing.
    */
   readonly language?: string;
+  /**
+   * The languages the marks are made against, in order: the note's effective set
+   * narrowed to the dictionaries that are read. What the title is checked in too.
+   */
+  readonly languages: readonly string[];
   /** What the right-click menu offers on a marked word, or null while nothing is checking. */
   readonly actions: ProofingActions | null;
+  /** Drops the marks on a word that was resolved somewhere else, such as the title. */
+  readonly dropWord: (word: string) => void;
 }
 
 export function useProofing(options: UseProofingOptions): ProofingSurface {
@@ -163,10 +170,17 @@ export function useProofing(options: UseProofingOptions): ProofingSurface {
   }, [view, active]);
 
   const language = effectiveLanguages(status)[0];
+  const dropWord = useCallback(
+    (word: string) => {
+      if (view && !view.isDestroyed) dispatchProofing(view, { type: 'dropWord', word });
+      invalidateRef.current();
+    },
+    [view],
+  );
 
   return useMemo(
-    () => ({ active, paused: active && paused, suppressed, language, actions }),
-    [active, paused, suppressed, language, actions],
+    () => ({ active, paused: active && paused, suppressed, language, languages, actions, dropWord }),
+    [active, paused, suppressed, language, languages, actions, dropWord],
   );
 }
 

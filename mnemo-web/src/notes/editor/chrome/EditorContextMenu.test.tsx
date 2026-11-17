@@ -443,6 +443,32 @@ describe('EditorContextMenu', () => {
     uninstall();
   });
 
+  it('focuses the first suggestion again when the menu is reopened on the same word', async () => {
+    const mounted = mount(null, 0, fakeActions(['proses']));
+    mounted.markWord('prose');
+    const uninstall = installMenuTrigger(mounted.view);
+    const alt = () =>
+      act(() => {
+        mounted.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', altKey: true, bubbles: true, cancelable: true }));
+      });
+    act(() => {
+      mounted.view.dispatch(mounted.view.state.tr.setSelection(TextSelection.create(mounted.view.state.doc, 3)));
+    });
+    alt();
+    await act(() => Promise.resolve());
+    expect(document.activeElement?.textContent).toContain('proses');
+
+    act(() => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    await act(() => Promise.resolve());
+    mounted.view.focus();
+    alt();
+    await act(() => Promise.resolve());
+    expect(document.activeElement?.textContent).toContain('proses');
+    uninstall();
+  });
+
   it('puts keyboard focus on Add to dictionary when there is no suggestion', async () => {
     const mounted = mount(null, 0, fakeActions([]));
     mounted.markWord('prose');

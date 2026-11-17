@@ -1,15 +1,15 @@
 /**
  * The right-click menu translates through `t('NotesEditor', key)`, and nothing
  * connects the key to whether it exists. This pins every proofing key the menu
- * and the note surface ask for against the real bundle.
+ * and the paused toast ask for against the real bundle.
  */
 
 import { describe, expect, it } from 'vitest';
 
 import { mergedEnglishBundle, readRepoText, resolves } from '@/i18n/test-bundle';
 
-const MENU = readRepoText('mnemo-web', 'src', 'notes', 'editor', 'chrome', 'EditorContextMenu.tsx');
-const SURFACE = readRepoText('mnemo-web', 'src', 'notes', 'workspace', 'NoteSurface.tsx');
+const MENU = readRepoText('mnemo-web', 'src', 'notes', 'proofing', 'SpellingMenuRows.tsx');
+const PAUSED = readRepoText('mnemo-web', 'src', 'notes', 'workspace', 'useProofingPausedToast.ts');
 
 function keysIn(source: string): string[] {
   return [...new Set([...source.matchAll(/t\('NotesEditor', '(Proofing[A-Za-z0-9_.]*)'\)/g)].map((match) => match[1]))];
@@ -17,9 +17,9 @@ function keysIn(source: string): string[] {
 
 describe('the spelling menu translations', () => {
   const bundle = mergedEnglishBundle();
-  const keys = [...keysIn(MENU), ...keysIn(SURFACE)];
+  const keys = [...keysIn(MENU), ...keysIn(PAUSED)];
 
-  it('finds every key the menu and surface can render', () => {
+  it('finds every key the menu and paused toast can render', () => {
     expect(keys).toEqual(
       expect.arrayContaining([
         'ProofingSuggestionsLoading',
