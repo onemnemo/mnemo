@@ -6,7 +6,7 @@ import { useI18nStore } from "@/i18n/store"
 import { createTranslate } from "@/i18n/translate"
 import { useT } from "@/i18n/useT"
 import { isModalOpen } from "@/lib/modal"
-import { toast } from "@/stores/toast"
+import { errorText, reportError } from "@/stores/report-error"
 
 import { useOverviewBoard, useSaveOverviewLayout } from "../api"
 import { WidgetBoard } from "../board/WidgetBoard"
@@ -65,7 +65,7 @@ export function OverviewRoute() {
             // the life of the page (see above), so a closed-over translate function would go stale
             // on a language change made after this effect ran.
             const translate = createTranslate(useI18nStore.getState().bundle)
-            toast.warning(translate("Overview", "LayoutSaveFailed"))
+            reportError("layout-save-failed", translate("Overview", "LayoutSaveFailed"), { detail: errorText(error) })
           },
         })
       },

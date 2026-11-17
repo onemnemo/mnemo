@@ -2,7 +2,7 @@ import { MutationCache, QueryClient } from "@tanstack/react-query"
 
 import { useI18nStore } from "@/i18n/store"
 import { createTranslate } from "@/i18n/translate"
-import { toast } from "@/stores/toast"
+import { errorText, reportError } from "@/stores/report-error"
 
 declare module "@tanstack/react-query" {
   interface Register {
@@ -30,7 +30,7 @@ export const queryClient = new QueryClient({
       if (mutation.meta?.silentError) return
       console.error("[app] a mutation failed", error)
       const t = createTranslate(useI18nStore.getState().bundle)
-      toast.warning(t("App", "MutationErrorTitle"))
+      reportError("error", t("App", "MutationErrorTitle"), { detail: errorText(error) })
     },
   }),
 })

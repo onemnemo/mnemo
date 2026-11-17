@@ -1,6 +1,6 @@
 import { useI18nStore } from "@/i18n/store"
 import { createTranslate } from "@/i18n/translate"
-import { toast } from "@/stores/toast"
+import { errorText, reportError } from "@/stores/report-error"
 
 // A fault that repeats every frame (an animation loop, a retried subscription) would otherwise
 // flood the toast stack; the console still gets every occurrence, only the toast is throttled.
@@ -15,7 +15,7 @@ function reportFault(message: string, detail: unknown): void {
   lastToastAt = now
 
   const t = createTranslate(useI18nStore.getState().bundle)
-  toast.warning(t("App", "UnhandledFaultTitle"))
+  reportError("error", t("App", "UnhandledFaultTitle"), { detail: errorText(detail) })
 }
 
 /**

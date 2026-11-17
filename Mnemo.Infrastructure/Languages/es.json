@@ -1645,6 +1645,11 @@
     "DetailBackupFailed": "La exportación de la copia de seguridad falló. Hay detalles en el registro.",
     "DetailImportFailedOne": "No se pudo importar un archivo",
     "DetailImportFailedMany": "No se pudieron importar {0} archivos",
+    "TitleUpdateFailed": "La actualización no pudo terminar",
+    "DetailUpdateFailedCheck": "Mnemo no pudo buscar actualizaciones",
+    "DetailUpdateFailedDownload": "No se pudo descargar la actualización",
+    "DetailUpdateFailedApply": "No se pudo instalar la actualización",
+    "TitleSaveLost": "No se guardó una nota",
     "AgoMinutes": "{0} min",
     "AgoHours": "{0} h",
     "AgoDays": "{0} d"

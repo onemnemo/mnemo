@@ -128,6 +128,8 @@ public sealed class UpdateCoordinator
     private readonly object _inboxGate = new();
     private Task _inboxWrites = Task.CompletedTask;
     private string? _inboxOffered;
+    private string? _inboxFailed;
+    private bool _failedCheckWasAutomatic;
 
     public UpdateCoordinator(
         IUpdateService updates,
@@ -368,6 +370,7 @@ public sealed class UpdateCoordinator
                 _available = null;
                 _serviceHoldsOffer = false;
                 _error = "check_failed";
+                _failedCheckWasAutomatic = automatic;
                 await RefreshPromptGateAsync().ConfigureAwait(false);
                 SetStage(UpdateStage.Failed, channel, lastChecked);
                 return BuildStatus(channel, lastChecked);
@@ -571,6 +574,11 @@ public sealed class UpdateCoordinator
 
         switch (stage)
         {
+            case UpdateStage.Failed when _inboxFailed != _error && !(_error == "check_failed" && _failedCheckWasAutomatic):
+                _inboxFailed = _error;
+                var code = _error;
+                steps.Add(() => InboxSources.UpdateFailedAsync(_inbox, _logger, code));
+                break;
             case UpdateStage.Ready:
                 _inboxOffered = null;
                 steps.Add(() => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateAvailable));
@@ -586,13 +594,19 @@ public sealed class UpdateCoordinator
                 break;
         }
 
+        if ((stage is UpdateStage.Ready or UpdateStage.Available or UpdateStage.UpToDate) && _inboxFailed is not null and not "apply_failed")
+        {
+            _inboxFailed = null;
+            steps.Add(() => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateFailed));
+        }
+
         if (previous == UpdateStage.Ready && stage != UpdateStage.Ready)
             steps.Add(() => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateReady));
 
         Enqueue(steps);
     }
 
-    /// <summary>Neither update state outlives the process, so a row left by an earlier run is stale.</summary>
+    /// <summary>Neither update state outlives the process, so a row left by an earlier run is stale. An apply failure nobody has read stays.</summary>
     private void ClearStaleUpdateRows()
     {
         if (_inbox is null)
@@ -602,6 +616,7 @@ public sealed class UpdateCoordinator
         [
             () => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateReady),
             () => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateAvailable),
+            () => InboxSources.UpdateFailedStaleAsync(_inbox, _logger),
         ]);
     }
 

@@ -1645,6 +1645,11 @@
     "DetailBackupFailed": "バックアップのエクスポートに失敗しました。詳細はログを確認してください。",
     "DetailImportFailedOne": "1 件のファイルをインポートできませんでした",
     "DetailImportFailedMany": "{0} 件のファイルをインポートできませんでした",
+    "TitleUpdateFailed": "アップデートを完了できませんでした",
+    "DetailUpdateFailedCheck": "Mnemo はアップデートを確認できませんでした",
+    "DetailUpdateFailedDownload": "アップデートをダウンロードできませんでした",
+    "DetailUpdateFailedApply": "アップデートをインストールできませんでした",
+    "TitleSaveLost": "ノートを保存できませんでした",
     "AgoMinutes": "{0}分",
     "AgoHours": "{0}時間",
     "AgoDays": "{0}日"

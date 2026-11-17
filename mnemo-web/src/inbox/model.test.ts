@@ -37,6 +37,30 @@ describe("describeItem", () => {
     expect(describeItem(item({ kind: "import-failed", detail: "3" }), t).detail).toBe('Inbox.DetailImportFailedMany{"0":3}')
   })
 
+  it("words a failed update by its code and a reported row by what the web sent", () => {
+    expect(describeItem(item({ kind: "update-failed", detail: "download_failed", action: "open-updates" }), t)).toMatchObject({
+      title: "Inbox.TitleUpdateFailed",
+      detail: "Inbox.DetailUpdateFailedDownload",
+      button: { label: "Inbox.ViewUpdate" },
+    })
+    expect(describeItem(item({ kind: "update-failed", detail: "check_failed" }), t).detail).toBe("Inbox.DetailUpdateFailedCheck")
+    expect(describeItem(item({ kind: "error", title: "Could not save", detail: "ApiError" }), t)).toMatchObject({
+      icon: "circle-alert",
+      title: "Could not save",
+      detail: "ApiError",
+      needsAction: true,
+    })
+  })
+
+  it("words a lost save from its verdict and names no note", () => {
+    expect(describeItem(item({ kind: "save-lost", title: "A note was not saved", detail: "conflict" }), t)).toMatchObject({
+      title: "Inbox.TitleSaveLost",
+      detail: "Notes.SaveLostConflictDescription",
+    })
+    expect(describeItem(item({ kind: "save-lost", detail: "incomplete" }), t).detail).toBe("Notes.SaveLostIncompleteDescription")
+    expect(describeItem(item({ kind: "save-lost", detail: "failed" }), t).detail).toBe("Notes.SaveLostFailedDescription")
+  })
+
   it("words an offered update with a button to the updates page", () => {
     const row = describeItem(item({ kind: "update-available", detail: "0.9.0", action: "open-updates" }), t)
     expect(row).toMatchObject({ icon: "download", title: 'Inbox.TitleUpdateAvailable{"0":"0.9.0"}', button: { label: "Inbox.ViewUpdate" }, needsAction: false })

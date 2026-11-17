@@ -934,6 +934,85 @@ public sealed class UpdateCoordinatorTests
     }
 
     [Fact]
+    public async Task A_failed_check_is_recorded_once_in_the_inbox()
+    {
+        var inbox = new RecordingInbox();
+        var world = new World(inbox: inbox);
+        world.Updates.CheckFailure = "Feed unreachable.";
+
+        await world.Coordinator.CheckAsync(automatic: false);
+        var item = await inbox.WaitForAsync(InboxKinds.UpdateFailed);
+        await world.Coordinator.CheckAsync(automatic: false);
+        await inbox.Settled();
+
+        Assert.Equal("check_failed", item.Detail);
+        Assert.Equal(InboxKinds.OpenUpdatesAction, item.Action);
+        Assert.Equal(1, inbox.AddCount);
+    }
+
+    [Fact]
+    public async Task A_failed_automatic_check_writes_no_row()
+    {
+        var inbox = new RecordingInbox();
+        var world = new World(inbox: inbox);
+        world.Updates.CheckFailure = "Offline.";
+
+        await world.Coordinator.CheckAsync(automatic: true);
+        await inbox.Settled();
+
+        Assert.Equal(0, inbox.AddCount);
+    }
+
+    [Fact]
+    public async Task A_successful_check_clears_a_failed_check_row()
+    {
+        var inbox = new RecordingInbox();
+        var world = new World(inbox: inbox);
+        world.Updates.CheckFailure = "Offline.";
+        await world.Coordinator.CheckAsync(automatic: false);
+        await inbox.WaitForAsync(InboxKinds.UpdateFailed);
+
+        world.Updates.CheckFailure = null;
+        await world.Coordinator.CheckAsync(automatic: false);
+        await inbox.Settled();
+
+        Assert.Contains(InboxKinds.UpdateFailed, inbox.Resolved);
+    }
+
+    [Fact]
+    public async Task The_launch_keeps_an_unread_apply_failure_and_archives_the_other_failed_rows()
+    {
+        var inbox = new RecordingInbox();
+        var now = DateTimeOffset.UtcNow;
+        inbox.Seeded.Add(new InboxItem("apply-unread", InboxKinds.UpdateFailed, "Update failed", "apply_failed", null, null, now, null, null));
+        inbox.Seeded.Add(new InboxItem("apply-read", InboxKinds.UpdateFailed, "Update failed", "apply_failed", null, null, now, now, null));
+        inbox.Seeded.Add(new InboxItem("check", InboxKinds.UpdateFailed, "Update failed", "check_failed", null, null, now, null, null));
+        var world = new World(inbox: inbox);
+
+        await world.Coordinator.BeginLaunchAsync();
+        await inbox.Settled();
+
+        Assert.Equal(["apply-read", "check"], inbox.Archived.OrderBy(id => id));
+        Assert.DoesNotContain(InboxKinds.UpdateFailed, inbox.Resolved);
+    }
+
+    [Fact]
+    public async Task A_failed_download_is_recorded_in_the_inbox()
+    {
+        var inbox = new RecordingInbox();
+        var world = new World(inbox: inbox);
+        world.Updates.Available = new AppUpdateInfo("0.9.0", null, null, false);
+        await world.Coordinator.CheckAsync(automatic: false);
+
+        await world.Coordinator.BeginDownloadAsync();
+        await world.Updates.DownloadStarted.Task;
+        world.Updates.FinishDownload(Result.Failure("Disk full."));
+
+        var item = await inbox.WaitForAsync(InboxKinds.UpdateFailed);
+        Assert.Equal("download_failed", item.Detail);
+    }
+
+    [Fact]
     public async Task A_failed_inbox_write_is_logged_and_does_not_break_the_stage_change()
     {
         var inbox = new RecordingInbox { Fails = true };
@@ -950,6 +1029,10 @@ public sealed class UpdateCoordinatorTests
         public bool Fails { get; init; }
 
         public List<string> Resolved { get; } = [];
+
+        public List<InboxItem> Seeded { get; } = [];
+
+        public List<string> Archived { get; } = [];
 
         public int AddCount { get; private set; }
 
@@ -983,7 +1066,7 @@ public sealed class UpdateCoordinatorTests
         }
 
         public Task<IReadOnlyList<InboxItem>> ListAsync(InboxView view, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<InboxItem>>([]);
+            Task.FromResult<IReadOnlyList<InboxItem>>(Seeded.ToList());
 
         public Task<InboxItem> AddAsync(InboxItemDraft draft, CancellationToken cancellationToken = default)
         {
@@ -996,7 +1079,12 @@ public sealed class UpdateCoordinatorTests
 
         public Task<bool> MarkReadAsync(string id, CancellationToken cancellationToken = default) => Task.FromResult(true);
 
-        public Task<bool> ArchiveAsync(string id, CancellationToken cancellationToken = default) => Task.FromResult(true);
+        public Task<bool> ArchiveAsync(string id, CancellationToken cancellationToken = default)
+        {
+            lock (Archived)
+                Archived.Add(id);
+            return Task.FromResult(true);
+        }
 
         public Task<int> MarkAllReadAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
 

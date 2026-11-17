@@ -7,6 +7,7 @@
 import { useI18nStore } from "@/i18n/store"
 import { createTranslate } from "@/i18n/translate"
 import type { TranslateFn } from "@/i18n/types"
+import { reportError } from "@/stores/report-error"
 import { toast } from "@/stores/toast"
 
 import { consumeRestoreStatus, type RestoreStatus } from "./backup-api"
@@ -29,14 +30,14 @@ export function announceRestoreOutcome(t: TranslateFn, status: RestoreStatus): v
         : null
   // Sticky: a restore that did not happen must not vanish before it is read.
   if (discardedDescription) {
-    toast.warning(t("Settings", "RestoreFailed"), {
+    reportError("restore-failed", t("Settings", "RestoreFailed"), {
       description: t("Settings", discardedDescription),
       durationMs: 0,
     })
     return
   }
 
-  toast.warning(t("Settings", "RestoreRolledBack"), {
+  reportError("restore-failed", t("Settings", "RestoreRolledBack"), {
     description: t("Settings", "RestoreRolledBackDescription"),
     durationMs: 0,
   })

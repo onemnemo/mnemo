@@ -9,6 +9,7 @@ using Mnemo.Core.Services;
 using Mnemo.Host.Composition;
 using Mnemo.Host.Events;
 using Mnemo.Host.Inbox;
+using Mnemo.Host.Lifecycle;
 using Mnemo.Host.Tests.Lifecycle;
 using TemporaryDataRoot = Mnemo.Host.Tests.Flashcards.FlashcardAssetUploadHttpTests.TemporaryDataRoot;
 
@@ -43,6 +44,7 @@ public sealed class InboxEndpointTests
             var rig = new Rig(app);
             await HostComposition.InitializeBackendAsync(app.Services, failures);
             app.MapInbox();
+            app.MapLifecycle();
             await app.StartAsync();
             rig.Client = app.GetTestClient();
             return rig;
@@ -140,5 +142,105 @@ public sealed class InboxEndpointTests
 
         Assert.True(subscription.Reader.TryRead(out var evt));
         Assert.Equal("inbox-changed", evt!.Type);
+    }
+
+    private static StringContent Json(string kind, string title, string? detail = null) =>
+        new(JsonSerializer.Serialize(new { kind, title, detail }), System.Text.Encoding.UTF8, "application/json");
+
+    [Fact]
+    public async Task A_reported_row_is_stored_and_pushes_an_event()
+    {
+        await using var rig = await Rig.StartAsync();
+        await using var subscription = rig.Services.GetRequiredService<AppEventHub>().Subscribe();
+
+        var response = await rig.Client.PostAsync("/api/inbox", Json("restore-failed", "The restore did not finish", "Plan"));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var all = await ReadAsync(await rig.Client.GetAsync("/api/inbox"));
+        Assert.Equal(1, all.GetArrayLength());
+        Assert.Equal("restore-failed", all[0].GetProperty("kind").GetString());
+        Assert.Equal("Plan", all[0].GetProperty("detail").GetString());
+        Assert.True(subscription.Reader.TryRead(out var evt));
+        Assert.Equal("inbox-changed", evt!.Type);
+    }
+
+    [Fact]
+    public async Task An_identical_unread_report_does_not_pile_up()
+    {
+        await using var rig = await Rig.StartAsync();
+
+        await rig.Client.PostAsync("/api/inbox", Json("error", "Could not save"));
+        var again = await rig.Client.PostAsync("/api/inbox", Json("error", "Could not save", "other"));
+
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(1, (await ReadAsync(await rig.Client.GetAsync("/api/inbox"))).GetArrayLength());
+
+        var item = (await ReadAsync(await rig.Client.GetAsync("/api/inbox")))[0];
+        await rig.Client.PutAsync($"/api/inbox/{item.GetProperty("id").GetString()}/read", null);
+        await rig.Client.PostAsync("/api/inbox", Json("error", "Could not save"));
+        Assert.Equal(2, (await ReadAsync(await rig.Client.GetAsync("/api/inbox"))).GetArrayLength());
+    }
+
+    [Theory]
+    [InlineData("backup-failed", "x")]
+    [InlineData("nope", "x")]
+    [InlineData("update-failed", "x")]
+    [InlineData("save-lost", "x")]
+    [InlineData("", "x")]
+    [InlineData("error", "")]
+    public async Task A_report_with_a_bad_kind_or_title_is_refused(string kind, string title)
+    {
+        await using var rig = await Rig.StartAsync();
+
+        var response = await rig.Client.PostAsync("/api/inbox", Json(kind, title));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_report_over_the_length_limits_is_refused()
+    {
+        await using var rig = await Rig.StartAsync();
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await rig.Client.PostAsync("/api/inbox", Json("error", new string('a', 121)))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await rig.Client.PostAsync("/api/inbox", Json("error", "ok", new string('a', 501)))).StatusCode);
+        Assert.Equal(0, (await ReadAsync(await rig.Client.GetAsync("/api/inbox"))).GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Concurrent_identical_reports_leave_one_row()
+    {
+        await using var rig = await Rig.StartAsync();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => rig.Client.PostAsync("/api/inbox", Json("error", "Could not save"))));
+
+        Assert.All(responses, r => Assert.True(r.IsSuccessStatusCode));
+        Assert.Equal(1, (await ReadAsync(await rig.Client.GetAsync("/api/inbox"))).GetArrayLength());
+    }
+
+    [Fact]
+    public async Task A_lost_save_report_adds_a_row_that_names_no_note()
+    {
+        await using var rig = await Rig.StartAsync();
+        var body = new StringContent("""{"noteId":"6f1c9a2b","verdict":"conflict","trigger":"shutdown"}""", System.Text.Encoding.UTF8, "application/json");
+
+        var response = await rig.Client.PostAsync("/api/app/save-lost", body);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var all = await ReadAsync(await rig.Client.GetAsync("/api/inbox"));
+        Assert.Equal(1, all.GetArrayLength());
+        Assert.Equal("save-lost", all[0].GetProperty("kind").GetString());
+        Assert.Equal("conflict", all[0].GetProperty("detail").GetString());
+        Assert.DoesNotContain("6f1c9a2b", all[0].GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_invalid_lost_save_report_adds_no_row()
+    {
+        await using var rig = await Rig.StartAsync();
+        var body = new StringContent("""{"noteId":"x","verdict":"lost","trigger":"shutdown"}""", System.Text.Encoding.UTF8, "application/json");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await rig.Client.PostAsync("/api/app/save-lost", body)).StatusCode);
+        Assert.Equal(0, (await ReadAsync(await rig.Client.GetAsync("/api/inbox"))).GetArrayLength());
     }
 }

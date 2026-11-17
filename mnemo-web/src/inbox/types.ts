@@ -23,7 +23,17 @@ export const InboxKind = {
   UpdateAvailable: "update-available",
   BackupFailed: "backup-failed",
   ImportFailed: "import-failed",
+  UpdateFailed: "update-failed",
+  SaveLost: "save-lost",
 } as const
+
+/** The kinds the web reports itself. Their title and detail arrive already worded. */
+export const REPORTED_KINDS: readonly string[] = [
+  "restore-failed",
+  "layout-save-failed",
+  "legacy-install",
+  "error",
+]
 
 export const RESTART_ACTION = "restart"
 export const OPEN_UPDATES_ACTION = "open-updates"

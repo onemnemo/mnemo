@@ -7,7 +7,7 @@
 import { apiFetch } from "@/api/client"
 import { useI18nStore } from "@/i18n/store"
 import { createTranslate } from "@/i18n/translate"
-import { toast } from "@/stores/toast"
+import { reportError } from "@/stores/report-error"
 
 interface LegacyInstallCheckDto {
   shouldWarn: boolean
@@ -19,7 +19,7 @@ export function checkLegacyInstallWarning(): void {
       if (!result.shouldWarn) return
 
       const t = createTranslate(useI18nStore.getState().bundle)
-      toast.warning(t("App", "LegacyInstallWarningTitle"), {
+      reportError("legacy-install", t("App", "LegacyInstallWarningTitle"), {
         description: t("App", "LegacyInstallWarningBody"),
         durationMs: 0,
       })

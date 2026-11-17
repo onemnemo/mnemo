@@ -1,6 +1,6 @@
 import type { TranslateFn } from "@/i18n/types"
 
-import { InboxKind, OPEN_UPDATES_ACTION, RESTART_ACTION, type InboxItem } from "./types"
+import { InboxKind, OPEN_UPDATES_ACTION, REPORTED_KINDS, RESTART_ACTION, type InboxItem } from "./types"
 
 /** What one row shows, worded for the active language. */
 export interface InboxRowModel {
@@ -39,7 +39,23 @@ export function describeItem(item: InboxItem, t: TranslateFn): InboxRowModel {
       const detail = failed > 1 ? t("Inbox", "DetailImportFailedMany", { 0: failed }) : t("Inbox", "DetailImportFailedOne")
       return { icon: "circle-alert", title: t("Inbox", "TitleImportFailed"), detail, button: null, needsAction: true }
     }
+    case InboxKind.UpdateFailed: {
+      const code = item.detail === "download_failed" ? "Download" : item.detail === "apply_failed" ? "Apply" : "Check"
+      return {
+        icon: "circle-alert",
+        title: t("Inbox", "TitleUpdateFailed"),
+        detail: t("Inbox", `DetailUpdateFailed${code}`),
+        button: item.action === OPEN_UPDATES_ACTION ? { label: t("Inbox", "ViewUpdate") } : null,
+        needsAction: true,
+      }
+    }
+    case InboxKind.SaveLost: {
+      const description = item.detail === "conflict" ? "SaveLostConflictDescription" : item.detail === "incomplete" ? "SaveLostIncompleteDescription" : "SaveLostFailedDescription"
+      return { icon: "circle-alert", title: t("Inbox", "TitleSaveLost"), detail: t("Notes", description), button: null, needsAction: true }
+    }
     default:
+      if (REPORTED_KINDS.includes(item.kind))
+        return { icon: "circle-alert", title: item.title, detail: item.detail, button: null, needsAction: true }
       return { icon: "info", title: item.title, detail: null, button: null, needsAction: true }
   }
 }

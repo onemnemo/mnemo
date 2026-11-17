@@ -1645,6 +1645,11 @@
     "DetailBackupFailed": "The backup export failed. See the log for details.",
     "DetailImportFailedOne": "One file could not be imported",
     "DetailImportFailedMany": "{0} files could not be imported",
+    "TitleUpdateFailed": "Update could not finish",
+    "DetailUpdateFailedCheck": "Mnemo could not check for updates",
+    "DetailUpdateFailedDownload": "The update could not be downloaded",
+    "DetailUpdateFailedApply": "The update could not be installed",
+    "TitleSaveLost": "A note was not saved",
     "AgoMinutes": "{0}m",
     "AgoHours": "{0}h",
     "AgoDays": "{0}d"

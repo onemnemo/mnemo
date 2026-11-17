@@ -1645,6 +1645,11 @@
     "DetailBackupFailed": "Eksporten av sikkerhetskopien mislyktes. Se loggen for detaljer.",
     "DetailImportFailedOne": "Én fil kunne ikke importeres",
     "DetailImportFailedMany": "{0} filer kunne ikke importeres",
+    "TitleUpdateFailed": "Oppdateringen kunne ikke fullføres",
+    "DetailUpdateFailedCheck": "Mnemo kunne ikke se etter oppdateringer",
+    "DetailUpdateFailedDownload": "Oppdateringen kunne ikke lastes ned",
+    "DetailUpdateFailedApply": "Oppdateringen kunne ikke installeres",
+    "TitleSaveLost": "Et notat ble ikke lagret",
     "AgoMinutes": "{0} min",
     "AgoHours": "{0} t",
     "AgoDays": "{0} d"

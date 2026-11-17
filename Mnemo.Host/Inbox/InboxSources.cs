@@ -10,6 +10,17 @@ public static class InboxKinds
     public const string UpdateAvailable = "update-available";
     public const string BackupFailed = "backup-failed";
     public const string ImportFailed = "import-failed";
+    public const string UpdateFailed = "update-failed";
+    public const string SaveLost = "save-lost";
+
+    /// <summary>The kinds the web may report through the inbox endpoint. The host owns the rest.</summary>
+    public static readonly IReadOnlySet<string> WebReported = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "restore-failed",
+        "layout-save-failed",
+        "legacy-install",
+        "error",
+    };
 
     /// <summary>The action that restarts into a staged update.</summary>
     public const string RestartAction = "restart";
@@ -40,6 +51,45 @@ public static class InboxSources
             logger.Warning(LogCategory, $"Could not record {kind} in the inbox: {ex.Message}");
         }
     }
+
+    /// <summary>One row for a failed check, download or apply. The detail is the error code, and a newer failure replaces the older row.</summary>
+    public static async Task UpdateFailedAsync(IInboxService? inbox, ILoggerService logger, string? code)
+    {
+        if (inbox is null)
+            return;
+
+        try
+        {
+            await inbox.ResolveKindAsync(InboxKinds.UpdateFailed).ConfigureAwait(false);
+            await inbox.AddAsync(new InboxItemDraft(InboxKinds.UpdateFailed, "Update failed", code, InboxKinds.OpenUpdatesAction)).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.Warning(LogCategory, $"Could not record {InboxKinds.UpdateFailed} in the inbox: {ex.Message}");
+        }
+    }
+
+    /// <summary>Archives failed-update rows from an earlier run, except an apply failure the user has not read.</summary>
+    public static async Task UpdateFailedStaleAsync(IInboxService? inbox, ILoggerService logger)
+    {
+        if (inbox is null)
+            return;
+
+        try
+        {
+            var items = await inbox.ListAsync(InboxView.All).ConfigureAwait(false);
+            foreach (var item in items.Where(i => i.Kind == InboxKinds.UpdateFailed && !(i.Detail == "apply_failed" && i.ReadAt is null)))
+                await inbox.ArchiveAsync(item.Id).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.Warning(LogCategory, $"Could not clear {InboxKinds.UpdateFailed} from the inbox: {ex.Message}");
+        }
+    }
+
+    /// <summary>One row for a note whose last write did not land. It names no note and carries the verdict only.</summary>
+    public static Task SaveLostAsync(IInboxService? inbox, ILoggerService logger, string verdict) =>
+        AddAsync(inbox, logger, new InboxItemDraft(InboxKinds.SaveLost, "A note was not saved", verdict));
 
     /// <summary>The update is no longer waiting, so its row has nothing left to offer.</summary>
     public static async Task UpdateResolvedAsync(IInboxService? inbox, ILoggerService logger, string kind)

@@ -1645,6 +1645,11 @@
     "DetailBackupFailed": "Der Export der Sicherung ist fehlgeschlagen. Details stehen im Protokoll.",
     "DetailImportFailedOne": "Eine Datei konnte nicht importiert werden",
     "DetailImportFailedMany": "{0} Dateien konnten nicht importiert werden",
+    "TitleUpdateFailed": "Das Update konnte nicht abgeschlossen werden",
+    "DetailUpdateFailedCheck": "Mnemo konnte nicht nach Updates suchen",
+    "DetailUpdateFailedDownload": "Das Update konnte nicht heruntergeladen werden",
+    "DetailUpdateFailedApply": "Das Update konnte nicht installiert werden",
+    "TitleSaveLost": "Eine Notiz wurde nicht gespeichert",
     "AgoMinutes": "{0} Min.",
     "AgoHours": "{0} Std.",
     "AgoDays": "{0} T."

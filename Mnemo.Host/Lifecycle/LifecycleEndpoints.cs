@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
+using Mnemo.Host.Inbox;
 using Mnemo.Host.Startup;
 using Mnemo.Host.Web;
 using Mnemo.Infrastructure.Common;
@@ -161,12 +162,13 @@ public static class LifecycleEndpoints
 
         // Log only validated identifiers and fixed values. Logging rejected input would reopen the
         // injection path.
-        endpoints.MapPost("/api/app/save-lost", (SaveLostRequest? body, ILoggerService logger) =>
+        endpoints.MapPost("/api/app/save-lost", async (SaveLostRequest? body, ILoggerService logger, IInboxService? inbox) =>
         {
             if (ResolveSaveLost(body, out var line) != SaveLostOutcome.Recorded)
                 return Results.BadRequest(new { error = "invalid_report" });
 
             logger.Warning(CrashLog.Category, line);
+            await InboxSources.SaveLostAsync(inbox, logger, body!.Verdict!).ConfigureAwait(false);
             return Results.NoContent();
         });
 
