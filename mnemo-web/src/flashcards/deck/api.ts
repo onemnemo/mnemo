@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { apiFetch, apiSend, ApiError } from "@/api/client"
 import type {
@@ -56,13 +56,17 @@ function cardsPath(deckId: string, query: CardQuery): string {
   return `/decks/${deckId}/cards?${params.toString()}`
 }
 
-export function useDeckQuery(deckId: string) {
-  return useQuery<DeckSummaryDto, ApiError>({
+export function deckQueryOptions(deckId: string) {
+  return queryOptions<DeckSummaryDto, ApiError>({
     queryKey: [...deckKey(deckId), "summary"],
     queryFn: () => apiFetch<DeckSummaryDto>(`/decks/${deckId}`),
     // A deck that no longer exists is a navigation signal, not a transient failure.
     retry: (_count, error) => error.status !== 404,
   })
+}
+
+export function useDeckQuery(deckId: string) {
+  return useQuery(deckQueryOptions(deckId))
 }
 
 export function useCardsQuery(deckId: string, query: CardQuery) {

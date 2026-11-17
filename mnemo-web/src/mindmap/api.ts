@@ -9,7 +9,7 @@
  * on, and the current revision in that body is the whole point of the response.
  */
 
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
 import { apiFetch, apiFetchExpecting, apiSend } from "@/api/client"
 import { invalidateLibrary } from "@/library/keys"
@@ -446,14 +446,18 @@ export function useDeleteMindmapTemplate() {
   })
 }
 
-export function useMindmap(id: string | null) {
-  return useQuery({
+export function mindmapQueryOptions(id: string | null) {
+  return queryOptions({
     queryKey: mapKey(id ?? ""),
     queryFn: () => fetchMindmap(id!),
     enabled: id != null,
     // A map that is not there will not appear by asking again.
-    retry: (_count, error) => !(error instanceof Error && "status" in error && error.status === 404),
+    retry: (_count: number, error: Error) => !("status" in error && error.status === 404),
   })
+}
+
+export function useMindmap(id: string | null) {
+  return useQuery(mindmapQueryOptions(id))
 }
 
 export function useCreateMindmap() {

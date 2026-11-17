@@ -1,3 +1,4 @@
+import { warmTabRoute } from "@/app/prefetch"
 import { canStep } from "@/app/tabs/model"
 import { tabs, useTabs } from "@/app/tabs/store"
 import { useTabItems } from "@/app/tabs/useTabItems"
@@ -28,6 +29,12 @@ export function TitleBar({ collapsed, onExpand }: TitleBarProps) {
   const newTabChord = useShortcutLabel("tabs.new")
   const backChord = useShortcutLabel("tabs.back")
   const forwardChord = useShortcutLabel("tabs.forward")
+
+  const warmTab = (id: string) => {
+    if (id === useTabs.getState().activeKey) return
+    const item = items.find((candidate) => candidate.id === id)
+    if (item) warmTabRoute(item.route)
+  }
 
   const strip: StripTab[] = items.map((item) => ({
     id: item.id,
@@ -95,6 +102,7 @@ export function TitleBar({ collapsed, onExpand }: TitleBarProps) {
         onAdd={() => tabs.open("overview")}
         addHint={hint(t("Topbar", "NewTab"), newTabChord)}
         onOpenInPeek={openNoteInPeek}
+        onWarm={warmTab}
       />
 
       {/* A direct child of the header so it can stretch to the full bar height. */}

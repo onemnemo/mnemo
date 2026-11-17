@@ -13,6 +13,7 @@ import { useMeasuredWidth } from '@/lib/useMeasuredWidth';
 import { cn } from '@/lib/utils';
 
 import { TabContextMenu } from './TabContextMenu';
+import { useTabWarm } from './useTabWarm';
 import { tabMenuItems } from './tab-menu-items';
 
 export interface StripTab {
@@ -91,6 +92,7 @@ export function TabStrip({
   onAdd,
   addHint,
   onOpenInPeek,
+  onWarm,
 }: {
   tabs: readonly StripTab[];
   activeId?: string;
@@ -103,6 +105,8 @@ export function TabStrip({
   addHint?: string;
   /** Offered only where a side panel exists to show a note in. */
   onOpenInPeek?: (noteId: string) => void;
+  /** Called for an inactive tab the pointer has rested on or the keyboard has reached. */
+  onWarm?: (id: string) => void;
 }) {
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);
@@ -115,6 +119,7 @@ export function TabStrip({
   const ambiguous = ambiguousTitles(hidden);
   const overflowRef = useRef<HTMLButtonElement | null>(null);
   const focusedTab = useRef<string | null>(null);
+  const warm = useTabWarm(onWarm);
   const shownKey = shown.map((tab) => tab.id).join('|');
 
   const tabElement = (id: string | undefined) =>
@@ -254,8 +259,16 @@ export function TabStrip({
                 aria-setsize={tabs.length}
                 aria-keyshortcuts={isMac ? 'Delete Meta+W' : 'Delete Control+W'}
                 tabIndex={active ? 0 : -1}
-                onFocus={() => (focusedTab.current = tab.id)}
+                onFocus={() => {
+                  focusedTab.current = tab.id;
+                  if (!active) warm.rest(tab.id);
+                }}
+                onPointerEnter={() => {
+                  if (!active) warm.rest(tab.id);
+                }}
+                onPointerLeave={warm.cancel}
                 onBlur={(event) => {
+                  warm.cancel();
                   if (event.currentTarget.isConnected) focusedTab.current = null;
                 }}
                 onPointerDown={(event) => {

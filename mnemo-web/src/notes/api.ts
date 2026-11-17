@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { apiFetch, apiFetchExpecting, apiSend, ApiError } from "@/api/client"
 import { queryClient } from "@/app/query-client"
@@ -62,8 +62,8 @@ export function useNoteFoldersQuery() {
  * One note including its stored blocks. Kept under its own key rather than derived
  * from the list, because the list deliberately carries no bodies.
  */
-export function useNoteQuery(id: string | undefined) {
-  return useQuery<NoteDto, ApiError>({
+export function noteQueryOptions(id: string | undefined) {
+  return queryOptions<NoteDto, ApiError>({
     queryKey: noteKey(id ?? ""),
     queryFn: () => apiFetch<NoteDto>(`/notes/${id!}`),
     enabled: Boolean(id),
@@ -71,6 +71,10 @@ export function useNoteQuery(id: string | undefined) {
     // state at once rather than sitting on the loading skeleton through a backoff.
     retry: (_count, error) => error.status !== 404,
   })
+}
+
+export function useNoteQuery(id: string | undefined) {
+  return useQuery(noteQueryOptions(id))
 }
 
 function useNotesMutation<TArgs, TResult = unknown>(mutationFn: (args: TArgs) => Promise<TResult>) {
@@ -215,10 +219,23 @@ export function commitNoteContent(id: string, body: CommitNoteContentDto): Promi
  * this, a second visit would build the editor from the version that predates
  * everything typed in the first one.
  */
+const savingNotes = new Set<string>()
+
+/** Whether a content save for the note is on its way to the host. */
+export function isNoteSaving(id: string): boolean {
+  return savingNotes.has(id)
+}
+
 export function useNoteContentCommitter() {
   const client = useQueryClient()
   return async (id: string, body: CommitNoteContentDto): Promise<NoteCommitResultDto> => {
-    const result = await commitNoteContent(id, body)
+    savingNotes.add(id)
+    let result: NoteCommitResultDto
+    try {
+      result = await commitNoteContent(id, body)
+    } finally {
+      savingNotes.delete(id)
+    }
     if (result.outcome === "Applied" || result.outcome === "AlreadyApplied") {
       client.setQueryData<NoteDto>(noteKey(id), (previous) =>
         previous ? { ...previous, blocks: body.blocks, ver: result.ver } : previous,

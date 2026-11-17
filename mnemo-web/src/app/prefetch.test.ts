@@ -13,7 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useSettingsStore } from "@/settings/store"
 
-import { startRoutePrefetch } from "./prefetch"
+import { modelOf } from "./tabs/model"
+import { useTabs } from "./tabs/store"
+import { queryClient } from "./query-client"
+import { startRoutePrefetch, warmTabRoute } from "./prefetch"
 
 // Stubbed rather than spied on: the real one starts dynamic imports, and a suite that
 // pulls ten page modules into jsdom is measuring something other than the warm-up.
@@ -138,5 +141,70 @@ describe("startRoutePrefetch", () => {
     startRoutePrefetch()
 
     expect(warmRoute).not.toHaveBeenCalled()
+  })
+})
+
+describe("warming a tab", () => {
+  const prefetch = vi.spyOn(queryClient, "prefetchQuery").mockResolvedValue(undefined)
+
+  beforeEach(() => {
+    prefetch.mockClear()
+    useTabs.setState({ ...modelOf(["overview"], 0), ready: true })
+  })
+
+  it("warms the chunk and the note for a note tab", () => {
+    warmTabRoute("notes/n1")
+
+    expect(warmRoute).toHaveBeenCalledWith("#/notes/n1")
+    expect(prefetch).toHaveBeenCalledTimes(1)
+    expect(prefetch.mock.calls[0][0]).toMatchObject({ queryKey: ["notes", "note", "n1"], staleTime: 30_000 })
+  })
+
+  it("warms the deck summary for a deck tab", () => {
+    warmTabRoute("flashcard-deck/d1")
+
+    expect(prefetch.mock.calls[0][0]).toMatchObject({ queryKey: ["flashcards", "deck", "d1", "summary"], staleTime: 30_000 })
+  })
+
+  it("warms the map for a map tab", () => {
+    warmTabRoute("mindmap/m1")
+
+    expect(prefetch).toHaveBeenCalledTimes(1)
+    expect(prefetch.mock.calls[0][0]).toMatchObject({ staleTime: 30_000 })
+  })
+
+  it("leaves the data alone when the tab shows the page already on screen", () => {
+    useTabs.setState({ ...modelOf(["notes/n1", "notes/n2"], 0), ready: true })
+
+    warmTabRoute("notes/n1")
+
+    expect(warmRoute).toHaveBeenCalledWith("#/notes/n1")
+    expect(prefetch).not.toHaveBeenCalled()
+  })
+
+  it("still warms another note while one is on screen", () => {
+    useTabs.setState({ ...modelOf(["notes/n1", "notes/n2"], 0), ready: true })
+
+    warmTabRoute("notes/n2")
+
+    expect(prefetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("skips the data while a mutation is running", () => {
+    useTabs.setState({ ...modelOf(["overview"], 0), ready: true })
+    const mutating = vi.spyOn(queryClient, "isMutating").mockReturnValue(1)
+
+    warmTabRoute("notes/n9")
+
+    expect(warmRoute).toHaveBeenCalledWith("#/notes/n9")
+    expect(prefetch).not.toHaveBeenCalled()
+    mutating.mockRestore()
+  })
+
+  it("fetches no item for a page with none", () => {
+    warmTabRoute("settings/general")
+
+    expect(warmRoute).toHaveBeenCalledWith("#/settings/general")
+    expect(prefetch).not.toHaveBeenCalled()
   })
 })
