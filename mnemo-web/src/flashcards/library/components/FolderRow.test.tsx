@@ -169,6 +169,17 @@ describe("FolderRow rename", () => {
     expect(nameInput()).not.toBeNull()
   })
 
+  it("does not open the editor on a double click of the overflow button", async () => {
+    mountRow()
+
+    act(() => {
+      container.querySelector("button")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))
+    })
+    await settle()
+
+    expect(nameInput()).toBeNull()
+  })
+
   it("saves the typed name on Enter", async () => {
     mountRow()
 
@@ -226,6 +237,67 @@ describe("FolderRow rename", () => {
 })
 
 describe("FolderRow menus", () => {
+  describe("toggling", () => {
+    function mountToggling(): ReturnType<typeof vi.fn> {
+      const onToggle = vi.fn()
+      mount(<FolderRow row={row(false)} onToggle={onToggle} onImport={() => {}} onExport={() => {}} onDelete={() => {}} drag={drag} />)
+      return onToggle
+    }
+
+    it("toggles once when the overflow menu item is clicked", async () => {
+      const onToggle = mountToggling()
+
+      openOverflowMenu()
+      chooseMenuItem("ExpandFolder")
+      await settle()
+
+      expect(onToggle).toHaveBeenCalledTimes(1)
+    })
+
+    it("toggles once when the overflow menu item is chosen with Enter", async () => {
+      const onToggle = mountToggling()
+
+      openOverflowMenu()
+      const item = [...document.querySelectorAll("[role='menuitem']")].find((el) => el.textContent === "ExpandFolder")
+      act(() => {
+        item!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))
+      })
+      await settle()
+
+      expect(onToggle).toHaveBeenCalledTimes(1)
+    })
+
+    it("toggles once from the right-click menu", async () => {
+      const onToggle = mountToggling()
+
+      openContextMenu()
+      chooseMenuItem("ExpandFolder")
+      await settle()
+
+      expect(onToggle).toHaveBeenCalledTimes(1)
+    })
+
+    it("does not toggle when the overflow button itself is clicked", () => {
+      const onToggle = mountToggling()
+
+      act(() => container.querySelector("button")!.click())
+
+      expect(onToggle).not.toHaveBeenCalled()
+    })
+
+    it("toggles once on a row click and once on Enter", () => {
+      const onToggle = mountToggling()
+
+      act(() => rowElement().click())
+      expect(onToggle).toHaveBeenCalledTimes(1)
+
+      act(() => {
+        rowElement().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))
+      })
+      expect(onToggle).toHaveBeenCalledTimes(2)
+    })
+  })
+
   it("offers the same verbs in the same order on both of the row's surfaces", async () => {
     mountRow(false)
 

@@ -72,7 +72,7 @@ export function FolderRow({
         onClick={() => !drag.suppressClick(handle.key) && !rename.editing && onToggle(folder.id)}
         onDoubleClick={rename.open}
         onKeyDown={(event) => {
-          if (rename.editing) return
+          if (rename.editing || event.target !== event.currentTarget) return
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault()
             onToggle(folder.id)
@@ -112,7 +112,12 @@ export function FolderRow({
         <span className={RETENTION_CELL} />
 
         {/* The row toggles and drags, so the menu has to keep its own clicks to itself. */}
-        <div className="flex shrink-0 items-center justify-end" onPointerDown={(event) => event.stopPropagation()}>
+        <div
+          className="flex shrink-0 items-center justify-end"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
+        >
           <FolderRowMenu entries={entries} opensEditor={rename.opensEditor} />
         </div>
       </div>

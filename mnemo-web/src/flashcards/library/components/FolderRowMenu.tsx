@@ -45,7 +45,6 @@ export function FolderRowMenu({
           type="button"
           aria-label={label}
           title={label}
-          onClick={(event) => event.stopPropagation()}
           // aria-expanded holds it open: the flyout takes pointer events off the body and focus
           // into its portal, so neither hover nor focus-within matches its own row any more.
           className="grid size-7 place-items-center rounded-md text-ink-3 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100 hover:bg-frame-active hover:text-ink"

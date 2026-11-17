@@ -56,6 +56,7 @@ export function DeckRow({
         onPointerDown={(event) => drag.press(event, handle)}
         onClick={() => !drag.suppressClick(handle.key) && onOpen(deck.id)}
         onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault()
             onOpen(deck.id)
