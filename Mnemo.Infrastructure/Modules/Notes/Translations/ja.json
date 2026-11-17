@@ -38,7 +38,7 @@
     "MyNotes": "私のノート",
     "ShowLess": "折りたたむ",
     "ShowMoreCount": "他 {0} 件を表示",
-    "OpenTabsMenu": "すべてのタブ",
+    "MoreTabsFormat": "その他のタブ、{0}件が非表示",
     "ExpandChildren": "サブページを表示",
     "CollapseChildren": "サブページを非表示",
     "NoteActions": "ノート操作",

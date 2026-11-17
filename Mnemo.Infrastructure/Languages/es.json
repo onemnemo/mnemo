@@ -543,7 +543,8 @@
     "Study": "Estudiar",
     "Trash": "Papelera",
     "Import": "Importar",
-    "NewPage": "Nueva página"
+    "NewPage": "Nueva página",
+    "OpenInNewTab": "Abrir en una pestaña nueva"
   },
   "Overview": {
     "Title": "Resumen",
@@ -1200,7 +1201,14 @@
     "MaximizeTooltip": "Maximizar",
     "RestoreTooltip": "Restaurar",
     "CloseTooltip": "Cerrar",
-    "AgoNow": "ahora"
+    "AgoNow": "ahora",
+    "TabsLabel": "Páginas abiertas",
+    "NewTab": "Nueva pestaña",
+    "Back": "Atrás",
+    "Forward": "Adelante",
+    "TestTab": "Prueba",
+    "StudyTabFormat": "Estudiar: {0}",
+    "TestTabFormat": "Prueba: {0}"
   },
   "WidgetLibrary": {
     "Title": "Biblioteca de widgets",
@@ -1271,7 +1279,32 @@
     "global.search": "Búsqueda global",
     "global.search.description": "Abrir la búsqueda en todo el espacio de trabajo.",
     "global.quick-actions": "Acciones rápidas",
-    "global.quick-actions.description": "Abrir el catálogo de acciones rápidas (atajos de teclado)."
+    "global.quick-actions.description": "Abrir el catálogo de acciones rápidas (atajos de teclado).",
+    "category.tabs": "Pestañas",
+    "tabs.new": "Nueva pestaña",
+    "tabs.new.description": "Abrir una pestaña nueva en Inicio.",
+    "tabs.close": "Cerrar pestaña",
+    "tabs.close.description": "Cerrar la pestaña actual.",
+    "tabs.reopen": "Reabrir pestaña cerrada",
+    "tabs.reopen.description": "Recuperar la última pestaña que cerraste.",
+    "tabs.next": "Pestaña siguiente",
+    "tabs.next.description": "Cambiar a la pestaña de la derecha.",
+    "tabs.previous": "Pestaña anterior",
+    "tabs.previous.description": "Cambiar a la pestaña de la izquierda.",
+    "tabs.back": "Atrás",
+    "tabs.back.description": "Retroceder en el historial de esta pestaña.",
+    "tabs.forward": "Adelante",
+    "tabs.forward.description": "Avanzar en el historial de esta pestaña.",
+    "tabs.jump-1": "Ir a la pestaña 1",
+    "tabs.jump-2": "Ir a la pestaña 2",
+    "tabs.jump-3": "Ir a la pestaña 3",
+    "tabs.jump-4": "Ir a la pestaña 4",
+    "tabs.jump-5": "Ir a la pestaña 5",
+    "tabs.jump-6": "Ir a la pestaña 6",
+    "tabs.jump-7": "Ir a la pestaña 7",
+    "tabs.jump-8": "Ir a la pestaña 8",
+    "tabs.jump-last": "Ir a la última pestaña",
+    "tabs.jump-last.description": "Cambiar a la última pestaña."
   },
   "WidgetToday": {
     "Title": "Hoy",

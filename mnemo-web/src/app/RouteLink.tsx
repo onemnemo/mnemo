@@ -1,6 +1,8 @@
 import type { ComponentPropsWithoutRef, MouseEvent } from "react"
 
 import { navigateTo } from "@/app/router"
+import { canonicalRoute } from "@/app/tabs/route"
+import { tabs } from "@/app/tabs/store"
 import { cn } from "@/lib/utils"
 
 /**
@@ -12,7 +14,8 @@ import { cn } from "@/lib/utils"
  * and `href` is left for destinations that really are on the web. (The host also turns off the
  * status bubble WebView2 draws for a hovered href, so that is no longer a reason on its own.)
  *
- * What the anchor gave up with it: the pointer cursor and a left-aligned box, both put back here.
+ * What the anchor gave up with it: the pointer cursor and a left-aligned box, both put back here,
+ * and the new tab a middle click opens. A modified click is handled for every navigation, in the router.
  */
 export interface RouteLinkProps extends Omit<ComponentPropsWithoutRef<"button">, "type"> {
   /** A route hash, the way the address bar holds it: "#/settings", `#/notes/${id}`. */
@@ -27,7 +30,20 @@ export function RouteLink({ to, className, onClick, ...rest }: RouteLinkProps) {
     navigateTo(to)
   }
 
+  const openBeside = (event: MouseEvent<HTMLButtonElement>) => {
+    if (event.button !== 1) return
+    event.preventDefault()
+    tabs.openInBackground(canonicalRoute(to))
+  }
+
   return (
-    <button {...rest} type="button" onClick={press} className={cn("cursor-pointer text-left", className)} />
+    <button
+      {...rest}
+      type="button"
+      onClick={press}
+      onAuxClick={openBeside}
+      onMouseDown={(event) => event.button === 1 && event.preventDefault()}
+      className={cn("cursor-pointer text-left", className)}
+    />
   )
 }

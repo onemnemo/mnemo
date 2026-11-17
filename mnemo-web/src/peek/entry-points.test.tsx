@@ -104,7 +104,7 @@ describe("opening a note in the side peek from the tree", () => {
 
     const labels = [...document.querySelectorAll("[role='menuitem']")].map((item) => item.textContent)
     expect(labels).toContain("PeekOpenInSidePeek")
-    expect(labels).not.toContain("OpenInNewTab")
+    expect(labels).toContain("OpenInNewTab")
   })
 
   it("opens the row's own note from the menu, without navigating", () => {

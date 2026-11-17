@@ -2,7 +2,7 @@
   "Notes": {
     "ShowLess": "Mostrar menos",
     "ShowMoreCount": "Mostrar {0} más",
-    "OpenTabsMenu": "Todas las pestañas",
+    "MoreTabsFormat": "Más pestañas, {0} ocultas",
     "ExpandChildren": "Mostrar subpáginas",
     "CollapseChildren": "Ocultar subpáginas",
     "EditedRelativeFormat": "editado {0}",

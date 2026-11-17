@@ -79,7 +79,7 @@ vi.mock("./components/SelectionBar", () => ({
   },
 }))
 
-vi.mock("@/app/router", () => ({ navigate: vi.fn() }))
+vi.mock("@/app/router", () => ({ navigate: vi.fn(), useHashRoute: () => "" }))
 vi.mock("@/i18n/useT", () => ({ useT: () => (_ns: string, key: string) => key }))
 // Deleting raises the undo toast, which reaches for the query cache this page is mounted without.
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => vi.fn() }))

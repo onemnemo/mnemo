@@ -543,7 +543,8 @@
     "Study": "Studer",
     "Trash": "Papirkurv",
     "Import": "Importer",
-    "NewPage": "Ny side"
+    "NewPage": "Ny side",
+    "OpenInNewTab": "Åpne i ny fane"
   },
   "Overview": {
     "Title": "Oversikt",
@@ -1200,7 +1201,14 @@
     "MaximizeTooltip": "Maksimer",
     "RestoreTooltip": "Gjenopprett",
     "CloseTooltip": "Lukk",
-    "AgoNow": "nå"
+    "AgoNow": "nå",
+    "TabsLabel": "Åpne sider",
+    "NewTab": "Ny fane",
+    "Back": "Tilbake",
+    "Forward": "Fremover",
+    "TestTab": "Test",
+    "StudyTabFormat": "Studer: {0}",
+    "TestTabFormat": "Test: {0}"
   },
   "WidgetLibrary": {
     "Title": "Widget-bibliotek",
@@ -1271,7 +1279,32 @@
     "global.search": "Globalt søk",
     "global.search.description": "Åpne søk i hele arbeidsområdet.",
     "global.quick-actions": "Hurtighandlinger",
-    "global.quick-actions.description": "Åpne katalogen over hurtighandlinger (tastatursnarveier)."
+    "global.quick-actions.description": "Åpne katalogen over hurtighandlinger (tastatursnarveier).",
+    "category.tabs": "Faner",
+    "tabs.new": "Ny fane",
+    "tabs.new.description": "Åpne en ny fane på startsiden.",
+    "tabs.close": "Lukk fane",
+    "tabs.close.description": "Lukk den gjeldende fanen.",
+    "tabs.reopen": "Åpne lukket fane igjen",
+    "tabs.reopen.description": "Hent tilbake fanen du lukket sist.",
+    "tabs.next": "Neste fane",
+    "tabs.next.description": "Bytt til fanen til høyre.",
+    "tabs.previous": "Forrige fane",
+    "tabs.previous.description": "Bytt til fanen til venstre.",
+    "tabs.back": "Tilbake",
+    "tabs.back.description": "Gå tilbake i denne fanens historikk.",
+    "tabs.forward": "Fremover",
+    "tabs.forward.description": "Gå fremover i denne fanens historikk.",
+    "tabs.jump-1": "Gå til fane 1",
+    "tabs.jump-2": "Gå til fane 2",
+    "tabs.jump-3": "Gå til fane 3",
+    "tabs.jump-4": "Gå til fane 4",
+    "tabs.jump-5": "Gå til fane 5",
+    "tabs.jump-6": "Gå til fane 6",
+    "tabs.jump-7": "Gå til fane 7",
+    "tabs.jump-8": "Gå til fane 8",
+    "tabs.jump-last": "Gå til siste fane",
+    "tabs.jump-last.description": "Bytt til den siste fanen."
   },
   "WidgetToday": {
     "Title": "I dag",

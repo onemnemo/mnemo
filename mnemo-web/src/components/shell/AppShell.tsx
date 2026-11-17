@@ -6,7 +6,8 @@ import { ResizeEdges } from "@/components/shell/chrome/ResizeEdges"
 import { EdgeStrip, useEdgeReveal } from "@/components/shell/sidebar/EdgeReveal"
 import { Sidebar } from "@/components/shell/sidebar/Sidebar"
 import { ToastHost } from "@/components/shell/ToastHost"
-import { Topbar } from "@/components/shell/topbar/Topbar"
+import { TitleBar } from "@/components/shell/titlebar/TitleBar"
+import { Breadcrumbs } from "@/components/shell/topbar/Breadcrumbs"
 import { cn } from "@/lib/utils"
 import { useT } from "@/i18n/useT"
 import { activeNavRoute, navItemForRoute, useNavCategories } from "@/nav/store"
@@ -17,7 +18,7 @@ import { useSettingValue } from "@/settings/store"
 import { useShellStore } from "@/stores/shell"
 
 /**
- * The application frame: sidebar, titlebar, canvas, dock.
+ * The application frame: sidebar, title bar with the tabs, canvas, dock.
  *
  * The sidebar and the canvas sit flush with a hairline between them. Modules own the
  * canvas and the breadcrumb trail; they touch nothing else in here.
@@ -56,7 +57,12 @@ export function AppShell() {
       />
 
       <div className={cn("flex min-w-0 flex-1 flex-col", !edge.active && "border-l border-line-soft")}>
-        <Topbar crumbs={crumbs} collapsed={collapsed} onExpand={() => useShellStore.getState().setSidebarCollapsed(false)} />
+        <TitleBar collapsed={collapsed} onExpand={() => useShellStore.getState().setSidebarCollapsed(false)} />
+
+        {/* The breadcrumb's temporary home until the page bar takes it over. */}
+        <div className="flex h-9 shrink-0 items-center border-b border-line-soft bg-canvas px-3">
+          <Breadcrumbs crumbs={crumbs} />
+        </div>
 
         {/* Positioned, so an overlaying side peek covers the canvas and the dock and
             nothing else. No z-index of its own: this must not become a stacking context,

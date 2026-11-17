@@ -543,7 +543,8 @@
     "Study": "Lernen",
     "Trash": "Papierkorb",
     "Import": "Importieren",
-    "NewPage": "Neue Seite"
+    "NewPage": "Neue Seite",
+    "OpenInNewTab": "In neuem Tab öffnen"
   },
   "Overview": {
     "Title": "Übersicht",
@@ -1200,7 +1201,14 @@
     "MaximizeTooltip": "Maximieren",
     "RestoreTooltip": "Wiederherstellen",
     "CloseTooltip": "Schließen",
-    "AgoNow": "jetzt"
+    "AgoNow": "jetzt",
+    "TabsLabel": "Geöffnete Seiten",
+    "NewTab": "Neuer Tab",
+    "Back": "Zurück",
+    "Forward": "Vorwärts",
+    "TestTab": "Test",
+    "StudyTabFormat": "Lernen: {0}",
+    "TestTabFormat": "Test: {0}"
   },
   "WidgetLibrary": {
     "Title": "Widget-Bibliothek",
@@ -1271,7 +1279,32 @@
     "global.search": "Globale Suche",
     "global.search.description": "Suche in der gesamten Arbeitsumgebung öffnen.",
     "global.quick-actions": "Schnellaktionen",
-    "global.quick-actions.description": "Katalog der Schnellaktionen und Tastenkürzel öffnen."
+    "global.quick-actions.description": "Katalog der Schnellaktionen und Tastenkürzel öffnen.",
+    "category.tabs": "Tabs",
+    "tabs.new": "Neuer Tab",
+    "tabs.new.description": "Einen neuen Tab auf der Startseite öffnen.",
+    "tabs.close": "Tab schließen",
+    "tabs.close.description": "Den aktuellen Tab schließen.",
+    "tabs.reopen": "Geschlossenen Tab wieder öffnen",
+    "tabs.reopen.description": "Den zuletzt geschlossenen Tab zurückholen.",
+    "tabs.next": "Nächster Tab",
+    "tabs.next.description": "Zum Tab rechts wechseln.",
+    "tabs.previous": "Vorheriger Tab",
+    "tabs.previous.description": "Zum Tab links wechseln.",
+    "tabs.back": "Zurück",
+    "tabs.back.description": "Im Verlauf dieses Tabs zurückgehen.",
+    "tabs.forward": "Vorwärts",
+    "tabs.forward.description": "Im Verlauf dieses Tabs vorwärtsgehen.",
+    "tabs.jump-1": "Zu Tab 1 wechseln",
+    "tabs.jump-2": "Zu Tab 2 wechseln",
+    "tabs.jump-3": "Zu Tab 3 wechseln",
+    "tabs.jump-4": "Zu Tab 4 wechseln",
+    "tabs.jump-5": "Zu Tab 5 wechseln",
+    "tabs.jump-6": "Zu Tab 6 wechseln",
+    "tabs.jump-7": "Zu Tab 7 wechseln",
+    "tabs.jump-8": "Zu Tab 8 wechseln",
+    "tabs.jump-last": "Zum letzten Tab wechseln",
+    "tabs.jump-last.description": "Zum letzten Tab wechseln."
   },
   "WidgetToday": {
     "Title": "Heute",

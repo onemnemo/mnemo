@@ -36,8 +36,12 @@ export function useMeasuredWidth<T extends HTMLElement = HTMLDivElement>(): Meas
     }
 
     // The observer's first callback is a frame late, and reading here forces the layout that
-    // gives the right answer now.
-    apply(element.clientWidth)
+    // gives the right answer now. Both reads are the content box, so padding counts in neither.
+    const contentWidth = () => {
+      const style = getComputedStyle(element)
+      return element.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)
+    }
+    apply(contentWidth())
 
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0]

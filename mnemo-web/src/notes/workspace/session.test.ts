@@ -15,40 +15,14 @@ import {
   pruneExpandedNotes,
   readCollapsedFolders,
   readExpandedNotes,
-  readLastNoteId,
   rememberCollapsedFolders,
   rememberExpandedNotes,
-  rememberLastNoteId,
 } from './session';
 
-const LAST_NOTE_KEY = 'mnemo.notes.last-note';
 const COLLAPSED_KEY = 'mnemo.notes.collapsed-folders';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => localStorage.clear());
-
-describe('the note that was open', () => {
-  it('comes back as it went in', () => {
-    rememberLastNoteId('note-1');
-    expect(readLastNoteId()).toBe('note-1');
-  });
-
-  it('reads as nothing when it was never written', () => {
-    expect(readLastNoteId()).toBeNull();
-  });
-
-  it('is forgotten by null, not stored as one', () => {
-    rememberLastNoteId('note-1');
-    rememberLastNoteId(null);
-    expect(readLastNoteId()).toBeNull();
-    expect(localStorage.getItem(LAST_NOTE_KEY)).toBeNull();
-  });
-
-  it('treats an empty string as nothing rather than as a note called ""', () => {
-    localStorage.setItem(LAST_NOTE_KEY, '');
-    expect(readLastNoteId()).toBeNull();
-  });
-});
 
 describe('the folders that were shut', () => {
   it('come back as the same set', () => {

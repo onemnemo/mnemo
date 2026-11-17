@@ -1,6 +1,9 @@
 import { lazy, Suspense, type ReactNode } from "react"
 
+import { DEFAULT_ROUTE, isRouteKey, ROUTE_KEYS, type RouteKey } from "@/app/route-keys"
 import { OverviewRoute } from "@/overview/page/OverviewRoute"
+
+export { DEFAULT_ROUTE, ROUTE_KEYS }
 
 /**
  * How each module's code is fetched.
@@ -50,11 +53,9 @@ const PAGE = {
 // Client-side routing: which page renders for a route key. The sidebar model
 // (categories, items, order, visibility) is server-sourced - see src/nav.
 
-export const DEFAULT_ROUTE = "overview"
-
 type PageRenderer = (params: readonly string[]) => ReactNode
 
-const PAGES: Record<string, PageRenderer> = {
+const PAGES: Record<RouteKey, PageRenderer> = {
   overview: () => <OverviewRoute />,
   notes: (p) => (
     <Suspense fallback={<div className="min-h-full" />}>
@@ -105,9 +106,6 @@ const PAGES: Record<string, PageRenderer> = {
   ),
 }
 
-/** Every route key the app knows. */
-export const ROUTE_KEYS: readonly string[] = Object.keys(PAGES)
-
 /** The chunk a route key needs, for prefetching. Keys absent here are already loaded. */
 const CHUNKS: Record<string, (params: readonly string[]) => Promise<unknown>> = {
   notes: LOAD.notes,
@@ -130,10 +128,10 @@ export interface ResolvedRoute {
  * Which page a location hash names, without building it. Unknown routes come back as
  * the default one, so a wrong hash never blanks the shell.
  */
-function matchRoute(hash: string): { key: string; params: readonly string[] } {
+function matchRoute(hash: string): { key: RouteKey; params: readonly string[] } {
   const segments = hash.replace(/^#\/?/, "").split("/").filter(Boolean)
   const key = segments[0] ?? DEFAULT_ROUTE
-  if (!Object.hasOwn(PAGES, key)) return { key: DEFAULT_ROUTE, params: [] }
+  if (!isRouteKey(key)) return { key: DEFAULT_ROUTE, params: [] }
   return { key, params: segments.slice(1) }
 }
 

@@ -16,7 +16,6 @@ import { installNativeKeyGuard } from '@/lib/native-keys';
 import { usePaletteStore } from '@/stores/palette';
 
 import { NotesWorkspace } from './NotesWorkspace';
-import { readLastNoteId, rememberLastNoteId } from './session';
 
 // The export overlay pulls in pdf.js, which reaches for canvas APIs jsdom does
 // not have, at import time. It renders nothing until it is opened and has no
@@ -43,25 +42,6 @@ let reads: 'fail' | 'succeed';
 let library: NoteSummaryDto[];
 
 const realFetch = globalThis.fetch;
-
-function note(id: string): NoteSummaryDto {
-  return {
-    id,
-    sid: id,
-    ver: 1,
-    title: id,
-    folderId: null,
-    parentNoteId: null,
-    order: 0,
-    isFavorite: false,
-    createdAt: '2026-01-01T00:00:00Z',
-    modifiedAt: '2026-01-01T00:00:00Z',
-    emoji: null,
-    cover: null,
-    coverCrop: null,
-    tags: [],
-  };
-}
 
 function withClient(node: ReactNode): ReactNode {
   return <QueryClientProvider client={client}>{node}</QueryClientProvider>;
@@ -153,42 +133,6 @@ describe('a library that could not be read', () => {
 
     expect(fetchCalls).toBeGreaterThan(before);
     expect(failed()).toBe(false);
-  });
-});
-
-describe('the note the last visit was on', () => {
-  it('is opened again once the library confirms it is still there', async () => {
-    reads = 'succeed';
-    library = [note('note-1')];
-    rememberLastNoteId('note-1');
-
-    render();
-    await settle();
-
-    expect(window.location.hash).toBe('#/notes/note-1');
-  });
-
-  it('leaves the empty state up, and is forgotten, when it has been deleted', async () => {
-    reads = 'succeed';
-    library = [note('note-1')];
-    rememberLastNoteId('deleted');
-
-    render();
-    await settle();
-
-    expect(window.location.hash).toBe('');
-    expect(container.textContent).toContain('NoNoteSelectedTitle');
-    expect(readLastNoteId()).toBeNull();
-  });
-
-  it('is left alone while the library is unreadable, so a bad read never forgets it', async () => {
-    rememberLastNoteId('note-1');
-
-    render();
-    await settle();
-
-    expect(window.location.hash).toBe('');
-    expect(readLastNoteId()).toBe('note-1');
   });
 });
 

@@ -106,7 +106,7 @@
     "MyNotes": "My notes",
     "ShowLess": "Show less",
     "ShowMoreCount": "Show {0} more",
-    "OpenTabsMenu": "All tabs",
+    "MoreTabsFormat": "More tabs, {0} hidden",
     "ExpandChildren": "Show subpages",
     "CollapseChildren": "Hide subpages",
     "NoteActions": "Note actions",

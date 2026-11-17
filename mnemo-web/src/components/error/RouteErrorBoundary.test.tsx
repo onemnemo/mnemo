@@ -72,6 +72,7 @@ describe("RouteErrorBoundary", () => {
     expect(onCatch).toHaveBeenCalledTimes(1)
     expect(onCatch.mock.calls[0][0]).toBe("notes")
     expect((onCatch.mock.calls[0][1] as Error).message).toBe("the deck page fell over")
+    expect(onCatch.mock.calls[0][2]).toBe("#/notes/abc")
   })
 
   it("drops the failure when the hash changes and mounts the new route", () => {
@@ -127,7 +128,7 @@ describe("RouteErrorBoundary", () => {
       stub.hash = url
     }
     vi.stubGlobal("location", stub)
-    localStorage.setItem("mnemo.last-route", "#/flashcards/deck-1")
+    localStorage.setItem("mnemo.tabs", JSON.stringify({ tabs: [{ route: "flashcards/deck-1" }], active: 0 }))
     try {
       mount(
         <RouteErrorBoundary hash="#/flashcards/deck-1" routeKey="flashcard-deck">
@@ -148,7 +149,7 @@ describe("RouteErrorBoundary", () => {
       )
       act(() => overview().click())
       expect(reload).toHaveBeenCalledTimes(1)
-      expect(localStorage.getItem("mnemo.last-route")).toBeNull()
+      expect(localStorage.getItem("mnemo.tabs")).toBeNull()
     } finally {
       vi.unstubAllGlobals()
       localStorage.clear()

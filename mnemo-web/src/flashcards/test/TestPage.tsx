@@ -71,12 +71,13 @@ export function TestPage({ deckId }: { deckId?: string }) {
     announce(t("Flashcards", "StudyCardProgressAnnouncementFormat", { 0: index + 1, 1: queue.length }))
   }, [card, index, queue.length, announce, t])
 
-  const backToDeck = () => (deckId ? navigate("flashcard-deck", deckId) : navigate("flashcards"))
+  const backToDeck = () =>
+    deckId ? navigate("flashcard-deck", deckId, { replace: true }) : navigate("flashcards", { replace: true })
 
   // Record unfinished test activity on both unmount and native window shutdown.
   useEffect(() => {
     if (!deckId) {
-      navigate("flashcards")
+      navigate("flashcards", { replace: true })
       return
     }
     void useTest.getState().start(deckId)
@@ -91,8 +92,8 @@ export function TestPage({ deckId }: { deckId?: string }) {
   // which is also where the desktop lands when a test fails to start.
   useEffect(() => {
     if (status !== "gone") return
-    if (deckId) navigate("flashcard-deck", deckId)
-    else navigate("flashcards")
+    if (deckId) navigate("flashcard-deck", deckId, { replace: true })
+    else navigate("flashcards", { replace: true })
   }, [status, deckId])
 
   // The editor has no close event, so a target going back to null is the signal that an edit

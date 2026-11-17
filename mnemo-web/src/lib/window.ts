@@ -121,9 +121,11 @@ let lastPress = { time: 0, x: 0, y: 0 }
  * webview never sees the release, let alone the second click.
  */
 export function onTitlebarPointerDown(event: React.PointerEvent): void {
-  // Primary button only, and never from a control that happens to sit in the bar.
+  // Primary button only, and never from a control or a tab in the bar.
   if (event.button !== 0) return
-  if ((event.target as HTMLElement).closest("button, a, input, [role='button']")) return
+  if ((event.target as HTMLElement).closest("button, a, input, [role='button'], [role='tab'], [role='tablist'], .no-drag")) {
+    return
+  }
 
   const now = Date.now()
   const isDoubleClick =

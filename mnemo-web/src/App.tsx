@@ -5,7 +5,9 @@ import { reportClientInfo } from "@/app/client-info"
 import { installExitConfirm } from "@/app/exit-confirm"
 import { checkLegacyInstallWarning } from "@/app/legacy-install-warning"
 import { startRoutePrefetch } from "@/app/prefetch"
-import { useRouteNormalization } from "@/app/router"
+import { navigateTo } from "@/app/router"
+import { useTabsSync } from "@/app/tabs/sync"
+import { useTabKeys } from "@/app/tabs/useTabKeys"
 import { installUnloadBackstop } from "@/app/unload-backstop"
 import { useBrandIconSync } from "@/components/brand/useBrandIconSync"
 import { AppShell } from "@/components/shell/AppShell"
@@ -38,7 +40,9 @@ if (import.meta.env.DEV) {
 }
 
 function App() {
-  useRouteNormalization()
+  useTabsSync()
+
+  useTabKeys()
 
   // At the root rather than in a bar component, because it collects every drag
   // surface in the document, the onboarding screen's included.
@@ -84,7 +88,7 @@ function App() {
   // The quick-actions catalogue is a settings page, not a modal, so this keybind navigates
   // there.
   useEffect(() => registerKeybindAction("global.quick-actions", () => {
-    window.location.hash = "#/settings/Keyboard"
+    navigateTo("#/settings/keyboard")
   }), [])
 
   return (

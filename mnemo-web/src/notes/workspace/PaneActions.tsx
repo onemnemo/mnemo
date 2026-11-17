@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { navigate } from '@/app/router';
+import { tabs } from '@/app/tabs/store';
 import { EmojiPickerPopover } from '@/components/emoji/EmojiPickerPopover';
 import { AppIcon } from '@/components/icon/AppIcon';
 import {
@@ -28,7 +29,6 @@ import { hasCover } from './covers';
 import { NoteLanguageMenu } from './NoteLanguageMenu';
 import { ProofingIgnoresDialog } from './ProofingIgnoresDialog';
 import { CoverPicker } from './NoteHeaderChrome';
-import { survivingNeighbour, useNoteTabs } from './tabs';
 import { EDITOR_WIDTH_KEY, useEditorMeasure, useEditorWidthOptions } from './useEditorMeasure';
 
 /**
@@ -110,13 +110,9 @@ export function PaneActions({
   };
 
   const remove = async () => {
-    // Leave the note before the request so the page never shows it going missing.
-    // Another open tab takes over.
-    const tabs = useNoteTabs.getState();
-    const next = survivingNeighbour(tabs.ids, [note.id], note.id);
-    tabs.close(note.id);
-    if (next) navigate('notes', next);
-    else navigate('notes');
+    // Leave the note before the request so the page never shows it going missing. The tab
+    // goes back to the page it came from, or to the notes page when there was none.
+    tabs.forgetRoute(`notes/${note.id}`);
     let action: Awaited<ReturnType<typeof deleteNote.mutateAsync>>;
     try {
       action = await deleteNote.mutateAsync(note.id);

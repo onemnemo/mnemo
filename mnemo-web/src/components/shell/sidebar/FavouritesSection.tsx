@@ -2,6 +2,7 @@ import { useState } from "react"
 
 import { navigate, useHashRoute } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
+import { middleClickOpens, NewTabMenu } from "@/components/shell/sidebar/OpenInNewTab"
 import { NoteMark } from "@/library/tree/NoteMark"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
@@ -47,17 +48,20 @@ export function FavouritesSection() {
                 current ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover",
               )}
             >
-              <button
-                type="button"
-                onClick={() => navigate("notes", note.id)}
-                aria-current={current ? "page" : undefined}
-                className="flex h-full min-w-0 flex-1 items-center gap-[9px] rounded-md text-left outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-accent"
-              >
-                <span className="grid size-4 shrink-0 place-items-center text-ink-3">
-                  <NoteMark icon={note.emoji} />
-                </span>
-                <span className="min-w-0 flex-1 truncate">{note.title.trim() || nt("Untitled")}</span>
-              </button>
+              <NewTabMenu route={`notes/${note.id}`}>
+                <button
+                  type="button"
+                  onClick={() => navigate("notes", note.id)}
+                  {...middleClickOpens(`notes/${note.id}`)}
+                  aria-current={current ? "page" : undefined}
+                  className="flex h-full min-w-0 flex-1 items-center gap-[9px] rounded-md text-left outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                >
+                  <span className="grid size-4 shrink-0 place-items-center text-ink-3">
+                    <NoteMark icon={note.emoji} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{note.title.trim() || nt("Untitled")}</span>
+                </button>
+              </NewTabMenu>
               <button
                 type="button"
                 aria-label={nt("Unfavourite")}

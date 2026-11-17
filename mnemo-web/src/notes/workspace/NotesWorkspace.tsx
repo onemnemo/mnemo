@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 
 import { navigate } from '@/app/router';
 import { Button } from '@/components/ui/button';
@@ -8,24 +8,18 @@ import { isEditableTarget, isMac } from '@/keybinds/chord';
 import { isModalOpen } from '@/lib/modal';
 import { isNativeKeyRefusal } from '@/lib/native-keys';
 import { useLibraryData } from '@/library/api';
-import { storedAncestors } from '@/library/tree/note-hierarchy';
 import { usePublishTrail } from '@/nav/trail';
-import { openNoteInPeek } from '@/peek/store';
 import { usePaletteStore } from '@/stores/palette';
-import type { NoteSummaryDto } from '@/api/types';
 
 import { useCreateNote, useNoteQuery, useNotesQuery } from '../api';
 import { NotePdfExportOverlay } from '../pdf/NotePdfExportOverlay';
 import { NotePane } from './NotePane';
-import { NoteTabs, type NoteTab } from './NoteTabs';
-import { readLastNoteId, rememberLastNoteId } from './session';
-import { survivingNeighbour, tabsToClose, useNoteTabs, type TabCloseScope } from './tabs';
 import { notesTrailCrumbs } from './trail';
 
 /**
- * The notes workspace: the tabs and the editor. Browsing lives in the shell's one sidebar, so this
- * surface is the same whether or not a note is open; `noteId` only decides what fills the editor.
- * Which note is open is remembered across visits, as on the desktop.
+ * The notes workspace: the editor. Browsing lives in the shell's one sidebar and the open pages in
+ * the title bar, so this surface is the same whether or not a note is open; `noteId` only decides
+ * what fills the editor.
  */
 export function NotesWorkspace({ noteId }: { noteId?: string }) {
   const t = useT();
@@ -50,124 +44,16 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
   );
   usePublishTrail(trail);
 
-  const openTabs = useNoteTabs((s) => s.ids);
-  const openTab = useNoteTabs((s) => s.open);
-  const dropTab = useNoteTabs((s) => s.close);
-  const dropTabs = useNoteTabs((s) => s.closeMany);
-  const moveTab = useNoteTabs((s) => s.move);
-
-  // Navigating to a note opens it as a tab if it is not one already.
-  useEffect(() => {
-    if (noteId) openTab(noteId);
-  }, [noteId, openTab]);
-
-  // The open note is remembered so the next visit lands back on it, whether that
-  // visit is a relaunch or a trip through another module.
-  useEffect(() => {
-    if (noteId) rememberLastNoteId(noteId);
-  }, [noteId]);
-
   // Shares the cache entry the pane reads, so this costs no extra request. Only
   // a 404 counts as gone: a read that failed for any other reason keeps the
   // pane's retry, rather than treating a dropped connection as a deletion.
   const openNote = useNoteQuery(noteId);
   const noteGone = Boolean(noteId) && openNote.error?.status === 404;
 
+  // A note that is gone sends this tab to the notes page, and the dead route leaves every tab's history.
   useEffect(() => {
-    if (!noteGone || !noteId) return;
-    // A note deleted elsewhere hands its tab over to a neighbour.
-    // A delete from the note menu has already closed the tab.
-    const ids = useNoteTabs.getState().ids;
-    if (!ids.includes(noteId)) return;
-    const next = survivingNeighbour(ids, [noteId], noteId);
-    dropTab(noteId);
-    if (next) {
-      navigate('notes', next);
-      return;
-    }
-    rememberLastNoteId(null);
-    navigate('notes');
-  }, [noteGone, noteId, dropTab]);
-
-  // Reopening the remembered note, once per visit: closing the last tab lands
-  // back here on purpose, and a second restore would undo it.
-  const restored = useRef(false);
-  useEffect(() => {
-    if (restored.current) return;
-    // A note in the address bar already answers the question this is asking.
-    if (noteId) {
-      restored.current = true;
-      return;
-    }
-    if (notesQuery.isPending || notesQuery.isError) return;
-    restored.current = true;
-
-    const remembered = readLastNoteId();
-    if (!remembered) return;
-    // Checked against the list rather than opened hopefully: a note that has
-    // been deleted since should leave the empty state up, not flash a pane that
-    // can only fail.
-    if (!notes.some((note) => note.id === remembered)) {
-      rememberLastNoteId(null);
-      return;
-    }
-    navigate('notes', remembered);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [noteId, notes, notesQuery.isPending, notesQuery.isError]);
-
-  // Rendered tabs: the open ids that still name a real note, titled and iconed
-  // from the summaries, so a deleted note drops out rather than showing a stub.
-  const tabs = useMemo<NoteTab[]>(() => {
-    const byId = new Map(notes.map((note) => [note.id, note]));
-    const titleOf = (note: NoteSummaryDto) => note.title.trim() || nt('Untitled');
-    return openTabs
-      .map((id) => byId.get(id))
-      .filter((note): note is NoteSummaryDto => note !== undefined)
-      .map((note) => ({
-        id: note.id,
-        title: titleOf(note),
-        emoji: note.emoji,
-        parents: storedAncestors(note, byId).map(titleOf),
-      }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openTabs, notes]);
-
-  // Closing the note you are on falls through to a neighbour rather than
-  // leaving the pane empty with tabs still open beside it.
-  const landOn = useCallback((fallback: string | null) => {
-    if (fallback) {
-      navigate('notes', fallback);
-    } else {
-      // Closing the last one is a decision to be on no note, so the next visit
-      // should not undo it by reopening what was just closed.
-      rememberLastNoteId(null);
-      navigate('notes');
-    }
-  }, []);
-
-  const closeTab = useCallback(
-    (id: string) => {
-      const ids = tabs.map((tab) => tab.id);
-      dropTab(id);
-      if (id !== noteId) return;
-      landOn(survivingNeighbour(ids, [id], noteId));
-    },
-    [tabs, noteId, dropTab, landOn],
-  );
-
-  const closeTabs = useCallback(
-    (id: string, scope: TabCloseScope) => {
-      const ids = tabs.map((tab) => tab.id);
-      const closing = tabsToClose(ids, id, scope);
-      // The strip shows only the open ids the library has named, so the range is
-      // taken off the store's own order as well. An id inside it with no tab yet
-      // would otherwise turn into one the moment the library answers.
-      dropTabs(tabsToClose(openTabs, id, scope));
-      if (!noteId || !closing.includes(noteId)) return;
-      landOn(survivingNeighbour(ids, closing, noteId));
-    },
-    [tabs, openTabs, noteId, dropTabs, landOn],
-  );
+    if (noteGone) navigate('notes', { replace: true });
+  }, [noteGone]);
 
   const newNote = useCallback(async () => {
     const created = await createNote.mutateAsync({});
@@ -204,17 +90,6 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
   return (
     <div className="flex h-full min-h-0 w-full overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col">
-        {noteId && tabs.length > 0 ? (
-          <NoteTabs
-            tabs={tabs}
-            activeId={noteId}
-            onSelect={(id) => navigate('notes', id)}
-            onClose={closeTab}
-            onCloseScope={closeTabs}
-            onReorder={moveTab}
-            onOpenInPeek={openNoteInPeek}
-          />
-        ) : null}
         {noteId && !noteGone ? (
           <div className="min-h-0 flex-1">
             <NotePane noteId={noteId} />

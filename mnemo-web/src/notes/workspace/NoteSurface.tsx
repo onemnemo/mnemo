@@ -6,6 +6,7 @@ import '../proofing/proofing.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Selection, type EditorState } from 'prosemirror-state';
 
+import { useTabScroll } from '@/app/tabs/scroll';
 import { pluralKey } from '@/i18n/plural'
 import { useT } from '@/i18n/useT';
 import { cn } from '@/lib/utils';
@@ -87,6 +88,7 @@ export function NoteSurface({
   const renameTag = useRenameNoteTag();
   const paneRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  useTabScroll(scrollRef);
 
   // Metadata edits are a full replace; route every one through the carry so a
   // cover change never blanks the tags, or an emoji change the folder.

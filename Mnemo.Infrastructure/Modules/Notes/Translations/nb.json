@@ -2,7 +2,7 @@
   "Notes": {
     "ShowLess": "Vis mindre",
     "ShowMoreCount": "Vis {0} til",
-    "OpenTabsMenu": "Alle faner",
+    "MoreTabsFormat": "Flere faner, {0} skjult",
     "ExpandChildren": "Vis undersider",
     "CollapseChildren": "Skjul undersider",
     "NoteActions": "Notathandlinger",

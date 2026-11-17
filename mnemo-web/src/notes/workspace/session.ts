@@ -1,16 +1,15 @@
 /**
- * What the notes workspace remembers between visits: the open note, the collapsed
- * folders and the expanded notes.
+ * What the notes workspace remembers between visits: the collapsed folders and the
+ * expanded notes.
  *
- * localStorage rather than a stored setting, for the same reason the router keeps
- * the last route there. Both are written every time the user clicks a different
- * note or folder, and a round trip per click to remember something only this
- * machine's next visit cares about is not a trade worth making. Nothing breaks
- * when the store refuses: the workspace opens on the empty state with every
- * folder expanded, which is where it started before it remembered anything.
+ * localStorage rather than a stored setting, for the same reason the tabs are kept
+ * there. Both are written every time the user clicks a different note or folder, and
+ * a round trip per click to remember something only this machine's next visit cares
+ * about is not a trade worth making. Nothing breaks when the store refuses: the
+ * workspace opens with every folder expanded, which is where it started before it
+ * remembered anything.
  */
 
-const LAST_NOTE_KEY = 'mnemo.notes.last-note';
 const COLLAPSED_FOLDERS_KEY = 'mnemo.notes.collapsed-folders';
 const EXPANDED_NOTES_KEY = 'mnemo.notes.expanded-notes';
 
@@ -29,17 +28,6 @@ function write(key: string, value: string | null): void {
   } catch {
     // A full or blocked store costs the user the memory, not the note.
   }
-}
-
-/** The note this window was last on, or null. Never trusted to still exist. */
-export function readLastNoteId(): string | null {
-  const raw = read(LAST_NOTE_KEY);
-  return raw && raw.length > 0 ? raw : null;
-}
-
-/** Remembers the open note; null forgets it, which is what closing it means. */
-export function rememberLastNoteId(id: string | null): void {
-  write(LAST_NOTE_KEY, id && id.length > 0 ? id : null);
 }
 
 function readIds(key: string): ReadonlySet<string> {

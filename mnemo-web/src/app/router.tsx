@@ -1,16 +1,7 @@
-import { useEffect, useSyncExternalStore } from "react"
+import { useSyncExternalStore } from "react"
 
-import { DEFAULT_ROUTE, ROUTE_KEYS } from "@/app/routes"
-import { getSettingValue } from "@/settings/store"
-
-/**
- * The route the window was last on.
- *
- * localStorage rather than a stored setting: it is written on every navigation, and a
- * request per route change to remember something only this machine's next launch cares
- * about is not a trade worth making.
- */
-const LAST_ROUTE_KEY = "mnemo.last-route"
+import { clearStoredTabs } from "@/app/tabs/storage"
+import { canonicalRoute, isEmptyHash } from "@/app/tabs/route"
 
 function subscribe(onStoreChange: () => void): () => void {
   window.addEventListener("hashchange", onStoreChange)
@@ -26,81 +17,95 @@ export function useHashRoute(): string {
   return useSyncExternalStore(subscribe, getHash, getHash)
 }
 
-/** Navigates to a route hash, the way the address bar holds it ("#/settings"). */
-export function navigateTo(hash: string): void {
-  window.location.hash = hash
+export interface NavigateOptions {
+  /** Take the place of the current entry instead of adding one, for redirects. */
+  replace?: boolean
 }
 
-/** Navigates to a route key, appending any path parameters ("flashcard-deck", id). */
-export function navigate(key: string, ...params: readonly string[]): void {
-  navigateTo(["#", key, ...params].join("/"))
+type HashIntent = "own" | "replace"
+
+/** Why the hash is about to change, by the route it changes to. Taken by the first change for that route. */
+const intents = new Map<string, HashIntent[]>()
+
+function markIntent(route: string, intent: HashIntent): void {
+  intents.set(route, [...(intents.get(route) ?? []), intent])
 }
 
-/**
- * Normalizes an empty hash to the landing route once on mount, without growing browser
- * history, and remembers where the window ends up. Unknown routes are handled by
- * resolveRoute (falls back to the default page) so a wrong hash never blanks the shell.
- */
-export function useRouteNormalization(): void {
-  const hash = useHashRoute()
-
-  useEffect(() => {
-    if (hash === "" || hash === "#" || hash === "#/") {
-      window.location.replace(`#/${landingRoute()}`)
-      return
-    }
-
-    // Only real hashes are remembered, so the empty one this effect is about to replace
-    // never becomes the thing the next launch resumes.
-    try {
-      localStorage.setItem(LAST_ROUTE_KEY, hash)
-    } catch {
-      // Non-fatal: the next launch opens on the default route instead.
-    }
-  }, [hash])
+/** The reason recorded for a change to `route`, if any. Taken once. */
+export function takeHashIntent(route: string): HashIntent | null {
+  const queue = intents.get(route)
+  const intent = queue?.shift() ?? null
+  if (queue?.length === 0) intents.delete(route)
+  return intent
 }
 
-/**
- * Where a launch lands, per the App.OpenTo preference.
- *
- * Read once, not subscribed to: it decides what to do with an empty hash, and by the
- * time the setting could change the window is already somewhere.
- */
-export function landingRoute(): string {
-  const preference = getSettingValue("App.OpenTo", "last")
-  if (preference !== "last") return ROUTE_KEYS.includes(preference) ? preference : DEFAULT_ROUTE
-
-  // A stored route for a page that no longer exists lands on the default one instead.
-  const stored = readLastRoute()?.replace(/^#\/?/, "")
-  if (stored && ROUTE_KEYS.includes(stored.split("/")[0])) return stored
-  return DEFAULT_ROUTE
+/** Forgets every recorded reason, for the owner of the hash going away with changes still in flight. */
+export function clearHashIntents(): void {
+  intents.clear()
 }
 
-/**
- * The hash this window was last on ("#/notes/abc"), or null when nothing is remembered.
- *
- * A whole hash rather than a route key, so resuming keeps the note that was open and not
- * merely the module it was in. Exported for the prefetch, which warms that route's code
- * before the shell gets around to asking for it.
- */
-export function readLastRoute(): string | null {
-  try {
-    return localStorage.getItem(LAST_ROUTE_KEY)
-  } catch {
-    // Non-fatal: the caller falls back to the default route.
-    return null
+function setHash(hash: string, intent: HashIntent | null): void {
+  const target = hash.startsWith("#") ? hash : `#${hash}`
+  // The same address fires nothing, so an intent marked for it would never be taken.
+  if (target === window.location.hash) return
+  if (intent) markIntent(canonicalRoute(target), intent)
+  // Always a replace: the tab store is the only history, so the browser keeps none.
+  window.location.replace(target)
+}
+
+/** How long after a modified press a navigation still counts as its doing. */
+const MODIFIED_CLICK_MS = 50
+
+let modifiedClickAt = Number.NEGATIVE_INFINITY
+let openInBackground: ((route: string) => void) | null = null
+
+/** A Ctrl or Cmd press on anything that navigates opens the page in a new tab behind this one. */
+export function installBackgroundTabOpening(open: (route: string) => void): () => void {
+  openInBackground = open
+  // The press is stamped at each stage, since a menu item acts on the release and a button on the click.
+  const stamp = (event: MouseEvent) => {
+    modifiedClickAt = event.ctrlKey || event.metaKey ? performance.now() : Number.NEGATIVE_INFINITY
+  }
+  const stages = ["pointerdown", "pointerup", "click"] as const
+  for (const stage of stages) window.addEventListener(stage, stamp, true)
+  return () => {
+    for (const stage of stages) window.removeEventListener(stage, stamp, true)
+    openInBackground = null
   }
 }
 
+/** Navigates to a route hash, the way the address bar holds it ("#/settings"). */
+export function navigateTo(hash: string, options: NavigateOptions = {}): void {
+  if (!options.replace && openInBackground && performance.now() - modifiedClickAt < MODIFIED_CLICK_MS) {
+    modifiedClickAt = Number.NEGATIVE_INFINITY
+    openInBackground(canonicalRoute(hash.startsWith("#") ? hash : `#${hash}`))
+    return
+  }
+  setHash(hash, options.replace ? "replace" : null)
+}
+
+/** Moves the address for the tab store, which has already changed its own state. */
+export function setHashForTabs(route: string): void {
+  if (!isEmptyHash(window.location.hash) && canonicalRoute(window.location.hash) === route) return
+  setHash(`#/${route}`, "own")
+}
+
 /**
- * Clears the remembered route and replaces the current entry with the overview. The caller
- * controls reload so it can finish cleanup first.
+ * Navigates to a route key, appending any path parameters ("flashcard-deck", id). A trailing
+ * options object says how: `navigate("flashcards", { replace: true })`.
+ */
+export function navigate(key: string, ...rest: Array<string | NavigateOptions>): void {
+  const last = rest[rest.length - 1]
+  const options = typeof last === "object" ? last : {}
+  const params = rest.filter((part): part is string => typeof part === "string")
+  navigateTo(["#", key, ...params].join("/"), options)
+}
+
+/**
+ * Forgets the saved tabs and replaces the current entry with the overview. The caller controls
+ * reload so it can finish cleanup first.
  */
 export function resetToOverview(): void {
-  try {
-    localStorage.removeItem(LAST_ROUTE_KEY)
-  } catch {
-    // Non-fatal: the hash below still overrides whatever readLastRoute would have returned.
-  }
-  window.location.replace(`#/${DEFAULT_ROUTE}`)
+  clearStoredTabs()
+  window.location.replace("#/overview")
 }

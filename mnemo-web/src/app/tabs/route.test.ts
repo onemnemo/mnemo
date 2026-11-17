@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest"
+
+import {
+  canonicalRoute,
+  isEmptyHash,
+  isTransientRoute,
+  itemOfRoute,
+  moduleRouteOf,
+  routeHash,
+  settledRoute,
+} from "./route"
+
+describe("canonicalRoute", () => {
+  it("drops the hash and the leading slash", () => {
+    expect(canonicalRoute("#/notes/abc")).toBe("notes/abc")
+    expect(canonicalRoute("notes/abc")).toBe("notes/abc")
+  })
+
+  it("reads an empty or unknown route as the default page", () => {
+    expect(canonicalRoute("")).toBe("overview")
+    expect(canonicalRoute("#/")).toBe("overview")
+    expect(canonicalRoute("#/soma/x")).toBe("overview")
+  })
+
+  it("lower cases the settings page and nothing else", () => {
+    expect(canonicalRoute("#/settings/Keyboard")).toBe("settings/keyboard")
+    expect(canonicalRoute("#/notes/AbC")).toBe("notes/AbC")
+  })
+
+  it("keeps every parameter of a route", () => {
+    expect(canonicalRoute("#/flashcard-session/d1/review/due")).toBe("flashcard-session/d1/review/due")
+  })
+})
+
+describe("route helpers", () => {
+  it("round trips a route through its hash", () => {
+    expect(routeHash("notes/a")).toBe("#/notes/a")
+  })
+
+  it("knows an empty hash", () => {
+    expect(isEmptyHash("")).toBe(true)
+    expect(isEmptyHash("#")).toBe(true)
+    expect(isEmptyHash("#/")).toBe(true)
+    expect(isEmptyHash("#/notes")).toBe(false)
+  })
+
+  it("calls study and test sessions transient and settles them to the deck", () => {
+    expect(isTransientRoute("flashcard-session/d1/review/due")).toBe(true)
+    expect(isTransientRoute("flashcard-test/d1")).toBe(true)
+    expect(isTransientRoute("flashcard-deck/d1")).toBe(false)
+    expect(settledRoute("flashcard-session/d1/review/due")).toBe("flashcard-deck/d1")
+    expect(settledRoute("flashcard-test/d1")).toBe("flashcard-deck/d1")
+    expect(settledRoute("flashcard-test")).toBe("flashcards")
+    expect(settledRoute("notes/a")).toBe("notes/a")
+  })
+
+  it("finds the library item a route opens", () => {
+    expect(itemOfRoute("notes/a")).toEqual({ kind: "note", id: "a" })
+    expect(itemOfRoute("flashcard-deck/d")).toEqual({ kind: "deck", id: "d" })
+    expect(itemOfRoute("mindmap/m")).toEqual({ kind: "map", id: "m" })
+    expect(itemOfRoute("notes")).toBeNull()
+    expect(itemOfRoute("settings/trash")).toBeNull()
+  })
+
+  it("names the page a missing item falls back to", () => {
+    expect(moduleRouteOf("notes/a")).toBe("notes")
+    expect(moduleRouteOf("flashcard-deck/d")).toBe("flashcards")
+    expect(moduleRouteOf("mindmap/m")).toBe("mindmap")
+  })
+})

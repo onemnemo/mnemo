@@ -78,12 +78,13 @@ export function SessionPage({ deckId, mode, scope }: { deckId?: string; mode?: s
   const sessionMode: SessionMode = mode === "cram" ? "cram" : "review"
   const sessionScope: SessionScope = scope === "all" ? "all" : "due"
 
-  const backToDeck = () => (deckId ? navigate("flashcard-deck", deckId) : navigate("flashcards"))
+  const backToDeck = () =>
+    deckId ? navigate("flashcard-deck", deckId, { replace: true }) : navigate("flashcards", { replace: true })
 
   // End on both unmount and shutdown: closing the native window does not unmount React.
   useEffect(() => {
     if (!deckId) {
-      navigate("flashcards")
+      navigate("flashcards", { replace: true })
       return
     }
     const start = useSession.getState().start
@@ -99,8 +100,8 @@ export function SessionPage({ deckId, mode, scope }: { deckId?: string; mode?: s
   // is also where the desktop lands when a session fails to start.
   useEffect(() => {
     if (status !== "gone") return
-    if (deckId) navigate("flashcard-deck", deckId)
-    else navigate("flashcards")
+    if (deckId) navigate("flashcard-deck", deckId, { replace: true })
+    else navigate("flashcards", { replace: true })
   }, [status, deckId])
 
   // Auto-reveal is a deck-preset setting, read once at start. Keyed on the card so an undo, which

@@ -5,6 +5,7 @@ import type { EdgeRevealSheetProps } from "@/components/shell/sidebar/EdgeReveal
 import { FavouritesSection } from "@/components/shell/sidebar/FavouritesSection"
 import { ProfileRow } from "@/components/shell/sidebar/ProfileRow"
 import { SidebarBrand } from "@/components/shell/sidebar/SidebarBrand"
+import { useNewPage } from "@/components/shell/useNewPage"
 import {
   SidebarModes,
   SidebarRow,
@@ -24,17 +25,16 @@ import { useShortcutLabel } from "@/keybinds/store"
 import { LibraryTree } from "@/library/LibraryTree"
 import { openImport } from "@/library/transfer"
 import type { LibraryFilter } from "@/library/types"
-import { useCreateNote } from "@/notes/api"
 import { usePaletteStore } from "@/stores/palette"
 import { useTrashCountQuery } from "@/trash/api"
 
 type Mode = "home" | "notes" | "decks" | "maps"
 
 const MODES: readonly SidebarMode<Mode>[] = [
-  { value: "home", label: "Home", icon: "house" },
-  { value: "notes", label: "Notes", icon: "notebook-text" },
-  { value: "decks", label: "Decks", icon: "square-stack" },
-  { value: "maps", label: "Maps", icon: "network" },
+  { value: "home", label: "Home", icon: "house", route: "overview" },
+  { value: "notes", label: "Notes", icon: "notebook-text", route: "notes" },
+  { value: "decks", label: "Decks", icon: "square-stack", route: "flashcards" },
+  { value: "maps", label: "Maps", icon: "network", route: "mindmap" },
 ]
 
 const FILTER_OF_MODE: Record<Mode, LibraryFilter> = { home: "all", notes: "note", decks: "deck", maps: "map" }
@@ -105,11 +105,7 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
     if (target) navigate("flashcard-session", target.id, "review", due > 0 ? "due" : "all")
   }
 
-  const createNote = useCreateNote()
-  const newPage = async () => {
-    const created = await createNote.mutateAsync({})
-    if (created && typeof created === "object" && "id" in created) navigate("notes", String(created.id))
-  }
+  const newPage = useNewPage()
 
   const hidden = floating ? !shown : collapsed
 
@@ -169,6 +165,7 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
             icon="trash-2"
             count={trash > 0 ? trash : undefined}
             current={activeRoute === "settings" && window.location.hash.toLowerCase().startsWith("#/settings/trash")}
+            route="settings/trash"
             onSelect={() => navigate("settings", "Trash")}
           />
           <SidebarRow label={sb("Import")} icon="download" onSelect={() => openImport(mode)} />

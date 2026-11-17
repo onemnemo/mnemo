@@ -11,6 +11,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { useSettingsStore } from "@/settings/store"
+
 import { startRoutePrefetch } from "./prefetch"
 
 // Stubbed rather than spied on: the real one starts dynamic imports, and a suite that
@@ -42,42 +44,61 @@ beforeEach(() => {
   warmRoute.mockClear()
 })
 
+/** What the last session left: the tabs it had and which one was showing. */
+function leaveTabs(routes: string[], active = 0): void {
+  localStorage.setItem("mnemo.tabs", JSON.stringify({ tabs: routes.map((route) => ({ route })), active }))
+}
+
 afterEach(() => {
   localStorage.clear()
 })
 
 describe("startRoutePrefetch", () => {
   it("warms the route the window would resume on", () => {
-    localStorage.setItem("mnemo.last-route", "#/flashcard-deck/d1")
-    const timer = manualSchedule()
-
-    startRoutePrefetch(timer.schedule)
-    timer.idle()
-
-    expect(warmRoute).toHaveBeenCalledWith("#/flashcard-deck/d1")
-  })
-
-  it("warms notes as well when a note is waiting to be reopened", () => {
-    localStorage.setItem("mnemo.last-route", "#/overview")
-    localStorage.setItem("mnemo.notes.last-note", "n1")
-    const timer = manualSchedule()
-
-    startRoutePrefetch(timer.schedule)
-    timer.idle()
-
-    expect(warmRoute).toHaveBeenCalledWith("#/overview")
-    expect(warmRoute).toHaveBeenCalledWith("#/notes")
-  })
-
-  it("leaves notes alone when no note is remembered", () => {
-    localStorage.setItem("mnemo.last-route", "#/overview")
+    leaveTabs(["overview", "flashcard-deck/d1"], 1)
     const timer = manualSchedule()
 
     startRoutePrefetch(timer.schedule)
     timer.idle()
 
     expect(warmRoute).toHaveBeenCalledTimes(1)
-    expect(warmRoute).toHaveBeenCalledWith("#/overview")
+    expect(warmRoute).toHaveBeenCalledWith("#/flashcard-deck/d1")
+  })
+
+  it("warms only the tab that was showing, not every tab", () => {
+    leaveTabs(["notes/n1", "mindmap/m1"], 0)
+    const timer = manualSchedule()
+
+    startRoutePrefetch(timer.schedule)
+    timer.idle()
+
+    expect(warmRoute).toHaveBeenCalledTimes(1)
+    expect(warmRoute).toHaveBeenCalledWith("#/notes/n1")
+  })
+
+  it("warms the page the Open to preference will activate, not the saved one", () => {
+    useSettingsStore.setState({ values: { "App.OpenTo": "mindmap" } })
+    leaveTabs(["notes/n1"], 0)
+    const timer = manualSchedule()
+
+    startRoutePrefetch(timer.schedule)
+    timer.idle()
+    useSettingsStore.setState({ values: {} })
+
+    expect(warmRoute).toHaveBeenCalledWith("#/mindmap")
+    expect(warmRoute).not.toHaveBeenCalledWith("#/notes/n1")
+  })
+
+  it("warms the page the launch address names", () => {
+    window.location.replace("#/flashcard-deck/d9")
+    leaveTabs(["notes/n1"], 0)
+    const timer = manualSchedule()
+
+    startRoutePrefetch(timer.schedule)
+    timer.idle()
+    window.location.replace("#")
+
+    expect(warmRoute).toHaveBeenCalledWith("#/flashcard-deck/d9")
   })
 
   it("warms nothing on a profile that has never been anywhere", () => {
@@ -90,7 +111,7 @@ describe("startRoutePrefetch", () => {
   })
 
   it("does nothing until the scheduler says so", () => {
-    localStorage.setItem("mnemo.last-route", "#/settings")
+    leaveTabs(["settings"])
     const timer = manualSchedule()
 
     startRoutePrefetch(timer.schedule)
@@ -100,7 +121,7 @@ describe("startRoutePrefetch", () => {
   })
 
   it("can be called off before it runs", () => {
-    localStorage.setItem("mnemo.last-route", "#/settings")
+    leaveTabs(["settings"])
     const timer = manualSchedule()
 
     startRoutePrefetch(timer.schedule)()
@@ -112,7 +133,7 @@ describe("startRoutePrefetch", () => {
   it("is inert by default, so a mounted shell in a test fetches nothing", () => {
     // The default scheduler is chosen at import time from the mode, and tests run in one
     // where warming ten chunks nothing awaits is only a source of stray rejections.
-    localStorage.setItem("mnemo.last-route", "#/settings")
+    leaveTabs(["settings"])
 
     startRoutePrefetch()
 

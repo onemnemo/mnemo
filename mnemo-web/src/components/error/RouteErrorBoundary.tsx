@@ -7,7 +7,7 @@ interface RouteErrorBoundaryProps {
   hash: string
   /** The route key, for the log line and for whoever needs to forget what the route remembered. */
   routeKey: string
-  onCatch?: (routeKey: string, error: Error) => void
+  onCatch?: (routeKey: string, error: Error, hash: string) => void
   children: ReactNode
 }
 
@@ -46,7 +46,7 @@ export class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, Route
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error(`[app] the ${this.props.routeKey} route failed to render at ${this.props.hash}`, error, info.componentStack)
-    this.props.onCatch?.(this.props.routeKey, error)
+    this.props.onCatch?.(this.props.routeKey, error, this.props.hash)
   }
 
   render(): ReactNode {

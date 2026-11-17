@@ -543,7 +543,8 @@
     "Study": "学習",
     "Trash": "ゴミ箱",
     "Import": "インポート",
-    "NewPage": "新しいページ"
+    "NewPage": "新しいページ",
+    "OpenInNewTab": "新しいタブで開く"
   },
   "Overview": {
     "Title": "概要",
@@ -1200,7 +1201,14 @@
     "MaximizeTooltip": "最大化",
     "RestoreTooltip": "元のサイズに戻す",
     "CloseTooltip": "閉じる",
-    "AgoNow": "たった今"
+    "AgoNow": "たった今",
+    "TabsLabel": "開いているページ",
+    "NewTab": "新しいタブ",
+    "Back": "戻る",
+    "Forward": "進む",
+    "TestTab": "テスト",
+    "StudyTabFormat": "学習: {0}",
+    "TestTabFormat": "テスト: {0}"
   },
   "WidgetLibrary": {
     "Title": "ウィジェットライブラリ",
@@ -1271,7 +1279,32 @@
     "global.search": "全体検索",
     "global.search.description": "ワークスペース全体で検索を開きます。",
     "global.quick-actions": "クイックアクション",
-    "global.quick-actions.description": "クイックアクションとキーボードショートカットの一覧を開きます。"
+    "global.quick-actions.description": "クイックアクションとキーボードショートカットの一覧を開きます。",
+    "category.tabs": "タブ",
+    "tabs.new": "新しいタブ",
+    "tabs.new.description": "ホームで新しいタブを開きます。",
+    "tabs.close": "タブを閉じる",
+    "tabs.close.description": "現在のタブを閉じます。",
+    "tabs.reopen": "閉じたタブを開き直す",
+    "tabs.reopen.description": "最後に閉じたタブを元に戻します。",
+    "tabs.next": "次のタブ",
+    "tabs.next.description": "右隣のタブに切り替えます。",
+    "tabs.previous": "前のタブ",
+    "tabs.previous.description": "左隣のタブに切り替えます。",
+    "tabs.back": "戻る",
+    "tabs.back.description": "このタブの履歴をさかのぼります。",
+    "tabs.forward": "進む",
+    "tabs.forward.description": "このタブの履歴を進みます。",
+    "tabs.jump-1": "タブ 1 に移動",
+    "tabs.jump-2": "タブ 2 に移動",
+    "tabs.jump-3": "タブ 3 に移動",
+    "tabs.jump-4": "タブ 4 に移動",
+    "tabs.jump-5": "タブ 5 に移動",
+    "tabs.jump-6": "タブ 6 に移動",
+    "tabs.jump-7": "タブ 7 に移動",
+    "tabs.jump-8": "タブ 8 に移動",
+    "tabs.jump-last": "最後のタブに移動",
+    "tabs.jump-last.description": "最後のタブに切り替えます。"
   },
   "WidgetToday": {
     "Title": "今日",

@@ -91,7 +91,7 @@
   --list-row-padding: 10px 12px;
 
   /* Frame metrics. The brand row matches the topbar so the two share a baseline. */
-  --topbar-h: 48px;
+  --topbar-h: 40px;
   --strip-h: 40px;
   --pagebar-h: 44px;
   --row-h: 30px;

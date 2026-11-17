@@ -26,3 +26,38 @@ describe("reportDragRegions", () => {
     })
   })
 })
+
+describe("onTitlebarPointerDown", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.resetModules()
+    document.body.replaceChildren()
+  })
+
+  /** Presses `target` inside a bar and reports the messages the host was sent. */
+  async function press(markup: string, pick: string): Promise<string[]> {
+    const sent: string[] = []
+    vi.stubGlobal("external", { sendMessage: (message: string) => sent.push(message) })
+    vi.resetModules()
+    const { onTitlebarPointerDown } = await import("./window")
+    document.body.innerHTML = markup
+    const target = document.querySelector(pick) as HTMLElement
+    onTitlebarPointerDown({ button: 0, target, clientX: 1, clientY: 1 } as unknown as React.PointerEvent)
+    return sent
+  }
+
+  it("starts a window drag from the bare bar", async () => {
+    const sent = await press('<header><span id="gap"></span></header>', "#gap")
+    expect(sent.map((message) => JSON.parse(message).type)).toEqual(["chrome.drag"])
+  })
+
+  it("leaves a press on a tab, or inside the tab strip, to the tab", async () => {
+    const markup = '<div role="tablist"><div role="tab"><span id="title">Notes</span></div></div>'
+    expect(await press(markup, "#title")).toEqual([])
+    expect(await press(markup, '[role="tablist"]')).toEqual([])
+  })
+
+  it("leaves a press on anything marked no-drag to that element", async () => {
+    expect(await press('<div class="no-drag"><span id="inner"></span></div>', "#inner")).toEqual([])
+  })
+})

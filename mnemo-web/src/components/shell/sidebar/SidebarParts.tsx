@@ -1,6 +1,7 @@
 import type { KeyboardEvent, ReactNode } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
+import { middleClickOpens, NewTabMenu } from "@/components/shell/sidebar/OpenInNewTab"
 import { Keycap } from "@/components/ui/keycap"
 import { cn } from "@/lib/utils"
 
@@ -39,6 +40,8 @@ export interface SidebarMode<T extends string> {
   value: T
   label: string
   icon: string
+  /** The page the mode opens, for the gestures that open it in a tab of its own. */
+  route?: string
 }
 
 /**
@@ -74,7 +77,7 @@ export function SidebarModes<T extends string>({
     <div role="radiogroup" aria-label={label} className="mb-0.5 mt-2.5 flex gap-0.5">
       {modes.map((mode) => {
         const on = mode.value === value
-        return (
+        const button = (
           <button
             key={mode.value}
             type="button"
@@ -85,6 +88,7 @@ export function SidebarModes<T extends string>({
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(mode.value)}
             onKeyDown={onKeyDown}
+            {...(mode.route ? middleClickOpens(mode.route) : {})}
             className={cn(
               "flex h-[30px] min-w-8 items-center justify-center gap-[7px] rounded-[7px] text-[14px] font-semibold",
               "transition-[background-color,color,padding,transform] active:scale-[0.985] motion-reduce:active:scale-100",
@@ -96,6 +100,13 @@ export function SidebarModes<T extends string>({
             <AppIcon name={mode.icon} size={16} />
             {on ? <span>{mode.label}</span> : null}
           </button>
+        )
+        return mode.route ? (
+          <NewTabMenu key={mode.value} route={mode.route}>
+            {button}
+          </NewTabMenu>
+        ) : (
+          button
         )
       })}
     </div>
@@ -117,18 +128,22 @@ export function SidebarRow({
   icon,
   count,
   current,
+  route,
   onSelect,
 }: {
   label: string
   icon: string
   count?: number | string
   current?: boolean
+  /** The page the row opens, when it can open in a tab of its own. */
+  route?: string
   onSelect: () => void
 }) {
-  return (
+  const row = (
     <button
       type="button"
       onClick={onSelect}
+      {...(route ? middleClickOpens(route) : {})}
       aria-current={current ? "page" : undefined}
       className={cn(
         "flex h-[30px] w-full items-center gap-[9px] rounded-md pl-2 pr-1.5 text-left text-[14px] font-medium transition-colors",
@@ -146,4 +161,5 @@ export function SidebarRow({
       ) : null}
     </button>
   )
+  return route ? <NewTabMenu route={route}>{row}</NewTabMenu> : row
 }

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import type { CardViewDto } from "@/api/types"
 import { navigate } from "@/app/router"
+import { useTabScroll } from "@/app/tabs/scroll"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -36,6 +37,8 @@ export function DeckPage({ deckId }: { deckId?: string }) {
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
   const undo = useUndoDelete()
 
+  const scrollRef = useRef<HTMLDivElement>(null)
+  useTabScroll(scrollRef)
   const openDeck = useDeckView((s) => s.openDeck)
   const search = useDeckView((s) => s.search)
   const commitSearch = useDeckView((s) => s.commitSearch)
@@ -92,7 +95,7 @@ export function DeckPage({ deckId }: { deckId?: string }) {
   // sends you back to the library rather than showing an error.
   const missing = !deckId || deck.error?.status === 404
   useEffect(() => {
-    if (missing) navigate("flashcards")
+    if (missing) navigate("flashcards", { replace: true })
   }, [missing])
 
   const page = cards.data
@@ -155,7 +158,7 @@ export function DeckPage({ deckId }: { deckId?: string }) {
     // The page owns its scrolling rather than the shell, so the selection bar can
     // sit against the bottom of the window instead of the bottom of the table.
     <div className="relative flex h-full flex-col">
-      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="scroll-thin min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1080px] px-8 pt-6 pb-20">
           <button
             type="button"

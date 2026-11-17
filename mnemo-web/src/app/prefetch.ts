@@ -13,9 +13,10 @@
  * for itself, because both sides are the same dynamic import.
  */
 
-import { readLastRoute } from "@/app/router"
+import { DEFAULT_ROUTE } from "@/app/route-keys"
 import { warmRoute } from "@/app/routes"
-import { readLastNoteId } from "@/notes/workspace/session"
+import { currentRoute, activeTab } from "@/app/tabs/model"
+import { launchModel } from "@/app/tabs/sync"
 
 /**
  * How long to let the main thread stay busy before warming anyway.
@@ -50,15 +51,11 @@ const never: Schedule = () => () => {}
  */
 const DEFAULT_SCHEDULE: Schedule = import.meta.env.MODE === "test" ? never : whenIdle
 
-/** The routes worth having in hand, given what the last session left behind. */
+/** The page this launch will show, which is the one worth having in hand. */
 function warmLikelyRoutes(): void {
-  const lastRoute = readLastRoute()
-  if (lastRoute) warmRoute(lastRoute)
-
-  // A remembered note means this profile is one that uses notes, and the notes chunk is by
-  // far the largest of them, so it is the one most worth holding before it is asked for.
-  // The workspace reopens that note on arrival, which is the moment the wait would show.
-  if (readLastNoteId()) warmRoute("#/notes")
+  const showing = activeTab(launchModel(window.location.hash))
+  const route = showing ? currentRoute(showing) : null
+  if (route && route !== DEFAULT_ROUTE) warmRoute(`#/${route}`)
 }
 
 /** Starts the warm-up. Returns a function that cancels it if it has not run yet. */

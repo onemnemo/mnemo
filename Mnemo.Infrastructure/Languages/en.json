@@ -543,7 +543,8 @@
     "Study": "Study",
     "Trash": "Trash",
     "Import": "Import",
-    "NewPage": "New page"
+    "NewPage": "New page",
+    "OpenInNewTab": "Open in new tab"
   },
   "Overview": {
     "Title": "Overview",
@@ -1200,7 +1201,14 @@
     "MaximizeTooltip": "Maximize",
     "RestoreTooltip": "Restore",
     "CloseTooltip": "Close",
-    "AgoNow": "now"
+    "AgoNow": "now",
+    "TabsLabel": "Open pages",
+    "NewTab": "New tab",
+    "Back": "Back",
+    "Forward": "Forward",
+    "TestTab": "Test",
+    "StudyTabFormat": "Study: {0}",
+    "TestTabFormat": "Test: {0}"
   },
   "WidgetLibrary": {
     "Title": "Widget library",
@@ -1271,7 +1279,32 @@
     "global.search": "Global search",
     "global.search.description": "Open search across the workspace.",
     "global.quick-actions": "Keyboard shortcuts",
-    "global.quick-actions.description": "Open the list of every action and the keys it answers to."
+    "global.quick-actions.description": "Open the list of every action and the keys it answers to.",
+    "category.tabs": "Tabs",
+    "tabs.new": "New tab",
+    "tabs.new.description": "Open a new tab on Home.",
+    "tabs.close": "Close tab",
+    "tabs.close.description": "Close the current tab.",
+    "tabs.reopen": "Reopen closed tab",
+    "tabs.reopen.description": "Bring back the tab you closed last.",
+    "tabs.next": "Next tab",
+    "tabs.next.description": "Switch to the tab on the right.",
+    "tabs.previous": "Previous tab",
+    "tabs.previous.description": "Switch to the tab on the left.",
+    "tabs.back": "Back",
+    "tabs.back.description": "Go back in this tab's history.",
+    "tabs.forward": "Forward",
+    "tabs.forward.description": "Go forward in this tab's history.",
+    "tabs.jump-1": "Go to tab 1",
+    "tabs.jump-2": "Go to tab 2",
+    "tabs.jump-3": "Go to tab 3",
+    "tabs.jump-4": "Go to tab 4",
+    "tabs.jump-5": "Go to tab 5",
+    "tabs.jump-6": "Go to tab 6",
+    "tabs.jump-7": "Go to tab 7",
+    "tabs.jump-8": "Go to tab 8",
+    "tabs.jump-last": "Go to last tab",
+    "tabs.jump-last.description": "Switch to the last tab."
   },
   "WidgetToday": {
     "Title": "Today",

@@ -37,7 +37,8 @@ vi.mock("@/app/routes", () => ({
 vi.mock("@/app/route-memory", () => ({ forgetRouteMemory: mocks.forgetRouteMemory }))
 
 vi.mock("@/components/shell/sidebar/Sidebar", () => ({ Sidebar: () => <nav data-testid="rail">rail</nav> }))
-vi.mock("@/components/shell/topbar/Topbar", () => ({ Topbar: () => <header>topbar</header> }))
+vi.mock("@/components/shell/titlebar/TitleBar", () => ({ TitleBar: () => <header>topbar</header> }))
+vi.mock("@/components/shell/topbar/Breadcrumbs", () => ({ Breadcrumbs: () => <nav>crumbs</nav> }))
 vi.mock("@/components/shell/chrome/ResizeEdges", () => ({ ResizeEdges: () => null }))
 vi.mock("@/components/shell/ToastHost", () => ({ ToastHost: () => null }))
 vi.mock("@/peek/SidePeek", () => ({ SidePeek: () => null }))

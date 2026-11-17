@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
-import { useHashRoute } from "@/app/router"
+import { navigateTo, useHashRoute } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
@@ -71,6 +71,7 @@ export function SettingsPage() {
     // Selecting a category leaves search, matching the desktop.
     setQuery("")
     setRequestedId(id)
+    navigateTo(`#/settings/${id.toLowerCase()}`, { replace: true })
   }
 
   return (

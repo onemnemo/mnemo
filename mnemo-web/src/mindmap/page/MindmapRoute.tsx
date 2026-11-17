@@ -240,7 +240,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
       return
     }
     toast.warning(t("Mindmap", "MapDeletedElsewhere"))
-    navigate("mindmap")
+    navigate("mindmap", { replace: true })
   }, [editor.closed, t])
 
   // An edit, an undo or another session's change can all take something out from under a selection.

@@ -1,6 +1,8 @@
 import { createContext, useContext, type ReactNode } from "react"
 
 import { navigate } from "@/app/router"
+import { tabs } from "@/app/tabs/store"
+import { OpenInNewTabItem } from "@/components/shell/sidebar/OpenInNewTab"
 import { AppIcon } from "@/components/icon/AppIcon"
 import {
   ContextMenu,
@@ -93,6 +95,8 @@ function Row({
   opensDialog?: () => boolean
 }) {
   const tabIndex = useTabStop(treeKey)
+  // The page a row opens, for the gestures that open it in a tab of its own.
+  const route = rowKind !== "folder" && itemKind ? routeOfItem(itemKind, id).join("/") : null
 
   return (
     <ContextMenu>
@@ -116,6 +120,12 @@ function Row({
           onClick={(event) => {
             if (editing || (handle && drag.suppressClick(treeKey))) return
             onActivate(event)
+          }}
+          onMouseDown={(event) => route && event.button === 1 && event.preventDefault()}
+          onAuxClick={(event) => {
+            if (!route || event.button !== 1) return
+            event.preventDefault()
+            tabs.openInBackground(route)
           }}
           onDoubleClick={onDoubleClick}
           onKeyDown={(event) => {
@@ -425,6 +435,7 @@ function NoteRow({
             {favourite ? nt("Unfavourite") : nt("Favourite")}
           </ContextMenuItem>
           <ContextMenuSeparator />
+          <OpenInNewTabItem route={`notes/${item.id}`} />
           <ContextMenuItem icon="common/panel-right" onSelect={() => openNoteInPeek(item.id)}>
             {t("App", "PeekOpenInSidePeek")}
           </ContextMenuItem>
@@ -507,7 +518,12 @@ function KindRow({
 function DeckMenu({ item }: { item: LibraryItem }) {
   const decks = useDecksQuery()
   const deck = decks.data?.find((candidate) => candidate.id === item.id)
-  return deck ? <DeckMenuEntries deck={deck} /> : null
+  return deck ? (
+    <>
+      <OpenInNewTabItem route={`flashcard-deck/${item.id}`} />
+      <DeckMenuEntries deck={deck} />
+    </>
+  ) : null
 }
 
 function DeckMenuEntries({ deck }: { deck: NonNullable<ReturnType<typeof useDecksQuery>["data"]>[number] }) {
@@ -529,5 +545,10 @@ function MapMenu({ item }: { item: LibraryItem }) {
       remove: () => void actions.deleteMap(item.id),
     },
   })
-  return <>{renderContextMenu(entries)}</>
+  return (
+    <>
+      <OpenInNewTabItem route={`mindmap/${item.id}`} />
+      {renderContextMenu(entries)}
+    </>
+  )
 }

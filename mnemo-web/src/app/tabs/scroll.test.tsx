@@ -1,0 +1,181 @@
+// @vitest-environment jsdom
+
+/**
+ * Each tab remembers where it left a page scrolled. jsdom lays nothing out, so the scroller here
+ * is a stand-in with a settable height and a position that clamps to it, which is what a page
+ * that is still filling in looks like.
+ */
+
+import { act, useRef } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
+
+import { emptyModel, modelOf } from "./model"
+import { useTabScroll } from "./scroll"
+import { recallScroll, rememberScroll, resetScrollMemory } from "./scroll-memory"
+import { tabs, useTabs } from "./store"
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+let limit = 10_000
+let host: HTMLDivElement
+let root: Root
+let scroller: HTMLElement
+
+function install(element: HTMLElement): void {
+  let top = 0
+  Object.defineProperty(element, "scrollTop", {
+    configurable: true,
+    get: () => top,
+    set: (value: number) => {
+      top = Math.max(0, Math.min(value, limit))
+      queueMicrotask(() => element.dispatchEvent(new Event("scroll")))
+    },
+  })
+}
+
+/** One scroller that stays mounted while the tab and page around it change, like a page component does. */
+function Scroller() {
+  const ref = useRef<HTMLElement>(scroller)
+  useTabScroll(ref)
+  return null
+}
+
+const frames = (count = 4) =>
+  act(async () => {
+    for (let i = 0; i < count; i += 1) await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+
+async function scrollTo(top: number): Promise<void> {
+  scroller.scrollTop = top
+  await frames(1)
+}
+
+async function showHash(hash: string): Promise<void> {
+  window.location.replace(hash)
+  await frames(2)
+}
+
+const keyOf = (index: number) => useTabs.getState().tabs[index].key
+
+function start(routes: string[], hash: string): void {
+  window.location.replace(hash)
+  useTabs.setState({ ...modelOf(routes, 0), ready: true })
+  act(() => root.render(<Scroller />))
+}
+
+beforeEach(() => {
+  limit = 10_000
+  host = document.createElement("div")
+  document.body.append(host)
+  root = createRoot(host)
+  scroller = document.createElement("div")
+  document.body.append(scroller)
+  install(scroller)
+  resetScrollMemory()
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+  scroller.remove()
+  useTabs.setState({ ...emptyModel(), ready: false })
+  window.location.replace("#")
+})
+
+describe("useTabScroll", () => {
+  it("remembers where the reader scrolled for the tab and page it is on", async () => {
+    start(["notes/a", "notes/b"], "#/notes/a")
+    await scrollTo(420)
+
+    expect(recallScroll(`${keyOf(0)}|notes/a`)).toBe(420)
+  })
+
+  it("forgets a page that is scrolled back to the top", async () => {
+    start(["notes/a"], "#/notes/a")
+    await scrollTo(420)
+    await scrollTo(0)
+
+    expect(recallScroll(`${keyOf(0)}|notes/a`)).toBe(0)
+  })
+
+  it("waits for a page that is still filling in, then reaches the remembered position", async () => {
+    limit = 100
+    useTabs.setState({ ...modelOf(["notes/a"], 0), ready: true })
+    rememberScroll(`${keyOf(0)}|notes/a`, 500)
+    window.location.replace("#/notes/a")
+    act(() => root.render(<Scroller />))
+    await frames(3)
+    expect(scroller.scrollTop).toBe(100)
+
+    limit = 800
+    await frames(4)
+    expect(scroller.scrollTop).toBe(500)
+  })
+
+  it("stops waiting once the reader scrolls, and remembers where they went", async () => {
+    limit = 100
+    useTabs.setState({ ...modelOf(["notes/a"], 0), ready: true })
+    rememberScroll(`${keyOf(0)}|notes/a`, 500)
+    window.location.replace("#/notes/a")
+    act(() => root.render(<Scroller />))
+    await frames(2)
+
+    scroller.scrollTop = 40
+    await frames(1)
+    limit = 800
+    await frames(4)
+
+    expect(scroller.scrollTop).toBe(40)
+    expect(recallScroll(`${keyOf(0)}|notes/a`)).toBe(40)
+  })
+
+  it("keeps two tabs on the same note apart when the page component stays mounted", async () => {
+    start(["notes/a", "notes/a"], "#/notes/a")
+    await scrollTo(300)
+
+    act(() => tabs.activate(keyOf(1)))
+    await frames(2)
+    expect(recallScroll(`${keyOf(0)}|notes/a`)).toBe(300)
+    expect(scroller.scrollTop).toBe(0)
+
+    await scrollTo(90)
+    expect(recallScroll(`${keyOf(1)}|notes/a`)).toBe(90)
+    expect(recallScroll(`${keyOf(0)}|notes/a`)).toBe(300)
+
+    act(() => tabs.activate(keyOf(0)))
+    await frames(3)
+    expect(scroller.scrollTop).toBe(300)
+  })
+
+  it("keeps a position under the page it was on when the next page arrives a moment later", async () => {
+    start(["flashcard-deck/a", "flashcard-deck/b"], "#/flashcard-deck/a")
+    await scrollTo(200)
+
+    // The store switches first and the address follows, with the old page still on screen.
+    act(() => tabs.activate(keyOf(1)))
+    await frames(1)
+    await showHash("#/flashcard-deck/b")
+    expect(recallScroll(`${keyOf(0)}|flashcard-deck/a`)).toBe(200)
+    expect(scroller.scrollTop).toBe(0)
+
+    await scrollTo(90)
+    act(() => tabs.activate(keyOf(0)))
+    await frames(1)
+    await showHash("#/flashcard-deck/a")
+    await frames(3)
+
+    expect(recallScroll(`${keyOf(1)}|flashcard-deck/b`)).toBe(90)
+    expect(scroller.scrollTop).toBe(200)
+  })
+
+  it("forgets what a closed tab remembered", async () => {
+    start(["notes/a", "notes/b"], "#/notes/a")
+    await scrollTo(300)
+    const key = keyOf(0)
+
+    act(() => tabs.close(key))
+
+    expect(recallScroll(`${key}|notes/a`)).toBe(0)
+  })
+})

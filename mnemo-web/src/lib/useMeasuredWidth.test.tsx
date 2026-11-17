@@ -53,6 +53,14 @@ afterEach(() => {
 })
 
 describe("useMeasuredWidth", () => {
+  it("reads the content box the first time, as the observer does later", () => {
+    attachedWidth = 300
+    const padding = vi.spyOn(window, "getComputedStyle").mockReturnValue({ paddingLeft: "10px", paddingRight: "14px" } as CSSStyleDeclaration)
+    act(() => root.render(<Probe ready />))
+    padding.mockRestore()
+    expect(reported.at(-1)).toBe(276)
+  })
+
   it("measures an element that only appears after the first render", () => {
     // The bug this exists for: a widget renders a skeleton first and its chart second. An effect
     // that ran at mount would have found nothing to observe and never looked again, leaving the

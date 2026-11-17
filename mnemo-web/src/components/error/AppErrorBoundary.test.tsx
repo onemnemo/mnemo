@@ -82,7 +82,7 @@ describe("AppErrorBoundary", () => {
   })
 
   it("the return-to-overview action clears the remembered route and reloads into it", () => {
-    localStorage.setItem("mnemo.last-route", "#/notes/crashing-note")
+    localStorage.setItem("mnemo.tabs", JSON.stringify({ tabs: [{ route: "notes/crashing-note" }], active: 0 }))
     mountCrashingTree()
 
     const button = buttonWithText("CrashReturnToOverview")
@@ -90,19 +90,19 @@ describe("AppErrorBoundary", () => {
 
     act(() => button!.click())
 
-    expect(localStorage.getItem("mnemo.last-route")).toBeNull()
+    expect(localStorage.getItem("mnemo.tabs")).toBeNull()
     expect(window.location.hash).toBe("#/overview")
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
   it("leaves the stored route untouched by plain reload, which is exactly the loop this fixes", () => {
-    localStorage.setItem("mnemo.last-route", "#/notes/crashing-note")
+    localStorage.setItem("mnemo.tabs", JSON.stringify({ tabs: [{ route: "notes/crashing-note" }], active: 0 }))
     mountCrashingTree()
 
     const button = buttonWithText("CrashReload")
     act(() => button!.click())
 
-    expect(localStorage.getItem("mnemo.last-route")).toBe("#/notes/crashing-note")
+    expect(localStorage.getItem("mnemo.tabs")).toBe(JSON.stringify({ tabs: [{ route: "notes/crashing-note" }], active: 0 }))
     expect(reload).toHaveBeenCalledTimes(1)
   })
 

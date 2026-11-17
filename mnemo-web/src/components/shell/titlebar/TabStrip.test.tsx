@@ -18,17 +18,18 @@ import { act, StrictMode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { NoteTabs, type NoteTab } from './NoteTabs';
-import { tabsToClose, type TabCloseScope } from './tabs';
+import { tabsToClose, type TabCloseScope } from '@/app/tabs/model';
+
+import { TabStrip, type StripTab } from './TabStrip';
 
 vi.mock('@/i18n/useT', () => ({ useT: () => (_ns: string, key: string) => key }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const tabs: readonly NoteTab[] = [
-  { id: 'a', title: 'Anatomy', emoji: null },
-  { id: 'b', title: 'Biology', emoji: null },
-  { id: 'c', title: 'Chemistry', emoji: null },
+const tabs: readonly StripTab[] = [
+  { id: 'a', title: 'Anatomy', icon: 'file-text', emoji: null },
+  { id: 'b', title: 'Biology', icon: 'file-text', emoji: null },
+  { id: 'c', title: 'Chemistry', icon: 'file-text', emoji: null },
 ];
 
 let container: HTMLElement;
@@ -36,6 +37,7 @@ let root: Root;
 let selected: string[];
 let closed: string[];
 let scoped: { id: string; scope: TabCloseScope }[];
+let added: string[];
 
 beforeEach(() => {
   container = document.createElement('div');
@@ -44,6 +46,7 @@ beforeEach(() => {
   selected = [];
   closed = [];
   scoped = [];
+  added = [];
 });
 
 afterEach(() => {
@@ -54,9 +57,9 @@ afterEach(() => {
 /** A minimal stand-in for the workspace: owns `activeId` and the strip, feeds both straight back in. */
 function Harness({ initial }: { initial: string }) {
   const [activeId, setActiveId] = useState(initial);
-  const [list, setList] = useState<readonly NoteTab[]>(tabs);
+  const [list, setList] = useState<readonly StripTab[]>(tabs);
   return (
-    <NoteTabs
+    <TabStrip
       tabs={list}
       activeId={activeId}
       onSelect={(id) => {
@@ -75,6 +78,7 @@ function Harness({ initial }: { initial: string }) {
         });
       }}
       onReorder={() => {}}
+      onAdd={() => added.push('add')}
     />
   );
 }
@@ -124,7 +128,7 @@ function chooseMenuItem(label: string): void {
   act(() => item!.click());
 }
 
-describe('NoteTabs keyboard reachability', () => {
+describe('TabStrip keyboard reachability', () => {
   it('marks the bar as a tablist and gives only the active tab a Tab stop', () => {
     mount('b');
     expect(container.querySelector('[role="tablist"]')).not.toBeNull();
@@ -170,6 +174,23 @@ describe('NoteTabs keyboard reachability', () => {
     expect(selected).toEqual(['c', 'a']);
   });
 
+  it('closes the focused tab on Delete and announces the shortcut', () => {
+    mount('b');
+    const [, b] = tabElements();
+    expect(b.getAttribute('aria-keyshortcuts')).toBe('Delete Control+W');
+    keydown(b, 'Delete');
+    expect(closed).toEqual(['b']);
+    expect(selected).toEqual([]);
+  });
+
+  it('opens a new tab from the plus button', () => {
+    mount('a');
+    const add = container.querySelector<HTMLElement>('button[aria-label="NewTab"]');
+    expect(add).not.toBeNull();
+    act(() => add!.click());
+    expect(added).toEqual(['add']);
+  });
+
   it('closes a tab on the middle button, and swallows the platform scroll widget', () => {
     mount('a');
     const press = new PointerEvent('pointerdown', {
@@ -205,9 +226,9 @@ describe('NoteTabs keyboard reachability', () => {
     expect(closed).toEqual([]);
   });
 
-  it('leaves the close button reachable and independent of the tab body', () => {
+  it('keeps the close button independent of the tab body', () => {
     mount('a');
-    const closeButtons = [...container.querySelectorAll('button')];
+    const closeButtons = [...container.querySelectorAll('button[aria-label="CloseTabFormat"]')];
     expect(closeButtons.length).toBe(tabs.length);
     act(() => {
       closeButtons[1].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -218,7 +239,7 @@ describe('NoteTabs keyboard reachability', () => {
   });
 });
 
-describe('NoteTabs context menu', () => {
+describe('TabStrip context menu', () => {
   it("keeps the tabs as the tablist's own children, so the menu costs no structure", () => {
     mount('a');
     const bar = container.querySelector<HTMLElement>('[role="tablist"]')!;

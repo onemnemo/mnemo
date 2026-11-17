@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
+import { navigateTo } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { PaletteRow } from "@/components/shell/palette/PaletteRow"
 import { useT } from "@/i18n/useT"
@@ -69,9 +70,7 @@ function PaletteBody() {
   }, [active, groups])
 
   const ctx: ActionContext = {
-    navigate: (href) => {
-      window.location.hash = href
-    },
+    navigate: (href) => navigateTo(href),
     toggleTheme: () => {
       // Toggling off the theme on screen rather than off the preference: from "system"
       // it means "the other one to what I am looking at", which is also what makes the

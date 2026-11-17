@@ -38,7 +38,7 @@
     "MyNotes": "Meine Notizen",
     "ShowLess": "Weniger anzeigen",
     "ShowMoreCount": "{0} weitere anzeigen",
-    "OpenTabsMenu": "Alle Tabs",
+    "MoreTabsFormat": "Weitere Tabs, {0} verborgen",
     "ExpandChildren": "Unterseiten anzeigen",
     "CollapseChildren": "Unterseiten ausblenden",
     "NoteActions": "Notizaktionen",
