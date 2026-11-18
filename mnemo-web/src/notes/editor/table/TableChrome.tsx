@@ -645,7 +645,7 @@ export function TableChrome({
     // Nothing has moved yet: this drag only paints where the run would land, so
     // abandoning it is dropping that indicator and reordering nothing. The run
     // the press selected stays selected, which is what the press meant.
-    trackDrag({ move: onPointerMove, end: onUp, abort: () => setMove(null) })
+    trackDrag({ move: onPointerMove, end: onUp, abort: () => setMove(null), grabbing: true })
   }
 
   // Hover was frozen while the menu was up, so it is stale by the time the menu
@@ -994,9 +994,8 @@ export function TableChrome({
  * can want from a column are three ways of putting a finger on the same object
  * rather than a queue of clicks.
  *
- * It still has two looks, because they say different things: a quiet bar for
- * "this column is a thing you can hold", and the filled handle for "and now it is
- * the one being talked about". The hit target is the whole strip either way, so
+ * It is the same pill either way, quiet while it only says "this column is a thing you can hold"
+ * and filled once it is the one being talked about. The hit target is the whole strip, so
  * nothing moves under the pointer between the press and the click.
  */
 function AxisHandle({
@@ -1036,7 +1035,7 @@ function AxisHandle({
         <MenuTrigger asChild>
           <button type="button" tabIndex={-1} aria-label={label} className="notes-table-handle">
             <span data-on={on ? 'true' : undefined} data-axis={kind}>
-              {on ? <Dots kind={kind} /> : null}
+              <Dots kind={kind} />
             </span>
           </button>
         </MenuTrigger>
@@ -1046,11 +1045,11 @@ function AxisHandle({
   )
 }
 
-/** Six dots, laid out along the axis they belong to. */
+/** Three dots, laid out along the axis they belong to. */
 function Dots({ kind }: { kind: 'row' | 'col' }) {
   return (
-    <span aria-hidden className={cn('notes-table-dots', kind === 'col' ? 'grid-cols-3 grid-rows-2' : 'grid-cols-2 grid-rows-3')}>
-      {Array.from({ length: 6 }, (_unused, index) => (
+    <span aria-hidden className={cn('notes-table-dots', kind === 'col' ? 'grid-flow-col' : 'grid-flow-row')}>
+      {Array.from({ length: 3 }, (_unused, index) => (
         <span key={index} />
       ))}
     </span>

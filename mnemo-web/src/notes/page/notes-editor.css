@@ -486,8 +486,18 @@
 .notes-doc .notes-table-grid {
   display: grid;
   grid-template-columns: var(--notes-table-cols);
-  border-right: 1px solid var(--line-color);
-  border-bottom: 1px solid var(--line-color);
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+/* The outer frame is a rounded inset ring, so the cells inside stay square. */
+.notes-doc .notes-table-grid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--line-color);
+  pointer-events: none;
 }
 /* The table's and each row's mandatory line hold nothing; they exist so the
  * mapper has one answer for where a block's text lives. */
@@ -520,8 +530,8 @@
  * a set that changes per table and CSS cannot select one. Declared before the
  * fills, so a cell someone coloured on purpose still wins inside a header. */
 .notes-doc [data-table-cell].notes-cell-head {
-  background: var(--cell-head);
-  font-weight: 500;
+  background: color-mix(in oklch, var(--frame) 50%, var(--cell-head));
+  font-weight: 600;
 }
 
 .notes-doc [data-table-cell][data-fill="grey"] {
@@ -569,18 +579,16 @@
   z-index: 1;
   pointer-events: none;
 }
-/* Ink rather than accent. Every table in a note would otherwise put the brand
- * colour on screen the moment someone clicked a cell, and an accent spent on
- * "you are here" is not being spent on anything. */
+/* The caret cell and a range are drawn as an accent outline, with the range over a soft wash. */
 .notes-doc .notes-table-band {
   position: absolute;
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 1.5px var(--ink-2);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 .notes-doc .notes-table-drop {
   position: absolute;
   border-radius: 999px;
-  background: var(--solid);
+  background: var(--accent);
 }
 
 /* Chrome that appears on approach.
@@ -614,6 +622,7 @@
 .notes-doc .notes-table-handle-slot[data-shown] {
   transition-property: opacity, left, width, top, height;
   transition-duration: var(--duration-reveal);
+  transition-timing-function: ease-out;
 }
 .notes-doc .notes-table-handle {
   display: flex;
@@ -629,49 +638,42 @@
 .notes-doc .notes-table-handle:active {
   cursor: grabbing;
 }
+/* One 12 by 24 pill with three dots per axis. It travels with the pointer because its slot does. */
 .notes-doc .notes-table-handle > span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  background: var(--line-color);
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: var(--surface-float);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-3);
   transition:
-    width var(--duration-reveal) var(--ease-out),
-    height var(--duration-reveal) var(--ease-out),
-    background-color var(--duration-reveal) var(--ease-out);
+    background-color var(--duration-reveal) var(--ease-out),
+    color var(--duration-reveal) var(--ease-out);
 }
 .notes-doc .notes-table-handle:hover > span {
-  background: var(--ink-3);
+  background: var(--frame-active);
+  color: var(--ink-2);
 }
 .notes-doc .notes-table-handle > span[data-axis="col"] {
-  width: 100%;
-  height: 3px;
-}
-.notes-doc .notes-table-handle > span[data-axis="row"] {
-  width: 3px;
-  height: 100%;
-}
-/* The app's neutral-primary, not the brand: a handle is the most ordinary control
- * there is, and it turns up every time anyone touches a column. */
-.notes-doc .notes-table-handle > span[data-on] {
-  background: var(--solid);
-  color: var(--solid-fg);
-}
-.notes-doc .notes-table-handle > span[data-axis="col"][data-on] {
-  width: 26px;
+  width: 24px;
   height: 12px;
 }
-.notes-doc .notes-table-handle > span[data-axis="row"][data-on] {
+.notes-doc .notes-table-handle > span[data-axis="row"] {
   width: 12px;
-  height: 26px;
+  height: 24px;
+}
+.notes-doc .notes-table-handle > span[data-on] {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--accent-fg);
 }
 .notes-doc .notes-table-dots {
   display: grid;
-  gap: 2px;
+  gap: 2.5px;
 }
 .notes-doc .notes-table-dots > span {
-  width: 2px;
-  height: 2px;
+  width: 2.5px;
+  height: 2.5px;
   border-radius: 999px;
   background: currentColor;
 }
@@ -681,13 +683,13 @@
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 4px;
-  background: var(--canvas-sunken);
-  color: var(--ink-icon);
+  border-radius: 5px;
+  background: var(--frame-hover);
+  color: var(--ink-3);
 }
 .notes-doc .notes-table-rail:hover {
-  background: var(--frame-hover);
-  color: var(--ink);
+  background: var(--frame-active);
+  color: var(--ink-2);
 }
 
 /* Only the boundaries of the column being reached for are in the way; the rest
@@ -704,12 +706,12 @@
   pointer-events: auto;
   cursor: col-resize;
 }
-/* Ink, not accent: a column edge you are hovering is not an event worth the one
- * colour the app is saving. */
+/* The boundary under the pointer is a 2px accent rule to drag. */
 .notes-doc .notes-table-resize > span {
   width: 2px;
   height: 100%;
-  background: var(--ink-3);
+  border-radius: 999px;
+  background: var(--accent);
   opacity: 0;
   transition: opacity var(--duration-conceal) var(--ease-out);
 }
