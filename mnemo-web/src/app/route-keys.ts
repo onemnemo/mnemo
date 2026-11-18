@@ -8,7 +8,6 @@ export const ROUTE_KEYS = [
   "flashcard-deck",
   "flashcard-session",
   "flashcard-test",
-  "settings",
   "trash",
 ] as const
 

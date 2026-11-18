@@ -11,6 +11,7 @@ import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const launch = vi.hoisted(() => ({ announcePendingRestoreOutcome: vi.fn() }))
+const actions = vi.hoisted(() => new Map<string, () => void>())
 const none = () => null
 const noop = () => {}
 const uninstall = () => noop
@@ -37,7 +38,13 @@ vi.mock("@/flashcards/cardtypes/CardTypeOverlay", () => ({ CardTypeOverlay: none
 vi.mock("@/flashcards/facts/FactEditorOverlay", () => ({ FactEditorOverlay: none }))
 vi.mock("@/flashcards/presets/ReviewSettingsOverlay", () => ({ ReviewSettingsOverlay: none }))
 vi.mock("@/flashcards/transfer/TransferOverlay", () => ({ TransferOverlay: none }))
-vi.mock("@/keybinds/registry", () => ({ registerKeybindAction: uninstall }))
+vi.mock("@/keybinds/registry", () => ({
+  registerKeybindAction: (id: string, handler: () => void) => {
+    actions.set(id, handler)
+    return noop
+  },
+}))
+vi.mock("@/settings/components/SettingsHost", () => ({ SettingsHost: none }))
 vi.mock("@/lib/native-drop", () => ({ installNativeDropGuard: uninstall }))
 vi.mock("@/lib/native-keys", () => ({ installNativeKeyGuard: uninstall }))
 vi.mock("@/lib/native-menu", () => ({ installContextMenuGuard: uninstall }))
@@ -48,6 +55,7 @@ vi.mock("@/stores/toast", () => ({ toast: {} }))
 vi.mock("@/updates/store", () => ({ startUpdateWatch: uninstall }))
 
 const { default: App } = await import("./App")
+const { useSettingsDialog } = await import("@/settings/dialog-store")
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -63,6 +71,18 @@ describe("App", () => {
     act(() => root.render(<StrictMode><App /></StrictMode>))
 
     expect(launch.announcePendingRestoreOutcome).toHaveBeenCalled()
+    act(() => root.unmount())
+  })
+
+  it("opens settings on the Keyboard page from the quick actions shortcut", () => {
+    const container = document.createElement("div")
+    const root = createRoot(container)
+    act(() => root.render(<App />))
+
+    act(() => actions.get("global.quick-actions")?.())
+
+    expect(useSettingsDialog.getState()).toMatchObject({ open: true, page: "Keyboard" })
+    useSettingsDialog.getState().close()
     act(() => root.unmount())
   })
 })

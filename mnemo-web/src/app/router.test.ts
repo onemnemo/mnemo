@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { readStoredTabs, resetStorageState, writeStoredTabs } from "@/app/tabs/storage"
+import { useSettingsDialog } from "@/settings/dialog-store"
 
 import { installBackgroundTabOpening, navigate, navigateTo, resetToOverview, takeHashIntent } from "./router"
 
@@ -63,9 +64,9 @@ describe("navigateTo", () => {
   })
 
   it("accepts a route written without the leading hash", () => {
-    navigateTo("/settings/Updates")
+    navigateTo("/trash")
 
-    expect(window.location.hash).toBe("#/settings/Updates")
+    expect(window.location.hash).toBe("#/trash")
   })
 
   it("marks a redirect so the tab store replaces its entry", () => {
@@ -123,6 +124,15 @@ describe("a modified click", () => {
     navigate("notes", "menu")
 
     expect(open).toHaveBeenCalledWith("notes/menu")
+  })
+
+  it("opens the settings dialog instead of a tab for a settings link", () => {
+    click({ ctrlKey: true })
+    navigateTo("#/settings/keyboard")
+
+    expect(open).not.toHaveBeenCalled()
+    expect(useSettingsDialog.getState()).toMatchObject({ open: true, page: "keyboard" })
+    useSettingsDialog.getState().close()
   })
 
   it("does the same for Cmd", () => {

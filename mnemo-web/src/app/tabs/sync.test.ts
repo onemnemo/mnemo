@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { navigate, navigateTo, setHashForTabs, takeHashIntent } from "@/app/router"
+import { useSettingsDialog } from "@/settings/dialog-store"
 import { useSettingsStore } from "@/settings/store"
 
 import { activeRoute, currentRoute, emptyModel } from "./model"
@@ -30,6 +31,7 @@ beforeEach(async () => {
   localStorage.clear()
   resetStorageState()
   useSettingsStore.setState({ values: {} })
+  useSettingsDialog.setState({ open: false, page: "General" })
   useTabs.setState({ ...emptyModel(), ready: false })
   window.location.replace("#")
   // The last test's address changes are still being delivered, and each carries its own address.
@@ -242,16 +244,45 @@ describe("the tabs on a window", () => {
     expect(useTabs.getState().tabs).toHaveLength(2)
   })
 
-  it("read two spellings of a settings page as one place", async () => {
+  it("opens the settings dialog for a settings link and leaves the tab where it was", async () => {
     stop = startTabs()
+    navigateTo("#/notes/a")
     await settled()
+
     navigateTo("#/settings/Keyboard")
     await settled()
 
-    navigateTo("#/settings/keyboard")
+    expect(useSettingsDialog.getState()).toMatchObject({ open: true, page: "Keyboard" })
+    expect(window.location.hash).toBe("#/notes/a")
+    expect(useTabs.getState().tabs).toHaveLength(1)
+    expect(useTabs.getState().tabs[0].history).toEqual(["overview", "notes/a"])
+  })
+
+  it("puts the address back on Home when a settings link is the first thing a window sees", async () => {
+    window.location.replace("#/settings")
     await settled()
 
-    expect(useTabs.getState().tabs[0].history).toEqual(["overview", "settings/keyboard"])
+    stop = startTabs()
+    await settled()
+
+    expect(useSettingsDialog.getState()).toMatchObject({ open: true, page: "General" })
+    expect(window.location.hash).toBe("#/overview")
+    expect(routes()).toEqual(["overview"])
+  })
+
+  it("sends an old settings trash link to the trash page", async () => {
+    stop = startTabs()
+    navigateTo("#/settings/trash")
+    await settled()
+
+    expect(window.location.hash).toBe("#/trash")
+    expect(useSettingsDialog.getState().open).toBe(false)
+  })
+
+  it("restores a tab saved on a settings page as Home, or the trash", () => {
+    writeStoredTabs(["settings/keyboard", "settings/trash", "notes/a"], 0)
+
+    expect(launchModel("").tabs.map(currentRoute)).toEqual(["overview", "trash", "notes/a"])
   })
 
   it("save what is open after a short delay, and when the page is hidden", () => {

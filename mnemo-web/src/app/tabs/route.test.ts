@@ -5,6 +5,7 @@ import {
   isEmptyHash,
   isTransientRoute,
   itemOfRoute,
+  migrateRoute,
   moduleRouteOf,
   routeHash,
   settledRoute,
@@ -22,9 +23,16 @@ describe("canonicalRoute", () => {
     expect(canonicalRoute("#/soma/x")).toBe("overview")
   })
 
-  it("lower cases the settings page and nothing else", () => {
-    expect(canonicalRoute("#/settings/Keyboard")).toBe("settings/keyboard")
+  it("reads a settings link as Home and keeps the case of other routes", () => {
+    expect(canonicalRoute("#/settings/Keyboard")).toBe("overview")
     expect(canonicalRoute("#/notes/AbC")).toBe("notes/AbC")
+  })
+
+  it("maps a route saved from settings to the trash or Home", () => {
+    expect(migrateRoute("settings/trash")).toBe("trash")
+    expect(migrateRoute("settings/keyboard")).toBe("overview")
+    expect(migrateRoute("settings")).toBe("overview")
+    expect(migrateRoute("notes/a")).toBe("notes/a")
   })
 
   it("keeps every parameter of a route", () => {

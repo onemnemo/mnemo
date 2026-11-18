@@ -10,7 +10,6 @@ const labels: TabLabels = {
   decks: "Decks",
   maps: "Maps",
   browse: "Browse cards",
-  settings: "Settings",
   trash: "Trash",
   untitledNote: "Untitled note",
   untitledMap: "Untitled map",
@@ -47,7 +46,6 @@ describe("what a tab is called", () => {
     expect(tab("flashcards").title).toBe("Decks")
     expect(tab("mindmap").title).toBe("Maps")
     expect(tab("flashcard-browse").title).toBe("Browse cards")
-    expect(tab("settings/keyboard").title).toBe("Settings")
     expect(tab("trash").title).toBe("Trash")
     expect(tab("trash").icon).toBe("trash-2")
   })

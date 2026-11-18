@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils"
  * and the new tab a middle click opens. A modified click is handled for every navigation, in the router.
  */
 export interface RouteLinkProps extends Omit<ComponentPropsWithoutRef<"button">, "type"> {
-  /** A route hash, the way the address bar holds it: "#/settings", `#/notes/${id}`. */
+  /** A route hash, the way the address bar holds it: "#/trash", `#/notes/${id}`. */
   to: string
 }
 

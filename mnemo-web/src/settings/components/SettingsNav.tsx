@@ -4,7 +4,6 @@ import { cn } from "@/lib/utils"
 import { ProfileMark } from "@/profile/ProfileMark"
 import { useProfileIdentity } from "@/profile/useProfileIdentity"
 
-import { useDeveloperGateTap } from "../developerGate"
 import { UNTRANSLATED_CATEGORY_TITLES } from "../schema"
 import type { SettingsCategory, SettingsSection } from "../types"
 
@@ -30,64 +29,84 @@ export function SettingsNav({
   onSelect,
   query,
   onQueryChange,
+  onSubmitQuery,
 }: {
   categories: SettingsCategory[]
   selectedId: string
   onSelect: (id: string) => void
   query: string
   onQueryChange: (next: string) => void
+  /** Enter in the search field. */
+  onSubmitQuery: () => void
 }) {
   const t = useT()
-  const tapTitle = useDeveloperGateTap()
 
   return (
-    <div className="flex w-[236px] shrink-0 flex-col border-r border-line-soft">
-      <div className="px-4 pb-3 pt-5">
-        <button
-          type="button"
-          onClick={tapTitle}
-          // The gate is meant to be invisible: this reads as the page heading, and nothing about
-          // it invites the seven taps that unlock developer mode.
-          className="cursor-default text-left text-[15px] font-semibold tracking-[-0.01em] text-ink"
-        >
-          {t("Settings", "Title")}
-        </button>
+    <nav aria-label={t("Settings", "Title")} className="scroll-thin flex w-[240px] flex-none flex-col overflow-y-auto bg-frame px-2 py-3 max-md:hidden">
+      <SettingsSearchField
+        query={query}
+        onQueryChange={onQueryChange}
+        onSubmitQuery={onSubmitQuery}
+        className="mx-1 mb-1 mt-0.5"
+      />
 
-        <div className="mt-3 flex h-8 items-center gap-1.5 rounded-lg bg-canvas-sunken px-2 focus-within:shadow-[0_0_0_1px_var(--line)]">
-          <AppIcon name="search" size={14} strokeWidth={1.7} className="shrink-0 text-ink-icon" />
-          <input
-            value={query}
-            onChange={(event) => onQueryChange(event.target.value)}
-            placeholder={t("Settings", "SearchPlaceholder")}
-            aria-label={t("Settings", "SearchPlaceholder")}
-            className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-3"
-          />
-        </div>
-      </div>
+      {SECTION_ORDER.map((section) => {
+        const inSection = categories.filter((category) => category.section === section)
+        if (inSection.length === 0) return null
+        const label = t("Settings", SECTION_LABELS[section])
 
-      <nav className="scroll-thin flex-1 overflow-y-auto px-2 pb-4">
-        {SECTION_ORDER.map((section, index) => {
-          const inSection = categories.filter((category) => category.section === section)
-          if (inSection.length === 0) return null
+        return (
+          <div key={section} role="group" aria-label={label} className="flex flex-col gap-px">
+            <div className="px-2 pb-1 pt-4 text-[12px] font-medium text-ink-3">{label}</div>
+            {inSection.map((category) => (
+              <NavItem
+                key={category.id}
+                category={category}
+                selected={category.id === selectedId}
+                onSelect={() => onSelect(category.id)}
+              />
+            ))}
+          </div>
+        )
+      })}
+    </nav>
+  )
+}
 
-          return (
-            <div key={section} className={cn(index > 0 && "mt-4")}>
-              <p className="px-2 pb-1 pt-1 text-[12px] text-ink-3">{t("Settings", SECTION_LABELS[section])}</p>
-              <div className="space-y-px">
-                {inSection.map((category) => (
-                  <NavItem
-                    key={category.id}
-                    category={category}
-                    selected={category.id === selectedId}
-                    onSelect={() => onSelect(category.id)}
-                  />
-                ))}
-              </div>
-            </div>
-          )
-        })}
-      </nav>
-    </div>
+/** The search box, in the rail on a wide window and above the page dropdown on a narrow one. */
+export function SettingsSearchField({
+  query,
+  onQueryChange,
+  onSubmitQuery,
+  className,
+}: {
+  query: string
+  onQueryChange: (next: string) => void
+  /** Enter in the field. */
+  onSubmitQuery: () => void
+  className?: string
+}) {
+  const t = useT()
+
+  return (
+    <label
+      className={cn(
+        "flex h-8 flex-none items-center gap-2 rounded-lg bg-frame-hover px-2.5 text-ink-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]",
+        className,
+      )}
+    >
+      <AppIcon name="search" size={15} strokeWidth={1.7} className="shrink-0" />
+      <input
+        value={query}
+        onChange={(event) => onQueryChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") onSubmitQuery()
+        }}
+        placeholder={t("Settings", "SearchPlaceholder")}
+        aria-label={t("Settings", "SearchPlaceholder")}
+        className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
+      />
+    </label>
   )
 }
 
@@ -101,7 +120,6 @@ function NavItem({
   onSelect: () => void
 }) {
   const t = useT()
-
   const title = UNTRANSLATED_CATEGORY_TITLES[category.id] ?? t("Settings", category.title)
 
   return (
@@ -110,29 +128,20 @@ function NavItem({
       onClick={onSelect}
       aria-current={selected ? "page" : undefined}
       className={cn(
-        "flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-[13.5px] transition-colors",
+        "flex h-[30px] w-full flex-none items-center gap-2.5 rounded-md px-2 text-left text-[14px] transition-colors duration-[var(--duration-fast)]",
+        "focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_var(--accent)]",
         selected ? "bg-frame-active font-medium text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink",
       )}
-      style={{ transitionDuration: "var(--duration-fast)" }}
     >
-      {category.id === "Profile" ? (
-        <ProfileNavMark />
-      ) : (
-        <AppIcon name={category.icon} size={16} strokeWidth={1.5} className={cn(!selected && "text-ink-icon")} />
-      )}
-      <span className="min-w-0 flex-1 truncate text-left">{title}</span>
+      <span aria-hidden className={cn("grid size-4 flex-none place-items-center", !selected && "text-ink-3")}>
+        {category.id === "Profile" ? <ProfileNavMark /> : <AppIcon name={category.icon} size={16} strokeWidth={1.5} />}
+      </span>
+      <span className="min-w-0 flex-1 truncate">{title}</span>
     </button>
   )
 }
 
 function ProfileNavMark() {
   const profile = useProfileIdentity()
-  return (
-    <ProfileMark
-      name={profile.name}
-      colour={profile.colour}
-      pictureUrl={profile.pictureUrl}
-      size={16}
-    />
-  )
+  return <ProfileMark name={profile.name} colour={profile.colour} pictureUrl={profile.pictureUrl} size={16} />
 }

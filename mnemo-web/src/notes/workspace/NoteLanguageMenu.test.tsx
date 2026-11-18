@@ -29,10 +29,10 @@ import type {
 } from '../proofing/types';
 import { NoteLanguageMenu } from './NoteLanguageMenu';
 
-const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }));
+const { openSettings } = vi.hoisted(() => ({ openSettings: vi.fn() }));
 
 vi.mock('@/i18n/useT', () => ({ useT: () => (_ns: string, key: string) => key }));
-vi.mock('@/app/router', () => ({ navigate }));
+vi.mock('@/settings/dialog-store', () => ({ openSettings }));
 // Nothing here should reach the host: the status is seeded and the write is stubbed.
 vi.mock('@/api/client', () => ({
   apiFetch: () => Promise.reject(new Error('no requests from this test')),
@@ -405,6 +405,6 @@ describe('the way out to the settings page', () => {
 
     await choose('SpellingSettings');
 
-    expect(navigate).toHaveBeenCalledWith('settings', 'Proofing');
+    expect(openSettings).toHaveBeenCalledWith('Proofing');
   });
 });

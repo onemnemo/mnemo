@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { modelOf } from "@/app/tabs/model"
 import { tabs } from "@/app/tabs/store"
+import { useSettingsDialog } from "@/settings/dialog-store"
 
 import { useCommandRunner, type CommandRunner } from "./useCommandRunner"
 
@@ -61,6 +62,13 @@ describe("useCommandRunner", () => {
     runner.run("go-trash")
     runner.run("browse")
     expect(mocks.navigate.mock.calls).toEqual([["trash"], ["flashcard-browse"]])
+  })
+
+  it("opens the settings dialog instead of a page", () => {
+    runner.run("go-settings")
+    expect(useSettingsDialog.getState().open).toBe(true)
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    useSettingsDialog.getState().close()
   })
 
   it("studies the deck with the most due cards", () => {

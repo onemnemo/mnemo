@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   markAllRead: vi.fn(),
   archiveRead: vi.fn(),
   apply: vi.fn(),
-  navigate: vi.fn(),
+  openSettings: vi.fn(),
   views: [] as string[],
 }))
 
@@ -32,7 +32,7 @@ vi.mock("./api", () => ({
 vi.mock("@/i18n/useT", () => ({
   useT: () => (ns: string, key: string, params?: Record<string, string | number>) => `${ns}.${key}${params ? `:${Object.values(params).join(",")}` : ""}`,
 }))
-vi.mock("@/app/router", () => ({ navigate: mocks.navigate }))
+vi.mock("@/settings/dialog-store", () => ({ openSettings: mocks.openSettings }))
 vi.mock("@/updates/store", () => ({ useUpdateStore: { getState: () => ({ apply: mocks.apply }) } }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -209,7 +209,7 @@ describe("the popover", () => {
     open()
     expect(rows()[0].textContent).toContain("Inbox.TitleUpdateAvailable:0.9.0")
     act(() => rows()[0].click())
-    expect(mocks.navigate).toHaveBeenCalledWith("settings", "Updates")
+    expect(mocks.openSettings).toHaveBeenCalledWith("Updates")
     expect(mocks.markRead).toHaveBeenCalledWith("o")
   })
 

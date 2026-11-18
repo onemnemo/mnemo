@@ -10,6 +10,7 @@ import { THEMES, type ThemePreference } from "@/lib/themes"
 import { useCreateLibraryFolder, useLibraryData } from "@/library/api"
 import { useCreateMindmap } from "@/mindmap/api"
 import { useCreateNote } from "@/notes/api"
+import { openSettings } from "@/settings/dialog-store"
 import type { Choice, CommandId } from "@/search/commands"
 import { folderOfRoute } from "@/search/place"
 import { dialog } from "@/stores/dialog"
@@ -30,7 +31,6 @@ const GO: Partial<Record<CommandId, string[]>> = {
   "go-decks": ["flashcards"],
   "go-maps": ["mindmap"],
   "go-trash": ["trash"],
-  "go-settings": ["settings"],
 }
 
 export function useCommandRunner(): CommandRunner {
@@ -85,7 +85,8 @@ export function useCommandRunner(): CommandRunner {
       due,
       run: (id, arg) => {
         const route = GO[id]
-        if (route) navigate(route[0], ...route.slice(1))
+        if (id === "go-settings") openSettings()
+        else if (route) navigate(route[0], ...route.slice(1))
         else if (id === "new-page") void newPage()
         else if (id === "new-deck") void newDeck()
         else if (id === "new-map") void newMap()

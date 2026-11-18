@@ -1,16 +1,9 @@
 import type { ReactNode } from "react"
 
+import { AppIcon } from "@/components/icon/AppIcon"
 import { cn } from "@/lib/utils"
 
-/**
- * The settings measure.
- *
- * A row that runs to the window edge strands every control several hundred pixels
- * from its own label. A settings row is a label and control pair and has to read
- * as one object, so it gets a measure like any other line of text.
- */
-export const MEASURE = 660
-
+/** A pane's heading. The dialog owns the scroll and the column, so this is only the title and its line. */
 export function SettingsPageShell({
   title,
   description,
@@ -22,13 +15,30 @@ export function SettingsPageShell({
   children: ReactNode
 }) {
   return (
-    <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto px-10 pb-24 pt-9" style={{ maxWidth: MEASURE }}>
-        {title && <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">{title}</h1>}
-        {description && <p className="mt-1 text-[13.5px] text-ink-2">{description}</p>}
-        {children}
+    <>
+      {title || description ? (
+        <header className="mb-5">
+          {title && <h2 className="text-[24px] font-bold tracking-[-0.015em] text-ink">{title}</h2>}
+          {description && <p className="mt-0.5 text-ink-2">{description}</p>}
+        </header>
+      ) : null}
+      {children}
+    </>
+  )
+}
+
+/** A module page's head: its icon tile, name and line. */
+export function ModuleHead({ icon, title, description }: { icon: string; title: string; description?: string }) {
+  return (
+    <header className="mb-[22px] flex items-start gap-4">
+      <span data-module-icon className="grid size-14 flex-none place-items-center rounded-[14px] text-ink shadow-[inset_0_0_0_1px_var(--line)]">
+        <AppIcon name={icon} size={28} strokeWidth={1.5} />
+      </span>
+      <div className="min-w-0 flex-1 pt-0.5">
+        <h2 className="text-[24px] font-bold tracking-[-0.015em] text-ink">{title}</h2>
+        {description && <p className="mt-0.5 text-ink-2">{description}</p>}
       </div>
-    </div>
+    </header>
   )
 }
 

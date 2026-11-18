@@ -16,7 +16,6 @@ function useTabLabels(): TabLabels {
       decks: t("Sidebar", "ModeDecks"),
       maps: t("Sidebar", "ModeMaps"),
       browse: t("Flashcards", "BrowseTitle"),
-      settings: t("Sidebar", "Settings"),
       trash: t("Sidebar", "Trash"),
       untitledNote: t("Notes", "Untitled"),
       untitledMap: t("Mindmap", "UntitledMap"),

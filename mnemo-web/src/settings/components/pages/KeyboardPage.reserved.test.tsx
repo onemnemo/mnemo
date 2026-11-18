@@ -116,6 +116,17 @@ describe("KeyboardPage and the reserved chords", () => {
     expect(api.putKeybindOverride).toHaveBeenCalledWith("global.search", [{ kind: "Chord", chord: "Primary+J" }])
   })
 
+  it("marks the armed row so a dialog around the page can leave Escape to it", () => {
+    useKeybindStore.getState().setKeybinds([keybind({ actionId: "global.search" })])
+    mount()
+
+    act(() => recordButton("global.search").click())
+    expect(document.querySelector("[data-keybind-recording]")).toBe(recordButton("global.search"))
+
+    press({ code: "Escape", key: "Escape" })
+    expect(document.querySelector("[data-keybind-recording]")).toBeNull()
+  })
+
   it.each([
     ["F5", { code: "F5", key: "F5" }],
     ["Shift+F5", { code: "F5", key: "F5", shiftKey: true }],

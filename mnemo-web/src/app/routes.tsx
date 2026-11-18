@@ -35,7 +35,6 @@ const LOAD = {
   flashcardSession: () =>
     import("@/flashcards/session/SessionPage").then((m) => ({ default: m.SessionPage })),
   flashcardTest: () => import("@/flashcards/test/TestPage").then((m) => ({ default: m.TestPage })),
-  settings: () => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
   trash: () => import("@/pages/TrashRoute").then((m) => ({ default: m.TrashRoute })),
 }
 
@@ -48,7 +47,6 @@ const PAGE = {
   flashcardDeck: lazy(LOAD.flashcardDeck),
   flashcardSession: lazy(LOAD.flashcardSession),
   flashcardTest: lazy(LOAD.flashcardTest),
-  settings: lazy(LOAD.settings),
   trash: lazy(LOAD.trash),
 }
 
@@ -101,11 +99,6 @@ const PAGES: Record<RouteKey, PageRenderer> = {
       <PAGE.flashcardTest deckId={p[0]} />
     </Suspense>
   ),
-  settings: () => (
-    <Suspense fallback={<div className="min-h-full" />}>
-      <PAGE.settings />
-    </Suspense>
-  ),
   trash: () => (
     <Suspense fallback={<div className="min-h-full" />}>
       <PAGE.trash />
@@ -122,7 +115,6 @@ const CHUNKS: Record<string, (params: readonly string[]) => Promise<unknown>> = 
   "flashcard-deck": LOAD.flashcardDeck,
   "flashcard-session": LOAD.flashcardSession,
   "flashcard-test": LOAD.flashcardTest,
-  settings: LOAD.settings,
   trash: LOAD.trash,
 }
 

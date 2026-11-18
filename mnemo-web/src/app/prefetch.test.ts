@@ -114,7 +114,7 @@ describe("startRoutePrefetch", () => {
   })
 
   it("does nothing until the scheduler says so", () => {
-    leaveTabs(["settings"])
+    leaveTabs(["trash"])
     const timer = manualSchedule()
 
     startRoutePrefetch(timer.schedule)
@@ -124,7 +124,7 @@ describe("startRoutePrefetch", () => {
   })
 
   it("can be called off before it runs", () => {
-    leaveTabs(["settings"])
+    leaveTabs(["trash"])
     const timer = manualSchedule()
 
     startRoutePrefetch(timer.schedule)()
@@ -136,7 +136,7 @@ describe("startRoutePrefetch", () => {
   it("is inert by default, so a mounted shell in a test fetches nothing", () => {
     // The default scheduler is chosen at import time from the mode, and tests run in one
     // where warming ten chunks nothing awaits is only a source of stray rejections.
-    leaveTabs(["settings"])
+    leaveTabs(["trash"])
 
     startRoutePrefetch()
 
@@ -202,9 +202,9 @@ describe("warming a tab", () => {
   })
 
   it("fetches no item for a page with none", () => {
-    warmTabRoute("settings/general")
+    warmTabRoute("trash")
 
-    expect(warmRoute).toHaveBeenCalledWith("#/settings/general")
+    expect(warmRoute).toHaveBeenCalledWith("#/trash")
     expect(prefetch).not.toHaveBeenCalled()
   })
 })

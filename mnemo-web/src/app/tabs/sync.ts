@@ -1,12 +1,13 @@
 import { useLayoutEffect } from "react"
 
 import { DEFAULT_ROUTE, isRouteKey } from "@/app/route-keys"
-import { clearHashIntents, setHashForTabs, takeHashIntent } from "@/app/router"
+import { clearHashIntents, navigateTo, setHashForTabs, takeHashIntent } from "@/app/router"
+import { openSettings, settingsPageOfHash } from "@/settings/dialog-store"
 import { getSettingValue } from "@/settings/store"
 
 import * as model from "./model"
 import type { TabsModel } from "./model"
-import { canonicalRoute, isEmptyHash, itemOfRoute, moduleRouteOf, settledRoute } from "./route"
+import { canonicalRoute, isEmptyHash, itemOfRoute, migrateRoute, moduleRouteOf, settledRoute } from "./route"
 import { allowStoredRoute, readStoredTabs, writeStoredTabs } from "./storage"
 import { tabs, tabsNow, useTabs } from "./store"
 
@@ -36,7 +37,8 @@ function legacyRoute(): string | null {
 export function launchModel(hash: string): TabsModel {
   const stored = readStoredTabs()
   const openTo = getSettingValue("App.OpenTo", "last")
-  const wanted = !isEmptyHash(hash)
+  // A settings link opens the dialog over the tab that was showing, so it names no page of its own.
+  const wanted = !isEmptyHash(hash) && settingsPageOfHash(hash) === undefined
     ? canonicalRoute(hash)
     : openTo !== "last"
       ? isRouteKey(openTo)
@@ -46,7 +48,7 @@ export function launchModel(hash: string): TabsModel {
 
   if (!stored) return model.modelOf([wanted ?? (openTo === "last" ? legacyRoute() : null) ?? DEFAULT_ROUTE], 0)
 
-  const launched = model.modelOf(stored.routes.map(settledRoute), stored.active)
+  const launched = model.modelOf(stored.routes.map((route) => settledRoute(migrateRoute(route))), stored.active)
   if (wanted === null) return launched
 
   const showing = model.activeTab(launched)
@@ -70,9 +72,24 @@ function followActiveTab(): void {
   if (route !== null) setHashForTabs(route)
 }
 
+/** A link to settings opens the dialog and puts the address back on the page behind it. */
+function landOnSettings(page: string | null): void {
+  if (page?.toLowerCase() === "trash") {
+    navigateTo("#/trash")
+    return
+  }
+  openSettings(page ?? undefined)
+  setHashForTabs(model.activeRoute(tabsNow()) ?? DEFAULT_ROUTE)
+}
+
 function onHashChange(event: HashChangeEvent): void {
   const state = tabsNow()
   if (!state.ready) return
+  const landing = settingsPageOfHash(new URL(event.newURL).hash)
+  if (landing !== undefined) {
+    landOnSettings(landing)
+    return
+  }
   // The event's own address, because two changes in one task would both read the later one.
   const route = canonicalRoute(new URL(event.newURL).hash)
   allowStoredRoute(route)
@@ -98,6 +115,7 @@ function saveNow(): void {
 
 /** Binds the tab store to the address and to storage until the returned disposer runs. */
 export function startTabs(): () => void {
+  const landing = settingsPageOfHash(window.location.hash)
   if (!tabsNow().ready) {
     tabs.start(launchModel(window.location.hash))
     removeLegacyKeys()
@@ -105,6 +123,7 @@ export function startTabs(): () => void {
 
   followActiveTab()
   window.addEventListener("hashchange", onHashChange)
+  if (landing !== undefined) landOnSettings(landing)
 
   let timer: number | undefined
   let shownKey = tabsNow().activeKey

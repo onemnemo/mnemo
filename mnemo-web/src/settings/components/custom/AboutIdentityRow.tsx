@@ -4,6 +4,7 @@ import { BrandLogo } from "@/components/brand/BrandLogo"
 import { useT } from "@/i18n/useT"
 
 import { fetchAppInfo } from "../../api"
+import { useDeveloperGateTap } from "../../developerGate"
 import { formatVersion } from "../../version"
 
 /**
@@ -16,6 +17,7 @@ import { formatVersion } from "../../version"
 export function AboutIdentityRow() {
   const t = useT()
   const { data } = useQuery({ queryKey: ["app", "info"], queryFn: fetchAppInfo })
+  const tapVersion = useDeveloperGateTap()
 
   // The platform is dropped rather than guessed at when it is not recognised, so the
   // line never trails a separator with nothing after it.
@@ -33,7 +35,10 @@ export function AboutIdentityRow() {
       <BrandLogo variant="icon" width={48} height={40} className="shrink-0" />
       <div className="min-w-0">
         <p className="text-[15px] font-[650] text-ink">Mnemo</p>
-        <p className="mt-0.5 text-[13px] text-ink-3">{build}</p>
+        {/* The developer unlock is meant to be invisible, so this reads as the plain line it is. */}
+        <button type="button" tabIndex={-1} onClick={tapVersion} className="mt-0.5 block cursor-default text-left text-[13px] text-ink-3">
+          {build}
+        </button>
       </div>
     </div>
   )

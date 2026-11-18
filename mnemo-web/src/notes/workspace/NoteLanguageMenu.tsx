@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { navigate } from '@/app/router';
+import { openSettings } from '@/settings/dialog-store';
 import { MenuCheckItem, MenuItem, MenuSeparator, MenuSubMenu } from '@/components/ui/menu';
 import { useT } from '@/i18n/useT';
 
@@ -134,7 +134,7 @@ export function NoteLanguageMenu({
       </MenuCheckItem>
       <MenuSeparator />
       <MenuItem onSelect={onManageIgnores}>{nt('SpellingManageIgnored')}</MenuItem>
-      <MenuItem onSelect={() => navigate('settings', 'Proofing')}>{nt('SpellingSettings')}</MenuItem>
+      <MenuItem onSelect={() => openSettings('Proofing')}>{nt('SpellingSettings')}</MenuItem>
     </MenuSubMenu>
   );
 }

@@ -85,9 +85,7 @@ export function KeyboardPage() {
   }
 
   // Capture phase, and preventDefault on everything: while recording, Ctrl+K has to land
-  // in this row rather than open the search it is currently bound to. A settings page is
-  // not a modal, so the window-level keymap listener stays armed and nothing else would
-  // hold it off.
+  // in this row rather than open the search it is currently bound to.
   useEffect(() => {
     if (!recording) return
 
@@ -250,6 +248,7 @@ function ActionRow({
         <button
           type="button"
           {...(rebindable ? { [RECORD_ATTR]: "" } : {})}
+          data-keybind-recording={recording ? "" : undefined}
           onClick={rebindable ? onToggleRecord : undefined}
           disabled={busy || !rebindable}
           title={rebindable ? t(NS, "keybindManager.editShortcut") : t(NS, "keybindManager.editorScopeLocked")}

@@ -76,7 +76,7 @@ describe("the page bar in the shell", () => {
     expect(container.textContent).not.toContain("crumbs")
   })
 
-  it.each(["#/notes/x", "#/mindmap/x", "#/flashcard-deck/x", "#/settings"])("stays on %s", (hash) => {
+  it.each(["#/notes/x", "#/mindmap/x", "#/flashcard-deck/x", "#/trash"])("stays on %s", (hash) => {
     show(hash)
     expect(container.textContent).toContain("crumbs")
   })

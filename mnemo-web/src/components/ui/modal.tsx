@@ -48,6 +48,8 @@ interface ModalBaseProps {
    * by aiming at the title.
    */
   surface?: HTMLAttributes<HTMLDivElement>
+  /** True while something inside answers Escape itself (a field reverting an edit), so the dialog leaves the press alone. */
+  escapeHandledInside?: () => boolean
   children: ReactNode
   className?: string
 }
@@ -97,6 +99,7 @@ export function Modal({
   width = 720,
   maxHeight = "min(680px, 88vh)",
   surface,
+  escapeHandledInside,
   children,
   className,
 }: ModalProps) {
@@ -125,6 +128,7 @@ export function Modal({
       // capture phase, so without this the dialog closed out from under an open layer and took the
       // press with it.
       if (layerOpenOutside(surfaceRef.current)) return
+      if (escapeHandledInside?.()) return
       // Stopped here so a page that also answers Escape (the board's edit session does) does not
       // act on the same press that closed the dialog.
       event.stopPropagation()
@@ -132,7 +136,7 @@ export function Modal({
     }
     document.addEventListener("keydown", onKeyDown, true)
     return () => document.removeEventListener("keydown", onKeyDown, true)
-  }, [open, onClose, suspended])
+  }, [open, onClose, suspended, escapeHandledInside])
 
   // Read on the way in rather than on the way out: by then focus is wherever the dialog left it.
   // Then focus moves inside, to the first control or to the surface itself, because the Tab

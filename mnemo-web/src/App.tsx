@@ -5,7 +5,6 @@ import { reportClientInfo } from "@/app/client-info"
 import { installExitConfirm } from "@/app/exit-confirm"
 import { checkLegacyInstallWarning } from "@/app/legacy-install-warning"
 import { startRoutePrefetch } from "@/app/prefetch"
-import { navigateTo } from "@/app/router"
 import { useTabsSync } from "@/app/tabs/sync"
 import { useTabKeys } from "@/app/tabs/useTabKeys"
 import { installUnloadBackstop } from "@/app/unload-backstop"
@@ -26,6 +25,8 @@ import { installNativeDropGuard } from "@/lib/native-drop"
 import { installNativeKeyGuard } from "@/lib/native-keys"
 import { installContextMenuGuard } from "@/lib/native-menu"
 import { OnboardingWizard } from "@/onboarding/OnboardingWizard"
+import { openSettings } from "@/settings/dialog-store"
+import { SettingsHost } from "@/settings/components/SettingsHost"
 import { announcePendingRestoreOutcome } from "@/settings/restore-outcome"
 import { dialog } from "@/stores/dialog"
 import { startRecentRecording } from "@/search/recent"
@@ -93,10 +94,8 @@ function App() {
     usePaletteStore.getState().openIn("commands")
   }), [])
 
-  // The quick-actions catalogue is a settings page, not a modal, so this keybind navigates
-  // there.
   useEffect(() => registerKeybindAction("global.quick-actions", () => {
-    navigateTo("#/settings/keyboard")
+    openSettings("Keyboard")
   }), [])
 
   return (
@@ -107,6 +106,7 @@ function App() {
       <ImageEditorHost />
       <FactEditorOverlay />
       <CardTypeOverlay />
+      <SettingsHost />
       <ReviewSettingsOverlay />
       <TransferOverlay />
       <LibraryTransferOverlays />

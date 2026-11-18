@@ -108,9 +108,8 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
           {
             kind: "toggle",
             key: "App.DeveloperMode",
-            titleText: "Developer mode",
-            descriptionText:
-              "Shows the Developer page in Settings. Tap the Settings title seven times within two seconds to reveal this switch.",
+            title: "DeveloperModeTitle",
+            description: "DeveloperModeDescription",
             defaultValue: false,
           },
         ],

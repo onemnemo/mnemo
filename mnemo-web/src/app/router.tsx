@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react"
 
 import { clearStoredTabs } from "@/app/tabs/storage"
+import { openSettings, settingsPageOfHash } from "@/settings/dialog-store"
 import { canonicalRoute, isEmptyHash } from "@/app/tabs/route"
 
 function subscribe(onStoreChange: () => void): () => void {
@@ -74,11 +75,16 @@ export function installBackgroundTabOpening(open: (route: string) => void): () =
   }
 }
 
-/** Navigates to a route hash, the way the address bar holds it ("#/settings"). */
+/** Navigates to a route hash, the way the address bar holds it ("#/trash"). */
 export function navigateTo(hash: string, options: NavigateOptions = {}): void {
   if (!options.replace && openInBackground && performance.now() - modifiedClickAt < MODIFIED_CLICK_MS) {
     modifiedClickAt = Number.NEGATIVE_INFINITY
-    openInBackground(canonicalRoute(hash.startsWith("#") ? hash : `#${hash}`))
+    const target = hash.startsWith("#") ? hash : `#${hash}`
+    const settingsPage = settingsPageOfHash(target)
+    // Settings is a dialog, so a modified press has no tab to open it in.
+    if (settingsPage === undefined) openInBackground(canonicalRoute(target))
+    else if (settingsPage?.toLowerCase() === "trash") openInBackground("trash")
+    else openSettings(settingsPage ?? undefined)
     return
   }
   setHash(hash, options.replace ? "replace" : null)
@@ -86,7 +92,9 @@ export function navigateTo(hash: string, options: NavigateOptions = {}): void {
 
 /** Moves the address for the tab store, which has already changed its own state. */
 export function setHashForTabs(route: string): void {
-  if (!isEmptyHash(window.location.hash) && canonicalRoute(window.location.hash) === route) return
+  // A settings link reads as Home to canonicalRoute, so it is told apart here and always moved.
+  const current = window.location.hash
+  if (!isEmptyHash(current) && settingsPageOfHash(current) === undefined && canonicalRoute(current) === route) return
   setHash(`#/${route}`, "own")
 }
 

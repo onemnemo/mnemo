@@ -112,7 +112,7 @@ describe("Sidebar", () => {
 
   it("keeps the mode on a page that belongs to none", () => {
     show("notes")
-    show("settings")
+    show("trash")
     expect(selected()).toBe("ModeNotes")
   })
 

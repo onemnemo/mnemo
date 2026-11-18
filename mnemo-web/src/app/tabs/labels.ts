@@ -22,7 +22,6 @@ export interface TabLabels {
   decks: string
   maps: string
   browse: string
-  settings: string
   trash: string
   untitledNote: string
   untitledMap: string
@@ -37,7 +36,6 @@ const ICON = {
   note: "common/file-text",
   deck: "square-stack",
   map: "network",
-  settings: "settings",
   trash: "trash-2",
   study: "graduation-cap",
   browse: "search",
@@ -88,8 +86,6 @@ function describe(
       return first ? bare(items.get(`map:${first}`)?.title.trim() || labels.untitledMap, ICON.map) : bare(labels.maps, ICON.map)
     case "trash":
       return bare(labels.trash, ICON.trash)
-    case "settings":
-      return bare(labels.settings, ICON.settings)
     default:
       return bare(labels.home, ICON.home)
   }

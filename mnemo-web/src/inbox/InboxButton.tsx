@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useT } from "@/i18n/useT"
 import { useIdleReady } from "@/lib/useIdleReady"
 import { cn } from "@/lib/utils"
-import { navigate } from "@/app/router"
+import { openSettings } from "@/settings/dialog-store"
 import { useUpdateStore } from "@/updates/store"
 
 import { useArchive, useArchiveRead, useInboxEvents, useInboxQuery, useMarkAllRead, useMarkRead } from "./api"
@@ -199,7 +199,7 @@ function Row({
     }
     if (item.action === OPEN_UPDATES_ACTION) {
       onClose()
-      navigate("settings", "Updates")
+      openSettings("Updates")
       if (unread) markRead.mutate(item.id)
       return
     }

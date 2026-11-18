@@ -4,15 +4,20 @@ import { DEFAULT_ROUTE, isRouteKey } from "@/app/route-keys"
  * A route as a tab holds it: the hash without its "#/" ("notes/abc", "overview").
  *
  * Canonical, so two spellings of one place compare equal: an unknown key reads as the
- * default page, as the router resolves it, and settings ids are lower case.
+ * default page, as the router resolves it.
  */
 export function canonicalRoute(hash: string): string {
   const segments = hash.replace(/^#\/?/, "").split("/").filter(Boolean)
   const key = segments[0]
   if (!key || !isRouteKey(key)) return DEFAULT_ROUTE
   const params = segments.slice(1)
-  if (key === "settings" && params[0]) params[0] = params[0].toLowerCase()
   return [key, ...params].join("/")
+}
+
+/** A route saved before settings became a dialog: the trash keeps its page, the rest open Home. */
+export function migrateRoute(route: string): string {
+  if (routeKeyOf(route) !== "settings") return route
+  return routeParamsOf(route)[0] === "trash" ? "trash" : DEFAULT_ROUTE
 }
 
 /** The address bar form of a route. */

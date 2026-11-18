@@ -1,5 +1,6 @@
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
+import { MODAL_MENU_CLASS } from "@/components/ui/modal-menu"
 import { useT } from "@/i18n/useT"
 
 import { Row } from "../kit"
@@ -61,7 +62,7 @@ export function ProofingLanguageRow({
             <AppIcon name="ellipsis" size={16} />
           </button>
         </MenuTrigger>
-        <MenuContent align="end">
+        <MenuContent align="end" className={MODAL_MENU_CLASS}>
           <MenuItem icon="arrow-up" disabled={!canMoveUp} onSelect={onMoveUp}>
             {st("ProofingMoveUp")}
           </MenuItem>
