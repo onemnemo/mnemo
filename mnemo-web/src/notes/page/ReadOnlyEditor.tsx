@@ -8,6 +8,7 @@ import { useMemo } from "react"
 
 import type { BlockRegistry } from "../editor/registry/build"
 import type { EditorServices } from "../editor/registry/types"
+import { useEquationAlign } from "./useEquationAlign"
 import { useEditorView } from "../editor/view/useEditorView"
 import { NodeViewPortals } from "../editor/view/NodeViewPortal"
 import { createPortalRegistry } from "../editor/view/portal-registry"
@@ -38,6 +39,7 @@ export function ReadOnlyEditor({
   services?: Partial<EditorServices>
 }) {
   const portals = useMemo(() => createPortalRegistry(), [])
+  const equationAlign = useEquationAlign()
   const { ref } = useEditorView({
     key: noteId,
     state,
@@ -50,7 +52,7 @@ export function ReadOnlyEditor({
   // user-select:none, which an editable mount gets for free via contenteditable.
   return (
     <>
-      <div ref={ref} className="notes-doc inline-marks" data-selectable />
+      <div ref={ref} className="notes-doc inline-marks" data-equation-align={equationAlign} data-selectable />
       <NodeViewPortals registry={portals} />
     </>
   )

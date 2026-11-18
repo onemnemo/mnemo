@@ -281,6 +281,21 @@ describe('the save chrome', () => {
   });
 });
 
+describe('block equation alignment', () => {
+  const align = () => container.querySelector('.notes-doc')?.getAttribute('data-equation-align');
+
+  it('centres block equations until the setting says left', () => {
+    render(surface(block('Text', [span('x')])));
+    expect(align()).toBe('centre');
+  });
+
+  it('carries the left choice on the document', () => {
+    useSettingsStore.setState({ values: { 'Editor.EquationAlign': 'left' }, loaded: true });
+    render(surface(block('Text', [span('x')])));
+    expect(align()).toBe('left');
+  });
+});
+
 describe('who owns the underlines', () => {
   function renderWithStatus(status: ProofingStatus): void {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

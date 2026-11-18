@@ -150,6 +150,17 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
               { label: "SuperWide" },
             ],
           },
+          {
+            kind: "dropdown",
+            key: "Editor.EquationAlign",
+            title: "BlockEquations",
+            description: "BlockEquationsDescription",
+            defaultValue: "centre",
+            options: [
+              { value: "centre", label: "EquationAlignCentred" },
+              { value: "left", label: "EquationAlignLeft" },
+            ],
+          },
         ],
       },
       {

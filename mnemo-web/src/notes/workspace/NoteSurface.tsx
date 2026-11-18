@@ -27,6 +27,7 @@ import type { EditorServices } from '../editor/registry/types';
 import { documentWordCount } from '../editor/projection/word-count';
 import { useNoteSession } from '../edit/useNoteSession';
 import { useSpellcheck } from '../edit/useSpellcheck';
+import { useEquationAlign } from '../page/useEquationAlign';
 import { useProofing } from '../proofing/useProofing';
 import { useTitleProofing } from '../proofing/useTitleProofing';
 import { useProofingPausedToast } from './useProofingPausedToast';
@@ -167,6 +168,7 @@ export function NoteSurface({
   const proofing = useProofing({ view, registry, noteId });
   useProofingPausedToast(noteId, proofing.paused);
   const { spellCheck, lang } = useSpellcheck(proofing.language);
+  const equationAlign = useEquationAlign();
   // The title is outside the document, so it is asked about on its own, once per saved title.
   const titleProofing = useTitleProofing({
     noteId,
@@ -235,7 +237,13 @@ export function NoteSurface({
           {/* Rendered whether or not the view exists yet: this owns the element
               ProseMirror mounts into, so it must never come and go under it. */}
           <EditorContextMenu view={view} registry={registry} services={viewServices} proofing={proofing.actions}>
-            <div ref={ref} className="notes-doc inline-marks" lang={lang} spellCheck={spellCheck} />
+            <div
+              ref={ref}
+              className="notes-doc inline-marks"
+              data-equation-align={equationAlign}
+              lang={lang}
+              spellCheck={spellCheck}
+            />
           </EditorContextMenu>
         </div>
       </div>

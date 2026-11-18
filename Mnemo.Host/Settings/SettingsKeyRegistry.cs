@@ -86,6 +86,8 @@ public static class SettingsKeyRegistry
         // dropdown rows, and it still reads the same database during the port, so the
         // quirk is preserved rather than corrected here.
         new("Editor.Width", SettingValueKind.Text),
+        // A stable id, "centre" or "left", unlike the translated label Editor.Width stores.
+        new("Editor.EquationAlign", SettingValueKind.Text),
 
         // A JSON object of tag name to colour hue, held as one string.
         new("Notes.TagColours", SettingValueKind.Text),
