@@ -23,6 +23,7 @@ import { toast } from "@/stores/toast"
 
 import { fetchNotePdfHeader, fetchNotePdfPreview, saveNotePdf, saveNotePdfHeader } from "./api"
 import { PdfPreview, type PdfPreviewHandle } from "./components/PdfPreview"
+import { zoomState, type PdfZoom } from "./components/pdf-zoom"
 import {
   DEFAULT_PDF_OPTIONS,
   FONT_SIZE_PT,
@@ -58,7 +59,8 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
 
   const [options, setOptions] = useState<PdfOptions>(DEFAULT_PDF_OPTIONS)
   const [stem, setStem] = useState(() => sanitizeFileStem(target.title).trim())
-  const [zoom, setZoom] = useState<"fit" | "full">("fit")
+  const [zoom, setZoom] = useState<PdfZoom>("fit")
+  const [scale, setScale] = useState(1)
   const [preview, setPreview] = useState<ArrayBuffer | null>(null)
   const [previewState, setPreviewState] = useState<PreviewState>("loading")
   const [pageCount, setPageCount] = useState(1)
@@ -513,11 +515,17 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
             </div>
           )}
 
+          {/* The percentage shows only between Fit and 100%. */}
+          {zoomState(zoom, scale) === "custom" && (
+            <span className="min-w-[36px] text-right text-[12px] tabular-nums text-ink-2">
+              {Math.round(scale * 100)}%
+            </span>
+          )}
           <Segmented
             className="w-[112px]"
             label={nt("PdfZoom")}
-            value={zoom}
-            onChange={setZoom}
+            value={zoomState(zoom, scale) as "fit" | "full"}
+            onChange={(value) => setZoom(value === "fit" ? "fit" : 1)}
             options={[
               { value: "fit", label: nt("PdfZoomFit") },
               { value: "full", label: nt("PdfZoomFull") },
@@ -529,6 +537,8 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
           <PdfPreview
             data={preview}
             zoom={zoom}
+            onZoom={setZoom}
+            onScale={setScale}
             handleRef={previewHandle}
             onLoaded={setPageCount}
             onView={setView}
