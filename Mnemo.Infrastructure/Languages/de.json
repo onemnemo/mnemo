@@ -934,7 +934,14 @@
     "SymbolGroupArrows": "Pfeile",
     "SymbolGroupFractions": "Brüche und Buchstabensymbole",
     "SymbolGroupCurrency": "Währungen",
-    "SymbolGroupTypography": "Typografie"
+    "SymbolGroupTypography": "Typografie",
+    "InsertMenuSearch": "Blöcke suchen",
+    "SymbolPickerSearch": "Symbole suchen",
+    "SymbolPickerGroups": "Symbolgruppen",
+    "SymbolPickerEmpty": "Nichts passt zu „{query}“",
+    "SymbolPickerResults": "Ergebnisse",
+    "SymbolTabRelations": "Relationen",
+    "SymbolTabFractions": "Brüche"
   },
   "Mindmap": {
     "AddChild": "Unterknoten",

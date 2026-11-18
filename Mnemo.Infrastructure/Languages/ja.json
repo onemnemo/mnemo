@@ -934,7 +934,14 @@
     "SymbolGroupArrows": "矢印",
     "SymbolGroupFractions": "分数と文字記号",
     "SymbolGroupCurrency": "通貨",
-    "SymbolGroupTypography": "約物"
+    "SymbolGroupTypography": "約物",
+    "InsertMenuSearch": "ブロックを検索",
+    "SymbolPickerSearch": "記号を検索",
+    "SymbolPickerGroups": "記号のグループ",
+    "SymbolPickerEmpty": "「{query}」に一致するものはありません",
+    "SymbolPickerResults": "検索結果",
+    "SymbolTabRelations": "関係",
+    "SymbolTabFractions": "分数"
   },
   "Mindmap": {
     "AddChild": "子",

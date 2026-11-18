@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 7b06f8343da10d88952bd1da364b458139a2ba4102f726cead380df0087467f9
+sha256 30c185846c22dbadf12a61d222dff7ef0be1cd2352789ff0567c8cfa76a0830d
 namespaces 38
-keys 2742
+keys 2751
   App 58
   Common 117
   EmojiPicker 14
@@ -16,11 +16,11 @@ keys 2742
   Flashcards 537
   GlobalSearch 58
   Inbox 31
-  Keybinds 181
+  Keybinds 183
   Library 27
   Mindmap 409
   Notes 252
-  NotesEditor 224
+  NotesEditor 231
   Onboarding 31
   Overview 31
   Permissions 6
@@ -46,9 +46,9 @@ keys 2742
   WidgetToday 9
 
 culture de
-sha256 53354705595b7c19fb3c6f390b358f25fc026b41fff4a7f736028d37d2cbbbad
+sha256 beb10f9286f8483dabadc1f8bcc214d3df8b9677c735e8762d8254742843c950
 namespaces 38
-keys 2742
+keys 2751
   App 58
   Common 117
   EmojiPicker 14
@@ -59,11 +59,11 @@ keys 2742
   Flashcards 537
   GlobalSearch 58
   Inbox 31
-  Keybinds 181
+  Keybinds 183
   Library 27
   Mindmap 409
   Notes 252
-  NotesEditor 224
+  NotesEditor 231
   Onboarding 31
   Overview 31
   Permissions 6
@@ -89,9 +89,9 @@ keys 2742
   WidgetToday 9
 
 culture es
-sha256 ae6f8a4a6ba803fb1c0888cd8403bf0002be82a980adb56af6f1a4c34e9d904d
+sha256 f04a629e6c3b684dcaa1e00ba2e84ed700be1fc94e02f9343542de5ae4150eaa
 namespaces 38
-keys 2742
+keys 2751
   App 58
   Common 117
   EmojiPicker 14
@@ -102,11 +102,11 @@ keys 2742
   Flashcards 537
   GlobalSearch 58
   Inbox 31
-  Keybinds 181
+  Keybinds 183
   Library 27
   Mindmap 409
   Notes 252
-  NotesEditor 224
+  NotesEditor 231
   Onboarding 31
   Overview 31
   Permissions 6
@@ -132,9 +132,9 @@ keys 2742
   WidgetToday 9
 
 culture ja
-sha256 fea68347cbd78c64412e178988e5e61807dd319287b3a99bfef4f3dc7d2793c9
+sha256 b8bc03e4bd68aacf842e959c6135e1fe4be1e1c23db92866db43cf00e5133e47
 namespaces 38
-keys 2742
+keys 2751
   App 58
   Common 117
   EmojiPicker 14
@@ -145,11 +145,11 @@ keys 2742
   Flashcards 537
   GlobalSearch 58
   Inbox 31
-  Keybinds 181
+  Keybinds 183
   Library 27
   Mindmap 409
   Notes 252
-  NotesEditor 224
+  NotesEditor 231
   Onboarding 31
   Overview 31
   Permissions 6
@@ -175,9 +175,9 @@ keys 2742
   WidgetToday 9
 
 culture nb
-sha256 955926636ce2a02e7bdb94df04e798815adf75f7ff99222a122e46db612876d3
+sha256 98035b455ea20fda23b3f32ac6cbe11ae76fb96c730609595017b2bfd00fddd4
 namespaces 38
-keys 2742
+keys 2751
   App 58
   Common 117
   EmojiPicker 14
@@ -188,11 +188,11 @@ keys 2742
   Flashcards 537
   GlobalSearch 58
   Inbox 31
-  Keybinds 181
+  Keybinds 183
   Library 27
   Mindmap 409
   Notes 252
-  NotesEditor 224
+  NotesEditor 231
   Onboarding 31
   Overview 31
   Permissions 6

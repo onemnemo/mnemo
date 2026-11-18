@@ -304,12 +304,20 @@ describe('the rows', () => {
     expect(menuEl().hasAttribute('data-hidden')).toBe(true);
   });
 
-  it('draws each row with its name and description', () => {
+  it('draws each row with its name and the shortcut that makes the block', () => {
     openMenu('quo');
     expect(rows()[0].querySelector('.notes-slash-menu-row-name')?.textContent).toBe('Quote');
-    expect(rows()[0].querySelector('.notes-slash-menu-row-desc')?.textContent).toBe(
-      'Quote Description',
-    );
+    expect(rows()[0].querySelector('.notes-slash-menu-row-aside')?.textContent).toBe('>');
+  });
+
+  it('leaves the description undrawn by default', () => {
+    openMenu('quo');
+    expect(rows()[0].querySelector('.notes-slash-menu-row-desc')).toBeNull();
+  });
+
+  it('shows no shortcut for a block nothing typed can make', () => {
+    openMenu('equation');
+    expect(rows()[0].querySelector('.notes-slash-menu-row-aside')).toBeNull();
   });
 });
 

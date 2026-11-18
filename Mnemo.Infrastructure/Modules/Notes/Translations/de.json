@@ -239,6 +239,8 @@
     "editor.save": "Notiz speichern",
     "editor.save.description": "Diese Notiz jetzt speichern, unabhängig vom automatischen Speichern.",
     "editor.checklist.toggle": "Aufgabe abhaken",
-    "editor.checklist.toggle.description": "Die Aufgabe am Cursor abhaken oder das Häkchen entfernen."
+    "editor.checklist.toggle.description": "Die Aufgabe am Cursor abhaken oder das Häkchen entfernen.",
+    "editor.symbols.picker": "Symbolauswahl öffnen",
+    "editor.symbols.picker.description": "Griechische Buchstaben, Operatoren, Pfeile und andere Zeichen durchsuchen und einfügen."
   }
 }

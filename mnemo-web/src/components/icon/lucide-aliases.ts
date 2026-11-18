@@ -58,6 +58,7 @@ export const LUCIDE_ALIASES: Readonly<Record<string, string>> = {
   "notes/heading-1": "heading-1",
   "notes/heading-2": "heading-2",
   "notes/heading-3": "heading-3",
+  "notes/heading-4": "heading-4",
   "flyout/export": "download",
   "flyout/rename": "pencil",
 }

@@ -15,7 +15,8 @@
 const LANE_WIDTH = 56;
 
 /** The row's own metrics: one button's box, the gap between two, and the gap it keeps off the text. */
-const CHROME_BUTTON_SIZE = 20;
+const CHROME_BUTTON_SIZE = 22;
+const CHROME_BUTTON_HEIGHT = 24;
 const CHROME_BUTTON_GAP = 2;
 const CHROME_TEXT_GAP = 4;
 
@@ -27,14 +28,13 @@ const CHROME_WIDTH = 2 * CHROME_BUTTON_SIZE + CHROME_BUTTON_GAP;
 const CHROME_HEIGHT = 28;
 
 /**
- * The stacked variant: the same two buttons, one above the other, with a single
- * pixel of backing around them. Every pixel of width past the button itself is
- * width taken out of the neighbouring cell's text, so the padding is the least
- * that still reads as a surface the buttons sit on rather than one they touch.
+ * The stacked variant: the same two buttons, one above the other, on a backing exactly
+ * as wide as one. Every pixel of width past the button itself is width taken out of the
+ * neighbouring cell's text, so it takes none.
  */
-const CHROME_STACK_PAD = 1;
+const CHROME_STACK_PAD = 0;
 const CHROME_STACK_WIDTH = CHROME_BUTTON_SIZE + 2 * CHROME_STACK_PAD;
-const CHROME_STACK_HEIGHT = 2 * CHROME_BUTTON_SIZE + CHROME_BUTTON_GAP + 2 * CHROME_STACK_PAD;
+const CHROME_STACK_HEIGHT = 2 * CHROME_BUTTON_HEIGHT + CHROME_BUTTON_GAP + 2 * CHROME_STACK_PAD;
 
 /**
  * The leftmost x the chrome may be drawn at: the page's own margin and no
@@ -103,11 +103,16 @@ export function chromeRowGeometry(input: {
   rootLeft: number;
   /** Defaults to the page margin, which is the lane of every block that has one. */
   laneLeft?: number;
+  /** The gap between two columns, so a stacked row can sit in the middle of it. */
+  columnGap?: number;
 }): ChromeRow {
   const laneLeft = input.laneLeft ?? chromeMinLeft(input.rootLeft);
   const stacked = input.blockLeft - laneLeft < CHROME_WIDTH + CHROME_TEXT_GAP;
   const width = stacked ? CHROME_STACK_WIDTH : CHROME_WIDTH;
-  const left = input.blockLeft - width - CHROME_TEXT_GAP;
+  const left =
+    stacked && input.columnGap !== undefined
+      ? laneLeft + (input.columnGap - width) / 2
+      : input.blockLeft - width - CHROME_TEXT_GAP;
   return {
     left,
     width,

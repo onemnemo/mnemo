@@ -934,7 +934,14 @@
     "SymbolGroupArrows": "Piler",
     "SymbolGroupFractions": "Brøker og bokstavsymboler",
     "SymbolGroupCurrency": "Valuta",
-    "SymbolGroupTypography": "Typografi"
+    "SymbolGroupTypography": "Typografi",
+    "InsertMenuSearch": "Søk etter blokker",
+    "SymbolPickerSearch": "Søk etter symboler",
+    "SymbolPickerGroups": "Symbolgrupper",
+    "SymbolPickerEmpty": "Ingenting samsvarer med «{query}»",
+    "SymbolPickerResults": "Resultater",
+    "SymbolTabRelations": "Relasjoner",
+    "SymbolTabFractions": "Brøker"
   },
   "Mindmap": {
     "AddChild": "Barn",

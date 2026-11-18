@@ -24,6 +24,7 @@ import { __iconNode as n_grip_vertical } from "lucide-react/dist/esm/icons/grip-
 import { __iconNode as n_heading_1 } from "lucide-react/dist/esm/icons/heading-1.mjs"
 import { __iconNode as n_heading_2 } from "lucide-react/dist/esm/icons/heading-2.mjs"
 import { __iconNode as n_heading_3 } from "lucide-react/dist/esm/icons/heading-3.mjs"
+import { __iconNode as n_heading_4 } from "lucide-react/dist/esm/icons/heading-4.mjs"
 import { __iconNode as n_highlighter } from "lucide-react/dist/esm/icons/highlighter.mjs"
 import { __iconNode as n_image } from "lucide-react/dist/esm/icons/image.mjs"
 import { __iconNode as n_italic } from "lucide-react/dist/esm/icons/italic.mjs"
@@ -85,6 +86,7 @@ export const LUCIDE_NODES: Readonly<Record<string, IconNode>> = {
   "heading-1": n_heading_1,
   "heading-2": n_heading_2,
   "heading-3": n_heading_3,
+  "heading-4": n_heading_4,
   "highlighter": n_highlighter,
   "image": n_image,
   "italic": n_italic,

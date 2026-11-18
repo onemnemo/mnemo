@@ -934,7 +934,14 @@
     "SymbolGroupArrows": "Arrows",
     "SymbolGroupFractions": "Fractions and letterlike symbols",
     "SymbolGroupCurrency": "Currency",
-    "SymbolGroupTypography": "Typography"
+    "SymbolGroupTypography": "Typography",
+    "InsertMenuSearch": "Search blocks",
+    "SymbolPickerSearch": "Search symbols",
+    "SymbolPickerGroups": "Symbol groups",
+    "SymbolPickerEmpty": "Nothing matches “{query}”",
+    "SymbolPickerResults": "Results",
+    "SymbolTabRelations": "Relations",
+    "SymbolTabFractions": "Fractions"
   },
   "Mindmap": {
     "AddChild": "Child",

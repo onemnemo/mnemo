@@ -4,17 +4,21 @@
  * which row is current; when to open, what the query is and what a pick does
  * all belong to the plugin that owns the rows.
  *
- * Each row is a tile, a name and an optional one-line description, filed
- * under its section heading, so the menu reads like a palette rather than a
- * bare list of words. The tile is a project icon for a block row and a glyph
- * for a symbol row; both draw the same way otherwise, which is what lets the
- * slash menu and the symbol palette share one view and one stylesheet.
+ * Each row is an icon, a name and, on the right, a quiet aside: the markdown
+ * shortcut for a block row, the LaTeX name for a symbol row. A one-line
+ * description can be drawn under the name, but is off by default. The icon is
+ * a project icon for a block row and a glyph for a symbol row; both draw the
+ * same way otherwise, which is what lets the slash menu, the insert menu and
+ * the symbol palette share one view and one stylesheet.
  */
 
 import type { IconName } from '../../../components/icon/icon-registry';
 import { getIconMarkup } from '../../../components/icon/icon-registry';
 
 const ROOT = 'notes-slash-menu';
+
+/** Whether a row draws its one-line description under the name. */
+export const SHOW_ROW_DESCRIPTIONS = false;
 
 /** Distinguishes one editor's rows from another's on the same page. */
 let instanceCount = 0;
@@ -31,6 +35,18 @@ export interface MenuRow {
   readonly label: string;
   /** The one-line description, resolved in the same pass; empty draws nothing. */
   readonly description: string;
+  /** Quiet text on the right of the row; empty draws nothing. */
+  readonly aside?: string;
+  /** Part of the label to draw in full ink, the matched part of a query. */
+  readonly match?: string;
+}
+
+export interface MenuViewOptions {
+  /** `symbols` is the narrow list the backslash opens. */
+  readonly variant?: 'blocks' | 'symbols';
+  /** Puts a search field above the list, for a menu whose query has no text to live in. */
+  readonly search?: { readonly label: string };
+  readonly descriptions?: boolean;
 }
 
 export interface MenuView {
@@ -42,6 +58,8 @@ export interface MenuView {
    * the menu is a sibling of the editor rather than inside it.
    */
   readonly listId: string;
+  /** The search field, when the menu was made with one. */
+  readonly input: HTMLInputElement | null;
   /** The id of the row at `index`, or null when there is no such row. */
   rowId(index: number): string | null;
   /**
@@ -71,21 +89,42 @@ function element(tag: string, className: string, text?: string): HTMLElement {
  * @param translate resolves the group headings and the list's name
  * @param listLabel i18n key naming the list for a screen reader
  */
-export function createMenuView(translate: (key: string) => string, listLabel: string): MenuView {
-  // `scroll-thin` is the app's own scrollbar; the menu is the one place in the
+export function createMenuView(
+  translate: (key: string) => string,
+  listLabel: string,
+  options: MenuViewOptions = {},
+): MenuView {
+  const descriptions = options.descriptions ?? SHOW_ROW_DESCRIPTIONS;
+  // `scroll-thin` is the app's own scrollbar. The menu is the one place in the
   // note that scrolls without it otherwise, and a system scrollbar down the side
-  // of a floating palette is the loudest thing in it. The pop-in replays on
+  // of a floating palette is the loudest thing in it. The menu-in replays on
   // every open by itself: the menu is hidden with `display: none` between them,
   // and an element coming back from that starts its animations again.
-  const root = element('div', `${ROOT} scroll-thin animate-pop-in`);
+  const root = element('div', `${ROOT} animate-menu-in`);
   root.setAttribute('data-hidden', '');
+  root.dataset.variant = options.variant ?? 'blocks';
   // The editor keeps DOM focus and, with it, the caret the query is typed at.
+  // A search field is the one thing in here that has to take the press.
   root.addEventListener('mousedown', (event) => {
-    event.preventDefault();
+    if (event.target !== input) event.preventDefault();
   });
 
+  let input: HTMLInputElement | null = null;
+  if (options.search) {
+    const bar = element('div', `${ROOT}-search`);
+    input = document.createElement('input');
+    input.type = 'text';
+    input.className = `${ROOT}-search-input`;
+    input.setAttribute('aria-label', options.search.label);
+    input.setAttribute('placeholder', options.search.label);
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    bar.append(input);
+    root.append(bar);
+  }
+
   const listId = `${ROOT}-list-${String(++instanceCount)}`;
-  const list = element('div', `${ROOT}-list`);
+  const list = element('div', `${ROOT}-list scroll-thin`);
   list.id = listId;
   list.setAttribute('role', 'listbox');
   list.setAttribute('aria-label', translate(listLabel));
@@ -137,7 +176,7 @@ export function createMenuView(translate: (key: string) => string, listLabel: st
       // element so a hovered or selected row cannot pick it up.
       if (row.group !== lastGroup) {
         lastGroup = row.group;
-        list.appendChild(element('div', `${ROOT}-group`, translate(row.group)));
+        if (row.group.length > 0) list.appendChild(element('div', `${ROOT}-group`, translate(row.group)));
       }
 
       const el = element('div', `${ROOT}-row`);
@@ -146,11 +185,23 @@ export function createMenuView(translate: (key: string) => string, listLabel: st
       el.dataset.row = row.key;
 
       const text = element('span', `${ROOT}-row-text`);
-      text.appendChild(element('span', `${ROOT}-row-name`, row.label));
-      if (row.description.length > 0) {
+      const name = element('span', `${ROOT}-row-name`);
+      const at = row.match ? row.label.toLowerCase().indexOf(row.match.toLowerCase()) : -1;
+      if (row.match && at >= 0) {
+        name.append(
+          row.label.slice(0, at),
+          element('span', `${ROOT}-row-match`, row.label.slice(at, at + row.match.length)),
+          row.label.slice(at + row.match.length),
+        );
+      } else {
+        name.textContent = row.label;
+      }
+      text.appendChild(name);
+      if (descriptions && row.description.length > 0) {
         text.appendChild(element('span', `${ROOT}-row-desc`, row.description));
       }
       el.append(tile(row.tile), text);
+      if (row.aside) el.appendChild(element('span', `${ROOT}-row-aside`, row.aside));
 
       el.addEventListener('mousedown', () => {
         onPick(i);
@@ -168,6 +219,7 @@ export function createMenuView(translate: (key: string) => string, listLabel: st
   return {
     root,
     listId,
+    input,
     rowId(index): string | null {
       return rowElements[index]?.id ?? null;
     },

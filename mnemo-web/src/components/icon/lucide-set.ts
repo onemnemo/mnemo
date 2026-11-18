@@ -153,6 +153,7 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  Heading4,
   type LucideIcon,
 } from "lucide-react"
 
@@ -343,4 +344,5 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   "heading-1": Heading1,
   "heading-2": Heading2,
   "heading-3": Heading3,
+  "heading-4": Heading4,
 }

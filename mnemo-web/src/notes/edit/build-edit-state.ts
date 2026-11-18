@@ -65,7 +65,7 @@ import { editorHistory, historyBoundaryPlugin } from '../editor/history';
 import { formattingToolbarPlugin } from '../editor/toolbar/formatting-toolbar';
 import { equationOpenOnInsert } from '../editor/atoms';
 import { slashMenuPlugin } from '../editor/slash';
-import { symbolPalettePlugin } from '../editor/symbols';
+import { symbolPalettePlugin, symbolPickerPlugin } from '../editor/symbols';
 import { linkInteractionPlugin } from '../editor/marks/link-interaction';
 import { autoLinkPlugin } from '../editor/marks/auto-link';
 import { scriptAssistancePlugin, scriptEscapeKeymap } from '../editor/scripts/assistance';
@@ -205,6 +205,7 @@ export function editorPlugins(
     // its card will point at before it writes anything into the document.
     slashMenuPlugin(registry, { services: resolveServices(services) }),
     symbolPalettePlugin(),
+    symbolPickerPlugin(),
     // Before the structural keymap so that, while a block selection is live, it
     // claims Backspace/Delete (delete the selection) and Escape (clear it)
     // before the per-character handlers see them, and so that it owns both

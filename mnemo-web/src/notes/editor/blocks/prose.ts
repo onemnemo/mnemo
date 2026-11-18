@@ -189,8 +189,7 @@ export function headingBlock(deps: BlockDeps): AnyBlockModule {
       slash: [1, 2, 3, 4].map((level) => ({
         label: `Heading${String(level)}`,
         description: `Heading${String(level)}Description`,
-        // Only three heading glyphs are drawn; the fourth level reuses the third.
-        icon: `notes/heading-${String(Math.min(level, 3))}`,
+        icon: `notes/heading-${String(level)}`,
         hint: '#'.repeat(level),
         group: 'text' as const,
         insert: convertHere('heading', { level }),

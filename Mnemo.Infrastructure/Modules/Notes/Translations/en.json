@@ -239,6 +239,8 @@
     "editor.save": "Save note",
     "editor.save.description": "Write this note now, whether or not autosave is on.",
     "editor.checklist.toggle": "Toggle to-do",
-    "editor.checklist.toggle.description": "Check or uncheck the to-do the caret is in."
+    "editor.checklist.toggle.description": "Check or uncheck the to-do the caret is in.",
+    "editor.symbols.picker": "Open symbol picker",
+    "editor.symbols.picker.description": "Browse and insert Greek letters, operators, arrows and other characters."
   }
 }

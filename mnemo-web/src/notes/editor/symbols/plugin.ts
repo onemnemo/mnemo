@@ -43,13 +43,24 @@ function defaultTranslate(key: string): string {
   return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key);
 }
 
+/** A short list reads as a menu, a long one as a place to scroll. */
+const EMPTY_QUERY_ROWS = 6;
+const QUERY_ROWS = 8;
+
 function rowsFor(query: string): readonly SymbolRow[] {
-  return searchSymbols(query, { recents: readRecentSymbols() }).map(({ entry, group }) => ({
+  const searching = query.trim().length > 0;
+  const hits = searchSymbols(query, { recents: readRecentSymbols() }).slice(
+    0,
+    searching ? QUERY_ROWS : EMPTY_QUERY_ROWS,
+  );
+  return hits.map(({ entry, group }) => ({
     entry,
     key: entry.name,
-    group: SYMBOL_GROUP_LABEL_KEY[group],
+    // Headings are for browsing, a ranked answer has none.
+    group: searching ? '' : SYMBOL_GROUP_LABEL_KEY[group],
     tile: { glyph: entry.char },
     label: `\\${entry.name}`,
+    match: searching ? query.trim() : undefined,
     description: '',
   }));
 }
@@ -60,6 +71,7 @@ export function symbolPalettePlugin(options: SymbolPaletteOptions = {}) {
     reader: BACKSLASH_READER,
     translate: options.translate ?? defaultTranslate,
     listLabel: 'SymbolPaletteLabel',
+    variant: 'symbols',
     rows: rowsFor,
     pick: (view, row, token) => {
       // Replacing the range rather than inserting at the caret keeps the

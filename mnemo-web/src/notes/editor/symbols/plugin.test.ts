@@ -8,6 +8,7 @@
  * `floating/position.test.ts`'s job.
  */
 
+import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Selection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -333,32 +334,40 @@ describe('a pick', () => {
   });
 });
 
+function picker(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[role="dialog"]');
+}
+
 describe('the Symbol slash row', () => {
-  it('writes a backslash at the caret and the palette opens on it', () => {
+  it('opens the picker and writes nothing', () => {
     const view = mount();
     type(view, '/symbol');
     expect(rowKeys()).toEqual(['Symbol']);
-    press(view, 'Enter');
-    expect(lineText(view)).toBe('\\');
-    expect(groupHeadings()[0]).toBe('SymbolGroupGreek');
-    type(view, 'pi');
-    press(view, 'Enter');
-    expect(lineText(view)).toBe('π');
+    act(() => {
+      press(view, 'Enter');
+    });
+    expect(lineText(view)).toBe('');
+    expect(picker()).not.toBeNull();
+    expect(openMenu()).toBeNull();
   });
 
   it('works mid-line, keeping the text before it', () => {
     const view = mount([block('Text', [span('area is ')])]);
     type(view, '/sym');
-    press(view, 'Enter');
-    expect(lineText(view)).toBe('area is \\');
-    expect(openMenu()).not.toBeNull();
-    expect(view.state.selection.from).toBe(2 + 'area is \\'.length);
+    act(() => {
+      press(view, 'Enter');
+    });
+    expect(lineText(view)).toBe('area is ');
+    expect(picker()).not.toBeNull();
+    expect(view.state.selection.from).toBe(2 + 'area is '.length);
   });
 
   it('is one undo step back to the slash query', () => {
     const view = mount();
     type(view, '/sym');
-    press(view, 'Enter');
+    act(() => {
+      press(view, 'Enter');
+    });
     undo(view.state, view.dispatch);
     expect(lineText(view)).toBe('/sym');
   });
@@ -393,5 +402,34 @@ describe('the two palettes together', () => {
       return !node.isText;
     });
     expect(raised).toBe('2');
+  });
+});
+
+describe('the list under the caret', () => {
+  it('shows six rows for a bare backslash and eight for a query', () => {
+    const view = mount();
+    type(view, '\\');
+    expect(rowKeys()).toHaveLength(6);
+    type(view, 'a');
+    expect(rowKeys().length).toBeLessThanOrEqual(8);
+    expect(rowKeys().length).toBeGreaterThan(6);
+  });
+
+  it('writes the LaTeX name once and marks the part the query matched', () => {
+    const view = mount();
+    type(view, '\\omeg');
+    const row = openMenu()?.querySelector<HTMLElement>('.notes-slash-menu-row');
+    expect(row?.querySelector('.notes-slash-menu-row-aside')).toBeNull();
+    expect(row?.querySelector('.notes-slash-menu-row-name')?.textContent).toBe('\\omega');
+    expect(row?.querySelector('.notes-slash-menu-row-match')?.textContent).toBe('omeg');
+    expect(row?.querySelector('.notes-slash-menu-row-glyph')?.textContent).toBe('ω');
+  });
+
+  it('heads the rows only while browsing, not while searching', () => {
+    const view = mount();
+    type(view, '\\');
+    expect(groupHeadings().length).toBeGreaterThan(0);
+    type(view, 'pi');
+    expect(groupHeadings()).toEqual([]);
   });
 });

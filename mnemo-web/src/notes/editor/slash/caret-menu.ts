@@ -51,6 +51,8 @@ export interface CaretMenuSpec<Row extends MenuRow> {
   readonly translate: (key: string) => string;
   /** i18n key naming the list for a screen reader. */
   readonly listLabel: string;
+  /** The narrow symbol list or the wider block list. */
+  readonly variant?: 'blocks' | 'symbols';
   /** The rows the query leaves standing, in the order they are drawn. */
   rows(query: string): readonly Row[];
   /**
@@ -72,6 +74,8 @@ export interface CaretMenuSpec<Row extends MenuRow> {
    * and Enter there means a new line, not the last symbol picked.
    */
   readonly picksOnBareTrigger: boolean;
+  /** Runs once per view, for whatever else has to know the view exists. Returns its cleanup. */
+  attach?(view: EditorView): () => void;
 }
 
 /**
@@ -134,7 +138,7 @@ interface MenuController {
 }
 
 function createController<Row extends MenuRow>(view: EditorView, spec: CaretMenuSpec<Row>): MenuController {
-  const menu = createMenuView(spec.translate, spec.listLabel);
+  const menu = createMenuView(spec.translate, spec.listLabel, { variant: spec.variant });
   let open = false;
   let rows: readonly Row[] = [];
   let index = 0;
@@ -380,6 +384,7 @@ export function caretMenuPlugin<Row extends MenuRow>(spec: CaretMenuSpec<Row>): 
     },
     view(editorView) {
       const controller = createController(editorView, spec);
+      const detach = spec.attach?.(editorView);
       controllers.set(editorView, controller);
       controller.sync();
       return {
@@ -388,6 +393,7 @@ export function caretMenuPlugin<Row extends MenuRow>(spec: CaretMenuSpec<Row>): 
         },
         destroy(): void {
           controllers.delete(editorView);
+          detach?.();
           controller.destroy();
         },
       };

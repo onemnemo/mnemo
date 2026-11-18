@@ -78,8 +78,8 @@ describe('chromeRowGeometry', () => {
   it('keeps the wide row where a later cell leaves room for it', () => {
     const row = chromeRowGeometry({ blockLeft: 460, rootLeft: 100, laneLeft: 400 });
     expect(row.stacked).toBe(false);
-    expect(row.left).toBe(414);
-    expect(row.width).toBe(42);
+    expect(row.left).toBe(410);
+    expect(row.width).toBe(46);
     expect(row.overContent).toBe(true);
   });
 
@@ -89,7 +89,7 @@ describe('chromeRowGeometry', () => {
     const row = chromeRowGeometry({ blockLeft: 889.5, rootLeft: 549, laneLeft: 873.5 });
     expect(row.stacked).toBe(true);
     expect(row.width).toBe(22);
-    expect(row.height).toBe(44);
+    expect(row.height).toBe(50);
     expect(row.left).toBe(863.5);
     // Twelve pixels of splitter and ten of the neighbour's text, against the
     // thirty the wide row would have taken out of that text.
@@ -98,11 +98,21 @@ describe('chromeRowGeometry', () => {
     expect(row.overContent).toBe(true);
   });
 
+  it('centres a stacked row in the gap between columns, whatever its width', () => {
+    const base = { blockLeft: 889.5, rootLeft: 549, laneLeft: 873.5 };
+    const narrow = chromeRowGeometry({ ...base, columnGap: 16 });
+    const wide = chromeRowGeometry({ ...base, blockLeft: 913.5, columnGap: 40 });
+    expect([narrow.stacked, wide.stacked]).toEqual([true, true]);
+    expect([narrow.width, narrow.height]).toEqual([22, 50]);
+    expect(narrow.left + narrow.width / 2).toBe(873.5 + 8);
+    expect(wide.left + wide.width / 2).toBe(873.5 + 20);
+  });
+
   it('stacks exactly when the wide row would cross out of the lane', () => {
-    const exact = chromeRowGeometry({ blockLeft: 146, rootLeft: 100, laneLeft: 100 });
+    const exact = chromeRowGeometry({ blockLeft: 150, rootLeft: 100, laneLeft: 100 });
     expect(exact.stacked).toBe(false);
     expect(exact.left).toBe(100);
-    expect(chromeRowGeometry({ blockLeft: 145, rootLeft: 100, laneLeft: 100 }).stacked).toBe(true);
+    expect(chromeRowGeometry({ blockLeft: 149, rootLeft: 100, laneLeft: 100 }).stacked).toBe(true);
   });
 
   it('holds either variant the same distance off the block, the stack reaching less far', () => {
@@ -251,6 +261,8 @@ const calloutNote: Blocks = [
   block('Text', [span('after')]),
 ];
 
+const textNote: Blocks = [block('Text', [span('first')]), block('Text', [span('second')])];
+
 const columnNote: Blocks = [
   block('TwoColumn', [span('')], { kind: 'twoColumn', splitRatio: 0.5 }, {
     children: [
@@ -317,7 +329,7 @@ function rowBox(): Record<string, string> {
 }
 
 /** The row beside the right cell's block, stacked into the splitter lane. */
-const STACKED = { left: '863.5px', top: '100px', width: '22px', height: '44px' };
+const STACKED = { left: '870.5px', top: '100px', width: '22px', height: '50px' };
 
 describe('BlockGutter', () => {
   it('offers a callout the same row as any other block', () => {
@@ -328,6 +340,28 @@ describe('BlockGutter', () => {
     expect(buttons()).toEqual(['InsertBlockBelow', 'BlockActionsFormat']);
     hover(blockElement(1));
     expect(buttons()).toEqual(['InsertBlockBelow', 'BlockActionsFormat']);
+  });
+
+  it('opens the block list from the plus and a pick inserts below that block', () => {
+    const { view } = mount(textNote);
+    hover(blockElement(0));
+    const plus = mounted?.chrome.querySelector<HTMLButtonElement>('button[aria-label="InsertBlockBelow"]');
+    if (!plus) throw new Error('no plus');
+    click(plus);
+    const list = document.querySelector('.notes-slash-menu:not([data-hidden])');
+    expect(list).not.toBeNull();
+    const input = list?.querySelector('input');
+    if (!input) throw new Error('no search field');
+    act(() => {
+      input.value = 'quote';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    const names: string[] = [];
+    view.state.doc.forEach((node) => names.push(node.type.name));
+    expect(names).toEqual(['paragraph', 'quote', 'paragraph']);
+    expect(view.state.doc.child(0).textContent).toBe('first');
+    expect(view.state.doc.child(2).textContent).toBe('second');
   });
 
   it('keeps its buttons out of Tab order, so typing and pressing Tab never lands here', () => {
@@ -471,6 +505,23 @@ describe('BlockGutter', () => {
       pointer('pointermove', 40, window);
       expect(blockElement(0).classList.contains('notes-drag-source')).toBe(true);
       expect(getBlockSelection(view.state).selected.size).toBe(0);
+    });
+
+    it('holds the grabbing cursor for the drag and lets go on Escape and on unmount', () => {
+      const html = document.documentElement;
+      startDrag([block('Text', [span('one')]), block('Text', [span('two')])], 0);
+      expect(html.classList.contains('notes-grabbing')).toBe(true);
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      });
+      expect(html.classList.contains('notes-grabbing')).toBe(false);
+      startDrag([block('Text', [span('one')]), block('Text', [span('two')])], 0);
+      expect(html.classList.contains('notes-grabbing')).toBe(true);
+      act(() => {
+        root?.unmount();
+      });
+      root = null;
+      expect(html.classList.contains('notes-grabbing')).toBe(false);
     });
 
     it('carries a marked run under one ghost with a count', () => {
@@ -627,6 +678,14 @@ describe('BlockGutter', () => {
     expect(document.activeElement).not.toBe(grip);
   });
 
+  it('centres the stacked row in a wider gap set by the stylesheet', () => {
+    const { view } = mount(columnNote);
+    const columns = layOutColumns(view);
+    view.dom.querySelector<HTMLElement>('[data-two-column]')?.style.setProperty('--notes-column-gap', '40px');
+    hoverAt(columns.rightBlock, 900, 110);
+    expect(rowBox()).toEqual({ ...STACKED, left: '882.5px' });
+  });
+
   it('stacks the row into the splitter lane beside a later cell', () => {
     const { view } = mount(columnNote);
     const columns = layOutColumns(view);
@@ -655,7 +714,7 @@ describe('BlockGutter', () => {
     expect(mounted?.chrome.querySelector('[data-block-gutter]')).toBeNull();
     columns.splitter.classList.remove('is-dragging');
     hoverAt(columns.leftBlock, 700, 400);
-    expect(rowBox()).toEqual({ left: '503px', top: '0px', width: '42px', height: '28px' });
+    expect(rowBox()).toEqual({ left: '499px', top: '0px', width: '46px', height: '28px' });
   });
 
   it('keeps the row on its block while the pointer crosses to it', () => {
@@ -674,7 +733,7 @@ describe('BlockGutter', () => {
     hoverAt(columns.rightBlock, 900, 110);
     hoverAt(columns.leftBlock, 700, 400);
     // The first cell reaches the page's own margin, so its row is the wide one.
-    expect(rowBox()).toEqual({ left: '503px', top: '0px', width: '42px', height: '28px' });
+    expect(rowBox()).toEqual({ left: '499px', top: '0px', width: '46px', height: '28px' });
   });
 
   it('lets go of a block that is deleted from under it', () => {

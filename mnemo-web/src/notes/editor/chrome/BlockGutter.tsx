@@ -28,8 +28,11 @@ import { applyGrip, gripIntent } from '../../selection/grip-selection';
 import { sidsWithin } from '../../selection/block-selection';
 import { useBlockDrag, type BlockDragHandle } from './useBlockDrag';
 import { insertBlockBelow, locateBlock, type BlockLocation } from './block-commands';
+import { openInsertMenu } from '../slash';
+import type { Rect } from '../floating/position';
 import { registerBlockDragPress } from './block-drag-bridge';
 import { setDragMarks } from './drag-marks';
+import { holdGrabbingCursor } from './drag-cursor';
 import {
   blockIcon,
   blockLabel,
@@ -95,9 +98,12 @@ const COLUMN_SPLITTER = '.notes-column-splitter';
 /** How far past the row's own box the corridor that protects it reaches. */
 const CORRIDOR_MARGIN = 4;
 
-/** Every button in the chrome row reads the same; only the grip adds a cursor. */
+/**
+ * Every button in the chrome row reads the same; only the grip adds a cursor. Quiet at rest, a
+ * wash behind only the one under the pointer, and a deeper one while its menu is open.
+ */
 const CHROME_BUTTON =
-  'grid h-5 w-5 place-items-center rounded text-text-faded hover:bg-surface-subtle hover:text-text-secondary';
+  'grid h-6 w-[22px] place-items-center rounded-[5px] text-ink-4 transition-colors hover:bg-frame-hover hover:text-ink-2 aria-expanded:bg-frame-active aria-expanded:text-ink-2 active:bg-frame-active';
 
 interface ActiveBlock {
   /** Position just before the block node, any depth. */
@@ -114,6 +120,8 @@ interface ActiveBlock {
   rootLeft: number;
   /** Where the free space beside the block starts: the page margin, or the previous cell's edge. */
   laneLeft: number;
+  /** The gap between the columns holding the block, or null outside a two-column row. */
+  columnGap: number | null;
   /**
    * Whether block children live inside this block's DOM. False for a leaf,
    * which lets hover skip re-resolving while the pointer crosses the leaf's
@@ -175,6 +183,15 @@ function laneLeftOf(dom: HTMLElement, rootLeft: number): number {
   return previous ? previous.getBoundingClientRect().right : chromeMinLeft(rootLeft);
 }
 
+/** The width of the gap between a row's columns, as its stylesheet sets it. */
+const DEFAULT_COLUMN_GAP = 16;
+function columnGapOf(dom: HTMLElement): number | null {
+  const layout = dom.parentElement?.closest('[data-two-column]');
+  if (!layout) return null;
+  const set = Number.parseFloat(getComputedStyle(layout).getPropertyValue('--notes-column-gap'));
+  return Number.isFinite(set) ? set : DEFAULT_COLUMN_GAP;
+}
+
 /** The active-block record for the deepest block containing a document position. */
 function blockFromPos(view: EditorView, registry: BlockRegistry, pos: number): ActiveBlock | null {
   const located = deepestBlockAt(view.state.doc, registry, pos);
@@ -191,6 +208,7 @@ function blockFromPos(view: EditorView, registry: BlockRegistry, pos: number): A
     rect: dom.getBoundingClientRect(),
     rootLeft,
     laneLeft: laneLeftOf(dom, rootLeft),
+    columnGap: columnGapOf(dom),
     hasNestedBlocks: blockChildrenOf(located.node).length > 0,
     doc: view.state.doc,
   };
@@ -253,6 +271,7 @@ function rowOf(active: ActiveBlock): ChromeRow {
     blockLeft: active.rect.left,
     rootLeft: active.rootLeft,
     laneLeft: active.laneLeft,
+    columnGap: active.columnGap ?? undefined,
   });
 }
 
@@ -270,7 +289,7 @@ function rowOf(active: ActiveBlock): ChromeRow {
 function inChromeCorridor(active: ActiveBlock, x: number, y: number): boolean {
   const row = rowOf(active);
   if (!row.overContent) return false;
-  if (x < row.left || x > active.rect.left) return false;
+  if (x < row.left - CORRIDOR_MARGIN || x > active.rect.left) return false;
   return y >= active.rect.top - CORRIDOR_MARGIN && y <= active.rect.top + row.height + CORRIDOR_MARGIN;
 }
 
@@ -378,6 +397,7 @@ export function BlockGutter({
       rect: chosen.dom.getBoundingClientRect(),
       rootLeft,
       laneLeft: laneLeftOf(chosen.dom, rootLeft),
+      columnGap: columnGapOf(chosen.dom),
     };
     activeRef.current = next;
     setActive(next);
@@ -520,6 +540,10 @@ export function BlockGutter({
     }
     setDragMarks(view, { source, lane: laneAt });
   }, [dragged, laneAt, view]);
+  useLayoutEffect(() => {
+    if (!dragging) return;
+    return holdGrabbingCursor();
+  }, [dragging]);
   // Picking up a block outside the marked ones leaves nothing marked behind.
   useLayoutEffect(() => {
     if (!dragged) return;
@@ -568,6 +592,17 @@ export function BlockGutter({
       announce(message);
     },
     [view, registry, announce, refresh],
+  );
+
+  const openBlockList = useCallback(
+    (anchor: Rect) => {
+      const current = activeRef.current;
+      if (!current) return;
+      const loc = locateBlock(view.state, registry, current.pos, String(current.node.attrs.sid ?? ''));
+      if (loc && openInsertMenu(view, anchor, loc.pos)) return;
+      runCommand((state, at) => insertBlockBelow(state, at), t('NotesEditor', 'BlockInserted'));
+    },
+    [view, registry, runCommand, t],
   );
 
   const runVerb = useCallback(
@@ -728,7 +763,7 @@ export function BlockGutter({
       data-block-gutter
       className={cn(
         'animate-fade-in fixed z-40 flex items-center gap-0.5 rounded',
-        row.stacked && 'flex-col justify-center p-px',
+        row.stacked && 'flex-col justify-center',
         row.overContent && 'bg-canvas shadow-elevation-1',
       )}
       style={{ left: row.left, top: rowTop, width: row.width, height: row.height }}
@@ -755,11 +790,9 @@ export function BlockGutter({
         tabIndex={-1}
         aria-label={t('NotesEditor', 'InsertBlockBelow')}
         className={CHROME_BUTTON}
-        onClick={() =>
-          runCommand((state, loc) => insertBlockBelow(state, loc), t('NotesEditor', 'BlockInserted'))
-        }
+        onClick={(event) => openBlockList(event.currentTarget.getBoundingClientRect())}
       >
-        <AppIcon name="common/plus" size={14} />
+        <AppIcon name="common/plus" size={15} />
       </button>
       <button
         ref={gripRef}
@@ -806,7 +839,7 @@ export function BlockGutter({
           view.focus();
         }}
       >
-        <AppIcon name="common/grip-vertical" size={14} />
+        <AppIcon name="common/grip-vertical" size={15} />
       </button>
       <Menu
         open={menuOpen}

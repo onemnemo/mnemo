@@ -239,6 +239,8 @@
     "editor.save": "Lagre notat",
     "editor.save.description": "Skriv dette notatet nå, uansett om autolagring er på.",
     "editor.checklist.toggle": "Merk av oppgave",
-    "editor.checklist.toggle.description": "Merk av eller fjern merket for oppgaven der markøren står."
+    "editor.checklist.toggle.description": "Merk av eller fjern merket for oppgaven der markøren står.",
+    "editor.symbols.picker": "Åpne symbolvelger",
+    "editor.symbols.picker.description": "Bla gjennom og sett inn greske bokstaver, operatorer, piler og andre tegn."
   }
 }

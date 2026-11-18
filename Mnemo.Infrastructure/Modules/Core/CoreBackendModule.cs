@@ -192,6 +192,7 @@ internal static class EditorKeybindManifest
         new("editor.code", "Primary+E", null),
         new("editor.link", "Primary+Shift+L", null),
         new("editor.equation", "Primary+Shift+E", null),
+        new("editor.symbols.picker", "Primary+Shift+D8", "editor.symbols.picker.description"),
         new("editor.subscript", "Primary+OemComma", null),
         new("editor.superscript", "Primary+OemPeriod", null),
         new("editor.clipboard.copy", "Primary+C", "editor.clipboard.copy.description", "category.clipboard"),

@@ -239,6 +239,8 @@
     "editor.save": "Guardar nota",
     "editor.save.description": "Guarda esta nota ahora, esté activado o no el guardado automático.",
     "editor.checklist.toggle": "Marcar tarea",
-    "editor.checklist.toggle.description": "Marca o desmarca la tarea donde está el cursor."
+    "editor.checklist.toggle.description": "Marca o desmarca la tarea donde está el cursor.",
+    "editor.symbols.picker": "Abrir selector de símbolos",
+    "editor.symbols.picker.description": "Explora e inserta letras griegas, operadores, flechas y otros caracteres."
   }
 }

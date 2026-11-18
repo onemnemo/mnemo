@@ -239,6 +239,8 @@
     "editor.save": "ノートを保存",
     "editor.save.description": "自動保存の設定にかかわらず、このノートをすぐに保存します。",
     "editor.checklist.toggle": "タスクを切り替え",
-    "editor.checklist.toggle.description": "カーソルのあるタスクのチェックを切り替えます。"
+    "editor.checklist.toggle.description": "カーソルのあるタスクのチェックを切り替えます。",
+    "editor.symbols.picker": "記号の選択を開く",
+    "editor.symbols.picker.description": "ギリシャ文字、演算子、矢印などの文字を一覧から選んで挿入します。"
   }
 }
