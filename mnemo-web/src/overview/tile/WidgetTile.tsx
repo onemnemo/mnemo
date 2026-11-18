@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent, SyntheticEvent } from "react"
 import type { WidgetInstanceDto, WidgetSizeDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
+import { FOCUS } from "@/components/ui/interaction"
 import { cn } from "@/lib/utils"
 
 import { sameSize } from "../widgets/manifest"
@@ -95,10 +96,10 @@ export function WidgetTile({
             onPointerDown={stop}
             className={cn(
               "absolute inset-x-0 bottom-0 flex h-8 items-center gap-1 border-t border-line-soft px-1.5",
-              "bg-canvas/92 opacity-0 backdrop-blur-[3px] transition-opacity group-hover:opacity-100",
+              "bg-canvas/92 opacity-0 backdrop-blur-[3px] transition-opacity group-focus-within:opacity-100 group-hover:opacity-100",
               // A strip on a tile in flight is chrome nobody can hit and something to read while
               // aiming, so it goes away for the length of the gesture.
-              isDragging && "opacity-0 group-hover:opacity-0",
+              isDragging && "opacity-0 group-focus-within:opacity-0 group-hover:opacity-0",
             )}
             style={{ transitionDuration: "var(--duration-fast)" }}
           >
@@ -114,6 +115,7 @@ export function WidgetTile({
                   onClick={() => onResize(instance.instanceId, size)}
                   className={cn(
                     "h-[22px] rounded-md px-1.5 text-[11px] font-medium tabular-nums transition-colors",
+                    FOCUS,
                     selected ? "bg-frame-active text-ink" : "text-ink-3 hover:bg-frame-hover hover:text-ink-2",
                   )}
                   style={{ transitionDuration: "var(--duration-fast)" }}
@@ -129,7 +131,10 @@ export function WidgetTile({
                 onClick={() => onConfigure(instance.instanceId)}
                 aria-label={t("Overview", "ConfigureWidget")}
                 title={t("Overview", "ConfigureWidget")}
-                className="ml-auto grid size-[22px] place-items-center rounded-md text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink"
+                className={cn(
+                  "ml-auto grid size-[22px] place-items-center rounded-md text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink",
+                  FOCUS,
+                )}
                 style={{ transitionDuration: "var(--duration-fast)" }}
               >
                 <AppIcon name="settings-2" size={14} strokeWidth={1.7} />
@@ -155,8 +160,9 @@ export function WidgetTile({
             "absolute -right-1.5 -top-1.5 z-10 grid size-[22px] place-items-center rounded-full",
             "bg-canvas text-ink-2 shadow-[0_0_0_1px_var(--line),0_2px_6px_oklch(0_0_0/0.1)]",
             "transition-[opacity,color] hover:text-danger",
-            isEditMode ? "opacity-0 group-hover:opacity-100" : "opacity-100",
-            isDragging && "opacity-0 group-hover:opacity-0",
+            FOCUS,
+            isEditMode ? "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100" : "opacity-100",
+            isDragging && "opacity-0 group-focus-within:opacity-0 group-hover:opacity-0",
           )}
           style={{ transitionDuration: "var(--duration-fast)" }}
         >

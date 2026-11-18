@@ -91,6 +91,11 @@ interface OverviewState extends OverviewDeps, BoardSlice {
   /** The committed board as of Customize, and the only thing Cancel restores from. */
   snapshot: OverviewLayoutDto | null
   isLibraryOpen: boolean
+  /**
+   * Bumped whenever an undo offered earlier stops being valid: Done, Cancel, Reset and leaving
+   * Home. A restore carries the value it was offered under and is refused if it has moved.
+   */
+  undoEpoch: number
 
   /** Drag substate. Only ever set while `isEditMode` is true. */
   dragged: string | null
@@ -125,6 +130,8 @@ interface OverviewState extends OverviewDeps, BoardSlice {
   /** `size` is the span picked on the gallery card; absent means the manifest's default. */
   addWidget: (manifest: WidgetManifest, size?: WidgetSizeDto) => void
   removeWidget: (instanceId: string) => void
+  /** Puts a removed instance back at its old list position with its own size, cell and settings. */
+  restoreWidget: (instance: WidgetInstanceDto, index: number, undoEpoch?: number) => void
   resizeWidget: (instanceId: string, size: WidgetSizeDto) => void
   applyConfig: (instanceId: string, values: Record<string, string>) => void
 
@@ -203,6 +210,7 @@ function persist(get: () => OverviewState): void {
 export const useOverviewStore = create<OverviewState>((set, get) => ({
   ...EMPTY_SESSION,
   sessionId: 0,
+  undoEpoch: 0,
 
   manifest: () => undefined,
   // Reaching a write before configure() has handed the store a sink is a mount-order bug, and a
@@ -301,7 +309,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     }
 
     state.cancelDrag()
-    set({ draft: seeded.widgets.map(cloneInstance) })
+    set({ draft: seeded.widgets.map(cloneInstance), undoEpoch: state.undoEpoch + 1 })
   },
 
   done: () => {
@@ -309,7 +317,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     // Defensive, as on the desktop: Done with a drag still live reverts that drag rather than
     // committing a cell the pointer never released on.
     get().cancelDrag()
-    set({ isEditMode: false, snapshot: null, isLibraryOpen: false })
+    set((state) => ({ isEditMode: false, snapshot: null, isLibraryOpen: false, undoEpoch: state.undoEpoch + 1 }))
     persist(get)
   },
 
@@ -326,6 +334,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
       isEditMode: false,
       snapshot: null,
       isLibraryOpen: false,
+      undoEpoch: state.undoEpoch + 1,
       ...(snapshot === null
         ? {}
         : {
@@ -336,7 +345,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     })
   },
 
-  leaveOverview: () => set((state) => ({ ...EMPTY_SESSION, sessionId: state.sessionId + 1 })),
+  leaveOverview: () => set((state) => ({ ...EMPTY_SESSION, sessionId: state.sessionId + 1, undoEpoch: state.undoEpoch + 1 })),
 
   addWidget: (manifest, size) => {
     const state = get()
@@ -369,6 +378,22 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     set({ draft })
     // In edit mode a removal is part of the draft, persisted by Done and undone by Cancel. Outside
     // it, the only remove affordance is the unavailable tile's, and that commits straight away.
+    if (!state.isEditMode) persist(get)
+  },
+
+  restoreWidget: (instance, index, undoEpoch) => {
+    const state = get()
+    if (state.boardState !== "ready") return
+    if (undoEpoch !== undefined && undoEpoch !== state.undoEpoch) return
+    // Already back, or never gone because Cancel restored the snapshot first.
+    if (state.draft.some((widget) => widget.instanceId === instance.instanceId)) return
+    // A widget that allows only one is not put back beside one that has taken its place.
+    const manifest = state.manifest(instance.widgetId)
+    if (manifest && manifest.allowMultiple !== true && state.draft.some((widget) => widget.widgetId === instance.widgetId)) return
+
+    const draft = [...state.draft]
+    draft.splice(Math.min(Math.max(index, 0), draft.length), 0, cloneInstance(instance))
+    set({ draft })
     if (!state.isEditMode) persist(get)
   },
 

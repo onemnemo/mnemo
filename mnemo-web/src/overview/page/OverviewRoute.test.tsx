@@ -16,6 +16,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { OverviewLayoutDto } from "@/api/types"
 
+import { useToastStore } from "@/stores/toast"
+
 import { buildLayout, useOverviewStore } from "../store"
 import { OverviewRoute } from "./OverviewRoute"
 
@@ -115,6 +117,7 @@ afterEach(() => {
   // The store is a module singleton, so a test that left a board behind would seed the next one's
   // starting state.
   act(() => useOverviewStore.getState().leaveOverview())
+  act(() => useToastStore.setState({ toasts: [] }))
   vi.unstubAllGlobals()
 })
 
@@ -355,5 +358,31 @@ describe("OverviewRoute edit mode", () => {
     // The desktop hides the empty state in edit mode for this reason. Showing it here would replace
     // the drop grid with a call to action whose own button is the one that opens the library.
     expect(container.textContent).not.toContain("DashboardEmpty")
+  })
+
+  it("offers Undo after a removal and puts the same tile back", async () => {
+    await customize()
+    await act(async () => chips()[2].click())
+    const resized = buildLayout(useOverviewStore.getState())
+
+    await act(async () => removeTile()?.click())
+    expect(useOverviewStore.getState().draft).toHaveLength(0)
+
+    const [toast] = useToastStore.getState().toasts
+    expect(toast.title).toBe("WidgetRemovedFormat")
+    expect(toast.primary?.label).toBe("Undo")
+
+    await act(async () => toast.primary?.onClick())
+
+    expect(buildLayout(useOverviewStore.getState())).toEqual(resized)
+    expect(saves()).toHaveLength(0)
+  })
+
+  it("shows the tile controls when focus is inside the tile, not only on hover", async () => {
+    await customize()
+
+    expect(chips()[0].parentElement?.className).toContain("group-focus-within:opacity-100")
+    expect(removeTile()?.className).toContain("group-focus-within:opacity-100")
+    expect(removeTile()?.className).toContain("focus-visible:outline-accent")
   })
 })

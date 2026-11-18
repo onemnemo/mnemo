@@ -580,6 +580,14 @@
     "Done": "Hecho",
     "ConfigureWidget": "Ajustes del widget",
     "RemoveWidget": "Quitar widget",
+    "WidgetRemovedFormat": "{0} quitado",
+    "ResizeWidget": "Cambiar tamaño del widget",
+    "ResizeWidgetHint": "Arrastra la esquina o pulsa una flecha para cambiar el tamaño.",
+    "WidgetMovedFormat": "{0} movido a la posición {1} de {2}",
+    "WidgetResizedFormat": "Tamaño de {0} cambiado a {1}",
+    "WidgetCannotMoveFormat": "{0} no se puede mover más",
+    "ResizeTooltipFormat": "Cambiar tamaño. Tamaños: {0}",
+    "WidgetTileHint": "Alt y las flechas para mover, Intro para los ajustes, Supr para quitar.",
     "DropSlot": "Soltar:",
     "WidgetUnavailable": "Widget no disponible",
     "WidgetUnavailableHint": "La extensión de este widget no está instalada. Quita la tarjeta o reinstala la extensión.",
@@ -588,7 +596,12 @@
     "LayoutSaveFailed": "No se ha podido guardar su panel",
     "Retry": "Reintentar",
     "WidgetLoadFailed": "No se pudo cargar",
-    "EditingHint": "Arrastra los paneles para reordenarlos. Pasa el cursor por uno para ver tamaños y ajustes.",
+    "EditingHint": "Arrastra los paneles para reordenarlos. Arrastra la esquina de un panel para cambiar su tamaño y usa sus botones para los ajustes o para quitarlo.",
+    "ResetToDefault": "Restablecer al diseño predeterminado",
+    "ResetConfirmTitle": "¿Restablecer el diseño de Inicio?",
+    "ResetConfirmBody": "Los widgets vuelven al conjunto y los tamaños predeterminados.",
+    "ResetConfirm": "Restablecer",
+    "LayoutResetToast": "Diseño restablecido",
     "ResetLayout": "Restablecer diseño"
   },
   "App": {
@@ -1306,7 +1319,9 @@
     "OnBoardCountFormat": "{0} en el panel",
     "Added": "Añadido",
     "AddAnother": "Añadir otro",
+    "AddNamedFormat": "Añadir {0}",
     "OnlyOnce": "Este widget solo puede aparecer una vez",
+    "RemoveFromHomeFormat": "Quitar {0} de Inicio",
     "NoResultsHint": "Prueba otra palabra, o explora por categoría.",
     "CommunityEmpty": "Aquí todavía no hay nada",
     "CommunityEmptyHint": "Los widgets que hagan otras personas aparecerán aquí cuando abra la tienda de extensiones."
@@ -1315,7 +1330,9 @@
     "Subtitle": "Los ajustes se aplican solo a esta tarjeta de widget.",
     "Save": "Guardar",
     "Cancel": "Cancelar",
-    "ChoosePlaceholder": "Elegir"
+    "ChoosePlaceholder": "Elegir",
+    "Size": "Tamaño",
+    "Remove": "Quitar"
   },
   "Permissions": {
     "AdditionalPermissionRequired": "Se requiere permisso adicional",
@@ -1384,6 +1401,9 @@
     "Title": "Hoy",
     "Description": "Lo que te espera ahora mismo, y el botón que lo empieza.",
     "CaughtUp": "Todo al día. Las próximas tarjetas vuelven mañana.",
+    "CardsDueToday": "tarjetas para hoy",
+    "DoneForToday": "Hecho por hoy",
+    "Due": "pendientes",
     "Study": "Estudiar",
     "AboutMinutes": "unos {0} min",
     "CountNew": "{0} nuevas",
@@ -1420,12 +1440,16 @@
     "Title": "Previsión de repasos",
     "Description": "Cuánto te dará el planificador en los próximos días.",
     "SettingDays": "Días por delante",
+    "SummaryToday": "Hoy",
+    "SummaryTomorrow": "Mañana",
+    "SummaryWeek": "Próximos 7 días",
     "TotalInWindow": "{0} en {1} d"
   },
   "WidgetRetention": {
     "Title": "Retención",
     "Description": "Cuánto de lo que repasas aciertas de verdad.",
     "EmptyState": "Todavía no hay repasos, así que no hay nada que medir.",
+    "WindowDays": "Últimos {0} días",
     "TrendFormat": "{0} pts · {1} días"
   },
   "WidgetGoals": {
@@ -1445,7 +1469,8 @@
     "SettingMetricMinutes": "Minutos",
     "SettingTargetCards": "Tarjetas al día",
     "SettingTargetSessions": "Sesiones al día",
-    "SettingTargetMinutes": "Minutos al día"
+    "SettingTargetMinutes": "Minutos al día",
+    "OfTarget": "de {0}"
   },
   "WidgetLeeches": {
     "Title": "Se te siguen escapando",
@@ -1464,6 +1489,8 @@
     "CountReview": "{0} de repaso",
     "CaughtUpOne": "Al día · {count} tarjeta",
     "CaughtUpMany": "Al día · {count} tarjetas",
+    "TotalCardsOne": "{count} tarjeta en total",
+    "TotalCardsMany": "{count} tarjetas en total",
     "SettingDeck": "Mazo"
   },
   "Trash": {

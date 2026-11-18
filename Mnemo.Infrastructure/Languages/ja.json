@@ -580,6 +580,14 @@
     "Done": "完了",
     "ConfigureWidget": "ウィジェット設定",
     "RemoveWidget": "ウィジェットを削除",
+    "WidgetRemovedFormat": "{0}を削除しました",
+    "ResizeWidget": "ウィジェットのサイズを変更",
+    "ResizeWidgetHint": "角をドラッグするか矢印キーを押すとサイズを変更できます。",
+    "WidgetMovedFormat": "{0}を{2}個中{1}番目に移動しました",
+    "WidgetResizedFormat": "{0}のサイズを{1}に変更しました",
+    "WidgetCannotMoveFormat": "{0}はこれ以上移動できません",
+    "ResizeTooltipFormat": "サイズを変更。サイズ：{0}",
+    "WidgetTileHint": "Altと矢印キーで移動、Enterで設定、Deleteで削除します。",
     "DropSlot": "ドロップ：",
     "WidgetUnavailable": "ウィジェットを利用できません",
     "WidgetUnavailableHint": "このウィジェットの拡張機能がインストールされていません。タイルを削除するか、拡張機能を再インストールしてください。",
@@ -588,7 +596,12 @@
     "LayoutSaveFailed": "ダッシュボードを保存できませんでした",
     "Retry": "再試行",
     "WidgetLoadFailed": "読み込めませんでした",
-    "EditingHint": "タイルをドラッグして並べ替えます。カーソルを合わせるとサイズと設定が表示されます。",
+    "EditingHint": "タイルをドラッグして並べ替えます。タイルの角をドラッグするとサイズを変更でき、ボタンから設定や削除ができます。",
+    "ResetToDefault": "既定のレイアウトにリセット",
+    "ResetConfirmTitle": "ホームのレイアウトをリセットしますか？",
+    "ResetConfirmBody": "ウィジェットは既定の構成とサイズに戻ります。",
+    "ResetConfirm": "リセット",
+    "LayoutResetToast": "レイアウトをリセットしました",
     "ResetLayout": "レイアウトをリセット"
   },
   "App": {
@@ -1306,7 +1319,9 @@
     "OnBoardCountFormat": "ボード上に {0}",
     "Added": "追加済み",
     "AddAnother": "もう一つ追加",
+    "AddNamedFormat": "{0}を追加",
     "OnlyOnce": "このウィジェットは1つしか置けません",
+    "RemoveFromHomeFormat": "{0}をホームから削除",
     "NoResultsHint": "別の言葉を試すか、カテゴリから探してみてください。",
     "CommunityEmpty": "ここにはまだ何もありません",
     "CommunityEmptyHint": "拡張ストアが開くと、ほかの人が作ったウィジェットがここに並びます。"
@@ -1315,7 +1330,9 @@
     "Subtitle": "設定はこのウィジェットタイルにのみ適用されます。",
     "Save": "保存",
     "Cancel": "キャンセル",
-    "ChoosePlaceholder": "選択"
+    "ChoosePlaceholder": "選択",
+    "Size": "サイズ",
+    "Remove": "削除"
   },
   "Permissions": {
     "AdditionalPermissionRequired": "追加の許可が必要です。",
@@ -1384,6 +1401,9 @@
     "Title": "今日",
     "Description": "いま待っている学習と、それを始めるボタン。",
     "CaughtUp": "すべて完了しています。次のカードは明日戻ってきます。",
+    "CardsDueToday": "枚が今日の対象",
+    "DoneForToday": "今日の分は完了",
+    "Due": "枚が期限",
     "Study": "学習する",
     "AboutMinutes": "約 {0} 分",
     "CountNew": "新規 {0}",
@@ -1420,12 +1440,16 @@
     "Title": "復習の見通し",
     "Description": "これから数日でスケジューラが出してくる量。",
     "SettingDays": "先の日数",
+    "SummaryToday": "今日",
+    "SummaryTomorrow": "明日",
+    "SummaryWeek": "今後 7 日間",
     "TotalInWindow": "{1}日で {0}"
   },
   "WidgetRetention": {
     "Title": "定着率",
     "Description": "復習したもののうち、実際に正解できている割合。",
     "EmptyState": "まだ復習がないため、測れるものがありません。",
+    "WindowDays": "過去 {0} 日間",
     "TrendFormat": "{0} ポイント · {1} 日"
   },
   "WidgetGoals": {
@@ -1445,7 +1469,8 @@
     "SettingMetricMinutes": "分",
     "SettingTargetCards": "1日のカード数",
     "SettingTargetSessions": "1日のセッション数",
-    "SettingTargetMinutes": "1日の学習時間（分）"
+    "SettingTargetMinutes": "1日の学習時間（分）",
+    "OfTarget": "/ {0}"
   },
   "WidgetLeeches": {
     "Title": "何度も落とすカード",
@@ -1464,6 +1489,8 @@
     "CountReview": "復習 {0}",
     "CaughtUpOne": "完了 · 全 {count} 枚",
     "CaughtUpMany": "完了 · 全 {count} 枚",
+    "TotalCardsOne": "全 {count} 枚",
+    "TotalCardsMany": "全 {count} 枚",
     "SettingDeck": "デッキ"
   },
   "Trash": {

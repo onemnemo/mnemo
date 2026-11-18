@@ -13,6 +13,7 @@ import { WidgetBoard } from "../board/WidgetBoard"
 import { WidgetConfigOverlay } from "../config/WidgetConfigOverlay"
 import { OverviewHeader } from "../header/OverviewHeader"
 import { WidgetLibraryPanel } from "../library/WidgetLibraryPanel"
+import { removeWithUndo } from "../removal"
 import { useOverviewStore } from "../store"
 import { findWidget, lookupManifest } from "../widgets/registry"
 
@@ -33,7 +34,6 @@ export function OverviewRoute() {
   const boardState = useOverviewStore((state) => state.boardState)
   const isEditMode = useOverviewStore((state) => state.isEditMode)
   const widgets = useOverviewStore((state) => state.draft)
-  const removeWidget = useOverviewStore((state) => state.removeWidget)
   const resizeWidget = useOverviewStore((state) => state.resizeWidget)
   const applyConfig = useOverviewStore((state) => state.applyConfig)
   const openLibrary = useOverviewStore((state) => state.openLibrary)
@@ -177,7 +177,7 @@ export function OverviewRoute() {
           <WidgetBoard
             widgets={widgets}
             isEditMode={isEditMode}
-            onRemove={removeWidget}
+            onRemove={(instanceId) => removeWithUndo(t, instanceId)}
             onResize={resizeWidget}
             onConfigure={setConfiguringId}
             onAdd={openLibrary}

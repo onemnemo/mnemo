@@ -322,6 +322,103 @@ describe("transition table", () => {
     expect(saves).toEqual([])
   })
 
+  it("restoring a removed widget puts it back where it was", () => {
+    loadStored()
+    store().enterEdit()
+    store().resizeWidget("today", { columns: 4, rows: 1 })
+    const before = dto()
+    const removed = store().draft.find((w) => w.instanceId === "today")!
+    const index = store().draft.indexOf(removed)
+
+    store().removeWidget("today")
+    store().restoreWidget(removed, index)
+
+    expect(dto()).toEqual(before)
+    expect(dto().widgets[0].settings).toEqual({ range: "week" })
+    expect(saves).toEqual([])
+  })
+
+  it("restoring is a no-op when the widget is already on the board", () => {
+    loadStored()
+    store().enterEdit()
+    const present = store().draft[0]
+
+    store().restoreWidget(present, 1)
+
+    expect(store().draft.map((w) => w.instanceId)).toEqual(["today", "recent"])
+  })
+
+  it("refuses to restore a widget that allows only one when another has taken its place", () => {
+    loadStored()
+    store().enterEdit()
+    const removed = store().draft[0]
+    store().removeWidget("today")
+    store().resetLayout()
+    const count = store().draft.length
+
+    store().restoreWidget(removed, 0)
+
+    expect(store().draft).toHaveLength(count)
+    expect(store().draft.filter((w) => w.widgetId === removed.widgetId)).toHaveLength(1)
+  })
+
+  it("refuses to restore after the library added the same widget again", () => {
+    loadStored()
+    store().enterEdit()
+    const removed = store().draft[0]
+    store().removeWidget("today")
+    store().addWidget(MANIFESTS["mnemo.today"])
+
+    store().restoreWidget(removed, 0)
+
+    expect(store().draft.filter((w) => w.widgetId === "mnemo.today")).toHaveLength(1)
+  })
+
+  it("refuses a restore offered before Done, Cancel, Reset or leaving Home", () => {
+    for (const end of [() => store().done(), () => store().cancelEdit(), () => store().resetLayout(), () => store().leaveOverview()]) {
+      loadStored()
+      store().enterEdit()
+      const removed = store().draft[1]
+      const epoch = store().undoEpoch
+      store().removeWidget(removed.instanceId)
+      end()
+      if (!store().isEditMode && store().boardState !== "ready") loadStored()
+      store().enterEdit()
+      const before = store().draft.map((w) => w.instanceId)
+      store().removeWidget(before[before.length - 1])
+      const afterRemove = store().draft.map((w) => w.instanceId)
+
+      store().restoreWidget(removed, 0, epoch)
+
+      expect(store().draft.map((w) => w.instanceId)).toEqual(afterRemove)
+      store().leaveOverview()
+    }
+  })
+
+  it("restores under the epoch it was offered in", () => {
+    loadStored()
+    store().enterEdit()
+    const removed = store().draft[0]
+    const epoch = store().undoEpoch
+    store().removeWidget("today")
+
+    store().restoreWidget(removed, 0, epoch)
+
+    expect(store().draft.map((w) => w.instanceId)).toEqual(["today", "recent"])
+  })
+
+  it("restoring outside an edit session persists", () => {
+    loadStored()
+    const removed = store().draft[0]
+    store().removeWidget("today")
+    saves = []
+
+    store().restoreWidget(removed, 0)
+
+    expect(saves).toHaveLength(1)
+    expect(saves[0].layout.widgets.map((w) => w.instanceId)).toEqual(["today", "recent"])
+  })
+
   // Row 10 | edit -> edit
   it("library Add", () => {
     loadStored()

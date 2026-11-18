@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 a29b3fda74c085bc566dac882895d034441fd187d9783e854bfaaf9e7676cc57
+sha256 7b534ac0683d4532ae8dc86771c120911d88e9bbbbe7d3ecd80007b16f12de6c
 namespaces 38
-keys 2783
+keys 2810
   App 58
   Common 117
   EmojiPicker 14
@@ -22,7 +22,7 @@ keys 2783
   Notes 261
   NotesEditor 241
   Onboarding 31
-  Overview 31
+  Overview 44
   Permissions 6
   RecentDecks 8
   RecentNotes 9
@@ -34,21 +34,21 @@ keys 2783
   Trash 48
   UsageSummary 22
   WidgetActivity 8
-  WidgetConfig 4
-  WidgetDeck 11
-  WidgetForecast 4
-  WidgetGoals 17
+  WidgetConfig 6
+  WidgetDeck 13
+  WidgetForecast 7
+  WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 27
+  WidgetLibrary 29
   WidgetRecent 5
-  WidgetRetention 4
+  WidgetRetention 5
   WidgetStreak 6
-  WidgetToday 9
+  WidgetToday 12
 
 culture de
-sha256 0156c02d5afdef23ccaa8451af1606795645954595895ea934e63bd1aff6fbd4
+sha256 78e60f6fe93d6c7f6be8f769881505f90d90f6a4550abfcedea95ce14a6ccfb0
 namespaces 38
-keys 2783
+keys 2810
   App 58
   Common 117
   EmojiPicker 14
@@ -65,7 +65,7 @@ keys 2783
   Notes 261
   NotesEditor 241
   Onboarding 31
-  Overview 31
+  Overview 44
   Permissions 6
   RecentDecks 8
   RecentNotes 9
@@ -77,21 +77,21 @@ keys 2783
   Trash 48
   UsageSummary 22
   WidgetActivity 8
-  WidgetConfig 4
-  WidgetDeck 11
-  WidgetForecast 4
-  WidgetGoals 17
+  WidgetConfig 6
+  WidgetDeck 13
+  WidgetForecast 7
+  WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 27
+  WidgetLibrary 29
   WidgetRecent 5
-  WidgetRetention 4
+  WidgetRetention 5
   WidgetStreak 6
-  WidgetToday 9
+  WidgetToday 12
 
 culture es
-sha256 b50b8b4f7f306f728d32450d2634b67e111bf2f15593e26aa8e5a873c25576df
+sha256 263a68f13538b73da45fd732abbf0f9b3ab4ba2ccf0b2080273764ed95493f62
 namespaces 38
-keys 2783
+keys 2810
   App 58
   Common 117
   EmojiPicker 14
@@ -108,7 +108,7 @@ keys 2783
   Notes 261
   NotesEditor 241
   Onboarding 31
-  Overview 31
+  Overview 44
   Permissions 6
   RecentDecks 8
   RecentNotes 9
@@ -120,21 +120,21 @@ keys 2783
   Trash 48
   UsageSummary 22
   WidgetActivity 8
-  WidgetConfig 4
-  WidgetDeck 11
-  WidgetForecast 4
-  WidgetGoals 17
+  WidgetConfig 6
+  WidgetDeck 13
+  WidgetForecast 7
+  WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 27
+  WidgetLibrary 29
   WidgetRecent 5
-  WidgetRetention 4
+  WidgetRetention 5
   WidgetStreak 6
-  WidgetToday 9
+  WidgetToday 12
 
 culture ja
-sha256 93aa5ba4249d9d7f22479a79232c270bbe1151b903c88fd202999ae8e14020fd
+sha256 40072450974120acc511408847af4702d1565b848607018de6c5b8aaf49d7bd6
 namespaces 38
-keys 2783
+keys 2810
   App 58
   Common 117
   EmojiPicker 14
@@ -151,7 +151,7 @@ keys 2783
   Notes 261
   NotesEditor 241
   Onboarding 31
-  Overview 31
+  Overview 44
   Permissions 6
   RecentDecks 8
   RecentNotes 9
@@ -163,21 +163,21 @@ keys 2783
   Trash 48
   UsageSummary 22
   WidgetActivity 8
-  WidgetConfig 4
-  WidgetDeck 11
-  WidgetForecast 4
-  WidgetGoals 17
+  WidgetConfig 6
+  WidgetDeck 13
+  WidgetForecast 7
+  WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 27
+  WidgetLibrary 29
   WidgetRecent 5
-  WidgetRetention 4
+  WidgetRetention 5
   WidgetStreak 6
-  WidgetToday 9
+  WidgetToday 12
 
 culture nb
-sha256 f04189ded93d728eacc9d89838e6f21422f6c64118f1283b91b504ed0bfd294f
+sha256 6f9a3427eaacfbb1e156bb6687ac6352d7b1814d0c0ba67bf2fca760da4a6fea
 namespaces 38
-keys 2783
+keys 2810
   App 58
   Common 117
   EmojiPicker 14
@@ -194,7 +194,7 @@ keys 2783
   Notes 261
   NotesEditor 241
   Onboarding 31
-  Overview 31
+  Overview 44
   Permissions 6
   RecentDecks 8
   RecentNotes 9
@@ -206,13 +206,13 @@ keys 2783
   Trash 48
   UsageSummary 22
   WidgetActivity 8
-  WidgetConfig 4
-  WidgetDeck 11
-  WidgetForecast 4
-  WidgetGoals 17
+  WidgetConfig 6
+  WidgetDeck 13
+  WidgetForecast 7
+  WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 27
+  WidgetLibrary 29
   WidgetRecent 5
-  WidgetRetention 4
+  WidgetRetention 5
   WidgetStreak 6
-  WidgetToday 9
+  WidgetToday 12

@@ -17,6 +17,7 @@ export function AddHereSlot({ cell, onAdd }: { cell: HintCell; onAdd: () => void
   return (
     <button
       type="button"
+      data-add-slot=""
       onClick={onAdd}
       className="absolute flex flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-line text-ink-3 transition-colors hover:border-ink-3/50 hover:bg-frame-hover hover:text-ink-2"
       style={{

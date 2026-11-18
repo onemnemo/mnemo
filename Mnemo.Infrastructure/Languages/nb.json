@@ -580,6 +580,14 @@
     "Done": "Ferdig",
     "ConfigureWidget": "Widget-innstillinger",
     "RemoveWidget": "Fjern widget",
+    "WidgetRemovedFormat": "{0} fjernet",
+    "ResizeWidget": "Endre størrelse på widget",
+    "ResizeWidgetHint": "Dra i hjørnet eller trykk på en piltast for å endre størrelsen.",
+    "WidgetMovedFormat": "{0} flyttet til plass {1} av {2}",
+    "WidgetResizedFormat": "Størrelsen på {0} endret til {1}",
+    "WidgetCannotMoveFormat": "{0} kan ikke flyttes lenger",
+    "ResizeTooltipFormat": "Endre størrelse. Størrelser: {0}",
+    "WidgetTileHint": "Alt og piltaster for å flytte, Enter for innstillinger, Delete for å fjerne.",
     "DropSlot": "Slipp:",
     "WidgetUnavailable": "Widget utilgjengelig",
     "WidgetUnavailableHint": "Utvidelsen til denne widgeten er ikke installert. Fjern flisen eller installer utvidelsen på nytt.",
@@ -588,7 +596,12 @@
     "LayoutSaveFailed": "Kunne ikke lagre dashbordet",
     "Retry": "Prøv igjen",
     "WidgetLoadFailed": "Kunne ikke lastes",
-    "EditingHint": "Dra fliser for å endre rekkefølge. Hold pekeren over én for størrelser og innstillinger.",
+    "EditingHint": "Dra fliser for å endre rekkefølge. Dra i hjørnet på en flis for å endre størrelsen, og bruk knappene for innstillinger eller for å fjerne den.",
+    "ResetToDefault": "Tilbakestill til standardoppsett",
+    "ResetConfirmTitle": "Tilbakestille oppsettet på Hjem?",
+    "ResetConfirmBody": "Modulene går tilbake til standardsettet og standardstørrelsene.",
+    "ResetConfirm": "Tilbakestill",
+    "LayoutResetToast": "Oppsettet er tilbakestilt",
     "ResetLayout": "Tilbakestill oppsett"
   },
   "App": {
@@ -1306,7 +1319,9 @@
     "OnBoardCountFormat": "{0} på tavla",
     "Added": "Lagt til",
     "AddAnother": "Legg til en til",
+    "AddNamedFormat": "Legg til {0}",
     "OnlyOnce": "Denne modulen kan bare vises én gang",
+    "RemoveFromHomeFormat": "Fjern {0} fra Hjem",
     "NoResultsHint": "Prøv et annet ord, eller bla gjennom kategoriene.",
     "CommunityEmpty": "Ingenting her ennå",
     "CommunityEmptyHint": "Moduler andre har laget dukker opp her når utvidelsesbutikken åpner."
@@ -1315,7 +1330,9 @@
     "Subtitle": "Innstillingene gjelder bare denne widget-flisen.",
     "Save": "Lagre",
     "Cancel": "Avbryt",
-    "ChoosePlaceholder": "Velg"
+    "ChoosePlaceholder": "Velg",
+    "Size": "Størrelse",
+    "Remove": "Fjern"
   },
   "Permissions": {
     "AdditionalPermissionRequired": "Ytterligere tillatelse kreves",
@@ -1384,6 +1401,9 @@
     "Title": "I dag",
     "Description": "Det som venter på deg nå, og knappen som setter i gang.",
     "CaughtUp": "Alt er ajour. De neste kortene kommer tilbake i morgen.",
+    "CardsDueToday": "kort forfaller i dag",
+    "DoneForToday": "Ferdig for i dag",
+    "Due": "forfalt",
     "Study": "Studer",
     "AboutMinutes": "omtrent {0} min",
     "CountNew": "{0} nye",
@@ -1420,12 +1440,16 @@
     "Title": "Repetisjonsvarsel",
     "Description": "Hvor mye planleggeren gir deg de neste dagene.",
     "SettingDays": "Dager framover",
+    "SummaryToday": "I dag",
+    "SummaryTomorrow": "I morgen",
+    "SummaryWeek": "Neste 7 dager",
     "TotalInWindow": "{0} på {1} d"
   },
   "WidgetRetention": {
     "Title": "Hukommelse",
     "Description": "Hvor mye av det du repeterer du faktisk husker riktig.",
     "EmptyState": "Ingen repetisjoner ennå, så det er ikke noe å måle.",
+    "WindowDays": "Siste {0} dager",
     "TrendFormat": "{0} poeng · {1} dager"
   },
   "WidgetGoals": {
@@ -1445,7 +1469,8 @@
     "SettingMetricMinutes": "Minutter",
     "SettingTargetCards": "Kort per dag",
     "SettingTargetSessions": "Økter per dag",
-    "SettingTargetMinutes": "Minutter per dag"
+    "SettingTargetMinutes": "Minutter per dag",
+    "OfTarget": "av {0}"
   },
   "WidgetLeeches": {
     "Title": "Glipper stadig",
@@ -1464,6 +1489,8 @@
     "CountReview": "{0} til repetisjon",
     "CaughtUpOne": "Ajour · {count} kort",
     "CaughtUpMany": "Ajour · {count} kort",
+    "TotalCardsOne": "{count} kort totalt",
+    "TotalCardsMany": "{count} kort totalt",
     "SettingDeck": "Kortstokk"
   },
   "Trash": {

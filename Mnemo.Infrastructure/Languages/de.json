@@ -580,6 +580,14 @@
     "Done": "Fertig",
     "ConfigureWidget": "Widget-Einstellungen",
     "RemoveWidget": "Widget entfernen",
+    "WidgetRemovedFormat": "{0} entfernt",
+    "ResizeWidget": "Widget-Größe ändern",
+    "ResizeWidgetHint": "Ziehe die Ecke oder drücke eine Pfeiltaste, um die Größe zu ändern.",
+    "WidgetMovedFormat": "{0} an Position {1} von {2} verschoben",
+    "WidgetResizedFormat": "Größe von {0} auf {1} geändert",
+    "WidgetCannotMoveFormat": "{0} kann nicht weiter verschoben werden",
+    "ResizeTooltipFormat": "Größe ändern. Größen: {0}",
+    "WidgetTileHint": "Alt und Pfeiltasten zum Verschieben, Eingabe für Einstellungen, Entf zum Entfernen.",
     "DropSlot": "Ablegen:",
     "WidgetUnavailable": "Widget nicht verfügbar",
     "WidgetUnavailableHint": "Die Erweiterung dieses Widgets ist nicht installiert. Entfernen Sie die Kachel oder installieren Sie die Erweiterung erneut.",
@@ -588,7 +596,12 @@
     "LayoutSaveFailed": "Ihr Dashboard konnte nicht gespeichert werden",
     "Retry": "Erneut versuchen",
     "WidgetLoadFailed": "Konnte nicht geladen werden",
-    "EditingHint": "Kacheln ziehen zum Umsortieren. Zeige auf eine für Größen und Einstellungen.",
+    "EditingHint": "Kacheln ziehen zum Umsortieren. Zieh an der Ecke einer Kachel, um sie zu skalieren, und nutze ihre Schaltflächen für Einstellungen oder zum Entfernen.",
+    "ResetToDefault": "Auf Standardlayout zurücksetzen",
+    "ResetConfirmTitle": "Start-Layout zurücksetzen?",
+    "ResetConfirmBody": "Die Widgets kehren zum Standardsatz und zu den Standardgrößen zurück.",
+    "ResetConfirm": "Zurücksetzen",
+    "LayoutResetToast": "Layout zurückgesetzt",
     "ResetLayout": "Layout zurücksetzen"
   },
   "App": {
@@ -1306,7 +1319,9 @@
     "OnBoardCountFormat": "{0} auf dem Board",
     "Added": "Hinzugefügt",
     "AddAnother": "Weiteres hinzufügen",
+    "AddNamedFormat": "{0} hinzufügen",
     "OnlyOnce": "Dieses Widget kann nur einmal vorkommen",
+    "RemoveFromHomeFormat": "{0} von Start entfernen",
     "NoResultsHint": "Versuch ein anderes Wort oder stöbere nach Kategorie.",
     "CommunityEmpty": "Hier ist noch nichts",
     "CommunityEmptyHint": "Widgets von anderen erscheinen hier, sobald der Erweiterungs-Store öffnet."
@@ -1315,7 +1330,9 @@
     "Subtitle": "Einstellungen gelten nur für diese Widget-Kachel.",
     "Save": "Speichern",
     "Cancel": "Abbrechen",
-    "ChoosePlaceholder": "Auswählen"
+    "ChoosePlaceholder": "Auswählen",
+    "Size": "Größe",
+    "Remove": "Entfernen"
   },
   "Permissions": {
     "AdditionalPermissionRequired": "Zusätzliche Erlaubnis erforderlich",
@@ -1384,6 +1401,9 @@
     "Title": "Heute",
     "Description": "Was gerade auf dich wartet, und der Knopf, der es startet.",
     "CaughtUp": "Alles erledigt. Die nächsten Karten kommen morgen zurück.",
+    "CardsDueToday": "Karten heute fällig",
+    "DoneForToday": "Für heute erledigt",
+    "Due": "fällig",
     "Study": "Lernen",
     "AboutMinutes": "etwa {0} Min.",
     "CountNew": "{0} neu",
@@ -1420,12 +1440,16 @@
     "Title": "Wiederholungsprognose",
     "Description": "Wie viel der Planer dir in den nächsten Tagen vorlegen wird.",
     "SettingDays": "Tage im Voraus",
+    "SummaryToday": "Heute",
+    "SummaryTomorrow": "Morgen",
+    "SummaryWeek": "Nächste 7 Tage",
     "TotalInWindow": "{0} in {1} T."
   },
   "WidgetRetention": {
     "Title": "Behaltensrate",
     "Description": "Wie viel von dem, was du wiederholst, du tatsächlich richtig hast.",
     "EmptyState": "Noch keine Wiederholungen, also gibt es nichts zu messen.",
+    "WindowDays": "Letzte {0} Tage",
     "TrendFormat": "{0} Pkt. · {1} Tage"
   },
   "WidgetGoals": {
@@ -1445,7 +1469,8 @@
     "SettingMetricMinutes": "Minuten",
     "SettingTargetCards": "Karten pro Tag",
     "SettingTargetSessions": "Sitzungen pro Tag",
-    "SettingTargetMinutes": "Minuten pro Tag"
+    "SettingTargetMinutes": "Minuten pro Tag",
+    "OfTarget": "von {0}"
   },
   "WidgetLeeches": {
     "Title": "Immer wieder daneben",
@@ -1464,6 +1489,8 @@
     "CountReview": "{0} zur Wiederholung",
     "CaughtUpOne": "Erledigt · {count} Karte",
     "CaughtUpMany": "Erledigt · {count} Karten",
+    "TotalCardsOne": "{count} Karte insgesamt",
+    "TotalCardsMany": "{count} Karten insgesamt",
     "SettingDeck": "Stapel"
   },
   "Trash": {

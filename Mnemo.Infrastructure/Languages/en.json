@@ -580,6 +580,14 @@
     "Done": "Done",
     "ConfigureWidget": "Widget settings",
     "RemoveWidget": "Remove widget",
+    "WidgetRemovedFormat": "{0} removed",
+    "ResizeWidget": "Resize widget",
+    "ResizeWidgetHint": "Drag the corner or press an arrow key to change the size.",
+    "WidgetMovedFormat": "{0} moved to position {1} of {2}",
+    "WidgetResizedFormat": "{0} resized to {1}",
+    "WidgetCannotMoveFormat": "{0} cannot move further",
+    "ResizeTooltipFormat": "Resize. Sizes: {0}",
+    "WidgetTileHint": "Alt and arrow keys to move, Enter for settings, Delete to remove.",
     "DropSlot": "Drop:",
     "WidgetUnavailable": "Widget unavailable",
     "WidgetUnavailableHint": "This widget's extension is not installed. Remove the tile or reinstall the extension.",
@@ -588,7 +596,12 @@
     "LayoutSaveFailed": "Your dashboard could not be saved",
     "Retry": "Try again",
     "WidgetLoadFailed": "Could not load",
-    "EditingHint": "Drag tiles to rearrange. Hover one for its sizes and settings.",
+    "EditingHint": "Drag tiles to rearrange. Drag a tile's corner to resize it, and use its buttons for settings or to remove it.",
+    "ResetToDefault": "Reset to default layout",
+    "ResetConfirmTitle": "Reset your Home layout?",
+    "ResetConfirmBody": "Your widgets go back to the default set and sizes.",
+    "ResetConfirm": "Reset",
+    "LayoutResetToast": "Layout reset",
     "ResetLayout": "Reset layout"
   },
   "App": {
@@ -1306,7 +1319,9 @@
     "OnBoardCountFormat": "{0} on board",
     "Added": "Added",
     "AddAnother": "Add another",
+    "AddNamedFormat": "Add {0}",
     "OnlyOnce": "This widget can only appear once",
+    "RemoveFromHomeFormat": "Remove {0} from Home",
     "NoResultsHint": "Try a different word, or browse by category.",
     "CommunityEmpty": "Nothing here yet",
     "CommunityEmptyHint": "Widgets other people have built will show up here once the extension store opens."
@@ -1315,7 +1330,9 @@
     "Subtitle": "Settings apply to this widget tile only.",
     "Save": "Save",
     "Cancel": "Cancel",
-    "ChoosePlaceholder": "Choose"
+    "ChoosePlaceholder": "Choose",
+    "Size": "Size",
+    "Remove": "Remove"
   },
   "Permissions": {
     "AdditionalPermissionRequired": "Additional Permission Required",
@@ -1384,6 +1401,9 @@
     "Title": "Today",
     "Description": "What is waiting for you right now, and the button that starts it.",
     "CaughtUp": "Everything is caught up. The next cards come back tomorrow.",
+    "CardsDueToday": "cards due today",
+    "DoneForToday": "Done for today",
+    "Due": "due",
     "Study": "Study",
     "AboutMinutes": "about {0} min",
     "CountNew": "{0} new",
@@ -1420,12 +1440,16 @@
     "Title": "Review forecast",
     "Description": "How much the scheduler will hand you over the coming days.",
     "SettingDays": "Days ahead",
+    "SummaryToday": "Today",
+    "SummaryTomorrow": "Tomorrow",
+    "SummaryWeek": "Next 7 days",
     "TotalInWindow": "{0} in {1}d"
   },
   "WidgetRetention": {
     "Title": "Retention",
     "Description": "How much of what you review you actually get right.",
     "EmptyState": "No reviews yet, so there is nothing to measure.",
+    "WindowDays": "Last {0} days",
     "TrendFormat": "{0} pts · {1} days"
   },
   "WidgetGoals": {
@@ -1445,7 +1469,8 @@
     "SettingMetricMinutes": "Minutes",
     "SettingTargetCards": "Cards a day",
     "SettingTargetSessions": "Sessions a day",
-    "SettingTargetMinutes": "Minutes a day"
+    "SettingTargetMinutes": "Minutes a day",
+    "OfTarget": "of {0}"
   },
   "WidgetLeeches": {
     "Title": "Keeps slipping",
@@ -1464,6 +1489,8 @@
     "CountReview": "{0} review",
     "CaughtUpOne": "Caught up · {count} card",
     "CaughtUpMany": "Caught up · {count} cards",
+    "TotalCardsOne": "{count} card in total",
+    "TotalCardsMany": "{count} cards in total",
     "SettingDeck": "Deck"
   },
   "Trash": {
