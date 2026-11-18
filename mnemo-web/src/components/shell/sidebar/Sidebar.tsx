@@ -162,9 +162,9 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
             label={sb("Trash")}
             icon="trash-2"
             count={trash > 0 ? trash : undefined}
-            current={activeRoute === "settings" && window.location.hash.toLowerCase().startsWith("#/settings/trash")}
-            route="settings/trash"
-            onSelect={() => navigate("settings", "Trash")}
+            current={activeRoute === "trash"}
+            route="trash"
+            onSelect={() => navigate("trash")}
           />
           <SidebarRow label={sb("Import")} icon="download" onSelect={() => openImport(mode)} />
           <ProfileRow />

@@ -9,6 +9,7 @@ export const ROUTE_KEYS = [
   "flashcard-session",
   "flashcard-test",
   "settings",
+  "trash",
 ] as const
 
 export type RouteKey = (typeof ROUTE_KEYS)[number]

@@ -43,7 +43,9 @@ export function AppShell() {
     published ??
     (activeItem
       ? [{ label: t(activeItem.namespace, activeItem.labelKey), icon: navIcon(activeItem) }]
-      : [{ label: activeRoute }])
+      : activeRoute === "trash"
+        ? [{ label: t("Sidebar", "Trash"), icon: "trash-2" }]
+        : [{ label: activeRoute }])
 
   return (
     <div className="relative flex h-screen overflow-hidden bg-canvas">

@@ -211,7 +211,7 @@ describe("Sidebar", () => {
   it("opens the trash and the import dialog of the current mode", () => {
     show("mindmap")
     act(() => button("Trash").click())
-    expect(mocks.navigate).toHaveBeenCalledWith("settings", "Trash")
+    expect(mocks.navigate).toHaveBeenCalledWith("trash")
     act(() => button("Import").click())
     expect(mocks.openImport).toHaveBeenCalledWith("maps")
   })

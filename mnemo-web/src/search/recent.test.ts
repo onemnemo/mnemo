@@ -65,7 +65,7 @@ describe("startRecentRecording", () => {
     const stop = startRecentRecording()
     tabs.start(modelOf(["overview"], 0))
     tabs.visit("notes/n1")
-    tabs.visit("settings/trash")
+    tabs.visit("trash")
     tabs.visit("flashcard-deck/d1")
     tabs.visit("mindmap/m1")
     stop()

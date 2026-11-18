@@ -66,7 +66,7 @@ describe("sidebar rows that open in a tab", () => {
     act(() =>
       root.render(
         <>
-          <SidebarRow label="Trash" icon="trash-2" route="settings/trash" onSelect={() => {}} />
+          <SidebarRow label="Trash" icon="trash-2" route="trash" onSelect={() => {}} />
           <SidebarRow label="Import" icon="download" onSelect={() => {}} />
         </>,
       ),
@@ -77,6 +77,6 @@ describe("sidebar rows that open in a tab", () => {
     expect(routes()).toEqual(["overview"])
 
     middleClick(trash)
-    expect(routes()).toEqual(["overview", "settings/trash"])
+    expect(routes()).toEqual(["overview", "trash"])
   })
 })

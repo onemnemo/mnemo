@@ -48,8 +48,8 @@ describe("what a tab is called", () => {
     expect(tab("mindmap").title).toBe("Maps")
     expect(tab("flashcard-browse").title).toBe("Browse cards")
     expect(tab("settings/keyboard").title).toBe("Settings")
-    expect(tab("settings/trash").title).toBe("Trash")
-    expect(tab("settings/trash").icon).toBe("trash-2")
+    expect(tab("trash").title).toBe("Trash")
+    expect(tab("trash").icon).toBe("trash-2")
   })
 
   it("uses a note's title and its own emoji", () => {
@@ -90,6 +90,6 @@ describe("a route whose item is gone", () => {
   it("is never dead for a page that opens no item", () => {
     expect(isDeadRoute("overview", library)).toBe(false)
     expect(isDeadRoute("notes", library)).toBe(false)
-    expect(isDeadRoute("settings/trash", library)).toBe(false)
+    expect(isDeadRoute("trash", library)).toBe(false)
   })
 })

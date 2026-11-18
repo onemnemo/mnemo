@@ -3,7 +3,6 @@ import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 import { ProfileMark } from "@/profile/ProfileMark"
 import { useProfileIdentity } from "@/profile/useProfileIdentity"
-import { useTrashCountQuery } from "@/trash/api"
 
 import { useDeveloperGateTap } from "../developerGate"
 import { UNTRANSLATED_CATEGORY_TITLES } from "../schema"
@@ -40,9 +39,6 @@ export function SettingsNav({
 }) {
   const t = useT()
   const tapTitle = useDeveloperGateTap()
-  // Asked once here rather than inside every row: one row wants it and the rest would each be
-  // subscribing to a count they never draw.
-  const trashCount = useTrashCountQuery().data?.count ?? 0
 
   return (
     <div className="flex w-[236px] shrink-0 flex-col border-r border-line-soft">
@@ -83,7 +79,6 @@ export function SettingsNav({
                     key={category.id}
                     category={category}
                     selected={category.id === selectedId}
-                    trashCount={trashCount}
                     onSelect={() => onSelect(category.id)}
                   />
                 ))}
@@ -99,20 +94,15 @@ export function SettingsNav({
 function NavItem({
   category,
   selected,
-  trashCount,
   onSelect,
 }: {
   category: SettingsCategory
   selected: boolean
-  /** How much the trash is holding, for the one row that reports it. */
-  trashCount: number
   onSelect: () => void
 }) {
   const t = useT()
 
   const title = UNTRANSLATED_CATEGORY_TITLES[category.id] ?? t("Settings", category.title)
-  // The trash reports what it is holding without being opened.
-  const statusTag = category.id === "Trash" && trashCount > 0 ? String(trashCount) : null
 
   return (
     <button
@@ -131,9 +121,6 @@ function NavItem({
         <AppIcon name={category.icon} size={16} strokeWidth={1.5} className={cn(!selected && "text-ink-icon")} />
       )}
       <span className="min-w-0 flex-1 truncate text-left">{title}</span>
-      {statusTag ? (
-        <span className="shrink-0 rounded-pill bg-canvas-sunken px-1.5 py-px text-[10px] text-ink-3">{statusTag}</span>
-      ) : null}
     </button>
   )
 }

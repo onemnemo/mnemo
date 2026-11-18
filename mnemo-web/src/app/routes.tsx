@@ -36,6 +36,7 @@ const LOAD = {
     import("@/flashcards/session/SessionPage").then((m) => ({ default: m.SessionPage })),
   flashcardTest: () => import("@/flashcards/test/TestPage").then((m) => ({ default: m.TestPage })),
   settings: () => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+  trash: () => import("@/pages/TrashRoute").then((m) => ({ default: m.TrashRoute })),
 }
 
 const PAGE = {
@@ -48,6 +49,7 @@ const PAGE = {
   flashcardSession: lazy(LOAD.flashcardSession),
   flashcardTest: lazy(LOAD.flashcardTest),
   settings: lazy(LOAD.settings),
+  trash: lazy(LOAD.trash),
 }
 
 // Client-side routing: which page renders for a route key. The sidebar model
@@ -104,6 +106,11 @@ const PAGES: Record<RouteKey, PageRenderer> = {
       <PAGE.settings />
     </Suspense>
   ),
+  trash: () => (
+    <Suspense fallback={<div className="min-h-full" />}>
+      <PAGE.trash />
+    </Suspense>
+  ),
 }
 
 /** The chunk a route key needs, for prefetching. Keys absent here are already loaded. */
@@ -116,6 +123,7 @@ const CHUNKS: Record<string, (params: readonly string[]) => Promise<unknown>> = 
   "flashcard-session": LOAD.flashcardSession,
   "flashcard-test": LOAD.flashcardTest,
   settings: LOAD.settings,
+  trash: LOAD.trash,
 }
 
 export interface ResolvedRoute {

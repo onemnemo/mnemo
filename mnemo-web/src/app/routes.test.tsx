@@ -47,6 +47,7 @@ vi.mock("@/flashcards/test/TestPage", () => ({
   TestPage: () => <div data-page="flashcard-test" />,
 }))
 vi.mock("@/pages/SettingsPage", () => ({ SettingsPage: () => <div data-page="settings" /> }))
+vi.mock("@/pages/TrashRoute", () => ({ TrashRoute: () => <div data-page="trash" /> }))
 
 interface RouteCase {
   /** The hash as the address bar would hold it, params and all. */
@@ -82,6 +83,7 @@ const ROUTES: readonly RouteCase[] = [
   },
   { hash: "#/flashcard-test/d1", key: "flashcard-test", page: "flashcard-test", deferred: true },
   { hash: "#/settings", key: "settings", page: "settings", deferred: true },
+  { hash: "#/trash", key: "trash", page: "trash", deferred: true },
 ]
 
 let container: HTMLElement

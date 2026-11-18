@@ -59,7 +59,7 @@ describe("route helpers", () => {
     expect(itemOfRoute("flashcard-deck/d")).toEqual({ kind: "deck", id: "d" })
     expect(itemOfRoute("mindmap/m")).toEqual({ kind: "map", id: "m" })
     expect(itemOfRoute("notes")).toBeNull()
-    expect(itemOfRoute("settings/trash")).toBeNull()
+    expect(itemOfRoute("trash")).toBeNull()
   })
 
   it("names the page a missing item falls back to", () => {

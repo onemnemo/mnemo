@@ -86,8 +86,10 @@ function describe(
     }
     case "mindmap":
       return first ? bare(items.get(`map:${first}`)?.title.trim() || labels.untitledMap, ICON.map) : bare(labels.maps, ICON.map)
+    case "trash":
+      return bare(labels.trash, ICON.trash)
     case "settings":
-      return first === "trash" ? bare(labels.trash, ICON.trash) : bare(labels.settings, ICON.settings)
+      return bare(labels.settings, ICON.settings)
     default:
       return bare(labels.home, ICON.home)
   }

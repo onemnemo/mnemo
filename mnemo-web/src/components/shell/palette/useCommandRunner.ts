@@ -29,7 +29,7 @@ const GO: Partial<Record<CommandId, string[]>> = {
   "go-notes": ["notes"],
   "go-decks": ["flashcards"],
   "go-maps": ["mindmap"],
-  "go-trash": ["settings", "Trash"],
+  "go-trash": ["trash"],
   "go-settings": ["settings"],
 }
 

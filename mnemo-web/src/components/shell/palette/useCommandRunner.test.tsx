@@ -60,7 +60,7 @@ describe("useCommandRunner", () => {
   it("goes to the trash and to the card browser", () => {
     runner.run("go-trash")
     runner.run("browse")
-    expect(mocks.navigate.mock.calls).toEqual([["settings", "Trash"], ["flashcard-browse"]])
+    expect(mocks.navigate.mock.calls).toEqual([["trash"], ["flashcard-browse"]])
   })
 
   it("studies the deck with the most due cards", () => {
