@@ -27,6 +27,9 @@
  * row or a table does, and the two drifting apart is what made this read as a
  * data view rather than a document. */
 .notes-doc {
+  --inline-code-fill: var(--frame-hover);
+  --inline-code-ink: var(--ink-2);
+  --inline-mark-ink: var(--ink);
   font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.65;

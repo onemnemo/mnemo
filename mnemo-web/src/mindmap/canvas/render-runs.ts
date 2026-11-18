@@ -3,8 +3,10 @@
  *
  * The marks nest in the order the notes schema ranks them, outermost first, so a run that is bold and
  * a link is `strong > a` here as it is in a note, and the mark stylesheet the two share lands on the
- * same tree. An equation and a fraction are the atoms the notes views draw, filled by the same KaTeX
- * call, so a map and a note typeset one formula identically.
+ * same tree. Neighbouring runs share the wrappers they have in common.
+ *
+ * An equation and a fraction are the atoms the notes views draw, filled by the same KaTeX call, so a
+ * map and a note typeset one formula identically.
  *
  * Display only. A link is an anchor so the link rule colours it, but nothing here follows one: the
  * canvas owns every press on a node. An address that fails the notes safety rule gets no `href` at
@@ -21,8 +23,19 @@ import type { InlineSpan, TextStyle } from "@/notes/model/types"
 
 export function renderRuns(host: HTMLElement, runs: readonly InlineSpan[]): void {
   host.replaceChildren()
+  // Wrappers still open from the previous run, reused by a run with the same outer marks.
+  const open: { key: string; element: HTMLElement }[] = []
   for (const run of runs) {
-    host.appendChild(wrapMarks(leafOf(run), run.style))
+    const marks = marksOf(run.style)
+    let shared = 0
+    while (shared < open.length && shared < marks.length && open[shared].key === marks[shared].key) shared++
+    open.length = shared
+    for (const mark of marks.slice(shared)) {
+      const element = mark.make()
+      ;(open.length > 0 ? open[open.length - 1].element : host).appendChild(element)
+      open.push({ key: mark.key, element })
+    }
+    ;(open.length > 0 ? open[open.length - 1].element : host).appendChild(leafOf(run))
   }
 }
 
@@ -49,63 +62,54 @@ function leafOf(run: InlineSpan): Node {
   }
 }
 
-/**
- * Innermost first, so the last wrapper applied is the outermost element and the tree reads in the
- * schema's rank order from the outside in.
- */
-function wrapMarks(leaf: Node, style: TextStyle): Node {
-  let node = leaf
-  if (style.linkUrl) {
-    const anchor = document.createElement("a")
-    if (isSafeUrl(style.linkUrl)) {
-      anchor.setAttribute("href", style.linkUrl)
-    }
-    anchor.setAttribute("rel", "noopener noreferrer")
-    // An anchor is natively draggable, and a press on a linked word has to start the node's drag,
-    // not a drag of its address.
-    anchor.setAttribute("draggable", "false")
-    node = wrap(anchor, node)
+interface Mark {
+  /** Two runs share a wrapper only when its key matches. */
+  key: string
+  make: () => HTMLElement
+}
+
+/** The run's marks in the schema's rank order, outermost first. */
+function marksOf(style: TextStyle): Mark[] {
+  const marks: Mark[] = []
+  const tag = (name: string): Mark => ({ key: name, make: () => document.createElement(name) })
+  if (style.code) marks.push(tag("code"))
+  if (style.bold) marks.push(tag("strong"))
+  if (style.italic) marks.push(tag("em"))
+  if (style.subscript) marks.push(tag("sub"))
+  if (style.superscript) marks.push(tag("sup"))
+  if (style.underline) marks.push(tag("u"))
+  if (style.strikethrough) marks.push(tag("s"))
+  if (style.highlight) marks.push(tag("mark"))
+  if (style.backgroundColor) {
+    const token = style.backgroundColor
+    marks.push({ key: `bg:${token}`, make: () => swatch("data-bg-swatch", token) })
   }
   if (style.foregroundColor) {
-    node = wrap(swatch("data-fg-swatch", style.foregroundColor), node)
+    const token = style.foregroundColor
+    marks.push({ key: `fg:${token}`, make: () => swatch("data-fg-swatch", token) })
   }
-  if (style.backgroundColor) {
-    node = wrap(swatch("data-bg-swatch", style.backgroundColor), node)
+  if (style.linkUrl) {
+    const url = style.linkUrl
+    marks.push({
+      key: `a:${url}`,
+      make: () => {
+        const anchor = document.createElement("a")
+        if (isSafeUrl(url)) {
+          anchor.setAttribute("href", url)
+        }
+        anchor.setAttribute("rel", "noopener noreferrer")
+        // An anchor is natively draggable, and a press on a linked word has to start the node's drag,
+        // not a drag of its address.
+        anchor.setAttribute("draggable", "false")
+        return anchor
+      },
+    })
   }
-  if (style.highlight) {
-    node = wrap(document.createElement("mark"), node)
-  }
-  if (style.code) {
-    node = wrap(document.createElement("code"), node)
-  }
-  if (style.strikethrough) {
-    node = wrap(document.createElement("s"), node)
-  }
-  if (style.underline) {
-    node = wrap(document.createElement("u"), node)
-  }
-  if (style.superscript) {
-    node = wrap(document.createElement("sup"), node)
-  }
-  if (style.subscript) {
-    node = wrap(document.createElement("sub"), node)
-  }
-  if (style.italic) {
-    node = wrap(document.createElement("em"), node)
-  }
-  if (style.bold) {
-    node = wrap(document.createElement("strong"), node)
-  }
-  return node
+  return marks
 }
 
 function swatch(attribute: string, token: string): HTMLElement {
   const span = document.createElement("span")
   span.setAttribute(attribute, token)
   return span
-}
-
-function wrap(outer: HTMLElement, inner: Node): HTMLElement {
-  outer.appendChild(inner)
-  return outer
 }

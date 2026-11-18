@@ -9,10 +9,11 @@
  * **Declaration order is load-bearing.** `Mark.addToSet` inserts by `type.rank`,
  * which is schema declaration order, so a mark array serializes identically no
  * matter what order the user applied the formatting in. That is the whole
- * canonicalization pass we would otherwise have had to write and test. The
- * Script marks precede text decorations so `<u>` and `<s>` render inside the
- * shifted glyph box. If the decoration wraps `<sub>` or `<sup>`, browsers draw
- * its line against the surrounding text baseline instead of the script.
+ * canonicalization pass we would otherwise have had to write and test. Code
+ * comes first so bold, italic or a script inside code stays in one `<code>`
+ * run. The script marks precede text decorations so `<u>` and `<s>` render
+ * inside the shifted glyph box. If the decoration wraps `<sub>` or `<sup>`,
+ * browsers draw its line against the surrounding text baseline instead of the script.
  *
  * Corpus counts are noted where they are zero or near-zero, several of these
  * exist for parity with data that no real note has ever produced, and are not
@@ -218,13 +219,13 @@ export const supMark = flagMark('sup', 'superscript', {
 
 /** Order defines mark rank, and mark rank defines canonical serialization. */
 export const markModules: readonly AnyMarkModule[] = [
+  codeMark,
   strongMark,
   emMark,
   subMark,
   supMark,
   underlineMark,
   strikeMark,
-  codeMark,
   highlightMark,
   bgSwatchMark,
   fgSwatchMark,

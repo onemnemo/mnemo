@@ -13,14 +13,15 @@
 .inline-marks code {
   font-family: var(--font-mono);
   font-size: 0.88em;
-  background: var(--frame-hover);
-  color: var(--ink-2);
+  /* A note sets the fill and ink. A map label sits on a node of any colour, so it follows its own text. */
+  background: var(--inline-code-fill, color-mix(in srgb, currentColor 10%, transparent));
+  color: var(--inline-code-ink, inherit);
   border-radius: 4px;
   padding: 1px 5px;
 }
 .inline-marks mark {
   background: var(--tone-amber-wash);
-  color: var(--ink);
+  color: var(--inline-mark-ink, inherit);
   border-radius: 3px;
   padding: 0 2px;
 }

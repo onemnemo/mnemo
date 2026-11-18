@@ -90,10 +90,20 @@ describe("marks together", () => {
       }),
     ])
     expect(host.innerHTML).toBe(
-      "<strong><em><sub><sup><u><s><code><mark>" +
+      "<code><strong><em><sub><sup><u><s><mark>" +
         '<span data-bg-swatch="swatch1"><span data-fg-swatch="swatch2"><a href="https://x" rel="noopener noreferrer" draggable="false">a</a></span></span>' +
-        "</mark></code></s></u></sup></sub></em></strong>",
+        "</mark></s></u></sup></sub></em></strong></code>",
     )
+  })
+
+  it("keeps a script inside code as one code element", () => {
+    const host = draw([text("x", { code: true }), text("2", { code: true, superscript: true }), text("y", { code: true })])
+    expect(host.innerHTML).toBe("<code>x<sup>2</sup>y</code>")
+  })
+
+  it("keeps bold inside code as one code element", () => {
+    const host = draw([text("a", { code: true }), text("b", { code: true, bold: true }), text("c", { code: true })])
+    expect(host.innerHTML).toBe("<code>a<strong>b</strong>c</code>")
   })
 
   it("draws one run after another as siblings", () => {
