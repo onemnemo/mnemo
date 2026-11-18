@@ -502,7 +502,7 @@ internal static class NoteTypstDocumentComposer
             case BlockType.Equation:
             {
                 var latex = MatchedPayload<EquationPayload>(block)?.Latex ?? block.Content;
-                sb.Append("#block[");
+                sb.Append(options.EquationAlignment == NotePdfEquationAlignment.Left ? "#block[" : "#block(width: 100%)[");
                 EmitMitex(sb, latex, displayStyle: true);
                 sb.Append("]\n\n");
                 break;

@@ -22,7 +22,8 @@ public sealed record NotePdfExportOptionsDto(
     bool? RenderSubpageLinks = null,
     string? MissingSubpageTitle = null,
     IReadOnlyList<NotePdfHeaderFieldDto>? HeaderFields = null,
-    bool? SkipFirstPage = null);
+    bool? SkipFirstPage = null,
+    string? EquationAlign = null);     // "left", anything else centres
 
 /// <summary>One header field: free text and where it prints, "left" | "center" | "right".</summary>
 public sealed record NotePdfHeaderFieldDto(string? Text = null, string? Position = null);

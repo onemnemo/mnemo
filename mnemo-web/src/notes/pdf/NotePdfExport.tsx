@@ -18,6 +18,7 @@ import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
 import { cn } from "@/lib/utils"
 import { formatFileSize } from "@/components/transfer/import-queue"
+import { useEquationAlign } from "@/notes/page/useEquationAlign"
 import { SelectControl } from "@/settings/components/controls/SelectControl"
 import { toast } from "@/stores/toast"
 
@@ -57,7 +58,8 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
   const nt = (key: string, params?: Record<string, string | number>) => t("Notes", key, params)
   const common = (key: string) => t("Common", key)
 
-  const [options, setOptions] = useState<PdfOptions>(DEFAULT_PDF_OPTIONS)
+  const equationAlign = useEquationAlign()
+  const [options, setOptions] = useState<PdfOptions>({ ...DEFAULT_PDF_OPTIONS, equationAlign })
   const [stem, setStem] = useState(() => sanitizeFileStem(target.title).trim())
   const [zoom, setZoom] = useState<PdfZoom>("fit")
   const [scale, setScale] = useState(1)
@@ -78,6 +80,10 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
   const [chosen, setChosen] = useState<ChosenTarget | null>(null)
   const [lastFolder, setLastFolder] = useState("")
   const [canChoose, setCanChoose] = useState(false)
+
+  useEffect(() => {
+    setOptions((current) => ({ ...current, equationAlign }))
+  }, [equationAlign])
 
   const set = <K extends keyof PdfOptions>(key: K, value: PdfOptions[K]) =>
     setOptions((current) => ({ ...current, [key]: value }))

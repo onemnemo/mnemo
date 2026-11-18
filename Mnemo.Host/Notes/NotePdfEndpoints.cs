@@ -213,6 +213,7 @@ public static class NotePdfEndpoints
             MissingSubpageTitle = Text(dto?.MissingSubpageTitle, defaults.MissingSubpageTitle),
             EmojiFontAvailable = NoteTypstEmojiFont.EnsureStaged() is not null,
             Header = ParseHeader(dto?.HeaderFields, dto?.SkipFirstPage),
+            EquationAlignment = ParseEquationAlign(dto?.EquationAlign),
             // The web host resolves inline color tokens against the light palette directly; no theme
             // is involved.
             BackgroundSwatchHexByName = NotePdfSwatches.Background,
@@ -240,6 +241,11 @@ public static class NotePdfEndpoints
         }
         return titles;
     }
+
+    internal static NotePdfEquationAlignment ParseEquationAlign(string? value) =>
+        string.Equals(value?.Trim(), "left", StringComparison.OrdinalIgnoreCase)
+            ? NotePdfEquationAlignment.Left
+            : NotePdfEquationAlignment.Center;
 
     /// <summary>Trims, caps and de-duplicates the header fields. A position that is not left, centre or right drops its field.</summary>
     internal static NotePdfHeader ParseHeader(IReadOnlyList<NotePdfHeaderFieldDto>? fields, bool? skipFirstPage)

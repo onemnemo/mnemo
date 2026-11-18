@@ -30,6 +30,7 @@ describe("toRequestBody", () => {
       missingSubpageTitle: "Untitled",
       headerFields: [],
       skipFirstPage: false,
+      equationAlign: "centre",
     })
   })
 
@@ -79,6 +80,7 @@ describe("toRequestBody", () => {
         renderColors: false,
         renderImages: false,
         renderSubpages: false,
+        equationAlign: "left",
       },
       { wordedPageNumber: "Side {0} av {1}", missingSubpageTitle: "Uten tittel" },
     )
@@ -95,6 +97,7 @@ describe("toRequestBody", () => {
       renderImages: false,
       renderSubpageLinks: false,
       missingSubpageTitle: "Uten tittel",
+      equationAlign: "left",
     })
   })
 })

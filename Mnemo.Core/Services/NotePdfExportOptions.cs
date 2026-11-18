@@ -25,6 +25,12 @@ public enum NotePdfPageNumberAlignment
     Right
 }
 
+public enum NotePdfEquationAlignment
+{
+    Center,
+    Left
+}
+
 public enum NotePdfPageNumberFormat
 {
     /// <summary>Just the page, e.g. <c>2</c>.</summary>
@@ -92,6 +98,9 @@ public sealed class NotePdfExportOptions
 
     /// <summary>A callout prints its icon only when a colour emoji font is staged for the compile.</summary>
     public bool EmojiFontAvailable { get; init; }
+
+    /// <summary>Where block equations sit on the line, from the editor's Block equations setting.</summary>
+    public NotePdfEquationAlignment EquationAlignment { get; init; } = NotePdfEquationAlignment.Center;
 
     /// <summary>DPI for preview rasterization only (<see cref="INotePdfExportService.GeneratePreviewPngPagesAsync"/>).</summary>
     public int PreviewRasterDpi { get; init; } = 120;

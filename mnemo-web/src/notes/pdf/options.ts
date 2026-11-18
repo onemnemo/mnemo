@@ -16,6 +16,8 @@ export interface PdfOptions {
   /** Up to three, one per position. Blank rows are kept while editing and never sent. */
   headerFields: HeaderField[]
   skipFirstPage: boolean
+  /** The editor's Block equations setting, which the page follows. */
+  equationAlign: "centre" | "left"
 }
 
 export type HeaderPosition = "left" | "center" | "right"
@@ -89,6 +91,7 @@ export const DEFAULT_PDF_OPTIONS: PdfOptions = {
   renderSubpages: true,
   headerFields: [],
   skipFirstPage: false,
+  equationAlign: "centre",
 }
 
 /**
@@ -122,6 +125,7 @@ export interface PdfRequestBody {
   missingSubpageTitle: string
   headerFields: { text: string; position: string }[]
   skipFirstPage: boolean
+  equationAlign: string
 }
 
 export function toRequestBody(options: PdfOptions, text: PdfDocumentText): PdfRequestBody {
@@ -139,6 +143,7 @@ export function toRequestBody(options: PdfOptions, text: PdfDocumentText): PdfRe
     renderImages: options.renderImages,
     renderSubpageLinks: options.renderSubpages,
     missingSubpageTitle: text.missingSubpageTitle,
+    equationAlign: options.equationAlign,
     ...headerBody(options),
   }
 }

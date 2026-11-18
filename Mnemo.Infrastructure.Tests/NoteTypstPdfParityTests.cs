@@ -220,4 +220,29 @@ public sealed class NoteTypstPdfParityTests
         var (exit, stderr) = NoteTypstToolchain.Compile(typ);
         Assert.True(exit == 0, $"typst compile failed (exit {exit}):\n{stderr}\n\n--- source ---\n{typ}");
     }
+
+    // === Block equations follow the editor's alignment setting ===
+
+    private static Block EquationBlock() => Leaf(BlockType.Equation, "x", new EquationPayload("E = mc^2"));
+
+    [Fact]
+    public void Block_equations_centre_by_default()
+    {
+        Assert.Contains("#block(width: 100%)[#mitex(", Compose(NoteWith(EquationBlock())));
+    }
+
+    [Fact]
+    public void Block_equations_sit_left_when_the_setting_says_so()
+    {
+        var typ = Compose(NoteWith(EquationBlock()), new NotePdfExportOptions { EquationAlignment = NotePdfEquationAlignment.Left });
+        Assert.Contains("#block[#mitex(", typ);
+        Assert.DoesNotContain("#block(width: 100%)[#mitex(", typ);
+    }
+
+    [Fact]
+    public void Inline_equations_are_not_aligned()
+    {
+        var typ = Compose(NoteWith(new Block { Type = BlockType.Text, Spans = [new EquationSpan("x")] }));
+        Assert.DoesNotContain("#block(width: 100%)[#mitex(", typ);
+    }
 }
