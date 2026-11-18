@@ -70,6 +70,7 @@ const OUTCOME_KEYS = [
   "RestoreMissing",
   "PurgeBlockedFormat",
   "PurgeBlockedByFormat",
+  "PurgedFormat",
 ] as const
 
 const TRASH_KEYS = [...KIND_KEYS, ...RETENTION_KEYS, ...UNDO_KEYS, ...PAGE_KEYS, ...OUTCOME_KEYS] as const

@@ -19,7 +19,7 @@ import type {
  */
 export const trashKey = ["trash"] as const
 const countKey = [...trashKey, "count"] as const
-const listKey = [...trashKey, "list"] as const
+export const listKey = [...trashKey, "list"] as const
 
 /**
  * Every module a restore can put content back into, at its root.

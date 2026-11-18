@@ -1,20 +1,24 @@
-import { useEffect, useMemo, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
+import { Skeleton } from "@/components/ui/skeleton"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
-import { useEmptyTrashMutation, usePurgeMutation, useRestoreMutation, useTrashQuery } from "../api"
+import { listKey, useEmptyTrashMutation, usePurgeMutation, useRestoreMutation, useTrashQuery } from "../api"
 import type { TrashEntryDto, TrashRestoreResultDto } from "../types"
 import { TrashRow } from "./TrashRow"
 import { TrashToolbar } from "./TrashToolbar"
 
 /** One request per pause in typing rather than one per keystroke. */
 const SEARCH_DEBOUNCE_MS = 250
+
+const SKELETON_ROWS = [0, 1, 2, 3, 4]
 
 /**
  * The recovery surface: everything deleted that has not expired, and the two things that can be
@@ -50,6 +54,25 @@ export function TrashPage() {
   const now = Date.now()
   const filtering = query.trim().length > 0 || kind !== null
 
+  // Falls back to All once a filter that had entries runs out, so the list is not left blank.
+  const seenKind = useRef<string | null>(null)
+  const client = useQueryClient()
+  useLayoutEffect(() => {
+    if (kind === null || !trash.isSuccess || trash.isFetching) return
+    if (entries.length > 0) seenKind.current = kind
+    else if (seenKind.current === kind && query.trim() === "") {
+      // The cached All list still holds what was just restored, so drop it before showing it.
+      void client.resetQueries({ queryKey: [...listKey, "", ""], exact: true })
+      seenKind.current = null
+      setKind(null)
+    }
+  }, [client, kind, query, entries.length, trash.isSuccess, trash.isFetching])
+
+  function changeKind(next: string | null) {
+    seenKind.current = null
+    setKind(next)
+  }
+
   /**
    * The title of the one entry holding this one back, when the list happens to have it loaded.
    *
@@ -82,6 +105,7 @@ export function TrashPage() {
       title: t("Trash", "DeleteForever"),
       message: t("Trash", "DeleteForeverConfirmFormat", { 0: entry.title }),
       destructive: true,
+      initialFocus: "cancel",
       confirmLabel: t("Trash", "DeleteForever"),
       cancelLabel: t("Common", "Cancel"),
     })
@@ -89,7 +113,10 @@ export function TrashPage() {
 
     try {
       const result = await purge.mutateAsync(entry.id)
-      if (result.purged) return
+      if (result.purged) {
+        toast.success(t("Trash", "PurgedFormat", { 0: entry.title }))
+        return
+      }
       const holding = blockerTitle(result.blockingEntryIds)
       toast.warning(
         holding
@@ -106,6 +133,7 @@ export function TrashPage() {
       title: t("Trash", "EmptyTrash"),
       message: t("Trash", "EmptyTrashConfirm"),
       destructive: true,
+      initialFocus: "cancel",
       confirmLabel: t("Trash", "EmptyTrash"),
       cancelLabel: t("Common", "Cancel"),
     })
@@ -126,15 +154,36 @@ export function TrashPage() {
         query={typed}
         onQueryChange={setTyped}
         kind={kind}
-        onKindChange={setKind}
+        onKindChange={changeKind}
         onEmpty={() => void emptyEverything()}
         // Empty destroys the whole trash, not the filtered view, so it is only offered when
         // the list on screen is the whole trash and the button cannot mean two things.
         emptyDisabled={busy || filtering || entries.length === 0}
       />
 
+      {trash.isPending ? (
+        <div aria-hidden="true" className="mt-4 [&>*+*]:border-t [&>*+*]:border-line-soft">
+          {SKELETON_ROWS.map((row) => (
+            <div key={row} className="flex items-center justify-between gap-6 py-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Skeleton className="size-4 shrink-0" />
+                <div className="space-y-1.5">
+                  <Skeleton className="h-3.5 w-44" />
+                  <Skeleton className="h-3 w-64" />
+                </div>
+              </div>
+              <Skeleton className="h-7 w-20 shrink-0" />
+            </div>
+          ))}
+        </div>
+      ) : null}
+
       {entries.length > 0 ? (
-        <div className="mt-4 [&>*+*]:border-t [&>*+*]:border-line-soft">
+        <div
+          role="list"
+          aria-label={t("Settings", "TrashCategoryTitle")}
+          className="mt-4 [&>*+*]:border-t [&>*+*]:border-line-soft"
+        >
           {entries.map((entry) => (
             <TrashRow
               key={entry.id}
@@ -154,7 +203,7 @@ export function TrashPage() {
           <Button
             variant="ghost"
             size="md"
-            disabled={trash.isFetchingNextPage}
+            loading={trash.isFetchingNextPage}
             onClick={() => void trash.fetchNextPage()}
           >
             {t("Trash", "LoadMore")}
@@ -162,23 +211,28 @@ export function TrashPage() {
         </div>
       ) : null}
 
-      {trash.isSuccess && entries.length === 0 ? (
-        filtering ? (
-          <p className="mt-8 text-[13px] text-ink-3">{t("Trash", "NoMatches")}</p>
-        ) : (
-          <EmptyState
-            className="mt-16"
-            icon="common/trash"
-            title={t("Trash", "EmptyTitle")}
-            description={t("Trash", "EmptyDescription")}
-          />
-        )
-      ) : null}
+      <div aria-live="polite">
+        {trash.isSuccess && entries.length === 0 ? (
+          filtering ? (
+            <p className="mt-8 text-[13px] text-ink-3">{t("Trash", "NoMatches")}</p>
+          ) : (
+            <EmptyState
+              className="mt-16"
+              icon="common/trash"
+              title={t("Trash", "EmptyTitle")}
+              description={t("Trash", "EmptyDescription")}
+            />
+          )
+        ) : null}
+      </div>
 
       {trash.isError ? (
-        <div className="mt-8 flex items-start gap-2.5 rounded-lg bg-danger-wash px-3 py-2.5">
+        <div role="alert" className="mt-8 flex items-start gap-2.5 rounded-lg bg-danger-wash px-3 py-2.5">
           <AppIcon name="triangle-alert" size={16} strokeWidth={1.8} className="mt-px shrink-0 text-danger" />
-          <p className="text-[12.5px] leading-snug text-ink-2">{t("Trash", "Unavailable")}</p>
+          <p className="flex-1 text-[12.5px] leading-snug text-ink-2">{t("Trash", "Unavailable")}</p>
+          <Button variant="ghost" size="sm" loading={trash.isFetching} onClick={() => void trash.refetch()}>
+            {t("Common", "Retry")}
+          </Button>
         </div>
       ) : null}
     </>

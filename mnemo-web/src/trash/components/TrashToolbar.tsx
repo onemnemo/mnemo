@@ -33,6 +33,13 @@ export function TrashToolbar({
         <input
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.nativeEvent.isComposing) return
+            if (query) {
+              event.stopPropagation()
+              onQueryChange("")
+            } else event.currentTarget.blur()
+          }}
           placeholder={t("Trash", "SearchPlaceholder")}
           aria-label={t("Trash", "SearchPlaceholder")}
           className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-3"

@@ -1549,6 +1549,7 @@
     "RestoreMissing": "Esto ya no está ahí para restaurarlo.",
     "RestoreNoLongerGenerated": "El material o el tipo ya no crea esta tarjeta. Restaura la omisión, máscara o plantilla que falta y después restaura la tarjeta.",
     "PurgeBlockedFormat": "{0} elementos más de la papelera viven dentro de este. Restáuralos o elimínalos para siempre primero.",
+    "PurgedFormat": "Se eliminó {0} para siempre",
     "PurgeBlockedByFormat": "{0} también está en la papelera y vive dentro de este. Restáuralo o elimínalo para siempre primero."
   },
   "Errors": {

@@ -1549,6 +1549,7 @@
     "RestoreMissing": "This is no longer there to restore.",
     "RestoreNoLongerGenerated": "The material or card type no longer makes this card. Restore the missing deletion, mask, or card layout, then restore this.",
     "PurgeBlockedFormat": "{0} other items in the trash live inside this. Restore or delete those for good first.",
+    "PurgedFormat": "Deleted {0} for good",
     "PurgeBlockedByFormat": "{0} is in the trash too and lives inside this. Restore or delete that for good first."
   },
   "Errors": {

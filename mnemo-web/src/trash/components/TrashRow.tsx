@@ -1,3 +1,5 @@
+import { useId } from "react"
+
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { tPlural } from "@/i18n/plural"
@@ -33,6 +35,7 @@ export function TrashRow({
   onPurge: () => void
 }) {
   const t = useT()
+  const reasonId = useId()
 
   // A build without the module that owns the kind can still show the row, so somebody can see
   // what is being kept and can throw it away, but it cannot put it back.
@@ -49,7 +52,7 @@ export function TrashRow({
   ].filter(Boolean)
 
   return (
-    <div className="group/trash flex items-center justify-between gap-6 py-2.5">
+    <div role="listitem" className="group/trash flex items-center justify-between gap-6 py-2.5">
       <div className="flex min-w-0 items-center gap-2.5">
         <AppIcon name={kindIcon(entry.kind)} size={16} strokeWidth={1.6} className="shrink-0 text-ink-icon" />
         <div className="min-w-0">
@@ -67,15 +70,20 @@ export function TrashRow({
             size="sm"
             disabled={busy || unavailable}
             title={unavailable ? t("Trash", "SourceUnavailable") : undefined}
+            aria-describedby={unavailable ? reasonId : undefined}
             onClick={() => onRestore()}
             icon={<AppIcon name="rotate-ccw" size={13} strokeWidth={1.7} />}
           >
             {t("Trash", "Restore")}
           </Button>
         )}
+        {unavailable ? (
+          <span id={reasonId} className="sr-only">
+            {t("Trash", "SourceUnavailable")}
+          </span>
+        ) : null}
 
-        {/* Quiet until the row is hovered: destroying something for good is available on every
-            row and invited by none of them. */}
+        {/* Quiet until hovered or focused, but always shown on touch where there is no hover. */}
         <Button
           variant="danger"
           size="sm"
@@ -83,7 +91,7 @@ export function TrashRow({
           aria-label={t("Trash", "DeleteForever")}
           title={t("Trash", "DeleteForever")}
           onClick={onPurge}
-          className="opacity-0 transition-opacity group-hover/trash:opacity-100 focus-visible:opacity-100"
+          className="opacity-0 transition-opacity group-hover/trash:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
         >
           <AppIcon name="trash-2" size={14} strokeWidth={1.7} />
         </Button>

@@ -1549,6 +1549,7 @@
     "RestoreMissing": "Dette finnes ikke lenger å gjenopprette.",
     "RestoreNoLongerGenerated": "Materialet eller korttypen lager ikke lenger dette kortet. Gjenopprett den manglende luken, masken eller kortutformingen, og gjenopprett deretter kortet.",
     "PurgeBlockedFormat": "{0} andre elementer i papirkurven ligger inni dette. Gjenopprett eller slett dem for godt først.",
+    "PurgedFormat": "Slettet {0} for godt",
     "PurgeBlockedByFormat": "{0} er også i papirkurven og ligger inni dette. Gjenopprett eller slett det for godt først."
   },
   "Errors": {
