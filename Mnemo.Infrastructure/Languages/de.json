@@ -895,6 +895,8 @@
     "BlockIndented": "Block eingerückt",
     "BlockOutdented": "Block ausgerückt",
     "BlockDuplicated": "Block dupliziert",
+    "BlockSelected": "Block ausgewählt",
+    "BlocksSelectedFormat": "{0} Blöcke ausgewählt",
     "BlockDeleted": "Block gelöscht",
     "TurnedIntoFormat": "In {0} umgewandelt",
     "DeleteBlocksFormat": "{0} Blöcke löschen",

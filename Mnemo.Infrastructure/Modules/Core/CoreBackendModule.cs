@@ -197,5 +197,11 @@ internal static class EditorKeybindManifest
         new("editor.clipboard.copy", "Primary+C", "editor.clipboard.copy.description", "category.clipboard"),
         new("editor.clipboard.cut", "Primary+X", "editor.clipboard.cut.description", "category.clipboard"),
         new("editor.clipboard.paste", "Primary+V", "editor.clipboard.paste.description", "category.clipboard"),
+        new("editor.block.select", "Escape", "editor.block.select.description", "category.blocks"),
+        new("editor.block.extendUp", "Shift+Up", "editor.block.extendUp.description", "category.blocks"),
+        new("editor.block.extendDown", "Shift+Down", "editor.block.extendDown.description", "category.blocks"),
+        new("editor.block.moveUp", "Primary+Shift+Up", "editor.block.moveUp.description", "category.blocks"),
+        new("editor.block.moveDown", "Primary+Shift+Down", "editor.block.moveDown.description", "category.blocks"),
+        new("editor.block.duplicate", "Primary+D", "editor.block.duplicate.description", "category.blocks"),
     ];
 }

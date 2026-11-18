@@ -22,7 +22,7 @@
  * on a given document costs only the size of the set.
  */
 
-import { Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state';
+import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
 
@@ -74,6 +74,11 @@ export function setBlockSelection(view: EditorView, selection: BlockSelection): 
     tr.setSelection(TextSelection.near(tr.doc.resolve(view.state.selection.from)));
   }
   view.dispatch(tr);
+}
+
+/** Make `tr` keep `selection` across its own document change, which would otherwise end it. */
+export function keepBlockSelection(tr: Transaction, selection: BlockSelection): Transaction {
+  return tr.setMeta(blockSelectionKey, { type: 'set', selection } satisfies BlockSelectionMeta);
 }
 
 /** Drop the whole selection. */

@@ -6,6 +6,7 @@ import { EditorView } from 'prosemirror-view';
 
 import { buildNoteEditState } from '../../edit/build-edit-state';
 import { block, span } from '../mapper/fixtures';
+import { getBlockSelection } from '../../selection/block-selection-plugin';
 import { toggleFormat } from '../marks/commands';
 
 const views: EditorView[] = [];
@@ -84,7 +85,9 @@ describe('script assistance', () => {
 
     expect(textHasMark(view, '2', 'sup')).toBe(false);
     expect(textHasMark(view, '2', 'strong')).toBe(true);
-    expect(press(view, 'Escape')).toBe(false);
+    // With nothing armed left to end, Escape reaches the block keys.
+    expect(press(view, 'Escape')).toBe(true);
+    expect(getBlockSelection(view.state).selected.size).toBe(1);
   });
 
   it('lets an open find surface consume Escape before the armed script', () => {

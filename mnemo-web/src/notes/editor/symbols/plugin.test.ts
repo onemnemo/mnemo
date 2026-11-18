@@ -12,6 +12,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Selection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 
+import { getBlockSelection } from '../../selection/block-selection-plugin';
 import { buildNoteEditState } from '../../edit/build-edit-state';
 import { block, span, styled } from '../mapper/fixtures';
 import type { Block } from '../../model/types';
@@ -204,10 +205,11 @@ describe('the query', () => {
     expect(lineText(view)).toBe('\\alpha');
   });
 
-  it('hands Escape on when it is closed', () => {
+  it('hands Escape on when it is closed, so the block keys take it', () => {
     const view = mount();
     type(view, 'plain');
-    expect(press(view, 'Escape')).toBe(false);
+    expect(press(view, 'Escape')).toBe(true);
+    expect(getBlockSelection(view.state).selected.size).toBe(1);
   });
 });
 

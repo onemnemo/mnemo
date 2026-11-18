@@ -157,6 +157,29 @@ export function moveBlockDown(state: EditorState, loc: BlockLocation): Transacti
 }
 
 /**
+ * Move a run of adjacent siblings, `first` through `last`, past the sibling above or
+ * below it, as one transaction. Null at the top or bottom of the run's parent.
+ *
+ * `start` is where the run begins afterwards, which a caller needs to put a caret back.
+ */
+export function moveBlockRun(
+  state: EditorState,
+  first: BlockLocation,
+  last: BlockLocation,
+  direction: 'up' | 'down',
+): { tr: Transaction; start: number } | null {
+  const sibling = direction === 'up' ? first.prev : last.next;
+  if (!sibling) return null;
+  const from = first.pos;
+  const to = last.pos + last.node.nodeSize;
+  const run = state.doc.slice(from, to).content;
+  const tr = state.tr.delete(from, to);
+  const start = direction === 'up' ? sibling.pos : sibling.pos + sibling.node.nodeSize - (to - from);
+  tr.insert(start, run);
+  return { tr, start };
+}
+
+/**
  * Nest the block under the list item above it, or null when it is not a list
  * item or the block above is not one. The move is the keyboard's own, so the
  * menu and Tab can never disagree about where an item goes.
@@ -206,6 +229,14 @@ function withFreshIdentity(node: PMNode): PMNode {
 export function duplicateBlock(state: EditorState, loc: BlockLocation): Transaction {
   const { pos, node } = loc;
   return state.tr.insert(pos + node.nodeSize, withFreshIdentity(node));
+}
+
+/** Copies of the adjacent siblings `first` through `last`, right after the run, each with fresh identity. */
+export function duplicateBlockRun(state: EditorState, first: BlockLocation, last: BlockLocation): Transaction {
+  const end = last.pos + last.node.nodeSize;
+  const copies: PMNode[] = [];
+  state.doc.slice(first.pos, end).content.forEach((node) => copies.push(withFreshIdentity(node)));
+  return state.tr.insert(end, copies);
 }
 
 /**

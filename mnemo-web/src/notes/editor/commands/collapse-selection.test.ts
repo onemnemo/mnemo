@@ -61,10 +61,11 @@ describe('Escape with a run of text marked', () => {
     expect(view.state.doc.child(0).textContent).toBe('hello there');
   });
 
-  it('declines a caret, so Escape keeps meaning nothing there', () => {
+  it('leaves a caret to the block keys, which mark its block', () => {
     const view = mount();
     selectRange(view, 4, 4);
-    expect(press(view, 'Escape')).toBe(false);
+    expect(press(view, 'Escape')).toBe(true);
+    expect(getBlockSelection(view.state).selected.size).toBe(1);
   });
 });
 

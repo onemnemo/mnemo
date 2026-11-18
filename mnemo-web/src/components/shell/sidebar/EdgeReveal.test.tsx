@@ -89,6 +89,14 @@ describe("the edge strip", () => {
     expect(isShown()).toBe(true)
   })
 
+  it("marks the sheet while it is out, so an editor leaves Escape to it", () => {
+    render()
+    expect(sheet().hasAttribute("data-edge-shown")).toBe(false)
+    enter(strip()!)
+    advance(EDGE_OPEN_DELAY + 10)
+    expect(sheet().hasAttribute("data-edge-shown")).toBe(true)
+  })
+
   it("does not open when the pointer passes through", () => {
     render()
     enter(strip()!)

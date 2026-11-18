@@ -47,6 +47,7 @@ import { imageMenuItems } from './image-menu-items';
 import { takeImagePress, type ImagePress } from './image-press';
 import { Announcer } from './Announcer';
 import { useAnnouncer } from './useAnnouncer';
+import { useBlockKeyHints } from './useBlockKeyHints';
 import { canPasteFromMenu, hasClipboardSelection, runClipboardVerb, runPasteVerb } from './selection-clipboard';
 
 /**
@@ -198,6 +199,7 @@ export function EditorContextMenu({
   children: ReactNode;
 }) {
   const t = useT();
+  const hintFor = useBlockKeyHints();
   const { message, announce } = useAnnouncer();
   const [snapshot, setSnapshot] = useState<MenuSnapshot | null>(null);
   // Whether the snapshot beside it was taken by a press. False means the menu was
@@ -270,6 +272,7 @@ export function EditorContextMenu({
       icon={verb.icon}
       danger={verb.danger}
       disabled={verb.disabled}
+      hint={verb.disabled || !view ? undefined : hintFor(verb.id, getBlockSelection(view.state).selected.size > 0)}
       onSelect={() => run(verb)}
     >
       {verb.label}

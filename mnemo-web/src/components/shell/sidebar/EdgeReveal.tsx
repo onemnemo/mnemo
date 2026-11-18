@@ -59,6 +59,8 @@ function keyboardFocus(target: EventTarget): boolean {
 }
 
 export interface EdgeRevealSheetProps {
+  /** Present while the sheet is out, so an editor knows Escape is the sheet's to take. */
+  "data-edge-shown"?: ""
   onPointerEnter: () => void
   onPointerLeave: () => void
   onPointerDownCapture: () => void
@@ -173,6 +175,7 @@ export function useEdgeReveal({ enabled, collapsed }: { enabled: boolean; collap
   }
 
   const sheetProps: EdgeRevealSheetProps = {
+    "data-edge-shown": active && shown ? "" : undefined,
     onPointerEnter: () => {
       inside.current = true
       window.clearTimeout(closeTimer.current)

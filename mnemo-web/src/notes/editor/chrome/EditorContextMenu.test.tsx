@@ -520,7 +520,7 @@ describe('EditorContextMenu', () => {
     });
     contextMenu(mounted.surface);
 
-    expect(labels()).toContain('MoveUp');
+    expect(labels().some((label) => label.startsWith('MoveUp'))).toBe(true);
     expect(labels()).not.toContain('ImageCropReposition');
   });
 

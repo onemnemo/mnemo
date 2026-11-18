@@ -895,6 +895,8 @@
     "BlockIndented": "Block indented",
     "BlockOutdented": "Block outdented",
     "BlockDuplicated": "Block duplicated",
+    "BlockSelected": "Block selected",
+    "BlocksSelectedFormat": "{0} blocks selected",
     "BlockDeleted": "Block deleted",
     "TurnedIntoFormat": "Turned into {0}",
     "DeleteBlocksFormat": "Delete {0} blocks",

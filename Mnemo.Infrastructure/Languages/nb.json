@@ -895,6 +895,8 @@
     "BlockIndented": "Blokk rykket inn",
     "BlockOutdented": "Blokk rykket ut",
     "BlockDuplicated": "Blokk duplisert",
+    "BlockSelected": "Blokk valgt",
+    "BlocksSelectedFormat": "{0} blokker valgt",
     "BlockDeleted": "Blokk slettet",
     "TurnedIntoFormat": "Gjort om til {0}",
     "DeleteBlocksFormat": "Slett {0} blokker",

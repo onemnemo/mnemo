@@ -17,6 +17,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { formatChord } from '@/keybinds/chord';
 import { buildNoteEditState } from '../../edit/build-edit-state';
 import { block, span } from '../mapper/fixtures';
 import type { BlockRegistry } from '../registry/build';
@@ -402,6 +403,23 @@ describe('BlockGutter', () => {
     expect(buttons()).toEqual(['InsertBlockBelow', 'BlockActionsFormat']);
   });
 
+  it('shows the chords beside the move, duplicate and delete rows', () => {
+    mount(calloutNote);
+    hover(blockElement(1));
+    const grip = [...(mounted?.chrome.querySelectorAll('button') ?? [])].at(-1);
+    if (!grip) throw new Error('no grip');
+    click(grip);
+
+    const text = (label: string) =>
+      [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.startsWith(label))
+        ?.textContent ?? '';
+    expect(text('MoveUp')).toContain(formatChord('Primary+Shift+Up'));
+    // The last block has nothing below it, so that row is disabled and carries no chord.
+    expect(text('MoveDown')).toBe('MoveDown');
+    expect(text('Duplicate')).toContain(formatChord('Primary+D'));
+    expect(text('Delete')).toContain(formatChord('Delete'));
+  });
+
   /**
    * A verb puts the caret back in the document itself. The grip refocus that
    * follows a dismissal used to run anyway, one frame later, so every verb
@@ -417,7 +435,7 @@ describe('BlockGutter', () => {
     click(grip);
 
     const row = [...document.querySelectorAll('[role="menuitem"]')].find(
-      (item) => item.textContent === 'Duplicate',
+      (item) => item.textContent?.startsWith('Duplicate'),
     );
     if (!row) throw new Error('no duplicate row');
     click(row);
@@ -454,7 +472,7 @@ describe('BlockGutter', () => {
 
     click(grip);
     const row = [...document.querySelectorAll('[role="menuitem"]')].find(
-      (item) => item.textContent === 'Duplicate',
+      (item) => item.textContent?.startsWith('Duplicate'),
     );
     if (!row) throw new Error('no duplicate row');
     click(row);

@@ -57,6 +57,7 @@ import { resolveServices } from '../editor/view/nodeviews';
 import type { EditorServices } from '../editor/registry/types';
 import { listNestingKeymap } from '../editor/commands/list-nesting';
 import { collapseSelectionKeymap } from '../editor/commands/collapse-selection';
+import { blockKeysPlugin } from '../editor/commands/block-keys';
 import { structureKeymap } from '../editor/commands/structure';
 import { editorKeymap } from '../editor/commands';
 import { editorHistory, historyBoundaryPlugin } from '../editor/history';
@@ -154,6 +155,9 @@ export type NoteEditState =
  *    (unclaimed by anything above) and Escape only while find is open.
  *  - `controlCharGuard` follows it, another `appendTransaction` repair on the
  *    same `changedRanges`, and the backstop for drops, IME and autocorrect.
+ *  - `blockKeysPlugin` sits under the text-range collapse, so Escape marks the caret's
+ *    block only once menus, a block selection, find, script mode and a text range have
+ *    each declined it. Its other chords have no earlier owner.
  *  - `scriptEscapeKeymap` follows find, so the first Escape closes that surface
  *    and a later Escape can end an explicitly armed subscript or superscript.
  *  - `blockIdentityPlugin` also only appends. Its place after the pipeline is
@@ -265,6 +269,7 @@ export function editorPlugins(
     // clears before that, and only a plain text range reaches this, which is why
     // it sits below both rather than with the other structural keys.
     collapseSelectionKeymap(),
+    blockKeysPlugin(registry),
     // The last of the decoration-only neighbours: it underlines what the
     // proofreader flagged. Its apply only maps its set and installs answers a
     // meta brings in, so a chunked mount appending a thousand blocks at once

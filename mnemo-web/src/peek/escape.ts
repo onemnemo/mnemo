@@ -3,8 +3,8 @@
  *
  * The peek listens on the document, so it sees Escape before deciding anything, and
  * almost every other Escape in the app is somebody else's. ProseMirror answers most of
- * them and marks the event handled, but a caret sitting in prose with no selection and
- * no find bar open is a case it deliberately leaves alone: the key arrives here
+ * them and marks the event handled. A bare caret in a note marks its block, except while a
+ * peek or the sidebar sheet is open, when the editor leaves the key alone so it arrives here
  * unhandled from an editor that is still very much in use. Closing on it would make
  * the peek steal Escape from the note the reader is writing, so focus decides.
  */

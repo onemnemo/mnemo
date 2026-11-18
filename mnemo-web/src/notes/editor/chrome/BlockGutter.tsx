@@ -23,6 +23,7 @@ import { deepestBlockAt } from '../pipeline/block-locate';
 import { blockChildrenOf } from '../blocks/shared';
 import type { BlockRegistry } from '../registry/build';
 import { getBlockSelection, setBlockSelection } from '../../selection/block-selection-plugin';
+import { registerBlockKeyAnnouncer } from '../commands/block-keys';
 import { applyGrip, gripIntent } from '../../selection/grip-selection';
 import { useBlockDrag, type BlockDragHandle } from './useBlockDrag';
 import { insertBlockBelow, locateBlock, type BlockLocation } from './block-commands';
@@ -42,6 +43,7 @@ import { calloutIconRequest } from './callout-icon-request';
 import { chromeMinLeft, chromeRowGeometry, chromeRowTop, type ChromeRow } from './chrome-row';
 import { Announcer } from './Announcer';
 import { useAnnouncer } from './useAnnouncer';
+import { useBlockKeyHints } from './useBlockKeyHints';
 
 /**
  * The gutter chrome for one note's blocks: a drag handle and an add-below button
@@ -261,6 +263,7 @@ export function BlockGutter({
   scrollRef: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
+  const hintFor = useBlockKeyHints();
   const drag = useBlockDrag(view);
   const dragging = drag.handle !== null;
 
@@ -268,6 +271,18 @@ export function BlockGutter({
   const [clip, setClip] = useState<{ top: number; bottom: number } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const { message: announcement, announce } = useAnnouncer();
+  useEffect(
+    () =>
+      registerBlockKeyAnnouncer(view, (notice) =>
+        announce(
+          t(
+            'NotesEditor',
+            notice === 'movedUp' ? 'BlockMovedUp' : notice === 'movedDown' ? 'BlockMovedDown' : 'BlockDuplicated',
+          ),
+        ),
+      ),
+    [view, announce, t],
+  );
 
   // The menu is open on the block, so the chrome stays on it: the menu is
   // portalled outside the hover band and takes focus out of the editor, which
@@ -571,6 +586,7 @@ export function BlockGutter({
       danger={verb.danger}
       emphasis={verb.emphasis}
       disabled={verb.disabled}
+      hint={verb.disabled ? undefined : hintFor(verb.id, getBlockSelection(view.state).selected.size > 0)}
       onSelect={() => runVerb(verb)}
     >
       {verb.label}

@@ -895,6 +895,8 @@
     "BlockIndented": "Sangría del bloque aumentada",
     "BlockOutdented": "Sangría del bloque reducida",
     "BlockDuplicated": "Bloque duplicado",
+    "BlockSelected": "Bloque seleccionado",
+    "BlocksSelectedFormat": "{0} bloques seleccionados",
     "BlockDeleted": "Bloque eliminado",
     "TurnedIntoFormat": "Convertido en {0}",
     "DeleteBlocksFormat": "Eliminar {0} bloques",
