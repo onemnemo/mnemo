@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import type { Node as PMNode } from 'prosemirror-model'
 
 import { AppIcon } from '@/components/icon/AppIcon'
@@ -75,6 +76,13 @@ import { writeGridToClipboard } from '../../clipboard/table-grid'
 
 /** Travel before a press on a handle becomes a drag rather than a click. */
 const DRAG_PX = 4
+/** A press held longer than this before release is not a click, so it opens nothing. */
+const CLICK_MS = 350
+/** On the body for the length of a handle drag, so the cursor stays `grabbing` wherever it goes. */
+const DRAGGING_BODY = 'notes-table-dragging'
+/** Where the drag ghost rides, from the pointer. */
+const GHOST_DX = 14
+const GHOST_DY = 12
 /** The handle's short side. Its long side is the row or column it belongs to. */
 const HANDLE = 12
 /** Gap between the table's edge and the handle outside it. */
@@ -200,8 +208,11 @@ export function TableChrome({
     setMenuAt(null)
   }, [editable])
 
-  /** True while a grip drag runs, so the click it ends with cannot also open the menu. */
-  const dragged = useRef(false)
+  /** The ghost that follows the pointer through a handle drag, and where the pointer last was. */
+  const ghostRef = useRef<HTMLDivElement>(null)
+  const pointerAt = useRef({ x: 0, y: 0 })
+  /** Ends a running handle drag's guards, so a note switched mid-drag does not strand them. */
+  const endHandleDrag = useRef<(() => void) | null>(null)
   /** Where each handle stands when there is nothing to point at. */
   const restCol = useRef(0)
   const restRow = useRef(0)
@@ -219,6 +230,19 @@ export function TableChrome({
 
   const apply = useCallback((next: PMNode) => replaceTable(next), [replaceTable])
   const clearSelection = useCallback(() => setSel(null), [])
+
+  useEffect(() => () => endHandleDrag.current?.(), [])
+
+  const placeGhost = useCallback(() => {
+    const ghost = ghostRef.current
+    if (!ghost) return
+    const { x, y } = pointerAt.current
+    ghost.style.transform = `translate(${x + GHOST_DX}px, ${y + GHOST_DY}px)`
+  }, [])
+  const dragging = move !== null
+  useLayoutEffect(() => {
+    if (dragging) placeGhost()
+  }, [dragging, placeGhost])
 
   /* -- hover ------------------------------------------------------------- */
 
@@ -592,12 +616,13 @@ export function TableChrome({
   /* -- the handle: one control, three outcomes --------------------------- */
 
   /**
-   * Press selects, click opens, drag reorders.
+   * Press selects, a quick click opens, drag reorders.
    *
    * Not a bar that one click turns into a handle for a second click to open: that is two
    * presses on the same three millimetres of screen, the first of which does nothing you
    * can use. There is only one column it could be talking about by the time you have reached
-   * for it, so the press does the selecting and the click that completes it does the opening.
+   * for it, so the press does the selecting and the release that completes a click does the
+   * opening. A press that travelled or was held past {@link CLICK_MS} opens nothing.
    */
   const onHandleDown = (event: ReactPointerEvent, kind: 'row' | 'col', at: number): void => {
     if (event.button !== 0) return
@@ -609,16 +634,32 @@ export function TableChrome({
     focusCell(kind === 'row' ? at : 0, kind === 'row' ? 0 : at, { focus: false })
     ;(document.activeElement as HTMLElement | null)?.blur()
 
-    const start = kind === 'col' ? event.clientX : event.clientY
+    // A press on the handle of an open menu dismisses it, so the release must not open it again.
+    const wasOpen = pinned?.kind === kind
+    const pressedAt = performance.now()
+    const startX = event.clientX
+    const startY = event.clientY
     const box = frame.getBoundingClientRect()
     const edges = kind === 'col' ? grid.x : grid.y
     let to = -1
-    dragged.current = false
+    let dragged = false
+
+    const finish = (): void => {
+      document.body.classList.remove(DRAGGING_BODY)
+      if (dragged) restoreTextSelection()
+      endHandleDrag.current = null
+    }
 
     const onPointerMove = (moveEvent: PointerEvent): void => {
       const now = kind === 'col' ? moveEvent.clientX : moveEvent.clientY
-      if (!dragged.current && Math.abs(now - start) < DRAG_PX) return
-      dragged.current = true
+      pointerAt.current = { x: moveEvent.clientX, y: moveEvent.clientY }
+      if (!dragged) {
+        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < DRAG_PX) return
+        dragged = true
+        suppressTextSelection()
+        document.body.classList.add(DRAGGING_BODY)
+      }
+      placeGhost()
       const local = now - (kind === 'col' ? box.left : box.top)
       // The nearest boundary, not the nearest column: what a drop indicator points
       // at is the gap between two things.
@@ -626,10 +667,15 @@ export function TableChrome({
         (best, edge, index) => (Math.abs(edge - local) < Math.abs(edges[best] - local) ? index : best),
         0,
       )
-      setMove({ kind, from: at, to })
+      setMove((prev) => (prev && prev.to === to ? prev : { kind, from: at, to }))
     }
 
     const onUp = (): void => {
+      finish()
+      if (!dragged) {
+        if (!wasOpen && performance.now() - pressedAt <= CLICK_MS) setPinned({ kind, at })
+        return
+      }
       setMove(null)
       if (to >= 0 && movesAnything(at, to)) {
         const table = latest.current
@@ -637,15 +683,22 @@ export function TableChrome({
         const landed = landedAt(at, to)
         setSel(kind === 'row' ? { kind: 'row', at: landed } : { kind: 'col', at: landed })
       }
-      // The flag is cleared by whoever reads it, the click this drag ends in or
-      // failing that the next press. Clearing it on a timer is a bet that frames
-      // are still being painted, and a backgrounded tab is not painting any.
     }
 
     // Nothing has moved yet: this drag only paints where the run would land, so
     // abandoning it is dropping that indicator and reordering nothing. The run
     // the press selected stays selected, which is what the press meant.
-    trackDrag({ move: onPointerMove, end: onUp, abort: () => setMove(null), grabbing: true })
+    const onAbort = (): void => {
+      finish()
+      setMove(null)
+    }
+
+    pointerAt.current = { x: startX, y: startY }
+    const stop = trackDrag({ move: onPointerMove, end: onUp, abort: onAbort, grabbing: true })
+    endHandleDrag.current = () => {
+      stop()
+      finish()
+    }
   }
 
   // Hover was frozen while the menu was up, so it is stale by the time the menu
@@ -839,9 +892,20 @@ export function TableChrome({
             style={{ ...band, background: washed ? 'var(--sel-block)' : undefined }}
           />
         ) : null}
+        {move ? (
+          <div
+            className="notes-table-source"
+            style={
+              move.kind === 'col'
+                ? { left: grid.x[move.from], width: grid.x[move.from + 1] - grid.x[move.from], top: 0, height }
+                : { top: grid.y[move.from], height: grid.y[move.from + 1] - grid.y[move.from], left: 0, width }
+            }
+          />
+        ) : null}
         {move && movesAnything(move.from, move.to) ? (
           <div
             className="notes-table-drop"
+            data-axis={move.kind}
             style={
               move.kind === 'col'
                 ? { left: grid.x[move.to] - 1, width: 2, top: -6, height: height + 12 }
@@ -850,6 +914,20 @@ export function TableChrome({
           />
         ) : null}
       </div>
+
+      {move
+        ? createPortal(
+            <div ref={ghostRef} aria-hidden className="notes-table-ghost">
+              <AppIcon name="common/grip-vertical" size={14} />
+              <span>
+                {t('NotesEditor', move.kind === 'row' ? 'TableRowDragLabel' : 'TableColumnDragLabel', {
+                  0: move.from + 1,
+                })}
+              </span>
+            </div>,
+            document.body,
+          )
+        : null}
 
       {editable ? (
         <>
@@ -868,7 +946,7 @@ export function TableChrome({
               at={colIdx}
               on={sel?.kind === 'col' && sel.at === colIdx}
               label={t('NotesEditor', 'TableColumnActions', { 0: colIdx + 1 })}
-              dragged={dragged}
+              open={pinned?.kind === 'col'}
               onDown={onHandleDown}
               onOpenChange={onAxisMenu}
             >
@@ -897,7 +975,7 @@ export function TableChrome({
               at={rowIdx}
               on={sel?.kind === 'row' && sel.at === rowIdx}
               label={t('NotesEditor', 'TableRowActions', { 0: rowIdx + 1 })}
-              dragged={dragged}
+              open={pinned?.kind === 'row'}
               onDown={onHandleDown}
               onOpenChange={onAxisMenu}
             >
@@ -989,7 +1067,7 @@ export function TableChrome({
 /**
  * The handle for one row or column.
  *
- * One control, pressed once. The press selects, the click that finishes the press
+ * One control, pressed once. The press selects, the release of a quick click
  * opens the menu, and a drag instead of a click reorders, so the three things you
  * can want from a column are three ways of putting a finger on the same object
  * rather than a queue of clicks.
@@ -1003,7 +1081,7 @@ function AxisHandle({
   at,
   on,
   label,
-  dragged,
+  open,
   onDown,
   onOpenChange,
   children,
@@ -1012,28 +1090,26 @@ function AxisHandle({
   at: number
   on: boolean
   label: string
-  dragged: React.RefObject<boolean>
+  open: boolean
   onDown: (event: ReactPointerEvent, kind: 'row' | 'col', at: number) => void
   onOpenChange: (open: boolean, kind: 'row' | 'col', at: number) => void
   children: React.ReactNode
 }) {
   return (
-    <div
-      onPointerDown={(event) => onDown(event, kind, at)}
-      // A drag ends in a click on this element, and that click must not also open
-      // the menu the element is carrying. Consumed here rather than on a timer, so
-      // it can never outlive the drag that set it.
-      onClickCapture={(event) => {
-        if (!dragged.current) return
-        dragged.current = false
-        event.preventDefault()
-        event.stopPropagation()
-      }}
-      className="size-full"
-    >
-      <Menu onOpenChange={(open) => onOpenChange(open, kind, at)}>
+    <div onPointerDown={(event) => onDown(event, kind, at)} className="size-full">
+      <Menu open={open} onOpenChange={(next) => onOpenChange(next, kind, at)}>
         <MenuTrigger asChild>
-          <button type="button" tabIndex={-1} aria-label={label} className="notes-table-handle">
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={label}
+            className="notes-table-handle"
+            // The menu opens on release, once the press is known to be a click. Radix
+            // opens on the press itself unless it is told the event is already handled.
+            onPointerDown={(event) => {
+              if (event.button === 0) event.preventDefault()
+            }}
+          >
             <span data-on={on ? 'true' : undefined} data-axis={kind}>
               <Dots kind={kind} />
             </span>

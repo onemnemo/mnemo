@@ -627,6 +627,57 @@
   border-radius: 999px;
   background: var(--accent);
 }
+/* The drop line starts with a small ring so it still reads at the edge of a short table. */
+.notes-doc .notes-table-drop::before {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--canvas);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.notes-doc .notes-table-drop[data-axis="row"]::before {
+  left: -3px;
+  top: -2.5px;
+}
+.notes-doc .notes-table-drop[data-axis="col"]::before {
+  left: -2.5px;
+  top: -3px;
+}
+/* The row or column being carried, at 40% of its strength. */
+.notes-doc .notes-table-source {
+  position: absolute;
+  background: color-mix(in oklab, var(--canvas) 60%, transparent);
+  pointer-events: none;
+}
+/* Rides on the body above the page, like the block drag's ghost. */
+.notes-table-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  max-width: 280px;
+  padding: 0 10px 0 8px;
+  border-radius: var(--radius-pop);
+  background: var(--surface-float);
+  box-shadow: var(--e-pop);
+  color: var(--ink);
+  font-size: 13px;
+  pointer-events: none;
+}
+.notes-table-ghost > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+body.notes-table-dragging,
+body.notes-table-dragging * {
+  cursor: grabbing !important;
+}
 
 /* Chrome that appears on approach.
  *

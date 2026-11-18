@@ -766,6 +766,8 @@
     "TableDescription": "行と列",
     "TableRowActions": "行 {0} の操作",
     "TableColumnActions": "列 {0} の操作",
+    "TableRowDragLabel": "{0} 行目",
+    "TableColumnDragLabel": "{0} 列目",
     "TableAddRow": "行を追加、下にドラッグでまとめて追加",
     "TableAddColumn": "列を追加、右にドラッグでまとめて追加",
     "TableHeaderRow": "見出し行",

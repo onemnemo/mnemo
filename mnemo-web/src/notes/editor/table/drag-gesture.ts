@@ -8,7 +8,7 @@ import { holdGrabbingCursor } from '../chrome/drag-cursor';
  * ends any other way has to run that rollback or the table is left in a shape
  * nobody asked for and two window listeners outlive it. `abort` is that
  * rollback: it answers a lost pointer (the window taking the gesture, a
- * cancelled touch) and Escape, which is otherwise the one key a drag in flight
+ * cancelled touch), the window losing focus and Escape, which is otherwise the one key a drag in flight
  * does not respond to.
  *
  * Escape is taken in the capture phase and stopped there, ahead of the table's
@@ -23,7 +23,7 @@ export function trackDrag(handlers: {
   abort: () => void;
   /** Keep the grabbing cursor over everything while the drag runs. */
   grabbing?: boolean;
-}): void {
+}): () => void {
   const releaseCursor = handlers.grabbing ? holdGrabbingCursor() : null;
   function stop(): void {
     releaseCursor?.();
@@ -56,4 +56,5 @@ export function trackDrag(handlers: {
   window.addEventListener('pointercancel', onAbort);
   window.addEventListener('blur', onAbort);
   window.addEventListener('keydown', onKey, true);
+  return stop;
 }

@@ -766,6 +766,8 @@
     "TableDescription": "Rows and columns",
     "TableRowActions": "Row {0} actions",
     "TableColumnActions": "Column {0} actions",
+    "TableRowDragLabel": "Row {0}",
+    "TableColumnDragLabel": "Column {0}",
     "TableAddRow": "Add a row, drag down for more",
     "TableAddColumn": "Add a column, drag right for more",
     "TableHeaderRow": "Header row",

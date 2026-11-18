@@ -766,6 +766,8 @@
     "TableDescription": "Zeilen und Spalten",
     "TableRowActions": "Aktionen für Zeile {0}",
     "TableColumnActions": "Aktionen für Spalte {0}",
+    "TableRowDragLabel": "Zeile {0}",
+    "TableColumnDragLabel": "Spalte {0}",
     "TableAddRow": "Zeile hinzufügen, für mehr nach unten ziehen",
     "TableAddColumn": "Spalte hinzufügen, für mehr nach rechts ziehen",
     "TableHeaderRow": "Kopfzeile",

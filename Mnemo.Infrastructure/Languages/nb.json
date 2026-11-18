@@ -766,6 +766,8 @@
     "TableDescription": "Rader og kolonner",
     "TableRowActions": "Handlinger for rad {0}",
     "TableColumnActions": "Handlinger for kolonne {0}",
+    "TableRowDragLabel": "Rad {0}",
+    "TableColumnDragLabel": "Kolonne {0}",
     "TableAddRow": "Legg til en rad, dra nedover for flere",
     "TableAddColumn": "Legg til en kolonne, dra mot høyre for flere",
     "TableHeaderRow": "Overskriftsrad",

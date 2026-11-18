@@ -766,6 +766,8 @@
     "TableDescription": "Filas y columnas",
     "TableRowActions": "Acciones de la fila {0}",
     "TableColumnActions": "Acciones de la columna {0}",
+    "TableRowDragLabel": "Fila {0}",
+    "TableColumnDragLabel": "Columna {0}",
     "TableAddRow": "Añadir una fila, arrastra hacia abajo para más",
     "TableAddColumn": "Añadir una columna, arrastra a la derecha para más",
     "TableHeaderRow": "Fila de encabezado",

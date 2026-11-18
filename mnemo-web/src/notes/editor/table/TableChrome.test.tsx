@@ -25,7 +25,7 @@ import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { EditorView } from 'prosemirror-view';
 import { TextSelection } from 'prosemirror-state';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DRAGGING_CLASS } from '@/lib/dnd/drag-select';
 import { buildNoteEditState } from '../../edit/build-edit-state';
@@ -793,5 +793,259 @@ describe('abandoning a table drag', () => {
 
     expect(document.querySelector('.notes-table-drop')).toBeNull();
     expect(tableRows(table()).map((row) => row.textContent)).toEqual(before);
+  });
+});
+
+/**
+ * The handle opens its menu on the release of a click, never on the press.
+ *
+ * A press that turns into a drag must not open it, and neither may a press held
+ * still for longer than a click.
+ */
+describe('the handle press', () => {
+  const HOLD_PAST_CLICK = 400;
+  let clock = 0;
+
+  beforeEach(() => {
+    clock = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.classList.remove(DRAGGING_CLASS, 'notes-table-dragging');
+  });
+
+  function rowHandle(): HTMLElement {
+    movePointer(-11, 20);
+    return document.querySelectorAll<HTMLElement>('.notes-table-handle')[1];
+  }
+
+  function press(target: Element, x: number, y: number): void {
+    act(() => {
+      target.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          clientX: x,
+          clientY: y,
+          pointerId: 1,
+          isPrimary: true,
+        }),
+      );
+    });
+  }
+
+  function moveTo(x: number, y: number): void {
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, pointerId: 1, isPrimary: true }),
+      );
+    });
+  }
+
+  function release(): void {
+    act(() => {
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, isPrimary: true }));
+    });
+  }
+
+  const menu = (): Element | null => document.querySelector('[role="menu"]');
+
+  it('selects on the press and opens the menu only on release', () => {
+    press(rowHandle(), -11, 20);
+    expect(menu()).toBeNull();
+    clock += 120;
+    release();
+    expect(menu()).not.toBeNull();
+  });
+
+  it('opens nothing when the press turns into a drag', () => {
+    const handle = rowHandle();
+    press(handle, -11, 20);
+    moveTo(-11, 2 * CELL_H + 10);
+    release();
+    expect(menu()).toBeNull();
+  });
+
+  it('opens nothing when the pointer moves sideways past the threshold and comes back', () => {
+    const handle = rowHandle();
+    press(handle, -11, 20);
+    moveTo(-1, 20);
+    moveTo(-11, 20);
+    release();
+    expect(menu()).toBeNull();
+  });
+
+  it('treats a long hold without movement as a dead click', () => {
+    press(rowHandle(), -11, 20);
+    clock += HOLD_PAST_CLICK;
+    release();
+    expect(menu()).toBeNull();
+  });
+
+  it('still opens for a small tremor under the threshold', () => {
+    press(rowHandle(), -11, 20);
+    moveTo(-10, 21);
+    clock += 100;
+    release();
+    expect(menu()).not.toBeNull();
+  });
+
+  it('closes an open menu when its handle is pressed again, without reopening it', async () => {
+    const handle = rowHandle();
+    press(handle, -11, 20);
+    release();
+    expect(menu()).not.toBeNull();
+    // Radix arms its outside-press listener on the next tick.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    press(handle, -11, 20);
+    release();
+    expect(menu()).toBeNull();
+  });
+
+  it('opens then closes the menu on a double click', async () => {
+    const handle = rowHandle();
+    press(handle, -11, 20);
+    release();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(menu()).not.toBeNull();
+    clock += 100;
+    press(handle, -11, 20);
+    release();
+    expect(menu()).toBeNull();
+  });
+});
+
+/** What a row or column drag shows while it runs. */
+describe('the handle drag state', () => {
+  function press(target: Element, x: number, y: number): void {
+    act(() => {
+      target.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          clientX: x,
+          clientY: y,
+          pointerId: 1,
+          isPrimary: true,
+        }),
+      );
+    });
+  }
+
+  function moveTo(x: number, y: number): void {
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, pointerId: 1, isPrimary: true }),
+      );
+    });
+  }
+
+  function release(): void {
+    act(() => {
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, isPrimary: true }));
+    });
+  }
+
+  function escape(): void {
+    act(() => {
+      harness!.view.dom.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Escape' }));
+    });
+  }
+
+  const rowOrder = (): string[] =>
+    tableRows(harness!.view.state.doc.firstChild!).map((row) => row.textContent);
+
+  afterEach(() => {
+    document.body.classList.remove(DRAGGING_CLASS, 'notes-table-dragging');
+  });
+
+  it('shows a ghost naming the row, dims the source and holds the grabbing cursor', () => {
+    movePointer(-11, 20);
+    press(document.querySelectorAll<HTMLElement>('.notes-table-handle')[1], -11, 20);
+    expect(document.querySelector('.notes-table-ghost')).toBeNull();
+
+    moveTo(-11, 2 * CELL_H + 10);
+
+    expect(document.querySelector('.notes-table-ghost')?.textContent).toContain('TableRowDragLabel');
+    expect(document.querySelector('.notes-table-source')).not.toBeNull();
+    expect(document.querySelector('.notes-table-drop')?.getAttribute('data-axis')).toBe('row');
+    expect(document.body.classList.contains('notes-table-dragging')).toBe(true);
+    release();
+  });
+
+  it('names the column and draws a vertical drop line for a column drag', () => {
+    movePointer(40, -11);
+    press(document.querySelectorAll<HTMLElement>('.notes-table-handle')[0], 40, -11);
+    moveTo(2 * CELL_W + 10, -11);
+
+    expect(document.querySelector('.notes-table-ghost')?.textContent).toContain('TableColumnDragLabel');
+    expect(document.querySelector('.notes-table-drop')?.getAttribute('data-axis')).toBe('col');
+    release();
+  });
+
+  it('puts everything back on Escape and moves nothing', () => {
+    const before = rowOrder();
+    movePointer(-11, 20);
+    press(document.querySelectorAll<HTMLElement>('.notes-table-handle')[1], -11, 20);
+    moveTo(-11, 2 * CELL_H + 10);
+
+    escape();
+
+    expect(document.querySelector('.notes-table-ghost')).toBeNull();
+    expect(document.querySelector('.notes-table-source')).toBeNull();
+    expect(document.querySelector('.notes-table-drop')).toBeNull();
+    expect(document.body.classList.contains('notes-table-dragging')).toBe(false);
+    expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false);
+    expect(rowOrder()).toEqual(before);
+  });
+
+  it('puts everything back when the window loses focus mid drag', () => {
+    movePointer(-11, 20);
+    press(document.querySelectorAll<HTMLElement>('.notes-table-handle')[1], -11, 20);
+    moveTo(-11, 2 * CELL_H + 10);
+    act(() => {
+      window.dispatchEvent(new Event('blur'));
+    });
+    expect(document.querySelector('.notes-table-ghost')).toBeNull();
+    expect(document.body.classList.contains('notes-table-dragging')).toBe(false);
+    expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false);
+  });
+
+  it('removes the guards and listeners when the table unmounts mid drag', () => {
+    movePointer(-11, 20);
+    press(document.querySelectorAll<HTMLElement>('.notes-table-handle')[1], -11, 20);
+    moveTo(-11, 2 * CELL_H + 10);
+    expect(document.body.classList.contains('notes-table-dragging')).toBe(true);
+    const remove = vi.spyOn(window, 'removeEventListener');
+
+    act(() => harness!.root.unmount());
+
+    expect(document.body.classList.contains('notes-table-dragging')).toBe(false);
+    expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false);
+    expect(remove.mock.calls.map((call) => call[0])).toEqual(
+      expect.arrayContaining(['pointermove', 'pointerup', 'pointercancel', 'blur', 'keydown']),
+    );
+    remove.mockRestore();
+  });
+
+  it('commits one move on release and clears the state', () => {
+    movePointer(-11, 20);
+    press(document.querySelectorAll<HTMLElement>('.notes-table-handle')[1], -11, 20);
+    moveTo(-11, 2 * CELL_H + 10);
+    expect(rowOrder()).toEqual(['0:00:1', '1:01:1']);
+
+    release();
+
+    expect(rowOrder()).toEqual(['1:01:1', '0:00:1']);
+    expect(document.querySelector('.notes-table-ghost')).toBeNull();
+    expect(document.body.classList.contains('notes-table-dragging')).toBe(false);
   });
 });
