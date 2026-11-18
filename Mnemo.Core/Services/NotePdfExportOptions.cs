@@ -90,6 +90,9 @@ public sealed class NotePdfExportOptions
     /// <summary>Stands in for a sub-page whose note could not be read, e.g. because it was deleted.</summary>
     public string MissingSubpageTitle { get; init; } = "Untitled";
 
+    /// <summary>A callout prints its icon only when a colour emoji font is staged for the compile.</summary>
+    public bool EmojiFontAvailable { get; init; }
+
     /// <summary>DPI for preview rasterization only (<see cref="INotePdfExportService.GeneratePreviewPngPagesAsync"/>).</summary>
     public int PreviewRasterDpi { get; init; } = 120;
 

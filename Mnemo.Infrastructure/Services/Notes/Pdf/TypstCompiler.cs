@@ -87,6 +87,10 @@ public sealed class TypstCompiler
         return int.TryParse(name.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : -1;
     }
 
+    // The emoji font is a fallback for every glyph, so it joins only a compile that prints a callout icon.
+    internal static bool UsesCalloutEmoji(string typstSource) =>
+        typstSource.Contains(NoteTypstDocumentComposer.CalloutEmojiMarker, StringComparison.Ordinal);
+
     private async Task RunAsync(string typstSource, string workDir, string format, string outputTarget, int? ppi, CancellationToken cancellationToken)
     {
         var binaryPath = _binary.ResolveBinaryPath();
@@ -121,6 +125,11 @@ public sealed class TypstCompiler
         {
             psi.ArgumentList.Add("--font-path");
             psi.ArgumentList.Add(_binary.FontPath);
+        }
+        if (UsesCalloutEmoji(typstSource) && NoteTypstEmojiFont.EnsureStaged() is { } emojiFonts)
+        {
+            psi.ArgumentList.Add("--font-path");
+            psi.ArgumentList.Add(emojiFonts);
         }
         psi.ArgumentList.Add("--ignore-system-fonts");
         psi.ArgumentList.Add("--format");

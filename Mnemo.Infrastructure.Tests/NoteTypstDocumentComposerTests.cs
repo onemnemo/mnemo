@@ -118,12 +118,15 @@ public sealed class NoteTypstDocumentComposerTests
     }
 
     [Fact]
-    public void Checklist_EmitsAsciiMarker()
+    public void Checklist_DrawsABoxTickedWhenDone()
     {
         var checked_ = Compose(NoteWith(Leaf(BlockType.Checklist, "done", new ChecklistPayload(true))));
         var unchecked_ = Compose(NoteWith(Leaf(BlockType.Checklist, "todo", new ChecklistPayload(false))));
-        Assert.Contains("\\[x\\] done", checked_);
-        Assert.Contains("\\[ \\] todo", unchecked_);
+        Assert.Contains("curve(", checked_);
+        Assert.Contains("#strike(stroke: 0.6pt + rgb(\"#9e9e9e\"))[done]", checked_);
+        Assert.DoesNotContain("curve(", unchecked_);
+        Assert.DoesNotContain("#strike", unchecked_);
+        Assert.Contains("#box(width: 0.8em, height: 0.8em, baseline: 0.1em, radius: 2pt, stroke: 0.8pt + rgb(\"#757575\"))], [todo])", unchecked_);
     }
 
     [Fact]
@@ -653,7 +656,7 @@ public sealed class NoteTypstDocumentComposerTests
         var typ = Compose(NoteWith(todo));
 
         Assert.Contains(
-            "\\[ \\] todo\n\n#pad(left: 1.5em)[\n\n" +
+            "[todo])\n\n#pad(left: 1.5em)[\n\n" +
             "#list(marker: box(baseline: -0.05em, circle(radius: 0.11em, stroke: 0.6pt + black)))[step]\n\n" +
             "]\n\n",
             typ);

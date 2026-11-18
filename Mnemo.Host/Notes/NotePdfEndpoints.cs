@@ -211,6 +211,7 @@ public static class NotePdfEndpoints
                 ? await ResolveSubpageTitlesAsync(note, notes).ConfigureAwait(false)
                 : null,
             MissingSubpageTitle = Text(dto?.MissingSubpageTitle, defaults.MissingSubpageTitle),
+            EmojiFontAvailable = NoteTypstEmojiFont.EnsureStaged() is not null,
             Header = ParseHeader(dto?.HeaderFields, dto?.SkipFirstPage),
             // The web host resolves inline color tokens against the light palette directly; no theme
             // is involved.

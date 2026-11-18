@@ -414,6 +414,15 @@ internal static class NoteTypstDocumentComposer
         return cell.ToString();
     }
 
+    internal const string CalloutEmojiMarker = "#grid(columns: (auto, 1fr), column-gutter: 0.6em, [";
+
+    private const string EmptyBox =
+        "#box(width: 0.8em, height: 0.8em, baseline: 0.1em, radius: 2pt, stroke: 0.8pt + rgb(\"#757575\"))";
+
+    private const string CheckedBox =
+        "#box(width: 0.8em, height: 0.8em, baseline: 0.1em, radius: 2pt, fill: rgb(\"#262626\"), "
+        + "curve(stroke: 0.9pt + white, curve.move((0.19em, 0.42em)), curve.line((0.34em, 0.57em)), curve.line((0.62em, 0.24em))))";
+
     private static void EmitLeafBlock(StringBuilder sb, Block block, NotePdfExportOptions options, INoteTypstAssetResolver? assets, int listDepth = 0)
     {
         block.EnsureSpans();
@@ -439,10 +448,18 @@ internal static class NoteTypstDocumentComposer
                 sb.Append("]\n\n");
                 break;
             case BlockType.Checklist:
-                // ASCII markers render on every font; a real checkbox glyph would not.
-                sb.Append(IsChecklistChecked(block) ? "\\[x\\] " : "\\[ \\] ");
+            {
+                // The box is drawn rather than typeset, since no bundled font has a checkbox glyph.
+                var done = IsChecklistChecked(block);
+                sb.Append("#grid(columns: (auto, 1fr), column-gutter: 0.55em, [");
+                sb.Append(done ? CheckedBox : EmptyBox);
+                sb.Append("], [");
+                if (done)
+                    sb.Append("#text(fill: rgb(\"#757575\"))[#strike(stroke: 0.6pt + rgb(\"#9e9e9e\"))[");
                 EmitInline(sb, block.Spans, options);
-                sb.Append("\n\n");
+                if (done)
+                    sb.Append("]]");
+                sb.Append("])\n\n");
                 if (block.Children is { Count: > 0 })
                 {
                     // A checkbox item is a paragraph, not a list function, so its nested list is
@@ -452,6 +469,7 @@ internal static class NoteTypstDocumentComposer
                     sb.Append("]\n\n");
                 }
                 break;
+            }
             case BlockType.Quote:
                 sb.Append("#block(").Append(NoteTypstRhythm.QuoteArguments(options.BaseFontSizePt))
                   .Append(", stroke: (left: 3pt + rgb(\"#9e9e9e\")))[#emph[");
@@ -460,14 +478,18 @@ internal static class NoteTypstDocumentComposer
                 break;
             case BlockType.Callout:
             {
-                // The embedded fonts carry no emoji glyphs, so the tone is carried by the tint
-                // rather than by the leading character the editor draws.
-                var warn = string.Equals(MatchedPayload<CalloutPayload>(block)?.Tone, "warn", StringComparison.OrdinalIgnoreCase);
+                var payload = MatchedPayload<CalloutPayload>(block);
+                var warn = string.Equals(payload?.Tone, "warn", StringComparison.OrdinalIgnoreCase);
+                var emoji = options.EmojiFontAvailable ? payload?.Emoji?.Trim() : null;
                 sb.Append("#block(width: 100%, ").Append(NoteTypstRhythm.CalloutArguments(options.BaseFontSizePt))
                   .Append(", radius: 3pt, fill: rgb(\"")
                   .Append(warn ? "#fbf0d5" : "#f2f2f3")
                   .Append("\"))[");
+                if (!string.IsNullOrEmpty(emoji))
+                    sb.Append(CalloutEmojiMarker).Append(EscapeMarkup(emoji)).Append("], [");
                 EmitInline(sb, block.Spans, options);
+                if (!string.IsNullOrEmpty(emoji))
+                    sb.Append("])");
                 sb.Append("]\n\n");
                 break;
             }
@@ -556,17 +578,37 @@ internal static class NoteTypstDocumentComposer
         sb.Append("]\n\n");
     }
 
+    // Maps the editor's language names to the ones Typst knows.
+    private static string? TypstLanguage(string? stored)
+    {
+        var name = stored?.Trim().ToLowerInvariant();
+        return name switch
+        {
+            null or "" or "text" => null,
+            "csharp" => "cs",
+            "objectivec" => "m",
+            "powershell" => "bash",
+            "vhdl" => "verilog",
+            _ => name,
+        };
+    }
+
     private static void EmitCode(StringBuilder sb, Block block, NotePdfExportOptions options)
     {
         var payload = MatchedPayload<CodePayload>(block);
-        var source = payload?.Source ?? block.Content;
-        var lang = payload?.Language;
+        var source = (payload?.Source ?? block.Content).TrimEnd('\r', '\n');
+        var lang = options.RenderColors ? TypstLanguage(payload?.Language) : null;
 
-        sb.Append("#block(fill: rgb(\"#f2f2f2\"), inset: 10pt, width: 100%, radius: 3pt)[#raw(\"")
+        sb.Append("#block(fill: rgb(\"#f2f2f2\"), inset: 10pt, width: 100%, radius: 3pt)[");
+        if (payload?.Numbers == true)
+        {
+            sb.Append("#show raw.line: it => [#box(width: 1.6em, align(right, text(fill: rgb(\"#9e9e9e\"))[#it.number]))#h(0.9em)#it.body]\n");
+        }
+        sb.Append("#raw(\"")
           .Append(EscapeString(source))
           .Append("\", block: true");
-        if (!string.IsNullOrWhiteSpace(lang))
-            sb.Append(", lang: \"").Append(EscapeString(lang.Trim())).Append('"');
+        if (lang is not null)
+            sb.Append(", lang: \"").Append(EscapeString(lang)).Append('"');
         sb.Append(")]\n");
 
         // Same rank and colour as a figure's caption, because it is the same thing:
@@ -588,9 +630,8 @@ internal static class NoteTypstDocumentComposer
     /// Column widths are emitted as fractions of the measure rather than in points: the editor's
     /// pixels mean nothing on A5 in landscape, but the proportions the user set are exactly what they
     /// were choosing. A header row and header column are drawn as the editor draws them, on the
-    /// sunken surface, so the printed table reads the same way as the one on screen. Per-cell tints
-    /// are not carried: the palette is a screen palette, and eight pastel fills is what turns a page
-    /// into a printer test.
+    /// sunken surface and set bold, so the printed table reads the same way as the one on screen. A
+    /// tinted cell takes the editor's pale tint, and prints without it when colours are off.
     /// </remarks>
     private static void EmitTable(StringBuilder sb, Block block, NotePdfExportOptions options)
     {
@@ -608,6 +649,21 @@ internal static class NoteTypstDocumentComposer
         for (var i = 0; i < columns; i++)
             total += i < widths.Count && widths[i] > 0 ? widths[i] : 1;
 
+        var tints = new StringBuilder();
+        var tinted = false;
+        foreach (var row in rows)
+        {
+            var cells = (row.Children ?? []).OrderBy(c => c.Order).ToList();
+            for (var i = 0; i < columns; i++)
+            {
+                var tint = options.RenderColors && i < cells.Count ? TableCellTint(cells[i]) : null;
+                tinted |= tint is not null;
+                tints.Append(tint is null ? "none" : $"rgb(\"{tint}\")").Append(", ");
+            }
+        }
+
+        if (tinted)
+            sb.Append("#let tints = (").Append(tints).Append(")\n");
         sb.Append("#table(\n  columns: (");
         for (var i = 0; i < columns; i++)
         {
@@ -620,25 +676,53 @@ internal static class NoteTypstDocumentComposer
         sb.Append("),\n  inset: 6pt,\n  stroke: 0.5pt + rgb(\"#d4d4d4\"),\n");
         // Any row or column can be a header, so the shade is looked up from a flag
         // per row and per column rather than pinned to the first of each.
-        sb.Append("  fill: (column, row) => if ")
-          .Append(TypstBoolArray(payload?.HeaderRows, rows.Count)).Append(".at(row) or ")
-          .Append(TypstBoolArray(payload?.HeaderColumns, columns)).Append(".at(column)")
-          .Append(" { rgb(\"#f2f2f2\") } else { none },\n");
+        var headerShade = TypstBoolArray(payload?.HeaderRows, rows.Count) + ".at(row) or "
+            + TypstBoolArray(payload?.HeaderColumns, columns) + ".at(column)";
+        sb.Append(tinted
+            ? "  fill: (column, row) => { let tint = tints.at(row * " + columns + " + column); if tint != none { tint } else if "
+                + headerShade + " { rgb(\"#f2f2f2\") } else { none } },\n"
+            : "  fill: (column, row) => if " + headerShade + " { rgb(\"#f2f2f2\") } else { none },\n");
 
-        foreach (var row in rows)
+        var headerRows = payload?.HeaderRows;
+        var headerColumns = payload?.HeaderColumns;
+        for (var r = 0; r < rows.Count; r++)
         {
-            var cells = (row.Children ?? []).OrderBy(c => c.Order).ToList();
+            var cells = (rows[r].Children ?? []).OrderBy(c => c.Order).ToList();
+            var headerRow = headerRows is not null && r < headerRows.Count && headerRows[r];
             for (var i = 0; i < columns; i++)
             {
+                var header = headerRow || (headerColumns is not null && i < headerColumns.Count && headerColumns[i]);
                 sb.Append("  [");
+                if (header)
+                    sb.Append("#text(weight: 600)[");
                 if (i < cells.Count)
                     EmitInline(sb, cells[i].Spans, options);
+                if (header)
+                    sb.Append(']');
                 sb.Append("],\n");
             }
         }
 
         sb.Append(")\n\n");
     }
+
+    // The editor's cell tints at their light-theme lightness and chroma, one hue per name.
+    private static readonly Dictionary<string, string> CellTints = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["grey"] = NotePdfSwatches.OklchToHex("oklch(0.972 0.0052 260)"),
+        ["red"] = NotePdfSwatches.OklchToHex("oklch(0.972 0.026 22)"),
+        ["amber"] = NotePdfSwatches.OklchToHex("oklch(0.972 0.026 80)"),
+        ["green"] = NotePdfSwatches.OklchToHex("oklch(0.972 0.026 148)"),
+        ["teal"] = NotePdfSwatches.OklchToHex("oklch(0.972 0.026 182)"),
+        ["blue"] = NotePdfSwatches.OklchToHex("oklch(0.972 0.026 258)"),
+        ["violet"] = NotePdfSwatches.OklchToHex("oklch(0.972 0.026 300)"),
+        ["pink"] = NotePdfSwatches.OklchToHex("oklch(0.972 0.026 345)"),
+    };
+
+    private static string? TableCellTint(Block cell) =>
+        MatchedPayload<TableCellPayload>(cell) is { Fill: { Length: > 0 } fill } && CellTints.TryGetValue(fill, out var hex)
+            ? hex
+            : null;
 
     /// <summary>
     /// A Typst boolean array of exactly <paramref name="count"/> entries, so <c>fill</c> can index
