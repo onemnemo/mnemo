@@ -512,6 +512,8 @@ public static class Program
             // whenever a link is hovered. The shell is a window, not a browser, and
             // the routes behind it are not something to read off the bottom edge.
             .SetStatusBarEnabled(false)
+            // Ctrl+wheel and pinch would zoom the whole page. The canvases that zoom handle the gesture themselves.
+            .SetZoomEnabled(false)
             .Center();
 
         if (OperatingSystem.IsWindows())
