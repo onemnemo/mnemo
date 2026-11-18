@@ -1243,7 +1243,7 @@ body.notes-table-dragging * {
 .notes-doc .notes-image-frame.is-loading > :not(img) {
   display: none;
 }
-/* Dark glass grips with a light hairline, so they read on any photo in either theme. */
+/* Thin ink bars, the accent while dragging. */
 .notes-doc .notes-image-resize {
   position: absolute;
   top: 50%;
@@ -1268,29 +1268,25 @@ body.notes-table-dragging * {
 }
 .notes-doc .notes-image-resize-bar {
   display: block;
-  width: 6px;
+  width: 3px;
   height: 40px;
   max-height: 100%;
   border-radius: 999px;
-  background: var(--media-glass);
-  box-shadow: 0 0 0 1px var(--media-glass-ring);
-  backdrop-filter: blur(4px);
+  background: var(--ink-4);
   transition:
     height var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) ease;
 }
 .notes-doc .notes-image-resize:hover .notes-image-resize-bar {
   height: 48px;
-  background: var(--media-glass-strong);
+  background: var(--ink-3);
 }
 .notes-doc .notes-image-resize:focus-visible .notes-image-resize-bar {
-  box-shadow:
-    0 0 0 1px var(--media-glass-ring),
-    0 0 0 3px var(--accent);
+  box-shadow: 0 0 0 3px var(--accent);
 }
 .notes-doc .notes-image-media.is-resizing .notes-image-resize-bar {
   height: 48px;
-  background: var(--media-glass-strong);
+  background: var(--accent);
 }
 .notes-doc .notes-image-frame:hover .notes-image-resize,
 .notes-doc .notes-image-frame:focus-within .notes-image-resize,
