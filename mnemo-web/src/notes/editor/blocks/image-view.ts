@@ -60,12 +60,13 @@ import {
   imageAlignOf,
   imagePathOf,
   imageWidthOf,
-  MAX_IMAGE_WIDTH,
   MIN_IMAGE_WIDTH,
 } from './image-attrs';
+import { resizeImageWidth, steppedImageWidth, type ResizeSide } from './image-resize';
 import { lineText } from './shared';
 import { useI18nStore } from '../../../i18n/store';
 import { createTranslate } from '../../../i18n/translate';
+import { holdGrabbingCursor } from '../chrome/drag-cursor';
 
 const ROOT = 'notes-image';
 
@@ -74,6 +75,12 @@ const ACCEPTED_TYPES = 'image/png,image/jpeg,image/gif,image/webp,image/bmp';
 /** Reads the active bundle at call time, so it follows a language change. */
 function translate(key: string): string {
   return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key);
+}
+
+/** A width as the share of its column, or as pixels where the column cannot be measured. */
+function percent(width: number, column: number): string {
+  if (column <= 0) return `${String(Math.round(width))}px`;
+  return translate('ImageSizeFormat').replace('{0}', String(Math.round((width / column) * 100)));
 }
 
 function cropOf(node: PMNode): ImageCrop | null {
@@ -142,6 +149,16 @@ function imageIcon(): SVGSVGElement {
   );
 }
 
+/** The glyph a card swaps to while a file is dragged over it. */
+function dropIcon(): SVGSVGElement {
+  return svgIcon(['M9 2.5v8.5', 'M5.5 7.75 9 11.25l3.5-3.5', 'M3 14.5h12'], '0 0 18 18');
+}
+
+/** The check the width readout shows while it sits on a snap. */
+function tickIcon(): SVGSVGElement {
+  return svgIcon(['M3.5 9.5 7.25 13 14.5 5'], '0 0 18 18');
+}
+
 export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>): RealizedBlockView {
   const { view, services } = args;
 
@@ -170,12 +187,16 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
   let shownCrop = cropOf(args.node);
   /** The elements a width write and a resize drag address, while an image is up. */
   let frameEl: HTMLElement | null = null;
+  let readoutEl: HTMLElement | null = null;
+  let readoutText: HTMLElement | null = null;
+  let captionAddEl: HTMLButtonElement | null = null;
   let imgEl: HTMLImageElement | null = null;
   let url: string | null = null;
   let uploading = false;
   let uploadFailed = false;
   let fault: AssetFault | null = null;
   let destroyed = false;
+  let stopResize: (() => void) | null = null;
   /** Drops a fault answer for a path that has since changed. */
   let loadToken = 0;
   /** The React pill, mounted once and moved onto whichever frame is live. */
@@ -234,6 +255,19 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     if (captionOpen && captionHadCaret && !caret && !hasText) captionOpen = false;
     captionHadCaret = caret;
     dom.setAttribute('data-caption', captionOpen || hasText ? 'shown' : 'hidden');
+    syncCaptionAdd();
+  }
+
+  /** The chip only asks for a caption, so once one is showing it is out of the tab order. */
+  function syncCaptionAdd(): void {
+    if (!captionAddEl) return;
+    const shown = dom.getAttribute('data-caption') === 'shown';
+    captionAddEl.tabIndex = shown ? -1 : 0;
+    captionAddEl.setAttribute('aria-hidden', shown ? 'true' : 'false');
+  }
+
+  function openCaption(): void {
+    if (!captionVisible()) toggleCaption();
   }
 
   function focusCaption(): void {
@@ -323,7 +357,8 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     if (kind !== 'unavailable') {
       el.setAttribute('role', 'button');
       el.addEventListener('click', openPicker);
-      attachDropTarget(el);
+      if (view.editable) el.insertBefore(dropIcon(), text);
+      attachDropTarget(el, label);
     }
     return el;
   }
@@ -338,20 +373,23 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
    * label are children, and moving between them fires leave then enter, which a boolean would
    * flicker on.
    */
-  function attachDropTarget(el: HTMLElement): void {
+  function attachDropTarget(el: HTMLElement, label: string): void {
     if (!view.editable) return;
+    const text = el.querySelector(`.${ROOT}-card-label`);
     let over = 0;
     const carriesFiles = (event: DragEvent): boolean =>
       Array.from(event.dataTransfer?.types ?? []).includes('Files');
     const clear = (): void => {
       over = 0;
       el.classList.remove('is-drop-target');
+      if (text) text.textContent = label;
     };
     el.addEventListener('dragenter', (event) => {
       if (!carriesFiles(event)) return;
       event.preventDefault();
       over += 1;
       el.classList.add('is-drop-target');
+      if (text) text.textContent = translate('ImageEditorDropToAdd');
     });
     el.addEventListener('dragover', (event) => {
       if (!carriesFiles(event)) return;
@@ -360,7 +398,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     });
     el.addEventListener('dragleave', () => {
       over = Math.max(0, over - 1);
-      if (over === 0) el.classList.remove('is-drop-target');
+      if (over === 0) clear();
     });
     el.addEventListener('drop', (event) => {
       clear();
@@ -412,11 +450,66 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
 
   function buildChrome(frame: HTMLElement): void {
     if (!view.editable) return;
+    for (const side of ['right', 'left'] as const) frame.appendChild(buildPill(side));
+    const readout = document.createElement('div');
+    readout.className = `${ROOT}-readout`;
+    readout.setAttribute('aria-hidden', 'true');
+    readoutText = document.createElement('span');
+    readout.append(readoutText, tickIcon());
+    frame.appendChild(readout);
+    readoutEl = readout;
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = `${ROOT}-caption-add`;
+    add.textContent = translate('ImageAddCaption');
+    add.addEventListener('click', openCaption);
+    frame.appendChild(add);
+    captionAddEl = add;
+    syncCaptionAdd();
+    renderChrome(currentNode);
+  }
+
+  function buildPill(side: ResizeSide): HTMLElement {
     const pill = document.createElement('div');
     pill.className = `${ROOT}-resize`;
-    pill.addEventListener('pointerdown', startResize);
-    frame.appendChild(pill);
-    renderChrome(currentNode);
+    pill.dataset.side = side;
+    pill.tabIndex = 0;
+    pill.setAttribute('role', 'slider');
+    pill.setAttribute('aria-label', translate(side === 'left' ? 'ImageResizeLeft' : 'ImageResizeRight'));
+    pill.setAttribute('aria-valuemin', '0');
+    pill.setAttribute('aria-valuemax', '100');
+    const bar = document.createElement('span');
+    bar.className = `${ROOT}-resize-bar`;
+    pill.appendChild(bar);
+    pill.addEventListener('pointerdown', (event) => {
+      if (event.button === 0) startResize(event, side);
+    });
+    pill.addEventListener('focus', describePills);
+    pill.addEventListener('pointerenter', describePills);
+    pill.addEventListener('keydown', (event) => {
+      const target = widthTarget(currentNode);
+      if (!target) return;
+      const column = imageColumnWidth(dom);
+      const next = steppedImageWidth(event.key, side, target.getBoundingClientRect().width, column);
+      if (next === null) return;
+      event.preventDefault();
+      if (Math.abs(next - target.getBoundingClientRect().width) >= 1) commitAttrs({ width: next });
+      describePills();
+    });
+    return pill;
+  }
+
+  /** The percentage a screen reader hears, read off the column as it is when the pill is reached. */
+  function describePills(): void {
+    const target = widthTarget(currentNode);
+    if (!target || !frameEl) return;
+    const column = imageColumnWidth(dom);
+    const now = target.getBoundingClientRect().width;
+    const share = (px: number): string => String(column > 0 ? Math.round((px / column) * 100) : 0);
+    for (const pill of frameEl.querySelectorAll(`.${ROOT}-resize`)) {
+      pill.setAttribute('aria-valuenow', share(now));
+      pill.setAttribute('aria-valuemin', share(MIN_IMAGE_WIDTH));
+    }
   }
 
   /**
@@ -466,7 +559,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     return cropOf(node) !== null ? frameEl : imgEl;
   }
 
-  function startResize(event: PointerEvent): void {
+  function startResize(event: PointerEvent, side: ResizeSide): void {
     const target = widthTarget(currentNode);
     if (!target || !view.editable) return;
     event.preventDefault();
@@ -475,22 +568,32 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     const startX = event.clientX;
     // The column the figure sits in, never the figure: the figure is as wide as the picture, so a
     // ceiling read off it would be the width the drag started at and the picture could not grow.
-    const maxWidth = Math.min(MAX_IMAGE_WIDTH, imageColumnWidth(dom) || MAX_IMAGE_WIDTH);
-    let lastWidth = startWidth;
+    const column = imageColumnWidth(dom);
+    const centred = imageAlignOf(currentNode) === 'center';
 
-    const widthAt = (clientX: number): number =>
-      Math.round(Math.min(maxWidth, Math.max(MIN_IMAGE_WIDTH, startWidth + (clientX - startX))));
+    const widthAt = (clientX: number, free: boolean) =>
+      resizeImageWidth({ startWidth, dx: clientX - startX, side, centred, column, free });
 
-    const onMove = (move: PointerEvent) => {
-      lastWidth = widthAt(move.clientX);
+    const show = (width: number, snapped: boolean): void => {
       // Preview only: the model is left alone until release, so nothing re-renders
       // and the drag stays smooth.
-      target.style.width = `${lastWidth}px`;
+      target.style.width = `${width}px`;
+      if (readoutText) readoutText.textContent = percent(width, column);
+      readoutEl?.classList.toggle('is-snapped', snapped);
     };
+
+    const onMove = (move: PointerEvent) => {
+      const next = widthAt(move.clientX, move.shiftKey);
+      show(next.width, next.snapped);
+    };
+    const releaseCursor = holdGrabbingCursor();
     const stopTracking = () => {
+      stopResize = null;
+      releaseCursor();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('keydown', onKey, true);
       media.classList.remove('is-resizing');
     };
     // A cancelled pointer commits nothing; the preview goes back to the stored width.
@@ -498,18 +601,32 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       stopTracking();
       applyDimensions(currentNode);
     };
+    const onKey = (key: KeyboardEvent) => {
+      if (key.key !== 'Escape') return;
+      key.preventDefault();
+      key.stopImmediatePropagation();
+      onCancel();
+    };
     const onUp = (up: PointerEvent) => {
       stopTracking();
-      const finalWidth = widthAt(up.clientX);
-      if (Math.abs(finalWidth - startWidth) < 1) return; // a click that never moved
+      const finalWidth = widthAt(up.clientX, up.shiftKey).width;
+      if (Math.abs(finalWidth - startWidth) < 1) {
+        // a click that never moved
+        applyDimensions(currentNode);
+        return;
+      }
       // One committed step from the pre-drag width to the released one.
       commitAttrs({ width: finalWidth });
     };
 
+    stopResize = stopTracking;
     media.classList.add('is-resizing');
+    if (readoutText) readoutText.textContent = percent(startWidth, column);
+    readoutEl?.classList.remove('is-snapped');
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('keydown', onKey, true);
   }
 
   function applyDimensions(node: PMNode): void {
@@ -552,6 +669,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
 
   function renderMedia(): void {
     media.replaceChildren();
+    captionAddEl = null;
     frameEl = null;
     imgEl = null;
     drawMedia();
@@ -574,9 +692,9 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       return;
     }
     if (path.length === 0) {
-      media.appendChild(
-        card('placeholder', translate(uploadFailed ? 'ImageImportFailed' : 'ImagePlaceholder')),
-      );
+      const row = card('placeholder', translate(uploadFailed ? 'ImageImportFailed' : 'ImagePlaceholder'));
+      if (uploadFailed) row.classList.add('is-failed');
+      media.appendChild(row);
       return;
     }
     if (fault === 'unavailable') {
@@ -708,6 +826,10 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       }
       return true;
     },
+    stopEvent(event) {
+      // The grips and the caption chip take their own keys and presses.
+      return event.target instanceof Element && event.target.closest(`.${ROOT}-resize, .${ROOT}-caption-add`) !== null;
+    },
     ignoreMutation(mutation) {
       // The caret must keep working in the caption, and edits there must reach the editor.
       if (mutation.type === 'selection') return false;
@@ -718,6 +840,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     },
     destroy() {
       destroyed = true;
+      stopResize?.();
       releaseCaption?.();
       chrome?.destroy();
       chrome = null;

@@ -128,6 +128,10 @@
   --mask-edge: oklch(0.4 0.01 260 / 0.3);
   --accent-paper: oklch(0.58 0.17 253);
   --accent-paper-asked: oklch(0.53 0.17 253);
+  --media-glass: oklch(0.18 0 0 / 0.62);
+  --media-glass-strong: oklch(0.18 0 0 / 0.8);
+  --media-glass-ring: oklch(1 0 0 / 0.55);
+  --media-glass-fg: oklch(1 0 0 / 0.92);
 }
 
 /* ---- Motion ----

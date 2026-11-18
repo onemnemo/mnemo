@@ -9,6 +9,7 @@ import { takeImagePress } from '../chrome/image-press';
 import { createPortalRegistry, type PortalRegistry } from '../view/portal-registry';
 import { captionRevealFor } from './image-caption-reveal';
 import { imageView } from './image-view';
+import { useI18nStore } from '../../../i18n/store';
 import type { BlockShellHost, EditorServices, RealizedBlockViewArgs } from '../registry/types';
 
 const { schema, registry } = createEditorSchema();
@@ -486,6 +487,122 @@ describe('image NodeView', () => {
     window.dispatchEvent(new MouseEvent('pointercancel', {}));
     expect(dispatched).toHaveLength(0);
     expect(img.style.width).toBe('300px');
+  });
+
+  it('restores the stored width when Escape ends the drag', async () => {
+    const { realized, dispatched } = mountImage({ path: 'aaaa.png', width: 300 });
+    await flush();
+    const pill = realized.dom.querySelector('.notes-image-resize')!;
+    const img = realized.dom.querySelector('img')!;
+    pill.dispatchEvent(new MouseEvent('pointerdown', { clientX: 100, bubbles: true }));
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 400 }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    window.dispatchEvent(new MouseEvent('pointerup', { clientX: 400 }));
+    expect(dispatched).toHaveLength(0);
+    expect(img.style.width).toBe('300px');
+  });
+
+  it('draws a grip inside each side edge and steps the width from the keys', async () => {
+    const { realized, currentState } = mountImage({ path: 'aaaa.png', width: 300 });
+    await flush();
+    const pills = realized.dom.querySelectorAll<HTMLElement>('.notes-image-resize');
+    expect(pills).toHaveLength(2);
+    expect(pills[0].getAttribute('role')).toBe('slider');
+    const img = realized.dom.querySelector('img')!;
+    // jsdom measures nothing, so the step reads the committed width through the frame.
+    img.getBoundingClientRect = () => new DOMRect(0, 0, 300, 100);
+    pills[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(currentState().doc.firstChild!.attrs.width).toBe(315);
+  });
+
+  it('shows the width as a share of the column and ticks it on a preset', async () => {
+    useI18nStore.setState({ bundle: { NotesEditor: { ImageSizeFormat: '{0}%' } } });
+    const { realized } = mountImage({ path: 'aaaa.png', width: 240 });
+    await flush();
+    const column = document.createElement('div');
+    column.getBoundingClientRect = () => new DOMRect(0, 0, 600, 400);
+    column.appendChild(realized.dom);
+    document.body.appendChild(column);
+    const img = realized.dom.querySelector('img')!;
+    img.getBoundingClientRect = () => new DOMRect(0, 0, 240, 100);
+    const readout = realized.dom.querySelector('.notes-image-readout')!;
+    const pill = realized.dom.querySelector('.notes-image-resize')!;
+
+    pill.dispatchEvent(new MouseEvent('pointerdown', { clientX: 100, bubbles: true }));
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 305 }));
+    expect(readout.textContent).toBe('75%');
+    expect(readout.classList.contains('is-snapped')).toBe(true);
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 260 }));
+    expect(readout.textContent).toBe('67%');
+    expect(readout.classList.contains('is-snapped')).toBe(false);
+    window.dispatchEvent(new MouseEvent('pointercancel', {}));
+    column.remove();
+    useI18nStore.setState({ bundle: {} });
+  });
+
+  it('only starts a resize from the primary button', async () => {
+    const { realized, dispatched } = mountImage({ path: 'aaaa.png', width: 300 });
+    await flush();
+    const pill = realized.dom.querySelector('.notes-image-resize')!;
+    pill.dispatchEvent(new MouseEvent('pointerdown', { clientX: 100, button: 2, bubbles: true }));
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 400 }));
+    window.dispatchEvent(new MouseEvent('pointerup', { clientX: 400 }));
+    expect(dispatched).toHaveLength(0);
+  });
+
+  it('steps a grip by a share of the column and refreshes what it reports', async () => {
+    const { realized, currentState } = mountImage({ path: 'aaaa.png', width: 300 });
+    await flush();
+    const column = document.createElement('div');
+    column.getBoundingClientRect = () => new DOMRect(0, 0, 600, 400);
+    column.appendChild(realized.dom);
+    document.body.appendChild(column);
+    realized.dom.querySelector('img')!.getBoundingClientRect = () => new DOMRect(0, 0, 300, 100);
+    const pill = realized.dom.querySelector<HTMLElement>('.notes-image-resize[data-side="right"]')!;
+    pill.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(currentState().doc.firstChild!.attrs.width).toBe(330);
+    expect(pill.getAttribute('aria-valuenow')).toBe('50');
+    column.remove();
+  });
+
+  it('turns the placeholder row into Drop to add and back', () => {
+    useI18nStore.setState({ bundle: { NotesEditor: { ImageEditorDropToAdd: 'Drop to add', ImagePlaceholder: 'Add' } } });
+    const { realized } = mountImage({ path: '' });
+    const card = realized.dom.querySelector('.notes-image-card-placeholder')!;
+    const label = card.querySelector('.notes-image-card-label')!;
+    expect(card.querySelectorAll('svg')).toHaveLength(2);
+    card.dispatchEvent(dragEvent('dragenter', []));
+    expect(card.classList.contains('is-drop-target')).toBe(true);
+    expect(label.textContent).toBe('Drop to add');
+    card.dispatchEvent(dragEvent('dragleave', []));
+    expect(card.classList.contains('is-drop-target')).toBe(false);
+    expect(label.textContent).toBe('Add');
+    useI18nStore.setState({ bundle: {} });
+  });
+
+  it('marks the row failed after an import that did not work', async () => {
+    const { realized } = mountImage({ path: '' }, { upload: () => Promise.reject(new Error('no')) });
+    realized.dom.querySelector('.notes-image-card-placeholder')!.dispatchEvent(dragEvent('drop', [png('one.png')]));
+    await flush();
+    expect(realized.dom.querySelector('.notes-image-card-placeholder')!.classList.contains('is-failed')).toBe(true);
+  });
+
+  it('opens the caption from the chip, never closes it or clears it, and leaves the tab order once open', async () => {
+    const { realized, currentState } = mountImage({ path: 'aaaa.png' });
+    await flush();
+    const chip = realized.dom.querySelector<HTMLButtonElement>('.notes-image-caption-add')!;
+    expect(chip.tabIndex).toBe(0);
+    chip.click();
+    expect(realized.dom.getAttribute('data-caption')).toBe('shown');
+    expect(chip.tabIndex).toBe(-1);
+    chip.click();
+    expect(realized.dom.getAttribute('data-caption')).toBe('shown');
+
+    const withText = mountImage({ path: 'aaaa.png' }, { caption: 'Figure 1' });
+    await flush();
+    withText.realized.dom.querySelector<HTMLButtonElement>('.notes-image-caption-add')!.click();
+    expect(withText.currentState().doc.firstChild!.textContent).toBe('Figure 1');
+    expect(currentState().doc.firstChild!.textContent).toBe('');
   });
 
   it('owns the media and its own attribute writes, never the caption', () => {
