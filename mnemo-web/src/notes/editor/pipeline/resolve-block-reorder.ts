@@ -65,6 +65,8 @@ export interface ResolveReorderInput {
    * is a no-op and none is suppressed.
    */
   sourceIndex: number | null;
+  /** The last block of a dragged run of adjacent blocks, when it is more than the one at `sourceIndex`. */
+  sourceEndIndex?: number;
   pointerY: number;
   /** The drop line's horizontal extent, the note column. */
   left: number;
@@ -79,7 +81,7 @@ export interface ResolveReorderInput {
  * last realized row it inserts at the document's true end, which is also how a
  * drag past an off-screen tail region reads.
  */
-function insertIndexAt(input: ResolveReorderInput): number {
+export function insertIndexAt(input: ResolveReorderInput): number {
   const { rows, blockCount, pointerY, previousInsertIndex } = input;
   if (rows.length === 0) return blockCount;
 
@@ -117,7 +119,7 @@ function insertIndexAt(input: ResolveReorderInput): number {
 }
 
 /** The Y the drop line sits at for a gap, from whichever bounding row is realized. */
-function lineYFor(input: ResolveReorderInput, insertIndex: number): number | null {
+export function lineYFor(input: ResolveReorderInput, insertIndex: number): number | null {
   const { rows } = input;
   if (rows.length === 0) return null;
 
@@ -149,7 +151,13 @@ export function resolveBlockReorder(input: ResolveReorderInput): ReorderTarget |
   if (input.blockCount <= 1 && input.sourceIndex !== null) return null;
 
   const insertIndex = insertIndexAt(input);
-  if (input.sourceIndex !== null && (insertIndex === input.sourceIndex || insertIndex === input.sourceIndex + 1)) {
+  const sourceEnd = input.sourceEndIndex ?? input.sourceIndex;
+  if (
+    input.sourceIndex !== null &&
+    sourceEnd !== null &&
+    insertIndex >= input.sourceIndex &&
+    insertIndex <= sourceEnd + 1
+  ) {
     return null;
   }
 
@@ -159,7 +167,9 @@ export function resolveBlockReorder(input: ResolveReorderInput): ReorderTarget |
   // An extraction removes nothing from the top level, so its gap index is its
   // landing index unshifted.
   const moveTo =
-    input.sourceIndex !== null && input.sourceIndex < insertIndex ? insertIndex - 1 : insertIndex;
+    input.sourceIndex !== null && sourceEnd !== null && input.sourceIndex < insertIndex
+      ? insertIndex - (sourceEnd - input.sourceIndex + 1)
+      : insertIndex;
   return {
     insertIndex,
     moveTo,

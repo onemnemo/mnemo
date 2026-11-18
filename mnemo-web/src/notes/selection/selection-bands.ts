@@ -1,22 +1,16 @@
 /**
- * The shape a block selection paints: one band per selected block, in a run
- * that reads as a single object.
+ * The shape a block selection paints: one wash for a run, with rounded corners only at its two
+ * ends.
  *
- * A selection of whole blocks is an answer about structure, so it has to be
- * drawn as structure: constant edges, a shape wider than any line inside it,
- * and no ragged word-shaped boxes. Left to the blocks' own boxes the bands
- * would stop at each block's border and leave the leading between them
- * showing, which is worst exactly where it is most visible, under a heading
- * carrying 28px of lead. So a band's edge between two selected blocks is the
- * midpoint of the space between them: the run covers its own gaps.
+ * A selection of whole blocks is an answer about structure, so it has to be drawn as structure:
+ * constant edges, a shape wider than any line inside it, and no ragged word-shaped boxes. Left to
+ * the blocks' own boxes the bands would stop at each block's border and leave the leading between
+ * them showing, so a band's edge between two selected blocks is the midpoint of the space between
+ * them, and stacked blocks of the same width merge into one band with no seam.
  *
- * The one divergence from the prototype, and it is deliberate: the prototype
- * merges a run into a single rectangle, and this keeps a hairline of daylight
- * at each junction so the run still reads as the blocks it is made of.
- *
- * Rects come in viewport space and in document order. Two rects that overlap
- * vertically are side by side (the cells of a two-column row), and there is no
- * gap between them to divide: each keeps its own padded edge.
+ * Rects come in viewport space and in document order. Two rects that overlap vertically are side
+ * by side (the cells of a two-column row), and there is no gap between them to divide: each keeps
+ * its own padded edge.
  */
 
 export interface Rect {
@@ -31,12 +25,13 @@ export interface Band {
   readonly left: number;
   readonly width: number;
   readonly height: number;
+  /** Whether the top corners are rounded, which they are unless the band continues from one above. */
+  readonly roundTop: boolean;
+  readonly roundBottom: boolean;
 }
 
 /** How far a band sits proud of the block at the ends of a run. Tight to the glyph box reads as a bug. */
 const PAD = 2;
-/** The daylight left between two bands in a run. */
-const GAP = 2;
 /**
  * How far a band reaches past the text column. The shape has to be wider than
  * any line it covers or it still reads as a highlighted sentence.
@@ -69,15 +64,27 @@ export function selectionBands(
     const joinedAbove = previous !== null && contiguous(i - 1) && stacked(previous, rect);
     const joinedBelow = next !== null && contiguous(i) && stacked(rect, next);
 
-    const top = joinedAbove ? (previous.bottom + rect.top) / 2 + GAP / 2 : rect.top - PAD;
-    const bottom = joinedBelow ? (rect.bottom + next.top) / 2 - GAP / 2 : rect.bottom + PAD;
+    const top = joinedAbove ? (previous.bottom + rect.top) / 2 : rect.top - PAD;
+    const bottom = joinedBelow ? (rect.bottom + next.top) / 2 : rect.bottom + PAD;
 
-    bands.push({
+    const band: Band = {
       top,
       height: Math.max(0, bottom - top),
       left: rect.left - BLEED,
       width: Math.max(0, rect.right - rect.left + BLEED * 2),
-    });
+      roundTop: !joinedAbove,
+      roundBottom: !joinedBelow,
+    };
+    const last = bands[bands.length - 1];
+    if (last && !last.roundBottom && !band.roundTop && last.left === band.left && last.width === band.width) {
+      bands[bands.length - 1] = {
+        ...last,
+        height: band.top + band.height - last.top,
+        roundBottom: band.roundBottom,
+      };
+    } else {
+      bands.push(band);
+    }
   }
   return bands;
 }

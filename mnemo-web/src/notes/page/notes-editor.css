@@ -1849,13 +1849,51 @@
   border-radius: 4px;
 }
 
-/* One band of a block selection. The layer that positions these is
- * SelectionBands.tsx; the block itself is only marked, never filled, because a
- * fill on the block sits *under* the surface a code block or a callout carries
+/* One wash over a run of selected blocks, rounded only at its two ends. The layer that
+ * positions these is SelectionBands.tsx; the block itself is only marked, never filled,
+ * because a fill on the block sits *under* the surface a code block or a callout carries
  * and a selected one would then look unselected. */
 .notes-selection-band {
   background: var(--sel-block);
-  border-radius: 6px;
+}
+.notes-selection-band[data-round-top] {
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+}
+.notes-selection-band[data-round-bottom] {
+  border-bottom-left-radius: 6px;
+  border-bottom-right-radius: 6px;
+}
+
+/* Dragging a block. The source stays put at 40% while it is carried. The drop line is a 2px
+ * accent rule that starts with a 7px ring, so it still reads at the start of a short line. A
+ * vertical one, for the two-column split, has no ring. A lane about to receive the block washes
+ * in accent. */
+.notes-doc .notes-drag-source {
+  opacity: 0.4;
+}
+.notes-drop-line {
+  border-radius: 9999px;
+  background: var(--accent);
+}
+.notes-drop-line::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: -2.5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--canvas);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.notes-drop-line[data-vertical]::before {
+  content: none;
+}
+.notes-doc [data-two-column] > [data-column].notes-drop-lane {
+  background: color-mix(in oklch, var(--accent) 6%, transparent);
+  outline: 1.5px solid var(--accent);
+  outline-offset: -1.5px;
 }
 
 /* The caret at a boundary the engine cannot draw one at. A divider or an

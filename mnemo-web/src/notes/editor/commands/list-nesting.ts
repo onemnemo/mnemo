@@ -36,11 +36,27 @@ export function indentTransaction(state: EditorState, pos: number, node: PMNode)
   if (!isListItem(node)) return null;
   const prev = state.doc.resolve(pos).nodeBefore;
   if (!prev || !isListItem(prev)) return null;
-  const prevPos = pos - prev.nodeSize;
-  const tr = state.tr.delete(pos, pos + node.nodeSize);
-  // Just inside the previous item's closing token, so the block becomes its last
-  // child. That position precedes the deletion and needs no mapping.
-  return tr.insert(prevPos + prev.nodeSize - 1, node);
+  return nestUnderTransaction(state, pos, node, pos - prev.nodeSize);
+}
+
+/**
+ * The transaction that moves the list item at `pos`, children and all, to be the last child of
+ * the list item at `parentPos`, wherever that item sits, or null when either is not a list item
+ * or the target is the item itself or one of its own children.
+ */
+export function nestUnderTransaction(
+  state: EditorState,
+  pos: number,
+  node: PMNode,
+  parentPos: number,
+): Transaction | null {
+  const parent = state.doc.nodeAt(parentPos);
+  if (!isListItem(node) || !parent || !isListItem(parent)) return null;
+  const end = pos + node.nodeSize;
+  if (parentPos >= pos && parentPos < end) return null;
+  const tr = state.tr.delete(pos, end);
+  // Just inside the parent's closing token, so the item becomes its last child.
+  return tr.insert(tr.mapping.map(parentPos + parent.nodeSize - 1), node);
 }
 
 /** Where the block lands after {@link indentTransaction}: one position earlier, inside its new parent. */

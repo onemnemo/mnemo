@@ -17,6 +17,7 @@
 import { Fragment, type Node as PMNode } from 'prosemirror-model';
 import { Selection, type EditorState, type Transaction } from 'prosemirror-state';
 
+import { nestUnderTransaction } from '../commands/list-nesting';
 import { blockChildrenOf, containerBlockNames, createTwoColumn, lineOf } from '../blocks/shared';
 import { canBeSplitSource, holdsTwoColumn, insideTable, type SplitSide } from '../pipeline/resolve-block-split';
 
@@ -52,6 +53,50 @@ export function moveBlockTransaction(
   tr.insert(insertPos, node);
 
   return tr;
+}
+
+/**
+ * A transaction moving the adjacent top-level blocks `first` through `last` so the run starts at
+ * `moveTo` once it has left, or null for a range outside the document or a no-op.
+ */
+export function moveBlockRunTransaction(
+  state: EditorState,
+  first: number,
+  last: number,
+  moveTo: number,
+): Transaction | null {
+  const doc = state.doc;
+  const length = last - first + 1;
+  if (first < 0 || last >= doc.childCount || length < 1) return null;
+  if (moveTo < 0 || moveTo > doc.childCount - length || moveTo === first) return null;
+
+  let from = 0;
+  for (let i = 0; i < first; i++) from += doc.child(i).nodeSize;
+  let to = from;
+  for (let i = first; i <= last; i++) to += doc.child(i).nodeSize;
+  const run = doc.content.cut(from, to);
+
+  const tr = state.tr.delete(from, to);
+  let insertPos = 0;
+  for (let i = 0; i < moveTo; i++) insertPos += tr.doc.child(i).nodeSize;
+  tr.insert(insertPos, run);
+  return tr;
+}
+
+/**
+ * A transaction nesting the list item at `pos` under the list item at `parentPos`, as its last
+ * child with its own children along, or null when either record is stale or the move is not one.
+ */
+export function nestListItemTransaction(
+  state: EditorState,
+  pos: number,
+  sid: string,
+  parentPos: number,
+  parentSid: string,
+): Transaction | null {
+  const node = draggedBlockAt(state.doc, pos, sid);
+  if (!node || !draggedBlockAt(state.doc, parentPos, parentSid)) return null;
+  return nestUnderTransaction(state, pos, node, parentPos);
 }
 
 /**

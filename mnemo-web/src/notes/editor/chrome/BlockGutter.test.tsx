@@ -18,6 +18,7 @@ import { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { formatChord } from '@/keybinds/chord';
+import { getBlockSelection, setBlockSelection } from '../../selection/block-selection-plugin';
 import { buildNoteEditState } from '../../edit/build-edit-state';
 import { block, span } from '../mapper/fixtures';
 import type { BlockRegistry } from '../registry/build';
@@ -389,6 +390,122 @@ describe('BlockGutter', () => {
 
     leave();
     expect(buttons()).toEqual([]);
+  });
+
+  describe('while a block is carried', () => {
+    const longText = 'A very long opening sentence that keeps going well past forty characters';
+
+    function startDrag(blocks: Blocks, index: number): { grip: Element; move: (x: number) => void } {
+      Object.defineProperty(document, 'elementFromPoint', { value: () => null, configurable: true });
+      onTestFinished(() => {
+        delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+      });
+      mount(blocks);
+      hover(blockElement(index));
+      const grip = mounted?.chrome.querySelectorAll('button')[1];
+      if (!grip) throw new Error('no grip');
+      const pointer = (type: string, x: number, target: EventTarget) => {
+        const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: 0 });
+        Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+        Object.defineProperty(event, 'pointerId', { value: 1 });
+        act(() => {
+          target.dispatchEvent(event);
+        });
+      };
+      pointer('pointerdown', 0, grip);
+      pointer('pointermove', 40, window);
+      return { grip, move: (x) => pointer('pointermove', x, window) };
+    }
+
+    const ghost = () => document.body.querySelector<HTMLElement>('.rounded-pop');
+
+    it('names the block by its first words in an untilted ghost', () => {
+      startDrag([block('Text', [span(longText)]), block('Text', [span('after')])], 0);
+      const shown = ghost();
+      expect(shown?.textContent).toBe(`${longText.slice(0, 40).trimEnd()}…`);
+      expect(shown?.style.transform).not.toMatch(/rotate\((?!0deg)/);
+    });
+
+    it('names a block with no text by its type', () => {
+      startDrag([block('Divider', []), block('Text', [span('after')])], 0);
+      expect(ghost()?.textContent).toBe('Divider');
+    });
+
+    it('dims the source until Escape puts everything back', () => {
+      startDrag([block('Text', [span('one')]), block('Text', [span('two')])], 0);
+      expect(blockElement(0).classList.contains('notes-drag-source')).toBe(true);
+      expect(blockElement(1).classList.contains('notes-drag-source')).toBe(false);
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      });
+      expect(blockElement(0).classList.contains('notes-drag-source')).toBe(false);
+      expect(ghost()).toBeNull();
+    });
+
+    it('clears an earlier mark when the block picked up is not marked', () => {
+      const { view } = mount([
+        block('Text', [span('one')]),
+        block('Text', [span('two')]),
+        block('Text', [span('three')]),
+      ]);
+      const sid = String(view.state.doc.child(2).attrs.sid);
+      act(() => {
+        setBlockSelection(view, { selected: new Set([sid]), anchorSid: sid });
+      });
+      hover(blockElement(0));
+      const grip = mounted?.chrome.querySelectorAll('button')[1];
+      if (!grip) throw new Error('no grip');
+      Object.defineProperty(document, 'elementFromPoint', { value: () => null, configurable: true });
+      onTestFinished(() => {
+        delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+      });
+      const pointer = (type: string, x: number, target: EventTarget) => {
+        const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: 0 });
+        Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+        Object.defineProperty(event, 'pointerId', { value: 1 });
+        act(() => {
+          target.dispatchEvent(event);
+        });
+      };
+      pointer('pointerdown', 0, grip);
+      pointer('pointermove', 40, window);
+      expect(blockElement(0).classList.contains('notes-drag-source')).toBe(true);
+      expect(getBlockSelection(view.state).selected.size).toBe(0);
+    });
+
+    it('carries a marked run under one ghost with a count', () => {
+      const { view, registry } = mount([
+        block('Text', [span('one')]),
+        block('Text', [span('two')]),
+        block('Text', [span('three')]),
+      ]);
+      act(() => {
+        const sids = [0, 1].map((i) => String(view.state.doc.child(i).attrs.sid));
+        setBlockSelection(view, { selected: new Set(sids), anchorSid: sids[0] });
+      });
+      expect(registry).toBeDefined();
+      hover(blockElement(1));
+      const grip = mounted?.chrome.querySelectorAll('button')[1];
+      if (!grip) throw new Error('no grip');
+      const pointer = (type: string, x: number, target: EventTarget) => {
+        const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: 0 });
+        Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+        Object.defineProperty(event, 'pointerId', { value: 1 });
+        act(() => {
+          target.dispatchEvent(event);
+        });
+      };
+      Object.defineProperty(document, 'elementFromPoint', { value: () => null, configurable: true });
+      onTestFinished(() => {
+        delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+      });
+      pointer('pointerdown', 0, grip);
+      pointer('pointermove', 40, window);
+      expect(ghost()?.textContent).toBe('one2');
+      expect(blockElement(0).classList.contains('notes-drag-source')).toBe(true);
+      expect(blockElement(1).classList.contains('notes-drag-source')).toBe(true);
+      expect(blockElement(2).classList.contains('notes-drag-source')).toBe(false);
+    });
   });
 
   it('holds the chrome on its block while the block menu is open', () => {

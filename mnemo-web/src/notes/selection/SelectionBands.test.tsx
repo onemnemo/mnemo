@@ -159,6 +159,25 @@ describe('the painted selection over a table', () => {
   });
 });
 
+describe('the painted selection beside a table', () => {
+  it('follows the drawn frame and not the box that reaches out over the table handles', () => {
+    const doc = docOf(para('before', 'p1'), tableOf(cell('a', 'c1'), cell('b', 'c2')));
+    paint(doc, ['p1', 'c1', 'c2'], (current) => {
+      const table = current.dom.children[1];
+      table.classList.add('notes-table');
+      const frame = document.createElement('div');
+      frame.className = 'notes-table-frame';
+      frame.getBoundingClientRect = () => box(100, 60, 300, 80);
+      table.append(frame);
+    });
+    const bands = [...document.querySelectorAll<HTMLElement>('.notes-selection-band')];
+    // One wash: the block above and the table joined, ending where the frame ends and not where the box does.
+    expect(bands).toHaveLength(1);
+    expect(Number.parseFloat(bands[0].style.top)).toBe(-2);
+    expect(Number.parseFloat(bands[0].style.top) + Number.parseFloat(bands[0].style.height)).toBe(82);
+  });
+});
+
 describe('the painted selection over a two-column row', () => {
   const doc = (): PMNode =>
     docOf(twoColumnOf(column('colA', para('left', 'sA')), column('colB', para('right', 'sB'))));

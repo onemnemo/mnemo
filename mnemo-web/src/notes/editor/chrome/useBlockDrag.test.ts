@@ -27,7 +27,7 @@ describe('measure', () => {
   it('measures nothing when the pointer falls on the root and every block is off screen', () => {
     const view = fakeView(40, 5000);
     document.elementFromPoint = () => view.dom;
-    expect(measure(view, 100)).toEqual({ rows: [], splitRows: [], left: 0, width: 0 });
+    expect(measure(view, 100)).toEqual({ rows: [], splitRows: [], listRows: [], left: 0, width: 0 });
   });
 
   it('measures the blocks near the viewport', () => {
@@ -57,7 +57,7 @@ describe('resolveBlockDrop with a nested block', () => {
     view.state.doc.descendants((node, pos) => {
       if (node.attrs.sid === 'child') childPos = pos;
     });
-    const handle: BlockDragHandle = { index: null, pos: childPos, sid: 'child', label: 'Bullet' };
+    const handle: BlockDragHandle = { index: null, pos: childPos, sid: 'child', label: 'Bullet', preview: 'child', icon: 'notes/bullet-list', count: 1 };
     const lastRow = view.dom.children[2].getBoundingClientRect();
     return { view, handle, y: lastRow.top + 2 };
   }
@@ -72,5 +72,45 @@ describe('resolveBlockDrop with a nested block', () => {
     const { view, handle, y } = setup();
     const target = resolveBlockDrop(view, { x: PRESS_X + 30, y }, handle, PRESS_X, { current: null });
     expect(target?.kind).toBe('split');
+  });
+});
+
+describe('resolveBlockDrop over a list', () => {
+  const { line, bulletItem, paragraph } = schema.nodes;
+
+  function setup() {
+    const items = ['a', 'b', 'c'].map((sid) => bulletItem.create({ sid }, line.create()));
+    const view = fakeView(3, 100, items);
+    document.elementFromPoint = () => view.dom.children[1];
+    const handle: BlockDragHandle = {
+      index: 2,
+      pos: items[0].nodeSize + items[1].nodeSize,
+      sid: 'c',
+      label: 'Bullet',
+      preview: 'c',
+      icon: 'notes/bullet-list',
+      count: 1,
+    };
+    return { view, handle, items };
+  }
+
+  it('nests under the item above the gap once the pointer is right of its text', () => {
+    const { view, handle, items } = setup();
+    const target = resolveBlockDrop(view, { x: 140, y: 150 }, handle, 140, { current: null });
+    expect(target).toMatchObject({ kind: 'list-nest', pos: items[0].nodeSize, sid: 'b' });
+  });
+
+  it('leaves the slot alone while the pointer stays at the text', () => {
+    const { view, handle } = setup();
+    expect(resolveBlockDrop(view, { x: 102, y: 150 }, handle, 102, { current: null })).toBeNull();
+  });
+
+  it('never nests a block that is not a list item', () => {
+    const { handle, items } = setup();
+    const plain = paragraph.create({ sid: 'p' }, line.create());
+    const other = fakeView(3, 100, [...items.slice(0, 2), plain]);
+    document.elementFromPoint = () => other.dom.children[1];
+    const target = resolveBlockDrop(other, { x: 140, y: 150 }, { ...handle, sid: 'p' }, 140, { current: null });
+    expect(target?.kind).not.toBe('list-nest');
   });
 });

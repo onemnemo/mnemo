@@ -58,6 +58,7 @@ import type { EditorServices } from '../editor/registry/types';
 import { listNestingKeymap } from '../editor/commands/list-nesting';
 import { collapseSelectionKeymap } from '../editor/commands/collapse-selection';
 import { blockKeysPlugin } from '../editor/commands/block-keys';
+import { dragMarksPlugin } from '../editor/chrome/drag-marks';
 import { structureKeymap } from '../editor/commands/structure';
 import { editorKeymap } from '../editor/commands';
 import { editorHistory, historyBoundaryPlugin } from '../editor/history';
@@ -256,6 +257,9 @@ export function editorPlugins(
     // note or competes for input.
     slashHintPlugin(),
     columnLanesPlugin(),
+    // Decoration only, driven by the gutter while a block is carried: the 40% source and the
+    // lane wash. It appends no step and claims no key.
+    dragMarksPlugin(),
     // A decoration plugin like the two around it: it paints match highlights and
     // claims Ctrl+F (so the browser's own find never opens). View-only, appending
     // no document step, so it never dirties the note or moves its version. Its

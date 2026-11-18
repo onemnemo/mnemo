@@ -22,15 +22,19 @@ import { useT } from '@/i18n/useT';
 import { deepestBlockAt } from '../pipeline/block-locate';
 import { blockChildrenOf } from '../blocks/shared';
 import type { BlockRegistry } from '../registry/build';
-import { getBlockSelection, setBlockSelection } from '../../selection/block-selection-plugin';
-import { registerBlockKeyAnnouncer } from '../commands/block-keys';
+import { clearBlockSelection, getBlockSelection, setBlockSelection } from '../../selection/block-selection-plugin';
+import { markedRun, registerBlockKeyAnnouncer } from '../commands/block-keys';
 import { applyGrip, gripIntent } from '../../selection/grip-selection';
+import { sidsWithin } from '../../selection/block-selection';
 import { useBlockDrag, type BlockDragHandle } from './useBlockDrag';
 import { insertBlockBelow, locateBlock, type BlockLocation } from './block-commands';
 import { registerBlockDragPress } from './block-drag-bridge';
+import { setDragMarks } from './drag-marks';
 import {
+  blockIcon,
   blockLabel,
   blockMenuItems,
+  blockPreview,
   runBlockAction,
   runBlockRequest,
   runBlockVerb,
@@ -205,16 +209,41 @@ function liveBlock(view: EditorView, registry: BlockRegistry, block: ActiveBlock
   return found ? blockFromPos(view, registry, found.pos) : null;
 }
 
-/** The drag's record of a block: its top-level index when it has one, its position, identity and name. */
+/**
+ * The drag's record of a block: its top-level index when it has one, its position, identity and name.
+ *
+ * Pressed on a block inside a marked run of top-level siblings, the whole run is what is picked up.
+ */
 function handleFor(
+  view: EditorView,
+  registry: BlockRegistry,
   block: Pick<ActiveBlock, 'pos' | 'node' | 'depth' | 'topIndex'>,
   t: ReturnType<typeof useT>,
 ): BlockDragHandle {
-  return {
+  const handle: BlockDragHandle = {
     index: block.depth === 1 ? block.topIndex : null,
     pos: block.pos,
     sid: String(block.node.attrs.sid ?? ''),
     label: blockLabel(block.node, t),
+    preview: blockPreview(block.node, t),
+    icon: blockIcon(block.node),
+    count: 1,
+  };
+  const selected = getBlockSelection(view.state).selected;
+  if (block.depth !== 1 || selected.size < 2) return handle;
+  const run = markedRun(view.state, registry, selected);
+  if (!run || run.first.parentPos >= 0) return handle;
+  if (block.pos < run.first.pos || block.pos >= run.last.pos + run.last.node.nodeSize) return handle;
+  const first = view.state.doc.resolve(run.first.pos).index(0);
+  const last = view.state.doc.resolve(run.last.pos).index(0);
+  if (last === first) return handle;
+  return {
+    ...handle,
+    index: first,
+    pos: run.first.pos,
+    preview: blockPreview(run.first.node, t),
+    icon: blockIcon(run.first.node),
+    count: last - first + 1,
   };
 }
 
@@ -470,6 +499,41 @@ export function BlockGutter({
     if (dragging) drag.placeGhost();
   });
 
+  // The source stays on the page at 40% while it is carried, and a lane about to receive the
+  // block washes in accent. Both are decorations, taken off when the drag ends.
+  const dragged = drag.handle;
+  const laneAt = dragging && drag.target?.kind === 'cell' ? drag.target.cellPos : null;
+  useLayoutEffect(() => {
+    if (!dragged) return;
+    const first = dragged.pos;
+    const doc = view.state.doc;
+    const source: { from: number; to: number }[] = [];
+    if (dragged.index === null) {
+      const node = doc.nodeAt(first);
+      if (node) source.push({ from: first, to: first + node.nodeSize });
+    } else {
+      let at = first;
+      for (let i = dragged.index; i < dragged.index + dragged.count && i < doc.childCount; i++) {
+        source.push({ from: at, to: at + doc.child(i).nodeSize });
+        at += doc.child(i).nodeSize;
+      }
+    }
+    setDragMarks(view, { source, lane: laneAt });
+  }, [dragged, laneAt, view]);
+  // Picking up a block outside the marked ones leaves nothing marked behind.
+  useLayoutEffect(() => {
+    if (!dragged) return;
+    const selected = getBlockSelection(view.state).selected;
+    if (selected.size === 0) return;
+    const node = view.state.doc.nodeAt(dragged.pos);
+    const leaves = node ? sidsWithin(view.state.doc, registry, dragged.pos, node) : [];
+    if (!leaves.some((sid) => selected.has(sid))) clearBlockSelection(view);
+  }, [dragged, view, registry]);
+  useLayoutEffect(() => {
+    if (!dragged) return;
+    return () => setDragMarks(view, null);
+  }, [dragged, view]);
+
   // A drop moves the document under the row. Once the drag is over the block is
   // re-found, so the row and the next press follow it to where it landed rather
   // than staying at the slot it left.
@@ -560,13 +624,15 @@ export function BlockGutter({
   const pressFromBlock = useCallback((event: DragPress, pos: number) => {
     const { view: liveView, registry: liveRegistry, t: translate, press } = latest.current;
     const located = deepestBlockAt(liveView.state.doc, liveRegistry, pos);
-    if (located) press(event, handleFor(located, translate));
+    if (located) press(event, handleFor(liveView, liveRegistry, located, translate));
   }, []);
 
   useEffect(() => registerBlockDragPress(view, pressFromBlock), [view, pressFromBlock]);
 
   const handleBlock = active;
-  const handle: BlockDragHandle | null = handleBlock ? handleFor(handleBlock, t) : null;
+  const handle = handleBlock
+    ? { label: blockLabel(handleBlock.node, t), sid: String(handleBlock.node.attrs.sid ?? '') }
+    : null;
 
   // Sibling context for the menu's disabled states; commands re-locate fresh.
   const menuLocation =
@@ -707,7 +773,7 @@ export function BlockGutter({
           // The row's record can predate an edit made while the pointer stayed on
           // the block, and the drag holds it to its position, so it is re-found.
           const fresh = liveBlock(view, registry, handleBlock);
-          if (fresh) drag.press(event, handleFor(fresh, t));
+          if (fresh) drag.press(event, handleFor(view, registry, fresh, t));
         }}
         onClick={(event) => {
           // Swallow the click that tails a drag; a real click acts.
@@ -799,22 +865,27 @@ export function BlockGutter({
   const ghost = dragging && drag.handle ? (
     <div
       ref={drag.ghostRef}
-      className="pointer-events-none fixed left-0 top-0 z-[999] flex max-w-[280px] items-center gap-2 rounded-lg border border-line bg-popover px-3 py-2 shadow-elevation-4"
+      className="pointer-events-none fixed left-0 top-0 z-[999] inline-flex h-8 max-w-[300px] items-center gap-2 rounded-pop bg-surface-float pl-2 pr-2.5 text-[13px] text-ink shadow-pop"
     >
-      <AppIcon name="common/grip-vertical" size={14} className="shrink-0 text-text-faded" />
-      <span className="min-w-0 truncate text-body-extra-small font-medium text-text-primary">{drag.handle.label}</span>
+      <AppIcon name={drag.handle.icon} size={15} className="shrink-0 text-ink-3" />
+      <span className="min-w-0 truncate">{drag.handle.preview}</span>
+      {drag.handle.count > 1 ? (
+        <span className="ml-0.5 shrink-0 rounded-[4px] bg-frame-active px-1.5 text-[11.5px] font-medium tabular-nums text-ink-2">
+          {drag.handle.count}
+        </span>
+      ) : null}
     </div>
   ) : null;
 
   const line = dragging && drag.target ? (
     <div
-      className="pointer-events-none fixed z-[998] rounded-full"
+      className="notes-drop-line pointer-events-none fixed z-[998]"
+      data-vertical={drag.target.kind === 'split' ? '' : undefined}
       style={{
         top: drag.target.line.top,
         left: drag.target.line.left,
         width: drag.target.line.width,
         height: drag.target.line.height,
-        background: 'var(--accent)',
       }}
     />
   ) : null;

@@ -73,7 +73,7 @@ function unitAt(state: EditorState, registry: BlockRegistry, pos: number): Block
   return found ? locateBlock(state, registry, found.pos, String(found.node.attrs.sid ?? '')) : null;
 }
 
-interface Run {
+export interface Run {
   readonly first: BlockLocation;
   readonly last: BlockLocation;
 }
@@ -126,7 +126,7 @@ function liftWhole(
 }
 
 /** The marked blocks as one run of adjacent siblings, or null when they are not one. */
-function markedRun(state: EditorState, registry: BlockRegistry, selected: ReadonlySet<string>): Run | null {
+export function markedRun(state: EditorState, registry: BlockRegistry, selected: ReadonlySet<string>): Run | null {
   const units = new Map<number, BlockLocation>();
   for (const entry of selectableEntries(state.doc, registry)) {
     if (!selected.has(entry.sid)) continue;

@@ -1,12 +1,17 @@
 import { useCallback, useRef } from 'react';
 import type { Node as PMNode } from 'prosemirror-model';
+import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 
+import type { IconName } from '@/components/icon/icon-registry';
 import { usePointerDrag, type DragPress, type Point, type PointerDrag } from '@/lib/dnd/usePointerDrag';
 
+import { getBlockSelection, keepBlockSelection } from '../../selection/block-selection-plugin';
 import { ensureRealized } from '../pipeline/ensure-realized';
 import { measureColumnRows } from '../pipeline/measure-column-rows';
 import { DROP_LINE_HEIGHT, resolveBlockReorder, type BlockRow } from '../pipeline/resolve-block-reorder';
+import { isListItem } from '../blocks/shared';
+import { resolveListNest, type ListRow } from '../pipeline/resolve-list-nest';
 import { holdsTwoColumn, insideTable, resolveBlockSplit, splitRowOf, type SplitRow, type SplitSide } from '../pipeline/resolve-block-split';
 import {
   resolveColumnDrop,
@@ -19,7 +24,9 @@ import {
 import {
   extractBlockTransaction,
   moveBlockIntoCellTransaction,
+  moveBlockRunTransaction,
   moveBlockTransaction,
+  nestListItemTransaction,
   splitBlockIntoColumnsTransaction,
 } from './block-move';
 
@@ -45,14 +52,20 @@ export interface BlockDragHandle {
   /** Position before the block, for realizing it and reading its geometry. */
   pos: number;
   sid: string;
-  /** Human label for the drag ghost, e.g. "Heading 1". */
+  /** The block's type in words, e.g. "Heading 1". */
   label: string;
+  /** The block's first words for the ghost, or its type when it has no text. */
+  preview: string;
+  icon: IconName;
+  /** How many adjacent top-level blocks travel together. One for a single block. */
+  count: number;
 }
 
 type DropPlan =
-  | { kind: 'move'; sourceIndex: number; moveTo: number }
+  | { kind: 'move'; sourceIndex: number; count: number; moveTo: number }
   | { kind: 'extract'; pos: number; sid: string; insertIndex: number }
   | { kind: 'nest'; pos: number; sid: string; cellPos: number; cellSid: string; childIndex: number }
+  | { kind: 'indent'; pos: number; sid: string; parentPos: number; parentSid: string }
   | { kind: 'split'; pos: number; sid: string; targetPos: number; targetSid: string; side: SplitSide };
 
 /** Measure a little past the fold so a boundary just off screen is still honest. */
@@ -72,6 +85,8 @@ interface Measurement {
   rows: BlockRow[];
   /** The same blocks with their extent and identity, for the edge split. */
   splitRows: SplitRow[];
+  /** The list items among them, for nesting a dragged item under one. */
+  listRows: ListRow[];
   left: number;
   width: number;
 }
@@ -115,7 +130,7 @@ export function measure(view: EditorView, pointerY: number): Measurement {
   const doc = view.state.doc;
   const root = view.dom;
   const count = Math.min(root.children.length, doc.childCount);
-  if (count === 0) return { rows: [], splitRows: [], left: 0, width: 0 };
+  if (count === 0) return { rows: [], splitRows: [], listRows: [], left: 0, width: 0 };
 
   const viewportHeight = window.innerHeight;
   const anchor = anchorIndex(view, count, pointerY);
@@ -142,17 +157,27 @@ export function measure(view: EditorView, pointerY: number): Measurement {
 
   const first = collected[0];
   // An anchor that misses, such as between blocks, falls back to an off-screen block.
-  if (!first) return { rows: [], splitRows: [], left: 0, width: 0 };
+  if (!first) return { rows: [], splitRows: [], listRows: [], left: 0, width: 0 };
 
   const rows = collected.map((row) => ({ index: row.index, top: row.top, bottom: row.bottom }));
   let pos = posOfChild(view, first.index);
+  const listRows: ListRow[] = [];
   const splitRows = collected.map((row) => {
     const node = doc.child(row.index);
     const splitRow = splitRowOf(node, pos, row);
+    if (isListItem(node)) {
+      const text = root.children[row.index]?.querySelector(':scope > [data-line]');
+      listRows.push({
+        index: row.index,
+        pos,
+        sid: String(node.attrs.sid ?? ''),
+        textLeft: text ? text.getBoundingClientRect().left : row.left,
+      });
+    }
     pos += node.nodeSize;
     return splitRow;
   });
-  return { rows, splitRows, left: first.left, width: first.width };
+  return { rows, splitRows, listRows, left: first.left, width: first.width };
 }
 
 /** Position before the block at `index`. */
@@ -177,6 +202,12 @@ function dragSource(doc: PMNode, handle: BlockDragHandle): DragSource {
   };
 }
 
+/** Position before the node holding the block at `pos`, or null for a top-level block. */
+function enclosingPos(doc: PMNode, pos: number): number | null {
+  const $pos = doc.resolve(pos);
+  return $pos.depth > 0 ? $pos.before($pos.depth) : null;
+}
+
 /** Where the drag would land: the edge split, then the column lanes, then the page gaps. `slot` is the last slot shown. */
 export function resolveBlockDrop(
   view: EditorView,
@@ -186,20 +217,24 @@ export function resolveBlockDrop(
   slot: { current: PreviousSlot | null },
 ): BlockDropTarget | null {
   const doc = view.state.doc;
-  const { rows, splitRows, left, width } = measure(view, pointer.y);
+  const { rows, splitRows, listRows, left, width } = measure(view, pointer.y);
 
   const source = dragSource(doc, handle);
   const node = doc.nodeAt(handle.pos);
   const sourceType = node?.type.name ?? '';
   const inTable = insideTable(doc, handle.pos);
   const holdsLayout = node ? holdsTwoColumn(node) : false;
-  const split = resolveBlockSplit({ rows: splitRows, pointer, pressX, source: { ...source, type: sourceType, inTable, holdsLayout } });
+  const isRun = handle.count > 1;
+  // A run only reorders on the page: wrapping it in columns or landing it in a lane is one block's gesture.
+  const split = isRun
+    ? null
+    : resolveBlockSplit({ rows: splitRows, pointer, pressX, source: { ...source, type: sourceType, inTable, holdsLayout } });
   if (split) {
     slot.current = null;
     return split;
   }
 
-  if (rows.length > 0) {
+  if (rows.length > 0 && !isRun) {
     const columns = measureColumnRows(view, rows[0].index, rows[rows.length - 1].index);
     const inColumns =
       columns.length > 0
@@ -212,15 +247,35 @@ export function resolveBlockDrop(
     }
   }
 
-  const target = resolveBlockReorder({
+  const reorder = {
     rows,
     blockCount: doc.childCount,
     sourceIndex: handle.index,
+    sourceEndIndex: handle.index === null ? undefined : handle.index + handle.count - 1,
     pointerY: pointer.y,
     left,
     width,
     previousInsertIndex: stickyIndex(slot.current, null),
-  });
+  };
+  const nest =
+    node && !isRun
+      ? resolveListNest({
+          reorder,
+          listRows,
+          pointer,
+          source: {
+            isListItem: isListItem(node),
+            index: handle.index,
+            parentPos: enclosingPos(doc, handle.pos),
+            isRun,
+          },
+        })
+      : null;
+  if (nest) {
+    slot.current = null;
+    return nest;
+  }
+  const target = resolveBlockReorder(reorder);
   slot.current = target ? { cellPos: null, insertIndex: target.insertIndex } : null;
   if (!target) return null;
 
@@ -232,6 +287,37 @@ export function resolveBlockDrop(
     }
   }
   return { kind: 'gap', ...target };
+}
+
+function buildDrop(state: EditorState, planned: DropPlan): Transaction | null {
+  switch (planned.kind) {
+    case 'move':
+      return planned.count > 1
+        ? moveBlockRunTransaction(state, planned.sourceIndex, planned.sourceIndex + planned.count - 1, planned.moveTo)
+        : moveBlockTransaction(state, planned.sourceIndex, planned.moveTo);
+    case 'extract':
+      return extractBlockTransaction(state, planned.pos, planned.sid, planned.insertIndex);
+    case 'indent':
+      return nestListItemTransaction(state, planned.pos, planned.sid, planned.parentPos, planned.parentSid);
+    case 'split':
+      return splitBlockIntoColumnsTransaction(
+        state,
+        planned.pos,
+        planned.sid,
+        planned.targetPos,
+        planned.targetSid,
+        planned.side,
+      );
+    case 'nest':
+      return moveBlockIntoCellTransaction(
+        state,
+        planned.pos,
+        planned.sid,
+        planned.cellPos,
+        planned.cellSid,
+        planned.childIndex,
+      );
+  }
 }
 
 export function useBlockDrag(view: EditorView | null): PointerDrag<BlockDragHandle, BlockDropTarget> {
@@ -248,13 +334,14 @@ export function useBlockDrag(view: EditorView | null): PointerDrag<BlockDragHand
 
   const drag = usePointerDrag<BlockDragHandle, BlockDropTarget, DropPlan>({
     getKey: (handle) => handle.sid,
-    ghost: { offset: { x: 24, y: 14 }, tiltDeg: -1.5 },
+    ghost: { offset: () => ({ x: -16, y: -18 }) },
     autoScroll: view ? { container: () => findScrollParent(view.dom), zone: 40, minStep: 9, maxStep: 18 } : undefined,
     // The line's Y as well as the slot: a scroll moves the boundary under a held
     // pointer without changing which slot it is, and the indicator has to follow.
     sameTarget: sameBlockDropTarget,
     resolve,
     plan: (handle, target) => {
+      if (target.kind === 'list-nest') return { kind: 'indent', pos: handle.pos, sid: handle.sid, parentPos: target.pos, parentSid: target.sid };
       if (target.kind === 'split') {
         return {
           kind: 'split',
@@ -276,34 +363,16 @@ export function useBlockDrag(view: EditorView | null): PointerDrag<BlockDragHand
         };
       }
       return handle.index !== null
-        ? { kind: 'move', sourceIndex: handle.index, moveTo: target.moveTo }
+        ? { kind: 'move', sourceIndex: handle.index, count: handle.count, moveTo: target.moveTo }
         : { kind: 'extract', pos: handle.pos, sid: handle.sid, insertIndex: target.moveTo };
     },
     onDrop: (planned) => {
       if (!view) return;
-      const tr =
-        planned.kind === 'move'
-          ? moveBlockTransaction(view.state, planned.sourceIndex, planned.moveTo)
-          : planned.kind === 'extract'
-            ? extractBlockTransaction(view.state, planned.pos, planned.sid, planned.insertIndex)
-            : planned.kind === 'split'
-              ? splitBlockIntoColumnsTransaction(
-                  view.state,
-                  planned.pos,
-                  planned.sid,
-                  planned.targetPos,
-                  planned.targetSid,
-                  planned.side,
-                )
-              : moveBlockIntoCellTransaction(
-                  view.state,
-                  planned.pos,
-                  planned.sid,
-                  planned.cellPos,
-                  planned.cellSid,
-                  planned.childIndex,
-                );
-      if (tr) view.dispatch(tr);
+      const tr = buildDrop(view.state, planned);
+      if (!tr) return;
+      // A dropped run stays marked, which is what lets the next key act on it where it landed.
+      if (planned.kind === 'move' && planned.count > 1) keepBlockSelection(tr, getBlockSelection(view.state));
+      view.dispatch(tr);
     },
   });
 

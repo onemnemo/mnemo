@@ -20,23 +20,37 @@ describe('selectionBands', () => {
     expect(band.width).toBe(412);
   });
 
-  it('splits the space between two neighbours, leaving a hairline', () => {
-    // 30px of leading between them: the two bands meet at the midpoint, 2px apart.
-    const [first, second] = selectionBands([block(100, 20), block(150, 20)], joined);
-    expect(first.top + first.height).toBe(134);
-    expect(second.top).toBe(136);
-    // The outer ends still get their padding.
-    expect(first.top).toBe(98);
-    expect(second.top + second.height).toBe(172);
+  it('joins two neighbours into one wash across the space between them', () => {
+    // 30px of leading between them: one band, with the outer ends padded.
+    const bands = selectionBands([block(100, 20), block(150, 20)], joined);
+    expect(bands).toHaveLength(1);
+    expect(bands[0].top).toBe(98);
+    expect(bands[0].height).toBe(74);
   });
 
-  it('leaves the same hairline whatever the leading is', () => {
+  it('draws the same wash whatever the leading is', () => {
     const tight = selectionBands([block(0, 20), block(26, 20)], joined);
     const loose = selectionBands([block(0, 20), block(120, 20)], joined);
-    const gapOf = (bands: ReturnType<typeof selectionBands>) =>
-      bands[1].top - (bands[0].top + bands[0].height);
-    expect(gapOf(tight)).toBe(2);
-    expect(gapOf(loose)).toBe(2);
+    expect(tight).toHaveLength(1);
+    expect(loose).toHaveLength(1);
+    expect(tight[0].height).toBe(50);
+    expect(loose[0].height).toBe(144);
+  });
+
+  it('rounds only the two ends of a run', () => {
+    const [run] = selectionBands([block(0, 20), block(30, 20), block(60, 20)], joined);
+    expect(run.roundTop).toBe(true);
+    expect(run.roundBottom).toBe(true);
+  });
+
+  it('squares the joint between two stacked bands of different widths', () => {
+    const narrow: Rect = { top: 40, bottom: 60, left: 120, right: 480 };
+    const [a, b] = selectionBands([block(0, 20), narrow], joined);
+    expect(a.roundTop).toBe(true);
+    expect(a.roundBottom).toBe(false);
+    expect(b.roundTop).toBe(false);
+    expect(b.roundBottom).toBe(true);
+    expect(a.top + a.height).toBe(b.top);
   });
 
   it('keeps both padded edges where the selection skips a block', () => {
@@ -44,6 +58,7 @@ describe('selectionBands', () => {
     const [first, second] = selectionBands([block(0, 20), block(200, 20)], separate);
     expect(first.top + first.height).toBe(22);
     expect(second.top).toBe(198);
+    expect(first.roundBottom && second.roundTop).toBe(true);
   });
 
   it('pads both of two blocks that sit side by side', () => {

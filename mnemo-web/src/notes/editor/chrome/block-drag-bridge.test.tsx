@@ -40,6 +40,11 @@ function move(x: number, y: number) {
   });
 }
 
+/** What the drag ghost says, or null while no drag is up. */
+function ghost(): string | null {
+  return document.body.querySelector('.rounded-pop')?.textContent ?? null;
+}
+
 /** The gutter, mounted under StrictMode, over a note whose second block is a heading. */
 function mount() {
   const built = buildNoteEditState([
@@ -103,10 +108,10 @@ describe('block drag bridge', () => {
     });
     // Under the five pixel threshold the press is still only a press.
     move(3, 3);
-    expect(document.body.textContent).not.toContain('Heading2');
+    expect(ghost()).toBeNull();
 
     move(60, 60);
-    expect(document.body.textContent).toContain('Heading2');
+    expect(ghost()).toBe('two');
   });
 
   it('takes the block from the position it was handed, not the last one hovered', () => {
@@ -115,8 +120,7 @@ describe('block drag bridge', () => {
       pressBlockDrag(mounted.view, press(0, 0), 0);
     });
     move(60, 60);
-    expect(document.body.textContent).toContain('Text');
-    expect(document.body.textContent).not.toContain('Heading2');
+    expect(ghost()).toBe('one');
   });
 
   it('withdraws only its own registration', () => {

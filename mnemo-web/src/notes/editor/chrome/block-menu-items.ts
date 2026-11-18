@@ -19,7 +19,7 @@ import { sidsWithin } from '../../selection/block-selection';
 import { getBlockSelection } from '../../selection/block-selection-plugin';
 import { buildDeleteSelected } from '../../selection/delete-selected';
 import type { BlockRegistry } from '../registry/build';
-import { isListItem } from '../blocks/shared';
+import { isListItem, lineText } from '../blocks/shared';
 import {
   canIndent,
   canOutdent,
@@ -69,6 +69,44 @@ export function blockLabel(node: PMNode, t: TranslateFn): string {
     return t('NotesEditor', `Heading${String(level)}`);
   }
   return t('NotesEditor', BLOCK_LABEL_KEYS[name] ?? 'Block');
+}
+
+const BLOCK_ICONS: Record<string, IconName> = {
+  paragraph: 'notes/text',
+  quote: 'notes/quote',
+  bulletItem: 'notes/bullet-list',
+  numberedItem: 'notes/numbered-list',
+  checklistItem: 'notes/todo',
+  codeBlock: 'notes/code',
+  divider: 'notes/divider',
+  image: 'common/image',
+  equationBlock: 'notes/equation',
+  twoColumn: 'notes/two-column',
+  columnGroup: 'notes/two-column',
+  page: 'common/file-text',
+  callout: 'notes/callout',
+  table: 'notes/table',
+};
+
+/** The glyph the slash menu gives this block's type, for the drag ghost. */
+export function blockIcon(node: PMNode): IconName {
+  if (node.type.name === 'heading') {
+    return `notes/heading-${String(Math.min(Math.max(Number(node.attrs.level ?? 1), 1), 3))}` as IconName;
+  }
+  return BLOCK_ICONS[node.type.name] ?? 'notes/text';
+}
+
+/** How many characters of a block's text the drag ghost shows. */
+const PREVIEW_LENGTH = 40;
+
+/**
+ * The block's first words, or its type name when it has no text of its own, so a picture,
+ * a table or a divider is still named.
+ */
+export function blockPreview(node: PMNode, t: TranslateFn): string {
+  const text = lineText(node).replace(/\s+/g, ' ').trim();
+  if (text === '') return blockLabel(node, t);
+  return text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH).trimEnd()}\u2026` : text;
 }
 
 export interface BlockMenuVerb {

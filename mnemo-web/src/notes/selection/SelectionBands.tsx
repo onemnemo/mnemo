@@ -44,8 +44,16 @@ interface Entry {
   readonly row: number;
 }
 
+/**
+ * A block's box as a band should follow it. A table's own box reaches out over the gutters its
+ * handles sit in, so vertically the wash follows the drawn frame and not the box, which would
+ * otherwise overlap the block above and spill past the frame below.
+ */
 function toRect(el: Element): Rect {
   const r = el.getBoundingClientRect();
+  const frame = el.matches('.notes-table') ? el.querySelector('.notes-table-frame') : null;
+  const f = frame?.getBoundingClientRect();
+  if (f && f.height > 0) return { top: f.top, bottom: f.bottom, left: r.left, right: r.right };
   return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
 }
 
@@ -109,7 +117,9 @@ function sameBands(a: readonly Band[], b: readonly Band[]): boolean {
         band.top === b[index].top &&
         band.height === b[index].height &&
         band.left === b[index].left &&
-        band.width === b[index].width,
+        band.width === b[index].width &&
+        band.roundTop === b[index].roundTop &&
+        band.roundBottom === b[index].roundBottom,
     )
   );
 }
@@ -175,6 +185,8 @@ export function SelectionBands({
         <div
           key={index}
           className="notes-selection-band absolute"
+          data-round-top={band.roundTop ? '' : undefined}
+          data-round-bottom={band.roundBottom ? '' : undefined}
           style={{
             left: band.left - clip.left,
             top: band.top - clip.top,

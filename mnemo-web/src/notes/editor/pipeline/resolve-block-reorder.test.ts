@@ -183,3 +183,22 @@ describe('resolveBlockReorder move index and line', () => {
     expect(target?.line.top).toBe(500 - DROP_LINE_HEIGHT / 2);
   });
 });
+
+describe('resolveBlockReorder with a dragged run', () => {
+  it('suppresses every gap inside and beside the run', () => {
+    expect(resolveBlockReorder(input({ sourceIndex: 1, sourceEndIndex: 2, pointerY: 110 }))).toBeNull();
+    expect(resolveBlockReorder(input({ sourceIndex: 1, sourceEndIndex: 2, pointerY: 290 }))).toBeNull();
+  });
+
+  it('lands past the run shifted down by its whole length', () => {
+    const target = resolveBlockReorder(input({ sourceIndex: 0, sourceEndIndex: 1, pointerY: 490 }));
+    expect(target?.insertIndex).toBe(5);
+    expect(target?.moveTo).toBe(3);
+  });
+
+  it('lands before the run unshifted', () => {
+    const target = resolveBlockReorder(input({ sourceIndex: 3, sourceEndIndex: 4, pointerY: 110 }));
+    expect(target?.insertIndex).toBe(1);
+    expect(target?.moveTo).toBe(1);
+  });
+});

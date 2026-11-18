@@ -5,7 +5,13 @@ import type { EditorState } from 'prosemirror-state';
 import { buildNoteEditState } from '../../edit/build-edit-state';
 import { block, span } from '../mapper/fixtures';
 import { undo } from '../history';
-import { extractBlockTransaction, moveBlockIntoCellTransaction, moveBlockTransaction } from './block-move';
+import {
+  extractBlockTransaction,
+  moveBlockIntoCellTransaction,
+  moveBlockRunTransaction,
+  moveBlockTransaction,
+  nestListItemTransaction,
+} from './block-move';
 
 type Blocks = Parameters<typeof buildNoteEditState>[0];
 
@@ -271,5 +277,115 @@ describe('moveBlockIntoCellTransaction', () => {
     expect(
       moveBlockIntoCellTransaction(state, layoutPos, String(layout.attrs.sid), left.pos, left.sid, 0),
     ).toBeNull();
+  });
+});
+
+describe('moveBlockRunTransaction', () => {
+  function five(): EditorState {
+    return mount(['a', 'b', 'c', 'd', 'e'].map((text) => block('Text', [span(text)])));
+  }
+
+  it('moves a run forward and back as one step each', () => {
+    const state = five();
+    const tr = moveBlockRunTransaction(state, 1, 2, 2);
+    if (!tr) throw new Error('no move');
+    expect(order(state.apply(tr))).toEqual(['a', 'd', 'b', 'c', 'e']);
+    const back = moveBlockRunTransaction(state.apply(tr), 2, 3, 1);
+    expect(order(state.apply(tr).apply(back as never))).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+
+  it('keeps the sids of the moved blocks', () => {
+    const state = five();
+    const before = sids(state);
+    const next = state.apply(moveBlockRunTransaction(state, 0, 1, 3) as never);
+    expect(sids(next)).toEqual([before[2], before[3], before[4], before[0], before[1]]);
+  });
+
+  it('refuses a no-op and an out of range run', () => {
+    const state = five();
+    expect(moveBlockRunTransaction(state, 1, 2, 1)).toBeNull();
+    expect(moveBlockRunTransaction(state, 3, 5, 0)).toBeNull();
+    expect(moveBlockRunTransaction(state, 3, 4, 4)).toBeNull();
+  });
+});
+
+describe('nestListItemTransaction', () => {
+  function list(): EditorState {
+    return mount([
+      block('BulletList', [span('one')]),
+      block('BulletList', [span('two')], { kind: 'empty' }, {
+        children: [block('BulletList', [span('two child')])],
+      }),
+      block('Text', [span('plain')]),
+      block('BulletList', [span('four')]),
+    ]);
+  }
+
+  function posOf(state: EditorState, text: string): { pos: number; sid: string } {
+    let found = { pos: -1, sid: '' };
+    state.doc.descendants((node, pos) => {
+      if (found.pos < 0 && node.firstChild?.textContent === text && node.attrs.sid) {
+        found = { pos, sid: String(node.attrs.sid) };
+      }
+    });
+    return found;
+  }
+
+  it('nests an item under the item above it as its last child', () => {
+    const state = list();
+    const [one, two] = [posOf(state, 'one'), posOf(state, 'two')];
+    const next = state.apply(nestListItemTransaction(state, two.pos, two.sid, one.pos, one.sid) as never);
+    expect(next.doc.childCount).toBe(3);
+    expect(next.doc.child(0).childCount).toBe(2);
+    expect(next.doc.child(0).lastChild?.textContent).toBe('twotwo child');
+  });
+
+  it('carries the item children along and keeps every sid', () => {
+    const state = list();
+    const four = posOf(state, 'four');
+    const two = posOf(state, 'two');
+    const next = state.apply(nestListItemTransaction(state, four.pos, four.sid, two.pos, two.sid) as never);
+    const parent = next.doc.child(1);
+    expect(parent.childCount).toBe(3);
+    expect(parent.lastChild?.attrs.sid).toBe(four.sid);
+    const moved = state.apply(nestListItemTransaction(state, two.pos, two.sid, four.pos, four.sid) as never);
+    expect(moved.doc.lastChild?.lastChild?.attrs.sid).toBe(two.sid);
+    expect(moved.doc.lastChild?.lastChild?.textContent).toBe('twotwo child');
+  });
+
+  it('nests an item that is itself nested', () => {
+    const state = list();
+    const child = posOf(state, 'two child');
+    const one = posOf(state, 'one');
+    const next = state.apply(nestListItemTransaction(state, child.pos, child.sid, one.pos, one.sid) as never);
+    expect(next.doc.child(0).lastChild?.attrs.sid).toBe(child.sid);
+    expect(next.doc.child(1).childCount).toBe(1);
+  });
+
+  it('is one undo step', () => {
+    const state = list();
+    const [one, two] = [posOf(state, 'one'), posOf(state, 'two')];
+    const tr = nestListItemTransaction(state, two.pos, two.sid, one.pos, one.sid);
+    if (!tr) throw new Error('no nest');
+    const next = state.apply(tr);
+    expect(order(next)).toHaveLength(3);
+    let restored = next;
+    undo(next, (undoTr) => {
+      restored = next.apply(undoTr);
+    });
+    expect(order(restored)).toEqual(order(state));
+    expect(restored.doc.eq(state.doc)).toBe(true);
+  });
+
+  it('refuses a record that is stale, a plain block, or an item under itself', () => {
+    const state = list();
+    const [one, two] = [posOf(state, 'one'), posOf(state, 'two')];
+    const plain = posOf(state, 'plain');
+    expect(nestListItemTransaction(state, two.pos, 'someone else', one.pos, one.sid)).toBeNull();
+    expect(nestListItemTransaction(state, plain.pos, plain.sid, one.pos, one.sid)).toBeNull();
+    expect(nestListItemTransaction(state, one.pos, one.sid, plain.pos, plain.sid)).toBeNull();
+    expect(nestListItemTransaction(state, two.pos, two.sid, two.pos, two.sid)
+    ).toBeNull();
+    expect(nestListItemTransaction(state, two.pos, two.sid, one.pos, 'someone else')).toBeNull();
   });
 });
