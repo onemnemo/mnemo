@@ -14,6 +14,8 @@ const CODE_KEYS = [
   'CodeLanguage',
   'CodeLanguageSearch',
   'CodeCopy',
+  'CodeCopyLabel',
+  'CodeCopiedLabel',
   'CodeOptions',
   'CodeCaption',
   'CodeCaptionPlaceholder',

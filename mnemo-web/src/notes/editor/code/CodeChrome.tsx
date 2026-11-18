@@ -9,13 +9,13 @@ import { useT } from '@/i18n/useT'
 import { codeLanguages, codeLanguageLabel } from './languages'
 
 /**
- * The code block's chrome: what language this is, a copy button, and everything
- * else behind the ellipsis.
+ * The code block's header row: the language, always readable, and a copy button
+ * and the options menu that appear when the pointer or focus is on the block.
  *
- * The rule is the note pane's own, a reading surface first. Nothing is on the
- * block until the pointer is, and what appears is the three things anyone
- * actually reaches for. Hover and focus both reveal it, so the keyboard route
- * into the toolbar is not a route into an invisible one.
+ * The rule is the note pane's own, a reading surface first. The language is a
+ * quiet label at rest and becomes a menu button once the block is reached for.
+ * Hover and focus both reveal the rest, so the keyboard route into the toolbar
+ * is not a route into an invisible one.
  *
  * Mounted into the block through the NodeView portal bridge, which is why this
  * is a component and not more imperative DOM beside the rest of the view: the
@@ -24,7 +24,7 @@ import { codeLanguages, codeLanguageLabel } from './languages'
  */
 
 const BUTTON =
-  'grid size-7 place-items-center rounded-md text-text-faded transition-colors duration-[var(--duration-fast)] hover:bg-surface-subtle hover:text-foreground aria-expanded:bg-surface-subtle aria-expanded:text-foreground'
+  'inline-flex h-6 items-center gap-1.5 rounded-[5px] px-2 text-[12px] font-medium text-ink-3 transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink-2 aria-expanded:bg-frame-active aria-expanded:text-ink-2'
 
 /** How long the tick stands in for the copy glyph. */
 const COPIED_MS = 1600
@@ -57,52 +57,62 @@ export function CodeChrome(props: CodeChromeProps) {
   }, [copied])
 
   return (
-    <div className="notes-code-chrome" contentEditable={false} suppressContentEditableWarning>
+    <div
+      className="notes-code-chrome"
+      data-copied={copied || undefined}
+      contentEditable={false}
+      suppressContentEditableWarning
+    >
       <LanguagePicker value={props.language} onChange={props.onLanguage} />
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={nt('CodeCopy')}
-        title={nt('CodeCopy')}
-        className={BUTTON}
-        // Keeps the caret where it was: a press on chrome is not a place to type.
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => void props.onCopy().then((ok) => ok && setCopied(true))}
-      >
-        {/* Same ink as the icon it replaces. Green would be the app congratulating
-            you for pressing a button, and the tick already says the only thing
-            there is to say. */}
-        <AppIcon name={copied ? 'check' : 'copy'} size={14} />
-      </button>
-      <Menu onOpenChange={(open) => open && (captionOpened.current = false)}>
-        <MenuTrigger asChild>
-          <button type="button" tabIndex={-1} aria-label={nt('CodeOptions')} className={BUTTON}>
-            <AppIcon name="ellipsis" size={15} />
-          </button>
-        </MenuTrigger>
-        <MenuContent align="end" opensDialog={() => captionOpened.current}>
-          <MenuCheckItem
-            checked={props.caption}
-            icon="captions"
-            onSelect={() => {
-              captionOpened.current = !props.caption
-              props.onCaption()
-            }}
-          >
-            {nt('CodeCaption')}
-          </MenuCheckItem>
-          <MenuCheckItem checked={props.wrap} icon="wrap-text" onSelect={props.onWrap}>
-            {nt('CodeWrap')}
-          </MenuCheckItem>
-          <MenuCheckItem checked={props.numbers} icon="hash" onSelect={props.onNumbers}>
-            {nt('CodeLineNumbers')}
-          </MenuCheckItem>
-          <MenuSeparator />
-          <MenuItem icon="copy" onSelect={() => void props.onCopy()}>
-            {nt('CodeCopy')}
-          </MenuItem>
-        </MenuContent>
-      </Menu>
+      <div className="notes-code-actions" data-reveal>
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={copied ? nt('CodeCopiedLabel') : nt('CodeCopy')}
+          title={copied ? nt('CodeCopiedLabel') : nt('CodeCopy')}
+          className={cn(BUTTON, copied && 'text-ok-ink hover:text-ok-ink')}
+          // Keeps the caret where it was: a press on chrome is not a place to type.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => void props.onCopy().then((ok) => ok && setCopied(true))}
+        >
+          <AppIcon name={copied ? 'check' : 'copy'} size={13} />
+          {copied ? nt('CodeCopiedLabel') : nt('CodeCopyLabel')}
+        </button>
+        <Menu onOpenChange={(open) => open && (captionOpened.current = false)}>
+          <MenuTrigger asChild>
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={nt('CodeOptions')}
+              className={cn(BUTTON, 'w-6 justify-center px-0')}
+            >
+              <AppIcon name="ellipsis" size={14} />
+            </button>
+          </MenuTrigger>
+          <MenuContent align="end" opensDialog={() => captionOpened.current}>
+            <MenuCheckItem
+              checked={props.caption}
+              icon="captions"
+              onSelect={() => {
+                captionOpened.current = !props.caption
+                props.onCaption()
+              }}
+            >
+              {nt('CodeCaption')}
+            </MenuCheckItem>
+            <MenuCheckItem checked={props.wrap} icon="wrap-text" onSelect={props.onWrap}>
+              {nt('CodeWrap')}
+            </MenuCheckItem>
+            <MenuCheckItem checked={props.numbers} icon="hash" onSelect={props.onNumbers}>
+              {nt('CodeLineNumbers')}
+            </MenuCheckItem>
+            <MenuSeparator />
+            <MenuItem icon="copy" onSelect={() => void props.onCopy()}>
+              {nt('CodeCopy')}
+            </MenuItem>
+          </MenuContent>
+        </Menu>
+      </div>
     </div>
   )
 }
@@ -159,13 +169,15 @@ function LanguagePicker({ value, onChange }: { value: string; onChange: (next: s
           tabIndex={-1}
           aria-label={t('NotesEditor', 'CodeLanguage')}
           onMouseDown={(event) => event.preventDefault()}
-          className="flex h-7 items-center gap-1 rounded-md px-2 text-body-extra-small text-text-secondary transition-colors duration-[var(--duration-fast)] hover:bg-surface-subtle hover:text-foreground aria-expanded:bg-surface-subtle"
+          className="notes-code-language inline-flex h-6 items-center gap-1 rounded-[5px] px-2 text-[12px] font-medium text-ink-3 transition-colors duration-[var(--duration-fast)] aria-expanded:bg-frame-active aria-expanded:text-ink-2"
         >
           <span className="max-w-[10rem] truncate">{codeLanguageLabel(value)}</span>
-          <AppIcon name="chevron-down" size={12} />
+          <span data-reveal className="grid">
+            <AppIcon name="chevron-down" size={12} />
+          </span>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 p-0">
+      <PopoverContent align="start" className="w-56 p-0">
         <div className="border-b border-line p-1">
           <input
             autoFocus

@@ -101,3 +101,21 @@ describe('the code block options menu', () => {
     expect(document.activeElement).toBe(trigger());
   });
 });
+
+describe('the copy button', () => {
+  it('reads Copy at rest and says Copied after a successful copy', async () => {
+    mount();
+    const button = host.querySelector<HTMLButtonElement>('button[aria-label="CodeCopy"]')!;
+    expect(button.textContent).toBe('CodeCopyLabel');
+    await act(async () => button.click());
+    const copied = host.querySelector<HTMLButtonElement>('button[aria-label="CodeCopiedLabel"]')!;
+    expect(copied.textContent).toBe('CodeCopiedLabel');
+    expect(host.querySelector('.notes-code-chrome')?.hasAttribute('data-copied')).toBe(true);
+  });
+
+  it('stays as Copy when the clipboard refuses', async () => {
+    mount({ onCopy: () => Promise.resolve(false) });
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="CodeCopy"]')!.click());
+    expect(host.querySelector('.notes-code-chrome')?.hasAttribute('data-copied')).toBe(false);
+  });
+});

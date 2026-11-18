@@ -110,6 +110,21 @@ describe('code block NodeView', () => {
     expect(realized.dom.querySelector('.notes-code-less')).not.toBeNull();
   });
 
+  it('labels the fold with the show all text and a chevron', () => {
+    const { realized } = mount(lines(CODE_FOLD_AT + 6));
+    const fold = realized.dom.querySelector('.notes-code-fold') as HTMLButtonElement;
+    // The test has no translation bundle, so the label is the bare key.
+    expect(fold.textContent).toBe('CodeShowAll');
+    expect(fold.querySelector('svg')).not.toBeNull();
+  });
+
+  it('draws a static language header when the note is read only', () => {
+    const { realized } = mount('a', { language: 'typescript' }, false);
+    const header = realized.dom.querySelector('.notes-code-static-header');
+    expect(header?.textContent).toBe('TypeScript');
+    expect(realized.dom.querySelector('.notes-code-chrome-mount')).toBeNull();
+  });
+
   it('leaves a short block unfolded', () => {
     const { realized } = mount(lines(CODE_FOLD_AT));
     expect(realized.dom.querySelector('.notes-code-frame')!.hasAttribute('data-folded')).toBe(false);

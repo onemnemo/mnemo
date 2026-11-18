@@ -32,6 +32,7 @@ import { mountPortalNodeView, type PortalNodeView } from '../view/portal-registr
 import { useI18nStore } from '../../../i18n/store';
 import { createTranslate } from '../../../i18n/translate';
 import { CodeChrome } from './CodeChrome';
+import { codeLanguageLabel } from './languages';
 
 const ROOT = 'notes-code';
 
@@ -82,6 +83,13 @@ export function codeBlockView(
   fold.tabIndex = -1;
   fold.className = `${ROOT}-fold`;
   fold.setAttribute('contenteditable', 'false');
+  const foldLabel = document.createElement('span');
+  foldLabel.className = `${ROOT}-fold-label`;
+  foldLabel.innerHTML =
+    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  const foldText = document.createTextNode('');
+  foldLabel.appendChild(foldText);
+  fold.appendChild(foldLabel);
 
   const less = document.createElement('button');
   less.type = 'button';
@@ -89,6 +97,10 @@ export function codeBlockView(
   less.className = `${ROOT}-less`;
   less.setAttribute('contenteditable', 'false');
   less.textContent = translate('CodeShowLess');
+
+  const staticHeader = document.createElement('div');
+  staticHeader.className = `${ROOT}-static-header`;
+  staticHeader.setAttribute('contenteditable', 'false');
 
   const captionRow = document.createElement('div');
   captionRow.className = `${ROOT}-caption`;
@@ -189,7 +201,12 @@ export function codeBlockView(
   }
 
   function renderChrome(node: PMNode): void {
-    if (!view.editable || !services.portals) return;
+    if (!view.editable || !services.portals) {
+      // Nothing to press, but the language is still worth reading.
+      staticHeader.textContent = codeLanguageLabel(String(node.attrs.language ?? ''));
+      if (staticHeader.parentNode !== frame) frame.insertBefore(staticHeader, scroll);
+      return;
+    }
     const element = createElement(CodeChrome, {
       language: String(node.attrs.language ?? ''),
       wrap: node.attrs.wrap === true,
@@ -241,7 +258,7 @@ export function codeBlockView(
     const folded = lines > CODE_FOLD_AT && !expanded;
     frame.toggleAttribute('data-folded', folded);
     if (folded) {
-      fold.textContent = translate('CodeShowAll', { 0: lines });
+      foldText.data = translate('CodeShowAll', { 0: lines });
       if (fold.parentNode !== frame) frame.appendChild(fold);
     } else {
       fold.remove();
