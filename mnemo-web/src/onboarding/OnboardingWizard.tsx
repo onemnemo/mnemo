@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { BrandLogo } from "@/components/brand/BrandLogo"
 import { AppIcon } from "@/components/icon/AppIcon"
@@ -55,6 +55,7 @@ export function OnboardingWizard() {
   // snapshot lands rather than keeping whatever was loaded at mount, which is nothing.
   const [typed, setTyped] = useState<string | null>(null)
   const [leaving, setLeaving] = useState(false)
+  const exiting = useRef(false)
 
   if (!needsFirstRun) return null
 
@@ -68,8 +69,9 @@ export function OnboardingWizard() {
   }
 
   async function go(next: OnboardingStep | null) {
-    if (next === null) return
+    if (next === null || exiting.current) return
     await commitName()
+    if (exiting.current) return
     setStep(next)
   }
 
@@ -79,11 +81,14 @@ export function OnboardingWizard() {
    * of it, and steering the hash from here would override where the app was told to open.
    */
   async function exit() {
+    if (exiting.current) return
+    exiting.current = true
     setLeaving(true)
     await commitName()
     await completeOnboarding()
     // The write is optimistic and rolls itself back on failure, and a rolled-back
     // completion leaves this screen up. It has to keep its way out when that happens.
+    exiting.current = false
     setLeaving(false)
   }
 
@@ -128,11 +133,13 @@ export function OnboardingWizard() {
       <main className="scroll-thin flex min-h-0 flex-1 overflow-y-auto px-8 py-6">
         {/* Keyed on the step so each screen animates in rather than swapping in place. */}
         <div key={step} className="animate-rise m-auto w-full" style={{ maxWidth: MEASURE }}>
-          {step === "welcome" && <WelcomeStep onSetUp={() => void go("you")} onSkip={() => void exit()} />}
+          {step === "welcome" && (
+            <WelcomeStep leaving={leaving} onSetUp={() => void go("you")} onSkip={() => void exit()} />
+          )}
           {step === "you" && <IdentityStep name={name} onNameChange={setTyped} onSubmit={() => void go("look")} />}
           {step === "look" && <AppearanceStep />}
           {step === "lang" && <LanguageStep />}
-          {step === "done" && <DoneStep onStart={() => void exit()} />}
+          {step === "done" && <DoneStep leaving={leaving} onStart={() => void exit()} />}
         </div>
       </main>
 
@@ -141,6 +148,7 @@ export function OnboardingWizard() {
           <div className="mx-auto flex w-full items-center" style={{ maxWidth: MEASURE }}>
             <Button
               variant="ghost"
+              disabled={leaving}
               icon={<AppIcon name="chevron-left" size={14} strokeWidth={1.8} />}
               onClick={() => void go(previousStep(step))}
             >
@@ -156,7 +164,7 @@ export function OnboardingWizard() {
                   onClick={() => {
                     if (canJumpTo(question, step)) void go(question)
                   }}
-                  disabled={index > at}
+                  disabled={leaving || index > at}
                   className={cn(
                     "size-1.5 rounded-full transition-colors",
                     index <= at ? "bg-solid" : "bg-line",
@@ -170,6 +178,7 @@ export function OnboardingWizard() {
             <Button
               variant="solid"
               className="px-3"
+              disabled={leaving}
               trailing={<AppIcon name="chevron-right" size={14} strokeWidth={1.8} />}
               onClick={() => void go(nextStep(step))}
             >

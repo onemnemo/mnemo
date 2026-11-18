@@ -6,7 +6,15 @@ import { useT } from "@/i18n/useT"
  * The opening statement. Two ways forward, because every answer in the flow has a sane
  * default: skipping is not an unfinished job, it is a shorter route to the same place.
  */
-export function WelcomeStep({ onSetUp, onSkip }: { onSetUp: () => void; onSkip: () => void }) {
+export function WelcomeStep({
+  leaving,
+  onSetUp,
+  onSkip,
+}: {
+  leaving: boolean
+  onSetUp: () => void
+  onSkip: () => void
+}) {
   const t = useT()
 
   return (
@@ -23,10 +31,10 @@ export function WelcomeStep({ onSetUp, onSkip }: { onSetUp: () => void; onSkip: 
       </p>
 
       <div className="mt-8 flex items-center justify-center gap-2">
-        <Button variant="solid" className="h-9 px-4" onClick={onSetUp}>
+        <Button variant="solid" className="h-9 px-4" disabled={leaving} onClick={onSetUp}>
           {t("Onboarding", "WelcomeSetUp")}
         </Button>
-        <Button variant="outline" className="h-9 px-4" onClick={onSkip}>
+        <Button variant="outline" className="h-9 px-4" disabled={leaving} onClick={onSkip}>
           {t("Onboarding", "Skip")}
         </Button>
       </div>

@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/useT"
 
 /** The closing statement. No Save button, because nothing was waiting on one. */
-export function DoneStep({ onStart }: { onStart: () => void }) {
+export function DoneStep({ leaving, onStart }: { leaving: boolean; onStart: () => void }) {
   const t = useT()
 
   return (
@@ -19,7 +19,7 @@ export function DoneStep({ onStart }: { onStart: () => void }) {
         {t("Onboarding", "DoneBody")}
       </p>
 
-      <Button variant="solid" className="mt-8 h-9 px-4" onClick={onStart}>
+      <Button variant="solid" className="mt-8 h-9 px-4" disabled={leaving} onClick={onStart}>
         {t("Onboarding", "DoneStart")}
       </Button>
     </div>
