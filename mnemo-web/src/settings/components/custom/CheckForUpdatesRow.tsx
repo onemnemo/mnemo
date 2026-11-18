@@ -36,21 +36,19 @@ export function CheckForUpdatesRow({ title, divider }: { title: string; divider:
       }
       divider={divider}
     >
-      <div className="flex items-center gap-2">
-        {offersSkip(status) && (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={status?.skipped}
-            onClick={() => void useUpdateStore.getState().skip()}
-          >
-            {t("Settings", "SkipThisVersion")}
-          </Button>
-        )}
-        <Button variant="outline" size="sm" disabled={isUpdateWorking(status, busy)} onClick={() => run(action.kind)}>
-          {t("Settings", action.label)}
+      {offersSkip(status) && (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={status?.skipped}
+          onClick={() => void useUpdateStore.getState().skip()}
+        >
+          {t("Settings", "SkipThisVersion")}
         </Button>
-      </div>
+      )}
+      <Button variant="outline" size="sm" disabled={isUpdateWorking(status, busy)} onClick={() => run(action.kind)}>
+        {t("Settings", action.label)}
+      </Button>
     </SettingRowShell>
   )
 }

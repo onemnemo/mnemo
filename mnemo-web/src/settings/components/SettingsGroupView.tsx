@@ -17,10 +17,10 @@ export function SettingsGroupView({
   if (rows.length === 0) return null
 
   return (
-    <section className="mt-8 first:mt-6">
+    <section className="mt-[26px] first:mt-4">
       {/* Sentence case, not letterspaced uppercase. An all-caps micro-label shouts a word like
           "APPLICATION" louder than the page title it sits under. */}
-      {group.title ? <h2 className="mb-1 text-[12.5px] font-medium text-ink-3">{t("Settings", group.title)}</h2> : null}
+      {group.title ? <h2 className="border-b border-line pb-2 text-[13px] font-medium text-ink-3">{t("Settings", group.title)}</h2> : null}
 
       <RowList rows={rows} />
     </section>

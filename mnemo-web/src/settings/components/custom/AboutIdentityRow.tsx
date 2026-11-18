@@ -32,8 +32,8 @@ export function AboutIdentityRow() {
       {/* The mark is 60x50, so a square box would letterbox it. */}
       <BrandLogo variant="icon" width={48} height={40} className="shrink-0" />
       <div className="min-w-0">
-        <p className="text-[15px] font-semibold text-ink">Mnemo</p>
-        <p className="mt-0.5 text-[12.5px] text-ink-3">{build}</p>
+        <p className="text-[15px] font-[650] text-ink">Mnemo</p>
+        <p className="mt-0.5 text-[13px] text-ink-3">{build}</p>
       </div>
     </div>
   )

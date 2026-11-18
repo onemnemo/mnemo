@@ -19,6 +19,7 @@ export function ProfileColourRow({
   return (
     <SettingRowShell title={title} description={description} divider={divider}>
       <ProfileColourPicker
+        onFloat
         value={profileColour(stored)}
         onChange={(value) => void setValue("User.ProfileColour", value)}
       />

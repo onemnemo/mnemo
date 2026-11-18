@@ -38,10 +38,10 @@ export function SettingsPageShell({
  */
 export function Section({ title, note, children }: { title?: string; note?: string; children: ReactNode }) {
   return (
-    <section className="mt-8">
-      {title && <h2 className="text-[12.5px] font-medium text-ink-3">{title}</h2>}
-      {note && <p className="mt-0.5 text-[12.5px] text-ink-3">{note}</p>}
-      <div className="mt-1 [&>*+*]:border-t [&>*+*]:border-line-soft">{children}</div>
+    <section className="mt-[26px]">
+      {title && <h2 className="border-b border-line pb-2 text-[13px] font-medium text-ink-3">{title}</h2>}
+      {note && <p className="mt-2 text-[13px] text-ink-3">{note}</p>}
+      <div className="[&>*+*]:border-t [&>*+*]:border-line">{children}</div>
     </section>
   )
 }
@@ -60,12 +60,12 @@ export function Row({
   align?: "center" | "start"
 }) {
   return (
-    <div className={cn("flex justify-between gap-8 py-3", align === "center" ? "items-center" : "items-start")}>
+    <div className={cn("flex justify-between gap-8 py-[13px]", align === "center" ? "items-center" : "items-start")}>
       <div className="min-w-0">
-        <p className="text-[13.5px] text-ink">{label}</p>
-        {description && <p className="mt-0.5 text-[12.5px] leading-snug text-ink-3">{description}</p>}
+        <p className="text-[14px] font-[550] text-ink">{label}</p>
+        {description && <p className="mt-0.5 text-[13px] leading-snug text-ink-3">{description}</p>}
       </div>
-      {children && <div className="shrink-0">{children}</div>}
+      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
     </div>
   )
 }
@@ -81,9 +81,9 @@ export function Block({
   children: ReactNode
 }) {
   return (
-    <div className="py-3.5">
-      <p className="text-[13.5px] text-ink">{label}</p>
-      {description && <p className="mt-0.5 text-[12.5px] text-ink-3">{description}</p>}
+    <div className="py-[13px]">
+      <p className="text-[14px] font-[550] text-ink">{label}</p>
+      {description && <p className="mt-0.5 text-[13px] leading-snug text-ink-3">{description}</p>}
       <div className="mt-3">{children}</div>
     </div>
   )

@@ -1,5 +1,3 @@
-import type { ReactNode } from "react"
-
 import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 import { THEMES, type ThemeSurfaces } from "@/lib/themes"
@@ -7,6 +5,7 @@ import { cn } from "@/lib/utils"
 import { useThemeStore } from "@/stores/theme"
 
 import { Block } from "../kit"
+import { ChoiceCard } from "./ChoiceCard"
 
 /**
  * The theme picker.
@@ -30,13 +29,13 @@ export function ThemeGalleryRow({
   const setPreference = useThemeStore((s) => s.setPreference)
 
   return (
-    <div className={cn(divider && "border-b border-line-soft")}>
+    <div className={cn(divider && "border-b border-line")}>
       {/* A block, not a row: three preview cards do not belong squeezed into the control
           column beside their own label. */}
       <Block label={title} description={description}>
         <div className="grid grid-cols-3 gap-2.5">
           {THEMES.map((option) => (
-            <Card
+            <ChoiceCard
               key={option.id}
               name={option.name}
               note={option.description}
@@ -44,17 +43,17 @@ export function ThemeGalleryRow({
               onSelect={() => setPreference(option.id)}
             >
               <Preview surfaces={option.surfaces} />
-            </Card>
+            </ChoiceCard>
           ))}
 
-          <Card
+          <ChoiceCard
             name={t("Settings", "ThemeSystem")}
             note={t("Settings", "ThemeSystemNote")}
             selected={preference === "system"}
             onSelect={() => setPreference("system")}
           >
             <SystemPreview />
-          </Card>
+          </ChoiceCard>
         </div>
       </Block>
     </div>
@@ -108,47 +107,5 @@ function SystemPreview() {
         className="absolute bottom-1.5 right-1.5 text-[oklch(0.955_0.003_260)]"
       />
     </div>
-  )
-}
-
-function Card({
-  selected,
-  onSelect,
-  name,
-  note,
-  children,
-}: {
-  selected: boolean
-  onSelect: () => void
-  name: string
-  note: string
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={selected}
-      className={cn(
-        "rounded-xl p-1.5 text-left transition-shadow",
-        // Selection reads as contrast, the way the buttons and the active sidebar row do.
-        // An orange ring here would be the fourth different job the accent is doing.
-        selected
-          ? "shadow-[0_0_0_1.5px_var(--solid)]"
-          : "shadow-[0_0_0_1px_var(--line-soft)] hover:shadow-[0_0_0_1px_var(--line)]",
-      )}
-      style={{ transitionDuration: "var(--duration-fast)" }}
-    >
-      {children}
-      <span className="mt-1.5 flex items-center gap-1.5 px-0.5 pb-0.5">
-        <span className="flex-1 truncate text-[12.5px] font-medium text-ink">{name}</span>
-        {selected ? (
-          <span className="flex size-[14px] shrink-0 items-center justify-center rounded-full bg-solid">
-            <AppIcon name="check" size={9} strokeWidth={3} className="text-solid-fg" />
-          </span>
-        ) : null}
-      </span>
-      <span className="block truncate px-0.5 pb-0.5 text-[11.5px] text-ink-3">{note}</span>
-    </button>
   )
 }

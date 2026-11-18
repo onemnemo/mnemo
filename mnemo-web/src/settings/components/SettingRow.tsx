@@ -87,6 +87,7 @@ function DropdownSettingRow({ row, divider, t }: { row: DropdownRow; divider: bo
       dimmed={row.disabled}
     >
       <SelectControl
+        size="row"
         value={value}
         choices={choices}
         onChange={(next) => void setValue(row.key, next)}

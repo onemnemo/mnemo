@@ -29,6 +29,7 @@ export function LanguageRow({
   return (
     <SettingRowShell title={title} description={description} divider={divider}>
       <SelectControl
+        size="row"
         value={language}
         choices={choices.length > 0 ? choices : [{ value: language, label: language }]}
         onChange={(next) => void setLanguage(next)}

@@ -33,17 +33,17 @@ export function SettingRowShell({
       className={cn(
         // Wraps rather than squeezing: the controls are fixed-width, so in a narrow
         // window the label column would otherwise shrink until every word breaks.
-        "flex flex-wrap justify-between gap-x-8 gap-y-2.5 py-3",
+        "flex flex-wrap justify-between gap-x-8 gap-y-2.5 py-[13px]",
         align === "center" ? "items-center" : "items-start",
-        divider && "border-b border-line-soft",
+        divider && "border-b border-line",
         dimmed && "opacity-60",
       )}
     >
       <div className="min-w-[15rem] flex-1">
-        <div className="text-[13.5px] text-ink">{title}</div>
-        {description ? <div className="mt-0.5 text-[12.5px] leading-snug text-ink-3">{description}</div> : null}
+        <div className="text-[14px] font-[550] text-ink">{title}</div>
+        {description ? <div className="mt-0.5 text-[13px] leading-snug text-ink-3">{description}</div> : null}
       </div>
-      {children ? <div className="shrink-0">{children}</div> : null}
+      {children ? <div className="flex shrink-0 items-center gap-2">{children}</div> : null}
     </div>
   )
 }

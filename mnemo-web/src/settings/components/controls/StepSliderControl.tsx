@@ -1,7 +1,9 @@
+import type { CSSProperties } from "react"
+
 import { cn } from "@/lib/utils"
 
 /**
- * The shared range control: a native `input[type=range]` under the `.slider` utility.
+ * The shared range control: a native `input[type=range]` restyled with the pseudo-element utilities.
  *
  * Native rather than a composed track and thumb, because the browser already gives the
  * whole keyboard, the whole pointer gesture and the whole accessibility tree for free, and
@@ -37,10 +39,18 @@ function Rail({
       max={max}
       step={step}
       onChange={(event) => onChange(Number(event.target.value))}
-      className={cn("slider h-1.5 w-full cursor-pointer appearance-none rounded-full", className)}
-      style={{
-        background: `linear-gradient(to right, var(--solid) ${percent}%, var(--canvas-sunken) ${percent}%)`,
-      }}
+      className={cn(
+        "h-5 w-full cursor-pointer appearance-none bg-transparent outline-none disabled:cursor-default",
+        "[&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:rounded-full",
+        "[&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--accent)_var(--fill),var(--frame-active)_var(--fill))]",
+        "[&::-webkit-slider-thumb]:-mt-[7px] [&::-webkit-slider-thumb]:size-[18px] [&::-webkit-slider-thumb]:appearance-none",
+        "[&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-0 [&::-webkit-slider-thumb]:bg-canvas",
+        "[&::-webkit-slider-thumb]:shadow-[0_0_0_1.5px_var(--accent),0_1px_3px_oklch(0_0_0/0.2)]",
+        "[&::-webkit-slider-thumb]:transition-transform [&::-webkit-slider-thumb]:duration-[var(--duration-fast)]",
+        "active:[&::-webkit-slider-thumb]:scale-110 focus-visible:[&::-webkit-slider-thumb]:shadow-[0_0_0_1.5px_var(--accent),0_0_0_4px_color-mix(in_oklab,var(--accent),transparent_65%)]",
+        className,
+      )}
+      style={{ "--fill": `${percent}%` } as CSSProperties}
     />
   )
 }

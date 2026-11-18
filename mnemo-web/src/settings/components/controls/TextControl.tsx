@@ -36,6 +36,7 @@ export function TextControl({
       type={secret ? "password" : "text"}
       value={draft}
       aria-label={label}
+      data-escape-reverts={draft !== value ? "" : undefined}
       placeholder={placeholder}
       spellCheck={false}
       autoComplete={secret ? "off" : undefined}
@@ -46,9 +47,9 @@ export function TextControl({
         if (e.key === "Escape") setDraft(value)
       }}
       className={cn(
-        "h-8 w-[220px] max-w-full rounded-lg bg-canvas-sunken px-2.5",
-        "text-[13px] text-ink outline-none placeholder:text-ink-3",
-        "focus:shadow-[0_0_0_1px_var(--line)]",
+        "h-8 w-[220px] max-w-full rounded-lg bg-canvas px-3 text-[14px] text-ink outline-none placeholder:text-ink-4",
+        "shadow-[inset_0_0_0_1px_var(--line)] transition-shadow duration-[var(--duration-fast)]",
+        "hover:shadow-[inset_0_0_0_1px_var(--ink-4)] focus:shadow-[inset_0_0_0_1.5px_var(--accent)]",
         className,
       )}
     />

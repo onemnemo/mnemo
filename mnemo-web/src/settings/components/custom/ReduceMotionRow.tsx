@@ -34,6 +34,7 @@ export function ReduceMotionRow({
   return (
     <SettingRowShell title={title} description={description} divider={divider}>
       <SelectControl
+        size="row"
         label={title}
         value={preference}
         choices={choices}
