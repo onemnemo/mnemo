@@ -5,7 +5,7 @@ import type { ActivityDay } from "../../data/useDailyActivity"
  * green, and green here would be a fourth colour language on a board that already speaks new,
  * learning and due. The ramp carries intensity perfectly well.
  */
-export const LEVELS = ["bg-canvas-sunken", "bg-ink-3/25", "bg-ink-3/45", "bg-ink-3/70", "bg-ink-2"] as const
+export const LEVELS = ["bg-frame-active", "bg-ink-3/25", "bg-ink-3/45", "bg-ink-3/70", "bg-ink-2"] as const
 
 /** Which rung of {@link LEVELS} a day sits on, given the busiest day in the window. */
 export function levelFor(reviews: number, peak: number): number {

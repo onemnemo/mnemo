@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { OverviewLayoutDto } from "@/api/types"
 
+import { PageBar } from "@/components/shell/pagebar/PageBar"
 import { useToastStore } from "@/stores/toast"
 
 import { buildLayout, useOverviewStore } from "../store"
@@ -93,7 +94,15 @@ async function settle(turns = 8): Promise<void> {
  * model of development, and a poor model of a real remount, which re-renders first.
  */
 async function render(client: QueryClient = newClient(), strict = true): Promise<void> {
-  const tree = withClient(<OverviewRoute />, client)
+  // The page bar is mounted by the shell, not by the route, so the tests stand one up for the
+  // route's actions to land in.
+  const tree = withClient(
+    <>
+      <PageBar crumbs={[]} />
+      <OverviewRoute />
+    </>,
+    client,
+  )
   await act(async () => {
     root.render(strict ? <StrictMode>{tree}</StrictMode> : tree)
   })
@@ -284,7 +293,16 @@ describe("OverviewRoute edit mode", () => {
 
   // Trimmed, because an inlined icon leaves whitespace text nodes beside the label.
   const label = (node: Element) => node.textContent?.trim() ?? ""
-  const chips = () => [...container.querySelectorAll("button")].filter((b) => /^\d×\d$/.test(label(b)))
+  const resizer = () => container.querySelector<HTMLButtonElement>('button[aria-label="ResizeWidget"]')
+  const settings = () => container.querySelector<HTMLButtonElement>('button[aria-label="ConfigureWidget"]')
+  // The corner is the keyboard route to a size as well: each arrow steps to the next one.
+  async function resizeBy(key: string, times = 1): Promise<void> {
+    for (let step = 0; step < times; step++) {
+      await act(async () => {
+        resizer()?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))
+      })
+    }
+  }
   const button = (text: string) => [...container.querySelectorAll("button")].find((b) => label(b) === text)
   // The remove x carries no text; its accessible name is the only thing that names it.
   const removeTile = () => container.querySelector<HTMLButtonElement>('button[aria-label="RemoveWidget"]')
@@ -296,16 +314,20 @@ describe("OverviewRoute edit mode", () => {
     expect(button("Done")).toBeDefined()
   }
 
-  it("swaps the header and the tile chrome, and offers one chip per supported size", async () => {
+  it("swaps the page bar actions and gives the tile a remove, a settings and a resize control", async () => {
     await customize()
 
     expect(container.textContent).toContain("EditingHint")
     expect(button("Done")).toBeDefined()
     expect(button("Customize")).toBeUndefined()
 
-    // Declaration order, which is preference order, and the stored span is the pressed one.
-    expect(chips().map((chip) => chip.textContent)).toEqual(["2×1", "1×2", "2×2"])
-    expect(chips().map((chip) => chip.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"])
+    expect(button("AddWidget")).toBeDefined()
+    expect(button("ResetLayout")).toBeDefined()
+    expect(removeTile()).not.toBeNull()
+    expect(resizer()).not.toBeNull()
+    // Every widget opens its settings window, whether or not it has options of its own.
+    expect(settings()).not.toBeNull()
+    expect(container.textContent).not.toMatch(/\d×\d/)
 
     // Editing a board is not saving it. Nothing is owed until Done.
     expect(saves()).toHaveLength(0)
@@ -318,7 +340,8 @@ describe("OverviewRoute edit mode", () => {
 
   it("persists exactly the resized board on Done", async () => {
     await customize()
-    await act(async () => chips()[2].click())
+    // 1x2 steps to 2x1 and then to 2x2.
+    await resizeBy("ArrowRight", 2)
     expect(saves()).toHaveLength(0)
 
     await act(async () => button("Done")?.click())
@@ -336,7 +359,7 @@ describe("OverviewRoute edit mode", () => {
 
   it("restores the pre-edit board on Escape and writes nothing", async () => {
     await customize()
-    await act(async () => chips()[1].click())
+    await resizeBy("ArrowRight")
     await act(async () => removeTile()?.click())
     expect(useOverviewStore.getState().draft).toHaveLength(0)
 
@@ -362,7 +385,7 @@ describe("OverviewRoute edit mode", () => {
 
   it("offers Undo after a removal and puts the same tile back", async () => {
     await customize()
-    await act(async () => chips()[2].click())
+    await resizeBy("ArrowRight", 2)
     const resized = buildLayout(useOverviewStore.getState())
 
     await act(async () => removeTile()?.click())
@@ -381,8 +404,114 @@ describe("OverviewRoute edit mode", () => {
   it("shows the tile controls when focus is inside the tile, not only on hover", async () => {
     await customize()
 
-    expect(chips()[0].parentElement?.className).toContain("group-focus-within:opacity-100")
+    expect(resizer()?.className).toContain("group-focus-within:opacity-100")
+    expect(settings()?.className).toContain("group-focus-within:opacity-100")
     expect(removeTile()?.className).toContain("group-focus-within:opacity-100")
     expect(removeTile()?.className).toContain("focus-visible:outline-accent")
+  })
+})
+
+/** The keyboard route through customize mode: focus, move, settings, remove and what is announced. */
+describe("OverviewRoute keyboard customize", () => {
+  const widget = (instanceId: string, widgetId: string, size: { columns: number; rows: number }, column: number) => ({
+    instanceId,
+    widgetId,
+    size,
+    column,
+    row: 0,
+    order: column,
+    settings: {},
+  })
+  const BOARD: OverviewLayoutDto = {
+    schemaVersion: 3,
+    profileId: "default",
+    widgets: [
+      widget("44444444-0000-0000-0000-000000000001", "mnemo.streak", { columns: 1, rows: 1 }, 0),
+      widget("44444444-0000-0000-0000-000000000002", "mnemo.study-goals", { columns: 1, rows: 2 }, 1),
+      widget("44444444-0000-0000-0000-000000000003", "mnemo.streak", { columns: 1, rows: 1 }, 2),
+    ],
+  }
+  const FIRST = BOARD.widgets[0].instanceId
+
+  const tiles = () => [...container.querySelectorAll<HTMLElement>("[data-tile]")]
+  const status = () => container.querySelector('[role="status"][aria-live]')?.textContent
+  const cells = () => useOverviewStore.getState().draft.map((w) => `${w.column},${w.row}`)
+
+  async function key(target: Element, init: KeyboardEventInit): Promise<void> {
+    await act(async () => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }))
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    })
+  }
+
+  async function customize(): Promise<void> {
+    serve(200, JSON.stringify(BOARD))
+    await render()
+    const enter = [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Customize")
+    await act(async () => enter?.click())
+  }
+
+  it("makes every tile one tab stop in customize mode and none outside it", async () => {
+    serve(200, JSON.stringify(BOARD))
+    await render()
+    expect(tiles().every((tile) => !tile.hasAttribute("tabindex"))).toBe(true)
+
+    await customize()
+    expect(tiles().map((tile) => tile.tabIndex)).toEqual([0, 0, 0])
+    expect(tiles()[0].getAttribute("aria-description")).toBe("WidgetTileHint")
+  })
+
+  it("moves the focused tile with Alt and the arrows, keeps focus on it and says where it went", async () => {
+    await customize()
+    const tile = tiles()[0]
+    tile.focus()
+
+    await key(tile, { key: "ArrowRight", altKey: true })
+
+    expect(cells()[0]).toBe("1,0")
+    expect(status()).toBe("WidgetMovedFormat")
+    expect(document.activeElement).toBe(container.querySelector(`[data-instance-id="${FIRST}"]`))
+    expect(useOverviewStore.getState().isEditMode).toBe(true)
+  })
+
+  it("leaves a plain arrow alone and says nothing at an edge", async () => {
+    await customize()
+    const tile = tiles()[0]
+
+    await key(tile, { key: "ArrowRight" })
+    await key(tile, { key: "ArrowLeft", altKey: true })
+
+    expect(cells()).toEqual(["0,0", "1,0", "2,0"])
+    expect(status()).toBe("")
+  })
+
+  it("opens the settings window on Enter", async () => {
+    await customize()
+
+    await key(tiles()[1], { key: "Enter" })
+
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+  })
+
+  it("removes on Delete with Undo, announces it and moves focus to a neighbour", async () => {
+    await customize()
+    const tile = tiles()[0]
+    tile.focus()
+
+    await key(tile, { key: "Delete" })
+
+    expect(useOverviewStore.getState().draft).toHaveLength(2)
+    expect(status()).toBe("WidgetRemovedFormat")
+    expect(useToastStore.getState().toasts[0].primary?.label).toBe("Undo")
+    expect(document.activeElement).toBe(tiles()[0])
+  })
+
+  it("announces a keyboard resize", async () => {
+    await customize()
+    const corner = tiles()[1].querySelector<HTMLElement>('button[aria-label="ResizeWidget"]')
+
+    await key(corner as Element, { key: "ArrowRight" })
+
+    expect(status()).toBe("WidgetResizedFormat")
   })
 })

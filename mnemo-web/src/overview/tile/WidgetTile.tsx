@@ -1,4 +1,4 @@
-import type { PointerEvent as ReactPointerEvent, SyntheticEvent } from "react"
+import type { KeyboardEvent, PointerEvent as ReactPointerEvent, SyntheticEvent } from "react"
 
 import type { WidgetInstanceDto, WidgetSizeDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
@@ -6,32 +6,41 @@ import { useT } from "@/i18n/useT"
 import { FOCUS } from "@/components/ui/interaction"
 import { cn } from "@/lib/utils"
 
-import { sameSize } from "../widgets/manifest"
 import { findWidget } from "../widgets/registry"
-import { sizeLabel } from "./size-label"
-import { UnavailableTile } from "./UnavailableTile"
-import { WidgetBoundary } from "./WidgetBoundary"
+import { TileContent } from "./TileContent"
+import { useTileResize } from "./useTileResize"
 
 interface WidgetTileProps {
   instance: WidgetInstanceDto
   isEditMode: boolean
   /** This tile is the one under the pointer, so it is raised and its chrome is suppressed. */
   isDragging: boolean
+  /** The columns the board is laid out in, which the resize gesture snaps against. */
+  columnCount: number
   /** The width the widget composes for, which the one-column grid widens. */
   renderColumns: number
   onRemove: (instanceId: string) => void
   onResize: (instanceId: string, size: WidgetSizeDto) => void
+  /** Called when a resize is finished, so it can be said once rather than on every snap. */
+  onResizeCommit?: (instanceId: string, size: WidgetSizeDto) => void
   onConfigure: (instanceId: string) => void
   onTilePointerDown: (event: ReactPointerEvent, instanceId: string) => void
+  onTileKeyDown: (event: KeyboardEvent<HTMLElement>, instanceId: string) => void
 }
+
+/** Shown on hover and while focus is inside the tile. */
+const REVEAL = "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+
+/** A tile in flight is chrome nobody can hit and something to read while aiming. */
+const HIDE_WHILE_DRAGGING = "opacity-0 group-focus-within:opacity-0 group-hover:opacity-0"
 
 /**
  * The frame around a widget, and everything edit mode adds to it.
  *
- * Chrome is hover-only and lives on one tile at a time. Stamping a grip, three size chips, a gear
- * and a close button onto every tile at once puts twenty-four controls on screen for four widgets,
- * and editing starts to feel like filling in a form. Here the resting board in edit mode looks very
- * nearly like the board you were just reading.
+ * Chrome is hover-only and lives on one tile at a time: a minus at the top left removes, a gear at
+ * the top right opens settings and a corner at the bottom right resizes. Stamping controls onto
+ * every tile at once would make editing feel like filling in a form, so the resting board in edit
+ * mode looks very nearly like the board you were just reading.
  *
  * The whole tile is the drag handle, which is why there is no grip: a 16px grip is not a target
  * anyone hits, and the controls that must not start a drag stop the press themselves.
@@ -40,115 +49,86 @@ export function WidgetTile({
   instance,
   isEditMode,
   isDragging,
+  columnCount,
   renderColumns,
   onRemove,
   onResize,
+  onResizeCommit,
   onConfigure,
   onTilePointerDown,
+  onTileKeyDown,
 }: WidgetTileProps) {
   const t = useT()
   const registration = findWidget(instance.widgetId)
 
-  // The gear renders only when the widget declares settings, matching the rule that a widget with
-  // no schema is not configurable.
-  const isConfigurable = (registration?.manifest.settings?.length ?? 0) > 0
   // An unavailable widget offers no spans: there is no manifest saying which ones it has, and its
   // stored size has to round-trip untouched.
   const sizes = registration?.manifest.supportedSizes ?? []
+  const { resizing, handleProps } = useTileResize({
+    instanceId: instance.instanceId,
+    size: instance.size,
+    sizes,
+    columnCount,
+    onResize,
+    onCommit: onResizeCommit,
+  })
 
-  const Body = registration?.component
+  const name = registration ? t(registration.manifest.ns, registration.manifest.displayNameKey ?? "Title") : instance.widgetId
   const stop = (event: SyntheticEvent) => event.stopPropagation()
-  const hasStrip = isEditMode && (sizes.length > 1 || isConfigurable)
+  const hasChrome = isEditMode && registration !== undefined
 
   return (
     <div
-      className={cn("group relative h-full w-full", isEditMode && (isDragging ? "cursor-grabbing" : "cursor-grab"))}
+      data-tile=""
+      data-instance-id={instance.instanceId}
+      // Plain tab stops, one per tile, rather than a roving index: the controls on a tile are
+      // tab stops already, so the board is walked tile by tile in the same way.
+      role={isEditMode ? "listitem" : undefined}
+      tabIndex={isEditMode ? 0 : undefined}
+      aria-label={isEditMode ? name : undefined}
+      aria-description={isEditMode ? t("Overview", "WidgetTileHint") : undefined}
+      className={cn(
+        "group relative h-full w-full rounded-xl",
+        isEditMode && FOCUS,
+        isEditMode && (isDragging ? "cursor-grabbing" : "cursor-grab"),
+      )}
       onPointerDown={isEditMode ? (event) => onTilePointerDown(event, instance.instanceId) : undefined}
+      onKeyDown={isEditMode ? (event) => onTileKeyDown(event, instance.instanceId) : undefined}
     >
       <div
         className={cn(
-          "relative h-full w-full overflow-hidden rounded-2xl bg-canvas transition-shadow",
+          "relative h-full w-full overflow-hidden rounded-xl bg-frame transition-shadow",
           // Lifted while it is held, so the gesture reads as carrying the widget rather than as
-          // sliding it. Every tile is manipulable in edit mode, and the firmer ring is what says so
-          // before the reader has moused over anything.
-          isDragging
-            ? "shadow-pop"
-            : isEditMode
-              ? "shadow-[0_0_0_1px_var(--line)]"
-              : "shadow-[0_0_0_1px_var(--line-soft),0_1px_2px_oklch(0_0_0/0.03)]",
+          // sliding it. At rest the tile is a plain fill; the hairline appears only while
+          // customizing, and is what says every tile is manipulable before anything is hovered.
+          isDragging && "shadow-pop",
         )}
         style={{ transitionDuration: "var(--duration-normal)" }}
       >
         {/* Inert while arranging: a tile you are dragging should not also be following its own
             links, and `inert` takes the content out of the tab order too. */}
         <div className="h-full w-full" inert={isEditMode}>
-          {Body === undefined || registration === undefined ? (
-            <UnavailableTile widgetId={instance.widgetId} />
-          ) : (
-            <WidgetBoundary widgetId={instance.widgetId}>
-              <Body instance={instance} manifest={registration.manifest} renderColumns={renderColumns} />
-            </WidgetBoundary>
-          )}
+          <TileContent instance={instance} renderColumns={renderColumns} />
         </div>
 
-        {hasStrip && (
-          <div
-            onPointerDown={stop}
+        {isEditMode && !isDragging && (
+          <span
+            aria-hidden="true"
             className={cn(
-              "absolute inset-x-0 bottom-0 flex h-8 items-center gap-1 border-t border-line-soft px-1.5",
-              "bg-canvas/92 opacity-0 backdrop-blur-[3px] transition-opacity group-focus-within:opacity-100 group-hover:opacity-100",
-              // A strip on a tile in flight is chrome nobody can hit and something to read while
-              // aiming, so it goes away for the length of the gesture.
-              isDragging && "opacity-0 group-focus-within:opacity-0 group-hover:opacity-0",
+              "pointer-events-none absolute inset-0 rounded-xl transition-shadow",
+              resizing
+                ? "shadow-[inset_0_0_0_1.5px_var(--ink-3)]"
+                : "shadow-[inset_0_0_0_1px_var(--line)] group-hover:shadow-[inset_0_0_0_1.5px_var(--ink-4)]",
             )}
             style={{ transitionDuration: "var(--duration-fast)" }}
-          >
-            {sizes.map((size) => {
-              const label = sizeLabel(size)
-              const selected = sameSize(size, instance.size)
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={selected}
-                  title={label}
-                  onClick={() => onResize(instance.instanceId, size)}
-                  className={cn(
-                    "h-[22px] rounded-md px-1.5 text-[11px] font-medium tabular-nums transition-colors",
-                    FOCUS,
-                    selected ? "bg-frame-active text-ink" : "text-ink-3 hover:bg-frame-hover hover:text-ink-2",
-                  )}
-                  style={{ transitionDuration: "var(--duration-fast)" }}
-                >
-                  {label}
-                </button>
-              )
-            })}
-
-            {isConfigurable && (
-              <button
-                type="button"
-                onClick={() => onConfigure(instance.instanceId)}
-                aria-label={t("Overview", "ConfigureWidget")}
-                title={t("Overview", "ConfigureWidget")}
-                className={cn(
-                  "ml-auto grid size-[22px] place-items-center rounded-md text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink",
-                  FOCUS,
-                )}
-                style={{ transitionDuration: "var(--duration-fast)" }}
-              >
-                <AppIcon name="settings-2" size={14} strokeWidth={1.7} />
-              </button>
-            )}
-          </div>
+          />
         )}
       </div>
 
-      {/* Outside the clipped card so it sits on the corner rather than inside it, which is what
-          makes it read as "remove this tile" instead of "close something inside the tile".
-          It renders outside edit mode too when the widget is missing: a tile whose widget no longer
-          exists would otherwise be unremovable without entering edit mode to arrange something that
-          cannot be shown. */}
+      {/* Outside the clipped card so the badges sit on the corners instead of inside them. The
+          remove button renders outside edit mode too when the widget is missing: a tile whose
+          widget no longer exists would otherwise be unremovable without entering edit mode to
+          arrange something that cannot be shown. */}
       {(isEditMode || registration === undefined) && (
         <button
           type="button"
@@ -157,17 +137,54 @@ export function WidgetTile({
           aria-label={t("Overview", "RemoveWidget")}
           title={t("Overview", "RemoveWidget")}
           className={cn(
-            "absolute -right-1.5 -top-1.5 z-10 grid size-[22px] place-items-center rounded-full",
-            "bg-canvas text-ink-2 shadow-[0_0_0_1px_var(--line),0_2px_6px_oklch(0_0_0/0.1)]",
-            "transition-[opacity,color] hover:text-danger",
+            "absolute -left-2 -top-2 z-10 grid size-5 place-items-center rounded-full",
+            "bg-ink-3 text-canvas shadow-[0_0_0_2px_var(--canvas)] transition-[opacity,background-color] hover:bg-ink",
             FOCUS,
-            isEditMode ? "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100" : "opacity-100",
-            isDragging && "opacity-0 group-focus-within:opacity-0 group-hover:opacity-0",
+            isEditMode ? REVEAL : "opacity-100",
+            isDragging && HIDE_WHILE_DRAGGING,
           )}
           style={{ transitionDuration: "var(--duration-fast)" }}
         >
-          <AppIcon name="x" size={14} strokeWidth={2.2} />
+          <AppIcon name="minus" size={13} strokeWidth={2.2} />
         </button>
+      )}
+
+      {hasChrome && (
+        <button
+          type="button"
+          onPointerDown={stop}
+          onClick={() => onConfigure(instance.instanceId)}
+          aria-label={t("Overview", "ConfigureWidget")}
+          title={t("Overview", "ConfigureWidget")}
+          className={cn(
+            "absolute right-2 top-2 z-10 grid size-[26px] place-items-center rounded-[7px]",
+            "bg-surface-float text-ink-3 shadow-[0_0_0_1px_var(--line)] transition-[opacity,color] hover:text-ink",
+            FOCUS,
+            REVEAL,
+            isDragging && HIDE_WHILE_DRAGGING,
+          )}
+          style={{ transitionDuration: "var(--duration-fast)" }}
+        >
+          <AppIcon name="settings-2" size={15} strokeWidth={1.7} />
+        </button>
+      )}
+
+      {hasChrome && sizes.length > 1 && (
+        <button
+          type="button"
+          {...handleProps}
+          aria-label={t("Overview", "ResizeWidget")}
+          aria-description={t("Overview", "ResizeWidgetHint")}
+          title={t("Overview", "ResizeWidget")}
+          className={cn(
+            "absolute -bottom-1 -right-1 z-10 size-[26px] cursor-nwse-resize touch-none transition-opacity",
+            "after:absolute after:bottom-px after:right-px after:size-[13px] after:rounded-br-[13px] after:border-b-[3px] after:border-r-[3px] after:border-ink-3 hover:after:border-ink",
+            FOCUS,
+            resizing ? "opacity-100" : REVEAL,
+            isDragging && HIDE_WHILE_DRAGGING,
+          )}
+          style={{ transitionDuration: "var(--duration-fast)" }}
+        />
       )}
     </div>
   )

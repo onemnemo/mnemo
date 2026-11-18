@@ -803,3 +803,87 @@ describe("writes across sessions", () => {
     expect(saves[0].sessionId).not.toBe(first)
   })
 })
+
+describe("moving a tile one step", () => {
+  const tile = (instanceId: string, widgetId: string, columns: number, column: number, row: number, order: number) => ({
+    instanceId,
+    widgetId,
+    size: { columns, rows: 1 },
+    column,
+    row,
+    order,
+    settings: {},
+  })
+  const BOARD: OverviewLayoutDto = {
+    schemaVersion: 3,
+    profileId: "default",
+    widgets: [
+      tile("a", "mnemo.streak", 1, 0, 0, 0),
+      tile("b", "mnemo.flashcard-memory", 1, 1, 0, 1),
+      tile("c", "mnemo.today", 2, 0, 1, 2),
+    ],
+  }
+  const cells = () => dto().widgets.map((w) => `${w.instanceId}:${w.column},${w.row}`)
+
+  function edit(): void {
+    store().layoutLoaded(BOARD)
+    store().enterEdit()
+    saves = []
+  }
+
+  it("moves a tile a column over a neighbour and reports its place in reading order", () => {
+    edit()
+
+    // The moved tile wins the cell, exactly as a drop does, and what it displaced goes down.
+    expect(store().moveWidget("a", "right", 4)).toBe(1)
+    expect(cells()).toEqual(["a:1,0", "b:1,1", "c:0,2"])
+  })
+
+  it("moves a tile a row down and back up", () => {
+    edit()
+
+    expect(store().moveWidget("b", "down", 4)).toBe(2)
+    expect(cells()).toEqual(["a:0,0", "b:1,1", "c:0,2"])
+    // What was pushed down stays where the drop left it, as it does after a drag.
+    expect(store().moveWidget("b", "up", 4)).toBe(2)
+    expect(cells()).toEqual(["a:0,0", "b:1,0", "c:0,2"])
+  })
+
+  it("does nothing at an edge", () => {
+    edit()
+
+    expect(store().moveWidget("a", "left", 4)).toBeNull()
+    expect(store().moveWidget("a", "up", 4)).toBeNull()
+    expect(store().moveWidget("c", "down", 4)).toBeNull()
+    expect(cells()).toEqual(["a:0,0", "b:1,0", "c:0,1"])
+  })
+
+  it("keeps a wide tile inside the grid", () => {
+    edit()
+    store().resizeWidget("c", { columns: 4, rows: 1 })
+
+    expect(store().moveWidget("c", "right", 4)).toBeNull()
+  })
+
+  it("moves in flow order on a narrow board", () => {
+    edit()
+
+    expect(store().moveWidget("a", "down", 2)).toBe(3)
+    expect(store().draft.map((w) => w.instanceId)).toEqual(["b", "c", "a"])
+    expect(store().moveWidget("a", "left", 2)).toBe(2)
+    expect(store().draft.map((w) => w.instanceId)).toEqual(["b", "a", "c"])
+    expect(store().moveWidget("b", "up", 2)).toBeNull()
+  })
+
+  it("is a draft edit only, and refuses outside edit mode", () => {
+    store().layoutLoaded(BOARD)
+    saves = []
+    expect(store().moveWidget("a", "right", 4)).toBeNull()
+
+    store().enterEdit()
+    store().moveWidget("a", "right", 4)
+    expect(saves).toEqual([])
+    store().cancelEdit()
+    expect(cells()).toEqual(["a:0,0", "b:1,0", "c:0,1"])
+  })
+})

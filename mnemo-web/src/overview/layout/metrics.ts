@@ -6,10 +6,10 @@
 export const MAX_COLUMNS = 4
 
 /** Height of one grid row in pixels. Fixed, never intrinsic: content does not grow a row. */
-export const ROW_HEIGHT = 120
+export const ROW_HEIGHT = 180
 
 /** Gap between cells in pixels, both axes. */
-export const GAP = 16
+export const GAP = 14
 
 /**
  * Stand-in width for a board that has not been measured yet. A ResizeObserver's first callback can
@@ -19,12 +19,15 @@ export const GAP = 16
  * Lives here because both consumers, computeLayout's width guard and the drag layer's cell-width
  * guard, are board metric decisions.
  */
-export const FALLBACK_WIDTH = 1200
+export const FALLBACK_WIDTH = 1040
 
-/** Responsive column count: 4 (wide) then 2 (medium) then 1 (narrow). */
+/**
+ * Responsive column count: 4 (wide) then 2 (medium) then 1 (narrow). The width is the board's own,
+ * not the window's, so the 1040px board of a wide window still gets four columns.
+ */
 export function columnCountForWidth(width: number): number {
-  if (width >= 1024) return MAX_COLUMNS
-  if (width >= 560) return 2
+  if (width >= 720) return MAX_COLUMNS
+  if (width >= 420) return 2
   return 1
 }
 

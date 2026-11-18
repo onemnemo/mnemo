@@ -18,8 +18,8 @@ import { useOverviewStore } from "../store"
 import type { ManifestLookup, WidgetManifest } from "../widgets/manifest"
 import { useBoardDrag, type BoardDrag } from "./useBoardDrag"
 
-// A four-column board at the widest breakpoint: 1040px of content is 248px per column once the
-// three 16px gaps come out, so column c starts at c * 264 and row r at r * 136.
+// A four-column board at the widest breakpoint: 1040px of content is 249.5px per column once the
+// three 14px gaps come out, so column c starts at c * 263.5 and row r at r * (ROW_HEIGHT + GAP).
 const BOARD_LEFT = 100
 const BOARD_TOP = 50
 const BOARD_WIDTH = 1040
@@ -181,9 +181,9 @@ describe("useBoardDrag", () => {
     press("a", BOARD_LEFT, BOARD_TOP)
     move(600, 60)
 
-    // A 2x1 tile is 512px wide, so its left edge cannot pass 528 without hanging off a 1040px
+    // A 2x1 tile is 513px wide, so its left edge cannot pass 527 without hanging off a 1040px
     // board. The pointer is welcome to go further; the tile is not.
-    expect(useOverviewStore.getState().dragPosition).toEqual({ x: 528, y: 60 })
+    expect(useOverviewStore.getState().dragPosition).toEqual({ x: 527, y: 60 })
   })
 
   it("snaps to the nearest cell rather than the one the corner has entered", () => {

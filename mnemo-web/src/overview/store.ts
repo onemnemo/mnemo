@@ -18,6 +18,8 @@ import { create } from "zustand"
 
 import type { OverviewLayoutDto, WidgetInstanceDto, WidgetSizeDto } from "@/api/types"
 
+import { computePlacements } from "./layout/compute"
+import { MAX_COLUMNS } from "./layout/metrics"
 import { DEFAULT_BOARD_TEMPLATE, DEFAULT_PROFILE_ID, OVERVIEW_SCHEMA_VERSION, seedDefaultLayout } from "./defaults"
 import {
   createDefaultSettings,
@@ -59,6 +61,8 @@ export interface DragPosition {
 export type DragDrop =
   | { kind: "grid"; cells: readonly Cell[] }
   | { kind: "flow"; index: number }
+
+export type MoveDirection = "left" | "right" | "up" | "down"
 
 /** Everything the store needs from the rest of the module, injected so none of it is imported. */
 export interface OverviewDeps {
@@ -132,6 +136,12 @@ interface OverviewState extends OverviewDeps, BoardSlice {
   removeWidget: (instanceId: string) => void
   /** Puts a removed instance back at its old list position with its own size, cell and settings. */
   restoreWidget: (instance: WidgetInstanceDto, index: number, undoEpoch?: number) => void
+  /**
+   * Moves a tile one step for the keyboard: a column left or right, a row up or down on the grid,
+   * or one place in flow order on a narrow board. Returns the tile's new 1-based place in reading
+   * order, or null when the tile is already at that edge or the move is not possible.
+   */
+  moveWidget: (instanceId: string, direction: MoveDirection, columnCount: number) => number | null
   resizeWidget: (instanceId: string, size: WidgetSizeDto) => void
   applyConfig: (instanceId: string, values: Record<string, string>) => void
 
@@ -395,6 +405,42 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     draft.splice(Math.min(Math.max(index, 0), draft.length), 0, cloneInstance(instance))
     set({ draft })
     if (!state.isEditMode) persist(get)
+  },
+
+  moveWidget: (instanceId, direction, columnCount) => {
+    const state = get()
+    if (state.boardState !== "ready" || !state.isEditMode) return null
+
+    const from = state.draft.findIndex((widget) => widget.instanceId === instanceId)
+    if (from < 0) return null
+
+    if (columnCount < MAX_COLUMNS) {
+      // Coordinates describe a grid that is not on screen here, so the only move is in the order.
+      const step = direction === "left" || direction === "up" ? -1 : 1
+      const span = direction === "up" || direction === "down" ? Math.max(1, columnCount) : 1
+      const to = Math.min(state.draft.length - 1, Math.max(0, from + step * span))
+      if (to === from) return null
+      const draft = [...state.draft]
+      const [moved] = draft.splice(from, 1)
+      draft.splice(to, 0, moved)
+      set({ draft })
+      return to + 1
+    }
+
+    const placements = computePlacements(state.draft, columnCount, -1)
+    const current = placements[from]
+    const usedRows = Math.max(...placements.map((placement) => placement.row + placement.rowSpan))
+    const column = Math.min(columnCount - current.columnSpan, Math.max(0, current.column + (direction === "right" ? 1 : direction === "left" ? -1 : 0)))
+    const row = Math.min(usedRows - current.rowSpan, Math.max(0, current.row + (direction === "down" ? 1 : direction === "up" ? -1 : 0)))
+    if (column === current.column && row === current.row) return null
+
+    // The same resolution a drag drop commits: the moved tile is placed first and wins its cell.
+    const moved = state.draft.map((widget, index) => (index === from ? { ...widget, column, row } : widget))
+    const resolved = computePlacements(moved, columnCount, from)
+    set({ draft: moved.map((widget, index) => ({ ...widget, column: resolved[index].column, row: resolved[index].row })) })
+
+    const mine = resolved[from]
+    return resolved.filter((p) => p.row < mine.row || (p.row === mine.row && p.column < mine.column)).length + 1
   },
 
   resizeWidget: (instanceId, size) => {

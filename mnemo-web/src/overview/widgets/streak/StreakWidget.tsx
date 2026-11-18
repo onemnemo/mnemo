@@ -56,9 +56,9 @@ export function StreakWidget({ manifest, renderColumns }: WidgetProps) {
             title={tPlural(t, NS, { one: "ReviewsOnDayOne", many: "ReviewsOnDayMany" }, day.reviews, { 1: day.day })}
             className={cn(
               "size-[7px] rounded-full",
-              day.reviews > 0 ? "bg-ink-2" : "bg-canvas-sunken",
+              day.reviews > 0 ? "bg-ink-2" : "bg-frame-active",
               // Today is the only one that needs an outline: it is the day still open to change.
-              index === week.length - 1 && "ring-2 ring-ink-3/30 ring-offset-1 ring-offset-canvas",
+              index === week.length - 1 && "ring-2 ring-ink-3/30 ring-offset-1 ring-offset-frame",
             )}
           />
           {renderColumns >= 2 && (

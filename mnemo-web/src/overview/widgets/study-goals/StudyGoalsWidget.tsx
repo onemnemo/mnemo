@@ -52,7 +52,7 @@ export function StudyGoalsWidget({ instance, manifest }: WidgetProps) {
               </div>
               {/* The fill keeps its own radius rather than relying on the track clipping it, so a
                   bar a few pixels along reads as a rounded stub instead of a square-ended sliver. */}
-              <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-canvas-sunken">
+              <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-frame-active">
                 <span
                   className={cn("block h-full rounded-full", goal.percent >= 100 ? "bg-ink-2" : "bg-ink-3/60")}
                   style={{ width: `${goal.percent}%` }}

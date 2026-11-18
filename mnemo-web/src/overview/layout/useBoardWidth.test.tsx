@@ -73,17 +73,17 @@ describe("useBoardWidth", () => {
   it("corrects the bucket from the element itself, without waiting for an observer callback", () => {
     // The observer's first callback is a frame away. A narrow board that waited for it would paint
     // four columns and snap, which is the same flash the fallback width exists to prevent.
-    withClientWidth(700, mount)
+    withClientWidth(600, mount)
 
     expect(resizeObserver.observedCount).toBe(1)
     expect(latest()).toBe(2)
   })
 
   it.each([
-    [1024, 4],
-    [1023, 2],
-    [560, 2],
-    [559, 1],
+    [720, 4],
+    [719, 2],
+    [420, 2],
+    [419, 1],
     [320, 1],
   ])("reports %ipx as %i columns", (width, columns) => {
     mount()
@@ -93,12 +93,12 @@ describe("useBoardWidth", () => {
 
   it("does not re-render while the width moves inside one bucket", () => {
     mount()
-    resizeTo(1200)
+    resizeTo(900)
     const renders = reported.length
 
-    resizeTo(1400)
     resizeTo(1100)
-    resizeTo(1024)
+    resizeTo(800)
+    resizeTo(720)
 
     // Same bucket every time, so the identity React sees never changes and no tile is re-rendered
     // for a width that CSS already handled.
@@ -108,7 +108,7 @@ describe("useBoardWidth", () => {
 
   it("holds the last bucket when the board reports no width at all", () => {
     mount()
-    resizeTo(800)
+    resizeTo(600)
     // A detached or display:none board measures 0, which is not a one-column board. Re-bucketing
     // on it would reflow the whole grid on the way back to a route that never changed size.
     resizeTo(0)

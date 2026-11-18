@@ -6,11 +6,13 @@ import { useI18nStore } from "@/i18n/store"
 import { createTranslate } from "@/i18n/translate"
 import { useT } from "@/i18n/useT"
 import { isModalOpen } from "@/lib/modal"
+import { usePublishTrail } from "@/nav/trail"
 import { errorText, reportError } from "@/stores/report-error"
 
 import { useOverviewBoard, useSaveOverviewLayout } from "../api"
 import { WidgetBoard } from "../board/WidgetBoard"
 import { WidgetConfigOverlay } from "../config/WidgetConfigOverlay"
+import { HomeBarActions } from "../header/HomeBarActions"
 import { OverviewHeader } from "../header/OverviewHeader"
 import { WidgetLibraryPanel } from "../library/WidgetLibraryPanel"
 import { removeWithUndo } from "../removal"
@@ -18,7 +20,7 @@ import { useOverviewStore } from "../store"
 import { findWidget, lookupManifest } from "../widgets/registry"
 
 /**
- * The Overview page: header, board, and the three states a board can be in instead of a board.
+ * The Overview page: header, page bar actions, board, and the three states a board can be in instead of a board.
  *
  * The load is mirrored into the store rather than read straight out of the query, because what the
  * board may *do* depends on how it was loaded, not just on what came back. A board that was never
@@ -28,6 +30,7 @@ import { findWidget, lookupManifest } from "../widgets/registry"
  */
 export function OverviewRoute() {
   const t = useT()
+  usePublishTrail([{ label: t("Sidebar", "ModeHome"), icon: "house" }])
   const { board, settledAt, retry, publish } = useOverviewBoard()
   const { mutate: saveLayout } = useSaveOverviewLayout()
 
@@ -136,18 +139,18 @@ export function OverviewRoute() {
   }
 
   return (
-    // The board sits on the sunken surface so the tiles read as raised off the page rather than
-    // drawn onto it. min-h-full, not h-full: the shell owns the scrolling, and a fixed height would
-    // stop the background at the fold on a board taller than the window.
-    <div className="min-h-full bg-canvas-sunken">
-      <div className="mx-auto flex max-w-[1232px] flex-col gap-6 px-6 pb-20 pt-7">
+    // The page is the canvas and the tiles are the frame tone on it. min-h-full, not h-full: the
+    // shell owns the scrolling, and a fixed height would stop the background at the fold.
+    <div className="min-h-full bg-canvas">
+      <div className="mx-auto flex max-w-[996px] flex-col px-12 pb-[120px] pt-16">
+        <HomeBarActions />
         <OverviewHeader />
 
         {boardState === "loading" ? (
           <p className="py-16 text-center text-[13px] text-ink-3">{t("Overview", "Loading")}</p>
         ) : boardState === "error" ? (
           <div className="mx-auto flex max-w-[360px] flex-col items-center gap-3 py-16 text-center">
-            <div className="grid size-14 place-items-center rounded-xl bg-canvas text-ink-icon shadow-[0_0_0_1px_var(--line)]">
+            <div className="grid size-14 place-items-center rounded-xl bg-frame text-ink-icon">
               <AppIcon name="triangle-alert" size={22} strokeWidth={1.5} />
             </div>
             <div>
@@ -163,7 +166,7 @@ export function OverviewRoute() {
           // and a failed read renders the error above, so this never stands in for either. Never in
           // edit mode: emptying the board there has to leave the hint grid standing, or there is
           // nothing left on screen to add a widget back onto.
-          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line py-20">
+          <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line py-20">
             <AppIcon name="layout-grid" size={24} strokeWidth={1.4} className="text-ink-icon" />
             <div className="text-center">
               <p className="text-[14px] font-medium text-ink">{t("Overview", "DashboardEmpty")}</p>

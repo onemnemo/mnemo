@@ -134,7 +134,7 @@ export function MixBar({
   ]
 
   return (
-    <span className={cn("flex h-1.5 overflow-hidden rounded-full bg-canvas-sunken", className)}>
+    <span className={cn("flex h-1.5 overflow-hidden rounded-full bg-frame-active", className)}>
       {total > 0 &&
         segments.map((segment, index) =>
           segment.value > 0 ? (
@@ -184,7 +184,7 @@ export function Ring({
   return (
     <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90 overflow-visible" aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} className="stroke-canvas-sunken" />
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} className="stroke-frame-active" />
         {value !== null && (
           <circle
             cx={size / 2}
