@@ -168,6 +168,7 @@ public static class HostComposition
         services.AddSingleton(new TypstBinaryProvider());
         services.AddSingleton(sp => new TypstCompiler(sp.GetRequiredService<TypstBinaryProvider>()));
         services.AddSingleton<INotePdfImageLocator, Notes.NoteAssetImageLocator>();
+        services.AddSingleton<INotePdfHeaderStore, NotePdfHeaderStore>();
         services.AddSingleton<INotePdfExportService>(sp => new TypstNotePdfExportService(
             sp.GetRequiredService<TypstCompiler>(),
             sp.GetRequiredService<INotePdfImageLocator>()));

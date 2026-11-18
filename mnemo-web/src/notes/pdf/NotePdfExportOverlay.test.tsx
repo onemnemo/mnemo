@@ -18,6 +18,8 @@ import { useNotePdf } from "./store"
 vi.mock("./api", () => ({
   fetchNotePdfPreview: vi.fn(async () => new ArrayBuffer(0)),
   saveNotePdf: vi.fn(),
+  fetchNotePdfHeader: vi.fn(async () => ({ headerFields: [], skipFirstPage: false })),
+  saveNotePdfHeader: vi.fn(async () => ({ headerFields: [], skipFirstPage: false })),
 }))
 
 vi.mock("./components/PdfPreview", () => ({

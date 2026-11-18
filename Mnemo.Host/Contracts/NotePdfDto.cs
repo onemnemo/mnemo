@@ -20,7 +20,15 @@ public sealed record NotePdfExportOptionsDto(
     bool? RenderColors = null,
     bool? RenderImages = null,
     bool? RenderSubpageLinks = null,
-    string? MissingSubpageTitle = null);
+    string? MissingSubpageTitle = null,
+    IReadOnlyList<NotePdfHeaderFieldDto>? HeaderFields = null,
+    bool? SkipFirstPage = null);
+
+/// <summary>One header field: free text and where it prints, "left" | "center" | "right".</summary>
+public sealed record NotePdfHeaderFieldDto(string? Text = null, string? Position = null);
+
+/// <summary>The header remembered for a note, as the dialog reads and writes it.</summary>
+public sealed record NotePdfHeaderDto(IReadOnlyList<NotePdfHeaderFieldDto>? HeaderFields = null, bool? SkipFirstPage = null);
 
 /// <summary>
 /// Writing a rendered note to the destination a save chooser returned, which is a different job

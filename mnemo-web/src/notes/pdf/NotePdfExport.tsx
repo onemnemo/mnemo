@@ -10,6 +10,7 @@ import {
 import { describeError } from "@/api/error-copy"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/ui/icon-button"
 import { Modal } from "@/components/ui/modal"
 import { Segmented } from "@/components/ui/segmented"
 import { Switch } from "@/components/ui/switch"
@@ -20,16 +21,24 @@ import { formatFileSize } from "@/components/transfer/import-queue"
 import { SelectControl } from "@/settings/components/controls/SelectControl"
 import { toast } from "@/stores/toast"
 
-import { fetchNotePdfPreview, saveNotePdf } from "./api"
+import { fetchNotePdfHeader, fetchNotePdfPreview, saveNotePdf, saveNotePdfHeader } from "./api"
 import { PdfPreview, type PdfPreviewHandle } from "./components/PdfPreview"
 import {
   DEFAULT_PDF_OPTIONS,
   FONT_SIZE_PT,
+  HEADER_POSITIONS,
   MARGIN_MM,
+  MAX_HEADER_FIELDS,
+  MAX_HEADER_TEXT,
+  firstFreePosition,
+  headerBody,
+  newHeaderField,
   pageNumberSample,
   sanitizeFileStem,
   toRequestBody,
   type FontSizeId,
+  type HeaderField,
+  type HeaderPosition,
   type MarginId,
   type PaperId,
   type PdfOptions,
@@ -40,6 +49,7 @@ const SHORTCUT_HINT = isMac ? "⌘ ↵" : "Ctrl ↵"
 const PREVIEW_DEBOUNCE_MS = 280
 
 type PreviewState = "loading" | "ready" | "error"
+type SettingsTab = "page" | "content" | "headerFooter"
 
 export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onClose: () => void }) {
   const t = useT()
@@ -54,6 +64,11 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
   const [pageCount, setPageCount] = useState(1)
   const [view, setView] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [tab, setTab] = useState<SettingsTab>("page")
+  // The preview waits for the note's remembered header, so opening does not compile twice.
+  const [headerLoaded, setHeaderLoaded] = useState(false)
+  // A header that could not be read starts empty, and is only written when the user entered one.
+  const headerReadFailed = useRef(false)
   const previewHandle = useRef<PdfPreviewHandle | null>(null)
 
   // The destination Browse settled, held until Save spends it. Null means Save raises the chooser
@@ -78,6 +93,7 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
   // Each run aborts the previous fetch, which the server turns into a killed compile.
   const optionsKey = JSON.stringify(toRequestBody(options, documentText))
   useEffect(() => {
+    if (!headerLoaded) return
     const controller = new AbortController()
     setPreviewState("loading")
     const timer = setTimeout(() => {
@@ -99,7 +115,37 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
     }
     // Keyed on the serialized options and the note; nt/toast are stable enough not to drive this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [optionsKey, target.noteId])
+  }, [optionsKey, target.noteId, headerLoaded])
+
+  // The header last used for this note. A failed read starts empty rather than blocking the preview.
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchNotePdfHeader(target.noteId, controller.signal)
+      .then((header) => {
+        const fields = header.headerFields.map((field) => newHeaderField(field.position as HeaderPosition, field.text))
+        setOptions((current) => ({ ...current, headerFields: fields, skipFirstPage: header.skipFirstPage }))
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) headerReadFailed.current = true
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setHeaderLoaded(true)
+      })
+    return () => controller.abort()
+  }, [target.noteId])
+
+  const setField = (id: number, patch: Partial<HeaderField>) =>
+    setOptions((current) => ({
+      ...current,
+      headerFields: current.headerFields.map((field) => (field.id === id ? { ...field, ...patch } : field)),
+    }))
+  const addField = () =>
+    setOptions((current) => {
+      const position = firstFreePosition(current.headerFields)
+      return position ? { ...current, headerFields: [...current.headerFields, newHeaderField(position)] } : current
+    })
+  const removeField = (id: number) =>
+    setOptions((current) => ({ ...current, headerFields: current.headerFields.filter((field) => field.id !== id) }))
 
   // Fewer pages than a moment ago: widened margins, or images turned off.
   useEffect(() => {
@@ -144,6 +190,10 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
         return
       }
 
+      // Remembered for this note only once the file is written, so Cancel never changes it.
+      if (!headerReadFailed.current || options.headerFields.length > 0) {
+        await saveNotePdfHeader(target.noteId, headerBody(options)).catch(() => undefined)
+      }
       onClose()
     } catch (error) {
       toast.warning(nt("PdfExportFailedTitle"), {
@@ -269,113 +319,169 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
         </>
       }
     >
-      {/* Everything on one column, nothing behind a tab. The dialog this replaces split its
-          controls across "General" and "Rendering", which meant half the settings were invisible
-          while you looked at the preview they change. The rail is page setup and nothing else. */}
-      <div className="scroll-thin w-[336px] shrink-0 overflow-y-auto border-r border-line-soft px-5 pb-5 pt-0.5">
-        <Group label={nt("PdfGroupPage")}>
-          <Row label={nt("PdfPaperSize")}>
-            <SelectControl
-              label={nt("PdfPaperSize")}
-              value={options.paper}
-              onChange={(value) => set("paper", value as PaperId)}
-              choices={PAPERS.map((paper) => ({ value: paper, label: nt(PAPER_KEYS[paper]) }))}
-              className="min-w-[112px]"
-            />
-          </Row>
-          {/* Named rather than drawn. Two bare rectangles are the convention, but they are also two
-              buttons with no accessible name directly above a control that spells its options out. */}
-          <Row label={nt("PdfOrientation")}>
-            <Segmented
-              className="w-[176px]"
-              label={nt("PdfOrientation")}
-              value={options.landscape ? "wide" : "tall"}
-              onChange={(value) => set("landscape", value === "wide")}
-              options={[
-                { value: "tall", label: nt("PdfOrientationPortrait") },
-                { value: "wide", label: nt("PdfOrientationLandscape") },
-              ]}
-            />
-          </Row>
-          {/* A scale, so all three stay on screen. A dropdown reading "Normal" hides the fact that
-              it is the middle of one. */}
-          <Row label={nt("PdfMargins")} hint={nt("PdfMillimetres", { 0: MARGIN_MM[options.margin] })}>
-            <Segmented
-              className="w-[168px]"
-              label={nt("PdfMargins")}
-              value={options.margin}
-              onChange={(value) => set("margin", value as MarginId)}
-              options={MARGINS.map((margin) => ({ value: margin, label: nt(MARGIN_KEYS[margin]) }))}
-            />
-          </Row>
-          <Row label={nt("PdfBaseFontSize")}>
-            <SelectControl
-              label={nt("PdfBaseFontSize")}
-              value={options.fontSize}
-              onChange={(value) => set("fontSize", value as FontSizeId)}
-              choices={FONT_SIZES.map((size) => ({
-                value: size,
-                label: `${nt(FONT_SIZE_KEYS[size])} · ${nt("PdfPoints", { 0: FONT_SIZE_PT[size] })}`,
-              }))}
-              className="min-w-[132px]"
-            />
-          </Row>
-        </Group>
-
-        {/* Position and "off" are the same decision, so they are one control. The old pair, a
-            position dropdown and a separate style dropdown both always present, asked you to
-            choose a numbering format for a document that might not be numbered. */}
-        <Group label={nt("PdfPageNumberPosition")} className="mt-6">
-          <div className="py-2">
-            <Segmented
-              label={nt("PdfPageNumberPosition")}
-              value={options.pageNumbers}
-              onChange={(value) => set("pageNumbers", value)}
-              options={[
-                { value: "none", label: nt("PdfPageNumberNone") },
-                { value: "left", label: nt("PdfPageNumberLeft") },
-                { value: "center", label: nt("PdfPageNumberCenter") },
-                { value: "right", label: nt("PdfPageNumberRight") },
-              ]}
-            />
-          </div>
-          {options.pageNumbers !== "none" && (
-            <Row label={nt("PdfPageNumberStyle")}>
+      {/* Three tabs keep each group of settings on screen without scrolling. The preview and the
+          footer stay put, so a change in any tab shows as it is made. */}
+      <div className="scroll-thin flex min-h-[540px] w-[336px] shrink-0 flex-col overflow-y-auto border-r border-line-soft px-5 pb-5 pt-0.5">
+        <Segmented
+          className="mb-3 shrink-0 [&_button]:flex-auto [&_button]:px-2"
+          label={nt("PdfTabsLabel")}
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "page", label: nt("PdfTabPage") },
+            { value: "content", label: nt("PdfTabContent") },
+            { value: "headerFooter", label: nt("PdfTabHeaderFooter") },
+          ]}
+        />
+        {tab === "page" && (
+          <div role="group" aria-label={nt("PdfTabPage")} className="[&>*+*]:border-t [&>*+*]:border-line-soft">
+            <Row label={nt("PdfPaperSize")}>
               <SelectControl
-                label={nt("PdfPageNumberFormat")}
-                value={options.pageNumberStyle}
-                onChange={(value) => set("pageNumberStyle", value as PdfOptions["pageNumberStyle"])}
-                // Written out with the real numbers of the page being looked at, so the option is
-                // a sample rather than a name.
-                choices={PAGE_NUMBER_STYLES.map((style) => ({
-                  value: style,
-                  label: pageNumberSample(style, view + 1, pageCount, documentText.wordedPageNumber),
+                label={nt("PdfPaperSize")}
+                value={options.paper}
+                onChange={(value) => set("paper", value as PaperId)}
+                choices={PAPERS.map((paper) => ({ value: paper, label: nt(PAPER_KEYS[paper]) }))}
+                className="min-w-[112px]"
+              />
+            </Row>
+            {/* Named rather than drawn. Two bare rectangles are the convention, but they are also two
+                buttons with no accessible name directly above a control that spells its options out. */}
+            <Row label={nt("PdfOrientation")}>
+              <Segmented
+                className="w-[176px]"
+                label={nt("PdfOrientation")}
+                value={options.landscape ? "wide" : "tall"}
+                onChange={(value) => set("landscape", value === "wide")}
+                options={[
+                  { value: "tall", label: nt("PdfOrientationPortrait") },
+                  { value: "wide", label: nt("PdfOrientationLandscape") },
+                ]}
+              />
+            </Row>
+            {/* A scale, so all three stay on screen. A dropdown reading "Normal" hides the fact that
+                it is the middle of one. */}
+            <Row label={nt("PdfMargins")} hint={nt("PdfMillimetres", { 0: MARGIN_MM[options.margin] })}>
+              <Segmented
+                className="w-[168px]"
+                label={nt("PdfMargins")}
+                value={options.margin}
+                onChange={(value) => set("margin", value as MarginId)}
+                options={MARGINS.map((margin) => ({ value: margin, label: nt(MARGIN_KEYS[margin]) }))}
+              />
+            </Row>
+            <Row label={nt("PdfBaseFontSize")}>
+              <SelectControl
+                label={nt("PdfBaseFontSize")}
+                value={options.fontSize}
+                onChange={(value) => set("fontSize", value as FontSizeId)}
+                choices={FONT_SIZES.map((size) => ({
+                  value: size,
+                  label: `${nt(FONT_SIZE_KEYS[size])} · ${nt("PdfPoints", { 0: FONT_SIZE_PT[size] })}`,
                 }))}
                 className="min-w-[132px]"
               />
             </Row>
-          )}
-        </Group>
+          </div>
+        )}
+
+        {tab === "headerFooter" && (
+          <div role="group" aria-label={nt("PdfTabHeaderFooter")}>
+            <Group label={nt("PdfGroupHeader")}>
+              <div className="space-y-2.5 py-2.5">
+                {options.headerFields.map((field) => (
+                  <HeaderFieldRow
+                    key={field.id}
+                    field={field}
+                    taken={options.headerFields.filter((other) => other.id !== field.id).map((other) => other.position)}
+                    onChange={(patch) => setField(field.id, patch)}
+                    onRemove={() => removeField(field.id)}
+                    labels={{
+                      text: nt("PdfHeaderText"),
+                      placeholder: nt("PdfHeaderPlaceholder"),
+                      position: nt("PdfHeaderPosition"),
+                      remove: nt("PdfHeaderRemoveField"),
+                      left: nt("PdfPageNumberLeft"),
+                      center: nt("PdfPageNumberCenter"),
+                      right: nt("PdfPageNumberRight"),
+                    }}
+                  />
+                ))}
+                {options.headerFields.length < MAX_HEADER_FIELDS && (
+                  <button
+                    type="button"
+                    onClick={addField}
+                    className="flex items-center gap-1.5 rounded-md py-0.5 text-[13px] text-ink-2 transition-colors hover:text-ink focus-visible:shadow-[0_0_0_1.5px_var(--solid)] focus-visible:outline-none"
+                  >
+                    <AppIcon name="common/plus" size={13} strokeWidth={1.8} />
+                    {nt("PdfHeaderAddField")}
+                  </button>
+                )}
+              </div>
+              <Toggle
+                label={nt("PdfHeaderSkipFirstPage")}
+                on={options.skipFirstPage}
+                onChange={(v) => set("skipFirstPage", v)}
+              />
+            </Group>
+
+            {/* Position and "off" are the same decision, so they are one control. The old pair, a
+                position dropdown and a separate style dropdown both always present, asked you to
+                choose a numbering format for a document that might not be numbered. */}
+            <Group label={nt("PdfPageNumberPosition")} className="mt-5">
+              <div className="py-2">
+                <Segmented
+                  label={nt("PdfPageNumberPosition")}
+                  value={options.pageNumbers}
+                  onChange={(value) => set("pageNumbers", value)}
+                  options={[
+                    { value: "none", label: nt("PdfPageNumberNone") },
+                    { value: "left", label: nt("PdfPageNumberLeft") },
+                    { value: "center", label: nt("PdfPageNumberCenter") },
+                    { value: "right", label: nt("PdfPageNumberRight") },
+                  ]}
+                />
+              </div>
+              {options.pageNumbers !== "none" && (
+                <Row label={nt("PdfPageNumberStyle")}>
+                  <SelectControl
+                    label={nt("PdfPageNumberFormat")}
+                    value={options.pageNumberStyle}
+                    onChange={(value) => set("pageNumberStyle", value as PdfOptions["pageNumberStyle"])}
+                    // Written out with the real numbers of the page being looked at, so the option is
+                    // a sample rather than a name.
+                    choices={PAGE_NUMBER_STYLES.map((style) => ({
+                      value: style,
+                      label: pageNumberSample(style, view + 1, pageCount, documentText.wordedPageNumber),
+                    }))}
+                    className="min-w-[132px]"
+                  />
+                </Row>
+              )}
+            </Group>
+          </div>
+        )}
 
         {/* Bare labels: a hint on these rows would describe what the preview is already showing.
             The one below is kept because paper genuinely cannot do the thing that switch is named
             after, and no preview says so. */}
-        <Group label={nt("PdfGroupInclude")} className="mt-6">
-          <Toggle label={nt("PdfIncludeTitle")} on={options.includeTitle} onChange={(v) => set("includeTitle", v)} />
-          <Toggle label={nt("PdfIncludeTags")} on={options.includeTags} onChange={(v) => set("includeTags", v)} />
-          <Toggle
-            label={nt("PdfRenderHighlights")}
-            on={options.renderColors}
-            onChange={(v) => set("renderColors", v)}
-          />
-          <Toggle label={nt("PdfRenderImages")} on={options.renderImages} onChange={(v) => set("renderImages", v)} />
-          <Toggle
-            label={nt("PdfIncludeSubpages")}
-            hint={nt("PdfIncludeSubpagesHint")}
-            on={options.renderSubpages}
-            onChange={(v) => set("renderSubpages", v)}
-          />
-        </Group>
+        {tab === "content" && (
+          <div role="group" aria-label={nt("PdfTabContent")} className="[&>*+*]:border-t [&>*+*]:border-line-soft">
+            <Toggle label={nt("PdfIncludeTitle")} on={options.includeTitle} onChange={(v) => set("includeTitle", v)} />
+            <Toggle label={nt("PdfIncludeTags")} on={options.includeTags} onChange={(v) => set("includeTags", v)} />
+            <Toggle
+              label={nt("PdfRenderHighlights")}
+              on={options.renderColors}
+              onChange={(v) => set("renderColors", v)}
+            />
+            <Toggle label={nt("PdfRenderImages")} on={options.renderImages} onChange={(v) => set("renderImages", v)} />
+            <Toggle
+              label={nt("PdfIncludeSubpages")}
+              hint={nt("PdfIncludeSubpagesHint")}
+              on={options.renderSubpages}
+              onChange={(v) => set("renderSubpages", v)}
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas-sunken">
@@ -525,6 +631,49 @@ function Toggle({
     <Row label={label} hint={hint}>
       <Switch checked={on} onChange={onChange} label={label} />
     </Row>
+  )
+}
+
+function HeaderFieldRow({
+  field,
+  taken,
+  labels,
+  onChange,
+  onRemove,
+}: {
+  field: HeaderField
+  /** Positions the other rows already use. */
+  taken: HeaderPosition[]
+  labels: Record<"text" | "placeholder" | "position" | "remove" | "left" | "center" | "right", string>
+  onChange: (patch: Partial<HeaderField>) => void
+  onRemove: () => void
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-1">
+        <input
+          value={field.text}
+          onChange={(event) => onChange({ text: event.target.value })}
+          maxLength={MAX_HEADER_TEXT}
+          aria-label={labels.text}
+          placeholder={labels.placeholder}
+          spellCheck={false}
+          className="h-8 min-w-0 flex-1 rounded-lg bg-transparent px-2.5 text-[13px] text-ink shadow-[0_0_0_1px_var(--line)] outline-none placeholder:text-ink-3 focus:shadow-[0_0_0_1.5px_var(--solid)]"
+        />
+        <IconButton icon="common/x" iconSize={14} label={labels.remove} onClick={onRemove} />
+      </div>
+      <Segmented
+        className="h-7"
+        label={labels.position}
+        value={field.position}
+        onChange={(position) => onChange({ position })}
+        options={HEADER_POSITIONS.map((position) => ({
+          value: position,
+          label: labels[position],
+          disabled: taken.includes(position),
+        }))}
+      />
+    </div>
   )
 }
 

@@ -1,0 +1,203 @@
+// @vitest-environment jsdom
+
+/** The export dialog's tabs, header fields and when the header is remembered. */
+
+import { act, StrictMode } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { NotePdfExport } from "./NotePdfExport"
+import * as api from "./api"
+
+vi.mock("./api", () => ({
+  fetchNotePdfPreview: vi.fn(async () => new ArrayBuffer(0)),
+  saveNotePdf: vi.fn(async () => ({ status: "saved", path: "C:/out/a.pdf" })),
+  fetchNotePdfHeader: vi.fn(async () => ({ headerFields: [], skipFirstPage: false })),
+  saveNotePdfHeader: vi.fn(async () => ({ headerFields: [], skipFirstPage: false })),
+}))
+
+vi.mock("@/api/export-file", () => ({
+  announceExport: vi.fn(() => true),
+  chooseExportTarget: vi.fn(),
+  exportSaveOptions: vi.fn(() => ({})),
+  fetchExportFolders: vi.fn(async () => ({ available: false, folders: [] })),
+}))
+
+vi.mock("./components/PdfPreview", () => ({ PdfPreview: () => <div /> }))
+vi.mock("@/i18n/useT", () => ({ useT: () => (_ns: string, key: string) => key }))
+vi.mock("@/stores/toast", () => ({ toast: { warning: vi.fn(), info: vi.fn(), success: vi.fn() } }))
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+let container: HTMLElement
+let root: Root
+const onClose = vi.fn()
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(api.fetchNotePdfHeader).mockResolvedValue({ headerFields: [], skipFirstPage: false })
+  container = document.createElement("div")
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+})
+
+async function mount(): Promise<void> {
+  await act(async () => {
+    root.render(
+      <StrictMode>
+        <NotePdfExport target={{ noteId: "n1", title: "My note" }} onClose={onClose} />
+      </StrictMode>,
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
+
+const q = (selector: string) => document.querySelector<HTMLElement>(selector)
+
+function tab(label: string): HTMLElement {
+  const found = [...document.querySelectorAll<HTMLElement>('[role="radiogroup"][aria-label="PdfTabsLabel"] [role="radio"]')].find(
+    (el) => el.textContent === label,
+  )
+  if (!found) throw new Error(`no tab ${label}`)
+  return found
+}
+
+function button(label: string): HTMLElement {
+  const found = [...document.querySelectorAll<HTMLElement>("button")].find(
+    (el) => el.textContent?.startsWith(label) === true || el.getAttribute("aria-label") === label,
+  )
+  if (!found) throw new Error(`no button ${label}`)
+  return found
+}
+
+async function click(el: HTMLElement): Promise<void> {
+  await act(async () => {
+    el.click()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
+
+async function type(el: HTMLInputElement, value: string): Promise<void> {
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+    setter.call(el, value)
+    el.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+}
+
+const inputs = () => [...document.querySelectorAll<HTMLInputElement>('input[aria-label="PdfHeaderText"]')]
+
+describe("tabs", () => {
+  it("shows one labelled panel at a time and remembers it while the dialog is open", async () => {
+    await mount()
+    expect(q('[role="group"][aria-label="PdfTabPage"]')).not.toBeNull()
+    expect(q('[role="group"][aria-label="PdfTabContent"]')).toBeNull()
+
+    await click(tab("PdfTabContent"))
+    expect(q('[role="group"][aria-label="PdfTabContent"]')).not.toBeNull()
+    expect(q('[role="group"][aria-label="PdfTabPage"]')).toBeNull()
+    expect(tab("PdfTabContent").getAttribute("aria-checked")).toBe("true")
+  })
+
+  it("moves between tabs with the arrow keys", async () => {
+    await mount()
+    await act(async () => {
+      tab("PdfTabPage").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
+    })
+    expect(q('[role="group"][aria-label="PdfTabContent"]')).not.toBeNull()
+  })
+})
+
+describe("header fields", () => {
+  it("starts from the header remembered for the note", async () => {
+    vi.mocked(api.fetchNotePdfHeader).mockResolvedValue({
+      headerFields: [{ text: "Biology", position: "right" }],
+      skipFirstPage: true,
+    })
+    await mount()
+    await click(tab("PdfTabHeaderFooter"))
+    expect(api.fetchNotePdfHeader).toHaveBeenCalledWith("n1", expect.anything())
+    expect(inputs().map((i) => i.value)).toEqual(["Biology"])
+  })
+
+  it("disables a position another field uses and gives new rows the first free one", async () => {
+    await mount()
+    await click(tab("PdfTabHeaderFooter"))
+    await click(button("PdfHeaderAddField"))
+    await click(button("PdfHeaderAddField"))
+
+    const groups = [...document.querySelectorAll<HTMLElement>('[role="radiogroup"][aria-label="PdfHeaderPosition"]')]
+    expect(groups).toHaveLength(2)
+    const state = (group: HTMLElement) =>
+      [...group.querySelectorAll<HTMLButtonElement>("button")].map((b) => `${b.getAttribute("aria-checked")}:${b.disabled}`)
+    // Left, centre, right. The first row owns left, the second took centre.
+    expect(state(groups[0])).toEqual(["true:false", "false:true", "false:false"])
+    expect(state(groups[1])).toEqual(["false:true", "true:false", "false:false"])
+  })
+
+  it("stops offering Add field at three", async () => {
+    await mount()
+    await click(tab("PdfTabHeaderFooter"))
+    for (let i = 0; i < 3; i++) await click(button("PdfHeaderAddField"))
+    expect(inputs()).toHaveLength(3)
+    expect(() => button("PdfHeaderAddField")).toThrow()
+  })
+})
+
+describe("remembering the header", () => {
+  async function enterHeader(): Promise<void> {
+    await click(tab("PdfTabHeaderFooter"))
+    await click(button("PdfHeaderAddField"))
+    await type(inputs()[0], "Biology 101")
+  }
+
+  it("writes the header once the PDF is saved", async () => {
+    await mount()
+    await enterHeader()
+    expect(api.saveNotePdfHeader).not.toHaveBeenCalled()
+
+    await click(button("Save"))
+    expect(api.saveNotePdfHeader).toHaveBeenCalledWith("n1", {
+      headerFields: [{ text: "Biology 101", position: "left" }],
+      skipFirstPage: false,
+    })
+  })
+
+  it("writes nothing when the dialog is cancelled", async () => {
+    await mount()
+    await enterHeader()
+    await click(button("Cancel"))
+    expect(api.saveNotePdfHeader).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it("after a failed read starts empty and still writes what was entered on Save", async () => {
+    vi.mocked(api.fetchNotePdfHeader).mockRejectedValue(new Error("offline"))
+    await mount()
+    await enterHeader()
+    await click(button("Save"))
+    expect(api.saveNotePdfHeader).toHaveBeenCalledWith("n1", {
+      headerFields: [{ text: "Biology 101", position: "left" }],
+      skipFirstPage: false,
+    })
+  })
+
+  it("after a failed read writes nothing on Cancel, or on Save with no header entered", async () => {
+    vi.mocked(api.fetchNotePdfHeader).mockRejectedValue(new Error("offline"))
+    await mount()
+    await enterHeader()
+    await click(button("Cancel"))
+    expect(api.saveNotePdfHeader).not.toHaveBeenCalled()
+
+    act(() => root.unmount())
+    root = createRoot(container)
+    await mount()
+    await click(button("Save"))
+    expect(api.saveNotePdfHeader).not.toHaveBeenCalled()
+  })
+})

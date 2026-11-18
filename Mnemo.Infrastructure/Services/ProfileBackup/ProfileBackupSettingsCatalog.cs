@@ -36,6 +36,7 @@ internal static class ProfileBackupSettingsCatalog
             ["Editor.Width"] = ProfileSettingClassification.Portable,
             ["Editor.EquationAlign"] = ProfileSettingClassification.Portable,
             ["Notes.TagColours"] = ProfileSettingClassification.Portable,
+            ["Notes.PdfHeaders"] = ProfileSettingClassification.Portable,
             ["Proofing.Enabled"] = ProfileSettingClassification.Portable,
             ["Proofing.Language"] = ProfileSettingClassification.Portable,
             ["Proofing.Languages"] = ProfileSettingClassification.Portable,

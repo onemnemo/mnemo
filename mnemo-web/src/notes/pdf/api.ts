@@ -1,4 +1,4 @@
-import { ApiError, apiToken } from "@/api/client"
+import { ApiError, apiFetch, apiToken } from "@/api/client"
 import {
   exportRequest,
   saveServerExport,
@@ -7,7 +7,7 @@ import {
   type ExportRequest,
 } from "@/api/export-file"
 
-import { toRequestBody, type PdfDocumentText, type PdfOptions } from "./options"
+import { toRequestBody, type PdfDocumentText, type PdfHeaderBody, type PdfOptions } from "./options"
 
 async function preview(
   noteId: string,
@@ -83,4 +83,18 @@ export function saveNotePdf(
       }),
     settled,
   )
+}
+
+/** The header last used when exporting this note. A note never exported comes back empty. */
+export function fetchNotePdfHeader(noteId: string, signal?: AbortSignal): Promise<PdfHeaderBody> {
+  return apiFetch<PdfHeaderBody>(`/notes/${encodeURIComponent(noteId)}/pdf/header`, { signal })
+}
+
+/** Remembers the header for this note, so the next export of it starts from here. */
+export function saveNotePdfHeader(noteId: string, header: PdfHeaderBody): Promise<PdfHeaderBody> {
+  return apiFetch<PdfHeaderBody>(`/notes/${encodeURIComponent(noteId)}/pdf/header`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(header),
+  })
 }

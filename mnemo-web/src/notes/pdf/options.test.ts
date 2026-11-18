@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import {
   DEFAULT_PDF_OPTIONS,
+  firstFreePosition,
+  newHeaderField,
   pageNumberSample,
   sanitizeFileStem,
   toRequestBody,
@@ -26,7 +28,32 @@ describe("toRequestBody", () => {
       renderImages: true,
       renderSubpageLinks: true,
       missingSubpageTitle: "Untitled",
+      headerFields: [],
+      skipFirstPage: false,
     })
+  })
+
+  it("sends only the header fields that have text, trimmed", () => {
+    const body = toRequestBody(
+      {
+        ...DEFAULT_PDF_OPTIONS,
+        skipFirstPage: true,
+        headerFields: [
+          { id: 1, text: "  Draft ", position: "left" },
+          { id: 2, text: "   ", position: "right" },
+        ],
+      },
+      TEXT,
+    )
+    expect(body.headerFields).toEqual([{ text: "Draft", position: "left" }])
+    expect(body.skipFirstPage).toBe(true)
+  })
+
+  it("offers the first position no row uses", () => {
+    expect(firstFreePosition([])).toBe("left")
+    expect(firstFreePosition([newHeaderField("left"), newHeaderField("center")])).toBe("right")
+    expect(firstFreePosition([newHeaderField("left"), newHeaderField("right")])).toBe("center")
+    expect(firstFreePosition(["left", "center", "right"].map((p) => newHeaderField(p as "left")))).toBeNull()
   })
 
   it("translates each font size choice to points", () => {

@@ -65,6 +65,9 @@ public sealed class NotePdfExportOptions
     /// </summary>
     public string PageNumberWordedFormat { get; init; } = "Page {0} of {1}";
 
+    /// <summary>Text printed at the top of every page. Empty fields never reach here, see <see cref="NotePdfHeader.Clean"/>.</summary>
+    public NotePdfHeader Header { get; init; } = NotePdfHeader.Empty;
+
     /// <summary>Render inline highlights and text/background colors. When false the document renders monochrome.</summary>
     public bool RenderColors { get; init; } = true;
 

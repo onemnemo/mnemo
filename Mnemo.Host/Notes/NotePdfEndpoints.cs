@@ -28,6 +28,37 @@ public static class NotePdfEndpoints
 
     public static void MapNotePdf(this IEndpointRouteBuilder endpoints)
     {
+        // The header last used for this note, kept in the profile so the note itself is untouched.
+        endpoints.MapGet("/api/notes/{id}/pdf/header", async (
+            string id,
+            INoteService notes,
+            INotePdfHeaderStore headers,
+            CancellationToken cancellationToken) =>
+        {
+            if (await notes.GetNoteAsync(id).ConfigureAwait(false) is null)
+                return Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
+
+            return Results.Ok(ToDto(await headers.GetAsync(id, cancellationToken).ConfigureAwait(false)));
+        }).RequireNotesMigrated();
+
+        endpoints.MapPut("/api/notes/{id}/pdf/header", async (
+            string id,
+            NotePdfHeaderDto? body,
+            INoteService notes,
+            INotePdfHeaderStore headers,
+            CancellationToken cancellationToken) =>
+        {
+            if (await notes.GetNoteAsync(id).ConfigureAwait(false) is null)
+                return Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
+
+            var header = ParseHeader(body?.HeaderFields, body?.SkipFirstPage);
+            var saved = await headers.SetAsync(id, header, cancellationToken).ConfigureAwait(false);
+            // Entries for notes deleted since are dropped here, where a write is already happening.
+            await headers.PruneAsync(async noteId => await notes.GetNoteAsync(noteId).ConfigureAwait(false) is not null, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(ToDto(saved));
+        }).RequireNotesMigrated();
+
         endpoints.MapPost("/api/notes/{id}/pdf/preview", async (
             string id,
             NotePdfExportOptionsDto? body,
@@ -180,6 +211,7 @@ public static class NotePdfEndpoints
                 ? await ResolveSubpageTitlesAsync(note, notes).ConfigureAwait(false)
                 : null,
             MissingSubpageTitle = Text(dto?.MissingSubpageTitle, defaults.MissingSubpageTitle),
+            Header = ParseHeader(dto?.HeaderFields, dto?.SkipFirstPage),
             // The web host resolves inline color tokens against the light palette directly; no theme
             // is involved.
             BackgroundSwatchHexByName = NotePdfSwatches.Background,
@@ -207,6 +239,36 @@ public static class NotePdfEndpoints
         }
         return titles;
     }
+
+    /// <summary>Trims, caps and de-duplicates the header fields. A position that is not left, centre or right drops its field.</summary>
+    internal static NotePdfHeader ParseHeader(IReadOnlyList<NotePdfHeaderFieldDto>? fields, bool? skipFirstPage)
+    {
+        var parsed = new List<NotePdfHeaderField>();
+        foreach (var field in fields ?? [])
+        {
+            NotePdfHeaderPosition? position = field.Position?.Trim().ToLowerInvariant() switch
+            {
+                "left" => NotePdfHeaderPosition.Left,
+                "center" or "centre" => NotePdfHeaderPosition.Center,
+                "right" => NotePdfHeaderPosition.Right,
+                _ => null,
+            };
+            if (position is { } at)
+                parsed.Add(new NotePdfHeaderField(at, field.Text ?? string.Empty));
+        }
+        return NotePdfHeader.Clean(parsed, skipFirstPage ?? false);
+    }
+
+    internal static NotePdfHeaderDto ToDto(NotePdfHeader header) => new(
+        [.. header.Fields.Select(f => new NotePdfHeaderFieldDto(
+            f.Text,
+            f.Position switch
+            {
+                NotePdfHeaderPosition.Left => "left",
+                NotePdfHeaderPosition.Right => "right",
+                _ => "center",
+            }))],
+        header.SkipFirstPage);
 
     private static string Text(string? value, string fallback) =>
         string.IsNullOrWhiteSpace(value) ? fallback : value!.Trim();

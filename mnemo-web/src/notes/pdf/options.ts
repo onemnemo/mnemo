@@ -13,6 +13,48 @@ export interface PdfOptions {
   renderColors: boolean
   renderImages: boolean
   renderSubpages: boolean
+  /** Up to three, one per position. Blank rows are kept while editing and never sent. */
+  headerFields: HeaderField[]
+  skipFirstPage: boolean
+}
+
+export type HeaderPosition = "left" | "center" | "right"
+
+export interface HeaderField {
+  /** Keeps a row's input mounted while its position changes. */
+  id: number
+  text: string
+  position: HeaderPosition
+}
+
+export const HEADER_POSITIONS: readonly HeaderPosition[] = ["left", "center", "right"]
+export const MAX_HEADER_FIELDS = 3
+export const MAX_HEADER_TEXT = 120
+
+/** The header as the server stores and returns it, without the editing ids. */
+export interface PdfHeaderBody {
+  headerFields: { text: string; position: string }[]
+  skipFirstPage: boolean
+}
+
+let nextFieldId = 1
+
+export function newHeaderField(position: HeaderPosition, text = ""): HeaderField {
+  return { id: nextFieldId++, text, position }
+}
+
+/** The first position no row uses yet, or null when all three are taken. */
+export function firstFreePosition(fields: readonly HeaderField[]): HeaderPosition | null {
+  return HEADER_POSITIONS.find((position) => !fields.some((field) => field.position === position)) ?? null
+}
+
+export function headerBody(options: Pick<PdfOptions, "headerFields" | "skipFirstPage">): PdfHeaderBody {
+  return {
+    headerFields: options.headerFields
+      .filter((field) => field.text.trim().length > 0)
+      .map((field) => ({ text: field.text.trim(), position: field.position })),
+    skipFirstPage: options.skipFirstPage,
+  }
 }
 
 export type PaperId = "a4" | "letter" | "legal" | "a5"
@@ -45,6 +87,8 @@ export const DEFAULT_PDF_OPTIONS: PdfOptions = {
   renderColors: true,
   renderImages: true,
   renderSubpages: true,
+  headerFields: [],
+  skipFirstPage: false,
 }
 
 /**
@@ -76,6 +120,8 @@ export interface PdfRequestBody {
   renderImages: boolean
   renderSubpageLinks: boolean
   missingSubpageTitle: string
+  headerFields: { text: string; position: string }[]
+  skipFirstPage: boolean
 }
 
 export function toRequestBody(options: PdfOptions, text: PdfDocumentText): PdfRequestBody {
@@ -93,6 +139,7 @@ export function toRequestBody(options: PdfOptions, text: PdfDocumentText): PdfRe
     renderImages: options.renderImages,
     renderSubpageLinks: options.renderSubpages,
     missingSubpageTitle: text.missingSubpageTitle,
+    ...headerBody(options),
   }
 }
 

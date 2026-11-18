@@ -742,4 +742,54 @@ public sealed class NoteTypstDocumentComposerTests
             ]
         };
     }
+
+    // === Header ===
+
+    private const string HeaderText = "text(size: 9pt, fill: rgb(\"#6b6b6b\"))";
+
+    private static NotePdfExportOptions WithHeader(bool skipFirstPage, params (NotePdfHeaderPosition At, string Text)[] fields) => new()
+    {
+        Header = new NotePdfHeader([.. fields.Select(f => new NotePdfHeaderField(f.At, f.Text))], skipFirstPage)
+    };
+
+    [Fact]
+    public void Header_NoFields_LeavesTheDocumentUnchanged()
+    {
+        Assert.Equal(Compose(NoteWith()), Compose(NoteWith(), WithHeader(false)));
+        Assert.DoesNotContain("header:", Compose(NoteWith(), WithHeader(true)));
+    }
+
+    [Theory]
+    [InlineData(NotePdfHeaderPosition.Left, "[Draft], " + HeaderText + "[], " + HeaderText + "[])")]
+    [InlineData(NotePdfHeaderPosition.Center, "[], " + HeaderText + "[Draft], " + HeaderText + "[])")]
+    [InlineData(NotePdfHeaderPosition.Right, "[], " + HeaderText + "[], " + HeaderText + "[Draft])")]
+    public void Header_OneField_FillsItsColumn(NotePdfHeaderPosition at, string tail)
+    {
+        var typ = Compose(NoteWith(), WithHeader(false, (at, "Draft")));
+        Assert.Contains("header: context grid(columns: (1fr, 1fr, 1fr), align: (left, center, right), ", typ);
+        Assert.Contains(tail, typ);
+        Assert.DoesNotContain("counter(page)", typ);
+    }
+
+    [Fact]
+    public void Header_AllThree_PrintInSmallGreyText()
+    {
+        var typ = Compose(NoteWith(), WithHeader(false,
+            (NotePdfHeaderPosition.Left, "A"), (NotePdfHeaderPosition.Center, "B"), (NotePdfHeaderPosition.Right, "C")));
+        Assert.Contains(HeaderText + "[A], " + HeaderText + "[B], " + HeaderText + "[C])", typ);
+    }
+
+    [Fact]
+    public void Header_EscapesMarkupCharacters()
+    {
+        var typ = Compose(NoteWith(), WithHeader(false, (NotePdfHeaderPosition.Left, @"#a [b] *c* $d \e")));
+        Assert.Contains(@"[\#a \[b\] \*c\* \$d \\e]", typ);
+    }
+
+    [Fact]
+    public void Header_SkipFirstPage_HidesItOnPageOne()
+    {
+        var typ = Compose(NoteWith(), WithHeader(true, (NotePdfHeaderPosition.Left, "A")));
+        Assert.Contains("header: context if counter(page).get().first() > 1 { grid(", typ);
+    }
 }

@@ -113,6 +113,8 @@ internal static class NoteTypstDocumentComposer
             sb.Append(", numbering: ").Append(PageNumberPattern(options)).Append(", number-align: ").Append(align);
         }
 
+        AppendHeader(sb, options.Header);
+
         sb.Append(")\n");
         // Geist (the app's UI face) with the embedded serif as a fallback, so a PDF reads like the
         // note on screen instead of a LaTeX paper. Code uses Geist Mono to match the editor.
@@ -121,6 +123,36 @@ internal static class NoteTypstDocumentComposer
         sb.Append("#show raw: set text(font: (\"Geist Mono\", \"DejaVu Sans Mono\"))\n");
         NoteTypstRhythm.AppendPreamble(sb, options.BaseFontSizePt);
         sb.Append('\n');
+    }
+
+    // Quotes are escaped too, or Typst curls them into smart quotes and the header stops reading as typed.
+    private static string EscapeHeaderText(string text) =>
+        EscapeMarkup(text).Replace("\"", "\\\"").Replace("'", "\\'");
+
+    // A three column grid in small grey text. Nothing at all is written when no field has text.
+    private static void AppendHeader(StringBuilder sb, NotePdfHeader header)
+    {
+        var cells = new string[3];
+        foreach (var field in header.Fields)
+        {
+            if (!string.IsNullOrWhiteSpace(field.Text))
+                cells[(int)field.Position] = EscapeHeaderText(field.Text.Trim());
+        }
+        if (cells.All(string.IsNullOrEmpty))
+            return;
+
+        var grid = new StringBuilder("grid(columns: (1fr, 1fr, 1fr), align: (left, center, right), ");
+        for (var i = 0; i < 3; i++)
+        {
+            grid.Append(i > 0 ? ", " : "")
+                .Append("text(size: 9pt, fill: rgb(\"#6b6b6b\"))[").Append(cells[i]).Append(']');
+        }
+        grid.Append(')');
+
+        sb.Append(", header: context ");
+        sb.Append(header.SkipFirstPage
+            ? "if counter(page).get().first() > 1 { " + grid + " }"
+            : grid.ToString());
     }
 
     /// <summary>
