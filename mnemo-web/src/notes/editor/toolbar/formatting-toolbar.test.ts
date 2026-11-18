@@ -17,6 +17,8 @@ import { createEditorSchema } from '../schema';
 import { block, span } from '../mapper/fixtures';
 import type { Block } from '../../model/types';
 import { EDITOR_COMMANDS, type EditorCommand } from '../commands/catalog';
+import { useKeybindStore } from '@/keybinds/store';
+import type { Keybind } from '@/keybinds/types';
 import { formattingToolbarPlugin } from './formatting-toolbar';
 
 const { schema, registry } = createEditorSchema();
@@ -54,7 +56,11 @@ function container(): HTMLElement {
   return el;
 }
 
-function mount(blocks: Block[], commands?: readonly EditorCommand[]): EditorView {
+function mount(
+  blocks: Block[],
+  commands?: readonly EditorCommand[],
+  blockType = false,
+): EditorView {
   const result = mapper.toDoc(blocks);
   if (!result.ok) throw new Error(`quarantined: ${result.reason.message}`);
   const state = EditorState.create({
@@ -62,7 +68,7 @@ function mount(blocks: Block[], commands?: readonly EditorCommand[]): EditorView
     schema,
     // Labels are asserted as keys, not as whatever the shipped bundle says, so
     // a translation edit cannot break a test about behaviour.
-    plugins: [formattingToolbarPlugin({ translate: (key) => `t:${key}`, commands })],
+    plugins: [formattingToolbarPlugin({ translate: (key) => `t:${key}`, commands, blockType })],
   });
   return new EditorView(container(), { state });
 }
@@ -415,12 +421,6 @@ describe('the link button', () => {
     return el;
   }
 
-  function flyoutTextInput(): HTMLInputElement {
-    const inputs = flyout().querySelectorAll<HTMLInputElement>('input');
-    if (inputs.length !== 2) throw new Error('no display text field in the flyout');
-    return inputs[1];
-  }
-
   it('renders as a sentinel in the toolbar, not a catalog command', () => {
     mount([textBlock('hello')]);
     expect(() => button('editor.link')).not.toThrow();
@@ -469,7 +469,6 @@ describe('the link button', () => {
     button('editor.link').click();
 
     expect(flyoutInput().value).toBe('https://www.mnemo.one/');
-    expect(flyoutTextInput().value).toBe('https://www.mnemo.one/');
   });
 
   it('a mousedown on the link button does not steal editor focus either', () => {
@@ -509,16 +508,42 @@ describe('the link button', () => {
     expect(href).toBe('https://example.com');
   });
 
-  it('edits the words shown for a link', () => {
+  it('retargets a link and keeps the words it shows', () => {
     const view = mount([textBlock('old title', { linkUrl: 'https://example.com' })]);
     selectAll(view);
     button('editor.link').click();
-    const input = flyoutTextInput();
-    input.value = 'New title';
+    const input = flyoutInput();
+    input.value = 'https://example.org';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
 
-    expect(view.state.doc.textContent).toBe('New title');
+    expect(view.state.doc.textContent).toBe('old title');
+    expect(view.dom.querySelector('a')?.getAttribute('href')).toBe('https://example.org');
     expect(document.querySelector('.notes-link-flyout')).toBeNull();
+  });
+
+  it('keeps the field open on a word that is not an address, with the reason under it', () => {
+    const view = mount([textBlock('hello')]);
+    selectAll(view);
+    button('editor.link').click();
+    const input = flyoutInput();
+    input.value = 'not an address';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+
+    expect(document.querySelector('.notes-link-flyout')).not.toBeNull();
+    expect(flyout().querySelector('.notes-link-flyout-error')?.hasAttribute('hidden')).toBe(false);
+    expect(flyout().querySelector('.notes-link-flyout-bar')?.classList.contains('is-invalid')).toBe(true);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(flyout().querySelector('.notes-link-flyout-error')?.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('draws over the toolbar and gives the row back when it closes', () => {
+    const view = mount([textBlock('hello')]);
+    selectAll(view);
+    button('editor.link').click();
+    expect(toolbarEl().hasAttribute('data-link-open')).toBe(true);
+    flyoutInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(toolbarEl().hasAttribute('data-link-open')).toBe(false);
   });
 
   it('rejects an unsafe scheme and leaves the flyout open', () => {
@@ -569,6 +594,22 @@ describe('the link button', () => {
       return true;
     });
     expect(hasLink).toBe(false);
+  });
+
+  it('an Enter that confirms an input method candidate does not apply', () => {
+    const view = mount([textBlock('hello')]);
+    selectAll(view);
+    button('editor.link').click();
+    const input = flyoutInput();
+    input.value = 'https://example.com';
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true }),
+    );
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Process', keyCode: 229, bubbles: true, cancelable: true }),
+    );
+    expect(document.querySelector('.notes-link-flyout')).not.toBeNull();
+    expect(view.dom.querySelector('a')).toBeNull();
   });
 
   it('Escape cancels without applying', () => {
@@ -628,11 +669,10 @@ describe('the link button', () => {
     settle();
     expect(pressInDocument(view, 'l', { ctrlKey: true, shiftKey: true })).toBe(true);
     flyoutInput().value = 'mnemo.one';
-    flyoutTextInput().value = 'Mnemo';
-    flyoutTextInput().dispatchEvent(
+    flyoutInput().dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
     );
-    expect(view.state.doc.textContent).toBe('Mnemohello');
+    expect(view.state.doc.textContent).toBe('mnemo.onehello');
     expect(view.dom.querySelector('a')?.getAttribute('href')).toBe('https://mnemo.one');
   });
 });
@@ -845,19 +885,19 @@ describe('moving around inside the toolbar', () => {
   it('the arrows walk the controls', () => {
     const view = mount([textBlock('hello')]);
     enter(view);
+    expect(focusedCommand()).toBe('color');
     pressFocused('ArrowRight');
     expect(focusedCommand()).toBe('editor.bold');
-    pressFocused('ArrowRight');
-    expect(focusedCommand()).toBe('editor.italic');
     pressFocused('ArrowLeft');
-    expect(focusedCommand()).toBe('editor.bold');
+    expect(focusedCommand()).toBe('color');
   });
 
   it('End reaches the last control', () => {
     const view = mount([textBlock('hello')]);
     enter(view);
     pressFocused('End');
-    expect(focusedCommand()).toBe('editor.equation');
+    // Nothing to clear in plain text, so the arrows stop one short of it.
+    expect(focusedCommand()).toBe('editor.superscript');
   });
 
   /**
@@ -874,6 +914,8 @@ describe('moving around inside the toolbar', () => {
     expect(focusedCommand()).toBe('color');
     pressFocused('ArrowRight');
     expect(focusedCommand()).toBe('editor.italic');
+    pressFocused('ArrowRight');
+    expect(focusedCommand()).toBe('editor.underline');
   });
 
   /** The way in must never be a control that would refuse the press. */
@@ -887,21 +929,19 @@ describe('moving around inside the toolbar', () => {
 
   /**
    * The tab stop is placed when the toolbar is built, before any selection has
-   * said which controls are available. A catalog that refuses the colour
-   * command puts it on a disabled control, which is what separates settling it
-   * once from settling it on every readout.
+   * said which controls are available. A catalog that refuses the first command
+   * puts it on a disabled control, which is what separates settling it once from
+   * settling it on every readout.
    */
   it('moves the tab stop off the first control when that one is refused', () => {
-    const refusesColor = EDITOR_COMMANDS.map((command) =>
-      command.id === 'editor.color.foreground' && command.kind === 'swatch'
-        ? { ...command, runWith: () => () => false }
-        : command,
+    const refusesBold = EDITOR_COMMANDS.map((command) =>
+      command.id === 'editor.bold' && command.kind === 'direct' ? { ...command, run: () => false } : command,
     );
-    const view = mount([textBlock('hello')], refusesColor);
+    const view = mount([textBlock('hello')], refusesBold);
     selectAll(view);
-    expect(colorButton().disabled).toBe(true);
-    expect(colorButton().tabIndex).toBe(-1);
-    expect(button('editor.bold').tabIndex).toBe(0);
+    expect(button('editor.bold').disabled).toBe(true);
+    expect(button('editor.bold').tabIndex).toBe(-1);
+    expect(colorButton().tabIndex).toBe(0);
   });
 
   it('a press runs the focused command, the same one its click runs', () => {
@@ -1172,3 +1212,210 @@ describe('teardown', () => {
     expect(document.querySelector('.notes-formatting-toolbar')).toBeNull();
   });
 });
+
+describe('the block type button', () => {
+  function blockButton(): HTMLButtonElement {
+    return button('block-type');
+  }
+
+  function turnItem(id: string): HTMLButtonElement {
+    const el = toolbarEl().querySelector<HTMLButtonElement>(`.notes-formatting-toolbar-turn-item[data-option="${id}"]`);
+    if (!el) throw new Error(`no turn item "${id}"`);
+    return el;
+  }
+
+  function blockTypeNames(view: EditorView): string[] {
+    const names: string[] = [];
+    view.state.doc.forEach((node) => names.push(node.type.name));
+    return names;
+  }
+
+  it('is not drawn unless asked for, so a label gets none', () => {
+    mount([textBlock('hello')]);
+    expect(toolbarEl().querySelector('.notes-formatting-toolbar-block')).toBeNull();
+  });
+
+  it('opens the row, ahead of the marks', () => {
+    const view = mount([textBlock('hello')], undefined, true);
+    selectAll(view);
+    expect(toolbarEl().querySelector('button')).toBe(blockButton());
+  });
+
+  it('names the type of the block under the selection', () => {
+    const view = mount([textBlock('hello'), headingBlock('title')], undefined, true);
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2, 4)));
+    expect(blockButton().textContent).toContain('t:Text');
+    const heading = view.state.doc.child(0).nodeSize + 2;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, heading, heading + 2)));
+    expect(blockButton().textContent).toContain('t:Heading2');
+  });
+
+  it('counts the blocks when the selection crosses several, and cannot turn them', () => {
+    const view = mount([textBlock('one'), textBlock('two'), textBlock('three')], undefined, true);
+    selectAll(view);
+    expect(blockButton().textContent).toContain('t:BlockCountMany');
+    expect(blockButton().disabled).toBe(true);
+  });
+
+  it('Alt+F10 lands on the block type button when it is there', () => {
+    const view = mount([textBlock('hello')], undefined, true);
+    selectAll(view);
+    expect(pressInDocument(view, 'F10', { altKey: true })).toBe(true);
+    expect(document.activeElement).toBe(blockButton());
+    pressFocused('ArrowRight');
+    expect(focusedCommand()).toBe('color');
+  });
+
+  it('opens a list with the current type ticked', () => {
+    const view = mount([textBlock('hello')], undefined, true);
+    selectAll(view);
+    expect(blockButton().getAttribute('aria-expanded')).toBe('false');
+    blockButton().click();
+    expect(blockButton().getAttribute('aria-expanded')).toBe('true');
+    expect(turnItem('text').getAttribute('aria-checked')).toBe('true');
+    expect(turnItem('heading1').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('turns the block into the chosen type and closes the list', () => {
+    const view = mount([textBlock('hello')], undefined, true);
+    selectAll(view);
+    blockButton().click();
+    turnItem('quote').click();
+    expect(blockTypeNames(view)).toEqual(['quote']);
+    expect(blockButton().getAttribute('aria-expanded')).toBe('false');
+    expect(blockButton().textContent).toContain('t:Quote');
+  });
+
+  it('walks the list with the arrows and Escape closes just the list', () => {
+    const view = mount([textBlock('hello')], undefined, true);
+    selectAll(view);
+    pressInDocument(view, 'F10', { altKey: true });
+    expect(document.activeElement).toBe(blockButton());
+    (document.activeElement as HTMLButtonElement).click();
+    expect(document.activeElement).toBe(turnItem('text'));
+    pressFocused('ArrowDown');
+    expect(document.activeElement).toBe(turnItem('heading1'));
+    pressFocused('Escape');
+    expect(blockButton().getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(blockButton());
+    expect(toolbarEl().hasAttribute('data-hidden')).toBe(false);
+  });
+
+  it('Escape from the text after a click closes just the list and keeps the selection', () => {
+    const view = mount([textBlock('hello')], undefined, true);
+    selectAll(view);
+    const before = view.state.selection;
+    blockButton().click();
+    expect(blockButton().getAttribute('aria-expanded')).toBe('true');
+    view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(blockButton().getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(blockButton());
+    expect(toolbarEl().hasAttribute('data-hidden')).toBe(false);
+    expect(view.state.selection.eq(before)).toBe(true);
+  });
+
+  it('opening the colour panel closes the list', () => {
+    const view = mount([textBlock('hello')], undefined, true);
+    selectAll(view);
+    blockButton().click();
+    colorButton().click();
+    expect(blockButton().getAttribute('aria-expanded')).toBe('false');
+    expect(colorButton().getAttribute('aria-expanded')).toBe('true');
+  });
+});
+
+describe('the row order', () => {
+  it('runs colour first, then marks, then code equation and link, then the script marks and clear', () => {
+    mount([textBlock('hello')]);
+    const order = [...toolbarEl().querySelectorAll<HTMLButtonElement>(':scope > button')].map((el) =>
+      el.classList.contains('notes-formatting-toolbar-color') ? 'color' : el.dataset.command,
+    );
+    expect(order).toEqual([
+      'color',
+      'editor.bold',
+      'editor.italic',
+      'editor.underline',
+      'editor.strikethrough',
+      'editor.highlight',
+      'editor.code',
+      'editor.equation',
+      'editor.link',
+      'editor.subscript',
+      'editor.superscript',
+      'editor.clearMarks',
+    ]);
+  });
+});
+
+describe('clear formatting', () => {
+  function marksOnText(view: EditorView): string[] {
+    const names = new Set<string>();
+    view.state.doc.descendants((node) => {
+      if (node.isText) for (const mark of node.marks) names.add(mark.type.name);
+      return true;
+    });
+    return [...names].sort();
+  }
+
+  afterEach(() => {
+    useKeybindStore.getState().setKeybinds([]);
+  });
+
+  it('strips every mark but the link when its button is pressed', () => {
+    const view = mount([textBlock('hello', { bold: true, italic: true, linkUrl: 'https://example.com' })]);
+    selectAll(view);
+    expect(button('editor.clearMarks').disabled).toBe(false);
+    button('editor.clearMarks').click();
+    expect(marksOnText(view)).toEqual(['link']);
+  });
+
+  it('is unavailable where there is nothing to clear', () => {
+    const view = mount([textBlock('hello')]);
+    selectAll(view);
+    expect(button('editor.clearMarks').disabled).toBe(true);
+  });
+
+  it('runs on the default chord while the store has no row for it', () => {
+    const view = mount([textBlock('hello', { bold: true })]);
+    selectAll(view);
+    expect(pressInDocument(view, '\\', { ctrlKey: true })).toBe(true);
+    expect(marksOnText(view)).toEqual([]);
+  });
+
+  it('follows a rebind, and the old chord goes quiet', () => {
+    useKeybindStore.getState().setKeybinds([clearMarksRow('Primary+Shift+K')]);
+    const view = mount([textBlock('hello', { bold: true })]);
+    selectAll(view);
+    expect(pressInDocument(view, '\\', { ctrlKey: true })).toBe(false);
+    expect(marksOnText(view)).toEqual(['strong']);
+    expect(pressInDocument(view, 'K', { ctrlKey: true, shiftKey: true })).toBe(true);
+    expect(marksOnText(view)).toEqual([]);
+  });
+
+  it('stays off when the action is turned off', () => {
+    useKeybindStore.getState().setKeybinds([{ ...clearMarksRow('Primary+OemPipe'), enabled: false }]);
+    const view = mount([textBlock('hello', { bold: true })]);
+    selectAll(view);
+    expect(pressInDocument(view, '\\', { ctrlKey: true })).toBe(false);
+  });
+
+  it('ends the formats a caret would carry on, with nothing selected', () => {
+    const view = mount([textBlock('hello', { bold: true })]);
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
+    expect(pressInDocument(view, '\\', { ctrlKey: true })).toBe(true);
+    expect(view.state.storedMarks).toEqual([]);
+  });
+});
+
+function clearMarksRow(chord: string): Keybind {
+  return {
+    actionId: 'editor.clearMarks',
+    namespace: 'editor',
+    scope: 'Local',
+    enabled: true,
+    allowedDuringTextCapture: false,
+    toggleOnRepeat: false,
+    isOverridden: false,
+    bindings: [{ kind: 'Chord', chord }],
+  };
+}

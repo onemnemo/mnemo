@@ -54,22 +54,12 @@ function linkExtent(state: EditorState, pos: number, mark: Mark): { from: number
   return { from, to };
 }
 
-function rangeContainsOnlyText(state: EditorState, from: number, to: number): boolean {
-  let onlyText = true;
-  state.doc.nodesBetween(from, to, (node) => {
-    if (node.isInline && !node.isText) onlyText = false;
-    return onlyText;
-  });
-  return onlyText;
-}
-
 export interface LinkEditContext {
   readonly from: number;
   readonly to: number;
   readonly href: string;
   readonly text: string;
   readonly hasLink: boolean;
-  readonly canEditText: boolean;
 }
 
 /** The complete link run at a document position, independent of the live selection. */
@@ -82,7 +72,6 @@ export function linkContextAt(state: EditorState, pos: number): LinkEditContext 
     href: String(mark.attrs.href),
     text: state.doc.textBetween(range.from, range.to, '', '\ufffc'),
     hasLink: true,
-    canEditText: rangeContainsOnlyText(state, range.from, range.to),
   };
 }
 
@@ -102,7 +91,6 @@ export function currentLinkContext(state: EditorState): LinkEditContext | null {
       href: '',
       text: '',
       hasLink: false,
-      canEditText: true,
     };
   }
 
@@ -115,9 +103,6 @@ export function currentLinkContext(state: EditorState): LinkEditContext | null {
     href: href ?? linkTargetFromText(text) ?? '',
     text,
     hasLink: href !== null,
-    canEditText:
-      selection.$from.sameParent(selection.$to) &&
-      rangeContainsOnlyText(state, selection.from, selection.to),
   };
 }
 
@@ -170,7 +155,17 @@ export function canEditLink(state: EditorState): boolean {
 }
 
 /**
- * Sets the link mark to `href`, optionally replacing its visible text. A
+ * Whether typed text can be a link target: no spaces, a scheme the schema allows, and something
+ * that reads as an address rather than a bare word.
+ */
+export function isLinkableAddress(raw: string): boolean {
+  const value = raw.trim();
+  if (value.length === 0 || /\s/.test(value)) return false;
+  return isSafeUrl(normalizeLinkTarget(value)) && /[.@:/#]/.test(value);
+}
+
+/**
+ * Sets the link mark to `href`. A
  * collapsed caret inserts a fresh link or edits the complete link it is in.
  * A selection spanning blocks can change its destination without flattening
  * those blocks into one display string.
@@ -180,7 +175,7 @@ export function canEditLink(state: EditorState): boolean {
  * evicts the old href and installs the new one; no separate `removeMark` is
  * needed to retarget an existing link.
  */
-export function applyLink(href: string, displayText?: string): Command {
+export function applyLink(href: string): Command {
   return (state, dispatch) => {
     const type = state.schema.marks.link;
     const enteredHref = href.trim();
@@ -190,21 +185,6 @@ export function applyLink(href: string, displayText?: string): Command {
     if (!(sel instanceof TextSelection)) return false;
     const context = currentLinkContext(state);
     if (!context) return false;
-
-    const visibleText = displayText === undefined ? undefined : displayText || enteredHref;
-    if (context.canEditText && visibleText !== undefined) {
-      const from = context.from;
-      let to = context.to;
-      const tr = state.tr;
-      if (visibleText !== context.text) {
-        tr.insertText(visibleText, from, to);
-        to = from + visibleText.length;
-      }
-      tr.removeMark(from, to, state.schema.marks.noAutoLink);
-      tr.addMark(from, to, type.create({ href: normalizedHref }));
-      if (dispatch) dispatch(asOwnUndoStep(tr.scrollIntoView()));
-      return true;
-    }
 
     if (!sel.empty) {
       const targets = applicableRanges(state.doc, sel.ranges, type);

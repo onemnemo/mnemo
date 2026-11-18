@@ -40,7 +40,8 @@
  *    press abandons the edit.
  *  - `editorHistory` and `historyBoundaryPlugin` close an undo group after a discrete edit, and
  *    the fold above has to be inside that group rather than after it.
- *  - `formattingToolbarPlugin` binds one chord and mounts its bubble on `document.body`;
+ *  - `formattingToolbarPlugin` binds its chords and mounts its bubble on `document.body`, without the
+ *    block type button a one-line label has no use for.
  *    `linkInteractionPlugin` is after it because the toolbar's plugin view publishes the link
  *    flyout that its Edit action opens.
  */
@@ -93,7 +94,7 @@ export function labelPlugins(registry: BlockRegistry, inline: InlineMapper, keys
     scriptEscapeKeymap(),
     editorHistory(),
     historyBoundaryPlugin(),
-    formattingToolbarPlugin(),
+    formattingToolbarPlugin({ blockType: false }),
     linkInteractionPlugin(),
   ]
 }

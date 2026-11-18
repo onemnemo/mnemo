@@ -211,6 +211,7 @@
     "editor.equation": "Formel einfügen",
     "editor.subscript": "Tiefgestellt",
     "editor.superscript": "Hochgestellt",
+    "editor.clearMarks": "Formatierung entfernen",
     "editor.bold.description": "Fett für die Auswahl umschalten.",
     "editor.italic.description": "Kursiv für die Auswahl umschalten.",
     "editor.underline.description": "Unterstreichung für die Auswahl umschalten.",

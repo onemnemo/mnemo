@@ -28,7 +28,7 @@ import { anchorInContainer, scrollContainerOf } from '../floating/scroll-contain
 import type { Rect } from '../floating/position';
 import { linkPopoverFor } from '../toolbar/link-popover-registry';
 import { canOpenExternally, createLinkChip } from './link-chip';
-import { currentLinkHref, linkAt, linkContextAt } from './link-commands';
+import { currentLinkHref, linkAt, linkContextAt, removeLink } from './link-commands';
 
 const HOVER_OPEN_DELAY_MS = 260;
 const HOVER_CLOSE_DELAY_MS = 140;
@@ -86,6 +86,22 @@ export function linkInteractionPlugin(): Plugin {
       let hoverOpenTimer: ReturnType<typeof setTimeout> | null = null;
       let hoverCloseTimer: ReturnType<typeof setTimeout> | null = null;
 
+      /** Selects the whole run of the link the card is open on, so an edit or a removal takes all of it. */
+      function selectLinkRun(): boolean {
+        if (!anchorDom) return false;
+        try {
+          const pos = view.posAtDOM(anchorDom, 0) + 1;
+          const context = linkContextAt(view.state, pos);
+          if (!context) return false;
+          view.dispatch(
+            view.state.tr.setSelection(TextSelection.create(view.state.doc, context.from, context.to)),
+          );
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
       const chip = createLinkChip({
         open: (href) => {
           openSafely(href);
@@ -93,23 +109,18 @@ export function linkInteractionPlugin(): Plugin {
         },
         edit: (href) => {
           const anchor = anchorDom ? rectOf(anchorDom) : null;
-          if (anchorDom) {
-            try {
-              const pos = view.posAtDOM(anchorDom, 0) + 1;
-              const context = linkContextAt(view.state, pos);
-              if (!context) throw new Error('link mark not found');
-              view.dispatch(
-                view.state.tr.setSelection(
-                  TextSelection.create(view.state.doc, context.from, context.to),
-                ),
-              );
-            } catch {
-              close();
-              return;
-            }
+          if (anchorDom && !selectLinkRun()) {
+            close();
+            return;
           }
           close();
-          if (anchor && href) linkPopoverFor(view)?.open(anchor, href);
+          if (anchor && href) linkPopoverFor(view)?.open(anchor, { href });
+        },
+        remove: () => {
+          const selected = anchorDom ? selectLinkRun() : false;
+          close();
+          if (selected) removeLink()(view.state, view.dispatch);
+          view.focus();
         },
         async copy(href) {
           try {

@@ -123,9 +123,14 @@ describe('a plain click', () => {
     const view = mount(linkNote('https://example.com/docs'));
     caretInLink(view);
     clickLink(view);
-    expect(chip()?.querySelector('.notes-link-chip-href')?.textContent).toBe(
-      'https://example.com/docs',
-    );
+    expect(chip()?.querySelector('.notes-link-chip-href')?.textContent).toBe('example.com/docs');
+  });
+
+  it('keeps http in the address it shows', () => {
+    const view = mount(linkNote('http://example.com/docs'));
+    caretInLink(view);
+    clickLink(view);
+    expect(chip()?.querySelector('.notes-link-chip-href')?.textContent).toBe('http://example.com/docs');
   });
 
   it('opens nothing by itself', () => {
@@ -151,9 +156,7 @@ describe('hovering a link', () => {
     expect(chip()).toBeNull();
     vi.advanceTimersByTime(260);
 
-    expect(chip()?.querySelector('.notes-link-chip-href')?.textContent).toBe(
-      'https://example.com/docs',
-    );
+    expect(chip()?.querySelector('.notes-link-chip-href')?.textContent).toBe('example.com/docs');
   });
 });
 
@@ -211,6 +214,16 @@ describe('the chip\'s own rows', () => {
     expect(copied).toEqual(['https://example.com/docs']);
     expect(chip()).not.toBeNull();
     expect(chipButton('LinkCopied').querySelector('svg')).not.toBeNull();
+  });
+
+  it('removes the whole link and closes the card', () => {
+    const view = mount(linkNote('https://example.com/docs'));
+    caretInLink(view);
+    clickLink(view);
+    chipButton('InsertLinkRemoveLink').click();
+
+    expect(view.dom.querySelector('a[href]')).toBeNull();
+    expect(chip()).toBeNull();
   });
 });
 

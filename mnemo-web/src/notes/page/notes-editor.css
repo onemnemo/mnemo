@@ -1520,115 +1520,137 @@
   background: var(--solid-hover);
 }
 
-/* Link details stay in a compact form close to the selected words. */
+/* The link address field. It takes the formatting toolbar's place when the Link button is pressed,
+ * and hangs under the caret or the link when the chord or the link card opens it. */
 .notes-link-flyout {
   position: fixed;
-  z-index: 40;
+  z-index: 41;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: min(340px, calc(100vw - 16px));
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--canvas);
-  box-shadow: var(--shadow-pop);
+  align-items: flex-start;
   font-family: var(--font-sans);
 }
-.notes-link-flyout-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.notes-link-flyout-label {
-  color: var(--ink-2);
-  font-size: 12px;
-  font-weight: 600;
-}
-.notes-link-flyout-input {
-  width: 100%;
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line-soft);
-  border-radius: 8px;
-  background: var(--canvas-sunken);
-  color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: var(--font-size-body-extra-small);
-  outline: none;
-  transition: border-color var(--duration-fast);
-}
-.notes-link-flyout-input:focus-visible {
-  border-color: var(--solid);
-}
-.notes-link-flyout-input::placeholder {
-  color: var(--ink-3);
-}
-.notes-link-flyout-hint {
-  margin: 0;
-  color: var(--ink-3);
-  font-size: 11.5px;
-  line-height: 1.4;
-}
-.notes-link-flyout-actions {
+.notes-link-flyout-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line-soft);
+  gap: 1px;
+  width: min(360px, calc(100vw - 16px));
+  height: 36px;
+  padding: 3px 3px 3px 10px;
+  border-radius: var(--radius-pop);
+  background: var(--surface-float);
+  box-shadow: var(--e-pop);
 }
-.notes-link-flyout-done {
-  height: 30px;
-  margin-left: auto;
-  padding: 0 10px;
-  border: none;
-  border-radius: 8px;
-  background: var(--solid);
-  color: var(--solid-fg);
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
+.notes-link-flyout-bar.is-invalid {
+  box-shadow:
+    var(--e-pop),
+    inset 0 0 0 1px var(--danger);
 }
-.notes-link-flyout-done:hover {
-  background: var(--solid-hover);
+.notes-link-flyout-lead {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--ink-3);
 }
-.notes-link-flyout-remove {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 9px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--danger);
-  cursor: pointer;
-  transition: background-color var(--duration-fast);
-}
-.notes-link-flyout-remove:hover {
-  background: var(--danger-wash);
-}
-.notes-link-flyout-remove svg {
+.notes-link-flyout-lead svg {
   width: 15px;
   height: 15px;
 }
+.notes-link-flyout-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  outline: none;
+}
+.notes-link-flyout-input::placeholder {
+  color: var(--ink-4);
+}
+.notes-link-flyout-icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color var(--duration-instant);
+}
+.notes-link-flyout-icon-button:hover {
+  background: var(--frame-hover);
+  color: var(--ink);
+}
+.notes-link-flyout-icon-button svg {
+  width: 15px;
+  height: 15px;
+}
+.notes-link-flyout-divider {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--line);
+}
+.notes-link-flyout-done {
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--duration-instant);
+}
+.notes-link-flyout-done:hover {
+  background: var(--frame-hover);
+}
+.notes-link-flyout-enter {
+  margin-left: 6px;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+.notes-link-flyout-icon-button:focus-visible,
+.notes-link-flyout-done:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .notes-link-flyout-error {
+  margin: 6px 0 0;
+  padding: 4px 10px;
+  border-radius: var(--radius-pop);
+  background: var(--surface-float);
+  box-shadow: var(--e-pop);
   color: var(--danger);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
-/* A hover card for following, copying or editing a link. */
+/* The card under a link: where it goes, then copy, edit and remove. */
 .notes-link-chip {
   position: fixed;
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
   max-width: min(460px, calc(100vw - 16px));
-  padding: 4px;
-  border-radius: 10px;
-  background: var(--canvas);
-  box-shadow: var(--shadow-pop);
+  height: 36px;
+  padding: 3px 3px 3px 6px;
+  border-radius: var(--radius-pop);
+  background: var(--surface-float);
+  box-shadow: var(--e-pop);
   font-family: var(--font-sans);
 }
 .notes-link-chip-href {
@@ -1636,15 +1658,15 @@
   flex: 1;
   min-width: 0;
   color: inherit;
-  font-size: 12px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .notes-link-chip-action {
   display: flex;
   flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   align-items: center;
   justify-content: center;
   padding: 0;
@@ -1653,51 +1675,58 @@
   background: transparent;
   color: var(--ink-2);
   cursor: pointer;
+  transition: background-color var(--duration-instant);
 }
 .notes-link-chip-destination {
   width: auto;
   min-width: 0;
-  max-width: 320px;
-  padding: 0 8px;
-  gap: 7px;
-  color: var(--ink-2);
+  max-width: 260px;
+  padding: 0 8px 0 4px;
+  gap: 6px;
+  color: var(--accent-ink);
 }
 .notes-link-chip-destination svg {
   flex: 0 0 auto;
+  color: var(--ink-3);
 }
-.notes-link-chip-edit {
-  width: auto;
-  gap: 6px;
-  padding: 0 8px;
-  color: var(--ink);
+.notes-link-chip-destination:hover:not(:disabled) .notes-link-chip-href {
+  text-decoration: underline;
+}
+.notes-link-chip-divider {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--line);
 }
 .notes-link-chip-action:hover:not(:disabled) {
   background: var(--frame-hover);
-  color: var(--ink);
 }
 /* An address the host cannot launch, a mailto or a tel: the row stays so the
  * card keeps its shape, and says plainly that this one is not for pressing. */
-.notes-link-chip-action:disabled {
+.notes-link-chip-destination:disabled {
   color: var(--ink-3);
   cursor: default;
-  opacity: 0.5;
 }
 .notes-link-chip-action.is-copied {
-  color: var(--accent);
+  color: var(--tone-green);
 }
 .notes-link-chip-action svg {
   width: 15px;
   height: 15px;
 }
+.notes-link-chip-destination svg {
+  width: 14px;
+  height: 14px;
+}
 
 /* ── the inline formatting toolbar ─────────────────────────────────────
  *
- * Dark floating chrome over the page surface, matching the desktop's
- * `InlineFormattingToolbar.axaml` and the flashcards selection bar. It is
- * appended to `document.body` rather than nested in the note, so these rules
- * are not scoped under `.notes-doc`: a toolbar inside the document would
- * inherit the note's typography, and paint containment on each block would
- * clip it. Positioned by the plugin in viewport coordinates. */
+ * One 36px row on the floating tone, 8px corners. It is appended to
+ * `document.body` rather than nested in the note, so these rules are not
+ * scoped under `.notes-doc`: a toolbar inside the document would inherit the
+ * note's typography, and paint containment on each block would clip it.
+ * Positioned by the plugin in viewport coordinates. */
 .notes-formatting-toolbar {
   position: fixed;
   z-index: 40;
@@ -1708,27 +1737,32 @@
    * without this the last buttons end up somewhere nobody can press. */
   flex-wrap: wrap;
   max-width: calc(100vw - 8px);
-  gap: 2px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--canvas);
-  box-shadow: var(--shadow-pop);
+  gap: 1px;
+  padding: 3px;
+  border-radius: var(--radius-pop);
+  background: var(--surface-float);
+  box-shadow: var(--e-pop);
   font-family: var(--font-sans);
   color: var(--ink-2);
 }
 .notes-formatting-toolbar[data-hidden] {
   display: none;
 }
+/* The link field is drawn over the toolbar's place, so the row keeps its box and steps out of sight. */
+.notes-formatting-toolbar[data-link-open] {
+  visibility: hidden;
+}
 
 .notes-formatting-toolbar-divider {
   width: 1px;
-  height: 20px;
+  height: 16px;
   margin: 0 3px;
-  background: var(--line-soft);
+  background: var(--line);
 }
 
 .notes-formatting-toolbar-btn,
-.notes-formatting-toolbar-color {
+.notes-formatting-toolbar-color,
+.notes-formatting-toolbar-block {
   display: grid;
   place-items: center;
   border: none;
@@ -1737,40 +1771,52 @@
   color: inherit;
   cursor: pointer;
   padding: 0;
+  transition:
+    background-color var(--duration-instant),
+    color var(--duration-instant),
+    transform var(--duration-instant);
 }
-.notes-formatting-toolbar-btn {
-  width: 28px;
-  height: 28px;
+.notes-formatting-toolbar-btn,
+.notes-formatting-toolbar-color {
+  width: 30px;
+  height: 30px;
 }
 .notes-formatting-toolbar-btn:hover:not(:disabled),
-.notes-formatting-toolbar-color:hover:not(:disabled) {
+.notes-formatting-toolbar-color:hover:not(:disabled),
+.notes-formatting-toolbar-block:hover:not(:disabled) {
   background: var(--frame-hover);
   color: var(--ink);
 }
 .notes-formatting-toolbar-btn:active:not(:disabled),
-.notes-formatting-toolbar-color:active:not(:disabled) {
-  background: var(--frame-active);
+.notes-formatting-toolbar-color:active:not(:disabled),
+.notes-formatting-toolbar-block:active:not(:disabled) {
+  transform: scale(0.985);
 }
 .notes-formatting-toolbar-btn.is-active {
   background: var(--frame-active);
   color: var(--ink);
 }
+.notes-formatting-toolbar-color[aria-expanded="true"],
+.notes-formatting-toolbar-block[aria-expanded="true"] {
+  background: var(--frame-hover);
+  color: var(--ink);
+}
 /* A command the catalog refuses reads as unavailable rather than vanishing,
  * so the toolbar's shape does not shift as the selection moves. */
 .notes-formatting-toolbar-btn:disabled,
-.notes-formatting-toolbar-color:disabled {
+.notes-formatting-toolbar-color:disabled,
+.notes-formatting-toolbar-block:disabled {
   opacity: 0.35;
-}
-.notes-formatting-toolbar-btn-glyph {
-  font-family: var(--font-mono);
-  font-size: 13px;
+  pointer-events: none;
 }
 /* The toolbar is a single tab stop with the arrows moving inside it, so the
  * ring is the only thing saying which control a press would run.
  * `:focus-visible` rather than `:focus`, so a pointer never draws it. */
 .notes-formatting-toolbar-btn:focus-visible,
 .notes-formatting-toolbar-color:focus-visible,
-.notes-formatting-toolbar-swatch-cell:focus-visible {
+.notes-formatting-toolbar-block:focus-visible,
+.notes-formatting-toolbar-swatch-cell:focus-visible,
+.notes-formatting-toolbar-turn-item:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -1784,69 +1830,85 @@
   height: 16px;
 }
 
-.notes-formatting-toolbar-color {
-  display: flex;
+/* The block's type as a quiet menu button: icon, name, chevron. */
+.notes-formatting-toolbar-block {
+  grid-auto-flow: column;
   gap: 6px;
-  height: 28px;
-  padding: 0 6px;
-}
-.notes-formatting-toolbar-color .notes-formatting-toolbar-icon svg {
-  width: 10px;
-  height: 10px;
-  color: var(--ink-3);
-}
-.notes-formatting-toolbar-color-label {
-  font-size: var(--font-size-body-extra-small);
-  line-height: 1;
+  height: 30px;
+  padding: 0 6px 0 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
   white-space: nowrap;
 }
-/* The "A" preview takes the active text colour, so the button shows what is
- * currently applied without opening the popover. */
-.notes-formatting-toolbar-color-preview {
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 600;
+.notes-formatting-toolbar-block .notes-formatting-toolbar-icon svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ink-3);
+}
+.notes-formatting-toolbar-block .notes-formatting-toolbar-icon:last-child svg {
+  width: 13px;
+  height: 13px;
+}
+.notes-formatting-toolbar-block-label {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* The colour popover hangs below the colour button, inside the toolbar's own
- * stacking context so it moves with it. The plugin adjusts `left` and may flip
- * the popover above, leaving the 6px of air the same on whichever side it
- * takes. */
-.notes-formatting-toolbar-swatch-popover {
+/* The colour button draws the colour in force as a bar under its glyph. */
+.notes-formatting-toolbar-color-glyph {
+  position: relative;
+}
+.notes-formatting-toolbar-color-glyph::after {
+  content: "";
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  width: 14px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: var(--toolbar-color-bar, transparent);
+  transform: translateX(-50%);
+}
+
+/* The panels hang below their own button, inside the toolbar's stacking
+ * context so they move with it. The plugin adjusts `left` and may flip a
+ * panel above, leaving the 6px of air the same on whichever side it takes. */
+.notes-formatting-toolbar-swatch-popover,
+.notes-formatting-toolbar-turn-popover {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  padding: 10px;
-  border-radius: var(--radius-lg, 12px);
-  background: var(--canvas);
-  box-shadow: var(--shadow-pop);
+  z-index: 1;
+  padding: 4px;
+  border-radius: var(--radius-pop);
+  background: var(--surface-float);
+  box-shadow: var(--e-pop);
+  transform-origin: top left;
 }
-.notes-formatting-toolbar-swatch-popover-above {
+.notes-formatting-toolbar-swatch-popover-above,
+.notes-formatting-toolbar-turn-popover-above {
   top: auto;
   bottom: calc(100% + 6px);
+  transform-origin: bottom left;
 }
-.notes-formatting-toolbar-swatch-popover[data-hidden] {
+.notes-formatting-toolbar-swatch-popover[data-hidden],
+.notes-formatting-toolbar-turn-popover[data-hidden] {
   display: none;
 }
 
 .notes-formatting-toolbar-swatch-header {
-  margin: 0 4px 6px;
-  font-size: var(--font-size-caption);
+  margin: 6px 4px 4px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.6px;
   color: var(--ink-3);
 }
 .notes-formatting-toolbar-swatch-row {
   display: flex;
   gap: 4px;
-}
-.notes-formatting-toolbar-swatch-row + .notes-formatting-toolbar-swatch-header {
-  margin-top: 12px;
+  padding: 0 4px 4px;
 }
 
 .notes-formatting-toolbar-swatch-cell {
@@ -1856,7 +1918,7 @@
   height: 30px;
   padding: 0;
   border: 1.5px solid transparent;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--ink);
   font-size: 13px;
@@ -1874,8 +1936,8 @@
  * even a pale fill reads as a distinct shape on the canvas. */
 .notes-formatting-toolbar-swatch-cell-filled::before {
   content: "";
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border: 1px solid var(--line-soft);
   border-radius: 5px;
   background: var(--swatch-cell-color);
@@ -1889,6 +1951,50 @@
   width: 14px;
   height: 14px;
   color: var(--ink-3);
+}
+
+/* The turn-into list: the block types, the current one ticked. */
+.notes-formatting-toolbar-turn-popover {
+  display: flex;
+  flex-direction: column;
+  width: 220px;
+}
+.notes-formatting-toolbar-turn-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+.notes-formatting-toolbar-turn-item:hover {
+  background: var(--frame-hover);
+}
+.notes-formatting-toolbar-turn-item .notes-formatting-toolbar-icon svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ink-3);
+}
+.notes-formatting-toolbar-turn-label {
+  flex: 1;
+}
+.notes-formatting-toolbar-turn-tick {
+  visibility: hidden;
+}
+.notes-formatting-toolbar-turn-tick svg {
+  width: 14px;
+  height: 14px;
+}
+.notes-formatting-toolbar-turn-item.is-current .notes-formatting-toolbar-turn-tick {
+  visibility: visible;
 }
 
 /* The slash menu, the insert menu and the backslash list. Body-level and

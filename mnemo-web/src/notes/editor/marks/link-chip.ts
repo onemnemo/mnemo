@@ -43,6 +43,7 @@ export function canOpenExternally(href: string): boolean {
 export interface LinkChipActions {
   open(href: string): void;
   edit(href: string): void;
+  remove(): void;
   copy(href: string): Promise<boolean>;
   hoverChanged(inside: boolean): void;
 }
@@ -120,7 +121,7 @@ export function createLinkChip(actions: LinkChipActions): LinkChipHandle {
     destination.disabled = !canOpenExternally(href);
     const address = document.createElement('span');
     address.className = `${ROOT}-href`;
-    address.textContent = href;
+    address.textContent = href.replace(/^https:\/\//i, '').replace(/\/$/, '');
     destination.appendChild(address);
 
     const copy = actionButton('common/copy', translate('LinkCopy'), () => {
@@ -128,12 +129,11 @@ export function createLinkChip(actions: LinkChipActions): LinkChipHandle {
     });
 
     const edit = actionButton('common/pencil', translate('EditLinkTitle'), () => actions.edit(href));
-    edit.classList.add(`${ROOT}-edit`);
-    const editText = document.createElement('span');
-    editText.textContent = translate('LinkEditAction');
-    edit.appendChild(editText);
+    const remove = actionButton('formatting-toolbar/unlink', translate('InsertLinkRemoveLink'), () => actions.remove());
+    const divider = document.createElement('span');
+    divider.className = `${ROOT}-divider`;
 
-    card.append(destination, copy, edit);
+    card.append(destination, divider, copy, edit, remove);
     return card;
   }
 

@@ -1,38 +1,29 @@
 /**
- * The link editing flyout: inserts, retargets, renames or removes a link.
+ * The link address field: sets, retargets or removes a link.
  *
- * A body-level, viewport-positioned card, the idiom `equation-editor.ts`
- * already established for this editor's floating chrome (a text field and a
- * Done button, mounted outside ProseMirror's content so its own DOM is never
- * read as document corruption), not the desktop's modal dialog. One working
- * "floating card" pattern already exists here; a second, differently-shaped
- * container for the same job would just be a second thing to keep looking
- * right, for no reachability gained.
+ * Not a dialog. Opened from the formatting toolbar's Link button it draws over the toolbar, in the
+ * toolbar's own place and tone, so the row turns into an address field. Opened from the
+ * `editor.link` chord or the link card's Edit action it hangs under the caret or the link. Either
+ * way it is a body-level, viewport-positioned bar mounted outside ProseMirror's content, so its own
+ * DOM is never read as document corruption.
  *
- * One popover per formatting-toolbar view, opened from two places that must
- * never disagree about what "edit the link" does:
+ * One field per formatting-toolbar view, opened from three places that must never disagree about
+ * what "edit the link" does: the toolbar button, the chord (the only route to a link with a
+ * collapsed caret, since the toolbar hides for an empty selection) and the link card.
  *
- *  - The toolbar's Link button, anchored to the button. Only reachable when
- *    there is a real selection, because that is when the toolbar itself is
- *    showing.
- *  - The `Mod-Shift-l` shortcut (desktop's `editor.link` chord), anchored to
- *    the caret. This is the only route to a link with a collapsed caret: the
- *    toolbar hides itself for an empty selection, so a caret parked inside an
- *    existing link needs a path that does not depend on the toolbar being
- *    visible at all.
- *
- * A single-block selection can edit both the destination and the words the
- * reader sees. A selection spanning blocks keeps its structure and edits only
- * the destination.
+ * Enter applies. An address that cannot be a link keeps the field open with a red hairline and one
+ * line under it. Escape closes it and hands the caret back.
  */
 
 import type { EditorView } from 'prosemirror-view';
+import { openExternally } from '@/lib/external';
 import { getIconMarkup } from '../../../components/icon/icon-registry';
 import { useI18nStore } from '../../../i18n/store';
 import { createTranslate } from '../../../i18n/translate';
 import { openTransientFocus, type TransientFocusScope } from '../focus';
 import type { Rect } from '../floating/position';
-import { applyLink, currentLinkContext, removeLink } from '../marks/link-commands';
+import { canOpenExternally } from '../marks/link-chip';
+import { applyLink, currentLinkContext, isLinkableAddress, removeLink } from '../marks/link-commands';
 
 const ROOT = 'notes-link-flyout';
 
@@ -41,126 +32,129 @@ function translate(key: string): string {
   return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key);
 }
 
-/** Matches the equation flyout's commit label: the desktop's "Done ↵". */
-function doneLabel(): string {
-  return `${createTranslate(useI18nStore.getState().bundle)('Common', 'Done')} ↵`;
-}
-
 /**
- * Below the anchor, left-aligned to it, clamped into the viewport, flipped
- * above when there is no room below. The same placement `equation-editor.ts`
- * uses, taking a `Rect` rather than an element so one function serves both a
- * button's own rect and a bare caret coordinate.
+ * Over the anchor and centred on it when the field replaces the toolbar, otherwise below the anchor
+ * and left-aligned to it, flipped above when there is no room below. Always clamped into the viewport.
  */
-function placeAt(dom: HTMLElement, anchor: Rect): void {
+function placeAt(dom: HTMLElement, anchor: Rect, inPlace: boolean): void {
   const width = dom.offsetWidth;
   const height = dom.offsetHeight;
-  const left = Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8));
+  const wanted = inPlace ? (anchor.left + anchor.right) / 2 - width / 2 : anchor.left;
+  const left = Math.max(8, Math.min(wanted, window.innerWidth - width - 8));
   dom.style.left = `${String(left)}px`;
-  let top = anchor.bottom + 6;
+  let top = inPlace ? anchor.top : anchor.bottom + 6;
   if (top + height > window.innerHeight - 8) top = Math.max(8, anchor.top - height - 6);
   dom.style.top = `${String(top)}px`;
 }
 
 interface Card {
   readonly dom: HTMLElement;
+  readonly bar: HTMLElement;
   readonly urlInput: HTMLInputElement;
-  readonly textInput: HTMLInputElement | null;
   readonly done: HTMLButtonElement;
   readonly remove: HTMLButtonElement | null;
   readonly error: HTMLElement;
 }
 
-function field(labelText: string, input: HTMLInputElement): HTMLElement {
-  const label = document.createElement('label');
-  label.className = `${ROOT}-field`;
-  const caption = document.createElement('span');
-  caption.className = `${ROOT}-label`;
-  caption.textContent = labelText;
-  label.append(caption, input);
-  return label;
-}
-
-function textInput(value: string, placeholder: string): HTMLInputElement {
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.className = `${ROOT}-input`;
-  input.value = value;
-  input.placeholder = placeholder;
-  input.spellcheck = false;
-  input.autocomplete = 'off';
-  return input;
+function iconButton(icon: string, label: string, className: string): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = `${ROOT}-icon-button ${className}`;
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  const markup = getIconMarkup(icon);
+  if (markup) button.innerHTML = markup;
+  return button;
 }
 
 function buildCard(context: NonNullable<ReturnType<typeof currentLinkContext>>): Card {
   const dom = document.createElement('div');
-  dom.className = ROOT;
+  dom.className = `${ROOT} animate-menu-in`;
   // Never let ProseMirror treat this card's own DOM as document content.
   dom.setAttribute('contenteditable', 'false');
   dom.setAttribute('role', 'dialog');
   dom.setAttribute('aria-label', translate(context.hasLink ? 'EditLinkTitle' : 'InsertLinkTitle'));
+  // A press on the bar's own chrome must not take the caret out of the text.
+  dom.addEventListener('mousedown', (event) => {
+    if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+  });
 
-  const urlInput = textInput(context.href, translate('InsertLinkUrlPlaceholder'));
+  const bar = document.createElement('div');
+  bar.className = `${ROOT}-bar`;
+
+  const lead = document.createElement('span');
+  lead.className = `${ROOT}-lead`;
+  const leadIcon = getIconMarkup('formatting-toolbar/link');
+  if (leadIcon) lead.innerHTML = leadIcon;
+
+  const urlInput = document.createElement('input');
+  urlInput.type = 'text';
+  urlInput.className = `${ROOT}-input`;
+  urlInput.value = context.href;
+  urlInput.placeholder = translate('LinkFieldPlaceholder');
+  urlInput.setAttribute('aria-label', translate('InsertLinkUrlLabel'));
+  urlInput.spellcheck = false;
+  urlInput.autocomplete = 'off';
   urlInput.inputMode = 'url';
-  dom.appendChild(field(translate('InsertLinkUrlLabel'), urlInput));
+  bar.append(lead, urlInput);
 
-  let displayInput: HTMLInputElement | null = null;
-  if (context.canEditText) {
-    displayInput = textInput(context.text, translate('InsertLinkDisplayPlaceholder'));
-    dom.appendChild(field(translate('InsertLinkDisplayLabel'), displayInput));
-  } else {
-    const hint = document.createElement('p');
-    hint.className = `${ROOT}-hint`;
-    hint.textContent = translate('CrossBlockLinkHint');
-    dom.appendChild(hint);
+  let remove: HTMLButtonElement | null = null;
+  if (context.hasLink) {
+    if (canOpenExternally(context.href)) {
+      const open = iconButton('common/globe', translate('LinkOpen'), `${ROOT}-open`);
+      open.addEventListener('click', () => {
+        openExternally(context.href);
+      });
+      bar.appendChild(open);
+    }
+    remove = iconButton('formatting-toolbar/unlink', translate('InsertLinkRemoveLink'), `${ROOT}-remove`);
+    bar.appendChild(remove);
+    const divider = document.createElement('span');
+    divider.className = `${ROOT}-divider`;
+    bar.appendChild(divider);
   }
-
-  const actions = document.createElement('div');
-  actions.className = `${ROOT}-actions`;
 
   const done = document.createElement('button');
   done.type = 'button';
   done.className = `${ROOT}-done`;
-  done.textContent = doneLabel();
+  done.textContent = translate(context.hasLink ? 'LinkFieldSave' : 'LinkFieldAdd');
+  const enter = document.createElement('span');
+  enter.className = `${ROOT}-enter`;
+  enter.textContent = '↵';
+  done.appendChild(enter);
+  bar.appendChild(done);
 
-  let remove: HTMLButtonElement | null = null;
-  if (context.hasLink) {
-    remove = document.createElement('button');
-    remove.type = 'button';
-    remove.className = `${ROOT}-remove`;
-    remove.setAttribute('aria-label', translate('InsertLinkRemoveLink'));
-    const icon = getIconMarkup('formatting-toolbar/unlink');
-    if (icon) remove.innerHTML = icon;
-    const removeText = document.createElement('span');
-    removeText.textContent = translate('InsertLinkRemoveLink');
-    remove.appendChild(removeText);
-    actions.appendChild(remove);
-  }
-  actions.appendChild(done);
-
-  const error = document.createElement('div');
+  const error = document.createElement('p');
   error.className = `${ROOT}-error`;
-  error.textContent = translate('LinkUrlRejected');
+  error.setAttribute('role', 'alert');
+  error.textContent = translate('LinkNotAnAddress');
   error.hidden = true;
 
-  dom.append(actions, error);
+  dom.append(bar, error);
   document.body.appendChild(dom);
 
-  return { dom, urlInput, textInput: displayInput, done, remove, error };
+  return { dom, bar, urlInput, done, remove, error };
+}
+
+export interface LinkOpenOptions {
+  /** Seeds the field with this address instead of the one under the selection. */
+  readonly href?: string;
+  /** Draws over the anchor, centred on it, instead of below it. */
+  readonly inPlace?: boolean;
 }
 
 export interface LinkPopoverHandle {
   isOpen(): boolean;
-  /** Whether `node` is part of the open card, so a document-level click handler can ignore it. */
+  /** Whether `node` is part of the open field, so a document-level click handler can ignore it. */
   contains(node: Node): boolean;
   /**
    * Opens for `anchor` if nothing is open; a no-op while already open, so a
    * repeated chord cannot cancel an edit in progress. Returns whether it
    * opened, the shortcut's own "did this do anything" answer.
    */
-  open(anchor: Rect, href?: string): boolean;
+  open(anchor: Rect, options?: LinkOpenOptions): boolean;
   /** Opens if closed, cancels and closes (refocusing the editor) if open: the toolbar button's click. */
-  toggle(anchor: Rect): void;
+  toggle(anchor: Rect, options?: LinkOpenOptions): void;
   /**
    * Dismisses without forcing focus, for the toolbar's own outside-press
    * handling and for whenever it hides itself; a no-op while already closed.
@@ -169,13 +163,18 @@ export interface LinkPopoverHandle {
   destroy(): void;
 }
 
+export interface LinkPopoverHooks {
+  /** Called whenever the field goes away, however it went. */
+  readonly onClose?: () => void;
+}
+
 /**
- * One flyout per formatting-toolbar view. Reads `view.state` fresh at every
+ * One field per formatting-toolbar view. Reads `view.state` fresh at every
  * open rather than once at construction, so the href it seeds with and the
  * selection it applies to are always the live ones, the discipline the
  * equation NodeView's own popover follows.
  */
-export function createLinkPopover(view: EditorView): LinkPopoverHandle {
+export function createLinkPopover(view: EditorView, hooks: LinkPopoverHooks = {}): LinkPopoverHandle {
   let card: Card | null = null;
   let focusScope: TransientFocusScope | null = null;
 
@@ -188,13 +187,17 @@ export function createLinkPopover(view: EditorView): LinkPopoverHandle {
   }
 
   function showError(): void {
-    if (card) card.error.hidden = false;
+    if (!card) return;
+    card.error.hidden = false;
+    card.bar.classList.add('is-invalid');
+    card.urlInput.setAttribute('aria-invalid', 'true');
   }
 
   function teardown(): void {
     if (!card) return;
     card.dom.remove();
     card = null;
+    hooks.onClose?.();
   }
 
   /**
@@ -242,10 +245,9 @@ export function createLinkPopover(view: EditorView): LinkPopoverHandle {
       else settle('cancel');
       return;
     }
-    if (!applyLink(href, card.textInput?.value)(view.state, view.dispatch)) {
-      // Left open: the schema would refuse this href, so committing now
-      // would silently drop it rather than apply it. `isSafeUrl` is the same
-      // gate the mark's own `getAttrs`/`toDOM` enforce.
+    // Left open when the text is not an address or the schema would refuse it, since committing
+    // would silently drop it. `isSafeUrl` is the same gate the mark's own `getAttrs`/`toDOM` enforce.
+    if (!isLinkableAddress(href) || !applyLink(href)(view.state, view.dispatch)) {
       showError();
       return;
     }
@@ -262,6 +264,8 @@ export function createLinkPopover(view: EditorView): LinkPopoverHandle {
   }
 
   function onKeydown(event: KeyboardEvent): void {
+    // The Enter that confirms an input method's candidate is not a request to apply.
+    if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Enter') {
       event.preventDefault();
       commitApply();
@@ -271,8 +275,9 @@ export function createLinkPopover(view: EditorView): LinkPopoverHandle {
     }
   }
 
-  function open(anchor: Rect, href?: string): boolean {
+  function open(anchor: Rect, options: LinkOpenOptions = {}): boolean {
     if (card) return false;
+    const { href, inPlace = false } = options;
     const liveContext = currentLinkContext(view.state);
     if (!liveContext) return false;
     const context = href === undefined
@@ -284,12 +289,13 @@ export function createLinkPopover(view: EditorView): LinkPopoverHandle {
     focusScope = openTransientFocus(view);
     const built = buildCard(context);
     card = built;
-    placeAt(built.dom, anchor);
+    placeAt(built.dom, anchor, inPlace);
 
     built.urlInput.addEventListener('keydown', onKeydown);
-    built.textInput?.addEventListener('keydown', onKeydown);
     built.urlInput.addEventListener('input', () => {
       built.error.hidden = true;
+      built.bar.classList.remove('is-invalid');
+      built.urlInput.removeAttribute('aria-invalid');
     });
     built.done.addEventListener('click', commitApply);
     built.remove?.addEventListener('click', commitRemove);
@@ -299,9 +305,9 @@ export function createLinkPopover(view: EditorView): LinkPopoverHandle {
     return true;
   }
 
-  function toggle(anchor: Rect): void {
+  function toggle(anchor: Rect, options?: LinkOpenOptions): void {
     if (card) cancel();
-    else open(anchor);
+    else open(anchor, options);
   }
 
   function destroy(): void {

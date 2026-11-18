@@ -21,12 +21,12 @@ import type { Command, EditorState } from 'prosemirror-state';
 import type { IconName } from '../../../components/icon/icon-registry';
 import {
   activeSwatchToken,
-  clearStoredMarks,
   clearSwatch,
   isFormatActive,
   toggleFormat,
 } from '../marks/commands';
 import { insertEquation } from '../atoms/commands';
+import { clearFormatting } from './clear-formatting';
 import { isChecklistItemChecked, toggleChecklistItem } from './checklist';
 import { redo, undo } from '../history';
 
@@ -56,6 +56,11 @@ interface CommandMeta {
    * other is the real name for it.
    */
   readonly aliases?: readonly string[];
+  /**
+   * The chord in the Host keybind manifest's syntax for a command that is matched live against the
+   * keybind store instead of bound here, so a rebind takes effect without rebuilding the keymap.
+   */
+  readonly defaultChord?: string;
 }
 
 /** A command with a fixed behaviour, the common case. */
@@ -198,10 +203,11 @@ export const EDITOR_COMMANDS: readonly EditorCommand[] = [
     kind: 'direct',
     id: 'editor.clearMarks',
     titleKey: 'notes.command.clearMarks',
-    icon: 'formatting-toolbar/ban',
+    icon: 'formatting-toolbar/clear-formatting',
     group: 'escape',
-    run: clearStoredMarks,
-    // A momentary escape, not a sticky state, nothing to highlight.
+    defaultChord: 'Primary+OemPipe',
+    run: clearFormatting,
+    // An action, not a sticky state, nothing to highlight.
   },
 ];
 

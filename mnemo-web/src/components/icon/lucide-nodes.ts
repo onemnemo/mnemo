@@ -2,6 +2,7 @@
 // them as markup without rendering a React component. Add a line here with every new alias target.
 import { __iconNode as n_arrow_down } from "lucide-react/dist/esm/icons/arrow-down.mjs"
 import { __iconNode as n_arrow_up } from "lucide-react/dist/esm/icons/arrow-up.mjs"
+import { __iconNode as n_baseline } from "lucide-react/dist/esm/icons/baseline.mjs"
 import { __iconNode as n_bell } from "lucide-react/dist/esm/icons/bell.mjs"
 import { __iconNode as n_bold } from "lucide-react/dist/esm/icons/bold.mjs"
 import { __iconNode as n_check } from "lucide-react/dist/esm/icons/check.mjs"
@@ -43,6 +44,7 @@ import { __iconNode as n_pin } from "lucide-react/dist/esm/icons/pin.mjs"
 import { __iconNode as n_plus } from "lucide-react/dist/esm/icons/plus.mjs"
 import { __iconNode as n_quote } from "lucide-react/dist/esm/icons/quote.mjs"
 import { __iconNode as n_refresh_cw } from "lucide-react/dist/esm/icons/refresh-cw.mjs"
+import { __iconNode as n_remove_formatting } from "lucide-react/dist/esm/icons/remove-formatting.mjs"
 import { __iconNode as n_repeat_2 } from "lucide-react/dist/esm/icons/repeat-2.mjs"
 import { __iconNode as n_search } from "lucide-react/dist/esm/icons/search.mjs"
 import { __iconNode as n_sigma } from "lucide-react/dist/esm/icons/sigma.mjs"
@@ -64,6 +66,7 @@ export type IconNode = [string, Record<string, string>][]
 export const LUCIDE_NODES: Readonly<Record<string, IconNode>> = {
   "arrow-down": n_arrow_down,
   "arrow-up": n_arrow_up,
+  "baseline": n_baseline,
   "bell": n_bell,
   "bold": n_bold,
   "check": n_check,
@@ -105,6 +108,7 @@ export const LUCIDE_NODES: Readonly<Record<string, IconNode>> = {
   "plus": n_plus,
   "quote": n_quote,
   "refresh-cw": n_refresh_cw,
+  "remove-formatting": n_remove_formatting,
   "repeat-2": n_repeat_2,
   "search": n_search,
   "sigma": n_sigma,

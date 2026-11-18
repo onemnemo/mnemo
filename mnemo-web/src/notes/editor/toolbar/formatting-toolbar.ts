@@ -15,7 +15,7 @@
  * can reach is a control some people do not have.
  */
 
-import { Plugin, PluginKey } from 'prosemirror-state';
+import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
   EDITOR_COMMANDS,
@@ -25,18 +25,23 @@ import {
   type SwatchCommand,
 } from '../commands/catalog';
 import { canEditLink, isLinkActive } from '../marks/link-commands';
+import { canTurnInto, isCurrentType, TURN_INTO_OPTIONS, type TurnIntoOption } from '../chrome/block-commands';
+import { blockContext } from '../commands/caret-block';
+import { convertBlockType } from '../commands/structure';
+import { asOwnUndoStep } from '../history';
+import { formatCount, pluralKey } from '@/i18n/plural';
 import { getIconMarkup } from '../../../components/icon/icon-registry';
 import { useI18nStore } from '../../../i18n/store';
 import { createTranslate } from '../../../i18n/translate';
-import { BACKGROUND_SWATCHES, TEXT_SWATCHES, type SwatchCell } from './palette';
+import { TEXT_SWATCHES, BACKGROUND_SWATCHES } from './palette';
 import { placePopover, placeToolbar, type Rect } from '../floating/position';
 import { anchorInContainer, scrollContainerOf } from '../floating/scroll-container';
 import { createRovingFocus } from '../floating/roving-focus';
 import { openTransientFocus, type TransientFocusScope } from '../focus';
 import { createLinkPopover } from './link-popover';
 import { linkPopoverFor, registerLinkPopover, unregisterLinkPopover } from './link-popover-registry';
-
-const ROOT = 'notes-formatting-toolbar';
+import { liveChordMatches } from './live-chord';
+import { BLOCK_ICONS, ROOT, buildBlockPopover, buildToolbarDom, type BlockItem, type ToolbarDom } from './toolbar-dom';
 
 /**
  * The chord that moves focus into the toolbar, as CKEditor and TinyMCE have
@@ -44,9 +49,6 @@ const ROOT = 'notes-formatting-toolbar';
  * meaning, and an editor user who knows the convention already knows this.
  */
 const FOCUS_CHORD = 'F10';
-
-/** Distinguishes one editor's swatch headings from another's on the same page. */
-let instanceCount = 0;
 
 /**
  * Counts transactions that set the selection deliberately rather than having
@@ -58,47 +60,6 @@ let instanceCount = 0;
  * because several transactions can land between two `update` calls.
  */
 const selectionSetCounter = new PluginKey<number>('mnemo-toolbar-selection-set');
-
-/**
- * Tooltip keys, in the `NotesEditor` namespace the desktop already ships
- * translations under. Not the catalog's `titleKey`, which names the command
- * for list surfaces; the toolbar hover has its own shorter string.
- */
-const TOOLTIP_KEYS: Readonly<Record<string, string>> = {
-  'editor.bold': 'BoldTooltip',
-  'editor.italic': 'ItalicTooltip',
-  'editor.underline': 'UnderlineTooltip',
-  'editor.strikethrough': 'StrikethroughTooltip',
-  'editor.link': 'LinkTooltip',
-  'editor.highlight': 'HighlightTooltip',
-  'editor.code': 'InlineCodeTooltip',
-  'editor.subscript': 'SubscriptTooltip',
-  'editor.superscript': 'SuperscriptTooltip',
-  'editor.equation': 'EquationTooltip',
-};
-
-/**
- * The buttons shown, in order, and the divider groups around them, matching
- * the desktop toolbar's `Bold Italic Underline Strikethrough Link Highlight`
- * run. `editor.link` is a sentinel, not a catalog id: it names where the
- * bespoke link button (built below, alongside the colour button) sits in the
- * row, since a command that opens UI cannot live in the catalog `run` slot
- * `isCommandEnabled` dry-runs. `editor.code` has no desktop button to match
- * against, so it is appended to the same group. Undo, redo and the internal
- * mark escape stay out of a toolbar that exists only for a visible selection.
- */
-const BUTTON_GROUPS: readonly (readonly string[])[] = [
-  [
-    'editor.bold',
-    'editor.italic',
-    'editor.underline',
-    'editor.strikethrough',
-    'editor.link',
-    'editor.highlight',
-    'editor.code',
-  ],
-  ['editor.subscript', 'editor.superscript', 'editor.equation'],
-];
 
 /**
  * How long an emptied selection is given to come back before the toolbar goes
@@ -118,207 +79,14 @@ export interface FormattingToolbarOptions {
   readonly translate?: (key: string) => string;
   /** Overridable so a test can prove the delay rather than wait it out. */
   readonly closeDelayMs?: number;
+  /**
+   * Whether the row opens with the block type button. On for the note editor. A mindmap label is
+   * one line of runs with no blocks to turn into one another, so it leaves it off.
+   */
+  readonly blockType?: boolean;
 }
 
-/**
- * A catalog-backed button runs a fixed `Command` and reads its highlight from
- * the same catalog entry. A link button has neither, a fixed href to apply or
- * a meaningful dry run, its state comes from the mark at the selection, and
- * clicking it opens the popover rather than running anything, so it is its
- * own kind rather than a `DirectCommand` faked up to fit the shape the dry
- * run in `isCommandEnabled` would otherwise call on every selection change.
- */
-type ToolbarButton =
-  | { readonly kind: 'command'; readonly el: HTMLButtonElement; readonly command: DirectCommand }
-  | { readonly kind: 'link'; readonly el: HTMLButtonElement };
-
-interface SwatchCellButton {
-  readonly el: HTMLButtonElement;
-  readonly cell: SwatchCell;
-}
-
-interface ToolbarDom {
-  readonly root: HTMLElement;
-  readonly colorButton: HTMLButtonElement;
-  readonly colorPreview: HTMLElement;
-  readonly colorLabel: HTMLElement;
-  readonly buttons: readonly ToolbarButton[];
-  readonly popover: HTMLElement;
-  readonly textCells: readonly SwatchCellButton[];
-  readonly backgroundCells: readonly SwatchCellButton[];
-}
-
-function iconSpan(name: string | undefined): HTMLElement {
-  const span = document.createElement('span');
-  span.className = `${ROOT}-icon`;
-  if (name) {
-    const markup = getIconMarkup(name);
-    if (markup) span.innerHTML = markup;
-  }
-  return span;
-}
-
-function divider(): HTMLElement {
-  const el = document.createElement('div');
-  el.className = `${ROOT}-divider`;
-  return el;
-}
-
-/**
- * A row of swatch cells. Text cells draw an "A" in the colour and background
- * cells a filled tile, matching the desktop picker; the background row's
- * clearing cell uses the `ban` icon.
- */
-function buildSwatchRow(
-  cells: readonly SwatchCell[],
-  variant: 'text' | 'background',
-  translate: (key: string) => string,
-  headerId: string,
-): { readonly row: HTMLElement; readonly cellButtons: readonly SwatchCellButton[] } {
-  const row = document.createElement('div');
-  row.className = `${ROOT}-swatch-row`;
-  // Named by the heading already drawn above it, so the two rows are told apart
-  // without a second string that could drift from the visible one.
-  row.setAttribute('role', 'group');
-  row.setAttribute('aria-labelledby', headerId);
-  const cellButtons = cells.map((cell): SwatchCellButton => {
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.className = `${ROOT}-swatch-cell`;
-    el.tabIndex = -1;
-    // The token identifies the cell for styling and for tests, which must not
-    // key off a label that changes with the active language.
-    el.dataset.token = cell.token ?? 'none';
-    if (cell.cssVar) el.style.setProperty('--swatch-cell-color', `var(${cell.cssVar})`);
-
-    if (variant === 'text') {
-      el.classList.add(`${ROOT}-swatch-cell-glyph`);
-      el.textContent = 'A';
-    } else if (cell.cssVar) {
-      el.classList.add(`${ROOT}-swatch-cell-filled`);
-    } else {
-      el.appendChild(iconSpan('formatting-toolbar/ban'));
-    }
-
-    if (cell.labelKey) el.title = translate(cell.labelKey);
-    row.appendChild(el);
-    return { el, cell };
-  });
-  return { row, cellButtons };
-}
-
-function buildToolbarDom(
-  commandsById: ReadonlyMap<string, EditorCommand>,
-  translate: (key: string) => string,
-): ToolbarDom {
-  const root = document.createElement('div');
-  root.className = ROOT;
-  root.setAttribute('data-hidden', '');
-  root.setAttribute('role', 'toolbar');
-  root.setAttribute('aria-orientation', 'horizontal');
-  root.setAttribute('aria-label', translate('FormattingToolbar'));
-  // Keeps focus, and with it the selection, from leaving the editor when a
-  // control here is pressed. One guard at the root covers every control.
-  root.addEventListener('mousedown', (event) => event.preventDefault());
-
-  const colorButton = document.createElement('button');
-  colorButton.type = 'button';
-  colorButton.className = `${ROOT}-color`;
-  // The group's entry point until the arrows move it, so the toolbar is one
-  // tab stop rather than nine.
-  colorButton.tabIndex = 0;
-  colorButton.setAttribute('aria-haspopup', 'true');
-  colorButton.setAttribute('aria-expanded', 'false');
-  // `Color`, not `TextColor`: the button opens both rows, and `TextColor` is
-  // the popover's own heading, which is upper case and reads as shouting in a
-  // tooltip. Matches the key the desktop toolbar uses for this button.
-  colorButton.title = translate('Color');
-  const colorPreview = document.createElement('span');
-  colorPreview.className = `${ROOT}-color-preview`;
-  colorPreview.textContent = 'A';
-  // The desktop draws this button as swatch, word, chevron. It is the only
-  // labelled control on the toolbar, which is what makes the colour row
-  // findable without hovering everything.
-  const colorLabel = document.createElement('span');
-  colorLabel.className = `${ROOT}-color-label`;
-  colorLabel.textContent = translate('Color');
-  colorButton.append(colorPreview, colorLabel, iconSpan('common/chevron-down'));
-  root.appendChild(colorButton);
-  root.appendChild(divider());
-
-  const buttons: ToolbarButton[] = [];
-  BUTTON_GROUPS.forEach((ids, index) => {
-    for (const id of ids) {
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.className = `${ROOT}-btn`;
-      el.dataset.command = id;
-      el.tabIndex = -1;
-      const tooltipKey = TOOLTIP_KEYS[id];
-      if (tooltipKey) {
-        el.title = translate(tooltipKey);
-        // Spelled out rather than left to the title fallback: the equation
-        // button draws a sigma, and a glyph wins over `title` as the name.
-        el.setAttribute('aria-label', el.title);
-      }
-
-      if (id === 'editor.link') {
-        el.setAttribute('aria-haspopup', 'true');
-        el.setAttribute('aria-pressed', 'false');
-        el.appendChild(iconSpan('formatting-toolbar/link'));
-        root.appendChild(el);
-        buttons.push({ kind: 'link', el });
-        continue;
-      }
-
-      const command = commandsById.get(id);
-      if (!command || command.kind !== 'direct') continue;
-      // A toggle says whether it is on; an insert has nothing to be on about,
-      // and the catalog already draws that line with `isActive`.
-      if (command.isActive) el.setAttribute('aria-pressed', 'false');
-      if (id === 'editor.equation') {
-        el.classList.add(`${ROOT}-btn-glyph`);
-        el.textContent = 'Σ';
-      } else {
-        el.appendChild(iconSpan(command.icon));
-      }
-      root.appendChild(el);
-      buttons.push({ kind: 'command', el, command });
-    }
-    if (index < BUTTON_GROUPS.length - 1) root.appendChild(divider());
-  });
-
-  const popover = document.createElement('div');
-  popover.className = `${ROOT}-swatch-popover`;
-  popover.setAttribute('data-hidden', '');
-
-  const scope = `${ROOT}-${String(++instanceCount)}`;
-  const textHeader = document.createElement('div');
-  textHeader.className = `${ROOT}-swatch-header`;
-  textHeader.id = `${scope}-text-header`;
-  textHeader.textContent = translate('TextColor');
-  const backgroundHeader = document.createElement('div');
-  backgroundHeader.className = `${ROOT}-swatch-header`;
-  backgroundHeader.id = `${scope}-background-header`;
-  backgroundHeader.textContent = translate('BackgroundColor');
-
-  // Clicks are wired in by the plugin, which is what holds the live view.
-  const text = buildSwatchRow(TEXT_SWATCHES, 'text', translate, textHeader.id);
-  const background = buildSwatchRow(BACKGROUND_SWATCHES, 'background', translate, backgroundHeader.id);
-  popover.append(textHeader, text.row, backgroundHeader, background.row);
-  root.appendChild(popover);
-
-  return {
-    root,
-    colorButton,
-    colorPreview,
-    colorLabel,
-    buttons,
-    popover,
-    textCells: text.cellButtons,
-    backgroundCells: background.cellButtons,
-  };
-}
+type Panel = 'color' | 'block';
 
 /**
  * The selection's screen rect, or null when it cannot be measured: a reshaped
@@ -361,14 +129,58 @@ function isLinkChord(event: KeyboardEvent): boolean {
   return mod && event.shiftKey && event.key.toLowerCase() === 'l';
 }
 
+/** How many text lines the selection touches, which is how many blocks it covers. */
+function blocksInSelection(state: EditorState): number {
+  let count = 0;
+  state.doc.nodesBetween(state.selection.from, state.selection.to, (node) => {
+    if (node.isTextblock) count++;
+    return !node.isTextblock;
+  });
+  return count;
+}
+
+interface BlockReadout {
+  readonly label: string;
+  readonly icon: string;
+  readonly option: TurnIntoOption | null;
+  readonly enabled: boolean;
+}
+
+/** What the block type button says about the selection: one block's type, or how many blocks. */
+function readBlock(state: EditorState, translate: (key: string) => string): BlockReadout {
+  const count = blocksInSelection(state);
+  if (count > 1) {
+    const key = pluralKey({ one: 'BlockCountOne', many: 'BlockCountMany' }, count);
+    return {
+      label: translate(key).replace('{count}', formatCount(count)),
+      icon: 'notes/text',
+      option: null,
+      enabled: false,
+    };
+  }
+  const context = blockContext(state);
+  const option = context ? (TURN_INTO_OPTIONS.find((o) => isCurrentType(context.block, o)) ?? null) : null;
+  if (option) {
+    return { label: translate(option.labelKey), icon: BLOCK_ICONS[option.id] ?? 'notes/text', option, enabled: true };
+  }
+  return {
+    label: translate('Block'),
+    icon: 'notes/text',
+    option: null,
+    enabled: context !== null && canTurnInto(context.block),
+  };
+}
+
 /** The plugin to include in a note's editable `EditorState` plugins. */
 export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}): Plugin {
   const commands = options.commands ?? EDITOR_COMMANDS;
   const commandsById = new Map(commands.map((command) => [command.id, command] as const));
   const foreground = commandsById.get('editor.color.foreground') as SwatchCommand | undefined;
   const background = commandsById.get('editor.color.background') as SwatchCommand | undefined;
+  const clearMarks = commandsById.get('editor.clearMarks') as DirectCommand | undefined;
   const translate = options.translate ?? defaultTranslate;
   const closeDelayMs = options.closeDelayMs ?? CLOSE_DELAY_MS;
+  const withBlockType = options.blockType ?? true;
   // Keyed by view rather than captured: one plugin instance can be reached from
   // more than one view, and the toolbar to focus is the one this view owns.
   const focusEntries = new WeakMap<EditorView, () => boolean>();
@@ -380,16 +192,20 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
     },
     key: selectionSetCounter,
     view(editorView) {
-      const dom = buildToolbarDom(commandsById, translate);
+      const dom: ToolbarDom = buildToolbarDom(commandsById, translate, withBlockType);
       document.body.appendChild(dom.root);
-      const linkPopover = createLinkPopover(editorView);
+      const linkPopover = createLinkPopover(editorView, {
+        onClose: () => {
+          dom.root.removeAttribute('data-link-open');
+        },
+      });
       // Published per view rather than captured here: the chord below and the
-      // link chip both have to reach the same flyout the button opens, and one
+      // link card both have to reach the same field the button opens, and one
       // plugin instance can be reached from more than one view.
       registerLinkPopover(editorView, linkPopover);
 
       let visible = false;
-      let popoverOpen = false;
+      let panel: Panel | null = null;
       // ProseMirror keeps its selection when focus leaves, so without this the
       // bubble would hang over the page after the user has moved on. Cleared
       // by the next deliberate selection change.
@@ -407,18 +223,27 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
       // which shows the toolbar again without necessarily re-measuring.
       let culled = false;
 
-      // The toolbar is a row; the palette is a grid of two. Both read their
-      // controls live, because which ones are available moves with the caret.
-      const toolbarFocus = createRovingFocus(() => [
-        [dom.colorButton, ...dom.buttons.map((button) => button.el)],
-      ]);
+      // The toolbar is a row, the colour panel a grid of two and the block
+      // list a column. All read their controls live, because which ones are
+      // available moves with the caret.
+      const toolbarFocus = createRovingFocus(() => [dom.controls]);
       const paletteFocus = createRovingFocus(() => [
         dom.textCells.map((cell) => cell.el),
         dom.backgroundCells.map((cell) => cell.el),
       ]);
+      let blockMenu: { popover: HTMLElement; items: BlockItem[] } | null = null;
+      const blockFocus = createRovingFocus(() => (blockMenu?.items ?? []).map((item) => [item.el]));
 
       function holdsFocus(): boolean {
         return dom.root.contains(document.activeElement);
+      }
+
+      function panelElement(which: Panel): HTMLElement | null {
+        return which === 'color' ? dom.popover : (blockMenu?.popover ?? null);
+      }
+
+      function triggerOf(which: Panel): HTMLButtonElement | null {
+        return which === 'color' ? dom.colorButton : dom.blockButton;
       }
 
       /**
@@ -444,42 +269,91 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
         closeTimer = null;
       }
 
-      function closePopover(): void {
-        if (!popoverOpen) return;
-        popoverOpen = false;
-        dom.popover.setAttribute('data-hidden', '');
-        dom.colorButton.setAttribute('aria-expanded', 'false');
+      function closePanel(): void {
+        if (!panel) return;
+        const closing = panel;
+        panel = null;
+        const element = panelElement(closing);
+        const trigger = triggerOf(closing);
+        element?.setAttribute('data-hidden', '');
+        trigger?.setAttribute('aria-expanded', 'false');
         // Focus cannot stay on a cell that is no longer drawn; it goes back to
-        // the control that opened the popover, never out of the toolbar.
-        if (dom.popover.contains(document.activeElement)) dom.colorButton.focus();
+        // the control that opened the panel, never out of the toolbar.
+        if (element?.contains(document.activeElement)) trigger?.focus();
+        if (closing === 'block') {
+          blockMenu?.popover.remove();
+          blockMenu = null;
+        }
       }
 
       /**
-       * Keeps the palette on screen. Measured only while it is showing: a
-       * hidden popover is `display: none`, and placing against nothing gives
-       * the answer for a panel with no size.
+       * Keeps the open panel on screen, under its own button. Measured only
+       * while it is showing: a hidden panel is `display: none`, and placing
+       * against nothing gives the answer for a panel with no size.
        */
-      function positionPopover(): void {
-        if (!popoverOpen) return;
-        const anchor = dom.root.getBoundingClientRect();
-        const size = { width: dom.popover.offsetWidth, height: dom.popover.offsetHeight };
+      function positionPanel(): void {
+        if (!panel) return;
+        const element = panelElement(panel);
+        const trigger = triggerOf(panel);
+        if (!element || !trigger) return;
+        const box = dom.root.getBoundingClientRect();
+        const offset = trigger.offsetLeft;
+        const anchor = { top: box.top, bottom: box.bottom, left: box.left + offset, right: box.right };
+        const size = { width: element.offsetWidth, height: element.offsetHeight };
         const viewport = { width: window.innerWidth, height: window.innerHeight };
         const placement = placePopover(anchor, size, viewport);
-        dom.popover.style.left = `${String(placement.left)}px`;
-        dom.popover.classList.toggle(`${ROOT}-swatch-popover-above`, placement.showAbove);
+        element.style.left = `${String(offset + placement.left)}px`;
+        element.classList.toggle(
+          panel === 'color' ? `${ROOT}-swatch-popover-above` : `${ROOT}-turn-popover-above`,
+          placement.showAbove,
+        );
       }
 
-      function openPopover(): void {
-        if (popoverOpen) return;
-        popoverOpen = true;
-        dom.popover.removeAttribute('data-hidden');
-        dom.colorButton.setAttribute('aria-expanded', 'true');
-        positionPopover();
-        paletteFocus.reset();
+      function openBlockMenu(): void {
+        const built = buildBlockPopover(translate);
+        blockMenu = built;
+        dom.root.appendChild(built.popover);
+        for (const { el, option } of built.items) {
+          el.addEventListener('click', () => {
+            turnInto(option);
+          });
+        }
+        updateBlockButton(editorView.state);
+      }
+
+      function turnInto(option: TurnIntoOption): void {
+        const context = blockContext(editorView.state);
+        const type = editorView.state.schema.nodes[option.nodeName] as
+          | (typeof editorView.state.schema.nodes)[string]
+          | undefined;
+        if (context && type && !isCurrentType(context.block, option)) {
+          const tr = convertBlockType(editorView.state.tr, context.blockPos, context.block, type, {
+            attrs: option.attrs,
+          });
+          editorView.dispatch(asOwnUndoStep(tr));
+        }
+        closePanel();
+      }
+
+      function openPanel(which: Panel): void {
+        if (panel === which) return;
+        const trigger = triggerOf(which);
+        if (!trigger) return;
+        closePanel();
+        linkPopover.close();
+        if (which === 'block') openBlockMenu();
+        const element = panelElement(which);
+        if (!element) return;
+        panel = which;
+        element.removeAttribute('data-hidden');
+        trigger.setAttribute('aria-expanded', 'true');
+        positionPanel();
+        const group = which === 'color' ? paletteFocus : blockFocus;
+        group.reset();
         // Only when the keyboard opened it. A click already left focus in the
-        // document on purpose, and pulling it into the palette would take the
+        // document on purpose, and pulling it into the panel would take the
         // caret away from a user who never asked to leave the text.
-        if (holdsFocus()) paletteFocus.focus();
+        if (holdsFocus()) group.focus();
       }
 
       function hide(): void {
@@ -489,7 +363,7 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
         visible = false;
         culled = false;
         dom.root.setAttribute('data-hidden', '');
-        closePopover();
+        closePanel();
         linkPopover.close();
         toolbarFocus.reset();
         if (focusScope) {
@@ -556,15 +430,34 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
             dom.root.classList.toggle(`${ROOT}-below`, !placement.showAbove);
           }
         }
-        // Outside that, because the palette hangs off the toolbar rather than
+        // Outside that, because the panel hangs off the toolbar rather than
         // off the text: it has to be placed again whenever the toolbar moves or
         // the window changes size under it, and it needs no anchor to do so.
-        positionPopover();
+        positionPanel();
       }
 
       function markSelected(el: HTMLButtonElement, selected: boolean): void {
         el.classList.toggle('is-selected', selected);
         el.setAttribute('aria-pressed', String(selected));
+      }
+
+      function updateBlockButton(state: EditorState): void {
+        const { blockButton, blockLabel, blockIcon } = dom;
+        if (!blockButton || !blockLabel || !blockIcon) return;
+        const readout = readBlock(state, translate);
+        if (blockLabel.textContent !== readout.label) blockLabel.textContent = readout.label;
+        if (blockIcon.dataset.icon !== readout.icon) {
+          blockIcon.dataset.icon = readout.icon;
+          blockIcon.innerHTML = getIconMarkup(readout.icon) ?? '';
+        }
+        blockButton.disabled = !readout.enabled;
+        blockButton.title = translate('TurnInto');
+        for (const { el, option } of blockMenu?.items ?? []) {
+          const current = readout.option?.id === option.id;
+          el.classList.toggle('is-current', current);
+          el.setAttribute('aria-checked', String(current));
+        }
+        if (!readout.enabled && panel === 'block') closePanel();
       }
 
       function updateActiveStates(view: EditorView): void {
@@ -593,9 +486,15 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
           markSelected(el, cell.token === activeBackground);
         }
 
-        const swatch = TEXT_SWATCHES.find((cell) => cell.token === activeForeground);
-        dom.colorPreview.style.color = swatch?.cssVar ? `var(${swatch.cssVar})` : '';
+        // The button carries the colour in force as a bar under its "A", the text
+        // colour first and the background when there is no text colour.
+        const swatch =
+          TEXT_SWATCHES.find((cell) => cell.token === activeForeground && cell.cssVar) ??
+          BACKGROUND_SWATCHES.find((cell) => cell.token === activeBackground && cell.cssVar);
+        if (swatch?.cssVar) dom.colorButton.style.setProperty('--toolbar-color-bar', `var(${swatch.cssVar})`);
+        else dom.colorButton.style.removeProperty('--toolbar-color-bar');
         dom.colorButton.disabled = !foreground || !isCommandEnabled(foreground, state);
+        updateBlockButton(state);
         // Last, so the single tab stop lands on a control that is still
         // available after this pass decided which ones are.
         toolbarFocus.sync();
@@ -629,12 +528,16 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
 
       // Buttons run their command against the live view, using the same
       // dry-run/dispatch split as every other command surface. The link
-      // button has no command of its own to run; a click just toggles its
-      // popover, anchored to the button that was pressed.
+      // button has no command of its own to run. A click turns the toolbar
+      // into the address field in its place.
       for (const button of dom.buttons) {
         if (button.kind === 'link') {
           button.el.addEventListener('click', () => {
-            linkPopover.toggle(button.el.getBoundingClientRect());
+            closePanel();
+            const box = dom.root.getBoundingClientRect();
+            const anchor = { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
+            linkPopover.toggle(anchor, { inPlace: true });
+            dom.root.toggleAttribute('data-link-open', linkPopover.isOpen());
           });
           continue;
         }
@@ -644,9 +547,16 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
         });
       }
 
+      function togglePanel(which: Panel): void {
+        if (panel === which) closePanel();
+        else openPanel(which);
+      }
+
       dom.colorButton.addEventListener('click', () => {
-        if (popoverOpen) closePopover();
-        else openPopover();
+        togglePanel('color');
+      });
+      dom.blockButton?.addEventListener('click', () => {
+        togglePanel('block');
       });
 
       if (foreground) {
@@ -654,7 +564,7 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
           el.addEventListener('click', () => {
             const command = cell.token ? foreground.runWith(cell.token) : foreground.clear;
             command(editorView.state, editorView.dispatch, editorView);
-            closePopover();
+            closePanel();
           });
         }
       }
@@ -663,17 +573,17 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
           el.addEventListener('click', () => {
             const command = cell.token ? background.runWith(cell.token) : background.clear;
             command(editorView.state, editorView.dispatch, editorView);
-            closePopover();
+            closePanel();
           });
         }
       }
 
       /**
-       * One press dismisses one layer. A press outside an open colour popover
-       * closes just that popover; only a press with no popover open reaches
-       * the toolbar itself. The link flyout is its own layer above all of
-       * this: a press inside it is left alone, and a press outside it while
-       * it is open closes only the flyout, the same one-layer-per-press rule.
+       * One press dismisses one layer. A press outside an open panel closes
+       * just that panel; only a press with no panel open reaches the toolbar
+       * itself. The link field is its own layer above all of this: a press
+       * inside it is left alone, and a press outside it while it is open
+       * closes only the field, the same one-layer-per-press rule.
        */
       function onDocumentMouseDown(event: MouseEvent): void {
         const target = event.target as Node | null;
@@ -688,16 +598,16 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
           hide();
           return;
         }
-        // The colour button owns its own toggle; let its click handler answer.
-        if (dom.colorButton.contains(target)) return;
-        if (popoverOpen) {
-          if (dom.popover.contains(target)) return;
-          closePopover();
+        // A panel's own button owns its toggle, so its click handler answers.
+        if (dom.colorButton.contains(target) || dom.blockButton?.contains(target)) return;
+        if (panel) {
+          if (panelElement(panel)?.contains(target)) return;
+          closePanel();
           return;
         }
         if (dom.root.contains(target)) return;
         // A genuinely external press: it is already claiming focus for
-        // itself, so the flyout is dismissed without fighting that press's
+        // itself, so the field is dismissed without fighting that press's
         // own destination (`close` restores the selection but does not
         // refocus the editor).
         if (linkPopover.isOpen()) linkPopover.close();
@@ -720,22 +630,34 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
 
       /**
        * One press stands down one layer, the same rule the mouse follows: with
-       * the palette open Escape closes just the palette, and only then does it
+       * a panel open Escape closes just the panel, and only then does it
        * reach the toolbar and give the caret back.
        */
       function onToolbarKeyDown(event: KeyboardEvent): void {
         if (event.defaultPrevented) return;
         if (event.key === 'Escape') {
           event.preventDefault();
-          if (popoverOpen) closePopover();
+          if (panel) closePanel();
           else returnFocusToEditor();
           return;
         }
-        const inPalette = popoverOpen && dom.popover.contains(event.target as Node | null);
-        const group = inPalette ? paletteFocus : toolbarFocus;
+        const inPanel = panel !== null && (panelElement(panel)?.contains(event.target as Node | null) ?? false);
+        const group = inPanel ? (panel === 'color' ? paletteFocus : blockFocus) : toolbarFocus;
         if (group.handleKey(event)) event.preventDefault();
       }
       dom.root.addEventListener('keydown', onToolbarKeyDown);
+
+      // A panel opened by a click closes on Escape from the text, keeping the selection.
+      function onEditorKeyDown(event: KeyboardEvent): void {
+        if (event.key !== 'Escape' || !panel || event.defaultPrevented) return;
+        const trigger = triggerOf(panel);
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        focusScope ??= openTransientFocus(editorView);
+        closePanel();
+        trigger?.focus();
+      }
+      editorView.dom.addEventListener('keydown', onEditorKeyDown, true);
 
       /**
        * Focus left by a route the toolbar does not own, a Tab or a click
@@ -780,6 +702,7 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
           window.removeEventListener('resize', onViewportChange);
           document.removeEventListener('mousedown', onDocumentMouseDown, true);
           document.removeEventListener('mouseup', onDocumentMouseUp, true);
+          editorView.dom.removeEventListener('keydown', onEditorKeyDown, true);
           focusEntries.delete(editorView);
           unregisterLinkPopover(editorView);
           linkPopover.destroy();
@@ -802,6 +725,14 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
           // environments it already returns null for.
           const anchor = measureAnchor(view) ?? { top: 0, bottom: 0, left: 0, right: 0 };
           return linkPopoverFor(view)?.open(anchor) ?? false;
+        }
+        if (
+          clearMarks?.defaultChord &&
+          liveChordMatches(event, clearMarks.id, clearMarks.defaultChord) &&
+          clearMarks.run(view.state, view.dispatch, view)
+        ) {
+          event.preventDefault();
+          return true;
         }
         return false;
       },

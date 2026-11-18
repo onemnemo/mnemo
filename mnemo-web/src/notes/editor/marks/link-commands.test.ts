@@ -18,6 +18,7 @@ import {
   canEditLink,
   currentLinkContext,
   currentLinkHref,
+  isLinkableAddress,
   isLinkActive,
   removeLink,
 } from './link-commands';
@@ -125,11 +126,11 @@ describe('applyLink at a collapsed caret', () => {
   it('inserts a fresh link at a plain caret', () => {
     const doc = run(
       caretInFirstRun(stateOf(textBlock([{ text: 'abcd' }]))),
-      applyLink('mnemo.one', 'Mnemo'),
+      applyLink('mnemo.one'),
     );
-    expect(doc?.textContent).toBe('aMnemobcd');
+    expect(doc?.textContent).toBe('amnemo.onebcd');
     const linked = textNodes(doc!).find((node) => hrefOf(node) !== null);
-    expect(linked?.text).toBe('Mnemo');
+    expect(linked?.text).toBe('mnemo.one');
     expect(hrefOf(linked!)).toBe('https://mnemo.one');
   });
 
@@ -175,17 +176,7 @@ describe('applyLink at a collapsed caret', () => {
   });
 });
 
-describe('applyLink display text', () => {
-  it('changes the visible text and destination together', () => {
-    const state = selectAll(
-      stateOf(textBlock([{ text: 'old title', style: { linkUrl: 'https://old.example' } }])),
-    );
-    const doc = run(state, applyLink('https://new.example', 'New title'));
-
-    expect(doc?.textContent).toBe('New title');
-    expect(textNodes(doc!).every((node) => hrefOf(node) === 'https://new.example')).toBe(true);
-  });
-
+describe('applyLink on a selection', () => {
   it('normalizes a bare email address from the form', () => {
     const doc = run(selectAll(stateOf(textBlock([{ text: 'Email us' }]))), applyLink('hello@mnemo.one'));
     expect(textNodes(doc!).every((node) => hrefOf(node) === 'mailto:hello@mnemo.one')).toBe(true);
@@ -297,7 +288,6 @@ describe('currentLinkContext', () => {
       href: 'https://www.mnemo.one/',
       text: 'https://www.mnemo.one/',
       hasLink: false,
-      canEditText: true,
     });
   });
 
@@ -312,7 +302,20 @@ describe('currentLinkContext', () => {
       href: 'https://mnemo.one',
       text: 'Mnemo',
       hasLink: true,
-      canEditText: true,
     });
+  });
+});
+
+describe('isLinkableAddress', () => {
+  it('accepts web addresses, bare domains, email and relative targets', () => {
+    for (const value of ['https://example.com', 'example.com', 'www.example.com/a', 'me@example.com', 'mailto:me@example.com', '/notes/a', '#top']) {
+      expect(isLinkableAddress(value), value).toBe(true);
+    }
+  });
+
+  it('refuses empty text, spaces, bare words and unsafe schemes', () => {
+    for (const value of ['', '   ', 'hello', 'two words.com', 'javascript:alert(1)', 'data:text/html,x']) {
+      expect(isLinkableAddress(value), value).toBe(false);
+    }
   });
 });

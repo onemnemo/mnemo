@@ -39,6 +39,7 @@ export const LUCIDE_ALIASES: Readonly<Record<string, string>> = {
   "common/x": "x",
   "common/layout-sidebar": "panel-left",
   "formatting-toolbar/bold": "bold",
+  "formatting-toolbar/color": "baseline",
   "formatting-toolbar/italic": "italic",
   "formatting-toolbar/underline": "underline",
   "formatting-toolbar/strikethrough": "strikethrough",
