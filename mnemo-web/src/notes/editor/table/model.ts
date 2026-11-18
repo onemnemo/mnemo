@@ -512,9 +512,31 @@ export function squareUp(table: PMNode): PMNode | null {
 /* Clipboard grids                                                            */
 /* -------------------------------------------------------------------------- */
 
-/** A line holding `text`, its newlines kept as the soft breaks a cell wraps on. */
-function cellLine(schema: Schema, text: string): PMNode {
-  return schema.nodes.line.create(null, text.length > 0 ? schema.text(text) : null);
+/** What a pasted cell holds: plain text, or a line that already carries its marks. */
+export type GridValue = string | PMNode;
+
+/** A line holding `value`, its newlines kept as the soft breaks a cell wraps on. */
+function cellLine(schema: Schema, value: GridValue): PMNode {
+  if (typeof value !== 'string') return value;
+  return schema.nodes.line.create(null, value.length > 0 ? schema.text(value) : null);
+}
+
+/** The line of each cell in `rect`, row by row, marks and all. */
+export function readRectLines(table: PMNode, rect: Rect): PMNode[][] {
+  const schema = table.type.schema;
+  const box = normalizeRect(rect);
+  const rows = tableRows(table);
+  const out: PMNode[][] = [];
+  for (let r = box.r0; r <= box.r1; r++) {
+    const cells = rows[r] ? rowCells(rows[r]) : [];
+    const line: PMNode[] = [];
+    for (let c = box.c0; c <= box.c1; c++) {
+      const first = cells[c]?.firstChild;
+      line.push(first && first.type.name === 'line' ? first : schema.nodes.line.create());
+    }
+    out.push(line);
+  }
+  return out;
 }
 
 /** The text of the cells in `rect`, row by row, for a copy to the clipboard. */
@@ -543,7 +565,7 @@ export function readRectText(table: PMNode, rect: Rect): string[][] {
 export function writeCells(
   table: PMNode,
   at: { row: number; col: number },
-  grid: readonly (readonly string[])[],
+  grid: readonly (readonly GridValue[])[],
 ): PMNode {
   const height = grid.length;
   const width = grid.reduce((widest, row) => Math.max(widest, row.length), 0);
@@ -570,7 +592,7 @@ export function writeCells(
 }
 
 /** A fresh table holding `grid`, padded to the width of its widest row. */
-export function gridToTable(schema: Schema, grid: readonly (readonly string[])[]): PMNode {
+export function gridToTable(schema: Schema, grid: readonly (readonly GridValue[])[]): PMNode {
   const width = grid.reduce((widest, row) => Math.max(widest, row.length), 0);
   if (grid.length === 0 || width === 0) return createTable(schema, 1, 1);
   const body = grid.map((values) =>

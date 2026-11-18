@@ -348,12 +348,32 @@ describe('the table keymap', () => {
     expect(caretCellIndex()).toEqual({ row: 0, col: 1 });
   });
 
-  it('leaves a shift arrow to ProseMirror, which extends the selection within the cell', () => {
+  it('leaves a shift arrow inside the cell text to ProseMirror, which extends the selection there', () => {
     putCaret(0, 1);
-    // The table never claims a shift arrow; the caret's cell is unchanged.
-    expect(press('ArrowDown', { shiftKey: true })).toBe(false);
-    expect(press('ArrowUp', { shiftKey: true })).toBe(false);
+    // The caret is at the start of "0:1", so a shift right is still inside the text.
+    expect(press('ArrowRight', { shiftKey: true })).toBe(false);
     expect(caretCellIndex()).toEqual({ row: 0, col: 1 });
+  });
+
+  it('extends a range of cells with a shift arrow from the edge of the cell text', () => {
+    putCaret(0, 0, 'end');
+    expect(press('ArrowRight', { shiftKey: true })).toBe(true);
+    expect(press('ArrowDown', { shiftKey: true })).toBe(true);
+    const band = document.querySelector<HTMLElement>('.notes-table-band')!;
+    expect(band.style.width).toBe(`${2 * CELL_W}px`);
+    expect(band.style.height).toBe(`${2 * CELL_H}px`);
+    // The caret stays where the range began.
+    expect(caretCellIndex()).toEqual({ row: 0, col: 0 });
+  });
+
+  it('shrinks the range back with the opposite arrow and stops at the table edge', () => {
+    putCaret(0, 0, 'end');
+    press('ArrowRight', { shiftKey: true });
+    press('ArrowRight', { shiftKey: true });
+    press('ArrowRight', { shiftKey: true });
+    expect(document.querySelector<HTMLElement>('.notes-table-band')!.style.width).toBe(`${2 * CELL_W}px`);
+    press('ArrowLeft', { shiftKey: true });
+    expect(document.querySelector<HTMLElement>('.notes-table-band')!.style.width).toBe(`${CELL_W}px`);
   });
 
   it('leaves the arrows alone at the leading edge, so the caret can get out of the table', () => {
@@ -1047,5 +1067,224 @@ describe('the handle drag state', () => {
     expect(rowOrder()).toEqual(['1:01:1', '0:00:1']);
     expect(document.querySelector('.notes-table-ghost')).toBeNull();
     expect(document.body.classList.contains('notes-table-dragging')).toBe(false);
+  });
+});
+
+/** Copy, cut and paste with a row, a column or a range of cells held. */
+describe('the clipboard with cells held', () => {
+  interface Written {
+    readonly text: string;
+    readonly html: string;
+  }
+
+  let written: Written | null = null;
+
+  beforeEach(() => {
+    written = null;
+    // jsdom has no copy command, so the one the table runs is answered here with
+    // the same event a browser dispatches.
+    (document as { execCommand?: unknown }).execCommand = vi.fn(() => {
+      const store: Record<string, string> = {};
+      const event = new Event('copy', { bubbles: true, cancelable: true });
+      Object.assign(event, {
+        clipboardData: { setData: (type: string, value: string) => (store[type] = value) },
+      });
+      document.dispatchEvent(event);
+      if (event.defaultPrevented) written = { text: store['text/plain'], html: store['text/html'] };
+      return event.defaultPrevented;
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'execCommand');
+  });
+
+  function press(key: string, init: KeyboardEventInit = {}): boolean {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, ...init });
+    act(() => {
+      harness!.view.dom.dispatchEvent(event);
+    });
+    return event.defaultPrevented;
+  }
+
+  function grip(index: 0 | 1): void {
+    const handle = slots()[index].querySelector<HTMLElement>('.notes-table-handle')!;
+    act(() => {
+      handle.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, button: 0, buttons: 1, pointerId: 1, isPrimary: true }),
+      );
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, isPrimary: true }));
+    });
+  }
+
+  const grid = (): string[][] =>
+    tableRows(harness!.view.state.doc.firstChild!).map((row) =>
+      row.content.content.filter((child) => child.type.name === 'tableCell').map((cell) => cell.textContent),
+    );
+
+  it('copies a selected row as tab separated text and an HTML table', () => {
+    grip(1);
+    expect(press('c', { ctrlKey: true })).toBe(true);
+    expect(written).toEqual({
+      text: '0:0\t0:1',
+      html: '<table><tbody><tr><td>0:0</td><td>0:1</td></tr></tbody></table>',
+    });
+  });
+
+  it('copies a selected column', () => {
+    grip(0);
+    press('c', { ctrlKey: true });
+    expect(written?.text).toBe('0:0\n1:0');
+    expect(written?.html).toBe('<table><tbody><tr><td>0:0</td></tr><tr><td>1:0</td></tr></tbody></table>');
+  });
+
+  it('copies a range made with shift and the arrow keys', () => {
+    const { view } = harness!;
+    act(() => {
+      view.dispatch(
+        view.state.tr.setSelection(
+          TextSelection.create(view.state.doc, cellCaretPos(view.state.doc.firstChild!, 0, 0, 0, 'end')!),
+        ),
+      );
+    });
+    press('ArrowRight', { shiftKey: true });
+    press('ArrowDown', { shiftKey: true });
+    press('c', { ctrlKey: true });
+    expect(written?.text).toBe('0:0\t0:1\n1:0\t1:1');
+  });
+
+  it('cuts the held cells, clearing them and keeping the table shape', async () => {
+    grip(1);
+    expect(press('x', { ctrlKey: true })).toBe(true);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(written?.text).toBe('0:0\t0:1');
+    expect(grid()).toEqual([
+      ['', ''],
+      ['1:0', '1:1'],
+    ]);
+  });
+
+  it('keeps the cells when the cut could not reach the clipboard', async () => {
+    (document as { execCommand?: unknown }).execCommand = vi.fn(() => false);
+    const before = grid();
+    grip(1);
+    press('x', { ctrlKey: true });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(grid()).toEqual(before);
+  });
+
+  it.each([{ ctrlKey: true }, { metaKey: true }, { altKey: true }])(
+    'leaves a shifted arrow with %o held to the browser, so words and lines select natively',
+    (modifier) => {
+      const { view } = harness!;
+      act(() => {
+        view.dispatch(
+          view.state.tr.setSelection(
+            TextSelection.create(view.state.doc, cellCaretPos(view.state.doc.firstChild!, 0, 0, 0, 'end')!),
+          ),
+        );
+      });
+      expect(press('ArrowRight', { shiftKey: true, ...modifier })).toBe(false);
+      expect(document.querySelector('.notes-table-band')).toBeNull();
+    },
+  );
+
+  it('collapses a held range once plain text is pasted into its first cell', () => {
+    grip(1);
+    const data = { files: [], types: ['text/plain'], getData: (type: string) => (type === 'text/plain' ? 'words' : '') };
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.assign(event, { clipboardData: data });
+    act(() => {
+      harness!.view.dom.querySelector('[data-table-cell]')!.dispatchEvent(event);
+    });
+    const band = document.querySelector<HTMLElement>('.notes-table-band')!;
+    expect(band.style.width).toBe(`${CELL_W}px`);
+    expect(band.style.height).toBe(`${CELL_H}px`);
+  });
+
+  it('leaves a copy of a single cell to the ordinary text copy', () => {
+    const { view } = harness!;
+    act(() => {
+      view.dispatch(
+        view.state.tr.setSelection(
+          TextSelection.create(view.state.doc, cellCaretPos(view.state.doc.firstChild!, 0, 0, 0, 'end')!),
+        ),
+      );
+    });
+    expect(press('c', { ctrlKey: true })).toBe(false);
+    expect(written).toBeNull();
+  });
+
+  it('puts the caret in the first held cell before a paste, so the paste lands there', () => {
+    grip(1);
+    // The grip leaves the caret in the row; move it away to prove the paste key brings it back.
+    const { view } = harness!;
+    act(() => {
+      view.dispatch(
+        view.state.tr.setSelection(
+          TextSelection.create(view.state.doc, cellCaretPos(view.state.doc.firstChild!, 0, 1, 1, 'end')!),
+        ),
+      );
+    });
+    press('v', { ctrlKey: true });
+    const at = cellAtPos(view.state.doc.firstChild!, 0, view.state.selection.from);
+    expect(at).toMatchObject({ row: 0, col: 0 });
+  });
+
+  it('paints the block a paste fills', () => {
+    const { view } = harness!;
+    act(() => {
+      view.dispatch(
+        view.state.tr.setSelection(
+          TextSelection.create(view.state.doc, cellCaretPos(view.state.doc.firstChild!, 0, 0, 0, 'end')!),
+        ),
+      );
+    });
+    const data = { files: [], types: ['text/plain'], getData: (type: string) => (type === 'text/plain' ? 'a\tb\nc\td' : '') };
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.assign(event, { clipboardData: data });
+    // A browser targets a paste at the element the caret is in, which is inside a cell.
+    act(() => {
+      view.dom.querySelector('[data-table-cell]')!.dispatchEvent(event);
+    });
+    const band = document.querySelector<HTMLElement>('.notes-table-band')!;
+    expect(band.style.width).toBe(`${2 * CELL_W}px`);
+    expect(band.style.height).toBe(`${2 * CELL_H}px`);
+  });
+});
+
+describe('undo after a handle drag', () => {
+  it('takes the move back with one Ctrl+Z even though the press took focus out of the editor', () => {
+    const { view } = harness!;
+    const order = (): string[] => tableRows(view.state.doc.firstChild!).map((row) => row.textContent);
+    const before = order();
+    const handle = (): HTMLElement => document.querySelectorAll<HTMLElement>('.notes-table-handle')[1];
+    act(() => {
+      scrollBox().dispatchEvent(
+        new PointerEvent('pointermove', { bubbles: true, clientX: -11, clientY: 20, pointerId: 1, isPrimary: true }),
+      );
+    });
+    act(() => {
+      handle().dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: -11, clientY: 20, pointerId: 1, isPrimary: true }),
+      );
+      window.dispatchEvent(
+        new PointerEvent('pointermove', { bubbles: true, clientX: -11, clientY: 2 * CELL_H + 10, pointerId: 1, isPrimary: true }),
+      );
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, isPrimary: true }));
+    });
+    expect(order()).not.toEqual(before);
+
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }),
+      );
+    });
+
+    expect(order()).toEqual(before);
   });
 });

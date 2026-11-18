@@ -37,7 +37,7 @@
  * payload degrades to the sanitised HTML or plain-text path; it never throws.
  */
 
-import { Fragment, Slice, type Node as PMNode } from 'prosemirror-model';
+import { Fragment, Slice, type Node as PMNode, type Schema } from 'prosemirror-model';
 import { TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 
@@ -62,7 +62,15 @@ import { storePasteProgress, type PasteProgressReporter } from './paste-progress
 import { readClipMeta } from './read-clipboard';
 import { isMultiCell, parseClipboardGrid } from './table-grid';
 import { normalizeLineBreaks, stripControlChars } from '../editor/pipeline/control-chars';
-import { cellAtPos, cellCaretPos, gridToTable, writeCells } from '../editor/table/model';
+import {
+  cellAtPos,
+  cellCaretPos,
+  gridToTable,
+  rowCells,
+  tableRows,
+  writeCells,
+  type GridValue,
+} from '../editor/table/model';
 import { applyLink } from '../editor/marks/link-commands';
 import { linkTargetFromText } from '../model/autolink';
 
@@ -137,7 +145,7 @@ export function handleInternalPaste(
   // where a tab is content, so an ordinary paste still folds in as text below.
   if (!inSourceLine(view.state)) {
     const parsed = parseClipboardGrid(data);
-    if (parsed && isMultiCell(parsed.grid) && pasteGrid(view, parsed.grid, parsed.fromHtml, registry)) {
+    if (parsed && isMultiCell(parsed.grid) && pasteGrid(view, parsed, data, registry)) {
       return true;
     }
   }
@@ -371,13 +379,15 @@ async function runStagedPaste(
  */
 function pasteGrid(
   view: EditorView,
-  grid: string[][],
-  fromHtml: boolean,
+  parsed: { grid: string[][]; fromHtml: boolean },
+  data: DataTransfer,
   registry: BlockRegistry,
 ): boolean {
+  const { grid, fromHtml } = parsed;
   const at = tableCellUnderCaret(view.state);
   if (at) {
-    const next = writeCells(at.node, { row: at.row, col: at.col }, grid);
+    const cells = fromHtml ? richGrid(view.state.schema, data.getData('text/html'), grid) : grid;
+    const next = writeCells(at.node, { row: at.row, col: at.col }, cells);
     const tr = view.state.tr.replaceWith(at.tablePos, at.tablePos + at.node.nodeSize, next);
     const width = grid.reduce((widest, row) => Math.max(widest, row.length), 0);
     const caret = cellCaretPos(next, at.tablePos, at.row + grid.length - 1, at.col + width - 1, 'end');
@@ -388,6 +398,30 @@ function pasteGrid(
   const table = gridToTable(view.state.schema, grid);
   const run = new Slice(Fragment.from(table), 0, 0);
   return dispatchPaste(view, placePaste(view.state, run, 'blocks', registry));
+}
+
+/**
+ * The cells of the clipboard's HTML table as lines that keep their marks, or the
+ * plain grid when the HTML does not read back as a table of the same shape.
+ */
+export function richGrid(schema: Schema, html: string, plain: string[][]): GridValue[][] {
+  try {
+    const outcome = parseExternalHtml(html, schema);
+    const only = outcome !== null && outcome !== 'too-large' && outcome.slice.content.childCount === 1
+      ? outcome.slice.content.firstChild
+      : null;
+    if (!only || only.type.name !== 'table') return plain;
+    const rows = tableRows(only).map((row) =>
+      rowCells(row).map((cell) => {
+        const first = cell.firstChild;
+        return first && first.type.name === 'line' ? first : schema.nodes.line.create();
+      }),
+    );
+    const sameShape = rows.length === plain.length && rows.every((row, index) => row.length === plain[index].length);
+    return sameShape ? rows : plain;
+  } catch {
+    return plain;
+  }
 }
 
 /** The table cell the caret sits in, with the enclosing table's position, or null. */

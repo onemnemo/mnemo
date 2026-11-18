@@ -21,6 +21,7 @@ import {
   moveRow,
   movesAnything,
   normalizeRect,
+  readRectLines,
   readRectText,
   rectHolds,
   rowCells,
@@ -34,7 +35,8 @@ import {
 import { trackDrag } from './drag-gesture'
 import { AxisMenuItems, CellMenuItems } from './TableMenus'
 import { useTableGrid } from './useTableGrid'
-import { writeGridToClipboard } from '../../clipboard/table-grid'
+import { gridToTsv, isMultiCell, linesToHtml, parseClipboardGrid, writeGridToClipboard } from '../../clipboard/table-grid'
+import { readClipMeta } from '../../clipboard/read-clipboard'
 
 /**
  * Everything on a table that is not the text in it.
@@ -142,6 +144,8 @@ export interface TableChromeProps {
     options?: { caret?: { row: number; col: number }; addToHistory?: boolean },
   ) => void
   focusCell: (row: number, col: number, options?: { edge?: 'start' | 'end'; focus?: boolean }) => void
+  /** Undo or redo through the editor's history. */
+  runHistory: (kind: 'undo' | 'redo') => void
   /** Where the caret is in this table, read from the document rather than from the DOM. */
   caretCell: () => TableCaret | null
   /**
@@ -176,6 +180,7 @@ export function TableChrome({
   editable,
   replaceTable,
   focusCell,
+  runHistory,
   caretCell,
   atTextEdge,
 }: TableChromeProps) {
@@ -443,9 +448,10 @@ export function TableChrome({
     }
 
     const onKeyDown = (event: KeyboardEvent): void => {
-      // This editor's subtree: the root the caret is in contains the table.
+      // This editor's subtree: the root the caret is in contains the table. Or the
+      // table's own chrome, where focus rests after a handle's menu closes.
       const target = event.target
-      if (!(target instanceof Node) || !target.contains(frame)) return
+      if (!(target instanceof Node) || !(target.contains(frame) || scroll.contains(target))) return
 
       const table = latest.current
       const rowCount = tableRows(table).length
@@ -469,10 +475,10 @@ export function TableChrome({
         return
       }
 
-      // Copy or cut a cell rectangle. The paint is chrome state, invisible to the
-      // editor's own clipboard, so the grid is written here as tab separated text
-      // and an HTML table, the two a spreadsheet reads. A single cell is left to
-      // the ordinary text copy; only a real rectangle is a grid.
+      // Copy, cut or paste with cells held. The paint is chrome state, invisible to
+      // the editor's own clipboard, so a copy writes the grid here as tab separated
+      // text and an HTML table, the two a spreadsheet reads. A single cell is left
+      // to the ordinary text copy; only a real rectangle is a grid.
       if ((event.ctrlKey || event.metaKey) && !event.altKey) {
         const key = event.key.toLowerCase()
         if ((key === 'c' || key === 'x') && sel) {
@@ -480,10 +486,38 @@ export function TableChrome({
           if (!(sel.kind === 'cells' && isSingleCell(rect))) {
             event.preventDefault()
             event.stopPropagation()
-            void writeGridToClipboard(readRectText(table, rect))
-            if (key === 'x') apply(clearRect(table, rect))
+            void writeGridToClipboard({
+              text: gridToTsv(readRectText(table, rect)),
+              html: linesToHtml(readRectLines(table, rect)),
+            }).then((written) => {
+              // A cut that never reached the clipboard must not lose the cells.
+              if (key === 'x' && written) apply(clearRect(latest.current, rect))
+            })
             return
           }
+        }
+        if ((key === 'z' || key === 'y') && sel) {
+          // A held run took focus out of the editor, so the editor never hears the
+          // key. Put the caret back and run the history command directly.
+          const root = frame.closest<HTMLElement>('.ProseMirror')
+          if (root && !root.contains(document.activeElement)) {
+            event.preventDefault()
+            event.stopPropagation()
+            focusCell(here.row, here.col, { edge: 'end' })
+            runHistory(key === 'y' || event.shiftKey ? 'redo' : 'undo')
+            return
+          }
+        }
+        if (key === 'v' && sel) {
+          // A held run has taken focus out of the editor, and a paste goes to the
+          // focused element. Putting the caret in the run's first cell, with focus,
+          // before the key's own paste runs is what lets it land there.
+          const rect = selRect(sel, table)
+          const single = sel.kind === 'cells' && isSingleCell(rect)
+          if (!single || !frame.closest('.ProseMirror')?.contains(document.activeElement)) {
+            focusCell(rect.r0, rect.c0, { edge: 'end' })
+          }
+          return
         }
       }
 
@@ -535,9 +569,6 @@ export function TableChrome({
 
       const arrow = ARROWS[event.key]
       if (arrow) {
-        // Shift extends a text selection, which is ProseMirror's to grow, and the
-        // cell's isolating walls already stop it at the cell's own edge.
-        if (event.shiftKey) return
         // Only from the ends of the cell's own text, so the cell is walked before
         // the grid is. The two axes ask different things because they *are*
         // different questions: up and down ask the layout (endOfTextblock), since a
@@ -551,6 +582,30 @@ export function TableChrome({
             : arrow.back
               ? here.atStart
               : here.atEnd
+        const held = sel?.kind === 'cells' ? normalizeRect(sel.rect) : null
+        const ranged = held !== null && !isSingleCell(held)
+
+        if (event.shiftKey) {
+          // Within a cell Shift extends a text selection, which is ProseMirror's to
+          // grow. From the edge of its text it extends a range of cells instead, and
+          // once there is a range every press grows it.
+          // Word and line selection stay native.
+          if (event.ctrlKey || event.metaKey || event.altKey) return
+          if (!ranged && !leaving) return
+          const tip = sel?.kind === 'cells' ? sel.rect : { r0: here.row, c0: here.col, r1: here.row, c1: here.col }
+          const next = {
+            r0: tip.r0,
+            c0: tip.c0,
+            r1: Math.max(0, Math.min(rowCount - 1, tip.r1 + arrow.row)),
+            c1: Math.max(0, Math.min(colCount - 1, tip.c1 + arrow.col)),
+          }
+          event.preventDefault()
+          event.stopPropagation()
+          setSel({ kind: 'cells', rect: next })
+          return
+        }
+        // A plain arrow ends a range of cells, back to the cell the caret is in.
+        if (ranged) setSel({ kind: 'cells', rect: { r0: here.row, c0: here.col, r1: here.row, c1: here.col } })
         if (!leaving) return
 
         let row = here.row + arrow.row
@@ -578,7 +633,44 @@ export function TableChrome({
     }
     document.addEventListener('keydown', onKeyDown, true)
     return () => document.removeEventListener('keydown', onKeyDown, true)
-  }, [frame, editable, sel, apply, replaceTable, focusCell, caretCell, atTextEdge])
+  }, [frame, scroll, editable, sel, apply, replaceTable, focusCell, runHistory, caretCell, atTextEdge])
+
+  /* -- a pasted block of cells ----------------------------------------- */
+
+  /**
+   * Paints the block a paste fills, so what arrived reads as one thing.
+   *
+   * The paste itself is the clipboard plugin's. This only reads the same clipboard
+   * a moment earlier to learn how large the block is, and where it starts.
+   */
+  useEffect(() => {
+    if (!editable) return
+    const onPaste = (event: ClipboardEvent): void => {
+      const data = event.clipboardData
+      const target = event.target
+      // The target is the element the caret is in, a cell's own text more often than the editor root.
+      if (!data || !(target instanceof Node) || !(target.contains(frame) || frame.contains(target))) return
+      const here = caretCell()
+      if (!here) return
+      const parsed = readClipMeta(data) ? null : parseClipboardGrid(data)
+      if (!parsed || !isMultiCell(parsed.grid)) {
+        // Text went into the first held cell, so the range it was held over is spent.
+        setSel((prev) =>
+          prev && !(prev.kind === 'cells' && isSingleCell(normalizeRect(prev.rect)))
+            ? { kind: 'cells', rect: { r0: here.row, c0: here.col, r1: here.row, c1: here.col } }
+            : prev,
+        )
+        return
+      }
+      const width = parsed.grid.reduce((widest, row) => Math.max(widest, row.length), 0)
+      setSel({
+        kind: 'cells',
+        rect: { r0: here.row, c0: here.col, r1: here.row + parsed.grid.length - 1, c1: here.col + width - 1 },
+      })
+    }
+    document.addEventListener('paste', onPaste, true)
+    return () => document.removeEventListener('paste', onPaste, true)
+  }, [frame, editable, caretCell])
 
   /* -- the pointer, when it lands somewhere else ------------------------- */
 
@@ -679,8 +771,11 @@ export function TableChrome({
       setMove(null)
       if (to >= 0 && movesAnything(at, to)) {
         const table = latest.current
-        apply(kind === 'row' ? moveRow(table, at, to) : moveCol(table, at, to))
         const landed = landedAt(at, to)
+        // The caret goes with the run, so the keyboard still has a table to talk to.
+        replaceTable(kind === 'row' ? moveRow(table, at, to) : moveCol(table, at, to), {
+          caret: kind === 'row' ? { row: landed, col: 0 } : { row: 0, col: landed },
+        })
         setSel(kind === 'row' ? { kind: 'row', at: landed } : { kind: 'col', at: landed })
       }
     }
@@ -838,7 +933,7 @@ export function TableChrome({
   /* -- paint ------------------------------------------------------------- */
 
   const band: CSSProperties | null =
-    rect && ready
+    rect && ready && rect.r1 < rows && rect.c1 < cols
       ? {
           left: grid.x[rect.c0],
           width: grid.x[rect.c1 + 1] - grid.x[rect.c0],

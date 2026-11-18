@@ -13,9 +13,9 @@ import type { Node as PMNode } from 'prosemirror-model';
 
 import { createEditorSchema } from '../editor/schema';
 import { invariantPipeline } from '../editor/pipeline/invariants';
-import { cellCaretPos, rowCells, tableRows } from '../editor/table/model';
-import { handleInternalPaste } from './paste';
-import { gridToHtml, gridToTsv, isMultiCell, parseClipboardGrid } from './table-grid';
+import { cellCaretPos, normalizeRect, readRectLines, readRectText, rowCells, tableRows } from '../editor/table/model';
+import { handleInternalPaste, richGrid } from './paste';
+import { gridToHtml, gridToTsv, isMultiCell, linesToHtml, parseClipboardGrid } from './table-grid';
 
 const { schema, registry } = createEditorSchema();
 
@@ -259,5 +259,183 @@ describe('pasting a grid', () => {
     // A heading in a cell is the page's structure, not a cell's text.
     expect(types).toContain('heading');
     expect(view.state.doc.textContent).toContain('First body paragraph.');
+  });
+});
+
+// --- marks in cells ---------------------------------------------------------
+
+describe('copying cells and pasting them back', () => {
+  const bold = schema.marks.strong;
+  const italic = schema.marks.em;
+
+  function richCell(...parts: [string, readonly import('prosemirror-model').Mark[]][]): PMNode {
+    return schema.nodes.tableCell.create(
+      null,
+      schema.nodes.line.create(null, parts.map(([text, marks]) => schema.text(text, marks))),
+    );
+  }
+
+  /** What a copy of `rect` of `source` puts on the clipboard. */
+  function copied(source: PMNode, rect: { r0: number; c0: number; r1: number; c1: number }): DataTransfer {
+    const box = normalizeRect(rect);
+    return transfer({
+      'text/plain': gridToTsv(readRectText(source, box)),
+      'text/html': linesToHtml(readRectLines(source, box)),
+    });
+  }
+
+  const source = () =>
+    table(
+      tableRow(richCell(['one ', []], ['bold', [bold.create()]]), richCell(['two', [italic.create()]])),
+      tableRow(cell('three'), cell('four')),
+    );
+
+  it('writes the marks into the HTML cells and plain words into the text', () => {
+    const data = copied(source(), { r0: 0, c0: 0, r1: 0, c1: 1 });
+    expect(data.getData('text/html')).toContain('<strong>bold</strong>');
+    expect(data.getData('text/html')).toContain('<em>two</em>');
+    expect(data.getData('text/plain')).toBe('one bold\ttwo');
+  });
+
+  it('keeps the marks when a 2 by 2 block is pasted into another table', () => {
+    const data = copied(source(), { r0: 0, c0: 0, r1: 1, c1: 1 });
+    const target = table(tableRow(cell(), cell(), cell()), tableRow(cell(), cell(), cell()), tableRow(cell(), cell(), cell()));
+    const document = doc(target);
+    const view = fakeView(document, cellCaretPos(target, 0, 1, 1, 'start')!);
+
+    expect(handleInternalPaste(view, data, registry)).toBe(true);
+
+    const pasted = firstTable(view.state.doc)!;
+    expect(textGrid(pasted)).toEqual([
+      ['', '', ''],
+      ['', 'one bold', 'two'],
+      ['', 'three', 'four'],
+    ]);
+    const marked = rowCells(tableRows(pasted)[1])[1].firstChild!;
+    expect(marked.child(1).marks.map((mark) => mark.type.name)).toEqual(['strong']);
+    expect(rowCells(tableRows(pasted)[1])[2].firstChild!.child(0).marks.map((mark) => mark.type.name)).toEqual(['em']);
+  });
+
+  it('adds the rows and columns a paste runs past the edge into', () => {
+    const data = copied(source(), { r0: 0, c0: 0, r1: 1, c1: 1 });
+    const target = table(tableRow(cell('x'), cell('y')), tableRow(cell('z'), cell('w')));
+    const view = fakeView(doc(target), cellCaretPos(target, 0, 1, 1, 'start')!);
+
+    handleInternalPaste(view, data, registry);
+
+    expect(textGrid(firstTable(view.state.doc)!)).toEqual([
+      ['x', 'y', ''],
+      ['z', 'one bold', 'two'],
+      ['', 'three', 'four'],
+    ]);
+  });
+
+  it('pastes a row of cells over a row, overwriting what is there', () => {
+    const data = copied(source(), { r0: 1, c0: 0, r1: 1, c1: 1 });
+    const target = table(tableRow(cell('a'), cell('b')), tableRow(cell('c'), cell('d')));
+    const view = fakeView(doc(target), cellCaretPos(target, 0, 0, 0, 'start')!);
+
+    handleInternalPaste(view, data, registry);
+
+    expect(textGrid(firstTable(view.state.doc)!)).toEqual([
+      ['three', 'four'],
+      ['c', 'd'],
+    ]);
+  });
+
+  it('pastes a column of cells down a column', () => {
+    const data = copied(source(), { r0: 0, c0: 1, r1: 1, c1: 1 });
+    const target = table(tableRow(cell('a'), cell('b')), tableRow(cell('c'), cell('d')));
+    const view = fakeView(doc(target), cellCaretPos(target, 0, 0, 1, 'start')!);
+
+    // A column copies as a grid of one cell per row, tab separated text has no tabs, so it comes as HTML.
+    handleInternalPaste(view, data, registry);
+
+    expect(textGrid(firstTable(view.state.doc)!)).toEqual([
+      ['a', 'two'],
+      ['c', 'four'],
+    ]);
+  });
+
+  it('pastes spreadsheet text starting at the caret cell', () => {
+    const target = table(tableRow(cell('a'), cell('b')), tableRow(cell('c'), cell('d')));
+    const view = fakeView(doc(target), cellCaretPos(target, 0, 1, 0, 'start')!);
+
+    handleInternalPaste(view, transfer({ 'text/plain': '1\t2\n3\t4' }), registry);
+
+    expect(textGrid(firstTable(view.state.doc)!)).toEqual([
+      ['a', 'b'],
+      ['1', '2'],
+      ['3', '4'],
+    ]);
+  });
+
+  it('fills a pasted block as one undoable change', () => {
+    const data = copied(source(), { r0: 0, c0: 0, r1: 1, c1: 1 });
+    const target = table(tableRow(cell(), cell()), tableRow(cell(), cell()));
+    const view = fakeView(doc(target), cellCaretPos(target, 0, 0, 0, 'start')!);
+    const dispatched: Transaction[] = [];
+    const original = view.dispatch.bind(view);
+    view.dispatch = (tr: Transaction) => {
+      dispatched.push(tr);
+      original(tr);
+    };
+
+    handleInternalPaste(view, data, registry);
+
+    expect(dispatched).toHaveLength(1);
+  });
+});
+
+describe('what a marked HTML paste lets through', () => {
+  const two = '<table><tr><td>a</td><td>b</td></tr></table>';
+
+  it('drops javascript: links and event handler attributes but keeps the words', () => {
+    const html =
+      '<table><tr><td><a href="javascript:alert(1)" onclick="x()">bad</a></td>' +
+      '<td><b onmouseover="y()">fine</b></td></tr></table>';
+    const target = table(tableRow(cell(), cell()));
+    const view = fakeView(doc(target), cellCaretPos(target, 0, 0, 0, 'start')!);
+
+    handleInternalPaste(view, transfer({ 'text/html': html }), registry);
+
+    const pasted = firstTable(view.state.doc)!;
+    expect(textGrid(pasted)).toEqual([['bad', 'fine']]);
+    const json = JSON.stringify(pasted.toJSON());
+    expect(json).not.toContain('javascript');
+    expect(json).not.toContain('onclick');
+    expect(json).not.toContain('onmouseover');
+  });
+
+  it('falls back to the plain grid when the HTML does not read back at the same shape', () => {
+    const plain = [['x']];
+    expect(richGrid(schema, two, plain)).toBe(plain);
+    expect(richGrid(schema, '<p>no table here</p>', plain)).toBe(plain);
+  });
+
+  it('reads the HTML cells when the shape matches', () => {
+    const rich = richGrid(schema, two, [['a', 'b']]);
+    expect(rich).toHaveLength(1);
+    expect(typeof rich[0][0]).not.toBe('string');
+  });
+
+  it('still builds a table from marked HTML pasted outside one', () => {
+    const view = fakeView(doc(para('')), 2);
+    handleInternalPaste(view, transfer({ 'text/html': '<table><tr><td><b>A</b></td><td>B</td></tr></table>' }), registry);
+    expect(textGrid(firstTable(view.state.doc)!)).toEqual([['A', 'B']]);
+  });
+
+  it('leaves tab separated text alone when the caret is in a table but not in a cell', () => {
+    const target = table(tableRow(cell('a'), cell('b')));
+    const view = fakeView(doc(target), 1);
+    const tab = String.fromCharCode(9);
+
+    handleInternalPaste(view, transfer({ 'text/plain': `1${tab}2` }), registry);
+
+    // Not spread over cells: the paste took the ordinary text path, tab and all.
+    const cells = firstTable(view.state.doc) ? textGrid(firstTable(view.state.doc)!).flat() : [];
+    expect(cells).not.toContain('1');
+    expect(cells).not.toContain('2');
+    expect(view.state.doc.textContent).toContain(`1${tab}2`);
   });
 });

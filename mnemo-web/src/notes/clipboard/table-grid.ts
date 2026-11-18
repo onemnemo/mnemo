@@ -13,6 +13,8 @@
  * rather than spilling across rows nobody asked for.
  */
 
+import { DOMSerializer, type Node as PMNode } from 'prosemirror-model';
+
 import { sanitizeExternalHtml } from './html-sanitize';
 
 const TAB = '\t';
@@ -29,6 +31,26 @@ export function gridToTsv(grid: readonly (readonly string[])[]): string {
 export function gridToHtml(grid: readonly (readonly string[])[]): string {
   const rows = grid
     .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell).replace(/\n/g, '<br>')}</td>`).join('')}</tr>`)
+    .join('');
+  return `<table><tbody>${rows}</tbody></table>`;
+}
+
+/**
+ * An HTML table of cell lines, each cell's marks kept as the tags they render as.
+ *
+ * The same shape a spreadsheet writes, so it pastes into one, and it reads back
+ * into our own cells with their bold, links and the rest intact.
+ */
+export function linesToHtml(lines: readonly (readonly PMNode[])[]): string {
+  const rows = lines
+    .map((row) => {
+      const cells = row.map((line) => {
+        const holder = document.createElement('div');
+        holder.append(DOMSerializer.fromSchema(line.type.schema).serializeFragment(line.content));
+        return `<td>${holder.innerHTML}</td>`;
+      });
+      return `<tr>${cells.join('')}</tr>`;
+    })
     .join('');
   return `<table><tbody>${rows}</tbody></table>`;
 }
@@ -127,31 +149,64 @@ export function parseClipboardGrid(data: DataTransfer): { grid: string[][]; from
   return null;
 }
 
+/** What a copy of cells puts on the clipboard: tab separated text and an HTML table. */
+export interface GridPayload {
+  readonly text: string;
+  readonly html: string;
+}
+
 /**
  * Puts a cell grid on the OS clipboard as tab separated text and an HTML table.
  *
- * The async clipboard API, because it is the one path that can write without a
- * live DOM selection, and a cell rectangle has none: the drag that made it blurred
- * the editor and cleared the range on purpose. Best effort throughout, an engine
- * without the API or a denied permission simply copies nothing, which is what a
- * plain copy of a cell rectangle does today anyway, so there is nothing to lose by
- * failing quietly.
+ * The copy event first, because it is the one path that writes synchronously
+ * with no permission to ask for and no live DOM selection to read: a cell
+ * rectangle has none, since the drag that made it blurred the editor and cleared
+ * the range on purpose. The async clipboard API is the fallback for an engine
+ * that will not run the command. Best effort throughout. A denied permission
+ * copies nothing and resolves false, which is what a plain copy of a cell
+ * rectangle does anyway.
  */
-export async function writeGridToClipboard(grid: readonly (readonly string[])[]): Promise<void> {
-  const tsv = gridToTsv(grid);
+export async function writeGridToClipboard(payload: GridPayload): Promise<boolean> {
+  if (writeThroughCopyEvent(payload)) return true;
   try {
     const clipboard = navigator.clipboard;
     if (clipboard?.write && typeof ClipboardItem !== 'undefined') {
       await clipboard.write([
         new ClipboardItem({
-          'text/plain': new Blob([tsv], { type: 'text/plain' }),
-          'text/html': new Blob([gridToHtml(grid)], { type: 'text/html' }),
+          'text/plain': new Blob([payload.text], { type: 'text/plain' }),
+          'text/html': new Blob([payload.html], { type: 'text/html' }),
         }),
       ]);
-      return;
+      return true;
     }
-    await navigator.clipboard?.writeText?.(tsv);
+    if (!navigator.clipboard?.writeText) return false;
+    await navigator.clipboard.writeText(payload.text);
+    return true;
   } catch {
     // No clipboard access (missing API, denied permission, insecure context).
+    return false;
   }
+}
+
+/** Runs a copy command and answers its event with `payload`. False when no event came. */
+function writeThroughCopyEvent(payload: GridPayload): boolean {
+  if (typeof document.execCommand !== 'function') return false;
+  let written = false;
+  const onCopy = (event: ClipboardEvent): void => {
+    if (!event.clipboardData) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    event.clipboardData.setData('text/plain', payload.text);
+    event.clipboardData.setData('text/html', payload.html);
+    written = true;
+  };
+  document.addEventListener('copy', onCopy, true);
+  try {
+    document.execCommand('copy');
+  } catch {
+    // Fall through to the async path.
+  } finally {
+    document.removeEventListener('copy', onCopy, true);
+  }
+  return written;
 }

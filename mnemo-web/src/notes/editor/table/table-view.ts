@@ -33,7 +33,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { TextSelection } from 'prosemirror-state';
 import { createElement } from 'react';
 import type { RealizedBlockView, RealizedBlockViewArgs } from '../registry/types';
-import { asOwnUndoStep } from '../history';
+import { asOwnUndoStep, redo, undo } from '../history';
 import { mountPortalNodeView, type PortalNodeView } from '../view/portal-registry';
 import { cellAtPos, cellCaretPos, columnWidths } from './model';
 import { TableChrome, type TableCaret } from './TableChrome';
@@ -117,6 +117,11 @@ export function tableView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     if (options.focus !== false) view.focus();
   }
 
+  /** Undo or redo through the editor's own history, for keys that arrive while focus is elsewhere. */
+  function runHistory(kind: 'undo' | 'redo'): void {
+    (kind === 'undo' ? undo : redo)(view.state, view.dispatch);
+  }
+
   /**
    * Where the caret is inside this table, or null when it is not in it at all.
    *
@@ -172,6 +177,7 @@ export function tableView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       editable: view.editable,
       replaceTable,
       focusCell,
+      runHistory,
       caretCell,
       atTextEdge,
     });
