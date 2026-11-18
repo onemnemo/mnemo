@@ -8,6 +8,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
+import { MODAL_MENU_CLASS } from "@/components/ui/modal-menu"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
@@ -162,7 +163,7 @@ function PresetRow({
         </div>
       </ContextMenuTrigger>
 
-      <ContextMenuContent>
+      <ContextMenuContent className={MODAL_MENU_CLASS}>
         <ContextMenuItem icon="flyout/rename" onSelect={onBeginRename}>
           {fc("RenameDeck")}
         </ContextMenuItem>

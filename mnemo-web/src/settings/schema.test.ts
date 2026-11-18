@@ -133,6 +133,16 @@ describe("isRowHidden", () => {
     expect(listed(true)).toContain("Developer")
   })
 
+  it("keeps the ids of the Notes and Mindmaps pages, and gives Flashcards a page between them", () => {
+    const modules = SETTINGS_SCHEMA.filter((c) => c.section === "modules").map((c) => c.id)
+    expect(modules).toEqual(["Editor", "Flashcards", "Mindmap"])
+  })
+
+  it("holds one real action on the Flashcards page, the review presets", () => {
+    const rows = SETTINGS_SCHEMA.find((c) => c.id === "Flashcards")!.groups.flatMap((g) => g.rows)
+    expect(rows).toMatchObject([{ kind: "action", id: "review-presets", action: "open-review-presets" }])
+  })
+
   it("has no assistant page or assistant keys", () => {
     expect(SETTINGS_SCHEMA.map((c) => c.id)).not.toContain("AITools")
     const keys = everyRow().flatMap((r) => ("key" in r ? [r.key] : []))

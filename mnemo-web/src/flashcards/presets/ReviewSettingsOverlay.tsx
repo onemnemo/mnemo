@@ -1,7 +1,9 @@
 import { lazy, Suspense } from "react"
 import { createPortal } from "react-dom"
 
+import { NESTED_MODAL_CLASS } from "@/components/ui/nested-modal"
 import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "@/lib/utils"
 
 import { useReviewSettings } from "./store"
 
@@ -35,8 +37,8 @@ export function ReviewSettingsOverlay() {
  */
 function ReviewSettingsShell() {
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-black/50">
-      <div className="fixed left-1/2 top-1/2 z-50 flex max-h-[86vh] w-[856px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop">
+    <div className={cn("fixed inset-0 bg-black/50", NESTED_MODAL_CLASS)}>
+      <div className="fixed left-1/2 top-1/2 flex max-h-[86vh] w-[856px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop">
         <div className="flex items-start gap-3.5 border-b border-line-soft px-5 py-3.5">
           <div className="min-w-0 flex-1 space-y-2">
             <Skeleton className="h-4 w-40" />

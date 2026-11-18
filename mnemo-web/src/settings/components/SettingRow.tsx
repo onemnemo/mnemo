@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
+import { useReviewSettings } from "@/flashcards/presets/store"
 import { useT } from "@/i18n/useT"
 import type { TranslateFn } from "@/i18n/types"
 import { openExternally } from "@/lib/external"
@@ -179,6 +180,9 @@ function actionPress(row: ActionRow, t: TranslateFn): { run: () => void; icon: R
 
     case "open-release-notes":
       return { run: openReleaseNotes, icon: undefined }
+
+    case "open-review-presets":
+      return { run: () => useReviewSettings.getState().open(), icon: undefined }
 
     case "preview-whats-new":
       return { run: () => void import("@/whats-new/preview").then((m) => m.previewWhatsNew()), icon: undefined }

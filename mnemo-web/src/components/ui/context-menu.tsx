@@ -36,6 +36,7 @@ export function ContextMenuContent({
   opensDialog,
   onCloseAutoFocus,
   contentRef,
+  className,
 }: {
   /** The menu's own element, for a caller that has to move focus inside it. */
   contentRef?: Ref<HTMLDivElement>
@@ -44,10 +45,12 @@ export function ContextMenuContent({
   onCloseAutoFocus?: (event: Event) => void
   /** Set on a menu whose items put a caret on screen, a dialog or an inline editor. */
   opensDialog?: OpensDialog
+  /** A tier class for a menu opened inside a dialog, see ./modal-menu. */
+  className?: string
 }) {
   return (
     <RadixContextMenu.Portal>
-      <RadixContextMenu.Content ref={contentRef} className={CONTENT_CLASS} onCloseAutoFocus={onCloseAutoFocus ?? closeFocusHandler(opensDialog)}>
+      <RadixContextMenu.Content ref={contentRef} className={cn(CONTENT_CLASS, className)} onCloseAutoFocus={onCloseAutoFocus ?? closeFocusHandler(opensDialog)}>
         {children}
       </RadixContextMenu.Content>
     </RadixContextMenu.Portal>

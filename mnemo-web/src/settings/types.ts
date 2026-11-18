@@ -117,6 +117,7 @@ export type ActionRowAction =
   | "open-data-folder"
   | "open-release-notes"
   | "preview-whats-new"
+  | "open-review-presets"
 
 /** A button row. What it does comes from {@link ActionRow.href} or {@link ActionRow.action}. */
 export interface ActionRow extends RowBase {

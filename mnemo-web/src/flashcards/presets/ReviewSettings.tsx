@@ -5,7 +5,9 @@ import { describeError } from "@/api/error-copy"
 import { onDirtyCheck } from "@/app/shutdown"
 import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
+import { NESTED_MODAL_CLASS } from "@/components/ui/nested-modal"
 import { useT } from "@/i18n/useT"
+import { cn } from "@/lib/utils"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
@@ -269,7 +271,7 @@ export function ReviewSettings({
   return (
     <Dialog.Root open onOpenChange={(next) => { if (!next) void requestClose() }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Overlay className={cn("fixed inset-0 bg-black/50", NESTED_MODAL_CLASS)} />
         <Dialog.Content
           aria-describedby={undefined}
           onEscapeKeyDown={(event) => {
@@ -277,7 +279,10 @@ export function ReviewSettings({
             // reaching it. The dialog declines the dismiss and the box still cancels itself.
             if (document.activeElement?.closest("[data-inline-editor]")) event.preventDefault()
           }}
-          className="fixed left-1/2 top-1/2 z-50 flex max-h-[86vh] w-[856px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none"
+          className={cn(
+            "fixed left-1/2 top-1/2 flex max-h-[86vh] w-[856px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none",
+            NESTED_MODAL_CLASS,
+          )}
         >
           <div className="flex items-start gap-3.5 border-b border-line-soft px-5 py-3.5">
             <div className="min-w-0 flex-1 space-y-0.5">

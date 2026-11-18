@@ -25,6 +25,11 @@ export const Z_LAYERS = {
   onboarding: 130,
   modal: 140,
   /**
+   * A dialog opened from inside another: the review presets window over settings. Above
+   * the dialog it came from, below the menus and select lists opened inside it.
+   */
+  nestedModal: 145,
+  /**
    * A menu opened from inside a modal. Menus portal to the body and compare against the
    * whole app, so at their own tier one opened inside a dialog paints behind it and reads
    * as a control that does nothing. Only those opt up: leaving every menu here would put

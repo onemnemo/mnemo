@@ -228,6 +228,30 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
   },
 
   {
+    id: "Flashcards",
+    icon: "square-stack",
+    title: "Flashcards",
+    subtitle: "FlashcardsSubtitle",
+    keywords: ["review", "presets", "scheduling", "retention", "limits", "learning steps"],
+    section: "modules",
+    groups: [
+      {
+        id: "Review",
+        rows: [
+          {
+            kind: "action",
+            id: "review-presets",
+            title: "ReviewPresets",
+            description: "ReviewPresetsDescription",
+            buttonLabel: "ReviewPresetsButton",
+            action: "open-review-presets",
+          },
+        ],
+      },
+    ],
+  },
+
+  {
     id: "Mindmap",
     icon: "network",
     title: "Mindmap",
