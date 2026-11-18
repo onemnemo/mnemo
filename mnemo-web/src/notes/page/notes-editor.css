@@ -64,7 +64,7 @@
  * single-class rule below and the document had one flat 6px rhythm, headings
  * included. */
 :where(.notes-doc .ProseMirror) > * {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
 }
 
 /* Off-screen blocks stay in the DOM and are skipped by the engine rather than
@@ -169,27 +169,26 @@
   margin-bottom: 4px;
 }
 .notes-doc h2 {
-  font-size: 1.375rem;
-  font-weight: 600;
+  font-size: 1.5rem;
+  font-weight: 650;
   line-height: 1.3;
-  letter-spacing: -0.015em;
-  margin-top: 28px;
-  margin-bottom: 2px;
+  letter-spacing: -0.012em;
+  margin-top: 34px;
+  margin-bottom: 8px;
 }
 .notes-doc h3 {
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.35;
-  letter-spacing: -0.01em;
-  margin-top: 20px;
-  margin-bottom: 2px;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.5;
+  margin-top: 10px;
+  margin-bottom: 6px;
 }
 .notes-doc h4 {
   font-size: 1rem;
-  font-weight: 600;
-  line-height: 1.4;
-  margin-top: 16px;
-  margin-bottom: 2px;
+  font-weight: 650;
+  line-height: 1.5;
+  margin-top: 10px;
+  margin-bottom: 6px;
 }
 .notes-doc h1:first-child,
 .notes-doc h2:first-child,
@@ -206,14 +205,12 @@
   font-weight: inherit;
 }
 
-/* Quote. Italic and set back from the measure, so it reads as a voice that is
- * not the author's without needing a box around it. */
+/* Quote. Upright, set back by a bar, and a step quieter than the body. */
 .notes-doc blockquote {
-  border-left: 3px solid var(--line-color);
+  border-left: 3px solid var(--ink-4);
   padding: 2px 0 2px 16px;
-  margin: 10px 0;
-  font-style: italic;
-  color: var(--text-secondary);
+  margin: 4px 0;
+  color: var(--ink-2);
 }
 
 /* Callout. A tinted aside with a leading glyph, for the line the author wants
@@ -223,14 +220,15 @@
 .notes-doc aside[data-callout] {
   display: flex;
   gap: 12px;
-  margin: 10px 0;
-  padding: 12px 16px;
-  border-radius: var(--radius-md, 8px);
-  background: var(--canvas-sunken);
+  margin: 8px 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--frame-hover);
   color: var(--ink);
+  line-height: 1.6;
 }
 .notes-doc aside[data-callout][data-callout-tone="warn"] {
-  background: oklch(var(--tag-bg-l) var(--tag-bg-c) 75);
+  background: var(--callout-warn);
 }
 /* The glyph is a real button drawn by the callout NodeView, not a pseudo-element:
  * pressing it raises the emoji picker over the glyph itself, and a marker drawn
@@ -240,13 +238,14 @@
   flex: 0 0 auto;
   align-self: flex-start;
   display: block;
-  min-height: 1.5em;
+  min-height: 24px;
   padding: 0;
   border: 0;
   border-radius: 4px;
   background: transparent;
   font: inherit;
-  line-height: inherit;
+  font-size: 20px;
+  line-height: 24px;
   color: inherit;
   user-select: none;
 }
@@ -723,8 +722,8 @@
 /* Divider. A section break, so it gets more room than a paragraph gap. */
 .notes-doc hr {
   border: none;
-  border-top: 1px solid var(--line-soft);
-  margin: 24px 0;
+  border-top: 1px solid var(--line);
+  margin: 16px 0;
 }
 
 /* List items are siblings, so the marker is drawn on the item itself, and a
@@ -739,6 +738,9 @@
   padding-left: 1.5em;
   position: relative;
 }
+.notes-doc .ProseMirror > li {
+  margin-bottom: 6px;
+}
 /* A drawn dot rather than the bullet glyph. The glyph's size and baseline vary
  * with the font, which is what made the marker sit heavy against the text. */
 .notes-doc li[data-bullet]::before {
@@ -750,7 +752,7 @@
   height: 5px;
   box-sizing: border-box;
   border-radius: 999px;
-  background: var(--text-tertiary);
+  background: var(--ink-3);
 }
 /* Nested bullets alternate dot, ring, square by depth, the way every outliner
  * does, so a reader tells levels apart without counting the indent. The
@@ -759,17 +761,17 @@
 .notes-doc li li[data-bullet]::before,
 .notes-doc li li li li li[data-bullet]::before {
   background: transparent;
-  border: 1px solid var(--text-tertiary);
+  border: 1px solid var(--ink-3);
   border-radius: 999px;
 }
 .notes-doc li li li[data-bullet]::before,
 .notes-doc li li li li li li[data-bullet]::before {
-  background: var(--text-tertiary);
+  background: var(--ink-3);
   border: none;
   border-radius: 1px;
 }
 .notes-doc li li li li[data-bullet]::before {
-  background: var(--text-tertiary);
+  background: var(--ink-3);
   border: none;
   border-radius: 999px;
 }
@@ -778,61 +780,83 @@
   position: absolute;
   /* Anchored by its right edge, so a wide label (a third-level "viii.") grows
    * into the empty space on its left rather than over the item's text. */
-  right: calc(100% - 1.4em);
+  right: calc(100% - 1.2em);
   white-space: nowrap;
-  color: var(--text-secondary);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
 /* Checklist. The box is a real button rendered by the checklist NodeView, not
- * a pseudo-element: a marker drawn in CSS cannot take a click. Sizing and the
- * check glyph mirror the desktop's CheckBox template (19px box scaled to the
- * note's type, 1.5px stroke, small radius); checked fills with the accent exactly
- * as CheckBoxCheckedBackgroundBrush does. The desktop's brush transitions were a
- * fixed 150ms; here the duration is the app's own, so reducing motion reaches it. */
+ * a pseudo-element: a marker drawn in CSS cannot take a click. The ring is an
+ * inset shadow so the box keeps its 17px whether or not it is checked, and the
+ * tick is a stroke that draws in when the item is done. */
 .notes-doc li[data-checklist] {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
   padding-left: 0;
 }
 .notes-doc .notes-checkbox {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  /* Optically centers the box against the first text row's 1.5em line box. */
-  margin-top: 3px;
+  width: 17px;
+  height: 17px;
+  /* Optically centers the box against the first text row's 1.65 line box. */
+  margin-top: 5px;
   padding: 0;
-  border: 1.5px solid var(--line-color);
+  border: none;
   border-radius: 4px;
   background: transparent;
-  /* The glyph strokes currentColor; transparent hides it until checked. */
-  color: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--ink-3);
+  color: var(--solid-fg);
   cursor: pointer;
   transition:
     background var(--duration-fast) ease,
-    border-color var(--duration-fast) ease,
-    color var(--duration-fast) ease;
+    box-shadow var(--duration-fast) ease;
 }
 .notes-doc .notes-checkbox svg {
   width: 10px;
-  height: 8px;
+  height: 10px;
+}
+.notes-doc .notes-checkbox path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition:
+    stroke-dashoffset var(--duration-normal) var(--ease-out),
+    opacity var(--duration-instant) linear;
 }
 .notes-doc .notes-checkbox:hover {
-  border-color: var(--text-tertiary);
+  box-shadow: inset 0 0 0 1.5px var(--ink-2);
 }
 .notes-doc li[data-checklist][data-checked="true"] .notes-checkbox {
-  border-color: var(--solid);
   background: var(--solid);
-  color: var(--solid-fg);
+  box-shadow: none;
+}
+.notes-doc li[data-checklist][data-checked="true"] .notes-checkbox path {
+  stroke-dashoffset: 0;
+  opacity: 1;
 }
 .notes-doc .notes-checklist-body {
   flex: 1;
   min-width: 0;
 }
+/* The strike is a coloured line that fades in a beat after the text dims. */
+.notes-doc li[data-checklist] [data-line] {
+  text-decoration: line-through transparent;
+  transition:
+    color var(--duration-normal) ease 75ms,
+    text-decoration-color var(--duration-normal) ease 75ms;
+}
 .notes-doc li[data-checklist][data-checked="true"] [data-line] {
-  color: var(--text-faded);
-  text-decoration: line-through;
+  color: var(--ink-3);
+  text-decoration-color: var(--ink-4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .notes-doc .notes-checkbox path,
+  .notes-doc li[data-checklist] [data-line] {
+    transition: none;
+  }
 }
 
 /* Two-column layout. Recursive; each cell is a lane. The container's own line

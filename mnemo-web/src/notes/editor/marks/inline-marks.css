@@ -12,22 +12,24 @@
 
 .inline-marks code {
   font-family: var(--font-mono);
-  font-size: 0.9em;
-  background: var(--surface-subtle);
-  border: 1px solid var(--line-color);
+  font-size: 0.88em;
+  background: var(--frame-hover);
+  color: var(--ink-2);
   border-radius: 4px;
-  padding: 0.1em 0.3em;
+  padding: 1px 5px;
 }
 .inline-marks mark {
-  background: var(--color-swatch-7);
-  color: inherit;
-  border-radius: 2px;
-  padding: 0 0.1em;
+  background: var(--tone-amber-wash);
+  color: var(--ink);
+  border-radius: 3px;
+  padding: 0 2px;
 }
 .inline-marks a[href] {
-  color: var(--text-color-swatch-3);
+  color: var(--accent-ink);
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, var(--accent-ink) 45%, transparent);
   /* A link is something to press even inside an editable note: a click raises
    * the chip that says where it goes, and Ctrl or Cmd follows it. Without this
    * the pointer stays an I-beam and nothing on screen says either is there. */

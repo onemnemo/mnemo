@@ -17,8 +17,8 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { RealizedBlockView, RealizedBlockViewArgs } from '../registry/types';
 import { asOwnUndoStep } from '../history';
 
-/** The desktop's check glyph: the same path its CheckBox template draws. */
-const CHECK_PATH = 'M1 4.5 4 7.5 10 1.5';
+/** The tick, drawn on a 10 unit square. CSS strokes it in when the box is checked. */
+const CHECK_PATH = 'M2 5.2 4.2 7.4 8 2.8';
 
 export function checklistView(
   args: RealizedBlockViewArgs<Record<string, unknown>>,
@@ -39,8 +39,8 @@ export function checklistView(
   // keystrokes going to a control the reader was not looking at.
   box.tabIndex = -1;
   box.innerHTML =
-    `<svg viewBox="0 0 11 9" fill="none" aria-hidden="true">` +
-    `<path d="${CHECK_PATH}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    `<svg viewBox="0 0 10 10" fill="none" aria-hidden="true">` +
+    `<path d="${CHECK_PATH}" pathLength="1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
   const body = document.createElement('div');
   body.className = 'notes-checklist-body';
