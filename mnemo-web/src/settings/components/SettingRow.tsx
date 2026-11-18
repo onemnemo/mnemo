@@ -78,7 +78,10 @@ function DropdownSettingRow({ row, divider, t }: { row: DropdownRow; divider: bo
 
   // A value saved under another language (or removed from the list) would leave the
   // trigger blank; fall back to the default so the row still reads as configured.
-  const value = choices.some((c) => c.value === stored) ? stored : (choices[0]?.value ?? "")
+  const fallback = row.options.find((o) => o.label === row.defaultValue || o.value === row.defaultValue)
+  const value = choices.some((c) => c.value === stored)
+    ? stored
+    : ((fallback && optionValue(fallback, t, row.localizedValues)) ?? choices[0]?.value ?? "")
 
   return (
     <SettingRowShell

@@ -136,7 +136,7 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             defaultValue: true,
           },
           {
-            kind: "slider",
+            kind: "dropdown",
             key: "Editor.Width",
             title: "EditorWidth",
             description: "EditorWidthDescription",

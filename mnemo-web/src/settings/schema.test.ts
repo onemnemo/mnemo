@@ -143,6 +143,17 @@ describe("isRowHidden", () => {
     expect(rows).toMatchObject([{ kind: "action", id: "review-presets", action: "open-review-presets" }])
   })
 
+  it("offers the editor width as a dropdown over the same four widths", () => {
+    const row = everyRow().find((r) => "key" in r && r.key === "Editor.Width")
+    expect(row).toMatchObject({ kind: "dropdown", localizedValues: true, defaultValue: "Wide" })
+    expect((row as { options: { label: string }[] }).options.map((o) => o.label)).toEqual([
+      "SuperCompact",
+      "Compact",
+      "Wide",
+      "SuperWide",
+    ])
+  })
+
   it("has no assistant page or assistant keys", () => {
     expect(SETTINGS_SCHEMA.map((c) => c.id)).not.toContain("AITools")
     const keys = everyRow().flatMap((r) => ("key" in r ? [r.key] : []))
