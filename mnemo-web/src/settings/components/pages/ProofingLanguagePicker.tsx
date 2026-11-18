@@ -47,18 +47,18 @@ export function ProofingLanguagePicker({
       <div className="scroll-thin flex min-h-0 w-full flex-1 flex-col overflow-y-auto px-5 pb-5">
         {groups.installed.length > 0 && (
           <section>
-            <p className="pt-2 pb-0.5 text-[12.5px] font-medium text-ink-3">{st("ProofingPickerInstalled")}</p>
-            <div className="[&>*+*]:border-t [&>*+*]:border-line-soft">
+            <p className="border-b border-line pb-2 pt-2 text-[13px] font-medium text-ink-3">{st("ProofingPickerInstalled")}</p>
+            <div className="[&>*+*]:border-t [&>*+*]:border-line">
               {groups.installed.map((entry) => (
-                <div key={entry.language.id} className="flex items-center gap-4 py-2.5">
+                <div key={entry.language.id} className="flex items-center gap-4 py-[11px]">
                   {/* No state caption here. Whether a dictionary this machine already has is
                       loaded right now says nothing about whether you want to write in it, and
                       "Preparing" on a language you have not added yet reads as a fault. */}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13.5px] text-ink">{labelOf(entry.language, languages, named)}</p>
+                    <p className="truncate text-[14px] font-[550] text-ink">{labelOf(entry.language, languages, named)}</p>
                   </div>
                   {entry.active ? (
-                    <span className="flex shrink-0 items-center gap-1.5 text-[12.5px] text-ink-3">
+                    <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-ink-3">
                       <AppIcon name="check" size={14} strokeWidth={2} />
                       {st("ProofingPickerAdded")}
                     </span>
@@ -80,12 +80,12 @@ export function ProofingLanguagePicker({
 
         {groups.unavailable.length > 0 && (
           <section>
-            <p className="pt-4 pb-0.5 text-[12.5px] font-medium text-ink-3">{st("ProofingPickerUnavailable")}</p>
-            <div className="[&>*+*]:border-t [&>*+*]:border-line-soft">
+            <p className="border-b border-line pb-2 pt-5 text-[13px] font-medium text-ink-3">{st("ProofingPickerUnavailable")}</p>
+            <div className="[&>*+*]:border-t [&>*+*]:border-line">
               {groups.unavailable.map((language) => (
-                <div key={language.id} className="py-2.5">
-                  <p className="truncate text-[13.5px] text-ink">{labelOf(language, languages, named)}</p>
-                  <p className="mt-0.5 text-[12px] text-ink-3">{describeState(language, st, shipped)}</p>
+                <div key={language.id} className="py-[11px]">
+                  <p className="truncate text-[14px] font-[550] text-ink">{labelOf(language, languages, named)}</p>
+                  <p className="mt-0.5 text-[13px] text-ink-3">{describeState(language, st, shipped)}</p>
                 </div>
               ))}
             </div>

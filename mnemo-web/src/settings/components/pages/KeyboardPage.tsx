@@ -15,6 +15,8 @@ import type { Keybind } from "@/keybinds/types"
 import { cn } from "@/lib/utils"
 import { dialog } from "@/stores/dialog"
 
+import { Section } from "../kit"
+
 // Action labels and categories resolve from the Keybinds namespace. A definition's own
 // `namespace` field is its matching scope ("global", "editor"), not an i18n one.
 const NS = "Keybinds"
@@ -130,17 +132,17 @@ export function KeyboardPage() {
 
   return (
     <>
-      <div className="mt-6 flex items-center gap-2">
-        <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg bg-canvas-sunken px-2.5 focus-within:shadow-[0_0_0_1px_var(--line)]">
-          <AppIcon name="search" size={14} strokeWidth={1.7} className="shrink-0 text-ink-icon" />
+      <div className="mt-6 flex items-center gap-1.5">
+        <label className="flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-lg bg-frame-hover px-2.5 text-ink-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
+          <AppIcon name="search" size={15} strokeWidth={1.7} className="shrink-0" />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t(NS, "keybindManager.searchPlaceholder")}
             aria-label={t(NS, "keybindManager.searchPlaceholder")}
-            className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-3"
+            className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
           />
-        </div>
+        </label>
         <Button
           variant="ghost"
           size="md"
@@ -155,22 +157,20 @@ export function KeyboardPage() {
       </div>
 
       {conflicted > 0 ? (
-        <div className="mt-4 flex items-start gap-2.5 rounded-lg bg-danger-wash px-3 py-2.5">
-          <AppIcon name="triangle-alert" size={16} strokeWidth={1.8} className="mt-px shrink-0 text-danger" />
-          <p className="text-[12.5px] leading-snug text-ink-2">
+        <div role="status" className="mt-3 flex items-center gap-3 rounded-[10px] bg-danger-wash px-3.5 py-2.5">
+          <AppIcon name="triangle-alert" size={17} strokeWidth={1.8} className="shrink-0 text-danger" />
+          <p className="text-[14px] leading-snug text-ink-2">
             {tPlural(t, "Settings", { one: "KeyboardConflictsOne", many: "KeyboardConflictsMany" }, conflicted)}
           </p>
         </div>
       ) : null}
 
       {sections.length === 0 ? (
-        <p className="mt-8 text-[13px] text-ink-3">{t("Settings", "KeyboardNoMatchFormat", { 0: query })}</p>
+        <p className="mt-8 text-center text-[14px] text-ink-3">{t("Settings", "KeyboardNoMatchFormat", { 0: query })}</p>
       ) : null}
 
       {sections.map(([category, actions]) => (
-        <section key={category} className="mt-8">
-          <h2 className="text-[12.5px] font-medium text-ink-3">{category}</h2>
-          <div className="mt-1 [&>*+*]:border-t [&>*+*]:border-line-soft">
+        <Section key={category} title={category}>
             {actions.map((action) => (
               <ActionRow
                 key={action.actionId}
@@ -186,8 +186,7 @@ export function KeyboardPage() {
                 onReset={() => void withRefresh(() => deleteKeybindOverride(action.actionId))}
               />
             ))}
-          </div>
-        </section>
+        </Section>
       ))}
     </>
   )
@@ -225,19 +224,19 @@ function ActionRow({
   const rebindable = action.module !== "editor"
 
   return (
-    <div className="group/kb flex items-center justify-between gap-6 py-2">
+    <div className="group/kb flex items-center justify-between gap-4 py-2">
       <div className="min-w-0">
-        <p className={cn("truncate text-[13.5px] text-ink", !action.enabled && "text-ink-3 line-through")}>
+        <p className={cn("truncate text-[14px] font-[550] text-ink", !action.enabled && "text-ink-3 line-through")}>
           {label}
         </p>
         {clashesWith ? (
-          <p className="mt-0.5 flex items-center gap-1 text-[12px] text-danger">
+          <p className="mt-0.5 flex items-center gap-1 text-[12.5px] text-danger">
             <AppIcon name="triangle-alert" size={12} strokeWidth={2} />
             {t("Settings", "KeyboardAlsoBoundFormat", { 0: clashesWith })}
           </p>
         ) : null}
         {reserved && chord ? (
-          <p className="mt-0.5 flex items-center gap-1 text-[12px] text-danger">
+          <p className="mt-0.5 flex items-center gap-1 text-[12.5px] text-danger">
             <AppIcon name="triangle-alert" size={12} strokeWidth={2} />
             {t("Settings", "KeyboardReservedBoundFormat", { 0: formatChord(chord) })}
           </p>
@@ -253,22 +252,22 @@ function ActionRow({
           disabled={busy || !rebindable}
           title={rebindable ? t(NS, "keybindManager.editShortcut") : t(NS, "keybindManager.editorScopeLocked")}
           className={cn(
-            "flex h-8 items-center rounded-lg px-1.5 transition-colors disabled:opacity-45",
-            recording ? "bg-frame-active" : "hover:bg-frame-hover",
+            "flex h-7 items-center rounded-[7px] px-1.5 transition-colors disabled:opacity-45",
+            recording ? "bg-frame-active shadow-[inset_0_0_0_1.5px_var(--accent)]" : "hover:bg-frame-hover",
             !rebindable && "hover:bg-transparent",
           )}
           style={{ transitionDuration: "var(--duration-fast)" }}
         >
           {recording && refused ? (
-            <span className="px-1 text-[12.5px] font-medium text-danger">
+            <span className="px-1 text-[13px] font-medium text-danger">
               {t("Settings", "KeyboardReservedFormat", { 0: formatChord(refused) })}
             </span>
           ) : recording ? (
-            <span className="px-1 text-[12.5px] font-medium text-ink">
+            <span className="px-1 text-[13px] font-medium text-ink">
               {t(NS, "keybindManager.editorPressShortcut")}
             </span>
           ) : (
-            <Keycap chord={chord} muted={!action.enabled} />
+            <Keycap flat chord={chord} muted={!action.enabled} />
           )}
         </button>
 

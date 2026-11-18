@@ -110,8 +110,7 @@ export function StorageDataPage() {
         <Row label={t("Settings", "DataFolder")} description={t("Settings", "DataFolderDescription")}>
           <Button
             variant="outline"
-            size="sm"
-            icon={<AppIcon name="folder-open" size={13} strokeWidth={1.7} />}
+            icon={<AppIcon name="folder-open" size={14} strokeWidth={1.7} />}
             onClick={() => void revealData()}
           >
             {t("Settings", "OpenFolder")}
@@ -123,12 +122,11 @@ export function StorageDataPage() {
         <Row label={t("Settings", "BackUpMnemo")} description={t("Settings", "BackUpMnemoDescription")}>
           <Button
             variant="outline"
-            size="sm"
             disabled={working}
             icon={
               <AppIcon
                 name={backup.busy ? "loader-circle" : "download"}
-                size={13}
+                size={14}
                 strokeWidth={1.7}
                 className={backup.busy ? "animate-spin" : undefined}
               />
@@ -141,12 +139,11 @@ export function StorageDataPage() {
         <Row label={t("Settings", "RestoreBackup")} description={t("Settings", "RestoreBackupDescription")}>
           <Button
             variant="outline"
-            size="sm"
             disabled={working}
             icon={
               <AppIcon
                 name={busy === "select" ? "loader-circle" : "rotate-ccw"}
-                size={13}
+                size={14}
                 strokeWidth={1.7}
                 className={busy === "select" ? "animate-spin" : undefined}
               />
@@ -229,7 +226,7 @@ function BackupPreviewDialog({
       }
     >
       <div className="min-w-0 flex-1 px-5 pb-5">
-        <dl className="rounded-xl bg-canvas-sunken px-4 py-2.5 text-[12.5px]">
+        <dl className="rounded-[10px] bg-frame-hover px-4 py-2.5 text-[13px]">
           <Metadata
             label={t("Settings", "BackupCreated")}
             value={new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
@@ -242,16 +239,16 @@ function BackupPreviewDialog({
             value={t("Settings", inspection.fromThisCollection ? "BackupThisCollection" : "BackupOtherCollection")}
           />
         </dl>
-        <h3 className="mb-1 mt-5 text-[12.5px] font-medium text-ink-3">{t("Settings", "BackupContains")}</h3>
-        <div className="divide-y divide-line-soft">
+        <h3 className="mb-1 mt-5 border-b border-line pb-2 text-[13px] font-medium text-ink-3">{t("Settings", "BackupContains")}</h3>
+        <div className="divide-y divide-line">
           {rows.map(([key, count]) => (
-            <div key={key} className="flex items-center justify-between py-2.5 text-[13px] text-ink">
+            <div key={key} className="flex items-center justify-between py-[11px] text-[14px] text-ink">
               <span>{t("Settings", key)}</span>
               <span className="tabular-nums text-ink-3">{count.toLocaleString(locale)}</span>
             </div>
           ))}
         </div>
-        <p className="mt-4 text-[12.5px] leading-snug text-ink-3">{t("Settings", "BackupExclusions")}</p>
+        <p className="mt-4 text-[13px] leading-snug text-ink-3">{t("Settings", "BackupExclusions")}</p>
       </div>
     </Modal>
   )

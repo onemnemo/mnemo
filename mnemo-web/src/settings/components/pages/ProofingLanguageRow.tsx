@@ -44,7 +44,7 @@ export function ProofingLanguageRow({
         <span className="flex items-center gap-2">
           <span className="truncate">{label}</span>
           {primary && (
-            <span className="shrink-0 rounded-md bg-canvas-sunken px-1.5 py-0.5 text-[11px] font-medium text-ink-3">
+            <span className="shrink-0 rounded-[5px] bg-frame-hover px-1.5 py-0.5 text-[11.5px] font-medium text-ink-3">
               {st("ProofingSuggestsFirst")}
             </span>
           )}
@@ -57,7 +57,7 @@ export function ProofingLanguageRow({
           <button
             type="button"
             aria-label={st("ProofingLanguageOptionsFormat", { 0: label })}
-            className="grid size-7 place-items-center rounded-lg text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink data-[state=open]:bg-frame-active"
+            className="grid size-7 place-items-center rounded-md text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink data-[state=open]:bg-frame-active"
           >
             <AppIcon name="ellipsis" size={16} />
           </button>

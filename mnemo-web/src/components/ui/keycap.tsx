@@ -12,12 +12,15 @@ import { formatChordParts } from "@/keybinds/chord"
 export function Keycap({
   chord,
   muted,
+  flat,
   className,
 }: {
   /** A canonical chord ("Primary+Shift+H"), or null when the action has none. */
   chord: string | null
   /** Unbound or inactive: the caps lose their fill and keep only a hairline. */
   muted?: boolean
+  /** A soft filled chip with no ring, for a settings list. */
+  flat?: boolean
   className?: string
 }) {
   if (!chord) {
@@ -30,11 +33,14 @@ export function Keycap({
         <kbd
           key={`${part}:${i}`}
           className={cn(
-            "flex h-[22px] min-w-[22px] items-center justify-center rounded-[5px] px-1.5",
+            "flex items-center justify-center rounded-[5px] px-1.5",
             "font-sans text-[11.5px] font-medium",
-            muted
-              ? "text-ink-3 shadow-[0_0_0_1px_var(--line-soft)]"
-              : "bg-canvas text-ink-2 shadow-[0_0_0_1px_var(--line)]",
+            flat ? "h-5 min-w-5" : "h-[22px] min-w-[22px]",
+            flat
+              ? cn("bg-frame-hover", muted ? "text-ink-3" : "text-ink-2")
+              : muted
+                ? "text-ink-3 shadow-[0_0_0_1px_var(--line-soft)]"
+                : "bg-canvas text-ink-2 shadow-[0_0_0_1px_var(--line)]",
           )}
         >
           {part}

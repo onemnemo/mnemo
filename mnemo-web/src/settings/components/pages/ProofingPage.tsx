@@ -127,10 +127,10 @@ export function ProofingPage() {
             <button
               type="button"
               onClick={() => setDialog("languages")}
-              className="flex w-full items-center gap-2 rounded-lg py-3 text-left text-[13.5px] text-ink-2 transition-colors hover:text-ink"
+              className="flex w-full items-center gap-2 py-[13px] text-left text-[14px] text-ink-3 transition-colors hover:text-ink"
               style={{ transitionDuration: "var(--duration-fast)" }}
             >
-              <AppIcon name="plus" size={15} strokeWidth={1.8} className="text-ink-icon" />
+              <AppIcon name="plus" size={15} strokeWidth={1.8} />
               {st("ProofingAddLanguage")}
             </button>
           </>
@@ -140,7 +140,7 @@ export function ProofingPage() {
       <Section title={st("ProofingPersonalTitle")}>
         <Row label={st("ProofingPersonalAddedWords")} description={preview}>
           <div className="flex items-center gap-2.5">
-            <span className="shrink-0 text-[12.5px] text-ink-3 tabular-nums">{count}</span>
+            <span className="shrink-0 text-[13px] text-ink-3 tabular-nums">{count}</span>
             <Button
               variant="outline"
               icon={<AppIcon name="book-open" size={14} strokeWidth={1.7} />}

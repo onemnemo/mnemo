@@ -173,14 +173,14 @@ export function ProofingWordsDialog({
       width={560}
       headerRight={
         words.length > SEARCH_FROM ? (
-          <div className="flex h-8 w-[172px] shrink-0 items-center gap-2 rounded-lg bg-canvas-sunken px-2.5 focus-within:shadow-[0_0_0_1px_var(--line)]">
+          <div className="flex h-8 w-[172px] shrink-0 items-center gap-2 rounded-lg bg-frame-hover px-2.5 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
             <AppIcon name="search" size={14} className="shrink-0 text-ink-icon" strokeWidth={1.7} />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={st("ProofingPersonalSearch")}
               aria-label={st("ProofingPersonalSearch")}
-              className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-3"
+              className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-3"
             />
           </div>
         ) : undefined
@@ -191,7 +191,7 @@ export function ProofingWordsDialog({
           dialog and left nothing for the scroller to scroll. */}
       <div className="flex min-h-0 w-full flex-1 flex-col">
         <div className="flex shrink-0 items-center gap-2 px-5 pb-1">
-          <div className="flex h-9 flex-1 items-center gap-2 rounded-lg bg-canvas-sunken px-2.5 focus-within:shadow-[0_0_0_1px_var(--line)]">
+          <div className="flex h-[34px] flex-1 items-center gap-2 rounded-lg bg-frame-hover px-2.5 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
             <AppIcon name="plus" size={15} className="shrink-0 text-ink-icon" strokeWidth={1.8} />
             <input
               autoFocus
@@ -204,7 +204,7 @@ export function ProofingWordsDialog({
               placeholder={st("ProofingPersonalPlaceholder")}
               aria-label={st("ProofingPersonalPlaceholder")}
               spellCheck={false}
-              className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-3"
+              className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
             />
           </div>
           <Button disabled={draft.trim().length === 0} onClick={add}>
@@ -230,16 +230,16 @@ export function ProofingWordsDialog({
               }
             />
           ) : (
-            <div className="[&>*+*]:border-t [&>*+*]:border-line-soft">
+            <div className="[&>*+*]:border-t [&>*+*]:border-line">
               {rows.map((entry) => {
                 const scope = resolveScope(entry.language, languages)
                 const pending = busy.includes(rowKey(entry.word, entry.language))
                 return (
                   <div key={rowKey(entry.word, entry.language)} className="flex items-center gap-2 py-1.5">
-                    <p className="min-w-0 flex-1 truncate text-[13.5px] text-ink">{entry.word}</p>
+                    <p className="min-w-0 flex-1 truncate text-[14px] font-[550] text-ink">{entry.word}</p>
 
                     {scope !== ANY_LANGUAGE && (
-                      <span className="shrink-0 truncate text-[12px] text-ink-3">{scopeLabel(scope, languages, named)}</span>
+                      <span className="shrink-0 truncate text-[13px] text-ink-3">{scopeLabel(scope, languages, named)}</span>
                     )}
 
                     <Menu>
