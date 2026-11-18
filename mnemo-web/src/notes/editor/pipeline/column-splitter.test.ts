@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 
 import { createEditorSchema } from '../schema';
-import { clampRatio, columnSplitterDecorations } from './column-splitter';
+import { clampRatio, columnSplitterDecorations, snapRatio } from './column-splitter';
 
 const { schema } = createEditorSchema();
 
@@ -25,8 +25,8 @@ function doc(...blocks: PMNode[]): PMNode {
 
 describe('clampRatio', () => {
   it('holds a lane to a visible minimum on each side', () => {
-    expect(clampRatio(0.02)).toBe(0.1);
-    expect(clampRatio(0.98)).toBe(0.9);
+    expect(clampRatio(0.02)).toBe(0.2);
+    expect(clampRatio(0.98)).toBe(0.8);
   });
   it('passes an in-range ratio through', () => {
     expect(clampRatio(0.5725)).toBe(0.5725);
@@ -61,5 +61,17 @@ describe('columnSplitterDecorations', () => {
 
   it('adds nothing to a document with no split', () => {
     expect(columnSplitterDecorations(doc(para('x'), para('y')))).toHaveLength(0);
+  });
+});
+
+describe('snapRatio', () => {
+  it('pulls onto the halves and thirds', () => {
+    expect(snapRatio(0.51)).toBe(0.5);
+    expect(snapRatio(0.34)).toBe(1 / 3);
+    expect(snapRatio(0.66)).toBe(2 / 3);
+  });
+  it('leaves other ratios alone and holds the clamp', () => {
+    expect(snapRatio(0.4)).toBe(0.4);
+    expect(snapRatio(0.95)).toBe(0.8);
   });
 });

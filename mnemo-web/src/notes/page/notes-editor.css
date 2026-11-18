@@ -843,7 +843,7 @@
  * split. */
 .notes-doc [data-two-column] {
   /* The lane between the cells, the one place the gap is set. */
-  --notes-column-gap: 16px;
+  --notes-column-gap: 40px;
   display: flex;
   gap: 0;
   align-items: flex-start;
@@ -858,12 +858,11 @@
   flex-basis: 0;
   min-width: 0;
 }
-/* The row's paint containment would clip the splitter grip, which reaches 10px past it. */
+/* The row's paint containment would clip the readout above the splitter. */
 .notes-doc [data-two-column] {
-  overflow-clip-margin: 12px;
+  overflow-clip-margin: 32px;
 }
-/* Padded so the frame sits 8px outside the text and nothing moves when it shows. It shows while the
- * caret or the pointer is in the layout, innermost layout only, and firms up while the split is dragged. */
+/* The cell padding puts a soft frame 8px outside the text, firmer while the split is dragged. */
 .notes-doc [data-two-column] > [data-column] {
   padding: 6px 8px;
   border-radius: var(--radius-lg);
@@ -904,29 +903,32 @@
   flex-grow: calc(1 - var(--notes-split, 0.5));
 }
 
-/* The resize handle between the cells (editable view only). A lane the width of the gap carries
- * what the container no longer adds. Its hit box is 24px wide, centred on the lane, with a 3px bar
- * that shows while the pointer is in the layout. */
+/* The splitter lane between the cells, a hit box as wide as the gap and a 3px bar. */
 .notes-doc .notes-column-splitter {
   flex: 0 0 var(--notes-column-gap);
   align-self: stretch;
   position: relative;
   cursor: col-resize;
   user-select: none;
+  touch-action: none;
   outline: none;
+}
+.notes-doc .notes-column-splitter:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+  border-radius: 4px;
 }
 .notes-doc .notes-column-splitter::after {
   content: "";
   position: absolute;
-  inset: -10px calc((var(--notes-column-gap) - 24px) / 2);
+  inset: -10px 0;
   z-index: 1;
 }
 .notes-doc .notes-column-splitter-grip {
   position: absolute;
-  top: 50%;
+  top: var(--notes-splitter-bar-y, 50%);
   left: 50%;
   width: 3px;
-  height: 36px;
+  height: min(36px, var(--notes-splitter-bar-h, 36px));
   max-height: 100%;
   transform: translate(-50%, -50%);
   border-radius: 999px;
@@ -943,7 +945,7 @@
 }
 .notes-doc .notes-column-splitter:hover .notes-column-splitter-grip,
 .notes-doc .notes-column-splitter:focus-visible .notes-column-splitter-grip {
-  height: 48px;
+  height: min(48px, var(--notes-splitter-bar-h, 48px));
   background: var(--ink-3);
   opacity: 1;
 }
@@ -952,7 +954,7 @@
   background: var(--accent);
 }
 .notes-doc .notes-column-splitter.is-dragging .notes-column-splitter-grip {
-  height: 56px;
+  height: min(56px, var(--notes-splitter-bar-h, 56px));
   opacity: 1;
 }
 .notes-doc .notes-column-splitter-readout {

@@ -45,82 +45,28 @@ describe('chromeRowGeometry', () => {
     // Past this it would be drawn outside the pane, over the split divider or
     // over the window edge, depending on which side of the split this pane is.
     expect(row.left).toBeGreaterThanOrEqual(100 - MARGIN);
-    // Nothing under it but the page's own margin, so it stays transparent.
     expect(row.overContent).toBe(false);
   });
 
-  it('goes opaque when the row reaches into the document column', () => {
-    // A block in the right-hand cell of a two-column row has no margin of its
-    // own, so its row is drawn over the left cell's text.
+  it('draws the same 46px row beside every block, wherever the block starts', () => {
+    for (const blockLeft of [100, 149, 260, 460, 889.5]) {
+      const row = chromeRowGeometry({ blockLeft, rootLeft: 100 });
+      expect([row.width, row.height]).toEqual([46, 28]);
+      expect(blockLeft - (row.left + row.width)).toBe(10);
+    }
+  });
+
+  it('reaches into the document column beside a block in a later cell', () => {
+    // A block in the right-hand cell has no margin of its own, so its row is
+    // drawn over the gap and the left cell's padding.
     expect(chromeRowGeometry({ blockLeft: 400, rootLeft: 100 }).overContent).toBe(true);
   });
 
-  it('keeps the row at one distance from the block, wherever the block starts', () => {
-    const near = chromeRowGeometry({ blockLeft: 260, rootLeft: 100 });
-    const far = chromeRowGeometry({ blockLeft: 400, rootLeft: 100 });
-    expect(260 - (near.left + near.width)).toBe(400 - (far.left + far.width));
-  });
-
-  it('takes the page margin as the lane of a block given none', () => {
-    expect(chromeRowGeometry({ blockLeft: 260, rootLeft: 100 })).toEqual(
-      chromeRowGeometry({ blockLeft: 260, rootLeft: 100, laneLeft: 100 - MARGIN }),
-    );
-  });
-
-  it('gives a first cell the same row a top-level block gets', () => {
-    // A first cell starts where the document does, so a block in it reaches the
-    // page's own margin and nothing about its row is a column's business.
-    const cell = chromeRowGeometry({ blockLeft: 100, rootLeft: 100, laneLeft: 100 - MARGIN });
-    expect(cell).toEqual(chromeRowGeometry({ blockLeft: 100, rootLeft: 100 }));
-    expect(cell.stacked).toBe(false);
-  });
-
-  it('keeps the wide row where a later cell leaves room for it', () => {
-    const row = chromeRowGeometry({ blockLeft: 460, rootLeft: 100, laneLeft: 400 });
-    expect(row.stacked).toBe(false);
-    expect(row.left).toBe(410);
-    expect(row.width).toBe(46);
-    expect(row.overContent).toBe(true);
-  });
-
-  it('stacks the buttons where a later cell leaves only a splitter', () => {
-    // The measured layout: a 665px column at 549, split evenly, the left cell's
-    // text ending at 873.5 and the right cell's starting a 16px splitter later.
-    const row = chromeRowGeometry({ blockLeft: 889.5, rootLeft: 549, laneLeft: 873.5 });
-    expect(row.stacked).toBe(true);
-    expect(row.width).toBe(22);
-    expect(row.height).toBe(50);
-    expect(row.left).toBe(863.5);
-    // Twelve pixels of splitter and ten of the neighbour's text, against the
-    // thirty the wide row would have taken out of that text.
-    expect(873.5 - row.left).toBe(10);
-    // Nowhere for it to sit but on someone else's prose, so it is never bare.
-    expect(row.overContent).toBe(true);
-  });
-
-  it('centres a stacked row in the gap between columns, whatever its width', () => {
-    const base = { blockLeft: 889.5, rootLeft: 549, laneLeft: 873.5 };
-    const narrow = chromeRowGeometry({ ...base, columnGap: 16 });
-    const wide = chromeRowGeometry({ ...base, blockLeft: 913.5, columnGap: 40 });
-    expect([narrow.stacked, wide.stacked]).toEqual([true, true]);
-    expect([narrow.width, narrow.height]).toEqual([22, 50]);
-    expect(narrow.left + narrow.width / 2).toBe(873.5 + 8);
-    expect(wide.left + wide.width / 2).toBe(873.5 + 20);
-  });
-
-  it('stacks exactly when the wide row would cross out of the lane', () => {
-    const exact = chromeRowGeometry({ blockLeft: 150, rootLeft: 100, laneLeft: 100 });
-    expect(exact.stacked).toBe(false);
-    expect(exact.left).toBe(100);
-    expect(chromeRowGeometry({ blockLeft: 149, rootLeft: 100, laneLeft: 100 }).stacked).toBe(true);
-  });
-
-  it('holds either variant the same distance off the block, the stack reaching less far', () => {
-    const wide = chromeRowGeometry({ blockLeft: 460, rootLeft: 100, laneLeft: 400 });
-    const stacked = chromeRowGeometry({ blockLeft: 460, rootLeft: 100, laneLeft: 450 });
-    expect(stacked.stacked).toBe(true);
-    expect(460 - (wide.left + wide.width)).toBe(460 - (stacked.left + stacked.width));
-    expect(stacked.left).toBeGreaterThan(wide.left);
+  it('sits a nested item row at its own indent', () => {
+    const top = chromeRowGeometry({ blockLeft: 100, rootLeft: 100 });
+    const nested = chromeRowGeometry({ blockLeft: 124, rootLeft: 100 });
+    expect(nested.left - top.left).toBe(24);
+    expect(nested.overContent).toBe(true);
   });
 });
 
@@ -279,12 +225,12 @@ const columnNote: Blocks = [
 /**
  * The measured layout of an even two-column split, restated as rects because
  * jsdom produces none: a 665px content column at 549, cells 324.5 wide, and the
- * 16px splitter between the left cell's text and the right cell's.
+ * 40px splitter between the left cell's text and the right cell's.
  */
 const ROOT_LEFT = 549;
 const COLUMN_WIDTH = 665;
 const CELL_WIDTH = 324.5;
-const SPLITTER_WIDTH = 16;
+const SPLITTER_WIDTH = 40;
 const RIGHT_CELL_LEFT = ROOT_LEFT + CELL_WIDTH + SPLITTER_WIDTH;
 
 function fakeRect(el: Element, x: number, y: number, width: number, height: number): void {
@@ -318,6 +264,7 @@ function layOutColumns(view: EditorView): FakeColumns {
   fakeRect(rightCell, RIGHT_CELL_LEFT, 0, CELL_WIDTH, 200);
   fakeRect(leftBlock, ROOT_LEFT, 0, CELL_WIDTH, 24);
   fakeRect(rightBlock, RIGHT_CELL_LEFT, 100, CELL_WIDTH, 24);
+  fakeRect(splitter, ROOT_LEFT + CELL_WIDTH, 0, SPLITTER_WIDTH, 200);
   return { splitter, leftBlock, rightBlock };
 }
 
@@ -328,8 +275,10 @@ function rowBox(): Record<string, string> {
   return { left: el.style.left, top: el.style.top, width: el.style.width, height: el.style.height };
 }
 
-/** The row beside the right cell's block, stacked into the splitter lane. */
-const STACKED = { left: '870.5px', top: '100px', width: '22px', height: '50px' };
+/** The row beside the right cell's block, over the gap. A 24px block has no line, so the row centres on it. */
+const RIGHT_ROW = { left: '857.5px', top: '98px', width: '46px', height: '28px' };
+/** The first cell reaches the page's own margin. */
+const LEFT_ROW = { left: '493px', top: '-2px', width: '46px', height: '28px' };
 
 describe('BlockGutter', () => {
   it('offers a callout the same row as any other block', () => {
@@ -678,62 +627,100 @@ describe('BlockGutter', () => {
     expect(document.activeElement).not.toBe(grip);
   });
 
-  it('centres the stacked row in a wider gap set by the stylesheet', () => {
+  it('draws the plain row left of a block in a later cell, over the gap', () => {
     const { view } = mount(columnNote);
     const columns = layOutColumns(view);
-    view.dom.querySelector<HTMLElement>('[data-two-column]')?.style.setProperty('--notes-column-gap', '40px');
-    hoverAt(columns.rightBlock, 900, 110);
-    expect(rowBox()).toEqual({ ...STACKED, left: '882.5px' });
+    hoverAt(columns.rightBlock, 930, 110);
+    expect(rowBox()).toEqual(RIGHT_ROW);
+    expect(buttons()).toEqual(['InsertBlockBelow', 'BlockActionsFormat']);
+    // No backing and no stacking: the row is the one every block gets.
+    const el = mounted?.chrome.querySelector('[data-block-gutter]');
+    expect(el?.className).not.toMatch(/bg-canvas|shadow|flex-col/);
   });
 
-  it('stacks the row into the splitter lane beside a later cell', () => {
+  it('moves the splitter bar clear of the row, up, and back when the row goes', () => {
     const { view } = mount(columnNote);
     const columns = layOutColumns(view);
-    hoverAt(columns.rightBlock, 900, 110);
-    expect(rowBox()).toEqual(STACKED);
-    expect(buttons()).toEqual(['InsertBlockBelow', 'BlockActionsFormat']);
+    hoverAt(columns.rightBlock, 930, 110);
+    expect(columns.splitter.style.getPropertyValue('--notes-splitter-bar-y')).toBe('66px');
+    hoverAt(columns.leftBlock, 700, 400);
+    expect(columns.splitter.style.getPropertyValue('--notes-splitter-bar-y')).toBe('');
+  });
+
+  it('only writes the bar position when it changes', () => {
+    const { view } = mount(columnNote);
+    const columns = layOutColumns(view);
+    const set = vi.spyOn(columns.splitter.style, 'setProperty');
+    hoverAt(columns.rightBlock, 930, 110);
+    const first = set.mock.calls.length;
+    expect(first).toBeGreaterThan(0);
+    remeasure();
+    remeasure();
+    expect(set.mock.calls.length).toBe(first);
+  });
+
+  it('holds the bar where it was pressed while the splitter is dragged, and lets go after', () => {
+    const { view } = mount(columnNote);
+    const columns = layOutColumns(view);
+    hoverAt(columns.rightBlock, 930, 110);
+    columns.splitter.classList.add('is-dragging');
+    hoverAt(columns.leftBlock, 700, 400);
+    expect(columns.splitter.style.getPropertyValue('--notes-splitter-bar-y')).toBe('66px');
+    columns.splitter.classList.remove('is-dragging');
+    act(() => {
+      window.dispatchEvent(new Event('pointerup'));
+    });
+    expect(columns.splitter.style.getPropertyValue('--notes-splitter-bar-y')).toBe('');
+  });
+
+  it('leaves the bar in the middle when the row is not over it', () => {
+    const { view } = mount(columnNote);
+    const columns = layOutColumns(view);
+    fakeRect(columns.splitter, ROOT_LEFT + CELL_WIDTH, 0, SPLITTER_WIDTH, 800);
+    fakeRect(columns.rightBlock, RIGHT_CELL_LEFT, 600, CELL_WIDTH, 24);
+    hoverAt(columns.rightBlock, 930, 610);
+    expect(columns.splitter.style.getPropertyValue('--notes-splitter-bar-y')).toBe('');
   });
 
   it('keeps the row on its block while the pointer is on the splitter', () => {
     const { view } = mount(columnNote);
     const columns = layOutColumns(view);
-    hoverAt(columns.rightBlock, 900, 110);
+    hoverAt(columns.rightBlock, 930, 110);
     // Far below the block, so nothing but the splitter rule can hold the row:
     // the splitter is drawn by the view, and resolving it answered with the
     // *left* cell's first block, which threw the row to the other side.
     hoverAt(columns.splitter, 881, 400);
-    expect(rowBox()).toEqual(STACKED);
+    expect(rowBox()).toEqual(RIGHT_ROW);
   });
 
   it('hides the row while a splitter drag reflows the lanes, and offers it again after', () => {
     const { view } = mount(columnNote);
     const columns = layOutColumns(view);
-    hoverAt(columns.rightBlock, 900, 110);
+    hoverAt(columns.rightBlock, 930, 110);
     columns.splitter.classList.add('is-dragging');
     hoverAt(columns.leftBlock, 700, 400);
     expect(mounted?.chrome.querySelector('[data-block-gutter]')).toBeNull();
     columns.splitter.classList.remove('is-dragging');
     hoverAt(columns.leftBlock, 700, 400);
-    expect(rowBox()).toEqual({ left: '499px', top: '0px', width: '46px', height: '28px' });
+    expect(rowBox()).toEqual(LEFT_ROW);
   });
 
   it('keeps the row on its block while the pointer crosses to it', () => {
     const { view } = mount(columnNote);
     const columns = layOutColumns(view);
-    hoverAt(columns.rightBlock, 900, 110);
+    hoverAt(columns.rightBlock, 930, 110);
     // Beside the row, on the left cell's text: the row is being reached for, so
     // it must not move to whatever the pointer passes over on the way.
     hoverAt(columns.leftBlock, 870, 112);
-    expect(rowBox()).toEqual(STACKED);
+    expect(rowBox()).toEqual(RIGHT_ROW);
   });
 
   it('offers the neighbour again the moment the pointer leaves the crossing', () => {
     const { view } = mount(columnNote);
     const columns = layOutColumns(view);
-    hoverAt(columns.rightBlock, 900, 110);
+    hoverAt(columns.rightBlock, 930, 110);
     hoverAt(columns.leftBlock, 700, 400);
-    // The first cell reaches the page's own margin, so its row is the wide one.
-    expect(rowBox()).toEqual({ left: '499px', top: '0px', width: '46px', height: '28px' });
+    expect(rowBox()).toEqual(LEFT_ROW);
   });
 
   it('lets go of a block that is deleted from under it', () => {

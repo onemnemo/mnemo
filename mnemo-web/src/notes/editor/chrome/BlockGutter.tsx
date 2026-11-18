@@ -47,7 +47,16 @@ import {
   type BlockMenuVerb,
 } from './block-menu-items';
 import { calloutIconRequest } from './callout-icon-request';
-import { chromeMinLeft, chromeRowGeometry, chromeRowTop, type ChromeRow } from './chrome-row';
+import {
+  chromeMinLeft,
+  chromeRowGeometry,
+  chromeRowTop,
+  rowTopForLine,
+  splitterBarY,
+  type ChromeRow,
+  type FirstLine,
+} from './chrome-row';
+import { firstLineBox, rowReserve } from './first-line';
 import { Announcer } from './Announcer';
 import { useAnnouncer } from './useAnnouncer';
 import { useBlockKeyHints } from './useBlockKeyHints';
@@ -92,8 +101,30 @@ import { useBlockKeyHints } from './useBlockKeyHints';
 const PROBE_INSET = 8;
 
 /** A row's cell, and the divider drawn between two of them. */
-const COLUMN_CELL = '[data-column]';
+const COLUMN_GROUP = '[data-two-column]';
 const COLUMN_SPLITTER = '.notes-column-splitter';
+/** The custom property that holds the bar's centre, from the splitter's top, while the row is over it. */
+const SPLITTER_BAR_Y = '--notes-splitter-bar-y';
+const SPLITTER_BAR_HEIGHT = '--notes-splitter-bar-h';
+
+/** Puts a splitter's bar back at the middle, once a drag that holds it where it is has ended. */
+function releaseBar(splitter: HTMLElement, afterDrag: boolean): void {
+  const clear = () => {
+    splitter.style.removeProperty(SPLITTER_BAR_Y);
+    splitter.style.removeProperty(SPLITTER_BAR_HEIGHT);
+  };
+  if (!afterDrag) {
+    clear();
+    return;
+  }
+  const done = () => {
+    window.removeEventListener('pointerup', done);
+    window.removeEventListener('pointercancel', done);
+    clear();
+  };
+  window.addEventListener('pointerup', done);
+  window.addEventListener('pointercancel', done);
+}
 
 /** How far past the row's own box the corridor that protects it reaches. */
 const CORRIDOR_MARGIN = 4;
@@ -118,10 +149,8 @@ interface ActiveBlock {
   rect: DOMRect;
   /** The document's own left edge, for deciding whether the chrome has margin to sit in. */
   rootLeft: number;
-  /** Where the free space beside the block starts: the page margin, or the previous cell's edge. */
-  laneLeft: number;
-  /** The gap between the columns holding the block, or null outside a two-column row. */
-  columnGap: number | null;
+  /** The block's first line as drawn, which is what the row is centred on. */
+  line: FirstLine;
   /**
    * Whether block children live inside this block's DOM. False for a leaf,
    * which lets hover skip re-resolving while the pointer crosses the leaf's
@@ -163,34 +192,8 @@ function posOfElement(view: EditorView, el: Element): number | null {
   }
 }
 
-/**
- * Where the free space beside a block begins.
- *
- * The page's own margin for a top-level block, and for one in a row's first
- * cell, which reaches that margin through the cell. A later cell has no margin
- * in front of it, only the previous cell, so its free space starts at that
- * cell's right edge and is the splitter lane wide. Reading nothing but the
- * space to the block's own left keeps this right at any cell count and at any
- * nesting depth, since the innermost cell is the one that bounds it.
- */
-function laneLeftOf(dom: HTMLElement, rootLeft: number): number {
-  const cell = dom.parentElement?.closest(COLUMN_CELL);
-  if (!cell) return chromeMinLeft(rootLeft);
-  // The splitter widget sits between the two cells, so the previous cell is a
-  // general sibling rather than the adjacent one.
-  let previous = cell.previousElementSibling;
-  while (previous && !previous.matches(COLUMN_CELL)) previous = previous.previousElementSibling;
-  return previous ? previous.getBoundingClientRect().right : chromeMinLeft(rootLeft);
-}
-
-/** The width of the gap between a row's columns, as its stylesheet sets it. */
-const DEFAULT_COLUMN_GAP = 16;
-function columnGapOf(dom: HTMLElement): number | null {
-  const layout = dom.parentElement?.closest('[data-two-column]');
-  if (!layout) return null;
-  const set = Number.parseFloat(getComputedStyle(layout).getPropertyValue('--notes-column-gap'));
-  return Number.isFinite(set) ? set : DEFAULT_COLUMN_GAP;
-}
+/** The first line is measured when the row is placed, not on every hover and caret move. */
+const UNMEASURED_LINE: FirstLine = { top: 0, height: 0 };
 
 /** The active-block record for the deepest block containing a document position. */
 function blockFromPos(view: EditorView, registry: BlockRegistry, pos: number): ActiveBlock | null {
@@ -207,8 +210,7 @@ function blockFromPos(view: EditorView, registry: BlockRegistry, pos: number): A
     dom,
     rect: dom.getBoundingClientRect(),
     rootLeft,
-    laneLeft: laneLeftOf(dom, rootLeft),
-    columnGap: columnGapOf(dom),
+    line: UNMEASURED_LINE,
     hasNestedBlocks: blockChildrenOf(located.node).length > 0,
     doc: view.state.doc,
   };
@@ -270,8 +272,7 @@ function rowOf(active: ActiveBlock): ChromeRow {
   return chromeRowGeometry({
     blockLeft: active.rect.left,
     rootLeft: active.rootLeft,
-    laneLeft: active.laneLeft,
-    columnGap: active.columnGap ?? undefined,
+    reserve: rowReserve(active.dom),
   });
 }
 
@@ -290,7 +291,8 @@ function inChromeCorridor(active: ActiveBlock, x: number, y: number): boolean {
   const row = rowOf(active);
   if (!row.overContent) return false;
   if (x < row.left - CORRIDOR_MARGIN || x > active.rect.left) return false;
-  return y >= active.rect.top - CORRIDOR_MARGIN && y <= active.rect.top + row.height + CORRIDOR_MARGIN;
+  const top = rowTopForLine(active.line, row.height);
+  return y >= top - CORRIDOR_MARGIN && y <= top + row.height + CORRIDOR_MARGIN;
 }
 
 /** The active-block record for the deepest block whose DOM contains `el`. */
@@ -396,8 +398,7 @@ export function BlockGutter({
       ...chosen,
       rect: chosen.dom.getBoundingClientRect(),
       rootLeft,
-      laneLeft: laneLeftOf(chosen.dom, rootLeft),
-      columnGap: columnGapOf(chosen.dom),
+      line: firstLineBox(chosen.dom),
     };
     activeRef.current = next;
     setActive(next);
@@ -720,11 +721,9 @@ export function BlockGutter({
   const renderChoice = (choice: BlockMenuChoice) =>
     choice.kind === 'verb' ? renderVerb(choice) : renderAction(choice);
 
-  // The same two buttons beside every block, in the same place, whatever the
-  // block is. A block with its own affordance carries it in the document rather
-  // than in this row. Beside a block whose lane is a splitter wide they stack
-  // instead of sitting side by side, which is the same two buttons in the same
-  // order, narrow enough to leave most of the neighbour's text showing.
+  // The same two buttons side by side beside every block, centred on its first line, whatever
+  // the block is. A block with its own affordance carries it in the document rather than in
+  // this row.
   const row = handleBlock ? rowOf(handleBlock) : null;
   const rowTop =
     handleBlock && row
@@ -732,12 +731,60 @@ export function BlockGutter({
         ? chromeRowTop({
             blockTop: handleBlock.rect.top,
             blockBottom: handleBlock.rect.bottom,
+            rowTop: rowTopForLine(handleBlock.line, row.height),
             rowHeight: row.height,
             clipTop: clip.top,
             clipBottom: clip.bottom,
           })
-        : handleBlock.rect.top
+        : rowTopForLine(handleBlock.line, row.height)
       : null;
+
+  // The row can sit over a splitter's lane. The bar moves up or down clear of it, never sideways.
+  const rowBlockDom = row && rowTop !== null && !dragging ? handleBlock?.dom : undefined;
+  const rowLeft = row?.left ?? 0;
+  const rowWidth = row?.width ?? 0;
+  const rowHeight = row?.height ?? 0;
+  const movedBars = useRef(new Map<HTMLElement, { key: string; y: number; height: number | null }>());
+  useLayoutEffect(() => {
+    // Everything is read before anything is written, and a bar already where it should be is left alone.
+    const next = new Map<HTMLElement, { key: string; y: number; height: number | null }>();
+    if (rowBlockDom && rowTop !== null) {
+      let group = rowBlockDom.parentElement?.closest(COLUMN_GROUP) ?? null;
+      while (group) {
+        const splitter = group.querySelector(`:scope > ${COLUMN_SPLITTER}`);
+        if (splitter instanceof HTMLElement) {
+          const box = splitter.getBoundingClientRect();
+          if (rowLeft < box.right && rowLeft + rowWidth > box.left) {
+            const y = splitterBarY({
+              splitterTop: box.top,
+              splitterHeight: box.height,
+              rowTop,
+              rowBottom: rowTop + rowHeight,
+            });
+            if (y !== null) next.set(splitter, { key: `${String(y.y)}/${String(y.height)}`, ...y });
+          }
+        }
+        group = group.parentElement?.closest(COLUMN_GROUP) ?? null;
+      }
+    }
+    const moved = movedBars.current;
+    // A bar being dragged stays where it was pressed, and goes back when the drag ends.
+    for (const splitter of moved.keys()) if (!next.has(splitter)) releaseBar(splitter, splitter.classList.contains('is-dragging'));
+    for (const [splitter, bar] of next) {
+      if (moved.get(splitter)?.key === bar.key) continue;
+      splitter.style.setProperty(SPLITTER_BAR_Y, `${String(bar.y)}px`);
+      if (bar.height === null) splitter.style.removeProperty(SPLITTER_BAR_HEIGHT);
+      else splitter.style.setProperty(SPLITTER_BAR_HEIGHT, `${String(bar.height)}px`);
+    }
+    movedBars.current = next;
+  }, [rowBlockDom, rowTop, rowLeft, rowWidth, rowHeight]);
+  useEffect(() => {
+    const moved = movedBars;
+    return () => {
+      for (const splitter of moved.current.keys()) releaseBar(splitter, false);
+      moved.current = new Map();
+    };
+  }, []);
 
   /**
    * Fades in, and then moves without animating.
@@ -761,11 +808,7 @@ export function BlockGutter({
       // as still belonging to the page, so hovering a block never turns the
       // strip beside it into somewhere a marquee cannot begin.
       data-block-gutter
-      className={cn(
-        'animate-fade-in fixed z-40 flex items-center gap-0.5 rounded',
-        row.stacked && 'flex-col justify-center',
-        row.overContent && 'bg-canvas shadow-elevation-1',
-      )}
+      className="animate-fade-in fixed z-40 flex items-center gap-0.5 rounded"
       style={{ left: row.left, top: rowTop, width: row.width, height: row.height }}
       onPointerEnter={() => {
         overChromeRef.current = true;

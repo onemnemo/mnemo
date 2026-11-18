@@ -44,11 +44,7 @@ interface Entry {
   readonly row: number;
 }
 
-/**
- * A block's box as a band should follow it. A table's own box reaches out over the gutters its
- * handles sit in, so vertically the wash follows the drawn frame and not the box, which would
- * otherwise overlap the block above and spill past the frame below.
- */
+/** A table's box reaches over its handle gutters, so its band follows the drawn frame vertically. */
 function toRect(el: Element): Rect {
   const r = el.getBoundingClientRect();
   const frame = el.matches('.notes-table') ? el.querySelector('.notes-table-frame') : null;
