@@ -3,7 +3,7 @@ import { useT } from "@/i18n/useT"
 import { useReviewForecastQuery } from "@/flashcards/api"
 
 import { settingInt } from "../../config/encode"
-import { Bars, Body, Head, useWidgetTitle } from "../../parts"
+import { Bars, Body, Head, Stat, useWidgetTitle } from "../../parts"
 import type { WidgetProps } from "../registry"
 import { WidgetError, WidgetLoading } from "../states"
 
@@ -24,12 +24,11 @@ function labelEveryFor(days: number): number {
 }
 
 /**
- * The coming days as stacked columns.
+ * The coming days as stacked columns, today first and in ink.
  *
- * Monochrome, like the heatmap. A thirty-column chart painted in the due colour is thirty bars of
- * brand orange, and at that size the accent stops being an accent. The card states earn their
- * colour where they carry a decision, the mix bar you read before pressing Study, not in a chart
- * you glance at.
+ * The rest of the columns stay quiet, so the chart reads as one bright day against a week of
+ * smaller ones. New cards are a paler layer on top of the reviews. A tall tile adds the three
+ * numbers the chart is hardest to read them from: today, tomorrow and the week.
  */
 export function ForecastWidget({ instance, manifest }: WidgetProps) {
   const t = useT()
@@ -40,42 +39,54 @@ export function ForecastWidget({ instance, manifest }: WidgetProps) {
   const forecast = useReviewForecastQuery(days)
 
   const points = forecast.data ?? []
-  const total = points.reduce((sum, point) => sum + point.due + point.new, 0)
+  const sum = (from: number, to: number) => points.slice(from, to).reduce((total, point) => total + point.due + point.new, 0)
+  const total = sum(0, points.length)
   const short = days <= 7
+  const tall = instance.size.rows >= 2
+
+  const summary = [
+    { key: "SummaryToday", value: sum(0, 1) },
+    { key: "SummaryTomorrow", value: sum(1, 2) },
+    { key: "SummaryWeek", value: sum(0, 7) },
+  ]
 
   return (
     <Body>
       <Head
         title={title}
         icon="calendar-clock"
-        right={
-          forecast.isSuccess ? (
-            <span className="text-[11.5px] tabular-nums text-ink-3">
-              {t(NS, "TotalInWindow", { 0: total.toLocaleString(locale), 1: days })}
-            </span>
-          ) : undefined
-        }
+        right={forecast.isSuccess ? t(NS, "TotalInWindow", { 0: total.toLocaleString(locale), 1: days }) : undefined}
       />
 
       {forecast.isPending ? (
-        <div className="mt-2 flex-1">
-          <WidgetLoading rows={3} />
-        </div>
+        <WidgetLoading rows={3} />
       ) : forecast.isError ? (
         <WidgetError onRetry={() => void forecast.refetch()} />
       ) : (
-        <Bars
-          className="mt-2.5"
-          labelEvery={labelEveryFor(days)}
-          bars={points.map((point) => ({
-            key: point.day,
-            label: columnLabel(point.day, locale, short),
-            parts: [
-              { value: point.due, className: "bg-ink-2" },
-              { value: point.new, className: "bg-ink-3/40" },
-            ],
-          }))}
-        />
+        <>
+          {tall && (
+            <div className="mb-4 grid grid-cols-3 gap-4">
+              {summary.map((item) => (
+                <div key={item.key} className="min-w-0">
+                  <Stat value={item.value.toLocaleString(locale)} />
+                  <p className="mt-1 truncate text-[12.5px] text-ink-3">{t(NS, item.key)}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          <Bars
+            className="pt-1"
+            labelEvery={labelEveryFor(days)}
+            bars={points.map((point, index) => ({
+              key: point.day,
+              label: columnLabel(point.day, locale, short),
+              parts: [
+                { value: point.due, className: index === 0 ? "bg-ink" : "bg-ink-3/45" },
+                { value: point.new, className: index === 0 ? "bg-ink/40" : "bg-ink-3/20" },
+              ],
+            }))}
+          />
+        </>
       )}
     </Body>
   )

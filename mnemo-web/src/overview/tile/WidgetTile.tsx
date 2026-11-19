@@ -80,6 +80,7 @@ export function WidgetTile({
   const name = registration ? t(registration.manifest.ns, registration.manifest.displayNameKey ?? "Title") : instance.widgetId
   const stop = (event: SyntheticEvent) => event.stopPropagation()
   const hasChrome = isEditMode && registration !== undefined
+  const frameless = registration?.manifest.frameless?.(instance.size, renderColumns) ?? false
 
   return (
     <div
@@ -106,7 +107,8 @@ export function WidgetTile({
     >
       <div
         className={cn(
-          "relative h-full w-full overflow-hidden rounded-xl bg-frame transition-shadow",
+          "relative h-full w-full overflow-hidden rounded-xl transition-shadow",
+          !frameless && "bg-frame",
           // Lifted while it is held, so the gesture reads as carrying the widget rather than as
           // sliding it. At rest the tile is a plain fill; the hairline appears only while
           // customizing, and is what says every tile is manipulable before anything is hovered.

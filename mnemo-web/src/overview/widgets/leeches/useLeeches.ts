@@ -15,11 +15,14 @@ const FAN_OUT = "leeches"
  * How many rows each deck is asked for.
  *
  * Bounded per deck rather than per library, because the request goes out per deck and the widget
- * shows at most six rows. A deck cannot contribute more than this many, which is only wrong if one
+ * shows at most eight rows. A deck cannot contribute more than this many, which is only wrong if one
  * deck holds more than eight of the library's worst cards *and* another deck's worst are all
  * milder, in which case the ranking is still correct for everything shown.
  */
 const PER_DECK = 8
+
+/** The most rows any tile draws. */
+const SHOWN = 8
 
 export interface LeechesData {
   state: "loading" | "error" | "empty" | "ready"
@@ -45,7 +48,7 @@ async function loadLeeches(decks: readonly DeckSummaryDto[]) {
 
   return {
     // Ranked over the whole fan-out, then cut to what a tall tile can show.
-    rows: rankLeeches(perDeck, 6),
+    rows: rankLeeches(perDeck, SHOWN),
     // The server's own count per deck, not the length of the page it returned, so the header says
     // how many cards keep slipping rather than how many fitted in one request.
     total: perDeck.reduce((sum, deck) => sum + deck.total, 0),

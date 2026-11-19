@@ -12,6 +12,10 @@ export interface RecentNoteRow {
   title: string
   /** "Folder / Subfolder · 3 days ago", or just the date for a note at the library root. */
   meta: string
+  /** Just the date, for a tile with no room for the folder. */
+  date: string
+  /** The note's page emoji, or null for the neutral mark. */
+  emoji: string | null
 }
 
 export interface RecentNoteOptions {
@@ -84,6 +88,8 @@ export function buildRecentNoteRows(
 
       return {
         noteId: note.id,
+        date,
+        emoji: note.emoji ?? null,
         title: title === "" ? options.untitled : title,
         // U+00B7, and only when there is a folder to name. A note at the library root reads as the
         // date alone rather than as a leading separator.

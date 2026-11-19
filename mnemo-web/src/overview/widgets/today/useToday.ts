@@ -4,7 +4,7 @@ import type { DeckSummaryDto, DueCountsDto } from "@/api/types"
 import { useAggregateDueQuery, useDecksQuery } from "@/flashcards/api"
 
 /** How many decks the tall composition lists under "where the work is". */
-const DECK_ROWS = 4
+const DECK_ROWS = 6
 
 /** Roughly nine seconds a card, which is what the scheduler's own pacing works out at. */
 export function estimateMinutes(cards: number): number {

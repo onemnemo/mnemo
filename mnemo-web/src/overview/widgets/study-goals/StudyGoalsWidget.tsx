@@ -1,9 +1,10 @@
+import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
-import { cn } from "@/lib/utils"
 
-import { Body, Head, Ring, useWidgetTitle } from "../../parts"
+import { Body, Head, Meter, Stat, useWidgetTitle } from "../../parts"
 import type { WidgetProps } from "../registry"
 import { WidgetError, WidgetLoading } from "../states"
+import type { StudyGoal } from "./goals"
 import { useStudyGoals } from "./useStudyGoals"
 
 const NS = "WidgetGoals"
@@ -11,12 +12,13 @@ const NS = "WidgetGoals"
 /**
  * Today's targets for cards, sessions and minutes.
  *
- * Two compositions of the same three numbers: a tall tile gets labelled rows, a wide-and-short one
- * gets rings. A row list crushed into 92px is unreadable, and three rings stretched down 256px are
- * three lonely circles.
+ * The same three goals, composed to the room. One column and one row is the lead goal alone, as a
+ * number and a bar. A short wide tile sets the three side by side. A tall tile stacks them with
+ * their full names, which is the only shape with room to say what each number counts.
  */
-export function StudyGoalsWidget({ instance, manifest }: WidgetProps) {
+export function StudyGoalsWidget({ instance, manifest, renderColumns }: WidgetProps) {
   const t = useT()
+  const locale = useI18nStore((state) => state.language)
   const title = useWidgetTitle(manifest)
   const goals = useStudyGoals(instance, manifest)
 
@@ -24,40 +26,23 @@ export function StudyGoalsWidget({ instance, manifest }: WidgetProps) {
     return (
       <Body>
         <Head title={title} icon="target" />
-        {goals.state === "loading" ? (
-          <div className="mt-2 flex-1">
-            <WidgetLoading rows={3} />
-          </div>
-        ) : (
-          <WidgetError onRetry={goals.retry} />
-        )}
+        {goals.state === "loading" ? <WidgetLoading rows={3} /> : <WidgetError onRetry={goals.retry} />}
       </Body>
     )
   }
+
+  const count = (goal: StudyGoal) => <Stat value={goal.completed.toLocaleString(locale)} unit={t(NS, "OfTarget", { 0: goal.target.toLocaleString(locale) })} />
 
   if (instance.size.rows >= 2) {
     return (
       <Body>
         <Head title={title} icon="target" />
-        <div className="mt-2 flex flex-1 flex-col justify-center gap-4">
+        <div className="flex flex-1 flex-col justify-around gap-5">
           {goals.goals.map((goal) => (
-            <div key={goal.titleKey}>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="min-w-0 truncate text-[12.5px] text-ink">{t(NS, goal.titleKey)}</span>
-                <span className="shrink-0 text-[12px] tabular-nums text-ink-3">
-                  <span className="font-medium text-ink-2">{goal.completed}</span>
-                  {" / "}
-                  {goal.target}
-                </span>
-              </div>
-              {/* The fill keeps its own radius rather than relying on the track clipping it, so a
-                  bar a few pixels along reads as a rounded stub instead of a square-ended sliver. */}
-              <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-frame-active">
-                <span
-                  className={cn("block h-full rounded-full", goal.percent >= 100 ? "bg-ink-2" : "bg-ink-3/60")}
-                  style={{ width: `${goal.percent}%` }}
-                />
-              </span>
+            <div key={goal.titleKey} className="min-w-0">
+              <p className="mb-1.5 truncate text-[13px] text-ink-3">{t(NS, goal.titleKey)}</p>
+              {count(goal)}
+              <Meter percent={goal.percent} className="mt-2.5" />
             </div>
           ))}
         </div>
@@ -65,16 +50,27 @@ export function StudyGoalsWidget({ instance, manifest }: WidgetProps) {
     )
   }
 
+  if (renderColumns < 2) {
+    const lead = goals.goals[0]
+    return (
+      <Body>
+        <Head title={title} icon="target" />
+        {count(lead)}
+        <p className="mb-2 mt-auto truncate text-[12.5px] text-ink-3">{t(NS, `${lead.titleKey}Short`)}</p>
+        <Meter percent={lead.percent} />
+      </Body>
+    )
+  }
+
   return (
     <Body>
       <Head title={title} icon="target" />
-      <div className="flex flex-1 items-center justify-around gap-2">
+      <div className="grid flex-1 grid-cols-3 gap-6">
         {goals.goals.map((goal) => (
-          <div key={goal.titleKey} className="flex min-w-0 flex-col items-center gap-1">
-            <Ring value={goal.percent / 100} size={38} stroke={3}>
-              <span className="text-[10.5px] font-semibold tabular-nums text-ink">{goal.completed}</span>
-            </Ring>
-            <span className="max-w-full truncate text-[10.5px] text-ink-3">{t(NS, `${goal.titleKey}Short`)}</span>
+          <div key={goal.titleKey} className="flex min-w-0 flex-col">
+            {count(goal)}
+            <p className="mt-1 truncate text-[12.5px] text-ink-3">{t(NS, `${goal.titleKey}Short`)}</p>
+            <Meter percent={goal.percent} className="mt-auto" />
           </div>
         ))}
       </div>

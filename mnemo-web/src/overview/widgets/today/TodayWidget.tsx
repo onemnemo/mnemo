@@ -13,39 +13,44 @@ const NS = "WidgetToday"
 /**
  * Today's queue.
  *
- * Three compositions, not one design stretched: 4x1 is a strip, so the three facts sit side by
- * side; anything narrower stacks them; and a tall tile adds the deck breakdown underneath. Laying
- * the strip out as the stacked version leaves two thirds of a 700px box empty, which is what makes
- * a board look unfinished.
+ * Wide tiles are the strip: the count, the mix and the legend on the left, the button on the right.
+ * A one-column tile stacks the same facts under a heading. A tall tile adds the deck breakdown
+ * underneath either way, so the extra height carries something rather than empty space.
  */
 export function TodayWidget({ instance, manifest, renderColumns }: WidgetProps) {
   const t = useT()
   const title = useWidgetTitle(manifest)
   const today = useToday()
 
-  const rows = instance.size.rows
+  const wide = renderColumns >= 2
+  const tall = instance.size.rows >= 2
   const total = today.counts.new + today.counts.learning + today.counts.due
 
   if (today.state !== "ready") {
     return (
       <Body>
         <Head title={title} icon="calendar-clock" />
-        {today.state === "loading" ? (
-          <div className="mt-2 flex-1">
-            <WidgetLoading rows={2} />
-          </div>
-        ) : (
-          <WidgetError onRetry={today.retry} />
-        )}
+        {today.state === "loading" ? <WidgetLoading rows={2} /> : <WidgetError onRetry={today.retry} />}
       </Body>
     )
   }
 
   if (total === 0) {
+    if (!wide) {
+      return (
+        <Body>
+          <Head title={title} icon="calendar-clock" />
+          <Empty ok>{t(NS, "DoneForToday")}</Empty>
+        </Body>
+      )
+    }
     return (
-      <Body>
-        <Head title={title} icon="calendar-clock" />
-        <Empty>{t(NS, "CaughtUp")}</Empty>
+      <Body className="justify-center px-5 py-[18px]">
+        <p className="flex items-center gap-3 text-[26px] font-bold leading-[1.1] tracking-[-0.02em] text-ink">
+          <AppIcon name="circle-check" size={26} strokeWidth={1.8} className="shrink-0 text-tone-green" />
+          {t(NS, "DoneForToday")}
+        </p>
+        <p className="mt-2 text-[13.5px] text-ink-3">{t(NS, "CaughtUp")}</p>
       </Body>
     )
   }
@@ -55,32 +60,37 @@ export function TodayWidget({ instance, manifest, renderColumns }: WidgetProps) 
     { label: t(NS, "CountLearning", { 0: today.counts.learning }), dot: "bg-state-learn" },
     { label: t(NS, "CountReview", { 0: today.counts.due }), dot: "bg-state-due" },
   ]
+  const minutes = t(NS, "AboutMinutes", { 0: estimateMinutes(total) })
 
-  const study = (
-    <Button
-      className="shrink-0"
-      icon={<AppIcon name="play" size={14} strokeWidth={0} className="fill-current" />}
-      onClick={() => navigate("flashcards")}
-    >
-      {t(NS, "Study")}
-    </Button>
+  const decks = tall && (
+    <div className="mt-4 min-h-0 flex-1 overflow-hidden border-t border-line-soft pt-3">
+      <Head title={t(NS, "WhereTheWorkIs")} className="mb-1.5" />
+      {today.decks.map((deck) => (
+        <ItemRow
+          key={deck.id}
+          glyph={deck.icon ?? <AppIcon name="square-stack" size={15} strokeWidth={1.6} />}
+          title={deck.name}
+          meta={String(deck.waiting)}
+          href={`#/flashcard-deck/${deck.id}`}
+        />
+      ))}
+    </div>
   )
 
-  if (renderColumns >= 4) {
+  if (wide) {
     return (
-      <Body>
-        <Head title={title} icon="calendar-clock" />
-        <div className="flex flex-1 items-center gap-7">
-          <div className="shrink-0">
-            <Stat value={total} unit={t("Overview", "cards")} scale={1.2} />
-            <p className="mt-1 text-[12px] text-ink-3">{t(NS, "AboutMinutes", { 0: estimateMinutes(total) })}</p>
+      <Body className="px-5 py-[18px]">
+        <div className={tall ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-7" : "my-auto grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-7"}>
+          <div className="min-w-0">
+            <Stat value={total} unit={t(NS, "CardsDueToday")} scale={34 / 28} />
+            <MixBar counts={today.counts} className="mb-2.5 mt-3" />
+            <Legend items={legend}>{minutes}</Legend>
           </div>
-          <div className="min-w-0 flex-1">
-            <MixBar counts={today.counts} />
-            <Legend items={legend} className="mt-2.5" />
-          </div>
-          {study}
+          <Button className="h-9 px-4" onClick={() => navigate("flashcards")}>
+            {t(NS, "Study")}
+          </Button>
         </div>
+        {decks}
       </Body>
     )
   }
@@ -88,29 +98,15 @@ export function TodayWidget({ instance, manifest, renderColumns }: WidgetProps) 
   return (
     <Body>
       <Head title={title} icon="calendar-clock" />
-      <div className="mt-1.5 flex items-center justify-between gap-3">
-        <Stat value={total} unit={t("Overview", "cards")} />
-        {study}
+      <Stat value={total} unit={t(NS, "Due")} />
+      <MixBar counts={today.counts} className="mt-3" />
+      {tall && <Legend items={legend} className="mt-2.5" />}
+      <div className={tall ? "mt-3" : "mt-auto"}>
+        <Button size="sm" className="w-full" onClick={() => navigate("flashcards")}>
+          {t(NS, "Study")}
+        </Button>
       </div>
-      <MixBar counts={today.counts} className="mt-2.5" />
-      <Legend items={legend} className="mt-1.5" />
-
-      {rows >= 2 && (
-        <div className="mt-4 min-h-0 flex-1 border-t border-line-soft pt-3">
-          <Head title={t(NS, "WhereTheWorkIs")} className="mb-1.5" />
-          {today.decks.map((deck) => (
-            <ItemRow
-              key={deck.id}
-              glyph={
-                deck.icon ?? <AppIcon name="square-stack" size={14} strokeWidth={1.6} className="text-ink-icon" />
-              }
-              title={deck.name}
-              meta={String(deck.waiting)}
-              href={`#/flashcard-deck/${deck.id}`}
-            />
-          ))}
-        </div>
-      )}
+      {decks}
     </Body>
   )
 }

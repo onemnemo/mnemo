@@ -10,6 +10,7 @@ export const forecastManifest: WidgetManifest = {
   supportedSizes: [
     { columns: 2, rows: 1 },
     { columns: 4, rows: 1 },
+    { columns: 2, rows: 2 },
   ],
   defaultSize: { columns: 2, rows: 1 },
   settings: [

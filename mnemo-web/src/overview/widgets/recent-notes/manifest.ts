@@ -1,4 +1,5 @@
 import type { WidgetManifest } from "../manifest"
+import { recentNotesFrameless } from "./layout"
 
 /**
  * The most recently created or edited notes. The one widget whose default is not its smallest size.
@@ -16,8 +17,11 @@ export const recentNotesManifest: WidgetManifest = {
   supportedSizes: [
     { columns: 2, rows: 1 },
     { columns: 2, rows: 2 },
+    { columns: 1, rows: 2 },
+    { columns: 4, rows: 1 },
   ],
   defaultSize: { columns: 2, rows: 2 },
+  frameless: recentNotesFrameless,
   settings: [
     { key: "days_to_show", labelKey: "SettingDaysToShow", type: "range", defaultValue: "7", minimum: 1, maximum: 90 },
     {

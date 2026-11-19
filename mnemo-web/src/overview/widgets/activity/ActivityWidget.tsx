@@ -12,7 +12,7 @@ import { LEVELS } from "./levels"
 
 const NS = "WidgetActivity"
 
-/** A year of study days, one square each. */
+/** A year of study days, one square each. A four wide tile has room for all of them. */
 export function ActivityWidget({ instance, manifest }: WidgetProps) {
   const t = useT()
   const locale = useI18nStore((state) => state.language)
@@ -28,28 +28,27 @@ export function ActivityWidget({ instance, manifest }: WidgetProps) {
         title={title}
         icon="calendar-days"
         right={
-          activity.state === "ready" ? (
-            <span className="text-[11.5px] tabular-nums text-ink-3">
-              {t(NS, pluralKey({ one: "ReviewsTotalOne", many: "ReviewsTotalMany" }, total), { count: total.toLocaleString(locale) })}
-            </span>
-          ) : undefined
+          activity.state === "ready"
+            ? t(NS, pluralKey({ one: "ReviewsTotalOne", many: "ReviewsTotalMany" }, total), { count: total.toLocaleString(locale) })
+            : undefined
         }
       />
 
       {activity.state === "loading" ? (
-        <div className="mt-2 flex-1">
-          <WidgetLoading rows={3} />
-        </div>
+        <WidgetLoading rows={3} />
       ) : activity.state === "error" ? (
         <WidgetError onRetry={activity.retry} />
       ) : (
         <>
-          <Heatmap days={activity.days} rowSpan={rowSpan} />
+          {/* On a tall tile the squares sit in the middle of the room rather than hugging the head. */}
+          <div className={cn("flex min-h-0 flex-col", rowSpan >= 2 ? "flex-1 justify-center" : "mt-auto")}>
+            <Heatmap days={activity.days} rowSpan={rowSpan} />
+          </div>
           {rowSpan >= 2 && (
-            <div className="mt-auto flex shrink-0 items-center gap-1.5 pt-3 text-[11px] text-ink-3">
+            <div className="flex shrink-0 items-center gap-1.5 pt-3 text-[11px] text-ink-3">
               {t(NS, "Less")}
               {LEVELS.map((level, index) => (
-                <span key={index} className={cn("size-[9px] rounded-[2px]", level)} />
+                <span key={index} className={cn("size-[10px] rounded-[3px]", level)} />
               ))}
               {t(NS, "More")}
             </div>

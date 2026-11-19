@@ -16,6 +16,7 @@ export const flashcardMemoryManifest: WidgetManifest = {
   supportedSizes: [
     { columns: 1, rows: 1 },
     { columns: 2, rows: 1 },
+    { columns: 2, rows: 2 },
   ],
   defaultSize: { columns: 2, rows: 1 },
 }

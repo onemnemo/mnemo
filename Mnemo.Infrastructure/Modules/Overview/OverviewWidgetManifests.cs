@@ -42,7 +42,7 @@ public static class OverviewWidgetManifests
         Author = "Mnemo",
         Category = WidgetCategory.Statistics,
         IconUri = WidgetIconAvares.Uri("FlashcardMemory"),
-        SupportedSizes = [new WidgetSize(1, 1), new WidgetSize(2, 1)],
+        SupportedSizes = [new WidgetSize(1, 1), new WidgetSize(2, 1), new WidgetSize(2, 2)],
         DefaultSize = new WidgetSize(2, 1)
     };
 
@@ -57,7 +57,7 @@ public static class OverviewWidgetManifests
         Author = "Mnemo",
         Category = WidgetCategory.Statistics,
         IconUri = WidgetIconAvares.Uri("FlashcardTests"),
-        SupportedSizes = [new WidgetSize(1, 1), new WidgetSize(2, 1)],
+        SupportedSizes = [new WidgetSize(1, 1), new WidgetSize(2, 1), new WidgetSize(2, 2)],
         DefaultSize = new WidgetSize(2, 1)
     };
 
@@ -120,7 +120,7 @@ public static class OverviewWidgetManifests
         Author = "Mnemo",
         Category = WidgetCategory.Activity,
         IconUri = WidgetIconAvares.Uri("RecentNotes"),
-        SupportedSizes = [new WidgetSize(2, 1), new WidgetSize(2, 2)],
+        SupportedSizes = [new WidgetSize(2, 1), new WidgetSize(2, 2), new WidgetSize(1, 2), new WidgetSize(4, 1)],
         DefaultSize = new WidgetSize(2, 2),
         Settings =
         [
@@ -168,7 +168,7 @@ public static class OverviewWidgetManifests
         Author = "Mnemo",
         Category = WidgetCategory.Activity,
         IconUri = WidgetIconAvares.Uri("StudyGoals"),
-        SupportedSizes = [new WidgetSize(1, 2), new WidgetSize(2, 1), new WidgetSize(2, 2)],
+        SupportedSizes = [new WidgetSize(1, 2), new WidgetSize(2, 1), new WidgetSize(2, 2), new WidgetSize(1, 1), new WidgetSize(4, 1)],
         DefaultSize = new WidgetSize(1, 2),
         Settings =
         [

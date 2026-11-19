@@ -35,7 +35,8 @@ export function Heatmap({ days, rowSpan }: { days: readonly ActivityDay[]; rowSp
   const weeks = toWeeks(days)
   const peak = days.reduce((max, day) => Math.max(max, day.reviews), 0)
 
-  // What is left of the tile once the head and, on a tall tile, the legend have taken their share.
+  // What is left of the tile once the padding, the head (18px plus its 8px margin) and, on a tall
+  // tile, the legend have taken their share.
   const budget = rowSpan * ROW_HEIGHT + (rowSpan - 1) * GAP - 28 - (26 + (rowSpan >= 2 ? 30 : 0))
   // The gaps are budgeted at their minimum here; the real pitch is worked out below from what is
   // left over. Assuming a generous gap costs a whole pixel of cell size, which at seven pixels is
@@ -52,7 +53,7 @@ export function Heatmap({ days, rowSpan }: { days: readonly ActivityDay[]; rowSp
       // Reversed so the columns pack from the right: when there is more history than room, the
       // weeks that get clipped are the old ones, and the fade says so rather than looking like a
       // rendering fault.
-      className="mt-2.5 flex w-full flex-row-reverse justify-start overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_28px)]"
+      className="flex w-full flex-row-reverse justify-start overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_28px)]"
       style={{ gap: pitch }}
     >
       {weeks
@@ -64,7 +65,7 @@ export function Heatmap({ days, rowSpan }: { days: readonly ActivityDay[]; rowSp
               <span
                 key={dayIndex}
                 title={day ? tPlural(t, "WidgetActivity", { one: "ReviewsOnDayOne", many: "ReviewsOnDayMany" }, day.reviews, { 1: day.day }) : undefined}
-                className={cn("rounded-[2px]", day ? LEVELS[levelFor(day.reviews, peak)] : "bg-transparent")}
+                className={cn(cell >= 10 ? "rounded-[3px]" : "rounded-[2px]", day ? LEVELS[levelFor(day.reviews, peak)] : "bg-transparent")}
                 style={{ width: cell, height: cell }}
               />
             ))}

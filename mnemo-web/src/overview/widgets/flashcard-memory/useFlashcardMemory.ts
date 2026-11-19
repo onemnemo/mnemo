@@ -9,7 +9,7 @@ import { deckFanOutKey, deckFanOutRoot } from "../../api"
 import { trendDelta, weightedRetention, type DeckRetention } from "./memory"
 
 /** The window the retention figure and the weights are measured over. */
-const RETENTION_DAYS = 30
+export const RETENTION_DAYS = 30
 
 /** The shorter window the sparkline draws, so a month's worth of dots does not become a smear. */
 const TREND_DAYS = 14

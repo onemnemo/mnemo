@@ -20,7 +20,7 @@ export interface RecentRow {
   kind: RecentKind
   id: string
   title: string
-  /** The deck's own mark, or null. Notes never carry one here; the list uses a glyph for them. */
+  /** The deck's own mark or the note's emoji, or null for the neutral glyph. */
   icon: string | null
   /** When it was last touched, as epoch milliseconds. */
   touchedAt: number
@@ -64,7 +64,7 @@ export function buildRecentRows(
       kind: "note",
       id: note.id,
       title: title === "" ? options.untitled : title,
-      icon: null,
+      icon: note.emoji ?? null,
       touchedAt,
       href: `#/notes/${note.id}`,
     })

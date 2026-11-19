@@ -1,4 +1,5 @@
 import type { WidgetManifest } from "../manifest"
+import { recentFrameless } from "./layout"
 
 /** The last notes and decks touched, in one list. */
 export const recentManifest: WidgetManifest = {
@@ -11,7 +12,9 @@ export const recentManifest: WidgetManifest = {
     { columns: 2, rows: 1 },
     { columns: 2, rows: 2 },
     { columns: 4, rows: 1 },
+    { columns: 1, rows: 2 },
   ],
   defaultSize: { columns: 2, rows: 2 },
+  frameless: recentFrameless,
   settings: [{ key: "count", labelKey: "SettingCount", type: "range", defaultValue: "6", minimum: 2, maximum: 6 }],
 }

@@ -15,6 +15,7 @@ export const deckSpotlightManifest: WidgetManifest = {
   supportedSizes: [
     { columns: 1, rows: 1 },
     { columns: 2, rows: 1 },
+    { columns: 1, rows: 2 },
   ],
   defaultSize: { columns: 1, rows: 1 },
   allowMultiple: true,

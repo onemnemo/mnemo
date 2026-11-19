@@ -16,6 +16,8 @@ export const studyGoalsManifest: WidgetManifest = {
     { columns: 2, rows: 1 },
     { columns: 1, rows: 2 },
     { columns: 2, rows: 2 },
+    { columns: 1, rows: 1 },
+    { columns: 4, rows: 1 },
   ],
   defaultSize: { columns: 2, rows: 1 },
   settings: [

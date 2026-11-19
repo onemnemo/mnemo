@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 
 import { RouteLink } from "@/app/RouteLink"
 import { AppIcon } from "@/components/icon/AppIcon"
+import { FOCUS, PRESS } from "@/components/ui/interaction"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
@@ -27,6 +28,9 @@ export function useWidgetTitle(manifest: WidgetManifest): string {
  * Every widget's outer padding. Kept in one place because a board where one tile
  * is padded 14px and its neighbour 16px reads as sloppy long before anyone can
  * say why.
+ *
+ * The activity heatmap sizes its squares from this padding (28px of height) and from the head
+ * (18px plus its 8px margin). Change either and its budget has to follow.
  */
 export function Body({
   children,
@@ -40,7 +44,7 @@ export function Body({
   href?: string
   title?: string
 }) {
-  const shared = cn("flex h-full w-full flex-col p-3.5 text-left", href && "transition-colors hover:bg-frame-hover", className)
+  const shared = cn("flex h-full w-full flex-col px-4 py-3.5 text-left", href && "transition-colors hover:bg-frame-hover", className)
 
   if (href) {
     return (
@@ -75,10 +79,10 @@ export function Head({
   className?: string
 }) {
   return (
-    <div className={cn("flex shrink-0 items-center gap-1.5", className)}>
-      {icon && <AppIcon name={icon} size={14} strokeWidth={1.7} className="text-ink-icon" />}
-      <span className="min-w-0 truncate text-[12px] font-medium text-ink-3">{title}</span>
-      {right && <div className="ml-auto flex shrink-0 items-center">{right}</div>}
+    <div className={cn("mb-2 flex h-[18px] shrink-0 items-center gap-2 text-[13px] font-medium text-ink-3", className)}>
+      {icon && <AppIcon name={icon} size={15} strokeWidth={1.7} className="shrink-0" />}
+      <span className="min-w-0 truncate">{title}</span>
+      {right && <span className="ml-auto flex min-w-0 shrink-0 items-center whitespace-nowrap tabular-nums">{right}</span>}
     </div>
   )
 }
@@ -92,28 +96,36 @@ export function Stat({
 }: {
   value: ReactNode
   unit?: string
-  /** 1 is the standard 30px. 0.8 for cramped tiles, 1.2 for a hero. */
+  /** 1 is the standard 28px. Smaller for cramped tiles, larger for a hero. */
   scale?: number
   className?: string
 }) {
   return (
-    <p className={cn("flex items-baseline gap-1.5", className)}>
+    <p className={cn("flex items-baseline gap-2", className)}>
       <span
-        className="font-semibold leading-none tracking-[-0.028em] tabular-nums text-ink"
-        style={{ fontSize: Math.round(30 * scale) }}
+        className="font-bold leading-[1.1] tracking-[-0.02em] tabular-nums text-ink"
+        style={{ fontSize: Math.round(28 * scale) }}
       >
         {value}
       </span>
-      {unit && <span className="truncate text-[12.5px] text-ink-2">{unit}</span>}
+      {unit && <span className="truncate text-[14px] font-medium text-ink-3">{unit}</span>}
     </p>
   )
 }
 
-/** The quiet line a widget shows when it genuinely has nothing to report. */
-export function Empty({ children }: { children: ReactNode }) {
+/** The quiet line under a number: what it measures. Sits at the foot of the tile. */
+export function Foot({ children, className }: { children: ReactNode; className?: string }) {
+  return <p className={cn("mt-auto truncate text-[12.5px] text-ink-3", className)}>{children}</p>
+}
+
+/** The line a widget shows when it genuinely has nothing to report. `ok` marks it as good news. */
+export function Empty({ children, ok }: { children: ReactNode; ok?: boolean }) {
   return (
-    <div className="flex flex-1 items-center">
-      <p className="text-[12.5px] text-ink-3">{children}</p>
+    <div className="flex flex-1 flex-col items-start justify-end gap-2.5">
+      <p className={cn("flex items-center gap-2 text-[13.5px]", ok ? "font-medium text-ink-2" : "text-ink-3")}>
+        {ok && <AppIcon name="circle-check" size={16} strokeWidth={1.8} className="shrink-0 text-tone-green" />}
+        {children}
+      </p>
     </div>
   )
 }
@@ -134,13 +146,12 @@ export function MixBar({
   ]
 
   return (
-    <span className={cn("flex h-1.5 overflow-hidden rounded-full bg-frame-active", className)}>
-      {total > 0 &&
-        segments.map((segment, index) =>
-          segment.value > 0 ? (
-            <span key={index} className={segment.className} style={{ width: `${(segment.value / total) * 100}%` }} />
-          ) : null,
-        )}
+    <span className={cn("flex h-[5px] gap-0.5 rounded-[3px]", total === 0 && "bg-frame-active", className)}>
+      {segments.map((segment, index) =>
+        segment.value > 0 ? (
+          <span key={index} className={cn("min-w-0 rounded-[3px]", segment.className)} style={{ flex: segment.value }} />
+        ) : null,
+      )}
     </span>
   )
 }
@@ -148,58 +159,40 @@ export function MixBar({
 export function Legend({
   items,
   className,
+  children,
 }: {
   items: Array<{ label: string; dot: string }>
   className?: string
+  /** A trailing note in the quieter tone, such as how long the work will take. */
+  children?: ReactNode
 }) {
   return (
-    <p className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-2", className)}>
+    <p className={cn("flex flex-wrap items-center gap-x-[18px] gap-y-1 text-[13px] text-ink-2", className)}>
       {items.map((item) => (
         <span key={item.label} className="flex items-center gap-1.5">
-          <span className={cn("size-[6px] shrink-0 rounded-full", item.dot)} />
+          <span className={cn("size-1.5 shrink-0 rounded-full", item.dot)} />
           {item.label}
         </span>
       ))}
+      {children && <span className="text-ink-3">{children}</span>}
     </p>
   )
 }
 
-export function Ring({
-  value,
-  size = 44,
-  stroke = 3.5,
-  tone = "stroke-ink",
-  children,
-}: {
-  /** 0 to 1, or null for no data. */
-  value: number | null
-  size?: number
-  stroke?: number
-  tone?: string
-  children?: ReactNode
-}) {
-  const radius = (size - stroke) / 2
-  const circumference = 2 * Math.PI * radius
-
+/** A flat progress track: 6px, soft corners, filled in ink. */
+export function Meter({ percent, className }: { percent: number; className?: string }) {
   return (
-    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90 overflow-visible" aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} className="stroke-frame-active" />
-        {value !== null && (
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            strokeWidth={stroke}
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            strokeDashoffset={circumference * (1 - Math.min(1, Math.max(0, value)))}
-            className={tone}
-          />
-        )}
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center">{children}</span>
+    <span
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(percent)}
+      className={cn("block h-1.5 rounded-[3px] bg-frame-active", className)}
+    >
+      <span
+        className="block h-full rounded-[3px] bg-ink transition-[width]"
+        style={{ width: `${Math.min(100, Math.max(0, percent))}%`, transitionDuration: "var(--duration-slow)" }}
+      />
     </span>
   )
 }
@@ -221,7 +214,7 @@ export function Spark({ values, className }: { values: readonly (number | null)[
           points={points}
           fill="none"
           stroke="currentColor"
-          strokeWidth={2.5}
+          strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
@@ -235,6 +228,11 @@ export interface Bar {
   key: string
   label?: string
   parts: Array<{ value: number; className: string }>
+}
+
+/** The gap between columns shrinks as there are more of them. */
+function barGap(count: number): number {
+  return count > 14 ? 3 : count > 7 ? 6 : 10
 }
 
 /**
@@ -258,13 +256,13 @@ export function Bars({
   const max = Math.max(1, ...totals)
 
   return (
-    <div className={cn("flex min-h-0 flex-1 items-stretch gap-[3px]", className)}>
+    <div className={cn("flex min-h-0 flex-1 items-stretch justify-between", className)} style={{ gap: barGap(bars.length) }}>
       {bars.map((bar, index) => (
-        <div key={bar.key} className="flex min-w-0 flex-1 flex-col justify-end gap-1">
+        <div key={bar.key} className="flex min-w-0 max-w-16 flex-1 flex-col justify-end gap-1.5">
           <div
             title={`${bar.label ?? ""}: ${totals[index]}`}
-            className="flex w-full flex-col justify-end overflow-hidden rounded-[3px]"
-            style={{ height: `${(totals[index] / max) * 100}%`, minHeight: totals[index] > 0 ? 2 : 0 }}
+            className="flex w-full flex-col justify-end overflow-hidden rounded-[4px]"
+            style={{ height: `${(totals[index] / max) * 100}%`, minHeight: totals[index] > 0 ? 3 : 0 }}
           >
             {bar.parts.map((part, partIndex) =>
               part.value > 0 ? (
@@ -276,7 +274,7 @@ export function Bars({
               ) : null,
             )}
           </div>
-          <span className="h-3 truncate text-center text-[9.5px] leading-3 text-ink-3">
+          <span className="h-3.5 truncate text-center text-[11px] leading-[14px] text-ink-3">
             {index % labelEvery === 0 ? bar.label : ""}
           </span>
         </div>
@@ -295,18 +293,20 @@ export function ItemRow({
   meta,
   href,
 }: {
-  glyph: ReactNode
+  glyph?: ReactNode
   title: string
   meta?: string
   href?: string
 }) {
-  const className =
-    "-mx-1.5 flex h-[26px] w-full shrink-0 items-center gap-2 rounded-md px-1.5 text-left transition-colors hover:bg-frame-hover"
+  const className = cn(
+    "-mx-1 flex min-h-[27px] w-[calc(100%+8px)] shrink-0 items-center gap-2 rounded-md pl-1.5 pr-1 text-left text-[13.5px] transition-colors hover:bg-frame-hover",
+    FOCUS,
+  )
   const content = (
     <>
-      <span className="grid size-[15px] shrink-0 place-items-center text-[13px] leading-none">{glyph}</span>
-      <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink">{title}</span>
-      {meta && <span className="shrink-0 text-[11.5px] tabular-nums text-ink-3">{meta}</span>}
+      {glyph && <span className="grid size-4 shrink-0 place-items-center text-[14px] leading-none text-ink-3">{glyph}</span>}
+      <span className="min-w-0 flex-1 truncate font-medium text-ink">{title}</span>
+      {meta && <span className="ml-1 shrink-0 text-[12.5px] tabular-nums text-ink-3">{meta}</span>}
     </>
   )
 
@@ -318,4 +318,46 @@ export function ItemRow({
     )
   }
   return <div className={className}>{content}</div>
+}
+
+/**
+ * A page or deck as its own card: a mark, a title that wraps to two lines, and when it was
+ * touched. Cards sit side by side on the board with nothing behind them.
+ */
+export function ItemCard({
+  glyph,
+  title,
+  meta,
+  href,
+}: {
+  glyph: ReactNode
+  title: string
+  meta?: string
+  href: string
+}) {
+  return (
+    <RouteLink
+      to={href}
+      title={title}
+      className={cn(
+        "flex min-w-0 flex-col gap-2.5 rounded-xl bg-frame px-4 py-3.5 text-left transition-colors hover:bg-frame-hover",
+        PRESS,
+        FOCUS,
+      )}
+      style={{ transitionDuration: "var(--duration-fast)" }}
+    >
+      <span className="grid size-5 shrink-0 place-items-center text-[18px] leading-none text-ink-2">{glyph}</span>
+      <span className="line-clamp-2 flex-1 text-[14px] font-[550] leading-[1.35] text-ink">{title}</span>
+      {meta && <span className="truncate text-[12.5px] text-ink-3">{meta}</span>}
+    </RouteLink>
+  )
+}
+
+/** The row of {@link ItemCard}s. The widget draws its own heading above it, with no panel behind. */
+export function CardRow({ columns, children }: { columns: number; children: ReactNode }) {
+  return (
+    <div className="grid min-h-0 flex-1 gap-3.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+      {children}
+    </div>
+  )
 }

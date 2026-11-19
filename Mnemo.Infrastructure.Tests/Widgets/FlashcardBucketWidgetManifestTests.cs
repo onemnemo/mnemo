@@ -25,6 +25,7 @@ public class FlashcardBucketWidgetManifestTests
         Assert.Equal("FlashcardMemory", manifest.TranslationNamespace);
         Assert.Contains(new WidgetSize(1, 1), manifest.SupportedSizes);
         Assert.Contains(new WidgetSize(2, 1), manifest.SupportedSizes);
+        Assert.Contains(new WidgetSize(2, 2), manifest.SupportedSizes);
     }
 
     [Fact]
@@ -35,6 +36,7 @@ public class FlashcardBucketWidgetManifestTests
         Assert.Equal("FlashcardTests", manifest.TranslationNamespace);
         Assert.Contains(new WidgetSize(1, 1), manifest.SupportedSizes);
         Assert.Contains(new WidgetSize(2, 1), manifest.SupportedSizes);
+        Assert.Contains(new WidgetSize(2, 2), manifest.SupportedSizes);
     }
 
     [Fact]

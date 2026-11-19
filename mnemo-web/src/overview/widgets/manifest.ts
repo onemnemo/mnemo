@@ -86,6 +86,11 @@ export interface WidgetManifest {
    * streak counters do not.
    */
   allowMultiple?: boolean
+  /**
+   * Whether the tile leaves out its fill at this size, for a widget that draws its own cards and
+   * wants them straight on the board. Asked with the span and the width the widget will compose for.
+   */
+  frameless?: (size: WidgetSizeDto, renderColumns: number) => boolean
 }
 
 /**

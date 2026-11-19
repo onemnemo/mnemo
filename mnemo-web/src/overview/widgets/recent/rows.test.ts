@@ -19,6 +19,17 @@ const deckRecord = (deckId: string, lastPracticed: string) =>
 const OPTIONS = { limit: 10, untitled: "Untitled" }
 
 describe("buildRecentRows", () => {
+  it("carries a note's emoji as its mark", () => {
+    const rows = buildRecentRows(
+      [{ ...note("n1", "Krebs", "2026-08-10T09:00:00Z"), emoji: "🍋" }, note("n2", "Plain", "2026-08-09T09:00:00Z")],
+      [],
+      [],
+      OPTIONS,
+    )
+
+    expect(rows.map((row) => row.icon)).toEqual(["🍋", null])
+  })
+
   it("interleaves notes and decks by when each was last touched", () => {
     const rows = buildRecentRows(
       [note("n1", "Krebs", "2026-08-10T09:00:00Z"), note("n2", "Parkinson", "2026-08-08T09:00:00Z")],

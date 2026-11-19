@@ -4,6 +4,9 @@ import type { ActivityDay } from "../../data/useDailyActivity"
  * The ink ramp, quietest first. Deliberately monochrome: every heatmap in every study app is
  * green, and green here would be a fourth colour language on a board that already speaks new,
  * learning and due. The ramp carries intensity perfectly well.
+ *
+ * The one place the heatmap and its legend take their colours from. Green would be five classes
+ * here, for example bg-frame-active, bg-tone-green/25, /45, /70 and bg-tone-green.
  */
 export const LEVELS = ["bg-frame-active", "bg-ink-3/25", "bg-ink-3/45", "bg-ink-3/70", "bg-ink-2"] as const
 

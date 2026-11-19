@@ -15,6 +15,8 @@ export const leechesManifest: WidgetManifest = {
   supportedSizes: [
     { columns: 2, rows: 1 },
     { columns: 2, rows: 2 },
+    { columns: 1, rows: 2 },
+    { columns: 4, rows: 1 },
   ],
   defaultSize: { columns: 2, rows: 1 },
 }
