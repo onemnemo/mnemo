@@ -7,7 +7,7 @@
  * design-time-only and has no port equivalent.
  */
 
-import { pack, resolve, resolveOrder, type WidgetPlacement, type WidgetSize } from "./engine"
+import { compact, pack, resolve, resolveOrder, type WidgetPlacement, type WidgetSize } from "./engine"
 import { cellWidthFor, columnCountForWidth, FALLBACK_WIDTH, GAP, MAX_COLUMNS, ROW_HEIGHT } from "./metrics"
 
 /** A positioned box in board coordinates. */
@@ -54,8 +54,12 @@ export function computePlacements(
   anchorIndex: number,
 ): WidgetPlacement[] {
   return columnCount >= MAX_COLUMNS
-    ? resolve(
-        children.map((c) => ({ column: c.column, row: c.row, size: c.size })),
+    ? compact(
+        resolve(
+          children.map((c) => ({ column: c.column, row: c.row, size: c.size })),
+          columnCount,
+          anchorIndex,
+        ),
         columnCount,
         anchorIndex,
       )

@@ -601,8 +601,7 @@
     "ResetConfirmTitle": "Start-Layout zurücksetzen?",
     "ResetConfirmBody": "Die Widgets kehren zum Standardsatz und zu den Standardgrößen zurück.",
     "ResetConfirm": "Zurücksetzen",
-    "LayoutResetToast": "Layout zurückgesetzt",
-    "ResetLayout": "Layout zurücksetzen"
+    "LayoutResetToast": "Layout zurückgesetzt"
   },
   "App": {
     "AppTitle": "Mnemo",

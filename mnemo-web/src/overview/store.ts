@@ -100,6 +100,10 @@ interface OverviewState extends OverviewDeps, BoardSlice {
    * Home. A restore carries the value it was offered under and is refused if it has moved.
    */
   undoEpoch: number
+  /** The tile whose settings window is open, if any. */
+  settingsId: string | null
+  /** The tile the library added last, for the board to bring into view. Cleared once it has. */
+  lastAddedId: string | null
 
   /** Drag substate. Only ever set while `isEditMode` is true. */
   dragged: string | null
@@ -125,10 +129,16 @@ interface OverviewState extends OverviewDeps, BoardSlice {
   enterEdit: () => void
   openLibrary: () => void
   closeLibrary: () => void
+  /** Opens the settings window for one tile, in edit mode only. */
+  openSettings: (instanceId: string) => void
+  closeSettings: () => void
+  clearLastAdded: () => void
   done: () => void
   cancelEdit: () => void
   /** Puts the starter board back, as an edit: Escape still reverts it and Done is what commits it. */
   resetLayout: () => void
+  /** Puts back the whole draft a reset replaced, sizes, cells and settings as they were. Only under the epoch the offer was made in. */
+  restoreLayout: (widgets: WidgetInstanceDto[], undoEpoch: number) => void
   leaveOverview: () => void
 
   /** `size` is the span picked on the gallery card; absent means the manifest's default. */
@@ -139,9 +149,10 @@ interface OverviewState extends OverviewDeps, BoardSlice {
   /**
    * Moves a tile one step for the keyboard: a column left or right, a row up or down on the grid,
    * or one place in flow order on a narrow board. Returns the tile's new 1-based place in reading
-   * order, or null when the tile is already at that edge or the move is not possible.
+   * order, null when the tile is already at that edge or the move is not possible, or "blocked"
+   * when the step is taken back because the tile would settle into the cell it left.
    */
-  moveWidget: (instanceId: string, direction: MoveDirection, columnCount: number) => number | null
+  moveWidget: (instanceId: string, direction: MoveDirection, columnCount: number) => number | "blocked" | null
   resizeWidget: (instanceId: string, size: WidgetSizeDto) => void
   applyConfig: (instanceId: string, values: Record<string, string>) => void
 
@@ -168,6 +179,8 @@ const EMPTY_SESSION = {
   schemaVersion: OVERVIEW_SCHEMA_VERSION,
   profileId: DEFAULT_PROFILE_ID,
   isLibraryOpen: false,
+  settingsId: null as string | null,
+  lastAddedId: null as string | null,
   ...NO_DRAG,
 }
 
@@ -186,6 +199,12 @@ export function buildLayout(board: BoardSlice): OverviewLayoutDto {
     profileId: board.profileId,
     widgets: board.draft.map((widget, index) => ({ ...cloneInstance(widget), order: index })),
   }
+}
+
+/** The draft with every tile's cell set to where gravity puts it, so a stored board has no holes. */
+function settled(draft: readonly WidgetInstanceDto[], anchorIndex = -1): WidgetInstanceDto[] {
+  const placements = computePlacements(draft, MAX_COLUMNS, anchorIndex)
+  return draft.map((widget, index) => ({ ...widget, column: placements[index].column, row: placements[index].row }))
 }
 
 /** The draft a stored layout populates: cloned, in stored order, sizes snapped to the manifests. */
@@ -303,6 +322,16 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
 
   closeLibrary: () => set({ isLibraryOpen: false }),
 
+  openSettings: (instanceId) => {
+    const state = get()
+    if (!state.isEditMode || !state.draft.some((widget) => widget.instanceId === instanceId)) return
+    set({ settingsId: instanceId })
+  },
+
+  closeSettings: () => set({ settingsId: null }),
+
+  clearLastAdded: () => set({ lastAddedId: null }),
+
   resetLayout: () => {
     const state = get()
     // Edit session only. Reset is an edit like any other, which is what makes it undoable: it goes
@@ -327,7 +356,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     // Defensive, as on the desktop: Done with a drag still live reverts that drag rather than
     // committing a cell the pointer never released on.
     get().cancelDrag()
-    set((state) => ({ isEditMode: false, snapshot: null, isLibraryOpen: false, undoEpoch: state.undoEpoch + 1 }))
+    set((state) => ({ isEditMode: false, snapshot: null, isLibraryOpen: false, settingsId: null, undoEpoch: state.undoEpoch + 1 }))
     persist(get)
   },
 
@@ -344,6 +373,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
       isEditMode: false,
       snapshot: null,
       isLibraryOpen: false,
+      settingsId: null,
       undoEpoch: state.undoEpoch + 1,
       ...(snapshot === null
         ? {}
@@ -353,6 +383,14 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
             draft: snapshot.widgets.map(cloneInstance),
           }),
     })
+  },
+
+  restoreLayout: (widgets, undoEpoch) => {
+    const state = get()
+    if (state.boardState !== "ready" || !state.isEditMode || undoEpoch !== state.undoEpoch) return
+    state.cancelDrag()
+    // Undoing a reset ends every offer made after it, such as an Undo for a tile removed from the reset board.
+    set({ draft: widgets.map(cloneInstance), undoEpoch: state.undoEpoch + 1 })
   },
 
   leaveOverview: () => set((state) => ({ ...EMPTY_SESSION, sessionId: state.sessionId + 1, undoEpoch: state.undoEpoch + 1 })),
@@ -374,7 +412,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
       settings: createDefaultSettings(manifest),
     }
 
-    set({ draft: [...state.draft, instance] })
+    set({ draft: settled([...state.draft, instance]), lastAddedId: instance.instanceId })
     if (!state.isEditMode) persist(get)
   },
 
@@ -382,10 +420,10 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     const state = get()
     if (state.boardState !== "ready") return
 
-    const draft = state.draft.filter((widget) => widget.instanceId !== instanceId)
-    if (draft.length === state.draft.length) return
+    const remaining = state.draft.filter((widget) => widget.instanceId !== instanceId)
+    if (remaining.length === state.draft.length) return
 
-    set({ draft })
+    set({ draft: settled(remaining) })
     // In edit mode a removal is part of the draft, persisted by Done and undone by Cancel. Outside
     // it, the only remove affordance is the unavailable tile's, and that commits straight away.
     if (!state.isEditMode) persist(get)
@@ -403,7 +441,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
 
     const draft = [...state.draft]
     draft.splice(Math.min(Math.max(index, 0), draft.length), 0, cloneInstance(instance))
-    set({ draft })
+    set({ draft: settled(draft, draft.findIndex((widget) => widget.instanceId === instance.instanceId)) })
     if (!state.isEditMode) persist(get)
   },
 
@@ -437,6 +475,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     // The same resolution a drag drop commits: the moved tile is placed first and wins its cell.
     const moved = state.draft.map((widget, index) => (index === from ? { ...widget, column, row } : widget))
     const resolved = computePlacements(moved, columnCount, from)
+    if (resolved[from].column === current.column && resolved[from].row === current.row) return "blocked"
     set({ draft: moved.map((widget, index) => ({ ...widget, column: resolved[index].column, row: resolved[index].row })) })
 
     const mine = resolved[from]
@@ -453,7 +492,8 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     // manifest does not list is not a span this widget can be.
     if (!target || !manifest || !manifest.supportedSizes.some((supported) => sameSize(supported, size))) return
 
-    set({ draft: state.draft.map((widget) => (widget === target ? { ...widget, size: { ...size } } : widget)) })
+    const resized = state.draft.map((widget) => (widget === target ? { ...widget, size: { ...size } } : widget))
+    set({ draft: settled(resized, resized.findIndex((widget) => widget.instanceId === instanceId)) })
     if (!state.isEditMode) persist(get)
   },
 

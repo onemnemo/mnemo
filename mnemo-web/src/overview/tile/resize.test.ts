@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { GAP, ROW_HEIGHT } from "../layout/metrics"
-import { sizeInPixels, snapSize, stepSize } from "./resize"
+import { clampToFootprints, footprintsOf, sizeInPixels, snapSize, stepSize } from "./resize"
 
 const SIZES = [
   { columns: 1, rows: 1 },
@@ -71,5 +71,34 @@ describe("stepSize", () => {
 
   it("leaves a size the widget does not list alone", () => {
     expect(stepSize(SIZES, { columns: 4, rows: 1 }, 1)).toEqual({ columns: 4, rows: 1 })
+  })
+})
+
+describe("footprintsOf", () => {
+  it("has one box per allowed size, in declared order", () => {
+    expect(footprintsOf(SIZES, CELL, 4).map((f) => [f.width, f.height])).toEqual([
+      [216, ROW_HEIGHT],
+      [446, ROW_HEIGHT],
+      [216, 2 * ROW_HEIGHT + GAP],
+      [446, 2 * ROW_HEIGHT + GAP],
+    ])
+  })
+
+  it("merges sizes that draw the same box on a narrow board", () => {
+    const wide = [{ columns: 2, rows: 1 }, { columns: 4, rows: 1 }]
+    expect(footprintsOf(wide, 293, 2)).toHaveLength(1)
+  })
+})
+
+describe("clampToFootprints", () => {
+  const boxes = footprintsOf(SIZES, CELL, 4)
+
+  it("leaves a box inside the allowed range alone", () => {
+    expect(clampToFootprints({ width: 300, height: 250 }, boxes)).toEqual({ width: 300, height: 250 })
+  })
+
+  it("stops at the largest allowed box and at half the smallest", () => {
+    expect(clampToFootprints({ width: 2000, height: 2000 }, boxes)).toEqual({ width: 446, height: 2 * ROW_HEIGHT + GAP })
+    expect(clampToFootprints({ width: 0, height: 0 }, boxes)).toEqual({ width: 108, height: ROW_HEIGHT / 2 })
   })
 })

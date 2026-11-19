@@ -46,11 +46,11 @@ describe("extentHeightForRows", () => {
 
 describe("computeLayout rect math", () => {
   it("places a tile at its cell pitch and sizes it across the gaps it spans", () => {
-    const { rects, cellWidth, columnCount } = computeLayout(906, [child(1, 2, 2, 1)], -1, false)
+    const { rects, cellWidth, columnCount } = computeLayout(906, [child(0, 0, 4, 2), child(1, 2, 2, 1)], -1, false)
 
     expect(columnCount).toBe(4)
     expect(cellWidth).toBe(216)
-    expect(rects[0]).toEqual({ x: 230, y: 2 * PITCH, width: 446, height: ROW_HEIGHT })
+    expect(rects[1]).toEqual({ x: 230, y: 2 * PITCH, width: 446, height: ROW_HEIGHT })
   })
 
   it("adds the row gap into a multi-row height", () => {
@@ -62,7 +62,7 @@ describe("computeLayout rect math", () => {
 
 describe("computeLayout extent", () => {
   it("reports the bottom of the lowest tile", () => {
-    const { extentHeight, usedRows } = computeLayout(906, [child(0, 0, 1, 1), child(0, 2, 1, 1)], -1, false)
+    const { extentHeight, usedRows } = computeLayout(906, [child(0, 0, 1, 1), child(0, 1, 1, 1), child(0, 2, 1, 1)], -1, false)
 
     expect(extentHeight).toBe(extentHeightForRows(3))
     expect(usedRows).toBe(3)
@@ -102,12 +102,19 @@ describe("computeLayout breakpoints", () => {
   })
 
   it("honours stored coordinates at the widest breakpoint", () => {
-    const children = [child(0, 0, 1, 1), child(3, 2, 1, 1)]
+    const children = [child(0, 0, 1, 3), child(3, 0, 1, 1), child(3, 1, 1, 1)]
     const { placements, extentHeight } = computeLayout(906, children, -1, false)
 
-    expect(placements[0]).toEqual({ column: 0, row: 0, columnSpan: 1, rowSpan: 1 })
-    expect(placements[1]).toEqual({ column: 3, row: 2, columnSpan: 1, rowSpan: 1 })
+    expect(placements[0]).toEqual({ column: 0, row: 0, columnSpan: 1, rowSpan: 3 })
+    expect(placements[1]).toEqual({ column: 3, row: 0, columnSpan: 1, rowSpan: 1 })
+    expect(placements[2]).toEqual({ column: 3, row: 1, columnSpan: 1, rowSpan: 1 })
     expect(extentHeight).toBe(extentHeightForRows(3))
+  })
+
+  it("lets a stored gap fall away", () => {
+    const { placements } = computeLayout(906, [child(0, 0, 1, 1), child(0, 3, 1, 1)], -1, false)
+
+    expect(placements[1].row).toBe(1)
   })
 
   it("discards stored coordinates below the widest breakpoint and flow-packs instead", () => {

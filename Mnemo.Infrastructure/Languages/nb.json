@@ -601,8 +601,7 @@
     "ResetConfirmTitle": "Tilbakestille oppsettet på Hjem?",
     "ResetConfirmBody": "Modulene går tilbake til standardsettet og standardstørrelsene.",
     "ResetConfirm": "Tilbakestill",
-    "LayoutResetToast": "Oppsettet er tilbakestilt",
-    "ResetLayout": "Tilbakestill oppsett"
+    "LayoutResetToast": "Oppsettet er tilbakestilt"
   },
   "App": {
     "AppTitle": "Mnemo",

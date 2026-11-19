@@ -601,8 +601,7 @@
     "ResetConfirmTitle": "ホームのレイアウトをリセットしますか？",
     "ResetConfirmBody": "ウィジェットは既定の構成とサイズに戻ります。",
     "ResetConfirm": "リセット",
-    "LayoutResetToast": "レイアウトをリセットしました",
-    "ResetLayout": "レイアウトをリセット"
+    "LayoutResetToast": "レイアウトをリセットしました"
   },
   "App": {
     "AppTitle": "Mnemo",

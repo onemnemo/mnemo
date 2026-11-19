@@ -601,8 +601,7 @@
     "ResetConfirmTitle": "¿Restablecer el diseño de Inicio?",
     "ResetConfirmBody": "Los widgets vuelven al conjunto y los tamaños predeterminados.",
     "ResetConfirm": "Restablecer",
-    "LayoutResetToast": "Diseño restablecido",
-    "ResetLayout": "Restablecer diseño"
+    "LayoutResetToast": "Diseño restablecido"
   },
   "App": {
     "AppTitle": "Mnemo",

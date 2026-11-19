@@ -54,8 +54,54 @@ export function snapSize(
 
 /** One step through the sizes ordered smallest to largest, for the keyboard. Stops at the ends. */
 export function stepSize(sizes: readonly WidgetSizeDto[], current: WidgetSizeDto, direction: 1 | -1): WidgetSizeDto {
-  const ordered = [...sizes].sort((a, b) => a.columns * a.rows - b.columns * b.rows || a.columns - b.columns)
+  const ordered = sizesInOrder(sizes)
   const index = ordered.findIndex((size) => sameSize(size, current))
   if (index < 0) return current
   return ordered[Math.min(ordered.length - 1, Math.max(0, index + direction))]
+}
+
+/** A size the widget allows, as the box it would draw, for the guides shown while resizing. */
+export interface Footprint {
+  size: WidgetSizeDto
+  width: number
+  height: number
+}
+
+/**
+ * One footprint per distinct box. On a narrow board several spans clamp to the same width, and two
+ * outlines on top of each other would read as one that cannot be told apart from the other.
+ */
+export function footprintsOf(sizes: readonly WidgetSizeDto[], cellWidth: number, columnCount: number): Footprint[] {
+  const seen = new Set<string>()
+  const result: Footprint[] = []
+  for (const size of sizes) {
+    const { width, height } = sizeInPixels(size, cellWidth, columnCount)
+    const key = `${width}x${height}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    result.push({ size, width, height })
+  }
+  return result
+}
+
+/**
+ * The box the tile may be drawn at while the corner is held: free between half the smallest allowed
+ * box and the largest one, so it follows the pointer without ever outgrowing what it could become.
+ */
+export function clampToFootprints(
+  want: { width: number; height: number },
+  footprints: readonly Footprint[],
+): { width: number; height: number } {
+  if (footprints.length === 0) return want
+  const widths = footprints.map((f) => f.width)
+  const heights = footprints.map((f) => f.height)
+  return {
+    width: Math.min(Math.max(...widths), Math.max(want.width, Math.min(...widths) / 2)),
+    height: Math.min(Math.max(...heights), Math.max(want.height, Math.min(...heights) / 2)),
+  }
+}
+
+/** The sizes smallest to largest, for the tooltip. */
+export function sizesInOrder(sizes: readonly WidgetSizeDto[]): WidgetSizeDto[] {
+  return [...sizes].sort((a, b) => a.columns * a.rows - b.columns * b.rows || a.columns - b.columns)
 }

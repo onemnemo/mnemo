@@ -93,6 +93,10 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
     if (event.altKey && direction) {
       const position = moveWidget(instanceId, direction, columnCount)
       if (position === null) return
+      if (position === "blocked") {
+        say(t("Overview", "WidgetCannotMoveFormat", { 0: nameOf(instanceId) }))
+        return
+      }
       say(t("Overview", "WidgetMovedFormat", { 0: nameOf(instanceId), 1: position, 2: widgets.length }))
       focusTile(instanceId)
     } else if (event.key === "Enter" || event.key === " ") {
@@ -146,10 +150,12 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
               key={widget.instanceId}
               className={cn(
                 "absolute",
+                // The tile whose corner is held is raised too, so its outlines cover the neighbours.
+                isDragging ? "z-30" : "z-[1] has-[[data-resizing]]:z-30",
                 // Tiles slide to the position the engine gave them, which is how a reflow reads as
                 // the board making room rather than as everything teleporting. The dragged tile is
                 // excluded: it has to be where the pointer is this frame, not on its way there.
-                // Only the coordinates animate; a span change is instant, as on the desktop.
+                // Only the coordinates animate here; the tile inside eases a span change itself.
                 // The duration is the app's own 200ms rather than a literal, so that
                 // reducing motion reaches the one animation on this board that would
                 // otherwise keep sliding tiles around for someone who asked it not to.
@@ -163,9 +169,6 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
                 top: floating ? dragPosition.y : placement.row * (ROW_HEIGHT + GAP),
                 width: `calc(var(--overview-cell) * ${placement.columnSpan} + ${(placement.columnSpan - 1) * GAP}px)`,
                 height: placement.rowSpan * ROW_HEIGHT + (placement.rowSpan - 1) * GAP,
-                // The tile under the pointer has to sit above its neighbours, or it slides behind
-                // the corner of whichever tile is making room for it.
-                zIndex: isDragging ? 30 : 1,
               }}
             >
               <WidgetTile

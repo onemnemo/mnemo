@@ -1,14 +1,12 @@
 import { useMemo } from "react"
 
 import type { WidgetInstanceDto, WidgetSizeDto } from "@/api/types"
+import { cn } from "@/lib/utils"
 
-import { GAP, ROW_HEIGHT } from "../layout/metrics"
 import { createDefaultSettings, type WidgetManifest } from "../widgets/manifest"
 import { findWidget } from "../widgets/registry"
 import { WidgetBoundary } from "../tile/WidgetBoundary"
-
-/** A representative column width, so a 2x1 preview has a 2x1's proportions rather than a box's. */
-const PREVIEW_CELL = 170
+import { previewExtent } from "./preview-metrics"
 
 interface WidgetPreviewProps {
   manifest: WidgetManifest
@@ -17,6 +15,10 @@ interface WidgetPreviewProps {
   settings?: Record<string, string>
   boxWidth: number
   boxHeight?: number
+  /** The stage the tile sits on: its tone, radius and edges. */
+  className?: string
+  /** A fixed scale, so previews of different widgets share one text size. Defaults to fitting the box. */
+  scale?: number
 }
 
 /**
@@ -30,7 +32,7 @@ interface WidgetPreviewProps {
  * own data. Those queries are already cached by the board behind it, so a gallery of thirteen
  * previews costs no extra requests.
  */
-export function WidgetPreview({ manifest, size, settings, boxWidth, boxHeight = 168 }: WidgetPreviewProps) {
+export function WidgetPreview({ manifest, size, settings, boxWidth, boxHeight = 168, className, scale: fixedScale }: WidgetPreviewProps) {
   const registration = findWidget(manifest.widgetId)
 
   // A throwaway instance, memoised only so the widget's own effects do not see a new object every
@@ -48,22 +50,23 @@ export function WidgetPreview({ manifest, size, settings, boxWidth, boxHeight = 
     [manifest, size, settings],
   )
 
-  const realWidth = size.columns * PREVIEW_CELL + (size.columns - 1) * GAP
-  const realHeight = size.rows * ROW_HEIGHT + (size.rows - 1) * GAP
+  const { width: realWidth, height: realHeight } = previewExtent(size)
   // Never scaled up: a 1x1 blown up to fill a 300px box is a different design from the one that
   // will actually land on the board.
-  const scale = Math.min(boxWidth / realWidth, boxHeight / realHeight, 1)
+  const scale = fixedScale ?? Math.min(boxWidth / realWidth, boxHeight / realHeight, 1)
 
   const Body = registration?.component
 
   return (
     <div
-      className="flex items-center justify-center overflow-hidden rounded-lg bg-canvas-sunken"
+      className={cn("flex items-center justify-center overflow-hidden", className)}
       style={{ height: boxHeight }}
     >
       <div
-        style={{ width: realWidth, height: realHeight, transform: `scale(${scale})` }}
-        className="pointer-events-none shrink-0 overflow-hidden rounded-2xl bg-canvas shadow-[0_0_0_1px_var(--line-soft),0_1px_2px_oklch(0_0_0/0.04)]"
+        style={{ width: realWidth, height: realHeight, transform: `scale(${scale})`, ["--frame" as string]: "var(--surface-float)" }}
+        aria-hidden
+        inert
+        className="pointer-events-none shrink-0 overflow-hidden rounded-xl bg-frame shadow-raised"
       >
         {Body && (
           <WidgetBoundary widgetId={manifest.widgetId}>

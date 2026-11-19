@@ -6,6 +6,8 @@
  * and to compact narrow breakpoints. `resolve` honours each widget's stored coordinates and pushes
  * overlaps down only, which is what makes the board a free grid rather than a flow.
  *
+ * `compact` is the one function with no desktop twin: it is the web board's gravity pass.
+ *
  * Pure and UI-free on purpose: WidgetLayoutEngineTests is the only executable statement of this
  * contract, and engine.test.ts transcribes it case for case.
  */
@@ -120,6 +122,64 @@ export function resolve(
   }
 
   return placements
+}
+
+/**
+ * Vertical gravity: every tile rises to the topmost row its column span is free in, so no tile
+ * floats above an empty cell it could move into. Tiles are visited in (row, column, index) order,
+ * which keeps the reading order, and each one only ever moves up.
+ *
+ * The anchor (the tile being dragged or resized) keeps the cell it was given while the rest settle
+ * around it, then rises on its own as far as the settled tiles leave room. That is what lets a tile
+ * dropped below a neighbour swap with it instead of being pulled straight back up.
+ */
+export function compact(
+  placements: readonly WidgetPlacement[],
+  columnCount: number,
+  anchorIndex = -1,
+): WidgetPlacement[] {
+  if (columnCount < 1) throw new RangeError(INVALID_COLUMN_COUNT)
+
+  const hasAnchor = anchorIndex >= 0 && anchorIndex < placements.length
+  const order = placements
+    .map((_, i) => i)
+    .filter((i) => i !== anchorIndex)
+    .sort((a, b) => placements[a].row - placements[b].row || placements[a].column - placements[b].column || a - b)
+
+  const settle = (anchorRow: number): { result: WidgetPlacement[]; occupied: boolean[][] } => {
+    const result = new Array<WidgetPlacement>(placements.length)
+    const occupied: boolean[][] = []
+    if (hasAnchor) {
+      const a = placements[anchorIndex]
+      occupy(occupied, a.column, anchorRow, a.columnSpan, a.rowSpan, columnCount)
+      result[anchorIndex] = { ...a, row: anchorRow }
+    }
+    for (const i of order) {
+      const p = placements[i]
+      let row = 0
+      while (!fits(occupied, p.column, row, p.columnSpan, p.rowSpan)) row++
+      occupy(occupied, p.column, row, p.columnSpan, p.rowSpan, columnCount)
+      result[i] = { ...p, row }
+    }
+    return { result, occupied }
+  }
+
+  if (!hasAnchor) return settle(0).result
+
+  const anchor = placements[anchorIndex]
+  let anchorRow = anchor.row
+  for (;;) {
+    const { result } = settle(anchorRow)
+    // The others alone, to see how far the anchor can rise now that they have moved.
+    const rest: boolean[][] = []
+    result.forEach((p, i) => {
+      if (i !== anchorIndex) occupy(rest, p.column, p.row, p.columnSpan, p.rowSpan, columnCount)
+    })
+    let row = 0
+    while (row < anchorRow && !fits(rest, anchor.column, row, anchor.columnSpan, anchor.rowSpan)) row++
+    if (row === anchorRow) return result
+    anchorRow = row
+  }
 }
 
 /**

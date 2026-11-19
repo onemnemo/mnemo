@@ -20,6 +20,7 @@ import { PageBar } from "@/components/shell/pagebar/PageBar"
 import { useToastStore } from "@/stores/toast"
 
 import { buildLayout, useOverviewStore } from "../store"
+import { lookupManifest } from "../widgets/registry"
 import { OverviewRoute } from "./OverviewRoute"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -322,7 +323,7 @@ describe("OverviewRoute edit mode", () => {
     expect(button("Customize")).toBeUndefined()
 
     expect(button("AddWidget")).toBeDefined()
-    expect(button("ResetLayout")).toBeDefined()
+    expect(button("ResetLayout")).toBeUndefined()
     expect(removeTile()).not.toBeNull()
     expect(resizer()).not.toBeNull()
     // Every widget opens its settings window, whether or not it has options of its own.
@@ -353,7 +354,8 @@ describe("OverviewRoute edit mode", () => {
     // The rest of the row is untouched: Done writes the board that was edited, not a new one.
     expect(layout.widgets[0].instanceId).toBe(STORED.widgets[0].instanceId)
     expect(layout.widgets[0].column).toBe(2)
-    expect(layout.widgets[0].row).toBe(1)
+    // The stored row had a gap above it, and a resize settles the board upward.
+    expect(layout.widgets[0].row).toBe(0)
     expect(container.textContent).not.toContain("EditingHint")
   })
 
@@ -485,6 +487,16 @@ describe("OverviewRoute keyboard customize", () => {
     expect(status()).toBe("")
   })
 
+  it("says a tile cannot move further when it would settle back into its cell", async () => {
+    await customize()
+    const tile = tiles()[2]
+
+    await key(tile, { key: "ArrowDown", altKey: true })
+
+    expect(cells()).toEqual(["0,0", "1,0", "2,0"])
+    expect(status()).toBe("WidgetCannotMoveFormat")
+  })
+
   it("opens the settings window on Enter", async () => {
     await customize()
 
@@ -493,7 +505,7 @@ describe("OverviewRoute keyboard customize", () => {
     expect(document.querySelector('[role="dialog"]')).not.toBeNull()
   })
 
-  it("removes on Delete with Undo, announces it and moves focus to a neighbour", async () => {
+  it("removes on Delete with Undo, left to the toast to say, and moves focus to a neighbour", async () => {
     await customize()
     const tile = tiles()[0]
     tile.focus()
@@ -501,8 +513,10 @@ describe("OverviewRoute keyboard customize", () => {
     await key(tile, { key: "Delete" })
 
     expect(useOverviewStore.getState().draft).toHaveLength(2)
-    expect(status()).toBe("WidgetRemovedFormat")
+    expect(status()).toBe("")
+    expect(useToastStore.getState().toasts[0].title).toBe("WidgetRemovedFormat")
     expect(useToastStore.getState().toasts[0].primary?.label).toBe("Undo")
+    await settle()
     expect(document.activeElement).toBe(tiles()[0])
   })
 
@@ -513,5 +527,96 @@ describe("OverviewRoute keyboard customize", () => {
     await key(corner as Element, { key: "ArrowRight" })
 
     expect(status()).toBe("WidgetResizedFormat")
+  })
+
+  const toasts = () => useToastStore.getState().toasts
+  beforeEach(() => useToastStore.setState({ toasts: [] }))
+
+  it("claims Alt and an arrow pressed on a control inside a tile, so the page does not navigate", async () => {
+    await customize()
+    const badge = tiles()[0].querySelector<HTMLElement>('button[aria-label="ConfigureWidget"]') as HTMLElement
+    const event = new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true, cancelable: true })
+
+    await act(async () => badge.dispatchEvent(event))
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(useOverviewStore.getState().isEditMode).toBe(true)
+  })
+
+  it("moves focus to the add slot when the last tile is deleted", async () => {
+    await customize()
+    useOverviewStore.getState().removeWidget(BOARD.widgets[0].instanceId)
+    useOverviewStore.getState().removeWidget(BOARD.widgets[1].instanceId)
+    await settle()
+    const last = tiles()[0]
+    last.focus()
+
+    await key(last, { key: "Delete" })
+    await settle()
+
+    expect(document.activeElement).toBe(container.querySelector("[data-add-slot]"))
+  })
+
+  it("refuses an Undo offered before Done and takes the toast down", async () => {
+    await customize()
+    await key(tiles()[0], { key: "Delete" })
+    const undo = toasts()[0].primary?.onClick
+
+    await act(async () => useOverviewStore.getState().done())
+
+    expect(toasts().some((t) => t.title === "WidgetRemovedFormat")).toBe(false)
+    undo?.()
+    expect(useOverviewStore.getState().draft).toHaveLength(2)
+  })
+
+  it("removes from the settings window through the same Undo toast and focuses a neighbour", async () => {
+    await customize()
+    await key(tiles()[1], { key: "Enter" })
+    const remove = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((b) => b.textContent === "Remove")
+
+    await act(async () => remove?.click())
+    await settle()
+
+    expect(useOverviewStore.getState().draft).toHaveLength(2)
+    expect(toasts()[0].title).toBe("WidgetRemovedFormat")
+    expect(tiles().includes(document.activeElement as HTMLElement)).toBe(true)
+  })
+
+  it("keeps a tile the library just added in the tab order", async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    await customize()
+    const manifest = lookupManifest("mnemo.deck-spotlight")!
+    await act(async () => useOverviewStore.getState().addWidget(manifest))
+    await settle()
+
+    const added = container.querySelector<HTMLElement>(`[data-instance-id="${useOverviewStore.getState().draft[3].instanceId}"]`)
+    expect(document.activeElement).toBe(added)
+    expect(added?.tabIndex).toBe(0)
+  })
+
+  it("fills the hint region after it has mounted", async () => {
+    serve(200, JSON.stringify(BOARD))
+    await render()
+    const region = () => container.querySelector("header [role=\"status\"]")
+    expect(region()?.textContent).toBe("")
+
+    const enter = [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Customize")
+    await act(async () => enter?.click())
+
+    expect(region()?.textContent).toBe("EditingHint")
+  })
+
+  it("moves the size choice with the arrow keys and keeps one tab stop", async () => {
+    await customize()
+    await key(tiles()[1], { key: "Enter" })
+    const radios = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"] [role="radio"]')]
+    expect(radios().filter((r) => r.tabIndex === 0)).toHaveLength(1)
+    const checked = radios().findIndex((r) => r.getAttribute("aria-checked") === "true")
+
+    await act(async () => radios()[checked].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })))
+
+    const now = radios().findIndex((r) => r.getAttribute("aria-checked") === "true")
+    expect(now).toBe((checked + 1) % radios().length)
+    expect(document.activeElement).toBe(radios()[now])
   })
 })

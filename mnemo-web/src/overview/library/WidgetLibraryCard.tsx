@@ -1,106 +1,119 @@
-import { useState } from "react"
+import { useRef, type KeyboardEvent } from "react"
 
-import type { WidgetSizeDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
-import { Button } from "@/components/ui/button"
+import { FOCUS, PRESS } from "@/components/ui/interaction"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import { sizeLabel } from "../tile/size-label"
 import type { WidgetManifest } from "../widgets/manifest"
+import { PREVIEW_WELL_HEIGHT, PREVIEW_WELL_WIDTH, previewSizeOf, previewZoom } from "./preview-metrics"
 import { WidgetPreview } from "./WidgetPreview"
-
-/**
- * Preview box widths, fixed because the modal is: 900 minus the 168px rail and 40px of padding,
- * split into two columns with a 12px gutter, less the card's own padding and a 12px inset, so a
- * full-width preview still reads as a tile sitting on a surface rather than as a panel butting
- * into the card's edges. A four-wide widget spans both columns, so the gallery grid echoes the
- * board grid.
- */
-const CARD_WIDTH = 311 - 24
-const WIDE_WIDTH = 658 - 24
 
 interface WidgetLibraryCardProps {
   manifest: WidgetManifest
   title: string
-  description: string
   /** How many of this widget are already on the board. */
   count: number
-  onAdd: (size: WidgetSizeDto) => void
+  onAdd: () => void
+  /** Takes the widget off the board, the last one in board order when there are several. */
+  onRemove: () => void
 }
 
 /**
- * One widget in the gallery: the widget itself, its name, and its sizes.
+ * One widget in the library: the live widget at its smallest narrow size, and its name.
  *
- * A list of text rows is the wrong shape for choosing something whose entire value is visual. Here
- * every entry is the widget rendered live at true proportions, with its sizes switchable on the
- * preview, so you pick a widget by looking at it. That is the only way anyone actually picks one.
+ * The body is a div rather than a button, because a button cannot hold the controls some widgets
+ * draw. A widget on the board looks like any other card. It shows a tick, or a count when there
+ * are several, and the tick turns into a minus that removes it. Pressing the body adds another,
+ * except for a widget that allows only one, which has nothing to add.
  */
-export function WidgetLibraryCard({ manifest, title, description, count, onAdd }: WidgetLibraryCardProps) {
+export function WidgetLibraryCard({ manifest, title, count, onAdd, onRemove }: WidgetLibraryCardProps) {
   const t = useT()
-  const [size, setSize] = useState<WidgetSizeDto>(manifest.defaultSize)
-
-  const wide = size.columns >= 4
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const size = previewSizeOf(manifest)
+  const onBoard = count > 1 ? t("WidgetLibrary", "OnBoardCountFormat", { 0: count }) : t("WidgetLibrary", "OnBoard")
   const blocked = count > 0 && manifest.allowMultiple !== true
 
-  return (
-    <div className={cn("flex flex-col rounded-xl p-3 shadow-[0_0_0_1px_var(--line-soft)]", wide && "col-span-2")}>
-      <WidgetPreview manifest={manifest} size={size} boxWidth={wide ? WIDE_WIDTH : CARD_WIDTH} boxHeight={152} />
+  function add() {
+    if (!blocked) onAdd()
+  }
 
-      <div className="mt-3 flex min-w-0 items-start gap-2">
-        <AppIcon name={manifest.icon} size={16} strokeWidth={1.6} className="mt-px shrink-0 text-ink-icon" />
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-[13px] font-medium text-ink">
-            <span className="truncate">{title}</span>
-            {count > 0 && (
-              <span className="flex shrink-0 items-center gap-1 rounded-full bg-frame-active px-1.5 py-px text-[10.5px] font-medium text-ink-2">
-                <AppIcon name="check" size={10} strokeWidth={2.6} />
-                {count > 1 ? t("WidgetLibrary", "OnBoardCountFormat", { 0: count }) : t("WidgetLibrary", "OnBoard")}
-              </span>
-            )}
-          </p>
-          <p className="mt-0.5 text-[12px] leading-snug text-ink-3">{description}</p>
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key !== "Enter" && event.key !== " ") return
+    event.preventDefault()
+    add()
+  }
+
+  function remove() {
+    onRemove()
+    // The minus is about to go, and focus on a removed control would fall out of the dialog.
+    if (count === 1) bodyRef.current?.focus()
+  }
+
+  return (
+    <div className="group/card relative min-w-0">
+      <div
+        ref={bodyRef}
+        role="button"
+        tabIndex={0}
+        aria-label={blocked ? `${title}, ${onBoard}` : t("WidgetLibrary", "AddNamedFormat", { 0: title })}
+        aria-disabled={blocked || undefined}
+        aria-description={blocked ? t("WidgetLibrary", "OnlyOnce") : count > 0 ? onBoard : undefined}
+        onClick={add}
+        onKeyDown={onKeyDown}
+        className={cn(
+          "cursor-pointer rounded-xl px-1.5 pb-2 pt-1.5 text-left transition-colors hover:bg-frame-hover",
+          blocked && "cursor-default",
+          PRESS,
+          FOCUS,
+        )}
+        style={{ transitionDuration: "var(--duration-fast)" }}
+      >
+        <WidgetPreview
+          manifest={manifest}
+          size={size}
+          boxWidth={0}
+          boxHeight={PREVIEW_WELL_HEIGHT}
+          scale={previewZoom(size, PREVIEW_WELL_WIDTH, PREVIEW_WELL_HEIGHT)}
+          className="rounded-[9px] bg-frame transition-colors group-hover/card:bg-frame-active"
+        />
+        <div className="flex h-[30px] items-center gap-2 pl-1.5 pr-1 pt-2 text-[13.5px] font-medium text-ink">
+          <span className="min-w-0 flex-1 truncate">{title}</span>
+          {count > 0 ? (
+            <span
+              aria-hidden
+              className="grid h-5 min-w-5 shrink-0 place-items-center text-[12.5px] tabular-nums text-ink-3 group-focus-within/card:invisible group-hover/card:invisible [@media(hover:none)]:invisible"
+            >
+              {count > 1 ? count : <AppIcon name="check" size={14} strokeWidth={2} />}
+            </span>
+          ) : (
+            <i
+              aria-hidden
+              className="hidden size-5 shrink-0 place-items-center rounded-full bg-ink text-canvas group-focus-within/card:grid group-hover/card:grid"
+            >
+              <AppIcon name="plus" size={14} strokeWidth={2.2} />
+            </i>
+          )}
         </div>
       </div>
-
-      <div className="mt-2.5 flex items-center gap-1">
-        {manifest.supportedSizes.length > 1 &&
-          manifest.supportedSizes.map((candidate) => {
-            const label = sizeLabel(candidate)
-            const selected = label === sizeLabel(size)
-            return (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => setSize(candidate)}
-                className={cn(
-                  "h-[22px] rounded-md px-1.5 text-[11px] font-medium tabular-nums transition-colors",
-                  selected ? "bg-frame-active text-ink" : "text-ink-3 hover:bg-frame-hover hover:text-ink-2",
-                )}
-                style={{ transitionDuration: "var(--duration-fast)" }}
-              >
-                {label}
-              </button>
-            )
-          })}
-
-        <Button
-          variant={blocked ? "ghost" : "outline"}
-          size="sm"
-          disabled={blocked}
-          onClick={() => onAdd(size)}
-          icon={blocked ? undefined : <AppIcon name="plus" size={14} strokeWidth={2} />}
-          title={blocked ? t("WidgetLibrary", "OnlyOnce") : undefined}
-          className="ml-auto"
+      {count > 0 && (
+        <button
+          type="button"
+          aria-label={t("WidgetLibrary", "RemoveFromHomeFormat", { 0: title })}
+          title={t("WidgetLibrary", "RemoveFromHomeFormat", { 0: title })}
+          onClick={remove}
+          className={cn(
+            "pointer-events-none absolute bottom-[9px] right-2.5 grid size-5 place-items-center rounded-full bg-ink text-canvas opacity-0 transition-opacity",
+            "focus-visible:pointer-events-auto focus-visible:opacity-100 group-focus-within/card:pointer-events-auto group-focus-within/card:opacity-100 group-hover/card:pointer-events-auto group-hover/card:opacity-100",
+            "[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100",
+            PRESS,
+            FOCUS,
+          )}
+          style={{ transitionDuration: "var(--duration-fast)" }}
         >
-          {blocked
-            ? t("WidgetLibrary", "Added")
-            : manifest.allowMultiple && count > 0
-              ? t("WidgetLibrary", "AddAnother")
-              : t("WidgetLibrary", "Add")}
-        </Button>
-      </div>
+          <AppIcon name="minus" size={14} strokeWidth={2.2} />
+        </button>
+      )}
     </div>
   )
 }

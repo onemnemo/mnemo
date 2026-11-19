@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { OverviewLayoutDto } from "@/api/types"
 
+import { computePlacements } from "./layout/compute"
 import { buildLayout, useOverviewStore } from "./store"
 import type { ManifestLookup, WidgetManifest } from "./widgets/manifest"
 
@@ -395,6 +396,43 @@ describe("transition table", () => {
     }
   })
 
+  it("restores the exact layout a reset replaced, and only in the same session", () => {
+    loadStored()
+    store().enterEdit()
+    store().resizeWidget("today", { columns: 2, rows: 1 })
+    const before = JSON.parse(JSON.stringify(store().draft))
+
+    store().resetLayout()
+    const epoch = store().undoEpoch
+    expect(store().draft).not.toEqual(before)
+    store().restoreLayout(before, epoch)
+    expect(store().draft).toEqual(before)
+
+    store().resetLayout()
+    const stale = store().undoEpoch
+    store().done()
+    store().enterEdit()
+    const kept = JSON.parse(JSON.stringify(store().draft))
+    store().restoreLayout(before, stale)
+    expect(store().draft).toEqual(kept)
+  })
+
+  it("ends an Undo offered after a reset once the reset is undone", () => {
+    loadStored()
+    store().enterEdit()
+    const before = JSON.parse(JSON.stringify(store().draft))
+    store().resetLayout()
+    const resetEpoch = store().undoEpoch
+    const removed = store().draft[0]
+    const removedEpoch = store().undoEpoch
+    store().removeWidget(removed.instanceId)
+
+    store().restoreLayout(before, resetEpoch)
+    store().restoreWidget(removed, 0, removedEpoch)
+
+    expect(store().draft).toEqual(before)
+  })
+
   it("restores under the epoch it was offered in", () => {
     loadStored()
     store().enterEdit()
@@ -430,9 +468,9 @@ describe("transition table", () => {
       instanceId: "added-1",
       widgetId: "mnemo.recent-notes",
       size: { columns: 2, rows: 2 },
-      // Unassigned until the engine places it, unlike a seeded tile.
-      column: -1,
-      row: -1,
+      // Placed in the first free cell, under the row that holds the other two.
+      column: 0,
+      row: 1,
       order: 2,
       settings: { limit: "5" },
     })
@@ -839,14 +877,12 @@ describe("moving a tile one step", () => {
     expect(cells()).toEqual(["a:1,0", "b:1,1", "c:0,2"])
   })
 
-  it("moves a tile a row down and back up", () => {
+  it("refuses a step down that gravity would undo", () => {
     edit()
 
-    expect(store().moveWidget("b", "down", 4)).toBe(2)
-    expect(cells()).toEqual(["a:0,0", "b:1,1", "c:0,2"])
-    // What was pushed down stays where the drop left it, as it does after a drag.
-    expect(store().moveWidget("b", "up", 4)).toBe(2)
-    expect(cells()).toEqual(["a:0,0", "b:1,0", "c:0,2"])
+    // The wide tile below cannot rise over the moved one, so the moved one would just climb back.
+    expect(store().moveWidget("b", "down", 4)).toBe("blocked")
+    expect(cells()).toEqual(["a:0,0", "b:1,0", "c:0,1"])
   })
 
   it("does nothing at an edge", () => {
@@ -885,5 +921,169 @@ describe("moving a tile one step", () => {
     expect(saves).toEqual([])
     store().cancelEdit()
     expect(cells()).toEqual(["a:0,0", "b:1,0", "c:0,1"])
+  })
+})
+
+describe("settings window and added tile", () => {
+  it("opens settings for a tile in edit mode only", () => {
+    loadStored()
+    store().openSettings("today")
+    expect(store().settingsId).toBeNull()
+
+    store().enterEdit()
+    store().openSettings("missing")
+    expect(store().settingsId).toBeNull()
+
+    store().openSettings("today")
+    expect(store().settingsId).toBe("today")
+  })
+
+  it("closes settings when the session ends", () => {
+    loadStored()
+    store().enterEdit()
+    store().openSettings("today")
+    store().cancelEdit()
+    expect(store().settingsId).toBeNull()
+
+    store().enterEdit()
+    store().openSettings("today")
+    store().done()
+    expect(store().settingsId).toBeNull()
+  })
+
+  it("remembers the tile it added until the board has used it", () => {
+    loadStored()
+    store().enterEdit()
+    store().addWidget(MANIFESTS["mnemo.streak"])
+    expect(store().lastAddedId).toBe("added-1")
+
+    store().clearLastAdded()
+    expect(store().lastAddedId).toBeNull()
+  })
+})
+
+describe("gravity", () => {
+  const streak = (instanceId: string, column: number, row: number, order: number, columns = 1, rows = 1) => ({
+    instanceId,
+    widgetId: "mnemo.streak",
+    size: { columns, rows },
+    column,
+    row,
+    order,
+    settings: {},
+  })
+  // A column of three with a wide tile beside the top one.
+  const COLUMN: OverviewLayoutDto = {
+    schemaVersion: 3,
+    profileId: "default",
+    widgets: [streak("a", 0, 0, 0), streak("b", 0, 1, 1), streak("c", 0, 2, 2), streak("d", 1, 0, 3)],
+  }
+  const cells = () => dto().widgets.map((w) => `${w.instanceId}:${w.column},${w.row}`)
+
+  function edit(layout = COLUMN): void {
+    store().layoutLoaded(layout)
+    store().enterEdit()
+    saves = []
+  }
+
+  /** One drag the way the board does it: aim, let the board resolve around the tile, release. */
+  function drag(instanceId: string, column: number, row: number): void {
+    store().beginDrag(instanceId)
+    store().updateDragTarget(column, row)
+    const placements = computePlacements(store().draft, 4, store().anchorIndex)
+    store().completeDrag({ kind: "grid", cells: placements.map((p) => ({ column: p.column, row: p.row })) })
+  }
+
+  it("shows the compacted board while a tile is held, so release changes nothing", () => {
+    edit()
+    store().beginDrag("a")
+    store().updateDragTarget(0, 6)
+
+    const live = computePlacements(store().draft, 4, store().anchorIndex)
+    expect(live.map((p) => `${p.column},${p.row}`)).toEqual(["0,2", "0,0", "0,1", "1,0"])
+  })
+
+  it("restores the layout exactly when a tile goes down and back up", () => {
+    edit()
+    const before = cells()
+
+    drag("a", 0, 2)
+    expect(cells()).toEqual(["a:0,2", "b:0,0", "c:0,1", "d:1,0"])
+    drag("a", 0, 0)
+
+    expect(cells()).toEqual(before)
+  })
+
+  it("restores the layout when the tile goes down and back up inside one drag", () => {
+    edit()
+    const before = cells()
+
+    store().beginDrag("a")
+    store().updateDragTarget(0, 2)
+    store().updateDragTarget(0, 0)
+    const placements = computePlacements(store().draft, 4, store().anchorIndex)
+    store().completeDrag({ kind: "grid", cells: placements.map((p) => ({ column: p.column, row: p.row })) })
+
+    expect(cells()).toEqual(before)
+  })
+
+  it("leaves no hole when a tile is removed", () => {
+    edit()
+
+    store().removeWidget("b")
+
+    expect(cells()).toEqual(["a:0,0", "c:0,1", "d:1,0"])
+  })
+
+  it("pulls the tiles below up when a tile shrinks", () => {
+    edit({ ...COLUMN, widgets: [streak("a", 0, 0, 0, 2, 2), streak("b", 0, 2, 1), streak("c", 1, 2, 2)] })
+
+    store().resizeWidget("a", { columns: 2, rows: 1 })
+
+    expect(cells()).toEqual(["a:0,0", "b:0,1", "c:1,1"])
+  })
+
+  it("makes room below a tile that grows", () => {
+    edit({ ...COLUMN, widgets: [streak("a", 0, 0, 0), streak("b", 0, 1, 1)] })
+
+    store().resizeWidget("a", { columns: 2, rows: 1 })
+
+    expect(cells()).toEqual(["a:0,0", "b:0,1"])
+  })
+
+  it("compacts after a keyboard move", () => {
+    edit()
+
+    expect(store().moveWidget("a", "down", 4)).toBe(3)
+
+    expect(cells()).toEqual(["a:0,1", "b:0,0", "c:0,2", "d:1,0"])
+  })
+
+  it("puts a removed tile back where it was", () => {
+    // Two widget kinds, because a widget that allows only one is not restored beside another.
+    const widgets = COLUMN.widgets.map((w) => (w.instanceId === "b" ? { ...w, widgetId: "mnemo.flashcard-memory" } : w))
+    edit({ ...COLUMN, widgets })
+    const removed = store().draft[1]
+
+    store().removeWidget("b")
+    store().restoreWidget(removed, 1)
+
+    expect(cells()).toEqual(["a:0,0", "b:0,1", "c:0,2", "d:1,0"])
+  })
+
+  it("places an added tile in the first free cell of a compact board", () => {
+    edit({ ...COLUMN, widgets: [streak("a", 0, 0, 0), streak("c", 0, 4, 1)] })
+
+    store().addWidget(MANIFESTS["mnemo.streak"])
+
+    expect(cells()).toEqual(["a:0,0", "c:0,1", "added-1:1,0"])
+  })
+
+  it("does not rewrite a stored board that is only opened", () => {
+    store().layoutLoaded({ ...COLUMN, widgets: [streak("a", 0, 0, 0), streak("c", 0, 4, 1)] })
+    store().enterEdit()
+
+    expect(cells()).toEqual(["a:0,0", "c:0,4"])
+    expect(saves).toEqual([])
   })
 })

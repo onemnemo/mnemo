@@ -5,7 +5,7 @@ import type { WidgetSizeDto } from "@/api/types"
 
 import { cellWidthFor } from "../layout/metrics"
 import { sameSize } from "../widgets/manifest"
-import { snapSize, stepSize } from "./resize"
+import { clampToFootprints, footprintsOf, sizeInPixels, snapSize, stepSize, type Footprint } from "./resize"
 
 interface Options {
   instanceId: string
@@ -17,26 +17,52 @@ interface Options {
   onCommit?: (instanceId: string, size: WidgetSizeDto) => void
 }
 
+/** One allowed size as an outline anchored at the tile's top left. `x` is its shift off the board edge. */
+export interface ResizeGuide extends Footprint {
+  x: number
+  picked: boolean
+}
+
+/** What the tile draws while the corner is held. */
+export interface ResizePreview {
+  /** The tile's own box, following the pointer. */
+  width: number
+  height: number
+  /** How far the box is moved left so it stays on the board. Zero or negative. */
+  shiftX: number
+  guides: ResizeGuide[]
+  picked: WidgetSizeDto
+  /** The pointer, relative to the tile's top left as it was when the gesture began. */
+  pointerX: number
+  pointerY: number
+}
+
 interface Gesture {
   startX: number
   startY: number
   startWidth: number
   startHeight: number
+  tileLeft: number
+  tileTop: number
+  /** The tile's left edge inside the board, for keeping a grown tile on it. */
+  tileX: number
+  boardWidth: number
   cellWidth: number
   original: WidgetSizeDto
-  applied: WidgetSizeDto
+  picked: WidgetSizeDto
+  footprints: Footprint[]
 }
 
 /**
  * The corner resize gesture.
  *
- * The draft is resized as the pointer moves, so the tile and the tiles around it show the size the
- * pointer would commit and release keeps it. Escape and a cancelled pointer put the original size
- * back. Escape is caught in the capture phase, ahead of the page's own handler that would end the
- * whole edit session.
+ * The tile follows the pointer freely and the draft is not touched until release, which picks the
+ * allowed size closest to the box the pointer made. Escape and a cancelled pointer therefore have
+ * nothing to put back. Escape is caught in the capture phase, ahead of the page's own handler that
+ * would end the whole edit session.
  */
 export function useTileResize({ instanceId, size, sizes, columnCount, onResize, onCommit }: Options) {
-  const [resizing, setResizing] = useState(false)
+  const [preview, setPreview] = useState<ResizePreview | null>(null)
   const gesture = useRef<Gesture | null>(null)
   const stopListening = useRef<(() => void) | null>(null)
 
@@ -44,22 +70,19 @@ export function useTileResize({ instanceId, size, sizes, columnCount, onResize, 
     stopListening.current?.()
     stopListening.current = null
     gesture.current = null
-    setResizing(false)
+    setPreview(null)
   }, [])
 
   useEffect(() => end, [end])
 
   const finish = useCallback(() => {
     const active = gesture.current
-    if (active && !sameSize(active.applied, active.original)) onCommit?.(instanceId, active.applied)
+    if (active && !sameSize(active.picked, active.original)) {
+      onResize(instanceId, active.picked)
+      onCommit?.(instanceId, active.picked)
+    }
     end()
-  }, [end, instanceId, onCommit])
-
-  const cancel = useCallback(() => {
-    const active = gesture.current
-    if (active && !sameSize(active.applied, active.original)) onResize(instanceId, active.original)
-    end()
-  }, [end, instanceId, onResize])
+  }, [end, instanceId, onCommit, onResize])
 
   const onPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
@@ -72,45 +95,47 @@ export function useTileResize({ instanceId, size, sizes, columnCount, onResize, 
       const board = handle.closest("[data-board]")
       if (!tile || !board) return
       const box = tile.getBoundingClientRect()
+      const boardBox = board.getBoundingClientRect()
       handle.setPointerCapture?.(event.pointerId)
 
-      gesture.current = {
+      const cellWidth = cellWidthFor(board.clientWidth, columnCount)
+      const active: Gesture = {
         startX: event.clientX,
         startY: event.clientY,
         startWidth: box.width,
         startHeight: box.height,
-        cellWidth: cellWidthFor(board.clientWidth, columnCount),
+        tileLeft: box.left ?? 0,
+        tileTop: box.top ?? 0,
+        tileX: (box.left ?? 0) - (boardBox.left ?? 0),
+        boardWidth: board.clientWidth,
+        cellWidth,
         original: size,
-        applied: size,
+        picked: size,
+        footprints: footprintsOf(sizes, cellWidth, columnCount),
       }
-      setResizing(true)
+      gesture.current = active
 
-      const onKeyDown = (keyEvent: KeyboardEvent) => {
+      const onEscape = (keyEvent: KeyboardEvent) => {
         if (keyEvent.key !== "Escape") return
         keyEvent.preventDefault()
         keyEvent.stopPropagation()
-        cancel()
+        end()
       }
-      window.addEventListener("keydown", onKeyDown, true)
-      stopListening.current = () => window.removeEventListener("keydown", onKeyDown, true)
+      window.addEventListener("keydown", onEscape, true)
+      stopListening.current = () => window.removeEventListener("keydown", onEscape, true)
+
+      setPreview(previewFor(active, event.clientX, event.clientY, columnCount, sizes))
     },
-    [cancel, columnCount, size],
+    [columnCount, end, size, sizes],
   )
 
   const onPointerMove = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
       const active = gesture.current
       if (!active) return
-      const want = {
-        width: active.startWidth + event.clientX - active.startX,
-        height: active.startHeight + event.clientY - active.startY,
-      }
-      const next = snapSize(sizes, active.applied, want, active.cellWidth, columnCount)
-      if (sameSize(next, active.applied)) return
-      active.applied = next
-      onResize(instanceId, next)
+      setPreview(previewFor(active, event.clientX, event.clientY, columnCount, sizes))
     },
-    [columnCount, instanceId, onResize, sizes],
+    [columnCount, sizes],
   )
 
   const onKeyDown = useCallback(
@@ -128,5 +153,43 @@ export function useTileResize({ instanceId, size, sizes, columnCount, onResize, 
     [instanceId, onCommit, onResize, size, sizes],
   )
 
-  return { resizing, handleProps: { onPointerDown, onPointerMove, onPointerUp: finish, onLostPointerCapture: finish, onPointerCancel: cancel, onKeyDown } }
+  return {
+    resizing: preview !== null,
+    preview,
+    handleProps: { onPointerDown, onPointerMove, onPointerUp: finish, onLostPointerCapture: finish, onPointerCancel: end, onKeyDown },
+  }
+}
+
+/** Updates the pick for a pointer position and returns what to draw. */
+function previewFor(
+  active: Gesture,
+  clientX: number,
+  clientY: number,
+  columnCount: number,
+  sizes: readonly WidgetSizeDto[],
+): ResizePreview {
+  const want = clampToFootprints(
+    { width: active.startWidth + clientX - active.startX, height: active.startHeight + clientY - active.startY },
+    active.footprints,
+  )
+  active.picked = snapSize(sizes, active.picked, want, active.cellWidth, columnCount)
+
+  // A grown tile that would run off the board moves left, which is what the board does with it.
+  const shiftOf = (width: number) => Math.min(0, active.boardWidth - active.tileX - width)
+  const pickedBox = sizeInPixels(active.picked, active.cellWidth, columnCount)
+  const guides = active.footprints.map((f) => ({
+    ...f,
+    x: shiftOf(f.width),
+    picked: f.width === pickedBox.width && f.height === pickedBox.height,
+  }))
+
+  return {
+    width: want.width,
+    height: want.height,
+    shiftX: shiftOf(want.width),
+    guides,
+    picked: active.picked,
+    pointerX: clientX - active.tileLeft,
+    pointerY: clientY - active.tileTop,
+  }
 }

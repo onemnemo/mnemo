@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 7b534ac0683d4532ae8dc86771c120911d88e9bbbbe7d3ecd80007b16f12de6c
+sha256 0907d42c3c80c65f650ad171a15577dccaed7c2ece1a974c6f77f2b0ec0a298a
 namespaces 38
-keys 2810
+keys 2809
   App 58
   Common 117
   EmojiPicker 14
@@ -22,7 +22,7 @@ keys 2810
   Notes 261
   NotesEditor 241
   Onboarding 31
-  Overview 44
+  Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 9
@@ -46,9 +46,9 @@ keys 2810
   WidgetToday 12
 
 culture de
-sha256 78e60f6fe93d6c7f6be8f769881505f90d90f6a4550abfcedea95ce14a6ccfb0
+sha256 5cff9c9a9ee0fd72036b80cf62079e6a943a13a902a1167b3e582441b7b3c9e2
 namespaces 38
-keys 2810
+keys 2809
   App 58
   Common 117
   EmojiPicker 14
@@ -65,7 +65,7 @@ keys 2810
   Notes 261
   NotesEditor 241
   Onboarding 31
-  Overview 44
+  Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 9
@@ -89,9 +89,9 @@ keys 2810
   WidgetToday 12
 
 culture es
-sha256 263a68f13538b73da45fd732abbf0f9b3ab4ba2ccf0b2080273764ed95493f62
+sha256 5d2d3203e16646e411ef798639ccee412831e156d020535abc9b48b31adbb224
 namespaces 38
-keys 2810
+keys 2809
   App 58
   Common 117
   EmojiPicker 14
@@ -108,7 +108,7 @@ keys 2810
   Notes 261
   NotesEditor 241
   Onboarding 31
-  Overview 44
+  Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 9
@@ -132,9 +132,9 @@ keys 2810
   WidgetToday 12
 
 culture ja
-sha256 40072450974120acc511408847af4702d1565b848607018de6c5b8aaf49d7bd6
+sha256 3953b58cc3402b9c8c07ef5881103423bef1239579e637429b3ad535795bcf41
 namespaces 38
-keys 2810
+keys 2809
   App 58
   Common 117
   EmojiPicker 14
@@ -151,7 +151,7 @@ keys 2810
   Notes 261
   NotesEditor 241
   Onboarding 31
-  Overview 44
+  Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 9
@@ -175,9 +175,9 @@ keys 2810
   WidgetToday 12
 
 culture nb
-sha256 6f9a3427eaacfbb1e156bb6687ac6352d7b1814d0c0ba67bf2fca760da4a6fea
+sha256 5a56328dfd10ac6d32d77817b99a008e38e26a79f84365d5b5cce842e79c3403
 namespaces 38
-keys 2810
+keys 2809
   App 58
   Common 117
   EmojiPicker 14
@@ -194,7 +194,7 @@ keys 2810
   Notes 261
   NotesEditor 241
   Onboarding 31
-  Overview 44
+  Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 9

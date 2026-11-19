@@ -30,8 +30,8 @@ function BarAction({ icon, children, className, ...props }: ButtonHTMLAttributes
 }
 
 /**
- * Home's actions in the page bar. At rest one quiet Customize. While customizing, Add widget and
- * Reset stay quiet and Done is the one solid button that ends it.
+ * Home's actions in the page bar. At rest one quiet Customize. While customizing, Add widget stays
+ * quiet and Done is the one solid button that ends it. Reset lives in the widget library.
  *
  * Absent while the board is not ready: Done would have no board to write, and the store refuses to
  * enter edit mode over one anyway.
@@ -42,7 +42,6 @@ export function HomeBarActions() {
   const isEditMode = useOverviewStore((state) => state.isEditMode)
   const enterEdit = useOverviewStore((state) => state.enterEdit)
   const openLibrary = useOverviewStore((state) => state.openLibrary)
-  const resetLayout = useOverviewStore((state) => state.resetLayout)
   const done = useOverviewStore((state) => state.done)
 
   if (boardState !== "ready") return null
@@ -54,7 +53,6 @@ export function HomeBarActions() {
           <BarAction onClick={openLibrary} icon={<AppIcon name="plus" size={14} strokeWidth={1.8} />}>
             {t("Overview", "AddWidget")}
           </BarAction>
-          <BarAction onClick={resetLayout}>{t("Overview", "ResetLayout")}</BarAction>
           <Button size="sm" className="ml-1 h-[26px] px-2.5" onClick={done}>
             {t("Overview", "Done")}
           </Button>

@@ -601,8 +601,7 @@
     "ResetConfirmTitle": "Reset your Home layout?",
     "ResetConfirmBody": "Your widgets go back to the default set and sizes.",
     "ResetConfirm": "Reset",
-    "LayoutResetToast": "Layout reset",
-    "ResetLayout": "Reset layout"
+    "LayoutResetToast": "Layout reset"
   },
   "App": {
     "AppTitle": "Mnemo",

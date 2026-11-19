@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
@@ -11,13 +11,14 @@ import { errorText, reportError } from "@/stores/report-error"
 
 import { useOverviewBoard, useSaveOverviewLayout } from "../api"
 import { WidgetBoard } from "../board/WidgetBoard"
-import { WidgetConfigOverlay } from "../config/WidgetConfigOverlay"
 import { HomeBarActions } from "../header/HomeBarActions"
+import { WidgetSettingsWindow } from "../config/WidgetSettingsWindow"
 import { OverviewHeader } from "../header/OverviewHeader"
 import { WidgetLibraryPanel } from "../library/WidgetLibraryPanel"
+import { useFocusAddedTile } from "../library/useFocusAddedTile"
 import { removeWithUndo } from "../removal"
 import { useOverviewStore } from "../store"
-import { findWidget, lookupManifest } from "../widgets/registry"
+import { lookupManifest } from "../widgets/registry"
 
 /**
  * The Overview page: header, page bar actions, board, and the three states a board can be in instead of a board.
@@ -38,15 +39,10 @@ export function OverviewRoute() {
   const isEditMode = useOverviewStore((state) => state.isEditMode)
   const widgets = useOverviewStore((state) => state.draft)
   const resizeWidget = useOverviewStore((state) => state.resizeWidget)
-  const applyConfig = useOverviewStore((state) => state.applyConfig)
+  const openSettings = useOverviewStore((state) => state.openSettings)
   const openLibrary = useOverviewStore((state) => state.openLibrary)
 
-  // Which tile's config dialog is open, if any. Kept here rather than in the store: the dialog is a
-  // modal that blocks Done, and leaving the page unmounts it, so it never has to survive a store
-  // transition the way the edit session does.
-  const [configuringId, setConfiguringId] = useState<string | null>(null)
-  const configuring = configuringId === null ? null : widgets.find((widget) => widget.instanceId === configuringId)
-  const configuringRegistration = configuring ? findWidget(configuring.widgetId) : undefined
+  useFocusAddedTile()
 
   // `mutate` is referentially stable, so the store is configured once and the sink it holds stays
   // valid for the life of the page.
@@ -105,7 +101,7 @@ export function OverviewRoute() {
   // is marked as belonging to a session nobody is looking at.
   useEffect(() => () => useOverviewStore.getState().leaveOverview(), [])
 
-  // Escape's precedence, top to bottom: the config dialog (Radix owns its own Escape and
+  // Escape's precedence, top to bottom: the settings dialog (the Modal owns its own Escape and
   // isModalOpen() then suppresses this handler entirely), a live drag, the non-modal library panel,
   // and only then the edit session. Bound only while editing, so it cannot shadow whatever else on
   // the page answers Escape the rest of the time.
@@ -114,7 +110,7 @@ export function OverviewRoute() {
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return
-      // The config dialog is a real modal; let Radix close it and do nothing else this press.
+      // The settings dialog is a real modal; let it close and do nothing else this press.
       if (isModalOpen()) return
 
       const store = useOverviewStore.getState()
@@ -127,12 +123,6 @@ export function OverviewRoute() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [isEditMode])
 
-  // Leaving edit mode with a config dialog somehow still tracked closes it: the gear that opens it
-  // only exists inside the session, so its target should not outlive the session either.
-  useEffect(() => {
-    if (!isEditMode) setConfiguringId(null)
-  }, [isEditMode])
-
   function onRetry() {
     useOverviewStore.getState().retryLoad()
     retry()
@@ -142,7 +132,7 @@ export function OverviewRoute() {
     // The page is the canvas and the tiles are the frame tone on it. min-h-full, not h-full: the
     // shell owns the scrolling, and a fixed height would stop the background at the fold.
     <div className="min-h-full bg-canvas">
-      <div className="mx-auto flex max-w-[996px] flex-col px-12 pb-[120px] pt-16">
+      <div className="mx-auto flex max-w-[1136px] flex-col px-12 pb-[120px] pt-16">
         <HomeBarActions />
         <OverviewHeader />
 
@@ -182,22 +172,14 @@ export function OverviewRoute() {
             isEditMode={isEditMode}
             onRemove={(instanceId) => removeWithUndo(t, instanceId)}
             onResize={resizeWidget}
-            onConfigure={setConfiguringId}
+            onConfigure={openSettings}
             onAdd={openLibrary}
           />
         )}
 
         <WidgetLibraryPanel />
 
-        {configuring && configuringRegistration ? (
-          <WidgetConfigOverlay
-            key={configuring.instanceId}
-            instance={configuring}
-            manifest={configuringRegistration.manifest}
-            onApply={(values) => applyConfig(configuring.instanceId, values)}
-            onClose={() => setConfiguringId(null)}
-          />
-        ) : null}
+        <WidgetSettingsWindow />
       </div>
     </div>
   )
