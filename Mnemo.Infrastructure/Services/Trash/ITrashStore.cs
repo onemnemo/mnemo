@@ -61,6 +61,9 @@ public interface ITrashStore
     /// <summary>How many entries are held.</summary>
     Task<int> CountHeldAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>How many entries are held, per kind. A kind with nothing held is absent.</summary>
+    Task<IReadOnlyDictionary<string, int>> CountHeldByKindAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Every row of one kind, in any state. Reconciliation reads this.</summary>
     Task<IReadOnlyList<TrashEntry>> ListByKindAsync(string kind, CancellationToken cancellationToken = default);
 

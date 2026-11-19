@@ -42,8 +42,10 @@ public static class TrashEndpoints
         }).RequireTrash();
 
         endpoints.MapGet("/api/trash/count", async (ITrashService trash, CancellationToken cancellationToken) =>
-            new TrashCountDto(await trash.CountAsync(cancellationToken).ConfigureAwait(false)))
-            .RequireTrash();
+        {
+            var byKind = await trash.CountByKindAsync(cancellationToken).ConfigureAwait(false);
+            return new TrashCountDto(byKind.Values.Sum(), byKind);
+        }).RequireTrash();
 
         endpoints.MapPost("/api/trash/{entryId}/restore", async (
             string entryId,

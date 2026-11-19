@@ -62,8 +62,9 @@ public sealed record TrashPageDto(IReadOnlyList<TrashEntryDto> Entries, string? 
         model.NextCursor);
 }
 
-/// <summary>The number the sidebar badge shows.</summary>
-public sealed record TrashCountDto(int Count);
+/// <summary>The number the sidebar badge shows, and how it splits by kind.</summary>
+/// <param name="ByKind">Held entries per kind. A kind with nothing held is absent.</param>
+public sealed record TrashCountDto(int Count, IReadOnlyDictionary<string, int> ByKind);
 
 /// <summary>A request to put entries back.</summary>
 /// <param name="EntryIds">Exactly the ids a delete action returned.</param>

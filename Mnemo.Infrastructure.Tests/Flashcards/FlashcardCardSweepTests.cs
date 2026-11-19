@@ -447,6 +447,9 @@ public sealed class FlashcardCardSweepTests
         public Task<int> CountAsync(CancellationToken cancellationToken = default) =>
             inner.CountAsync(cancellationToken);
 
+        public Task<IReadOnlyDictionary<string, int>> CountByKindAsync(CancellationToken cancellationToken = default) =>
+            inner.CountByKindAsync(cancellationToken);
+
         public Task<IReadOnlyList<TrashRestoreResult>> RestoreAsync(
             IReadOnlyCollection<string> entryIds,
             TrashRestoreTarget? target = null,

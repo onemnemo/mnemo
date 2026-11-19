@@ -89,6 +89,32 @@ public sealed class TrashHttpTests
     }
 
     [Fact]
+    public async Task The_count_says_how_many_of_each_kind_are_held()
+    {
+        await using var h = new TrashHttpHarness();
+        h.Notes.AddLive("n1", "First").AddLive("n2", "Second");
+        await h.StartAsync();
+        await h.DeleteAsync("n1", "n2");
+
+        var count = await h.Client.GetFromJsonAsync<TrashCountDto>("/api/trash/count", Json);
+
+        Assert.Equal(2, count!.ByKind["note"]);
+        Assert.Equal(count.Count, count.ByKind.Values.Sum());
+    }
+
+    [Fact]
+    public async Task An_empty_trash_counts_no_kinds()
+    {
+        await using var h = new TrashHttpHarness();
+        await h.StartAsync();
+
+        var count = await h.Client.GetFromJsonAsync<TrashCountDto>("/api/trash/count", Json);
+
+        Assert.Equal(0, count!.Count);
+        Assert.Empty(count.ByKind);
+    }
+
+    [Fact]
     public async Task Restoring_one_entry_needs_no_body()
     {
         await using var h = new TrashHttpHarness();

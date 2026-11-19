@@ -166,6 +166,9 @@ internal sealed class UnreachableTrashService : ITrashService
     public Task<int> CountAsync(CancellationToken cancellationToken = default) =>
         _inner.CountAsync(cancellationToken);
 
+    public Task<IReadOnlyDictionary<string, int>> CountByKindAsync(CancellationToken cancellationToken = default) =>
+        _inner.CountByKindAsync(cancellationToken);
+
     public Task<IReadOnlyList<TrashRestoreResult>> RestoreAsync(
         IReadOnlyCollection<string> entryIds,
         TrashRestoreTarget? target = null,

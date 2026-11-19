@@ -140,6 +140,35 @@ public sealed class TrashListingTests
     }
 
     [Fact]
+    public async Task The_count_splits_by_kind_and_leaves_out_kinds_with_nothing_held()
+    {
+        await using var harness = new TrashTestHarness(Origin);
+        harness.Notes.AddLive("n1", "Kanji").AddLive("n2", "Hiragana");
+        harness.Decks.AddLive("d1", "JLPT N5");
+        await harness.Service.DeleteAsync(
+        [
+            new TrashDeleteRequest(TrashTestHarness.NoteKind, "n1"),
+            new TrashDeleteRequest(TrashTestHarness.NoteKind, "n2"),
+            new TrashDeleteRequest(TrashTestHarness.DeckKind, "d1"),
+        ]);
+        await harness.Store.InsertAsync(Row("n3", TrashEntryState.Prepared, "prepared"));
+
+        var byKind = await harness.Service.CountByKindAsync();
+
+        Assert.Equal(2, byKind[TrashTestHarness.NoteKind]);
+        Assert.Equal(1, byKind[TrashTestHarness.DeckKind]);
+        Assert.Equal(2, byKind.Count);
+    }
+
+    [Fact]
+    public async Task An_empty_trash_has_no_kinds_to_count()
+    {
+        await using var harness = new TrashTestHarness(Origin);
+
+        Assert.Empty(await harness.Service.CountByKindAsync());
+    }
+
+    [Fact]
     public async Task Entries_that_are_not_recoverable_yet_are_neither_listed_nor_counted()
     {
         await using var harness = new TrashTestHarness(Origin);

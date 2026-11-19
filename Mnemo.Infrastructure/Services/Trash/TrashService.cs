@@ -126,6 +126,10 @@ public sealed class TrashService : ITrashService, IDisposable
         _context.Store.CountHeldAsync(cancellationToken);
 
     /// <inheritdoc />
+    public Task<IReadOnlyDictionary<string, int>> CountByKindAsync(CancellationToken cancellationToken = default) =>
+        _context.Store.CountHeldByKindAsync(cancellationToken);
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<TrashRestoreResult>> RestoreAsync(
         IReadOnlyCollection<string> entryIds,
         TrashRestoreTarget? target = null,

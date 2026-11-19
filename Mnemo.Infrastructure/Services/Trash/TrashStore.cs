@@ -236,6 +236,17 @@ public sealed class TrashStore : ITrashStore
             cancellationToken);
 
     /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, int>> CountHeldByKindAsync(CancellationToken cancellationToken = default)
+    {
+        var rows = await _database.QueryAsync(
+            "SELECT Kind, COUNT(*) FROM TrashEntries WHERE State = $state GROUP BY Kind;",
+            cmd => cmd.Parameters.AddWithValue("$state", ToText(TrashEntryState.Held)),
+            reader => (Kind: reader.GetString(0), Count: reader.GetInt32(1)),
+            cancellationToken).ConfigureAwait(false);
+        return rows.ToDictionary(row => row.Kind, row => row.Count);
+    }
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<TrashEntry>> ListByKindAsync(string kind, CancellationToken cancellationToken = default) =>
         _database.QueryAsync(
             $"SELECT {Columns} FROM TrashEntries WHERE Kind = $kind ORDER BY DeletedAt DESC, Id DESC;",

@@ -125,6 +125,8 @@ internal sealed class NoteContentHttpHarness : IAsyncDisposable
 
         public Task<int> CountAsync(CancellationToken cancellationToken = default) => throw Unreachable();
 
+        public Task<IReadOnlyDictionary<string, int>> CountByKindAsync(CancellationToken cancellationToken = default) => throw Unreachable();
+
         public Task<IReadOnlyList<TrashRestoreResult>> RestoreAsync(IReadOnlyCollection<string> entryIds, TrashRestoreTarget? target = null, CancellationToken cancellationToken = default) => throw Unreachable();
 
         public Task<IReadOnlyList<TrashRestoreResult>> RestoreBatchAsync(string batchId, CancellationToken cancellationToken = default) => throw Unreachable();

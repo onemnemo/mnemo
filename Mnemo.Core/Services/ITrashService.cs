@@ -35,6 +35,9 @@ public interface ITrashService
     /// <summary>How many entries are held. This is the number the badge shows.</summary>
     Task<int> CountAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>How many entries are held per kind. A kind with nothing held is absent.</summary>
+    Task<IReadOnlyDictionary<string, int>> CountByKindAsync(CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Restores the given entries, one result each. An entry that needs a destination stays held
     /// while its independent neighbours return, so a caller must report partial completion rather
