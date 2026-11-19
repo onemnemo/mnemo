@@ -1,3 +1,4 @@
+import { QueryClientProvider } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
@@ -8,6 +9,7 @@ import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 
 import { removeWithUndo } from "../removal"
+import { createSampleClient } from "../sample-data"
 import { useOverviewStore } from "../store"
 import { allWidgets } from "../widgets/registry"
 import { LIBRARY_CATEGORIES, type LibraryFilter } from "./categories"
@@ -32,6 +34,9 @@ export function WidgetLibraryPanel() {
   const closeLibrary = useOverviewStore((state) => state.closeLibrary)
   const addWidget = useOverviewStore((state) => state.addWidget)
   const draft = useOverviewStore((state) => state.draft)
+
+  // Rebuilt on every open, so the sample days follow the clock.
+  const sampleClient = useMemo(() => (isOpen ? createSampleClient(t) : null), [isOpen, t])
 
   const [filter, setFilter] = useState<LibraryFilter>("all")
   const [query, setQuery] = useState("")
@@ -132,24 +137,28 @@ export function WidgetLibraryPanel() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-2.5">
-              {shown.map((entry) => (
-                <WidgetLibraryCard
-                  key={entry.manifest.widgetId}
-                  manifest={entry.manifest}
-                  title={entry.title}
-                  count={counts.get(entry.manifest.widgetId) ?? 0}
-                  onRemove={() => {
-                    const last = draft.findLast((widget) => widget.widgetId === entry.manifest.widgetId)
-                    if (last) removeWithUndo(t, last.instanceId, { moveFocus: false })
-                  }}
-                  onAdd={() => {
-                    addWidget(entry.manifest)
-                    closeLibrary()
-                  }}
-                />
-              ))}
-            </div>
+            sampleClient && (
+              <QueryClientProvider client={sampleClient}>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {shown.map((entry) => (
+                    <WidgetLibraryCard
+                      key={entry.manifest.widgetId}
+                      manifest={entry.manifest}
+                      title={entry.title}
+                      count={counts.get(entry.manifest.widgetId) ?? 0}
+                      onRemove={() => {
+                        const last = draft.findLast((widget) => widget.widgetId === entry.manifest.widgetId)
+                        if (last) removeWithUndo(t, last.instanceId, { moveFocus: false })
+                      }}
+                      onAdd={() => {
+                        addWidget(entry.manifest)
+                        closeLibrary()
+                      }}
+                    />
+                  ))}
+                </div>
+              </QueryClientProvider>
+            )
           )}
         </div>
       </div>

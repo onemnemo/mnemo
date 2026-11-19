@@ -36,4 +36,4 @@ export function previewZoom(size: WidgetSizeDto, wellWidth: number, wellHeight: 
   return Math.min(wellWidth / width, wellHeight / height, 1)
 }
 
-const ZOOM: Record<string, number> = { "1x1": 0.76, "2x1": 0.43, "1x2": 0.36, "2x2": 0.36, "4x1": 0.3 }
+const ZOOM: Record<string, number> = { "1x1": 0.69, "2x1": 0.416, "1x2": 0.334, "2x2": 0.334, "4x1": 0.27 }

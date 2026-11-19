@@ -55,10 +55,23 @@ describe("ForecastWidget", () => {
     expect(view.textContent).toContain("64")
   })
 
-  it("draws no bar heights when nothing is due", () => {
-    const empty = { ...ok(7), data: points(7).map((point) => ({ ...point, due: 0, new: 0 })) }
-    const view = show(2, 1, empty)
-    expect([...view.querySelectorAll<HTMLElement>("div[title]")].every((bar) => bar.style.minHeight === "0px")).toBe(true)
+  it("draws a day with nothing due as a thin stub and a light day at the minimum bar", () => {
+    const mixed = { ...ok(7), data: points(7).map((point, index) => ({ ...point, due: index === 1 ? 0 : 1, new: 0 })) }
+    const bars = [...show(2, 1, mixed).querySelectorAll<HTMLElement>("div[title]")]
+    expect(bars[1].style.minHeight).toBe("2px")
+    expect(bars[1].className).toContain("bg-frame-active")
+    expect(bars[2].style.minHeight).toBe("8px")
+  })
+
+  it("does not let one huge day flatten the rest, and keeps its true number", () => {
+    const spike = { ...ok(7), data: points(7).map((point, index) => ({ ...point, due: index === 0 ? 580 : 20, new: 2 })) }
+    const view = show(2, 1, spike)
+    const bars = [...view.querySelectorAll<HTMLElement>("div[title]")]
+    expect(bars[0].style.height).toBe("100%")
+    expect(bars[0].title).toContain("582")
+    // 22 against a cap of 44 is half the chart, not a hairline under 582.
+    expect(bars[1].style.height).toBe("50%")
+    expect(view.textContent).toContain("TotalInWindow")
   })
 
   it("paints a loading state and an error with a retry", () => {

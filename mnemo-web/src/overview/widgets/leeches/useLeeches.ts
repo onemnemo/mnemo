@@ -9,7 +9,7 @@ import { LEECH_LAPSES } from "@/flashcards/leeches"
 import { deckFanOutKey, deckFanOutRoot } from "../../api"
 import { rankLeeches, type LeechRow } from "./leeches"
 
-const FAN_OUT = "leeches"
+export const LEECHES_FAN_OUT = "leeches"
 
 /**
  * How many rows each deck is asked for.
@@ -67,7 +67,7 @@ export function useLeeches(): LeechesData {
   const deckList = decks.data
 
   const leeches = useQuery<{ rows: LeechRow[]; total: number }, ApiError>({
-    queryKey: deckFanOutKey(FAN_OUT, (deckList ?? []).map((deck) => deck.id)),
+    queryKey: deckFanOutKey(LEECHES_FAN_OUT, (deckList ?? []).map((deck) => deck.id)),
     queryFn: () => loadLeeches(deckList ?? []),
     enabled: deckList !== undefined,
   })
@@ -76,7 +76,7 @@ export function useLeeches(): LeechesData {
   const refetchDecks = decks.refetch
   // Invalidated by prefix, so a retry does not have to reconstruct the deck-id half of the key.
   const retry = useCallback(() => {
-    void client.invalidateQueries({ queryKey: deckFanOutRoot(FAN_OUT) })
+    void client.invalidateQueries({ queryKey: deckFanOutRoot(LEECHES_FAN_OUT) })
     void refetchDecks()
   }, [client, refetchDecks])
 

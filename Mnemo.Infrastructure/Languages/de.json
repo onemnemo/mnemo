@@ -1323,7 +1323,16 @@
     "RemoveFromHomeFormat": "{0} von Start entfernen",
     "NoResultsHint": "Versuch ein anderes Wort oder stöbere nach Kategorie.",
     "CommunityEmpty": "Hier ist noch nichts",
-    "CommunityEmptyHint": "Widgets von anderen erscheinen hier, sobald der Erweiterungs-Store öffnet."
+    "CommunityEmptyHint": "Widgets von anderen erscheinen hier, sobald der Erweiterungs-Store öffnet.",
+    "SampleDeckOne": "Zellbiologie",
+    "SampleDeckTwo": "Spanische Verben",
+    "SampleDeckThree": "Anatomie",
+    "SampleNoteOne": "Vorlesungsnotizen",
+    "SampleNoteTwo": "Leseliste",
+    "SampleNoteThree": "Projektplan",
+    "SampleCardOne": "Was stellt die ATP-Synthase her?",
+    "SampleCardTwo": "Welches Organell enthält die DNA?",
+    "SampleCardThree": "Was ist das Kraftwerk der Zelle?"
   },
   "WidgetConfig": {
     "Subtitle": "Einstellungen gelten nur für diese Widget-Kachel.",

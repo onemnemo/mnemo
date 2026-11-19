@@ -1,14 +1,12 @@
 import type { ActivityDay } from "../../data/useDailyActivity"
 
 /**
- * The ink ramp, quietest first. Deliberately monochrome: every heatmap in every study app is
- * green, and green here would be a fourth colour language on a board that already speaks new,
- * learning and due. The ramp carries intensity perfectly well.
+ * The green ramp, quietest first, as the design draws it. The empty rung is the neutral frame
+ * tone so missed days stay quiet, and only the busiest days reach full green.
  *
- * The one place the heatmap and its legend take their colours from. Green would be five classes
- * here, for example bg-frame-active, bg-tone-green/25, /45, /70 and bg-tone-green.
+ * The one place the heatmap and its legend take their colours from.
  */
-export const LEVELS = ["bg-frame-active", "bg-ink-3/25", "bg-ink-3/45", "bg-ink-3/70", "bg-ink-2"] as const
+export const LEVELS = ["bg-frame-active", "bg-tone-green/25", "bg-tone-green/45", "bg-tone-green/70", "bg-tone-green"] as const
 
 /** Which rung of {@link LEVELS} a day sits on, given the busiest day in the window. */
 export function levelFor(reviews: number, peak: number): number {

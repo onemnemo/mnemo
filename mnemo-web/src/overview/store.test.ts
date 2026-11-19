@@ -30,7 +30,7 @@ function manifestOf(widgetId: string, supportedSizes: WidgetManifest["supportedS
 }
 
 const MANIFESTS: Record<string, WidgetManifest> = {
-  // The starter template's six, so a seed in these tests produces the board the app would seed.
+  // The starter template's seven, so a seed in these tests produces the board the app would seed.
   "mnemo.today": manifestOf("mnemo.today", [
     { columns: 2, rows: 1 },
     { columns: 4, rows: 1 },
@@ -46,6 +46,7 @@ const MANIFESTS: Record<string, WidgetManifest> = {
   "mnemo.recent": manifestOf("mnemo.recent", [
     { columns: 2, rows: 1 },
     { columns: 2, rows: 2 },
+    { columns: 4, rows: 1 },
   ]),
   "mnemo.forecast": manifestOf("mnemo.forecast", [
     { columns: 2, rows: 1 },
@@ -195,12 +196,13 @@ describe("transition table", () => {
 
     expect(store().boardState).toBe("ready")
     expect(dto().widgets.map((w) => [w.widgetId, w.column, w.row, w.order])).toEqual([
-      ["mnemo.today", 0, 0, 0],
-      ["mnemo.streak", 0, 1, 1],
-      ["mnemo.flashcard-memory", 1, 1, 2],
-      ["mnemo.recent", 2, 1, 3],
-      ["mnemo.forecast", 0, 2, 4],
-      ["mnemo.activity", 2, 2, 5],
+      ["mnemo.recent", 0, 0, 0],
+      ["mnemo.today", 0, 1, 1],
+      ["mnemo.streak", 0, 2, 2],
+      ["mnemo.flashcard-memory", 1, 2, 3],
+      ["mnemo.forecast", 2, 2, 4],
+      ["mnemo.activity", 0, 3, 5],
+      ["mnemo.recent-notes", 2, 3, 6],
     ])
     // The one load path that writes: the starter board must exist on disk after the first visit.
     expect(saves).toHaveLength(1)
@@ -789,7 +791,7 @@ describe("an unreadable board", () => {
     store().layoutMissing()
 
     expect(store().boardState).toBe("ready")
-    expect(dto().widgets).toHaveLength(6)
+    expect(dto().widgets).toHaveLength(7)
     expect(saves).toHaveLength(1)
   })
 })

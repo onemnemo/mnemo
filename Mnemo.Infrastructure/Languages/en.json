@@ -1323,7 +1323,16 @@
     "RemoveFromHomeFormat": "Remove {0} from Home",
     "NoResultsHint": "Try a different word, or browse by category.",
     "CommunityEmpty": "Nothing here yet",
-    "CommunityEmptyHint": "Widgets other people have built will show up here once the extension store opens."
+    "CommunityEmptyHint": "Widgets other people have built will show up here once the extension store opens.",
+    "SampleDeckOne": "Cell biology",
+    "SampleDeckTwo": "Spanish verbs",
+    "SampleDeckThree": "Anatomy",
+    "SampleNoteOne": "Lecture notes",
+    "SampleNoteTwo": "Reading list",
+    "SampleNoteThree": "Project plan",
+    "SampleCardOne": "What does ATP synthase make?",
+    "SampleCardTwo": "Which organelle holds the DNA?",
+    "SampleCardThree": "What is the powerhouse of the cell?"
   },
   "WidgetConfig": {
     "Subtitle": "Settings apply to this widget tile only.",

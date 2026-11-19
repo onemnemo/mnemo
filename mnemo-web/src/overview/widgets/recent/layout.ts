@@ -1,9 +1,7 @@
-/** One row of cards: three in two columns, five in four. A short wide tile has no room for a list. */
-export function recentCardCount(renderColumns: number): number {
-  return renderColumns >= 4 ? 5 : 3
-}
+/** Cards across the strip. */
+export const RECENT_CARDS = 5
 
-/** The widget draws its own cards, with nothing behind them, whenever it is one row tall and wide. */
+/** The widget draws its own cards, with nothing behind them, only when it spans all four columns in one row. */
 export function recentFrameless(size: { rows: number }, renderColumns: number): boolean {
-  return size.rows < 2 && renderColumns >= 2
+  return size.rows < 2 && renderColumns >= 4
 }

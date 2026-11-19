@@ -14,7 +14,7 @@ export const RETENTION_DAYS = 30
 /** The shorter window the sparkline draws, so a month's worth of dots does not become a smear. */
 const TREND_DAYS = 14
 
-const FAN_OUT = "retention"
+export const RETENTION_FAN_OUT = "retention"
 
 export interface FlashcardMemoryData {
   state: "loading" | "error" | "empty" | "ready"
@@ -74,7 +74,7 @@ export function useFlashcardMemory(): FlashcardMemoryData {
   const decks = useDecksQuery()
   const deckList = decks.data
   const memory = useQuery<MemoryResult | null, ApiError>({
-    queryKey: deckFanOutKey(FAN_OUT, (deckList ?? []).map((deck) => deck.id)),
+    queryKey: deckFanOutKey(RETENTION_FAN_OUT, (deckList ?? []).map((deck) => deck.id)),
     queryFn: () => loadMemory(deckList ?? []),
     enabled: deckList !== undefined,
   })
@@ -83,7 +83,7 @@ export function useFlashcardMemory(): FlashcardMemoryData {
   const refetchDecks = decks.refetch
   // Invalidated by prefix, so a retry does not have to reconstruct the deck-id half of the key.
   const retry = useCallback(() => {
-    void client.invalidateQueries({ queryKey: deckFanOutRoot(FAN_OUT) })
+    void client.invalidateQueries({ queryKey: deckFanOutRoot(RETENTION_FAN_OUT) })
     void refetchDecks()
   }, [client, refetchDecks])
 

@@ -31,24 +31,25 @@ export interface DefaultBoardEntry {
 }
 
 /**
- * Fresh-board template: the queue across the top, then the two quiet counters beside what you were
- * last doing, with the week's shape under them.
+ * Fresh-board template: the recent strip across the top, the queue under it, then the small
+ * counters beside the week's shape, and the year with the latest notes at the foot.
  *
- * It leads with Today because that is what an empty-handed reader needs first, but it is a default
- * and not a spine: every tile here can be resized, moved or thrown away, Today included. That is
- * the contract an extension store needs, since a widget somebody else wrote has to be able to
- * occupy the best spot on the screen.
+ * It leads with the strip and Today because those are what an empty-handed reader needs first, but
+ * it is a default and not a spine: every tile here can be resized, moved or thrown away, Today
+ * included. That is the contract an extension store needs, since a widget somebody else wrote has
+ * to be able to occupy the best spot on the screen.
  *
  * The coordinates are literal placements, not the -1 that WidgetInstance.column/row default to
  * elsewhere, so a seeded board is already fully placed before the layout engine sees it.
  */
 export const DEFAULT_BOARD_TEMPLATE: readonly DefaultBoardEntry[] = [
-  { widgetId: "mnemo.today", column: 0, row: 0, columns: 4, rows: 1 },
-  { widgetId: "mnemo.streak", column: 0, row: 1, columns: 1, rows: 1 },
-  { widgetId: "mnemo.flashcard-memory", column: 1, row: 1, columns: 1, rows: 1 },
-  { widgetId: "mnemo.recent", column: 2, row: 1, columns: 2, rows: 1 },
-  { widgetId: "mnemo.forecast", column: 0, row: 2, columns: 2, rows: 1 },
-  { widgetId: "mnemo.activity", column: 2, row: 2, columns: 2, rows: 1 },
+  { widgetId: "mnemo.recent", column: 0, row: 0, columns: 4, rows: 1 },
+  { widgetId: "mnemo.today", column: 0, row: 1, columns: 4, rows: 1 },
+  { widgetId: "mnemo.streak", column: 0, row: 2, columns: 1, rows: 1 },
+  { widgetId: "mnemo.flashcard-memory", column: 1, row: 2, columns: 1, rows: 1 },
+  { widgetId: "mnemo.forecast", column: 2, row: 2, columns: 2, rows: 1 },
+  { widgetId: "mnemo.activity", column: 0, row: 3, columns: 2, rows: 1 },
+  { widgetId: "mnemo.recent-notes", column: 2, row: 3, columns: 2, rows: 1 },
 ]
 
 /** The starter board, built against whichever widgets this build actually registers. */
@@ -68,7 +69,7 @@ export function seedDefaultLayout(
     widgets.push({
       instanceId: newInstanceId(),
       widgetId: entry.widgetId,
-      // The template's spans are a request, not a result. All five happen to be supported sizes
+      // The template's spans are a request, not a result. All of them are supported sizes
       // today, and stop being so the moment a manifest drops one.
       size: nearestSupportedSize(found, { columns: entry.columns, rows: entry.rows }),
       column: entry.column,

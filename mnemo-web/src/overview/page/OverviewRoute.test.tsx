@@ -139,22 +139,24 @@ describe("OverviewRoute", () => {
     expect(saves()).toHaveLength(1)
     const layout = saves()[0].body as OverviewLayoutDto
     expect(layout.widgets.map((widget) => widget.widgetId)).toEqual([
+      "mnemo.recent",
       "mnemo.today",
       "mnemo.streak",
       "mnemo.flashcard-memory",
-      "mnemo.recent",
       "mnemo.forecast",
       "mnemo.activity",
+      "mnemo.recent-notes",
     ])
     // The template's coordinates are literal placements, not -1, so the board is placed before the
     // engine ever runs and both apps agree on what first run produced.
     expect(layout.widgets.map((widget) => [widget.column, widget.row])).toEqual([
       [0, 0],
       [0, 1],
-      [1, 1],
-      [2, 1],
       [0, 2],
+      [1, 2],
       [2, 2],
+      [0, 3],
+      [2, 3],
     ])
     expect(container.querySelectorAll("[data-slot=skeleton]").length).toBeGreaterThan(0)
   })
@@ -179,7 +181,7 @@ describe("OverviewRoute", () => {
     await render(client, false)
 
     expect(saves()).toHaveLength(1)
-    expect(useOverviewStore.getState().draft).toHaveLength(6)
+    expect(useOverviewStore.getState().draft).toHaveLength(7)
   })
 
   it("renders the error state, not the empty state, and saves nothing when the board cannot be read", async () => {

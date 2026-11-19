@@ -12,7 +12,7 @@ import { latestTestedDeck, roundAwayFromZero, scoreMovement, type ScoreTrend } f
 /** How many past attempts the line is drawn through. */
 const TREND_ATTEMPTS = 10
 
-const FAN_OUT = "tests"
+export const TESTS_FAN_OUT = "tests"
 
 export interface FlashcardTestsData {
   state: "loading" | "error" | "empty" | "ready"
@@ -74,7 +74,7 @@ export function useFlashcardTests(): FlashcardTestsData {
   const deckList = decks.data
 
   const tests = useQuery<TestsResult | null, ApiError>({
-    queryKey: deckFanOutKey(FAN_OUT, (deckList ?? []).map((deck) => deck.id)),
+    queryKey: deckFanOutKey(TESTS_FAN_OUT, (deckList ?? []).map((deck) => deck.id)),
     queryFn: () => loadTests(deckList ?? []),
     enabled: deckList !== undefined,
   })
@@ -83,7 +83,7 @@ export function useFlashcardTests(): FlashcardTestsData {
   const refetchDecks = decks.refetch
   // Invalidated by prefix, so a retry does not have to reconstruct the deck-id half of the key.
   const retry = useCallback(() => {
-    void client.invalidateQueries({ queryKey: deckFanOutRoot(FAN_OUT) })
+    void client.invalidateQueries({ queryKey: deckFanOutRoot(TESTS_FAN_OUT) })
     void refetchDecks()
   }, [client, refetchDecks])
 

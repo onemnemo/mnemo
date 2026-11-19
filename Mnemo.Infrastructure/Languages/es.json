@@ -1323,7 +1323,16 @@
     "RemoveFromHomeFormat": "Quitar {0} de Inicio",
     "NoResultsHint": "Prueba otra palabra, o explora por categoría.",
     "CommunityEmpty": "Aquí todavía no hay nada",
-    "CommunityEmptyHint": "Los widgets que hagan otras personas aparecerán aquí cuando abra la tienda de extensiones."
+    "CommunityEmptyHint": "Los widgets que hagan otras personas aparecerán aquí cuando abra la tienda de extensiones.",
+    "SampleDeckOne": "Biología celular",
+    "SampleDeckTwo": "Verbos en español",
+    "SampleDeckThree": "Anatomía",
+    "SampleNoteOne": "Apuntes de clase",
+    "SampleNoteTwo": "Lista de lectura",
+    "SampleNoteThree": "Plan del proyecto",
+    "SampleCardOne": "¿Qué produce la ATP sintasa?",
+    "SampleCardTwo": "¿Qué orgánulo contiene el ADN?",
+    "SampleCardThree": "¿Cuál es la central energética de la célula?"
   },
   "WidgetConfig": {
     "Subtitle": "Los ajustes se aplican solo a esta tarjeta de widget.",

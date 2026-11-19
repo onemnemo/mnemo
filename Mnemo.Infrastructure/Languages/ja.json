@@ -1323,7 +1323,16 @@
     "RemoveFromHomeFormat": "{0}をホームから削除",
     "NoResultsHint": "別の言葉を試すか、カテゴリから探してみてください。",
     "CommunityEmpty": "ここにはまだ何もありません",
-    "CommunityEmptyHint": "拡張ストアが開くと、ほかの人が作ったウィジェットがここに並びます。"
+    "CommunityEmptyHint": "拡張ストアが開くと、ほかの人が作ったウィジェットがここに並びます。",
+    "SampleDeckOne": "細胞生物学",
+    "SampleDeckTwo": "スペイン語の動詞",
+    "SampleDeckThree": "解剖学",
+    "SampleNoteOne": "講義ノート",
+    "SampleNoteTwo": "読書リスト",
+    "SampleNoteThree": "プロジェクト計画",
+    "SampleCardOne": "ATP合成酵素は何を作る？",
+    "SampleCardTwo": "DNAを収めている細胞小器官は？",
+    "SampleCardThree": "細胞の発電所とは？"
   },
   "WidgetConfig": {
     "Subtitle": "設定はこのウィジェットタイルにのみ適用されます。",

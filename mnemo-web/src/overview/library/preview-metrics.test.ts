@@ -38,8 +38,8 @@ describe("preview metrics", () => {
   })
 
   it("zooms each size by its own factor, and fits one it does not know", () => {
-    expect(previewZoom({ columns: 1, rows: 1 }, 225, 150)).toBe(0.76)
-    expect(previewZoom({ columns: 2, rows: 1 }, 225, 150)).toBe(0.43)
+    expect(previewZoom({ columns: 1, rows: 1 }, 225, 150)).toBe(0.69)
+    expect(previewZoom({ columns: 2, rows: 1 }, 225, 150)).toBe(0.416)
     const odd = previewZoom({ columns: 3, rows: 3 }, 225, 150)
     const { width, height } = previewExtent({ columns: 3, rows: 3 })
     expect(width * odd).toBeLessThanOrEqual(225)

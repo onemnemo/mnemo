@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 0907d42c3c80c65f650ad171a15577dccaed7c2ece1a974c6f77f2b0ec0a298a
+sha256 3da3a45dc39ff8b4bc74ce77bd38205c105f8f27332092cfe79497648c56f6ae
 namespaces 38
-keys 2809
+keys 2818
   App 58
   Common 117
   EmojiPicker 14
@@ -39,16 +39,16 @@ keys 2809
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 29
+  WidgetLibrary 38
   WidgetRecent 5
   WidgetRetention 5
   WidgetStreak 6
   WidgetToday 12
 
 culture de
-sha256 5cff9c9a9ee0fd72036b80cf62079e6a943a13a902a1167b3e582441b7b3c9e2
+sha256 8e459a9d45c8c5ca2ac95fee7ab0d1faf06e86f1d345ee0ee7ed24f8472c4c03
 namespaces 38
-keys 2809
+keys 2818
   App 58
   Common 117
   EmojiPicker 14
@@ -82,16 +82,16 @@ keys 2809
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 29
+  WidgetLibrary 38
   WidgetRecent 5
   WidgetRetention 5
   WidgetStreak 6
   WidgetToday 12
 
 culture es
-sha256 5d2d3203e16646e411ef798639ccee412831e156d020535abc9b48b31adbb224
+sha256 5734f0053a465b648c14f45dec11e8a9cb72ebc9c4a6db55a983d176ac9b4bd8
 namespaces 38
-keys 2809
+keys 2818
   App 58
   Common 117
   EmojiPicker 14
@@ -125,16 +125,16 @@ keys 2809
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 29
+  WidgetLibrary 38
   WidgetRecent 5
   WidgetRetention 5
   WidgetStreak 6
   WidgetToday 12
 
 culture ja
-sha256 3953b58cc3402b9c8c07ef5881103423bef1239579e637429b3ad535795bcf41
+sha256 9fa342ff41548ac688f7b06e9abec82c35fc26da7ad4e12b5bf4782d709d3e12
 namespaces 38
-keys 2809
+keys 2818
   App 58
   Common 117
   EmojiPicker 14
@@ -168,16 +168,16 @@ keys 2809
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 29
+  WidgetLibrary 38
   WidgetRecent 5
   WidgetRetention 5
   WidgetStreak 6
   WidgetToday 12
 
 culture nb
-sha256 5a56328dfd10ac6d32d77817b99a008e38e26a79f84365d5b5cce842e79c3403
+sha256 589419d97406888a37848ce40d523794e41904aefaf56b879ecdc348cf01b5ac
 namespaces 38
-keys 2809
+keys 2818
   App 58
   Common 117
   EmojiPicker 14
@@ -211,7 +211,7 @@ keys 2809
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 29
+  WidgetLibrary 38
   WidgetRecent 5
   WidgetRetention 5
   WidgetStreak 6

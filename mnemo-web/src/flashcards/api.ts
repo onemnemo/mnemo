@@ -18,7 +18,7 @@ import type { TrashActionDto } from "@/trash/types"
 // rather than patching caches by hand: folder and deck moves change counts,
 // aggregates and ordering together, so a partial update is a bug waiting to happen.
 export const libraryKey = ["flashcards", "library"] as const
-const decksKey = [...libraryKey, "decks"] as const
+export const decksKey = [...libraryKey, "decks"] as const
 const foldersKey = [...libraryKey, "folders"] as const
 /** The sidebar and the page that opens with it both read the list. This keeps the second mount from asking again. */
 const DECKS_STALE_MS = 2_000

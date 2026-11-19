@@ -224,65 +224,6 @@ export function Spark({ values, className }: { values: readonly (number | null)[
   )
 }
 
-export interface Bar {
-  key: string
-  label?: string
-  parts: Array<{ value: number; className: string }>
-}
-
-/** The gap between columns shrinks as there are more of them. */
-function barGap(count: number): number {
-  return count > 14 ? 3 : count > 7 ? 6 : 10
-}
-
-/**
- * Stacked columns on a shared baseline.
- *
- * Flex rather than an SVG, so they stay crisp at any width and reflow when the
- * tile is resized: a chart has to survive going from a 2x1 to a 4x1 without
- * being re-authored.
- */
-export function Bars({
-  bars,
-  labelEvery = 1,
-  className,
-}: {
-  bars: Bar[]
-  /** Label every nth column. Thirty days of labels is noise; seven is a week. */
-  labelEvery?: number
-  className?: string
-}) {
-  const totals = bars.map((bar) => bar.parts.reduce((sum, part) => sum + part.value, 0))
-  const max = Math.max(1, ...totals)
-
-  return (
-    <div className={cn("flex min-h-0 flex-1 items-stretch justify-between", className)} style={{ gap: barGap(bars.length) }}>
-      {bars.map((bar, index) => (
-        <div key={bar.key} className="flex min-w-0 max-w-16 flex-1 flex-col justify-end gap-1.5">
-          <div
-            title={`${bar.label ?? ""}: ${totals[index]}`}
-            className="flex w-full flex-col justify-end overflow-hidden rounded-[4px]"
-            style={{ height: `${(totals[index] / max) * 100}%`, minHeight: totals[index] > 0 ? 3 : 0 }}
-          >
-            {bar.parts.map((part, partIndex) =>
-              part.value > 0 ? (
-                <span
-                  key={partIndex}
-                  className={part.className}
-                  style={{ height: `${(part.value / (totals[index] || 1)) * 100}%` }}
-                />
-              ) : null,
-            )}
-          </div>
-          <span className="h-3.5 truncate text-center text-[11px] leading-[14px] text-ink-3">
-            {index % labelEvery === 0 ? bar.label : ""}
-          </span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
 /**
  * One line of a list widget. The meta column is fixed to the right and never
  * wraps, so five rows read as a table rather than five ragged sentences.

@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { mountWidget, type Mounted } from "../test-mount"
-import { recentCardCount, recentFrameless } from "./layout"
+import { RECENT_CARDS, recentFrameless } from "./layout"
 import type { RecentRow } from "./rows"
 
 const state = vi.hoisted(() => ({ data: null as unknown, limit: 0 }))
@@ -34,19 +34,18 @@ function show(columns: number, rows_: number, data: unknown = { state: "ready", 
 }
 
 describe("RecentWidget", () => {
-  it("is frameless only when it is one row tall and wide", () => {
+  it("is frameless only when it is one row tall and four wide", () => {
     expect(recentFrameless({ rows: 1 }, 4)).toBe(true)
-    expect(recentFrameless({ rows: 1 }, 2)).toBe(true)
-    expect(recentFrameless({ rows: 2 }, 2)).toBe(false)
+    expect(recentFrameless({ rows: 1 }, 2)).toBe(false)
+    expect(recentFrameless({ rows: 2 }, 4)).toBe(false)
     expect(recentFrameless({ rows: 1 }, 1)).toBe(false)
-    expect(recentCardCount(4)).toBe(5)
-    expect(recentCardCount(2)).toBe(3)
+    expect(RECENT_CARDS).toBe(5)
   })
 
-  it("draws three cards at 2x1 and asks for no more", () => {
-    const view = show(2, 1, { state: "ready", rows: rows.slice(0, 3), retry: () => {} })
-    expect(view.querySelectorAll("button[title]").length).toBe(3)
-    expect(state.limit).toBe(3)
+  it("draws a list of four at 2x1 and asks for no more", () => {
+    const view = show(2, 1, { state: "ready", rows: rows.slice(0, 4), retry: () => {} })
+    expect(view.querySelectorAll("button[title]").length).toBe(4)
+    expect(state.limit).toBe(4)
     expect(view.textContent).toContain("🍋")
   })
 

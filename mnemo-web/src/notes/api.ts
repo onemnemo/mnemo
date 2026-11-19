@@ -20,7 +20,7 @@ import type { TrashActionDto } from "@/trash/types"
 export const notesKey = ["notes"] as const
 /** How long a mounting reader trusts a list that was just fetched, so the sidebar and a page do not each ask. */
 const LIST_STALE_MS = 5_000
-const noteListKey = [...notesKey, "list"] as const
+export const noteListKey = [...notesKey, "list"] as const
 const noteFoldersKey = [...notesKey, "folders"] as const
 const noteKey = (id: string) => [...notesKey, "note", id] as const
 

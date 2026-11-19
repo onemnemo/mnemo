@@ -10,7 +10,7 @@ import { settingInt } from "../../config/encode"
 import { Body, CardRow, Empty, Head, ItemCard, ItemRow, useWidgetTitle } from "../../parts"
 import type { WidgetProps } from "../registry"
 import { WidgetError, WidgetLoading } from "../states"
-import { recentCardCount, recentFrameless } from "./layout"
+import { RECENT_CARDS, recentFrameless } from "./layout"
 import { useRecent } from "./useRecent"
 import type { RecentRow } from "./rows"
 
@@ -33,7 +33,7 @@ export function RecentWidget({ instance, manifest, renderColumns }: WidgetProps)
   const setting = settingInt(manifest, instance.settings, "count")
   // The fetch is bounded by the room as well as by the choice. Asking for six and drawing three is
   // wasted work.
-  const room = cards ? recentCardCount(renderColumns) : instance.size.rows >= 2 ? 6 : 4
+  const room = cards ? RECENT_CARDS : instance.size.rows >= 2 ? 6 : 4
   const limit = Math.min(room, setting)
   const recent = useRecent(limit)
 
@@ -49,7 +49,7 @@ export function RecentWidget({ instance, manifest, renderColumns }: WidgetProps)
       <div className="flex h-full w-full flex-col">
         <Head title={title} icon="clock" className="ml-1" />
         {recent.state === "loading" ? (
-          <CardRow columns={recentCardCount(renderColumns)}>
+          <CardRow columns={RECENT_CARDS}>
             {Array.from({ length: limit }, (_, index) => (
               <Skeleton key={index} className="rounded-xl" />
             ))}
@@ -59,7 +59,7 @@ export function RecentWidget({ instance, manifest, renderColumns }: WidgetProps)
         ) : recent.state === "empty" ? (
           panel(<Empty>{t(NS, "EmptyState")}</Empty>)
         ) : (
-          <CardRow columns={recentCardCount(renderColumns)}>
+          <CardRow columns={RECENT_CARDS}>
             {recent.rows.map((row) => (
               <ItemCard key={`${row.kind}-${row.id}`} glyph={glyphFor(row, 20)} title={row.title} meta={when(row)} href={row.href} />
             ))}

@@ -1323,7 +1323,16 @@
     "RemoveFromHomeFormat": "Fjern {0} fra Hjem",
     "NoResultsHint": "Prøv et annet ord, eller bla gjennom kategoriene.",
     "CommunityEmpty": "Ingenting her ennå",
-    "CommunityEmptyHint": "Moduler andre har laget dukker opp her når utvidelsesbutikken åpner."
+    "CommunityEmptyHint": "Moduler andre har laget dukker opp her når utvidelsesbutikken åpner.",
+    "SampleDeckOne": "Cellebiologi",
+    "SampleDeckTwo": "Spanske verb",
+    "SampleDeckThree": "Anatomi",
+    "SampleNoteOne": "Forelesningsnotater",
+    "SampleNoteTwo": "Leseliste",
+    "SampleNoteThree": "Prosjektplan",
+    "SampleCardOne": "Hva lager ATP-syntase?",
+    "SampleCardTwo": "Hvilket organell inneholder DNA?",
+    "SampleCardThree": "Hva er cellens kraftverk?"
   },
   "WidgetConfig": {
     "Subtitle": "Innstillingene gjelder bare denne widget-flisen.",

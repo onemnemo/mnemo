@@ -38,6 +38,11 @@ const MANIFESTS: Record<string, WidgetManifest> = {
   "mnemo.recent": manifestOf("mnemo.recent", [
     { columns: 2, rows: 1 },
     { columns: 2, rows: 2 },
+    { columns: 4, rows: 1 },
+  ]),
+  "mnemo.recent-notes": manifestOf("mnemo.recent-notes", [
+    { columns: 2, rows: 1 },
+    { columns: 2, rows: 2 },
   ]),
   "mnemo.forecast": {
     ...manifestOf("mnemo.forecast", [
@@ -63,66 +68,21 @@ beforeEach(() => {
 
 describe("seedDefaultLayout", () => {
   it("seeds the template's tiles at its own coordinates and order", () => {
-    expect(seedDefaultLayout(lookup, nextId)).toEqual({
-      schemaVersion: 3,
-      profileId: "default",
-      widgets: [
-        {
-          instanceId: "instance-1",
-          widgetId: "mnemo.today",
-          size: { columns: 4, rows: 1 },
-          column: 0,
-          row: 0,
-          order: 0,
-          settings: {},
-        },
-        {
-          instanceId: "instance-2",
-          widgetId: "mnemo.streak",
-          size: { columns: 1, rows: 1 },
-          column: 0,
-          row: 1,
-          order: 1,
-          settings: {},
-        },
-        {
-          instanceId: "instance-3",
-          widgetId: "mnemo.flashcard-memory",
-          size: { columns: 1, rows: 1 },
-          column: 1,
-          row: 1,
-          order: 2,
-          settings: {},
-        },
-        {
-          instanceId: "instance-4",
-          widgetId: "mnemo.recent",
-          size: { columns: 2, rows: 1 },
-          column: 2,
-          row: 1,
-          order: 3,
-          settings: {},
-        },
-        {
-          instanceId: "instance-5",
-          widgetId: "mnemo.forecast",
-          size: { columns: 2, rows: 1 },
-          column: 0,
-          row: 2,
-          order: 4,
-          settings: { days: "7" },
-        },
-        {
-          instanceId: "instance-6",
-          widgetId: "mnemo.activity",
-          size: { columns: 2, rows: 1 },
-          column: 2,
-          row: 2,
-          order: 5,
-          settings: {},
-        },
-      ],
-    })
+    const seeded = seedDefaultLayout(lookup, nextId)
+
+    expect(seeded).toMatchObject({ schemaVersion: 3, profileId: "default" })
+    expect(
+      seeded.widgets.map((w) => [w.instanceId, w.widgetId, w.size.columns, w.size.rows, w.column, w.row, w.order]),
+    ).toEqual([
+      ["instance-1", "mnemo.recent", 4, 1, 0, 0, 0],
+      ["instance-2", "mnemo.today", 4, 1, 0, 1, 1],
+      ["instance-3", "mnemo.streak", 1, 1, 0, 2, 2],
+      ["instance-4", "mnemo.flashcard-memory", 1, 1, 1, 2, 3],
+      ["instance-5", "mnemo.forecast", 2, 1, 2, 2, 4],
+      ["instance-6", "mnemo.activity", 2, 1, 0, 3, 5],
+      ["instance-7", "mnemo.recent-notes", 2, 1, 2, 3, 6],
+    ])
+    expect(seeded.widgets.find((w) => w.widgetId === "mnemo.forecast")?.settings).toEqual({ days: "7" })
   })
 
   it("places the tiles rather than leaving them unassigned", () => {
@@ -132,16 +92,17 @@ describe("seedDefaultLayout", () => {
     expect(seeded.widgets.map((w) => [w.column, w.row])).toEqual([
       [0, 0],
       [0, 1],
-      [1, 1],
-      [2, 1],
       [0, 2],
+      [1, 2],
       [2, 2],
+      [0, 3],
+      [2, 3],
     ])
   })
 
   it("snaps a template size the manifest no longer offers", () => {
-    // recent asks for 2x1. Offer 3x1 and 1x2 instead: both are one column away, so the row distance
-    // decides and 3x1 wins.
+    // recent asks for 4x1. Offer 3x1 and 1x2 instead: 3x1 is one column away and in the same row,
+    // so it wins.
     const narrowed: ManifestLookup = (widgetId) =>
       widgetId === "mnemo.recent"
         ? manifestOf("mnemo.recent", [
@@ -167,10 +128,11 @@ describe("seedDefaultLayout", () => {
       "mnemo.flashcard-memory",
       "mnemo.forecast",
       "mnemo.activity",
+      "mnemo.recent-notes",
     ])
     // Order is position among the widgets that seeded, not the template index, so nothing has to
-    // cope with a hole at 3.
-    expect(seeded.widgets.map((w) => w.order)).toEqual([0, 1, 2, 3, 4])
+    // cope with a hole at 0.
+    expect(seeded.widgets.map((w) => w.order)).toEqual([0, 1, 2, 3, 4, 5])
   })
 
   it("seeds nothing at all when no widget is registered", () => {

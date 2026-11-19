@@ -27,6 +27,14 @@ describe("levelFor", () => {
   })
 })
 
+describe("LEVELS", () => {
+  it("starts on the quiet frame tone and climbs through the green ramp", () => {
+    expect(LEVELS[0]).toBe("bg-frame-active")
+    expect(LEVELS.slice(1).every((level) => level.startsWith("bg-tone-green"))).toBe(true)
+    expect(LEVELS.at(-1)).toBe("bg-tone-green")
+  })
+})
+
 describe("toWeeks", () => {
   it("pads the first column so a row always means one weekday", () => {
     // 2026-08-06 is a Thursday, so four leading blanks put it on the fifth row.
