@@ -525,7 +525,13 @@
     "LangLabel": "Språk",
     "DoneTitle": "Du er klar",
     "DoneBody": "Alt dette ligger i Innstillinger, og ingenting er permanent. Ombestem deg så ofte du vil.",
-    "DoneStart": "Begynn å bruke Mnemo"
+    "DoneStart": "Begynn å bruke Mnemo",
+    "WelcomeLead": "Notater, kort og tankekart, lagret som filer på denne maskinen.",
+    "NameTitle": "Hva skal vi kalle deg?",
+    "NameLabel": "Navn",
+    "AccentLabel": "Aksentfarge",
+    "DoneTitleNamed": "Oppsettet er fullført, {0}",
+    "KeysTitle": "Hurtigtaster"
   },
   "Sidebar": {
     "MainHub": "Hovedhub",

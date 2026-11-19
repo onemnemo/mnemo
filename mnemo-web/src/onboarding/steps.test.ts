@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  canJumpTo,
-  isQuestion,
   nextStep,
   ORDER,
   previousStep,
@@ -13,7 +11,7 @@ import {
 
 describe("onboarding step order", () => {
   it("runs from the welcome screen to the closing one", () => {
-    expect(ORDER).toEqual(["welcome", "you", "look", "lang", "done"])
+    expect(ORDER).toEqual(["welcome", "you", "look", "done"])
   })
 
   it("walks the whole flow forwards and back again", () => {
@@ -39,39 +37,15 @@ describe("onboarding step order", () => {
     expect(previousStep("welcome")).toBeNull()
   })
 
-  it("counts only the steps that ask something as questions", () => {
-    expect(QUESTIONS).toEqual(["you", "look", "lang"])
-    expect(ORDER.filter(isQuestion)).toEqual([...QUESTIONS])
-    expect(isQuestion("welcome")).toBe(false)
-    expect(isQuestion("done")).toBe(false)
+  it("asks two questions, the name and the look", () => {
+    expect(QUESTIONS).toEqual(["you", "look"])
+    expect(ORDER.filter((step) => QUESTIONS.includes(step))).toEqual([...QUESTIONS])
   })
 
-  it("gives the bookends no progress dot", () => {
+  it("gives the bookends no progress segment", () => {
     expect(questionIndex("welcome")).toBe(-1)
     expect(questionIndex("done")).toBe(-1)
     expect(questionIndex("you")).toBe(0)
-    expect(questionIndex("lang")).toBe(2)
-  })
-})
-
-describe("progress dot navigation", () => {
-  it("goes backwards", () => {
-    expect(canJumpTo("you", "lang")).toBe(true)
-    expect(canJumpTo("look", "lang")).toBe(true)
-  })
-
-  it("never goes forwards, which would skip a question without saying so", () => {
-    expect(canJumpTo("lang", "you")).toBe(false)
-    expect(canJumpTo("look", "you")).toBe(false)
-  })
-
-  it("does nothing on the step already showing", () => {
-    for (const question of QUESTIONS) expect(canJumpTo(question, question)).toBe(false)
-  })
-
-  it("is inert on the bookends, which have no dots to press", () => {
-    expect(canJumpTo("you", "welcome")).toBe(false)
-    expect(canJumpTo("you", "done")).toBe(false)
-    expect(canJumpTo("done", "lang")).toBe(false)
+    expect(questionIndex("look")).toBe(1)
   })
 })

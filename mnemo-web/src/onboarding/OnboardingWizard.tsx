@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { BrandLogo } from "@/components/brand/BrandLogo"
 import { AppIcon } from "@/components/icon/AppIcon"
@@ -12,23 +12,11 @@ import { useSettingValue, useSettingsStore } from "@/settings/store"
 import { useDialogStore } from "@/stores/dialog"
 
 import { completeOnboarding, useNeedsFirstRun } from "./first-run"
-import {
-  canJumpTo,
-  isQuestion,
-  nextStep,
-  previousStep,
-  questionIndex,
-  QUESTIONS,
-  type OnboardingStep,
-} from "./steps"
+import { nextStep, previousStep, questionIndex, QUESTIONS, type OnboardingStep } from "./steps"
 import { AppearanceStep } from "./steps/AppearanceStep"
 import { DoneStep } from "./steps/DoneStep"
 import { IdentityStep } from "./steps/IdentityStep"
-import { LanguageStep } from "./steps/LanguageStep"
 import { WelcomeStep } from "./steps/WelcomeStep"
-
-/** The same measure a settings page uses. A form is a form. */
-const MEASURE = 560
 
 /**
  * First-time setup.
@@ -56,6 +44,35 @@ export function OnboardingWizard() {
   const [typed, setTyped] = useState<string | null>(null)
   const [leaving, setLeaving] = useState(false)
   const exiting = useRef(false)
+  const stepBox = useRef<HTMLDivElement>(null)
+  const shownStep = useRef(step)
+  const [announced, setAnnounced] = useState("")
+  const wasLeaving = useRef(false)
+
+  useEffect(() => {
+    if (shownStep.current === step) return
+    shownStep.current = step
+    const box = stepBox.current
+    if (!box) return
+    // The name step takes focus itself, so its heading is announced instead.
+    if (box.contains(document.activeElement)) {
+      setAnnounced(box.querySelector("h1")?.textContent ?? "")
+      return
+    }
+    setAnnounced("")
+    box.querySelector<HTMLElement>("h1")?.focus()
+  }, [step])
+
+  useEffect(() => {
+    if (leaving) {
+      wasLeaving.current = true
+      return
+    }
+    if (!wasLeaving.current) return
+    wasLeaving.current = false
+    if (document.activeElement !== document.body) return
+    stepBox.current?.querySelector<HTMLElement>("h1")?.focus()
+  }, [leaving])
 
   if (!needsFirstRun) return null
 
@@ -107,7 +124,7 @@ export function OnboardingWizard() {
     >
       <header
         onPointerDown={onTitlebarPointerDown}
-        className="drag-region flex shrink-0 items-center justify-between pl-3.5"
+        className="drag-region flex shrink-0 items-center justify-between bg-frame pl-3.5"
         style={{ height: "var(--topbar-h)" }}
       >
         <div className="flex items-center">
@@ -119,74 +136,71 @@ export function OnboardingWizard() {
         </div>
 
         <div className="flex h-full items-center">
-          {/* Welcome offers skipping as one of its two answers and the closing screen has
-              nothing left to skip, so the header carries it only where it is the way out. */}
-          {isQuestion(step) && (
-            <Button variant="ghost" size="sm" disabled={leaving} onClick={() => void exit()}>
-              {t("Onboarding", "Skip")}
-            </Button>
-          )}
           <WindowControls />
         </div>
       </header>
 
-      <main className="scroll-thin flex min-h-0 flex-1 overflow-y-auto px-8 py-6">
+      <div role="status" className="sr-only">
+        {announced}
+      </div>
+
+      <main className="scroll-thin relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto">
+        {at !== -1 && (
+          <div
+            role="progressbar"
+            aria-label={t("Onboarding", "WelcomeSetUp")}
+            aria-valuemin={1}
+            aria-valuemax={QUESTIONS.length}
+            aria-valuenow={at + 1}
+            className="mt-[34px] flex h-1 flex-none gap-1.5"
+          >
+            {QUESTIONS.map((question, index) => (
+              <i
+                key={question}
+                className={cn(
+                  "h-1 w-[34px] rounded-[2px] transition-colors duration-[var(--duration-panel)]",
+                  index <= at ? "bg-ink" : "bg-frame-active",
+                )}
+              />
+            ))}
+          </div>
+        )}
+
         {/* Keyed on the step so each screen animates in rather than swapping in place. */}
-        <div key={step} className="animate-rise m-auto w-full" style={{ maxWidth: MEASURE }}>
+        <div
+          key={step}
+          ref={stepBox}
+          className={cn(
+            "flex w-[680px] max-w-[calc(100%-64px)] flex-1 animate-[fade-in_var(--duration-fast)_var(--ease-out)] flex-col justify-center pt-10",
+            at === -1 ? "pb-[110px]" : "pb-[90px]",
+          )}
+        >
           {step === "welcome" && (
             <WelcomeStep leaving={leaving} onSetUp={() => void go("you")} onSkip={() => void exit()} />
           )}
           {step === "you" && <IdentityStep name={name} onNameChange={setTyped} onSubmit={() => void go("look")} />}
           {step === "look" && <AppearanceStep />}
-          {step === "lang" && <LanguageStep />}
-          {step === "done" && <DoneStep leaving={leaving} onStart={() => void exit()} />}
+          {step === "done" && <DoneStep name={name.trim()} leaving={leaving} onStart={() => void exit()} />}
+
+          {at !== -1 && (
+            <div className="mt-9 flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<AppIcon name="arrow-left" size={15} />}
+                className="text-[14px] font-normal text-ink-3"
+                onClick={() => void go(previousStep(step))}
+              >
+                {t("Common", "Back")}
+              </Button>
+              <span className="flex-1" />
+              <Button size="lg" className="rounded-[10px] px-5 text-[15px]" onClick={() => void go(nextStep(step))}>
+                {t("Common", "Continue")}
+              </Button>
+            </div>
+          )}
         </div>
       </main>
-
-      {at !== -1 && (
-        <footer className="shrink-0 px-8 pb-7">
-          <div className="mx-auto flex w-full items-center" style={{ maxWidth: MEASURE }}>
-            <Button
-              variant="ghost"
-              disabled={leaving}
-              icon={<AppIcon name="chevron-left" size={14} strokeWidth={1.8} />}
-              onClick={() => void go(previousStep(step))}
-            >
-              {t("Common", "Back")}
-            </Button>
-
-            <div className="flex flex-1 items-center justify-center gap-1.5">
-              {QUESTIONS.map((question, index) => (
-                <button
-                  key={question}
-                  type="button"
-                  aria-label={t("Onboarding", "StepFormat", { 0: index + 1 })}
-                  onClick={() => {
-                    if (canJumpTo(question, step)) void go(question)
-                  }}
-                  disabled={leaving || index > at}
-                  className={cn(
-                    "size-1.5 rounded-full transition-colors",
-                    index <= at ? "bg-solid" : "bg-line",
-                    index < at && "hover:bg-ink-2",
-                  )}
-                  style={{ transitionDuration: "var(--duration-fast)" }}
-                />
-              ))}
-            </div>
-
-            <Button
-              variant="solid"
-              className="px-3"
-              disabled={leaving}
-              trailing={<AppIcon name="chevron-right" size={14} strokeWidth={1.8} />}
-              onClick={() => void go(nextStep(step))}
-            >
-              {t("Common", "Continue")}
-            </Button>
-          </div>
-        </footer>
-      )}
     </div>
   )
 }

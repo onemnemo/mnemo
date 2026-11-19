@@ -525,7 +525,13 @@
     "LangLabel": "Sprache",
     "DoneTitle": "Fertig",
     "DoneBody": "All das steht in den Einstellungen, und nichts davon ist endgültig. Ändere es, so oft du magst.",
-    "DoneStart": "Mnemo starten"
+    "DoneStart": "Mnemo starten",
+    "WelcomeLead": "Notizen, Karten und Mindmaps, gespeichert in Dateien auf diesem Computer.",
+    "NameTitle": "Wie sollen wir dich nennen?",
+    "NameLabel": "Name",
+    "AccentLabel": "Akzentfarbe",
+    "DoneTitleNamed": "Einrichtung abgeschlossen, {0}",
+    "KeysTitle": "Tastenkürzel"
   },
   "Sidebar": {
     "MainHub": "Hauptbereich",

@@ -65,7 +65,7 @@ export function ThemeGalleryRow({
  * the application looks, so the card shows the application: a rail, a hairline, a page
  * with something written on it.
  */
-function Preview({ surfaces }: { surfaces: ThemeSurfaces }) {
+export function Preview({ surfaces }: { surfaces: ThemeSurfaces }) {
   return (
     <div className="flex h-[58px] overflow-hidden rounded-md" style={{ background: surfaces.canvas }}>
       <div
@@ -88,7 +88,7 @@ function Preview({ surfaces }: { surfaces: ThemeSurfaces }) {
 }
 
 /** Both previews, split on the diagonal, because the answer is whichever one the OS says. */
-function SystemPreview() {
+export function SystemPreview() {
   const [light, dark] = THEMES
 
   return (

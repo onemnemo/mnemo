@@ -36,41 +36,32 @@ export function IdentityStep({
 
   return (
     <>
-      <Head title={t("Onboarding", "YouTitle")} body={t("Onboarding", "YouBody")} />
+      <Head title={t("Onboarding", "NameTitle")} />
 
-      <div className="mt-8 flex items-end gap-4">
-        <ProfileMark
-          name={name}
-          colour={colour}
-          pictureUrl={profile.pictureUrl}
-          size={64}
+      <div className="flex items-center gap-4">
+        <ProfileMark name={name} colour={colour} pictureUrl={profile.pictureUrl} size={56} />
+        <label htmlFor="onboarding-name" className="sr-only">
+          {t("Onboarding", "NameLabel")}
+        </label>
+        <input
+          id="onboarding-name"
+          ref={field}
+          value={name}
+          onChange={(e) => onNameChange(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && onSubmit()}
+          placeholder={t("Onboarding", "YouPlaceholder")}
+          className="h-11 min-w-0 max-w-[380px] flex-1 rounded-xl bg-transparent px-4 text-[15px] font-medium text-ink shadow-[0_0_0_1px_var(--line)] outline-none placeholder:font-normal placeholder:text-ink-3 focus:shadow-[0_0_0_1.5px_var(--solid)]"
         />
-        <div className="min-w-0 flex-1">
-          <label htmlFor="onboarding-name" className="block text-[12px] font-medium text-ink-3">
-            {t("Onboarding", "YouName")}
-          </label>
-          <input
-            id="onboarding-name"
-            ref={field}
-            value={name}
-            onChange={(e) => onNameChange(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && onSubmit()}
-            placeholder={t("Onboarding", "YouPlaceholder")}
-            className="mt-1.5 h-9 w-full rounded-lg bg-transparent px-3 text-[14px] text-ink shadow-[0_0_0_1px_var(--line)] outline-none placeholder:text-ink-3 focus:shadow-[0_0_0_1.5px_var(--solid)]"
-          />
-        </div>
       </div>
 
-      <div className="mt-5 flex items-start gap-3">
-        <div>
-          <p className="mb-2 text-[12.5px] text-ink-3">{t("Settings", "ProfileColour")}</p>
+      <div className="ml-[72px] mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div role="group" aria-label={t("Settings", "ProfileColour")}>
           <ProfileColourPicker
             value={colour}
-            size="md"
+            size="sm"
             onChange={(value) => void setValue("User.ProfileColour", value)}
           />
         </div>
-        <div className="flex-1" />
         <ProfilePictureControl name={name} showMark={false} />
       </div>
     </>

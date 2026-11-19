@@ -525,7 +525,13 @@
     "LangLabel": "Idioma",
     "DoneTitle": "Todo listo",
     "DoneBody": "Todo esto está en Ajustes, y nada es permanente. Cámbialo tantas veces como quieras.",
-    "DoneStart": "Empezar a usar Mnemo"
+    "DoneStart": "Empezar a usar Mnemo",
+    "WelcomeLead": "Notas, tarjetas y mapas mentales, guardados en archivos en este ordenador.",
+    "NameTitle": "¿Cómo te llamamos?",
+    "NameLabel": "Nombre",
+    "AccentLabel": "Color de acento",
+    "DoneTitleNamed": "Configuración completa, {0}",
+    "KeysTitle": "Atajos de teclado"
   },
   "Sidebar": {
     "MainHub": "Centro principal",

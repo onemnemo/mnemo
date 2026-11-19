@@ -525,7 +525,13 @@
     "LangLabel": "Language",
     "DoneTitle": "You are set",
     "DoneBody": "Every one of these is in Settings, and none of it is permanent. Change your mind as often as you like.",
-    "DoneStart": "Start using Mnemo"
+    "DoneStart": "Start using Mnemo",
+    "WelcomeLead": "Notes, flashcards and mind maps, kept in files on this computer.",
+    "NameTitle": "What should we call you?",
+    "NameLabel": "Name",
+    "AccentLabel": "Accent colour",
+    "DoneTitleNamed": "Setup complete, {0}",
+    "KeysTitle": "Keyboard shortcuts"
   },
   "Sidebar": {
     "MainHub": "Main hub",

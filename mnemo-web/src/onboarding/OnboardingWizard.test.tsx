@@ -4,7 +4,8 @@
  * Checks onboarding layering and pointer handling while the exit confirmation is open.
  */
 
-import { act, StrictMode } from "react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -18,6 +19,18 @@ import { OnboardingWizard } from "./OnboardingWizard"
 vi.mock("@/i18n/useT", () => ({
   useT: () => (_ns: string, key: string) => key,
 }))
+
+vi.mock("@/i18n/api", () => ({
+  fetchLanguages: () => Promise.resolve([{ code: "en", name: "English", nativeName: "English" }]),
+}))
+
+function Wrapped({ children }: { children: ReactNode }) {
+  return (
+    <StrictMode>
+      <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+    </StrictMode>
+  )
+}
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -62,7 +75,7 @@ function pushExitConfirm(): void {
 
 describe("OnboardingWizard stacking", () => {
   it("sits at the layer the shared order gives it", () => {
-    act(() => root.render(<StrictMode><OnboardingWizard /></StrictMode>))
+    act(() => root.render(<Wrapped><OnboardingWizard /></Wrapped>))
 
     expect(screen().style.zIndex).toBe(String(Z_LAYERS.onboarding))
   })
@@ -70,7 +83,7 @@ describe("OnboardingWizard stacking", () => {
 
 describe("OnboardingWizard yielding to a pending dialog", () => {
   it("is visible and interactive with no dialog pending", () => {
-    act(() => root.render(<StrictMode><OnboardingWizard /></StrictMode>))
+    act(() => root.render(<Wrapped><OnboardingWizard /></Wrapped>))
 
     const el = screen()
     expect(el.style.opacity).toBe("1")
@@ -79,7 +92,7 @@ describe("OnboardingWizard yielding to a pending dialog", () => {
   })
 
   it("dims and stops accepting clicks while the dialog queue is non-empty", () => {
-    act(() => root.render(<StrictMode><OnboardingWizard /></StrictMode>))
+    act(() => root.render(<Wrapped><OnboardingWizard /></Wrapped>))
 
     act(() => pushExitConfirm())
 
@@ -90,7 +103,7 @@ describe("OnboardingWizard yielding to a pending dialog", () => {
   })
 
   it("comes back once the dialog is settled", () => {
-    act(() => root.render(<StrictMode><OnboardingWizard /></StrictMode>))
+    act(() => root.render(<Wrapped><OnboardingWizard /></Wrapped>))
     act(() => pushExitConfirm())
     expect(screen().style.opacity).toBe("0")
 
@@ -106,10 +119,10 @@ describe("the exit confirm raised over a yielded first-run screen", () => {
   it("answers the first click, with the rest of the page inert around it", async () => {
     act(() =>
       root.render(
-        <StrictMode>
+        <Wrapped>
           <OnboardingWizard />
           <DialogHost />
-        </StrictMode>,
+        </Wrapped>,
       ),
     )
 

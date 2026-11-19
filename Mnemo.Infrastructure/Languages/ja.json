@@ -525,7 +525,13 @@
     "LangLabel": "言語",
     "DoneTitle": "準備ができました",
     "DoneBody": "ここで選んだものはすべて設定にあり、決まってしまうものは一つもありません。何度でも変えられます。",
-    "DoneStart": "Mnemoを始める"
+    "DoneStart": "Mnemoを始める",
+    "WelcomeLead": "ノート、カード、マインドマップを、このパソコン上のファイルに保存します。",
+    "NameTitle": "お名前を教えてください",
+    "NameLabel": "名前",
+    "AccentLabel": "アクセントカラー",
+    "DoneTitleNamed": "{0}さん、設定が完了しました",
+    "KeysTitle": "キーボードショートカット"
   },
   "Sidebar": {
     "MainHub": "メインハブ",
