@@ -8,7 +8,6 @@ import { noteListKey, notesKey } from "@/notes/api"
 import { deckFanOutKey, statDailyKey, statRecordKey, statRecordsKey, studyDayKeyQuery } from "./api"
 import { DEFAULT_DAY_START_HOUR, dayKeyBefore, studyDayKey, studyDayWindow } from "./stats"
 import { RETENTION_FAN_OUT } from "./widgets/flashcard-memory/useFlashcardMemory"
-import { TESTS_FAN_OUT } from "./widgets/flashcard-tests/useFlashcardTests"
 import { LEECHES_FAN_OUT } from "./widgets/leeches/useLeeches"
 
 /** The windows the widgets ask for at their default settings, and the ones their settings offer. */
@@ -149,14 +148,6 @@ export function createSampleClient(t: TranslateFn): QueryClient {
     retentionPercent: 88,
     trend: [84, 85, 85, 86, 86, 87, 85, 88, 88, 87, 89, 88, 90, 89],
     trendDeckName: first.name,
-  })
-  client.setQueryData(deckFanOutKey(TESTS_FAN_OUT, deckIds), {
-    deckName: first.name,
-    latestPercent: 92,
-    bestPercent: 96,
-    trend: "up",
-    deltaPercent: 4,
-    scores: [71, 76, 74, 80, 83, 85, 88, 87, 88, 92],
   })
   const cards = ["SampleCardOne", "SampleCardTwo", "SampleCardThree"]
   client.setQueryData(deckFanOutKey(LEECHES_FAN_OUT, deckIds), {

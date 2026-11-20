@@ -1,7 +1,7 @@
 import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 
-import { Body, Empty, Foot, Head, Spark, Stat, useWidgetTitle } from "../../parts"
+import { Body, Empty, Foot, Head, Stat, useWidgetTitle } from "../../parts"
 import type { WidgetProps } from "../registry"
 import { WidgetError, WidgetLoading } from "../states"
 import { RETENTION_DAYS, useFlashcardMemory } from "./useFlashcardMemory"
@@ -11,9 +11,8 @@ const NS = "WidgetRetention"
 /**
  * How much of what gets reviewed is actually recalled, across the library.
  *
- * The number leads, with the window it covers underneath. The recent trend sits beside it, or
- * under it on a one-column tile, as a quiet line: a percentage with no direction is a number
- * nobody can act on. A tall tile gives the line room and names the deck it follows.
+ * The number leads, with the window it covers underneath. From two columns the recent trend sits
+ * beside it as a sentence, and a tall tile names the deck it follows.
  */
 export function FlashcardMemoryWidget({ instance, manifest, renderColumns }: WidgetProps) {
   const t = useT()
@@ -43,9 +42,6 @@ export function FlashcardMemoryWidget({ instance, manifest, renderColumns }: Wid
       <Body>
         <Head title={title} icon="target" />
         <Stat value={percent} />
-        <div className="my-2.5 min-h-0 flex-1 text-ink-3">
-          <Spark values={memory.trend} />
-        </div>
         <Foot>{windowLabel}</Foot>
       </Body>
     )
@@ -66,10 +62,7 @@ export function FlashcardMemoryWidget({ instance, manifest, renderColumns }: Wid
           {tall && memory.trendDeckName !== "" && (
             <p className="mb-2 truncate text-[12.5px] text-ink-3">{memory.trendDeckName}</p>
           )}
-          <div className="min-h-[28px] flex-1 text-ink-3">
-            <Spark values={memory.trend} />
-          </div>
-          <p className="mt-2.5 flex items-center gap-1.5 text-[12.5px] text-ink-3">
+          <p className="flex items-center gap-1.5 text-[12.5px] text-ink-3">
             <AppIcon name={rising ? "trending-up" : "trending-down"} size={14} strokeWidth={1.9} className="shrink-0" />
             <span className="truncate">
               {t(NS, "TrendFormat", {

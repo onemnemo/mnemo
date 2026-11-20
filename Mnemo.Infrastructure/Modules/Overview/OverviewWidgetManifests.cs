@@ -47,21 +47,6 @@ public static class OverviewWidgetManifests
     };
 
     /// <summary>
-    /// The flashcard <b>Test</b> widget: most recently tested deck's score, isolated from
-    /// Memory (retention) and Activity (effort) counters.
-    /// </summary>
-    public static WidgetManifest FlashcardTests { get; } = new()
-    {
-        WidgetId = "mnemo.flashcard-tests",
-        TranslationNamespace = "FlashcardTests",
-        Author = "Mnemo",
-        Category = WidgetCategory.Statistics,
-        IconUri = WidgetIconAvares.Uri("FlashcardTests"),
-        SupportedSizes = [new WidgetSize(1, 1), new WidgetSize(2, 1), new WidgetSize(2, 2)],
-        DefaultSize = new WidgetSize(2, 1)
-    };
-
-    /// <summary>
     /// The Recent Decks widget: recently practiced decks joined with live deck metadata, with a
     /// configurable window, sort field, and row limit.
     /// </summary>
@@ -277,7 +262,6 @@ public static class OverviewWidgetManifests
     [
         FlashcardStats,
         FlashcardMemory,
-        FlashcardTests,
         RecentDecks,
         RecentNotes,
         StudyGoals,

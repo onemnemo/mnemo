@@ -175,6 +175,29 @@ describe("transition table", () => {
     expect(saves).toEqual([])
   })
 
+  it("layout GET drops a retired widget and repacks the board without a gap", () => {
+    const tile = (instanceId: string, widgetId: string, column: number, order: number): OverviewLayoutDto["widgets"][number] => ({
+      instanceId,
+      widgetId,
+      size: { columns: 2, rows: 1 },
+      column,
+      row: 0,
+      order,
+      settings: {},
+    })
+
+    store().layoutLoaded({
+      ...STORED,
+      widgets: [tile("today", "mnemo.today", 0, 0), tile("tests", "mnemo.flashcard-tests", 2, 1), tile("recent", "mnemo.recent", 0, 2)],
+    })
+
+    expect(dto().widgets.map((widget) => [widget.instanceId, widget.column, widget.row, widget.order])).toEqual([
+      ["today", 0, 0, 0],
+      ["recent", 2, 0, 1],
+    ])
+    expect(saves).toEqual([])
+  })
+
   // Row 1, second half: a widget this build does not have keeps the row it came from intact.
   it("layout GET resolves a board holding an unknown widget id", () => {
     const withUnknown: OverviewLayoutDto = {

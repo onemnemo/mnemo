@@ -14,7 +14,6 @@ vi.mock("./useFlashcardMemory", async (importOriginal) => ({
 const ready = {
   state: "ready",
   retentionPercent: 88,
-  trend: [80, 82, null, 85, 88],
   trendDeckName: "Respiration",
   trendDelta: 3.5,
   trendDays: 14,
@@ -31,11 +30,11 @@ function show(columns: number, rows: number, data: unknown = ready) {
 }
 
 describe("FlashcardMemoryWidget", () => {
-  it("leads with the percentage, a quiet trend and the window at 1x1", () => {
+  it("leads with the percentage and the window at 1x1", () => {
     const view = show(1, 1)
     expect(view.textContent).toContain("88%")
     expect(view.textContent).toContain("WindowDays")
-    expect(view.querySelector("polyline")).not.toBeNull()
+    expect(view.querySelector("polyline")).toBeNull()
     expect(view.textContent).not.toContain("TrendFormat")
   })
 

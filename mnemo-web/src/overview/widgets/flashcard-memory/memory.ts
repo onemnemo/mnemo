@@ -20,7 +20,7 @@ export interface DeckRetention {
 export interface WeightedRetention {
   /** The headline, a whole percentage. */
   retentionPercent: number
-  /** The deck the sparkline is drawn for: the one reviewed most in the window. */
+  /** The deck the trend follows: the one reviewed most in the window. */
   busiest: DeckRetention
 }
 

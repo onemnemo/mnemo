@@ -23,7 +23,6 @@ public sealed class TranslationNamespaceGuardTests
         "Errors",
         "FlashcardMemory",
         "FlashcardStats",
-        "FlashcardTests",
         "Flashcards",
         "GlobalSearch",
         "Keybinds",
@@ -89,7 +88,7 @@ public sealed class TranslationNamespaceGuardTests
         // The namespaces with no second source to fall back on.
         string[] moduleOnly =
         [
-            "FlashcardMemory", "FlashcardStats", "FlashcardTests", "Flashcards",
+            "FlashcardMemory", "FlashcardStats", "Flashcards",
             "RecentDecks", "RecentNotes", "StudyGoals", "UsageSummary",
         ];
         foreach (var ns in moduleOnly)

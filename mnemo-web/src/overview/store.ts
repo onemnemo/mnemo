@@ -190,9 +190,13 @@ function packedDraft(draft: readonly WidgetInstanceDto[], order: readonly string
 const sameBoard = (a: readonly WidgetInstanceDto[], b: readonly WidgetInstanceDto[]) =>
   a.length === b.length && a.every((w, i) => w.instanceId === b[i].instanceId && w.column === b[i].column && w.row === b[i].row)
 
-/** The draft a stored layout populates: cloned, in stored order, sizes snapped to the manifests. */
+/** Widgets that shipped once and were removed, so a stored tile for one is dropped instead of shown as unavailable. */
+const RETIRED_WIDGET_IDS: ReadonlySet<string> = new Set(["mnemo.flashcard-tests"])
+
+/** The draft a stored layout populates: cloned, in stored order, sizes snapped to the manifests, retired tiles dropped and the rest repacked. */
 function draftFrom(layout: OverviewLayoutDto, manifest: ManifestLookup): WidgetInstanceDto[] {
-  return [...layout.widgets]
+  const kept = layout.widgets.filter((widget) => !RETIRED_WIDGET_IDS.has(widget.widgetId))
+  const draft = [...kept]
     .sort((a, b) => a.order - b.order)
     .map((widget) => {
       const found = manifest(widget.widgetId)
@@ -200,6 +204,7 @@ function draftFrom(layout: OverviewLayoutDto, manifest: ManifestLookup): WidgetI
       // the unavailable tile still has to round-trip the row it came from unchanged.
       return { ...cloneInstance(widget), size: found ? nearestSupportedSize(found, widget.size) : { ...widget.size } }
     })
+  return kept.length === layout.widgets.length ? draft : settled(draft)
 }
 
 /**

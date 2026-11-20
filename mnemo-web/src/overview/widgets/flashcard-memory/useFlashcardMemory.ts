@@ -11,7 +11,7 @@ import { trendDelta, weightedRetention, type DeckRetention } from "./memory"
 /** The window the retention figure and the weights are measured over. */
 export const RETENTION_DAYS = 30
 
-/** The shorter window the sparkline draws, so a month's worth of dots does not become a smear. */
+/** The shorter window the trend sentence measures, so it reads as recent movement. */
 const TREND_DAYS = 14
 
 export const RETENTION_FAN_OUT = "retention"
@@ -19,8 +19,6 @@ export const RETENTION_FAN_OUT = "retention"
 export interface FlashcardMemoryData {
   state: "loading" | "error" | "empty" | "ready"
   retentionPercent: number
-  /** The busiest deck's recent retention, 0 to 100, oldest first; null on a day with no reviews. */
-  trend: (number | null)[]
   trendDeckName: string
   /** How far the trend has moved across its window, in percentage points. */
   trendDelta: number
@@ -100,7 +98,6 @@ export function useFlashcardMemory(): FlashcardMemoryData {
   return {
     state,
     retentionPercent: memory.data?.retentionPercent ?? 0,
-    trend,
     trendDeckName: memory.data?.trendDeckName ?? "",
     trendDelta: trendDelta(trend),
     trendDays: TREND_DAYS,

@@ -67,7 +67,7 @@ describe("project icons", () => {
   it("carries the widget glyphs' stroke attributes under their SVG names", () => {
     // The React spellings were silently ignored by every renderer, which drew each stroke at the
     // initial width with butt caps. The SVG names are what the art actually means.
-    for (const name of ["study-goals", "flashcard-memory", "flashcard-tests", "recent-decks", "recent-notes"]) {
+    for (const name of ["study-goals", "flashcard-memory", "recent-decks", "recent-notes"]) {
       const markup = getIconMarkup(`widgets/${name}`) ?? ""
       expect(markup, name).toContain("stroke-width=")
       expect(markup, name).not.toMatch(/strokeWidth|strokeLinecap|strokeLinejoin/)
@@ -79,7 +79,6 @@ describe("project icons", () => {
     const intended = new Map([
       ["mnemo.activity", "widgets/flashcard-stats"],
       ["mnemo.flashcard-memory", "widgets/flashcard-memory"],
-      ["mnemo.flashcard-tests", "widgets/flashcard-tests"],
       ["mnemo.recent", "widgets/recent-decks"],
       ["mnemo.recent-notes", "widgets/recent-notes"],
       ["mnemo.study-goals", "widgets/study-goals"],

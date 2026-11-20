@@ -6,7 +6,6 @@ import { FOCUS, PRESS } from "@/components/ui/interaction"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import { sparkRuns } from "./spark"
 import type { WidgetManifest } from "./widgets/manifest"
 
 /** The widget's own display name. Every widget draws its own heading, so every widget needs this. */
@@ -194,33 +193,6 @@ export function Meter({ percent, className }: { percent: number; className?: str
         style={{ width: `${Math.min(100, Math.max(0, percent))}%`, transitionDuration: "var(--duration-slow)" }}
       />
     </span>
-  )
-}
-
-/**
- * A trend line with no axes, no grid and no labels. A sparkline earns its space
- * by showing direction in a glance; the moment it needs a legend it should have
- * been a chart.
- */
-export function Spark({ values, className }: { values: readonly (number | null)[]; className?: string }) {
-  const runs = sparkRuns(values)
-  if (!runs.length) return null
-
-  return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={cn("h-full w-full", className)} aria-hidden>
-      {runs.map((points) => (
-        <polyline
-          key={points}
-          points={points}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
-      ))}
-    </svg>
   )
 }
 

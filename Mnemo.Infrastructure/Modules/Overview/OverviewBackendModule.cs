@@ -21,7 +21,6 @@ public sealed class OverviewBackendModule : IModule
         var assembly = typeof(OverviewBackendModule).Assembly;
         registry.Add(new EmbeddedJsonTranslationSource(assembly, "Mnemo.Infrastructure.Modules.Overview.Widgets.FlashcardStats.Translations"));
         registry.Add(new EmbeddedJsonTranslationSource(assembly, "Mnemo.Infrastructure.Modules.Overview.Widgets.FlashcardMemory.Translations"));
-        registry.Add(new EmbeddedJsonTranslationSource(assembly, "Mnemo.Infrastructure.Modules.Overview.Widgets.FlashcardTests.Translations"));
         registry.Add(new EmbeddedJsonTranslationSource(assembly, "Mnemo.Infrastructure.Modules.Overview.Widgets.RecentDecks.Translations"));
         registry.Add(new EmbeddedJsonTranslationSource(assembly, "Mnemo.Infrastructure.Modules.Overview.Widgets.StudyGoals.Translations"));
         registry.Add(new EmbeddedJsonTranslationSource(assembly, "Mnemo.Infrastructure.Modules.Overview.Widgets.RecentNotes.Translations"));

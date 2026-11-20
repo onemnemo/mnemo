@@ -22,8 +22,6 @@ import { DeckSpotlightWidget } from "./deck-spotlight/DeckSpotlightWidget"
 import { deckSpotlightManifest } from "./deck-spotlight/manifest"
 import { FlashcardMemoryWidget } from "./flashcard-memory/FlashcardMemoryWidget"
 import { flashcardMemoryManifest } from "./flashcard-memory/manifest"
-import { FlashcardTestsWidget } from "./flashcard-tests/FlashcardTestsWidget"
-import { flashcardTestsManifest } from "./flashcard-tests/manifest"
 import { ForecastWidget } from "./forecast/ForecastWidget"
 import { forecastManifest } from "./forecast/manifest"
 import { LeechesWidget } from "./leeches/LeechesWidget"
@@ -75,7 +73,6 @@ const REGISTRATIONS: readonly WidgetRegistration[] = [
   { manifest: studyGoalsManifest, component: StudyGoalsWidget },
   { manifest: leechesManifest, component: LeechesWidget },
   { manifest: deckSpotlightManifest, component: DeckSpotlightWidget },
-  { manifest: flashcardTestsManifest, component: FlashcardTestsWidget },
   { manifest: recentNotesManifest, component: RecentNotesWidget },
   { manifest: usageSummaryManifest, component: UsageSummaryWidget },
 ]
