@@ -37,7 +37,6 @@ const UNDO_KEYS = [
 /** The page, its toolbar and one row. */
 const PAGE_KEYS = [
   "SearchPlaceholder",
-  "AllKinds",
   "EmptyTrash",
   "EmptyTrashConfirm",
   "EmptyDoneOne",
@@ -47,14 +46,12 @@ const PAGE_KEYS = [
   "LoadMore",
   "NoMatches",
   "EmptyTitle",
-  "EmptyDescription",
   "Unavailable",
   "Restore",
   "RestoreInto",
   "DeleteForever",
   "DeleteForeverConfirmFormat",
   "SourceUnavailable",
-  "FromFormat",
   "ContainedOne",
   "ContainedMany",
   "NoDecks",
@@ -73,7 +70,55 @@ const OUTCOME_KEYS = [
   "PurgedFormat",
 ] as const
 
-const TRASH_KEYS = [...KIND_KEYS, ...RETENTION_KEYS, ...UNDO_KEYS, ...PAGE_KEYS, ...OUTCOME_KEYS] as const
+/** The title and its keep-time tip, the table's columns, and the plural kind names on the chips. */
+const TABLE_KEYS = [
+  "TipLabel",
+  "TipTitleOne",
+  "TipTitleMany",
+  "TipBody",
+  "ColName",
+  "ColFrom",
+  "ColDeleted",
+  "ColLeft",
+  "ColActions",
+  "TopLevel",
+  "FilterLabel",
+  "ChipAll",
+  "KindPluralNote",
+  "KindPluralMindmap",
+  "KindPluralDeck",
+  "KindPluralCard",
+  "KindPluralFact",
+  "KindPluralLibraryFolder",
+  "EmptyKeepOne",
+  "EmptyKeepMany",
+] as const
+
+/** Selecting rows, the bulk bar, and the questions that confirm a destructive step. */
+const SELECTION_KEYS = [
+  "SelectAll",
+  "SelectRowFormat",
+  "SelectedOne",
+  "SelectedMany",
+  "SelectionLabel",
+  "ClearSelection",
+  "DeleteForeverTitle",
+  "EmptyTrashTitle",
+  "DeleteSelectedConfirmFormat",
+  "BulkRestoredFormat",
+  "BulkRestoredSomeFormat",
+  "BulkRestoredNone",
+] as const
+
+const TRASH_KEYS = [
+  ...KIND_KEYS,
+  ...RETENTION_KEYS,
+  ...UNDO_KEYS,
+  ...PAGE_KEYS,
+  ...OUTCOME_KEYS,
+  ...TABLE_KEYS,
+  ...SELECTION_KEYS,
+] as const
 
 /** Every key whose copy has somewhere to put a value. */
 const FORMAT_KEYS = TRASH_KEYS.filter((key) => key.endsWith("Format") || key.startsWith("Expires")).filter(
@@ -103,8 +148,11 @@ describe("Trash translations", () => {
     expect(bundle.Trash?.[key] ?? "").toContain("{count}")
   })
 
-  it("names the settings category the trash page hangs off", () => {
+  it("names the page the title reads from", () => {
     expect(resolves(bundle, "Settings", "TrashCategoryTitle")).toBe(true)
-    expect(resolves(bundle, "Settings", "TrashSubtitle")).toBe(true)
+  })
+
+  it("no longer carries the subtitle the page dropped", () => {
+    expect(resolves(bundle, "Settings", "TrashSubtitle")).toBe(false)
   })
 })

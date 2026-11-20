@@ -46,6 +46,10 @@ describe("what has to paint over the side peek", () => {
     expect(soleZLayer("components", "ui", "popover.tsx")).toBe(Z_LAYERS.menu)
   })
 
+  it("puts the info tip on the menu tier", () => {
+    expect(soleZLayer("components", "ui", "info-tip.tsx")).toBe(Z_LAYERS.menu)
+  })
+
   it("leaves menus below everything they were already below", () => {
     expect(Z_LAYERS.menu).toBeLessThan(soleZLayer("components", "shell", "chrome", "ResizeEdges.tsx"))
     for (const tier of [Z_LAYERS.onboarding, Z_LAYERS.modal, Z_LAYERS.toast, Z_LAYERS.dialog]) {

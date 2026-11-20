@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { TranslateFn } from "@/i18n/types"
 
-import { formatExpiresIn, retentionDays } from "./retention"
+import { expiresSoon, formatExpiresIn, retentionDays } from "./retention"
 import type { TrashEntryDto } from "./types"
 
 const NOW = new Date("2026-08-20T12:00:00Z").getTime()
@@ -75,5 +75,26 @@ describe("retentionDays", () => {
 
   it("falls back to nothing readable rather than NaN", () => {
     expect(retentionDays(entry("not a date", at(30 * DAY)))).toBe(0)
+  })
+})
+
+describe("expiresSoon", () => {
+  it("is false with more than three days left", () => {
+    expect(expiresSoon(at(3 * DAY + HOUR), NOW)).toBe(false)
+    expect(expiresSoon(at(10 * DAY), NOW)).toBe(false)
+  })
+
+  it("is true at three days and below", () => {
+    expect(expiresSoon(at(3 * DAY), NOW)).toBe(true)
+    expect(expiresSoon(at(2 * DAY + HOUR), NOW)).toBe(true)
+  })
+
+  it("is true under a day, and for a deadline already past", () => {
+    expect(expiresSoon(at(5 * HOUR), NOW)).toBe(true)
+    expect(expiresSoon(at(-HOUR), NOW)).toBe(true)
+  })
+
+  it("is false for a date that cannot be read", () => {
+    expect(expiresSoon("someday", NOW)).toBe(false)
   })
 })

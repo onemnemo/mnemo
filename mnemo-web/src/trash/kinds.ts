@@ -5,6 +5,8 @@ interface TrashKind {
   icon: string
   /** Key in the Trash namespace. */
   labelKey: string
+  /** Key for the plural name, which labels the filter chip. */
+  pluralKey: string
 }
 
 /**
@@ -18,12 +20,12 @@ interface TrashKind {
  * Folders are one shared tree, so one kind covers every folder whatever it held.
  */
 const KINDS: Record<string, TrashKind> = {
-  note: { icon: "common/file-text", labelKey: "KindNote" },
-  mindmap: { icon: "sidebar/mindmap", labelKey: "KindMindmap" },
-  deck: { icon: "sidebar/flashcard", labelKey: "KindDeck" },
-  card: { icon: "square-stack", labelKey: "KindCard" },
-  fact: { icon: "layers", labelKey: "KindFact" },
-  "library-folder": { icon: "common/folder", labelKey: "KindLibraryFolder" },
+  note: { icon: "common/file-text", labelKey: "KindNote", pluralKey: "KindPluralNote" },
+  mindmap: { icon: "sidebar/mindmap", labelKey: "KindMindmap", pluralKey: "KindPluralMindmap" },
+  deck: { icon: "sidebar/flashcard", labelKey: "KindDeck", pluralKey: "KindPluralDeck" },
+  card: { icon: "square-stack", labelKey: "KindCard", pluralKey: "KindPluralCard" },
+  fact: { icon: "layers", labelKey: "KindFact", pluralKey: "KindPluralFact" },
+  "library-folder": { icon: "common/folder", labelKey: "KindLibraryFolder", pluralKey: "KindPluralLibraryFolder" },
 }
 
 export function kindIcon(kind: string): string {
@@ -34,6 +36,12 @@ export function kindIcon(kind: string): string {
 export function kindLabel(kind: string, t: TranslateFn): string {
   const known = KINDS[kind]
   return known ? t("Trash", known.labelKey) : kind
+}
+
+/** The plural kind name for a filter chip, or the raw kind when this build has no name for it. */
+export function kindPluralLabel(kind: string, t: TranslateFn): string {
+  const known = KINDS[kind]
+  return known ? t("Trash", known.pluralKey) : kind
 }
 
 /**

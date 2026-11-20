@@ -35,6 +35,8 @@ export interface TrashPageDto {
 
 export interface TrashCountDto {
   count: number
+  /** Held entries per kind, with no key for a kind that has none. Absent on a host that predates it. */
+  byKind?: Record<string, number>
 }
 
 /** What happened to one entry a restore touched. */

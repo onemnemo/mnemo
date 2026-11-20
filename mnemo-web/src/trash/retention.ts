@@ -3,6 +3,9 @@ import type { TranslateFn } from "@/i18n/types"
 
 import type { TrashEntryDto } from "./types"
 
+/** What the host keeps things for, used only while there is no entry to read it from. */
+export const DEFAULT_RETENTION_DAYS = 30
+
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
@@ -28,6 +31,16 @@ export function formatExpiresIn(expiresAt: string, now: number, t: TranslateFn):
   if (left < HOUR) return t("Trash", "ExpiresSoon")
   if (left < DAY) return count(t, Math.floor(left / HOUR), "ExpiresHour", "ExpiresHours")
   return count(t, Math.ceil(left / DAY), "ExpiresDay", "ExpiresDays")
+}
+
+/** The last stretch before an entry goes for good, which the Left column draws in red. */
+const SOON_DAYS = 3
+
+/** True once three days or fewer are left, counting a part day as a whole one like the wording does. */
+export function expiresSoon(expiresAt: string, now: number): boolean {
+  const value = new Date(expiresAt).getTime()
+  if (Number.isNaN(value)) return false
+  return Math.ceil((value - now) / DAY) <= SOON_DAYS
 }
 
 /**

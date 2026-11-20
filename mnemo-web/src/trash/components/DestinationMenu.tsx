@@ -31,7 +31,7 @@ export function DestinationMenu({
     <Menu>
       <MenuTrigger asChild>
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
           disabled={disabled}
           icon={<AppIcon name="common/folder" size={13} strokeWidth={1.7} />}
