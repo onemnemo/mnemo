@@ -112,7 +112,7 @@ export function WidgetTile({
           // Lifted while it is held, so the gesture reads as carrying the widget rather than as
           // sliding it. At rest the tile is a plain fill; the hairline appears only while
           // customizing, and is what says every tile is manipulable before anything is hovered.
-          isDragging && "shadow-pop",
+          isDragging && "shadow-raised",
         )}
         style={{ transitionDuration: "var(--duration-normal)" }}
       >

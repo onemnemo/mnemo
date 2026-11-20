@@ -2,8 +2,8 @@
 /**
  * The drag gesture end to end, driven with real window events against the real store.
  *
- * Assertions are on the draft's coordinates rather than on anything rendered, for the same reason
- * the store's own tests assert on the DTO: where a tile ends up is the contract, and the pixels are
+ * Assertions are on the order and the draft's coordinates rather than on anything rendered, for the
+ * same reason the store's own tests assert on the DTO: where a tile ends up is the contract, and the pixels are
  * one renderer's opinion about it.
  */
 
@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { OverviewLayoutDto } from "@/api/types"
 
-import { computePlacements } from "../layout/compute"
 import { useOverviewStore } from "../store"
 import type { ManifestLookup, WidgetManifest } from "../widgets/manifest"
 import { useBoardDrag, type BoardDrag } from "./useBoardDrag"
@@ -25,10 +24,13 @@ const BOARD_TOP = 50
 const BOARD_WIDTH = 1040
 
 /** The grid the harness lays out in. A test can narrow it before starting a gesture. */
-let grid = { columnCount: 4, usedRows: 1 }
+let grid = { columnCount: 4 }
 
 function manifestOf(widgetId: string): WidgetManifest {
-  const supportedSizes = [{ columns: 2, rows: 1 }]
+  const supportedSizes = [
+    { columns: 2, rows: 1 },
+    { columns: 4, rows: 1 },
+  ]
   return {
     widgetId,
     ns: "Overview",
@@ -43,13 +45,14 @@ function manifestOf(widgetId: string): WidgetManifest {
 const lookup: ManifestLookup = (widgetId) =>
   widgetId === "mnemo.today" || widgetId === "mnemo.recent" ? manifestOf(widgetId) : undefined
 
-/** Two 2x1 tiles side by side on the top row. */
+/** Two 2x1 tiles side by side on the top row and a 4x1 below them. */
 const STORED: OverviewLayoutDto = {
   schemaVersion: 3,
   profileId: "default",
   widgets: [
     { instanceId: "a", widgetId: "mnemo.today", size: { columns: 2, rows: 1 }, column: 0, row: 0, order: 0, settings: {} },
     { instanceId: "b", widgetId: "mnemo.recent", size: { columns: 2, rows: 1 }, column: 2, row: 0, order: 1, settings: {} },
+    { instanceId: "c", widgetId: "mnemo.today", size: { columns: 4, rows: 1 }, column: 0, row: 1, order: 2, settings: {} },
   ],
 }
 
@@ -59,18 +62,10 @@ let container: HTMLDivElement | null = null
 /** Stands in for the tile element the press lands on, so the hook can measure the grab offset. */
 let tile: HTMLDivElement | null = null
 
-/**
- * Stands in for WidgetBoard, and derives its metrics the same way it does: subscribed to the
- * draft and the anchor, so the placements the hook sees are re-resolved on every move with the
- * dragged tile placed first. Passing a fixed set instead would hand the drop a layout from before
- * the gesture, which is the whole thing the grid drop exists to avoid.
- */
+/** Stands in for WidgetBoard: all the hook needs from it is the column count. */
 function Harness() {
   const ref = useRef<HTMLDivElement>(null)
-  const draft = useOverviewStore((state) => state.draft)
-  const anchorIndex = useOverviewStore((state) => state.anchorIndex)
-  const placements = computePlacements(draft, grid.columnCount, anchorIndex)
-  drag = useBoardDrag(ref, { ...grid, placements })
+  drag = useBoardDrag(ref, grid)
   return <div ref={ref} />
 }
 
@@ -110,7 +105,14 @@ function cellOf(instanceId: string) {
   return { column: widget?.column, row: widget?.row }
 }
 
+/** Swaps the board for another one, which a load cannot do while the harness's edit session is open. */
+function reload(layout: OverviewLayoutDto) {
+  useOverviewStore.getState().cancelEdit()
+  useOverviewStore.getState().layoutLoaded(layout)
+}
+
 const boardOrder = () => useOverviewStore.getState().draft.map((widget) => widget.instanceId)
+const heldOrder = () => useOverviewStore.getState().dragOrder
 
 beforeEach(() => {
   // One rect for every div: the board and the pressed tile both sit at the board's origin here,
@@ -127,7 +129,7 @@ beforeEach(() => {
   store.configure({ manifest: lookup, save: vi.fn() })
   store.layoutLoaded(STORED)
   store.enterEdit()
-  grid = { columnCount: 4, usedRows: 1 }
+  grid = { columnCount: 4 }
 
   container = document.createElement("div")
   document.body.appendChild(container)
@@ -165,16 +167,8 @@ describe("useBoardDrag", () => {
     press("a", BOARD_LEFT, BOARD_TOP)
     move(5, 0)
 
-    const state = useOverviewStore.getState()
-    expect(state.dragged).toBe("a")
-    expect(state.anchorIndex).toBe(0)
-  })
-
-  it("writes the cell the tile is nearest onto the dragged tile on every move", () => {
-    press("a", BOARD_LEFT, BOARD_TOP)
-    move(600, 60)
-
-    expect(cellOf("a")).toEqual({ column: 2, row: 0 })
+    expect(useOverviewStore.getState().dragged).toBe("a")
+    expect(heldOrder()).toEqual(["a", "b", "c"])
   })
 
   it("lets the tile follow the pointer, stopping at the right edge", () => {
@@ -186,77 +180,166 @@ describe("useBoardDrag", () => {
     expect(useOverviewStore.getState().dragPosition).toEqual({ x: 527, y: 60 })
   })
 
-  it("snaps to the nearest cell rather than the one the corner has entered", () => {
+  it("keeps the order until the pointer is past the middle of the neighbour", () => {
     press("a", BOARD_LEFT, BOARD_TOP)
-    // 200px in is most of the way across the first column, and the tile visibly covers more of the
-    // second. Flooring would still say column 0, which is what makes a board drag feel arbitrary.
-    move(200, 10)
+    // "b" spans 527 to 1040, so its middle is at 783.
+    move(700, 60)
+    expect(heldOrder()).toEqual(["a", "b", "c"])
 
-    expect(cellOf("a")).toEqual({ column: 1, row: 0 })
+    move(790, 60)
+    expect(heldOrder()).toEqual(["b", "a", "c"])
   })
 
-  it("lets the pointer reach one row past the content, and no further", () => {
+  it("does not write anything onto the draft while the tile is held", () => {
+    const before = useOverviewStore.getState().draft
     press("a", BOARD_LEFT, BOARD_TOP)
-    // Far below a board whose single row of content ends at y=120. The growth row is reachable; the
-    // empty space under it is not, or a tile could be dropped into a row nothing can grow into.
-    move(60, 700)
+    move(790, 60)
 
-    expect(cellOf("a")).toEqual({ column: 0, row: 1 })
+    expect(useOverviewStore.getState().draft).toBe(before)
   })
 
-  it("keeps the landed cell on release and ends the drag", () => {
+  it("holds still when the pointer wobbles at the edge of a neighbour", () => {
     press("a", BOARD_LEFT, BOARD_TOP)
-    move(600, 60)
-    pointer("pointerup", BOARD_LEFT + 600, BOARD_TOP + 60)
+    move(790, 60)
+    const passed = heldOrder()
 
+    // Back across the old boundary but nowhere near the middle of "b", which has moved left.
+    move(780, 60)
+    move(770, 70)
+    move(790, 50)
+
+    expect(heldOrder()).toEqual(passed)
+  })
+
+  it("moves down past the row below once the pointer is past its middle", () => {
+    press("a", BOARD_LEFT, BOARD_TOP)
+    move(100, 250)
+    expect(heldOrder()).toEqual(["a", "b", "c"])
+
+    // "c" fills the second row, which starts 194px down and is 180 high.
+    move(100, 300)
+    expect(heldOrder()).toEqual(["b", "c", "a"])
+  })
+
+  it("commits the order and packs every tile on release", () => {
+    press("a", BOARD_LEFT, BOARD_TOP)
+    move(790, 60)
+    pointer("pointerup", BOARD_LEFT + 790, BOARD_TOP + 60)
+
+    expect(boardOrder()).toEqual(["b", "a", "c"])
+    expect(cellOf("b")).toEqual({ column: 0, row: 0 })
     expect(cellOf("a")).toEqual({ column: 2, row: 0 })
+    expect(cellOf("c")).toEqual({ column: 0, row: 1 })
     const state = useOverviewStore.getState()
     expect(state.dragged).toBeNull()
-    expect(state.anchorIndex).toBe(-1)
+    expect(state.dragOrder).toBeNull()
     expect(state.dragPosition).toBeNull()
   })
 
-  it("keeps the cell the ghost promised when a wider neighbour shares the row", () => {
-    // "b" occupies columns 2 and 3. Dropping "a" onto column 2 has to displace it: while "a" is
-    // held it is placed first and wins, and the ghost says so. Committing only "a"'s own cell
-    // hands the row back to "b" the instant the anchor clears, and "a" slides down a row it was
-    // never dropped on.
+  it("keeps the stored cells when the tile is let go where it started", () => {
     press("a", BOARD_LEFT, BOARD_TOP)
-    move(528, 10)
-    pointer("pointerup", BOARD_LEFT + 528, BOARD_TOP + 10)
+    move(790, 60)
+    move(10, 60)
+    pointer("pointerup", BOARD_LEFT + 10, BOARD_TOP + 60)
 
-    expect(cellOf("a")).toEqual({ column: 2, row: 0 })
-    // Straight down, never sideways: a tile that jumps left to fill a hole makes the board feel
-    // like it is rearranging itself behind your back.
-    expect(cellOf("b")).toEqual({ column: 2, row: 1 })
+    expect(boardOrder()).toEqual(["a", "b", "c"])
+    expect(cellOf("b")).toEqual({ column: 2, row: 0 })
   })
 
-  it("reorders instead of writing coordinates below the widest breakpoint", () => {
-    grid = { columnCount: 2, usedRows: 2 }
+  it("reorders the same way below the widest breakpoint", () => {
+    grid = { columnCount: 2 }
     act(() => {
       root?.render(<Harness />)
     })
     press("b", BOARD_LEFT, BOARD_TOP)
-    // Up and to the left of tile "a", which at two columns packs above it.
+    // At two columns "a" is the whole top row and "b" is under it, so the top of "a" is past its middle going up.
     move(10, 10)
     pointer("pointerup", BOARD_LEFT + 10, BOARD_TOP + 10)
 
-    expect(boardOrder()).toEqual(["b", "a"])
-    // "b" keeps the cell it was authored in at four columns, so widening the window brings that
-    // arrangement back rather than the one this narrow drag expressed.
-    expect(cellOf("b")).toEqual({ column: 2, row: 0 })
+    expect(boardOrder()).toEqual(["b", "a", "c"])
   })
 
-  it("restores the origin cell on Escape without letting the page end the edit session", () => {
+  const mixed = (cells: Record<string, [number, number]>): OverviewLayoutDto => ({
+    schemaVersion: 3,
+    profileId: "default",
+    widgets: [
+      { instanceId: "a", widgetId: "x.wide", size: { columns: 3, rows: 1 }, column: cells.a[0], row: cells.a[1], order: 0, settings: {} },
+      { instanceId: "c", widgetId: "x.small", size: { columns: 1, rows: 1 }, column: cells.c[0], row: cells.c[1], order: 1, settings: {} },
+      { instanceId: "b", widgetId: "x.pair", size: { columns: 2, rows: 1 }, column: cells.b[0], row: cells.b[1], order: 2, settings: {} },
+    ],
+  })
+
+  it("shows a small tile below a wide one at two columns and stores the dense pack", () => {
+    reload(mixed({ a: [0, 0], c: [3, 0], b: [0, 1] }))
+    useOverviewStore.getState().enterEdit()
+    grid = { columnCount: 2 }
+    act(() => {
+      root?.render(<Harness />)
+    })
+
+    // At two columns the board reads a, c, b one under the other, so c is the middle row.
+    press("c", BOARD_LEFT, BOARD_TOP + 194)
+    move(100, 530)
+    expect(heldOrder()).toEqual(["a", "b", "c"])
+    pointer("pointerup", BOARD_LEFT + 100, BOARD_TOP + 530)
+
+    // The stored board is the dense four column pack, which puts the small tile back beside the wide one.
+    expect(boardOrder()).toEqual(["a", "c", "b"])
+    expect(cellOf("c")).toEqual({ column: 3, row: 0 })
+    expect(cellOf("b")).toEqual({ column: 0, row: 1 })
+  })
+
+  it("stores no hole when a narrow drag moves a small tile below a wide one", () => {
+    const tileOf = (id: string, columns: number, column: number, row: number, order: number) => ({
+      instanceId: id, widgetId: "x.any", size: { columns, rows: 1 }, column, row, order, settings: {},
+    })
+    reload({
+      schemaVersion: 3,
+      profileId: "default",
+      widgets: [tileOf("a", 2, 0, 0, 0), tileOf("c", 1, 2, 0, 1), tileOf("b", 4, 0, 1, 2)],
+    })
+    useOverviewStore.getState().enterEdit()
+    const opened = useOverviewStore.getState().draft
+    grid = { columnCount: 2 }
+    act(() => {
+      root?.render(<Harness />)
+    })
+
+    press("c", BOARD_LEFT, BOARD_TOP + 194)
+    move(100, 520)
+    expect(useOverviewStore.getState().draft).toBe(opened)
+    pointer("pointerup", BOARD_LEFT + 100, BOARD_TOP + 520)
+
+    expect(boardOrder()).toEqual(["a", "c", "b"])
+    expect(cellOf("c")).toEqual({ column: 2, row: 0 })
+    expect(cellOf("b")).toEqual({ column: 0, row: 1 })
+  })
+
+  it("commits nothing when a release leaves the board looking as it did", () => {
+    reload(mixed({ a: [0, 0], c: [3, 0], b: [0, 1] }))
+    useOverviewStore.getState().enterEdit()
+    const before = useOverviewStore.getState().draft
+
+    // c sits in the hole beside a. Asking for the end puts it back in the hole, so nothing moves.
+    press("c", BOARD_LEFT + 800, BOARD_TOP)
+    move(800, 500)
+    pointer("pointerup", BOARD_LEFT + 800, BOARD_TOP + 500)
+
+    expect(useOverviewStore.getState().draft).toBe(before)
+  })
+
+  it("puts everything back on Escape without letting the page end the edit session", () => {
     const pageEscape = vi.fn()
     window.addEventListener("keydown", pageEscape)
+    const before = useOverviewStore.getState().draft
 
     press("a", BOARD_LEFT, BOARD_TOP)
-    move(600, 60)
+    move(790, 60)
     escape()
 
-    expect(cellOf("a")).toEqual({ column: 0, row: 0 })
+    expect(useOverviewStore.getState().draft).toBe(before)
     expect(useOverviewStore.getState().dragged).toBeNull()
+    expect(useOverviewStore.getState().dragOrder).toBeNull()
     // Still editing: Escape belonged to the drag, and a session that ended here would throw away
     // every other change the user made before picking the tile up.
     expect(useOverviewStore.getState().isEditMode).toBe(true)
@@ -265,11 +348,12 @@ describe("useBoardDrag", () => {
     window.removeEventListener("keydown", pageEscape)
   })
 
-  it("restores the origin cell when the gesture is taken away", () => {
+  it("puts everything back when the gesture is taken away", () => {
     press("a", BOARD_LEFT, BOARD_TOP)
-    move(600, 60)
-    pointer("pointercancel", BOARD_LEFT + 600, BOARD_TOP + 60)
+    move(790, 60)
+    pointer("pointercancel", BOARD_LEFT + 790, BOARD_TOP + 60)
 
+    expect(boardOrder()).toEqual(["a", "b", "c"])
     expect(cellOf("a")).toEqual({ column: 0, row: 0 })
     expect(useOverviewStore.getState().dragged).toBeNull()
   })
@@ -285,11 +369,12 @@ describe("useBoardDrag", () => {
 
   it("stops listening once the gesture is over", () => {
     press("a", BOARD_LEFT, BOARD_TOP)
-    move(600, 60)
-    pointer("pointerup", BOARD_LEFT + 600, BOARD_TOP + 60)
+    move(790, 60)
+    pointer("pointerup", BOARD_LEFT + 790, BOARD_TOP + 60)
     // A stale listener would treat this as a drag still in flight and move the tile again.
     move(60, 60)
 
-    expect(cellOf("a")).toEqual({ column: 2, row: 0 })
+    expect(boardOrder()).toEqual(["b", "a", "c"])
+    expect(useOverviewStore.getState().dragOrder).toBeNull()
   })
 })

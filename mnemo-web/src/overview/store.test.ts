@@ -13,9 +13,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { OverviewLayoutDto } from "@/api/types"
 
-import { computePlacements } from "./layout/compute"
+import { computePlacements, placementsInOrder } from "./layout/compute"
 import { buildLayout, useOverviewStore } from "./store"
 import type { ManifestLookup, WidgetManifest } from "./widgets/manifest"
+
+/** Moves the held tile to `index` among the others, which is what the pointer's hit test amounts to. */
+function moveDragTo(index: number): void {
+  const state = useOverviewStore.getState()
+  const others = (state.dragOrder ?? []).filter((id) => id !== state.dragged)
+  others.splice(Math.max(0, Math.min(others.length, index)), 0, state.dragged as string)
+  state.setDragOrder(others)
+}
 
 function manifestOf(widgetId: string, supportedSizes: WidgetManifest["supportedSizes"]): WidgetManifest {
   return {
@@ -505,8 +513,8 @@ describe("transition table", () => {
     store().beginDrag("recent")
 
     expect(store().dragged).toBe("recent")
-    expect(store().dragOrigin).toEqual({ column: 2, row: 0 })
-    expect(store().anchorIndex).toBe(1)
+    // The order the board reads in now, which is the order the drag moves the tile within.
+    expect(store().dragOrder).toEqual(["today", "recent"])
     // Position stays null until the gesture reports one, so the tile keeps its placed rect for
     // that first frame rather than jumping to a corner nobody grabbed it by.
     expect(store().dragPosition).toBeNull()
@@ -515,21 +523,46 @@ describe("transition table", () => {
     expect(saves).toEqual([])
   })
 
+  it("takes the reading order it is given, and ignores one that is not this board", () => {
+    loadStored()
+    store().enterEdit()
+
+    store().beginDrag("recent", ["recent", "today"])
+    expect(store().dragOrder).toEqual(["recent", "today"])
+
+    store().cancelDrag()
+    store().beginDrag("recent", ["recent", "ghost"])
+    expect(store().dragOrder).toEqual(["today", "recent"])
+  })
+
   // Row 13 | edit (dragging) -> edit (dragging)
   it("pointer move", () => {
     loadStored()
     store().enterEdit()
+    const before = dto()
     store().beginDrag("recent")
 
     store().updateDragPosition(120, 48)
-    store().updateDragTarget(0, 3)
+    moveDragTo(0)
 
-    // The target cell is written straight onto the tile, which is what re-runs placement.
-    expect(dto().widgets[1]).toMatchObject({ instanceId: "recent", column: 0, row: 3 })
+    // The tile takes the slot in the order and the draft stays as it was, which is what lets
+    // Escape put everything back by doing nothing.
+    expect(store().dragOrder).toEqual(["recent", "today"])
     expect(store().dragPosition).toEqual({ x: 120, y: 48 })
-    // The origin is kept for the whole gesture, because Escape still has to undo it.
-    expect(store().dragOrigin).toEqual({ column: 2, row: 0 })
+    expect(dto()).toEqual(before)
     expect(saves).toEqual([])
+  })
+
+  it("keeps the slot inside the list however far it is moved", () => {
+    loadStored()
+    store().enterEdit()
+    store().beginDrag("today")
+
+    moveDragTo(99)
+    expect(store().dragOrder).toEqual(["recent", "today"])
+
+    moveDragTo(-4)
+    expect(store().dragOrder).toEqual(["today", "recent"])
   })
 
   // Row 14 | edit (dragging) -> edit
@@ -537,46 +570,35 @@ describe("transition table", () => {
     loadStored()
     store().enterEdit()
     store().beginDrag("recent")
-    store().updateDragTarget(0, 3)
+    moveDragTo(0)
 
-    // The board the user was looking at when the pointer came up, every tile included. Committing
-    // only the dragged one would let it lose the cell the ghost had just promised: while it is
-    // held it is placed first and wins any cell, and the moment it stops being the anchor the
-    // ordinary (row, column) order applies again.
-    store().completeDrag({
-      kind: "grid",
-      cells: [
-        { column: 0, row: 3 },
-        { column: 2, row: 0 },
-      ],
-    })
+    store().completeDrag()
 
-    expect(dto().widgets[0]).toMatchObject({ instanceId: "today", column: 0, row: 3 })
-    expect(dto().widgets[1]).toMatchObject({ instanceId: "recent", column: 2, row: 0 })
+    // The list takes the order and every tile the cell the pack gave it, so what was on screen
+    // when the pointer came up is what is stored.
+    expect(dto().widgets.map((widget) => [widget.instanceId, widget.column, widget.row])).toEqual([
+      ["recent", 0, 0],
+      ["today", 2, 0],
+    ])
     expect(store().dragged).toBeNull()
-    expect(store().anchorIndex).toBe(-1)
+    expect(store().dragOrder).toBeNull()
     expect(store().dragPosition).toBeNull()
     // A dropped tile is still only a draft; Done is what writes the cell it landed on.
     expect(saves).toEqual([])
   })
 
-  it("pointer release below the widest breakpoint reorders instead of writing coordinates", () => {
+  it("pointer release in the slot it started from changes nothing", () => {
     loadStored()
     store().enterEdit()
-    const before = dto().widgets.map((widget) => widget.instanceId)
+    const before = dto()
     store().beginDrag("recent")
-    store().updateDragTarget(0, 3)
+    moveDragTo(0)
+    moveDragTo(1)
 
-    store().completeDrag({ kind: "flow", index: 0 })
+    store().completeDrag()
 
-    // The coordinates the drag wrote are put back: below four columns they describe a grid that is
-    // not on screen, and keeping them would throw away the layout authored at the widest one.
-    const decks = dto().widgets.find((widget) => widget.instanceId === "recent")
-    expect(decks).toMatchObject({ column: 2, row: 0 })
-    // What the drop did express is order, and that is what changed.
-    expect(dto().widgets.map((widget) => widget.instanceId)).toEqual(["recent", ...before.filter((id) => id !== "recent")])
+    expect(dto()).toEqual(before)
     expect(store().dragged).toBeNull()
-    expect(saves).toEqual([])
   })
 
   // Row 15 | edit (dragging) -> edit
@@ -585,14 +607,13 @@ describe("transition table", () => {
     store().enterEdit()
     const before = dto()
     store().beginDrag("recent")
-    store().updateDragTarget(0, 3)
+    moveDragTo(0)
 
     store().cancelDrag()
 
     expect(dto()).toEqual(before)
     expect(store().dragged).toBeNull()
-    expect(store().dragOrigin).toEqual({ column: -1, row: -1 })
-    expect(store().anchorIndex).toBe(-1)
+    expect(store().dragOrder).toBeNull()
     expect(store().dragPosition).toBeNull()
     expect(saves).toEqual([])
   })
@@ -605,14 +626,14 @@ describe("transition table", () => {
     store().removeWidget("today")
     store().addWidget(MANIFESTS["mnemo.recent-notes"])
     store().beginDrag("recent")
-    store().updateDragTarget(1, 1)
+    moveDragTo(0)
 
     store().done()
 
     expect(store().isEditMode).toBe(false)
     expect(store().snapshot).toBeNull()
     expect(store().isLibraryOpen).toBe(false)
-    // Done cancels a drag still in flight rather than committing a cell nobody released on.
+    // Done cancels a drag still in flight rather than committing a slot nobody released on.
     expect(store().dragged).toBeNull()
 
     expect(saves).toHaveLength(1)
@@ -623,7 +644,7 @@ describe("transition table", () => {
       ["recent", 0],
       ["added-1", 1],
     ])
-    expect(saves[0].layout.widgets[0]).toMatchObject({ column: 2, row: 0 })
+    expect(saves[0].layout.widgets[0]).toMatchObject({ column: 0, row: 0 })
   })
 
   // Row 17 | edit -> view
@@ -639,8 +660,8 @@ describe("transition table", () => {
     store().resizeWidget("recent", { columns: 2, rows: 2 })
     store().applyConfig("recent", { sort: "recent" })
     store().beginDrag("recent")
-    store().updateDragTarget(3, 5)
-    store().completeDrag({ kind: "grid", cells: [{ column: 3, row: 5 }, { column: 0, row: 0 }, { column: 1, row: 1 }] })
+    moveDragTo(2)
+    store().completeDrag()
     expect(dto()).not.toEqual(committed)
 
     store().cancelEdit()
@@ -874,17 +895,35 @@ describe("moving a tile one step", () => {
   it("moves a tile a column over a neighbour and reports its place in reading order", () => {
     edit()
 
-    // The moved tile wins the cell, exactly as a drop does, and what it displaced goes down.
-    expect(store().moveWidget("a", "right", 4)).toBe(1)
-    expect(cells()).toEqual(["a:1,0", "b:1,1", "c:0,2"])
+    expect(store().moveWidget("a", "right", 4)).toBe(2)
+    expect(cells()).toEqual(["b:0,0", "a:1,0", "c:2,0"])
   })
 
-  it("refuses a step down that gravity would undo", () => {
-    edit()
+  it("moves up and down to the place nearest its column in the next row", () => {
+    store().layoutLoaded({
+      ...BOARD,
+      widgets: [tile("a", "mnemo.streak", 2, 0, 0, 0), tile("s", "mnemo.streak", 1, 2, 0, 1), tile("w", "mnemo.forecast", 4, 0, 1, 2)],
+    })
+    store().enterEdit()
 
-    // The wide tile below cannot rise over the moved one, so the moved one would just climb back.
-    expect(store().moveWidget("b", "down", 4)).toBe("blocked")
-    expect(cells()).toEqual(["a:0,0", "b:1,0", "c:0,1"])
+    // s goes below, the pack puts it back beside a, and the move still counts: the order it reads in changed.
+    expect(store().moveWidget("s", "down", 4)).toBe("blocked")
+    expect(store().moveWidget("w", "up", 4)).toBe(1)
+    expect(cells()).toEqual(["w:0,0", "a:0,1", "s:2,1"])
+    expect(store().moveWidget("w", "up", 4)).toBeNull()
+  })
+
+  it("leaves a board without gaps after any move", () => {
+    store().layoutLoaded({
+      ...BOARD,
+      widgets: [tile("a", "mnemo.streak", 2, 0, 0, 0), tile("s", "mnemo.streak", 1, 2, 0, 1), tile("w", "mnemo.forecast", 4, 0, 1, 2)],
+    })
+    store().enterEdit()
+
+    // The small tile already sits in the hole beside the first, so stepping past the wide one shows nothing new.
+    expect(store().moveWidget("s", "right", 4)).toBe("blocked")
+    expect(store().moveWidget("a", "right", 4)).toBe(2)
+    expect(cells()).toEqual(["s:0,0", "a:1,0", "w:0,1"])
   })
 
   it("does nothing at an edge", () => {
@@ -893,24 +932,25 @@ describe("moving a tile one step", () => {
     expect(store().moveWidget("a", "left", 4)).toBeNull()
     expect(store().moveWidget("a", "up", 4)).toBeNull()
     expect(store().moveWidget("c", "down", 4)).toBeNull()
-    expect(cells()).toEqual(["a:0,0", "b:1,0", "c:0,1"])
+    expect(cells()).toEqual(["a:0,0", "b:1,0", "c:2,0"])
   })
 
-  it("keeps a wide tile inside the grid", () => {
+  it("does nothing past the end of the order", () => {
     edit()
     store().resizeWidget("c", { columns: 4, rows: 1 })
 
-    expect(store().moveWidget("c", "right", 4)).toBeNull()
+    expect(store().moveWidget("b", "right", 4)).toBeNull()
   })
 
   it("moves in flow order on a narrow board", () => {
     edit()
 
-    expect(store().moveWidget("a", "down", 2)).toBe(3)
+    // Packed at two columns the moved tile slides in beside b. What is stored is the dense four column pack.
+    expect(store().moveWidget("a", "down", 2)).toBe(2)
     expect(store().draft.map((w) => w.instanceId)).toEqual(["b", "c", "a"])
-    expect(store().moveWidget("a", "left", 2)).toBe(2)
-    expect(store().draft.map((w) => w.instanceId)).toEqual(["b", "a", "c"])
-    expect(store().moveWidget("b", "up", 2)).toBeNull()
+    expect(store().moveWidget("a", "left", 2)).toBe(1)
+    expect(store().draft.map((w) => w.instanceId)).toEqual(["a", "b", "c"])
+    expect(store().moveWidget("a", "up", 2)).toBeNull()
   })
 
   it("is a draft edit only, and refuses outside edit mode", () => {
@@ -988,45 +1028,64 @@ describe("gravity", () => {
     saves = []
   }
 
-  /** One drag the way the board does it: aim, let the board resolve around the tile, release. */
-  function drag(instanceId: string, column: number, row: number): void {
+  /** One drag the way the board does it: pick up, move through the order, release. */
+  function drag(instanceId: string, ...slots: number[]): void {
     store().beginDrag(instanceId)
-    store().updateDragTarget(column, row)
-    const placements = computePlacements(store().draft, 4, store().anchorIndex)
-    store().completeDrag({ kind: "grid", cells: placements.map((p) => ({ column: p.column, row: p.row })) })
+    for (const slot of slots) moveDragTo(slot)
+    store().completeDrag()
   }
 
-  it("shows the compacted board while a tile is held, so release changes nothing", () => {
+  it("shows the packed board while a tile is held, so release changes nothing", () => {
     edit()
     store().beginDrag("a")
-    store().updateDragTarget(0, 6)
+    moveDragTo(3)
 
-    const live = computePlacements(store().draft, 4, store().anchorIndex)
-    expect(live.map((p) => `${p.column},${p.row}`)).toEqual(["0,2", "0,0", "0,1", "1,0"])
+    const order = store().dragOrder as string[]
+    const live = placementsInOrder(store().draft, order, 4)
+    const ids = store().draft.map((w) => w.instanceId)
+    expect(order).toEqual(["d", "b", "c", "a"])
+    expect(live.map((p) => `${p.column},${p.row}`)).toEqual(["3,0", "0,0", "1,0", "2,0"])
+
+    store().completeDrag()
+    const shown = computePlacements(store().draft, 4, -1)
+    expect(shown).toEqual(order.map((id) => live[ids.indexOf(id)]))
   })
 
-  it("restores the layout exactly when a tile goes down and back up", () => {
+  it("packs the whole board in the new order on release", () => {
     edit()
+
+    drag("a", 3)
+
+    expect(store().draft.map((w) => w.instanceId)).toEqual(["d", "b", "c", "a"])
+    expect(cells()).toEqual(["d:0,0", "b:1,0", "c:2,0", "a:3,0"])
+  })
+
+  it("leaves nothing changed when a tile goes away and back inside one drag", () => {
+    edit({ ...COLUMN, widgets: [streak("a", 0, 0, 0), streak("b", 1, 0, 1), streak("c", 2, 0, 2), streak("d", 3, 0, 3)] })
     const before = cells()
 
-    drag("a", 0, 2)
-    expect(cells()).toEqual(["a:0,2", "b:0,0", "c:0,1", "d:1,0"])
-    drag("a", 0, 0)
+    drag("a", 3, 0)
 
     expect(cells()).toEqual(before)
   })
 
-  it("restores the layout when the tile goes down and back up inside one drag", () => {
+  it("stores the packed board a release showed, even where the tile came back to its own slot", () => {
     edit()
-    const before = cells()
 
-    store().beginDrag("a")
-    store().updateDragTarget(0, 2)
-    store().updateDragTarget(0, 0)
-    const placements = computePlacements(store().draft, 4, store().anchorIndex)
-    store().completeDrag({ kind: "grid", cells: placements.map((p) => ({ column: p.column, row: p.row })) })
+    drag("a", 3, 0)
 
-    expect(cells()).toEqual(before)
+    expect(cells()).toEqual(["a:0,0", "d:1,0", "b:2,0", "c:3,0"])
+  })
+
+  it("lets a later tile fill the gap a wider one cannot", () => {
+    const wide = { ...streak("w", 0, 1, 3, 4), widgetId: "mnemo.forecast" }
+    edit({ ...COLUMN, widgets: [streak("a", 0, 0, 0), streak("x", 1, 0, 1, 2), streak("s", 3, 0, 2), wide] })
+
+    drag("x", 3)
+
+    // The tile asked for the end and the packer put it in the hole, so the stored order is what is shown.
+    expect(store().draft.map((w) => w.instanceId)).toEqual(["a", "s", "x", "w"])
+    expect(cells()).toEqual(["a:0,0", "s:1,0", "x:2,0", "w:0,1"])
   })
 
   it("leaves no hole when a tile is removed", () => {
@@ -1034,7 +1093,7 @@ describe("gravity", () => {
 
     store().removeWidget("b")
 
-    expect(cells()).toEqual(["a:0,0", "c:0,1", "d:1,0"])
+    expect(cells()).toEqual(["a:0,0", "d:1,0", "c:2,0"])
   })
 
   it("pulls the tiles below up when a tile shrinks", () => {
@@ -1042,35 +1101,35 @@ describe("gravity", () => {
 
     store().resizeWidget("a", { columns: 2, rows: 1 })
 
-    expect(cells()).toEqual(["a:0,0", "b:0,1", "c:1,1"])
+    expect(cells()).toEqual(["a:0,0", "b:2,0", "c:3,0"])
   })
 
-  it("makes room below a tile that grows", () => {
+  it("settles beside a tile that grows", () => {
     edit({ ...COLUMN, widgets: [streak("a", 0, 0, 0), streak("b", 0, 1, 1)] })
 
     store().resizeWidget("a", { columns: 2, rows: 1 })
 
-    expect(cells()).toEqual(["a:0,0", "b:0,1"])
+    expect(cells()).toEqual(["a:0,0", "b:2,0"])
   })
 
-  it("compacts after a keyboard move", () => {
+  it("packs the board after a keyboard move", () => {
     edit()
 
-    expect(store().moveWidget("a", "down", 4)).toBe(3)
+    expect(store().moveWidget("a", "right", 4)).toBe(2)
 
-    expect(cells()).toEqual(["a:0,1", "b:0,0", "c:0,2", "d:1,0"])
+    expect(cells()).toEqual(["d:0,0", "a:1,0", "b:2,0", "c:3,0"])
   })
 
   it("puts a removed tile back where it was", () => {
     // Two widget kinds, because a widget that allows only one is not restored beside another.
     const widgets = COLUMN.widgets.map((w) => (w.instanceId === "b" ? { ...w, widgetId: "mnemo.flashcard-memory" } : w))
     edit({ ...COLUMN, widgets })
-    const removed = store().draft[1]
+    const removed = store().draft.find((w) => w.instanceId === "b") as (typeof COLUMN.widgets)[number]
 
     store().removeWidget("b")
     store().restoreWidget(removed, 1)
 
-    expect(cells()).toEqual(["a:0,0", "b:0,1", "c:0,2", "d:1,0"])
+    expect(cells()).toEqual(["a:0,0", "d:1,0", "b:2,0", "c:3,0"])
   })
 
   it("places an added tile in the first free cell of a compact board", () => {
@@ -1078,14 +1137,29 @@ describe("gravity", () => {
 
     store().addWidget(MANIFESTS["mnemo.streak"])
 
-    expect(cells()).toEqual(["a:0,0", "c:0,1", "added-1:1,0"])
+    expect(cells()).toEqual(["a:0,0", "c:1,0", "added-1:2,0"])
   })
 
-  it("does not rewrite a stored board that is only opened", () => {
+  it("settles a stored board with a hole when it is opened for editing, and saves nothing", () => {
     store().layoutLoaded({ ...COLUMN, widgets: [streak("a", 0, 0, 0), streak("c", 0, 4, 1)] })
     store().enterEdit()
 
-    expect(cells()).toEqual(["a:0,0", "c:0,4"])
+    expect(cells()).toEqual(["a:0,0", "c:1,0"])
     expect(saves).toEqual([])
+
+    store().cancelEdit()
+    expect(cells()).toEqual(["a:0,0", "c:0,4"])
+  })
+
+  it("does not move anything when a tile is picked up and put down where it was", () => {
+    store().layoutLoaded({ ...COLUMN, widgets: [streak("a", 0, 0, 0), streak("c", 0, 4, 1)] })
+    store().enterEdit()
+    const before = store().draft
+
+    store().beginDrag("a")
+    expect(store().draft).toBe(before)
+    store().completeDrag()
+
+    expect(store().draft).toBe(before)
   })
 })

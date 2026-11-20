@@ -4,7 +4,7 @@ import type { WidgetInstanceDto, WidgetSizeDto } from "@/api/types"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import { computePlacements, extentHeightForRows } from "../layout/compute"
+import { computePlacements, extentHeightForRows, placementsInOrder } from "../layout/compute"
 import { freeCells } from "../layout/hints"
 import { GAP, ROW_HEIGHT } from "../layout/metrics"
 import { useBoardWidth } from "../layout/useBoardWidth"
@@ -13,7 +13,7 @@ import { sizeLabel } from "../tile/size-label"
 import { WidgetTile } from "../tile/WidgetTile"
 import { findWidget } from "../widgets/registry"
 import { AddHereSlot } from "./AddHereSlot"
-import { DragGhost } from "./DragGhost"
+import { DragSlot } from "./DragSlot"
 import { useBoardDrag } from "./useBoardDrag"
 
 interface WidgetBoardProps {
@@ -29,8 +29,8 @@ interface WidgetBoardProps {
  * The tile grid: runs the layout engine, then positions every tile absolutely.
  *
  * Absolute rather than CSS Grid because the engine is not expressing a grid. Tiles carry stored
- * coordinates that a dense pack may override, an in-flight drag pins one tile and reflows the rest
- * around it, and the dragged tile is not in a cell at all while the pointer holds it. Grid
+ * coordinates that a dense pack may override, an in-flight drag repacks the whole board in its new
+ * order, and the dragged tile is not in a cell at all while the pointer holds it. Grid
  * auto-placement decides all of that itself and cannot be told the answer.
  *
  * Column widths stay in CSS. The engine needs the column *count*, and only the count changes which
@@ -55,19 +55,22 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
     window.setTimeout(() => setSaid(text), 0)
   }
   const { ref, columnCount } = useBoardWidth<HTMLDivElement>()
-  // Drag substate is read here rather than threaded down from the route: the anchor is an input to
+  // Drag substate is read here rather than threaded down from the route: the order is an input to
   // the layout pass, and the layout pass is this component.
   const dragged = useOverviewStore((state) => state.dragged)
-  const anchorIndex = useOverviewStore((state) => state.anchorIndex)
+  const dragOrder = useOverviewStore((state) => state.dragOrder)
   const dragPosition = useOverviewStore((state) => state.dragPosition)
 
-  // The dragged tile is placed first so it keeps the cell the pointer chose and everything else
-  // resolves around it. -1 outside a drag, where placement runs in plain list order.
-  const placements = computePlacements(widgets, columnCount, anchorIndex)
+  // While a tile is held the board is the packed arrangement of its current order, so every tile
+  // that is not held slides to the place the packer gives it. Outside a drag it is the stored one.
+  const placements =
+    dragged !== null && dragOrder !== null
+      ? placementsInOrder(widgets, dragOrder, columnCount)
+      : computePlacements(widgets, columnCount, -1)
   const usedRows = Math.max(0, ...placements.map((placement) => placement.row + placement.rowSpan))
   const contentHeight = extentHeightForRows(usedRows)
 
-  const { onTilePointerDown } = useBoardDrag(ref, { columnCount, usedRows, placements })
+  const { onTilePointerDown } = useBoardDrag(ref, { columnCount })
 
   const nameOf = (instanceId: string) => {
     const widget = widgets.find((candidate) => candidate.instanceId === instanceId)
@@ -111,7 +114,8 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
   // The offer to add a tile goes in the first free cell, including the growth row, and only when
   // nothing is in the air: a dashed square under a moving tile is two answers to the same question.
   const firstFree = isEditMode && dragged === null ? freeCells(placements, columnCount)[0] : undefined
-  const draggedPlacement = dragged === null ? undefined : placements[anchorIndex]
+  const draggedIndex = dragged === null ? -1 : widgets.findIndex((widget) => widget.instanceId === dragged)
+  const draggedPlacement = draggedIndex < 0 ? undefined : placements[draggedIndex]
 
   // Below two columns every tile spans the board, so nothing should draw its narrow composition
   // however few cells it nominally owns.
@@ -130,13 +134,7 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
   return (
     <>
       <div ref={ref} data-board="" role={isEditMode ? "list" : undefined} className="relative w-full" style={cell}>
-        {draggedPlacement && (
-          <DragGhost
-            placement={draggedPlacement}
-            instance={widgets[anchorIndex]}
-            renderColumns={renderColumnsFor(widgets[anchorIndex])}
-          />
-        )}
+        {draggedPlacement && <DragSlot placement={draggedPlacement} />}
 
         {widgets.map((widget, index) => {
           const placement = placements[index]
@@ -152,15 +150,9 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
                 "absolute",
                 // The tile whose corner is held is raised too, so its outlines cover the neighbours.
                 isDragging ? "z-30" : "z-[1] has-[[data-resizing]]:z-30",
-                // Tiles slide to the position the engine gave them, which is how a reflow reads as
-                // the board making room rather than as everything teleporting. The dragged tile is
-                // excluded: it has to be where the pointer is this frame, not on its way there.
-                // Only the coordinates animate here; the tile inside eases a span change itself.
-                // The duration is the app's own 200ms rather than a literal, so that
-                // reducing motion reaches the one animation on this board that would
-                // otherwise keep sliding tiles around for someone who asked it not to.
-                !isDragging &&
-                  "transition-[left,top] duration-[var(--duration-slow)] ease-[cubic-bezier(0.215,0.61,0.355,1)]",
+                // Tiles slide to their packed place, the held one only scales so it stays under the pointer.
+                "transition-[left,top,transform] duration-[var(--duration-normal)] ease-[cubic-bezier(0.215,0.61,0.355,1)]",
+                isDragging && "transition-[transform] duration-[var(--duration-fast)]",
               )}
               style={{
                 left: floating
@@ -169,6 +161,7 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
                 top: floating ? dragPosition.y : placement.row * (ROW_HEIGHT + GAP),
                 width: `calc(var(--overview-cell) * ${placement.columnSpan} + ${(placement.columnSpan - 1) * GAP}px)`,
                 height: placement.rowSpan * ROW_HEIGHT + (placement.rowSpan - 1) * GAP,
+                transform: floating ? "scale(1.025)" : undefined,
               }}
             >
               <WidgetTile

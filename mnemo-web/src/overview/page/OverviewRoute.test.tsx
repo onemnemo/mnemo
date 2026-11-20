@@ -355,8 +355,8 @@ describe("OverviewRoute edit mode", () => {
     expect(layout.widgets[0].size).toEqual({ columns: 2, rows: 2 })
     // The rest of the row is untouched: Done writes the board that was edited, not a new one.
     expect(layout.widgets[0].instanceId).toBe(STORED.widgets[0].instanceId)
-    expect(layout.widgets[0].column).toBe(2)
-    // The stored row had a gap above it, and a resize settles the board upward.
+    expect(layout.widgets[0].column).toBe(0)
+    // The stored row had a gap, and the board is settled to the dense pack when editing begins.
     expect(layout.widgets[0].row).toBe(0)
     expect(container.textContent).not.toContain("EditingHint")
   })
@@ -448,8 +448,8 @@ describe("OverviewRoute keyboard customize", () => {
     })
   }
 
-  async function customize(): Promise<void> {
-    serve(200, JSON.stringify(BOARD))
+  async function customize(layout: OverviewLayoutDto = BOARD): Promise<void> {
+    serve(200, JSON.stringify(layout))
     await render()
     const enter = [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Customize")
     await act(async () => enter?.click())
@@ -472,7 +472,8 @@ describe("OverviewRoute keyboard customize", () => {
 
     await key(tile, { key: "ArrowRight", altKey: true })
 
-    expect(cells()[0]).toBe("1,0")
+    const moved = useOverviewStore.getState().draft.find((w) => w.instanceId === FIRST)
+    expect(`${moved?.column},${moved?.row}`).toBe("1,0")
     expect(status()).toBe("WidgetMovedFormat")
     expect(document.activeElement).toBe(container.querySelector(`[data-instance-id="${FIRST}"]`))
     expect(useOverviewStore.getState().isEditMode).toBe(true)
@@ -489,13 +490,20 @@ describe("OverviewRoute keyboard customize", () => {
     expect(status()).toBe("")
   })
 
-  it("says a tile cannot move further when it would settle back into its cell", async () => {
-    await customize()
-    const tile = tiles()[2]
+  it("says a tile cannot move further when the pack would show the same board", async () => {
+    await customize({
+      ...BOARD,
+      widgets: [
+        widget("55555555-0000-0000-0000-000000000001", "mnemo.streak", { columns: 2, rows: 1 }, 0),
+        widget("55555555-0000-0000-0000-000000000002", "mnemo.streak", { columns: 1, rows: 1 }, 2),
+        widget("55555555-0000-0000-0000-000000000003", "mnemo.forecast", { columns: 4, rows: 1 }, 0),
+      ],
+    })
+    const before = cells()
 
-    await key(tile, { key: "ArrowDown", altKey: true })
+    await key(tiles()[1], { key: "ArrowRight", altKey: true })
 
-    expect(cells()).toEqual(["0,0", "1,0", "2,0"])
+    expect(cells()).toEqual(before)
     expect(status()).toBe("WidgetCannotMoveFormat")
   })
 

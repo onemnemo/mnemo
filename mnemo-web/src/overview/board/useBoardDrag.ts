@@ -1,27 +1,13 @@
-/**
- * The tile drag gesture.
- *
- * A live-layout drag, not a drop-indicator drag: the tile itself follows the pointer pixel for
- * pixel, the cell it would land in is written straight onto the draft as it moves, and the engine
- * re-resolves the whole board around it every frame. The drop simply keeps whatever the last move
- * produced. That is why `usePointerDrag` is not reused here despite being the port's shared drag
- * machine: it commits a plan on release, hides its target until the pointer has travelled a commit
- * distance, and has no way to restore state on cancel. All three are wrong for a board whose tiles
- * must follow the pointer from the first pixel and snap back to their origin cell on Escape.
- *
- * The board element is the only coordinate space involved, so pointer positions convert once and
- * serve both the free position and the cell targeting.
- */
+/** The tile drag gesture: the held tile follows the pointer and its place in the packed reading order follows where it is. */
 
 import { useCallback, useEffect, useRef } from "react"
 import type { PointerEvent as ReactPointerEvent, RefObject } from "react"
 
 import { restoreTextSelection, suppressTextSelection } from "../../lib/dnd/drag-select"
-import { flowIndexAt } from "../layout/compute"
-import type { WidgetPlacement } from "../layout/engine"
-import { cellWidthFor, GAP, MAX_COLUMNS } from "../layout/metrics"
+import { placementsInOrder, readingOrder, computePlacements } from "../layout/compute"
+import { cellWidthFor, GAP, ROW_HEIGHT } from "../layout/metrics"
 import { useOverviewStore } from "../store"
-import { getTargetCell, resolveCellWidth } from "./targeting"
+import { insertionIndexAt, resolveCellWidth } from "./targeting"
 
 /**
  * Pointer travel that turns a press on a tile into a drag. Compared per axis and exclusively,
@@ -35,10 +21,6 @@ export const DRAG_START_THRESHOLD = 4
 
 export interface BoardDragMetrics {
   columnCount: number
-  /** Rows the content occupies. Targeting allows one past this, which is how the board grows. */
-  usedRows: number
-  /** The current placements, so a narrow drop can work out where in flow order it landed. */
-  placements: readonly WidgetPlacement[]
 }
 
 export interface BoardDrag {
@@ -49,7 +31,6 @@ export interface BoardDrag {
 interface Press {
   pointerId: number
   instanceId: string
-  index: number
   columnSpan: number
   /** Where inside the tile the pointer grabbed it, so the tile does not jump under the cursor. */
   grabX: number
@@ -99,19 +80,40 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
     if (board === null || press === null) return
 
     const rect = board.getBoundingClientRect()
-    const { columnCount, usedRows } = latest.current
+    const { columnCount } = latest.current
     const cellWidth = resolveCellWidth(cellWidthFor(rect.width, columnCount), columnCount)
 
-    // The tile's own top-left, which is what both the free position and the target cell read.
+    // The tile's own top-left, free of the grid, which is where it is drawn.
     const span = Math.min(press.columnSpan, columnCount)
     const maxX = Math.max(0, rect.width - (span * cellWidth + (span - 1) * GAP))
     const x = Math.min(maxX, Math.max(0, pointer.current.x - rect.left - press.grabX))
     const y = Math.max(0, pointer.current.y - rect.top - press.grabY)
 
-    const cell = getTargetCell({ x, y }, cellWidth, columnCount, usedRows, press.columnSpan)
     const store = useOverviewStore.getState()
-    store.updateDragTarget(cell.column, cell.row)
     store.updateDragPosition(x, y)
+
+    // The tiles as they read on screen now, which is not always the order the list holds.
+    const { draft, dragOrder } = store
+    if (dragOrder === null) return
+    const placements = placementsInOrder(draft, dragOrder, columnCount)
+    const shown = readingOrder(draft, placements)
+    const rects = shown.map((id) => {
+      const p = placements[draft.findIndex((widget) => widget.instanceId === id)]
+      return {
+        x: p.column * (cellWidth + GAP),
+        y: p.row * (ROW_HEIGHT + GAP),
+        width: p.columnSpan * cellWidth + (p.columnSpan - 1) * GAP,
+        height: p.rowSpan * ROW_HEIGHT + (p.rowSpan - 1) * GAP,
+      }
+    })
+    const current = shown.indexOf(press.instanceId)
+    const pointerInBoard = { x: pointer.current.x - rect.left, y: pointer.current.y - rect.top }
+    const next = insertionIndexAt(pointerInBoard, rects, current)
+    if (next === current) return
+
+    const others = shown.filter((id) => id !== press.instanceId)
+    others.splice(next, 0, press.instanceId)
+    store.setDragOrder(others)
   }, [boardRef])
 
   const onTilePointerDown = useCallback(
@@ -133,7 +135,6 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
       pressed.current = {
         pointerId: event.pointerId,
         instanceId,
-        index,
         columnSpan: store.draft[index].size.columns,
         grabX: event.clientX - tile.left,
         grabY: event.clientY - tile.top,
@@ -156,7 +157,9 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
           // Dragging across the page would otherwise sweep a text selection along with it.
           suppressTextSelection()
           document.body.style.cursor = "grabbing"
-          useOverviewStore.getState().beginDrag(from.instanceId)
+          const begun = useOverviewStore.getState()
+          const placements = computePlacements(begun.draft, latest.current.columnCount, -1)
+          begun.beginDrag(from.instanceId, readingOrder(begun.draft, placements))
         }
 
         syncToPointer()
@@ -173,25 +176,10 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
         if (from === null || upEvent.pointerId !== from.pointerId) return
 
         const wasDragging = dragging.current
-        const { columnCount, placements } = latest.current
-        const dropped = useOverviewStore.getState().draft.find((widget) => widget.instanceId === from.instanceId)
         finish()
 
-        // A press that never crossed the threshold does nothing at all, not even a same-cell drop.
-        if (!wasDragging) return
-
-        if (columnCount >= MAX_COLUMNS || dropped === undefined) {
-          // The placements from the last render, which were resolved with this tile as the anchor.
-          // Committing them is what makes the board keep the arrangement the ghost was showing.
-          useOverviewStore.getState().completeDrag({
-            kind: "grid",
-            cells: placements.map((placement) => ({ column: placement.column, row: placement.row })),
-          })
-          return
-        }
-        useOverviewStore
-          .getState()
-          .completeDrag({ kind: "flow", index: flowIndexAt(placements, from.index, dropped.column, dropped.row) })
+        // A press that never crossed the threshold does nothing at all, not even a same-slot drop.
+        if (wasDragging) useOverviewStore.getState().completeDrag()
       }
 
       const onCancel = (cancelEvent: PointerEvent) => {
@@ -199,7 +187,7 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
         const wasDragging = dragging.current
         finish()
         // The capture-loss path: the gesture was taken away rather than released, so the tile goes
-        // back to the cell it was picked up from rather than landing wherever it happened to be.
+        // back to where it was picked up from rather than landing wherever it happened to be.
         if (wasDragging) useOverviewStore.getState().cancelDrag()
       }
 

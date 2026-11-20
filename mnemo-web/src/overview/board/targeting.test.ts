@@ -1,62 +1,75 @@
-// Targeting at the widest breakpoint with a fixed 216px cell, so a column pitch of 230px and a row
-// pitch of ROW_HEIGHT + GAP. The cell a tile lands in is the one its top-left corner is *nearest*, so the
-// boundaries below fall at the half-way marks rather than at the cell edges.
+// Where the pointer puts the dragged tile in the order. The rects are a 4-column board at a fixed 216px
+// cell: a column pitch of 230px and a row pitch of ROW_HEIGHT + GAP.
 
 import { describe, expect, it } from "vitest"
 import { computeLayout } from "../layout/compute"
 import { columnCountForWidth, fallbackCellWidth, FALLBACK_WIDTH, GAP, ROW_HEIGHT } from "../layout/metrics"
 
-import { getTargetCell, resolveCellWidth } from "./targeting"
+import { insertionIndexAt, resolveCellWidth, type Rect } from "./targeting"
 
 const CELL_WIDTH = 216
-const COLUMNS = 4
+const COLUMN_PITCH = CELL_WIDTH + GAP
 const ROW_PITCH = ROW_HEIGHT + GAP
 
-describe("getTargetCell", () => {
-  it("maps a position to the cell that contains it", () => {
-    expect(getTargetCell({ x: 0, y: 0 }, CELL_WIDTH, COLUMNS, 2)).toEqual({ column: 0, row: 0 })
-    expect(getTargetCell({ x: 300, y: 200 }, CELL_WIDTH, COLUMNS, 2)).toEqual({ column: 1, row: 1 })
+const rect = (column: number, row: number, columns = 1, rows = 1): Rect => ({
+  x: column * COLUMN_PITCH,
+  y: row * ROW_PITCH,
+  width: columns * CELL_WIDTH + (columns - 1) * GAP,
+  height: rows * ROW_HEIGHT + (rows - 1) * GAP,
+})
+
+describe("insertionIndexAt", () => {
+  // A 1x1 at the start, a 2x1 beside it and a 1x1 after that, then a 4x1 on its own row.
+  const row = [rect(0, 0), rect(1, 0, 2), rect(3, 0), rect(0, 1, 4)]
+
+  it("keeps the slot while the pointer is over it", () => {
+    expect(insertionIndexAt({ x: 100, y: 90 }, row, 0)).toBe(0)
   })
 
-  it("snaps at the half-way mark, so a tile lands where it looks like it will", () => {
-    // A tile whose corner is 114px into a 230px pitch is still mostly covering column 0; at 130 it
-    // is mostly covering column 1. Flooring instead would keep saying column 0 until 260, by which
-    // point the tile has looked like it belongs in the next column for half the drag.
-    expect(getTargetCell({ x: 114, y: 0 }, CELL_WIDTH, COLUMNS, 3).column).toBe(0)
-    expect(getTargetCell({ x: 115, y: 0 }, CELL_WIDTH, COLUMNS, 3).column).toBe(1)
-    const halfRow = ROW_PITCH / 2
-    expect(getTargetCell({ x: 0, y: halfRow - 1 }, CELL_WIDTH, COLUMNS, 3).row).toBe(0)
-    expect(getTargetCell({ x: 0, y: halfRow }, CELL_WIDTH, COLUMNS, 3).row).toBe(1)
+  it("does not pass a tile on the same row until the pointer is past its centre", () => {
+    // The 2x1 spans 230 to 676, so its centre is at 453.
+    expect(insertionIndexAt({ x: 300, y: 90 }, row, 0)).toBe(0)
+    expect(insertionIndexAt({ x: 453, y: 90 }, row, 0)).toBe(0)
+    expect(insertionIndexAt({ x: 454, y: 90 }, row, 0)).toBe(1)
   })
 
-  it("keeps a wide tile inside the grid rather than hanging it off the right edge", () => {
-    // A 2-wide tile can start in column 2 at the furthest, not column 3.
-    expect(getTargetCell({ x: 5000, y: 0 }, CELL_WIDTH, COLUMNS, 2, 2).column).toBe(2)
-    expect(getTargetCell({ x: 5000, y: 0 }, CELL_WIDTH, COLUMNS, 2, 4).column).toBe(0)
+  it("passes a tile going back the other way at its centre too", () => {
+    expect(insertionIndexAt({ x: 500, y: 90 }, row, 2)).toBe(2)
+    expect(insertionIndexAt({ x: 452, y: 90 }, row, 2)).toBe(1)
   })
 
-  it("clamps columns to the grid in both directions", () => {
-    expect(getTargetCell({ x: 5000, y: 0 }, CELL_WIDTH, COLUMNS, 2).column).toBe(3)
-    expect(getTargetCell({ x: -1, y: 0 }, CELL_WIDTH, COLUMNS, 2).column).toBe(0)
-    expect(getTargetCell({ x: -900, y: 0 }, CELL_WIDTH, COLUMNS, 2).column).toBe(0)
+  it("is not undone by the same pointer once the tiles have moved", () => {
+    // After the 1x1 passes the 2x1 the order is [2x1, 1x1, 1x1, 4x1] and the 2x1 sits at the start.
+    const passed = [rect(0, 0, 2), rect(2, 0), rect(3, 0), rect(0, 1, 4)]
+
+    expect(insertionIndexAt({ x: 454, y: 90 }, passed, 1)).toBe(1)
   })
 
-  it("allows exactly one row past the content and no further", () => {
-    // rowExtent 2 means rows 0 and 1 hold tiles, so row 2 is the reachable growth row.
-    expect(getTargetCell({ x: 0, y: 2 * ROW_PITCH }, CELL_WIDTH, COLUMNS, 2).row).toBe(2)
-    expect(getTargetCell({ x: 0, y: 3 * ROW_PITCH }, CELL_WIDTH, COLUMNS, 2).row).toBe(2)
-    expect(getTargetCell({ x: 0, y: 9000 }, CELL_WIDTH, COLUMNS, 2).row).toBe(2)
+  it("compares tiles on another row top to bottom", () => {
+    const below = row[3]
+    const centre = below.y + below.height / 2
+
+    expect(insertionIndexAt({ x: 40, y: centre - 1 }, row, 0)).toBe(0)
+    expect(insertionIndexAt({ x: 40, y: centre + 1 }, row, 0)).toBe(3)
   })
 
-  it("keeps an empty board droppable on row 0", () => {
-    expect(getTargetCell({ x: 0, y: 500 }, CELL_WIDTH, COLUMNS, 0).row).toBe(0)
-    expect(getTargetCell({ x: 0, y: -50 }, CELL_WIDTH, COLUMNS, 0).row).toBe(0)
+  it("passes the whole of another row at once, so a wide tile lands above or below it", () => {
+    // A 4x1 under a row of three small tiles, dragged up over the middle one.
+    const stacked = [rect(0, 0), rect(1, 0), rect(2, 0), rect(0, 1, 4)]
+    expect(insertionIndexAt({ x: 300, y: 80 }, stacked, 3)).toBe(0)
+
+    // And a 1x1 dragged down over a row of two tiles.
+    const rows = [rect(0, 0), rect(0, 1, 2), rect(2, 1, 2), rect(0, 2, 4)]
+    expect(insertionIndexAt({ x: 100, y: ROW_PITCH + 120 }, rows, 0)).toBe(2)
   })
 
-  it("tracks the narrow breakpoint's wider cells", () => {
-    // 2 columns of 293px: a 307px pitch, so the half-way mark is 153.5.
-    expect(getTargetCell({ x: 153, y: 0 }, 293, 2, 1).column).toBe(0)
-    expect(getTargetCell({ x: 154, y: 0 }, 293, 2, 1).column).toBe(1)
+  it("goes to the end below the last row and to the start above the first", () => {
+    expect(insertionIndexAt({ x: 40, y: 2 * ROW_PITCH + 20 }, row, 0)).toBe(3)
+    expect(insertionIndexAt({ x: 40, y: -30 }, row, 2)).toBe(0)
+  })
+
+  it("keeps the slot over a gap between tiles", () => {
+    expect(insertionIndexAt({ x: CELL_WIDTH + 5, y: 90 }, row, 2)).toBe(2)
   })
 })
 
@@ -88,14 +101,5 @@ describe("resolveCellWidth", () => {
       if (columnCountForWidth(FALLBACK_WIDTH) !== columnCount) continue
       expect(resolveCellWidth(0, columnCount)).toBe(drawn.cellWidth)
     }
-  })
-
-  it("targets sensibly against the fallback width", () => {
-    const cellWidth = resolveCellWidth(0, COLUMNS)
-
-    // The half-way mark of a column pitch is (cell + GAP) / 2.
-    const halfColumn = (cellWidth + GAP) / 2
-    expect(getTargetCell({ x: halfColumn - 1, y: 0 }, cellWidth, COLUMNS, 1).column).toBe(0)
-    expect(getTargetCell({ x: halfColumn, y: 0 }, cellWidth, COLUMNS, 1).column).toBe(1)
   })
 })

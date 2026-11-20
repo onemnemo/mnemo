@@ -18,7 +18,7 @@ import { create } from "zustand"
 
 import type { OverviewLayoutDto, WidgetInstanceDto, WidgetSizeDto } from "@/api/types"
 
-import { computePlacements } from "./layout/compute"
+import { computePlacements, readingOrder, settleOrder } from "./layout/compute"
 import { MAX_COLUMNS } from "./layout/metrics"
 import { DEFAULT_BOARD_TEMPLATE, DEFAULT_PROFILE_ID, OVERVIEW_SCHEMA_VERSION, seedDefaultLayout } from "./defaults"
 import {
@@ -32,35 +32,11 @@ import {
 /** The load outcome. `error` is terminal for the session; only an explicit retry leaves it. */
 export type BoardState = "loading" | "ready" | "error"
 
-/** A grid cell, or {-1,-1} for none. */
-export interface Cell {
-  column: number
-  row: number
-}
-
 /** Where the dragged tile is drawn, in board coordinates. Null outside a drag. */
 export interface DragPosition {
   x: number
   y: number
 }
-
-/**
- * What a release means, which is not the same thing at every width.
- *
- * `grid` writes the cells the board was actually showing when the pointer came up, for every tile
- * rather than only the dragged one. Writing the dragged tile's cell alone is not enough: while a
- * tile is held it is placed first and wins any cell it is dropped on, and the moment it stops
- * being the anchor the ordinary (row, column) processing order applies again, so a tile dropped to
- * the right of a wider neighbour on the same row loses the cell the ghost had just promised it and
- * slides down. Committing the resolved board makes what you released on what you get.
- *
- * `flow` is the narrow-grid drop: coordinates there describe a grid that is not on screen, so the
- * only thing a drag can express is order. Coordinates are put back and the tile moves in the list,
- * which is what makes widening the window bring the four-column arrangement back intact.
- */
-export type DragDrop =
-  | { kind: "grid"; cells: readonly Cell[] }
-  | { kind: "flow"; index: number }
 
 export type MoveDirection = "left" | "right" | "up" | "down"
 
@@ -105,15 +81,13 @@ interface OverviewState extends OverviewDeps, BoardSlice {
   /** The tile the library added last, for the board to bring into view. Cleared once it has. */
   lastAddedId: string | null
 
-  /** Drag substate. Only ever set while `isEditMode` is true. */
+  /** Drag substate. Only ever set while `isEditMode` is true. The draft itself is untouched until release. */
   dragged: string | null
-  dragOrigin: Cell
-  /** Index of the dragged tile, which the layout engine places first. -1 = none. */
-  anchorIndex: number
-  /**
-   * The dragged tile's own top-left, free of the grid, so it follows the pointer pixel for pixel
-   * while the ghost behind it snaps to whichever cell it would land in.
-   */
+  /** Every tile id in the order the board is showing, the dragged one at the slot it would land in. */
+  dragOrder: readonly string[] | null
+  /** The order the drag began in, so a release where it began is not an edit. */
+  dragBase: readonly string[] | null
+  /** The dragged tile's own top-left, free of the grid, so it follows the pointer pixel for pixel. */
   dragPosition: DragPosition | null
 
   /** Bumped on leaving Overview, so a write issued by the abandoned session is identifiable. */
@@ -156,17 +130,17 @@ interface OverviewState extends OverviewDeps, BoardSlice {
   resizeWidget: (instanceId: string, size: WidgetSizeDto) => void
   applyConfig: (instanceId: string, values: Record<string, string>) => void
 
-  beginDrag: (instanceId: string) => void
-  updateDragTarget: (column: number, row: number) => void
+  /** `order` is the reading order the board shows now, which differs from the list at narrow widths. */
+  beginDrag: (instanceId: string, order?: readonly string[]) => void
+  /** Replaces the order the board is showing, which is how the pointer moves the held tile. */
+  setDragOrder: (order: readonly string[]) => void
   updateDragPosition: (x: number, y: number) => void
-  /** Drops the tile. See {@link DragDrop} for what the two kinds of drop mean. */
-  completeDrag: (drop: DragDrop) => void
+  /** Drops the tile: the board becomes the dense pack of the order it was dropped in. */
+  completeDrag: () => void
   cancelDrag: () => void
 }
 
-const NO_CELL: Cell = { column: -1, row: -1 }
-
-const NO_DRAG = { dragged: null, dragOrigin: NO_CELL, anchorIndex: -1, dragPosition: null }
+const NO_DRAG = { dragged: null, dragOrder: null, dragBase: null, dragPosition: null }
 
 // Everything a visit to Overview owns. Leaving the page re-spreads it, which is what makes
 // navigating away mid-edit equivalent to Cancel without anyone having to remember to cancel.
@@ -201,11 +175,20 @@ export function buildLayout(board: BoardSlice): OverviewLayoutDto {
   }
 }
 
-/** The draft with every tile's cell set to where gravity puts it, so a stored board has no holes. */
+/** The draft as the dense pack of its reading order, so a stored board never has a hole. */
 function settled(draft: readonly WidgetInstanceDto[], anchorIndex = -1): WidgetInstanceDto[] {
-  const placements = computePlacements(draft, MAX_COLUMNS, anchorIndex)
-  return draft.map((widget, index) => ({ ...widget, column: placements[index].column, row: placements[index].row }))
+  const order = readingOrder(draft, computePlacements(draft, MAX_COLUMNS, anchorIndex))
+  return packedDraft(draft, order)
 }
+
+function packedDraft(draft: readonly WidgetInstanceDto[], order: readonly string[]): WidgetInstanceDto[] {
+  const { order: ids, cells } = settleOrder(draft, order)
+  const byId = new Map(draft.map((widget) => [widget.instanceId, widget]))
+  return ids.map((id, k) => ({ ...(byId.get(id) as WidgetInstanceDto), column: cells[k].column, row: cells[k].row }))
+}
+
+const sameBoard = (a: readonly WidgetInstanceDto[], b: readonly WidgetInstanceDto[]) =>
+  a.length === b.length && a.every((w, i) => w.instanceId === b[i].instanceId && w.column === b[i].column && w.row === b[i].row)
 
 /** The draft a stored layout populates: cloned, in stored order, sizes snapped to the manifests. */
 function draftFrom(layout: OverviewLayoutDto, manifest: ManifestLookup): WidgetInstanceDto[] {
@@ -309,7 +292,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     set((state) => {
       // An unread board must not be editable, because Done would then have a board to write.
       if (state.isEditMode || state.boardState !== "ready") return {}
-      return { isEditMode: true, snapshot: buildLayout(state) }
+      return { isEditMode: true, snapshot: buildLayout(state), draft: settled(state.draft) }
     }),
 
   // Both the "Add widget" button and the empty state's "Add First Widget" are this one command:
@@ -452,34 +435,38 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     const from = state.draft.findIndex((widget) => widget.instanceId === instanceId)
     if (from < 0) return null
 
-    if (columnCount < MAX_COLUMNS) {
-      // Coordinates describe a grid that is not on screen here, so the only move is in the order.
-      const step = direction === "left" || direction === "up" ? -1 : 1
-      const span = direction === "up" || direction === "down" ? Math.max(1, columnCount) : 1
-      const to = Math.min(state.draft.length - 1, Math.max(0, from + step * span))
-      if (to === from) return null
-      const draft = [...state.draft]
-      const [moved] = draft.splice(from, 1)
-      draft.splice(to, 0, moved)
-      set({ draft })
-      return to + 1
-    }
-
+    // Moves are in reading order and go through the same dense pack a drop does, so no gap can be made.
     const placements = computePlacements(state.draft, columnCount, -1)
+    const order = readingOrder(state.draft, placements)
+    const at = order.indexOf(instanceId)
     const current = placements[from]
-    const usedRows = Math.max(...placements.map((placement) => placement.row + placement.rowSpan))
-    const column = Math.min(columnCount - current.columnSpan, Math.max(0, current.column + (direction === "right" ? 1 : direction === "left" ? -1 : 0)))
-    const row = Math.min(usedRows - current.rowSpan, Math.max(0, current.row + (direction === "down" ? 1 : direction === "up" ? -1 : 0)))
-    if (column === current.column && row === current.row) return null
+    const placeOf = (id: string) => placements[state.draft.findIndex((widget) => widget.instanceId === id)]
 
-    // The same resolution a drag drop commits: the moved tile is placed first and wins its cell.
-    const moved = state.draft.map((widget, index) => (index === from ? { ...widget, column, row } : widget))
-    const resolved = computePlacements(moved, columnCount, from)
-    if (resolved[from].column === current.column && resolved[from].row === current.row) return "blocked"
-    set({ draft: moved.map((widget, index) => ({ ...widget, column: resolved[index].column, row: resolved[index].row })) })
+    let to = at
+    if (direction === "left" || direction === "right") {
+      to = at + (direction === "left" ? -1 : 1)
+    } else {
+      const sign = direction === "up" ? -1 : 1
+      const rows = new Set(order.map((id) => placeOf(id).row).filter((row) => (row - current.row) * sign > 0))
+      if (rows.size > 0) {
+        const row = sign < 0 ? Math.max(...rows) : Math.min(...rows)
+        const nearest = order
+          .filter((id) => placeOf(id).row === row)
+          .reduce((best, id) =>
+            Math.abs(placeOf(id).column - current.column) < Math.abs(placeOf(best).column - current.column) ? id : best,
+          )
+        to = order.indexOf(nearest)
+      }
+    }
+    if (to < 0 || to >= order.length || to === at) return null
 
-    const mine = resolved[from]
-    return resolved.filter((p) => p.row < mine.row || (p.row === mine.row && p.column < mine.column)).length + 1
+    const moved = order.filter((id) => id !== instanceId)
+    moved.splice(to, 0, instanceId)
+    const draft = packedDraft(state.draft, moved)
+    if (sameBoard(draft, state.draft)) return "blocked"
+
+    set({ draft })
+    return readingOrder(draft, computePlacements(draft, columnCount, -1)).indexOf(instanceId) + 1
   },
 
   resizeWidget: (instanceId, size) => {
@@ -514,76 +501,42 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     if (!state.isEditMode) persist(get)
   },
 
-  beginDrag: (instanceId) =>
+  beginDrag: (instanceId, order) =>
     set((state) => {
       // Drag substate exists only inside an edit session; the whole tile is edit-mode chrome.
       if (!state.isEditMode) return {}
+      if (!state.draft.some((widget) => widget.instanceId === instanceId)) return {}
 
-      const index = state.draft.findIndex((widget) => widget.instanceId === instanceId)
-      if (index < 0) return {}
-
-      const target = state.draft[index]
+      const known = new Set(state.draft.map((widget) => widget.instanceId))
+      const usable = order !== undefined && order.length === known.size && order.every((id) => known.has(id))
+      const start = usable ? order : readingOrder(state.draft, computePlacements(state.draft, MAX_COLUMNS, -1))
       return {
         dragged: instanceId,
-        dragOrigin: { column: target.column, row: target.row },
-        anchorIndex: index,
+        dragOrder: start,
+        dragBase: start,
         // Position stays null until the gesture reports one. The tile then keeps its placed rect
         // for that first frame rather than jumping to a corner nobody grabbed it by.
         dragPosition: null,
       }
     }),
 
-  // The target cell is written straight onto the dragged tile, which is what re-runs placement.
-  updateDragTarget: (column, row) =>
-    set((state) => {
-      if (state.dragged === null) return {}
-
-      const target = state.draft.find((widget) => widget.instanceId === state.dragged)
-      // Most moves within a drag land on the cell the tile is already in, and a new draft array for
-      // one of those would re-render every tile on the board sixty times a second for no change.
-      if (target === undefined || (target.column === column && target.row === row)) return {}
-
-      return {
-        draft: state.draft.map((widget) => (widget === target ? { ...widget, column, row } : widget)),
-      }
-    }),
+  setDragOrder: (order) =>
+    set((state) => (state.dragged === null ? {} : { dragOrder: order })),
 
   updateDragPosition: (x, y) => set({ dragPosition: { x, y } }),
 
-  completeDrag: (drop) =>
+  completeDrag: () =>
     set((state) => {
-      if (state.dragged === null) return NO_DRAG
+      const { dragOrder, dragBase } = state
+      if (state.dragged === null || dragOrder === null || dragBase === null) return NO_DRAG
+      if (dragOrder.every((id, i) => id === dragBase[i])) return NO_DRAG
+      // A list that changed under the gesture is not one this can commit cells for.
+      const known = new Set(state.draft.map((widget) => widget.instanceId))
+      if (dragOrder.length !== known.size || !dragOrder.every((id) => known.has(id))) return NO_DRAG
 
-      if (drop.kind === "grid") {
-        // A short list is not a board this can commit: writing part of it would leave the rest
-        // holding coordinates from a layout that no longer exists.
-        if (drop.cells.length !== state.draft.length) return NO_DRAG
-        return {
-          ...NO_DRAG,
-          draft: state.draft.map((widget, index) => ({ ...widget, ...drop.cells[index] })),
-        }
-      }
-
-      const from = state.draft.findIndex((widget) => widget.instanceId === state.dragged)
-      if (from < 0) return NO_DRAG
-
-      const draft = state.draft.map((widget) =>
-        widget.instanceId === state.dragged ? { ...widget, ...state.dragOrigin } : widget,
-      )
-      const [moved] = draft.splice(from, 1)
-      draft.splice(Math.max(0, Math.min(draft.length, drop.index)), 0, moved)
-
-      return { ...NO_DRAG, draft }
+      const draft = packedDraft(state.draft, dragOrder)
+      return sameBoard(draft, state.draft) ? NO_DRAG : { ...NO_DRAG, draft }
     }),
 
-  cancelDrag: () =>
-    set((state) => ({
-      draft:
-        state.dragged === null
-          ? state.draft
-          : state.draft.map((widget) =>
-              widget.instanceId === state.dragged ? { ...widget, ...state.dragOrigin } : widget,
-            ),
-      ...NO_DRAG,
-    })),
+  cancelDrag: () => set(NO_DRAG),
 }))

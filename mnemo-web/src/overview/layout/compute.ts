@@ -18,6 +18,12 @@ export interface PlacedRect {
   height: number
 }
 
+/** A grid cell. */
+export interface Cell {
+  column: number
+  row: number
+}
+
 /**
  * The per-child layout input. Callers pass whole widget hosts, which carry an instance id and
  * settings too; only these three fields reach the engine.
@@ -66,25 +72,55 @@ export function computePlacements(
     : packInFlowOrder(children, columnCount)
 }
 
-/**
- * Where a tile dropped on (column, row) belongs in flow order.
- *
- * Only used below the widest breakpoint, where coordinates are meaningless and the only thing a
- * drag can express is "put me before that one". Counts the tiles that pack ahead of the target
- * cell, the dragged tile itself excluded so it is not compared against its own position.
- */
-export function flowIndexAt(
+/** The ids of a board in the order its tiles read on screen: top to bottom, then left to right. */
+export function readingOrder(
+  children: readonly (ChildDesc & { instanceId: string })[],
   placements: readonly WidgetPlacement[],
-  draggedIndex: number,
-  column: number,
-  row: number,
-): number {
-  let index = 0
-  placements.forEach((placement, i) => {
-    if (i === draggedIndex) return
-    if (placement.row < row || (placement.row === row && placement.column < column)) index++
+): string[] {
+  return children
+    .map((_, i) => i)
+    .sort((a, b) => placements[a].row - placements[b].row || placements[a].column - placements[b].column || a - b)
+    .map((i) => children[i].instanceId)
+}
+
+/** The cells a list of tiles takes when it is packed densely in list order at the widest grid. */
+export function reflowCells(sizes: readonly WidgetSize[]): Cell[] {
+  return pack(sizes, MAX_COLUMNS).map(({ column, row }) => ({ column, row }))
+}
+
+/** Placements aligned to `children` for the board packed densely in `order` at `columnCount`. */
+export function placementsInOrder(
+  children: readonly (ChildDesc & { instanceId: string })[],
+  order: readonly string[],
+  columnCount: number,
+): WidgetPlacement[] {
+  const indexOf = new Map(children.map((child, i) => [child.instanceId, i]))
+  const packed = pack(
+    order.map((id) => children[indexOf.get(id) ?? 0].size),
+    Math.min(columnCount, MAX_COLUMNS),
+  )
+  const result = new Array<WidgetPlacement>(children.length)
+  order.forEach((id, k) => {
+    result[indexOf.get(id) ?? 0] = packed[k]
   })
-  return index
+  return result
+}
+
+/** The order a drop commits, and the cell each tile in it is stored at. */
+export interface SettledOrder {
+  order: string[]
+  cells: Cell[]
+}
+
+/** The reading order a release commits, with the dense four column cells that go with it. */
+export function settleOrder(
+  children: readonly (ChildDesc & { instanceId: string })[],
+  order: readonly string[],
+): SettledOrder {
+  const placed = placementsInOrder(children, order, MAX_COLUMNS)
+  const settled = readingOrder(children, placed)
+  const indexOf = new Map(children.map((child, i) => [child.instanceId, i]))
+  return { order: settled, cells: settled.map((id) => placed[indexOf.get(id) ?? 0]) }
 }
 
 /** Board height for a given row count, excluding the edit-mode growth row. */
