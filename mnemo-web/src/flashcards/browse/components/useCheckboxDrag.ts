@@ -8,7 +8,10 @@ const MAX_SPEED = 18
 interface Drag {
   /** The state the rows in range take, the opposite of the first box's state. */
   value: boolean
-  startIndex: number
+  /** The row the drag began on, by id so a list that reorders mid-drag keeps its start. */
+  startId: string
+  /** The pointer that owns the drag. Any other pointer is ignored. */
+  pointerId: number
   lastIndex: number
   /** The x the drag started at, so sideways drift still reads the same rows. */
   x: number
@@ -58,6 +61,7 @@ export function useCheckboxDrag(
   ids: readonly string[],
   selected: ReadonlySet<string>,
   replace: (selected: ReadonlySet<string>) => void,
+  idAttribute = "data-card-id",
 ) {
   const drag = useRef<Drag | null>(null)
   const anchor = useRef<string | null>(null)
@@ -69,8 +73,10 @@ export function useCheckboxDrag(
   /** The selection with rows between start and index set and every other row as it began. */
   const apply = useCallback((current: Drag, index: number) => {
     const { ids: list, replace: write } = latest.current
-    const from = Math.min(current.startIndex, index)
-    const to = Math.max(current.startIndex, index)
+    const start = list.indexOf(current.startId)
+    if (start === -1) return
+    const from = Math.min(start, index)
+    const to = Math.max(start, index)
     const next = new Set(current.before)
     list.forEach((id, i) => {
       if (i < from || i > to) return
@@ -85,14 +91,14 @@ export function useCheckboxDrag(
       const current = drag.current
       if (!current) return
       current.y = clientY
-      const row = document.elementFromPoint(current.x, clientY)?.closest<HTMLElement>("[data-card-id]")
-      const index = row ? latest.current.ids.indexOf(row.dataset.cardId ?? "") : -1
+      const row = document.elementFromPoint(current.x, clientY)?.closest<HTMLElement>(`[${idAttribute}]`)
+      const index = row ? latest.current.ids.indexOf(row.getAttribute(idAttribute) ?? "") : -1
       if (index === -1 || index === current.lastIndex) return
       current.moved = true
       current.lastIndex = index
       apply(current, index)
     },
-    [apply],
+    [apply, idAttribute],
   )
 
   const autoScroll = useCallback(() => {
@@ -113,13 +119,15 @@ export function useCheckboxDrag(
 
   const onPointerMove = useCallback(
     (event: PointerEvent) => {
-      if (!drag.current) return
+      if (!drag.current || event.pointerId !== drag.current.pointerId) return
       event.preventDefault()
       track(event.clientY)
     },
     [track],
   )
-  const onPointerUp = useCallback(() => stop.current(false), [])
+  const onPointerUp = useCallback((event: PointerEvent) => {
+    if (event.pointerId === drag.current?.pointerId) stop.current(false)
+  }, [])
   const onKeyDown = useCallback((event: KeyboardEvent) => {
     if (event.key !== "Escape" || !drag.current) return
     event.preventDefault()
@@ -150,11 +158,16 @@ export function useCheckboxDrag(
     (event: React.PointerEvent) => {
       if (event.button !== 0 || event.ctrlKey || event.metaKey) return
       const strip = (event.target as Element).closest("[data-row-check]")
-      const id = strip?.closest<HTMLElement>("[data-card-id]")?.dataset.cardId
+      const id = strip?.closest<HTMLElement>(`[${idAttribute}]`)?.getAttribute(idAttribute)
       const { ids: list, selected: current, replace: write } = latest.current
       const index = id ? list.indexOf(id) : -1
       if (!id || index === -1) return
       const value = !current.has(id)
+      // A press that never saw its release must not wedge the next.
+      if (drag.current) {
+        if (event.pointerId !== drag.current.pointerId) return
+        stop.current(false)
+      }
 
       const from = anchor.current === null ? -1 : list.indexOf(anchor.current)
       if (event.shiftKey && from !== -1) {
@@ -176,7 +189,8 @@ export function useCheckboxDrag(
       anchor.current = id
       drag.current = {
         value,
-        startIndex: index,
+        startId: id,
+        pointerId: event.pointerId,
         lastIndex: index,
         x: event.clientX,
         y: event.clientY,
@@ -192,6 +206,6 @@ export function useCheckboxDrag(
       window.addEventListener("keydown", onKeyDown, true)
       drag.current.frame = requestAnimationFrame(autoScroll)
     },
-    [autoScroll, onKeyDown, onPointerMove, onPointerUp],
+    [autoScroll, idAttribute, onKeyDown, onPointerMove, onPointerUp],
   )
 }

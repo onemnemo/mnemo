@@ -27,6 +27,7 @@ import {
 import { PAGE_SIZE, SEARCH_DEBOUNCE_MS } from "./cards"
 import { lapsesBounds } from "./filters"
 import { CardTable } from "./components/CardTable"
+import type { CardRowActions } from "./components/CardRow"
 import { DeckHeader } from "./components/DeckHeader"
 import { DeckToolbar } from "./components/DeckToolbar"
 import { SelectionBar } from "./components/SelectionBar"
@@ -104,8 +105,8 @@ export function DeckPage({ deckId }: { deckId?: string }) {
     [decks.data, id],
   )
 
-  // Due labels are day-granularity, so reading the clock per render is stable enough.
-  const now = Date.now()
+  // Rounded up to the minute so memoized rows keep still and a card due now still reads due today.
+  const now = Math.ceil(Date.now() / 60_000) * 60_000
 
   const selectedViews = useMemo(
     () => (page?.items ?? []).filter((item) => selected.has(item.card.id)),
@@ -140,6 +141,29 @@ export function DeckPage({ deckId }: { deckId?: string }) {
     toast.success(fc("RescheduleDoneTitle"), { description: summary })
     if (rescheduling?.some((view) => selected.has(view.card.id))) clearSelection()
   }
+
+  // Stable identity so a selection change re-renders only the rows whose box changed.
+  const handlers: CardRowActions = {
+    onEdit: (cardId) => openEdit(id, cardId),
+    onFlag: (cardId, value) => void run([cardId], flagCards.mutateAsync({ cardIds: [cardId], value })),
+    onSuspend: (cardId, value) => void run([cardId], suspendCards.mutateAsync({ cardIds: [cardId], value })),
+    onMove: (cardId, targetDeckId) => void run([cardId], moveCards.mutateAsync({ cardIds: [cardId], targetDeckId })),
+    onReschedule: rescheduleRow,
+    onDelete: (cardId) => void removeCards([cardId]),
+  }
+  const handlersRef = useRef(handlers)
+  handlersRef.current = handlers
+  const actions = useMemo<CardRowActions>(
+    () => ({
+      onEdit: (...a) => handlersRef.current.onEdit(...a),
+      onFlag: (...a) => handlersRef.current.onFlag(...a),
+      onSuspend: (...a) => handlersRef.current.onSuspend(...a),
+      onMove: (...a) => handlersRef.current.onMove(...a),
+      onReschedule: (...a) => handlersRef.current.onReschedule(...a),
+      onDelete: (...a) => handlersRef.current.onDelete(...a),
+    }),
+    [],
+  )
 
   if (missing) return null
 
@@ -200,16 +224,7 @@ export function DeckPage({ deckId }: { deckId?: string }) {
                   deckTotal={deck.data.totalCards}
                   moveTargets={moveTargets}
                   now={now}
-                  actions={{
-                    onEdit: (cardId) => openEdit(id, cardId),
-                    onFlag: (cardId, value) => void run([cardId], flagCards.mutateAsync({ cardIds: [cardId], value })),
-                    onSuspend: (cardId, value) =>
-                      void run([cardId], suspendCards.mutateAsync({ cardIds: [cardId], value })),
-                    onMove: (cardId, targetDeckId) =>
-                      void run([cardId], moveCards.mutateAsync({ cardIds: [cardId], targetDeckId })),
-                    onReschedule: rescheduleRow,
-                    onDelete: (cardId) => void removeCards([cardId]),
-                  }}
+                  actions={actions}
                 />
               ) : null}
 

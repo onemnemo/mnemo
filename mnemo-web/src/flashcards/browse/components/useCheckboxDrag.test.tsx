@@ -10,17 +10,18 @@ import { useCheckboxDrag } from "./useCheckboxDrag"
 
 const IDS = ["a", "b", "c", "d", "e", "f"]
 
+const realElementFromPoint = document.elementFromPoint
 let container: HTMLElement
 let root: Root
 let selected: ReadonlySet<string>
 
-function Rows({ initial }: { initial: readonly string[] }) {
+function Rows({ initial, ids = IDS }: { initial: readonly string[]; ids?: readonly string[] }) {
   const [state, setState] = useState<ReadonlySet<string>>(() => new Set(initial))
   selected = state
-  const start = useCheckboxDrag(IDS, state, setState)
+  const start = useCheckboxDrag(ids, state, setState)
   return (
     <div onPointerDown={start}>
-      {IDS.map((id) => (
+      {ids.map((id) => (
         <div key={id} data-card-id={id}>
           <span data-row-check>
             <button type="button" />
@@ -61,6 +62,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
+  document.elementFromPoint = realElementFromPoint
 })
 
 it("selects every row a drag passes from an empty box, the first included", () => {
@@ -181,4 +183,44 @@ it("scrolls the list along while the drag sits near its bottom edge", async () =
   await new Promise((resolve) => setTimeout(resolve, 100))
   release()
   expect(scrollTop).toBeGreaterThan(0)
+})
+
+it("ends a drag on pointercancel", () => {
+  act(() => root.render(<Rows initial={[]} />))
+  press(1, { pointerType: "touch" })
+  moveTo(3)
+  expect(sorted()).toEqual(["b", "c", "d"])
+  act(() => window.dispatchEvent(new PointerEvent("pointercancel")))
+  moveTo(5)
+  expect(sorted()).toEqual(["b", "c", "d"])
+})
+
+it("starts a fresh drag when the last press never saw its release", () => {
+  act(() => root.render(<Rows initial={[]} />))
+  press(0)
+  press(2)
+  moveTo(4)
+  expect(sorted()).toEqual(["c", "d", "e"])
+  release()
+})
+
+it("ignores a second pointer while a drag runs", () => {
+  act(() => root.render(<Rows initial={[]} />))
+  press(0, { pointerId: 1 })
+  press(3, { pointerId: 2 })
+  act(() => window.dispatchEvent(new PointerEvent("pointermove", { clientY: 2, pointerId: 2 })))
+  expect(sorted()).toEqual([])
+  act(() => window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 2 })))
+  act(() => window.dispatchEvent(new PointerEvent("pointermove", { clientY: 2, pointerId: 1 })))
+  expect(sorted()).toEqual(["a", "b", "c"])
+  act(() => window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 })))
+})
+
+it("keeps the start row when the list reorders mid-drag", () => {
+  act(() => root.render(<Rows initial={[]} />))
+  press(0)
+  act(() => root.render(<Rows initial={[]} ids={["z", ...IDS]} />))
+  moveTo(3)
+  release()
+  expect(sorted()).toEqual(["a", "b", "c"])
 })

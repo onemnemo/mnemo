@@ -6,6 +6,8 @@ import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
 import { PAGE_SIZE, pageRange, selectAllState } from "../cards"
+import { SelectStrip, STRIP_HOVER } from "../../browse/components/SelectStrip"
+import { useCheckboxDrag } from "../../browse/components/useCheckboxDrag"
 import { useDeckView } from "../store"
 import { CardRow, type CardRowActions } from "./CardRow"
 import { BACK_CELL, ROW_GRID } from "./rowLayout"
@@ -31,6 +33,7 @@ export function CardTable({
   const selected = useDeckView((s) => s.selected)
   const toggleCard = useDeckView((s) => s.toggleCard)
   const setPageSelection = useDeckView((s) => s.setPageSelection)
+  const setSelection = useDeckView((s) => s.setSelection)
   const sortDescending = useDeckView((s) => s.sortDescending)
   const toggleDueSort = useDeckView((s) => s.toggleDueSort)
   const offset = useDeckView((s) => s.offset)
@@ -38,6 +41,7 @@ export function CardTable({
 
   const pageIds = page.items.map((item) => item.card.id)
   const allState = selectAllState(pageIds, selected)
+  const startCheckDrag = useCheckboxDrag(pageIds, selected, setSelection)
   const { first, last } = pageRange(offset, page.totalCount)
   const pages = Math.max(1, Math.ceil(page.totalCount / PAGE_SIZE))
   const current = Math.floor(offset / PAGE_SIZE) + 1
@@ -45,13 +49,16 @@ export function CardTable({
   return (
     <div className="mt-3">
       <div className={cn(ROW_GRID, "h-8 border-b border-line-soft text-[11.5px] text-ink-3")}>
-        <Checkbox
-          checked={allState}
-          // An indeterminate box resolves to "select all", so decide from the
-          // current state rather than the value the control would report next.
-          onToggle={() => setPageSelection(pageIds, allState !== true)}
-          label={fc("SelectAllCards")}
-        />
+        {/* An indeterminate box resolves to "select all", so decide from the
+            current state rather than the value the control would report next. */}
+        <SelectStrip onToggle={() => setPageSelection(pageIds, allState !== true)}>
+          <Checkbox
+            checked={allState}
+            onToggle={() => setPageSelection(pageIds, allState !== true)}
+            label={fc("SelectAllCards")}
+            className={allState === false ? STRIP_HOVER : undefined}
+          />
+        </SelectStrip>
         <span />
         <span>{fc("ColFront")}</span>
         <span className={BACK_CELL}>{fc("ColBack")}</span>
@@ -65,7 +72,7 @@ export function CardTable({
         <span />
       </div>
 
-      <div role="rowgroup">
+      <div role="rowgroup" onPointerDown={startCheckDrag}>
         {page.items.map((view) => (
           <CardRow
             key={view.card.id}

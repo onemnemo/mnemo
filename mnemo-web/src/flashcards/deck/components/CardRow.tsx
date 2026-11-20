@@ -1,3 +1,5 @@
+import { memo } from "react"
+
 import type { CardViewDto, DeckSummaryDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -15,6 +17,7 @@ import { cn } from "@/lib/utils"
 
 import { StateTag, cardStateKind } from "../../bits"
 import { backCell, dueLabel, frontPreview, typeMarker } from "../cards"
+import { SelectStrip, STRIP_HOVER } from "../../browse/components/SelectStrip"
 import { BACK_CELL, ROW_GRID } from "./rowLayout"
 
 export interface CardRowActions {
@@ -33,7 +36,7 @@ export interface CardRowActions {
  * discoverable and neither is double-click until you have tried it, so the one
  * action worth reaching for gets a button that appears under the pointer.
  */
-export function CardRow({
+export const CardRow = memo(function CardRow({
   view,
   selected,
   onToggleSelect,
@@ -63,6 +66,7 @@ export function CardRow({
       <ContextMenuTrigger asChild>
         <div
           role="row"
+          data-card-id={card.id}
           onDoubleClick={() => actions.onEdit(card.id)}
           className={cn(
             ROW_GRID,
@@ -72,7 +76,14 @@ export function CardRow({
           )}
           style={{ transitionDuration: "var(--duration-instant)" }}
         >
-          <Checkbox checked={selected} onToggle={() => onToggleSelect(card.id)} label={front} />
+          <SelectStrip onToggle={() => onToggleSelect(card.id)}>
+            <Checkbox
+              checked={selected}
+              onToggle={() => onToggleSelect(card.id)}
+              label={front}
+              className={selected ? undefined : STRIP_HOVER}
+            />
+          </SelectStrip>
 
           {/* Flagged is a property of the card, so it reads on the row rather than
               only inside a filter. Always rendered: the slot has to hold its width
@@ -171,4 +182,4 @@ export function CardRow({
       </ContextMenuContent>
     </ContextMenu>
   )
-}
+})

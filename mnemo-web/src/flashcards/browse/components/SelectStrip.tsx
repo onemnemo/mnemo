@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
 /** Darkens an empty box's ring while the pointer is anywhere in its strip. */
-export const STRIP_HOVER = "group-hover/strip:shadow-[0_0_0_1.5px_var(--ink-3)]"
+export const STRIP_HOVER = "group-hover/strip:shadow-[inset_0_0_0_1.5px_var(--ink-2)]"
 
 /**
  * The selection gutter: the checkbox cell stretched over the row's left padding, the gap

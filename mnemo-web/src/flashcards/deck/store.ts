@@ -39,6 +39,7 @@ interface DeckViewState {
   toggleDueSort: () => void
   setOffset: (offset: number) => void
   toggleCard: (id: string) => void
+  setSelection: (selected: ReadonlySet<string>) => void
   setPageSelection: (ids: readonly string[], selected: boolean) => void
   clearSelection: () => void
 }
@@ -86,6 +87,7 @@ export const useDeckView = create<DeckViewState>((set) => ({
       return { selected }
     }),
 
+  setSelection: (selected) => set({ selected: new Set(selected) }),
   setPageSelection: (ids, selected) => set({ selected: selected ? new Set(ids) : new Set() }),
   clearSelection: () => set({ selected: new Set() }),
 }))
