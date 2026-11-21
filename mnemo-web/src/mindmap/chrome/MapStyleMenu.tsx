@@ -21,10 +21,10 @@ import {
   type StyleTemplate,
 } from "../model/document"
 import { returnFocusToMap } from "../page/route-guards"
-import { branchColor } from "../scene/tokens"
 import { barButton, keepCanvasFocus } from "./bar-button"
 import { LAYOUT_KEY } from "./choices"
 import { BackgroundGlyph, BranchGlyph, LayoutGlyph } from "./glyphs"
+import { TemplateDots } from "./template-look"
 import { BRANCH_MATERIALS, type BranchMaterial } from "./material"
 import { useArrangeCount } from "./useArrangeCount"
 
@@ -33,9 +33,6 @@ const BACKGROUNDS: readonly { value: CanvasBackground; key: string }[] = [
   { value: "grid", key: "BackgroundGrid" },
   { value: "plain", key: "BackgroundPlain" },
 ]
-
-/** The four hues a template's ramp starts with, which is enough to tell two palettes apart. */
-const PREVIEW_HUES = [0, 1, 2, 3]
 
 export interface MapStyleMenuProps {
   /** The arrangement every cluster agrees on, or null when they disagree or none was chosen. */
@@ -107,7 +104,7 @@ export function MapStyleMenu({
         </button>
       </PopoverTrigger>
 
-      <PopoverContent align="end" className="w-[262px]" onCloseAutoFocus={returnFocusToMap}>
+      <PopoverContent align="end" className="w-[288px] p-1.5" onCloseAutoFocus={returnFocusToMap}>
         <PopoverGroupLabel>{t("Mindmap", "GroupArrangement")}</PopoverGroupLabel>
         <div className="grid grid-cols-3 gap-1 px-1">
           {LAYOUT_ALGORITHMS.map((value) => (
@@ -146,6 +143,7 @@ export function MapStyleMenu({
 
         {/* Its own control rather than a side effect of the palette. Burying "how are the lines
             drawn" inside a colour preset is what made the prototype's edge system feel missing. */}
+        <div className="mx-1 mt-2 h-px bg-line-soft" />
         <PopoverGroupLabel>{t("Mindmap", "GroupBranches")}</PopoverGroupLabel>
         <div className="grid grid-cols-3 gap-1 px-1">
           {BRANCH_MATERIALS.map((entry) => (
@@ -154,13 +152,14 @@ export function MapStyleMenu({
               label={t("Mindmap", entry.key)}
               active={material === entry.value}
               onClick={() => onMaterial(entry.value)}
+              drawn
             >
               <BranchGlyph material={entry.value} />
             </Tile>
           ))}
         </div>
 
-        <PopoverGroupLabel>{t("Mindmap", "GroupPalette")}</PopoverGroupLabel>
+        <PopoverGroupLabel>{t("Mindmap", "Style")}</PopoverGroupLabel>
         <div className="px-1">
           {templates.map((template) => {
             // A built-in lives in the build, not the store, so there is nothing about it to throw
@@ -171,31 +170,25 @@ export function MapStyleMenu({
               <div key={template.id} className="group relative flex items-center">
                 <button
                   type="button"
+                  aria-pressed={template.id === templateId}
                   onClick={() => onTemplate(template.id)}
                   className={cn(
-                    "flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 text-[13px] transition-colors",
+                    "flex h-[34px] min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 text-[13px] transition-colors",
                     mine && "pr-8",
                     template.id === templateId
-                      ? "bg-frame-active text-ink"
+                      ? "bg-frame-active font-medium text-ink"
                       : "text-ink-2 hover:bg-frame-hover hover:text-ink",
                   )}
                 >
-                  {/* The hues are the theme's, the same eight for every template, so the dots say
-                      whether a template colours its branches at all rather than which colours it uses.
-                      A template that does not is drawn in one neutral, which is what it looks like. */}
-                  <span className="flex shrink-0 gap-[3px]">
-                    {PREVIEW_HUES.map((hue) => (
-                      <span
-                        key={hue}
-                        className="size-[9px] rounded-full"
-                        style={{
-                          background:
-                            template.branchColors === "byBranch" ? branchColor(hue) : "var(--line)",
-                        }}
-                      />
-                    ))}
-                  </span>
+                  <TemplateDots template={template} />
                   <span className="truncate">{template.name}</span>
+                  {template.id === templateId ? (
+                    <AppIcon
+                      name="common/check"
+                      size={15}
+                      className={cn("ml-auto shrink-0 text-ink-2", mine && "group-hover:opacity-0")}
+                    />
+                  ) : null}
                 </button>
                 {mine ? (
                   <button
@@ -221,6 +214,7 @@ export function MapStyleMenu({
               label={t("Mindmap", entry.key)}
               active={background === entry.value}
               onClick={() => onBackground(entry.value)}
+              drawn
             >
               <BackgroundGlyph background={entry.value} />
             </Tile>
@@ -236,11 +230,14 @@ function Tile({
   label,
   active,
   onClick,
+  drawn,
   children,
 }: {
   label: string
   active: boolean
   onClick: () => void
+  /** The roomier tile that carries a drawn glyph. The layout tiles keep their own. */
+  drawn?: boolean
   children: React.ReactNode
 }) {
   return (
@@ -250,12 +247,15 @@ function Tile({
       aria-label={label}
       onClick={onClick}
       className={cn(
-        "flex flex-col items-center gap-1 rounded-lg py-1.5 transition-colors",
+        "flex flex-col items-center rounded-lg transition-colors",
+        drawn ? "gap-[5px] pb-[7px] pt-2" : "gap-1 py-1.5",
         active ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink",
       )}
     >
       {children}
-      <span className="max-w-full truncate px-1 text-[10.5px]">{label}</span>
+      <span className={cn("max-w-full truncate px-1", drawn ? "text-[11.5px]" : "text-[10.5px]", drawn && active && "font-medium")}>
+        {label}
+      </span>
     </button>
   )
 }

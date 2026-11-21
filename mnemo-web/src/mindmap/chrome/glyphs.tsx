@@ -168,51 +168,32 @@ export function LayoutGlyph({ algorithm }: { algorithm: LayoutAlgorithm }) {
 
 /** How a branch is drawn along its length: a stroke, a tapering ribbon, or a right-angle run. */
 export function BranchGlyph({ material }: { material: BranchMaterial }) {
-  if (material === "taper") {
-    return (
-      <svg width={22} height={16} aria-hidden>
-        <path d="M2 12 C8 12 10 4 20 3.4 L20 5.4 C10 6 8 13.4 2 13.4 Z" fill="currentColor" />
-      </svg>
-    )
-  }
   return (
-    <svg width={22} height={16} aria-hidden>
-      <path
-        d={material === "step" ? "M2 12 H11 V4 H20" : "M2 12 C8 12 10 4 20 4"}
-        stroke="currentColor"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
+    <svg width={34} height={22} viewBox="0 0 34 22" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {material === "taper" ? (
+        <path d="M4 15.5C14 15.5 18 4.4 30 4.6L30 5.4C18 5.6 15 18.5 4 18.5Z" fill="currentColor" stroke="none" />
+      ) : (
+        <path d={material === "step" ? "M4 17H15V5H30" : "M4 17C14 17 18 5 30 5"} />
+      )}
     </svg>
   )
 }
 
 /** What the map sits on. */
 export function BackgroundGlyph({ background }: { background: CanvasBackground }) {
-  if (background === "plain") {
-    return (
-      <svg width={22} height={16} aria-hidden>
-        <rect x={2} y={2} width={18} height={12} rx={2} stroke="currentColor" strokeWidth={1.2} fill="none" />
-      </svg>
-    )
-  }
-  if (background === "grid") {
-    return (
-      <svg width={22} height={16} aria-hidden>
-        <path
-          d="M2 6 H20 M2 10 H20 M7 2 V14 M12 2 V14 M17 2 V14"
-          stroke="currentColor"
-          strokeWidth={1}
-          opacity={0.75}
-        />
-      </svg>
-    )
-  }
   return (
-    <svg width={22} height={16} aria-hidden>
-      {[4, 9, 14].map((y) => [4, 9, 14, 19].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r={1} fill="currentColor" />))}
+    <svg width={34} height={22} viewBox="0 0 34 22" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {background === "plain" ? (
+        <rect x={4} y={3.5} width={26} height={15} rx={3} strokeWidth={1.3} />
+      ) : background === "grid" ? (
+        <path d="M4 7H30M4 13H30M4 19H30M10 3V21M17 3V21M24 3V21" strokeWidth={1} opacity={0.8} />
+      ) : (
+        [0, 1, 2].map((row) =>
+          [0, 1, 2, 3].map((col) => (
+            <circle key={`${row}-${col}`} cx={6 + col * 7.3} cy={5 + row * 6} r={1.1} fill="currentColor" stroke="none" />
+          )),
+        )
+      )}
     </svg>
   )
 }
