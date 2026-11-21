@@ -9,6 +9,10 @@ import type { RingItem, RingSector } from "./sectors"
 /** Whether the ring shows the key hint along the bottom of the pane. One line to drop it. */
 export const SHOW_RING_HINT = true
 
+/** Clear of the toolbar along the pane's bottom, and the room the pill takes from there up. */
+export const HINT_BOTTOM = 84
+export const HINT_CLEARANCE = HINT_BOTTOM + 32
+
 const CHIP = "grid place-items-center rounded-[5px] bg-canvas-sunken font-semibold text-ink-2 shadow-[inset_0_0_0_1px_var(--line)]"
 
 /**
@@ -48,14 +52,14 @@ export function RadialHub({
   const muted = off || (sector?.sub !== undefined && item === undefined)
 
   return (
-    <div className="absolute flex size-24 -translate-1/2 flex-col items-center justify-center gap-[3px] rounded-full bg-surface-float px-2 text-center shadow-float">
+    <div className="absolute flex size-[88px] -translate-1/2 flex-col items-center justify-center gap-[3px] rounded-full bg-surface-float px-2 text-center shadow-float inset-ring-1 inset-ring-(--line)">
       {over !== null ? (
-        <span className="max-w-20 truncate text-[10px] leading-[1.1] font-medium tracking-[0.02em] text-ink-3">{over}</span>
+        <span className="max-w-[72px] truncate text-[10px] leading-[1.1] font-medium tracking-[0.02em] text-ink-3">{over}</span>
       ) : null}
       <span
         aria-live="polite"
         className={cn(
-          "line-clamp-2 max-w-[84px] leading-[1.15] tracking-[-0.01em]",
+          "line-clamp-2 max-w-[76px] leading-[1.15] tracking-[-0.01em]",
           muted ? "text-[11.5px] font-medium text-ink-3" : "text-[13px] font-semibold text-ink",
         )}
       >
@@ -75,7 +79,7 @@ function itemName(t: ReturnType<typeof useT>, item: RingItem): string {
 export function RadialHint({ holdKey }: { holdKey: string }) {
   const t = useT()
   return (
-    <div className="pointer-events-none absolute bottom-9 left-1/2 flex h-8 -translate-x-1/2 items-center gap-2.5 rounded-full bg-surface-float pr-3 pl-2 text-[12px] whitespace-nowrap text-ink-3 shadow-float">
+    <div style={{ bottom: HINT_BOTTOM }} className="pointer-events-none absolute left-1/2 flex h-8 -translate-x-1/2 items-center gap-2.5 rounded-[10px] bg-surface-float pr-3 pl-2 text-[12.5px] whitespace-nowrap text-ink-2 shadow-float">
       <span className="inline-flex items-center gap-1.5">
         <kbd className={cn(CHIP, "h-5 min-w-5 rounded-[6px] px-[5px] font-sans text-[11px]")}>{formatChord(holdKey)}</kbd>
         {t("Mindmap", "RadialReleaseToPick")}

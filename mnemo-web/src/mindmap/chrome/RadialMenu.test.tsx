@@ -10,6 +10,7 @@ import type { Keybind } from "@/keybinds/types"
 
 import { englishMindmap } from "./panel/test-strings"
 import { MOST_CUTOUTS, subAngle } from "./radial"
+import { HINT_BOTTOM } from "./RadialHub"
 import { RadialMenu, type RadialMenuProps } from "./RadialMenu"
 import { RadialScrim } from "./RadialScrim"
 import { ON_CANVAS, onElements } from "./sectors"
@@ -156,6 +157,14 @@ describe("the radial ring", () => {
     point(270, 90)
     expect(hub()).toBe("Move out to choose")
     expect(container.querySelector("[aria-live]")!.nextElementSibling).toBeNull()
+  })
+})
+
+describe("the hint", () => {
+  it("sits above the toolbar", () => {
+    mount()
+    const hint = container.querySelector<HTMLElement>("kbd")!.parentElement!.parentElement!
+    expect(hint.style.bottom).toBe(`${HINT_BOTTOM}px`)
   })
 })
 

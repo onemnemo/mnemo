@@ -1,22 +1,24 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  CHIP_RADIUS,
   clampRing,
   HANDOVER_DWELL,
   HUB_RADIUS,
   LATCH_DWELL,
   RING_EDGE,
-  RING_INNER,
   RING_OUTER,
+  PETAL_HEIGHT,
+  PETAL_ROUND,
+  PETAL_RADIUS,
+  PETAL_WIDTH,
   RING_START,
   sectorAngle,
   stepRing,
   subAngle,
+  subStep,
   SUB_INNER,
-  SUB_OUTER,
-  wedgePath,
-  WEDGE_GAP,
-  WEDGE_ROUND,
+  SUB_RADIUS,
   type RingSlot,
   type RingState,
 } from "./radial"
@@ -154,8 +156,18 @@ describe("stepRing past the rim", () => {
 
   it("keeps the parent while sliding along its band, and clamps to its ends", () => {
     let state = travel(stepRing(RING_START, ...offset(0, 60), 0, ELEMENT), [0, 164], 1.5, ELEMENT)
+    state = travel(state, [(far + 6) / 2, 164], 0.3, ELEMENT)
     state = travel(state, [far + 6, 164], 0.3, ELEMENT)
     expect(state.hit).toEqual({ hot: 0, sub: 7 })
+  })
+
+  it("keeps a two item sub-ring latched well off its axis", () => {
+    // Link sits at 135 degrees. The chips only span about 8 degrees either side, but a pointer
+    // overshooting to 160 degrees has not left the sector's reach.
+    let state = travel(stepRing(RING_START, ...offset(135, 60), 0, ELEMENT), [135, 170], 1.5, ELEMENT)
+    state = travel(state, [160, 170], 0.3, ELEMENT)
+    expect(state.hit.hot).toBe(3)
+    expect(state.hit.sub).toBe(1)
   })
 
   it("moves to the sector at the pointer's angle once it leaves the band", () => {
@@ -181,24 +193,6 @@ describe("stepRing past the rim", () => {
   })
 })
 
-interface PathPoint {
-  x: number
-  y: number
-}
-
-/** The point every command lands on, which is always the last two numbers it carries. */
-function pointsOf(d: string): PathPoint[] {
-  const points: PathPoint[] = []
-  for (const [, command, args] of d.matchAll(/([MLAZ])([^MLAZ]*)/g)) {
-    if (command === "Z") continue
-    const numbers = args.trim().split(/\s+/).map(Number)
-    points.push({ x: numbers[numbers.length - 2], y: numbers[numbers.length - 1] })
-  }
-  return points
-}
-
-const degreesOf = (point: PathPoint) => ((Math.atan2(point.x, -point.y) * 180) / Math.PI + 360) % 360
-
 describe("clampRing", () => {
   const pane = { width: 1000, height: 700 }
   const reach = RING_OUTER + 8
@@ -212,46 +206,72 @@ describe("clampRing", () => {
     expect(clampRing({ x: 995, y: 695 }, pane)).toEqual({ x: 1000 - reach, y: 700 - reach })
   })
 
+  it("keeps the bottom band clear for the hint", () => {
+    expect(clampRing({ x: 500, y: 695 }, pane, RING_OUTER, 100).y).toBe(700 - reach - 100)
+  })
+
   it("centres a ring on a pane too small to hold it", () => {
     expect(clampRing({ x: 10, y: 10 }, { width: 200, height: 150 })).toEqual({ x: 100, y: 75 })
   })
 })
 
-describe("wedgePath", () => {
-  it("closes on the point it opened from", () => {
-    const d = wedgePath(0, 60, RING_INNER, RING_OUTER)
-    expect(d.endsWith("Z")).toBe(true)
-    expect(pointsOf(d)).toHaveLength(4)
+/** The points of a petal's outline that stray farthest from its axis: the edge middles and each rounded corner's far point. */
+function petalExtremes(centre: { x: number; y: number }) {
+  const hw = PETAL_WIDTH / 2
+  const hh = PETAL_HEIGHT / 2
+  const c = PETAL_ROUND * Math.SQRT1_2
+  const points: [number, number][] = [[hw, 0], [-hw, 0], [0, hh], [0, -hh]]
+  for (const sx of [1, -1]) {
+    for (const sy of [1, -1]) {
+      points.push([sx * (hw - PETAL_ROUND + c), sy * (hh - PETAL_ROUND + c)])
+    }
+  }
+  return points.map(([x, y]) => ({ x: centre.x + x, y: centre.y + y }))
+}
+
+describe("the petals' hit areas", () => {
+  const centres = Array.from({ length: 8 }, (_, i) => {
+    const angle = (sectorAngle(i, 8) * Math.PI) / 180
+    return { x: Math.sin(angle) * PETAL_RADIUS, y: -Math.cos(angle) * PETAL_RADIUS }
   })
 
-  it("keeps every corner on its band, inset by the rounding", () => {
-    for (const [inner, outer] of [
-      [RING_INNER, RING_OUTER],
-      [SUB_INNER, SUB_OUTER],
-    ]) {
-      for (const point of pointsOf(wedgePath(10, 50, inner, outer))) {
-        const radius = Math.hypot(point.x, point.y)
-        const off = Math.min(Math.abs(radius - inner - WEDGE_ROUND), Math.abs(radius - outer + WEDGE_ROUND))
-        expect(off).toBeLessThan(0.02)
+  it("give every point of a petal to its own sector", () => {
+    centres.forEach((centre, i) => {
+      for (const point of petalExtremes(centre)) {
+        expect(stepRing(RING_START, point.x, point.y, 0, plain(8)).hit.hot).toBe(i)
+      }
+    })
+  })
+
+  it("give a point in the gap between two petals to the nearer sector", () => {
+    for (let i = 0; i < 8; i++) {
+      const between = sectorAngle(i, 8) + 22.5
+      for (const side of [-1, 1]) {
+        const [x, y] = offset(between + side * 0.5, PETAL_RADIUS)
+        expect(stepRing(RING_START, x, y, 0, plain(8)).hit.hot).toBe((i + (side > 0 ? 1 : 0)) % 8)
       }
     }
   })
 
-  it("stays inside the bucket the hit test gives it, a hairline off each edge", () => {
-    // The two have to agree or the lit wedge is not the one a release picks.
-    for (const count of [2, 5, 6, 9]) {
-      const step = 360 / count
-      for (let i = 0; i < count; i++) {
-        const centre = sectorAngle(i, count)
-        const path = wedgePath(centre - step / 2, centre + step / 2, RING_INNER, RING_OUTER)
-        for (const point of pointsOf(path)) {
-          const turn = Math.abs(((degreesOf(point) - centre + 540) % 360) - 180)
-          const inset = (((WEDGE_GAP / 2 + WEDGE_ROUND) / Math.hypot(point.x, point.y)) * 180) / Math.PI
-          expect(turn).toBeLessThan(step / 2)
-          expect(step / 2 - turn).toBeCloseTo(inset, 1)
-          expect(mainAt(degreesOf(point), count)).toBe(i)
-        }
+  it("never overlap one another", () => {
+    for (let a = 0; a < 8; a++) {
+      for (let b = a + 1; b < 8; b++) {
+        const apart = Math.abs(centres[a].x - centres[b].x) >= PETAL_WIDTH || Math.abs(centres[a].y - centres[b].y) >= PETAL_HEIGHT
+        expect(apart).toBe(true)
       }
     }
+  })
+
+  it("keep the petals clear of the hub and inside the main edge, and the chips beyond it", () => {
+    expect(PETAL_RADIUS - PETAL_HEIGHT / 2).toBeGreaterThan(HUB_RADIUS)
+    expect(PETAL_RADIUS + Math.hypot(PETAL_WIDTH, PETAL_HEIGHT) / 2).toBeLessThanOrEqual(RING_OUTER + 1)
+    expect(RING_OUTER).toBeLessThan(RING_EDGE)
+    expect(RING_EDGE).toBeLessThan(SUB_INNER)
+  })
+
+  it("fit a long sub list on a 135 degree arc, and keep a short one's chips apart", () => {
+    expect(subStep(8) * 8).toBeLessThanOrEqual(135)
+    expect(subStep(12) * 12).toBeLessThanOrEqual(135)
+    expect(2 * SUB_RADIUS * Math.sin((subStep(8) * Math.PI) / 360)).toBeGreaterThan(CHIP_RADIUS * 2)
   })
 })

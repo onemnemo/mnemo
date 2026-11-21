@@ -5,7 +5,8 @@ import { useT } from "@/i18n/useT"
 
 import type { CanvasRuntime } from "../canvas/runtime"
 import type { AlignControl } from "../chrome/AlignBar"
-import { clampRing, MOST_CUTOUTS } from "../chrome/radial"
+import { clampRing, MOST_CUTOUTS, RING_OUTER } from "../chrome/radial"
+import { HINT_CLEARANCE, SHOW_RING_HINT } from "../chrome/RadialHub"
 import { RadialMenu } from "../chrome/RadialMenu"
 import type { PaneBox } from "../chrome/RadialScrim"
 import { ON_CANVAS, onElements, splitPick, type RingContext, type RingSector } from "../chrome/sectors"
@@ -107,7 +108,7 @@ export function useRadialRing(host: RingHost): { open: boolean; openRing: (key: 
       return
     }
     const pointer = h.pointer.current ?? { x: bounds.width / 2, y: bounds.height / 2 }
-    const at = clampRing(pointer, bounds)
+    const at = clampRing(pointer, bounds, RING_OUTER, SHOW_RING_HINT ? HINT_CLEARANCE : 0)
 
     const { targets, primary } = targetsAt(h, h.pointer.current ? under(pane, bounds, pointer) : null)
     const context: RingContext = targets.length > 0 ? "element" : "canvas"
