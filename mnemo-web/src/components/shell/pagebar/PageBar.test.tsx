@@ -37,7 +37,7 @@ describe("PageBar", () => {
   it("shows the trail alone when no page publishes anything", () => {
     act(() => root.render(<PageBar crumbs={crumbs} />))
     expect(container.querySelector("nav")?.textContent).toBe("NotesAnatomy")
-    expect(container.firstElementChild?.className).toContain("h-11")
+    expect((container.firstElementChild as HTMLElement).style.height).toBe("44px")
   })
 
   it("draws a page's meta before its actions", () => {

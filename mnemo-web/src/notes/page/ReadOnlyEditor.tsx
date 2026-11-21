@@ -4,7 +4,7 @@ import "./notes-editor.css"
 
 import type { EditorState } from "prosemirror-state"
 
-import { useMemo } from "react"
+import { useEffect, useMemo, useRef } from "react"
 
 import type { BlockRegistry } from "../editor/registry/build"
 import type { EditorServices } from "../editor/registry/types"
@@ -31,16 +31,19 @@ export function ReadOnlyEditor({
   state,
   registry,
   services,
+  followState,
 }: {
   noteId: string
   state: EditorState
   registry: BlockRegistry
   /** Asset resolution for image blocks; a preview without one shows their placeholders. */
   services?: Partial<EditorServices>
+  /** Swap a new `state` document into the live view instead of remounting it. */
+  followState?: boolean
 }) {
   const portals = useMemo(() => createPortalRegistry(), [])
   const equationAlign = useEquationAlign()
-  const { ref } = useEditorView({
+  const { ref, handle } = useEditorView({
     key: noteId,
     state,
     registry,
@@ -48,6 +51,14 @@ export function ReadOnlyEditor({
     editable: false,
     reserveHeights: true,
   })
+  const shown = useRef(state)
+  useEffect(() => {
+    if (!followState || !handle || shown.current === state) return
+    shown.current = state
+    const live = handle.state
+    handle.apply(live.tr.replaceWith(0, live.doc.content.size, state.doc.content).setMeta("addToHistory", false))
+  }, [followState, handle, state])
+
   // Read-only still means readable: opt the document out of the app-wide
   // user-select:none, which an editable mount gets for free via contenteditable.
   return (

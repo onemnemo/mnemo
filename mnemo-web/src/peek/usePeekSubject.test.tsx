@@ -34,7 +34,7 @@ let fetchSpy: ReturnType<typeof vi.fn>
 
 function Probe({ item }: { item: PeekItem }) {
   const subject = usePeekSubject(item)
-  return <div data-testid="probe" data-title={subject.title} />
+  return <div data-testid="probe" data-title={subject.title} data-head={JSON.stringify(subject.head ?? null)} />
 }
 
 async function render(client: QueryClient, item: PeekItem): Promise<void> {
@@ -68,6 +68,16 @@ afterEach(() => {
 })
 
 describe("usePeekSubject and the library list", () => {
+  it("hands the page head from the list, so a rename or an icon change shows", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(NOTE_LIST_KEY, [{ id: "n1", title: " Renamed ", emoji: "\u{1F319}" }])
+
+    await render(client, { kind: "note", id: "n1" })
+
+    const head = container.querySelector('[data-testid="probe"]')?.getAttribute("data-head")
+    expect(JSON.parse(head ?? "null")).toEqual({ title: "Renamed", emoji: "\u{1F319}" })
+  })
+
   it("reads a warm list without fetching it again", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(NOTE_LIST_KEY, [summary("n1", "Mitochondria")])

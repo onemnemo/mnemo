@@ -10,11 +10,13 @@ import { ToastHost } from "@/components/shell/ToastHost"
 import { TitleBar } from "@/components/shell/titlebar/TitleBar"
 import { isModuleHome } from "@/components/module-home/is-module-home"
 import { PageBar } from "@/components/shell/pagebar/PageBar"
+import { PAGE_BAR_HEIGHT } from "@/components/shell/pagebar/page-bar-height"
 import { cn } from "@/lib/utils"
 import { useT } from "@/i18n/useT"
 import { activeNavRoute, navItemForRoute, useNavCategories } from "@/nav/store"
 import { navIcon } from "@/nav/icons"
 import { useTrail, type Crumb } from "@/nav/trail"
+import { PEEK_BAR_INSET } from "@/peek/bar-inset"
 import { SidePeek } from "@/peek/SidePeek"
 import { useSettingValue } from "@/settings/store"
 import { useShellStore } from "@/stores/shell"
@@ -35,6 +37,7 @@ export function AppShell() {
   const edge = useEdgeReveal({ enabled: edgeEnabled, collapsed })
 
   const resolved = resolveRoute(hash)
+  const hasBar = !isTransientRoute(resolved.key) && !isModuleHome(resolved.key, resolved.params)
   const activeRoute = activeNavRoute(categories, resolved.key)
   const activeItem = navItemForRoute(categories, activeRoute)
 
@@ -63,29 +66,26 @@ export function AppShell() {
       <div className={cn("flex min-w-0 flex-1 flex-col", !edge.active && "border-l border-line-soft")}>
         <TitleBar collapsed={collapsed} onExpand={() => useShellStore.getState().setSidebarCollapsed(false)} />
 
-        {/* Study and test sessions have bars of their own, and the module homes draw a header. */}
-        {isTransientRoute(resolved.key) || isModuleHome(resolved.key, resolved.params) ? null : (
-          <PageBar crumbs={crumbs} />
-        )}
-
-        {/* Positioned, so an overlaying side peek covers the canvas and the dock and
-            nothing else. No z-index of its own: this must not become a stacking context,
-            or the peek's tier would stop comparing against the rest of the app's. */}
+        {/* The side peek is a sibling of the page column, so it runs under the tab strip. No z-index here: the peek's tier must compare against menus and the palette. */}
         <div className="relative flex min-h-0 flex-1">
-          {/* min-h-0 as well as min-w-0: without it this wrapper grows to its
-              content, and anything absolutely positioned inside it inherits the
-              overflow and runs off the bottom of the window. */}
-          <div className="relative min-h-0 min-w-0 flex-1">
-            <main className="h-full overflow-y-auto">
-              <RouteErrorBoundary hash={hash} routeKey={resolved.key} onCatch={forgetRouteMemory}>
-                {resolved.element}
-              </RouteErrorBoundary>
-            </main>
-            {/* Scoped to the canvas rather than the window, so a toast can only
-                ever cover a module's own content, never the sidebar or the titlebar. */}
-            <ToastHost />
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {/* Study and test sessions have bars of their own, and the module homes draw a header. */}
+            {hasBar ? (
+              <div className="shrink-0" style={{ marginRight: `var(${PEEK_BAR_INSET}, 0px)` }}>
+                <PageBar crumbs={crumbs} />
+              </div>
+            ) : null}
+            <div className="relative min-h-0 min-w-0 flex-1">
+              <main className="h-full overflow-y-auto">
+                <RouteErrorBoundary hash={hash} routeKey={resolved.key} onCatch={forgetRouteMemory}>
+                  {resolved.element}
+                </RouteErrorBoundary>
+              </main>
+              {/* Scoped to the canvas rather than the window, so a toast can only cover a module's own content. */}
+              <ToastHost />
+            </div>
           </div>
-          <SidePeek />
+          <SidePeek barInset={hasBar ? PAGE_BAR_HEIGHT : 0} />
         </div>
       </div>
 

@@ -22,7 +22,7 @@ export const notesKey = ["notes"] as const
 const LIST_STALE_MS = 5_000
 export const noteListKey = [...notesKey, "list"] as const
 const noteFoldersKey = [...notesKey, "folders"] as const
-const noteKey = (id: string) => [...notesKey, "note", id] as const
+export const noteKey = (id: string) => [...notesKey, "note", id] as const
 
 function json(body: unknown): RequestInit {
   return {

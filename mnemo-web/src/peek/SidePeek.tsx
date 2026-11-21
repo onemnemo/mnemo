@@ -2,68 +2,65 @@ import "./side-peek.css"
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
 
-import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 import { startEdgeResize, widthFromArrowKey } from "@/lib/edge-resize"
 import { cn } from "@/lib/utils"
 import { Z_LAYERS } from "@/lib/z-layers"
 
+import { PEEK_BAR_INSET, PEEK_CARD_GAP } from "./bar-inset"
+import { FoldStrip, FoldTab } from "./FoldLook"
+import { FOLD_STRIP_WIDTH, useFoldLook } from "./fold-look"
 import { PeekBody } from "./PeekBody"
 import { PeekHeader } from "./PeekHeader"
 import { escapeContextOf, escapeShouldClosePeek } from "./escape"
 import { overlayWidth } from "./overlay-geometry"
-import { escapeClosesPeek, PEEK_MAX_WIDTH, PEEK_MIN_WIDTH, PEEK_RAIL_WIDTH, usePeekStore } from "./store"
+import { escapeClosesPeek, PEEK_DEFAULT_WIDTH, PEEK_MAX_WIDTH, PEEK_MIN_WIDTH, usePeekStore } from "./store"
 import { usePeekSubject } from "./usePeekSubject"
 
-/**
- * The side peek: one item at a time, read only, beside or over the canvas.
- *
- * Two placements, and the difference is not cosmetic. **Overlay** covers part of the
- * canvas and leaves a strip of it showing. It is for looking: the thing behind it is
- * what is being compared against, and re-wrapping every line of that thing to make room
- * would move the sentence the reader was on, which is the one thing a panel called
- * "don't lose my place" may not do. **Docked** takes a column and the canvas reflows,
- * which is the right trade once the panel is open for an hour rather than for a glance.
- *
- * One DOM position for both, because switching placement must not remount: the note
- * renderer's document and its scroll position are the whole value of the panel.
- */
-export function SidePeek() {
+/** The side peek: one item, read only, floating over the page or docked beside it. */
+export function SidePeek({ barInset = 0 }: { barInset?: number }) {
   const t = useT()
   const item = usePeekStore((s) => s.item)
   const nonce = usePeekStore((s) => s.nonce)
   const width = usePeekStore((s) => s.width)
   const placement = usePeekStore((s) => s.placement)
-  const side = usePeekStore((s) => s.side)
   const collapsed = usePeekStore((s) => s.collapsed)
-  const alpha = usePeekStore((s) => s.alpha)
+  const look = useFoldLook()
 
   const subject = usePeekSubject(item)
   const panel = useRef<HTMLElement | null>(null)
   const endDrag = useRef<(() => void) | null>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const holdsFocus = useRef(false)
+  const lastTop = useRef(0)
   const [row, setRow] = useState(0)
+  const [dragging, setDragging] = useState(false)
 
   const open = item !== null
   const docked = placement === "docked"
+  const asTab = collapsed && look === "tab"
+  const asStrip = collapsed && look === "strip"
 
   useEffect(() => () => endDrag.current?.(), [])
 
-  // Focus moves in on open and back out on close, so the panel is reachable from the
-  // keyboard the moment it appears and the row that opened it is where the caller is left
-  // afterwards. Only when the panel still holds focus, though: the peek closes itself
-  // when its item 404s, leaves the library or is promoted to the canvas, and none of
-  // those may pull the caret out of whatever the reader has moved on to.
+  // Folding hands focus to the tab or strip and showing hands it back to the panel.
+  const wasCollapsed = useRef(collapsed)
+  useEffect(() => {
+    if (wasCollapsed.current === collapsed) return
+    wasCollapsed.current = collapsed
+    if (!open) return
+    const node = panel.current
+    const target = collapsed ? node?.parentElement?.querySelector<HTMLElement>("[data-peek-fold]") : node
+    target?.focus()
+  }, [collapsed, open])
+
+  // Focus moves in on open and back out on close, but only if the panel still holds it.
   useEffect(() => {
     if (!open) return
     const node = panel.current
     const active = document.activeElement
     returnFocus.current = active instanceof HTMLElement ? active : null
     node?.focus()
-    // Followed as it moves rather than read at close: by the time this effect's cleanup
-    // runs the panel is off the document and focus has already fallen back to the body,
-    // so "was the reader still in here" can no longer be asked.
     holdsFocus.current = true
     const onFocusIn = () => {
       holdsFocus.current = Boolean(node?.contains(document.activeElement))
@@ -84,8 +81,11 @@ export function SidePeek() {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return
-      if (!escapeShouldClosePeek(escapeContextOf(event, escapeClosesPeek()))) return
-      // Answered, so a page behind the peek does not also act on the same Escape.
+      const node = panel.current
+      const inside = Boolean(
+        node && (node.contains(event.target as Node | null) || node.contains(document.activeElement)),
+      )
+      if (!escapeShouldClosePeek(escapeContextOf(event, escapeClosesPeek(inside)))) return
       event.preventDefault()
       usePeekStore.getState().closePeek()
     }
@@ -93,20 +93,10 @@ export function SidePeek() {
     return () => document.removeEventListener("keydown", onKey)
   }, [open])
 
-  /*
-   * An overlay's strip of canvas is all or nothing, and CSS cannot say that.
-   *
-   * `max-width: calc(100% - 96px)` against a minimum width settles, between 400 and
-   * 496px of canvas, on a one to ninety-five pixel ribbon of module, which is the exact
-   * outcome the strip exists to prevent. There is no conditional in CSS for "and if
-   * that leaves less than a strip, take all of it", so the row is measured instead and
-   * overlayGeometry decides.
-   */
+  // A floating peek leaves a strip of page or takes the whole row, which CSS cannot say.
   useLayoutEffect(() => {
     const parent = panel.current?.parentElement
     if (!parent || !open || docked) return
-    // Read before paint rather than waiting for the observer's first callback, which is
-    // a frame late: one frame of a panel wider than the canvas is a visible flash.
     setRow(parent.getBoundingClientRect().width)
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0]
@@ -116,28 +106,50 @@ export function SidePeek() {
     return () => observer.disconnect()
   }, [open, docked])
 
+  const expanded = docked ? width : overlayWidth(row === 0 ? 0 : row - 2 * PEEK_CARD_GAP, width)
+  const shown = asStrip ? FOLD_STRIP_WIDTH : expanded
+  const inset = open && !docked && !asTab ? shown + 2 * PEEK_CARD_GAP : 0
+
+  useLayoutEffect(() => {
+    const parent = panel.current?.parentElement
+    if (!parent) return
+    parent.style.setProperty(PEEK_BAR_INSET, `${inset}px`)
+    return () => {
+      parent.style.removeProperty(PEEK_BAR_INSET)
+    }
+  }, [inset, open])
+
+  // The folded document is display none, so the scroll offset is put back by hand on show.
+  useLayoutEffect(() => {
+    if (collapsed || !open) return
+    const scroller = panel.current?.querySelector<HTMLElement>("[data-peek-scroll]")
+    if (scroller) scroller.scrollTop = lastTop.current
+  }, [collapsed, open])
+
   if (!item) return null
-
-  const expanded = docked ? width : overlayWidth(row, width)
-  const shown = collapsed ? PEEK_RAIL_WIDTH : expanded
-
-  const railLabel = subject.title
-    ? `${t("App", "PeekExpand")} · ${subject.title}`
-    : t("App", "PeekExpand")
 
   const startResize = (event: React.PointerEvent) => {
     event.preventDefault()
     const box = panel.current?.getBoundingClientRect()
     if (!box) return
+    setDragging(true)
+    const end = () => {
+      setDragging(false)
+      window.removeEventListener("pointerup", end)
+      window.removeEventListener("pointercancel", end)
+      endDrag.current?.()
+    }
+    window.addEventListener("pointerup", end)
+    window.addEventListener("pointercancel", end)
     endDrag.current = startEdgeResize({
-      anchor: side === "right" ? box.right : box.left,
-      growth: side === "right" ? "left" : "right",
+      anchor: box.right,
+      growth: "left",
       onWidth: (px) => usePeekStore.getState().setWidth(px),
     })
   }
 
   const onSeparatorKeyDown = (event: React.KeyboardEvent) => {
-    const next = widthFromArrowKey(event.key, width, side === "right" ? "left" : "right")
+    const next = widthFromArrowKey(event.key, width, "left")
     if (next === null) return
     usePeekStore.getState().setWidth(next)
     event.preventDefault()
@@ -145,87 +157,67 @@ export function SidePeek() {
 
   const style: CSSProperties = {
     width: shown,
-    // One DOM node on either side of the canvas. Everything else in the row keeps the
-    // default order, so a negative one puts the panel first and zero leaves it where
-    // the markup does, after the canvas.
-    order: docked && side === "left" ? -1 : 0,
-    ...(docked
-      ? {}
-      : { zIndex: Z_LAYERS.peek, ...(side === "right" ? { right: 0 } : { left: 0 }) }),
-    ["--peek-surface-alpha" as string]: alpha / 100,
+    ...(docked ? {} : { zIndex: Z_LAYERS.peek, ["--peek-card-gap" as string]: `${PEEK_CARD_GAP}px` }),
   }
+  const show = () => usePeekStore.getState().toggleCollapsed()
+  const foldSubject = { title: subject.title, emoji: subject.emoji, kind: item.kind } as const
 
   return (
-    <aside
-      ref={panel}
-      role="complementary"
-      aria-label={t("App", "PeekLabel")}
-      data-peek={placement}
-      tabIndex={-1}
-      style={style}
-      className={cn(
-        "flex flex-col outline-none",
-        side === "right" ? "border-l border-line-soft" : "border-r border-line-soft",
-        docked
-          ? // In flow, so the canvas reflows around it. A hairline rather than a shadow:
-            // docked it is a neighbour, not something floating over the page.
-            "relative shrink-0 bg-canvas"
-          : // Out of flow, so the module keeps its width and its line breaks. No scrim:
-            // a scrim would say modal, and what is behind an overlay is exactly what is
-            // being compared against.
-            "peek-surface absolute inset-y-0 shadow-pop",
-      )}
-    >
-      {collapsed ? (
-        // Collapsed keeps the item alive and shows only enough of the panel to be found
-        // again. Swapping the content out for a rail is the obvious way to write it and
-        // it throws away the whole read. The content is hidden instead, and the engine
-        // keeps a hidden scroller's offset, so expanding lands where the reader was.
-        <button
-          type="button"
-          // The header is hidden while collapsed, so without the subject here the rail
-          // announces only that it is a rail, and a reader who cannot see it has no way
-          // to tell which note it is holding.
-          aria-label={railLabel}
-          title={railLabel}
-          onClick={() => usePeekStore.getState().toggleCollapsed()}
-          className="flex h-full w-full flex-col items-center pt-2.5 text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink"
-        >
-          <AppIcon name={side === "right" ? "panel-left" : "common/panel-right"} size={14} />
-        </button>
-      ) : null}
-
-      {/* A 7px target straddling the 1px seam. The seam is the thing you aim at, and a
-          border you can only hit dead on is a border you miss. */}
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={t("App", "PeekResize")}
-        // The rendered width, not the stored one: an overlay is clamped by its canvas.
-        aria-valuenow={expanded}
-        aria-valuemin={PEEK_MIN_WIDTH}
-        aria-valuemax={PEEK_MAX_WIDTH}
-        tabIndex={0}
-        onPointerDown={startResize}
-        onKeyDown={onSeparatorKeyDown}
+    <>
+      <aside
+        ref={panel}
+        role="complementary"
+        aria-label={t("App", "PeekLabel")}
+        data-peek={placement}
+        tabIndex={-1}
+        style={style}
+        onScrollCapture={(event) => {
+          const target = event.target
+          if (!collapsed && target instanceof HTMLElement && target.hasAttribute("data-peek-scroll")) {
+            lastTop.current = target.scrollTop
+          }
+        }}
         className={cn(
-          "absolute top-0 z-10 h-full w-[7px] cursor-col-resize outline-none",
-          side === "right" ? "-left-[3px]" : "-right-[3px]",
-          collapsed && "hidden",
+          "flex flex-col outline-none",
+          docked ? "relative shrink-0 border-l border-line-soft bg-canvas" : "peek-floating",
+          asStrip && "overflow-hidden bg-frame",
+          asTab && "hidden",
         )}
-      />
+      >
+        {asStrip ? (
+          <FoldStrip subject={foldSubject} onShow={show} onClose={() => usePeekStore.getState().closePeek()} />
+        ) : null}
 
-      <div className={cn("flex min-h-0 flex-1 flex-col", collapsed && "hidden")}>
-        <PeekHeader title={subject.title} subtitle={subject.subtitle} onOpenFull={subject.openFull} />
-        {/* Keyed, so a refresh or a different item is a fresh surface rather than the
-            last one wearing a new title, and so no renderer is ever handed a document
-            it did not mount with. */}
-        <PeekBody
-          key={`${item.kind}:${"id" in item ? item.id : ""}:${nonce}`}
-          item={item}
-          refresh={nonce}
-        />
-      </div>
-    </aside>
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t("App", "PeekResize")}
+          aria-valuenow={expanded}
+          aria-valuemin={PEEK_MIN_WIDTH}
+          aria-valuemax={PEEK_MAX_WIDTH}
+          tabIndex={0}
+          onPointerDown={startResize}
+          onDoubleClick={() => usePeekStore.getState().setWidth(PEEK_DEFAULT_WIDTH)}
+          onKeyDown={onSeparatorKeyDown}
+          className={cn(
+            "group absolute top-0 -left-[3px] z-10 h-full w-[7px] cursor-col-resize outline-none",
+            collapsed && "hidden",
+          )}
+        >
+          <span
+            className={cn(
+              "absolute inset-y-0 left-[2px] w-[2px] bg-accent opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100",
+              dragging && "opacity-100",
+            )}
+          />
+        </div>
+
+        <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]", collapsed && "hidden")}>
+          <PeekHeader onOpenFull={subject.openFull} />
+          <PeekBody head={subject.head} key={`${item.kind}:${"id" in item ? item.id : ""}:${nonce}`} item={item} refresh={nonce} />
+        </div>
+      </aside>
+      {asTab ? <FoldTab subject={foldSubject} barInset={barInset} onShow={show} /> : null}
+    </>
   )
 }

@@ -34,6 +34,7 @@ import {
   ChevronUp,
   ChevronsDownUp,
   ChevronsLeft,
+  ChevronsRight,
   ChevronsUpDown,
   Circle,
   CircleAlert,
@@ -91,6 +92,7 @@ import {
   LoaderCircle,
   Map as MapGlyph,
   Maximize,
+  Maximize2,
   Minus,
   Monitor,
   Moon,
@@ -173,6 +175,7 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   // Frame chrome
   "panel-left": PanelLeft,
   "chevrons-left": ChevronsLeft,
+  "chevrons-right": ChevronsRight,
   "corner-down-left": CornerDownLeft,
   search: Search,
   bell: Bell,
@@ -226,6 +229,7 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   "square-plus": SquarePlus,
   spline: Spline,
   maximize: Maximize,
+  "maximize-2": Maximize2,
   map: MapGlyph,
   square: Square,
   // The mask editor's ellipse and polygon tools, beside the square.

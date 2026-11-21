@@ -1,5 +1,6 @@
 import { useCallback } from "react"
 
+import { PAGE_BAR_HEIGHT } from "@/components/shell/pagebar/page-bar-height"
 import { usePageBarSlots } from "@/components/shell/pagebar/page-bar-store"
 import { Breadcrumbs } from "@/components/shell/topbar/Breadcrumbs"
 import type { Crumb } from "@/nav/trail"
@@ -16,7 +17,7 @@ export function PageBar({ crumbs }: { crumbs: Crumb[] }) {
   const actionsRef = useCallback((element: HTMLElement | null) => setSlot("actions", element), [setSlot])
 
   return (
-    <div className="flex h-11 shrink-0 items-center gap-2 bg-canvas pl-3 pr-2.5">
+    <div className="flex shrink-0 items-center gap-2 bg-canvas pl-3 pr-2.5" style={{ height: PAGE_BAR_HEIGHT }}>
       <Breadcrumbs crumbs={crumbs} />
       <div ref={metaRef} className="flex shrink-0 items-center gap-2" />
       <div ref={actionsRef} className="flex shrink-0 items-center gap-0.5" />

@@ -30,6 +30,7 @@ import type { EditorServices } from "@/notes/editor/registry/types"
 import { block, span } from "@/notes/editor/mapper/fixtures"
 import { serializeBlocks } from "@/notes/model/wire"
 
+import { PEEK_SETTLE_MS } from "./renderers/keep-fresh"
 import { NotePeek } from "./renderers/NotePeek"
 import { usePeekStore } from "./store"
 
@@ -39,6 +40,7 @@ const mocks = vi.hoisted(() => ({
   destroys: 0,
   builds: 0,
   texts: [] as string[],
+  replaced: [] as string[],
   createNoteAuthority: vi.fn(),
   onDirtyCheck: vi.fn(() => () => {}),
   onShutdown: vi.fn(() => () => {}),
@@ -57,7 +59,22 @@ vi.mock("@/notes/editor/view/mount", () => ({
     mocks.editableFlags.push(options.editable)
     mocks.texts.push(options.state.doc.textContent)
     return {
-      handle: { state: null, destroy: () => {} },
+      handle: {
+        state: {
+          doc: { content: { size: 0 } },
+          tr: {
+            replaceWith(_from: number, _to: number, content: { textBetween(a: number, b: number, c: string): string; size: number }) {
+              mocks.replaced.push(content.textBetween(0, content.size, " "))
+              return this
+            },
+            setMeta() {
+              return this
+            },
+          },
+        },
+        apply: () => undefined,
+        destroy: () => {},
+      },
       destroy: () => {
         mocks.destroys += 1
       },
@@ -124,6 +141,7 @@ let client: QueryClient
 /** What a `GET /api/notes/{id}` answers with, and how many times it was asked. */
 let served: NoteDto
 let fetches: string[]
+let status = 200
 
 function withClient(node: ReactNode): ReactNode {
   return (
@@ -147,6 +165,8 @@ beforeEach(() => {
   mocks.destroys = 0
   mocks.builds = 0
   mocks.texts = []
+  mocks.replaced = []
+  status = 200
   vi.clearAllMocks()
 
   container = document.createElement("div")
@@ -160,7 +180,7 @@ beforeEach(() => {
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
     fetches.push(String(input instanceof Request ? input.url : input))
     return new Response(JSON.stringify(served), {
-      status: 200,
+      status,
       headers: { "Content-Type": "application/json" },
     })
   }) as typeof fetch
@@ -207,8 +227,8 @@ describe("a note in the peek is read only", () => {
   })
 })
 
-describe("a note in the peek is a snapshot", () => {
-  it("builds no further view as autosave patches the cache underneath it", async () => {
+describe("a note in the peek is kept up to date", () => {
+  it("builds no further view while autosave patches the cache underneath it", async () => {
     client.setQueryData(peekKey(), note(1, "hello"))
     act(() => root.render(withClient(<NotePeek noteId={NOTE_ID} refresh={0} />)))
     await settle()
@@ -221,7 +241,7 @@ describe("a note in the peek is a snapshot", () => {
 
     for (let commit = 2; commit <= 8; commit += 1) {
       await act(async () => {
-        client.setQueryData(peekKey(), note(commit, `hello ${String(commit)}`))
+        client.setQueryData(editorKey, note(commit, `hello ${String(commit)}`))
       })
     }
     await settle()
@@ -229,6 +249,103 @@ describe("a note in the peek is a snapshot", () => {
     expect(mocks.mounts.length).toBe(afterMount)
     expect(mocks.mounts.length - mocks.destroys).toBe(1)
     expect(mocks.builds).toBe(builtAtMount)
+  })
+
+  it("reads the note again once the edits settle and swaps it into the live view", async () => {
+    served = note(1, "hello")
+    act(() => root.render(withClient(<NotePeek noteId={NOTE_ID} refresh={0} />)))
+    await settle()
+    expect(mocks.texts.at(-1)).toContain("hello")
+    const mounted = mocks.mounts.length
+
+    const typed = note(8, "hello eight")
+    served = typed
+    await act(async () => {
+      client.setQueryData(editorKey, typed)
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, PEEK_SETTLE_MS + 200))
+    })
+    await settle()
+
+    expect(mocks.replaced.at(-1)).toContain("hello eight")
+    expect(mocks.mounts.length).toBe(mounted)
+    expect(client.getQueryData<NoteDto>(peekKey())?.ver).toBe(8)
+    expect(client.getQueryData(editorKey)).toBe(typed)
+  })
+
+  it("keeps the reader's scroll offset across a reload", async () => {
+    const scroller = document.createElement("div")
+    scroller.setAttribute("data-peek-scroll", "")
+    const writes: number[] = []
+    let top = 0
+    Object.defineProperty(scroller, "scrollTop", {
+      get: () => top,
+      set: (value: number) => {
+        top = value
+        writes.push(value)
+      },
+    })
+    container.append(scroller)
+    const scrollRoot = createRoot(scroller)
+
+    act(() => scrollRoot.render(withClient(<NotePeek noteId={NOTE_ID} refresh={0} />)))
+    await settle()
+    top = 300
+    writes.length = 0
+
+    served = note(8, "hello eight")
+    await act(async () => {
+      client.setQueryData(editorKey, served)
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, PEEK_SETTLE_MS + 200))
+    })
+    await settle()
+    top = 0
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    expect(writes).toContain(300)
+    act(() => scrollRoot.unmount())
+  })
+
+  it("keeps the document when a background reload fails", async () => {
+    act(() => root.render(withClient(<NotePeek noteId={NOTE_ID} refresh={0} />)))
+    await settle()
+    expect(container.querySelector(".peek-pagehead")).not.toBeNull()
+
+    status = 500
+    await act(async () => {
+      client.setQueryData(editorKey, note(8, "hello eight"))
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, PEEK_SETTLE_MS + 200))
+    })
+    await settle()
+
+    expect(container.querySelector(".peek-pagehead")).not.toBeNull()
+    expect(container.querySelector("[role='alert'], .peek-doc")).not.toBeNull()
+    expect(mocks.replaced).toEqual([])
+  })
+
+  it("takes the page head from the library list when it is given one", async () => {
+    served = { ...note(1, "hello"), emoji: null, title: "Old name" } as NoteDto
+    act(() => root.render(withClient(<NotePeek noteId={NOTE_ID} refresh={0} head={{ title: "New name", emoji: "\u{1F319}" }} />)))
+    await settle()
+
+    expect(container.querySelector(".peek-pagehead-title")?.textContent).toBe("New name")
+    expect(container.querySelector(".peek-pagehead-icon")?.textContent).toBe("\u{1F319}")
+  })
+
+  it("shows the page icon and title above the document", async () => {
+    served = { ...note(1, "hello"), emoji: "\u{1F319}", title: "Sleep" } as NoteDto
+    act(() => root.render(withClient(<NotePeek noteId={NOTE_ID} refresh={0} />)))
+    await settle()
+
+    expect(container.querySelector(".peek-pagehead-icon")?.textContent).toBe("\u{1F319}")
+    expect(container.querySelector(".peek-pagehead-title")?.textContent).toBe("Sleep")
   })
 
   /*

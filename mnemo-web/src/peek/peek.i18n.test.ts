@@ -1,7 +1,7 @@
 /**
  * The peek reads every string it owns through `t("App", "Peek...")`, and translate.ts
  * answers a miss with the bare key rather than failing anything, so a key that was never
- * written ships as the literal `PeekDockLeft` in a menu. Several are aria labels that no
+ * written ships as the literal `PeekDock` on a button. Several are aria labels that no
  * screenshot would ever show. This pins the namespace in both directions: every key the
  * panel can ask for exists, and every `Peek` key that exists is one it can ask for.
  */
@@ -14,17 +14,10 @@ const PEEK_KEYS = [
   "PeekLabel",
   "PeekOpenInSidePeek",
   "PeekResize",
-  "PeekRefresh",
+  "PeekFold",
+  "PeekDock",
+  "PeekFloat",
   "PeekOpenFull",
-  "PeekOptions",
-  "PeekPin",
-  "PeekUnpin",
-  "PeekOverlay",
-  "PeekDockRight",
-  "PeekDockLeft",
-  "PeekBackground",
-  "PeekBackgroundFormat",
-  "PeekCollapse",
   "PeekExpand",
   "PeekTooLongTitle",
   "PeekTooLongDescription",
@@ -55,10 +48,6 @@ describe("side peek translations", () => {
   it("carries no App/Peek key the panel cannot reach", () => {
     const written = Object.keys(bundle.App ?? {}).filter((key) => key.startsWith("Peek"))
     expect(written.filter((key) => !PEEK_KEYS.includes(key as (typeof PEEK_KEYS)[number]))).toEqual([])
-  })
-
-  it("keeps the placeholder in the background percentage", () => {
-    expect(bundle.App?.PeekBackgroundFormat ?? "").toContain("{0}")
   })
 
   it.each(BORROWED)("resolves %s/%s, which the renderers read", (namespace, key) => {

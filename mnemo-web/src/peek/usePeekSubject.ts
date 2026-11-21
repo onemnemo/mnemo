@@ -4,36 +4,26 @@ import { navigate } from "@/app/router"
 import { useT } from "@/i18n/useT"
 import { useNotesQuery } from "@/notes/api"
 
+import type { PeekPageHead } from "./renderers/NotePeek"
 import { usePeekStore, type PeekItem } from "./store"
 
 export interface PeekSubject {
   readonly title: string
   readonly subtitle?: string
+  readonly emoji?: string
+  /** The page head from the library list, when the note is in it. */
+  readonly head?: PeekPageHead
   /** Absent for an item with no full surface of its own. */
   readonly openFull?: () => void
 }
 
-/**
- * The header's reading of the current item, and the rules for an item that stops
- * existing while it is being read.
- *
- * A note's title comes from the shared library list rather than from the item, so a
- * rename in the tree retitles the panel, and a note that leaves that list (deleted, or
- * moved to the trash) closes the peek: a panel holding a title for something that is
- * gone is worse than no panel. The other kinds carry their own title, because none of
- * them has a corpus-wide list the shell already keeps warm.
- */
-/**
- * Promotes what the peek is showing to the canvas.
- *
- * Pinned means "keep this beside what I am doing", so the panel stays where it is and
- * only the canvas behind it changes.
- */
+/** Promotes what the peek is showing to the canvas, and closes the peek. */
 export function openFullFromPeek(key: string, ...params: readonly string[]): void {
   navigate(key, ...params)
-  if (!usePeekStore.getState().pinned) usePeekStore.getState().closePeek()
+  usePeekStore.getState().closePeek()
 }
 
+/** What the panel shows for the current item. A note that leaves the library list closes the peek. */
 export function usePeekSubject(item: PeekItem | null): PeekSubject {
   const t = useT()
   // Read, not owned: a peek opened outside the notes workspace must not fetch the whole
@@ -77,6 +67,8 @@ export function usePeekSubject(item: PeekItem | null): PeekSubject {
     case "note":
       return {
         title: entry?.title.trim() || t("Notes", "Untitled"),
+        emoji: entry?.emoji ?? undefined,
+        head: entry ? { title: entry.title.trim(), emoji: entry.emoji ?? null } : undefined,
         openFull: promote("notes", item.id),
       }
     case "card":

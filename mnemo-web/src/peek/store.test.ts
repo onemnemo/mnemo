@@ -10,11 +10,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
-  clampPeekAlpha,
   clampPeekWidth,
   closePeekForItem,
   escapeClosesPeek,
-  peekAlphaOptions,
   usePeekStore,
   PEEK_DEFAULT_WIDTH,
   PEEK_MAX_WIDTH,
@@ -47,71 +45,66 @@ describe("peek store shape", () => {
     expect(clampPeekWidth(520.4)).toBe(520)
   })
 
-  it("snaps a background opacity to the steps the menu offers", () => {
-    expect(clampPeekAlpha(0)).toBe(40)
-    expect(clampPeekAlpha(1000)).toBe(100)
-    expect(clampPeekAlpha(63)).toBe(60)
-    expect(peekAlphaOptions()).toEqual([100, 90, 80, 70, 60, 50, 40])
-  })
-
-  it("writes width, placement, side, pin, collapse and background to storage", () => {
+  it("writes width, placement and fold to storage", () => {
     const store = usePeekStore.getState()
     store.setWidth(640)
-    store.setSide("left")
     store.setPlacement("docked")
-    store.togglePinned()
     store.toggleCollapsed()
-    store.setAlpha(70)
 
     expect(localStorage.getItem("mnemo.peek.width")).toBe("640")
-    expect(localStorage.getItem("mnemo.peek.side")).toBe("left")
     expect(localStorage.getItem("mnemo.peek.placement")).toBe("docked")
-    expect(localStorage.getItem("mnemo.peek.pinned")).toBe("true")
     expect(localStorage.getItem("mnemo.peek.collapsed")).toBe("true")
-    expect(localStorage.getItem("mnemo.peek.alpha")).toBe("70")
+  })
+
+  it("removes the stored side, pin and background settings and reads none of them", async () => {
+    const store = usePeekStore.getState()
+    store.setWidth(640)
+    store.setPlacement("docked")
+    store.toggleCollapsed()
+    expect(Object.keys(localStorage).sort()).toEqual([
+      "mnemo.peek.collapsed",
+      "mnemo.peek.placement",
+      "mnemo.peek.width",
+    ])
+
+    localStorage.setItem("mnemo.peek.side", "left")
+    localStorage.setItem("mnemo.peek.pinned", "true")
+    localStorage.setItem("mnemo.peek.alpha", "50")
+    const state = (await reload()).usePeekStore.getState()
+    expect(localStorage.getItem("mnemo.peek.side")).toBeNull()
+    expect(localStorage.getItem("mnemo.peek.pinned")).toBeNull()
+    expect(localStorage.getItem("mnemo.peek.alpha")).toBeNull()
+    expect(state).not.toHaveProperty("side")
+    expect(state).not.toHaveProperty("pinned")
+    expect(state).not.toHaveProperty("alpha")
   })
 
   it("reads the stored shape back on the next launch", async () => {
     localStorage.setItem("mnemo.peek.width", "700")
     localStorage.setItem("mnemo.peek.placement", "docked")
-    localStorage.setItem("mnemo.peek.side", "left")
-    localStorage.setItem("mnemo.peek.pinned", "true")
-    localStorage.setItem("mnemo.peek.alpha", "50")
 
-    const fresh = await reload()
-    const state = fresh.usePeekStore.getState()
+    const state = (await reload()).usePeekStore.getState()
 
     expect(state.width).toBe(700)
     expect(state.placement).toBe("docked")
-    expect(state.side).toBe("left")
-    expect(state.pinned).toBe(true)
-    expect(state.alpha).toBe(50)
   })
 
   it("clamps and falls back on a stored value that makes no sense", async () => {
     localStorage.setItem("mnemo.peek.width", "99999")
-    localStorage.setItem("mnemo.peek.alpha", "not a number")
     localStorage.setItem("mnemo.peek.placement", "sideways")
-    localStorage.setItem("mnemo.peek.side", "up")
 
-    const fresh = await reload()
-    const state = fresh.usePeekStore.getState()
+    const state = (await reload()).usePeekStore.getState()
 
     expect(state.width).toBe(PEEK_MAX_WIDTH)
-    expect(state.alpha).toBe(100)
     expect(state.placement).toBe("overlay")
-    expect(state.side).toBe("right")
   })
 
   it("starts from the defaults with nothing stored", async () => {
-    const fresh = await reload()
-    const state = fresh.usePeekStore.getState()
+    const state = (await reload()).usePeekStore.getState()
 
     expect(state.width).toBe(PEEK_DEFAULT_WIDTH)
     expect(state.placement).toBe("overlay")
-    expect(state.pinned).toBe(false)
     expect(state.collapsed).toBe(false)
-    expect(state.alpha).toBe(100)
   })
 
   it("never persists what is being shown", () => {
@@ -121,39 +114,29 @@ describe("peek store shape", () => {
 })
 
 describe("peek store behaviour", () => {
-  it("expands a collapsed peek when something new is opened in it", () => {
+  it("shows a folded peek when something new is opened in it", () => {
     usePeekStore.getState().toggleCollapsed()
     usePeekStore.getState().openPeek(NOTE)
     expect(usePeekStore.getState().collapsed).toBe(false)
   })
 
-  it("expands when the placement changes, so docking never takes a column to show a rail", () => {
+  it("lets Escape close a floating peek wherever focus is", () => {
+    usePeekStore.getState().openPeek(NOTE)
+    expect(escapeClosesPeek(false)).toBe(true)
+    expect(escapeClosesPeek(true)).toBe(true)
+  })
+
+  it("lets Escape close a docked peek only while focus is inside it", () => {
+    usePeekStore.getState().openPeek(NOTE)
+    usePeekStore.getState().setPlacement("docked")
+    expect(escapeClosesPeek(false)).toBe(false)
+    expect(escapeClosesPeek(true)).toBe(true)
+  })
+
+  it("never lets Escape close a folded peek", () => {
+    usePeekStore.getState().openPeek(NOTE)
     usePeekStore.getState().toggleCollapsed()
-    usePeekStore.getState().setPlacement("docked")
-    expect(usePeekStore.getState().collapsed).toBe(false)
-    expect(localStorage.getItem("mnemo.peek.collapsed")).toBe("false")
-  })
-
-  it("bumps the refresh nonce only while something is open", () => {
-    usePeekStore.getState().refreshPeek()
-    expect(usePeekStore.getState().nonce).toBe(0)
-
-    usePeekStore.getState().openPeek(NOTE)
-    const opened = usePeekStore.getState().nonce
-    usePeekStore.getState().refreshPeek()
-    expect(usePeekStore.getState().nonce).toBe(opened + 1)
-  })
-
-  it("lets Escape close only an unpinned overlay", () => {
-    usePeekStore.getState().openPeek(NOTE)
-    expect(escapeClosesPeek()).toBe(true)
-
-    usePeekStore.getState().togglePinned()
-    expect(escapeClosesPeek()).toBe(false)
-
-    usePeekStore.getState().togglePinned()
-    usePeekStore.getState().setPlacement("docked")
-    expect(escapeClosesPeek()).toBe(false)
+    expect(escapeClosesPeek(true)).toBe(false)
   })
 
   it("drops the current item only when that item is the one that went away", () => {

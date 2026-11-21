@@ -39,7 +39,7 @@ afterEach(() => {
 })
 
 describe("escape rules", () => {
-  it("closes an unpinned overlay when nothing editable holds focus", () => {
+  it("closes a peek when nothing editable holds focus", () => {
     expect(escapeShouldClosePeek(OPEN)).toBe(true)
   })
 
@@ -51,7 +51,7 @@ describe("escape rules", () => {
     expect(escapeShouldClosePeek({ ...OPEN, overlayOpen: true })).toBe(false)
   })
 
-  it("does nothing for a pinned or docked peek", () => {
+  it("does nothing when the peek is not closable", () => {
     expect(escapeShouldClosePeek({ ...OPEN, closable: false })).toBe(false)
   })
 

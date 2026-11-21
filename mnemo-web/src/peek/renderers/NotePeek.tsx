@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -11,44 +12,31 @@ import { buildNoteReadState } from "@/notes/read/build-state"
 import { installPeekLinkGuard } from "../read-only-links"
 import { closePeekForItem } from "../store"
 import { openFullFromPeek } from "../usePeekSubject"
+import { watchNoteVersion } from "./keep-fresh"
 import { usePeekNoteQuery } from "./note-query"
 import { peekNoteServices } from "./note-services"
 
-/**
- * Past this many top-level blocks the peek shows a notice instead of the document.
- *
- * The editor mounts a NodeView per block and streams anything past a couple of thousand
- * across animation frames. A note that large in a 400px column is a second complete DOM
- * of a document the reader can already open properly, and it is the same note either
- * way, so the panel offers the door rather than the wall.
- */
+/** Past this many top-level blocks the peek shows a notice and offers the full page. */
 export const PEEK_MAX_BLOCKS = 2000
 
-/**
- * A note in the peek: fetched, parsed, and mounted read only.
- *
- * The document is a snapshot taken when the panel opened, and refreshing it is a
- * remount driven from the outside. It has to be. Autosave patches the shared note cache
- * on every commit rather than invalidating it, so a peek that followed that cache would
- * tear down and rebuild an entire EditorView every few seconds while somebody typed in
- * the tab next to it, on a document that can be thousands of blocks. The reader wanted a
- * second look at the note, not a second writer of it.
- *
- * Nothing here creates an authority, a session, autosave or a shutdown participant:
- * "one writable authority per note" rests on there being one call site that makes one,
- * and this is deliberately not it.
- */
-export function NotePeek({ noteId, refresh }: { noteId: string; refresh: number }) {
+/** The page icon and title from the library list, which a rename updates before the note's version moves. */
+export interface PeekPageHead {
+  readonly title: string
+  readonly emoji: string | null
+}
+
+/** A note in the peek, read only. It never creates an authority, session or autosave. */
+export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: number; head?: PeekPageHead }) {
   const t = useT()
   const nt = (key: string) => t("Notes", key)
   const query = usePeekNoteQuery(noteId, refresh)
   const note = query.data
+  const root = useRef<HTMLDivElement | null>(null)
 
-  // Attached as the element arrives rather than from an effect: the document is only
-  // rendered once the note has loaded, so an effect at mount would find nothing to guard
-  // and never look again.
+  // Attached as the element arrives: the document only renders once the note has loaded.
   const guarded = useRef<(() => void) | null>(null)
   const attachGuard = useCallback((element: HTMLDivElement | null) => {
+    root.current = element
     guarded.current?.()
     guarded.current = element ? installPeekLinkGuard(element) : null
   }, [])
@@ -64,8 +52,42 @@ export function NotePeek({ noteId, refresh }: { noteId: string; refresh: number 
   const latest = useRef(note)
   latest.current = note
 
-  // Keyed on identity alone, reading current bytes through a ref, so the autosave that
-  // patches this cache entry every few seconds does not rebuild the document.
+  const client = useQueryClient()
+  const keptTop = useRef<{ top: number; from: number | undefined } | null>(null)
+  const { refetch } = query
+  useEffect(
+    () =>
+      watchNoteVersion(
+        client,
+        noteId,
+        () => latest.current?.ver,
+        () => {
+          const from = latest.current?.ver
+          keptTop.current = { top: scrollerOf(root.current)?.scrollTop ?? 0, from }
+          void refetch().then((result) => {
+            if (result.isError || result.data?.ver === from) keptTop.current = null
+          })
+        },
+      ),
+    [client, noteId, refetch],
+  )
+
+  const ver = note?.ver
+  useLayoutEffect(() => {
+    const kept = keptTop.current
+    if (kept === null || kept.from === ver) return
+    keptTop.current = null
+    const top = kept.top
+    let frames = 0
+    let frame = requestAnimationFrame(function restore() {
+      const scroller = scrollerOf(root.current)
+      if (scroller) scroller.scrollTop = top
+      if (scroller && Math.abs(scroller.scrollTop - top) > 1 && frames++ < 30) frame = requestAnimationFrame(restore)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [ver])
+
+  // Parsed again only when the note or its version changes.
   const loaded = useMemo(() => {
     const current = latest.current
     if (!current) return null
@@ -77,7 +99,7 @@ export function NotePeek({ noteId, refresh }: { noteId: string; refresh: number 
       read: legacyOnly || blocks.length > PEEK_MAX_BLOCKS ? null : buildNoteReadState(blocks),
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note?.id])
+  }, [note?.id, note?.ver])
 
   if (query.isPending) {
     return (
@@ -90,7 +112,7 @@ export function NotePeek({ noteId, refresh }: { noteId: string; refresh: number 
     )
   }
 
-  if (query.isError || !note || !loaded) {
+  if (!note || !loaded) {
     return (
       <EmptyState
         className="mt-10"
@@ -126,7 +148,8 @@ export function NotePeek({ noteId, refresh }: { noteId: string; refresh: number 
   // text it is rather than as an empty document.
   if (loaded.legacyOnly) {
     return (
-      <div className="peek-doc">
+      <div className="peek-doc" ref={attachGuard}>
+        <PageHead emoji={head ? head.emoji : note.emoji} title={head ? head.title : note.title} fallback={nt("Untitled")} />
         <p className="text-body-medium whitespace-pre-wrap text-text-primary">{note.content}</p>
       </div>
     )
@@ -147,12 +170,27 @@ export function NotePeek({ noteId, refresh }: { noteId: string; refresh: number 
 
   return (
     <div className="peek-doc" ref={attachGuard}>
+      <PageHead emoji={head ? head.emoji : note.emoji} title={head ? head.title : note.title} fallback={nt("Untitled")} />
       <ReadOnlyEditor
+        followState
         noteId={noteId}
         state={loaded.read.state}
         registry={loaded.read.registry}
         services={peekNoteServices}
       />
+    </div>
+  )
+}
+
+function scrollerOf(node: HTMLElement | null): HTMLElement | null {
+  return node?.closest<HTMLElement>("[data-peek-scroll]") ?? null
+}
+
+function PageHead({ emoji, title, fallback }: { emoji: string | null; title: string; fallback: string }) {
+  return (
+    <div className="peek-pagehead">
+      {emoji ? <div className="peek-pagehead-icon">{emoji}</div> : null}
+      <h1 className="peek-pagehead-title">{title.trim() || fallback}</h1>
     </div>
   )
 }

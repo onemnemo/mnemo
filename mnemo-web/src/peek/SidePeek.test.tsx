@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
 
 /**
- * The panel itself: what it announces, where focus goes, how it is resized without a
- * mouse, what the background control does and when it is offered, and what happens to an
- * item that is renamed or taken away while it is being read.
+ * The panel itself: what it announces, where focus goes, how it is resized, folded and
+ * docked, and what happens to an item that is renamed or taken away while it is read.
  *
- * Escape is checked here as well as in the rules module, because the case that matters is
- * an integration one: a caret in the main editor with nothing selected leaves the key
- * unhandled, and only the focus guard stops the panel from closing on a keystroke that
- * was meant for the document.
+ * Escape is checked here as well as in the rules module: a caret in the main editor leaves
+ * the key unhandled, and only the focus guard stops the panel closing on it.
  */
 
 import { StrictMode, act, type ReactNode } from "react"
@@ -18,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { NoteSummaryDto } from "@/api/types"
 
 import { SidePeek } from "./SidePeek"
-import { PEEK_MAX_WIDTH, usePeekStore } from "./store"
+import { PEEK_DEFAULT_WIDTH, PEEK_MAX_WIDTH, usePeekStore } from "./store"
 
 const mocks = vi.hoisted(() => ({
   notes: [] as { id: string; title: string }[],
@@ -74,8 +71,13 @@ function separator(): HTMLElement {
   return element!
 }
 
-function headerTitle(): string {
-  return container.querySelector("header span")?.textContent ?? ""
+function foldLabel(): string {
+  return container.querySelector("[aria-label^='PeekExpand']")?.getAttribute("aria-label") ?? ""
+}
+
+/** Nudges the store so the panel re-reads the mocked note list. */
+function rerender(): void {
+  act(() => usePeekStore.setState((s) => ({ nonce: s.nonce + 1 })))
 }
 
 function pressEscape(target: EventTarget, defaultPrevented = false): void {
@@ -90,33 +92,6 @@ function pressKey(target: EventTarget, key: string): void {
   act(() => {
     target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))
   })
-}
-
-/** Opens the header's overflow menu the way a keyboard user does. */
-async function openOptions(): Promise<void> {
-  const button = container.querySelector<HTMLElement>("[aria-label='PeekOptions']")
-  expect(button).not.toBeNull()
-  act(() => button!.focus())
-  pressKey(button!, "Enter")
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  })
-}
-
-async function closeOptions(): Promise<void> {
-  act(() => {
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
-  })
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  })
-}
-
-/** Every row the open menu offers, by the label it renders. */
-function menuLabels(): string[] {
-  return [...document.querySelectorAll("[role='menu'] [role^='menuitem']")].map(
-    (item) => item.textContent ?? "",
-  )
 }
 
 function summary(id: string, title: string): NoteSummaryDto {
@@ -185,9 +160,9 @@ describe("the panel", () => {
   })
 })
 
-describe("resizing from the keyboard", () => {
-  it("widens a right-hand panel on ArrowLeft and narrows it on ArrowRight", () => {
-    usePeekStore.setState({ item: NOTE, width: 520, side: "right" })
+describe("resizing", () => {
+  it("widens on ArrowLeft and narrows on ArrowRight", () => {
+    usePeekStore.setState({ item: NOTE, width: 520 })
     render()
 
     pressKey(separator(), "ArrowLeft")
@@ -197,98 +172,165 @@ describe("resizing from the keyboard", () => {
     expect(usePeekStore.getState().width).toBe(520)
   })
 
-  it("reverses on a left-hand panel, so the key always moves the edge the way it points", () => {
-    usePeekStore.setState({ item: NOTE, width: 520, side: "left" })
-    render()
-
-    pressKey(separator(), "ArrowLeft")
-    expect(usePeekStore.getState().width).toBe(504)
-  })
-
   it("stops at the end of the range rather than past it", () => {
-    usePeekStore.setState({ item: NOTE, width: PEEK_MAX_WIDTH, side: "right" })
+    usePeekStore.setState({ item: NOTE, width: PEEK_MAX_WIDTH })
     render()
 
     pressKey(separator(), "ArrowLeft")
     expect(usePeekStore.getState().width).toBe(PEEK_MAX_WIDTH)
   })
-})
 
-describe("the background control", () => {
-  it("writes the chosen opacity onto the panel as a custom property", () => {
-    usePeekStore.setState({ item: NOTE, alpha: 60 })
+  it("goes back to the default width on a double click", () => {
+    usePeekStore.setState({ item: NOTE, width: 700 })
     render()
 
-    expect(panel()?.style.getPropertyValue("--peek-surface-alpha")).toBe("0.6")
-  })
-
-  it("is offered while overlaying and withheld while docked", async () => {
-    usePeekStore.setState({ item: NOTE, placement: "overlay" })
-    render()
-
-    await openOptions()
-    expect(menuLabels()).toContain("PeekBackground")
-
-    await closeOptions()
-    act(() => usePeekStore.getState().setPlacement("docked"))
-
-    await openOptions()
-    expect(menuLabels()).toContain("PeekOverlay")
-    expect(menuLabels()).not.toContain("PeekBackground")
+    act(() => separator().dispatchEvent(new MouseEvent("dblclick", { bubbles: true })))
+    expect(usePeekStore.getState().width).toBe(PEEK_DEFAULT_WIDTH)
   })
 })
 
-describe("collapsing", () => {
-  // The store clears collapse when the placement changes, because a docked rail is a
-  // whole column showing thirty pixels of nothing. Offering the verb while docked reached
-  // that state from the other side.
-  it("is offered while overlaying and withheld while docked", async () => {
-    usePeekStore.setState({ item: NOTE, placement: "overlay" })
-    render()
+describe("the header", () => {
+  const label = (name: string) => container.querySelector<HTMLElement>(`header [aria-label='${name}']`)
 
-    await openOptions()
-    expect(menuLabels()).toContain("PeekCollapse")
-
-    await closeOptions()
-    act(() => usePeekStore.getState().setPlacement("docked"))
-
-    await openOptions()
-    expect(menuLabels()).not.toContain("PeekCollapse")
-  })
-
-  // The header is hidden while collapsed, so the rail is the only thing left to read.
-  it("names the note the rail is holding", () => {
-    usePeekStore.setState({ item: NOTE, collapsed: true })
-    render()
-
-    const rail = container.querySelector("button")
-    expect(rail?.getAttribute("aria-label")).toContain("Cranial nerves")
-    expect(rail?.getAttribute("aria-label")).toContain("PeekExpand")
-  })
-})
-
-describe("refreshing", () => {
-  it("remounts the body rather than swapping a document into the one on screen", () => {
+  it("holds fold, open full, dock and close, and nothing else", () => {
     usePeekStore.setState({ item: NOTE })
     render()
 
-    const mountedOnce = mocks.bodyKeys.length
-    expect(mountedOnce).toBeGreaterThan(0)
+    const names = [...container.querySelectorAll("header button")].map((b) => b.getAttribute("aria-label"))
+    expect(names).toEqual(["PeekFold", "PeekOpenFull", "PeekDock", "Close"])
+  })
 
-    act(() => usePeekStore.getState().refreshPeek())
-    expect(mocks.bodyKeys.length).toBeGreaterThan(mountedOnce)
+  it("docks and floats with the one button, which reads as pressed while docked", () => {
+    usePeekStore.setState({ item: NOTE, placement: "overlay" })
+    render()
+    expect(label("PeekDock")?.getAttribute("aria-pressed")).toBe("false")
+
+    act(() => label("PeekDock")!.click())
+    expect(usePeekStore.getState().placement).toBe("docked")
+    expect(panel()?.dataset.peek).toBe("docked")
+    expect(label("PeekFloat")?.getAttribute("aria-pressed")).toBe("true")
+
+    act(() => label("PeekFloat")!.click())
+    expect(usePeekStore.getState().placement).toBe("overlay")
+  })
+
+  it("folds from the first button", () => {
+    usePeekStore.setState({ item: NOTE })
+    render()
+
+    act(() => label("PeekFold")!.click())
+    expect(usePeekStore.getState().collapsed).toBe(true)
+  })
+})
+
+describe("folding", () => {
+  it("leaves a tab that names the note and shows the peek again on click", () => {
+    usePeekStore.setState({ item: NOTE, collapsed: true })
+    render()
+
+    expect(foldLabel()).toContain("Cranial nerves")
+    expect(panel()?.classList.contains("hidden")).toBe(true)
+
+    act(() => container.querySelector<HTMLElement>("[aria-label^='PeekExpand']")!.click())
+    expect(usePeekStore.getState().collapsed).toBe(false)
+  })
+
+  it("leaves a strip when the fold look is strip, and a click anywhere on it shows the peek", () => {
+    localStorage.setItem("mnemo.peek.foldLook", "strip")
+    usePeekStore.setState({ item: NOTE, collapsed: true })
+    render()
+
+    expect(panel()?.classList.contains("hidden")).toBe(false)
+    expect(panel()?.style.width).toBe("44px")
+
+    act(() => container.querySelector<HTMLElement>("aside > div.absolute")!.click())
+    expect(usePeekStore.getState().collapsed).toBe(false)
+  })
+
+  it("closes from the strip without showing the peek first", () => {
+    localStorage.setItem("mnemo.peek.foldLook", "strip")
+    usePeekStore.setState({ item: NOTE, collapsed: true })
+    render()
+
+    act(() => container.querySelector<HTMLElement>("aside [aria-label='Close']")!.click())
+    expect(usePeekStore.getState().item).toBeNull()
+  })
+})
+
+describe("focus on fold and show", () => {
+  it("moves focus to the edge tab on fold and back to the panel on show", () => {
+    usePeekStore.setState({ item: NOTE })
+    render()
+    act(() => panel()!.focus())
+
+    act(() => usePeekStore.getState().toggleCollapsed())
+    const tab = container.querySelector<HTMLElement>("[data-peek-fold]")
+    expect(tab).not.toBeNull()
+    expect(document.activeElement).toBe(tab)
+
+    act(() => usePeekStore.getState().toggleCollapsed())
+    expect(document.activeElement).toBe(panel())
+  })
+
+  it("moves focus to the strip's show button when the fold look is strip", () => {
+    localStorage.setItem("mnemo.peek.foldLook", "strip")
+    usePeekStore.setState({ item: NOTE })
+    render()
+
+    act(() => usePeekStore.getState().toggleCollapsed())
+    expect(document.activeElement).toBe(container.querySelector("aside [data-peek-fold]"))
+  })
+})
+
+describe("the divider", () => {
+  it("drops its drag accent on pointercancel", () => {
+    usePeekStore.setState({ item: NOTE })
+    render()
+    const line = () => separator().firstElementChild as HTMLElement
+
+    act(() => separator().dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 900 })))
+    expect(line().className).toContain("opacity-100")
+
+    act(() => window.dispatchEvent(new Event("pointercancel")))
+    expect(line().className).not.toMatch(/(^| )opacity-100/)
+  })
+})
+
+describe("the floating card width", () => {
+  it("fits inside the row with its gaps, so it never spills past the edge", () => {
+    container.getBoundingClientRect = () => ({ width: 600 }) as DOMRect
+    usePeekStore.setState({ item: NOTE, width: 760, placement: "overlay" })
+    render()
+
+    expect(panel()?.style.width).toBe("488px")
+    expect(container.style.getPropertyValue("--peek-bar-inset")).toBe("504px")
+  })
+})
+
+describe("the page bar inset", () => {
+  it("is the card width plus its gaps while floating and zero while docked or folded to a tab", () => {
+    usePeekStore.setState({ item: NOTE, width: 520, placement: "overlay" })
+    render()
+    expect(container.style.getPropertyValue("--peek-bar-inset")).toBe("536px")
+
+    act(() => usePeekStore.getState().toggleCollapsed())
+    expect(container.style.getPropertyValue("--peek-bar-inset")).toBe("0px")
+
+    act(() => usePeekStore.getState().toggleCollapsed())
+    act(() => usePeekStore.getState().setPlacement("docked"))
+    expect(container.style.getPropertyValue("--peek-bar-inset")).toBe("0px")
   })
 })
 
 describe("an item that changes underneath the reader", () => {
-  it("retitles the header when the note is renamed", () => {
-    usePeekStore.setState({ item: NOTE })
+  it("retitles the fold tab when the note is renamed", () => {
+    usePeekStore.setState({ item: NOTE, collapsed: true })
     render()
-    expect(headerTitle()).toContain("Cranial nerves")
+    expect(foldLabel()).toContain("Cranial nerves")
 
     mocks.notes = [summary("n1", "Cranial nerves, revised")]
-    act(() => usePeekStore.getState().refreshPeek())
-    expect(headerTitle()).toContain("Cranial nerves, revised")
+    rerender()
+    expect(foldLabel()).toContain("Cranial nerves, revised")
   })
 
   it("closes when the note leaves the library, which is what the trash does to it", () => {
@@ -298,7 +340,7 @@ describe("an item that changes underneath the reader", () => {
 
     mocks.notes = []
     mocks.updatedAt += 1
-    act(() => usePeekStore.getState().refreshPeek())
+    rerender()
 
     expect(usePeekStore.getState().item).toBeNull()
     expect(panel()).toBeNull()
@@ -306,7 +348,7 @@ describe("an item that changes underneath the reader", () => {
 })
 
 describe("escape", () => {
-  it("closes an unpinned overlay when focus is in the panel", () => {
+  it("closes a floating peek when focus is in the panel", () => {
     usePeekStore.setState({ item: NOTE })
     render()
     act(() => panel()!.focus())
@@ -335,21 +377,33 @@ describe("escape", () => {
     expect(usePeekStore.getState().item).toEqual(NOTE)
   })
 
-  it("does not close a pinned peek", () => {
-    usePeekStore.setState({ item: NOTE, pinned: true })
+  it("closes a floating peek with focus elsewhere on the page", () => {
+    usePeekStore.setState({ item: NOTE })
     render()
-    act(() => panel()!.focus())
+    act(() => trigger.focus())
 
-    pressEscape(panel()!)
-    expect(usePeekStore.getState().item).toEqual(NOTE)
+    pressEscape(trigger)
+    expect(usePeekStore.getState().item).toBeNull()
   })
 
-  it("does not close a docked peek", () => {
+  it("closes a docked peek only while focus is inside it", () => {
     usePeekStore.setState({ item: NOTE, placement: "docked" })
     render()
-    act(() => panel()!.focus())
+    act(() => trigger.focus())
 
+    pressEscape(trigger)
+    expect(usePeekStore.getState().item).toEqual(NOTE)
+
+    act(() => panel()!.focus())
     pressEscape(panel()!)
+    expect(usePeekStore.getState().item).toBeNull()
+  })
+
+  it("does not close a folded peek", () => {
+    usePeekStore.setState({ item: NOTE, collapsed: true })
+    render()
+
+    pressEscape(document.body)
     expect(usePeekStore.getState().item).toEqual(NOTE)
   })
 
@@ -390,7 +444,7 @@ describe("focus on the way out", () => {
 
     mocks.notes = []
     mocks.updatedAt += 1
-    act(() => usePeekStore.getState().refreshPeek())
+    rerender()
 
     expect(usePeekStore.getState().item).toBeNull()
     expect(document.activeElement).toBe(editor)
