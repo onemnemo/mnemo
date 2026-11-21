@@ -1,7 +1,6 @@
 import { useState } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
-import { Button } from "@/components/ui/button"
 import {
   Popover,
   PopoverClose,
@@ -13,6 +12,8 @@ import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
 import type { MapExportFormat } from "../export/save"
+import { returnFocusToMap } from "../page/route-guards"
+import { barButton, keepCanvasFocus } from "./bar-button"
 
 export interface ExportMenuProps {
   onExport: (format: MapExportFormat, transparent: boolean) => void
@@ -37,19 +38,20 @@ export function ExportMenu({ onExport, canExport }: ExportMenuProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
+        <button
+          type="button"
+          {...keepCanvasFocus}
           disabled={!canExport}
           title={t("Mindmap", "ExportMap")}
           aria-label={t("Mindmap", "ExportMap")}
+          className={barButton()}
         >
-          <AppIcon name="common/download" size={15} />
+          <AppIcon name="common/download" size={15} className="text-ink-icon" />
           {t("Mindmap", "Export")}
-        </Button>
+        </button>
       </PopoverTrigger>
 
-      <PopoverContent align="end" className="w-[228px]">
+      <PopoverContent align="end" className="w-[228px]" onCloseAutoFocus={returnFocusToMap}>
         <PopoverGroupLabel>{t("Mindmap", "GroupPicture")}</PopoverGroupLabel>
         <div className="px-1">
           <Row icon="common/image" label={t("Mindmap", "Png")} onClick={() => onExport("png", transparent)} />

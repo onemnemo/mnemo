@@ -65,7 +65,7 @@ function render(all: MapStyleMenuProps) {
 }
 
 function open() {
-  const trigger = container.querySelector<HTMLButtonElement>('button[title="MapStyle"]')!
+  const trigger = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "MapStyle")!
   act(() => {
     trigger.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }))
     trigger.click()

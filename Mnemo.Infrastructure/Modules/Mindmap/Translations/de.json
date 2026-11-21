@@ -232,6 +232,16 @@
     "SelectedNodesFormat": "{0} Knoten",
     "DeleteCountFormat": "{0} Knoten löschen",
     "NodeOptions": "Knotenoptionen",
-    "EdgeOptions": "Kantenoptionen"
+    "EdgeOptions": "Kantenoptionen",
+    "MoveTo": "Verschieben nach",
+    "MoveToTrash": "In den Papierkorb",
+    "LinkCountOne": "{count} Verknüpfung",
+    "LinkCountMany": "{count} Verknüpfungen",
+    "MapCountsFormat": "{0}, {1}",
+    "StarterTitle": "Stil wählen",
+    "StarterLine": "oder einfach losschreiben. Den Kartenstil kannst du später ändern.",
+    "RenameMap": "Karte umbenennen",
+    "FindCountFormat": "{0} von {1}",
+    "FindNoMatches": "Keine Treffer"
   }
 }

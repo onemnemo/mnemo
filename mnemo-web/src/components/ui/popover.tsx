@@ -20,6 +20,7 @@ export function PopoverContent({
   side = "bottom",
   className,
   onOpenAutoFocus,
+  onCloseAutoFocus,
   onEscapeKeyDown,
 }: {
   children: ReactNode
@@ -29,6 +30,8 @@ export function PopoverContent({
   className?: string
   /** Preventing the default keeps the focus where the content already put it, such as a field. */
   onOpenAutoFocus?: (event: Event) => void
+  /** Preventing the default keeps the focus off the trigger, for a caller that returns it elsewhere. */
+  onCloseAutoFocus?: (event: Event) => void
   /** Preventing the default keeps the panel open, for a field inside it that uses Escape itself. */
   onEscapeKeyDown?: (event: KeyboardEvent) => void
 }) {
@@ -43,6 +46,7 @@ export function PopoverContent({
         // other app ends up with a menu half off the screen.
         collisionPadding={8}
         onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
         onEscapeKeyDown={onEscapeKeyDown}
         className={cn(
           // Z_LAYERS.menu, spelled out because Tailwind reads class names from the source.

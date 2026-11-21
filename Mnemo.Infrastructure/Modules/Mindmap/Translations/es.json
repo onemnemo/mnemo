@@ -232,6 +232,16 @@
     "SelectedNodesFormat": "{0} nodos",
     "DeleteCountFormat": "Eliminar {0} nodos",
     "NodeOptions": "Opciones del nodo",
-    "EdgeOptions": "Opciones de la conexión"
+    "EdgeOptions": "Opciones de la conexión",
+    "MoveTo": "Mover a",
+    "MoveToTrash": "Mover a la papelera",
+    "LinkCountOne": "{count} enlace",
+    "LinkCountMany": "{count} enlaces",
+    "MapCountsFormat": "{0}, {1}",
+    "StarterTitle": "Elige un estilo",
+    "StarterLine": "o empieza a escribir. El estilo del mapa se puede cambiar después.",
+    "RenameMap": "Renombrar mapa",
+    "FindCountFormat": "{0} de {1}",
+    "FindNoMatches": "Sin resultados"
   }
 }

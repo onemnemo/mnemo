@@ -2,6 +2,9 @@ import { RouteLink } from "@/app/RouteLink"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { cn } from "@/lib/utils"
 import type { Crumb } from "@/nav/trail"
+import { useTitleEdit } from "@/nav/trail-title"
+
+import { TitleCrumb } from "./TitleCrumb"
 
 const ELLIPSIS = "…"
 
@@ -21,6 +24,7 @@ function Separator() {
 
 export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
   const shown = collapse(crumbs)
+  const titleEdit = useTitleEdit()
 
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-0.5">
@@ -53,7 +57,9 @@ export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
         return (
           <div key={`${crumb.label}-${index}`} className="flex min-w-0 shrink items-center gap-0.5">
             {index > 0 && <Separator />}
-            {crumb.href && !last ? (
+            {crumb.editable && last && titleEdit ? (
+              <TitleCrumb label={crumb.label} edit={titleEdit} className={className} />
+            ) : crumb.href && !last ? (
               <RouteLink to={crumb.href} title={crumb.label} className={className} style={{ transitionDuration: "var(--duration-fast)" }}>
                 {content}
               </RouteLink>

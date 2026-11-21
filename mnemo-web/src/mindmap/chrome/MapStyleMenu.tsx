@@ -20,7 +20,9 @@ import {
   type LayoutAlgorithm,
   type StyleTemplate,
 } from "../model/document"
+import { returnFocusToMap } from "../page/route-guards"
 import { branchColor } from "../scene/tokens"
+import { barButton, keepCanvasFocus } from "./bar-button"
 import { LAYOUT_KEY } from "./choices"
 import { BackgroundGlyph, BranchGlyph, LayoutGlyph } from "./glyphs"
 import { BRANCH_MATERIALS, type BranchMaterial } from "./material"
@@ -99,19 +101,13 @@ export function MapStyleMenu({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          title={t("Mindmap", "MapStyle")}
-          className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink transition-colors hover:bg-frame-hover"
-        >
-          <span className="text-ink-2">
-            {algorithm ? <LayoutGlyph algorithm={algorithm} /> : <AppIcon name="common/sitemap" size={15} />}
-          </span>
-          {algorithm ? t("Mindmap", LAYOUT_KEY[algorithm]) : t("Mindmap", "MapStyle")}
+        <button type="button" {...keepCanvasFocus} className={barButton()}>
+          <AppIcon name="common/sitemap" size={15} className="text-ink-icon" />
+          {t("Mindmap", "MapStyle")}
         </button>
       </PopoverTrigger>
 
-      <PopoverContent align="end" className="w-[262px]">
+      <PopoverContent align="end" className="w-[262px]" onCloseAutoFocus={returnFocusToMap}>
         <PopoverGroupLabel>{t("Mindmap", "GroupArrangement")}</PopoverGroupLabel>
         <div className="grid grid-cols-3 gap-1 px-1">
           {LAYOUT_ALGORITHMS.map((value) => (

@@ -232,6 +232,16 @@
     "SelectedNodesFormat": "{0} noder",
     "DeleteCountFormat": "Slett {0} noder",
     "NodeOptions": "Nodealternativer",
-    "EdgeOptions": "Kantalternativer"
+    "EdgeOptions": "Kantalternativer",
+    "MoveTo": "Flytt til",
+    "MoveToTrash": "Flytt til papirkurven",
+    "LinkCountOne": "{count} lenke",
+    "LinkCountMany": "{count} lenker",
+    "MapCountsFormat": "{0}, {1}",
+    "StarterTitle": "Velg en stil",
+    "StarterLine": "eller begynn å skrive. Kartstil endrer det senere.",
+    "RenameMap": "Gi kartet nytt navn",
+    "FindCountFormat": "{0} av {1}",
+    "FindNoMatches": "Ingen treff"
   }
 }

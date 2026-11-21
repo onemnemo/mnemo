@@ -232,6 +232,16 @@
     "SelectedNodesFormat": "{0} 個のノード",
     "DeleteCountFormat": "{0} 個のノードを削除",
     "NodeOptions": "ノードのオプション",
-    "EdgeOptions": "線のオプション"
+    "EdgeOptions": "線のオプション",
+    "MoveTo": "移動先",
+    "MoveToTrash": "ゴミ箱に移動",
+    "LinkCountOne": "{count} 件のリンク",
+    "LinkCountMany": "{count} 件のリンク",
+    "MapCountsFormat": "{0}、{1}",
+    "StarterTitle": "スタイルを選ぶ",
+    "StarterLine": "またはそのまま入力を始めてください。マップのスタイルは後から変更できます。",
+    "RenameMap": "マップの名前を変更",
+    "FindCountFormat": "{0} / {1}",
+    "FindNoMatches": "一致なし"
   }
 }

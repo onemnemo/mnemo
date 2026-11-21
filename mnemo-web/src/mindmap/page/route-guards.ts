@@ -64,3 +64,11 @@ export function isOnToolbar(target: EventTarget | null): boolean {
 export function focusCanvas(pane: ParentNode | null | undefined): void {
   pane?.querySelector<HTMLElement>("[data-mm-canvas]")?.focus({ preventScroll: true })
 }
+
+/** Hands a closing menu's focus to the canvas rather than its trigger, unless the press already moved it. */
+export function returnFocusToMap(event: Event): void {
+  event.preventDefault()
+  const active = document.activeElement
+  const idle = !active || active === document.body || active.closest('[role="menu"], [role="dialog"], [aria-haspopup]')
+  if (idle) focusCanvas(document)
+}

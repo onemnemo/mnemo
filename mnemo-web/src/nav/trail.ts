@@ -6,6 +6,8 @@ export interface Crumb {
   label: string
   icon?: string
   href?: string
+  /** The last crumb only: the page lets it be renamed in place. */
+  editable?: boolean
 }
 
 interface TrailState {

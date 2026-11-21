@@ -28,6 +28,7 @@ export function MenuContent({
   className,
   opensDialog,
   container,
+  onCloseAutoFocus,
 }: {
   children: ReactNode
   align?: "start" | "center" | "end"
@@ -38,6 +39,8 @@ export function MenuContent({
   opensDialog?: OpensDialog
   /** Portals into this element instead of the body, for a menu that must stay inside an overlay above its tier. */
   container?: HTMLElement | null
+  /** Replaces the default hand-back of focus to the trigger, for a menu that returns it elsewhere. */
+  onCloseAutoFocus?: (event: Event) => void
 }) {
   return (
     <DropdownMenu.Portal container={container ?? undefined}>
@@ -46,7 +49,7 @@ export function MenuContent({
         side={side}
         sideOffset={4}
         className={cn(CONTENT_CLASS, className)}
-        onCloseAutoFocus={closeFocusHandler(opensDialog)}
+        onCloseAutoFocus={onCloseAutoFocus ?? closeFocusHandler(opensDialog)}
       >
         {children}
       </DropdownMenu.Content>

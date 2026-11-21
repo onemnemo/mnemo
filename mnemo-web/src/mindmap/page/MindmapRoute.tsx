@@ -4,7 +4,6 @@ import { describeError } from "@/api/error-copy"
 import { announceExport, exportSaveOptions } from "@/api/export-file"
 import { navigate } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
-import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/useT"
 import { parseChord } from "@/keybinds/chord"
 import { useLocalActions } from "@/keybinds/local"
@@ -24,7 +23,6 @@ import { ImageSlotMap } from "../canvas/image-slots"
 import { bandForZoom } from "../canvas/lod"
 import { MindmapCanvas } from "../canvas/MindmapCanvas"
 import type { CanvasRuntime } from "../canvas/runtime"
-import { ExportMenu } from "../chrome/ExportMenu"
 import type { MinimapSink } from "../chrome/Minimap"
 import { MindmapViewDock } from "../chrome/MindmapViewDock"
 import { connectorStyle } from "../chrome/toolbar/connector"
@@ -68,11 +66,11 @@ import type { MovedElement, NodeChrome } from "../interaction/controller"
 import type { ResizeBox } from "../interaction/resize"
 import { EMPTY_SELECTION, retain, selectElements, selectOnly, type Selection } from "../interaction/selection"
 import { isOneShot, SELECT_MODE_OF_ACTION, TOOL_OF_ACTION, type MindmapTool, type SelectMode } from "../interaction/tool"
-import { MapStyleMenu } from "../chrome/MapStyleMenu"
 import { edgeDefaultsFor, materialOf } from "../chrome/material"
 import { exportMap, type MapExportFormat } from "../export/save"
 import {
   edgeKind,
+  elementKind,
   LAYOUT_ALGORITHMS,
   type EdgeStyle,
   type ElementContent,
@@ -87,7 +85,10 @@ import { op, type FrameOp, type MindmapOp, type NodeSpec } from "../model/ops"
 import { absoluteUrl, followRef, isFollowable } from "./follow"
 import { PLANT_LABEL, plantOp } from "./plant"
 import { focusCanvas, isChromeControl, isOnToolbar, isTyping, keyBelongsToMap } from "./route-guards"
+import { MapPageBar } from "./MapPageBar"
 import { usePageKeys } from "./usePageKeys"
+import { useMapRename } from "./useMapRename"
+import { forgetFresh, isFresh } from "./fresh"
 import type { Point, Scene, SceneElement } from "../model/scene"
 import type { AbsoluteLine } from "../scene/line-geometry"
 import { accentOf, branchSwatchOf } from "../scene/branch"
@@ -148,6 +149,11 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
   const editor = useMindmapEditor(mapId ?? null, map.data?.revision)
   useDrainOnExit(editor)
   const actionFor = useLocalActions("mindmap")
+  // A map made a moment ago opens with its title ready to type over.
+  const [newlyMade] = useState(() => isFresh(mapId))
+  useEffect(() => () => forgetFresh(mapId), [mapId])
+  const rename = useMapRename(mapId, map.data?.title, newlyMade)
+  const startRename = rename.start
   const runtime = useRef<CanvasRuntime | null>(null)
   const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION)
   const [editing, setEditing] = useState<string | null>(null)
@@ -206,6 +212,14 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
   }, [map.data, styling, refs, fontEpoch])
 
   const hierarchy = useMemo(() => (map.data ? analyzeHierarchy(map.data) : null), [map.data])
+
+  const { nodeCount, linkCount } = useMemo(
+    () => ({
+      nodeCount: (map.data?.elements ?? []).filter((element) => elementKind(element) === "node").length,
+      linkCount: (map.data?.edges ?? []).filter((edge) => edgeKind(edge) === "link").length,
+    }),
+    [map.data],
+  )
 
   /**
    * Descendants from the document rather than the scene, so a collapsed subtree still travels with
@@ -1455,6 +1469,8 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
             setEditingEdge(selection.primary.id)
           } else if (primary) {
             beginEdit(primary)
+          } else {
+            startRename()
           }
           return
 
@@ -1548,6 +1564,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
       duplicateSelection,
       editor,
       find,
+      startRename,
       imageMenuOpen,
       openImageMenu,
       openRing,
@@ -1579,58 +1596,38 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     >
       {images.picker}
 
-      <header className="flex shrink-0 items-center gap-2 px-4 py-2.5">
-        <h1 className="truncate text-[13.5px] font-medium text-ink">
-          {map.data?.title || t("Mindmap", "UntitledMap")}
-        </h1>
-
-        <div className="ml-auto flex items-center gap-1">
-          <MapStyleMenu
-            algorithm={algorithm}
-            onAlgorithm={arrange}
-            onArrange={arrange}
-            canArrange={scene.elements.length > 0}
-            revision={map.data?.revision ?? 0}
-            sizesKey={scene}
-            countArrange={countArrange}
-            material={materialOf(map.data?.canvas?.edgeDefaults)}
-            onMaterial={(next) => mapStyle({ edge_defaults: edgeDefaultsFor(next) })}
-            templates={styling?.templates ?? []}
-            templateId={map.data?.canvas?.defaultTemplateId ?? styling?.defaultId ?? null}
-            onTemplate={setPalette}
-            builtInIds={styling?.builtInIds ?? []}
-            onDeleteTemplate={(template) => void deleteTemplate(template)}
-            background={scene.background}
-            onBackground={(next) => mapStyle({ background: next })}
-          />
-          <ExportMenu
-            canExport={scene.elements.length > 0}
-            onExport={(format, transparent) => void runExport(format, transparent)}
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!editor.canUndo}
-            onClick={editor.undo}
-            title={editor.undoLabel ?? t("Mindmap", "UndoTooltip")}
-            aria-label={t("Mindmap", "Undo")}
-          >
-            <AppIcon name="common/undo" size={15} />
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!editor.canRedo}
-            onClick={editor.redo}
-            title={editor.redoLabel ?? t("Mindmap", "RedoTooltip")}
-            aria-label={t("Mindmap", "Redo")}
-          >
-            {/* Redo is undo the other way round. The icon set ships one arrow, and mirroring it is
-                what the desktop does rather than carrying a second file that is the same drawing. */}
-            <AppIcon name="common/undo" size={15} className="-scale-x-100" />
-          </Button>
-        </div>
-      </header>
+      <MapPageBar
+        mapId={mapId ?? ""}
+        title={map.data?.title}
+        modifiedAt={map.data?.modifiedAt}
+        nodeCount={nodeCount}
+        linkCount={linkCount}
+        editor={editor}
+        rename={rename}
+        onFind={find.show}
+        styleMenu={{
+          algorithm,
+          onAlgorithm: arrange,
+          onArrange: arrange,
+          canArrange: scene.elements.length > 0,
+          revision: map.data?.revision ?? 0,
+          sizesKey: scene,
+          countArrange,
+          material: materialOf(map.data?.canvas?.edgeDefaults),
+          onMaterial: (next) => mapStyle({ edge_defaults: edgeDefaultsFor(next) }),
+          templates: styling?.templates ?? [],
+          templateId: map.data?.canvas?.defaultTemplateId ?? styling?.defaultId ?? null,
+          onTemplate: setPalette,
+          builtInIds: styling?.builtInIds ?? [],
+          onDeleteTemplate: (template) => void deleteTemplate(template),
+          background: scene.background,
+          onBackground: (next) => mapStyle({ background: next }),
+        }}
+        exportMenu={{
+          canExport: scene.elements.length > 0,
+          onExport: (format, transparent) => void runExport(format, transparent),
+        }}
+      />
 
       {/* The toolbar and the ring float inside this, not under it, so the map keeps the whole pane. The
           mark is what a flyout measures itself against before deciding which way to open. */}

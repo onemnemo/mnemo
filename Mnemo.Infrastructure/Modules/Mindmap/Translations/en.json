@@ -232,6 +232,16 @@
     "SelectedNodesFormat": "{0} nodes",
     "DeleteCountFormat": "Delete {0} nodes",
     "NodeOptions": "Node options",
-    "EdgeOptions": "Edge options"
+    "EdgeOptions": "Edge options",
+    "MoveTo": "Move to",
+    "MoveToTrash": "Move to trash",
+    "LinkCountOne": "{count} link",
+    "LinkCountMany": "{count} links",
+    "MapCountsFormat": "{0}, {1}",
+    "StarterTitle": "Pick a style",
+    "StarterLine": "or start typing. Map style changes it later.",
+    "RenameMap": "Rename map",
+    "FindCountFormat": "{0} of {1}",
+    "FindNoMatches": "No matches"
   }
 }
