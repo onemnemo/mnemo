@@ -82,7 +82,7 @@ export function LineBar({ element, count, onStyle, color }: LineBarProps) {
               color.onPick(null, false)
               setOpen(null)
             }}
-            className="block w-full rounded-lg px-2 py-1.5 text-left text-[11.5px] text-ink-2 hover:bg-frame-hover hover:text-ink"
+            className="block w-full rounded-[9px] px-2 py-1.5 text-left text-[12px] text-ink-2 outline-none transition-colors duration-(--duration-press) ease-[ease] hover:bg-frame-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
           >
             {t("Mindmap", "DefaultColor")}
           </button>

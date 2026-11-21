@@ -26,7 +26,7 @@ export function FloatBar({
     <div
       {...landmark}
       className={cn(
-        "pointer-events-auto flex h-10 items-center gap-0.5 rounded-xl bg-canvas px-1.5 shadow-pop animate-pop-in",
+        "pointer-events-auto flex h-10 items-center gap-0.5 rounded-[13px] bg-surface-float p-1 shadow-float animate-pop-in",
         className,
       )}
       onPointerDown={(event) => event.stopPropagation()}
@@ -79,10 +79,10 @@ export function Slot({
         disabled={disabled}
         onClick={onClick}
         className={cn(
-          "grid h-7 shrink-0 place-items-center rounded-[7px] transition-colors duration-120",
-          wide ? "min-w-[46px] px-1.5 text-[11.5px] font-medium tabular-nums" : "w-7",
+          "grid h-8 shrink-0 place-items-center rounded-[9px] outline-none transition-colors duration-(--duration-press) ease-[ease] focus-visible:ring-2 focus-visible:ring-accent",
+          wide ? "min-w-[46px] px-1.5 text-[11.5px] font-medium tabular-nums" : "w-8",
           menu && "relative",
-          disabled && "pointer-events-none opacity-35",
+          disabled && "pointer-events-none opacity-45",
           active ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink",
         )}
       >
@@ -112,5 +112,5 @@ export function MenuMark() {
 
 /** A hairline between groups of controls, which is all that separates them. */
 export function Sep() {
-  return <span className="mx-1 h-5 w-px shrink-0 bg-line" aria-hidden />
+  return <span className="mx-1 h-[18px] w-px shrink-0 bg-line" aria-hidden />
 }

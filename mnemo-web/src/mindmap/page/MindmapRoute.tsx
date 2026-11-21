@@ -184,6 +184,11 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
   const editSession = useRef(0)
   /** The node whose branch is being saved as a template, for as long as the dialog is up. */
   const [capturing, setCapturing] = useState<string | null>(null)
+  const closeCapture = useCallback(() => {
+    setCapturing(null)
+    // After the modal has put focus back on its opener.
+    setTimeout(() => focusCanvas(stage.current), 0)
+  }, [])
   /** The node waiting on a reference to point at, and which library it is being picked from. */
   const [picking, setPicking] = useState<
     { id: string; target: RefTarget } | { id: null; target: RefTarget; at: Point } | null
@@ -1809,7 +1814,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
         </div>
       ) : null}
 
-      <SaveTemplateDialog mapId={mapId ?? ""} rootId={capturing} onClose={() => setCapturing(null)} />
+      <SaveTemplateDialog mapId={mapId ?? ""} rootId={capturing} onClose={closeCapture} />
 
       <RefPicker target={picking?.target ?? null} onPick={pickRef} onClose={() => setPicking(null)} />
 

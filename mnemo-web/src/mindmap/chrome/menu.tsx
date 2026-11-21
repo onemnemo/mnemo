@@ -61,7 +61,7 @@ export function Popped({
 export function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className="px-1 pb-1.5 last:pb-0.5">
-      <h3 className="px-0.5 py-1 text-[9.5px] font-semibold tracking-[0.06em] text-ink-3 uppercase">
+      <h3 className="px-0.5 py-1 text-[11px] font-semibold tracking-[0.04em] text-ink-3 uppercase">
         {label}
       </h3>
       <div className="flex gap-1">{children}</div>
@@ -94,7 +94,7 @@ export function Cell({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "grid h-7 flex-1 place-items-center rounded-lg transition-colors duration-120",
+        "grid h-8 flex-1 place-items-center rounded-[9px] outline-none transition-colors duration-(--duration-press) ease-[ease] focus-visible:ring-2 focus-visible:ring-accent",
         active ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink",
       )}
     >

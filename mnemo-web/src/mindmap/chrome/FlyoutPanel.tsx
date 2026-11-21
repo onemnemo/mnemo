@@ -83,7 +83,7 @@ export function FlyoutPanel({ children, onClose, className }: FlyoutPanelProps) 
     <div
       ref={panel}
       className={cn(
-        "pointer-events-auto absolute left-1/2 z-50 -translate-x-1/2 rounded-xl bg-canvas p-1.5 shadow-pop animate-pop-in",
+        "pointer-events-auto absolute left-1/2 z-50 -translate-x-1/2 rounded-2xl bg-surface-float p-2 shadow-float animate-pop-in",
         className,
       )}
       style={

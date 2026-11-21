@@ -1,8 +1,8 @@
-import { Dialog } from "radix-ui"
 import { useEffect, useState } from "react"
 
 import { describeError } from "@/api/error-copy"
 import { Button } from "@/components/ui/button"
+import { Modal } from "@/components/ui/modal"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 import { toast } from "@/stores/toast"
@@ -68,76 +68,77 @@ export function SaveTemplateDialog({ mapId, rootId, onClose }: SaveTemplateDialo
   }
 
   return (
-    <Dialog.Root open={rootId != null} onOpenChange={(next) => !next && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px]" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-[var(--overlay-background)] p-5 shadow-elevation-4 focus:outline-none">
-          <Dialog.Title className="text-heading-6 font-semibold text-foreground">
-            {mm("SaveTemplateTitle")}
-          </Dialog.Title>
-          <Dialog.Description className="mt-1 text-body-small text-muted-foreground">
-            {nothingStyled ? mm("NothingToCapture") : mm("SaveTemplateDescription")}
-          </Dialog.Description>
-
-          {!nothingStyled && (
-            <>
-              <input
-                autoFocus
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder={mm("TemplateNamePlaceholder")}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") void commit()
-                }}
-                className="mt-3 w-full rounded-md border bg-[var(--text-control-background)] px-3 py-2 text-body-small text-foreground placeholder:text-[var(--text-control-placeholder-foreground)] focus:border-[var(--line)] focus:outline-none"
-              />
-
-              {available > 0 && (
-                <div className="mt-4">
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-body-small font-medium text-foreground">{mm("LevelsToCapture")}</span>
-                    <span className="text-caption text-muted-foreground">
-                      {(levels === 1 ? mm("LevelsCountOne") : mm("LevelsCountMany")).replace("{0}", String(levels))}
-                    </span>
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {Array.from({ length: available }, (_, index) => index + 1).map((level) => (
-                      <button
-                        key={level}
-                        type="button"
-                        aria-pressed={level === levels}
-                        onClick={() => setLevels(level)}
-                        className={cn(
-                          "h-8 min-w-[42px] rounded-md border px-2 text-body-small tabular-nums transition-colors",
-                          level === levels
-                            ? "border-transparent bg-solid text-solid-fg"
-                            : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                        )}
-                      >
-                        {level}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-
-          <div className="mt-5 flex justify-end gap-2">
+    <Modal
+      open={rootId != null}
+      onClose={onClose}
+      title={mm("SaveTemplateTitle")}
+      subtitle={nothingStyled ? undefined : mm("SaveTemplateDescription")}
+      closeLabel={t("Common", "Close")}
+      width={440}
+      footer={
+        <>
+          <span />
+          <div className="flex items-center gap-2">
             <Button variant="ghost" onClick={onClose}>
               {nothingStyled ? t("Common", "Close") : mm("Cancel")}
             </Button>
             {!nothingStyled && (
-              <Button
-                disabled={!canSave}
-                onClick={() => void commit()}
-              >
+              <Button disabled={!canSave} onClick={() => void commit()}>
                 {mm("Save")}
               </Button>
             )}
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </>
+      }
+    >
+      {nothingStyled ? (
+        <p className="min-w-0 flex-1 px-5 pb-4 pt-1 text-[13px] text-ink-2">{mm("NothingToCapture")}</p>
+      ) : (
+        <div className="min-w-0 flex-1 px-5 pb-4 pt-1">
+          <div className="flex h-9 items-center rounded-lg bg-frame-hover px-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
+            <input
+              autoFocus
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={mm("TemplateNamePlaceholder")}
+              aria-label={mm("TemplateNamePlaceholder")}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void commit()
+              }}
+              className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
+            />
+          </div>
+
+          {available > 0 && (
+            <div className="mt-4">
+              <div className="flex items-baseline justify-between">
+                <span className="text-[12.5px] font-medium text-ink-2">{mm("LevelsToCapture")}</span>
+                <span className="text-[12px] text-ink-3">
+                  {(levels === 1 ? mm("LevelsCountOne") : mm("LevelsCountMany")).replace("{0}", String(levels))}
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {Array.from({ length: available }, (_, index) => index + 1).map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    aria-pressed={level === levels}
+                    onClick={() => setLevels(level)}
+                    className={cn(
+                      "h-8 min-w-[42px] rounded-lg px-2 text-[13px] tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent",
+                      level === levels
+                        ? "bg-solid text-solid-fg"
+                        : "bg-frame-hover text-ink-2 hover:bg-frame-active hover:text-ink",
+                    )}
+                  >
+                    {level}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
   )
 }
