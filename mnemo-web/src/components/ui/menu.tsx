@@ -67,12 +67,18 @@ export interface MenuItemProps {
   /** Draws the item as the suggested action (the deck menu pre-highlights one). */
   emphasis?: boolean
   disabled?: boolean
+  /** A muted second line under the label. */
+  description?: string
 }
 
-export function MenuItem({ children, onSelect, icon, hint, danger, emphasis, disabled }: MenuItemProps) {
+export function MenuItem({ children, onSelect, icon, hint, danger, emphasis, disabled, description }: MenuItemProps) {
   return (
-    <DropdownMenu.Item disabled={disabled} onSelect={onSelect} className={itemClass(danger, emphasis)}>
-      <MenuItemBody icon={icon} hint={hint}>
+    <DropdownMenu.Item
+      disabled={disabled}
+      onSelect={onSelect}
+      className={cn(itemClass(danger, emphasis), description && "py-1.5")}
+    >
+      <MenuItemBody icon={icon} hint={hint} description={description}>
         {children}
       </MenuItemBody>
     </DropdownMenu.Item>

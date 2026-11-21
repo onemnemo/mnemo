@@ -19,10 +19,17 @@ import type { SvgPicture } from "./svg"
  */
 export const MAX_DIMENSION = 8000
 
-export async function rasterize(picture: SvgPicture, scale = 2): Promise<Blob> {
+/** The pixels a picture comes out at once the scale has been held to the ceiling. */
+export function rasterSize(picture: { width: number; height: number }, scale = 2): { width: number; height: number } {
   const capped = Math.min(scale, MAX_DIMENSION / Math.max(picture.width, picture.height))
-  const width = Math.max(1, Math.round(picture.width * capped))
-  const height = Math.max(1, Math.round(picture.height * capped))
+  return {
+    width: Math.max(1, Math.round(picture.width * capped)),
+    height: Math.max(1, Math.round(picture.height * capped)),
+  }
+}
+
+export async function rasterize(picture: SvgPicture, scale = 2): Promise<Blob> {
+  const { width, height } = rasterSize(picture, scale)
 
   const url = URL.createObjectURL(new Blob([picture.markup], { type: "image/svg+xml;charset=utf-8" }))
   try {

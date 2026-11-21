@@ -77,7 +77,7 @@ function props(over: Partial<MapPageBarProps> = {}): MapPageBarProps {
     editor: { canUndo: true, canRedo: false, undo: vi.fn(), redo: vi.fn(), undoLabel: "Undo Move" },
     rename: { renaming: false, start: vi.fn(), commit: vi.fn(), cancel: vi.fn() },
     styleMenu: {} as MapPageBarProps["styleMenu"],
-    exportMenu: { canExport: true, onExport: vi.fn() },
+    exportMenu: { canExport: true, onExport: vi.fn(), onCopyImage: vi.fn(), onMoreFormats: vi.fn() },
     onFind: vi.fn(),
     find: findState(),
     ...over,

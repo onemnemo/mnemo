@@ -79,6 +79,26 @@ function withoutEmptyImages(scene: Scene): Scene {
   return kept.length === scene.elements.length ? scene : { ...scene, elements: kept }
 }
 
+function frameOf(scene: Scene, margin: number) {
+  const bounds = boundsOf(scene.elements)
+  return {
+    minX: bounds.minX - margin,
+    minY: bounds.minY - margin,
+    width: Math.max(1, Math.ceil(bounds.maxX - bounds.minX + margin * 2)),
+    height: Math.max(1, Math.ceil(bounds.maxY - bounds.minY + margin * 2)),
+  }
+}
+
+/** The size the picture will come out at, without drawing it. Null when there is nothing to draw. */
+export function pictureSize(drawn: Scene, margin = EXPORT_MARGIN): { width: number; height: number } | null {
+  const scene = withoutEmptyImages(drawn)
+  if (scene.elements.length === 0) {
+    return null
+  }
+  const { width, height } = frameOf(scene, margin)
+  return { width, height }
+}
+
 export function emitSvg(drawn: Scene, options: SvgOptions): SvgPicture | null {
   const scene = withoutEmptyImages(drawn)
   if (scene.elements.length === 0) {
@@ -86,11 +106,7 @@ export function emitSvg(drawn: Scene, options: SvgOptions): SvgPicture | null {
   }
 
   const margin = options.margin ?? EXPORT_MARGIN
-  const bounds = boundsOf(scene.elements)
-  const minX = bounds.minX - margin
-  const minY = bounds.minY - margin
-  const width = Math.max(1, Math.ceil(bounds.maxX - bounds.minX + margin * 2))
-  const height = Math.max(1, Math.ceil(bounds.maxY - bounds.minY + margin * 2))
+  const { minX, minY, width, height } = frameOf(scene, margin)
 
   const paint: Paint = {
     color: options.color,

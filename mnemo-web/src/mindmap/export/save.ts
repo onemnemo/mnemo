@@ -36,7 +36,11 @@ export interface MapExportRequest {
 /** The two families the emitter names, which are the two an embedded picture has to carry. */
 const FACES = ["Inter", "Geist Mono"]
 
-export async function exportMap(format: MapExportFormat, request: MapExportRequest): Promise<ExportOutcome> {
+export async function exportMap(
+  format: MapExportFormat,
+  request: MapExportRequest,
+  scale = 2,
+): Promise<ExportOutcome> {
   if (format === "markdown") {
     // The grant rides in the query because the outline is a GET. Spent on sight and short lived,
     // so it is not a secret a URL can leak.
@@ -55,6 +59,14 @@ export async function exportMap(format: MapExportFormat, request: MapExportReque
     })
   }
 
+  return saveExport(await renderMapPng(request, scale), {
+    ...request.save,
+    fileName: fileName(request.title, "png"),
+  })
+}
+
+/** The PNG as bytes, for saving or for the clipboard. */
+export async function renderMapPng(request: MapExportRequest, scale = 2): Promise<Blob> {
   // Fonts go into the copy that gets rasterised and nowhere else. A saved .svg opened on a machine
   // with Inter on it looks right without them, and carrying a megabyte of font data in a file that
   // does not need it is a worse trade than the fallback.
@@ -62,10 +74,19 @@ export async function exportMap(format: MapExportFormat, request: MapExportReque
     inlineFonts(FACES).catch(() => ""),
     collectImages(request.scene),
   ])
-  return saveExport(await rasterize(draw(request, images, style)), {
-    ...request.save,
-    fileName: fileName(request.title, "png"),
-  })
+  return rasterize(draw(request, images, style), scale)
+}
+
+export async function copyMapImage(request: MapExportRequest, scale = 2): Promise<void> {
+  if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
+    throw new KeyedError("Mindmap", "ExportCopyFailed")
+  }
+  try {
+    // The item is built with the pending blob, with nothing awaited first, so WebKit still sees the click.
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": renderMapPng(request, scale) })])
+  } catch {
+    throw new KeyedError("Mindmap", "ExportCopyFailed")
+  }
 }
 
 /**

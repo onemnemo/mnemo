@@ -68,7 +68,10 @@ import type { ResizeBox } from "../interaction/resize"
 import { EMPTY_SELECTION, retain, selectElements, selectOnly, type Selection } from "../interaction/selection"
 import { isOneShot, SELECT_MODE_OF_ACTION, TOOL_OF_ACTION, type MindmapTool, type SelectMode } from "../interaction/tool"
 import { edgeDefaultsFor, materialOf } from "../chrome/material"
-import { exportMap, type MapExportFormat } from "../export/save"
+import { copyMapImage, exportMap, type MapExportFormat } from "../export/save"
+import { pictureSize } from "../export/svg"
+import { useMindmapTransfer } from "../transfer/store"
+import type { ExportScale } from "../chrome/ExportMenu"
 import {
   edgeKind,
   elementKind,
@@ -1316,18 +1319,22 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
    * outline ignores all of that and is fetched from the server instead.
    */
   const runExport = useCallback(
-    async (format: MapExportFormat, transparent: boolean) => {
+    async (format: MapExportFormat, transparent: boolean, scale: ExportScale) => {
       if (!scene || !mapId) {
         return
       }
       try {
-        const outcome = await exportMap(format, {
-          id: mapId,
-          title: map.data?.title ?? "",
-          scene,
-          transparent,
-          save: exportSaveOptions((key) => t("Common", key)),
-        })
+        const outcome = await exportMap(
+          format,
+          {
+            id: mapId,
+            title: map.data?.title ?? "",
+            scene,
+            transparent,
+            save: exportSaveOptions((key) => t("Common", key)),
+          },
+          scale,
+        )
         // Dismissing the chooser is a decision, not a result, so nothing is said about it.
         announceExport(outcome, {
           title: t("Common", "ExportCompleteTitle"),
@@ -1341,6 +1348,42 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     },
     [map.data?.title, mapId, scene, t],
   )
+
+  const copyImage = useCallback(
+    async (transparent: boolean, scale: ExportScale) => {
+      if (!scene || !mapId) {
+        return
+      }
+      try {
+        await copyMapImage(
+          {
+            id: mapId,
+            title: map.data?.title ?? "",
+            scene,
+            transparent,
+            save: exportSaveOptions((key) => t("Common", key)),
+          },
+          scale,
+        )
+        toast.success(t("Mindmap", "ExportCopied"))
+      } catch (error) {
+        toast.warning(t("Mindmap", "ExportFailedTitle"), {
+          description: describeError(t, error),
+        })
+      }
+    },
+    [map.data?.title, mapId, scene, t],
+  )
+
+  const scenePictureSize = useCallback(() => (scene ? pictureSize(scene) : null), [scene])
+
+  const moreFormats = useCallback(() => {
+    if (!mapId) {
+      return
+    }
+    const label = map.data?.title || t("Mindmap", "UntitledMap")
+    useMindmapTransfer.getState().open({ direction: "export", scope: { label, mapIds: [mapId] } })
+  }, [map.data?.title, mapId, t])
 
   const endEdgeLabel = useCallback(
     (id: string, text: string | null): Promise<unknown> => {
@@ -1656,7 +1699,10 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
         }}
         exportMenu={{
           canExport: scene.elements.length > 0,
-          onExport: (format, transparent) => void runExport(format, transparent),
+          onExport: (format, transparent, scale) => void runExport(format, transparent, scale),
+          onCopyImage: (transparent, scale) => void copyImage(transparent, scale),
+          onMoreFormats: moreFormats,
+          pictureSize: scenePictureSize,
         }}
       />
 
