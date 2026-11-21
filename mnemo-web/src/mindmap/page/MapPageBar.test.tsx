@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { PageBar } from "@/components/shell/pagebar/PageBar"
 import { useTrail } from "@/nav/trail"
 
+import type { MindmapFind } from "../find/useMindmapFind"
 import { MapPageBar, type MapPageBarProps } from "./MapPageBar"
 
 vi.mock("@/i18n/useT", () => ({ useT: () => (_ns: string, key: string) => key }))
@@ -47,6 +48,25 @@ afterEach(() => {
   container.remove()
 })
 
+function findState(over: Partial<MindmapFind> = {}): MindmapFind {
+  return {
+    open: false,
+    settled: true,
+    query: "",
+    count: 0,
+    hits: [],
+    currentId: null,
+    index: -1,
+    opened: 0,
+    show: vi.fn(),
+    close: vi.fn(),
+    setQuery: vi.fn(),
+    next: vi.fn(),
+    previous: vi.fn(),
+    ...over,
+  }
+}
+
 function props(over: Partial<MapPageBarProps> = {}): MapPageBarProps {
   return {
     mapId: "m1",
@@ -59,6 +79,7 @@ function props(over: Partial<MapPageBarProps> = {}): MapPageBarProps {
     styleMenu: {} as MapPageBarProps["styleMenu"],
     exportMenu: { canExport: true, onExport: vi.fn() },
     onFind: vi.fn(),
+    find: findState(),
     ...over,
   }
 }
@@ -128,6 +149,13 @@ describe("MapPageBar", () => {
     )
     expect(rows.slice(0, 8)).toEqual(["Rename", "FindInMap", "MoveTo", "Duplicate", "OpenInNewTab", "-", "MoveToTrash", "-"])
     expect(menu.querySelector("[data-testid='map-menu-footer']")?.textContent).toContain("MapCountsFormat")
+  })
+
+  it("swaps the tools for the find field while finding, and keeps the map menu", () => {
+    show(props({ find: findState({ open: true, query: "rock", count: 3, index: 0 }) }))
+    expect(container.querySelector("[role='search'] input")).not.toBeNull()
+    expect(container.querySelector('button[aria-label="Undo"]')).toBeNull()
+    expect(container.querySelector('button[aria-label="MapActions"]')).not.toBeNull()
   })
 
   describe("moving to the trash", () => {

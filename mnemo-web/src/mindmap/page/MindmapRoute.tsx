@@ -39,7 +39,7 @@ import type { AlignControl } from "../chrome/AlignBar"
 import type { LinePatch } from "../chrome/LineBar"
 import { MindmapSelectionBar } from "../chrome/SelectionBar"
 import { useDrainOnExit } from "../edit/useDrainOnExit"
-import { MindmapFindBar } from "../find/MindmapFindBar"
+import { FindMarks } from "../find/FindMarks"
 import { useMindmapFind } from "../find/useMindmapFind"
 import { useMindmapEditor } from "../edit/useMindmapEditor"
 import { ALIGN_MIN } from "../edit/align"
@@ -1635,6 +1635,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
         editor={editor}
         rename={rename}
         onFind={find.show}
+        find={find}
         styleMenu={{
           algorithm,
           onAlgorithm: arrange,
@@ -1779,7 +1780,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
           selected={selection.elements}
         />
 
-        <MindmapFindBar find={find} />
+        <FindMarks find={find} runtime={runtime} pane={stage} scene={scene} />
 
         {starter && starterAt ? (
           <StarterCard

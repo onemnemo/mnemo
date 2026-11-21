@@ -34,6 +34,12 @@ export interface MindmapFind {
   query: string
   /** How many matches the walk covers. */
   count: number
+  /** The matches, in the order the walk visits them. */
+  hits: readonly string[]
+  /** Whether `hits` answer the query as it stands now, rather than an earlier one. */
+  settled: boolean
+  /** The match the walk is on, or null when it is on none. */
+  currentId: string | null
   /**
    * The place the walk continues from, or negative one when there is none. After a refresh it
    * can sit on a match that has not been shown, since a refresh never moves the camera.
@@ -54,6 +60,7 @@ export function useMindmapFind({ mapId, revision, scene, runtime, pane, onReveal
   const [query, setQueryState] = useState("")
   const [hits, setHits] = useState<readonly string[]>([])
   const [index, setIndex] = useState(-1)
+  const [answered, setAnswered] = useState("")
 
   // Read at answer time rather than captured by the effect, so a theme flip or a template change,
   // which reprojects the scene without changing what is in it, does not send the query again.
@@ -99,6 +106,7 @@ export function useMindmapFind({ mapId, revision, scene, runtime, pane, onReveal
     if (!open || !mapId || text.length === 0) {
       setHits([])
       setIndex(-1)
+      setAnswered("")
       return
     }
     const controller = new AbortController()
@@ -116,6 +124,7 @@ export function useMindmapFind({ mapId, revision, scene, runtime, pane, onReveal
               )
             : []
           setHits(ordered)
+          setAnswered(text)
           const wasFresh = fresh.current
           fresh.current = false
           const current = hitsRef.current[indexRef.current]
@@ -142,6 +151,7 @@ export function useMindmapFind({ mapId, revision, scene, runtime, pane, onReveal
           if (!controller.signal.aborted && !(error instanceof DOMException && error.name === "AbortError")) {
             setHits([])
             setIndex(-1)
+            setAnswered(text)
           }
         })
     }, DEBOUNCE_MS)
@@ -168,6 +178,9 @@ export function useMindmapFind({ mapId, revision, scene, runtime, pane, onReveal
     open,
     query,
     count: hits.length,
+    hits,
+    settled: answered === query.trim(),
+    currentId: hits[index] ?? null,
     index,
     opened,
     show: useCallback(() => {

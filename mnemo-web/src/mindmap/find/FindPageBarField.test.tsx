@@ -4,7 +4,7 @@ import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { MindmapFindBar } from "./MindmapFindBar"
+import { FindPageBarField } from "./FindPageBarField"
 import type { MindmapFind } from "./useMindmapFind"
 
 vi.mock("@/i18n/useT", () => ({
@@ -21,6 +21,9 @@ function bar(over: Partial<MindmapFind> = {}): MindmapFind {
     open: true,
     query: "rock",
     count: 5,
+    hits: [],
+    settled: true,
+    currentId: null,
     index: 1,
     opened: 1,
     show: vi.fn(),
@@ -36,7 +39,7 @@ function render(find: MindmapFind): void {
   act(() => {
     root.render(
       <StrictMode>
-        <MindmapFindBar find={find} />
+        <FindPageBarField find={find} />
       </StrictMode>,
     )
   })
@@ -63,27 +66,21 @@ afterEach(() => {
   container.remove()
 })
 
-describe("the find bar", () => {
-  it("draws nothing while closed", () => {
-    render(bar({ open: false }))
-    expect(container.innerHTML).toBe("")
-  })
-
+describe("the find field in the page bar", () => {
   it("takes the focus when it opens, ready to type", () => {
     render(bar())
     expect(document.activeElement).toBe(input())
   })
 
-  it("counts the walk as position over total, and says so plainly when nothing matched", () => {
+  it("counts the walk as position of total, and says so plainly when nothing matched", () => {
     render(bar())
-    expect(container.textContent).toContain("2/5")
+    expect(container.textContent).toContain("FindCountFormat")
 
     render(bar({ count: 0, index: -1 }))
-    expect(container.textContent).toContain("0")
-    expect(container.textContent).not.toContain("0/")
+    expect(container.textContent).toContain("FindNoMatches")
 
     render(bar({ query: "", count: 0, index: -1 }))
-    expect(container.textContent).toContain("0/0")
+    expect(container.textContent).not.toContain("Find")
   })
 
   it("walks on Enter, back on Shift+Enter, and closes on Escape", () => {
@@ -142,5 +139,29 @@ describe("the find bar", () => {
     const buttons = [...container.querySelectorAll("button")]
     expect(buttons.find((button) => button.getAttribute("aria-label") === "FindNext")?.disabled).toBe(true)
     expect(buttons.find((button) => button.getAttribute("aria-label") === "FindClose")?.disabled).toBe(false)
+  })
+
+  it("shows no count while the matches answer an older query", () => {
+    render(bar({ settled: false }))
+    expect(container.textContent).not.toContain("Find")
+  })
+
+  it("closes from the Esc cap with a press", () => {
+    const find = bar()
+    render(find)
+    act(() => container.querySelector<HTMLButtonElement>('button[aria-label="FindClose"]')!.click())
+    expect(find.close).toHaveBeenCalledTimes(1)
+  })
+
+  it("closes when the field is left with nothing typed, and stays when it has a query", () => {
+    const empty = bar({ query: "" })
+    render(empty)
+    act(() => void input().dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
+    expect(empty.close).toHaveBeenCalledTimes(1)
+
+    const typed = bar()
+    render(typed)
+    act(() => void input().dispatchEvent(new FocusEvent("focusout", { bubbles: true })))
+    expect(typed.close).not.toHaveBeenCalled()
   })
 })

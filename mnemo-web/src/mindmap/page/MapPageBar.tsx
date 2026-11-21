@@ -29,6 +29,8 @@ import { useUndoDelete } from "@/trash/undo"
 
 import { useDeleteMindmap, useDuplicateMindmap } from "../api"
 import { barIconButton, keepCanvasFocus } from "../chrome/bar-button"
+import { FindPageBarField } from "../find/FindPageBarField"
+import type { MindmapFind } from "../find/useMindmapFind"
 import { ExportMenu, type ExportMenuProps } from "../chrome/ExportMenu"
 import { MapStyleMenu, type MapStyleMenuProps } from "../chrome/MapStyleMenu"
 import { returnFocusToMap } from "./route-guards"
@@ -60,6 +62,7 @@ export interface MapPageBarProps {
   styleMenu: MapStyleMenuProps
   exportMenu: ExportMenuProps
   onFind: () => void
+  find: MindmapFind
 }
 
 /** The map's chrome in the page bar, the way a note draws its own. */
@@ -74,7 +77,9 @@ export function MapPageBar({
   styleMenu,
   exportMenu,
   onFind,
+  find,
 }: MapPageBarProps) {
+  const finding = find.open
   const t = useT()
   const mm = (key: string) => t("Mindmap", key)
   const { folders, items } = useLibraryData()
@@ -110,33 +115,39 @@ export function MapPageBar({
         ) : null}
       </PageBarSlot>
       <PageBarSlot slot="actions">
-        <Hairline />
-        <button
-          type="button"
-          {...keepCanvasFocus}
-          disabled={!editor.canUndo}
-          onClick={editor.undo}
-          title={editor.undoLabel ?? mm("UndoTooltip")}
-          aria-label={mm("Undo")}
-          className={barIconButton()}
-        >
-          <AppIcon name="common/undo" size={16} />
-        </button>
-        <button
-          type="button"
-          {...keepCanvasFocus}
-          disabled={!editor.canRedo}
-          onClick={editor.redo}
-          title={editor.redoLabel ?? mm("RedoTooltip")}
-          aria-label={mm("Redo")}
-          className={barIconButton()}
-        >
-          {/* Redo is undo the other way round, so one drawing serves both. */}
-          <AppIcon name="common/undo" size={16} className="-scale-x-100" />
-        </button>
-        <Hairline />
-        <MapStyleMenu {...styleMenu} />
-        <ExportMenu {...exportMenu} />
+        {finding ? (
+          <FindPageBarField find={find} />
+        ) : (
+          <>
+            <Hairline />
+            <button
+              type="button"
+              {...keepCanvasFocus}
+              disabled={!editor.canUndo}
+              onClick={editor.undo}
+              title={editor.undoLabel ?? mm("UndoTooltip")}
+              aria-label={mm("Undo")}
+              className={barIconButton()}
+            >
+              <AppIcon name="common/undo" size={16} />
+            </button>
+            <button
+              type="button"
+              {...keepCanvasFocus}
+              disabled={!editor.canRedo}
+              onClick={editor.redo}
+              title={editor.redoLabel ?? mm("RedoTooltip")}
+              aria-label={mm("Redo")}
+              className={barIconButton()}
+            >
+              {/* Redo is undo the other way round, so one drawing serves both. */}
+              <AppIcon name="common/undo" size={16} className="-scale-x-100" />
+            </button>
+            <Hairline />
+            <MapStyleMenu {...styleMenu} />
+            <ExportMenu {...exportMenu} />
+          </>
+        )}
         <Hairline />
         <MapMenu
           mapId={mapId}
