@@ -1,11 +1,8 @@
 import { useState } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
-import { Button } from "@/components/ui/button"
-import { Tooltip } from "@/components/ui/tooltip"
 import {
   Popover,
-  PopoverClose,
   PopoverContent,
   PopoverGroupLabel,
   PopoverTrigger,
@@ -15,15 +12,14 @@ import { cn } from "@/lib/utils"
 
 import type { ArrangeCount } from "../api"
 import {
-  LAYOUT_ALGORITHMS,
   type CanvasBackground,
   type LayoutAlgorithm,
   type StyleTemplate,
 } from "../model/document"
 import { returnFocusToMap } from "../page/route-guards"
 import { barButton, keepCanvasFocus } from "./bar-button"
-import { LAYOUT_KEY } from "./choices"
-import { BackgroundGlyph, BranchGlyph, LayoutGlyph } from "./glyphs"
+import { BackgroundGlyph, BranchGlyph } from "./glyphs"
+import { LayoutSection } from "./LayoutSection"
 import { TemplateDots } from "./template-look"
 import { BRANCH_MATERIALS, type BranchMaterial } from "./material"
 import { useArrangeCount } from "./useArrangeCount"
@@ -104,45 +100,25 @@ export function MapStyleMenu({
         </button>
       </PopoverTrigger>
 
-      <PopoverContent align="end" className="w-[288px] p-1.5" onCloseAutoFocus={returnFocusToMap}>
-        <PopoverGroupLabel>{t("Mindmap", "GroupArrangement")}</PopoverGroupLabel>
-        <div className="grid grid-cols-3 gap-1 px-1">
-          {LAYOUT_ALGORITHMS.map((value) => (
-            <Tile
-              key={value}
-              label={t("Mindmap", LAYOUT_KEY[value])}
-              active={algorithm === value}
-              onClick={() => onAlgorithm(value)}
-            >
-              <LayoutGlyph algorithm={value} />
-            </Tile>
-          ))}
-        </div>
+      <PopoverContent
+        align="end"
+        className="w-[288px] p-1.5"
+        // Focus the panel, not its first button, so Tidy up gets no ring or tooltip on a click.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          if (event.target instanceof HTMLElement) event.target.focus({ preventScroll: true })
+        }}
+        onCloseAutoFocus={returnFocusToMap}
+      >
+        <LayoutSection
+          algorithm={algorithm}
+          onAlgorithm={onAlgorithm}
+          onArrange={onArrange}
+          canArrange={canArrange}
+          moves={moves}
+          arranged={arranged}
+        />
 
-        {/* Here rather than in the header, where it read as a second name for the arrangement. The
-            tooltip marks the wrapper because a disabled button takes no pointer events, and why it
-            is disabled is the tooltip that matters. */}
-        <Tooltip label={t("Mindmap", arranged ? "AlreadyArranged" : "LayoutTooltip")}>
-          <div className="px-1 pt-1">
-            <PopoverClose asChild>
-              <Button
-                variant="outline"
-                size="md"
-                // Called with no arguments on purpose: the handler is passed the click, and an arrange
-                // reads its first argument as the arrangement to use.
-                onClick={() => onArrange()}
-                disabled={arranged || !canArrange}
-                icon={<AppIcon name="common/sitemap" size={14} />}
-                className="w-full"
-              >
-                {t("Mindmap", "ArrangeNow")}
-              </Button>
-            </PopoverClose>
-          </div>
-        </Tooltip>
-
-        {/* Its own control rather than a side effect of the palette. Burying "how are the lines
-            drawn" inside a colour preset is what made the prototype's edge system feel missing. */}
         <div className="mx-1 mt-2 h-px bg-line-soft" />
         <PopoverGroupLabel>{t("Mindmap", "GroupBranches")}</PopoverGroupLabel>
         <div className="grid grid-cols-3 gap-1 px-1">

@@ -75,7 +75,7 @@ function open() {
 const settle = () => act(() => vi.advanceTimersByTime(ARRANGE_COUNT_DELAY))
 
 const arrangeNow = () =>
-  [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "ArrangeNow")!
+  [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.startsWith("RadialTidyUp"))!
 
 const tooltip = () => arrangeNow().closest<HTMLElement>("[data-tooltip]")!.dataset.tooltip
 
