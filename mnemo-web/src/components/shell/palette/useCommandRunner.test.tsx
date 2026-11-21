@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   setPreference: vi.fn(),
   createNote: vi.fn(),
+  createMap: vi.fn(),
   decks: [] as Array<{ id: string; name: string; dueCounts: { total: number } }>,
   items: [] as Array<{ id: string; kind: string; folderId: string | null }>,
 }))
@@ -28,7 +29,7 @@ vi.mock("@/library/api", () => ({
   useCreateLibraryFolder: () => ({ mutateAsync: vi.fn() }),
   useLibraryData: () => ({ items: mocks.items }),
 }))
-vi.mock("@/mindmap/api", () => ({ useCreateMindmap: () => ({ mutateAsync: vi.fn() }) }))
+vi.mock("@/mindmap/api", () => ({ useCreateMindmap: () => ({ mutateAsync: mocks.createMap }) }))
 vi.mock("@/notes/api", () => ({ useCreateNote: () => ({ mutateAsync: mocks.createNote }) }))
 vi.mock("@/stores/theme", () => ({
   useThemeStore: Object.assign((select: (s: { preference: string }) => unknown) => select({ preference: "dark" }), {
@@ -103,5 +104,16 @@ describe("useCommandRunner", () => {
     await act(async () => undefined)
     expect(mocks.createNote).toHaveBeenCalledWith({ folderId: "f1" })
     expect(mocks.navigate).toHaveBeenCalledWith("notes", "new")
+  })
+
+  it("makes a map at once in the folder of the page being looked at, with no question first", async () => {
+    mocks.items = [{ id: "n1", kind: "note", folderId: "f1" }]
+    mocks.createMap.mockResolvedValue({ id: "m1" })
+    tabs.visit("notes/n1")
+    act(() => root.render(<Probe />))
+    runner.run("new-map")
+    await act(async () => undefined)
+    expect(mocks.createMap).toHaveBeenCalledWith({ title: expect.any(String), folderId: "f1" })
+    expect(mocks.navigate).toHaveBeenCalledWith("mindmap", "m1")
   })
 })

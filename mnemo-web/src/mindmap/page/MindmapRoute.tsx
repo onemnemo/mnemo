@@ -32,6 +32,7 @@ import type { DockEdge } from "../chrome/toolbar/placement"
 import { useToolPresets } from "../chrome/toolbar/useToolPresets"
 import type { ColorControl } from "../chrome/color-control"
 import type { NodeActions } from "../chrome/NodeBar"
+import { StarterCard } from "../chrome/StarterCard"
 import { RefPicker, type RefTarget } from "../chrome/RefPicker"
 import { SaveTemplateDialog } from "../chrome/SaveTemplateDialog"
 import type { AlignControl } from "../chrome/AlignBar"
@@ -87,6 +88,7 @@ import { PLANT_LABEL, plantOp } from "./plant"
 import { focusCanvas, isChromeControl, isOnToolbar, isTyping, keyBelongsToMap } from "./route-guards"
 import { MapPageBar } from "./MapPageBar"
 import { usePageKeys } from "./usePageKeys"
+import { useStarter } from "./useStarter"
 import { useMapRename } from "./useMapRename"
 import { forgetFresh, isFresh } from "./fresh"
 import type { Point, Scene, SceneElement } from "../model/scene"
@@ -154,6 +156,8 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
   useEffect(() => () => forgetFresh(mapId), [mapId])
   const rename = useMapRename(mapId, map.data?.title, newlyMade)
   const startRename = rename.start
+  // The starter card shows for a new map until a node is added, Escape or a pick.
+  const [starterAt, setStarterAt] = useState<{ at: Point; pane: { width: number; height: number } } | null>(null)
   const runtime = useRef<CanvasRuntime | null>(null)
   const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION)
   const [editing, setEditing] = useState<string | null>(null)
@@ -212,6 +216,21 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
   }, [map.data, styling, refs, fontEpoch])
 
   const hierarchy = useMemo(() => (map.data ? analyzeHierarchy(map.data) : null), [map.data])
+
+  const { open: starter, close: closeStarter } = useStarter(newlyMade, scene ? scene.elements.length : null)
+
+  useEffect(() => {
+    const root = scene?.elements[0]
+    if (!starter || !root) return
+    const place = () => {
+      const at = runtime.current?.toPane({ x: root.x + root.width / 2, y: root.y + root.height })
+      const bounds = stage.current
+      if (!at || !bounds) return
+      setStarterAt({ at: { x: at.x, y: at.y + 28 }, pane: { width: bounds.clientWidth, height: bounds.clientHeight } })
+    }
+    place()
+    return cameraSignal.subscribe(place)
+  }, [starter, scene])
 
   const { nodeCount, linkCount } = useMemo(
     () => ({
@@ -1535,6 +1554,10 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
           return
         case "mindmap.clear-selection":
           event.preventDefault()
+          if (starter) {
+            closeStarter()
+            return
+          }
           // A gesture in progress first: Escape means "never mind this", and a drag, resize, marquee
           // or connect line half finished is the most recent thing the user asked for, same as an
           // armed tool below. Cancelling it also puts every moved element back, so the selection it
@@ -1565,6 +1588,8 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
       editor,
       find,
       startRename,
+      starter,
+      closeStarter,
       imageMenuOpen,
       openImageMenu,
       openRing,
@@ -1750,6 +1775,23 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
         />
 
         <MindmapFindBar find={find} />
+
+        {starter && starterAt ? (
+          <StarterCard
+            templates={styling?.templates ?? []}
+            currentId={map.data?.canvas?.defaultTemplateId ?? styling?.defaultId ?? null}
+            at={starterAt.at}
+            pane={starterAt.pane}
+            onClose={() => {
+              closeStarter()
+              focusCanvas(stage.current)
+            }}
+            onPick={(id) => {
+              setPalette(id)
+              closeStarter()
+            }}
+          />
+        ) : null}
 
         {radial.menu}
 

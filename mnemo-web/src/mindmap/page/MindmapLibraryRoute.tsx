@@ -11,7 +11,6 @@ import { effectiveParentId, folderSubtreeIds, foldersForFilter } from "@/library
 
 import { useMindmapLibrary, useMindmapTemplates } from "../api"
 import { Breadcrumb } from "../library/components/Breadcrumb"
-import { CreateMapDialog } from "../library/components/CreateMapDialog"
 import { FolderCard } from "../library/components/FolderCard"
 import { ModuleHomePage, ModuleHomeSection } from "@/components/module-home/ModuleHomePage"
 import { LibraryHeader } from "../library/components/LibraryHeader"
@@ -262,13 +261,6 @@ export function MindmapLibraryRoute() {
       </ModuleHomePage>
 
       <TreeDragLayer {...drag} />
-
-      <CreateMapDialog
-        open={actions.creating}
-        busy={actions.busy}
-        onCancel={actions.cancelCreate}
-        onCreate={(title, templateId) => void actions.confirmCreate(title, templateId)}
-      />
     </div>
   )
 }

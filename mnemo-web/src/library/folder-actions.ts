@@ -1,7 +1,7 @@
 import { navigate } from "@/app/router"
 import { useCreateDeck } from "@/flashcards/api"
 import { useT } from "@/i18n/useT"
-import { useCreateMindmap } from "@/mindmap/api"
+import { useNewMap } from "@/mindmap/library/useNewMap"
 import { useCreateNote } from "@/notes/api"
 import { dialog } from "@/stores/dialog"
 
@@ -29,7 +29,7 @@ export function useFolderActions({
   const t = useT()
   const createNote = useCreateNote()
   const createDeck = useCreateDeck()
-  const createMap = useCreateMindmap()
+  const { newMap } = useNewMap()
 
   const create = async (kind: LibraryKind, folderId: string) => {
     if (kind === "note") {
@@ -37,23 +37,21 @@ export function useFolderActions({
       if (created && typeof created === "object" && "id" in created) navigate("notes", String(created.id))
       return
     }
-    const deck = kind === "deck"
+    if (kind === "map") {
+      await newMap(folderId)
+      return
+    }
     const value = await dialog.prompt({
-      title: deck ? t("Flashcards", "NewDeck") : t("Mindmap", "CreateMapTitle"),
-      defaultValue: deck ? t("Flashcards", "DefaultDeckName") : "",
-      placeholder: deck ? t("Flashcards", "DeckNamePlaceholder") : t("Mindmap", "CreateMapNamePlaceholder"),
+      title: t("Flashcards", "NewDeck"),
+      defaultValue: t("Flashcards", "DefaultDeckName"),
+      placeholder: t("Flashcards", "DeckNamePlaceholder"),
       confirmLabel: t("Common", "Create"),
       cancelLabel: t("Common", "Cancel"),
     })
     const name = value?.trim()
     if (!name) return
-    if (deck) {
-      const created = await createDeck.mutateAsync({ name, folderId, presetId: null })
-      if (created && typeof created === "object" && "id" in created) navigate("flashcard-deck", String(created.id))
-    } else {
-      const created = await createMap.mutateAsync({ title: name, folderId })
-      navigate("mindmap", created.id)
-    }
+    const created = await createDeck.mutateAsync({ name, folderId, presetId: null })
+    if (created && typeof created === "object" && "id" in created) navigate("flashcard-deck", String(created.id))
   }
 
   return {

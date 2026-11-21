@@ -8,7 +8,7 @@ import { pickStudyDeck, sortDecks } from "@/flashcards/library/tree"
 import { useT } from "@/i18n/useT"
 import { THEMES, type ThemePreference } from "@/lib/themes"
 import { useCreateLibraryFolder, useLibraryData } from "@/library/api"
-import { useCreateMindmap } from "@/mindmap/api"
+import { useNewMap } from "@/mindmap/library/useNewMap"
 import { useCreateNote } from "@/notes/api"
 import { openSettings } from "@/settings/dialog-store"
 import type { Choice, CommandId } from "@/search/commands"
@@ -40,7 +40,7 @@ export function useCommandRunner(): CommandRunner {
   const library = useLibraryData()
   const createNote = useCreateNote()
   const createDeck = useCreateDeck()
-  const createMap = useCreateMindmap()
+  const { newMap } = useNewMap()
   const createFolder = useCreateLibraryFolder()
   const theme = useThemeStore((s) => s.preference)
 
@@ -63,12 +63,7 @@ export function useCommandRunner(): CommandRunner {
       navigate("flashcard-deck", created.id)
     }
 
-    async function newMap(): Promise<void> {
-      const title = (await ask(t("Mindmap", "CreateMapTitle"), "", t("Mindmap", "CreateMapNamePlaceholder")))?.trim()
-      if (!title) return
-      const created = await createMap.mutateAsync({ title, folderId: here() })
-      navigate("mindmap", created.id)
-    }
+    const makeMap = () => newMap(here())
 
     async function newFolder(): Promise<void> {
       const name = (await ask(t("Library", "NewFolder"), t("Library", "NewFolder"), ""))?.trim()
@@ -89,7 +84,7 @@ export function useCommandRunner(): CommandRunner {
         else if (route) navigate(route[0], ...route.slice(1))
         else if (id === "new-page") void newPage()
         else if (id === "new-deck") void newDeck()
-        else if (id === "new-map") void newMap()
+        else if (id === "new-map") void makeMap()
         else if (id === "new-folder") void newFolder()
         else if (id === "study") study()
         else if (id === "cram" && arg) navigate("flashcard-session", arg, "cram", "due")
@@ -117,5 +112,5 @@ export function useCommandRunner(): CommandRunner {
         return named.map((entry) => ({ ...entry, current: entry.value === theme }))
       },
     }
-  }, [t, decks.data, due, library.items, createNote, createDeck, createMap, createFolder, theme])
+  }, [t, decks.data, due, library.items, createNote, createDeck, createFolder, newMap, theme])
 }

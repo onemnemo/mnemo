@@ -298,6 +298,22 @@ describe("LibraryTree", () => {
     expect(mocks.createDeck).toHaveBeenCalledWith({ name: "Genes 2", folderId: "bio", presetId: null })
     expect(mocks.navigate).toHaveBeenCalledWith("flashcard-deck", "d9")
   })
+  it("makes a map inside a folder at once, without asking for a name", async () => {
+    mocks.createMap.mockResolvedValue({ id: "m9" })
+    setData(folders, items)
+    show("map")
+    act(() => {
+      row("folder:bio")!.focus()
+      row("folder:bio")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+    })
+    await act(async () => {
+      ;(Array.from(document.querySelectorAll("[role='menuitem']")).find((el) => el.textContent?.trim() === "Library.NewMap") as HTMLElement).click()
+    })
+    expect(mocks.prompt).not.toHaveBeenCalled()
+    expect(mocks.createMap).toHaveBeenCalledWith({ title: expect.any(String), folderId: "bio" })
+    expect(mocks.navigate).toHaveBeenCalledWith("mindmap", "m9")
+  })
+
 
   it("offers every kind on Home, with import and export per kind in submenus", () => {
     setData(folders, items)

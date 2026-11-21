@@ -1,6 +1,3 @@
-import { useState } from "react"
-
-import { navigate } from "@/app/router"
 import { useT } from "@/i18n/useT"
 import {
   useApplyLibraryMove,
@@ -14,9 +11,10 @@ import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 import { useUndoDelete } from "@/trash/undo"
 
-import { useCreateMindmap, useDeleteMindmap, useDuplicateMindmap, useRenameMindmap } from "../api"
+import { useDeleteMindmap, useDuplicateMindmap, useRenameMindmap } from "../api"
 import type { MindmapFolder } from "../model/document"
 import { useLibraryView } from "./store"
+import { useNewMap } from "./useNewMap"
 
 /**
  * The library's verbs, in one place because the grid and the list offer the same ones and a card and
@@ -31,7 +29,7 @@ export function useLibraryActions() {
   const mm = (key: string) => t("Mindmap", key)
 
   const undo = useUndoDelete()
-  const create = useCreateMindmap()
+  const { newMap, pending: creating } = useNewMap()
   const rename = useRenameMindmap()
   const duplicate = useDuplicateMindmap()
   const remove = useDeleteMindmap()
@@ -43,10 +41,6 @@ export function useLibraryActions() {
 
   const folderId = useLibraryView((state) => state.folderId)
   const openFolder = useLibraryView((state) => state.openFolder)
-
-  // Held here rather than in the header, because three surfaces offer "new map" and all three have
-  // to raise the same dialog.
-  const [creating, setCreating] = useState(false)
 
   async function createFolder(parentId: string | null) {
     const name = await dialog.prompt({
@@ -66,7 +60,7 @@ export function useLibraryActions() {
   return {
     /** True while any of them is in flight, which is what disables the New button. */
     busy:
-      create.isPending ||
+      creating ||
       rename.isPending ||
       duplicate.isPending ||
       remove.isPending ||
@@ -74,22 +68,8 @@ export function useLibraryActions() {
       renameLibraryFolder.isPending ||
       move.isPending,
 
-    /** Whether the new-map dialog is up. The route mounts it; every "new map" control opens it. */
-    creating,
-
-    createMapHere: () => setCreating(true),
-
-    cancelCreate: () => setCreating(false),
-
-    /**
-     * Creates in the folder on screen and opens it, because a map made from the gallery is a map
-     * somebody is about to draw on. Landing back on the gallery would cost a second click every time.
-     */
-    async confirmCreate(title: string, templateId: string | null) {
-      const document = await create.mutateAsync({ title, templateId: templateId ?? undefined, folderId })
-      setCreating(false)
-      navigate("mindmap", document.id)
-    },
+    /** Makes a map in the folder on screen and opens it, so there is nothing to answer first. */
+    createMapHere: () => newMap(folderId),
 
     createFolderHere: () => createFolder(folderId),
 
