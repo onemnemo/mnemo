@@ -247,6 +247,26 @@
 
     * {
         border-color: var(--border);
+        scrollbar-width: thin;
+    }
+
+    /* The webkit rules are for WebKitGTK and WKWebView, which ignore scrollbar-color. */
+    :root {
+        scrollbar-color: var(--line) transparent;
+    }
+    ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+        background-color: var(--line);
+        border-radius: 999px;
+        border: 3px solid transparent;
+        background-clip: content-box;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+        background: transparent;
     }
 
     body {
