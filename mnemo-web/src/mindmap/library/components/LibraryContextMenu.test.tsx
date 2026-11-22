@@ -106,7 +106,7 @@ describe("a map card", () => {
     expect(rowLabels()).toEqual([])
 
     rightClick(container.querySelector("button")!)
-    expect(rowLabels()).toEqual(["Rename", "Duplicate", "Export", "Delete"])
+    expect(rowLabels()).toEqual(["PeekOpenInSidePeek", "Rename", "Duplicate", "Export", "Delete"])
 
     choose("Rename")
     expect(on.renameMap).toHaveBeenCalledWith("m1", "Cranial nerves")

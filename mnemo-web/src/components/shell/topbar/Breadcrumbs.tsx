@@ -50,7 +50,7 @@ export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
         )
 
         const className = cn(
-          "flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-[14px] tracking-[-0.008em] transition-colors",
+          "flex min-w-0 items-center gap-1.5 overflow-hidden rounded-md px-1.5 py-1 text-[14px] tracking-[-0.008em] transition-colors",
           last ? "font-medium text-ink" : "shrink text-ink-2 hover:bg-frame-hover hover:text-ink",
         )
 

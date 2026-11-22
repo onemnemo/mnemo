@@ -1,6 +1,6 @@
 import { openExternally } from "@/lib/external"
 
-import { openNoteInPeek } from "./store"
+import { followNoteInPeek } from "./store"
 
 /**
  * What happens when a link inside the peek's note is activated.
@@ -30,6 +30,12 @@ export type PeekLinkAction =
 const NOTE_ROUTE = /^#\/?notes\/([^/?#]+)/
 const EXTERNAL_SCHEME = /^https?:/i
 
+/** The note id inside an in-app note link, or null for anything else. */
+export function noteIdOfHref(href: string): string | null {
+  const match = NOTE_ROUTE.exec(href.trim())
+  return match ? decodeURIComponent(match[1]) : null
+}
+
 export function peekLinkAction(href: string): PeekLinkAction {
   const value = href.trim()
   if (value === "") return { kind: "none" }
@@ -46,7 +52,7 @@ export function peekLinkAction(href: string): PeekLinkAction {
 }
 
 export function runPeekLinkAction(action: PeekLinkAction): void {
-  if (action.kind === "note") openNoteInPeek(action.id)
+  if (action.kind === "note") followNoteInPeek(action.id)
   else if (action.kind === "external") openExternally(action.url)
 }
 

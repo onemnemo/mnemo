@@ -8,13 +8,19 @@ import { cn } from "@/lib/utils"
 import { Z_LAYERS } from "@/lib/z-layers"
 
 import { PEEK_BAR_INSET, PEEK_CARD_GAP } from "./bar-inset"
-import { FoldStrip, FoldTab } from "./FoldLook"
-import { FOLD_STRIP_WIDTH, useFoldLook } from "./fold-look"
+import { FoldTab } from "./FoldLook"
 import { PeekBody } from "./PeekBody"
 import { PeekHeader } from "./PeekHeader"
 import { escapeContextOf, escapeShouldClosePeek } from "./escape"
 import { overlayWidth } from "./overlay-geometry"
-import { escapeClosesPeek, PEEK_DEFAULT_WIDTH, PEEK_MAX_WIDTH, PEEK_MIN_WIDTH, usePeekStore } from "./store"
+import {
+  dockedTooNarrow,
+  escapeClosesPeek,
+  PEEK_DEFAULT_WIDTH,
+  PEEK_MAX_WIDTH,
+  PEEK_MIN_WIDTH,
+  usePeekStore,
+} from "./store"
 import { usePeekSubject } from "./usePeekSubject"
 
 /** The side peek: one item, read only, floating over the page or docked beside it. */
@@ -23,9 +29,8 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
   const item = usePeekStore((s) => s.item)
   const nonce = usePeekStore((s) => s.nonce)
   const width = usePeekStore((s) => s.width)
-  const placement = usePeekStore((s) => s.placement)
+  const storedPlacement = usePeekStore((s) => s.placement)
   const collapsed = usePeekStore((s) => s.collapsed)
-  const look = useFoldLook()
 
   const subject = usePeekSubject(item)
   const panel = useRef<HTMLElement | null>(null)
@@ -33,17 +38,20 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
   const returnFocus = useRef<HTMLElement | null>(null)
   const holdsFocus = useRef(false)
   const lastTop = useRef(0)
-  const [row, setRow] = useState(0)
   const [dragging, setDragging] = useState(false)
+  const dragNarrow = useRef<boolean | null>(null)
 
   const open = item !== null
-  const docked = placement === "docked"
-  const asTab = collapsed && look === "tab"
-  const asStrip = collapsed && look === "strip"
+  const [row, setRow] = useState(0)
+  // A window too narrow to leave the page a column shows the stored dock as a floating peek.
+  const tooNarrow = dragNarrow.current ?? dockedTooNarrow(row, width)
+  const docked = storedPlacement === "docked" && !tooNarrow
+  const forcedFloat = storedPlacement === "docked" && tooNarrow
+  const placement = docked ? "docked" : "overlay"
 
   useEffect(() => () => endDrag.current?.(), [])
 
-  // Folding hands focus to the tab or strip and showing hands it back to the panel.
+  // Folding hands focus to the tab and showing hands it back to the panel.
   const wasCollapsed = useRef(collapsed)
   useEffect(() => {
     if (wasCollapsed.current === collapsed) return
@@ -77,6 +85,11 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
     }
   }, [open])
 
+  // A swap remounts the body, so a panel that held focus takes it back for Alt+Left.
+  useEffect(() => {
+    if (holdsFocus.current && document.activeElement === document.body) panel.current?.focus()
+  }, [nonce])
+
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
@@ -85,18 +98,22 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
       const inside = Boolean(
         node && (node.contains(event.target as Node | null) || node.contains(document.activeElement)),
       )
-      if (!escapeShouldClosePeek(escapeContextOf(event, escapeClosesPeek(inside)))) return
+      if (!escapeShouldClosePeek(escapeContextOf(event, escapeClosesPeek(inside, !docked)))) return
       event.preventDefault()
       usePeekStore.getState().closePeek()
     }
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
-  }, [open])
+  }, [open, docked])
 
-  // A floating peek leaves a strip of page or takes the whole row, which CSS cannot say.
+  useEffect(() => {
+    if (open && !subject.loading) usePeekStore.getState().setTitle(subject.title)
+  }, [open, subject.title, subject.loading])
+
+  // The row decides the floating width and whether a dock still leaves the page a column.
   useLayoutEffect(() => {
     const parent = panel.current?.parentElement
-    if (!parent || !open || docked) return
+    if (!parent || !open) return
     setRow(parent.getBoundingClientRect().width)
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0]
@@ -104,11 +121,10 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
     })
     observer.observe(parent)
     return () => observer.disconnect()
-  }, [open, docked])
+  }, [open])
 
   const expanded = docked ? width : overlayWidth(row === 0 ? 0 : row - 2 * PEEK_CARD_GAP, width)
-  const shown = asStrip ? FOLD_STRIP_WIDTH : expanded
-  const inset = open && !docked && !asTab ? shown + 2 * PEEK_CARD_GAP : 0
+  const inset = open && !docked && !collapsed ? expanded + 2 * PEEK_CARD_GAP : 0
 
   useLayoutEffect(() => {
     const parent = panel.current?.parentElement
@@ -132,8 +148,10 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
     event.preventDefault()
     const box = panel.current?.getBoundingClientRect()
     if (!box) return
+    dragNarrow.current = tooNarrow
     setDragging(true)
     const end = () => {
+      dragNarrow.current = null
       setDragging(false)
       window.removeEventListener("pointerup", end)
       window.removeEventListener("pointercancel", end)
@@ -156,7 +174,7 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
   }
 
   const style: CSSProperties = {
-    width: shown,
+    width: expanded,
     ...(docked ? {} : { zIndex: Z_LAYERS.peek, ["--peek-card-gap" as string]: `${PEEK_CARD_GAP}px` }),
   }
   const show = () => usePeekStore.getState().toggleCollapsed()
@@ -171,6 +189,13 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
         data-peek={placement}
         tabIndex={-1}
         style={style}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+          if (usePeekStore.getState().back.length === 0) return
+          event.preventDefault()
+          event.stopPropagation()
+          usePeekStore.getState().goBack()
+        }}
         onScrollCapture={(event) => {
           const target = event.target
           if (!collapsed && target instanceof HTMLElement && target.hasAttribute("data-peek-scroll")) {
@@ -180,14 +205,9 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
         className={cn(
           "flex flex-col outline-none",
           docked ? "relative shrink-0 border-l border-line-soft bg-canvas" : "peek-floating",
-          asStrip && "overflow-hidden bg-frame",
-          asTab && "hidden",
+          collapsed && "hidden",
         )}
       >
-        {asStrip ? (
-          <FoldStrip subject={foldSubject} onShow={show} onClose={() => usePeekStore.getState().closePeek()} />
-        ) : null}
-
         <div
           role="separator"
           aria-orientation="vertical"
@@ -213,11 +233,11 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
         </div>
 
         <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]", collapsed && "hidden")}>
-          <PeekHeader onOpenFull={subject.openFull} />
+          <PeekHeader title={subject.title} loading={subject.loading} emoji={subject.emoji} kind={item.kind} onOpenFull={subject.openFull} docked={docked} forcedFloat={forcedFloat} />
           <PeekBody head={subject.head} key={`${item.kind}:${"id" in item ? item.id : ""}:${nonce}`} item={item} refresh={nonce} />
         </div>
       </aside>
-      {asTab ? <FoldTab subject={foldSubject} barInset={barInset} onShow={show} /> : null}
+      {collapsed ? <FoldTab subject={foldSubject} barInset={barInset} onShow={show} /> : null}
     </>
   )
 }

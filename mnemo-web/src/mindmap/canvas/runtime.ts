@@ -77,6 +77,8 @@ export interface CanvasRuntimeOptions {
   readonly canPrimaryPan?: () => boolean
   /** Whether a plain primary press pans, which is what the hand tool asks for. */
   readonly primaryPans?: () => boolean
+  /** Listens to nothing outside the pane and answers no key, for a map shown beside the page it is open in. */
+  readonly readOnly?: boolean
 }
 
 export interface CanvasRuntime {
@@ -478,14 +480,17 @@ export function createCanvasRuntime(options: CanvasRuntimeOptions): CanvasRuntim
   elements.pane.addEventListener("pointermove", onPointerMove)
   elements.pane.addEventListener("pointerup", endPan)
   elements.pane.addEventListener("pointercancel", endPan)
-  elements.pane.addEventListener("keydown", onKeyDown)
-  // The key-up is heard on the window, not the pane: a space held over the map and released with
-  // the focus in a dialog or a panel would otherwise never be heard at all, and the map would pan
-  // on every plain press from then on with no key left to release it.
-  window.addEventListener("keyup", onKeyUp)
-  // A held space that ends while the window is not focused would otherwise leave the pane stuck in
-  // the grab cursor, waiting for a key-up that is never coming to it.
-  window.addEventListener("blur", releaseSpace)
+  const heardKeys = options.readOnly !== true
+  if (heardKeys) {
+    elements.pane.addEventListener("keydown", onKeyDown)
+    // The key-up is heard on the window, not the pane: a space held over the map and released with
+    // the focus in a dialog or a panel would otherwise never be heard at all, and the map would pan
+    // on every plain press from then on with no key left to release it.
+    window.addEventListener("keyup", onKeyUp)
+    // A held space that ends while the window is not focused would otherwise leave the pane stuck in
+    // the grab cursor, waiting for a key-up that is never coming to it.
+    window.addEventListener("blur", releaseSpace)
+  }
 
   const observer = new ResizeObserver(resize)
   observer.observe(elements.pane)
@@ -594,9 +599,11 @@ export function createCanvasRuntime(options: CanvasRuntimeOptions): CanvasRuntim
       elements.pane.removeEventListener("pointermove", onPointerMove)
       elements.pane.removeEventListener("pointerup", endPan)
       elements.pane.removeEventListener("pointercancel", endPan)
-      elements.pane.removeEventListener("keydown", onKeyDown)
-      window.removeEventListener("keyup", onKeyUp)
-      window.removeEventListener("blur", releaseSpace)
+      if (heardKeys) {
+        elements.pane.removeEventListener("keydown", onKeyDown)
+        window.removeEventListener("keyup", onKeyUp)
+        window.removeEventListener("blur", releaseSpace)
+      }
       closeCanvas()
     },
   }

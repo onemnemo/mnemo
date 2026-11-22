@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   navigateTo: vi.fn(),
   openBeside: vi.fn(),
   openNoteInPeek: vi.fn(),
+  openMapInPeek: vi.fn(),
+  openDeckInPeek: vi.fn(),
   openPeek: vi.fn(),
 }))
 
@@ -38,6 +40,8 @@ vi.mock("@/app/router", () => ({ navigate: vi.fn(), navigateTo: mocks.navigateTo
 vi.mock("@/app/tabs/store", () => ({ tabs: { openBeside: mocks.openBeside } }))
 vi.mock("@/peek/store", () => ({
   openNoteInPeek: mocks.openNoteInPeek,
+  openMapInPeek: mocks.openMapInPeek,
+  openDeckInPeek: mocks.openDeckInPeek,
   usePeekStore: { getState: () => ({ openPeek: mocks.openPeek }) },
 }))
 vi.mock("@/flashcards/api", () => ({ useDecksQuery: () => ({ data: [] }) }))
@@ -129,12 +133,22 @@ describe("the palette's open keys", () => {
     expect(mocks.openBeside).not.toHaveBeenCalled()
   })
 
-  it("opens a deck in place on Shift+Enter, since a deck has no peek", async () => {
+  it("opens a map in the side peek on Shift+Enter", async () => {
+    mocks.hits = [{ id: "map:m1", kind: "map", entityId: "m1", title: "Memory map", icon: "common/sitemap", href: "#/mindmap/m1" }]
+    await mount()
+    await type("memory")
+    await press("Enter", { shiftKey: true })
+    expect(mocks.openMapInPeek).toHaveBeenCalledWith("m1")
+    expect(mocks.navigateTo).not.toHaveBeenCalled()
+  })
+
+  it("opens a deck in the side peek on Shift+Enter", async () => {
     await mount()
     await type("anat")
     await press("ArrowDown")
     await press("Enter", { shiftKey: true })
-    expect(mocks.navigateTo).toHaveBeenCalledWith("#/flashcards/d1")
+    expect(mocks.openDeckInPeek).toHaveBeenCalledWith("d1")
+    expect(mocks.navigateTo).not.toHaveBeenCalled()
     expect(mocks.openNoteInPeek).not.toHaveBeenCalled()
   })
 
@@ -178,11 +192,11 @@ describe("the row menu", () => {
     expect(usePaletteStore.getState().open).toBe(true)
   })
 
-  it("leaves the peek item off a deck", async () => {
+  it("offers the peek item on a deck", async () => {
     await mount()
     await type("anat")
     await rightClick(rowOf("Anatomy cards"))
-    expect(menuItems()).toEqual(["Open", "Open in new tab"])
+    expect(menuItems()).toEqual(["Open", "Open in new tab", "Open in side peek"])
   })
 
   it("closes the palette when an item is chosen", async () => {

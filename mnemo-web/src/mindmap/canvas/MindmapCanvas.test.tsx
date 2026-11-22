@@ -181,3 +181,55 @@ describe("double clicking an edge", () => {
     expect(activatedEdges).toEqual(["p-q"])
   })
 })
+
+describe("a read only canvas", () => {
+  function renderReadOnly(): HTMLElement {
+    act(() => {
+      root.render(
+        <StrictMode>
+          <MindmapCanvas scene={SCENE} runtimeRef={runtime} readOnly />
+        </StrictMode>,
+      )
+    })
+    const pane = container.firstElementChild as HTMLElement
+    Object.defineProperty(pane, "clientWidth", { value: 800, configurable: true })
+    Object.defineProperty(pane, "clientHeight", { value: 600, configurable: true })
+    return pane
+  }
+
+  it("is not a tab stop and says so", () => {
+    const pane = renderReadOnly()
+    expect(pane.tabIndex).toBe(-1)
+    expect(pane.hasAttribute("data-mm-readonly")).toBe(true)
+  })
+
+  it("listens to nothing on the window", () => {
+    const added = vi.spyOn(window, "addEventListener")
+    renderReadOnly()
+    const types = added.mock.calls.map(([type]) => type)
+    expect(types).not.toContain("keyup")
+    expect(types).not.toContain("blur")
+    added.mockRestore()
+  })
+
+  it("does not take a held space for a pan", () => {
+    const pane = renderReadOnly()
+    const press = new KeyboardEvent("keydown", { code: "Space", bubbles: true, cancelable: true })
+    act(() => {
+      pane.dispatchEvent(press)
+    })
+    expect(press.defaultPrevented).toBe(false)
+    expect(pane.style.cursor).not.toBe("grab")
+  })
+
+  it("still zooms on the wheel without letting the page behind scroll", () => {
+    const pane = renderReadOnly()
+    const before = runtime.current!.viewport().zoom
+    const wheel = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -200 })
+    act(() => {
+      pane.dispatchEvent(wheel)
+    })
+    expect(wheel.defaultPrevented).toBe(true)
+    expect(runtime.current!.viewport().zoom).toBeGreaterThan(before)
+  })
+})

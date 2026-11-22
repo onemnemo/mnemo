@@ -6,6 +6,7 @@ import type { EditorView } from 'prosemirror-view';
 
 import { createEditorSchema } from '../schema';
 import { pageBlockView } from './page-view';
+import { usePeekStore } from '@/peek/store';
 import type {
   BlockShellHost,
   EditorServices,
@@ -182,6 +183,15 @@ describe('page block NodeView', () => {
     window.location.hash = '';
     realized.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(window.location.hash).toBe('#/notes/note-1');
+  });
+
+  it('opens the note in the side peek on an Alt click and leaves the route alone', () => {
+    usePeekStore.getState().closePeek();
+    const { realized } = mount('note-1', { 'note-1': 'Chapter one' });
+    realized.dom.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, altKey: true }));
+    expect(usePeekStore.getState().item).toEqual({ kind: 'note', id: 'note-1' });
+    expect(window.location.hash).toBe('');
+    usePeekStore.getState().closePeek();
   });
 
   it('does not navigate from a missing card', () => {

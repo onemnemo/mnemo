@@ -1,5 +1,6 @@
 import { navigate } from "@/app/router"
 import { useT } from "@/i18n/useT"
+import { openDeckInPeek } from "@/peek/store"
 import { dialog } from "@/stores/dialog"
 import { useUndoDelete } from "@/trash/undo"
 import type { DeckSummaryDto } from "@/api/types"
@@ -52,6 +53,7 @@ export function useDeckMenuEntries(deck: DeckSummaryDto, upToDate: boolean): rea
     t,
     on: {
       open: () => navigate("flashcard-deck", deck.id),
+      peek: () => openDeckInPeek(deck.id),
       review: () => navigate("flashcard-session", deck.id, "review", "due"),
       cramDue: () => navigate("flashcard-session", deck.id, "cram", "due"),
       cramAll: () => navigate("flashcard-session", deck.id, "cram", "all"),

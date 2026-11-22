@@ -21,11 +21,11 @@ function item(entries: readonly LibraryMenuEntry[], id: string) {
 }
 
 describe("mapMenuItems", () => {
-  const on = { rename: vi.fn(), duplicate: vi.fn(), export: vi.fn(), remove: vi.fn() }
+  const on = { peek: vi.fn(), rename: vi.fn(), duplicate: vi.fn(), export: vi.fn(), remove: vi.fn() }
   const entries = mapMenuItems({ t, on })
 
-  it("offers rename, duplicate and export, then delete on its own below a rule", () => {
-    expect(ids(entries)).toEqual(["rename", "duplicate", "export", "sep.delete", "delete"])
+  it("offers the peek, rename, duplicate and export, then delete on its own below a rule", () => {
+    expect(ids(entries)).toEqual(["peek", "rename", "duplicate", "export", "sep.delete", "delete"])
   })
 
   it("marks only delete as destructive", () => {
@@ -35,10 +35,12 @@ describe("mapMenuItems", () => {
   })
 
   it("runs the handler each row was given", () => {
+    item(entries, "peek").run()
     item(entries, "rename").run()
     item(entries, "duplicate").run()
     item(entries, "export").run()
     item(entries, "delete").run()
+    expect(on.peek).toHaveBeenCalledOnce()
     expect(on.rename).toHaveBeenCalledOnce()
     expect(on.duplicate).toHaveBeenCalledOnce()
     expect(on.export).toHaveBeenCalledOnce()
@@ -74,10 +76,15 @@ describe("folderMenuItems", () => {
 
 describe("the labels", () => {
   const bundle = mergedEnglishBundle()
-  const handlers = { rename: () => {}, duplicate: () => {}, import: () => {}, export: () => {}, remove: () => {} }
+  const handlers = { peek: () => {}, rename: () => {}, duplicate: () => {}, import: () => {}, export: () => {}, remove: () => {} }
   const labels = [...mapMenuItems({ t, on: handlers }), ...folderMenuItems({ t, mapCount: 1, on: handlers })]
     .filter((entry): entry is Extract<LibraryMenuEntry, { kind: "item" }> => entry.kind === "item")
     .map((entry) => entry.label)
+    .filter((label) => label !== "PeekOpenInSidePeek")
+
+  it("reads the peek entry from the app strings", () => {
+    expect(resolves(bundle, "App", "PeekOpenInSidePeek")).toBe(true)
+  })
 
   it.each([...new Set(labels)])("resolves Mindmap/%s", (key) => {
     expect(resolves(bundle, "Mindmap", key), `Mindmap/${key} is missing`).toBe(true)

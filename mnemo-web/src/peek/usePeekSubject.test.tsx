@@ -13,8 +13,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { NoteSummaryDto } from "@/api/types"
 
+import { navigate } from "@/app/router"
+
+import { setPeekStudy } from "./renderers/deck-study"
 import { usePeekStore, type PeekItem } from "./store"
 import { usePeekSubject } from "./usePeekSubject"
+
+vi.mock("@/app/router", () => ({ navigate: vi.fn() }))
 
 vi.mock("@/i18n/useT", () => ({
   useT: () => (_ns: string, key: string) => key,
@@ -34,7 +39,7 @@ let fetchSpy: ReturnType<typeof vi.fn>
 
 function Probe({ item }: { item: PeekItem }) {
   const subject = usePeekSubject(item)
-  return <div data-testid="probe" data-title={subject.title} data-head={JSON.stringify(subject.head ?? null)} />
+  return <div data-testid="probe" onClick={subject.openFull} data-title={subject.title} data-head={JSON.stringify(subject.head ?? null)} />
 }
 
 async function render(client: QueryClient, item: PeekItem): Promise<void> {
@@ -123,7 +128,7 @@ describe("usePeekSubject and the library list", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(NOTE_LIST_KEY, [summary("n1", "Mitochondria")])
     const closePeek = vi.fn()
-    usePeekStore.setState({ closePeek })
+    usePeekStore.setState({ closePeek, item: { kind: "note", id: "gone" }, back: [] })
     fetchSpy.mockImplementation(() =>
       Promise.resolve(new Response(JSON.stringify([summary("n1", "Mitochondria")]), {
         headers: { "Content-Type": "application/json" },
@@ -145,7 +150,7 @@ describe("usePeekSubject and the library list", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(NOTE_LIST_KEY, [summary("n1", "Mitochondria")])
     const closePeek = vi.fn()
-    usePeekStore.setState({ closePeek })
+    usePeekStore.setState({ closePeek, item: { kind: "note", id: "n1" }, back: [] })
     fetchSpy.mockImplementation(() =>
       Promise.resolve(new Response(JSON.stringify([]), { headers: { "Content-Type": "application/json" } })),
     )
@@ -174,5 +179,38 @@ describe("usePeekSubject and the library list", () => {
 
     expect(title()).toBe("The mitochondrion")
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it("titles a map from the map the renderer reads", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(["mindmap", "map", "m1"], { id: "m1", title: "Memory" })
+    await render(client, { kind: "map", id: "m1" })
+    expect(title()).toBe("Memory")
+  })
+})
+
+describe("usePeekSubject for a deck", () => {
+  it("names the peek after the deck and does not read the notes list", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(["flashcards", "deck", "d1", "summary"], { id: "d1", name: "Organic Macromolecules" })
+
+    await render(client, { kind: "deck", id: "d1" })
+
+    expect(title()).toBe("Organic Macromolecules")
+    expect(fetchSpy.mock.calls.some((call) => String(call[0]).includes("/notes"))).toBe(false)
+  })
+
+  it("opens the deck page in full, and the session once one is running in the peek", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    await render(client, { kind: "deck", id: "d1" })
+    const probe = container.querySelector('[data-testid="probe"]') as HTMLElement
+
+    act(() => probe.click())
+    expect(vi.mocked(navigate)).toHaveBeenLastCalledWith("flashcard-deck", "d1")
+
+    await act(async () => setPeekStudy("d1"))
+    act(() => probe.click())
+    expect(vi.mocked(navigate)).toHaveBeenLastCalledWith("flashcard-session", "d1", "review", "due")
+    setPeekStudy(null)
   })
 })

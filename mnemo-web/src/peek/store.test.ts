@@ -151,4 +151,37 @@ describe("peek store behaviour", () => {
     closePeekForItem("note", NOTE.id)
     expect(usePeekStore.getState().item).toBeNull()
   })
+  it("goes back instead of closing when the item that went away has a way back", () => {
+    usePeekStore.getState().openPeek(NOTE)
+    usePeekStore.getState().replacePeek({ kind: "note", id: "n2" })
+
+    closePeekForItem("note", "n2")
+
+    expect(usePeekStore.getState().item).toEqual(NOTE)
+    expect(usePeekStore.getState().back).toEqual([])
+  })
+
+  it("drops the dead item from the way back as well", () => {
+    usePeekStore.getState().openPeek(NOTE)
+    usePeekStore.getState().replacePeek({ kind: "note", id: "n2" })
+    usePeekStore.getState().replacePeek({ kind: "note", id: "n3" })
+    usePeekStore.getState().replacePeek({ kind: "note", id: "n2" })
+
+    closePeekForItem("note", "n2")
+
+    expect(usePeekStore.getState().item).toEqual({ kind: "note", id: "n3" })
+    expect(usePeekStore.getState().back.map((entry) => entry.item)).toEqual([NOTE])
+  })
+
+  it("closes once nothing alive is left to go back to", () => {
+    usePeekStore.getState().openPeek({ kind: "note", id: "n2" })
+    usePeekStore.getState().replacePeek({ kind: "note", id: "n3" })
+    usePeekStore.getState().replacePeek({ kind: "note", id: "n2" })
+
+    closePeekForItem("note", "n2")
+
+    expect(usePeekStore.getState().item).toEqual({ kind: "note", id: "n3" })
+    closePeekForItem("note", "n3")
+    expect(usePeekStore.getState().item).toBeNull()
+  })
 })

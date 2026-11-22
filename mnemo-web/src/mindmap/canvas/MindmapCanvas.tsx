@@ -76,6 +76,8 @@ export interface MindmapCanvasProps {
   onCameraSettled?: (viewport: Viewport) => void
   /** A Fit hit the camera's floor: the map is too large to show whole, even at the lowest zoom. */
   onFitClamped?: () => void
+  /** Pan and zoom only. No interaction layer, no keys, and the pane is not a tab stop. */
+  readOnly?: boolean
   className?: string
 }
 
@@ -120,6 +122,7 @@ export function MindmapCanvas({
   onCamera,
   onCameraSettled,
   onFitClamped,
+  readOnly = false,
   className,
 }: MindmapCanvasProps) {
   const pane = useRef<HTMLDivElement>(null)
@@ -216,7 +219,8 @@ export function MindmapCanvas({
       onCameraSettled: (next) => live.current.onCameraSettled?.(next),
       onFitClamped: () => live.current.onFitClamped?.(),
       canPrimaryPan: () => isEmpty(live.current.selection),
-      primaryPans: () => live.current.tool === "pan",
+      primaryPans: () => readOnly || live.current.tool === "pan",
+      readOnly,
     })
     runtime.current = created
     if (runtimeRef) {
@@ -238,7 +242,7 @@ export function MindmapCanvas({
       created.redraw(movedEdgeIds)
       repaintSelection(overlayCamera.current)
     }
-    const installed = installInteraction(
+    const installed = readOnly ? null : installInteraction(
       {
         pane: pane.current,
         index: created.index(),
@@ -271,10 +275,12 @@ export function MindmapCanvas({
         draw: (shape, line) => live.current.onDraw?.(shape, line),
       },
     )
-    created.cancelGesture = installed.cancel
+    if (installed) {
+      created.cancelGesture = installed.cancel
+    }
 
     return () => {
-      installed.uninstall()
+      installed?.uninstall()
       camera.current = { id: scene.id, viewport: created.viewport() }
       created.dispose()
       runtime.current = null
@@ -286,7 +292,7 @@ export function MindmapCanvas({
     // Deliberately not on edgeMode: a swap must not tear the runtime down and lose the camera. The
     // runtime is told about the new layer by the effect below instead.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scene, runtimeRef, strategy])
+  }, [scene, runtimeRef, strategy, readOnly])
 
   // Layout rather than passive, so the new substrate is drawing before the browser paints the frame
   // the swap happened on; otherwise the edges blink out for one frame at every threshold crossing.
@@ -363,15 +369,16 @@ export function MindmapCanvas({
       // node as over the space between two of them.
       className={cn(
         "relative size-full select-none overflow-hidden bg-canvas outline-none",
-        cursorFor(tool),
+        cursorFor(readOnly ? "pan" : tool),
         className,
       )}
       // The pane takes focus so the map answers the keyboard without a click landing on a node
       // first, and so Escape has somewhere to be heard. No focus ring: it is focused for the whole
       // time the map is open, and a permanent line across the top of the canvas is not information.
       // The attribute is how chrome that took the focus, the find bar for one, hands it back.
-      tabIndex={0}
+      tabIndex={readOnly ? -1 : 0}
       data-mm-canvas
+      data-mm-readonly={readOnly ? "" : undefined}
     >
       <MindmapBackground ref={background} background={scene.background} />
 

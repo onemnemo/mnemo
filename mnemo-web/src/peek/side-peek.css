@@ -4,9 +4,13 @@
   top: 4px;
   right: var(--peek-card-gap);
   bottom: var(--peek-card-gap);
-  border-radius: 12px;
-  background: var(--surface-float);
-  box-shadow: var(--e-pop), 0 0 0 1px var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  box-shadow: var(--e-pop), 0 0 0 1px var(--line-soft);
+}
+/* The card starts below the row top, so a shorter bar centres its icons on the page bar. */
+.peek-floating .peek-header {
+  height: 36px;
 }
 
 .peek-lift {
@@ -47,4 +51,85 @@
 .peek-doc .notes-doc :where(img) {
   max-width: 100%;
   height: auto;
+}
+
+.peek-map-head {
+  flex-shrink: 0;
+  padding: 8px 28px 16px;
+}
+.peek-map-icon {
+  display: block;
+  color: var(--ink-3);
+}
+.peek-map-head .peek-pagehead-title {
+  font-size: 24px;
+  margin-top: 10px;
+}
+.peek-map-meta {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--ink-3);
+}
+
+.peek-map-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 280px;
+  overflow: hidden;
+  border-top: 1px solid var(--line-soft);
+}
+.peek-map-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-float);
+  box-shadow: var(--e-pop), 0 0 0 1px var(--line-soft);
+}
+.peek-map-zoom-value {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.peek-map-outline {
+  margin: 0;
+  padding: 0 28px 32px;
+  list-style: none;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+.peek-map-topic {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+.peek-map-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  transform: translateY(-1px);
+}
+.peek-map-topic-title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.peek-map-topic[data-top] .peek-map-topic-title {
+  font-weight: 600;
+}
+.peek-map-topic-note {
+  font-size: 13px;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
 }

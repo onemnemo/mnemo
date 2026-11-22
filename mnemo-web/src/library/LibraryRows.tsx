@@ -31,7 +31,7 @@ import type { RowPosition } from "@/library/tree/row-model"
 import { useTabStop } from "@/library/tree/useTabStop"
 import type { TreeDrag } from "@/library/useLibraryDrag"
 import { useMindmapTransfer } from "@/mindmap/transfer/store"
-import { openNoteInPeek } from "@/peek/store"
+import { openDeckInPeek, openMapInPeek, openNoteInPeek } from "@/peek/store"
 
 import { NoteMenuItems } from "./NoteMenuItems"
 import type { LibraryDragHandle } from "./plan"
@@ -444,7 +444,8 @@ function KindRow({
   const kind = item.kind as "deck" | "map"
   const treeKey = `${kind}:${item.id}`
   const handle: LibraryDragHandle = { key: treeKey, kind: "note", itemKind: kind, id: item.id, label: item.title }
-  const open = () => {
+  const open = (alt = false) => {
+    if (alt) return kind === "map" ? openMapInPeek(item.id) : openDeckInPeek(item.id)
     const [route, id] = routeOfItem(kind, item.id)
     navigate(route, id)
   }
@@ -462,11 +463,11 @@ function KindRow({
       drag={drag}
       handle={handle}
       editing={null}
-      onActivate={open}
+      onActivate={(event) => open(event.altKey)}
       onKeyActivate={(event) => {
         if (event.key !== "Enter") return
         event.preventDefault()
-        open()
+        open(event.altKey)
       }}
       leading={
         <span aria-hidden className={MARK}>
@@ -504,6 +505,7 @@ function MapMenu({ item }: { item: LibraryItem }) {
   const entries = mapMenuItems({
     t,
     on: {
+      peek: () => openMapInPeek(item.id),
       rename: () => void actions.renameMap(item.id, item.title),
       duplicate: () => void actions.duplicateMap(item.id),
       export: () => openTransfer({ direction: "export", scope: { label: title, mapIds: [item.id] } }),

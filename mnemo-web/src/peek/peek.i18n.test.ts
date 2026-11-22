@@ -19,8 +19,17 @@ const PEEK_KEYS = [
   "PeekFloat",
   "PeekOpenFull",
   "PeekExpand",
+  "PeekDeckCards",
   "PeekTooLongTitle",
   "PeekTooLongDescription",
+  "PeekMapView",
+  "PeekViewMap",
+  "PeekViewOutline",
+  "PeekTopicsOne",
+  "PeekTopicsMany",
+  "PeekOutlineEmpty",
+  "PeekMapFailedTitle",
+  "PeekMapFailedDescription",
 ] as const
 
 /** Read by the note renderer from the module that owns the note copy. */
@@ -36,6 +45,11 @@ const BORROWED = [
   ["Flashcards", "FieldFront"],
   ["Flashcards", "FieldBack"],
   ["Common", "Close"],
+  ["Notes", "Retry"],
+  ["Mindmap", "UntitledMap"],
+  ["Mindmap", "ZoomIn"],
+  ["Mindmap", "ZoomOut"],
+  ["Mindmap", "FitToScreenTooltip"],
 ] as const
 
 describe("side peek translations", () => {

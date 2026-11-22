@@ -28,6 +28,7 @@ export interface LibraryMenuSeparator {
 export type LibraryMenuEntry = LibraryMenuItem | LibraryMenuSeparator
 
 export interface MapMenuHandlers {
+  readonly peek: () => void
   readonly rename: () => void
   readonly duplicate: () => void
   readonly export: () => void
@@ -46,6 +47,7 @@ export function mapMenuItems({ t, on }: { t: TranslateFn; on: MapMenuHandlers })
   const mm = (key: string) => t("Mindmap", key)
 
   return [
+    { kind: "item", id: "peek", label: t("App", "PeekOpenInSidePeek"), icon: "common/panel-right", run: on.peek },
     { kind: "item", id: "rename", label: mm("Rename"), icon: "flyout/rename", run: on.rename },
     { kind: "item", id: "duplicate", label: mm("Duplicate"), icon: "common/copy", run: on.duplicate },
     { kind: "item", id: "export", label: mm("Export"), icon: "common/upload", run: on.export },

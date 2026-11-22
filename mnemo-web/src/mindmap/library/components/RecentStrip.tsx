@@ -3,6 +3,7 @@ import { MODULE_HOME_SECTION_LABEL } from "@/components/module-home/ModuleHomeTo
 import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 import { formatSmart } from "@/lib/relative-date"
+import { openMapInPeek } from "@/peek/store"
 
 import type { StyleTemplate } from "../../model/document"
 import { MindmapThumbnail } from "../../page/MindmapThumbnail"
@@ -84,7 +85,7 @@ function RecentTile({
     <LibraryContextMenu entries={entries}>
       <button
         type="button"
-        onClick={() => onOpen(map.id)}
+        onClick={(event) => (event.altKey ? openMapInPeek(map.id) : onOpen(map.id))}
         className="flex items-center gap-3 rounded-xl bg-canvas p-2.5 text-left shadow-[0_0_0_1px_var(--line-soft)] transition-shadow hover:shadow-[0_0_0_1px_var(--line),0_2px_8px_-4px_oklch(0_0_0/0.12)]"
       >
         <div className="h-[54px] w-[72px] shrink-0 overflow-hidden rounded-lg [&_svg]:h-full">

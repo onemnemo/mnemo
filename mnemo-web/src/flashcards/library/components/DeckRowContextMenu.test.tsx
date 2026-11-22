@@ -57,6 +57,7 @@ function rightClick(target: Element): void {
 function handlers(): DeckMenuHandlers {
   return {
     open: vi.fn(),
+    peek: vi.fn(),
     review: vi.fn(),
     cramDue: vi.fn(),
     cramAll: vi.fn(),

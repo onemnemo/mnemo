@@ -10,7 +10,7 @@ import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
 import { firstChord, useKeybindStore } from "@/keybinds/store"
 import { cn } from "@/lib/utils"
-import { openNoteInPeek, usePeekStore } from "@/peek/store"
+import { openDeckInPeek, openMapInPeek, openNoteInPeek, usePeekStore } from "@/peek/store"
 import {
   availableCommands,
   commandSections,
@@ -225,6 +225,8 @@ function PaletteBody() {
     close()
     if (how === "peek" && hit.kind === "note") openNoteInPeek(hit.entityId)
     else if (how === "peek" && hit.kind === "card") void peekCard(hit)
+    else if (how === "peek" && hit.kind === "map") openMapInPeek(hit.entityId)
+    else if (how === "peek" && hit.kind === "deck") openDeckInPeek(hit.entityId)
     else if (how === "tab" && hit.kind !== "route" && hit.href) tabs.openBeside(canonicalRoute(hit.href))
     else if (hit.href) navigateTo(hit.href)
   }
@@ -320,7 +322,7 @@ function PaletteBody() {
 
   const activeHit = active?.k === "hit" ? active.hit : null
   const openable = searching && Boolean(activeHit?.href) && activeHit?.kind !== "route"
-  const peekable = searching && (activeHit?.kind === "note" || activeHit?.kind === "card")
+  const peekable = searching && (activeHit?.kind === "note" || activeHit?.kind === "card" || activeHit?.kind === "map" || activeHit?.kind === "deck")
   const token =
     view.kind === "commands" ? gs("TokenCommands") : view.kind === "choose" ? t(view.command.label[0], view.command.label[1]).replace(/…$/, "") : scope === "tags" ? t("GlobalSearch", "ScopeTags") : null
   const placeholder =

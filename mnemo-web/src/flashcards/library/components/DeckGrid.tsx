@@ -4,6 +4,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { formatCount, pluralKey } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
+import { openDeckInPeek } from "@/peek/store"
 
 import { Counts, MixBar, Ring, retentionReading } from "../../bits"
 
@@ -30,7 +31,7 @@ export function DeckGrid({
           key={deck.id}
           deck={deck}
           folderName={deck.folderId === null ? null : (folderNames.get(deck.folderId) ?? null)}
-          onOpen={() => onOpenDeck(deck.id)}
+          onOpen={(peek) => (peek ? openDeckInPeek(deck.id) : onOpenDeck(deck.id))}
         />
       ))}
     </div>
@@ -44,7 +45,7 @@ function DeckTile({
 }: {
   deck: DeckSummaryDto
   folderName: string | null
-  onOpen: () => void
+  onOpen: (peek: boolean) => void
 }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
@@ -57,11 +58,11 @@ function DeckTile({
     <div
       role="button"
       tabIndex={0}
-      onClick={onOpen}
+      onClick={(event) => onOpen(event.altKey)}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault()
-          onOpen()
+          onOpen(false)
         }
       }}
       className="group/tile flex cursor-pointer flex-col rounded-xl p-3.5 shadow-[0_0_0_1px_var(--line-soft)] outline-none transition-shadow hover:shadow-canvas focus-visible:shadow-canvas"

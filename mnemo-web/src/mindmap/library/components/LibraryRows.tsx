@@ -4,6 +4,7 @@ import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 import { formatSmart } from "@/lib/relative-date"
 import { cn } from "@/lib/utils"
+import { openMapInPeek } from "@/peek/store"
 
 import { folderMeta } from "../folder-meta"
 import type { FolderCardModel, MapCardModel } from "../shelf"
@@ -103,8 +104,10 @@ export function MapRow({
       >
         <button
           type="button"
-          onClick={() => {
-            if (!drag.suppressClick(handle.key)) onOpen(map.id)
+          onClick={(event) => {
+            if (drag.suppressClick(handle.key)) return
+            if (event.altKey) openMapInPeek(map.id)
+            else onOpen(map.id)
           }}
           className={ROW_CLASS}
         >

@@ -1,4 +1,5 @@
 import { useT } from "@/i18n/useT"
+import { openMapInPeek } from "@/peek/store"
 
 import { useMindmapTransfer } from "../../transfer/store"
 import { folderMenuItems, mapMenuItems, type LibraryMenuEntry } from "../menu-items"
@@ -20,6 +21,7 @@ export function useMapMenuEntries(map: MapCardModel, actions: LibraryActions): r
   return mapMenuItems({
     t,
     on: {
+      peek: () => openMapInPeek(map.id),
       rename: () => void actions.renameMap(map.id, map.title),
       duplicate: () => void actions.duplicateMap(map.id),
       export: () => openTransfer({ direction: "export", scope: { label: title, mapIds: [map.id] } }),

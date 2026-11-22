@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from "vitest"
 
-import { isChromeControl, isTyping, keyBelongsToMap } from "./route-guards"
+import { focusCanvas, isChromeControl, isTyping, keyBelongsToMap } from "./route-guards"
 
 describe("isTyping", () => {
   it("is true for the field elements a key could be typed into", () => {
@@ -97,5 +97,17 @@ describe("keyBelongsToMap", () => {
   it("keeps tool keys away from buttons that are not on the toolbar, but not F6", () => {
     expect(keyBelongsToMap(document.createElement("button"), "mindmap.tool-pan")).toBe(false)
     expect(keyBelongsToMap(document.createElement("button"), "mindmap.focus-toolbar")).toBe(true)
+  })
+})
+
+describe("focusCanvas", () => {
+  it("skips a read only canvas and focuses the editable one", () => {
+    const host = document.createElement("div")
+    host.innerHTML =
+      '<div id="peek" tabindex="-1" data-mm-canvas data-mm-readonly></div><div id="page" tabindex="0" data-mm-canvas></div>'
+    document.body.append(host)
+    focusCanvas(document)
+    expect(document.activeElement?.id).toBe("page")
+    host.remove()
   })
 })

@@ -122,7 +122,7 @@ function HitMenu({ hit, index, onPick }: { hit: Hit; index: number; onPick: (ind
       <ContextMenuItem icon="plus" onSelect={() => onPick(index, "tab")}>
         {t("Sidebar", "OpenInNewTab")}
       </ContextMenuItem>
-      {hit.kind === "note" || hit.kind === "card" ? (
+      {hit.kind === "note" || hit.kind === "card" || hit.kind === "map" || hit.kind === "deck" ? (
         <ContextMenuItem icon="common/panel-right" onSelect={() => onPick(index, "peek")}>
           {t("App", "PeekOpenInSidePeek")}
         </ContextMenuItem>

@@ -15,7 +15,10 @@ import { deckMenuItems } from "./deck-row-menu-items"
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   rename: vi.fn(),
+  peek: vi.fn(),
 }))
+
+vi.mock("@/peek/store", () => ({ openDeckInPeek: mocks.peek }))
 
 vi.mock("@/app/router", () => ({ navigate: mocks.navigate }))
 
@@ -31,6 +34,7 @@ vi.mock("./useDeckMenuEntries", () => ({
       t: (_ns, key) => key,
       on: {
         open: vi.fn(),
+        peek: mocks.peek,
         review: vi.fn(),
         cramDue: vi.fn(),
         cramAll: vi.fn(),
@@ -135,6 +139,14 @@ describe("DeckRow", () => {
     press(rowElement(), " ")
     expect(onOpen).toHaveBeenCalledTimes(3)
     expect(onOpen).toHaveBeenCalledWith("d1")
+  })
+
+  it("opens the deck in the side peek on an Alt click", () => {
+    act(() => {
+      rowElement().dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true }))
+    })
+    expect(mocks.peek).toHaveBeenCalledWith("d1")
+    expect(onOpen).not.toHaveBeenCalled()
   })
 
   it("leaves Enter on the Study button alone so the button can start the session", () => {

@@ -23,6 +23,8 @@
 import { Plugin, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { openExternally } from '@/lib/external';
+import { noteIdOfHref } from '@/peek/read-only-links';
+import { openNoteInPeek } from '@/peek/store';
 import { isSafeUrl } from '../schema/safe-url';
 import { anchorInContainer, scrollContainerOf } from '../floating/scroll-container';
 import type { Rect } from '../floating/position';
@@ -106,6 +108,11 @@ export function linkInteractionPlugin(): Plugin {
         open: (href) => {
           openSafely(href);
           close();
+        },
+        openInPeek: (href) => {
+          const id = noteIdOfHref(href);
+          close();
+          if (id !== null) openNoteInPeek(id);
         },
         edit: (href) => {
           const anchor = anchorDom ? rectOf(anchorDom) : null;
@@ -249,6 +256,12 @@ export function linkInteractionPlugin(): Plugin {
         const hit = linkUnder(view, event.target);
         if (!hit || event.button !== 0) {
           if (!hit) close();
+          return;
+        }
+        const noteId = event.altKey ? noteIdOfHref(hit.href) : null;
+        if (noteId !== null) {
+          close();
+          openNoteInPeek(noteId);
           return;
         }
         if (isDirectOpen(event)) {

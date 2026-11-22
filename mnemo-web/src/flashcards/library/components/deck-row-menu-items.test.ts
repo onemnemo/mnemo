@@ -18,6 +18,7 @@ const t: TranslateFn = (_ns, key) => key
 
 const handlers = (): DeckMenuHandlers => ({
   open: vi.fn(),
+  peek: vi.fn(),
   review: vi.fn(),
   cramDue: vi.fn(),
   cramAll: vi.fn(),
@@ -75,6 +76,7 @@ describe("deckMenuItems", () => {
       ["study.cram.all", "cramAll"],
       ["study.test", "test"],
       ["open", "open"],
+      ["peek", "peek"],
       ["rename", "rename"],
       ["review-settings", "reviewSettings"],
       ["export", "export"],

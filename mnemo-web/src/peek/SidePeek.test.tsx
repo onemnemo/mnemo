@@ -33,8 +33,17 @@ vi.mock("@/notes/api", () => ({
   }),
 }))
 
-// The renderers are lazily loaded and each pulls a module's whole world. What the panel
-// owes them is a fresh mount per item and per refresh, which a probe shows directly.
+vi.mock("@/mindmap/api", () => ({ useMindmap: () => ({ data: undefined }) }))
+
+vi.mock("@/flashcards/deck/api", () => ({
+  deckQueryOptions: () => ({ queryKey: ["deck"], queryFn: () => null }),
+}))
+
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: () => ({ data: undefined }),
+}))
+
+// The renderers pull in whole modules, so a probe stands in and shows the mount per item and refresh.
 vi.mock("./PeekBody", () => ({
   PeekBody: ({ item }: { item: { kind: string } }) => {
     mocks.bodyKeys.push(item.kind)
@@ -72,7 +81,7 @@ function separator(): HTMLElement {
 }
 
 function foldLabel(): string {
-  return container.querySelector("[aria-label^='PeekExpand']")?.getAttribute("aria-label") ?? ""
+  return container.querySelector("[data-peek-fold]")?.textContent ?? ""
 }
 
 /** Nudges the store so the panel re-reads the mocked note list. */
@@ -200,15 +209,15 @@ describe("the header", () => {
     expect(names).toEqual(["PeekFold", "PeekOpenFull", "PeekDock", "Close"])
   })
 
-  it("docks and floats with the one button, which reads as pressed while docked", () => {
+  it("docks and floats with the one button, which names what a click does and is never pressed", () => {
     usePeekStore.setState({ item: NOTE, placement: "overlay" })
     render()
-    expect(label("PeekDock")?.getAttribute("aria-pressed")).toBe("false")
+    expect(label("PeekDock")?.hasAttribute("aria-pressed")).toBe(false)
 
     act(() => label("PeekDock")!.click())
     expect(usePeekStore.getState().placement).toBe("docked")
     expect(panel()?.dataset.peek).toBe("docked")
-    expect(label("PeekFloat")?.getAttribute("aria-pressed")).toBe("true")
+    expect(label("PeekFloat")?.hasAttribute("aria-pressed")).toBe(false)
 
     act(() => label("PeekFloat")!.click())
     expect(usePeekStore.getState().placement).toBe("overlay")
@@ -223,6 +232,18 @@ describe("the header", () => {
   })
 })
 
+describe("the title while loading", () => {
+  it("shows the glyph without a title and stores no title until the deck loads", () => {
+    usePeekStore.setState({ item: { kind: "deck", id: "d1" } })
+    render()
+
+    const crumb = container.querySelector<HTMLElement>("header span[title]")
+    expect(crumb?.textContent).toBe("")
+    expect(crumb?.querySelector("svg")).not.toBeNull()
+    expect(usePeekStore.getState().title).toBe("")
+  })
+})
+
 describe("folding", () => {
   it("leaves a tab that names the note and shows the peek again on click", () => {
     usePeekStore.setState({ item: NOTE, collapsed: true })
@@ -230,30 +251,11 @@ describe("folding", () => {
 
     expect(foldLabel()).toContain("Cranial nerves")
     expect(panel()?.classList.contains("hidden")).toBe(true)
+    const tab = container.querySelector<HTMLElement>("[data-peek-fold]")!
+    expect(tab.getAttribute("title")).toBe("PeekExpand")
 
-    act(() => container.querySelector<HTMLElement>("[aria-label^='PeekExpand']")!.click())
+    act(() => tab.click())
     expect(usePeekStore.getState().collapsed).toBe(false)
-  })
-
-  it("leaves a strip when the fold look is strip, and a click anywhere on it shows the peek", () => {
-    localStorage.setItem("mnemo.peek.foldLook", "strip")
-    usePeekStore.setState({ item: NOTE, collapsed: true })
-    render()
-
-    expect(panel()?.classList.contains("hidden")).toBe(false)
-    expect(panel()?.style.width).toBe("44px")
-
-    act(() => container.querySelector<HTMLElement>("aside > div.absolute")!.click())
-    expect(usePeekStore.getState().collapsed).toBe(false)
-  })
-
-  it("closes from the strip without showing the peek first", () => {
-    localStorage.setItem("mnemo.peek.foldLook", "strip")
-    usePeekStore.setState({ item: NOTE, collapsed: true })
-    render()
-
-    act(() => container.querySelector<HTMLElement>("aside [aria-label='Close']")!.click())
-    expect(usePeekStore.getState().item).toBeNull()
   })
 })
 
@@ -270,15 +272,6 @@ describe("focus on fold and show", () => {
 
     act(() => usePeekStore.getState().toggleCollapsed())
     expect(document.activeElement).toBe(panel())
-  })
-
-  it("moves focus to the strip's show button when the fold look is strip", () => {
-    localStorage.setItem("mnemo.peek.foldLook", "strip")
-    usePeekStore.setState({ item: NOTE })
-    render()
-
-    act(() => usePeekStore.getState().toggleCollapsed())
-    expect(document.activeElement).toBe(container.querySelector("aside [data-peek-fold]"))
   })
 })
 

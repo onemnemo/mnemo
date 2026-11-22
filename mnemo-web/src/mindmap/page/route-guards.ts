@@ -60,9 +60,9 @@ export function isOnToolbar(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("[data-mm-toolbar]") !== null
 }
 
-/** Hands the keyboard back to the map, whose canvas is what hears its keys. */
+/** Hands the keyboard back to the map, whose canvas is what hears its keys. A read only copy never takes it. */
 export function focusCanvas(pane: ParentNode | null | undefined): void {
-  pane?.querySelector<HTMLElement>("[data-mm-canvas]")?.focus({ preventScroll: true })
+  pane?.querySelector<HTMLElement>("[data-mm-canvas]:not([data-mm-readonly])")?.focus({ preventScroll: true })
 }
 
 /** Hands a closing menu's focus to the canvas rather than its trigger, unless the press already moved it. */

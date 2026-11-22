@@ -15,10 +15,13 @@ import { useReviewSettings } from "../../presets/store"
 export function SessionTopbar({
   session,
   active,
+  compact = false,
   onClose,
 }: {
   session: StudySessionDto | null
   active: boolean
+  /** Narrower pieces, for a panel that is not the whole window. */
+  compact?: boolean
   onClose: () => void
 }) {
   const t = useT()
@@ -28,10 +31,10 @@ export function SessionTopbar({
   const fill = progress && progress.total > 0 ? (progress.completed / progress.total) * 100 : 0
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-3 px-4">
+    <header className={cn("flex h-12 shrink-0 items-center", compact ? "gap-2 px-3" : "gap-3 px-4")}>
       <IconBtn icon="common/x" label={fc("StudyClose")} onClick={onClose} />
 
-      <span className="max-w-[240px] shrink-0 truncate text-[13px] font-medium text-ink">
+      <span className={cn("min-w-0 truncate text-[13px] font-medium text-ink", compact ? "shrink" : "max-w-[240px] shrink-0")}>
         {session?.deckName ?? ""}
       </span>
 
@@ -53,7 +56,9 @@ export function SessionTopbar({
           <span className="shrink-0 text-[12.5px] tabular-nums text-ink-3">
             {fc("StudyProgressFormat", { 0: progress.completed, 1: progress.total })}
           </span>
-          <span className="h-1 w-40 shrink-0 overflow-hidden rounded-full bg-canvas-sunken">
+          <span
+            className={cn("h-1 shrink-0 overflow-hidden rounded-full bg-canvas-sunken", compact ? "w-16" : "w-40")}
+          >
             <span
               className="block h-full rounded-full bg-ink-3 transition-[width] duration-300 ease-out"
               style={{ width: `${fill}%` }}

@@ -48,8 +48,22 @@ const GRADE_ACTIONS: Record<string, ReviewGrade> = {
  * server-held session; this drives it and owns only what the server has no view on - whether the
  * answer is showing, the auto-reveal countdown, and the keyboard.
  */
-export function SessionPage({ deckId, mode, scope }: { deckId?: string; mode?: string; scope?: string }) {
+export function SessionPage({
+  deckId,
+  mode,
+  scope,
+  embedded,
+}: {
+  deckId?: string
+  mode?: string
+  scope?: string
+  /** Set when the session runs inside a panel: leaving calls this, and keys act only while focus is in the panel. */
+  embedded?: { onExit: () => void }
+}) {
   const t = useT()
+  const root = useRef<HTMLDivElement>(null)
+  const exitRef = useRef(embedded?.onExit)
+  exitRef.current = embedded?.onExit
   const session = useSession((s) => s.session)
   const status = useSession((s) => s.status)
   const revealed = useSession((s) => s.revealed)
@@ -78,13 +92,18 @@ export function SessionPage({ deckId, mode, scope }: { deckId?: string; mode?: s
   const sessionMode: SessionMode = mode === "cram" ? "cram" : "review"
   const sessionScope: SessionScope = scope === "all" ? "all" : "due"
 
-  const backToDeck = () =>
-    deckId ? navigate("flashcard-deck", deckId, { replace: true }) : navigate("flashcards", { replace: true })
+  const backToDeck = () => {
+    const exit = exitRef.current
+    if (exit) exit()
+    else if (deckId) navigate("flashcard-deck", deckId, { replace: true })
+    else navigate("flashcards", { replace: true })
+  }
 
   // End on both unmount and shutdown: closing the native window does not unmount React.
   useEffect(() => {
     if (!deckId) {
-      navigate("flashcards", { replace: true })
+      if (exitRef.current) exitRef.current()
+      else navigate("flashcards", { replace: true })
       return
     }
     const start = useSession.getState().start
@@ -100,9 +119,16 @@ export function SessionPage({ deckId, mode, scope }: { deckId?: string; mode?: s
   // is also where the desktop lands when a session fails to start.
   useEffect(() => {
     if (status !== "gone") return
-    if (deckId) navigate("flashcard-deck", deckId, { replace: true })
+    if (exitRef.current) exitRef.current()
+    else if (deckId) navigate("flashcard-deck", deckId, { replace: true })
     else navigate("flashcards", { replace: true })
   }, [status, deckId])
+
+  // A card on screen holds the keys, so the panel takes focus when its session begins.
+  const inPanel = embedded !== undefined
+  useEffect(() => {
+    if (inPanel) root.current?.focus()
+  }, [inPanel])
 
   // Auto-reveal is a deck-preset setting, read once at start. Keyed on the card so an undo, which
   // brings a card back unrevealed, restarts the countdown the way a new card does.
@@ -250,17 +276,20 @@ export function SessionPage({ deckId, mode, scope }: { deckId?: string; mode?: s
       }
     }
 
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [actionFor])
+    // In a panel the keys belong to the session, so typing in the page or a folded peek never grades a card.
+    const target: HTMLElement | Window | null = inPanel ? root.current : window
+    if (!target) return
+    target.addEventListener("keydown", onKeyDown as EventListener)
+    return () => target.removeEventListener("keydown", onKeyDown as EventListener)
+  }, [actionFor, inPanel])
 
   // Fills the module canvas rather than taking over the whole window: an overlay pinned to the
   // window would sit its own bar on top of the OS titlebar's drag region, which swallows the
   // clicks meant for close and settings.
   return (
-    <div className="flex h-full min-h-0 flex-col bg-canvas">
+    <div ref={root} tabIndex={inPanel ? -1 : undefined} className="flex h-full min-h-0 flex-col bg-canvas outline-none">
       <StudyAnnouncer message={announcement} />
-      <SessionTopbar session={session} active={active} onClose={() => void close()} />
+      <SessionTopbar session={session} active={active} compact={inPanel} onClose={() => void close()} />
 
       {status === "loading" && (
         <div className="flex flex-1 items-center justify-center">

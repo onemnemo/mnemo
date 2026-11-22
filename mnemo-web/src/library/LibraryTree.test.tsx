@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   createMap: vi.fn(),
   importInto: vi.fn(),
   exportFrom: vi.fn(),
+  peekDeck: vi.fn(),
+  peekMap: vi.fn(),
 }))
 
 vi.mock("./api", () => ({
@@ -49,7 +51,11 @@ vi.mock("@/mindmap/api", () => ({ useCreateMindmap: () => ({ mutateAsync: mocks.
 vi.mock("./transfer", () => ({ importIntoFolder: mocks.importInto, exportFolderOf: mocks.exportFrom }))
 vi.mock("@/flashcards/library/components/useDeckMenuEntries", () => ({ useDeckMenuEntries: () => [] }))
 vi.mock("@/mindmap/library/useLibraryActions", () => ({ useLibraryActions: () => ({}) }))
-vi.mock("@/peek/store", () => ({ openNoteInPeek: vi.fn() }))
+vi.mock("@/peek/store", () => ({
+  openNoteInPeek: vi.fn(),
+  openDeckInPeek: mocks.peekDeck,
+  openMapInPeek: mocks.peekMap,
+}))
 vi.mock("@/notes/workspace/session", () => ({
   readCollapsedFolders: () => new Set<string>(),
   rememberCollapsedFolders: () => {},
@@ -150,6 +156,20 @@ describe("LibraryTree", () => {
     act(() => row("deck:d1")!.click())
     act(() => row("map:m1")!.click())
     expect(mocks.navigate.mock.calls).toEqual([["notes", "n1"], ["flashcard-deck", "d1"], ["mindmap", "m1"]])
+  })
+
+  it("opens a deck or a map in the side peek on an Alt click", () => {
+    setData(folders, items)
+    show("all")
+    const altClick = (key: string) =>
+      act(() => {
+        row(key)!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, altKey: true }))
+      })
+    altClick("deck:d1")
+    altClick("map:m1")
+    expect(mocks.peekDeck).toHaveBeenCalledWith("d1")
+    expect(mocks.peekMap).toHaveBeenCalledWith("m1")
+    expect(mocks.navigate).not.toHaveBeenCalled()
   })
 
   it("marks the open item as selected", () => {

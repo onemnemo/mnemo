@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { formatCount, pluralKey } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
+import { openDeckInPeek } from "@/peek/store"
 import { formatRelative } from "@/lib/relative-date"
 
 import { Counts, Retention, retentionReading } from "../../bits"
@@ -54,7 +55,11 @@ export function DeckRow({
         data-row-depth={row.depth}
         data-row-folder={deck.folderId ?? ""}
         onPointerDown={(event) => drag.press(event, handle)}
-        onClick={() => !drag.suppressClick(handle.key) && onOpen(deck.id)}
+        onClick={(event) => {
+          if (drag.suppressClick(handle.key)) return
+          if (event.altKey) openDeckInPeek(deck.id)
+          else onOpen(deck.id)
+        }}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget) return
           if (event.key === "Enter" || event.key === " ") {

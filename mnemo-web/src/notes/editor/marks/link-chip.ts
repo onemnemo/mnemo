@@ -20,6 +20,7 @@
 import { getIconMarkup } from '@/components/icon/icon-registry';
 import { useI18nStore } from '@/i18n/store';
 import { createTranslate } from '@/i18n/translate';
+import { noteIdOfHref } from '@/peek/read-only-links';
 import { placeCard, type Rect } from '../floating/position';
 
 const ROOT = 'notes-link-chip';
@@ -27,6 +28,10 @@ const ROOT = 'notes-link-chip';
 /** Reads the active bundle at call time, so it follows a language change. */
 function translate(key: string): string {
   return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key);
+}
+
+function peekLabel(): string {
+  return createTranslate(useI18nStore.getState().bundle)('App', 'PeekOpenInSidePeek');
 }
 
 /**
@@ -42,6 +47,8 @@ export function canOpenExternally(href: string): boolean {
 
 export interface LinkChipActions {
   open(href: string): void;
+  /** Offered only for a link to a note. */
+  openInPeek?(href: string): void;
   edit(href: string): void;
   remove(): void;
   copy(href: string): Promise<boolean>;
@@ -124,6 +131,11 @@ export function createLinkChip(actions: LinkChipActions): LinkChipHandle {
     address.textContent = href.replace(/^https:\/\//i, '').replace(/\/$/, '');
     destination.appendChild(address);
 
+    const peek =
+      actions.openInPeek && noteIdOfHref(href) !== null
+        ? actionButton('common/panel-right', peekLabel(), () => actions.openInPeek?.(href))
+        : null;
+
     const copy = actionButton('common/copy', translate('LinkCopy'), () => {
       void copyHref(href, copy);
     });
@@ -133,7 +145,7 @@ export function createLinkChip(actions: LinkChipActions): LinkChipHandle {
     const divider = document.createElement('span');
     divider.className = `${ROOT}-divider`;
 
-    card.append(destination, divider, copy, edit, remove);
+    card.append(destination, divider, ...(peek ? [peek] : []), copy, edit, remove);
     return card;
   }
 

@@ -50,6 +50,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { RealizedBlockView, RealizedBlockViewArgs } from '../registry/types';
 import { getIconMarkup } from '@/components/icon/icon-registry';
 import { navigate } from '@/app/router';
+import { openNoteInPeek } from '@/peek/store';
 import { useI18nStore } from '../../../i18n/store';
 import { createTranslate } from '../../../i18n/translate';
 
@@ -150,7 +151,8 @@ export function pageBlockView(
     // is set here. The href stays: it is what makes the row focusable and read
     // as a link.
     event.preventDefault();
-    navigate('notes', reference);
+    if (event instanceof MouseEvent && event.altKey) openNoteInPeek(reference);
+    else navigate('notes', reference);
   }
 
   function onKeyDown(event: KeyboardEvent): void {

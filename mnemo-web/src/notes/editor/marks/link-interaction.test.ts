@@ -18,6 +18,7 @@ import type { Block } from '../../model/types';
 import { editorHistory } from '../history';
 import { buildNoteEditState } from '../../edit/build-edit-state';
 import { resolveServices, toNodeViews } from '../view/nodeviews';
+import { usePeekStore } from '@/peek/store';
 import { linkInteractionPlugin } from './link-interaction';
 
 const { schema, registry } = createEditorSchema();
@@ -179,6 +180,45 @@ describe('a modifier click', () => {
     const view = mount(linkNote('mailto:someone@example.com'));
     clickLink(view, { ctrlKey: true });
     expect(opened).toEqual([]);
+  });
+});
+
+describe('a link to a note', () => {
+  beforeEach(() => usePeekStore.getState().closePeek());
+  afterEach(() => usePeekStore.getState().closePeek());
+
+  it('opens in the side peek on an Alt click, with no chip', () => {
+    const view = mount(linkNote('#/notes/n7'));
+    clickLink(view, { altKey: true });
+    expect(usePeekStore.getState().item).toEqual({ kind: 'note', id: 'n7' });
+    expect(chip()).toBeNull();
+  });
+
+  it('keeps the plain click, which raises the chip and opens nothing', () => {
+    const view = mount(linkNote('#/notes/n7'));
+    caretInLink(view);
+    clickLink(view);
+    expect(usePeekStore.getState().item).toBeNull();
+    expect(chip()).not.toBeNull();
+  });
+
+  it('offers Open in side peek in the chip, and only for a note', () => {
+    const view = mount(linkNote('#/notes/n7'));
+    caretInLink(view);
+    clickLink(view);
+    chipButton('PeekOpenInSidePeek').click();
+    expect(usePeekStore.getState().item).toEqual({ kind: 'note', id: 'n7' });
+
+    const web = mount(linkNote('https://example.com/docs'));
+    caretInLink(web);
+    clickLink(web);
+    expect(chip()?.querySelector('button[aria-label="PeekOpenInSidePeek"]')).toBeNull();
+  });
+
+  it('leaves an Alt click on a web link as the chip', () => {
+    const view = mount(linkNote('https://example.com/docs'));
+    clickLink(view, { altKey: true });
+    expect(usePeekStore.getState().item).toBeNull();
   });
 });
 

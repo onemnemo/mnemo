@@ -51,6 +51,7 @@ export type DeckMenuEntry = DeckMenuItem | DeckMenuSubmenu | DeckMenuSection | D
 
 export interface DeckMenuHandlers {
   readonly open: () => void
+  readonly peek: () => void
   readonly review: () => void
   readonly cramDue: () => void
   readonly cramAll: () => void
@@ -133,6 +134,7 @@ export function deckMenuItems({
     },
     { kind: "separator", id: "sep.open" },
     { kind: "item", id: "open", label: fc("OpenDeck"), icon: "flyout/open", run: on.open },
+    { kind: "item", id: "peek", label: t("App", "PeekOpenInSidePeek"), icon: "common/panel-right", run: on.peek },
     { kind: "item", id: "rename", label: fc("RenameDeck"), icon: "flyout/rename", run: on.rename },
     {
       kind: "item",

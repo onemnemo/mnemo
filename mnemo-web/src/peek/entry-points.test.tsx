@@ -158,3 +158,37 @@ describe("opening a note in the side peek from the tree", () => {
     expect(mocks.navigate).toHaveBeenCalledWith("notes", "n1")
   })
 })
+
+describe("opening a map in the side peek from the tree", () => {
+  const mapRow = { ...row, item: { id: "m1", kind: "map", title: "Memory", folderId: null, parentNoteId: null, order: 0 } } as typeof row
+
+  it("opens it on Alt and click, and navigates on a plain click", () => {
+    mount(<ItemRow row={mapRow} selected={false} drag={drag} onToggleNote={() => {}} />)
+
+    act(() => {
+      rowElement().dispatchEvent(new MouseEvent("click", { altKey: true, bubbles: true, cancelable: true }))
+    })
+    expect(usePeekStore.getState().item).toEqual({ kind: "map", id: "m1" })
+    expect(mocks.navigate).not.toHaveBeenCalled()
+
+    usePeekStore.getState().closePeek()
+    act(() => {
+      rowElement().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+    })
+    expect(mocks.navigate).toHaveBeenCalledWith("mindmap", "m1")
+  })
+
+  it("offers the entry in the map actions", () => {
+    mount(<ItemRow row={mapRow} selected={false} drag={drag} onToggleNote={() => {}} />)
+    act(() => {
+      rowElement().focus()
+      rowElement().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+    })
+    const item = [...document.querySelectorAll("[role='menuitem']")].find(
+      (element) => element.textContent === "PeekOpenInSidePeek",
+    )
+    expect(item).not.toBeUndefined()
+    act(() => (item as HTMLElement).click())
+    expect(usePeekStore.getState().item).toEqual({ kind: "map", id: "m1" })
+  })
+})

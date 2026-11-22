@@ -1,14 +1,20 @@
+import { useQuery } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
 
 import { navigate } from "@/app/router"
+import { deckQueryOptions } from "@/flashcards/deck/api"
 import { useT } from "@/i18n/useT"
+import { useMindmap } from "@/mindmap/api"
 import { useNotesQuery } from "@/notes/api"
 
 import type { PeekPageHead } from "./renderers/NotePeek"
-import { usePeekStore, type PeekItem } from "./store"
+import { useDeckStudy } from "./renderers/deck-study"
+import { closePeekForItem, usePeekStore, type PeekItem } from "./store"
 
 export interface PeekSubject {
   readonly title: string
+  /** True until the title is known, so no placeholder is shown or stored in its place. */
+  readonly loading: boolean
   readonly subtitle?: string
   readonly emoji?: string
   /** The page head from the library list, when the note is in it. */
@@ -31,6 +37,12 @@ export function usePeekSubject(item: PeekItem | null): PeekSubject {
   // still invalidates it, and only a cold cache asks once.
   const notes = useNotesQuery(item?.kind === "note", { staleTime: Infinity })
 
+  // The same query the map renderer reads, so the title costs no second fetch.
+  const map = useMindmap(item?.kind === "map" ? item.id : null)
+  const deckId = item?.kind === "deck" ? item.id : null
+  const studying = useDeckStudy((s) => s.deckId !== null && s.deckId === deckId)
+  const deck = useQuery({ ...deckQueryOptions(deckId ?? ""), enabled: deckId !== null })
+
   const noteId = item?.kind === "note" ? item.id : null
   const entry = noteId === null ? undefined : notes.data?.find((note) => note.id === noteId)
   const missed = noteId !== null && notes.isSuccess && entry === undefined
@@ -48,7 +60,7 @@ export function usePeekSubject(item: PeekItem | null): PeekSubject {
     if (seen.current?.id !== noteId) seen.current = { id: noteId, at: dataUpdatedAt, asked: false }
     if (!missed) return
     if (dataUpdatedAt > seen.current.at) {
-      usePeekStore.getState().closePeek()
+      closePeekForItem("note", noteId)
       return
     }
     if (seen.current.asked) return
@@ -61,19 +73,34 @@ export function usePeekSubject(item: PeekItem | null): PeekSubject {
     () =>
       openFullFromPeek(key, ...params)
 
-  if (!item) return { title: "" }
+  if (!item) return { title: "", loading: false }
 
   switch (item.kind) {
     case "note":
       return {
-        title: entry?.title.trim() || t("Notes", "Untitled"),
+        title: entry === undefined ? "" : entry.title.trim() || t("Notes", "Untitled"),
+        loading: entry === undefined && !notes.isSuccess,
         emoji: entry?.emoji ?? undefined,
         head: entry ? { title: entry.title.trim(), emoji: entry.emoji ?? null } : undefined,
         openFull: promote("notes", item.id),
       }
+    case "map":
+      return {
+        title: map.data === undefined ? "" : map.data.title?.trim() || t("Mindmap", "UntitledMap"),
+        loading: map.data === undefined,
+        openFull: promote("mindmap", item.id),
+      }
+    case "deck":
+      return {
+        title: deck.data === undefined ? "" : deck.data.name.trim() || t("Notes", "Untitled"),
+        loading: deck.data === undefined,
+        emoji: deck.data?.icon ?? undefined,
+        openFull: studying ? promote("flashcard-session", item.id, "review", "due") : promote("flashcard-deck", item.id),
+      }
     case "card":
       return {
         title: t("Flashcards", "PeekCard"),
+        loading: false,
         subtitle: item.deckName,
         openFull: promote("flashcard-deck", item.deckId),
       }
