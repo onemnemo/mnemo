@@ -4,7 +4,7 @@ import { isMac } from "@/keybinds/chord"
 import { useT } from "@/i18n/useT"
 
 /** The modifier the undo hint advertises, matching what the page actually listens for. */
-const UNDO_KEY_LABEL = isMac ? "⌘Z" : "Ctrl+Z"
+export const UNDO_KEY_LABEL = isMac ? "⌘Z" : "Ctrl+Z"
 
 /** A keycap chip, filled rather than outlined so a row of them stays quiet under the card. */
 export function Kbd({ children }: { children: ReactNode }) {
@@ -15,8 +15,14 @@ export function Kbd({ children }: { children: ReactNode }) {
   )
 }
 
-function Dot() {
-  return <span className="text-ink-3">·</span>
+/** One key with what it does. */
+export function Hint({ keys, children }: { keys: string; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <Kbd>{keys}</Kbd>
+      <Word>{children}</Word>
+    </span>
+  )
 }
 
 function Word({ children }: { children: ReactNode }) {
@@ -24,7 +30,7 @@ function Word({ children }: { children: ReactNode }) {
 }
 
 function HintLine({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center justify-center gap-1.5">{children}</div>
+  return <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">{children}</div>
 }
 
 /**
@@ -36,21 +42,10 @@ export function PreRevealHint({ showMasks = false }: { showMasks?: boolean }) {
   const fc = (key: string) => t("Flashcards", key)
   return (
     <HintLine>
-      <Kbd>E</Kbd>
-      <Word>{fc("StudyHintEdit")}</Word>
-      <Dot />
-      {showMasks && (
-        <>
-          <Kbd>M</Kbd>
-          <Word>{fc("StudyHintShowMasks")}</Word>
-          <Dot />
-        </>
-      )}
-      <Kbd>{UNDO_KEY_LABEL}</Kbd>
-      <Word>{fc("StudyHintUndo")}</Word>
-      <Dot />
-      <Kbd>Esc</Kbd>
-      <Word>{fc("StudyHintEnd")}</Word>
+      <Hint keys="E">{fc("StudyHintEdit")}</Hint>
+      {showMasks && <Hint keys="M">{fc("StudyHintShowMasks")}</Hint>}
+      <Hint keys={UNDO_KEY_LABEL}>{fc("StudyHintUndo")}</Hint>
+      <Hint keys="Esc">{fc("StudyHintEnd")}</Hint>
     </HintLine>
   )
 }
@@ -61,14 +56,9 @@ export function PostRevealHint() {
   const fc = (key: string) => t("Flashcards", key)
   return (
     <HintLine>
-      <Kbd>{fc("StudyKeyGradeRange")}</Kbd>
-      <Word>{fc("StudyHintGrade")}</Word>
-      <Dot />
-      <Kbd>{fc("StudyKeySpace")}</Kbd>
-      <Word>{fc("StudyHintGood")}</Word>
-      <Dot />
-      <Kbd>{UNDO_KEY_LABEL}</Kbd>
-      <Word>{fc("StudyHintUndo")}</Word>
+      <Hint keys={fc("StudyKeyGradeRange")}>{fc("StudyHintGrade")}</Hint>
+      <Hint keys={fc("StudyKeySpace")}>{fc("StudyHintGood")}</Hint>
+      <Hint keys={UNDO_KEY_LABEL}>{fc("StudyHintUndo")}</Hint>
     </HintLine>
   )
 }
