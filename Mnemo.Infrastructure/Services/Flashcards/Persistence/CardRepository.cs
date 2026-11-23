@@ -187,7 +187,7 @@ public sealed class CardRepository : ICardRepository
         switch (query.State)
         {
             case FlashcardCardStateFilter.Due:
-                where.Append(" AND c.State = 0 AND s.DueDate <= $now");
+                where.Append(" AND c.State = 0 AND s.FsrsState <> 0 AND s.DueDate <= $now");
                 break;
             case FlashcardCardStateFilter.New:
                 where.Append(" AND c.State = 0 AND s.FsrsState = 0");
@@ -236,12 +236,17 @@ public sealed class CardRepository : ICardRepository
             _ => "s.DueDate"
         };
         var direction = query.SortDescending ? "DESC" : "ASC";
+        // A new card's due date is only its place in the queue, so the due sort sets new cards apart from real due dates:
+        // overdue and due today, then new in queue order, then due later, then suspended.
+        var orderBy = query.Sort == FlashcardCardSort.Due
+            ? $"CASE WHEN c.State = 1 THEN 3 WHEN s.FsrsState = 0 THEN 1 WHEN s.DueDate > $now THEN 2 ELSE 0 END {direction}, s.DueDate {direction}"
+            : $"{orderColumn} {direction}";
 
         var items = new List<FlashcardView>();
         await using (var pageCmd = conn.CreateCommand())
         {
             pageCmd.CommandText =
-                $"SELECT {SelectColumns}, {ScheduleColumns} {joined} ORDER BY {orderColumn} {direction}, c.Id LIMIT $limit OFFSET $offset;";
+                $"SELECT {SelectColumns}, {ScheduleColumns} {joined} ORDER BY {orderBy}, c.Id LIMIT $limit OFFSET $offset;";
             Bind(pageCmd);
             pageCmd.Parameters.AddWithValue("$limit", Math.Max(1, query.Limit));
             pageCmd.Parameters.AddWithValue("$offset", Math.Max(0, query.Offset));

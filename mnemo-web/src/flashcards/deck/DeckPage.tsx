@@ -32,6 +32,7 @@ import { DeckHeader } from "./components/DeckHeader"
 import { DeckToolbar } from "./components/DeckToolbar"
 import { SelectionBar } from "./components/SelectionBar"
 import { useDeckView } from "./store"
+import { useIntroductionDays } from "./useIntroductionDays"
 
 export function DeckPage({ deckId }: { deckId?: string }) {
   const t = useT()
@@ -100,6 +101,7 @@ export function DeckPage({ deckId }: { deckId?: string }) {
   }, [missing])
 
   const page = cards.data
+  const introDays = useIntroductionDays(deck.data, page?.items ?? [])
   const moveTargets = useMemo(
     () => (decks.data ?? []).filter((d) => d.id !== id).sort((a, b) => a.name.localeCompare(b.name)),
     [decks.data, id],
@@ -224,6 +226,7 @@ export function DeckPage({ deckId }: { deckId?: string }) {
                   deckTotal={deck.data.totalCards}
                   moveTargets={moveTargets}
                   now={now}
+                  introDays={introDays}
                   actions={actions}
                 />
               ) : null}

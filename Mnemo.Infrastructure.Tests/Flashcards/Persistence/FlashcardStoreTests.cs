@@ -143,6 +143,31 @@ public sealed class FlashcardStoreTests
     }
 
     [Fact]
+    public async Task PagedQuery_DueSort_PutsNewCardsAfterDueOnesAndBeforeLaterOnes()
+    {
+        await using var h = new FlashcardStoreHarness();
+        var deckId = await h.SeedDeckAsync();
+        var now = DateTimeOffset.UtcNow;
+
+        await h.AddCardAsync(FlashcardStoreHarness.Card("later", deckId, "later", "x"),
+            FlashcardSchedule.NewFor("later", now) with { FsrsState = FlashcardFsrsState.Review, DueDate = now.AddDays(5) });
+        await h.AddCardAsync(FlashcardStoreHarness.Card("new1", deckId, "new 1", "x"),
+            FlashcardSchedule.NewFor("new1", now.AddDays(-200)));
+        await h.AddCardAsync(FlashcardStoreHarness.Card("overdue", deckId, "overdue", "x"),
+            FlashcardSchedule.NewFor("overdue", now) with { FsrsState = FlashcardFsrsState.Review, DueDate = now.AddDays(-3) });
+        await h.AddCardAsync(FlashcardStoreHarness.Card("susp", deckId, "suspended", "x", FlashcardCardState.Suspended),
+            FlashcardSchedule.NewFor("susp", now.AddDays(-300)));
+
+        var page = await h.Store.ReadAsync((conn, ct) => h.Cards.GetPageAsync(
+            conn, new FlashcardCardQuery(deckId), now, ct));
+        Assert.Equal(new[] { "overdue", "new1", "later", "susp" }, page.Items.Select(i => i.Card.Id).ToArray());
+
+        var due = await h.Store.ReadAsync((conn, ct) => h.Cards.GetPageAsync(
+            conn, new FlashcardCardQuery(deckId, State: FlashcardCardStateFilter.Due), now, ct));
+        Assert.Equal(new[] { "overdue" }, due.Items.Select(i => i.Card.Id).ToArray());
+    }
+
+    [Fact]
     public async Task DailyStats_UsesCallerFrozenDayKey_AndAccumulates()
     {
         await using var h = new FlashcardStoreHarness();

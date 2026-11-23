@@ -290,6 +290,8 @@ export interface FactSavedDto {
 export interface CardViewDto {
   card: CardDto
   schedule: CardScheduleDto
+  /** Place in the deck's new queue, counting only cards a session would draw. Null otherwise. */
+  introPosition?: number | null
 }
 
 /** One page of cards. `offset` and `limit` are the effective values the server used. */

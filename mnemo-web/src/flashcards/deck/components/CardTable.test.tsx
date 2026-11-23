@@ -69,6 +69,7 @@ beforeEach(() => {
         moveTargets={[]}
         actions={{ onEdit: noop, onFlag: noop, onSuspend: noop, onMove: noop, onReschedule: noop, onDelete: noop }}
         now={Date.UTC(2026, 0, 15)}
+        introDays={new Map()}
       />,
     ),
   )

@@ -19,6 +19,7 @@ export function CardTable({
   moveTargets,
   actions,
   now,
+  introDays,
 }: {
   page: CardPageDto
   /** Cards in the deck, which is not the same as cards the filter matched. */
@@ -26,6 +27,8 @@ export function CardTable({
   moveTargets: DeckSummaryDto[]
   actions: CardRowActions
   now: number
+  /** The day each new card is introduced, by card id. */
+  introDays: ReadonlyMap<string, number | null>
 }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
@@ -82,6 +85,7 @@ export function CardTable({
             moveTargets={moveTargets}
             actions={actions}
             now={now}
+            introDay={introDays.get(view.card.id)}
           />
         ))}
       </div>

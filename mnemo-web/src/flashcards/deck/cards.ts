@@ -65,19 +65,34 @@ export interface DueLabel {
   isDue: boolean
 }
 
-/**
- * The DUE cell. Suspended cards show a dash: their due date keeps advancing into
- * the past while suspended, so the real number would be alarming and meaningless.
- *
- * Overdue reads separately from due today. They are the same instruction, but a
- * card six days late is the one worth seeing in a list where everything is owed.
- */
-export function dueLabel(
-  view: CardViewDto,
-  now: number,
-  t: (key: string, params?: Record<string, string | number>) => string,
-): DueLabel {
+/** The study day a new card is introduced, 0 being today. Null when the deck introduces no new cards. */
+export function introductionDay(rank: number, todayRemaining: number, perDay: number): number | null {
+  if (rank < todayRemaining) return 0
+  if (perDay <= 0) return null
+  return 1 + Math.floor((rank - todayRemaining) / perDay)
+}
+
+/** Days from which an introduction reads in months. */
+const MONTH_FROM_DAYS = 60
+
+/** "Today", "Tomorrow", "In 5d" or "In 3 months", or "New" when the deck never introduces it. */
+export function introductionText(day: number | null, t: DueTranslate): string {
+  if (day === null) return t("CardStateNew")
+  if (day === 0) return t("DueToday")
+  if (day === 1) return t("DueTomorrow")
+  if (day < MONTH_FROM_DAYS) return t("DueInDaysLongFormat", { 0: day })
+  return t("DueInMonthsFormat", { 0: Math.round(day / 30) })
+}
+
+type DueTranslate = (key: string, params?: Record<string, string | number>) => string
+
+/** The DUE cell. A new card is never late: it says when it will be introduced, or "New" when that is unknown. */
+export function dueLabel(view: CardViewDto, now: number, t: DueTranslate, introDay?: number | null): DueLabel {
   if (view.card.state === "suspended") return { text: "-", isDue: false }
+
+  if (view.schedule.fsrsState === "new") {
+    return { text: introDay === undefined ? t("CardStateNew") : introductionText(introDay, t), isDue: false }
+  }
 
   const diff = new Date(view.schedule.dueDate).getTime() - now
   if (diff <= 0) {

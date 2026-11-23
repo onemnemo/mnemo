@@ -43,6 +43,7 @@ export const CardRow = memo(function CardRow({
   moveTargets,
   actions,
   now,
+  introDay,
 }: {
   view: CardViewDto
   selected: boolean
@@ -50,13 +51,14 @@ export const CardRow = memo(function CardRow({
   moveTargets: DeckSummaryDto[]
   actions: CardRowActions
   now: number
+  introDay?: number | null
 }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
 
   const { card, schedule } = view
   const suspended = card.state === "suspended"
-  const due = dueLabel(view, now, fc)
+  const due = dueLabel(view, now, fc, introDay)
   const front = frontPreview(card.front)
   const marker = typeMarker(card.type)
   const leech = schedule.lapses >= LEECH_LAPSES

@@ -62,6 +62,7 @@ vi.mock("./api", () => ({
   useTagCards: () => ({ mutateAsync: mocks.tag }),
 }))
 
+vi.mock("./useIntroductionDays", () => ({ useIntroductionDays: () => new Map() }))
 vi.mock("./components/DeckHeader", () => ({ DeckHeader: () => null }))
 vi.mock("./components/DeckToolbar", () => ({ DeckToolbar: () => null }))
 
