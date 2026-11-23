@@ -168,6 +168,54 @@ public sealed class FlashcardStoreTests
     }
 
     [Fact]
+    public async Task PagedQuery_IntroPosition_RanksUnburiedActiveNewCardsInQueueOrder()
+    {
+        await using var h = new FlashcardStoreHarness();
+        var deckId = await h.SeedDeckAsync();
+        var now = DateTimeOffset.UtcNow;
+
+        async Task Add(string id, DateTimeOffset due, FlashcardFsrsState state = FlashcardFsrsState.New,
+            FlashcardCardState cardState = FlashcardCardState.Active, DateTimeOffset? buriedUntil = null)
+        {
+            await h.AddCardAsync(FlashcardStoreHarness.Card(id, deckId, id, "x", cardState),
+                FlashcardSchedule.NewFor(id, due) with { FsrsState = state, BuriedUntil = buriedUntil });
+        }
+
+        await Add("n3", now.AddDays(-100));
+        await Add("n1", now.AddDays(-300));
+        await Add("buried", now.AddDays(-250), buriedUntil: now.AddHours(5));
+        await Add("n2", now.AddDays(-200));
+        await Add("susp", now.AddDays(-400), cardState: FlashcardCardState.Suspended);
+        await Add("learn", now.AddDays(-1), FlashcardFsrsState.Learning);
+        await Add("expired", now.AddDays(-150), buriedUntil: now.AddHours(-1));
+
+        async Task<Dictionary<string, int?>> Positions(FlashcardCardQuery query)
+        {
+            var page = await h.Store.ReadAsync((conn, ct) => h.Cards.GetPageAsync(conn, query, now, ct));
+            return page.Items.ToDictionary(i => i.Card.Id, i => i.IntroPosition);
+        }
+
+        var all = await Positions(new FlashcardCardQuery(deckId));
+        Assert.Equal(0, all["n1"]);
+        Assert.Equal(1, all["n2"]);
+        Assert.Equal(2, all["expired"]);
+        Assert.Equal(3, all["n3"]);
+        Assert.Null(all["buried"]);
+        Assert.Null(all["susp"]);
+        Assert.Null(all["learn"]);
+
+        var desc = await Positions(new FlashcardCardQuery(deckId, SortDescending: true));
+        Assert.Equal(all, desc);
+
+        var secondPage = await Positions(new FlashcardCardQuery(deckId, Offset: 5, Limit: 2));
+        Assert.Equal(2, secondPage.Count);
+        Assert.All(secondPage, pair => Assert.Equal(all[pair.Key], pair.Value));
+
+        var browse = await Positions(new FlashcardCardQuery(null));
+        Assert.All(browse.Values, position => Assert.Null(position));
+    }
+
+    [Fact]
     public async Task DailyStats_UsesCallerFrozenDayKey_AndAccumulates()
     {
         await using var h = new FlashcardStoreHarness();

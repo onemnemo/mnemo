@@ -216,7 +216,8 @@ public sealed class CardRepository : ICardRepository
         if (query.MaxLapses is not null)
             where.Append(" AND s.Lapses <= $maxLapses");
 
-        var joined =$"FROM FlashcardCards c JOIN FlashcardScheduling s ON s.CardId = c.Id {where}";
+        const string from = "FROM FlashcardCards c JOIN FlashcardScheduling s ON s.CardId = c.Id";
+        var joined = $"{from} {where}";
 
         int total;
         await using (var countCmd = conn.CreateCommand())
@@ -236,8 +237,7 @@ public sealed class CardRepository : ICardRepository
             _ => "s.DueDate"
         };
         var direction = query.SortDescending ? "DESC" : "ASC";
-        // A new card's due date is only its place in the queue, so the due sort sets new cards apart from real due dates:
-        // overdue and due today, then new in queue order, then due later, then suspended.
+        // New cards' due dates are queue order, so they sort between due now and due later.
         var orderBy = query.Sort == FlashcardCardSort.Due
             ? $"CASE WHEN c.State = 1 THEN 3 WHEN s.FsrsState = 0 THEN 1 WHEN s.DueDate > $now THEN 2 ELSE 0 END {direction}, s.DueDate {direction}"
             : $"{orderColumn} {direction}";
@@ -245,8 +245,21 @@ public sealed class CardRepository : ICardRepository
         var items = new List<FlashcardView>();
         await using (var pageCmd = conn.CreateCommand())
         {
+            // The queue the session draws from: active, unburied new cards by due date then id.
+            var ranked = !string.IsNullOrWhiteSpace(query.DeckId);
+            var rankCte = ranked
+                ? """
+                  WITH q AS (
+                      SELECT s2.CardId AS CardId, ROW_NUMBER() OVER (ORDER BY s2.DueDate, c2.Id) - 1 AS Rk
+                      FROM FlashcardScheduling s2 JOIN FlashcardCards c2 ON c2.Id = s2.CardId
+                      WHERE c2.DeckId = $deck AND c2.State = 0 AND c2.TrashId IS NULL AND s2.FsrsState = 0
+                        AND (s2.BuriedUntil IS NULL OR s2.BuriedUntil <= $now))
+                  """
+                : "";
+            var rankColumn = ranked ? ", q.Rk" : ", NULL";
+            var rankJoin = ranked ? " LEFT JOIN q ON q.CardId = c.Id" : "";
             pageCmd.CommandText =
-                $"SELECT {SelectColumns}, {ScheduleColumns} {joined} ORDER BY {orderBy}, c.Id LIMIT $limit OFFSET $offset;";
+                $"{rankCte} SELECT {SelectColumns}, {ScheduleColumns}{rankColumn} {from}{rankJoin} {where} ORDER BY {orderBy}, c.Id LIMIT $limit OFFSET $offset;";
             Bind(pageCmd);
             pageCmd.Parameters.AddWithValue("$limit", Math.Max(1, query.Limit));
             pageCmd.Parameters.AddWithValue("$offset", Math.Max(0, query.Offset));
@@ -255,7 +268,8 @@ public sealed class CardRepository : ICardRepository
             {
                 var card = ReadCard(reader, 0);
                 var schedule = ReadSchedule(reader, CardColumnCount);
-                items.Add(new FlashcardView(card, schedule));
+                var position = reader.IsDBNull(CardColumnCount + 10) ? (int?)null : reader.GetInt32(CardColumnCount + 10);
+                items.Add(new FlashcardView(card, schedule, position));
             }
         }
 

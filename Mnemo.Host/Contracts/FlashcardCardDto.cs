@@ -98,11 +98,11 @@ public sealed record CardScheduleDto(
             model.LastReviewedAt);
 }
 
-/// <summary>A card paired with its schedule, as the deck table renders it.</summary>
-public sealed record CardViewDto(CardDto Card, CardScheduleDto Schedule)
+/// <summary>A card paired with its schedule, as the deck table renders it. <c>IntroPosition</c> is its place in the deck's new queue, null unless a session would draw it.</summary>
+public sealed record CardViewDto(CardDto Card, CardScheduleDto Schedule, int? IntroPosition = null)
 {
     public static CardViewDto FromModel(FlashcardView model)
-        => new(CardDto.FromModel(model.Card), CardScheduleDto.FromModel(model.Schedule));
+        => new(CardDto.FromModel(model.Card), CardScheduleDto.FromModel(model.Schedule), model.IntroPosition);
 }
 
 /// <summary>

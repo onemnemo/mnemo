@@ -6,4 +6,5 @@ namespace Mnemo.Core.Models.Flashcards;
 /// </summary>
 public sealed record FlashcardView(
     Flashcard Card,
-    FlashcardSchedule Schedule);
+    FlashcardSchedule Schedule,
+    int? IntroPosition = null);
