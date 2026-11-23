@@ -91,11 +91,6 @@ export function sortDecks(decks: DeckSummaryDto[], mode: SortMode): DeckSummaryD
   }
 }
 
-/** The deck with the most cards waiting, or undefined when nothing is due. */
-export function pickStudyDeck(decks: DeckSummaryDto[]): DeckSummaryDto | undefined {
-  return sortDecks(decks.filter((deck) => deck.dueCounts.total > 0), "due")[0]
-}
-
 /** Nests the flat folder list, ordering siblings by their stored order then name. */
 function buildFolderNodes(folders: LibraryFolder[]): FolderNode[] {
   const known = new Set(folders.map((f) => f.id))

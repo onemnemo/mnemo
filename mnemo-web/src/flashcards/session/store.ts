@@ -28,6 +28,14 @@ export interface SessionState {
   overlays: Record<string, CardDto>
   /** True while a grade or undo is in flight, so a second one cannot start on top of it. */
   busy: boolean
+  /** Every grade that still stands, oldest first, kept for the between decks screens. */
+  log: GradeLogEntry[]
+  /** Time spent on cards, each capped so a break does not count as study. */
+  activeMs: number
+  /** When the clock last moved, or null before the first card shows. */
+  mark: number | null
+  /** The session id `release` has already ended on the Host. */
+  releasedId: string | null
   start: (deckId: string, mode: SessionMode, scope: SessionScope, aheadDays?: number | null) => Promise<void>
   reveal: () => void
   grade: (grade: ReviewGrade) => Promise<void>
@@ -35,9 +43,18 @@ export interface SessionState {
   /** Takes a card an edit removed out of the queue, so the session carries on where it was. False when that failed. */
   drop: (cardId: string) => Promise<boolean>
   end: () => Promise<void>
+  /** Ends the Host session but keeps the finished one on screen, so time after it is not study. */
+  release: () => Promise<void>
   overlayCard: (card: CardDto) => void
   setFlagged: (flagged: boolean) => void
 }
+
+export interface GradeLogEntry {
+  cardId: string
+  grade: ReviewGrade
+}
+
+const MAX_CARD_MS = 60_000
 
 /**
  * Bumped by every start and end. StrictMode mounts effects twice, so two starts race on mount and
@@ -57,10 +74,14 @@ export const useSession = create<SessionState>((set, get) => ({
   revealed: false,
   overlays: {},
   busy: false,
+  log: [],
+  activeMs: 0,
+  mark: null,
+  releasedId: null,
 
   start: (deckId, mode, scope, aheadDays = null) => {
     const mine = ++generation
-    set({ status: "loading", session: null, busy: false, revealed: false, overlays: {} })
+    set({ status: "loading", session: null, busy: false, revealed: false, overlays: {}, log: [], activeMs: 0, mark: null, releasedId: null })
     const run = startInFlight.then(async () => {
       // Checked after the wait so a start cancelled in the same tick never reaches the host.
       if (mine !== generation) return
@@ -70,7 +91,7 @@ export const useSession = create<SessionState>((set, get) => ({
           void endSession(session.sessionId)
           return
         }
-        set({ status: "ready", session, revealed: false })
+        set({ status: "ready", session, revealed: false, mark: Date.now() })
       } catch {
         if (mine !== generation) return
         // The desktop bounces to the deck when a session cannot be started, with no error surface.
@@ -97,7 +118,16 @@ export const useSession = create<SessionState>((set, get) => ({
       // The card id is what stops a double-tap from grading the next, unseen card. A 409 comes
       // back as the session's real state, so it lands here like any other answer.
       const next = await gradeCard(session.sessionId, { cardId: current.id, grade })
-      set({ session: next, busy: false, revealed: false })
+      const now = Date.now()
+      const since = state.mark === null ? 0 : Math.min(now - state.mark, MAX_CARD_MS)
+      set({
+        session: next,
+        busy: false,
+        revealed: false,
+        log: [...state.log, { cardId: current.id, grade }],
+        activeMs: state.activeMs + since,
+        mark: now,
+      })
     } catch (error) {
       // The card stays revealed. The server commits a grade before it answers, so a failed
       // request can mean the grade landed anyway; un-revealing the card would tell the reader
@@ -114,7 +144,7 @@ export const useSession = create<SessionState>((set, get) => ({
     set({ busy: true })
     try {
       const next = await undoGrade(session.sessionId)
-      set({ session: next, busy: false, revealed: false })
+      set({ session: next, busy: false, revealed: false, log: get().log.slice(0, -1), mark: Date.now() })
     } catch (error) {
       set({ busy: false })
       failed(error, "StudyUndoErrorTitle", () => void get().undo(), set)
@@ -134,10 +164,17 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   end: async () => {
-    const { session } = get()
+    const { session, releasedId } = get()
     generation++
-    set({ status: "idle", session: null, busy: false, revealed: false, overlays: {} })
-    if (session) await endSession(session.sessionId).catch(() => undefined)
+    set({ status: "idle", session: null, busy: false, revealed: false, overlays: {}, log: [], activeMs: 0, mark: null, releasedId: null })
+    if (session && releasedId !== session.sessionId) await endSession(session.sessionId).catch(() => undefined)
+  },
+
+  release: async () => {
+    const { session, releasedId } = get()
+    if (!session || releasedId === session.sessionId) return
+    set({ releasedId: session.sessionId })
+    await endSession(session.sessionId).catch(() => undefined)
   },
 
   overlayCard: (card) => set({ overlays: { ...get().overlays, [card.id]: card } }),

@@ -1,4 +1,5 @@
 import { DEFAULT_ROUTE, isRouteKey } from "@/app/route-keys"
+import { STUDY_ALL } from "@/flashcards/session/study-all"
 
 /**
  * A route as a tab holds it: the hash without its "#/" ("notes/abc", "overview").
@@ -48,7 +49,7 @@ export function isTransientRoute(route: string): boolean {
 export function settledRoute(route: string): string {
   if (!isTransientRoute(route)) return route
   const deckId = routeParamsOf(route)[0]
-  return deckId ? `flashcard-deck/${deckId}` : "flashcards"
+  return deckId && deckId !== STUDY_ALL ? `flashcard-deck/${deckId}` : "flashcards"
 }
 
 export type ItemKind = "note" | "deck" | "map"

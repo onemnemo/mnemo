@@ -14,6 +14,7 @@ const labels: TabLabels = {
   untitledNote: "Untitled note",
   untitledMap: "Untitled map",
   study: "Study",
+  studyAll: "Study all",
   studyOf: (deck) => `Study: ${deck}`,
   test: "Test",
   testOf: (deck) => `Test: ${deck}`,
@@ -72,6 +73,7 @@ describe("what a tab is called", () => {
   it("names a study or test tab for its deck when the deck is known", () => {
     expect(tab("flashcard-session/d1/review/due").title).toBe("Study: Biology")
     expect(tab("flashcard-session/nope/review/due").title).toBe("Study")
+    expect(tab("flashcard-session/all/review/due").title).toBe("Study all")
     expect(tab("flashcard-test/d1").title).toBe("Test: Biology")
     expect(tab("flashcard-test/nope").title).toBe("Test")
   })

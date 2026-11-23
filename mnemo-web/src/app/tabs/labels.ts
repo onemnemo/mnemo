@@ -1,3 +1,4 @@
+import { STUDY_ALL } from "@/flashcards/session/study-all"
 import type { LibraryItem } from "@/library/types"
 
 import { itemOfRoute, routeKeyOf, routeParamsOf } from "./route"
@@ -26,6 +27,7 @@ export interface TabLabels {
   untitledNote: string
   untitledMap: string
   study: string
+  studyAll: string
   studyOf: (deck: string) => string
   test: string
   testOf: (deck: string) => string
@@ -75,6 +77,7 @@ function describe(
     case "flashcard-browse":
       return bare(labels.browse, ICON.browse)
     case "flashcard-session": {
+      if (first === STUDY_ALL) return bare(labels.studyAll, ICON.study)
       const name = items.get(`deck:${first}`)?.title.trim()
       return bare(name ? labels.studyOf(name) : labels.study, ICON.study)
     }

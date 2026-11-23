@@ -40,8 +40,8 @@ vi.mock("@/flashcards/browse/BrowsePage", () => ({
 vi.mock("@/flashcards/deck/DeckPage", () => ({
   DeckPage: () => <div data-page="flashcard-deck" />,
 }))
-vi.mock("@/flashcards/session/SessionPage", () => ({
-  SessionPage: () => <div data-page="flashcard-session" />,
+vi.mock("@/flashcards/session/SessionRoute", () => ({
+  SessionRoute: () => <div data-page="flashcard-session" />,
 }))
 vi.mock("@/flashcards/test/TestPage", () => ({
   TestPage: () => <div data-page="flashcard-test" />,

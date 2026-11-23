@@ -20,6 +20,7 @@ function useTabLabels(): TabLabels {
       untitledNote: t("Notes", "Untitled"),
       untitledMap: t("Mindmap", "UntitledMap"),
       study: t("Sidebar", "Study"),
+      studyAll: t("Flashcards", "StudyAll"),
       studyOf: (deck: string) => t("Topbar", "StudyTabFormat", { 0: deck }),
       test: t("Topbar", "TestTab"),
       testOf: (deck: string) => t("Topbar", "TestTabFormat", { 0: deck }),

@@ -33,7 +33,7 @@ const LOAD = {
     import("@/flashcards/browse/BrowsePage").then((m) => ({ default: m.BrowsePage })),
   flashcardDeck: () => import("@/flashcards/deck/DeckPage").then((m) => ({ default: m.DeckPage })),
   flashcardSession: () =>
-    import("@/flashcards/session/SessionPage").then((m) => ({ default: m.SessionPage })),
+    import("@/flashcards/session/SessionRoute").then((m) => ({ default: m.SessionRoute })),
   flashcardTest: () => import("@/flashcards/test/TestPage").then((m) => ({ default: m.TestPage })),
   trash: () => import("@/pages/TrashRoute").then((m) => ({ default: m.TrashRoute })),
 }

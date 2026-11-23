@@ -24,6 +24,20 @@ import { EndPanel } from "./components/EndPanel"
 import { GradeRow } from "./components/GradeRow"
 import { PostRevealHint, PreRevealHint } from "./components/KeyHints"
 import { SessionTopbar } from "./components/SessionTopbar"
+import { BetweenDecks, BetweenFooter } from "./components/between/BetweenDecks"
+import type { BetweenProps } from "./components/between/parts"
+
+/** What a Study all run hands the page: the tracker over the whole set and, between two decks, what to show. */
+export interface RunControls {
+  tracker: { done: number; total: number }
+  /** Set while the deck just finished is on screen and the run is waiting on the reader. */
+  between: BetweenProps | null
+  onContinue: () => void
+  onSkip: () => void
+  onExit: () => void
+  /** A deck whose session could not start is left out rather than ending the run. */
+  onDeckFailed: () => void
+}
 
 const AUTO_REVEAL_SECONDS: Record<string, number> = { "five-seconds": 5, "ten-seconds": 10 }
 
@@ -53,18 +67,25 @@ export function SessionPage({
   mode,
   scope,
   embedded,
+  run,
 }: {
   deckId?: string
   mode?: string
   scope?: string
   /** Set when the session runs inside a panel: leaving calls this, and keys act only while focus is in the panel. */
   embedded?: { onExit: () => void }
+  run?: RunControls
 }) {
   const t = useT()
+  const fc = (key: string) => t("Flashcards", key)
   const root = useRef<HTMLDivElement>(null)
   const exitRef = useRef(embedded?.onExit)
   exitRef.current = embedded?.onExit
-  const session = useSession((s) => s.session)
+  const runRef = useRef(run)
+  runRef.current = run
+  const stored = useSession((s) => s.session)
+  // One commit after a run moves on, the store still holds the last deck's session.
+  const session = stored && (!deckId || stored.deckId === deckId) ? stored : null
   const status = useSession((s) => s.status)
   const revealed = useSession((s) => s.revealed)
   const card = useSession(shownCard)
@@ -95,7 +116,8 @@ export function SessionPage({
 
   const backToDeck = () => {
     const exit = exitRef.current
-    if (exit) exit()
+    if (runRef.current) runRef.current.onExit()
+    else if (exit) exit()
     else if (deckId) navigate("flashcard-deck", deckId, { replace: true })
     else navigate("flashcards", { replace: true })
   }
@@ -119,8 +141,9 @@ export function SessionPage({
   // A session the server has lost cannot be resumed, so the reader goes back to the deck - which
   // is also where the desktop lands when a session fails to start.
   useEffect(() => {
-    if (status !== "gone") return
-    if (exitRef.current) exitRef.current()
+    if (status !== "gone" || useSession.getState().status !== "gone") return
+    if (runRef.current) runRef.current.onDeckFailed()
+    else if (exitRef.current) exitRef.current()
     else if (deckId) navigate("flashcard-deck", deckId, { replace: true })
     else navigate("flashcards", { replace: true })
   }, [status, deckId])
@@ -160,6 +183,16 @@ export function SessionPage({
       }),
     )
   }, [currentId, announce, t])
+
+  const betweenName = run?.between ? (run.between.model.finished?.deck.name ?? "") : null
+  const nextName = run?.between?.model.next?.name
+  useEffect(() => {
+    if (betweenName === null) return
+    const done = betweenName
+      ? t("Flashcards", "BetweenDeckDoneFormat", { 0: betweenName })
+      : t("Flashcards", "BetweenSetDone")
+    announce(nextName ? `${done} ${t("Flashcards", "BetweenContinueWith", { 0: nextName })}` : done)
+  }, [betweenName, nextName, announce, t])
 
   // The editor has no close event, so a target going back to null is the signal that an edit
   // finished and the card on screen may no longer say what it said.
@@ -233,6 +266,21 @@ export function SessionPage({
       if (isEditableTarget(event.target)) return
 
       const hit = actionFor(event)
+      const between = runRef.current?.between ?? null
+
+      // S and Enter belong to the screen between decks and are not remappable actions.
+      if (between && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        if (event.key.toLowerCase() === "s" && between.model.next) {
+          event.preventDefault()
+          runRef.current?.onSkip()
+          return
+        }
+        if (event.key === "Enter" && !between.model.next) {
+          event.preventDefault()
+          runRef.current?.onExit()
+          return
+        }
+      }
       if (!hit) return
 
       const state = useSession.getState()
@@ -241,7 +289,7 @@ export function SessionPage({
       // being a no-op.
       if (hit.actionId === "flashcards-session.undo") {
         event.preventDefault()
-        void state.undo()
+        if (!between) void state.undo()
         return
       }
 
@@ -253,6 +301,10 @@ export function SessionPage({
 
       if (hit.actionId === "flashcards-session.reveal") {
         event.preventDefault()
+        if (between) {
+          if (between.model.next) runRef.current?.onContinue()
+          return
+        }
         if (state.session?.current && !state.revealed) state.reveal()
         else void state.grade("good")
         return
@@ -290,7 +342,15 @@ export function SessionPage({
   return (
     <div ref={root} tabIndex={inPanel ? -1 : undefined} className="flex h-full min-h-0 flex-col bg-canvas outline-none">
       <StudyAnnouncer message={announcement} />
-      <SessionTopbar session={session} active={active} compact={inPanel} onClose={() => void close()} />
+      <SessionTopbar
+        session={session}
+        active={active}
+        compact={inPanel}
+        onClose={() => void close()}
+        tracker={run?.tracker}
+        title={run?.between ? fc("StudyAll") : undefined}
+        hideChip={run?.between != null}
+      />
 
       {status === "loading" && (
         <div className="flex flex-1 items-center justify-center">
@@ -348,7 +408,14 @@ export function SessionPage({
         </div>
       )}
 
-      {session && !active && (
+      {(session || run?.between) && !active && run?.between && (
+        <div className="flex min-h-0 flex-1 flex-col items-center px-6">
+          <BetweenDecks {...run.between} />
+          <BetweenFooter model={run.between.model} onContinue={run.onContinue} onBack={run.onExit} />
+        </div>
+      )}
+
+      {session && !active && !run?.between && (
         <EndPanel
           caughtUp={isAllCaughtUp(session)}
           completed={session.progress.completed}

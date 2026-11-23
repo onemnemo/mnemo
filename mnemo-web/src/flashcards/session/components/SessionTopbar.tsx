@@ -17,17 +17,24 @@ export function SessionTopbar({
   active,
   compact = false,
   onClose,
+  tracker,
+  title,
+  hideChip = false,
 }: {
   session: StudySessionDto | null
   active: boolean
   /** Narrower pieces, for a panel that is not the whole window. */
   compact?: boolean
   onClose: () => void
+  /** Overrides the session's own progress, for a run that counts across several decks. */
+  tracker?: { done: number; total: number }
+  title?: string
+  hideChip?: boolean
 }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
   const cram = session?.mode === "cram"
-  const progress = session?.progress
+  const progress = tracker ? { completed: tracker.done, total: tracker.total } : session?.progress
   const fill = progress && progress.total > 0 ? (progress.completed / progress.total) * 100 : 0
 
   return (
@@ -35,10 +42,10 @@ export function SessionTopbar({
       <IconBtn icon="common/x" label={fc("StudyClose")} onClick={onClose} />
 
       <span className={cn("min-w-0 truncate text-[13px] font-medium text-ink", compact ? "shrink" : "max-w-[240px] shrink-0")}>
-        {session?.deckName ?? ""}
+        {title ?? session?.deckName ?? ""}
       </span>
 
-      {session && (
+      {session && !hideChip && (
         <span
           title={cram ? fc("StudyChipNoScheduleTip") : undefined}
           className={cn(
@@ -52,7 +59,7 @@ export function SessionTopbar({
 
       <div className="flex-1" />
 
-      {active && progress && (
+      {(active || tracker) && progress && (
         <>
           <span className="shrink-0 text-[12.5px] tabular-nums text-ink-3">
             {fc("StudyProgressFormat", { 0: progress.completed, 1: progress.total })}

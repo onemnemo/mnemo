@@ -33,7 +33,10 @@ vi.mock("./api", () => ({
   fetchCard: mocks.fetchCard,
 }))
 
-vi.mock("@/i18n/useT", () => ({ useT: () => (_ns: string, key: string) => key }))
+vi.mock("@/i18n/useT", () => {
+  const t = (_ns: string, key: string) => key
+  return { useT: () => t }
+})
 vi.mock("@/settings/store", () => ({ useSettingValue: (_key: string, fallback: string) => fallback }))
 vi.mock("@/components/icon/AppIcon", () => ({ AppIcon: ({ name }: { name: string }) => <span data-icon={name} /> }))
 vi.mock("../deck/api", () => ({ useFlagCards: () => ({ mutateAsync: vi.fn() }) }))

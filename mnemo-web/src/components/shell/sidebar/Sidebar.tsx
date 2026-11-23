@@ -14,7 +14,8 @@ import {
   type SidebarMode,
 } from "@/components/shell/sidebar/SidebarParts"
 import { useDecksQuery, useAggregateDueQuery } from "@/flashcards/api"
-import { pickStudyDeck, sortDecks } from "@/flashcards/library/tree"
+import { sortDecks } from "@/flashcards/library/tree"
+import { studyDueRoute } from "@/flashcards/session/run"
 import { useT } from "@/i18n/useT"
 import { Z_LAYERS } from "@/lib/z-layers"
 import { useIdleReady } from "@/lib/useIdleReady"
@@ -99,8 +100,13 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
   const showStudy = (mode === "home" || mode === "decks") && (decks.data?.length ?? 0) > 0
 
   const study = () => {
-    const target = pickStudyDeck(decks.data ?? []) ?? sortDecks(decks.data ?? [], "due")[0]
-    if (target) navigate("flashcard-session", target.id, "review", due > 0 ? "due" : "all")
+    const route = studyDueRoute(decks.data ?? [])
+    if (route) {
+      navigate("flashcard-session", ...route)
+      return
+    }
+    const target = sortDecks(decks.data ?? [], "due")[0]
+    if (target) navigate("flashcard-session", target.id, "review", "all")
   }
 
   const newPage = useNewPage()

@@ -72,7 +72,14 @@ describe("useCommandRunner", () => {
     useSettingsDialog.getState().close()
   })
 
-  it("studies the deck with the most due cards", () => {
+  it("studies every deck with work when several are due", () => {
+    runner.run("study")
+    expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "all", "review", "due")
+  })
+
+  it("studies the one deck itself when only it has work", () => {
+    mocks.decks = [deck("busy", 5), deck("quiet", 0)]
+    act(() => root.render(<Probe />))
     runner.run("study")
     expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "busy", "review", "due")
   })

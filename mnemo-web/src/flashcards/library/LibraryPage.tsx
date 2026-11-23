@@ -22,6 +22,7 @@ import { toast } from "@/stores/toast"
 
 import { useAggregateDueQuery, useCreateDeck, useDecksQuery, useDeckForecastsQuery } from "../api"
 import { bestAheadDecks } from "./ahead-target"
+import { studyDueRoute } from "../session/run"
 import { DeckGrid } from "./components/DeckGrid"
 import { DuePanel } from "./components/DuePanel"
 import { LibraryToolbar } from "./components/LibraryToolbar"
@@ -86,13 +87,8 @@ export function LibraryPage() {
     tPlural(t, "Flashcards", { one: "DeckCardCountOne", many: "DeckCardCountMany" }, cardCount),
   ]
 
-  // Study all opens the deck with the most waiting, which is what the sort already
-  // put first when it is sorting by due. There is no cross-deck session to start.
-  const studyTarget = useMemo(() => {
-    const withWork = (decks.data ?? []).filter((deck) => deck.dueCounts.total > 0)
-    const pool = withWork.length > 0 ? withWork : (decks.data ?? [])
-    return sortDecks(pool, "due")[0] ?? null
-  }, [decks.data])
+  // With nothing due, Study ahead reviews the first deck in the due sort.
+  const studyTarget = useMemo(() => sortDecks(decks.data ?? [], "due")[0] ?? null, [decks.data])
 
   const onCreateDeck = async () => {
     const value = await dialog.prompt({
@@ -216,7 +212,9 @@ export function LibraryPage() {
               due={due}
               aheadTargets={aheadTargets}
               onStudy={() => {
-                if (studyTarget) navigate("flashcard-session", studyTarget.id, "review", "due")
+                const route = due.total > 0 ? studyDueRoute(decks.data ?? []) : null
+                if (route) navigate("flashcard-session", ...route)
+                else if (studyTarget) navigate("flashcard-session", studyTarget.id, "review", "all")
               }}
               onAhead={(days) => {
                 const target = days === 3 ? aheadTargets.three : aheadTargets.seven

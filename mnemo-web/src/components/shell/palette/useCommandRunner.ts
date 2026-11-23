@@ -4,7 +4,8 @@ import { navigate } from "@/app/router"
 import { activeRoute } from "@/app/tabs/model"
 import { useTabs } from "@/app/tabs/store"
 import { useAggregateDueQuery, useCreateDeck, useDecksQuery } from "@/flashcards/api"
-import { pickStudyDeck, sortDecks } from "@/flashcards/library/tree"
+import { sortDecks } from "@/flashcards/library/tree"
+import { studyDueRoute } from "@/flashcards/session/run"
 import { useT } from "@/i18n/useT"
 import { THEMES, type ThemePreference } from "@/lib/themes"
 import { useCreateLibraryFolder, useLibraryData } from "@/library/api"
@@ -71,8 +72,8 @@ export function useCommandRunner(): CommandRunner {
     }
 
     function study(): void {
-      const target = pickStudyDeck(decks.data ?? [])
-      if (target) navigate("flashcard-session", target.id, "review", "due")
+      const route = studyDueRoute(decks.data ?? [])
+      if (route) navigate("flashcard-session", ...route)
       else navigate("flashcards")
     }
 

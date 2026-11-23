@@ -154,7 +154,7 @@ describe("Sidebar", () => {
     expect(mocks.togglePalette).toHaveBeenCalledOnce()
   })
 
-  it("shows Study with the due count once there are decks, and studies the deck with the most waiting", () => {
+  it("shows Study with the due count once there are decks, and studies every deck with work", () => {
     mocks.decks = [
       { id: "a", name: "A", dueCounts: { total: 2 }, totalCards: 5, retentionPercent: 0, lastStudied: null },
       { id: "b", name: "B", dueCounts: { total: 9 }, totalCards: 5, retentionPercent: 0, lastStudied: null },
@@ -164,7 +164,7 @@ describe("Sidebar", () => {
     const study = button("Study")
     expect(study.textContent).toContain("11")
     act(() => study.click())
-    expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "b", "review", "due")
+    expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "all", "review", "due")
   })
 
   it("lists favourite pages above the tree and unstars one", () => {
