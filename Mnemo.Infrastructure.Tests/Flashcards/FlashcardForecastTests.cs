@@ -48,7 +48,7 @@ public sealed class FlashcardForecastTests
         var deckId = await h.SeedDeckAsync();
         var today = Now.UtcDateTime.Date;
 
-        await AddScheduledAsync(h, deckId, "c1", today.AddDays(2).AddHours(3));
+        await AddScheduledAsync(h, deckId, "c1", today.AddDays(2).AddHours(5));
         await AddScheduledAsync(h, deckId, "c2", today.AddDays(2).AddHours(21));
         await AddScheduledAsync(h, deckId, "c3", today.AddDays(5));
 
@@ -155,9 +155,9 @@ public sealed class FlashcardForecastTests
         var empty = await h.SeedDeckAsync("deck-3");
         var today = Now.UtcDateTime.Date;
 
-        await AddScheduledAsync(h, first, "a1", today.AddDays(2).AddHours(3));
+        await AddScheduledAsync(h, first, "a1", today.AddDays(2).AddHours(5));
         await AddScheduledAsync(h, first, "a2", today.AddDays(2).AddHours(9));
-        await AddScheduledAsync(h, second, "b1", today.AddDays(4));
+        await AddScheduledAsync(h, second, "b1", today.AddDays(4).AddHours(5));
         await AddScheduledAsync(h, second, "b-late", Now.UtcDateTime.AddDays(-1));
 
         var forecasts = await NewStudy(h).GetDeckForecastsAsync(7);
@@ -177,7 +177,7 @@ public sealed class FlashcardForecastTests
         var second = await h.SeedDeckAsync("deck-2");
         await AddScheduledAsync(h, first, "a", Now.UtcDateTime.AddMinutes(-5));
         await AddScheduledAsync(h, second, "b", Now.UtcDateTime.AddMinutes(-5));
-        await AddScheduledAsync(h, second, "c", Now.UtcDateTime.Date.AddDays(3));
+        await AddScheduledAsync(h, second, "c", Now.UtcDateTime.Date.AddDays(3).AddHours(6));
         var study = NewStudy(h);
 
         var all = await study.GetReviewForecastAsync(7);

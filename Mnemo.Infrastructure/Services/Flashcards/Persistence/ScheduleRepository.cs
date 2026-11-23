@@ -54,9 +54,12 @@ public interface IScheduleRepository
     Task<IReadOnlyList<int>> GetScheduledCountsByWindowAsync(
         SqliteConnection conn, IReadOnlyList<DateTimeOffset> boundaries, CancellationToken cancellationToken);
 
-    /// <summary>The windows of <see cref="GetScheduledCountsByWindowAsync"/> per deck. A deck with nothing scheduled has no entry.</summary>
+    /// <summary>
+    /// The windows of <see cref="GetScheduledCountsByWindowAsync"/> per deck. A deck with nothing scheduled has no entry.
+    /// With <paramref name="notBuriedAt"/> set, cards held back at that instant are left out, as a session leaves them out.
+    /// </summary>
     Task<IReadOnlyDictionary<string, int[]>> GetScheduledCountsByDeckWindowAsync(
-        SqliteConnection conn, IReadOnlyList<DateTimeOffset> boundaries, CancellationToken cancellationToken);
+        SqliteConnection conn, IReadOnlyList<DateTimeOffset> boundaries, DateTimeOffset? notBuriedAt, CancellationToken cancellationToken);
 
     /// <summary>
     /// A deck's new queue in the order a session would draw it: every active new card by due date
@@ -233,7 +236,7 @@ public sealed class ScheduleRepository : IScheduleRepository
     }
 
     public async Task<IReadOnlyDictionary<string, int[]>> GetScheduledCountsByDeckWindowAsync(
-        SqliteConnection conn, IReadOnlyList<DateTimeOffset> boundaries, CancellationToken cancellationToken)
+        SqliteConnection conn, IReadOnlyList<DateTimeOffset> boundaries, DateTimeOffset? notBuriedAt, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(boundaries);
         var windows = boundaries.Count - 1;
@@ -252,15 +255,18 @@ public sealed class ScheduleRepository : IScheduleRepository
             cmd.Parameters.AddWithValue($"$e{i}", FlashcardSqlMap.Ts(boundaries[i + 1]));
         }
 
+        var unburied = notBuriedAt is null ? "" : " AND (s.BuriedUntil IS NULL OR s.BuriedUntil <= $unburied)";
         cmd.CommandText = $"""
             WITH windows(Idx, Start, Stop) AS (VALUES {values})
             SELECT w.Idx, c.DeckId, COUNT(*)
             FROM windows w
             JOIN FlashcardScheduling s ON s.DueDate >= w.Start AND s.DueDate < w.Stop
             JOIN FlashcardCards c ON c.Id = s.CardId
-            WHERE c.State = 0 AND c.TrashId IS NULL AND s.FsrsState <> 0
+            WHERE c.State = 0 AND c.TrashId IS NULL AND s.FsrsState <> 0{unburied}
             GROUP BY w.Idx, c.DeckId;
             """;
+        if (notBuriedAt is not null)
+            cmd.Parameters.AddWithValue("$unburied", FlashcardSqlMap.Ts(notBuriedAt.Value));
 
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))

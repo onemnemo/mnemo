@@ -269,6 +269,39 @@ public sealed class StudySessionHttpTests
     }
 
     [Fact]
+    public async Task AheadStartsAReviewSessionThatLeavesNewCardsOut()
+    {
+        await using var h = new StudySessionHttpHarness();
+        await h.StartAsync();
+        var (deckId, _) = await h.SeedDeckAsync("alpha", "beta");
+
+        var response = await h.Client.PostAsync("/api/study/sessions", JsonBody(new { deckId, mode = "review", aheadDays = 3 }));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var session = Parse<StudySessionDto>(await response.Content.ReadAsStringAsync());
+        Assert.Equal("review", session.Mode);
+        Assert.True(session.WritesSchedule);
+        Assert.True(session.IsFinished);
+        Assert.Equal(0, session.Progress.Total);
+    }
+
+    [Theory]
+    [InlineData("review", 0)]
+    [InlineData("review", 91)]
+    [InlineData("cram", 3)]
+    public async Task AheadRefusesADaysValueOutOfRangeAndAnyModeButReview(string mode, int aheadDays)
+    {
+        await using var h = new StudySessionHttpHarness();
+        await h.StartAsync();
+        var (deckId, _) = await h.SeedDeckAsync("alpha");
+
+        var response = await h.Client.PostAsync("/api/study/sessions", JsonBody(new { deckId, mode, aheadDays }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_ahead", Parse<ErrorDto>(await response.Content.ReadAsStringAsync()).Error);
+    }
+
+    [Fact]
     public async Task CramGradesWriteNoScheduleAndNoReview()
     {
         await using var h = new StudySessionHttpHarness();

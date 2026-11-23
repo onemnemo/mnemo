@@ -400,11 +400,15 @@ export interface StudySessionDto {
   intervals: StudyIntervalsDto | null
 }
 
-/** Body for starting a session. Scope only applies to cram; review always draws the schedule. */
+/**
+ * Body for starting a session. Scope only applies to cram; review always draws the schedule.
+ * `aheadDays` turns a review into an ahead session: the cards due on the next that many days.
+ */
 export interface StartStudySessionDto {
   deckId: string
   mode: SessionMode
   scope: SessionScope | null
+  aheadDays?: number
 }
 
 /**

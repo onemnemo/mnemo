@@ -17,7 +17,7 @@ import { isModalOpen } from "@/lib/modal"
 import { useCardEditor } from "../editor/store"
 import { StudyAnnouncer, useStudyAnnouncer } from "../study-announcer"
 import { fetchCard } from "./api"
-import { isActive, isAllCaughtUp } from "./session"
+import { aheadDaysOf, isActive, isAllCaughtUp } from "./session"
 import { shownCard, useSession, type SessionState } from "./store"
 import { CardSurface } from "./components/CardSurface"
 import { EndPanel } from "./components/EndPanel"
@@ -90,6 +90,7 @@ export function SessionPage({
   const currentId = session?.current?.id
 
   const sessionMode: SessionMode = mode === "cram" ? "cram" : "review"
+  const aheadDays = aheadDaysOf(mode, scope)
   const sessionScope: SessionScope = scope === "all" ? "all" : "due"
 
   const backToDeck = () => {
@@ -107,13 +108,13 @@ export function SessionPage({
       return
     }
     const start = useSession.getState().start
-    void start(deckId, sessionMode, sessionScope)
+    void start(deckId, sessionMode, sessionScope, aheadDays)
     const unregister = onShutdown(() => useSession.getState().end())
     return () => {
       unregister()
       void useSession.getState().end()
     }
-  }, [deckId, sessionMode, sessionScope])
+  }, [deckId, sessionMode, sessionScope, aheadDays])
 
   // A session the server has lost cannot be resumed, so the reader goes back to the deck - which
   // is also where the desktop lands when a session fails to start.
@@ -177,10 +178,10 @@ export function SessionPage({
         // dropped. Should the drop fail, a fresh session leaves it out instead.
         if (!(error instanceof ApiError) || error.status !== 404) return
         void useSession.getState().drop(currentId).then((dropped) => {
-          if (!dropped && deckId) void useSession.getState().start(deckId, sessionMode, sessionScope)
+          if (!dropped && deckId) void useSession.getState().start(deckId, sessionMode, sessionScope, aheadDays)
         })
       })
-  }, [editorTarget, currentId, deckId, sessionMode, sessionScope])
+  }, [editorTarget, currentId, deckId, sessionMode, sessionScope, aheadDays])
 
   const close = async () => {
     const state = useSession.getState()

@@ -22,4 +22,5 @@ public sealed record FlashcardReviewEntry(
     bool IntroducedNewCard,
     string LocalDay,
     FlashcardLeechAction? Leech = null,
-    DateTimeOffset? BurySiblingsUntil = null);
+    DateTimeOffset? BurySiblingsUntil = null,
+    bool ChargesReviewCap = true);

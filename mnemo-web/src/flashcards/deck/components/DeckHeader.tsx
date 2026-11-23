@@ -10,6 +10,7 @@ import { useUpdateDeck } from "../../api"
 import { Retention, retentionReading } from "../../bits"
 import { useCardEditor } from "../../editor/store"
 import { estimatedMinutes } from "../../library/tree"
+import { useAheadCounts } from "../study-menu"
 import { DeckMenu } from "./DeckMenu"
 import { DueBuckets } from "./DueBuckets"
 import { StudySplitButton } from "./StudySplitButton"
@@ -29,6 +30,7 @@ export function DeckHeader({ deck }: { deck: DeckSummaryDto }) {
   const updateDeck = useUpdateDeck()
 
   const { total: work } = deck.dueCounts
+  const ahead = useAheadCounts(deck.id)
 
   // The header is a full replace, so the fields that are not changing have to be
   // sent back as they are or the update clears them.
@@ -102,6 +104,8 @@ export function DeckHeader({ deck }: { deck: DeckSummaryDto }) {
           dueCount={work}
           cramDueCount={deck.dueCounts.learning + deck.dueCounts.due}
           allCount={deck.activeCards}
+          ahead3={ahead.ahead3}
+          ahead7={ahead.ahead7}
         />
         <DeckMenu deck={deck} />
       </div>

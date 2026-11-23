@@ -235,3 +235,15 @@ describe("useSession start overlap", () => {
     expect(useSession.getState().session?.sessionId).toBe("second")
   })
 })
+
+describe("useSession start window", () => {
+  it("sends the ahead window only when one is asked for", async () => {
+    mocks.startSession.mockResolvedValue(session())
+
+    await useSession.getState().start("d1", "review", "due")
+    await useSession.getState().start("d1", "review", "due", 3)
+
+    expect(mocks.startSession).toHaveBeenNthCalledWith(1, { deckId: "d1", mode: "review", scope: "due" })
+    expect(mocks.startSession).toHaveBeenNthCalledWith(2, { deckId: "d1", mode: "review", scope: "due", aheadDays: 3 })
+  })
+})

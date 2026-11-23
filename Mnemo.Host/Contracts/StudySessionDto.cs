@@ -115,9 +115,10 @@ public sealed record StudySessionDto(
 
 /// <summary>
 /// Start body. Scope only applies to Cram - a Review session always draws the scheduled queue -
-/// and defaults to due-only when absent.
+/// and defaults to due-only when absent. <see cref="AheadDays"/> applies to Review only and asks
+/// for the cards due within that many days from tomorrow instead of today's queue.
 /// </summary>
-public sealed record StartStudySessionDto(string DeckId, string Mode, string? Scope);
+public sealed record StartStudySessionDto(string DeckId, string Mode, string? Scope, int? AheadDays = null);
 
 /// <summary>
 /// Grade body. <see cref="CardId"/> names the card the reader was actually looking at; a grade

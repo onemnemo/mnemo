@@ -28,7 +28,7 @@ export interface SessionState {
   overlays: Record<string, CardDto>
   /** True while a grade or undo is in flight, so a second one cannot start on top of it. */
   busy: boolean
-  start: (deckId: string, mode: SessionMode, scope: SessionScope) => Promise<void>
+  start: (deckId: string, mode: SessionMode, scope: SessionScope, aheadDays?: number | null) => Promise<void>
   reveal: () => void
   grade: (grade: ReviewGrade) => Promise<void>
   undo: () => Promise<void>
@@ -58,14 +58,14 @@ export const useSession = create<SessionState>((set, get) => ({
   overlays: {},
   busy: false,
 
-  start: (deckId, mode, scope) => {
+  start: (deckId, mode, scope, aheadDays = null) => {
     const mine = ++generation
     set({ status: "loading", session: null, busy: false, revealed: false, overlays: {} })
     const run = startInFlight.then(async () => {
       // Checked after the wait so a start cancelled in the same tick never reaches the host.
       if (mine !== generation) return
       try {
-        const session = await startSession({ deckId, mode, scope })
+        const session = await startSession({ deckId, mode, scope, ...(aheadDays ? { aheadDays } : {}) })
         if (mine !== generation) {
           void endSession(session.sessionId)
           return

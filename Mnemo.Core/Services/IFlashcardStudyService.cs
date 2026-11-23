@@ -60,5 +60,5 @@ public interface IFlashcardStudyService
     /// Undo lets exactly those back in; a hold an earlier, still standing grade placed on the same
     /// material is not this grade's to lift.
     /// </param>
-    Task UndoReviewAsync(string deckId, FlashcardSchedule restoredSchedule, long reviewId, string localDay, bool wasNewIntroduction, FlashcardLeechMark? liftLeech = null, IReadOnlyList<string>? releaseSiblings = null, CancellationToken cancellationToken = default);
+    Task UndoReviewAsync(string deckId, FlashcardSchedule restoredSchedule, long reviewId, string localDay, bool wasNewIntroduction, FlashcardLeechMark? liftLeech = null, IReadOnlyList<string>? releaseSiblings = null, bool chargesReviewCap = true, CancellationToken cancellationToken = default);
 }

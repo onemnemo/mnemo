@@ -15,11 +15,15 @@ public enum FlashcardSessionScope
     All = 1
 }
 
-/// <summary>Request to start a study session.</summary>
+/// <summary>
+/// Request to start a study session. <paramref name="AheadDays"/> turns a review into an ahead
+/// session: the cards that fall due on each of the next that many study days, tomorrow first.
+/// </summary>
 public sealed record FlashcardSessionRequest(
     string DeckId,
     FlashcardSessionMode Mode,
-    FlashcardSessionScope Scope = FlashcardSessionScope.Due);
+    FlashcardSessionScope Scope = FlashcardSessionScope.Due,
+    int? AheadDays = null);
 
 /// <summary>
 /// Live session counters for the review shell: the new/learning/due split of what remains,

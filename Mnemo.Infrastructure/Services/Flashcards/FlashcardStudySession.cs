@@ -30,6 +30,7 @@ internal sealed class FlashcardStudySession : IFlashcardSession
     private readonly string _sessionId = Guid.NewGuid().ToString("N");
     private readonly List<FlashcardView> _queue;
     private readonly Stack<UndoRecord> _undo = new();
+    private readonly bool _ahead;
     private int _total;
     private int _completed;
 
@@ -40,8 +41,10 @@ internal sealed class FlashcardStudySession : IFlashcardSession
         FlashcardPreset preset,
         FlashcardSessionMode mode,
         string deckId,
-        IReadOnlyList<FlashcardView> initialQueue)
+        IReadOnlyList<FlashcardView> initialQueue,
+        bool ahead = false)
     {
+        _ahead = ahead;
         _service = service;
         _scheduler = scheduler;
         _clock = clock;
@@ -125,7 +128,7 @@ internal sealed class FlashcardStudySession : IFlashcardSession
             var log = new FlashcardReviewLog(FlashcardReviewLog.Unassigned, current.Card.Id, DeckId, _sessionId,
                 grade, now, elapsedDays, scheduledDays, updatedSchedule.Stability, updatedSchedule.Difficulty,
                 current.Schedule.FsrsState, updatedSchedule.FsrsState);
-            receipt = await _service.RecordReviewAsync(new FlashcardReviewEntry(updatedSchedule, log, wasNew, localDay, leech, buryUntil), cancellationToken).ConfigureAwait(false);
+            receipt = await _service.RecordReviewAsync(new FlashcardReviewEntry(updatedSchedule, log, wasNew, localDay, leech, buryUntil, !_ahead), cancellationToken).ConfigureAwait(false);
         }
 
         _queue.RemoveAt(0);
@@ -205,7 +208,7 @@ internal sealed class FlashcardStudySession : IFlashcardSession
         // it in the queue, so the lift follows the receipt rather than the queue.
         if (WritesSchedule && record.ReviewId > 0)
             await _service.UndoReviewAsync(DeckId, record.Before.Schedule, record.ReviewId, record.LocalDay, record.WasNew,
-                record.Leech, record.SiblingsHeld, cancellationToken).ConfigureAwait(false);
+                record.Leech, record.SiblingsHeld, !_ahead, cancellationToken).ConfigureAwait(false);
 
         // Remove the post-grade copy of the card (if it was requeued) and restore the pre-grade card to the front.
         var idx = _queue.FindIndex(v => string.Equals(v.Card.Id, record.Before.Card.Id, StringComparison.Ordinal));

@@ -114,24 +114,37 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
         _store.ReadAsync<IReadOnlyDictionary<string, IReadOnlyList<FlashcardForecastDay>>>(async (conn, ct) =>
         {
             var span = Math.Clamp(days, 1, 90);
-            var today = _clock.Today(ChartDayStartHour);
+            var now = _clock.Now;
 
             // Today is each deck's own cap-aware queue, the same figure the library's due counts show.
             var todayByDeck = await DeckDueCountsAsync(conn, ct).ConfigureAwait(false);
 
+            // Each deck's preset decides when its day starts, so the window boundaries are per hour.
+            var hourOf = new Dictionary<string, int>(StringComparer.Ordinal);
+            var presets = (await _presets.ListAsync(conn, ct).ConfigureAwait(false)).ToDictionary(p => p.Id, StringComparer.Ordinal);
+            foreach (var header in await _decks.ListHeadersAsync(conn, ct).ConfigureAwait(false))
+                hourOf[header.Id] = presets.TryGetValue(header.PresetId, out var preset) ? preset.DayStartHour : FlashcardPreset.CreateStandard(now).DayStartHour;
+
             var byWindow = new Dictionary<string, int[]>(StringComparer.Ordinal);
             if (span > 1)
             {
-                var boundaries = new DateTimeOffset[span];
-                for (var i = 0; i < span; i++)
-                    boundaries[i] = _clock.StartOf(today.AddDays(i + 1), ChartDayStartHour);
-                foreach (var (deckId, counts) in await _schedules.GetScheduledCountsByDeckWindowAsync(conn, boundaries, ct).ConfigureAwait(false))
-                    byWindow[deckId] = counts;
+                foreach (var hour in hourOf.Values.Distinct())
+                {
+                    var first = _clock.Today(hour);
+                    var boundaries = new DateTimeOffset[span];
+                    for (var i = 0; i < span; i++)
+                        boundaries[i] = _clock.StartOf(first.AddDays(i + 1), hour);
+                    var counted = await _schedules.GetScheduledCountsByDeckWindowAsync(conn, boundaries, now, ct).ConfigureAwait(false);
+                    foreach (var (deckId, counts) in counted)
+                        if (hourOf.TryGetValue(deckId, out var deckHour) && deckHour == hour)
+                            byWindow[deckId] = counts;
+                }
             }
 
             var result = new Dictionary<string, IReadOnlyList<FlashcardForecastDay>>(StringComparer.Ordinal);
             foreach (var (deckId, counts) in todayByDeck)
             {
+                var today = _clock.Today(hourOf.GetValueOrDefault(deckId, ChartDayStartHour));
                 var forecast = new List<FlashcardForecastDay>(span)
                 {
                     new(today, counts.Learning + counts.Due, counts.New),
@@ -188,7 +201,19 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
                 : await _presets.GetAsync(conn, header.PresetId, ct).ConfigureAwait(false) ?? FlashcardPreset.CreateStandard(now);
 
             var items = new List<FlashcardView>();
-            if (request.Mode == FlashcardSessionMode.Review)
+            if (request.Mode == FlashcardSessionMode.Review && request.AheadDays is { } ahead)
+            {
+                if (ahead is < 1 or > 90)
+                    throw new ArgumentOutOfRangeException(nameof(request), "Ahead takes 1 to 90 days.");
+                // The window is the forecast's, from the deck's day start, so the menu count is this queue.
+                var hour = deckPreset.DayStartHour;
+                var today = _clock.Today(hour);
+                var from = _clock.StartOf(today.AddDays(1), hour);
+                var until = _clock.StartOf(today.AddDays(ahead + 1), hour);
+                var band = await _cards.GetActiveViewsAsync(conn, request.DeckId, new[] { 1, 2, 3 }, until, int.MaxValue, now, ct).ConfigureAwait(false);
+                items.AddRange(band.Where(view => view.Schedule.DueDate >= from && view.Schedule.DueDate < until));
+            }
+            else if (request.Mode == FlashcardSessionMode.Review)
             {
                 var stat = await _dailyStats.GetAsync(conn, request.DeckId, _clock.TodayKey(deckPreset.DayStartHour), ct).ConfigureAwait(false);
                 var newBudget = Math.Max(0, deckPreset.NewPerDay - stat.NewIntroduced);
@@ -211,7 +236,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             return (deckPreset, items);
         }, cancellationToken).ConfigureAwait(false);
 
-        return new FlashcardStudySession(this, _scheduler, _clock, preset, request.Mode, request.DeckId, queue);
+        return new FlashcardStudySession(this, _scheduler, _clock, preset, request.Mode, request.DeckId, queue, request.AheadDays is not null);
     }
 
     /// <summary>
@@ -243,7 +268,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             await _schedules.UpsertAsync(conn, tx, entry.UpdatedSchedule, ct).ConfigureAwait(false);
             var reviewId = await _reviews.AppendAsync(conn, tx, entry.Review, ct).ConfigureAwait(false);
             await _dailyStats.IncrementAsync(conn, tx, entry.Review.DeckId, entry.LocalDay,
-                entry.IntroducedNewCard ? 1 : 0, ChargesReviewCap(entry.Review.StateBefore) ? 1 : 0, ct).ConfigureAwait(false);
+                entry.IntroducedNewCard ? 1 : 0, entry.ChargesReviewCap && ChargesReviewCap(entry.Review.StateBefore) ? 1 : 0, ct).ConfigureAwait(false);
             await _decks.SetLastStudiedAsync(conn, tx, entry.Review.DeckId, entry.Review.ReviewedAt, ct).ConfigureAwait(false);
             var mark = entry.Leech is { } action
                 ? await MarkLeechAsync(conn, tx, entry.Review.CardId, action, entry.Review.ReviewedAt, ct).ConfigureAwait(false)
@@ -255,7 +280,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
         }, cancellationToken);
     }
 
-    public Task UndoReviewAsync(string deckId, FlashcardSchedule restoredSchedule, long reviewId, string localDay, bool wasNewIntroduction, FlashcardLeechMark? liftLeech = null, IReadOnlyList<string>? releaseSiblings = null, CancellationToken cancellationToken = default)
+    public Task UndoReviewAsync(string deckId, FlashcardSchedule restoredSchedule, long reviewId, string localDay, bool wasNewIntroduction, FlashcardLeechMark? liftLeech = null, IReadOnlyList<string>? releaseSiblings = null, bool chargesReviewCap = true, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(restoredSchedule);
         return _store.WriteAsync(async (conn, tx, ct) =>
@@ -267,7 +292,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             // restoredSchedule is the card as it was before the grade, so its state is the same
             // one the grade was charged against.
             await _dailyStats.IncrementAsync(conn, tx, deckId, localDay,
-                wasNewIntroduction ? -1 : 0, ChargesReviewCap(restoredSchedule.FsrsState) ? -1 : 0, ct).ConfigureAwait(false);
+                wasNewIntroduction ? -1 : 0, chargesReviewCap && ChargesReviewCap(restoredSchedule.FsrsState) ? -1 : 0, ct).ConfigureAwait(false);
             if (liftLeech is not null)
                 await LiftLeechAsync(conn, tx, restoredSchedule.CardId, liftLeech, ct).ConfigureAwait(false);
         }, cancellationToken);

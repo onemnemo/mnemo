@@ -66,6 +66,9 @@ public static class StudySessionEndpoints
             ? FlashcardSessionScope.Due
             : FlashcardWire.ParseSessionScope(body.Scope);
 
+        if (body.AheadDays is { } ahead && (mode != FlashcardSessionMode.Review || ahead is < 1 or > 90))
+            return Results.BadRequest(new ErrorDto("invalid_ahead", "Ahead takes 1 to 90 days and only applies to a review."));
+
         // Superseding and registering have to look atomic to another start on this deck, or both
         // end up live and grade over each other.
         var entry = await registry.StartExclusiveAsync(body.DeckId, async () =>
@@ -75,7 +78,7 @@ public static class StudySessionEndpoints
                 await EndEntryAsync(superseded, DateTimeOffset.UtcNow, statistics, studyDay, logger).ConfigureAwait(false);
 
             var session = await study
-                .StartSessionAsync(new FlashcardSessionRequest(body.DeckId, mode, scope), cancellationToken)
+                .StartSessionAsync(new FlashcardSessionRequest(body.DeckId, mode, scope, body.AheadDays), cancellationToken)
                 .ConfigureAwait(false);
 
             // Auto-reveal is a preset setting the session engine has no reason to carry, but the

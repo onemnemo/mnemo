@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react"
+import type { ComponentProps, KeyboardEventHandler, ReactNode } from "react"
 import { DropdownMenu } from "radix-ui"
 
 import { AppIcon } from "@/components/icon/AppIcon"
@@ -29,6 +29,7 @@ export function MenuContent({
   opensDialog,
   container,
   onCloseAutoFocus,
+  onKeyDown,
 }: {
   children: ReactNode
   align?: "start" | "center" | "end"
@@ -41,6 +42,8 @@ export function MenuContent({
   container?: HTMLElement | null
   /** Replaces the default hand-back of focus to the trigger, for a menu that returns it elsewhere. */
   onCloseAutoFocus?: (event: Event) => void
+  /** Keys typed in the menu, including its open submenus, which portal out but still bubble here. */
+  onKeyDown?: KeyboardEventHandler<HTMLDivElement>
 }) {
   return (
     <DropdownMenu.Portal container={container ?? undefined}>
@@ -49,6 +52,7 @@ export function MenuContent({
         side={side}
         sideOffset={4}
         className={cn(CONTENT_CLASS, className)}
+        onKeyDown={onKeyDown}
         onCloseAutoFocus={onCloseAutoFocus ?? closeFocusHandler(opensDialog)}
       >
         {children}
@@ -69,14 +73,17 @@ export interface MenuItemProps {
   disabled?: boolean
   /** A muted second line under the label. */
   description?: string
+  /** Announced to assistive tech as the key that runs this row. */
+  keyShortcuts?: string
 }
 
-export function MenuItem({ children, onSelect, icon, hint, danger, emphasis, disabled, description }: MenuItemProps) {
+export function MenuItem({ children, onSelect, icon, hint, danger, emphasis, disabled, description, keyShortcuts }: MenuItemProps) {
   return (
     <DropdownMenu.Item
       disabled={disabled}
       onSelect={onSelect}
-      className={cn(itemClass(danger, emphasis), description && "py-1.5")}
+      aria-keyshortcuts={keyShortcuts}
+      className={cn(itemClass(danger, emphasis), description && "items-start py-1.5")}
     >
       <MenuItemBody icon={icon} hint={hint} description={description}>
         {children}
@@ -254,7 +261,7 @@ export function MenuItemBody({
 }) {
   return (
     <>
-      {leading ?? (icon ? <AppIcon name={icon} size={15} className={ICON_CLASS} /> : null)}
+      {leading ?? (icon ? <AppIcon name={icon} size={15} className={cn(ICON_CLASS, description && "mt-[3px]")} /> : null)}
       {description ? (
         <span className="min-w-0 flex-1">
           <span className="block truncate">{children}</span>
@@ -263,7 +270,7 @@ export function MenuItemBody({
       ) : (
         <span className="flex-1 truncate">{children}</span>
       )}
-      {hint ? <span className={HINT_CLASS}>{hint}</span> : null}
+      {hint ? <span className={cn(HINT_CLASS, description && "mt-[2px]")}>{hint}</span> : null}
       {trailing}
     </>
   )

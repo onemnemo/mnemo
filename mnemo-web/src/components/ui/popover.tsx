@@ -22,6 +22,7 @@ export function PopoverContent({
   onOpenAutoFocus,
   onCloseAutoFocus,
   onEscapeKeyDown,
+  label,
 }: {
   children: ReactNode
   align?: "start" | "center" | "end"
@@ -34,6 +35,8 @@ export function PopoverContent({
   onCloseAutoFocus?: (event: Event) => void
   /** Preventing the default keeps the panel open, for a field inside it that uses Escape itself. */
   onEscapeKeyDown?: (event: KeyboardEvent) => void
+  /** The panel's accessible name. */
+  label?: string
 }) {
   return (
     <RadixPopover.Portal>
@@ -48,6 +51,7 @@ export function PopoverContent({
         onOpenAutoFocus={onOpenAutoFocus}
         onCloseAutoFocus={onCloseAutoFocus}
         onEscapeKeyDown={onEscapeKeyDown}
+        aria-label={label}
         className={cn(
           // Z_LAYERS.menu, spelled out because Tailwind reads class names from the source.
           "z-[95] origin-[var(--radix-popper-transform-origin)] rounded-pop bg-surface-float p-1 text-ink shadow-pop outline-none",
