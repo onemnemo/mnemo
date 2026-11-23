@@ -150,6 +150,15 @@ describe("tallyLog", () => {
     expect(tally.grades).toEqual({ again: 1, hard: 0, good: 2, easy: 1 })
   })
 
+  it("counts a card answered Good twice as one card, two answers and a first try", () => {
+    const tally = tallyLog([
+      { cardId: "1", grade: "good" },
+      { cardId: "1", grade: "good" },
+    ])
+    expect(tally).toEqual({ cards: 1, firstTry: 1, grades: { again: 0, hard: 0, good: 2, easy: 0 } })
+    expect(firstTryPercent(tally.firstTry, tally.cards)).toBe(100)
+  })
+
   it("reads an empty log as nothing", () => {
     expect(tallyLog([])).toEqual({ cards: 0, firstTry: 0, grades: { again: 0, hard: 0, good: 0, easy: 0 } })
   })

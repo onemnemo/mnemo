@@ -2,7 +2,7 @@ import type { CardDto } from "@/api/types"
 
 import { occlusionOf } from "../../occlusion/card"
 import { OcclusionSurface } from "../../occlusion/OcclusionSurface"
-import { CardLook } from "./looks/CardLook"
+import { SlabCard } from "./looks/SlabCard"
 
 export interface CardSurfaceProps {
   card: CardDto
@@ -17,12 +17,12 @@ export interface CardSurfaceProps {
   onUndo: () => void
 }
 
-/** Picks the surface for the card: image occlusion has its own, everything else draws in the chosen look. */
+/** Picks the surface for the card: image occlusion has its own, everything else draws as a slab. */
 export function CardSurface(props: CardSurfaceProps) {
   const occlusion = occlusionOf(props.card)
   if (occlusion) return <OcclusionSurface key={props.card.id} {...props} occlusion={occlusion} />
   return (
-    <CardLook
+    <SlabCard
       card={props.card}
       revealed={props.revealed}
       canUndo={props.canUndo}

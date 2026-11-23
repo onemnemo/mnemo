@@ -75,14 +75,18 @@ export interface MenuItemProps {
   description?: string
   /** Announced to assistive tech as the key that runs this row. */
   keyShortcuts?: string
+  /** A hover hint drawn by the tooltip host, beside the menu so it never covers a row. */
+  tooltip?: string
 }
 
-export function MenuItem({ children, onSelect, icon, hint, danger, emphasis, disabled, description, keyShortcuts }: MenuItemProps) {
+export function MenuItem({ children, onSelect, icon, hint, danger, emphasis, disabled, description, keyShortcuts, tooltip }: MenuItemProps) {
   return (
     <DropdownMenu.Item
       disabled={disabled}
       onSelect={onSelect}
       aria-keyshortcuts={keyShortcuts}
+      data-tooltip={tooltip}
+      data-tooltip-side={tooltip ? "left" : undefined}
       className={cn(itemClass(danger, emphasis), description && "items-start py-1.5")}
     >
       <MenuItemBody icon={icon} hint={hint} description={description}>

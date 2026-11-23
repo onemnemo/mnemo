@@ -5,10 +5,9 @@ import { cn } from "@/lib/utils"
 import { occlusionOf } from "../../occlusion/card"
 import { OcclusionAnswer } from "../../occlusion/OcclusionAnswer"
 import { OcclusionPanel } from "../../occlusion/OcclusionPanel"
-import { useCardLook } from "../../session/card-look"
 import { CardCorner } from "../../session/components/CardCorner"
-import { CardLook } from "../../session/components/looks/CardLook"
-import { occlusionDress } from "../../session/components/looks/occlusion-look"
+import { SlabCard } from "../../session/components/looks/SlabCard"
+import { OCCLUSION_DRESS } from "../../session/components/looks/occlusion-look"
 import { useCardScale } from "../../session/components/looks/look-state"
 import { AnswerField, Label, Prompt, YourAnswer } from "../../session/components/looks/parts"
 import { promptText } from "../../study"
@@ -28,7 +27,7 @@ interface TestCardProps {
 /**
  * The test card: the prompt, a box to answer in, and once revealed the answer under what was
  * written. It never reveals on click, because the answer box has the focus and a stray click in it
- * would give the answer away mid-sentence. The active study card look draws it.
+ * would give the answer away mid-sentence.
  */
 export function TestCard({ card, answer, revealed, onAnswerChange, ...rest }: TestCardProps) {
   const occlusion = occlusionOf(card)
@@ -38,7 +37,7 @@ export function TestCard({ card, answer, revealed, onAnswerChange, ...rest }: Te
     )
   }
 
-  return <CardLook card={card} revealed={revealed} test={{ answer, onAnswerChange }} {...rest} />
+  return <SlabCard card={card} revealed={revealed} test={{ answer, onAnswerChange }} {...rest} />
 }
 
 function OcclusionTestCard({
@@ -54,8 +53,7 @@ function OcclusionTestCard({
 }: TestCardProps) {
   const t = useT()
   const fc = (key: string) => t("Flashcards", key)
-  const look = useCardLook()
-  const dress = occlusionDress(look)
+  const dress = OCCLUSION_DRESS
   const scale = useCardScale()
   const occlusion = occlusionOf(card)
   if (!occlusion) return null
@@ -64,18 +62,18 @@ function OcclusionTestCard({
     <div
       data-card-surface
       style={scale}
-      className={cn("sc-look group/card relative w-full shrink-0", `sc-${look}`, dress.outer)}
+      className={cn("sc-look group/card relative w-full shrink-0", "sc-slab", dress.outer)}
     >
       <CardCorner isFlagged={card.isFlagged} canUndo={canUndo} onEdit={onEdit} onFlag={onFlag} onUndo={onUndo} />
 
       <div className={dress.upper}>
         <Prompt text={promptText(card)} size="m" filled={false} className="pr-24 pb-4" />
-        <div className={cn("basis-full", dress.stage)}>
+        <div className="basis-full">
           <OcclusionPanel key={card.id} card={card} occlusion={occlusion} revealed={revealed} />
         </div>
       </div>
 
-      <div className={cn(dress.lower || "pt-8", look === "slab" && "pt-7")}>
+      <div className={cn(dress.lower, "pt-7")}>
         <Label>{fc("TestYourAnswerLabel")}</Label>
         <div className="mt-2.5">
           {revealed ? (

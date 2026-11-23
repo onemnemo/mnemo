@@ -73,12 +73,6 @@ export function useCardParts(card: CardDto, revealed: boolean, test: boolean): C
   }, [card, revealed, test])
 }
 
-const STEP_DOWN: Record<PromptSize, PromptSize> = { s: "m", m: "l", l: "l" }
-
-export function stepDown(size: PromptSize): PromptSize {
-  return STEP_DOWN[size]
-}
-
 export function prefersReducedMotion(): boolean {
   const mode = document.documentElement.getAttribute("data-motion")
   if (mode === "reduced") return true

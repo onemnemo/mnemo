@@ -1,26 +1,16 @@
 import { useT } from "@/i18n/useT"
 
-import { useBetweenLook } from "../../between-look"
 import type { BetweenModel } from "../../run"
 import { Hint } from "../KeyHints"
-import { BetweenLedger } from "./BetweenLedger"
-import { BetweenScorecard } from "./BetweenScorecard"
 import { BetweenSet } from "./BetweenSet"
 import type { BetweenProps } from "./parts"
 
-/** What fills the middle of the study screen between two decks, in the look the reader chose. */
+/** What fills the middle of the study screen between two decks. */
 export function BetweenDecks(props: BetweenProps) {
-  const look = useBetweenLook()
   return (
-    <div data-between={look} className="scroll-thin flex min-h-0 w-full max-w-[720px] flex-1 flex-col overflow-y-auto py-6">
+    <div data-between className="scroll-thin flex min-h-0 w-full max-w-[720px] flex-1 flex-col overflow-y-auto py-6">
       <div className="my-auto">
-        {look === "scorecard" ? (
-          <BetweenScorecard {...props} />
-        ) : look === "ledger" ? (
-          <BetweenLedger {...props} />
-        ) : (
-          <BetweenSet {...props} />
-        )}
+        <BetweenSet {...props} />
       </div>
     </div>
   )

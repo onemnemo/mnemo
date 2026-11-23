@@ -1,18 +1,16 @@
 import { useRef, useState, type CSSProperties, type MouseEvent } from "react"
 
 import type { OcclusionDto } from "@/api/types"
-import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 import { useSettingValue } from "@/settings/store"
 
 import { cardAssetUrl } from "../editor/assets"
-import { useCardLook } from "../session/card-look"
 import type { CardSurfaceProps } from "../session/components/CardSurface"
 import { isCardActionClick } from "../session/components/card-click"
 import { CardCorner } from "../session/components/CardCorner"
-import { occlusionDress } from "../session/components/looks/occlusion-look"
+import { OCCLUSION_DRESS } from "../session/components/looks/occlusion-look"
 import { useCardScale } from "../session/components/looks/look-state"
-import { Label, Prompt } from "../session/components/looks/parts"
+import { Prompt } from "../session/components/looks/parts"
 import { promptText } from "../study"
 import { askedMasks } from "./card"
 import { centerOfMasks, FIT_VIEW, MAX_SCALE, ZOOM_STEP, zoomAt, zoomOnto, type View } from "./geometry"
@@ -42,9 +40,7 @@ export function OcclusionSurface({
   onFlag,
   onUndo,
 }: CardSurfaceProps & { occlusion: OcclusionDto & { imageAssetId: string } }) {
-  const t = useT()
-  const look = useCardLook()
-  const dress = occlusionDress(look)
+  const dress = OCCLUSION_DRESS
   const scale = useCardScale()
   const mdSize = useSettingValue("Markdown.FontSize", "16px")
   const proseSize = { "--font-size-body-medium": mdSize } as CSSProperties
@@ -90,7 +86,6 @@ export function OcclusionSurface({
 
   const lowerBody = (
     <div aria-hidden={!revealed} className={cn(!revealed && "invisible", revealed && "animate-rise")}>
-      {look === "page" && <Label className="mb-2.5">{t("Flashcards", "StudyCardAnswerLabel")}</Label>}
       {answer}
     </div>
   )
@@ -100,7 +95,7 @@ export function OcclusionSurface({
       ref={cardRef}
       onClick={reveal}
       style={scale}
-      className={cn("sc-look group/card relative flex w-full shrink-0 cursor-pointer flex-col", `sc-${look}`, dress.outer)}
+      className={cn("sc-look group/card relative flex w-full shrink-0 cursor-pointer flex-col", "sc-slab", dress.outer)}
     >
       <CardCorner
         isFlagged={card.isFlagged}
@@ -133,7 +128,6 @@ export function OcclusionSurface({
           />
 
           <div ref={rowRef} className={cn(compact && "flex items-start gap-6")}>
-            <div className={dress.stage}>
             <OcclusionStage
               masks={occlusion.masks}
               askedIds={occlusion.askedIds}
@@ -148,7 +142,6 @@ export function OcclusionSurface({
               onViewChange={setView}
               label={label}
             />
-            </div>
             {compact && revealed && (
               <div className="animate-rise min-w-0 flex-1 self-stretch border-l border-line-soft pl-6">{answer}</div>
             )}

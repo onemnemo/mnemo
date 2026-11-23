@@ -12,7 +12,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { CardDto, StartStudySessionDto, StudySessionDto } from "@/api/types"
 import { navigate } from "@/app/router"
 
-import { BETWEEN_LOOK_KEY } from "./between-look"
 import { StudyAllPage } from "./StudyAllPage"
 import { useSession } from "./store"
 
@@ -48,7 +47,6 @@ vi.mock("../api", () => ({
   useDecksQuery: () => ({ isSuccess: true, data: DECKS }),
   useReviewForecastQuery: () => ({ data: [{ day: "a", due: 3, new: 0 }, { day: "b", due: 9, new: 0 }], refetch: vi.fn() }),
 }))
-vi.mock("@/library/api", () => ({ useLibraryData: () => ({ folders: [] }) }))
 vi.mock("@/i18n/useT", () => {
   const t = (_ns: string, key: string, params?: Record<string, string | number>) =>
     params ? `${key}:${Object.values(params).join("|")}` : key
@@ -258,14 +256,6 @@ describe("Study all", () => {
 
     expect(navigate).toHaveBeenCalledWith("flashcards", { replace: true })
     expect(startedDecks()).toEqual(["big"])
-  })
-
-  it("shows the look the reader chose", async () => {
-    localStorage.setItem(BETWEEN_LOOK_KEY, "ledger")
-    await mount()
-    await finishDeck(2)
-
-    expect(host.querySelector("[data-between]")?.getAttribute("data-between")).toBe("ledger")
   })
 
   it("ends each deck's host session once, as its last card is answered", async () => {

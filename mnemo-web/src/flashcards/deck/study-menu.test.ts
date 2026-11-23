@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { ForecastDayDto } from "@/api/types"
 
-import { aheadByLabel, aheadCounts, isEmpty } from "./study-menu"
+import { aheadCounts, isEmpty } from "./study-menu"
 
 const day = (due: number): ForecastDayDto => ({ day: "2026-11-23", due, new: 0 })
 
@@ -19,26 +19,6 @@ describe("aheadCounts", () => {
 
   it("counts a short forecast as far as it goes", () => {
     expect(aheadCounts([day(9), day(3)])).toEqual({ ahead3: 3, ahead7: 3 })
-  })
-})
-
-describe("aheadByLabel", () => {
-  const monday = new Date(2026, 10, 23, 15, 0)
-
-  it("names the weekday inside the week", () => {
-    expect(aheadByLabel(3, "en", monday)).toBe("Thursday")
-  })
-
-  it("adds the date from the seventh day, when the weekday alone would repeat today's", () => {
-    expect(aheadByLabel(7, "en", monday)).toBe("Monday, November 30")
-  })
-
-  it("follows the interface language", () => {
-    expect(aheadByLabel(3, "de", monday)).toBe("Donnerstag")
-  })
-
-  it("falls back to English for a locale the runtime rejects", () => {
-    expect(aheadByLabel(3, "not a locale", monday)).toBe("Thursday")
   })
 })
 

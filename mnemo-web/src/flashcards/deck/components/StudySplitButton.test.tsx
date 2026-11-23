@@ -4,7 +4,6 @@ import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { STUDY_MENU_LOOK_KEY, type StudyMenuLook } from "../study-menu-look"
 import { StudySplitButton } from "./StudySplitButton"
 
 const mocks = vi.hoisted(() => ({ navigate: vi.fn() }))
@@ -26,11 +25,9 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
-  localStorage.clear()
 })
 
-function mount(look: StudyMenuLook, over: Partial<Parameters<typeof StudySplitButton>[0]> = {}) {
-  localStorage.setItem(STUDY_MENU_LOOK_KEY, look)
+function mount(over: Partial<Parameters<typeof StudySplitButton>[0]> = {}) {
   act(() =>
     root.render(
       <StrictMode>
@@ -40,13 +37,11 @@ function mount(look: StudyMenuLook, over: Partial<Parameters<typeof StudySplitBu
   )
 }
 
-function chevron(): HTMLElement {
-  return container.querySelector<HTMLElement>("[aria-label='StudyModes']")!
-}
-
 function openMenu() {
   act(() => {
-    chevron().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }))
+    container
+      .querySelector<HTMLElement>("[aria-label='StudyModes']")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }))
   })
 }
 
@@ -60,189 +55,128 @@ function rowNamed(name: string): HTMLElement {
   return row
 }
 
-describe("the described menu", () => {
-  it("shows a count and a description on each row", () => {
-    mount("described")
+function press(row: HTMLElement, key: string) {
+  act(() => {
+    row.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }))
+  })
+}
+
+describe("the study menu", () => {
+  it("is one flat list with a count on each row and nothing nested", () => {
+    mount()
     openMenu()
 
-    expect(rowNamed("StudyAhead3DaysLabel").textContent).toContain("36")
-    expect(rowNamed("StudyAhead7DaysLabel").textContent).toContain("90")
-    expect(rowNamed("StudyCramAllLabel").textContent).toContain("400")
-    expect(rowNamed("SessionReview").textContent).toContain("StudyMenuDescReview")
+    expect(rows().map((row) => row.textContent?.replace(/\s+/g, ""))).toEqual([
+      "SessionReview20",
+      "StudyAhead3DaysLabel36",
+      "StudyAhead7DaysLabel90",
+      "StudyCramDueLabel5",
+      "StudyCramAllLabel400",
+      "SessionTest400",
+    ])
+    expect(document.querySelector("[aria-haspopup='menu'][role='menuitem']")).toBeNull()
   })
 
-  it("starts an ahead session from its row", () => {
-    mount("described")
+  it("marks each row with a small icon", () => {
+    mount()
     openMenu()
 
-    act(() => rowNamed("StudyAhead7DaysLabel").click())
+    const icons = rows().map((row) => row.querySelector("svg, [data-icon]") !== null)
+    expect(icons).toEqual([true, true, true, true, true, true])
+  })
 
-    expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "d1", "ahead", "7")
+  it("counts the cards a test would use, and disables it for an empty deck", () => {
+    mount({ allCount: 0 })
+    openMenu()
+
+    expect(rowNamed("SessionTest").textContent?.replace(/\s+/g, "")).toBe("SessionTest0")
+    expect(rowNamed("SessionTest").hasAttribute("data-disabled")).toBe(true)
+  })
+
+  it("explains which sessions move due dates", () => {
+    mount()
+    openMenu()
+
+    expect(rowNamed("StudyAhead3DaysLabel").getAttribute("data-tooltip")).toBe("StudyMenuAheadTip")
+    expect(rowNamed("StudyAhead7DaysLabel").getAttribute("data-tooltip")).toBe("StudyMenuAheadTip")
+    for (const name of ["StudyCramDueLabel", "StudyCramAllLabel", "SessionTest"]) {
+      expect(rowNamed(name).getAttribute("data-tooltip")).toBe("StudyChipNoScheduleTip")
+    }
+    expect(rowNamed("SessionReview").hasAttribute("data-tooltip")).toBe(false)
+  })
+
+  it("starts a session from each row", () => {
+    mount()
+    const expected: [string, unknown[]][] = [
+      ["SessionReview", ["flashcard-session", "d1", "review", "due"]],
+      ["StudyAhead3DaysLabel", ["flashcard-session", "d1", "ahead", "3"]],
+      ["StudyAhead7DaysLabel", ["flashcard-session", "d1", "ahead", "7"]],
+      ["StudyCramDueLabel", ["flashcard-session", "d1", "cram", "due"]],
+      ["StudyCramAllLabel", ["flashcard-session", "d1", "cram", "all"]],
+      ["SessionTest", ["flashcard-test", "d1"]],
+    ]
+    for (const [name, route] of expected) {
+      openMenu()
+      act(() => rowNamed(name).click())
+      expect(mocks.navigate).toHaveBeenLastCalledWith(...route)
+    }
   })
 
   it("keeps a row with nothing behind it and disables it", () => {
-    mount("described", { cramDueCount: 0, ahead3: 0 })
+    mount({ cramDueCount: 0, ahead3: 0 })
     openMenu()
 
     expect(rowNamed("StudyCramDueLabel").hasAttribute("data-disabled")).toBe(true)
-    expect(rowNamed("StudyMenuDescCramDueNone")).toBeTruthy()
+    expect(rowNamed("StudyCramDueLabel").textContent).toContain("0")
     expect(rowNamed("StudyAhead3DaysLabel").hasAttribute("data-disabled")).toBe(true)
     expect(rowNamed("StudyAhead7DaysLabel").hasAttribute("data-disabled")).toBe(false)
   })
 
   it("shows no count while the forecast loads, never a zero", () => {
-    mount("described", { ahead3: null, ahead7: null })
+    mount({ ahead3: null, ahead7: null })
     openMenu()
 
-    expect(rowNamed("StudyAhead3DaysLabel").textContent).toBe("StudyAhead3DaysLabelStudyMenuDescAheadFormat")
+    expect(rowNamed("StudyAhead3DaysLabel").textContent).toBe("StudyAhead3DaysLabel")
     expect(rowNamed("StudyAhead3DaysLabel").hasAttribute("data-disabled")).toBe(false)
-  })
-
-  it("answers the letters it advertises", () => {
-    mount("described")
-    openMenu()
-
-    act(() => {
-      rowNamed("SessionReview").dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }))
-    })
-    expect(mocks.navigate).toHaveBeenLastCalledWith("flashcard-session", "d1", "ahead", "3")
   })
 })
 
 describe("shortcuts", () => {
-  it("announces C on the row it runs and Enter on none", () => {
-    mount("described")
+  it("announces A, C and T on the rows they run", () => {
+    mount()
     openMenu()
 
+    expect(rowNamed("StudyAhead3DaysLabel").getAttribute("aria-keyshortcuts")).toBe("A")
     expect(rowNamed("StudyCramAllLabel").getAttribute("aria-keyshortcuts")).toBe("C")
-    expect(rowNamed("StudyCramDueLabel").hasAttribute("aria-keyshortcuts")).toBe(false)
+    expect(rowNamed("SessionTest").getAttribute("aria-keyshortcuts")).toBe("T")
     expect(rowNamed("SessionReview").hasAttribute("aria-keyshortcuts")).toBe(false)
   })
 
+  it("starts ahead, cram all and the test from their letters", () => {
+    mount()
+    for (const [key, route] of [
+      ["a", ["flashcard-session", "d1", "ahead", "3"]],
+      ["c", ["flashcard-session", "d1", "cram", "all"]],
+      ["t", ["flashcard-test", "d1"]],
+    ] as const) {
+      openMenu()
+      press(rowNamed("SessionReview"), key)
+      expect(mocks.navigate).toHaveBeenLastCalledWith(...route)
+    }
+  })
+
   it("leaves A alone while the forecast has not loaded", () => {
-    mount("described", { ahead3: null, ahead7: null })
+    mount({ ahead3: null, ahead7: null })
     openMenu()
 
-    act(() => {
-      rowNamed("SessionReview").dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }))
-    })
+    press(rowNamed("SessionReview"), "a")
     expect(mocks.navigate).not.toHaveBeenCalled()
-  })
-})
-
-describe("the tidy menu", () => {
-  it("lists review, ahead, cram and test and starts a review", () => {
-    mount("tidy")
-    openMenu()
-
-    expect(rowNamed("StudyChooserAhead")).toBeTruthy()
-    expect(rowNamed("SessionCram")).toBeTruthy()
-    act(() => rowNamed("SessionReview").click())
-    expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "d1", "review", "due")
-  })
-
-  it("starts a cram over every card on C", () => {
-    mount("tidy")
-    openMenu()
-
-    act(() => {
-      rowNamed("SessionTest").dispatchEvent(new KeyboardEvent("keydown", { key: "c", bubbles: true }))
-    })
-    expect(mocks.navigate).toHaveBeenLastCalledWith("flashcard-session", "d1", "cram", "all")
-  })
-})
-
-describe("the chooser panel", () => {
-  const tab = (name: string) => [...document.querySelectorAll<HTMLElement>("[role='tab']")].find((t) => t.textContent === name)!
-  const start = () => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("StudyChooserStart"))!
-
-  it("opens on review and starts it with the Start button only", () => {
-    mount("chooser")
-    act(() => chevron().click())
-
-    expect(document.querySelector("[role='tablist']")).not.toBeNull()
-    expect(mocks.navigate).not.toHaveBeenCalled()
-    act(() => start().click())
-    expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "d1", "review", "due")
-  })
-
-  it("opens on ahead when nothing is due today", () => {
-    mount("chooser", { dueCount: 0 })
-    act(() => chevron().click())
-
-    expect(tab("StudyChooserAhead").getAttribute("aria-selected")).toBe("true")
-    act(() => start().click())
-    expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "d1", "ahead", "3")
-  })
-
-  it("starts the seven day window once chosen and disables an empty one", () => {
-    mount("chooser", { ahead3: 0 })
-    act(() => chevron().click())
-    act(() => tab("StudyChooserAhead").click())
-
-    const radios = [...document.querySelectorAll<HTMLButtonElement>("[role='radio']")]
-    expect(radios[0]!.disabled).toBe(true)
-    act(() => radios[1]!.click())
-    act(() => start().click())
-    expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "d1", "ahead", "7")
-  })
-
-  it("moves between modes with the arrow keys", () => {
-    mount("chooser")
-    act(() => chevron().click())
-
-    act(() => {
-      tab("SessionReview").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
-    })
-    expect(tab("StudyChooserAhead").getAttribute("aria-selected")).toBe("true")
-  })
-
-  it("moves to ahead once the forecast arrives with nothing due today", () => {
-    mount("chooser", { dueCount: 0, ahead3: null, ahead7: null })
-    act(() => chevron().click())
-    expect(tab("SessionReview").getAttribute("aria-selected")).toBe("true")
-
-    mount("chooser", { dueCount: 0, ahead3: 5, ahead7: 9 })
-    expect(tab("StudyChooserAhead").getAttribute("aria-selected")).toBe("true")
-  })
-
-  it("selects a focused choice with the arrows and starts it on Enter", () => {
-    mount("chooser")
-    act(() => chevron().click())
-    act(() => tab("StudyChooserAhead").click())
-    const first = document.querySelector<HTMLElement>("[role='radio']")!
-
-    act(() => {
-      first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
-    })
-    expect(document.querySelectorAll("[role='radio']")[1]!.getAttribute("aria-checked")).toBe("true")
-    act(() => {
-      document.querySelectorAll("[role='radio']")[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
-    })
-    expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "d1", "ahead", "7")
-  })
-
-  it("names the panel and ties each tab to it", () => {
-    mount("chooser")
-    act(() => chevron().click())
-
-    expect(document.querySelector("[role='dialog']")?.getAttribute("aria-label")).toBe("StudyChooserLabel")
-    expect(tab("SessionReview").getAttribute("aria-controls")).toBe(document.querySelector("[role='tabpanel']")?.id)
-  })
-
-  it("starts the test with no count", () => {
-    mount("chooser")
-    act(() => chevron().click())
-    act(() => tab("SessionTest").click())
-
-    act(() => start().click())
-    expect(mocks.navigate).toHaveBeenCalledWith("flashcard-test", "d1")
   })
 })
 
 describe("the primary segment", () => {
-  it("starts a review in one click whatever the look", () => {
-    mount("chooser")
+  it("starts a review in one click", () => {
+    mount()
     act(() => container.querySelector<HTMLElement>("button")!.click())
 
     expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "d1", "review", "due")

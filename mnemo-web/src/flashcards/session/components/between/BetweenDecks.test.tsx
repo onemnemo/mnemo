@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 
-/** All three looks, mid set and after the last deck, render the figures the run kept. */
+/** The screen between decks, mid set and after the last deck, renders the figures the run kept. */
 
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { BETWEEN_LOOK_EVENT, BETWEEN_LOOK_KEY } from "../../between-look"
 import { advance, betweenModel, runSet, startRun, type DeckResult, type RunDeck } from "../../run"
 import { BetweenDecks, BetweenFooter } from "./BetweenDecks"
 
@@ -49,7 +48,6 @@ let host: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
-  localStorage.clear()
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
@@ -58,38 +56,54 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
-  localStorage.clear()
 })
 
-const props = (model: ReturnType<typeof betweenModel>) => ({ model, folderNames: new Map<string, string>(), tomorrow: 12 })
+const props = (model: ReturnType<typeof betweenModel>) => ({ model, tomorrow: 12 })
 const mid = () => betweenModel(startRun(order), finish(order[0], 30))
 const end = () =>
   betweenModel(advance(advance(startRun(order), finish(order[0], 30)), finish(order[1], 20)), finish(order[2], 10))
 
-describe.each(["scorecard", "set", "ledger"] as const)("the %s look", (look) => {
-  beforeEach(() => {
-    localStorage.setItem(BETWEEN_LOOK_KEY, look)
+describe("the screen between decks", () => {
+  it("names the deck just finished and the deck up next with its size", () => {
+    act(() => root.render(<StrictMode><BetweenDecks {...props(mid())} /></StrictMode>))
+    const text = host.querySelector("[data-between]")?.textContent ?? ""
+    expect(text).toContain("BetweenDeckDoneFormat:Anatomy")
+    expect(text).toContain("Biology")
+    expect(host.querySelector("[data-figure=next-due]")?.textContent).toBe("20")
+    expect(text).toContain("BetweenUpNext")
   })
 
-  it("names the next deck in the middle of the set", () => {
-    act(() => root.render(<StrictMode><BetweenDecks {...props(mid())} /></StrictMode>))
-    const screen = host.querySelector("[data-between]")
-    expect(screen?.getAttribute("data-between")).toBe(look)
-    expect(screen?.textContent).toContain("Biology")
+  it("shows the finished deck's own cards, not the run so far", () => {
+    const run = advance(startRun(order), finish(order[0], 30))
+    act(() => root.render(<BetweenDecks {...props(betweenModel(run, finish(order[1], 20)))} />))
+    const card = host.querySelector("section")?.textContent ?? ""
+    expect(card).toContain("BetweenDeckDoneFormat:Biology")
+    expect(card).toContain("20")
+    expect(card).not.toContain("50")
+    expect(host.querySelector("[data-figure=next-due]")?.textContent).toBe("10")
+  })
+
+  it("breaks the finished deck's answers into the four grades", () => {
+    act(() => root.render(<BetweenDecks {...props(mid())} />))
+    const card = host.querySelector("section")
+    expect(card?.textContent).toContain("GradeAgain")
+    expect(card?.textContent).toContain("GradeEasy")
+    expect(card?.querySelectorAll("i[style]").length).toBe(3)
+  })
+
+  it("draws one bar per deck, told apart by state", () => {
+    act(() => root.render(<BetweenDecks {...props(mid())} />))
+    const bars = [...host.querySelectorAll<HTMLElement>("[title] > i")].map((bar) => bar.className)
+    expect(bars).toHaveLength(3)
+    expect(new Set(bars.map((c) => c.match(/bg-[\w-]+/)?.[0])).size).toBe(3)
   })
 
   it("totals the day after the last deck", () => {
     act(() => root.render(<StrictMode><BetweenDecks {...props(end())} /></StrictMode>))
-    expect(host.querySelector("[data-between]")?.textContent).toContain("60")
-  })
-
-  it("switches to another look when the stored one changes", () => {
-    act(() => root.render(<BetweenDecks {...props(mid())} />))
-    act(() => {
-      localStorage.setItem(BETWEEN_LOOK_KEY, look === "ledger" ? "set" : "ledger")
-      window.dispatchEvent(new Event(BETWEEN_LOOK_EVENT))
-    })
-    expect(host.querySelector("[data-between]")?.getAttribute("data-between")).not.toBe(look)
+    const text = host.querySelector("[data-between]")?.textContent ?? ""
+    expect(text).toContain("BetweenSetDone")
+    expect(text).toContain("60")
+    expect(text).not.toContain("BetweenUpNext")
   })
 })
 

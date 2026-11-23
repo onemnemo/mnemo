@@ -1,4 +1,4 @@
-/* Type and motion of the two study card looks. Sizes are written at the 16px base and scaled by --card-k. */
+/* Type and motion of the study card. Sizes are written at the 16px base and scaled by --card-k. */
 
 .sc-prompt,
 .sc-answer {
@@ -41,13 +41,6 @@
 /* A white image would be the brightest thing on screen, so in dark it is toned down a little and its corners rounded. */
 :where([data-theme="dark"]) .sc-frame img { border-radius: 6px; filter: brightness(0.86); }
 
-/* Page */
-.sc-page .sc-prompt[data-size="s"] { --sz: 34px; --lh: 1.2; --fw: 650; --ls: -0.022em; }
-.sc-page .sc-prompt[data-size="m"] { --sz: 26px; --lh: 1.3; --fw: 600; --ls: -0.016em; }
-.sc-page .sc-prompt[data-size="l"] { --sz: 20px; --lh: 1.45; --fw: 500; --ls: -0.006em; }
-.sc-page .sc-prompt[data-size="s"].sc-centered { --sz: 40px; --lh: 1.12; --ls: -0.028em; text-align: center; }
-.sc-page .sc-answer { --sz: 18px; --lh: 1.6; }
-
 /* Slab */
 .sc-slab .sc-prompt[data-size="s"] { --sz: 30px; --lh: 1.25; --fw: 600; --ls: -0.018em; }
 .sc-slab .sc-prompt[data-size="m"] { --sz: 24px; --lh: 1.35; --fw: 550; --ls: -0.012em; }
@@ -68,10 +61,8 @@
   outline: none;
 }
 .sc-field::placeholder { color: var(--ink-3); }
-.sc-page .sc-field { font-size: calc(18px * var(--card-k, 1)); line-height: 1.6; }
 .sc-slab .sc-field { font-size: calc(17px * var(--card-k, 1)); line-height: 1.6; }
 .sc-yours { white-space: pre-wrap; color: var(--ink-2); }
-.sc-page .sc-yours { font-size: calc(18px * var(--card-k, 1)); line-height: 1.6; }
 .sc-slab .sc-yours { font-size: calc(17px * var(--card-k, 1)); line-height: 1.6; }
 
 /* Motion. Every duration is a token scaled by --motion-scale, so reduced motion makes them instant. */

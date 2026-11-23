@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
 /**
- * Mounts every study card look over the same cards. Layout needs a browser, so these pin what
- * jsdom can see: what each look renders before and after the reveal, how a cloze fills in place,
- * how Test takes its answer, and that the look switch and reduced motion are honoured.
+ * Mounts the study card over several cards. Layout needs a browser, so these pin what
+ * jsdom can see: what the slab renders before and after the reveal, how a cloze fills in place,
+ * how Test takes its answer and that reduced motion is honoured.
  */
 
 import { act, StrictMode } from "react"
@@ -14,7 +14,6 @@ import type { CardDto } from "@/api/types"
 
 import { TestCard } from "../../../test/components/TestCard"
 import { loadImages } from "../../../occlusion/image-test-helpers"
-import { CARD_LOOK_EVENT, CARD_LOOK_KEY, type CardLook } from "../../card-look"
 import { CardSurface } from "../CardSurface"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -35,8 +34,6 @@ vi.mock("../../../editor/assets", () => ({
   cardAssetUrl: () => "blob:study-image",
   useImageFailure: () => ({ failed: false, onError: () => {} }),
 }))
-
-const LOOKS: CardLook[] = ["slab", "page"]
 
 const base: CardDto = {
   id: "card-1",
@@ -89,7 +86,6 @@ let host: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
-  localStorage.setItem(CARD_LOOK_KEY, "page")
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
@@ -100,15 +96,9 @@ afterEach(() => {
   Reflect.deleteProperty(Element.prototype, "scrollIntoView")
   vi.unstubAllGlobals()
   host.remove()
-  localStorage.removeItem(CARD_LOOK_KEY)
   document.documentElement.removeAttribute("data-motion")
   vi.restoreAllMocks()
 })
-
-function chooseLook(look: string) {
-  localStorage.setItem(CARD_LOOK_KEY, look)
-  window.dispatchEvent(new Event(CARD_LOOK_EVENT))
-}
 
 interface Spies {
   onReveal: () => void
@@ -145,12 +135,10 @@ function test(card: CardDto, revealed: boolean, answer = "", spies: Partial<Spie
 const text = () => host.textContent ?? ""
 const prompt = () => host.querySelector<HTMLElement>(".sc-prompt")
 
-describe.each(LOOKS)("the %s look", (look) => {
-  beforeEach(() => chooseLook(look))
-
-  it("is the look that draws the card", () => {
+describe("the slab card", () => {
+  it("draws the card as a slab", () => {
     review(base, false)
-    expect(host.querySelector(`.sc-${look}`)).not.toBeNull()
+    expect(host.querySelector(".sc-slab")).not.toBeNull()
   })
 
   it("draws only the current card as the session moves on", () => {
@@ -222,7 +210,6 @@ describe.each(LOOKS)("the %s look", (look) => {
     review(bareCloze, true)
 
     expect(text()).toContain("Tokyo")
-    expect(text()).not.toContain("StudyCardExtraLabel")
     expect(host.querySelector(".sc-answer")).toBeNull()
   })
 
@@ -241,10 +228,10 @@ describe.each(LOOKS)("the %s look", (look) => {
     expect(text()).toContain("Lead II")
   })
 
-  it("draws an occlusion card in the look's surface with the question at the medium step", () => {
+  it("draws an occlusion card on the slab with the question at the medium step", () => {
     review(occluded, false)
 
-    expect(host.querySelector(`.sc-${look}`)).not.toBeNull()
+    expect(host.querySelector(".sc-slab")).not.toBeNull()
     expect(host.querySelector('[data-testid="occlusion-stage"]')).not.toBeNull()
     expect(prompt()?.getAttribute("data-size")).toBe("m")
     review(occluded, true)
@@ -326,21 +313,7 @@ describe.each(LOOKS)("the %s look", (look) => {
   })
 })
 
-describe("an occlusion card in the page look at a compact height", () => {
-  it("frames the image alone and not the answer beside it", () => {
-    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
-    chooseLook("page")
-    review(occluded, true)
-
-    const frame = host.querySelector('[data-testid="occlusion-stage"]')!.closest(".overflow-hidden")!
-    expect(frame.textContent).not.toContain("It ships proteins.")
-    expect(host.textContent).toContain("It ships proteins.")
-  })
-})
-
 describe("the slab well", () => {
-  beforeEach(() => chooseLook("slab"))
-
   const well = () => host.querySelector<HTMLElement>(".sc-well")!
 
   it("does not stay unclipped when the same card comes back unrevealed", () => {
@@ -363,78 +336,13 @@ describe("the slab well", () => {
   })
 })
 
-describe("the page look", () => {
-  beforeEach(() => chooseLook("page"))
-
-  it("centres a short text-only front a step larger", () => {
-    review(base, false)
-
-    expect(prompt()?.classList.contains("sc-centered")).toBe(true)
-  })
-
-  it("leaves a longer front and an image front where they were", () => {
-    review({ ...base, front: "What does the mitochondrion do inside a living cell" }, false)
-    expect(prompt()?.classList.contains("sc-centered")).toBe(false)
-
-    review({ ...illustrated, front: "Lead II" }, false)
-    expect(prompt()?.classList.contains("sc-centered")).toBe(false)
-  })
-
-  it("separates the answer from the image with a hairline", () => {
-    review(illustrated, true)
-
-    const answer = host.querySelector(".sc-answer")!.parentElement!.parentElement!
-    expect(answer.className).toContain("border-t")
-  })
-
-  it("draws no divider for a card without an image", () => {
-    review(base, true)
-
-    const answer = host.querySelector(".sc-answer")!.parentElement!.parentElement!
-    expect(answer.className).not.toContain("border-t")
-  })
-})
-
-describe("the slab look", () => {
-  beforeEach(() => chooseLook("slab"))
-
+describe("the slab in dark", () => {
   it("carries the dark classes that open the answer under a hairline instead of an inset box", () => {
     review(base, true)
 
     const box = host.querySelector(".sc-answer")!.closest(".sc-well-fade")!.parentElement!
     expect(box.className).toContain("dark:border-t")
     expect(box.className).toContain("dark:bg-transparent")
-  })
-})
-
-describe("the look switch", () => {
-  it("follows the stored look and falls back to the slab for an unknown or retired one", () => {
-    chooseLook("page")
-    review(base, false)
-    expect(host.querySelector(".sc-page")).not.toBeNull()
-
-    act(() => chooseLook("index"))
-    expect(host.querySelector(".sc-slab")).not.toBeNull()
-
-    act(() => chooseLook("nonsense"))
-    expect(host.querySelector(".sc-slab")).not.toBeNull()
-  })
-})
-
-describe("a column narrower than a panel", () => {
-  beforeEach(() => {
-    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 480 })
-  })
-
-  afterEach(() => {
-    Reflect.deleteProperty(HTMLElement.prototype, "clientWidth")
-  })
-
-  it("sizes the page look one step down", () => {
-    chooseLook("page")
-    review(base, false)
-
-    expect(prompt()?.getAttribute("data-size")).toBe("m")
   })
 })
 

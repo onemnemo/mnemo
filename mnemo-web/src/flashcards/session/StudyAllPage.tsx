@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { navigate } from "@/app/router"
-import { useLibraryData } from "@/library/api"
 
 import { useDecksQuery, useReviewForecastQuery } from "../api"
 import { betweenModel, advance, resultOf, runSet, skipNext, startRun, trackerOf, type RunProgress } from "./run"
@@ -12,7 +11,6 @@ import { useSession } from "./store"
 /** Study all: every deck with work today, one session per deck in turn, each keeping its own limits. */
 export function StudyAllPage() {
   const decks = useDecksQuery()
-  const library = useLibraryData()
   const forecast = useReviewForecastQuery(2)
   const [run, setRun] = useState<RunProgress | null>(null)
   const [ended, setEnded] = useState(false)
@@ -77,7 +75,6 @@ export function StudyAllPage() {
     if (last) void tomorrowQuery()
   }, [last, tomorrowQuery])
 
-  const folderNames = useMemo(() => new Map(library.folders.map((f) => [f.id, f.name])), [library.folders])
   const tomorrow = forecast.data && forecast.data.length > 1 ? forecast.data[1].due : null
 
   if (!run || !current) return <div className="min-h-full bg-canvas" />
@@ -85,7 +82,7 @@ export function StudyAllPage() {
   const hasResults = run.results.length > 0 || result !== null
   const between =
     ended || (finished && (hasNext || hasResults))
-      ? { model: betweenModel(run, ended ? null : result), folderNames, tomorrow }
+      ? { model: betweenModel(run, ended ? null : result), tomorrow }
       : null
 
   const controls: RunControls = {
