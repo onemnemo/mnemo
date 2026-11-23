@@ -65,6 +65,7 @@ internal static class FlashcardStoreSchema
 
         CREATE INDEX IF NOT EXISTS IX_Cards_Live_Deck ON FlashcardCards(DeckId, TrashId);
         CREATE INDEX IF NOT EXISTS IX_Facts_Live_Deck ON FlashcardFacts(DeckId, TrashId);
+        CREATE INDEX IF NOT EXISTS IX_Cards_Deck_Created ON FlashcardCards(DeckId, CreatedAt, Id) WHERE TrashId IS NULL;
 
         -- The trash indexes above cover TrashId IS NOT NULL only; the ordinary deck listing filters
         -- IS NULL and sorts by SortOrder, Name, so it needs its own composite.

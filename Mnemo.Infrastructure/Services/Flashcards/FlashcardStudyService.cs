@@ -110,7 +110,49 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             return forecast;
         }, cancellationToken);
 
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<FlashcardForecastDay>>> GetDeckForecastsAsync(int days, CancellationToken cancellationToken = default) =>
+        _store.ReadAsync<IReadOnlyDictionary<string, IReadOnlyList<FlashcardForecastDay>>>(async (conn, ct) =>
+        {
+            var span = Math.Clamp(days, 1, 90);
+            var today = _clock.Today(ChartDayStartHour);
+
+            // Today is each deck's own cap-aware queue, the same figure the library's due counts show.
+            var todayByDeck = await DeckDueCountsAsync(conn, ct).ConfigureAwait(false);
+
+            var byWindow = new Dictionary<string, int[]>(StringComparer.Ordinal);
+            if (span > 1)
+            {
+                var boundaries = new DateTimeOffset[span];
+                for (var i = 0; i < span; i++)
+                    boundaries[i] = _clock.StartOf(today.AddDays(i + 1), ChartDayStartHour);
+                foreach (var (deckId, counts) in await _schedules.GetScheduledCountsByDeckWindowAsync(conn, boundaries, ct).ConfigureAwait(false))
+                    byWindow[deckId] = counts;
+            }
+
+            var result = new Dictionary<string, IReadOnlyList<FlashcardForecastDay>>(StringComparer.Ordinal);
+            foreach (var (deckId, counts) in todayByDeck)
+            {
+                var forecast = new List<FlashcardForecastDay>(span)
+                {
+                    new(today, counts.Learning + counts.Due, counts.New),
+                };
+                byWindow.TryGetValue(deckId, out var windows);
+                for (var offset = 1; offset < span; offset++)
+                    forecast.Add(new FlashcardForecastDay(today.AddDays(offset), windows?[offset - 1] ?? 0, 0));
+                result[deckId] = forecast;
+            }
+            return result;
+        }, cancellationToken);
+
     private async Task<FlashcardDueCounts> AggregateDueCountsAsync(SqliteConnection conn, CancellationToken ct)
+    {
+        var total = FlashcardDueCounts.Empty;
+        foreach (var (_, counts) in await DeckDueCountsAsync(conn, ct).ConfigureAwait(false))
+            total = total.Add(counts);
+        return total;
+    }
+
+    private async Task<List<(string DeckId, FlashcardDueCounts Counts)>> DeckDueCountsAsync(SqliteConnection conn, CancellationToken ct)
     {
         var headers = await _decks.ListHeadersAsync(conn, ct).ConfigureAwait(false);
         var presets = await _presets.ListAsync(conn, ct).ConfigureAwait(false);
@@ -119,16 +161,16 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             byId[p.Id] = p;
 
         var now = _clock.Now;
-        var total = FlashcardDueCounts.Empty;
+        var perDeck = new List<(string, FlashcardDueCounts)>(headers.Count);
         foreach (var header in headers)
         {
             var raw = await _schedules.GetRawDueCountsAsync(conn, header.Id, now, ct).ConfigureAwait(false);
             var preset = byId.TryGetValue(header.PresetId, out var p) ? p : FlashcardPreset.CreateStandard(now);
             // Each deck's preset decides when its day turns over, so the key is per deck.
             var stat = await _dailyStats.GetAsync(conn, header.Id, _clock.TodayKey(preset.DayStartHour), ct).ConfigureAwait(false);
-            total = total.Add(FlashcardDueCalculator.Cap(raw, preset, stat));
+            perDeck.Add((header.Id, FlashcardDueCalculator.Cap(raw, preset, stat)));
         }
-        return total;
+        return perDeck;
     }
 
     public async Task<IFlashcardSession> StartSessionAsync(FlashcardSessionRequest request, CancellationToken cancellationToken = default)

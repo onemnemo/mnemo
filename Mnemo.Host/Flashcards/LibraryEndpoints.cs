@@ -86,7 +86,9 @@ public static class LibraryEndpoints
         endpoints.MapGet("/api/decks", async (IFlashcardLibraryService library, CancellationToken cancellationToken) =>
         {
             var decks = await library.ListDecksAsync(cancellationToken).ConfigureAwait(false);
-            return decks.Select(DeckSummaryDto.FromModel).ToList();
+            var covers = (await library.ListDeckCoversAsync(cancellationToken).ConfigureAwait(false))
+                .ToDictionary(c => c.DeckId, StringComparer.Ordinal);
+            return decks.Select(d => DeckSummaryDto.FromModel(d, covers.GetValueOrDefault(d.Id))).ToList();
         }).RequireLibraryReady();
 
         endpoints.MapPost("/api/decks", async (
@@ -199,6 +201,16 @@ public static class LibraryEndpoints
         {
             var forecast = await study.GetReviewForecastAsync(days ?? 7, cancellationToken).ConfigureAwait(false);
             return forecast.Select(ForecastDayDto.FromModel).ToList();
+        });
+
+        // One request for every deck, for the library tiles.
+        endpoints.MapGet("/api/study/forecast/decks", async (
+            int? days,
+            IFlashcardStudyService study,
+            CancellationToken cancellationToken) =>
+        {
+            var forecasts = await study.GetDeckForecastsAsync(days ?? 7, cancellationToken).ConfigureAwait(false);
+            return forecasts.Select(f => DeckForecastDto.FromModel(f.Key, f.Value)).ToList();
         });
 
         endpoints.MapGet("/api/decks/{id}/retention-trend", async (

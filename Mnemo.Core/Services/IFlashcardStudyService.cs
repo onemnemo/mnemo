@@ -22,6 +22,9 @@ public interface IFlashcardStudyService
     /// </summary>
     Task<IReadOnlyList<FlashcardForecastDay>> GetReviewForecastAsync(int days, CancellationToken cancellationToken = default);
 
+    /// <summary>The review forecast kept apart per deck, keyed by deck id, in one read.</summary>
+    Task<IReadOnlyDictionary<string, IReadOnlyList<FlashcardForecastDay>>> GetDeckForecastsAsync(int days, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Builds a live session for the deck. Review draws the scheduled (cap-limited) queue; Cram draws
     /// its scope (Due or All) uncapped and persists nothing. Shuffle comes from the deck's preset.

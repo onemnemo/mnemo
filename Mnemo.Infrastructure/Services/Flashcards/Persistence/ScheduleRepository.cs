@@ -54,6 +54,10 @@ public interface IScheduleRepository
     Task<IReadOnlyList<int>> GetScheduledCountsByWindowAsync(
         SqliteConnection conn, IReadOnlyList<DateTimeOffset> boundaries, CancellationToken cancellationToken);
 
+    /// <summary>The windows of <see cref="GetScheduledCountsByWindowAsync"/> per deck. A deck with nothing scheduled has no entry.</summary>
+    Task<IReadOnlyDictionary<string, int[]>> GetScheduledCountsByDeckWindowAsync(
+        SqliteConnection conn, IReadOnlyList<DateTimeOffset> boundaries, CancellationToken cancellationToken);
+
     /// <summary>
     /// A deck's new queue in the order a session would draw it: every active new card by due date
     /// and then id, before the daily cap and the burying, which the session applies on top. A
@@ -226,6 +230,50 @@ public sealed class ScheduleRepository : IScheduleRepository
                 counts[idx] = reader.GetInt32(1);
         }
         return counts;
+    }
+
+    public async Task<IReadOnlyDictionary<string, int[]>> GetScheduledCountsByDeckWindowAsync(
+        SqliteConnection conn, IReadOnlyList<DateTimeOffset> boundaries, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(boundaries);
+        var windows = boundaries.Count - 1;
+        var byDeck = new Dictionary<string, int[]>(StringComparer.Ordinal);
+        if (windows <= 0)
+            return byDeck;
+
+        await using var cmd = conn.CreateCommand();
+        var values = new StringBuilder();
+        for (var i = 0; i < windows; i++)
+        {
+            if (i > 0)
+                values.Append(", ");
+            values.Append(CultureInfo.InvariantCulture, $"({i}, $s{i}, $e{i})");
+            cmd.Parameters.AddWithValue($"$s{i}", FlashcardSqlMap.Ts(boundaries[i]));
+            cmd.Parameters.AddWithValue($"$e{i}", FlashcardSqlMap.Ts(boundaries[i + 1]));
+        }
+
+        cmd.CommandText = $"""
+            WITH windows(Idx, Start, Stop) AS (VALUES {values})
+            SELECT w.Idx, c.DeckId, COUNT(*)
+            FROM windows w
+            JOIN FlashcardScheduling s ON s.DueDate >= w.Start AND s.DueDate < w.Stop
+            JOIN FlashcardCards c ON c.Id = s.CardId
+            WHERE c.State = 0 AND c.TrashId IS NULL AND s.FsrsState <> 0
+            GROUP BY w.Idx, c.DeckId;
+            """;
+
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var idx = reader.GetInt32(0);
+            if (idx < 0 || idx >= windows)
+                continue;
+            var deckId = reader.GetString(1);
+            if (!byDeck.TryGetValue(deckId, out var counts))
+                byDeck[deckId] = counts = new int[windows];
+            counts[idx] = reader.GetInt32(2);
+        }
+        return byDeck;
     }
 
     public async Task<IReadOnlyList<FlashcardQueueEntry>> ListNewQueueAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken)

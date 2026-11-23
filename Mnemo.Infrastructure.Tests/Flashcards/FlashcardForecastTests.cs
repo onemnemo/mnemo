@@ -146,6 +146,60 @@ public sealed class FlashcardForecastTests
         Assert.Equal(1, forecast[2].Due);
     }
 
+    [Fact]
+    public async Task DeckForecasts_KeepEachDecksDaysApart()
+    {
+        await using var h = new FlashcardStoreHarness(Now);
+        var first = await h.SeedDeckAsync("deck-1");
+        var second = await h.SeedDeckAsync("deck-2");
+        var empty = await h.SeedDeckAsync("deck-3");
+        var today = Now.UtcDateTime.Date;
+
+        await AddScheduledAsync(h, first, "a1", today.AddDays(2).AddHours(3));
+        await AddScheduledAsync(h, first, "a2", today.AddDays(2).AddHours(9));
+        await AddScheduledAsync(h, second, "b1", today.AddDays(4));
+        await AddScheduledAsync(h, second, "b-late", Now.UtcDateTime.AddDays(-1));
+
+        var forecasts = await NewStudy(h).GetDeckForecastsAsync(7);
+
+        Assert.Equal(3, forecasts.Count);
+        Assert.Equal([0, 0, 2, 0, 0, 0, 0], forecasts[first].Select(d => d.Due));
+        Assert.Equal([1, 0, 0, 0, 1, 0, 0], forecasts[second].Select(d => d.Due));
+        Assert.All(forecasts[empty], day => Assert.Equal(0, day.Due));
+        Assert.All(forecasts.Values, days => Assert.Equal(7, days.Count));
+    }
+
+    [Fact]
+    public async Task DeckForecasts_TodayAddsUpToTheLibraryForecast()
+    {
+        await using var h = new FlashcardStoreHarness(Now);
+        var first = await h.SeedDeckAsync("deck-1");
+        var second = await h.SeedDeckAsync("deck-2");
+        await AddScheduledAsync(h, first, "a", Now.UtcDateTime.AddMinutes(-5));
+        await AddScheduledAsync(h, second, "b", Now.UtcDateTime.AddMinutes(-5));
+        await AddScheduledAsync(h, second, "c", Now.UtcDateTime.Date.AddDays(3));
+        var study = NewStudy(h);
+
+        var all = await study.GetReviewForecastAsync(7);
+        var perDeck = await study.GetDeckForecastsAsync(7);
+
+        for (var i = 0; i < 7; i++)
+            Assert.Equal(all[i].Due, perDeck.Values.Sum(days => days[i].Due));
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(500, 90)]
+    public async Task DeckForecasts_ClampTheWindow(int requested, int expected)
+    {
+        await using var h = new FlashcardStoreHarness(Now);
+        var deckId = await h.SeedDeckAsync();
+
+        var forecasts = await NewStudy(h).GetDeckForecastsAsync(requested);
+
+        Assert.Equal(expected, forecasts[deckId].Count);
+    }
+
     // --- helpers ---
 
     private static Task AddScheduledAsync(

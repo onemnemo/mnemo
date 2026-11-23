@@ -51,7 +51,7 @@ export function DeckRowMenu({ entries }: { entries: readonly DeckMenuEntry[] }) 
           aria-label={label}
           title={label}
           onClick={(event) => event.stopPropagation()}
-          className="grid size-7 place-items-center rounded-md text-ink-3 opacity-0 transition-opacity group-hover/deck:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 hover:bg-frame-active hover:text-ink"
+          className="grid size-7 place-items-center rounded-md text-ink-3 opacity-0 transition-opacity group-hover/deck:opacity-100 group-focus-within/deck:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 aria-expanded:opacity-100 hover:bg-frame-active hover:text-ink"
         >
           <AppIcon name="common/ellipsis" size={15} />
         </button>

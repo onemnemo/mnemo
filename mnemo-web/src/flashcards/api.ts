@@ -6,6 +6,7 @@ import type {
   DeckSummaryDto,
   DueCountsDto,
   FolderDto,
+  DeckForecastDto,
   ForecastDayDto,
   MoveDeckDto,
   RetentionTrendPointDto,
@@ -76,6 +77,15 @@ export function useReviewForecastQuery(days: number) {
   return useQuery<ForecastDayDto[], ApiError>({
     queryKey: [...libraryKey, "forecast", days] as const,
     queryFn: () => apiFetch<ForecastDayDto[]>(`/study/forecast?days=${days}`),
+  })
+}
+
+/** The review forecast per deck, one request for every deck. */
+export function useDeckForecastsQuery(days: number, enabled = true) {
+  return useQuery<DeckForecastDto[], ApiError>({
+    queryKey: [...libraryKey, "forecast", "decks", days] as const,
+    queryFn: () => apiFetch<DeckForecastDto[]>(`/study/forecast/decks?days=${days}`),
+    enabled,
   })
 }
 

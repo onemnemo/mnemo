@@ -15,6 +15,10 @@ public interface IFlashcardLibraryService
     async Task<IReadOnlyList<FlashcardDeckHeader>> ListDeckHeadersAsync(CancellationToken cancellationToken = default) =>
         (await ListDecksAsync(cancellationToken).ConfigureAwait(false)).Select(d => d.Header).ToList();
 
+    /// <summary>The first card of each deck that has one, for the library's tiles. One read for every deck.</summary>
+    Task<IReadOnlyList<FlashcardDeckCover>> ListDeckCoversAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<FlashcardDeckCover>>([]);
+
     Task<FlashcardDeckSummary?> GetDeckAsync(string deckId, CancellationToken cancellationToken = default);
 
     Task SaveFolderAsync(FlashcardFolder folder, CancellationToken cancellationToken = default);

@@ -81,6 +81,9 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
             return (IReadOnlyList<FlashcardDeckSummary>)summaries;
         }, cancellationToken);
 
+    public Task<IReadOnlyList<FlashcardDeckCover>> ListDeckCoversAsync(CancellationToken cancellationToken = default) =>
+        _store.ReadAsync((conn, ct) => _cards.ListDeckCoversAsync(conn, ct), cancellationToken);
+
     public Task<FlashcardDeckSummary?> GetDeckAsync(string deckId, CancellationToken cancellationToken = default) =>
         _store.ReadAsync(async (conn, ct) =>
         {

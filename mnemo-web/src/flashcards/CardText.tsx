@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react"
+import { Fragment, useMemo, type ReactNode } from "react"
 import katex from "katex"
 import "katex/dist/katex.min.css"
 
@@ -73,14 +73,14 @@ function Formula({ value, display }: { value: string; display: boolean }) {
   )
 }
 
-function renderInline(nodes: CardInline[]): ReactNode[] {
+function renderInline(nodes: CardInline[], blank?: ReactNode): ReactNode[] {
   return nodes.map((node, i) => {
     // A plain string, not a wrapper: the surfaces lay text out with `white-space: pre-wrap`,
     // and an element per run would give the browser somewhere new to break lines.
-    if (node.kind === "text") return node.value
+    if (node.kind === "text") return blank === undefined ? node.value : withBlanks(node.value, blank)
     if (node.kind === "math") return <Formula key={i} value={node.value} display={node.display} />
 
-    const children = renderInline(node.children)
+    const children = renderInline(node.children, blank)
     switch (node.mark) {
       case "bold":
         return <strong key={i}>{children}</strong>
@@ -96,7 +96,22 @@ function renderInline(nodes: CardInline[]): ReactNode[] {
   })
 }
 
-export function CardText({ children }: { children: string }) {
+/** A cloze front masks each deletion as this marker. */
+const MASK = "[…]"
+
+function withBlanks(value: string, blank: ReactNode): ReactNode {
+  const parts = value.split(MASK)
+  if (parts.length === 1) return value
+  return parts.map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 ? blank : null}
+      {part}
+    </Fragment>
+  ))
+}
+
+/** `blank`, when given, stands in for each mask marker inside the text, in the same flow. */
+export function CardText({ children, blank }: { children: string; blank?: ReactNode }) {
   const blocks = useMemo(() => parseCardText(children ?? ""), [children])
 
   return (
@@ -105,11 +120,11 @@ export function CardText({ children }: { children: string }) {
         block.kind === "list" ? (
           <ul key={i}>
             {block.items.map((item, k) => (
-              <li key={k}>{renderInline(item)}</li>
+              <li key={k}>{renderInline(item, blank)}</li>
             ))}
           </ul>
         ) : (
-          <p key={i}>{renderInline(block.content)}</p>
+          <p key={i}>{renderInline(block.content, blank)}</p>
         ),
       )}
     </>

@@ -199,6 +199,7 @@ public sealed class FlashcardStoreVersionMatrixTests
             DROP INDEX IF EXISTS IX_Facts_Trash;
             DROP INDEX IF EXISTS IX_Cards_Trash;
             DROP INDEX IF EXISTS IX_Cards_Live_Deck;
+            DROP INDEX IF EXISTS IX_Cards_Deck_Created;
             DROP INDEX IF EXISTS IX_Facts_Live_Deck;
             DROP INDEX IF EXISTS IX_Decks_Live;
             DROP INDEX IF EXISTS IX_Folders_Live;
