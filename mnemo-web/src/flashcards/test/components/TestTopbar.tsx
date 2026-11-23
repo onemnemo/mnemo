@@ -39,7 +39,7 @@ export function TestTopbar({
 
       <span className="max-w-[240px] shrink-0 truncate text-[13px] font-medium text-ink">{deckName}</span>
 
-      <span className="shrink-0 rounded-md bg-state-learn-wash px-1.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap text-state-learn">
+      <span title={fc("StudyChipNoScheduleTip")} className="shrink-0 rounded-md bg-state-learn-wash px-1.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap text-state-learn">
         {fc("TestModeChip")}
       </span>
 

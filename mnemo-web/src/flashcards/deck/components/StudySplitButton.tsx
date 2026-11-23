@@ -15,10 +15,13 @@ import { useT } from "@/i18n/useT"
 export function StudySplitButton({
   deckId,
   dueCount,
+  cramDueCount,
   allCount,
 }: {
   deckId: string
   dueCount: number
+  /** Cards a cram over the due ones draws: learning and review, never the new queue. */
+  cramDueCount: number
   allCount: number
 }) {
   const t = useT()
@@ -65,7 +68,8 @@ export function StudySplitButton({
             <AppIcon name="common/chevron-down" size={13} />
           </button>
         </MenuTrigger>
-        {leaving ? null : <MenuContent align="end">
+        {leaving ? null : (
+        <MenuContent align="end">
           <MenuItem
             icon="common/play"
             hint={fc("StudyMenuHintReview")}
@@ -80,11 +84,11 @@ export function StudySplitButton({
             label={fc("SessionCram")}
             icon="common/repeat"
             hint={fc("StudyMenuHintCram")}
-            emphasis={dueCount === 0}
+            emphasis={cramDueCount === 0}
           >
             <MenuSectionLabel>{fc("StudyCramSectionHeader")}</MenuSectionLabel>
             <MenuItem
-              hint={formatCount(dueCount)}
+              hint={formatCount(cramDueCount)}
               onSelect={() => go("flashcard-session", deckId, "cram", "due")}
             >
               {fc("StudyCramDueCards")}
@@ -103,7 +107,8 @@ export function StudySplitButton({
           >
             {fc("SessionTest")}
           </MenuItem>
-        </MenuContent>}
+        </MenuContent>
+        )}
       </Menu>
     </div>
   )

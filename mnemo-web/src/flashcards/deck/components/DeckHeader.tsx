@@ -5,18 +5,14 @@ import { Button } from "@/components/ui/button"
 import { formatCount, pluralKey } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { formatRelative } from "@/lib/relative-date"
-import { cn } from "@/lib/utils"
 
 import { useUpdateDeck } from "../../api"
 import { Retention, retentionReading } from "../../bits"
 import { useCardEditor } from "../../editor/store"
 import { estimatedMinutes } from "../../library/tree"
-import { dueBuckets } from "../dueBuckets"
 import { DeckMenu } from "./DeckMenu"
+import { DueBuckets } from "./DueBuckets"
 import { StudySplitButton } from "./StudySplitButton"
-
-const BUCKET_TONE = { new: "text-state-new", learning: "text-state-learn", due: "text-state-due" } as const
-const BUCKET_KEY = { new: "SummaryNewFormat", learning: "SummaryLearnFormat", due: "DeckStatDueFormat" } as const
 
 /**
  * Deck name, one strip of facts, and the page's actions.
@@ -33,7 +29,6 @@ export function DeckHeader({ deck }: { deck: DeckSummaryDto }) {
   const updateDeck = useUpdateDeck()
 
   const { total: work } = deck.dueCounts
-  const buckets = dueBuckets(deck.dueCounts)
 
   // The header is a full replace, so the fields that are not changing have to be
   // sent back as they are or the update clears them.
@@ -74,11 +69,7 @@ export function DeckHeader({ deck }: { deck: DeckSummaryDto }) {
           <span>
             {work > 0 ? (
               <span className="flex flex-wrap items-center gap-x-3">
-                {buckets.map((bucket) => (
-                  <span key={bucket.kind} className={cn("font-medium", BUCKET_TONE[bucket.kind])}>
-                    {fc(BUCKET_KEY[bucket.kind], { 0: bucket.count })}
-                  </span>
-                ))}
+                <DueBuckets counts={deck.dueCounts} />
                 <span>{fc("EstimatedMinutesFormat", { 0: estimatedMinutes(work) })}</span>
               </span>
             ) : (
@@ -106,7 +97,12 @@ export function DeckHeader({ deck }: { deck: DeckSummaryDto }) {
         <Button variant="ghost" icon={<AppIcon name="plus" size={14} strokeWidth={1.9} />} onClick={() => openAdd(deck.id)}>
           {fc("DeckAddCards")}
         </Button>
-        <StudySplitButton deckId={deck.id} dueCount={work} allCount={deck.activeCards} />
+        <StudySplitButton
+          deckId={deck.id}
+          dueCount={work}
+          cramDueCount={deck.dueCounts.learning + deck.dueCounts.due}
+          allCount={deck.activeCards}
+        />
         <DeckMenu deck={deck} />
       </div>
     </header>

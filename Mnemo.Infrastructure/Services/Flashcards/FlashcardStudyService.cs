@@ -160,8 +160,10 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             {
                 // Burying is a scheduling courtesy, and cram is a deliberate walk through the deck.
                 // Someone who asked for the whole deck gets the whole deck.
+                // Due cards are the ones with a real due date. A new card's date is only its queue place.
                 var due = request.Scope == FlashcardSessionScope.Due ? (DateTimeOffset?)now : null;
-                AddBand(items, await _cards.GetActiveViewsAsync(conn, request.DeckId, null, due, int.MaxValue, null, ct).ConfigureAwait(false), deckPreset.ShuffleOrder);
+                var states = request.Scope == FlashcardSessionScope.Due ? new[] { 1, 2, 3 } : null;
+                AddBand(items, await _cards.GetActiveViewsAsync(conn, request.DeckId, states, due, int.MaxValue, null, ct).ConfigureAwait(false), deckPreset.ShuffleOrder);
             }
 
             return (deckPreset, items);
