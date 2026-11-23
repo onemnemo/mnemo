@@ -25,11 +25,9 @@ public sealed record DeckSummaryDto(
     DateTimeOffset? LastStudied,
     string? Icon,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt,
-    // Filled by the deck list only.
-    DeckCoverDto? Cover = null)
+    DateTimeOffset UpdatedAt)
 {
-    public static DeckSummaryDto FromModel(FlashcardDeckSummary model, FlashcardDeckCover? cover = null)
+    public static DeckSummaryDto FromModel(FlashcardDeckSummary model)
         => new(
             model.Header.Id,
             model.Header.FolderId,
@@ -47,6 +45,5 @@ public sealed record DeckSummaryDto(
             model.Header.LastStudied,
             model.Header.Icon,
             model.Header.CreatedAt,
-            model.Header.UpdatedAt,
-            cover is null ? null : DeckCoverDto.FromModel(cover));
+            model.Header.UpdatedAt);
 }

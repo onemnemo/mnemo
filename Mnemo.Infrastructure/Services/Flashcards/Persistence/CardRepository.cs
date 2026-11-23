@@ -43,7 +43,6 @@ public interface ICardRepository
     Task<string?> GetFactDeckAsync(SqliteConnection conn, string factId, CancellationToken cancellationToken);
 
     /// <summary>The oldest live card of every deck that has one.</summary>
-    Task<IReadOnlyList<FlashcardDeckCover>> ListDeckCoversAsync(SqliteConnection conn, CancellationToken cancellationToken);
 
     Task<FlashcardDeckCardCounts> GetCountsAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
     Task<FlashcardCardPage> GetPageAsync(SqliteConnection conn, FlashcardCardQuery query, DateTimeOffset now, CancellationToken cancellationToken);
@@ -141,26 +140,6 @@ public sealed class CardRepository : ICardRepository
             """;
         cmd.Parameters.AddWithValue("$fact", factId);
         return await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
-    }
-
-    public async Task<IReadOnlyList<FlashcardDeckCover>> ListDeckCoversAsync(SqliteConnection conn, CancellationToken cancellationToken)
-    {
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT d.Id, c.Type, c.Front
-            FROM FlashcardDecks d
-            JOIN FlashcardCards c ON c.Id = (
-                SELECT c2.Id FROM FlashcardCards c2
-                WHERE c2.DeckId = d.Id AND c2.TrashId IS NULL
-                ORDER BY c2.CreatedAt, c2.Id LIMIT 1)
-            WHERE d.TrashId IS NULL;
-            """;
-
-        var covers = new List<FlashcardDeckCover>();
-        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            covers.Add(new FlashcardDeckCover(reader.GetString(0), (FlashcardType)reader.GetInt32(1), reader.GetString(2)));
-        return covers;
     }
 
     public async Task<FlashcardDeckCardCounts> GetCountsAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken)

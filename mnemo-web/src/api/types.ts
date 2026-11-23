@@ -11,12 +11,6 @@ export interface DueCountsDto {
   total: number
 }
 
-/** Mirrors Mnemo.Host/Contracts/DeckSummaryDto.cs DeckCoverDto. A deck's first card, for its library tile. */
-export interface DeckCoverDto {
-  type: CardType
-  front: string
-}
-
 /** Mirrors Mnemo.Host/Contracts/DeckSummaryDto.cs. Dates are ISO 8601 strings. */
 export interface DeckSummaryDto {
   id: string
@@ -38,8 +32,6 @@ export interface DeckSummaryDto {
   icon: string | null
   createdAt: string
   updatedAt: string
-  /** Filled by the deck list only. Null on a single deck and on a deck with no cards. */
-  cover?: DeckCoverDto | null
 }
 
 /** Mirrors Mnemo.Host/Contracts/FlashcardLibraryDto.cs FolderDto. */

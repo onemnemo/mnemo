@@ -86,9 +86,7 @@ public static class LibraryEndpoints
         endpoints.MapGet("/api/decks", async (IFlashcardLibraryService library, CancellationToken cancellationToken) =>
         {
             var decks = await library.ListDecksAsync(cancellationToken).ConfigureAwait(false);
-            var covers = (await library.ListDeckCoversAsync(cancellationToken).ConfigureAwait(false))
-                .ToDictionary(c => c.DeckId, StringComparer.Ordinal);
-            return decks.Select(d => DeckSummaryDto.FromModel(d, covers.GetValueOrDefault(d.Id))).ToList();
+            return decks.Select(DeckSummaryDto.FromModel).ToList();
         }).RequireLibraryReady();
 
         endpoints.MapPost("/api/decks", async (
