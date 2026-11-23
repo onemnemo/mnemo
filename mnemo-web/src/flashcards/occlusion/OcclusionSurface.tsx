@@ -84,7 +84,7 @@ export function OcclusionSurface({
     <div
       ref={cardRef}
       onClick={reveal}
-      className="group/card relative flex w-full cursor-pointer flex-col rounded-2xl bg-canvas p-8 shadow-canvas"
+      className="group/card relative flex w-full cursor-pointer flex-col rounded-2xl bg-canvas p-8 shadow-[0_0_0_1px_var(--line)]"
     >
       <CardCorner
         isFlagged={card.isFlagged}

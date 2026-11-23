@@ -51,7 +51,7 @@ function PlainCardSurface({ card, revealed, canUndo, onReveal, onEdit, onFlag, o
     <div
       onClick={reveal}
       className={cn(
-        "group/card relative flex w-full cursor-pointer flex-col rounded-2xl bg-canvas p-8 shadow-canvas",
+        "group/card relative flex w-full cursor-pointer flex-col rounded-2xl bg-canvas p-8 shadow-[0_0_0_1px_var(--line)]",
       )}
     >
       <CardCorner isFlagged={card.isFlagged} canUndo={canUndo} onEdit={onEdit} onFlag={onFlag} onUndo={onUndo} />

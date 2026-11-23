@@ -1,11 +1,11 @@
-import { type ReactNode, useEffect, useRef } from "react"
+import { useEffect, useRef } from "react"
 
 import { navigate } from "@/app/router"
 import { onShutdown } from "@/app/shutdown"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/useT"
-import { isEditableTarget, isMac } from "@/keybinds/chord"
+import { isEditableTarget } from "@/keybinds/chord"
 import { useLocalActions } from "@/keybinds/local"
 import { dialog } from "@/stores/dialog"
 
@@ -15,7 +15,7 @@ import { isModalOpen } from "@/lib/modal"
 import { useCardEditor } from "../editor/store"
 import { occlusionOf } from "../occlusion/card"
 import { fetchCard } from "../session/api"
-import { Kbd } from "../session/components/KeyHints"
+import { Hint, Kbd, UNDO_KEY_LABEL } from "../session/components/KeyHints"
 import { StudyAnnouncer, useStudyAnnouncer } from "../study-announcer"
 import { ScorePanel } from "./components/ScorePanel"
 import { TestCard } from "./components/TestCard"
@@ -225,7 +225,7 @@ export function TestPage({ deckId }: { deckId?: string }) {
         </div>
       )}
       <div className="mt-3">
-        <HintRow />
+        <HintRow revealed={revealed} />
       </div>
     </>
   )
@@ -300,27 +300,23 @@ export function TestPage({ deckId }: { deckId?: string }) {
 }
 
 /** The shortcut legend under the card. Test grades on 1-3 and takes Enter for "got it". */
-function HintRow() {
+function HintRow({ revealed }: { revealed: boolean }) {
   const t = useT()
   const fc = (key: string) => t("Flashcards", key)
 
   return (
-    <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
-      <Kbd>{fc("TestKeyGradeRange")}</Kbd>
-      <Hint>{fc("StudyHintGrade")}</Hint>
-      <Hint>·</Hint>
-      <Kbd>{fc("StudyKeyEnter")}</Kbd>
-      <Hint>{fc("TestHintGotIt")}</Hint>
-      <Hint>·</Hint>
-      <Kbd>E</Kbd>
-      <Hint>{fc("StudyHintEdit")}</Hint>
-      <Hint>·</Hint>
-      <Kbd>{isMac ? "⌘Z" : "Ctrl+Z"}</Kbd>
-      <Hint>{fc("StudyHintUndo")}</Hint>
+    <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+      {revealed ? (
+        <>
+          <Hint keys={fc("TestKeyGradeRange")}>{fc("StudyHintGrade")}</Hint>
+          <Hint keys={fc("StudyKeyEnter")}>{fc("TestHintGotIt")}</Hint>
+          <Hint keys="E">{fc("StudyHintEdit")}</Hint>
+          <Hint keys={UNDO_KEY_LABEL}>{fc("StudyHintUndo")}</Hint>
+        </>
+      ) : (
+        // The answer box has focus, so only Esc applies before the reveal.
+        <Hint keys="Esc">{fc("StudyHintEnd")}</Hint>
+      )}
     </div>
   )
-}
-
-function Hint({ children }: { children: ReactNode }) {
-  return <span className="text-[11.5px] text-ink-3">{children}</span>
 }

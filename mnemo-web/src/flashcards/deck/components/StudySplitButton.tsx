@@ -1,3 +1,5 @@
+import { useState } from "react"
+
 import { navigate } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Menu, MenuContent, MenuItem, MenuSectionLabel, MenuSeparator, MenuSubMenu, MenuTrigger } from "@/components/ui/menu"
@@ -21,6 +23,15 @@ export function StudySplitButton({
 }) {
   const t = useT()
   const fc = (key: string) => t("Flashcards", key)
+  const [open, setOpen] = useState(false)
+  // The menu is unmounted on select: a close animation would play on over the next screen.
+  const [leaving, setLeaving] = useState(false)
+
+  const go = (...route: Parameters<typeof navigate>) => {
+    setLeaving(true)
+    setOpen(false)
+    navigate(...route)
+  }
 
   return (
     <div className="flex h-8 items-stretch">
@@ -38,7 +49,13 @@ export function StudySplitButton({
           two surfaces. */}
       <span className="w-px bg-solid-fg/20" />
 
-      <Menu>
+      <Menu
+        open={open}
+        onOpenChange={(next) => {
+          if (next) setLeaving(false)
+          setOpen(next)
+        }}
+      >
         <MenuTrigger asChild>
           <button
             type="button"
@@ -48,12 +65,12 @@ export function StudySplitButton({
             <AppIcon name="common/chevron-down" size={13} />
           </button>
         </MenuTrigger>
-        <MenuContent align="end">
+        {leaving ? null : <MenuContent align="end">
           <MenuItem
             icon="common/play"
             hint={fc("StudyMenuHintReview")}
             emphasis={dueCount > 0}
-            onSelect={() => navigate("flashcard-session", deckId, "review", "due")}
+            onSelect={() => go("flashcard-session", deckId, "review", "due")}
           >
             {fc("SessionReview")}
           </MenuItem>
@@ -68,13 +85,13 @@ export function StudySplitButton({
             <MenuSectionLabel>{fc("StudyCramSectionHeader")}</MenuSectionLabel>
             <MenuItem
               hint={formatCount(dueCount)}
-              onSelect={() => navigate("flashcard-session", deckId, "cram", "due")}
+              onSelect={() => go("flashcard-session", deckId, "cram", "due")}
             >
               {fc("StudyCramDueCards")}
             </MenuItem>
             <MenuItem
               hint={formatCount(allCount)}
-              onSelect={() => navigate("flashcard-session", deckId, "cram", "all")}
+              onSelect={() => go("flashcard-session", deckId, "cram", "all")}
             >
               {fc("StudyCramAllCards")}
             </MenuItem>
@@ -82,11 +99,11 @@ export function StudySplitButton({
           <MenuItem
             icon="common/pencil"
             hint={fc("StudyMenuHintTest")}
-            onSelect={() => navigate("flashcard-test", deckId)}
+            onSelect={() => go("flashcard-test", deckId)}
           >
             {fc("SessionTest")}
           </MenuItem>
-        </MenuContent>
+        </MenuContent>}
       </Menu>
     </div>
   )
