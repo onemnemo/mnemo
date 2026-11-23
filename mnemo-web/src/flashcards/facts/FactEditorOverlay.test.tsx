@@ -200,11 +200,33 @@ describe("FactEditorOverlay gate", () => {
   })
 
   it("shows the loading shell at a bounded height, not a fixed one", () => {
-    openAddEditor()
+    vi.useFakeTimers()
+    try {
+      openAddEditor()
+      act(() => {
+        vi.advanceTimersByTime(200)
+      })
 
-    const shell = [...document.querySelectorAll("div")].find((el) => el.className.includes("86vh"))
-    expect(shell, "the loading shell is not on screen").not.toBeUndefined()
-    expect(shell!.className.split(/\s+/)).toContain("max-h-[86vh]")
+      const shell = [...document.querySelectorAll("div")].find((el) => el.className.includes("86vh"))
+      expect(shell, "the loading shell is not on screen").not.toBeUndefined()
+      expect(shell!.className.split(/\s+/)).toContain("max-h-[86vh]")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("draws no placeholder before the shell delay", () => {
+    vi.useFakeTimers()
+    try {
+      openAddEditor()
+      act(() => {
+        vi.advanceTimersByTime(100)
+      })
+
+      expect(document.querySelector('[data-slot="skeleton"]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

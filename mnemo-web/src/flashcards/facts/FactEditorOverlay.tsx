@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 
 import { Skeleton } from "@/components/ui/skeleton"
@@ -16,7 +16,7 @@ export function FactEditorOverlay() {
   // Keyed on the target so moving from one card to another rebuilds the form rather than leaving
   // the previous card's text in the boxes.
   return (
-    <Suspense fallback={<FactEditorShell />}>
+    <Suspense fallback={<DelayedShell />}>
       <FactEditor key={targetKey(target)} target={target} onClose={close} />
     </Suspense>
   )
@@ -26,9 +26,21 @@ function targetKey(target: CardEditorTarget): string {
   return target.kind === "add" ? `add:${target.deckId}` : `edit:${target.cardId}`
 }
 
+// A chunk that lands inside this wait never shows a placeholder at all.
+const SHELL_DELAY_MS = 150
+
+function DelayedShell() {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(true), SHELL_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  return shown ? <FactEditorShell /> : null
+}
+
 /**
- * The editor's own chrome with nothing in it yet, shown while its code is still being fetched, so
- * the dialog appears the instant it is asked for rather than leaving the trigger looking dead.
+ * The editor's own chrome with nothing in it yet, shown when its code is slow to arrive, so
+ * the trigger does not look dead.
  * Portalled by hand rather than through Radix: there is no dialog primitive mounted until the real
  * content lands, only this placeholder.
  *

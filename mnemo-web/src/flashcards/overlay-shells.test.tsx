@@ -98,9 +98,18 @@ describe("the lazy overlay shells", () => {
   })
 
   it("fact editor: a bounded frame with a definite body", () => {
-    act(() => useCardEditor.getState().openAdd("deck-1"))
-    act(() => root.render(<FactEditorOverlay />))
-    expectShellShape()
+    // The shell waits out a short delay, so the timer runs before the mocked chunk can settle.
+    vi.useFakeTimers()
+    try {
+      act(() => useCardEditor.getState().openAdd("deck-1"))
+      act(() => root.render(<FactEditorOverlay />))
+      act(() => {
+        vi.advanceTimersByTime(200)
+      })
+      expectShellShape()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("transfer: a bounded frame with a definite body", () => {

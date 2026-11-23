@@ -6,7 +6,6 @@ import { useTabScroll } from "@/app/tabs/scroll"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Skeleton } from "@/components/ui/skeleton"
 import { useT } from "@/i18n/useT"
 import { toast } from "@/stores/toast"
 import { useUndoDelete } from "@/trash/undo"
@@ -29,6 +28,7 @@ import { lapsesBounds } from "./filters"
 import { CardTable } from "./components/CardTable"
 import type { CardRowActions } from "./components/CardRow"
 import { DeckHeader } from "./components/DeckHeader"
+import { CardTableSkeleton, DeckHeaderSkeleton, DeckToolbarSkeleton } from "./components/DeckSkeleton"
 import { DeckToolbar } from "./components/DeckToolbar"
 import { SelectionBar } from "./components/SelectionBar"
 import { useDeckView } from "./store"
@@ -209,11 +209,11 @@ export function DeckPage({ deckId }: { deckId?: string }) {
               </Button>
             </div>
           ) : !deck.data ? (
-            <div className="mt-6 flex flex-col gap-2">
-              {Array.from({ length: 6 }, (_, i) => (
-                <Skeleton key={i} className="h-11 w-full rounded-lg" />
-              ))}
-            </div>
+            <>
+              <DeckHeaderSkeleton />
+              <DeckToolbarSkeleton />
+              <CardTableSkeleton />
+            </>
           ) : (
             <>
               <DeckHeader deck={deck.data} />
@@ -229,6 +229,18 @@ export function DeckPage({ deckId }: { deckId?: string }) {
                   introDays={introDays}
                   actions={actions}
                 />
+              ) : null}
+
+              {cards.isPending && !hasRows ? <CardTableSkeleton /> : null}
+
+              {cards.isError && !hasRows ? (
+                <div className="mx-auto flex max-w-[360px] flex-col items-center gap-3 py-16 text-center">
+                  <h2 className="text-[14px] font-medium text-ink">{fc("DeckLoadFailedTitle")}</h2>
+                  <p className="text-[12.5px] text-ink-3">{fc("DeckLoadFailedHint")}</p>
+                  <Button variant="outline" onClick={() => void cards.refetch()}>
+                    {fc("Retry")}
+                  </Button>
+                </div>
               ) : null}
 
               {showEmpty ? (
