@@ -33,6 +33,7 @@ vi.mock("@/app/router", () => ({ navigate: mocks.navigate }))
 vi.mock("../api", () => ({
   useDecksQuery: () => ({ isSuccess: true, isError: false, data: [deck("a", 4000), deck("b", 6548)] }),
   useAggregateDueQuery: () => ({ data: undefined }),
+  useDeckForecastsQuery: () => ({ data: undefined }),
   useCreateDeck: () => ({ mutateAsync: vi.fn() }),
 }))
 vi.mock("@/library/api", () => ({

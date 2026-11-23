@@ -1,28 +1,26 @@
 import type { DueCountsDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
-import { tPlural } from "@/i18n/plural"
+import { formatCount } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 
 import { MixBar } from "../../bits"
+import { aroundCount } from "../../count-label"
+import type { AheadChoice, AheadTargets } from "../ahead-target"
 import { estimatedMinutes } from "../tree"
 
-/**
- * Today's work and the button that starts it.
- *
- * Studying is the entire reason the screen exists, so the number and the thing that acts
- * on it are one object rather than a count in a box with nothing to press.
- */
+/** Today's work and the button that starts it, or ahead buttons once caught up. */
 export function DuePanel({
   due,
-  deckCount,
+  aheadTargets,
   onStudy,
+  onAhead,
 }: {
   due: DueCountsDto
-  /** Decks with something waiting, which is not the same as decks that exist. */
-  deckCount: number
-  /** Null when nothing is waiting: the button then means "go and study anyway". */
+  /** The deck a caught-up library studies ahead in, per window. */
+  aheadTargets: AheadTargets
   onStudy: () => void
+  onAhead: (days: 3 | 7) => void
 }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
@@ -37,52 +35,64 @@ export function DuePanel({
           <p className="text-[14px] font-medium text-ink">{fc("CaughtUpTitle")}</p>
           <p className="mt-0.5 text-[12.5px] text-ink-2">{fc("CaughtUpMessage")}</p>
         </div>
-        <Button variant="outline" onClick={onStudy}>
-          {fc("StudyAhead")}
-        </Button>
+        <div className="flex shrink-0 items-start gap-2">
+          <AheadButton label={fc("StudyAhead3Days")} target={aheadTargets.three} onClick={() => onAhead(3)} />
+          <AheadButton label={fc("StudyAhead7Days")} target={aheadTargets.seven} onClick={() => onAhead(7)} />
+        </div>
       </div>
     )
   }
 
+  const legend = [
+    { fill: "bg-state-due", format: "SummaryReviewFormat", value: due.due },
+    { fill: "bg-state-learn", format: "SummaryLearnFormat", value: due.learning },
+    { fill: "bg-state-new", format: "SummaryNewFormat", value: due.new },
+  ] as const
+
   return (
-    <div className="flex items-center gap-6 rounded-xl bg-canvas-sunken px-5 py-4">
-      <div className="min-w-0 flex-1">
-        <p className="flex items-baseline gap-2">
-          <span className="text-[28px] leading-none font-semibold tracking-[-0.02em] tabular-nums text-ink">
-            {due.total}
-          </span>
-          <span className="text-[14px] text-ink-2">{fc("DuePanelCardsDueToday")}</span>
-        </p>
-
-        {/* Full width on purpose. Capped short it leaves an empty middle; the bar
-            running to the button is what makes the panel read as one object. */}
-        <MixBar counts={due} className="mt-3" />
-
-        <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-ink-2">
-          <Legend fill="bg-state-new" label={fc("SummaryNewFormat", { 0: due.new })} />
-          <Legend fill="bg-state-learn" label={fc("SummaryLearnFormat", { 0: due.learning })} />
-          <Legend fill="bg-state-due" label={fc("SummaryReviewFormat", { 0: due.due })} />
-          <span className="text-ink-3">·</span>
-          <span className="text-ink-3">
-            {tPlural(t, "Flashcards", { one: "DeckCountOne", many: "DeckCountMany" }, deckCount)}
-            {" · "}
-            {fc("EstimatedMinutesFormat", { 0: estimatedMinutes(due.total) })}
-          </span>
-        </p>
+    <div className="grid gap-3.5 rounded-xl bg-canvas-sunken px-5.5 py-5">
+      <div className="flex items-center gap-3.5">
+        <span className="text-[30px] leading-none font-[650] tracking-[-0.02em] tabular-nums text-ink">
+          {formatCount(due.total)}
+        </span>
+        <span className="text-[14px] text-ink-2">{fc("DuePanelCardsDueToday")}</span>
+        <span className="flex-1" />
+        <Button onClick={onStudy} icon={<AppIcon name="common/play-filled" size={13} />} className="h-9 shrink-0 px-3.5">
+          {fc("StudyAll")}
+        </Button>
       </div>
 
-      <Button onClick={onStudy} icon={<AppIcon name="common/play-filled" size={13} />} className="h-9 shrink-0 px-3.5">
-        {fc("StudyAll")}
-      </Button>
+      <MixBar counts={due} />
+
+      <div className="flex flex-wrap items-center gap-x-5.5 gap-y-1 text-[13px] text-ink-3">
+        {legend.map((item) => {
+          const [before, after] = aroundCount((marker) => fc(item.format, { 0: marker }))
+          return (
+            <span key={item.format} className="flex items-center gap-1.5">
+              <span className={`size-[7px] rounded-full ${item.fill}`} />
+              <span>
+                {before}
+                <b className="font-semibold tabular-nums text-ink">{formatCount(item.value)}</b>
+                {after}
+              </span>
+            </span>
+          )
+        })}
+        <span className="flex-1" />
+        <span>{fc("EstimatedMinutesFormat", { 0: estimatedMinutes(due.total) })}</span>
+      </div>
     </div>
   )
 }
 
-function Legend({ fill, label }: { fill: string; label: string }) {
+function AheadButton({ label, target, onClick }: { label: string; target: AheadChoice | null; onClick: () => void }) {
   return (
-    <span className="flex items-center gap-1.5">
-      <span className={`size-[6px] rounded-full ${fill}`} />
-      {label}
-    </span>
+    <div className="grid w-[150px] justify-items-center gap-1">
+      <Button variant="outline" disabled={!target} onClick={onClick}>
+        {label}
+        {target ? <span className="ml-2 tabular-nums text-ink-3">{formatCount(target.count)}</span> : null}
+      </Button>
+      {target ? <span className="text-center text-[12px] leading-snug text-ink-3">{target.deckName}</span> : null}
+    </div>
   )
 }

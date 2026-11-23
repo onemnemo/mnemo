@@ -20,7 +20,8 @@ import { exportFolderOf, importIntoFolder } from "@/library/transfer"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
-import { useAggregateDueQuery, useCreateDeck, useDecksQuery } from "../api"
+import { useAggregateDueQuery, useCreateDeck, useDecksQuery, useDeckForecastsQuery } from "../api"
+import { bestAheadDecks } from "./ahead-target"
 import { DeckGrid } from "./components/DeckGrid"
 import { DuePanel } from "./components/DuePanel"
 import { LibraryToolbar } from "./components/LibraryToolbar"
@@ -40,6 +41,12 @@ export function LibraryPage() {
     [shared.folders, shared.items],
   )
   const aggregateDue = useAggregateDueQuery()
+  const caughtUp = aggregateDue.data?.total === 0
+  const forecasts = useDeckForecastsQuery(8, caughtUp)
+  const aheadTargets = useMemo(
+    () => (caughtUp ? bestAheadDecks(forecasts.data, decks.data) : { three: null, seven: null }),
+    [caughtUp, forecasts.data, decks.data],
+  )
   const createDeck = useCreateDeck()
   const createFolder = useCreateLibraryFolder()
 
@@ -207,9 +214,13 @@ export function LibraryPage() {
           {due && !showEmpty ? (
             <DuePanel
               due={due}
-              deckCount={(decks.data ?? []).filter((d) => d.dueCounts.total > 0).length}
+              aheadTargets={aheadTargets}
               onStudy={() => {
-                if (studyTarget) navigate("flashcard-session", studyTarget.id, "review", due.total > 0 ? "due" : "all")
+                if (studyTarget) navigate("flashcard-session", studyTarget.id, "review", "due")
+              }}
+              onAhead={(days) => {
+                const target = days === 3 ? aheadTargets.three : aheadTargets.seven
+                if (target) navigate("flashcard-session", target.deckId, "ahead", String(days))
               }}
             />
           ) : null}
