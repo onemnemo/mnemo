@@ -4,6 +4,7 @@ import { navigate } from "@/app/router"
 import { onShutdown } from "@/app/shutdown"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { useT } from "@/i18n/useT"
 import { isEditableTarget } from "@/keybinds/chord"
 import { useLocalActions } from "@/keybinds/local"
@@ -15,7 +16,8 @@ import { isModalOpen } from "@/lib/modal"
 import { useCardEditor } from "../editor/store"
 import { occlusionOf } from "../occlusion/card"
 import { fetchCard } from "../session/api"
-import { Hint, Kbd, UNDO_KEY_LABEL } from "../session/components/KeyHints"
+import { RevealBar } from "../session/components/RevealBar"
+import { Hint, Swap, UNDO_KEY_LABEL } from "../session/components/KeyHints"
 import { StudyAnnouncer, useStudyAnnouncer } from "../study-announcer"
 import { ScorePanel } from "./components/ScorePanel"
 import { TestCard } from "./components/TestCard"
@@ -214,19 +216,24 @@ export function TestPage({ deckId }: { deckId?: string }) {
 
   const controls = (
     <>
-      {revealed ? (
-        <TestGradeRow onGrade={(grade) => useTest.getState().grade(grade)} />
-      ) : (
-        <div className="flex items-center justify-center gap-2">
-          <Button variant="outline" onClick={() => useTest.getState().reveal()}>
-            {fc("TestReveal")}
-          </Button>
-          <Kbd>{fc("StudyKeyEnter")}</Kbd>
-        </div>
-      )}
-      <div className="mt-3">
-        <HintRow revealed={revealed} />
-      </div>
+      <Swap
+        second={revealed}
+        className="h-11"
+        first={
+          <RevealBar
+            label={fc("TestReveal")}
+            keyLabel={fc("StudyKeyEnter")}
+            onClick={() => useTest.getState().reveal()}
+          />
+        }
+        next={<TestGradeRow onGrade={(grade) => useTest.getState().grade(grade)} />}
+      />
+      <Swap
+        second={revealed}
+        className="min-h-5"
+        first={<HintRow revealed={false} />}
+        next={<HintRow revealed />}
+      />
     </>
   )
 
@@ -262,26 +269,20 @@ export function TestPage({ deckId }: { deckId?: string }) {
       )}
 
       {active && card && (
-        // Card and grade row centre together so the row stays near a short prompt. An occlusion card
-        // scrolls above a pinned grade row, so its image is sized to what the column leaves.
-        occlusion ? (
-          <div className="flex min-h-0 flex-1 flex-col items-center px-6">
-            <div
-              data-card-column
-              className="scroll-thin flex min-h-0 w-full max-w-[780px] flex-1 flex-col overflow-y-auto pt-6 pb-3"
-            >
-              {testCard}
-            </div>
-            <div className="w-full max-w-[780px] shrink-0 pb-6">{controls}</div>
+        // The study screen's frame: a pinned card column over a bottom bar. An occlusion card pins to the
+        // top so its image is sized to what the column leaves.
+        <div className="flex min-h-0 flex-1 flex-col items-center px-6">
+          <div
+            data-card-column
+            className={cn(
+              "scroll-thin flex min-h-0 w-full max-w-[720px] flex-1 flex-col overflow-y-auto",
+              occlusion ? "justify-start pt-6 pb-3" : "pb-6",
+            )}
+          >
+            {testCard}
           </div>
-        ) : (
-          <div className="scroll-thin flex min-h-0 flex-1 flex-col overflow-y-auto px-6">
-            <div className="m-auto w-full max-w-[780px] py-8">
-              {testCard}
-              <div className="mt-6">{controls}</div>
-            </div>
-          </div>
-        )
+          <div className="flex w-full max-w-[720px] shrink-0 flex-col gap-3 pb-8">{controls}</div>
+        </div>
       )}
 
       {status === "complete" && (
@@ -305,7 +306,7 @@ function HintRow({ revealed }: { revealed: boolean }) {
   const fc = (key: string) => t("Flashcards", key)
 
   return (
-    <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
       {revealed ? (
         <>
           <Hint keys={fc("TestKeyGradeRange")}>{fc("StudyHintGrade")}</Hint>

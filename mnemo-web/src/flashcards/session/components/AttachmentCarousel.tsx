@@ -7,16 +7,15 @@ import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
 import { cardAssetUrl, useImageFailure } from "../../editor/assets"
-
-/** Attachments belonging to one side, capped as the editor caps them. */
-const MAX_PER_SIDE = 3
+import { forSide } from "./attachment-side"
 
 /** Frame height in px. The image is contained inside it, never cropped, so a run of cards holds steady. */
 const FRAME_HEIGHT = 220
 
-function forSide(attachments: CardAttachmentDto[], side: CardSide): CardAttachmentDto[] {
-  // The DTO carries the side as a free string, so compare the way the editor's draft does.
-  return attachments.filter((a) => (a.side.toLowerCase() === "back" ? "back" : "front") === side).slice(0, MAX_PER_SIDE)
+/** The frame a look gives its images: a width in px or the full column, and a height in px. */
+export interface ImageFrame {
+  width: number | "full"
+  height: number
 }
 
 /**
@@ -27,7 +26,15 @@ function forSide(attachments: CardAttachmentDto[], side: CardSide): CardAttachme
  *
  * Mount it keyed on the card id so a new card starts back at the first image.
  */
-export function AttachmentCarousel({ attachments, side }: { attachments: CardAttachmentDto[]; side: CardSide }) {
+export function AttachmentCarousel({
+  attachments,
+  side,
+  frame,
+}: {
+  attachments: CardAttachmentDto[]
+  side: CardSide
+  frame?: ImageFrame
+}) {
   const [index, setIndex] = useState(0)
   const items = forSide(attachments, side)
 
@@ -38,8 +45,11 @@ export function AttachmentCarousel({ attachments, side }: { attachments: CardAtt
   const go = (delta: number) => setIndex((i) => (i + delta + items.length) % items.length)
 
   return (
-    <figure className="group/fig w-full max-w-[260px] shrink-0">
-      <Frame attachment={current} index={index} total={items.length} many={many} onStep={go} />
+    <figure
+      className={cn("group/fig w-full shrink-0", !frame && "max-w-[260px]")}
+      style={frame && frame.width !== "full" ? { maxWidth: frame.width } : undefined}
+    >
+      <Frame attachment={current} index={index} total={items.length} many={many} frame={frame} onStep={go} />
 
       {(many || current.caption) && (
         <figcaption className="mt-2 flex items-center justify-center gap-2">
@@ -72,25 +82,29 @@ function Frame({
   index,
   total,
   many,
+  frame,
   onStep,
 }: {
   attachment: CardAttachmentDto
   index: number
   total: number
   many: boolean
+  frame?: ImageFrame
   onStep: (delta: number) => void
 }) {
   const t = useT()
   const url = cardAssetUrl(attachment.assetId)
   const broken = useImageFailure(url)
   const [zoomed, setZoomed] = useState(false)
+  const height = frame?.height ?? FRAME_HEIGHT
+  const shape = frame ? "sc-frame rounded-lg bg-[var(--paper)] shadow-[0_0_0_1px_var(--line)]" : "rounded-xl bg-canvas-sunken"
 
   if (!url || broken.failed) {
     // Imported from outside the managed images directory, or the file is gone.
     return (
       <div
-        className="grid place-items-center overflow-hidden rounded-xl bg-canvas-sunken"
-        style={{ height: FRAME_HEIGHT }}
+        className={cn("grid place-items-center overflow-hidden", shape)}
+        style={{ height }}
       >
         <AppIcon name="common/image" size={20} className="text-ink-3" />
       </div>
@@ -116,8 +130,11 @@ function Frame({
               }
             : undefined
         }
-        className="relative flex cursor-zoom-in items-center justify-center overflow-hidden rounded-xl bg-canvas-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-        style={{ height: FRAME_HEIGHT }}
+        className={cn(
+          "relative flex cursor-zoom-in items-center justify-center overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]",
+          shape,
+        )}
+        style={{ height }}
         onClick={(event) => {
           // Stops the click from also revealing the answer, which the surface behind this listens for.
           event.stopPropagation()

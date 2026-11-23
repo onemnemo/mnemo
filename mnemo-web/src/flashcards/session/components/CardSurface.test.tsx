@@ -137,7 +137,8 @@ describe("CardSurface", () => {
   it("shows the masked sentence and no answer before the reveal", () => {
     render(false)
 
-    expect(text()).toContain("The capital of Japan is […]")
+    expect(text()).toContain("The capital of Japan is")
+    expect(host.querySelectorAll(".cloze-blank")).toHaveLength(1)
     expect(text()).not.toContain("Tokyo")
   })
 
@@ -147,17 +148,17 @@ describe("CardSurface", () => {
     expect(text()).toContain("The capital of Japan is Tokyo")
   })
 
-  it("does not repeat the placeholder on the answer side", () => {
+  it("fills the blank in place instead of printing the sentence twice", () => {
     render(true)
 
-    // The prompt keeps its own placeholder, so one is expected and two is the bug.
-    expect(text().split("[…]").length - 1).toBe(1)
+    expect(host.querySelectorAll(".cloze-blank")).toHaveLength(0)
+    expect(text().split("The capital of Japan is").length - 1).toBe(1)
   })
 
   it("keeps single line breaks in the prompt and the answer instead of collapsing them into one run-on line", () => {
     render(true, multilineCard)
 
-    const prose = host.querySelectorAll<HTMLElement>(".chat-prose")
+    const prose = host.querySelectorAll<HTMLElement>("[data-selectable]")
     expect(prose).toHaveLength(2)
     for (const el of prose) {
       expect(getComputedStyle(el).whiteSpace).toBe("pre-wrap")

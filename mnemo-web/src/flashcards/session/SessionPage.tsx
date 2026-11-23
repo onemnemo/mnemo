@@ -22,7 +22,8 @@ import { shownCard, useSession, type SessionState } from "./store"
 import { CardSurface } from "./components/CardSurface"
 import { EndPanel } from "./components/EndPanel"
 import { GradeRow } from "./components/GradeRow"
-import { PostRevealHint, PreRevealHint } from "./components/KeyHints"
+import { RevealBar } from "./components/RevealBar"
+import { PostRevealHint, PreRevealHint, Swap } from "./components/KeyHints"
 import { SessionTopbar } from "./components/SessionTopbar"
 import { BetweenDecks, BetweenFooter } from "./components/between/BetweenDecks"
 import type { BetweenProps } from "./components/between/parts"
@@ -360,13 +361,13 @@ export function SessionPage({
 
       {active && card && session && (
         <div className="flex min-h-0 flex-1 flex-col items-center px-6">
-          {/* The card centres while there is room and scrolls in its own column once it runs long, so
-              the grade row stays visible. An occlusion card pins to the top so its image never moves. */}
+          {/* Each look pins its prompt so revealing never moves it, and the column scrolls once the card runs
+              long so the grade row stays visible. An occlusion card pins to the top so its image never moves. */}
           <div
             data-card-column
             className={cn(
               "scroll-thin flex min-h-0 w-full max-w-[720px] flex-1 flex-col overflow-y-auto",
-              occlusion ? "justify-start pt-6 pb-3" : "justify-center py-6",
+              occlusion ? "justify-start pt-6 pb-3" : "pb-6",
             )}
           >
             <CardSurface
@@ -385,25 +386,30 @@ export function SessionPage({
           </div>
 
           <div className="flex w-full max-w-[720px] shrink-0 flex-col gap-3 pb-8">
-            {revealed ? (
-              <GradeRow
-                intervals={session.intervals}
-                disabled={busy}
-                onGrade={(grade) => void useSession.getState().grade(grade)}
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => useSession.getState().reveal()}
-                className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-solid text-[14px] font-medium text-solid-fg transition-colors hover:bg-solid-hover"
-              >
-                {t("Flashcards", "StudyShowAnswerPrefix")}
-                <span className="rounded-[5px] bg-solid-fg/15 px-1.5 py-0.5 text-[11px] font-medium">
-                  {t("Flashcards", "StudyKeySpace")}
-                </span>
-              </button>
-            )}
-            {revealed ? <PostRevealHint /> : <PreRevealHint showMasks={canShowMasks(card)} />}
+            <Swap
+              second={revealed}
+              className="h-11"
+              first={
+                <RevealBar
+                  label={t("Flashcards", "StudyShowAnswerPrefix")}
+                  keyLabel={t("Flashcards", "StudyKeySpace")}
+                  onClick={() => useSession.getState().reveal()}
+                />
+              }
+              next={
+                <GradeRow
+                  intervals={session.intervals}
+                  disabled={busy}
+                  onGrade={(grade) => void useSession.getState().grade(grade)}
+                />
+              }
+            />
+            <Swap
+              second={revealed}
+              className="min-h-5"
+              first={<PreRevealHint showMasks={canShowMasks(card)} />}
+              next={<PostRevealHint />}
+            />
           </div>
         </div>
       )}

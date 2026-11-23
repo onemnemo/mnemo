@@ -58,3 +58,18 @@ export function progressFillWidth(completed: number, total: number): number {
   if (total <= 0) return 0
   return 160 * Math.min(Math.max(completed / total, 0), 1)
 }
+
+export type PromptSize = "s" | "m" | "l"
+
+/** The type step for a prompt: short ones read as a headword, long ones as a paragraph. */
+export function promptSize(text: string, hasImage: boolean): PromptSize {
+  const trimmed = text.trim()
+  const plain = trimmed
+    .replace(/\$\$[\s\S]*?\$\$|\$[^$]*\$/g, "xxxx")
+    .replace(/\*/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+  const oneLine = !/\n/.test(trimmed)
+  const size: PromptSize = plain.length <= 40 && oneLine ? "s" : plain.length <= 120 ? "m" : "l"
+  return hasImage && size === "s" ? "m" : size
+}

@@ -122,7 +122,7 @@ describe("TestCard", () => {
   it("keeps the prompt's line breaks before the answer is revealed", () => {
     render(false)
 
-    const prose = host.querySelectorAll<HTMLElement>(".chat-prose")
+    const prose = host.querySelectorAll<HTMLElement>("[data-selectable]")
     expect(prose).toHaveLength(1)
     expect(getComputedStyle(prose[0]).whiteSpace).toBe("pre-wrap")
   })
@@ -130,7 +130,7 @@ describe("TestCard", () => {
   it("keeps single line breaks in the prompt and the correct answer instead of collapsing them into one run-on line", () => {
     render(true)
 
-    const prose = host.querySelectorAll<HTMLElement>(".chat-prose")
+    const prose = host.querySelectorAll<HTMLElement>("[data-selectable]")
     expect(prose).toHaveLength(2)
     for (const el of prose) {
       expect(getComputedStyle(el).whiteSpace).toBe("pre-wrap")

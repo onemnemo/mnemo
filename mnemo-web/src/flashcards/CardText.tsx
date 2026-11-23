@@ -110,8 +110,10 @@ function withBlanks(value: string, blank: ReactNode): ReactNode {
   ))
 }
 
-/** `blank`, when given, stands in for each mask marker inside the text, in the same flow. */
-export function CardText({ children, blank }: { children: string; blank?: ReactNode }) {
+/** `blank` stands in for each mask marker in the same flow, and `blanks` draws the study blank there. */
+export function CardText({ children, blank: given, blanks = false }: { children: string; blank?: ReactNode; blanks?: boolean }) {
+  const t = useT()
+  const blank = given ?? (blanks ? <span role="img" aria-label={t("Flashcards", "StudyClozeBlank")} className="cloze-blank" /> : undefined)
   const blocks = useMemo(() => parseCardText(children ?? ""), [children])
 
   return (

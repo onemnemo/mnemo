@@ -27,7 +27,7 @@ export function TestGradeRow({ onGrade }: { onGrade: (grade: TestGrade) => void 
             type="button"
             onClick={() => onGrade(grade)}
             className={cn(
-              "flex h-12 flex-1 cursor-pointer flex-col items-center justify-center rounded-xl transition-colors",
+              "flex h-11 flex-1 cursor-pointer flex-col items-center justify-center rounded-xl transition-colors",
               tone === "missed" && "text-danger shadow-[0_0_0_1px_var(--danger)] hover:bg-danger-wash",
               tone === "close" && "text-ink shadow-[0_0_0_1px_var(--line)] hover:bg-frame-hover",
               got && "bg-ok text-ok-fg hover:bg-ok-hover",

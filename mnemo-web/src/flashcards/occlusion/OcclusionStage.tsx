@@ -128,7 +128,7 @@ export function OcclusionStage(props: OcclusionStageProps) {
       onPointerCancel={() => endGesture(false)}
       onLostPointerCapture={() => gesture.current.active && endGesture(false)}
       onClick={onClick}
-      className="relative shrink-0 overflow-hidden rounded-md bg-canvas-sunken select-none"
+      className="relative shrink-0 overflow-hidden rounded-md bg-canvas-sunken dark:bg-transparent select-none"
       style={{
         width: box.w,
         height: box.h,

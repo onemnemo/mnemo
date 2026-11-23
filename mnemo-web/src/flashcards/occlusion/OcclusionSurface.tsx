@@ -1,14 +1,18 @@
-import { memo, useRef, useState, type CSSProperties, type MouseEvent } from "react"
+import { useRef, useState, type CSSProperties, type MouseEvent } from "react"
 
 import type { OcclusionDto } from "@/api/types"
+import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 import { useSettingValue } from "@/settings/store"
 
-import { CardText } from "../CardText"
 import { cardAssetUrl } from "../editor/assets"
+import { useCardLook } from "../session/card-look"
 import type { CardSurfaceProps } from "../session/components/CardSurface"
 import { isCardActionClick } from "../session/components/card-click"
 import { CardCorner } from "../session/components/CardCorner"
+import { occlusionDress } from "../session/components/looks/occlusion-look"
+import { useCardScale } from "../session/components/looks/look-state"
+import { Label, Prompt } from "../session/components/looks/parts"
 import { promptText } from "../study"
 import { askedMasks } from "./card"
 import { centerOfMasks, FIT_VIEW, MAX_SCALE, ZOOM_STEP, zoomAt, zoomOnto, type View } from "./geometry"
@@ -38,6 +42,10 @@ export function OcclusionSurface({
   onFlag,
   onUndo,
 }: CardSurfaceProps & { occlusion: OcclusionDto & { imageAssetId: string } }) {
+  const t = useT()
+  const look = useCardLook()
+  const dress = occlusionDress(look)
+  const scale = useCardScale()
   const mdSize = useSettingValue("Markdown.FontSize", "16px")
   const proseSize = { "--font-size-body-medium": mdSize } as CSSProperties
 
@@ -46,7 +54,7 @@ export function OcclusionSurface({
   const cornerRef = useRef<HTMLDivElement | null>(null)
 
   const compact = useCompactHeight()
-  const inner = useElementSize(cardRef).w
+  const inner = useElementSize(rowRef).w
   const room = useColumnRoom(cardRef)
   const chrome = useChrome(cardRef, rowRef)
   const cornerWidth = useElementSize(cornerRef).w
@@ -80,11 +88,19 @@ export function OcclusionSurface({
   // Built from strings, so a pan that only moves `view` leaves both untouched.
   const answer = <OcclusionAnswer label={card.back} back={occlusion.back} />
 
+  const lowerBody = (
+    <div aria-hidden={!revealed} className={cn(!revealed && "invisible", revealed && "animate-rise")}>
+      {look === "page" && <Label className="mb-2.5">{t("Flashcards", "StudyCardAnswerLabel")}</Label>}
+      {answer}
+    </div>
+  )
+
   return (
     <div
       ref={cardRef}
       onClick={reveal}
-      className="group/card relative flex w-full cursor-pointer flex-col rounded-2xl bg-canvas p-8 shadow-[0_0_0_1px_var(--line)]"
+      style={scale}
+      className={cn("sc-look group/card relative flex w-full shrink-0 cursor-pointer flex-col", `sc-${look}`, dress.outer)}
     >
       <CardCorner
         isFlagged={card.isFlagged}
@@ -106,46 +122,45 @@ export function OcclusionSurface({
         }
       />
 
-      <div style={proseSize}>
-        <div
-          className="chat-prose pb-4 whitespace-pre-wrap"
-          style={{ paddingRight: Math.max(0, cornerWidth + CORNER_INSET) }}
-          data-selectable
-        >
-          <Question text={promptText(card)} />
-        </div>
-
-        <div ref={rowRef} className={cn(compact && "flex items-start gap-6")}>
-          <OcclusionStage
-            masks={occlusion.masks}
-            askedIds={occlusion.askedIds}
-            mode={occlusion.mode}
-            side={revealed ? "back" : "front"}
-            showMasks={showMasks}
-            imageUrl={url}
-            image={image}
-            box={box}
-            fitted={fitted}
-            view={view}
-            onViewChange={setView}
-            label={label}
+      <div style={proseSize} className="flex flex-col">
+        <div className={cn("flex flex-col", dress.upper)}>
+          <Prompt
+            text={promptText(card)}
+            size="m"
+            filled={false}
+            className="pb-4"
+            endPad={Math.max(0, cornerWidth + CORNER_INSET)}
           />
-          {compact && revealed && (
-            <div className="animate-rise min-w-0 flex-1 self-stretch border-l border-line-soft pl-6">{answer}</div>
-          )}
+
+          <div ref={rowRef} className={cn(compact && "flex items-start gap-6")}>
+            <div className={dress.stage}>
+            <OcclusionStage
+              masks={occlusion.masks}
+              askedIds={occlusion.askedIds}
+              mode={occlusion.mode}
+              side={revealed ? "back" : "front"}
+              showMasks={showMasks}
+              imageUrl={url}
+              image={image}
+              box={box}
+              fitted={fitted}
+              view={view}
+              onViewChange={setView}
+              label={label}
+            />
+            </div>
+            {compact && revealed && (
+              <div className="animate-rise min-w-0 flex-1 self-stretch border-l border-line-soft pl-6">{answer}</div>
+            )}
+          </div>
         </div>
 
         {!compact && (
-          <div aria-hidden={!revealed} className={cn(!revealed && "invisible")}>
-            <div className="my-6 h-px bg-line-soft" />
-            <div className={cn(revealed && "animate-rise")}>{answer}</div>
+          <div className={dress.lower}>
+            {dress.answerPanel ? <div className={cn(dress.answerPanel, !revealed && "bg-transparent dark:border-transparent")}>{lowerBody}</div> : lowerBody}
           </div>
         )}
       </div>
     </div>
   )
 }
-
-const Question = memo(function Question({ text }: { text: string }) {
-  return <CardText>{text}</CardText>
-})

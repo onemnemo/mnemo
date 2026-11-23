@@ -16,6 +16,7 @@ export function CardCorner({
   onUndo,
   leading,
   containerRef,
+  className,
 }: {
   isFlagged: boolean
   canUndo: boolean
@@ -24,6 +25,8 @@ export function CardCorner({
   onUndo: () => void
   leading?: ReactNode
   containerRef?: Ref<HTMLDivElement>
+  /** Where the corner sits, as position utilities. Defaults to 12px in from the top right. */
+  className?: string
 }) {
   const t = useT()
   const fc = (key: string) => t("Flashcards", key)
@@ -33,7 +36,8 @@ export function CardCorner({
       ref={containerRef}
       data-card-actions=""
       className={cn(
-        "absolute top-3 right-3 flex items-center gap-0.5 transition-opacity",
+        "absolute flex items-center gap-0.5 transition-opacity",
+        className ?? "top-3 right-3",
         isFlagged ? "opacity-100" : "opacity-0 group-hover/card:opacity-100 focus-within:opacity-100",
       )}
     >

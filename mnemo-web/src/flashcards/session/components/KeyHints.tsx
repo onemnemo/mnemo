@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 
 import { isMac } from "@/keybinds/chord"
 import { useT } from "@/i18n/useT"
+import "./looks/card-looks.css"
 
 /** The modifier the undo hint advertises, matching what the page actually listens for. */
 export const UNDO_KEY_LABEL = isMac ? "⌘Z" : "Ctrl+Z"
@@ -60,5 +61,30 @@ export function PostRevealHint() {
       <Hint keys={fc("StudyKeySpace")}>{fc("StudyHintGood")}</Hint>
       <Hint keys={UNDO_KEY_LABEL}>{fc("StudyHintUndo")}</Hint>
     </HintLine>
+  )
+}
+
+/** Two rows stacked in one box, the second shown once `second` is true. Both stay mounted so the swap is a crossfade. */
+export function Swap({
+  second,
+  first,
+  next,
+  className,
+}: {
+  second: boolean
+  first: ReactNode
+  next: ReactNode
+  className: string
+}) {
+  const hidden = "pointer-events-none opacity-0"
+  return (
+    <div className={`grid ${className}`}>
+      <div inert={second} aria-hidden={second} className={`sc-swap [grid-area:1/1] ${second ? hidden : ""}`}>
+        {first}
+      </div>
+      <div inert={!second} aria-hidden={!second} className={`sc-swap [grid-area:1/1] ${second ? "" : hidden}`}>
+        {next}
+      </div>
+    </div>
   )
 }

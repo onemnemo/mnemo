@@ -8,8 +8,8 @@ import { cn } from "@/lib/utils"
  * The four grades, each showing the interval it buys so grading is not a guess.
  *
  * Again is a mistake rather than a danger, so it is outlined in the danger colour, not filled
- * with it. Good is the filled button because it is the answer most reviews get; Hard and Easy
- * stay plain, so the row reads as one obvious choice with three alternatives, not four equals.
+ * with it. Good is the default because it is the answer most reviews get, so it has a quiet fill
+ * and a stronger ink. Hard and Easy stay plain, so the row reads as one obvious choice.
  */
 const GRADES: { grade: ReviewGrade; key: string; tone: "again" | "good" | "plain" }[] = [
   { grade: "again", key: "GradeAgain", tone: "again" },
@@ -43,12 +43,12 @@ export function GradeRow({
               "flex h-11 cursor-pointer flex-col items-center justify-center rounded-xl transition-colors",
               "disabled:pointer-events-none disabled:opacity-50",
               tone === "again" && "text-danger shadow-[0_0_0_1px_var(--danger)] hover:bg-danger-wash",
-              good && "bg-solid text-solid-fg hover:bg-solid-hover",
+              good && "bg-canvas-sunken text-ink shadow-[0_0_0_1px_var(--ink-3)] hover:bg-frame-hover",
               tone === "plain" && "text-ink shadow-[0_0_0_1px_var(--line)] hover:bg-frame-hover",
             )}
           >
-            <span className="text-[13px] font-medium">{t("Flashcards", key)}</span>
-            <span className={cn("text-[11px] tabular-nums", good ? "text-solid-fg/65" : "text-ink-3")}>
+            <span className={cn("text-[13px]", good ? "font-semibold" : "font-medium")}>{t("Flashcards", key)}</span>
+            <span className={cn("text-[11px] tabular-nums", good ? "text-ink-2" : "text-ink-3")}>
               {intervals?.[grade] ?? ""}
             </span>
           </button>

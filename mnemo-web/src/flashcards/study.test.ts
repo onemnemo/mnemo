@@ -2,7 +2,45 @@ import { describe, expect, it } from "vitest"
 
 import type { CardDto } from "@/api/types"
 
-import { answerText, maskCloze, progressFillWidth, promptText, revealCloze } from "./study"
+import { answerText, maskCloze, progressFillWidth, promptSize, promptText, revealCloze } from "./study"
+
+describe("promptSize", () => {
+  const filler = (n: number) => "x".repeat(n)
+
+  it("is s for a short single line", () => {
+    expect(promptSize("Mitochondrion", false)).toBe("s")
+    expect(promptSize(filler(40), false)).toBe("s")
+  })
+
+  it("is m up to 120 characters and l beyond", () => {
+    expect(promptSize(filler(41), false)).toBe("m")
+    expect(promptSize(filler(120), false)).toBe("m")
+    expect(promptSize(filler(121), false)).toBe("l")
+  })
+
+  it("steps a short prompt with a line break up to m", () => {
+    expect(promptSize("Top\nBottom", false)).toBe("m")
+  })
+
+  it("does not count the format markers", () => {
+    expect(promptSize("**" + filler(40) + "**", false)).toBe("s")
+    expect(promptSize("*" + filler(41) + "*", false)).toBe("m")
+  })
+
+  it("counts a formula as four characters", () => {
+    expect(promptSize("Solve $" + filler(60) + "$ now", false)).toBe("s")
+  })
+
+  it("collapses whitespace before measuring", () => {
+    expect(promptSize("a" + " ".repeat(80) + "b", false)).toBe("s")
+  })
+
+  it("caps a short prompt at m when the front has an image", () => {
+    expect(promptSize("Mitochondrion", true)).toBe("m")
+    expect(promptSize(filler(60), true)).toBe("m")
+    expect(promptSize(filler(200), true)).toBe("l")
+  })
+})
 
 function card(fields: Partial<CardDto>): CardDto {
   return {
