@@ -35,4 +35,29 @@ describe("TooltipHost", () => {
     expect(lines).toEqual(["Minimap: On", "Click for Auto"])
     act(() => root.unmount())
   })
+
+  it("keeps a hovered row's hint when a menu moves focus onto it", () => {
+    vi.useFakeTimers()
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    act(() => root.render(<TooltipHost />))
+    const before = document.createElement("button")
+    const row = document.createElement("button")
+    row.dataset.tooltip = "Grades update due dates"
+    document.body.append(before, row)
+    before.focus()
+    // jsdom has no hover state, so the row reports the pointer resting on it.
+    const matches = row.matches.bind(row)
+    vi.spyOn(row, "matches").mockImplementation((selector) => selector === ":hover" || matches(selector))
+
+    act(() => {
+      row.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }))
+      row.focus()
+      vi.advanceTimersByTime(500)
+    })
+
+    expect(document.body.querySelector('[role="presentation"]')?.textContent).toContain("Grades update due dates")
+    act(() => root.unmount())
+  })
 })

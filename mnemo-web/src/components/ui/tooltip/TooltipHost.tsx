@@ -194,6 +194,9 @@ export function TooltipHost() {
      * tooltip there is only a mouse move away, and that move is what our own hint is answering.
      */
     function onBlur(): void {
+      // A menu moves focus onto the row the pointer lands on, so this blur follows the hover
+      // that asked for the hint. The pointer is still there, so the hint stays asked for.
+      if (latched && latched.anchor.matches(":hover")) return
       hide()
       if (latched && !latched.anchor.matches(":hover")) release()
     }
