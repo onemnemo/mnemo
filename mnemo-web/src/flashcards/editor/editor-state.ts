@@ -108,12 +108,12 @@ export function addTag(tags: string[], raw: string): string[] {
 }
 
 /**
- * The "name · 12 KB" line under a thumbnail. Always kilobytes and never zero, matching the
+ * The "name, 12 KB" line under a thumbnail. Always kilobytes and never zero, matching the
  * desktop - a 300-byte icon reads as 1 KB rather than nothing.
  */
 export function attachmentSizeLabel(displayName: string, sizeBytes: number): string {
   const kb = Math.max(1, Math.round(sizeBytes / 1024))
-  return `${displayName} · ${kb} KB`
+  return `${displayName}, ${kb} KB`
 }
 
 /**

@@ -82,12 +82,15 @@ export function DeckRow({
           <span className="block truncate text-[13.5px] text-ink" title={deck.name}>
             {deck.name}
           </span>
-          <span className="block truncate text-[12px] text-ink-3">
-            {fc(pluralKey({ one: "DeckCardCountOne", many: "DeckCardCountMany" }, deck.totalCards), { count: formatCount(deck.totalCards) })}
-            {" · "}
-            {deck.lastStudied
-              ? fc("DeckLastStudiedFormat", { 0: formatRelative(deck.lastStudied, Date.now(), t) })
-              : fc("DeckNeverStudied")}
+          <span className="flex gap-3 text-[12px] text-ink-3">
+            <span className="shrink-0">
+              {fc(pluralKey({ one: "DeckCardCountOne", many: "DeckCardCountMany" }, deck.totalCards), { count: formatCount(deck.totalCards) })}
+            </span>
+            <span className="truncate">
+              {deck.lastStudied
+                ? fc("DeckLastStudiedFormat", { 0: formatRelative(deck.lastStudied, Date.now(), t) })
+                : fc("DeckNeverStudied")}
+            </span>
           </span>
         </span>
 

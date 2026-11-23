@@ -141,6 +141,10 @@ describe("DeckRow", () => {
     expect(onOpen).toHaveBeenCalledWith("d1")
   })
 
+  it("separates the card count from the last studied time with space, not a dot", () => {
+    expect(rowElement().textContent).not.toContain("·")
+  })
+
   it("opens the deck in the side peek on an Alt click", () => {
     act(() => {
       rowElement().dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true }))

@@ -102,7 +102,7 @@ export function TransferDialog({ target, onClose }: { target: TransferTarget; on
       colliding.has(file.key) ? common("TransferInYourLibrary") : null,
     ]
       .filter(Boolean)
-      .join(" · ")
+      .join(", ")
 
   const doImport = async () => {
     if (busy) return

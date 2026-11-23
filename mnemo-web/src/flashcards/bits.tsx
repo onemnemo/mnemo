@@ -117,7 +117,7 @@ export function MixBar({ counts, className }: { counts: WorkCounts; className?: 
 }
 
 /** Below this the bar warns rather than reports. Matches the desktop's own threshold. */
-const RETENTION_WARN = 85
+export const RETENTION_WARN = 85
 
 /**
  * Scheduled reviews a deck needs before its retention is worth a number.
