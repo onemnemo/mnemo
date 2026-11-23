@@ -34,7 +34,7 @@ const DECK = {
   name: "Organic Macromolecules",
   icon: null,
   totalCards: 3,
-  dueCounts: { total: 2 },
+  dueCounts: { new: 0, learning: 0, due: 2, total: 2 },
 } as unknown as DeckSummaryDto
 
 function view(id: string, front: string, back: string, type = "classic"): CardViewDto {
@@ -100,7 +100,7 @@ describe("DeckPeek", () => {
 
     expect(container.querySelector("h1")?.textContent).toBe("Organic Macromolecules")
     expect(container.textContent).toContain("DeckCardCountMany 3")
-    expect(container.textContent).toContain("2 DeckStatDueSuffix")
+    expect(container.textContent).toContain("DeckStatDueFormat")
     const rows = container.querySelectorAll("[data-card-id]")
     expect(rows).toHaveLength(2)
     expect(rows[0]?.textContent).toContain("What is ATP?")

@@ -1,3 +1,4 @@
+import { DueBuckets } from "@/flashcards/deck/components/DueBuckets"
 import { useQueryClient } from "@tanstack/react-query"
 import { lazy, Suspense, useCallback, useEffect, useRef } from "react"
 
@@ -152,12 +153,13 @@ function DeckHead({ deck, onStudy, onAdd }: { deck: DeckSummaryDto; onStudy: () 
 
       <h1 className="mt-3 text-[24px] leading-tight font-bold tracking-[-0.02em] break-words text-ink">{deck.name}</h1>
 
-      <p className="mt-1.5 text-[13.5px] text-ink-3">
-        {fc(pluralKey({ one: "DeckCardCountOne", many: "DeckCardCountMany" }, deck.totalCards), {
-          count: formatCount(deck.totalCards),
-        })}
-        {" · "}
-        {due > 0 ? `${String(due)} ${fc("DeckStatDueSuffix")}` : fc("DeckCaughtUp")}
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-3 text-[13.5px] text-ink-3">
+        <span>
+          {fc(pluralKey({ one: "DeckCardCountOne", many: "DeckCardCountMany" }, deck.totalCards), {
+            count: formatCount(deck.totalCards),
+          })}
+        </span>
+        {due > 0 ? <DueBuckets counts={deck.dueCounts} /> : <span>{fc("DeckCaughtUp")}</span>}
       </p>
 
       <div className="mt-4 flex items-center gap-2">

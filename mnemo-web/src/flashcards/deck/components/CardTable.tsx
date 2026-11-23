@@ -91,14 +91,9 @@ export function CardTable({
       </div>
 
       <div className="flex h-10 items-center justify-between px-2 text-[12.5px] text-ink-3">
-        <span>
-          {fc("DeckPageRangeFormat", { 0: first, 1: last, 2: page.totalCount })}
-          {page.totalCount === deckTotal ? null : (
-            <>
-              {" · "}
-              {fc("DeckInDeckFormat", { 0: formatCount(deckTotal) })}
-            </>
-          )}
+        <span className="flex items-center gap-3">
+          <span>{fc("DeckPageRangeFormat", { 0: first, 1: last, 2: page.totalCount })}</span>
+          {page.totalCount === deckTotal ? null : <span>{fc("DeckInDeckFormat", { 0: formatCount(deckTotal) })}</span>}
         </span>
 
         {pages > 1 ? (
