@@ -427,7 +427,7 @@
      the sidebar's due badge uses `due` for the same reason. */
   --state-new: oklch(0.56 0.12 250);
   --state-learn: oklch(0.6 0.11 75);
-  --state-due: oklch(0.55 0.17 40);
+  --state-due: var(--due);
   --state-new-wash: oklch(0.94 0.03 250);
   --state-learn-wash: oklch(0.94 0.04 75);
   --state-due-wash: oklch(0.94 0.035 40);
@@ -667,7 +667,7 @@
 
   --state-new: oklch(0.72 0.12 250);
   --state-learn: oklch(0.78 0.11 75);
-  --state-due: oklch(0.74 0.16 40);
+  --state-due: var(--due);
   --state-new-wash: oklch(0.32 0.06 250);
   --state-learn-wash: oklch(0.33 0.06 75);
   --state-due-wash: oklch(0.32 0.07 40);
