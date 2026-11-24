@@ -104,7 +104,7 @@ export function SystemPreview() {
         size={14}
         strokeWidth={1.8}
         // Sits on the dark half, so it takes that theme's ink rather than the page's.
-        className="absolute bottom-1.5 right-1.5 text-[oklch(0.955_0.003_260)]"
+        className="absolute bottom-1.5 right-1.5 text-[oklch(0.94_0_0)]"
       />
     </div>
   )

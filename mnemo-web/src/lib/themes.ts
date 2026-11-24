@@ -47,10 +47,10 @@ export const THEMES: readonly ThemeInfo[] = [
     description: "Paper",
     appearance: "light",
     surfaces: {
-      frame: "oklch(0.988 0.0015 260)",
+      frame: "oklch(0.988 0 0)",
       canvas: "oklch(1 0 0)",
-      ink: "oklch(0.26 0.008 260)",
-      line: "oklch(0.9 0.00225 260)",
+      ink: "oklch(0.26 0 0)",
+      line: "oklch(0.9 0 0)",
     },
   },
   {
@@ -59,10 +59,10 @@ export const THEMES: readonly ThemeInfo[] = [
     description: "Ink",
     appearance: "dark",
     surfaces: {
-      frame: "oklch(0.203 0.005 260)",
-      canvas: "oklch(0.218 0.006 260)",
-      ink: "oklch(0.955 0.003 260)",
-      line: "oklch(0.31 0.008 260)",
+      frame: "oklch(0.2351 0 0)",
+      canvas: "oklch(0.209 0 0)",
+      ink: "oklch(0.94 0 0)",
+      line: "oklch(0.31 0 0)",
     },
   },
 ]

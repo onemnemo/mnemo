@@ -89,14 +89,14 @@ public sealed class HeadlessThemeService : IThemeService
                 Name = "Light",
                 DisplayName = "Light",
                 Description = "Mnemo's default light theme",
-                PreviewColors = ["#FBFBFB", "#FFFFFF", "#E3E3E4"],
+                PreviewColors = ["#FBFBFB", "#FFFFFF", "#E3E3E3"],
             },
             new()
             {
                 Name = "Dark",
                 DisplayName = "Dark",
                 Description = "Mnemo's dark theme",
-                PreviewColors = ["#1B1B1E", "#1F1F22", "#333338"],
+                PreviewColors = ["#1E1E1E", "#181818", "#333333"],
             },
         ];
         return Task.FromResult(themes);

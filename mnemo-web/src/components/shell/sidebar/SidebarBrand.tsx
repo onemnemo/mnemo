@@ -38,7 +38,7 @@ export function SidebarBrand({
       {/* The mark is not a control, and swallowing the press would leave a hole in the titlebar
           you cannot grab the window by. The mark alone, because the wordmark crowds the icons.
           Sizes are the mark's own aspect ratio (60x50). */}
-      <BrandLogo variant="icon" width={24} height={20} className="pointer-events-none ml-1.5 mr-1" />
+      <BrandLogo variant="icon" width={20} height={17} className="pointer-events-none ml-2 mr-1.5" />
 
       <button
         type="button"

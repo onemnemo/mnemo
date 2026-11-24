@@ -101,7 +101,7 @@
   /* Neutral temperature. 40 is warm and matches the brand orange, 250 is cool,
      260 at very low chroma is the near-neutral grey the design settled on. */
   --neutral-hue: 260;
-  --neutral-chroma: 0.0015;
+  --neutral-chroma: 0;
 
   /* Profile colours are identity, not theme chrome. They stay fixed across themes so
      choosing green continues to mean the same green after the theme changes. */
@@ -122,8 +122,8 @@
 :root {
   --paper: oklch(1 0 0);
   --paper-fg: oklch(0.99 0 0);
-  --paper-ink: oklch(0.23 0.008 260);
-  --paper-line: oklch(0.615 0.006 260);
+  --paper-ink: oklch(0.23 0 0);
+  --paper-line: oklch(0.615 0 0);
   --mask: color-mix(in oklab, var(--accent-paper) 72%, var(--paper));
   --mask-edge: var(--accent-paper);
   --accent-paper: oklch(0.58 0.17 253);
@@ -236,35 +236,35 @@
   color-scheme: light;
 
   /* The window surround, a step behind the frame. */
-  --desk: oklch(0.925 0.004 260);
+  --desk: oklch(0.925 0 0);
 
   /* The sidebar rail and window strip, a step back from the canvas. */
-  --frame: oklch(0.975 0.003 260);
-  --frame-hover: oklch(0.25 0.01 260 / 0.055);
-  --frame-active: oklch(0.25 0.01 260 / 0.09);
+  --frame: oklch(0.975 0 0);
+  --frame-hover: oklch(0.25 0 0 / 0.055);
+  --frame-active: oklch(0.25 0 0 / 0.09);
 
   /* The canvas. Topbar and module area both sit on this. */
   --canvas: oklch(1 0 0);
-  --canvas-sunken: oklch(0.25 0.01 260 / 0.045);
+  --canvas-sunken: oklch(0.25 0 0 / 0.045);
   /* Chrome that floats over the canvas. The canvas itself in light; a step lighter in dark. */
   --surface-float: oklch(1 0 0);
 
   /* Neutral-primary. Buttons that matter are near-black, not accent: the accent
      belongs to the brand and nothing else. */
-  --solid: oklch(0.24 0.006 260);
-  --solid-hover: oklch(0.24 0.006 260 / 0.88);
+  --solid: oklch(0.24 0 0);
+  --solid-hover: oklch(0.24 0 0 / 0.88);
   --solid-fg: oklch(0.99 0 0);
 
   /* Borders are a last resort, not a layout tool. */
-  --line: oklch(0.25 0.01 260 / 0.1);
-  --line-soft: oklch(0.25 0.01 260 / 0.06);
+  --line: oklch(0.25 0 0 / 0.1);
+  --line-soft: oklch(0.25 0 0 / 0.06);
 
-  --ink: oklch(0.24 0.006 260);
-  --ink-2: oklch(0.41 0.006 260);
-  --ink-3: oklch(0.52 0.006 260);
+  --ink: oklch(0.24 0 0);
+  --ink-2: oklch(0.41 0 0);
+  --ink-3: oklch(0.52 0 0);
   /* Icons share the secondary text step, so they stay readable on every surface. */
-  --ink-icon: oklch(0.52 0.006 260);
-  --ink-4: oklch(0.73 0.005 260);
+  --ink-icon: oklch(0.52 0 0);
+  --ink-4: oklch(0.73 0 0);
 
   /* One accent, spent sparingly. Blue is the default; the other presets the user
      can pick are in accents.css. */
@@ -281,8 +281,8 @@
   --well: var(--frame);
 
   /* Status tones: a wash to sit behind, a deep to sit in front. */
-  --tone-grey: oklch(0.64 0.006 260);
-  --tone-grey-wash: oklch(0.93 0.004 260);
+  --tone-grey: oklch(0.64 0 0);
+  --tone-grey-wash: oklch(0.93 0 0);
   --tone-blue: oklch(0.58 0.16 253);
   --tone-blue-wash: oklch(0.925 0.04 253);
   --tone-green: oklch(0.6 0.13 152);
@@ -301,10 +301,10 @@
   --avatar: oklch(0.86 0.08 50);
   --avatar-fg: oklch(0.36 0.08 40);
 
-  --scrim: oklch(0.2 0.01 260 / 0.3);
+  --scrim: oklch(0.2 0 0 / 0.3);
 
   /* Tips: a near-black card with a coloured panel for the drawing. */
-  --tip: oklch(0.19 0.004 260);
+  --tip: oklch(0.19 0 0);
   --tip-ring: oklch(0 0 0 / 0);
   --tip-ink: oklch(0.985 0 0);
   --tip-ink-2: oklch(0.985 0 0 / 0.64);
@@ -389,7 +389,7 @@
      because further round it reads as yellow on white. Text clears 4.5:1 on the canvas.
      The PDF export reads the light values straight from this file, so keep them plain
      oklch(L C H). */
-  --text-color-swatch-1: oklch(0.5 0.012 var(--neutral-hue));
+  --text-color-swatch-1: oklch(0.5 0 0);
   --text-color-swatch-2: oklch(0.53 0.15 300);
   --text-color-swatch-3: oklch(0.53 0.15 258);
   --text-color-swatch-4: oklch(0.53 0.15 345);
@@ -399,7 +399,7 @@
   --text-color-swatch-8: oklch(0.56 0.16 45);
   --text-color-swatch-9: oklch(0.53 0.108 232);
   --text-color-swatch-10: oklch(0.53 0.094 182);
-  --color-swatch-1: oklch(0.945 0.006 var(--neutral-hue));
+  --color-swatch-1: oklch(0.945 0 0);
   --color-swatch-2: oklch(0.945 0.03 300);
   --color-swatch-3: oklch(0.945 0.026 258);
   --color-swatch-4: oklch(0.945 0.034 345);
@@ -449,7 +449,7 @@
   --branch-5: oklch(0.54 0.135 258);
   --branch-6: oklch(0.54 0.135 300);
   --branch-7: oklch(0.54 0.135 345);
-  --branch-8: oklch(0.52 0.012 var(--neutral-hue));
+  --branch-8: oklch(0.52 0 0);
 
   /* Fills are the notes highlight of the same family: far enough back that node text
      stays ink, not white. */
@@ -473,7 +473,7 @@
      a hint is an annotation over the UI, not another panel in it, so it stays dark in
      both themes and never competes with the popovers it floats above. The key caps are
      alpha over that surface rather than their own colour, so one value covers both. */
-  --tooltip-surface: oklch(0.235 0.008 var(--neutral-hue));
+  --tooltip-surface: oklch(0.235 0 0);
   --tooltip-ink: oklch(0.985 0 0);
   --tooltip-key: oklch(1 0 0 / 0.12);
   --tooltip-key-ink: oklch(1 0 0 / 0.72);
@@ -485,64 +485,64 @@
 
   /* Elevation. The canvas sits at e-canvas; popovers go higher. */
   --e-canvas:
-    0 0 0 1px oklch(0.2 0.01 260 / 0.08),
-    0 4px 14px oklch(0.2 0.01 260 / 0.08),
-    0 18px 44px oklch(0.2 0.01 260 / 0.12);
+    0 0 0 1px oklch(0.2 0 0 / 0.08),
+    0 4px 14px oklch(0.2 0 0 / 0.08),
+    0 18px 44px oklch(0.2 0 0 / 0.12);
   --e-pop:
-    0 0 0 1px oklch(0.2 0.01 260 / 0.08),
-    0 4px 14px oklch(0.2 0.01 260 / 0.08),
-    0 18px 44px oklch(0.2 0.01 260 / 0.12);
+    0 0 0 1px oklch(0.2 0 0 / 0.08),
+    0 4px 14px oklch(0.2 0 0 / 0.08),
+    0 18px 44px oklch(0.2 0 0 / 0.12);
   /* A bar docked over the canvas, the same bar picked up, and a chip raised inside it. */
   --e-float: var(--e-pop);
   --e-lift:
-    0 0 0 1px oklch(0.2 0.01 var(--neutral-hue) / 0.08),
-    0 2px 4px oklch(0.2 0.01 var(--neutral-hue) / 0.06),
-    0 28px 56px -14px oklch(0.2 0.01 var(--neutral-hue) / 0.34);
+    0 0 0 1px oklch(0.2 0 0 / 0.08),
+    0 2px 4px oklch(0.2 0 0 / 0.06),
+    0 28px 56px -14px oklch(0.2 0 0 / 0.34);
   --e-chip:
-    0 1px 2px oklch(0.2 0.01 var(--neutral-hue) / 0.12),
-    0 4px 10px -4px oklch(0.2 0.01 var(--neutral-hue) / 0.22);
+    0 1px 2px oklch(0.2 0 0 / 0.12),
+    0 4px 10px -4px oklch(0.2 0 0 / 0.22);
   --e-raised:
-    0 0 0 1px oklch(0.2 0.01 260 / 0.08),
-    0 1px 2px oklch(0.2 0.01 260 / 0.06);
+    0 0 0 1px oklch(0.2 0 0 / 0.08),
+    0 1px 2px oklch(0.2 0 0 / 0.06);
   /* A grip small enough that a full 1px ring would read as a heavier border. */
   --e-handle:
-    0 0 0 0.5px oklch(0.2 0.01 var(--neutral-hue) / 0.08),
-    0 1px 2px oklch(0.2 0.01 var(--neutral-hue) / 0.18);
+    0 0 0 0.5px oklch(0.2 0 0 / 0.08),
+    0 1px 2px oklch(0.2 0 0 / 0.18);
   /* The radial ring, as a filter: its wedges are separate shapes, so a box shadow would outline
      each one instead of the ring. */
   --ring-hot: color-mix(in oklab, var(--surface-float), var(--ink) 9%);
   --ring-parent: color-mix(in oklab, var(--surface-float), var(--ink) 6%);
   --ring-shadow:
-    drop-shadow(0 0 0.6px oklch(0.2 0.01 var(--neutral-hue) / 0.3))
-    drop-shadow(0 18px 36px oklch(0.2 0.01 var(--neutral-hue) / 0.12));
+    drop-shadow(0 0 0.6px oklch(0.2 0 0 / 0.3))
+    drop-shadow(0 18px 36px oklch(0.2 0 0 / 0.12));
 }
 
 /* ---- Dark ---- */
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --desk: oklch(0.15 0.003 260);
+  --desk: oklch(0.15 0 0);
 
-  --frame: oklch(0.238 0.003 260);
+  --frame: oklch(0.2351 0 0);
   --frame-hover: oklch(1 0 0 / 0.055);
   --frame-active: oklch(1 0 0 / 0.095);
 
-  --canvas: oklch(0.212 0.003 260);
+  --canvas: oklch(0.209 0 0);
   --canvas-sunken: oklch(1 0 0 / 0.045);
-  --surface-float: oklch(0.27 0.004 260);
+  --surface-float: oklch(0.27 0 0);
 
-  --solid: oklch(0.94 0.003 260);
-  --solid-hover: oklch(0.94 0.003 260 / 0.88);
-  --solid-fg: oklch(0.2 0.005 260);
+  --solid: oklch(0.94 0 0);
+  --solid-hover: oklch(0.94 0 0 / 0.88);
+  --solid-fg: oklch(0.2 0 0);
 
   --line: oklch(1 0 0 / 0.095);
   --line-soft: oklch(1 0 0 / 0.06);
 
-  --ink: oklch(0.94 0.003 260);
-  --ink-2: oklch(0.78 0.004 260);
-  --ink-3: oklch(0.66 0.005 260);
-  --ink-icon: oklch(0.66 0.005 260);
-  --ink-4: oklch(0.44 0.005 260);
+  --ink: oklch(0.94 0 0);
+  --ink-2: oklch(0.78 0 0);
+  --ink-3: oklch(0.66 0 0);
+  --ink-icon: oklch(0.66 0 0);
+  --ink-4: oklch(0.44 0 0);
 
   --accent: oklch(0.66 0.15 253);
   --accent-hover: oklch(0.71 0.15 253);
@@ -553,10 +553,10 @@
   /* Preset cover gradients are toned down so a bright banner does not glare over a dark page. */
   --cover-dim: brightness(0.62) saturate(0.9);
 
-  --well: oklch(0.205 0.003 260);
+  --well: oklch(0.205 0 0);
 
-  --tone-grey: oklch(0.62 0.005 260);
-  --tone-grey-wash: oklch(0.34 0.004 260);
+  --tone-grey: oklch(0.62 0 0);
+  --tone-grey-wash: oklch(0.34 0 0);
   --tone-blue: oklch(0.7 0.14 253);
   --tone-blue-wash: oklch(0.36 0.07 253);
   --tone-green: oklch(0.7 0.13 152);
@@ -577,7 +577,7 @@
 
   --scrim: oklch(0 0 0 / 0.5);
 
-  --tip: oklch(0.17 0.004 260);
+  --tip: oklch(0.17 0 0);
   --tip-ring: oklch(1 0 0 / 0.09);
   --tip-ink: oklch(0.985 0 0);
   --tip-ink-2: oklch(0.985 0 0 / 0.62);
@@ -620,7 +620,7 @@
      light values would blow out. */
   --hl-l: 0.42;
   --hl-c: 0.09;
-  --hl-fg: oklch(0.97 0.01 var(--neutral-hue));
+  --hl-fg: oklch(0.97 0 0);
 
   --tag-bg-l: 0.315;
   --tag-bg-c: 0.06;
@@ -635,11 +635,11 @@
      whole row lifted further glows. */
   --cell-l: 0.262;
   --cell-c: 0.032;
-  --cell-head: oklch(0.243 0.006 var(--neutral-hue));
+  --cell-head: oklch(0.243 0 0);
 
   /* Fills stay a tint over the canvas rather than a block. Yellow is lifted and kept low in
      chroma, since a dark yellow at the others' chroma turns to mustard. */
-  --text-color-swatch-1: oklch(0.72 0.01 var(--neutral-hue));
+  --text-color-swatch-1: oklch(0.72 0 0);
   --text-color-swatch-2: oklch(0.79 0.11 300);
   --text-color-swatch-3: oklch(0.79 0.106 258);
   --text-color-swatch-4: oklch(0.79 0.11 345);
@@ -649,7 +649,7 @@
   --text-color-swatch-8: oklch(0.79 0.11 58);
   --text-color-swatch-9: oklch(0.79 0.11 232);
   --text-color-swatch-10: oklch(0.79 0.11 182);
-  --color-swatch-1: oklch(0.31 0.008 var(--neutral-hue));
+  --color-swatch-1: oklch(0.31 0 0);
   --color-swatch-2: oklch(0.31 0.058 300);
   --color-swatch-3: oklch(0.31 0.058 258);
   --color-swatch-4: oklch(0.31 0.058 345);
@@ -681,7 +681,7 @@
   --branch-5: oklch(0.73 0.12 258);
   --branch-6: oklch(0.73 0.12 300);
   --branch-7: oklch(0.73 0.12 345);
-  --branch-8: oklch(0.7 0.012 var(--neutral-hue));
+  --branch-8: oklch(0.7 0 0);
 
   --branch-1-wash: var(--color-swatch-5);
   --branch-2-wash: var(--color-swatch-8);
@@ -699,7 +699,7 @@
 
   /* Lifted off the dark canvas rather than inverted. The light value is darker than
      the surfaces it would sit on here, which reads as a hole instead of a hint. */
-  --tooltip-surface: oklch(0.305 0.008 var(--neutral-hue));
+  --tooltip-surface: oklch(0.305 0 0);
 
   --e-canvas:
     0 0 0 1px oklch(1 0 0 / 0.09),
@@ -725,8 +725,8 @@
     0 1px 2px oklch(0 0 0 / 0.5);
   /* The ring rests on the bar surface, which is lighter than the frame's hover here, so its hot
      and parent steps are its own. */
-  --ring-hot: oklch(0.34 0.009 var(--neutral-hue));
-  --ring-parent: oklch(0.315 0.008 var(--neutral-hue));
+  --ring-hot: oklch(0.34 0 0);
+  --ring-parent: oklch(0.315 0 0);
   --ring-shadow:
     drop-shadow(0 0 0.6px oklch(0 0 0 / 0.8))
     drop-shadow(0 18px 36px oklch(0 0 0 / 0.45));
