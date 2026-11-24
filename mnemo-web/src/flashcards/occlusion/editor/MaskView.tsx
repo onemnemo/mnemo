@@ -62,7 +62,7 @@ export const MaskView = memo(function MaskView(props: MaskViewProps) {
         <span
           data-testid="mask-badge"
           aria-hidden="true"
-          className="absolute inline-flex h-[18px] min-w-[18px] items-center justify-center gap-[3px] rounded-[5px] bg-solid px-[5px] text-[11px] leading-none font-semibold text-solid-fg tabular-nums"
+          className="absolute inline-flex h-[18px] min-w-[18px] items-center justify-center gap-[3px] rounded-[5px] bg-[var(--paper)] px-[5px] text-[11px] leading-none font-semibold text-[color-mix(in_oklab,var(--accent-paper-asked)_70%,var(--paper-ink))] tabular-nums"
           style={
             centersBadge(mask, frameW, frameH)
               ? { left: "50%", top: "50%", transform: "translate(-50%, -50%)" }

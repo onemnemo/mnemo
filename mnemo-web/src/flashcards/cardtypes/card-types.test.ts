@@ -80,6 +80,15 @@ describe("card type drafts", () => {
     expect(moved.fields.map((field) => field.name)).toEqual(["Back", "Front"])
   })
 
+  it("saves the first field as the sort field after fields are reordered", () => {
+    const start = fresh()
+    const moved = moveField(start, start.fields[1].id, -1)
+
+    expect(moved.sortFieldId).toBe(start.fields[1].id)
+    expect(toSaveDto(moved).sortFieldId).toBe(start.fields[1].id)
+    expect(toSaveDto({ ...moved, sortFieldId: "stale" }).sortFieldId).toBe(start.fields[1].id)
+  })
+
   it("refuses to move a field past either end", () => {
     const draft = fresh()
     expect(moveField(draft, draft.fields[0].id, -1)).toBe(draft)
@@ -129,7 +138,6 @@ describe("card type drafts", () => {
     expect(problems(patchField(draft, draft.fields[1].id, { name: "Front" }))).toContain(
       "CardTypesErrorFieldName",
     )
-    expect(problems({ ...draft, sortFieldId: "gone" })).toContain("CardTypesErrorSortField")
     expect(problems(removeLayout(draft, draft.layouts[0].id))).toContain("CardTypesErrorCards")
     expect(problems(addLayout(draft, "Recall"))).toContain("CardTypesErrorCardSides")
   })

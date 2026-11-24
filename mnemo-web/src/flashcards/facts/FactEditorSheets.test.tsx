@@ -115,11 +115,11 @@ describe("the footer counts", () => {
     openAdd()
     await settle()
 
-    expect(footer().textContent).toContain("FactSavesAsNone")
+    expect(footer().textContent).not.toContain("FactSavesAs")
     expect(footer().textContent).not.toContain("CardEditorAdded")
 
     typeInto(fields()[0], "Haus")
-    expect(footer().textContent).toContain("FactSavesAsNone")
+    expect(footer().textContent).not.toContain("FactSavesAs")
     typeInto(fields()[1], "house")
     expect(footer().textContent).toContain("FactSavesAsMany 2")
   })
@@ -137,7 +137,7 @@ describe("the footer counts", () => {
 
     expect(mocks.saveFact).toHaveBeenCalledTimes(1)
     expect(footer().textContent).toContain("CardEditorAddedOne 1")
-    expect(footer().textContent).toContain("FactSavesAsNone")
+    expect(footer().textContent).not.toContain("FactSavesAs")
     expect(footer().querySelector("svg")).not.toBeNull()
   })
 })

@@ -38,8 +38,8 @@ function boxStyle(state: MaskState, ellipse: boolean, heightPx: number): CSSProp
   if (state === "shown") {
     return {
       ...base,
-      background: "color-mix(in srgb, var(--mask) 25%, transparent)",
-      boxShadow: "inset 0 0 0 1px var(--paper-line)",
+      background: "color-mix(in srgb, var(--mask) 40%, transparent)",
+      boxShadow: "inset 0 0 0 1px var(--mask-edge)",
     }
   }
   return { ...base, background: "var(--mask)", boxShadow: "inset 0 0 0 1px var(--mask-edge)" }
@@ -54,7 +54,7 @@ function polygonStyle(state: MaskState): CSSProperties {
   if (state === "asked") return { ...base, fill: "var(--accent-paper-asked)", stroke: "var(--paper-ink)", strokeWidth: 2 }
   if (state === "answer") return { ...base, fill: "transparent", stroke: "var(--paper)", strokeWidth: 2 }
   if (state === "shown") {
-    return { ...base, fill: "color-mix(in srgb, var(--mask) 25%, transparent)", stroke: "var(--paper-line)", strokeWidth: 1 }
+    return { ...base, fill: "color-mix(in srgb, var(--mask) 40%, transparent)", stroke: "var(--mask-edge)", strokeWidth: 1 }
   }
   return { ...base, fill: "var(--mask)", stroke: "var(--mask-edge)", strokeWidth: 1 }
 }

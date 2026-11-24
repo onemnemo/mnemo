@@ -45,7 +45,6 @@ export type CardTypeProblem =
   | "CardTypesErrorName"
   | "CardTypesErrorFields"
   | "CardTypesErrorFieldName"
-  | "CardTypesErrorSortField"
   | "CardTypesErrorCards"
   | "CardTypesErrorCardSides"
 
@@ -174,7 +173,7 @@ export function removeField(draft: CardTypeDraft, fieldId: string): CardTypeDraf
   return {
     ...draft,
     fields,
-    sortFieldId: draft.sortFieldId === fieldId ? (fields[0]?.id ?? "") : draft.sortFieldId,
+    sortFieldId: fields[0]?.id ?? "",
     layouts: draft.layouts.map((layout) =>
       layout.requires === fieldId ? { ...layout, requires: null } : layout,
     ),
@@ -191,7 +190,7 @@ export function moveField(draft: CardTypeDraft, fieldId: string, delta: number):
   const fields = [...draft.fields]
   const [moved] = fields.splice(from, 1)
   fields.splice(to, 0, moved)
-  return { ...draft, fields, dirty: true }
+  return { ...draft, fields, sortFieldId: fields[0].id, dirty: true }
 }
 
 export function addLayout(draft: CardTypeDraft, name: string): CardTypeDraft {
@@ -274,9 +273,6 @@ export function problems(draft: CardTypeDraft): CardTypeProblem[] {
   }
   if (badName) found.push("CardTypesErrorFieldName")
 
-  if (draft.fields.length > 0 && !draft.fields.some((field) => field.id === draft.sortFieldId))
-    found.push("CardTypesErrorSortField")
-
   // A generated type makes its cards from what is written in a field, so it has no layouts to check.
   if (draft.generator) return found
 
@@ -307,7 +303,8 @@ export function toSaveDto(draft: CardTypeDraft): SaveCardTypeDto {
       name: field.name.trim(),
       hint: field.hint.trim().length > 0 ? field.hint.trim() : null,
     })),
-    sortFieldId: draft.sortFieldId,
+    // The first field names the material in the trash, so it is the sort field.
+    sortFieldId: draft.fields[0]?.id ?? draft.sortFieldId,
     // A generated type's layouts are whatever the generator makes, so nothing is claimed for it.
     layouts: draft.generator
       ? []

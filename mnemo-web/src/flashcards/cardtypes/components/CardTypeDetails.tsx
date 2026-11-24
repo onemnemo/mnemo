@@ -1,10 +1,14 @@
 import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
+import { cn } from "@/lib/utils"
 
+import { OCCLUSION_GENERATOR } from "../../facts/generation"
 import type { CardTypeDraft, CardTypeFieldDraft, CardTypeLayoutDraft } from "../card-types"
 import { problems } from "../card-types"
+
 import { CardTypeCards } from "./CardTypeCards"
 import { CardTypeFields } from "./CardTypeFields"
+import { FIELD } from "./field-styles"
 
 /** The pane for the selected card type: what it is called, what it asks for, what it makes. */
 export function CardTypeDetails({
@@ -13,7 +17,6 @@ export function CardTypeDetails({
   onPatchField,
   onMoveField,
   onRemoveField,
-  onSetSortField,
   onAddField,
   onPatchLayout,
   onRemoveLayout,
@@ -24,7 +27,6 @@ export function CardTypeDetails({
   onPatchField: (fieldId: string, patch: Partial<CardTypeFieldDraft>) => void
   onMoveField: (fieldId: string, delta: number) => void
   onRemoveField: (fieldId: string) => void
-  onSetSortField: (fieldId: string) => void
   onAddField: () => void
   onPatchLayout: (layoutId: string, patch: Partial<CardTypeLayoutDraft>) => void
   onRemoveLayout: (layoutId: string) => void
@@ -46,7 +48,7 @@ export function CardTypeDetails({
           value={draft.name}
           onChange={(event) => onRename(event.target.value)}
           aria-label={fc("CardTypesNameLabel")}
-          className="h-8 min-w-0 flex-1 rounded-lg bg-transparent px-2.5 text-[13px] text-ink shadow-[0_0_0_1px_var(--line)] outline-none focus:shadow-[0_0_0_1.5px_var(--solid)]"
+          className={cn(FIELD, "flex-1")}
         />
       </label>
 
@@ -59,7 +61,6 @@ export function CardTypeDetails({
         onPatchField={onPatchField}
         onMoveField={onMoveField}
         onRemoveField={onRemoveField}
-        onSetSortField={onSetSortField}
         onAddField={onAddField}
       />
 
@@ -67,7 +68,9 @@ export function CardTypeDetails({
           nothing here to lay out and saying so beats an empty section. */}
       {draft.generator ? (
         <p className="rounded-lg bg-canvas-sunken px-3 py-2.5 text-[12.5px] leading-[17px] text-ink-2">
-          {fc("CardTypesGeneratedFormat", { 0: generatedFrom?.name ?? "" })}
+          {draft.generator === OCCLUSION_GENERATOR
+            ? fc("CardTypesGeneratedOcclusion")
+            : fc("CardTypesGeneratedCloze", { 0: generatedFrom?.name ?? "" })}
         </p>
       ) : (
         <CardTypeCards

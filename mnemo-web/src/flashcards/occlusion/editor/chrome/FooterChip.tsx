@@ -12,13 +12,10 @@ type FooterChipProps = ComponentProps<"button"> & {
   expandable: boolean
 }
 
-/** "Saves as N cards", which opens the Cards list in a window too small to show it beside the image. */
+/** "Saves as N cards", drawn only once there is a card, which opens the Cards list in a window too small to show it beside the image. */
 export function FooterChip({ count, expandable, className, ...rest }: FooterChipProps) {
   const t = useT()
-  const text =
-    count === 0
-      ? t("Flashcards", "FactSavesAsNone")
-      : tPlural(t, "Flashcards", { one: "FactSavesAsOne", many: "FactSavesAsMany" }, count)
+  const text = tPlural(t, "Flashcards", { one: "FactSavesAsOne", many: "FactSavesAsMany" }, count)
 
   return expandable ? (
     <button

@@ -6,6 +6,7 @@ import type { CardTypeLayoutDto } from "@/api/types"
 import { onDirtyCheck } from "@/app/shutdown"
 import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
+import { InfoTip } from "@/components/ui/info-tip"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { dialog } from "@/stores/dialog"
@@ -62,6 +63,7 @@ export function CardTypeManager({
   // Built once the types arrive. A background refetch must not overwrite edits in progress, so
   // this runs a single time rather than on every new query identity.
   const hydrated = useRef(false)
+  const content = useRef<HTMLDivElement>(null)
   const typeList = types.data
   useEffect(() => {
     if (hydrated.current || !typeList) return
@@ -276,14 +278,17 @@ export function CardTypeManager({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <Dialog.Content
+          ref={content}
           aria-describedby={undefined}
+          // The dialog itself takes focus, so no control wears a ring until the keyboard moves.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            content.current?.focus()
+          }}
           className="fixed left-1/2 top-1/2 z-50 flex max-h-[86vh] w-[880px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none"
         >
-          <div className="flex items-start gap-3.5 border-b border-line-soft px-5 py-3.5">
-            <div className="min-w-0 flex-1 space-y-0.5">
-              <Dialog.Title className="text-[14px] font-semibold text-ink">{fc("CardTypesTitle")}</Dialog.Title>
-              <div className="text-[12px] text-ink-3">{fc("CardTypesSubtitle")}</div>
-            </div>
+          <div className="flex items-center gap-3.5 border-b border-line-soft px-5 py-3.5">
+            <Dialog.Title className="min-w-0 flex-1 text-[14px] font-semibold text-ink">{fc("CardTypesTitle")}</Dialog.Title>
             <Dialog.Close asChild>
               <IconButton icon="common/x" iconSize={14} label={t("Common", "Close")} />
             </Dialog.Close>
@@ -305,9 +310,6 @@ export function CardTypeManager({
                   onPatchField={(fieldId, patch) => patchSelected((draft) => patchField(draft, fieldId, patch))}
                   onMoveField={(fieldId, delta) => patchSelected((draft) => moveField(draft, fieldId, delta))}
                   onRemoveField={(fieldId) => patchSelected((draft) => removeField(draft, fieldId))}
-                  onSetSortField={(fieldId) =>
-                    patchSelected((draft) => ({ ...draft, sortFieldId: fieldId, dirty: true }))
-                  }
                   onAddField={() => patchSelected((draft) => addField(draft, fc("CardTypesNewFieldName")))}
                   onPatchLayout={(layoutId, patch) => patchSelected((draft) => patchLayout(draft, layoutId, patch))}
                   onRemoveLayout={(layoutId) => patchSelected((draft) => removeLayout(draft, layoutId))}
@@ -320,7 +322,7 @@ export function CardTypeManager({
           </div>
 
           <div className="flex items-center border-t border-line-soft px-5 py-3">
-            <p className="text-[11.5px] text-ink-3">{fc("CardTypesSaveNote")}</p>
+            <InfoTip label={fc("CardTypesSaveNoteLabel")}>{fc("CardTypesSaveNote")}</InfoTip>
             <div className="flex-1" />
             <div className="flex items-center gap-2">
               <Button variant="ghost" className="h-[34px] px-4" onClick={() => void requestClose()}>

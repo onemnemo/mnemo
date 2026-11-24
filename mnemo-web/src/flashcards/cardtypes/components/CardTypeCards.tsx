@@ -1,9 +1,11 @@
 import { AppIcon } from "@/components/icon/AppIcon"
 import { IconButton } from "@/components/ui/icon-button"
 import { useT } from "@/i18n/useT"
+import { cn } from "@/lib/utils"
 import { SelectControl } from "@/settings/components/controls/SelectControl"
 
 import { marker, type CardTypeDraft, type CardTypeLayoutDraft } from "../card-types"
+import { AREA, FIELD, PICK } from "./field-styles"
 
 /**
  * Sentinel for the choice that stands for no condition, since a select cannot carry null. Written
@@ -61,14 +63,14 @@ export function CardTypeCards({
 
       <div className="space-y-2.5">
         {draft.layouts.map((layout) => (
-          <div key={layout.id} className="space-y-2 rounded-lg border border-line-soft p-2.5">
+          <div key={layout.id} className="space-y-2 py-1">
             <div className="flex items-center gap-1.5">
               <input
                 value={layout.name}
                 onChange={(event) => onPatchLayout(layout.id, { name: event.target.value })}
                 placeholder={fc("CardTypesCardNamePlaceholder")}
                 aria-label={fc("CardTypesCardNamePlaceholder")}
-                className="h-8 min-w-0 flex-1 rounded-lg bg-transparent px-2.5 text-[13px] font-medium text-ink shadow-[0_0_0_1px_var(--line)] outline-none placeholder:text-ink-3 focus:shadow-[0_0_0_1.5px_var(--solid)]"
+                className={cn(FIELD, "flex-1 font-medium")}
               />
               <span className="shrink-0 text-[11.5px] text-ink-3">{fc("CardTypesRequiresLabel")}</span>
               <SelectControl
@@ -76,7 +78,7 @@ export function CardTypeCards({
                 choices={requiresChoices}
                 onChange={(next) => onPatchLayout(layout.id, { requires: next === ALWAYS ? null : next })}
                 label={fc("CardTypesRequiresLabel")}
-                className="min-w-[126px]"
+                className={cn(PICK, "min-w-[126px]")}
               />
               <IconButton
                 icon="common/trash"
@@ -124,7 +126,7 @@ function TemplateBox({
         aria-label={label}
         rows={2}
         spellCheck={false}
-        className="w-full resize-none rounded-lg bg-transparent px-2.5 py-2 font-mono text-[12.5px] leading-[1.5] text-ink shadow-[0_0_0_1px_var(--line)] outline-none focus:shadow-[0_0_0_1.5px_var(--solid)]"
+        className={AREA}
       />
     </label>
   )

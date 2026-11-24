@@ -94,10 +94,10 @@ export function OcclusionLayout(props: OcclusionLayoutProps) {
       <CardsList editor={editor} chords={chords} renaming={renaming} onRenaming={setRenaming} />
     </div>
   )
-  const chip = small ? (
-    <Popover open={listOpen} onOpenChange={setListOpen}>
+  const chip = count === 0 ? null : small ? (
+    <Popover modal open={listOpen} onOpenChange={setListOpen}>
       <PopoverTrigger asChild>
-        <FooterChip count={count} expandable disabled={count === 0 || props.saving} />
+        <FooterChip count={count} expandable disabled={props.saving} />
       </PopoverTrigger>
       <PopoverContent
         side="top"

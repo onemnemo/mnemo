@@ -213,14 +213,14 @@ describe("layout switch", () => {
 })
 
 describe("empty occlusion form", () => {
-  it("shows the drop zone, reads Nothing to save yet and cannot save", async () => {
+  it("shows the drop zone, shows no count and cannot save", async () => {
     openAdd()
     await settle()
     choose("occlusion")
     await settle()
 
     expect(document.querySelector('[data-testid="occlusion-drop-zone"]')).not.toBeNull()
-    expect(document.body.textContent).toContain("Nothing to save yet")
+    expect(document.body.textContent).not.toContain("Saves as")
     expect(buttonNamed("Add card")?.disabled).toBe(true)
   })
 

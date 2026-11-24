@@ -239,6 +239,13 @@ describe("CardTypeOverlay gate", () => {
 })
 
 describe("CardTypeOverlay", () => {
+  it("opens with focus on the dialog, not on the close button", async () => {
+    open()
+    await settle()
+
+    expect(document.activeElement).toBe(document.querySelector("[role='dialog']"))
+  })
+
   it("shows the stored type's fields and cards", async () => {
     open()
     await settle()

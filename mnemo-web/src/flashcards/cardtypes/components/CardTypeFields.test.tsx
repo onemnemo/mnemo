@@ -48,7 +48,6 @@ function render(generator: string | null): void {
         onPatchField={noop}
         onMoveField={noop}
         onRemoveField={noop}
-        onSetSortField={noop}
         onAddField={noop}
       />,
     ),

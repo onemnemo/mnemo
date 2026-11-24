@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 import { OCCLUSION_GENERATOR } from "../../facts/generation"
 import { OCCLUSION_BACK_FIELD, OCCLUSION_FRONT_FIELD, OCCLUSION_IMAGE_FIELD, OCCLUSION_MASKS_FIELD } from "../../facts/occlusion"
 import type { CardTypeDraft, CardTypeFieldDraft } from "../card-types"
+import { FIELD } from "./field-styles"
 
 const OCCLUSION_FIELDS = [OCCLUSION_IMAGE_FIELD, OCCLUSION_FRONT_FIELD, OCCLUSION_BACK_FIELD, OCCLUSION_MASKS_FIELD]
 
@@ -18,14 +19,12 @@ export function CardTypeFields({
   onPatchField,
   onMoveField,
   onRemoveField,
-  onSetSortField,
   onAddField,
 }: {
   draft: CardTypeDraft
   onPatchField: (fieldId: string, patch: Partial<CardTypeFieldDraft>) => void
   onMoveField: (fieldId: string, delta: number) => void
   onRemoveField: (fieldId: string) => void
-  onSetSortField: (fieldId: string) => void
   onAddField: () => void
 }) {
   const t = useT()
@@ -56,33 +55,15 @@ export function CardTypeFields({
               onChange={(event) => onPatchField(field.id, { name: event.target.value })}
               placeholder={fc("CardTypesFieldNamePlaceholder")}
               aria-label={fc("CardTypesFieldNamePlaceholder")}
-              className="h-8 w-[168px] shrink-0 rounded-lg bg-transparent px-2.5 text-[13px] text-ink shadow-[0_0_0_1px_var(--line)] outline-none placeholder:text-ink-3 focus:shadow-[0_0_0_1.5px_var(--solid)]"
+              className={cn(FIELD, "w-[168px] shrink-0")}
             />
             <input
               value={field.hint}
               onChange={(event) => onPatchField(field.id, { hint: event.target.value })}
               placeholder={fc("CardTypesFieldHintPlaceholder")}
               aria-label={fc("CardTypesFieldHintPlaceholder")}
-              className="h-8 min-w-0 flex-1 rounded-lg bg-transparent px-2.5 text-[13px] text-ink shadow-[0_0_0_1px_var(--line)] outline-none placeholder:text-ink-3 focus:shadow-[0_0_0_1.5px_var(--solid)]"
+              className={cn(FIELD, "flex-1")}
             />
-
-            {/* The sort field decides what a row in the collection shows for a piece of material,
-                so it is one of these fields rather than a setting somewhere else. */}
-            <button
-              type="button"
-              onClick={() => onSetSortField(field.id)}
-              aria-pressed={draft.sortFieldId === field.id}
-              title={fc("CardTypesSortField")}
-              aria-label={fc("CardTypesSortField")}
-              className={cn(
-                "grid size-8 shrink-0 place-items-center rounded-lg transition-colors",
-                draft.sortFieldId === field.id
-                  ? "bg-frame-active text-ink"
-                  : "text-ink-3 hover:bg-frame-hover hover:text-ink",
-              )}
-            >
-              <AppIcon name="list" size={14} />
-            </button>
 
             <IconButton
               icon="arrow-up"

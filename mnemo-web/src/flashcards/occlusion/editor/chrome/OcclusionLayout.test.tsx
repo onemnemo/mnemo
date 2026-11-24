@@ -61,10 +61,10 @@ describe("OcclusionLayout empty state", () => {
     expect(button("More")).toBeUndefined()
   })
 
-  it("reads Nothing to save yet in the footer and keeps Save off", () => {
+  it("shows no count in the footer and keeps Save off", () => {
     mountLayout({ draft: draftWith(null, false), canSave: false })
 
-    expect(text(document.body)).toContain("Nothing to save yet")
+    expect(text(document.body)).not.toContain("Saves as")
     expect(button("Save")?.disabled).toBe(true)
   })
 
@@ -139,11 +139,11 @@ describe("OcclusionLayout saving from the tag field", () => {
 })
 
 describe("OcclusionLayout with an image and no masks", () => {
-  it("tells you to draw over what to hide in the Cards section", () => {
+  it("tells you to draw a box over each part to hide in the Cards section", () => {
     mountLayout({ draft: draftWith(makeDoc()) })
 
     expect(rows()).toHaveLength(0)
-    expect(text(document.querySelector("aside"))).toContain("Draw over what to hide.")
+    expect(text(document.querySelector("aside"))).toContain("Draw a box over each part you want to hide. Each box becomes a card.")
   })
 })
 

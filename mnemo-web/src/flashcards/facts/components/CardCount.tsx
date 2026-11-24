@@ -4,11 +4,11 @@ import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 
 import { asFactLike, canSaveFact, type FactDraft } from "../fact-draft"
-import { CLOZE_GENERATOR, clozeOrdinalFromKey, generate } from "../generation"
+import { clozeOrdinalFromKey, generate } from "../generation"
 
 /**
  * The cards Add card would save now, counted as it is typed, named in the tooltip. Nothing is
- * counted until the draft can be saved.
+ * counted until the draft can be saved, and then the line is not drawn at all.
  */
 export function CardCount({ type, draft }: { type: CardTypeDto | undefined; draft: FactDraft }) {
   const t = useT()
@@ -21,18 +21,16 @@ export function CardCount({ type, draft }: { type: CardTypeDto | undefined; draf
     const ordinal = clozeOrdinalFromKey(card.key)
     return card.layoutName ?? (ordinal === null ? card.key : fc("FactCardNameCloze", { 0: ordinal }))
   })
-  const tip = cards.length > 0 ? names.join(", ") : type.generator === CLOZE_GENERATOR ? fc("FactClozeWrapHint") : ""
+  if (cards.length === 0) return null
 
   return (
-    <Tooltip label={tip}>
+    <Tooltip label={names.join(", ")}>
       <span
         tabIndex={0}
         aria-live="polite"
         className="rounded-md text-[13.5px] text-ink-3 outline-none focus-visible:outline-2 focus-visible:outline-accent"
       >
-        {cards.length === 0
-          ? fc("FactSavesAsNone")
-          : tPlural(t, "Flashcards", { one: "FactSavesAsOne", many: "FactSavesAsMany" }, cards.length)}
+        {tPlural(t, "Flashcards", { one: "FactSavesAsOne", many: "FactSavesAsMany" }, cards.length)}
       </span>
     </Tooltip>
   )
