@@ -47,7 +47,7 @@ export function AttachmentStrip({
           onClick={onAdd}
           aria-label={fc("InsertImage")}
           title={fc("InsertImage")}
-          className="flex h-14 w-20 flex-col items-center justify-center gap-1 rounded-lg text-ink-3 shadow-[0_0_0_1px_var(--line-soft)] transition-colors hover:bg-frame-hover hover:text-ink-2"
+          className="flex h-16 w-24 flex-col items-center justify-center gap-1 rounded-lg text-ink-3 shadow-[0_0_0_1px_var(--line)] transition-colors hover:bg-frame-hover hover:text-ink-2"
         >
           <AppIcon name="image-plus" size={16} strokeWidth={1.7} />
           <span className="text-[10.5px] tabular-nums">
@@ -72,7 +72,7 @@ function Thumb({
   const broken = useImageFailure(url)
 
   return (
-    <span className="group/thumb relative flex h-14 w-20 items-center justify-center overflow-hidden rounded-lg bg-canvas-sunken shadow-[0_0_0_1px_var(--line-soft)]">
+    <span className="group/thumb relative flex h-16 w-24 items-center justify-center overflow-hidden rounded-lg bg-canvas shadow-[0_0_0_1px_var(--line)]">
       {url && !broken.failed ? (
         <img
           src={url}

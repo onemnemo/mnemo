@@ -15,7 +15,7 @@ import { OCCLUSION_IMAGE_FIELD, OCCLUSION_MASKS_FIELD } from "../../../facts/occ
 import { useElementSize } from "../../hooks"
 import { CardsList } from "./CardsList"
 import { EmptyDropZone } from "./EmptyDropZone"
-import { FieldsPanel } from "./FieldsPanel"
+import { CardsHeading, FieldsPanel } from "./FieldsPanel"
 import { FooterChip } from "./FooterChip"
 import { ImageArea } from "./ImageArea"
 import { MoreMenu } from "./MoreMenu"
@@ -29,7 +29,7 @@ import { useRestoreFocus } from "./useRestoreFocus"
 const SMALL_WIDTH = 1000
 /** Below this height the Cards list moves to the footer, since the panel would leave it no room. */
 const SMALL_HEIGHT = 520
-/** From this width the side panel is 312px rather than 288px. */
+/** From this width the side panel is 304px rather than 288px. */
 const WIDE_PANEL_FROM = 1100
 
 export interface OcclusionLayoutProps {
@@ -90,13 +90,14 @@ export function OcclusionLayout(props: OcclusionLayoutProps) {
 
   const list = (
     <div data-editor-keys="" className="flex min-h-0 flex-1 flex-col">
+      <CardsHeading count={editor.cards.length} />
       <CardsList editor={editor} chords={chords} renaming={renaming} onRenaming={setRenaming} />
     </div>
   )
   const chip = small ? (
     <Popover open={listOpen} onOpenChange={setListOpen}>
       <PopoverTrigger asChild>
-        <FooterChip count={count} removed={loss.removed.length} expandable disabled={count === 0 || props.saving} />
+        <FooterChip count={count} expandable disabled={count === 0 || props.saving} />
       </PopoverTrigger>
       <PopoverContent
         side="top"
@@ -114,7 +115,7 @@ export function OcclusionLayout(props: OcclusionLayoutProps) {
       </PopoverContent>
     </Popover>
   ) : (
-    <FooterChip count={count} removed={loss.removed.length} expandable={false} />
+    <FooterChip count={count} expandable={false} />
   )
 
   return (
@@ -156,7 +157,10 @@ export function OcclusionLayout(props: OcclusionLayoutProps) {
       </div>
 
       <div className="flex min-h-0 flex-1" inert={props.saving}>
-        <section aria-label={t("Flashcards", "OcclusionImageArea")} className="relative min-w-0 flex-1 bg-canvas-sunken">
+        <section
+          aria-label={t("Flashcards", "OcclusionImageArea")}
+          className="relative mb-3 ml-3 min-w-0 flex-1 overflow-hidden rounded-lg bg-frame"
+        >
           {image ? (
             <ImageArea
               editor={editor}
@@ -173,8 +177,9 @@ export function OcclusionLayout(props: OcclusionLayoutProps) {
           draft={draft}
           editor={editor}
           chords={chords}
-          width={box.w < WIDE_PANEL_FROM ? 288 : 312}
-          showCards={Boolean(image) && !small}
+          loss={loss}
+          width={box.w < WIDE_PANEL_FROM ? 288 : 304}
+          showCards={!small}
           renaming={renaming}
           onRenaming={setRenaming}
           onValue={props.onValue}

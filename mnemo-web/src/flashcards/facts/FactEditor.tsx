@@ -3,7 +3,9 @@ import { Dialog } from "radix-ui"
 
 import { describeError } from "@/api/error-copy"
 import { onDirtyCheck } from "@/app/shutdown"
+import type { IconName } from "@/components/icon/icon-registry"
 import { useT } from "@/i18n/useT"
+import type { CardTypeDto } from "@/api/types"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
@@ -19,10 +21,11 @@ import { removalMessage } from "../occlusion/editor/chrome/removal"
 import { OcclusionLayout } from "../occlusion/editor/chrome/OcclusionLayout"
 import { useDiscardGuard } from "../useDiscardGuard"
 import { saveFact, useCardTypesQuery, useFactForCardQuery, useRefreshAfterFactWrite } from "./api"
-import { CardCountBar } from "./components/CardCountBar"
+import { CardCount } from "./components/CardCount"
 import { FactEditorHeader } from "./components/FactEditorHeader"
-import { FieldEditor } from "./components/FieldEditor"
+import { FieldEditor, type FieldWaiting } from "./components/FieldEditor"
 import {
+  asFactLike,
   cardLoss,
   canSaveFact,
   draftFromFact,
@@ -37,11 +40,32 @@ import {
   type FactDraft,
   type OcclusionStash,
 } from "./fact-draft"
-import { CLOZE_GENERATOR, OCCLUSION_GENERATOR } from "./generation"
+import { CLOZE_GENERATOR, OCCLUSION_GENERATOR, dormant, fieldsUsed } from "./generation"
 import { OCCLUSION_IMAGE_FIELD, OCCLUSION_MASKS_FIELD, parseOcclusion, serializeOcclusion } from "./occlusion"
 
 /** Id of the type a new piece of material starts on when nothing else says otherwise. */
 const DEFAULT_TYPE_ID = "basic"
+
+/** The fields no always-firing card reads, so a card can be saved without them. */
+function optionalFieldIds(type: CardTypeDto): Set<string> {
+  if (type.generator === OCCLUSION_GENERATOR) return new Set()
+  const source = type.generateFrom || type.sortFieldId
+  if (type.generator === CLOZE_GENERATOR) return new Set(type.fields.filter((field) => field.id !== source).map((field) => field.id))
+  const read = new Set(
+    type.layouts
+      .filter((layout) => !layout.requires)
+      .flatMap((layout) => [...fieldsUsed(layout.front), ...fieldsUsed(layout.back)])
+      .map((name) => name.trim().toLowerCase()),
+  )
+  return new Set(type.fields.filter((field) => !read.has(field.name.trim().toLowerCase())).map((field) => field.id))
+}
+
+/** The glyph a type wears in the header menu, from what it makes rather than what it is called. */
+function typeIcon(type: CardTypeDto): IconName {
+  if (type.generator === OCCLUSION_GENERATOR) return "image"
+  if (type.generator === CLOZE_GENERATOR) return "braces"
+  return type.layouts.length > 1 ? "arrow-left-right" : "rectangle-horizontal"
+}
 
 export function FactEditor({ target, onClose }: { target: CardEditorTarget; onClose: () => void }) {
   const t = useT()
@@ -55,7 +79,6 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
   const refresh = useRefreshAfterFactWrite()
 
   const [draft, setDraft] = useState<FactDraft>(() => emptyDraft(target.deckId, DEFAULT_TYPE_ID))
-  const [focusedField, setFocusedField] = useState<string | null>(null)
   const [sessionAdded, setSessionAdded] = useState(0)
   const [saving, setSaving] = useState(false)
   // Bumped to ask the first field for focus; a counter rather than a boolean so the same request
@@ -301,10 +324,10 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
   const header = {
     title: fc(isEditMode ? "CardEditorTitleEdit" : "CardEditorTitleNew"),
     deckId,
-    deckChoices: options.map((option) => ({ value: option.id, label: option.pathLabel })),
+    deckChoices: options.map((option) => ({ value: option.id, label: option.pathLabel, name: option.name, parent: option.parent })),
     onDeck: (next: string) => setDraft((current) => ({ ...current, deckId: next })),
     typeId: draft.typeId,
-    typeChoices: typeList.map((candidate) => ({ value: candidate.id, label: candidate.name })),
+    typeChoices: typeList.map((candidate) => ({ value: candidate.id, label: candidate.name, icon: typeIcon(candidate) })),
     onType: changeType,
     typeLockedReason: savedOcclusion ? fc("CardTypeLockedOcclusion") : undefined,
   }
@@ -312,6 +335,16 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
   if (!hydratedOnce || (isEditMode && typeList.length === 0)) return null
 
   const occlusion = type?.generator === OCCLUSION_GENERATOR ? type : null
+  const optional = type ? optionalFieldIds(type) : new Set<string>()
+  const waiting = new Map<string, FieldWaiting>()
+  if (type) {
+    for (const entry of dormant(type, asFactLike(draft))) {
+      if (!entry.layout.requires) continue
+      const previous = waiting.get(entry.layout.requires)
+      const tip = fc("FactWaitingFormat", { 0: entry.requiredFieldName, 1: entry.layout.name })
+      waiting.set(entry.layout.requires, { count: (previous?.count ?? 0) + 1, tip: previous ? `${previous.tip}, ${tip}` : tip })
+    }
+  }
 
   return (
     <Dialog.Root open onOpenChange={(next) => { if (!next) void requestClose() }}>
@@ -337,6 +370,10 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
           <>
             <Dialog.Content
               aria-describedby={undefined}
+              onOpenAutoFocus={(event) => {
+                event.preventDefault()
+                setFocusFirst((signal) => signal + 1)
+              }}
               onEscapeKeyDown={(event) => {
                 // Radix catches Escape on the document in capture, so a field cannot stop it.
                 // Declining the dismiss here lets the field's own handler still run.
@@ -348,33 +385,29 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
                   void save()
                 }
               }}
-              className="fixed left-1/2 top-1/2 z-50 flex max-h-[86vh] w-[724px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none"
+              className="fixed left-1/2 top-1/2 z-50 flex max-h-[86vh] w-[680px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none"
             >
               <div className="contents" inert={saving}>
-                <FactEditorHeader {...header} className="px-5 py-3.5" />
+                <FactEditorHeader {...header} />
               </div>
 
-              <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5 py-4" inert={saving}>
+              <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-5 pt-1 pb-3" inert={saving}>
                 {(type?.fields ?? []).map((field, index) => (
                   <FieldEditor
                     key={field.id}
                     field={field}
                     value={draft.values[field.id] ?? ""}
                     isCloze={type?.generator === CLOZE_GENERATOR && field.id === sourceFieldId}
-                    focused={focusedField === field.id}
                     focusSignal={index === 0 ? focusFirst : undefined}
-                    rows={index === 0 ? 3 : 2}
+                    primary={index === 0}
+                    waiting={waiting.get(field.id)}
+                    optional={optional.has(field.id)}
                     attachments={draft.media[field.id] ?? []}
                     onChange={(value) => setValue(field.id, value)}
-                    onFocus={() => setFocusedField(field.id)}
                     onAttachFiles={(fieldId, files) => void attachFiles(fieldId, files)}
                     onRemoveAttachment={removeAttachment}
                   />
                 ))}
-
-                <CardCountBar type={type} draft={draft} />
-
-                <p className="text-[11.5px] text-ink-3">{fc("FactAttachmentsHint")}</p>
 
                 <TagEditor tags={draft.tags} onChange={(tags) => setDraft((current) => ({ ...current, tags }))} />
               </div>
@@ -384,6 +417,7 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
                 sessionAdded={sessionAdded}
                 canSave={canSave}
                 saving={saving}
+                leading={<CardCount type={type} draft={draft} />}
                 onClose={() => void requestClose()}
                 onSave={() => void save()}
               />

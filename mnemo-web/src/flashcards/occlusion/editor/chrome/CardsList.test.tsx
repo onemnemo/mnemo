@@ -97,6 +97,17 @@ describe("Cards list rows", () => {
     expect(rows().map((row) => row.getAttribute("aria-selected"))).toEqual(["false", "true", "true"])
   })
 
+  it("shows a selected row as filled, with no field and no ring", () => {
+    mountLayout({ draft: draftWith(labelled()) })
+
+    click(rows()[2])
+    expect(input()).toBeNull()
+    expect(rows()[2].className).toContain("bg-frame-hover")
+    expect(rows()[2].className).not.toMatch(/ring/)
+    expect(rows()[2].textContent).toContain("No label")
+    expect(rows()[2].querySelector("input")).toBeNull()
+  })
+
   it("draws the hover ring on the mask while the pointer is over its row", () => {
     mountLayout({ draft: draftWith(labelled()) })
     const mask = () => document.querySelector<HTMLElement>('[role="option"][data-mask="b"]')!

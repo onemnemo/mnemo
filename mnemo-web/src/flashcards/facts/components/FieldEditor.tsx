@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from "react"
 
 import type { CardTypeFieldDto } from "@/api/types"
+import { AppIcon } from "@/components/icon/AppIcon"
+import { Tooltip } from "@/components/ui/tooltip"
+import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
 import { AttachmentStrip } from "../../editor/components/AttachmentStrip"
+import { SHEET, SHEET_LABEL } from "../../editor/components/sheet-styles"
 import { FormatBar } from "../../editor/components/FormatBar"
 import type { DraftAttachment } from "../../editor/draft"
 import {
@@ -16,24 +20,23 @@ import {
   type TextEdit,
 } from "../../editor/editor-state"
 
-/**
- * One field of a card type: its name, a format bar that floats on focus, the text, and whatever is
- * attached to it.
- *
- * Attachments hang off the field rather than off a card side, so the strip below is per field and
- * per kind. A picture strip is what exists today; a strip for another kind of attachment sits
- * beside it rather than replacing it.
- */
+/** The cards that wait on a field being filled, and the line that names them. */
+export interface FieldWaiting {
+  count: number
+  tip: string
+}
+
+/** One field of a card type as a sheet. Attachments hang off the field, not off a card side. */
 export function FieldEditor({
   field,
   value,
   isCloze,
-  focused,
   focusSignal,
-  rows,
+  primary,
+  waiting,
+  optional,
   attachments,
   onChange,
-  onFocus,
   onAttachFiles,
   onRemoveAttachment,
 }: {
@@ -41,13 +44,16 @@ export function FieldEditor({
   value: string
   /** Whether this field carries the deletions, which is what puts the cloze button on the bar. */
   isCloze: boolean
-  focused: boolean
   /** Focus this field whenever the value changes; ignored when not supplied. */
   focusSignal?: number
-  rows: number
+  /** The first field of the type, which is written large and given more room. */
+  primary: boolean
+  /** Set while a card of the type is held back until this field has text. */
+  waiting?: FieldWaiting
+  /** No card needs this field, so the label says so while no card waits on it. */
+  optional?: boolean
   attachments: DraftAttachment[]
   onChange: (next: string) => void
-  onFocus: () => void
   onAttachFiles: (fieldId: string, files: File[]) => void
   onRemoveAttachment: (fieldId: string, key: string) => void
 }) {
@@ -55,6 +61,7 @@ export function FieldEditor({
   const textarea = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
+  const [active, setActive] = useState(false)
 
   const canAttach = attachments.length < MAX_ATTACHMENTS_PER_SIDE
 
@@ -86,19 +93,48 @@ export function FieldEditor({
   }
 
   return (
-    <div className="relative flex flex-col gap-1.5">
-      <label className="flex items-baseline gap-2 text-[12px] font-medium text-ink-3">
-        <span className="uppercase tracking-[0.04em]">{field.name}</span>
-        {field.hint ? <span className="text-[11px] font-normal normal-case text-ink-3/80">{field.hint}</span> : null}
-      </label>
+    <div
+      onDragOver={(event) => {
+        if (!canAttach) return
+        event.preventDefault()
+        setDragging(true)
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
+      }}
+      onDrop={(event) => {
+        event.preventDefault()
+        setDragging(false)
+        attach(Array.from(event.dataTransfer.files))
+      }}
+      onFocus={() => setActive(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setActive(false)
+      }}
+      className={cn(
+        "group/f grid grid-cols-[minmax(0,1fr)_auto]",
+        // The sheet you are about to drop into says so itself.
+        dragging ? "rounded-[10px] bg-accent-wash shadow-[0_0_0_1.5px_var(--accent)]" : SHEET,
+      )}
+    >
+      <div className="col-start-1 row-start-1 flex h-10 min-w-0 items-center gap-2 pl-3.5">
+        <span className={SHEET_LABEL}>{field.name}</span>
+        {waiting ? (
+          <Tooltip label={waiting.tip}>
+            <span className="truncate text-[12.5px] text-ink-4">
+              {tPlural(t, "Flashcards", { one: "FactWaitingOne", many: "FactWaitingMany" }, waiting.count)}
+            </span>
+          </Tooltip>
+        ) : optional ? (
+          <span className="text-[12.5px] text-ink-4">{t("Flashcards", "FieldOptional")}</span>
+        ) : null}
+      </div>
 
-      {/* Floats on the field's top edge rather than pushing it down, so moving between fields does
-          not make the whole dialog jump each time a toolbar appears. */}
-      {focused ? (
+      {/* Ahead of the text so Tab goes text to text and Shift+Tab reaches the marks. */}
+      <div className="col-start-2 row-start-1 flex h-10 items-center gap-px pr-1.5">
         <FormatBar
-          className="animate-pop-in absolute -top-1 right-0 z-10 rounded-lg bg-canvas p-0.5 shadow-pop"
+          className="invisible opacity-0 transition-[opacity,visibility] duration-[var(--duration-fast)] group-focus-within/f:visible group-focus-within/f:opacity-100"
           isCloze={isCloze}
-          canAttach={canAttach}
           onBold={mark("**")}
           onItalic={mark("*")}
           onUnderline={mark("__")}
@@ -107,17 +143,27 @@ export function FieldEditor({
           onFormula={mark("$")}
           onBullet={() => applyEdit((text, start, end) => wrapAround(text, start, end, "\n- ", ""))}
           onCloze={() => applyEdit(wrapCloze)}
-          onInsertImage={() => picker.current?.click()}
         />
-      ) : null}
+        <Tooltip label={t("Flashcards", "InsertImage")} detail={t("Flashcards", "FactAttachmentsHint")}>
+          <button
+            type="button"
+            aria-label={t("Flashcards", "InsertImage")}
+            disabled={!canAttach}
+            tabIndex={active ? 0 : -1}
+            onClick={() => picker.current?.click()}
+            className="grid size-7 place-items-center rounded-md text-ink-4 transition-colors hover:bg-frame-hover hover:text-ink disabled:pointer-events-none disabled:opacity-35"
+          >
+            <AppIcon name="image-plus" size={15} />
+          </button>
+        </Tooltip>
+      </div>
 
       <textarea
         ref={textarea}
-        // The visible caption is a bare label above the box, not a <label> for it.
         aria-label={field.name}
+        placeholder={field.hint ?? undefined}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        onFocus={onFocus}
         onKeyDown={(event) => {
           if (isCloze && event.shiftKey && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c") {
             event.preventDefault()
@@ -131,34 +177,23 @@ export function FieldEditor({
           if (files.some((file) => file.type.startsWith("image/"))) event.preventDefault()
           attach(files)
         }}
-        onDragOver={(event) => {
-          if (!canAttach) return
-          event.preventDefault()
-          setDragging(true)
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(event) => {
-          event.preventDefault()
-          setDragging(false)
-          attach(Array.from(event.dataTransfer.files))
-        }}
-        rows={rows}
+        rows={primary ? 3 : 2}
         className={cn(
-          "w-full resize-none rounded-lg bg-transparent px-3 py-2.5 text-[13.5px] leading-[1.55] text-ink outline-none transition-shadow",
-          // The drop target is the field you are about to drop into, so the field itself says so;
-          // a dashed overlay across the whole dialog would leave you guessing which one gets it.
-          dragging
-            ? "bg-accent-wash shadow-[0_0_0_1.5px_var(--accent)]"
-            : "shadow-[0_0_0_1px_var(--line)] focus:shadow-[0_0_0_1.5px_var(--solid)]",
+          "col-span-2 row-start-2 w-full resize-none bg-transparent px-3.5 pb-3.5 text-ink outline-none placeholder:text-ink-4",
+          primary ? "text-[18px] font-medium leading-[1.45] tracking-[-0.006em]" : "text-[15.5px] leading-[1.55]",
         )}
       />
 
-      <AttachmentStrip
-        attachments={attachments}
-        canAttach={canAttach}
-        onAdd={() => picker.current?.click()}
-        onRemove={(key) => onRemoveAttachment(field.id, key)}
-      />
+      {attachments.length > 0 ? (
+        <div className="col-span-2 row-start-3 px-3.5 pb-3.5">
+          <AttachmentStrip
+            attachments={attachments}
+            canAttach={canAttach}
+            onAdd={() => picker.current?.click()}
+            onRemove={(key) => onRemoveAttachment(field.id, key)}
+          />
+        </div>
+      ) : null}
 
       <input
         ref={picker}

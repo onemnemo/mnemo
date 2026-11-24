@@ -7,6 +7,7 @@ import { isModalOpen } from "@/lib/modal"
 import { dialog, useDialogStore } from "@/stores/dialog"
 
 import { OCCLUSION_MAX_FIELD_LENGTH } from "../../../facts/occlusion"
+import { makeDoc } from "../test-kit"
 
 import {
   button,
@@ -60,10 +61,10 @@ describe("OcclusionLayout empty state", () => {
     expect(button("More")).toBeUndefined()
   })
 
-  it("reads Makes no cards yet in the footer and keeps Save off", () => {
+  it("reads Nothing to save yet in the footer and keeps Save off", () => {
     mountLayout({ draft: draftWith(null, false), canSave: false })
 
-    expect(text(document.body)).toContain("Makes no cards yet")
+    expect(text(document.body)).toContain("Nothing to save yet")
     expect(button("Save")?.disabled).toBe(true)
   })
 
@@ -107,20 +108,59 @@ describe("OcclusionLayout empty state", () => {
   })
 })
 
+describe("OcclusionLayout saving from the tag field", () => {
+  const tagField = () => document.querySelector<HTMLInputElement>('aside input[placeholder="Add a tag…"]')!
+  const ctrlEnter = () =>
+    act(() => {
+      tagField().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }))
+    })
+
+  it("saves on Ctrl+Enter when nothing is typed", () => {
+    const spies = mountLayout()
+    ctrlEnter()
+    expect(spies.onSave).toHaveBeenCalledTimes(1)
+  })
+
+  it("adds a typed tag first, then saves", () => {
+    vi.useFakeTimers()
+    const spies = mountLayout()
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
+    act(() => {
+      setter?.call(tagField(), "bio")
+      tagField().dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    ctrlEnter()
+    act(() => void vi.runAllTimers())
+    vi.useRealTimers()
+
+    expect(spies.draft().tags).toEqual(["bio"])
+    expect(spies.onSave).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("OcclusionLayout with an image and no masks", () => {
+  it("tells you to draw over what to hide in the Cards section", () => {
+    mountLayout({ draft: draftWith(makeDoc()) })
+
+    expect(rows()).toHaveLength(0)
+    expect(text(document.querySelector("aside"))).toContain("Draw over what to hide.")
+  })
+})
+
 describe("OcclusionLayout with an image", () => {
   it("lists the panel sections in order", () => {
     mountLayout()
 
-    const labels = [...document.querySelectorAll("aside span, aside [role=radiogroup]")]
-      .map((element) => element.getAttribute("aria-label") ?? element.textContent)
-      .filter((label) => ["Front", "Study mode", "Cards", "Back", "TAGS"].includes(label ?? ""))
-    expect(labels).toEqual(["Front", "Study mode", "Study mode", "Cards", "Back", "TAGS"])
+    const text = document.querySelector("aside")!.textContent!
+    const at = ["Cards", "Study", "Front", "Back"].map((heading) => text.indexOf(heading))
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+    expect(at).not.toContain(-1)
     expect(document.querySelectorAll("aside textarea")).toHaveLength(2)
   })
 
-  it("is 312px wide at full size and 288px below 1100", () => {
+  it("is 304px wide at full size and 288px below 1100", () => {
     mountLayout()
-    expect(document.querySelector<HTMLElement>("aside")!.style.width).toBe("312px")
+    expect(document.querySelector<HTMLElement>("aside")!.style.width).toBe("304px")
     unmountLayout()
 
     setViewport(1050, 800)
@@ -146,11 +186,12 @@ describe("OcclusionLayout with an image", () => {
     expect(document.querySelector('[role="radio"][aria-checked="true"]')!.textContent).toBe("Hide one")
   })
 
-  it("carries the full meaning of each mode in a tooltip", () => {
+  it("carries the full meaning of each mode in the Study tip", () => {
     mountLayout()
-    const radios = [...document.querySelectorAll<HTMLElement>('[role="radio"]')]
-    expect(radios.map((radio) => radio.getAttribute("data-tooltip"))).toEqual(["Hide all", "Hide one"])
-    expect(radios[1].getAttribute("data-tooltip-detail")).toContain("Only the mask being asked is covered")
+    const tip = document.querySelector<HTMLElement>('button[aria-label="Study mode"]')!
+    const described = document.getElementById(tip.getAttribute("aria-describedby")!)!
+    expect(described.textContent).toContain("All masks are covered")
+    expect(described.textContent).toContain("Only the mask being asked is covered")
   })
 
   it("shows the notice when two cards would share a key", () => {
@@ -184,25 +225,23 @@ describe("OcclusionLayout with masks over the size limit", () => {
 })
 
 describe("OcclusionLayout footer", () => {
-  it("counts the cards and appends the removals in the danger colour", () => {
+  it("counts the cards and names the removals in the panel", () => {
     mountLayout({ loss: { removed: [{ key: "mx", layoutName: null, front: "", back: "", frontMedia: [], backMedia: [] }], kept: 2 } })
 
-    expect(text(document.querySelector("footer, div.border-t"))).toContain("Makes 3 cards")
-    const removes = document.querySelector('[data-testid="chip-removes"]')!
-    expect(removes.textContent).toBe(", removes 1")
-    expect(removes.className).toContain("text-danger")
+    expect(text(document.querySelector("footer, div.border-t"))).toContain("Saves as 3 cards")
+    expect(document.querySelector('[data-testid="loss-note"]')!.textContent).toContain("Saving moves 1 card to the trash")
   })
 
   it("says nothing about removals when nothing goes", () => {
     mountLayout()
-    expect(document.querySelector('[data-testid="chip-removes"]')).toBeNull()
+    expect(document.querySelector('[data-testid="loss-note"]')).toBeNull()
   })
 
-  it("reads Makes 1 card for one mask", () => {
+  it("reads Saves as 1 card for one mask", () => {
     mountLayout({
       draft: draftWith({ mode: "hideAll", masks: [{ id: "only1111", shape: "rect", x: 0.1, y: 0.1, w: 0.2, h: 0.2, order: 0 }] }),
     })
-    expect(text(document.body)).toContain("Makes 1 card")
+    expect(text(document.body)).toContain("Saves as 1 card")
   })
 })
 
@@ -292,7 +331,7 @@ describe("OcclusionLayout in a wide window that is too short for the list", () =
 
     expect(rows()).toHaveLength(0)
     expect(document.querySelector<HTMLElement>('[role="toolbar"]')!.parentElement!.style.left).toBe("50%")
-    expect(document.querySelector<HTMLElement>("aside")!.style.width).toBe("312px")
+    expect(document.querySelector<HTMLElement>("aside")!.style.width).toBe("304px")
   })
 })
 
@@ -303,7 +342,7 @@ describe("OcclusionLayout against the modal's own box", () => {
     mountLayout()
 
     expect(rows()).toHaveLength(3)
-    expect(document.querySelector<HTMLElement>("aside")!.style.width).toBe("312px")
+    expect(document.querySelector<HTMLElement>("aside")!.style.width).toBe("304px")
   })
 
   it("is small in the content of a 900x600 window, by width", () => {
@@ -324,12 +363,12 @@ describe("OcclusionLayout in a small window", () => {
 
   it("moves the tool bar to the left and the Cards list out of the panel", () => {
     expect(rows()).toHaveLength(0)
-    expect(document.querySelector<HTMLElement>('[role="toolbar"]')!.parentElement!.style.left).toBe("16px")
+    expect(document.querySelector<HTMLElement>('[role="toolbar"]')!.parentElement!.style.left).toBe("12px")
     expect(document.querySelector<HTMLElement>("aside")!.style.width).toBe("288px")
   })
 
   it("turns the footer chip into a button that opens the list", () => {
-    const chip = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("Makes"))!
+    const chip = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("Saves as"))!
     expect(chip).toBeDefined()
     click(chip)
     expect(rows()).toHaveLength(3)

@@ -15,11 +15,11 @@ export function OcclusionViewDock({ editor, chords }: { editor: OcclusionEditor;
   const label = (key: string) => t("Flashcards", key)
 
   return (
-    <div className="pointer-events-none absolute right-4 bottom-4 z-40">
+    <div className="pointer-events-none absolute right-3 bottom-3 z-40">
       <div
         role="group"
         aria-label={label("OcclusionViewLabel")}
-        className="pointer-events-auto flex h-10 items-center gap-0.5 rounded-[13px] bg-surface-float p-1 shadow-float"
+        className="pointer-events-auto flex h-10 items-center gap-0.5 rounded-xl bg-surface-float p-1 shadow-pop"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <Slot label={label("OcclusionZoomOut")} chord={chords.chord("zoom-out")} onClick={() => store.zoomOut()}>

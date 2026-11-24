@@ -4,6 +4,10 @@ export interface DeckOption {
   id: string
   /** "Folder / Deck", or just the deck name at the library root. */
   pathLabel: string
+  /** The deck's own name, without its folder. */
+  name: string
+  /** The folder it sits in, empty at the library root. */
+  parent: string
 }
 
 /**
@@ -31,5 +35,5 @@ export function deckOptions(decks: DeckSummaryDto[], folders: FolderDto[]): Deck
         a.folder.localeCompare(b.folder, undefined, { sensitivity: "accent" }) ||
         a.name.localeCompare(b.name, undefined, { sensitivity: "accent" }),
     )
-    .map(({ id, pathLabel }) => ({ id, pathLabel }))
+    .map(({ id, pathLabel, name, folder }) => ({ id, pathLabel, name, parent: folder }))
 }

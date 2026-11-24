@@ -111,6 +111,17 @@ describe("Cards list keyboard", () => {
   })
 })
 
+describe("a row's More button", () => {
+  it("opens the same menu as a right click and selects the row", () => {
+    mountLayout({ draft: draftWith(three()) })
+    const more = rows()[1].querySelector<HTMLButtonElement>('button[aria-label="More"]')!
+    act(() => more.click())
+
+    expect(menuItems().length).toBeGreaterThan(0)
+    expect(rows()[1].getAttribute("aria-selected")).toBe("true")
+  })
+})
+
 describe("after a rename", () => {
   it("returns the focus to the row, so the editor keys still work", () => {
     const spies = mountLayout({ draft: draftWith(three()) })
@@ -197,7 +208,7 @@ describe("the Cards list in a small window", () => {
   beforeEach(() => {
     setViewport(900, 500)
   })
-  const chip = () => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("Makes"))!
+  const chip = () => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("Saves as"))!
 
   it("keeps the list open when Escape cancels a rename", () => {
     mountLayout({ draft: draftWith(three()) })

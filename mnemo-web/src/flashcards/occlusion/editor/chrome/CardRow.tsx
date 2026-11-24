@@ -34,8 +34,8 @@ export interface CardRowProps {
 }
 
 /**
- * One card of the list: its number, its label (or the field to rename it) and the grip to reorder.
- * A grid row rather than a listbox option, because the rename field is interactive content.
+ * One card of the list. The badge is the drag handle. A grid row rather than a listbox option,
+ * because the rename field is interactive content.
  */
 export const CardRow = memo(function CardRow(props: CardRowProps) {
   const { id, selected, renaming, onHover } = props
@@ -69,8 +69,8 @@ export const CardRow = memo(function CardRow(props: CardRowProps) {
       }}
       onKeyDown={(event) => props.onKey(id, event)}
       className={cn(
-        "group relative flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-accent",
-        selected ? "bg-frame-active" : "hover:bg-frame-hover",
+        "group relative flex h-9 items-center gap-2.5 rounded-lg pr-1 pl-1.5 text-[14px] font-medium outline-none transition-colors duration-[var(--duration-fast)] focus-visible:bg-frame-active",
+        selected ? "bg-frame-hover" : "hover:bg-frame-hover",
         props.dragging && "opacity-50",
       )}
     >
@@ -83,9 +83,11 @@ export const CardRow = memo(function CardRow(props: CardRowProps) {
       ) : null}
       <div role="gridcell" className="contents">
         <span
+          data-grip=""
+          onPointerDown={(event) => props.onGripPress(id, event)}
           className={cn(
-            "grid h-[18px] min-w-[22px] shrink-0 place-items-center rounded-[5px] px-1 text-[11px] font-semibold tabular-nums",
-            selected ? "bg-solid text-solid-fg" : "bg-canvas-sunken text-ink-2",
+            "grid h-[22px] min-w-[22px] shrink-0 cursor-grab touch-none place-items-center rounded-md px-1 text-[12px] font-[650] tabular-nums transition-colors duration-[var(--duration-fast)]",
+            selected ? "bg-tone-blue text-canvas" : "bg-tone-blue-wash text-tone-blue",
           )}
         >
           {props.number}
@@ -99,21 +101,29 @@ export const CardRow = memo(function CardRow(props: CardRowProps) {
             onTab={(label, backwards) => props.onTab(id, label, backwards)}
           />
         ) : (
-          <span className={cn("min-w-0 flex-1 truncate", props.label ? "text-ink" : "text-ink-3")}>
+          <span className={cn("min-w-0 flex-1 truncate", props.label ? "text-ink" : "font-normal text-ink-3")}>
             {props.label || t("Flashcards", "OcclusionNoLabel")}
           </span>
         )}
         {props.grouped ? (
           <AppIcon name="link" size={13} strokeWidth={2} className="shrink-0 text-ink-3" title={t("Flashcards", "OcclusionGrouped")} />
         ) : null}
-        <span
-          aria-hidden
-          data-grip=""
-          onPointerDown={(event) => props.onGripPress(id, event)}
-          className="grid size-5 shrink-0 cursor-grab touch-none place-items-center text-ink-icon opacity-0 group-hover:opacity-100"
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={t("Flashcards", "OcclusionMore")}
+          onClick={(event) => {
+            event.stopPropagation()
+            // The row's own menu, opened here instead of by a right click.
+            const box = event.currentTarget.getBoundingClientRect()
+            event.currentTarget.dispatchEvent(
+              new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: box.left, clientY: box.bottom }),
+            )
+          }}
+          className="grid size-7 shrink-0 place-items-center rounded-md text-ink-3 opacity-0 transition-opacity outline-none group-hover:opacity-100 hover:bg-frame-active hover:text-ink focus-visible:opacity-100"
         >
-          <AppIcon name="common/grip-vertical" size={14} />
-        </span>
+          <AppIcon name="ellipsis" size={15} />
+        </button>
       </div>
     </div>
   )
@@ -182,7 +192,7 @@ function RenameInput({
           finish(() => onTab(value, event.shiftKey))
         }
       }}
-      className="h-6 min-w-0 flex-1 rounded-[5px] bg-canvas px-1.5 text-[13px] text-ink shadow-[inset_0_0_0_1.5px_var(--solid)] outline-none selection:bg-accent/20"
+      className="h-7 min-w-0 flex-1 rounded-[5px] bg-canvas px-1.5 text-[14px] font-medium text-ink shadow-[0_0_0_1px_var(--line)] outline-none selection:bg-accent/20"
     />
   )
 }

@@ -74,14 +74,14 @@ export function OcclusionToolbar({
 
   return (
     <div
-      className="pointer-events-none absolute bottom-4 z-40"
-      style={compact ? { left: 16 } : { left: "50%", transform: "translateX(-50%)" }}
+      className="pointer-events-none absolute bottom-3 z-40"
+      style={compact ? { left: 12 } : { left: "50%", transform: "translateX(-50%)" }}
     >
       <div
         ref={row}
         role="toolbar"
         aria-label={t("Flashcards", "OcclusionToolsLabel")}
-        className="pointer-events-auto relative flex rounded-2xl bg-surface-float p-1.5 shadow-float"
+        className="pointer-events-auto relative flex rounded-xl bg-surface-float p-1.5 shadow-pop"
         style={{ width: LAYOUT.length, height: BAR_THICKNESS }}
         onPointerDown={(event) => event.stopPropagation()}
         onKeyDown={(event) => {

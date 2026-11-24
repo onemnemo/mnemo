@@ -19,7 +19,7 @@ describe("editor chrome strings", () => {
   const bundle = mergedEnglishBundle()
   const keys = new Set<string>()
   for (const file of sourceFiles()) {
-    for (const match of readFileSync(file, "utf8").matchAll(/"(Occlusion[A-Za-z]+|FactRemovesCards(?:One|Many))"/g)) keys.add(match[1])
+    for (const match of readFileSync(file, "utf8").matchAll(/"(Occlusion[A-Za-z]+|FactSavesAs(?:None|One|Many))"/g)) keys.add(match[1])
   }
 
   it("reads some keys", () => {

@@ -71,31 +71,6 @@ vi.mock("@/stores/dialog", () => ({
 }))
 vi.mock("@/stores/toast", () => ({ toast: { warning: vi.fn(), info: vi.fn(), success: vi.fn() } }))
 
-// A native select stands in for the Radix one, which jsdom cannot open.
-vi.mock("@/settings/components/controls/SelectControl", () => ({
-  SelectControl: ({
-    value,
-    choices,
-    onChange,
-    disabled,
-    label,
-  }: {
-    value: string
-    choices: { value: string; label: string }[]
-    onChange: (next: string) => void
-    disabled?: boolean
-    label: string
-  }) => (
-    <select aria-label={label} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-      {choices.map((choice) => (
-        <option key={choice.value} value={choice.value}>
-          {choice.label}
-        </option>
-      ))}
-    </select>
-  ),
-}))
-
 let container: HTMLElement
 let root: Root
 
@@ -133,18 +108,21 @@ async function settle(): Promise<void> {
   loadImages(document.body)
 }
 
-const typeSelect = () => document.querySelector<HTMLSelectElement>('select[aria-label="Card type"]')!
+const typeButton = () => document.querySelector<HTMLButtonElement>('button[aria-label^="Card type"]')!
+const TYPE_NAMES: Record<string, string> = { basic: "Basic", occlusion: "Image occlusion" }
 const editor = () => document.querySelector<HTMLElement>("[data-occlusion-editor]")
 const classicOverlay = () => document.querySelector(".bg-black\\/50")
 const rows = () => [...document.querySelectorAll<HTMLElement>("[data-card-row]")]
 const buttonNamed = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith(name))
 
 function choose(typeId: string): void {
-  const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set
   act(() => {
-    setter?.call(typeSelect(), typeId)
-    typeSelect().dispatchEvent(new Event("change", { bubbles: true }))
+    typeButton().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }))
   })
+  const item = [...document.querySelectorAll<HTMLElement>("[role='menuitemradio']")].find(
+    (row) => row.textContent === TYPE_NAMES[typeId],
+  )!
+  act(() => item.click())
 }
 
 function openAdd(): void {
@@ -221,8 +199,10 @@ describe("retyping away from image occlusion", () => {
     openEdit(storedOcclusion(["Nucleus"]))
     await settle()
 
-    expect(typeSelect().disabled).toBe(true)
-    expect(typeSelect().closest("[data-tooltip]")?.getAttribute("data-tooltip")).toContain("keeps its type")
+    expect(typeButton().disabled).toBe(true)
+    expect(typeButton().closest("[data-tooltip]")?.getAttribute("data-tooltip")).toContain("keeps its type")
+    // The type glyph and the lock.
+    expect(typeButton().querySelectorAll("svg")).toHaveLength(2)
   })
 
   it("leaves the type free on a new fact", async () => {
@@ -231,15 +211,15 @@ describe("retyping away from image occlusion", () => {
     choose("occlusion")
     await settle()
 
-    expect(typeSelect().disabled).toBe(false)
-    expect(typeSelect().closest("[data-tooltip]")).toBeNull()
+    expect(typeButton().disabled).toBe(false)
+    expect(typeButton().closest("[data-tooltip]")).toBeNull()
   })
 
   it("leaves the type free on a saved fact of another type", async () => {
     openEdit({ ...storedOcclusion([]), typeId: "basic" } as FactDto)
     await settle()
 
-    expect(typeSelect().disabled).toBe(false)
+    expect(typeButton().disabled).toBe(false)
   })
 })
 
@@ -340,7 +320,7 @@ describe("grouping and ungrouping", () => {
     act(() => rows()[0].click())
     act(() => rows()[1].dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })))
     press("g", { ctrlKey: true })
-    expect(document.querySelector('[data-testid="chip-removes"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="loss-note"]')).not.toBeNull()
     act(() => buttonNamed("Save")!.click())
     await settle()
 

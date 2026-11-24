@@ -72,29 +72,6 @@ vi.mock("@/stores/dialog", () => ({
 }))
 vi.mock("@/stores/toast", () => ({ toast: { warning: vi.fn(), info: vi.fn(), success: vi.fn() } }))
 
-// A native select stands in for the Radix one, which jsdom cannot open.
-vi.mock("@/settings/components/controls/SelectControl", () => ({
-  SelectControl: ({
-    value,
-    choices,
-    onChange,
-    label,
-  }: {
-    value: string
-    choices: { value: string; label: string }[]
-    onChange: (next: string) => void
-    label: string
-  }) => (
-    <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
-      {choices.map((choice) => (
-        <option key={choice.value} value={choice.value}>
-          {choice.label}
-        </option>
-      ))}
-    </select>
-  ),
-}))
-
 let container: HTMLElement
 let root: Root
 
@@ -132,18 +109,21 @@ async function settle(): Promise<void> {
   loadImages(document.body)
 }
 
-const typeSelect = () => document.querySelector<HTMLSelectElement>('select[aria-label="Card type"]')!
+const typeButton = () => document.querySelector<HTMLButtonElement>('button[aria-label^="Card type"]')!
+const TYPE_NAMES: Record<string, string> = { basic: "Basic", occlusion: "Image occlusion" }
 const editor = () => document.querySelector<HTMLElement>("[data-occlusion-editor]")
 const classicOverlay = () => document.querySelector(".bg-black\\/50")
 const rows = () => [...document.querySelectorAll<HTMLElement>("[data-card-row]")]
 const buttonNamed = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith(name))
 
 function choose(typeId: string): void {
-  const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set
   act(() => {
-    setter?.call(typeSelect(), typeId)
-    typeSelect().dispatchEvent(new Event("change", { bubbles: true }))
+    typeButton().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }))
   })
+  const item = [...document.querySelectorAll<HTMLElement>("[role='menuitemradio']")].find(
+    (row) => row.textContent === TYPE_NAMES[typeId],
+  )!
+  act(() => item.click())
 }
 
 function openAdd(): void {
@@ -212,9 +192,9 @@ describe("layout switch", () => {
     expect(editor()).not.toBeNull()
     expect(classicOverlay()).not.toBeNull()
     expect(editor()!.getAttribute("data-state")).toBe("open")
-    // The same header carries over: the deck and the type select are still there.
-    expect(typeSelect().value).toBe("occlusion")
-    expect(document.querySelector('select[aria-label="Deck"]')).not.toBeNull()
+    // The same header carries over: the deck and the type menus are still there.
+    expect(typeButton().textContent).toContain("Image occlusion")
+    expect(document.querySelector('button[aria-label^="Deck"]')).not.toBeNull()
 
     choose("basic")
     await settle()
@@ -233,14 +213,14 @@ describe("layout switch", () => {
 })
 
 describe("empty occlusion form", () => {
-  it("shows the drop zone, reads Makes no cards yet and cannot save", async () => {
+  it("shows the drop zone, reads Nothing to save yet and cannot save", async () => {
     openAdd()
     await settle()
     choose("occlusion")
     await settle()
 
     expect(document.querySelector('[data-testid="occlusion-drop-zone"]')).not.toBeNull()
-    expect(document.body.textContent).toContain("Makes no cards yet")
+    expect(document.body.textContent).toContain("Nothing to save yet")
     expect(buttonNamed("Add card")?.disabled).toBe(true)
   })
 
@@ -349,8 +329,8 @@ describe("saving an edit that removes cards", () => {
     openEdit(storedOcclusion(["Nucleus", "Ribosome", "Golgi"]))
     await settle()
     removeFirstCard()
-    expect(document.body.textContent).toContain("Makes 2 cards")
-    expect(document.querySelector('[data-testid="chip-removes"]')?.textContent).toBe(", removes 1")
+    expect(document.body.textContent).toContain("Saves as 2 cards")
+    expect(document.querySelector('[data-testid="loss-note"]')?.textContent).toContain("Saving moves the card for Nucleus to the trash")
 
     act(() => buttonNamed("Save")!.click())
     await settle()
@@ -417,7 +397,7 @@ describe("classic editor", () => {
 
     expect(classicOverlay()).not.toBeNull()
     expect(editor()).toBeNull()
-    expect(document.querySelector('[role="dialog"]')?.className).toContain("w-[724px]")
+    expect(document.querySelector('[role="dialog"]')?.className).toContain("w-[680px]")
     expect(buttonNamed("Add card")?.disabled).toBe(true)
   })
 })

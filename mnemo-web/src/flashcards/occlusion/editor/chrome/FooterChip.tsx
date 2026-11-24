@@ -8,38 +8,31 @@ import { cn } from "@/lib/utils"
 type FooterChipProps = ComponentProps<"button"> & {
   /** Cards the fact makes. */
   count: number
-  /** Cards the save would move to the trash. */
-  removed: number
   /** Draws a button with a chevron, for a window too small to show the Cards list. */
   expandable: boolean
 }
 
-/** "Makes N cards", with ", removes N" in red when the edit takes cards away. */
-export function FooterChip({ count, removed, expandable, className, ...rest }: FooterChipProps) {
+/** "Saves as N cards", which opens the Cards list in a window too small to show it beside the image. */
+export function FooterChip({ count, expandable, className, ...rest }: FooterChipProps) {
   const t = useT()
-  const shared = cn("flex h-[30px] items-center gap-1.5 rounded-lg bg-canvas-sunken px-3 text-[11.5px] font-medium text-ink-2", className)
-  const body = (
-    <>
-      <AppIcon name="layers" size={13} strokeWidth={1.8} />
-      <span>
-        {count === 0
-          ? t("Flashcards", "FactMakesNoCards")
-          : tPlural(t, "Flashcards", { one: "FactMakesCardsOne", many: "FactMakesCardsMany" }, count)}
-        {removed > 0 ? (
-          <span data-testid="chip-removes" className="text-danger">
-            {tPlural(t, "Flashcards", { one: "FactRemovesCardsOne", many: "FactRemovesCardsMany" }, removed)}
-          </span>
-        ) : null}
-      </span>
-      {expandable ? <AppIcon name="chevron-up" size={11} strokeWidth={2.4} className="text-ink-3" /> : null}
-    </>
-  )
+  const text =
+    count === 0
+      ? t("Flashcards", "FactSavesAsNone")
+      : tPlural(t, "Flashcards", { one: "FactSavesAsOne", many: "FactSavesAsMany" }, count)
 
   return expandable ? (
-    <button type="button" {...rest} className={cn(shared, "outline-none hover:bg-frame-hover focus-visible:ring-2 focus-visible:ring-accent")}>
-      {body}
+    <button
+      type="button"
+      {...rest}
+      className={cn(
+        "-ml-2 flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13.5px] text-ink-2 outline-none transition-colors hover:bg-frame-hover focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:text-ink-3",
+        className,
+      )}
+    >
+      {text}
+      <AppIcon name="chevron-up" size={12} strokeWidth={2.4} className="text-ink-3" />
     </button>
   ) : (
-    <div className={shared}>{body}</div>
+    <div className={cn("text-[13.5px] text-ink-3", className)}>{text}</div>
   )
 }
