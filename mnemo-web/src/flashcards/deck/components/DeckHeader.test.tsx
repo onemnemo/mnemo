@@ -69,6 +69,23 @@ describe("the deck header facts", () => {
     expect(text).not.toContain("·")
   })
 
+  it("sets the clock beside the time, not in front of the buckets", () => {
+    render()
+
+    const spans = [...container.querySelectorAll("span")]
+    const time = spans.find((el) => el.textContent?.startsWith("EstimatedMinutesFormat") && el.querySelector(":scope > svg"))
+    const buckets = spans.find((el) => el.querySelector(".text-state-new"))
+    expect(time).toBeTruthy()
+    expect(buckets?.querySelector("svg")).toBeNull()
+  })
+
+  it("colours new, learning and due with the card state tones", () => {
+    render()
+
+    const tones = [...container.querySelectorAll("span.font-medium")].map((el) => /text-state-\w+/.exec(el.className)?.[0])
+    expect(tones).toEqual(["text-state-new", "text-state-learn", "text-state-due"])
+  })
+
   it("holds the retention back until the deck has enough reviews", () => {
     expect(render({ retentionSampleSize: 5 })).not.toContain("DeckRetentionFormat")
   })

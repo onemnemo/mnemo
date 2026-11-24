@@ -94,12 +94,12 @@ export function DeckHeader({ deck }: { deck: DeckSummaryDto }) {
         </Fact>
 
         {work > 0 ? (
-          <Fact icon="clock">
+          <>
             <span className="flex flex-wrap items-center gap-x-3">
               <DueBuckets counts={deck.dueCounts} />
-              <span>{fc("EstimatedMinutesFormat", { 0: estimatedMinutes(work) })}</span>
             </span>
-          </Fact>
+            <Fact icon="clock">{fc("EstimatedMinutesFormat", { 0: estimatedMinutes(work) })}</Fact>
+          </>
         ) : (
           <Fact icon="circle-check">{fc("DeckCaughtUp")}</Fact>
         )}
