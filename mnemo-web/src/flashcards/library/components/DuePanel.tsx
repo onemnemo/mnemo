@@ -1,47 +1,32 @@
 import type { DueCountsDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
-import { formatCount } from "@/i18n/plural"
+import { Menu, MenuContent, MenuItem, MenuSectionLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
+import { formatCount, pluralKey } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 
 import { MixBar } from "../../bits"
 import { aroundCount } from "../../count-label"
-import type { AheadChoice, AheadTargets } from "../ahead-target"
+import type { AheadChoice, AheadOptions } from "../ahead-target"
 import { estimatedMinutes } from "../tree"
 
-/** Today's work and the button that starts it, or ahead buttons once caught up. */
+/** Today's work and the button that starts it, or the study ahead menu once caught up. */
 export function DuePanel({
   due,
-  aheadTargets,
+  ahead,
   onStudy,
   onAhead,
 }: {
   due: DueCountsDto
-  /** The deck a caught-up library studies ahead in, per window. */
-  aheadTargets: AheadTargets
+  /** The decks a caught-up library studies ahead in, per window, or null while they load. */
+  ahead: AheadOptions | null
   onStudy: () => void
-  onAhead: (days: 3 | 7) => void
+  onAhead: (deckId: string, days: 3 | 7) => void
 }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
 
-  if (due.total === 0) {
-    return (
-      <div className="flex items-center gap-4 rounded-xl bg-canvas-sunken px-5 py-5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-canvas shadow-[0_0_0_1px_var(--line-soft)]">
-          <AppIcon name="sparkles" size={18} strokeWidth={1.6} className="text-ink-2" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-medium text-ink">{fc("CaughtUpTitle")}</p>
-          <p className="mt-0.5 text-[12.5px] text-ink-2">{fc("CaughtUpMessage")}</p>
-        </div>
-        <div className="flex shrink-0 items-start gap-2">
-          <AheadButton label={fc("StudyAhead3Days")} target={aheadTargets.three} onClick={() => onAhead(3)} />
-          <AheadButton label={fc("StudyAhead7Days")} target={aheadTargets.seven} onClick={() => onAhead(7)} />
-        </div>
-      </div>
-    )
-  }
+  if (due.total === 0) return <CaughtUpBox ahead={ahead} onAhead={onAhead} />
 
   const legend = [
     { fill: "bg-state-due", format: "SummaryReviewFormat", value: due.due },
@@ -85,14 +70,67 @@ export function DuePanel({
   )
 }
 
-function AheadButton({ label, target, onClick }: { label: string; target: AheadChoice | null; onClick: () => void }) {
+function CaughtUpBox({ ahead, onAhead }: { ahead: AheadOptions | null; onAhead: (deckId: string, days: 3 | 7) => void }) {
+  const t = useT()
+  const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
+
+  const line = (() => {
+    if (!ahead) return null
+    const [count, one, many] =
+      ahead.tomorrow > 0
+        ? ([ahead.tomorrow, "CaughtUpTomorrowOne", "CaughtUpTomorrowMany"] as const)
+        : ([ahead.week, "CaughtUpWeekOne", "CaughtUpWeekMany"] as const)
+    return count > 0 ? fc(pluralKey({ one, many }, count), { count: formatCount(count) }) : fc("CaughtUpNothingAhead")
+  })()
+
+  const rows = (choices: readonly AheadChoice[], days: 3 | 7) =>
+    choices.map((choice) => (
+      <MenuItem
+        key={choice.deckId}
+        hint={formatCount(choice.count)}
+        leading={
+          <span aria-hidden className="grid size-[15px] shrink-0 place-items-center text-[13px] leading-none">
+            {choice.icon ? choice.icon : <AppIcon name="square-stack" size={15} className="text-ink-icon" />}
+          </span>
+        }
+        onSelect={() => onAhead(choice.deckId, days)}
+      >
+        {choice.deckName}
+      </MenuItem>
+    ))
+
   return (
-    <div className="grid w-[150px] justify-items-center gap-1">
-      <Button variant="outline" disabled={!target} onClick={onClick}>
-        {label}
-        {target ? <span className="ml-2 tabular-nums text-ink-3">{formatCount(target.count)}</span> : null}
-      </Button>
-      {target ? <span className="text-center text-[12px] leading-snug text-ink-3">{target.deckName}</span> : null}
-    </div>
+    <section className="grid grid-cols-[1fr_auto] items-center gap-x-7 rounded-xl bg-canvas-sunken px-5.5 py-5">
+      <div className="min-w-0">
+        <p className="flex items-center gap-2.5 text-[26px] leading-[1.1] font-bold tracking-[-0.025em] text-ink">
+          <AppIcon name="circle-check" size={26} className="shrink-0 text-tone-green" />
+          {fc("CaughtUpTitle")}
+        </p>
+        {line ? <p className="mt-2 text-[13.5px] text-ink-3">{line}</p> : null}
+      </div>
+      <Menu>
+        <MenuTrigger asChild>
+          <Button variant="quiet" disabled={!ahead || ahead.week === 0} trailing={<AppIcon name="common/chevron-down" size={13} />}>
+            {fc("StudyAheadMenu")}
+          </Button>
+        </MenuTrigger>
+        <MenuContent align="end" className="w-[280px] min-w-0">
+          {ahead && ahead.three.length > 0 ? (
+            <>
+              <MenuSectionLabel>{fc("StudyAheadNext3Days")}</MenuSectionLabel>
+              {rows(ahead.three, 3)}
+            </>
+          ) : null}
+          {ahead && ahead.three.length > 0 && ahead.seven.length > 0 ? <MenuSeparator /> : null}
+          {ahead && ahead.seven.length > 0 ? (
+            <>
+              <MenuSectionLabel>{fc("StudyAheadNext7Days")}</MenuSectionLabel>
+              {rows(ahead.seven, 7)}
+            </>
+          ) : null}
+          <p className="m-1 rounded-md bg-canvas-sunken px-2 py-[7px] text-[12px] text-ink-3">{fc("StudyAheadNote")}</p>
+        </MenuContent>
+      </Menu>
+    </section>
   )
 }

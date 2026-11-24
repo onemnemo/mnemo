@@ -65,6 +65,8 @@ export interface MenuItemProps {
   children: ReactNode
   onSelect?: () => void
   icon?: IconName
+  /** Takes the icon column when the row's mark is not a glyph. */
+  leading?: ReactNode
   /** Right-aligned shortcut or count, as the desktop menus show. */
   hint?: string
   danger?: boolean
@@ -79,7 +81,7 @@ export interface MenuItemProps {
   tooltip?: string
 }
 
-export function MenuItem({ children, onSelect, icon, hint, danger, emphasis, disabled, description, keyShortcuts, tooltip }: MenuItemProps) {
+export function MenuItem({ children, onSelect, icon, leading, hint, danger, emphasis, disabled, description, keyShortcuts, tooltip }: MenuItemProps) {
   return (
     <DropdownMenu.Item
       disabled={disabled}
@@ -89,7 +91,7 @@ export function MenuItem({ children, onSelect, icon, hint, danger, emphasis, dis
       data-tooltip-side={tooltip ? "left" : undefined}
       className={cn(itemClass(danger, emphasis), description && "items-start py-1.5")}
     >
-      <MenuItemBody icon={icon} hint={hint} description={description}>
+      <MenuItemBody icon={icon} leading={leading} hint={hint} description={description}>
         {children}
       </MenuItemBody>
     </DropdownMenu.Item>

@@ -1,5 +1,6 @@
-import { useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef } from "react"
 
+import { describeError } from "@/api/error-copy"
 import { navigate } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { ModuleHomePage, ModuleHomeSection } from "@/components/module-home/ModuleHomePage"
@@ -21,7 +22,7 @@ import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
 import { useAggregateDueQuery, useCreateDeck, useDecksQuery, useDeckForecastsQuery } from "../api"
-import { bestAheadDecks } from "./ahead-target"
+import { aheadOptions } from "./ahead-target"
 import { studyDueRoute } from "../session/run"
 import { DeckGrid } from "./components/DeckGrid"
 import { DuePanel } from "./components/DuePanel"
@@ -44,10 +45,14 @@ export function LibraryPage() {
   const aggregateDue = useAggregateDueQuery()
   const caughtUp = aggregateDue.data?.total === 0
   const forecasts = useDeckForecastsQuery(8, caughtUp)
-  const aheadTargets = useMemo(
-    () => (caughtUp ? bestAheadDecks(forecasts.data, decks.data) : { three: null, seven: null }),
+  const ahead = useMemo(
+    () => (caughtUp && forecasts.data && decks.data ? aheadOptions(forecasts.data, decks.data) : null),
     [caughtUp, forecasts.data, decks.data],
   )
+  useEffect(() => {
+    if (forecasts.isError) toast.warning(t("Flashcards", "StudyAheadErrorTitle"), { description: describeError(t, forecasts.error) })
+  }, [forecasts.isError, forecasts.error, t])
+
   const createDeck = useCreateDeck()
   const createFolder = useCreateLibraryFolder()
 
@@ -210,16 +215,13 @@ export function LibraryPage() {
           {due && !showEmpty ? (
             <DuePanel
               due={due}
-              aheadTargets={aheadTargets}
+              ahead={ahead}
               onStudy={() => {
                 const route = due.total > 0 ? studyDueRoute(decks.data ?? []) : null
                 if (route) navigate("flashcard-session", ...route)
                 else if (studyTarget) navigate("flashcard-session", studyTarget.id, "review", "all")
               }}
-              onAhead={(days) => {
-                const target = days === 3 ? aheadTargets.three : aheadTargets.seven
-                if (target) navigate("flashcard-session", target.deckId, "ahead", String(days))
-              }}
+              onAhead={(deckId, days) => navigate("flashcard-session", deckId, "ahead", String(days))}
             />
           ) : null}
 
