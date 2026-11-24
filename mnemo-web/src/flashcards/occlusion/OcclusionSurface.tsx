@@ -123,7 +123,7 @@ export function OcclusionSurface({
             text={promptText(card)}
             size="m"
             filled={false}
-            className="pb-4"
+            className="pb-5"
             endPad={Math.max(0, cornerWidth + CORNER_INSET)}
           />
 
@@ -141,6 +141,7 @@ export function OcclusionSurface({
               view={view}
               onViewChange={setView}
               label={label}
+              className="rounded-lg bg-transparent"
             />
             {compact && revealed && (
               <div className="animate-rise min-w-0 flex-1 self-stretch border-l border-line-soft pl-6">{answer}</div>

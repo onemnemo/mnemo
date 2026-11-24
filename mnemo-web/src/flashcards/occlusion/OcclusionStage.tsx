@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type MouseEvent, type PointerEvent, type Ref } from "react"
 
 import { useT } from "@/i18n/useT"
+import { cn } from "@/lib/utils"
 
 import type { OcclusionMaskDto } from "@/api/types"
 
@@ -26,6 +27,8 @@ export interface OcclusionStageProps {
   onViewChange: (view: View) => void
   label: string
   boxRef?: Ref<HTMLDivElement>
+  /** Added to the clipping box, for a host that dresses it differently. */
+  className?: string
 }
 
 /**
@@ -128,7 +131,7 @@ export function OcclusionStage(props: OcclusionStageProps) {
       onPointerCancel={() => endGesture(false)}
       onLostPointerCapture={() => gesture.current.active && endGesture(false)}
       onClick={onClick}
-      className="relative shrink-0 overflow-hidden rounded-md bg-canvas-sunken dark:bg-transparent select-none"
+      className={cn("relative shrink-0 overflow-hidden rounded-md bg-canvas-sunken dark:bg-transparent select-none", props.className)}
       style={{
         width: box.w,
         height: box.h,

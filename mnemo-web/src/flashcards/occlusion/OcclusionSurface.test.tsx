@@ -350,6 +350,17 @@ describe("an image occlusion card in review", () => {
     expect(back).toContain('"label":"Rough ER"')
   })
 
+  it("sets the answer like a text card's, with the back note quieter than the label", () => {
+    render(occlusionCard(), true)
+
+    const label = host.querySelector<HTMLElement>("p.sc-answer")!
+    expect(label.textContent).toBe("Rough ER")
+    expect(label.style.getPropertyValue("--fw")).toBe("600")
+    const note = host.querySelector<HTMLElement>("div.sc-answer")!
+    expect(note.textContent).toContain("Plant cells have a cell wall.")
+    expect(note.style.color).toBe("var(--ink-2)")
+  })
+
   it("names a group of masks by how many are asked together", () => {
     render(occlusionCard({ back: "Rough ER, Ribosomes" }, ["m3", "m4"]))
 
