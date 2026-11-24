@@ -64,7 +64,7 @@ describe("OcclusionLayout empty state", () => {
   it("shows no count in the footer and keeps Save off", () => {
     mountLayout({ draft: draftWith(null, false), canSave: false })
 
-    expect(text(document.body)).not.toContain("Saves as")
+    expect(text(document.body)).not.toContain("Makes")
     expect(button("Save")?.disabled).toBe(true)
   })
 
@@ -190,7 +190,7 @@ describe("OcclusionLayout with an image", () => {
     mountLayout()
     const tip = document.querySelector<HTMLElement>('button[aria-label="Study mode"]')!
     const described = document.getElementById(tip.getAttribute("aria-describedby")!)!
-    expect(described.textContent).toContain("All masks are covered")
+    expect(described.textContent).toContain("Every mask is covered")
     expect(described.textContent).toContain("Only the mask being asked is covered")
   })
 
@@ -204,7 +204,7 @@ describe("OcclusionLayout with an image", () => {
       ],
     })
     mountLayout({ draft: clash })
-    expect(text(document.querySelector('[role="status"]'))).toContain("make no card")
+    expect(text(document.querySelector('[role="status"]'))).toContain("have no card")
   })
 })
 
@@ -228,7 +228,7 @@ describe("OcclusionLayout footer", () => {
   it("counts the cards and names the removals in the panel", () => {
     mountLayout({ loss: { removed: [{ key: "mx", layoutName: null, front: "", back: "", frontMedia: [], backMedia: [] }], kept: 2 } })
 
-    expect(text(document.querySelector("footer, div.border-t"))).toContain("Saves as 3 cards")
+    expect(text(document.querySelector("footer, div.border-t"))).toContain("Makes 3 cards")
     expect(document.querySelector('[data-testid="loss-note"]')!.textContent).toContain("Saving moves 1 card to the trash")
   })
 
@@ -237,11 +237,11 @@ describe("OcclusionLayout footer", () => {
     expect(document.querySelector('[data-testid="loss-note"]')).toBeNull()
   })
 
-  it("reads Saves as 1 card for one mask", () => {
+  it("reads Makes 1 card for one mask", () => {
     mountLayout({
       draft: draftWith({ mode: "hideAll", masks: [{ id: "only1111", shape: "rect", x: 0.1, y: 0.1, w: 0.2, h: 0.2, order: 0 }] }),
     })
-    expect(text(document.body)).toContain("Saves as 1 card")
+    expect(text(document.body)).toContain("Makes 1 card")
   })
 })
 
@@ -368,7 +368,7 @@ describe("OcclusionLayout in a small window", () => {
   })
 
   it("turns the footer chip into a button that opens the list", () => {
-    const chip = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("Saves as"))!
+    const chip = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("Makes"))!
     expect(chip).toBeDefined()
     click(chip)
     expect(rows()).toHaveLength(3)

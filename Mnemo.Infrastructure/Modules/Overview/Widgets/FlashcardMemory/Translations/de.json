@@ -1,8 +1,8 @@
 {
   "FlashcardMemory": {
     "Title": "Gedächtnis",
-    "Description": "Tatsächliche Merkfähigkeit aus Wiederholungssitzungen, gewichtet über alle Decks",
-    "GalleryDescription": "30-Tage-Merkfähigkeit mit 14-Tage-Trend Ihres meistgeübten Decks.",
+    "Description": "Anteil der Karten, an die du dich in Wiederholungssitzungen erinnert hast, über alle Stapel",
+    "GalleryDescription": "Deine Behaltensrate der letzten 30 Tage und der Trend über 14 Tage für deinen meistwiederholten Stapel",
     "Subtitle": "Nur Wiederholungssitzungen",
     "RetentionLabel": "30-Tage-Merkfähigkeit",
     "EmptyState": "Noch keine Wiederholungen",

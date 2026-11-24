@@ -220,7 +220,7 @@ describe("empty occlusion form", () => {
     await settle()
 
     expect(document.querySelector('[data-testid="occlusion-drop-zone"]')).not.toBeNull()
-    expect(document.body.textContent).not.toContain("Saves as")
+    expect(document.body.textContent).not.toContain("Makes")
     expect(buttonNamed("Add card")?.disabled).toBe(true)
   })
 
@@ -329,7 +329,7 @@ describe("saving an edit that removes cards", () => {
     openEdit(storedOcclusion(["Nucleus", "Ribosome", "Golgi"]))
     await settle()
     removeFirstCard()
-    expect(document.body.textContent).toContain("Saves as 2 cards")
+    expect(document.body.textContent).toContain("Makes 2 cards")
     expect(document.querySelector('[data-testid="loss-note"]')?.textContent).toContain("Saving moves the card for Nucleus to the trash")
 
     act(() => buttonNamed("Save")!.click())

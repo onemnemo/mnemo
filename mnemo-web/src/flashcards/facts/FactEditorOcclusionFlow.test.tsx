@@ -200,7 +200,7 @@ describe("retyping away from image occlusion", () => {
     await settle()
 
     expect(typeButton().disabled).toBe(true)
-    expect(typeButton().closest("[data-tooltip]")?.getAttribute("data-tooltip")).toContain("keeps its type")
+    expect(typeButton().closest("[data-tooltip]")?.getAttribute("data-tooltip")).toContain("can't change type")
     // The type glyph and the lock.
     expect(typeButton().querySelectorAll("svg")).toHaveLength(2)
   })

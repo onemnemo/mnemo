@@ -146,35 +146,35 @@ describe("consequence: due date", () => {
   it("names each group of a mixed selection and what happens to it", () => {
     expect(sentence(MIXED, options("due", { days: 1 }))).toBe(
       "2 cards become due tomorrow. " +
-        "2 new cards leave the new queue and start as review. " +
+        "2 new cards become review cards. " +
         "1 suspended card stays suspended. " +
-        "Intervals are left alone, so the date moves and the spacing does not.",
+        "The gap between reviews stays the same. Only the date changes.",
     )
   })
 
   it("uses the singular forms", () => {
     expect(sentence([view("r", "review"), view("n", "new")], options("due", { days: 0 }))).toBe(
       "1 card becomes due today. " +
-        "1 new card leaves the new queue and starts as review. " +
-        "Intervals are left alone, so the date moves and the spacing does not.",
+        "1 new card becomes a review card. " +
+        "The gap between reviews stays the same. Only the date changes.",
     )
   })
 
   it("says the interval is rewritten when the switch is on", () => {
     expect(sentence([view("r", "review")], options("due", { days: 3, matchInterval: true }))).toBe(
-      "1 card becomes due on 8 March. The interval is rewritten to match the new date.",
+      "1 card becomes due on 8 March. The gap between reviews is changed to fit the new date.",
     )
   })
 
   it("does not talk about intervals when nothing scheduled is selected", () => {
-    expect(sentence([view("n", "new")], options("due"))).toBe("1 new card leaves the new queue and starts as review.")
+    expect(sentence([view("n", "new")], options("due"))).toBe("1 new card becomes a review card.")
   })
 })
 
 describe("consequence: start over", () => {
   it("says the cards return to new and that the lapses are kept, and names the new cards it skips", () => {
     expect(sentence(MIXED, options("reset"))).toBe(
-      "2 cards return to the new queue and are learned from the start. " +
+      "2 cards go back to new. " +
         "The 2 lapses already recorded are kept. " +
         "The other 2 cards are already new and are left alone. " +
         "1 suspended card stays suspended.",
@@ -183,13 +183,13 @@ describe("consequence: start over", () => {
 
   it("says the counts are kept when there are no lapses to name", () => {
     expect(sentence([view("r", "review")], options("reset"))).toBe(
-      "1 card returns to the new queue and is learned from the start. Review counts are kept.",
+      "1 card goes back to new. Review counts are kept.",
     )
   })
 
   it("says the counts start from zero when the switch is off", () => {
     expect(sentence([view("r", "review", { lapses: 3 })], options("reset", { keepCounts: false }))).toBe(
-      "1 card returns to the new queue and is learned from the start. Their review and lapse counts start from zero.",
+      "1 card goes back to new. Their review and lapse counts start from zero.",
     )
   })
 
@@ -204,12 +204,12 @@ describe("consequence: start over", () => {
 describe("consequence: queue position", () => {
   it("counts the others ahead or behind and names what is left alone", () => {
     expect(sentence(MIXED, options("position", { place: "start" }))).toBe(
-      "2 new cards move to the front of the new queue, ahead of 197 others. " +
+      "2 new cards move to the front, ahead of 197 others. " +
         "The other 2 cards already have a schedule and are left alone. " +
         "1 suspended card stays suspended.",
     )
     expect(sentence([view("n", "new")], options("position", { place: "end" }), 1)).toBe(
-      "1 new card moves to the back of the new queue, behind 1 other.",
+      "1 new card moves to the back, behind 1 other.",
     )
   })
 
@@ -222,10 +222,10 @@ describe("consequence: queue position", () => {
 
   it("leaves the count out while it is unknown or when there is nobody else in the queue", () => {
     expect(sentence([view("n", "new")], options("position", { place: "start" }), null)).toBe(
-      "1 new card moves to the front of the new queue.",
+      "1 new card moves to the front.",
     )
     expect(sentence([view("a", "new"), view("b", "new")], options("position", { place: "end" }), 0)).toBe(
-      "2 new cards move to the back of the new queue.",
+      "2 new cards move to the back.",
     )
   })
 })

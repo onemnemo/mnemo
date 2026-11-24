@@ -1,8 +1,8 @@
 {
   "FlashcardMemory": {
     "Title": "Hukommelse",
-    "Description": "Faktisk retensjon fra gjennomgangsøkter, vektet på tvers av alle stabler",
-    "GalleryDescription": "30-dagers retensjon med en 14-dagers trend fra stabelen du har gjennomgått mest.",
+    "Description": "Andelen kort du husket i repetisjonsøkter, på tvers av alle kortstokker",
+    "GalleryDescription": "Din retensjon over 30 dager og 14-dagerstrenden for kortstokken du repeterer mest",
     "Subtitle": "Kun gjennomgangsøkter",
     "RetentionLabel": "30-dagers retensjon",
     "EmptyState": "Ingen gjennomganger ennå",
