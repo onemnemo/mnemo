@@ -67,7 +67,7 @@ export const THEMES: readonly ThemeInfo[] = [
   },
 ]
 
-export const DEFAULT_THEME: ThemeId = "light"
+export const DEFAULT_THEME: ThemeId = "dark"
 
 const THEME_IDS = new Set<string>(THEMES.map((t) => t.id))
 

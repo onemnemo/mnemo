@@ -25,7 +25,15 @@ namespace Mnemo.Host.HeadlessShell;
 public sealed class HeadlessThemeService : IThemeService
 {
     private const string ThemeSettingKey = "Appearance.Theme";
-    private const string DefaultTheme = "Light";
+    private const string DefaultTheme = "Dark";
+
+    /// <summary>
+    /// What a profile set up before dark became the default has been showing all along
+    /// when it never chose a theme, so an update keeps it rather than flipping it.
+    /// </summary>
+    private const string EarlierDefaultTheme = "Light";
+
+    private const string OnboardingCompletedKey = "Onboarding.Completed";
 
     /// <summary>
     /// Follow the operating system. Stored like a theme but absent from the catalog:
@@ -57,6 +65,15 @@ public sealed class HeadlessThemeService : IThemeService
 
     public async Task<string> GetCurrentThemeAsync()
     {
+        if (!await _settings.ExistsAsync(ThemeSettingKey).ConfigureAwait(false))
+        {
+            // Stored on first read, so finishing setup later cannot turn a new install light.
+            var setUp = await _settings.GetAsync(OnboardingCompletedKey, false).ConfigureAwait(false);
+            var initial = setUp ? EarlierDefaultTheme : DefaultTheme;
+            await _settings.SetAsync(ThemeSettingKey, initial).ConfigureAwait(false);
+            return initial;
+        }
+
         var stored = await _settings.GetAsync(ThemeSettingKey, DefaultTheme).ConfigureAwait(false);
         return await CanonicalizeAsync(stored ?? DefaultTheme).ConfigureAwait(false);
     }

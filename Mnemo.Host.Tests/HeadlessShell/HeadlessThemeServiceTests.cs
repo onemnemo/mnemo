@@ -77,15 +77,31 @@ public sealed class HeadlessThemeServiceTests
 
         await themes.ApplyThemeAsync("glass");
 
-        Assert.Equal("Light", settings.Read(ThemeKey));
+        Assert.Equal("Dark", settings.Read(ThemeKey));
     }
 
     [Fact]
-    public async Task NothingStoredReadsAsTheDefault()
+    public async Task ANewInstallStartsDarkAndKeepsItAfterSetup()
     {
-        var themes = new HeadlessThemeService(new FakeSettings());
+        var settings = new FakeSettings();
+        var themes = new HeadlessThemeService(settings);
+
+        Assert.Equal("Dark", await themes.GetCurrentThemeAsync());
+        await settings.SetAsync("Onboarding.Completed", true);
+
+        Assert.Equal("Dark", await themes.GetCurrentThemeAsync());
+        Assert.Equal("Dark", settings.Read(ThemeKey));
+    }
+
+    [Fact]
+    public async Task ASetUpProfileThatNeverChoseAThemeStaysLight()
+    {
+        var settings = new FakeSettings();
+        await settings.SetAsync("Onboarding.Completed", true);
+        var themes = new HeadlessThemeService(settings);
 
         Assert.Equal("Light", await themes.GetCurrentThemeAsync());
+        Assert.Equal("Light", settings.Read(ThemeKey));
     }
 
     [Fact]
