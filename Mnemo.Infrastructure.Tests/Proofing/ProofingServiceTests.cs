@@ -63,6 +63,16 @@ public sealed class ProofingServiceTests
     }
 
     [Fact]
+    public async Task TheAppNameIsNeverReported()
+    {
+        var (service, _, _, _, _, _) = Build("Mnemo", "mnemo", "MNEMO", "Mnemo's", "myocyte");
+
+        var issues = await service.CheckAsync(English, null, "Mnemo mnemo MNEMO Mnemo's myocyte", CancellationToken.None);
+
+        Assert.Equal("myocyte", Assert.Single(issues).Text);
+    }
+
+    [Fact]
     public async Task AWordVouchedForInOneCheckedLanguageIsAcceptedInTheOthers()
     {
         var (service, _, personal, _, _, _) = Build("Ordbanken");

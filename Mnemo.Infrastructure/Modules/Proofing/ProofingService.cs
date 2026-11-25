@@ -269,6 +269,8 @@ public sealed class ProofingService : IProofingService
         var kept = new List<ProofingIssue>(merged.Count);
         foreach (var issue in merged)
         {
+            if (IsAppWord(issue.Text))
+                continue;
             if (ignoredSet.Contains(PersonalWordLookup.Normalize(issue.Text)))
                 continue;
             if (personal.Accepts(issue.Text, contributing))
@@ -369,6 +371,15 @@ public sealed class ProofingService : IProofingService
         }
 
         return merged;
+    }
+
+    // The app's own name is correct in every language and every case, with or without a possessive.
+    private static bool IsAppWord(string word)
+    {
+        var bare = word.EndsWith("'s", StringComparison.OrdinalIgnoreCase) || word.EndsWith("’s", StringComparison.OrdinalIgnoreCase)
+            ? word[..^2]
+            : word;
+        return string.Equals(bare, "Mnemo", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsSpelling(ProofingIssue issue) =>
