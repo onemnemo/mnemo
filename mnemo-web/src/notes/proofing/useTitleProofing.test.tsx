@@ -42,6 +42,9 @@ function stubClient(check: ProofingClient['check']): ProofingClient {
     removeNoteIgnore: never,
     noteLanguages: never,
     setNoteLanguages: never,
+    importDictionary: never,
+    removeDictionary: never,
+    openLanguageSettings: never,
   };
 }
 

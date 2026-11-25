@@ -1,27 +1,25 @@
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { openSettings } from '@/settings/dialog-store';
 import { MenuCheckItem, MenuItem, MenuSeparator, MenuSubMenu } from '@/components/ui/menu';
 import { useT } from '@/i18n/useT';
 
 import type { ProofingClient } from '../proofing/client';
-import { languageNameLookup } from '../proofing/language-names';
+import { labelOf } from '../proofing/language-names';
 import {
   PROOFING_STATUS_KEY,
   proofingClient,
   useInvalidateProofing,
+  useProofingNoteIgnores,
   useProofingStatus,
 } from '../proofing/status';
 import type { NoteProofingChoice, ProofingStatus } from '../proofing/types';
+import { useLanguageNamer } from '../proofing/useLanguageNamer';
 import {
-  activeLanguagesLabel,
-  installedLanguages,
-  languageLabel,
-  languageSummary,
+  menuLanguages,
   noteLanguageChoice,
-  noteLanguageIds,
   noteLanguageState,
+  tickedLanguageIds,
 } from './note-language-menu';
 
 /**
@@ -30,10 +28,10 @@ import {
  * A property of the document, sitting with its width: the choice changes every
  * paragraph, so it does not belong one click away from a paragraph.
  *
- * "Use my defaults" is a state of its own rather than the defaults spelled out.
- * A note pinned to one language stays there when a second is switched on
- * globally; a note on the defaults follows. Losing that distinction would turn
- * the first visit to this menu into a silent pin.
+ * A note on the defaults is a state of its own rather than the defaults spelled
+ * out. A note pinned to one language stays there when a second is switched on
+ * globally, and a note that ticks exactly the defaults goes back to following
+ * them.
  */
 export function NoteLanguageMenu({
   noteId,
@@ -48,8 +46,9 @@ export function NoteLanguageMenu({
 }) {
   const t = useT();
   const nt = (key: string) => t('Notes', key);
-  const named = languageNameLookup(t);
+  const namer = useLanguageNamer();
   const { data: status } = useProofingStatus(noteId);
+  const ignored = useProofingNoteIgnores(noteId).data?.words.length;
   const invalidate = useInvalidateProofing();
   const queryClient = useQueryClient();
 
@@ -65,9 +64,9 @@ export function NoteLanguageMenu({
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   const state = noteLanguageState(status, choice);
-  const installed = installedLanguages(state);
-  const ticked = noteLanguageIds(state);
+  const ticked = tickedLanguageIds(state);
   const mode = state.choice.mode;
+  const listed = menuLanguages(state);
 
   const write = (next: NoteProofingChoice) => {
     setChoice(next);
@@ -101,40 +100,34 @@ export function NoteLanguageMenu({
     <MenuSubMenu
       label={nt('SpellingLanguage')}
       icon="common/spell-check"
-      hint={
-        status
-          ? languageSummary(state, { off: nt('SpellingOff'), none: nt('SpellingNoneInstalled') }, named)
-          : undefined
-      }
+      hint={status && state.choice.mode === 'off' ? nt('SpellingOff') : undefined}
     >
-      <MenuCheckItem
-        checked={mode === 'default'}
-        description={activeLanguagesLabel(state, nt('SpellingNoLanguagesOn'), named)}
-        onSelect={() => write({ mode: 'default' })}
-      >
-        {nt('SpellingUseDefaults')}
-      </MenuCheckItem>
-      <MenuSeparator />
-      {installed.map((language) => (
+      {listed.map((language) => (
         <MenuCheckItem
           key={language.id}
           checked={ticked.includes(language.id)}
           closeOnSelect={false}
           onSelect={() => write(noteLanguageChoice(state, language.id))}
         >
-          {languageLabel(language.id, state.catalogue, named)}
+          {labelOf(language, listed, namer)}
         </MenuCheckItem>
       ))}
       <MenuSeparator />
       <MenuCheckItem
         checked={mode === 'off'}
-        onSelect={() => write({ mode: mode === 'off' ? 'default' : 'off' })}
+        onSelect={() => {
+          if (mode !== 'off') write({ mode: 'off' });
+        }}
       >
-        {nt('SpellingSkipNote')}
+        {nt('SpellingOffForNote')}
       </MenuCheckItem>
+      {mode !== 'default' && (
+        <MenuItem onSelect={() => write({ mode: 'default' })}>{nt('SpellingSameAsSettings')}</MenuItem>
+      )}
       <MenuSeparator />
-      <MenuItem onSelect={onManageIgnores}>{nt('SpellingManageIgnored')}</MenuItem>
-      <MenuItem onSelect={() => openSettings('Proofing')}>{nt('SpellingSettings')}</MenuItem>
+      <MenuItem onSelect={onManageIgnores} hint={ignored === undefined || ignored === 0 ? undefined : String(ignored)}>
+        {nt('SpellingManageIgnored')}
+      </MenuItem>
     </MenuSubMenu>
   );
 }

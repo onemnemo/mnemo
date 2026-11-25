@@ -15,27 +15,24 @@
 
 export type ProofingTone = 'error' | 'unknown';
 
-/** `broken` is installed but unreadable: nothing to wait for, and the host says why. */
-export type ProofingLanguageState = 'ready' | 'loading' | 'broken' | 'absent';
+/** `broken` is listed but unreadable: nothing to wait for. */
+export type ProofingLanguageState = 'ready' | 'loading' | 'broken';
 
-export interface ProofingLicense {
-  readonly name: string;
-  readonly url: string;
-}
+/** Where a language's dictionary comes from. */
+export type ProofingLanguageSource = 'system' | 'bundled' | 'imported';
 
 export interface ProofingLanguage {
   readonly id: string;
-  /** The host's English name, printed when the bundle has no entry for `nameKey`. */
+  /** The host's English name, printed when the runtime has no name for the language. */
   readonly name: string;
-  readonly nameKey?: string;
+  /** Empty when the language names no region. */
   readonly region: string;
-  /** Absent when the language names no region. */
-  readonly regionKey?: string;
-  readonly installed: boolean;
-  readonly bundled: boolean;
   readonly state: ProofingLanguageState;
-  readonly reasonKey?: string;
-  readonly license: ProofingLicense;
+  readonly source: ProofingLanguageSource;
+  /** True for a dictionary the person added from a file. */
+  readonly removable: boolean;
+  /** Changes when a dictionary is imported or replaced, so answers about the old one are not reused. */
+  readonly revision: string;
 }
 
 /** Whether a note follows the active set, carries its own list, or is not checked. */

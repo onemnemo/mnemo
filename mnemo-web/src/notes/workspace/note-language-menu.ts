@@ -1,5 +1,5 @@
 /**
- * What the note's Language submenu says and what each row writes.
+ * What the note's Spelling submenu says and what each row writes.
  *
  * Apart from the menu because the interesting part is the arithmetic: which
  * rows are ticked, and what a tick turns into on the wire.
@@ -10,7 +10,6 @@
  * compose it against a choice already superseded.
  */
 
-import { labelOf, type NameLookup } from '../proofing/language-names';
 import type {
   NoteProofing,
   NoteProofingChoice,
@@ -24,17 +23,10 @@ const NO_LANGUAGES: readonly ProofingLanguage[] = [];
 export interface NoteLanguageState {
   /** What the note is set to, which may be ahead of what the host has stored. */
   readonly choice: NoteProofingChoice;
-  /** The global ordered set a note on the defaults follows. */
+  /** The global set a note on the defaults follows. */
   readonly active: readonly string[];
-  /** The whole catalogue. Names are told apart against all of it, installed or not. */
+  /** Every listed language. */
   readonly catalogue: readonly ProofingLanguage[];
-}
-
-export interface LanguageSummaryCopy {
-  /** Shown when the note is not checked at all. */
-  readonly off: string;
-  /** Shown when nothing the note would be checked in is installed. */
-  readonly none: string;
 }
 
 /** The choice a stored answer amounts to. A note with no entry follows the defaults. */
@@ -55,28 +47,7 @@ export function noteLanguageState(
   };
 }
 
-/** The catalogue entries a note can actually be checked in, in catalogue order. */
-export function installedLanguages(state: NoteLanguageState): readonly ProofingLanguage[] {
-  return state.catalogue.filter((language) => language.installed);
-}
-
-/**
- * How a language reads among its peers.
- *
- * Named against the whole catalogue rather than against what is installed, so a
- * name does not quietly grow a region the first time its twin is added, and so
- * this menu and the spelling settings call a language the same thing.
- */
-export function languageLabel(
-  id: string,
-  catalogue: readonly ProofingLanguage[],
-  tr: NameLookup,
-): string {
-  const language = catalogue.find((entry) => entry.id === id);
-  return language ? labelOf(language, catalogue, tr) : id;
-}
-
-/** The ids ticked for this note: its own list when it has one, the global set otherwise. */
+/** The ids ticked for this note: its own list when it has one, the global set on the defaults. */
 export function noteLanguageIds(state: NoteLanguageState): readonly string[] {
   const { choice } = state;
   if (choice.mode === 'off') return NO_IDS;
@@ -84,10 +55,27 @@ export function noteLanguageIds(state: NoteLanguageState): readonly string[] {
   return state.active;
 }
 
-/** What the note is really checked in: its languages, less any that are not installed. */
-export function effectiveLanguageIds(state: NoteLanguageState): readonly string[] {
-  const installed = new Set(installedLanguages(state).map((language) => language.id));
-  return noteLanguageIds(state).filter((id) => installed.has(id));
+/**
+ * The languages the submenu lists: the defaults, then any language the note
+ * already uses that the defaults do not name. Ids the catalogue no longer lists
+ * are left out.
+ */
+export function menuLanguages(state: NoteLanguageState): readonly ProofingLanguage[] {
+  const ids = [...new Set([...state.active, ...noteLanguageIds(state)])];
+  return ids.flatMap((id) => state.catalogue.find((entry) => entry.id === id) ?? []);
+}
+
+/** The ticked languages that the catalogue lists. */
+export function tickedLanguageIds(state: NoteLanguageState): readonly string[] {
+  const listed = new Set(state.catalogue.map((language) => language.id));
+  return noteLanguageIds(state).filter((id) => listed.has(id));
+}
+
+/** True when both lists name the same languages, whatever their order. */
+export function sameLanguages(a: readonly string[], b: readonly string[]): boolean {
+  const left = new Set(a);
+  const right = new Set(b);
+  return left.size === right.size && [...left].every((id) => right.has(id));
 }
 
 /**
@@ -95,44 +83,15 @@ export function effectiveLanguageIds(state: NoteLanguageState): readonly string[
  *
  * A note still on the defaults takes a copy of the global set before the tick
  * lands, so switching a second language on pins the first rather than silently
- * narrowing the note to one. Emptying the list writes "off" instead: a custom
- * list with nothing in it is the same state under a name that would leave every
- * row in the menu unticked.
+ * narrowing the note to one. A tick on a note that is off turns it back on with
+ * that language alone. Unticking the last language writes `off`, and a list that
+ * names the same languages as the defaults writes `default`, so that note keeps
+ * following them.
  */
 export function noteLanguageChoice(state: NoteLanguageState, id: string): NoteProofingChoice {
-  const { choice } = state;
-  const on = noteLanguageIds(state).includes(id);
-  const base = choice.mode === 'custom' ? (choice.languages ?? NO_IDS) : state.active;
-  const next = on ? base.filter((entry) => entry !== id) : [...new Set([...base, id])];
-  return next.length > 0 ? { mode: 'custom', languages: next } : { mode: 'off' };
-}
-
-/** What this note is checked in, for the submenu row itself. */
-export function languageSummary(
-  state: NoteLanguageState,
-  copy: LanguageSummaryCopy,
-  tr: NameLookup,
-): string {
-  if (state.choice.mode === 'off') return copy.off;
-  const effective = effectiveLanguageIds(state);
-  if (effective.length === 0) return copy.none;
-  return joinNames(effective, state.catalogue, tr);
-}
-
-/** The global set spelled out, for the row that follows it. */
-export function activeLanguagesLabel(
-  state: NoteLanguageState,
-  empty: string,
-  tr: NameLookup,
-): string {
-  if (state.active.length === 0) return empty;
-  return joinNames(state.active, state.catalogue, tr);
-}
-
-function joinNames(
-  ids: readonly string[],
-  catalogue: readonly ProofingLanguage[],
-  tr: NameLookup,
-): string {
-  return ids.map((id) => languageLabel(id, catalogue, tr)).join(', ');
+  const base = noteLanguageIds(state);
+  const next = base.includes(id) ? base.filter((entry) => entry !== id) : [...new Set([...base, id])];
+  if (next.length === 0) return { mode: 'off' };
+  if (sameLanguages(next, state.active)) return { mode: 'default' };
+  return { mode: 'custom', languages: next };
 }

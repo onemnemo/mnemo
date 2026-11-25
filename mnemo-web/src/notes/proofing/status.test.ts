@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { proofingLanguage, proofingStatusOf } from './fixtures';
-import { effectiveLanguages, readyLanguages } from './status';
+import { effectiveLanguages, isLoadingEffective, readyLanguageKey, readyLanguages } from './status';
 import type { NoteProofing } from './types';
 
 describe('the effective set', () => {
@@ -50,5 +50,41 @@ describe('the ready set', () => {
       languages: [proofingLanguage('en-US', 'ready'), proofingLanguage('es-ES', 'broken')],
     });
     expect(readyLanguages(status)).toEqual(['en-US']);
+  });
+});
+
+describe('polling', () => {
+  it('runs while a language the note is checked in is loading', () => {
+    expect(isLoadingEffective(proofingStatusOf(['en-US', 'es-ES']))).toBe(true);
+  });
+
+  it('stops when the only loading language is not one in use', () => {
+    expect(isLoadingEffective(proofingStatusOf(['en-US']))).toBe(false);
+  });
+
+  it("follows the note's own set", () => {
+    const note: NoteProofing = { mode: 'custom', languages: ['es-ES'], effective: ['es-ES'] };
+    expect(isLoadingEffective(proofingStatusOf(['en-US'], { note }))).toBe(true);
+  });
+
+  it('does not run before the status arrives', () => {
+    expect(isLoadingEffective(undefined)).toBe(false);
+  });
+});
+
+describe('the ready key', () => {
+  it('carries each ready language with its revision', () => {
+    expect(readyLanguageKey(proofingStatusOf(['en-US', 'es-ES']))).toBe('en-US@1');
+  });
+
+  it('moves when a dictionary is replaced under the same id', () => {
+    const replaced = proofingStatusOf(['en-US'], {
+      languages: [{ ...proofingLanguage('en-US', 'ready'), revision: '2' }],
+    });
+    expect(readyLanguageKey(replaced)).toBe('en-US@2');
+  });
+
+  it('is empty before the status arrives', () => {
+    expect(readyLanguageKey(undefined)).toBe('');
   });
 });

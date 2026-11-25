@@ -1,36 +1,52 @@
 /**
  * What a proofing language is called, in the reader's own language.
  *
- * The catalogue's `name` and `region` are English: they come off a manifest
- * that a build can grow a language in without a translation pass. So the host
- * sends a key beside each of them and the bundle carries the words, and a key
- * the bundle has no entry for falls back to the English the host sent rather
- * than printing `proofing.language.name.en-US` at the user.
- *
- * The keys sit in `Common` rather than beside the absence reasons in
- * `Settings`, because the spelling page and the note's own Language submenu
- * both name languages and have to name them the same way.
+ * The names come from `Intl.DisplayNames` in the app's UI language, so a
+ * dictionary a person adds from a file is named the same way as a bundled one.
+ * The host's English name is the fallback when the runtime has no entry.
  */
-
-import type { TranslateFn } from '@/i18n/types';
 
 import type { ProofingLanguage } from './types';
 
-const NS = 'Common';
-
-/** Resolves one of the catalogue's keys, handing back the key itself on a miss. */
-export type NameLookup = (key: string) => string;
-
-export function languageNameLookup(t: TranslateFn): NameLookup {
-  return (key) => t(NS, key);
+/** Names a language and its region. `labelOf` and the menus read through this. */
+export interface LanguageNamer {
+  name(language: ProofingLanguage): string;
+  region(language: ProofingLanguage): string;
 }
 
-export function languageName(language: ProofingLanguage, tr: NameLookup): string {
-  return resolved(language.nameKey, language.name, tr);
+const REGION_SUBTAG = /^(?:[A-Za-z]{2}|\d{3})$/;
+
+function displayNames(locale: string, type: 'language' | 'region'): Intl.DisplayNames | null {
+  try {
+    return new Intl.DisplayNames([locale], { type });
+  } catch {
+    return null;
+  }
 }
 
-export function languageRegion(language: ProofingLanguage, tr: NameLookup): string {
-  return resolved(language.regionKey, language.region, tr);
+function lookup(names: Intl.DisplayNames | null, code: string): string | null {
+  if (!names) return null;
+  try {
+    const value = names.of(code);
+    return value && value !== code ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function createLanguageNamer(locale: string): LanguageNamer {
+  const languages = displayNames(locale, 'language');
+  const regions = displayNames(locale, 'region');
+  return {
+    name: (language) => {
+      const found = lookup(languages, language.id.split('-')[0]);
+      return found ? found.charAt(0).toLocaleUpperCase(locale) + found.slice(1) : language.name;
+    },
+    region: (language) => {
+      const subtag = language.id.split('-').slice(1).find((part) => REGION_SUBTAG.test(part));
+      return (subtag && lookup(regions, subtag.toUpperCase())) ?? language.region;
+    },
+  };
 }
 
 /**
@@ -38,25 +54,18 @@ export function languageRegion(language: ProofingLanguage, tr: NameLookup): stri
  * entries apart.
  *
  * Every call site passes the whole catalogue, so one language reads the same in
- * the active list as it does in the picker. Four rows reading "English" is the
- * failure the region is there to prevent; carrying it on the only Spanish there
- * is says nothing. Told apart on the translated names, since two languages that
- * share a name in one bundle need not share one in the next.
+ * the page, the dialog and the note menu. Told apart on the translated names,
+ * since two languages that share a name in one UI language need not share one
+ * in the next.
  */
 export function labelOf(
   language: ProofingLanguage,
   pool: readonly ProofingLanguage[],
-  tr: NameLookup,
+  namer: LanguageNamer,
 ): string {
-  const name = languageName(language, tr);
-  const region = languageRegion(language, tr);
+  const name = namer.name(language);
+  const region = namer.region(language);
   if (region.length === 0) return name;
-  const shared = pool.some((other) => other.id !== language.id && languageName(other, tr) === name);
+  const shared = pool.some((other) => other.id !== language.id && namer.name(other) === name);
   return shared ? `${name} (${region})` : name;
-}
-
-function resolved(key: string | undefined, english: string, tr: NameLookup): string {
-  if (key === undefined || key.length === 0) return english;
-  const value = tr(key);
-  return value === key ? english : value;
 }

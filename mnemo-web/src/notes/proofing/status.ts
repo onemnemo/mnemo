@@ -32,9 +32,9 @@ export function useProofingStatus(noteId?: string) {
     queryKey: [...PROOFING_STATUS_KEY, noteId ?? 'global'],
     queryFn: ({ signal }) => proofingClient.status(noteId ?? null, signal),
     // A dictionary that is still loading becomes ready without anything the
-    // user does, so the editor needs to hear about it without a reload.
-    refetchInterval: (query) =>
-      query.state.data?.languages.some((language) => language.state === 'loading') ? 2000 : false,
+    // user does, so the editor needs to hear about it without a reload. One
+    // nobody has asked for reports ready, so this stops on its own.
+    refetchInterval: (query) => (isLoadingEffective(query.state.data) ? 2000 : false),
   });
 }
 
@@ -54,6 +54,29 @@ export function useProofingPersonalWords(enabled = true) {
 export function effectiveLanguages(status: ProofingStatus | undefined): readonly string[] {
   if (!status) return NO_LANGUAGES;
   return status.note?.effective ?? status.active;
+}
+
+/** True while a language the note is checked in is still being read. */
+export function isLoadingEffective(status: ProofingStatus | undefined): boolean {
+  if (!status) return false;
+  const loading = new Set(
+    status.languages.filter((language) => language.state === 'loading').map((language) => language.id),
+  );
+  return effectiveLanguages(status).some((id) => loading.has(id));
+}
+
+/**
+ * The ready languages with the revision of each, as one string.
+ *
+ * It moves when a dictionary is replaced under the same id, which the id list
+ * alone would not show.
+ */
+export function readyLanguageKey(status: ProofingStatus | undefined): string {
+  if (!status) return '';
+  const revisions = new Map(status.languages.map((language) => [language.id, language.revision]));
+  return readyLanguages(status)
+    .map((id) => `${id}@${revisions.get(id) ?? '0'}`)
+    .join(',');
 }
 
 /**

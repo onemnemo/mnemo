@@ -115,16 +115,16 @@ export function tableOf(rows: readonly (readonly string[])[], sidPrefix: string)
   });
 }
 
-/** A catalogue entry. Everything but `absent` counts as installed. */
+/** A bundled catalogue entry. */
 export function proofingLanguage(id: string, state: ProofingLanguageState): ProofingLanguage {
   return {
     id,
     name: id,
     region: '',
-    installed: state !== 'absent',
-    bundled: state !== 'absent',
     state,
-    license: { name: 'SCOWL', url: 'https://example.com' },
+    source: 'bundled',
+    removable: false,
+    revision: '1',
   };
 }
 
@@ -142,7 +142,6 @@ export function proofingStatusOf(
     languages: [
       proofingLanguage('en-US', 'ready'),
       proofingLanguage('es-ES', 'loading'),
-      proofingLanguage('de-DE', 'absent'),
     ],
     personalWordCount: 0,
     ...over,

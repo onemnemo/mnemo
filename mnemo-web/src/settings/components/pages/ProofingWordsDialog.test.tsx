@@ -44,29 +44,19 @@ const CATALOG: ProofingLanguage[] = [
     id: "en-US",
     name: "English",
     region: "United States",
-    installed: true,
-    bundled: true,
     state: "ready",
-    license: { name: "SCOWL", url: "https://example.com" },
+    source: "bundled",
+    removable: false,
+    revision: "1",
   },
   {
     id: "es-ES",
     name: "Spanish",
     region: "Spain",
-    installed: true,
-    bundled: true,
     state: "ready",
-    license: { name: "GPLv3", url: "https://example.com" },
-  },
-  {
-    id: "de-DE",
-    name: "German",
-    region: "Germany",
-    installed: false,
-    bundled: false,
-    state: "absent",
-    reasonKey: "proofing.language.notAvailableYet",
-    license: { name: "GPLv2", url: "https://example.com" },
+    source: "bundled",
+    removable: false,
+    revision: "1",
   },
 ]
 
@@ -343,13 +333,13 @@ describe("a word scoped to a language this machine does not have", () => {
   // carry, and the row shows nothing at all.
   it("keeps its own scope as an option of its own", () => {
     render()
-    expect(labelsOf(optionsFor("strasse"))).toEqual(["All languages", "English", "Spanish", "German"])
+    expect(labelsOf(optionsFor("strasse"))).toEqual(["All languages", "English", "Spanish", "de-DE"])
   })
 
   it("sits on that scope rather than on nothing", () => {
     render()
-    expect(scopeLabel("strasse")).toBe("German")
-    expect(chosen("strasse")).toBe("German")
+    expect(scopeLabel("strasse")).toBe("de-DE")
+    expect(chosen("strasse")).toBe("de-DE")
   })
 })
 

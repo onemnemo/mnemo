@@ -8,7 +8,7 @@ import { ListState } from "@/components/ui/list-state"
 import { Modal } from "@/components/ui/modal"
 import { MODAL_MENU_CLASS } from "@/components/ui/modal-menu"
 import { useT } from "@/i18n/useT"
-import { languageNameLookup } from "@/notes/proofing/language-names"
+import { useLanguageNamer } from "@/notes/proofing/useLanguageNamer"
 import {
   useAddPersonalWord,
   useProofingPersonalWords,
@@ -66,7 +66,7 @@ export function ProofingWordsDialog({
 }) {
   const t = useT()
   const st = (key: string, params?: Record<string, string | number>) => t(NS, key, params)
-  const named = languageNameLookup(t)
+  const named = useLanguageNamer()
   const { data, isPending, isError, refetch } = useProofingPersonalWords()
   const [draft, setDraft] = useState("")
   const [query, setQuery] = useState("")

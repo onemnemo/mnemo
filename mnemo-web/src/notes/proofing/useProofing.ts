@@ -32,13 +32,14 @@ import { createProofingScheduler, type ProofingSchedule, type ProofingScheduler 
 import {
   effectiveLanguages,
   proofingClient,
-  readyLanguages,
+  readyLanguageKey,
   useInvalidateProofingWords,
   useProofingNoteIgnores,
   useProofingPersonalWords,
   useProofingStatus,
 } from './status';
 import { changedWords } from './words';
+import { useBrokenLanguageToast } from './useBrokenLanguageToast';
 import type { ProofingClient } from './client';
 
 export interface UseProofingOptions {
@@ -89,10 +90,10 @@ export function useProofing(options: UseProofingOptions): ProofingSurface {
   const invalidate = useInvalidateProofingWords(noteId);
 
   const { data: status } = useProofingStatus(noteId);
+  useBrokenLanguageToast(status?.languages, effectiveLanguages(status));
   const enabled = useSettingValue('Proofing.Enabled', true);
-  const ready = readyLanguages(status);
-  const readyKey = ready.join(',');
-  const active = editable && enabled && ready.length > 0;
+  const readyKey = readyLanguageKey(status);
+  const active = editable && enabled && readyKey !== '';
   // Never before the status arrives: an unanswered note looks the same as one
   // with nothing switched on, and guessing would leave the opening seconds of
   // every note with no checker at all.
@@ -112,7 +113,10 @@ export function useProofing(options: UseProofingOptions): ProofingSurface {
   // A fresh array every render, so the arrangement below hangs off the contents
   // rather than the identity: otherwise every status poll would tear the
   // scheduler down and re-check the whole note.
-  const languages = useMemo(() => (readyKey === '' ? [] : readyKey.split(',')), [readyKey]);
+  const languages = useMemo(
+    () => (readyKey === '' ? [] : readyKey.split(',').map((entry) => entry.slice(0, entry.lastIndexOf('@')))),
+    [readyKey],
+  );
   const languagesRef = useRef<readonly string[]>(languages);
   languagesRef.current = languages;
 

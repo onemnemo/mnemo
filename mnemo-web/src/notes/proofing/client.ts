@@ -22,7 +22,7 @@
  * from the one asked about describes a state the caller no longer holds.
  */
 
-import { apiFetch } from '@/api/client';
+import { apiFetch, apiSend } from '@/api/client';
 import type {
   NoteIgnores,
   NoteProofing,
@@ -30,6 +30,7 @@ import type {
   PersonalWords,
   ProofingCheckRequest,
   ProofingCheckResponse,
+  ProofingLanguage,
   ProofingStatus,
   ProofingSuggestRequest,
   ProofingSuggestResponse,
@@ -49,6 +50,18 @@ export interface ProofingClient {
   removeNoteIgnore(noteId: string, word: string): Promise<NoteIgnores>;
   noteLanguages(noteId: string, signal?: AbortSignal): Promise<NoteProofing>;
   setNoteLanguages(noteId: string, choice: NoteProofingChoice): Promise<NoteProofing>;
+  /** Adds a Hunspell dictionary from its two files. Answers with the language it made. */
+  importDictionary(files: DictionaryFiles): Promise<ProofingLanguage>;
+  /** Removes an imported dictionary. */
+  removeDictionary(id: string): Promise<void>;
+  /** Opens the system's language settings. Windows only. */
+  openLanguageSettings(): Promise<void>;
+}
+
+/** The pair a dictionary import takes. */
+export interface DictionaryFiles {
+  readonly aff: File;
+  readonly dic: File;
 }
 
 /**
@@ -57,10 +70,13 @@ export interface ProofingClient {
  */
 export interface ProofingTransport {
   json<T>(path: string, init?: RequestInit): Promise<T>;
+  /** For calls whose answer has no body. */
+  send(path: string, init?: RequestInit): Promise<void>;
 }
 
 export const defaultProofingTransport: ProofingTransport = {
   json: apiFetch,
+  send: apiSend,
 };
 
 /**
@@ -125,5 +141,14 @@ export function createProofingClient(
       transport.json<NoteProofing>(noteLanguagesPath(noteId), { signal }),
     setNoteLanguages: (noteId, choice) =>
       sendJson<NoteProofing>(transport, 'PUT', noteLanguagesPath(noteId), choice),
+    importDictionary: ({ aff, dic }) => {
+      const body = new FormData();
+      body.append('aff', aff, aff.name);
+      body.append('dic', dic, dic.name);
+      return transport.json<ProofingLanguage>('/proofing/dictionaries', { method: 'POST', body });
+    },
+    removeDictionary: (id) =>
+      transport.send(`/proofing/dictionaries/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    openLanguageSettings: () => transport.send('/app/open-language-settings', { method: 'POST' }),
   };
 }
