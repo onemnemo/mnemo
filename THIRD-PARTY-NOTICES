@@ -199,14 +199,6 @@ cover" below.
     ab5709d95b2d23541984d22baa0ab2d1e783582f, which is the commit the published
     package records.
 
-  Custom fork, upstream license Apache-2.0
-    UglyToad.PdfPig 1.7.0-custom-5, restored from nuget.org. This build was
-    published in June 2023 outside the upstream release line. It carries no license
-    metadata, and the source commit it records is not in the upstream repository.
-    The upstream project (https://github.com/UglyToad/PdfPig) is licensed under the
-    Apache License 2.0, and this notice relies on that until the build is replaced
-    by an upstream release.
-
 Mnemo.Host also declares a FrameworkReference on Microsoft.AspNetCore.App, and every
 .NET project targets net10.0. Both are part of the .NET runtime and ASP.NET Core,
 distributed under the MIT license by Microsoft as part of the .NET SDK and runtime
