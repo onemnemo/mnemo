@@ -4,7 +4,7 @@
 
 <div align="center">
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSING.md)
 [![Status](https://img.shields.io/badge/status-Beta-blue.svg)](https://github.com/onemnemo/mnemo/releases)
 
 **Free. Open source. Local first. Built by learners, for learners.**
@@ -303,7 +303,10 @@ Please also see:
 
 ## License
 
-Mnemo is licensed under the **Apache License 2.0**.
+Mnemo is licensed under the **GNU Affero General Public License v3**, and its sync engine under the
+**Functional Source License 1.1** (it becomes Apache 2.0 two years after each release). Versions up to
+and including 0.8.2 were released under the Apache License 2.0. [LICENSING.md](LICENSING.md) explains
+what each license allows and how to get a commercial license.
 
 See [LICENSE](LICENSE) for the full license, [NOTICE](NOTICE) for attribution and
 [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES) for bundled dependencies.

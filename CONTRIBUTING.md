@@ -8,13 +8,9 @@ Please read this document before opening a pull request.
 
 ## Project license
 
-Unless otherwise stated, contributions to Mnemo are made under the project license:
+Mnemo is licensed under the GNU Affero General Public License, version 3, and its sync engine under the Functional Source License, version 1.1. `LICENSING.md` explains which applies where.
 
-- Apache License 2.0
-
-By submitting a contribution, you agree that your contribution may be used, modified, distributed, and maintained as part of Mnemo under the project license.
-
-You retain copyright to your own contributions unless otherwise agreed in writing.
+You retain copyright to your own contributions.
 
 ## Project governance
 
@@ -32,25 +28,11 @@ Contributing to Mnemo does not create employment, contractor status, partnership
 
 If Mnemo later receives donations, sponsorships, grants, or revenue from optional hosted convenience services, any funding distribution will be handled under a separate written policy.
 
-## Developer Certificate of Origin
+## Contributor License Agreement
 
-Mnemo uses the Developer Certificate of Origin, Version 1.1.
+Before your first pull request can be merged, you sign the Contributor License Agreement in `CLA.md`. The CLA Assistant bot posts a link on the pull request, and signing takes one click with your GitHub account. You only sign once.
 
-By contributing, you certify that you have the right to submit your work under the project license.
-
-Contributors may be required to sign off commits using:
-
-```bash
-git commit -s -m "Describe your change"
-```
-
-This adds a line like:
-
-```text
-Signed-off-by: Your Name <your.email@example.com>
-```
-
-The sign-off means you certify the DCO statement in `DCO.md`.
+You keep the copyright to your work. The agreement gives the project the right to distribute your contribution under the project licenses and under commercial licenses, which is how Mnemo pays for its development while staying free to use.
 
 ## Before contributing
 

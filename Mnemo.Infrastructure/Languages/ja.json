@@ -491,7 +491,7 @@
     "Repository": "リポジトリ",
     "RepositoryDescription": "Issue、ディスカッション、ロードマップ。",
     "Licence": "ライセンス",
-    "LicenceDescription": "Apache 2.0。自由に読み、フォークし、実行できます。",
+    "LicenceDescription": "AGPLv3。自由に読み、フォークし、実行できます。",
     "ReadIt": "読む",
     "ThirdPartyLicences": "サードパーティライセンス",
     "ThirdPartyLicencesDescription": "Mnemoを支えているすべてのもの。",

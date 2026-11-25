@@ -1,15 +1,21 @@
 Mnemo
 Copyright 2026 torstfugl and Mnemo contributors
 
-Licensed under the Apache License, Version 2.0.
+Mnemo is licensed under the GNU Affero General Public License, version 3 (AGPLv3). The full
+text is in LICENSE.
 
-The official Mnemo project was founded by @torstfugl and is maintained under the @onemnemo GitHub organization.
+A directory that contains its own LICENSE file is licensed under that file instead, together
+with everything below it.
 
-Unless otherwise stated:
-- source code is licensed under the Apache License, Version 2.0
-- documentation in this repository is licensed under the Apache License, Version 2.0
-- contributions are submitted under the Apache License, Version 2.0
+Mnemo 0.8.2 and earlier were released under the Apache License, Version 2.0. Copies of those
+versions remain available under that license.
 
-The Mnemo name, logo, icons, visual identity, website branding, and other project marks are not licensed for unrestricted use by the Apache License. See BRAND.md.
+Contributions are accepted under the Contributor License Agreement in CLA.md.
 
-Third-party dependencies, assets, fonts, models, tools, or generated files are subject to their own licenses. See THIRD-PARTY-NOTICES for the list.
+Commercial licenses for uses that the AGPLv3 does not allow are available from the project
+owner, @torstfugl.
+
+The Mnemo name, logo and visual identity are not covered by these licenses. See BRAND.md.
+
+Third-party dependencies, fonts, dictionaries and tools keep their own licenses. See
+THIRD-PARTY-NOTICES and the LICENSES folder.
