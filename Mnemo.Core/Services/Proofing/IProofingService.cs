@@ -33,8 +33,28 @@ public interface IProofingService
     /// </summary>
     Task<NoteProofing> ResolveForNoteAsync(string noteId, CancellationToken ct);
 
-    /// <summary>Whether a language tag names a dictionary that is present.</summary>
+    /// <summary>Whether an engine serves a language tag.</summary>
     bool IsInstalled(string language);
+
+    /// <summary>
+    /// Replaces the stored language list under the same lock as <see cref="AppendLanguageAsync"/>.
+    /// Entries are put in the registry's spelling without duplicates, and a list longer than the
+    /// number of languages there are is cut to that length. Returns the stored list, or null and
+    /// stores nothing when an entry names a language no engine serves.
+    /// </summary>
+    Task<IReadOnlyList<string>?> SetLanguagesAsync(IReadOnlyList<string> requested, CancellationToken ct);
+
+    /// <summary>
+    /// Adds a language to the end of the resolved active list unless it is already there. Does
+    /// nothing for a language no engine serves.
+    /// </summary>
+    Task AppendLanguageAsync(string language, CancellationToken ct);
+
+    /// <summary>Removes a language from the stored list. Does nothing when no list is stored or it is not in it.</summary>
+    Task RemoveLanguageAsync(string language, CancellationToken ct);
+
+    /// <summary>One language's status row, or null when no engine serves it.</summary>
+    ProofingLanguageStatus? GetLanguage(string language);
 
     /// <summary>
     /// Issues in <paramref name="text"/>, minus anything the personal dictionary or this note's
@@ -52,9 +72,9 @@ public interface IProofingService
 
     /// <summary>
     /// Replacements for the span between <paramref name="start"/> and <paramref name="end"/> of
-    /// <paramref name="text"/>, from the first language that has any to offer. Returns an empty list
-    /// when the range is outside the text, when no engine serves any of the languages, or when none
-    /// of them has anything to offer.
+    /// <paramref name="text"/>, asked of every language and merged one from each in turn, without
+    /// duplicates and at most eight. Returns an empty list when the range is outside the text, when
+    /// no engine serves any of the languages, or when none of them has anything to offer.
     /// </summary>
     Task<IReadOnlyList<ProofingFix>> SuggestAsync(
         IReadOnlyList<string> languages,

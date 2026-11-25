@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -7,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Core.Services;
 using Mnemo.Core.Services.Proofing;
 using Mnemo.Host.Contracts;
-using Mnemo.Infrastructure.Modules.Proofing;
 
 namespace Mnemo.Host.Settings;
 
@@ -104,19 +105,12 @@ public static class SettingsEndpoints
                     if (items is null)
                         return InvalidValue($"'{key}' is stored as a {Shape(descriptor.Kind)}.");
 
-                    // The proofing set is the only list key, and its entries have to name languages
-                    // this build knows, so the check asks the feature the way the single-language
-                    // guard below does.
-                    var stored = string.Equals(key, ProofingLanguagesKey, StringComparison.Ordinal)
-                        ? CanonicalProofingLanguages(items, services)
-                        : items;
-                    if (stored is null)
-                        return InvalidValue($"'{key}' takes languages this build knows about.");
+                    // The proofing set is the only list key, and it is written by the proofing
+                    // service so it shares one lock with the dictionary import.
+                    if (string.Equals(key, ProofingLanguagesKey, StringComparison.Ordinal))
+                        return await WriteProofingLanguagesAsync(key, items, services).ConfigureAwait(false);
 
-                    // Stored as string[] because that is the type the proofing service reads it back
-                    // as. The settings cache holds the written value and type-tests it on read, so a
-                    // List<string> here would read back as absent until the next launch.
-                    await settings.SetAsync(key, stored).ConfigureAwait(false);
+                    await settings.SetAsync(key, items).ConfigureAwait(false);
                     return Results.NoContent();
                 }
 
@@ -144,29 +138,21 @@ public static class SettingsEndpoints
     }
 
     /// <summary>
-    /// The proofing languages in the catalog's own spelling, without duplicates and in the order
-    /// given, or null when one of them names no language this build carries.
+    /// Stores the proofing languages through the proofing service, or answers 400 when one of them
+    /// names no language an engine serves.
     /// <para>
     /// A tag is refused rather than dropped for the same reason the single-language guard refuses
     /// one: a settings page showing a choice that every check then ignores is worse than a failed
-    /// write. Uninstalled languages are kept, because resolution filters those and the picker can
-    /// legitimately hold one that a later build will ship.
+    /// write.
     /// </para>
     /// </summary>
-    internal static string[]? CanonicalProofingLanguages(IReadOnlyList<string> requested, IServiceProvider services)
+    internal static async Task<IResult> WriteProofingLanguagesAsync(string key, IReadOnlyList<string> requested, IServiceProvider services)
     {
-        var catalog = services.GetRequiredService<ProofingDictionaryCatalog>();
-
-        // The catalog is the whole population, so anything longer is duplicates or junk. Taking the
-        // first entries bounds the lookups below rather than trusting the request's length.
-        var capped = requested.Count > catalog.Entries.Count
-            ? requested.Take(catalog.Entries.Count).ToArray()
-            : requested;
-
-        if (capped.Any(id => catalog.Find(id) is null))
-            return null;
-
-        return [.. ProofingLanguages.Canonical(catalog, capped)];
+        var proofing = services.GetRequiredService<IProofingService>();
+        var stored = await proofing.SetLanguagesAsync(requested, CancellationToken.None).ConfigureAwait(false);
+        return stored is null
+            ? InvalidValue($"'{key}' takes languages this machine can check.")
+            : Results.NoContent();
     }
 
     private const string TagColoursKey = "Notes.TagColours";

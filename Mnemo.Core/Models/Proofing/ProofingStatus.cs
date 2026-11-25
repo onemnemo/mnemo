@@ -5,43 +5,53 @@ namespace Mnemo.Core.Models.Proofing;
 /// <summary>The licence a dictionary is redistributed under, and where to read it.</summary>
 public sealed record ProofingLicense(string Name, string Url);
 
+/// <summary>Where the words for a language come from.</summary>
+public static class ProofingLanguageSource
+{
+    /// <summary>The operating system's spell checker.</summary>
+    public const string System = "system";
+
+    /// <summary>A dictionary that ships with the application.</summary>
+    public const string Bundled = "bundled";
+
+    /// <summary>A dictionary the person added from their own files.</summary>
+    public const string Imported = "imported";
+}
+
 /// <summary>How ready a language is to answer a check.</summary>
 public static class ProofingLanguageState
 {
     /// <summary>Loaded, and a check for it answers immediately.</summary>
     public const string Ready = "ready";
 
-    /// <summary>Installed, but the word list is still being read.</summary>
+    /// <summary>Wanted by the person or a note, and the word list is still being read.</summary>
     public const string Loading = "loading";
 
     /// <summary>
-    /// Installed, but the files could not be read. Stands for the life of the process so status
-    /// polling does not keep reading the same broken files.
+    /// The language could not be read. Stands for the life of the process so status polling does
+    /// not keep reading the same broken files.
     /// </summary>
     public const string Broken = "broken";
-
-    /// <summary>No files for this language, so it cannot be checked at all.</summary>
-    public const string Absent = "absent";
 }
 
-/// <summary>One language the settings surface lists, whether or not it can be used.</summary>
+/// <summary>One language a check can run in.</summary>
 /// <param name="Name">The English name, so a client whose bundle has no entry for this language
 /// still has a word to print.</param>
-/// <param name="NameKey">Translation key naming the language.</param>
-/// <param name="RegionKey">Translation key naming the region, null when there is no region.</param>
-/// <param name="State">One of the constants on <see cref="ProofingLanguageState"/>.</param>
-/// <param name="ReasonKey">Translation key explaining an absence or a failed read. Null when the language is usable.</param>
+/// <param name="Installed">Always true. Every listed language can be checked.</param>
+/// <param name="Source">One of the constants on <see cref="ProofingLanguageSource"/>, naming the engine that serves it.</param>
+/// <param name="State">One of the constants on <see cref="ProofingLanguageState"/>. A language nothing has asked for is ready.</param>
+/// <param name="Removable">True for an imported dictionary, which the person can delete.</param>
+/// <param name="Revision">Changes when an imported dictionary is replaced, so a client can drop work done against the old one.</param>
 public sealed record ProofingLanguageStatus(
     string Id,
     string Name,
-    string NameKey,
     string Region,
-    string? RegionKey,
     bool Installed,
     bool Bundled,
+    string Source,
     string State,
-    string? ReasonKey,
-    ProofingLicense License);
+    bool Removable,
+    string Revision);
 
 /// <summary>
 /// Everything a client needs to decide whether to proof, and in which languages.

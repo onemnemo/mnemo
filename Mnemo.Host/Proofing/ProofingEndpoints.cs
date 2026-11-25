@@ -265,11 +265,12 @@ public static class ProofingEndpoints
     private static ProofingStatusDto ToDto(ProofingStatus status) => new(
         status.Enabled,
         status.Active,
-        [.. status.Languages.Select(l => new ProofingLanguageDto(
-            l.Id, l.Name, l.NameKey, l.Region, l.RegionKey, l.Installed, l.Bundled, l.State, l.ReasonKey,
-            new ProofingLicenseDto(l.License.Name, l.License.Url)))],
+        [.. status.Languages.Select(ToDto)],
         status.PersonalWordCount,
         status.Note is null ? null : ToDto(status.Note));
+
+    internal static ProofingLanguageDto ToDto(ProofingLanguageStatus l) => new(
+        l.Id, l.Name, l.Region, l.Installed, l.Bundled, l.Source, l.State, l.Removable, l.Revision);
 
     private static NoteProofingDto ToDto(NoteProofing note) => new(note.Mode, note.Languages, note.Effective);
 

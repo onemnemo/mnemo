@@ -29,8 +29,48 @@ public sealed class ProofingEngineRegistry : IProofingEngineRegistry
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(l => l, StringComparer.OrdinalIgnoreCase)];
 
-    public IReadOnlyList<IProofingEngine> EnginesFor(string language) =>
-        string.IsNullOrWhiteSpace(language)
-            ? []
-            : [.. _engines.Where(e => e.Languages.Contains(language, StringComparer.OrdinalIgnoreCase))];
+    public IReadOnlyList<IProofingEngine> EnginesFor(string language)
+    {
+        if (string.IsNullOrWhiteSpace(language))
+            return [];
+
+        IProofingEngine? best = null;
+        var bestPriority = 0;
+        foreach (var engine in _engines)
+        {
+            if (!engine.Languages.Contains(language, StringComparer.OrdinalIgnoreCase))
+                continue;
+
+            var priority = engine.Priority(language);
+            if (best is null || priority > bestPriority)
+            {
+                best = engine;
+                bestPriority = priority;
+            }
+        }
+
+        return best is null ? [] : [best];
+    }
+
+    public string? Find(string? id) =>
+        string.IsNullOrWhiteSpace(id)
+            ? null
+            : Languages.FirstOrDefault(l => string.Equals(l, id, StringComparison.OrdinalIgnoreCase));
+
+    public IReadOnlyList<string> Canonical(IEnumerable<string?>? ids)
+    {
+        if (ids is null)
+            return [];
+
+        var known = Languages.ToDictionary(l => l, StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var canonical = new List<string>();
+        foreach (var id in ids)
+        {
+            if (!string.IsNullOrWhiteSpace(id) && known.TryGetValue(id, out var spelled) && seen.Add(spelled))
+                canonical.Add(spelled);
+        }
+
+        return canonical;
+    }
 }

@@ -164,8 +164,7 @@ public sealed class ProofingDictionaryProvenanceTests
             var catalog = new ProofingDictionaryCatalog(folder);
 
             Assert.Empty(catalog.InstalledLanguages);
-            // The languages that never ship files are unaffected, so the wire shape does not change.
-            Assert.Equal(["de-DE", "ja-JP", "nb-NO"], catalog.Entries.Select(e => e.Id).Order());
+            Assert.Empty(catalog.Entries);
         }
         finally
         {

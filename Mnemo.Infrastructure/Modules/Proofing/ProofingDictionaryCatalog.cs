@@ -7,17 +7,18 @@ using System.Text.Json.Serialization;
 using Mnemo.Core.Enums;
 using Mnemo.Core.Models.Proofing;
 using Mnemo.Core.Services;
+using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Infrastructure.Modules.Proofing;
 
-/// <summary>One language the proofing surface knows about, bundled or not.</summary>
+/// <summary>One language the proofing surface can read a dictionary for.</summary>
 /// <param name="Id">BCP 47 tag, for example <c>en-US</c>.</param>
 /// <param name="Name">The English name, carried so a client whose bundle has no entry for this
 /// language still has a word to print rather than a key.</param>
 /// <param name="Region">The English region name, empty when the language names no region.</param>
 /// <param name="Installed">Whether the files are present, so a check for it can be attempted.</param>
-/// <param name="Bundled">Whether the files ship with the application rather than being fetched.</param>
-/// <param name="ReasonKey">Translation key explaining an absence. Null when the language is installed.</param>
+/// <param name="Source"><see cref="ProofingLanguageSource.Bundled"/> or <see cref="ProofingLanguageSource.Imported"/>.</param>
+/// <param name="Revision">Changes whenever the files behind an imported language are replaced.</param>
 /// <param name="AffixPath">Full path to the affix file, or null when the language is not installed.</param>
 /// <param name="DictionaryPath">Full path to the word list, or null when the language is not installed.</param>
 public sealed record ProofingDictionaryEntry(
@@ -25,25 +26,22 @@ public sealed record ProofingDictionaryEntry(
     string Name,
     string Region,
     bool Installed,
-    bool Bundled,
-    ProofingLicense License,
-    string? ReasonKey,
+    string Source,
+    string Revision,
     string? AffixPath,
     string? DictionaryPath)
 {
-    /// <summary>Translation key for the name. Always set, whether or not a bundle carries it.</summary>
-    public string NameKey => ProofingDictionaryCatalog.NameKeyFor(Id);
-
-    /// <summary>Translation key for the region, or null when the language names no region.</summary>
-    public string? RegionKey =>
-        string.IsNullOrEmpty(Region) ? null : ProofingDictionaryCatalog.RegionKeyFor(Id);
+    /// <summary>Whether the files ship with the application.</summary>
+    public bool Bundled => string.Equals(Source, ProofingLanguageSource.Bundled, StringComparison.Ordinal);
 }
 
 /// <summary>
-/// What dictionaries this build carries, read once from the manifest that ships beside them.
+/// The Hunspell dictionaries this install can read: the ones that ship beside the application,
+/// listed in a manifest, and the ones the person imported into the data folder.
 /// <para>
-/// The manifest is the same file the provenance test hashes against, so a language cannot appear
-/// here without its source, version and per-file checksums being recorded.
+/// The manifest is the same file the provenance test hashes against, so a bundled language cannot
+/// appear here without its source, version and per-file checksums being recorded. The list is an
+/// immutable snapshot that <see cref="Reload"/> swaps, so a reader never sees a half-updated one.
 /// </para>
 /// </summary>
 public sealed class ProofingDictionaryCatalog
@@ -51,73 +49,135 @@ public sealed class ProofingDictionaryCatalog
     /// <summary>Folder name under the application directory holding every bundled dictionary.</summary>
     public const string FolderName = "Proofing";
 
+    /// <summary>Folder under the data directory holding imported dictionaries, one folder per language.</summary>
+    public const string ImportedFolderName = "Dictionaries";
+
+    /// <summary>Folder under the imported root where an import is written before it is moved into place.</summary>
+    public const string StagingFolderName = ".staging";
+
     private const string ManifestFileName = "manifest.json";
-
-    // A language reaches the catalog through the manifest, which any build can add one to, so the
-    // key that names it has to follow from its tag rather than be written down beside the words.
-    private const string NamePrefix = "proofing.language.name.";
-
-    private const string RegionPrefix = "proofing.language.region.";
 
     private const string LogCategory = "Proofing";
 
     private static readonly JsonSerializerOptions ManifestJson = new(JsonSerializerDefaults.Web);
 
-    // Languages the settings page must be able to list even though no files ship for them, so the
-    // wire shape stays the same on the day one of them is added.
-    private static readonly ProofingDictionaryEntry[] NotBundled =
-    [
-        new("de-DE", "German", "Germany", Installed: false, Bundled: false,
-            new ProofingLicense("GPLv2 or GPLv3", "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html"),
-            "proofing.language.notAvailableYet", null, null),
-        new("nb-NO", "Norwegian Bokmal", "Norway", Installed: false, Bundled: false,
-            new ProofingLicense("CC BY 4.0 and GPLv2", "https://creativecommons.org/licenses/by/4.0/"),
-            "proofing.language.notAvailableYet", null, null),
-        // Japanese is a different answer from the two above: they are dictionaries that have not been
-        // bundled yet, this is one that cannot exist. Hunspell has no way to express Japanese word
-        // segmentation, so no dictionary for it exists in any distribution and none is coming. It is
-        // listed so the settings page can say that rather than leave a gap someone tries to fill, and
-        // it carries no licence because there is nothing to license.
-        new("ja-JP", "Japanese", "Japan", Installed: false, Bundled: false,
-            new ProofingLicense(string.Empty, string.Empty),
-            "proofing.language.unsupportedByEngine", null, null),
-    ];
-
-    private readonly List<ProofingDictionaryEntry> _entries;
+    private readonly ILoggerService? _logger;
+    private volatile IReadOnlyList<ProofingDictionaryEntry> _entries;
 
     public ProofingDictionaryCatalog(ILoggerService? logger = null)
-        : this(Path.Combine(AppContext.BaseDirectory, "Dictionaries", FolderName), logger)
+        : this(
+            Path.Combine(AppContext.BaseDirectory, "Dictionaries", FolderName),
+            MnemoAppPaths.GetLocalUserDataRoot(),
+            logger)
     {
     }
 
-    /// <summary>Reads a specific folder, which is how the tests point at the repository copy.</summary>
-    public ProofingDictionaryCatalog(string root, ILoggerService? logger = null)
+    /// <summary>
+    /// Reads specific folders, which is how the tests point at the repository copy and a scratch
+    /// data directory. A null <paramref name="dataRoot"/> means nothing can be imported.
+    /// </summary>
+    public ProofingDictionaryCatalog(string bundledRoot, string? dataRoot = null, ILoggerService? logger = null)
     {
-        Root = root;
-        _entries = [.. ReadManifest(root, logger), .. NotBundled];
+        Root = bundledRoot;
+        ImportedRoot = dataRoot is null ? null : Path.Combine(dataRoot, ImportedFolderName);
+        _logger = logger;
+        ClearStaging();
+        _entries = Read();
     }
 
     /// <summary>The directory the manifest and the per-language folders live in.</summary>
     public string Root { get; }
 
-    /// <summary>Every language the surface reports, installed ones first.</summary>
+    /// <summary>The directory imported dictionaries live in, or null when imports are off.</summary>
+    public string? ImportedRoot { get; }
+
+    /// <summary>Every language the catalog has files or a record for, bundled first.</summary>
     public IReadOnlyList<ProofingDictionaryEntry> Entries => _entries;
 
     /// <summary>The tags that can actually be checked.</summary>
     public IReadOnlyList<string> InstalledLanguages =>
         [.. _entries.Where(e => e.Installed).Select(e => e.Id)];
 
-    /// <summary>The translation key naming one language. Derived from the tag, so it needs no manifest entry.</summary>
-    public static string NameKeyFor(string id) => NamePrefix + id;
-
-    /// <summary>The translation key naming one language's region.</summary>
-    public static string RegionKeyFor(string id) => RegionPrefix + id;
-
     /// <summary>Looks up one language. Returns null when nothing in the catalog carries that tag.</summary>
     public ProofingDictionaryEntry? Find(string? id) =>
         string.IsNullOrWhiteSpace(id)
             ? null
             : _entries.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase));
+
+    // Whatever an interrupted import left behind is never read, so it only takes space.
+    private void ClearStaging()
+    {
+        if (ImportedRoot is null)
+            return;
+
+        var staging = Path.Combine(ImportedRoot, StagingFolderName);
+        try
+        {
+            if (Directory.Exists(staging))
+                Directory.Delete(staging, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger?.Log(LogLevel.Warning, LogCategory, $"The import staging folder '{staging}' could not be cleared.", ex);
+        }
+    }
+
+    /// <summary>Reads both folders again and swaps the snapshot in, so an import or a removal shows up.</summary>
+    public void Reload() => _entries = Read();
+
+    private IReadOnlyList<ProofingDictionaryEntry> Read()
+    {
+        var bundled = ReadManifest(Root, _logger);
+        var imported = ReadImported(ImportedRoot, _logger);
+
+        // An imported dictionary replaces a bundled one with the same tag.
+        var replaced = new HashSet<string>(imported.Select(e => e.Id), StringComparer.OrdinalIgnoreCase);
+        return [.. bundled.Where(e => !replaced.Contains(e.Id)), .. imported];
+    }
+
+    private static List<ProofingDictionaryEntry> ReadImported(string? root, ILoggerService? logger)
+    {
+        var entries = new List<ProofingDictionaryEntry>();
+        if (root is null || !Directory.Exists(root))
+            return entries;
+
+        try
+        {
+            foreach (var directory in Directory.EnumerateDirectories(root).Order(StringComparer.OrdinalIgnoreCase))
+            {
+                var name = Path.GetFileName(directory);
+                if (name.StartsWith('.')
+                    || !ProofingLanguageNames.TryParseId(name, out var id)
+                    || !string.Equals(id, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var affix = Directory.EnumerateFiles(directory, "*.aff").FirstOrDefault();
+                var words = Directory.EnumerateFiles(directory, "*.dic").FirstOrDefault();
+                if (affix is null || words is null)
+                    continue;
+
+                var (language, region) = ProofingLanguageNames.Describe(id);
+                var stamp = Math.Max(File.GetLastWriteTimeUtc(affix).Ticks, File.GetLastWriteTimeUtc(words).Ticks);
+                entries.Add(new ProofingDictionaryEntry(
+                    id,
+                    language,
+                    region,
+                    Installed: true,
+                    ProofingLanguageSource.Imported,
+                    stamp.ToString("x"),
+                    affix,
+                    words));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger?.Log(LogLevel.Error, LogCategory, $"The imported dictionaries at '{root}' could not be listed.", ex);
+        }
+
+        return entries;
+    }
 
     private static List<ProofingDictionaryEntry> ReadManifest(string root, ILoggerService? logger)
     {
@@ -160,9 +220,8 @@ public sealed class ProofingDictionaryCatalog
                 language.Name ?? language.Id,
                 language.Region ?? string.Empty,
                 installed,
-                Bundled: true,
-                new ProofingLicense(language.License?.Name ?? string.Empty, language.License?.Url ?? string.Empty),
-                installed ? null : "proofing.language.filesMissing",
+                ProofingLanguageSource.Bundled,
+                "0",
                 installed ? affixPath : null,
                 installed ? wordsPath : null));
         }

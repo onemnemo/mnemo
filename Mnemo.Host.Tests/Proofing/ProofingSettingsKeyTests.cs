@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,12 +18,15 @@ namespace Mnemo.Host.Tests.Proofing;
 public sealed class ProofingSettingsKeyTests
 {
     /// <summary>A provider holding what the two proofing guards resolve, and nothing else.</summary>
-    private static IServiceProvider Proofing()
+    private static IServiceProvider Proofing() => Proofing(out _);
+
+    private static IServiceProvider Proofing(out ProofingHttpHarness.MemorySettings settings)
     {
-        var settings = new ProofingHttpHarness.MemorySettings();
+        settings = new ProofingHttpHarness.MemorySettings();
         var catalog = new ProofingDictionaryCatalog();
+        var registry = new ProofingEngineRegistry([new HunspellProofingEngine(catalog, new ProofingHttpHarness.SilentLogger())]);
         var proofing = new ProofingService(
-            new ProofingEngineRegistry([new HunspellProofingEngine(catalog, new ProofingHttpHarness.SilentLogger())]),
+            registry,
             catalog,
             new PersonalDictionaryService(settings),
             new NoteIgnoreService(settings),
@@ -31,7 +35,7 @@ public sealed class ProofingSettingsKeyTests
 
         return new ServiceCollection()
             .AddSingleton<IProofingService>(proofing)
-            .AddSingleton(catalog)
+            .AddSingleton<IProofingEngineRegistry>(registry)
             .BuildServiceProvider();
     }
 
@@ -96,26 +100,40 @@ public sealed class ProofingSettingsKeyTests
     }
 
     [Fact]
-    public void TheStoredSetTakesTheCatalogSpellingWithoutDuplicates()
+    public async Task TheStoredSetTakesTheRegistrySpellingWithoutDuplicates()
     {
-        var canonical = SettingsEndpoints.CanonicalProofingLanguages(["ES-es", "en-US", "es-ES"], Proofing());
+        var services = Proofing(out var settings);
 
-        Assert.Equal(["es-ES", "en-US"], canonical!);
+        var result = await SettingsEndpoints.WriteProofingLanguagesAsync(
+            "Proofing.Languages", ["ES-es", "en-US", "es-ES"], services);
+
+        Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
+        Assert.Equal(StatusCodes.Status204NoContent, ((IStatusCodeHttpResult)result).StatusCode);
+        Assert.Equal(["es-ES", "en-US"], await settings.GetAsync<string[]?>(ProofingService.LanguagesKey, null));
     }
 
     [Fact]
-    public void ASetNamingALanguageThisBuildDoesNotKnowIsRefused()
+    public async Task ASetNamingALanguageNoEngineServesIsRefusedAndStoresNothing()
     {
-        Assert.Null(SettingsEndpoints.CanonicalProofingLanguages(["en-US", "qq-QQ"], Proofing()));
-        Assert.Null(SettingsEndpoints.CanonicalProofingLanguages([""], Proofing()));
+        var services = Proofing(out var settings);
+
+        foreach (var set in new[] { new[] { "en-US", "qq-QQ" }, ["de-DE"], [""] })
+        {
+            var result = await SettingsEndpoints.WriteProofingLanguagesAsync("Proofing.Languages", set, services);
+
+            Assert.Equal(StatusCodes.Status400BadRequest, ((IStatusCodeHttpResult)result).StatusCode);
+        }
+
+        Assert.Null(await settings.GetAsync<string[]?>(ProofingService.LanguagesKey, null));
     }
 
     [Fact]
-    public void AnUninstalledLanguageMayStillBeStored()
+    public async Task AnEmptySetMayBeStored()
     {
-        // Resolution filters the set down to what can be checked, so a language the picker lists as
-        // not available yet round trips rather than failing the write.
-        Assert.Equal(["de-DE"], SettingsEndpoints.CanonicalProofingLanguages(["de-DE"], Proofing())!);
-        Assert.Empty(SettingsEndpoints.CanonicalProofingLanguages([], Proofing())!);
+        var services = Proofing(out var settings);
+
+        await SettingsEndpoints.WriteProofingLanguagesAsync("Proofing.Languages", [], services);
+
+        Assert.Empty((await settings.GetAsync<string[]?>(ProofingService.LanguagesKey, null))!);
     }
 }

@@ -48,40 +48,7 @@ public sealed class ProofingEndpointTests
         var english = status.Languages.Single(l => l.Id == "en-US");
         Assert.True(english.Installed);
         Assert.True(english.Bundled);
-        Assert.False(string.IsNullOrWhiteSpace(english.License.Name));
-
-        foreach (var id in new[] { "de-DE", "nb-NO", "ja-JP" })
-        {
-            var absent = status.Languages.Single(l => l.Id == id);
-            Assert.False(absent.Installed);
-            Assert.Equal("absent", absent.State);
-            Assert.False(string.IsNullOrWhiteSpace(absent.ReasonKey));
-        }
-    }
-
-    [Fact]
-    public async Task JapaneseIsListedLastAsAbsentWithAnIdTheClientCanRecognise()
-    {
-        // The settings page picks Japanese out by an id prefix, so the tag has to start with "ja". It
-        // is listed after the two that are merely unbundled because it is a different answer: no
-        // Hunspell dictionary for Japanese exists in any distribution, and none is coming.
-        await using var host = await new ProofingHttpHarness().StartAsync();
-
-        var status = await host.Client.GetFromJsonAsync<ProofingStatusDto>("/api/proofing/status");
-
-        var absent = status!.Languages.Where(l => !l.Installed).Select(l => l.Id).ToArray();
-        Assert.Equal(["de-DE", "nb-NO", "ja-JP"], absent);
-
-        var japanese = status.Languages.Single(l => l.Id == "ja-JP");
-        Assert.StartsWith("ja", japanese.Id, StringComparison.OrdinalIgnoreCase);
-        Assert.False(japanese.Installed);
-        Assert.False(japanese.Bundled);
-        Assert.Equal("absent", japanese.State);
-        Assert.Equal("proofing.language.unsupportedByEngine", japanese.ReasonKey);
-        Assert.Equal("Japanese", japanese.Name);
-        Assert.Equal("Japan", japanese.Region);
-        Assert.Equal("proofing.language.name.ja-JP", japanese.NameKey);
-        Assert.Equal("proofing.language.region.ja-JP", japanese.RegionKey);
+        Assert.Equal("English", english.Name);
     }
 
     [Fact]
@@ -224,16 +191,14 @@ public sealed class ProofingEndpointTests
         var english = root.GetProperty("languages").EnumerateArray()
             .Single(l => l.GetProperty("id").GetString() == "en-US");
         foreach (var name in new[]
-                 { "id", "name", "nameKey", "region", "regionKey", "installed", "bundled", "state", "reasonKey", "license" })
+                 { "id", "name", "region", "installed", "bundled", "source", "state", "removable", "revision" })
             Assert.True(english.TryGetProperty(name, out _), $"The status wire is missing '{name}'.");
 
         Assert.Equal("ready", english.GetProperty("state").GetString());
-        Assert.True(english.GetProperty("license").TryGetProperty("name", out _));
-        Assert.True(english.GetProperty("license").TryGetProperty("url", out _));
     }
 
     [Fact]
-    public async Task ADictionaryThatCouldNotBeReadIsBrokenOnTheWireWithItsReason()
+    public async Task ADictionaryThatCouldNotBeReadIsBrokenOnTheWire()
     {
         await using var host = await new ProofingHttpHarness(new ProofingHttpHarness.UnreadableEngine()).StartAsync();
 
@@ -242,7 +207,6 @@ public sealed class ProofingEndpointTests
             .Single(l => l.GetProperty("id").GetString() == "en-US");
 
         Assert.Equal("broken", english.GetProperty("state").GetString());
-        Assert.Equal("proofing.language.unreadable", english.GetProperty("reasonKey").GetString());
     }
 
     [Fact]
@@ -796,20 +760,17 @@ public sealed class ProofingEndpointTests
     }
 
     [Fact]
-    public async Task ALanguageWithNoDictionaryYetIsStoredAndFilteredOutOnTheWayBack()
+    public async Task ALanguageNoEngineServesIsRefusedForANote()
     {
-        // The picker can hold a language a later build will ship. Resolution drops it, the store
-        // keeps it, so switching one on the day it arrives needs no repair pass.
         await using var host = await new ProofingHttpHarness().StartAsync();
         var note = Guid.NewGuid().ToString();
 
         var written = await host.Client.PutAsJsonAsync(
             LanguagesUrl(note),
             new { mode = "custom", languages = new[] { "en-US", "de-DE" } });
-        var stored = await written.Content.ReadFromJsonAsync<NoteProofingDto>();
 
-        Assert.Equal(["en-US", "de-DE"], stored!.Languages);
-        Assert.Equal(["en-US"], stored.Effective);
+        Assert.Equal(HttpStatusCode.BadRequest, written.StatusCode);
+        Assert.Equal("proofing_language_unknown", (await written.Content.ReadFromJsonAsync<ErrorDto>())!.Error);
     }
 
     [Fact]

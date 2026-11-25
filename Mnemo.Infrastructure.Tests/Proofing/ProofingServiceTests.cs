@@ -140,23 +140,6 @@ public sealed class ProofingServiceTests
     }
 
     [Fact]
-    public async Task AnIssueOfAnotherKindSurvivesFromASingleLanguage()
-    {
-        // Spelling is the only kind a second dictionary can overrule. A grammar issue is about a
-        // stretch of writing rather than a word, so intersecting would delete all of them.
-        var spelling = new StubProofingEngine(Both);
-        spelling.FlaggedFor["en-US"] = ["myocyte"];
-        spelling.FlaggedFor["es-ES"] = [];
-        var grammar = new StubProofingEngine(English, "myocyte") { Kind = "grammar" };
-        var service = BuildWith(spelling, grammar);
-
-        var issues = await service.CheckAsync(Both, null, "the myocyte", CancellationToken.None);
-
-        var issue = Assert.Single(issues);
-        Assert.Equal("grammar", issue.Kind);
-    }
-
-    [Fact]
     public async Task TheSameOtherKindIssueFromTwoLanguagesIsReportedOnce()
     {
         var grammar = new StubProofingEngine(Both, "myocyte") { Kind = "grammar" };
@@ -290,7 +273,7 @@ public sealed class ProofingServiceTests
     }
 
     [Fact]
-    public async Task ANotesStoredLanguagesAreCanonicalisedAndOnlyInstalledOnesAreUsed()
+    public async Task ANotesStoredLanguagesAreCanonicalisedAndOnlyServedOnesAreUsed()
     {
         var (service, _, _, _, noteLanguages, _) = Build();
         await noteLanguages.SetAsync(
@@ -300,7 +283,7 @@ public sealed class ProofingServiceTests
 
         var note = await service.ResolveForNoteAsync("note-a", CancellationToken.None);
 
-        Assert.Equal(["es-ES", "de-DE"], note.Languages);
+        Assert.Equal(["es-ES"], note.Languages);
         Assert.Equal(["es-ES"], note.Effective);
     }
 
@@ -322,7 +305,7 @@ public sealed class ProofingServiceTests
     }
 
     [Fact]
-    public async Task StatusListsEveryLanguageAndMarksTheUnbundledOnesAbsent()
+    public async Task StatusListsEveryLanguageTheCatalogCanRead()
     {
         var (service, _, personal, _, _, _) = Build();
         await personal.AddAsync("Ordbanken", null, CancellationToken.None);
@@ -333,27 +316,13 @@ public sealed class ProofingServiceTests
         Assert.Equal(["en-US"], status.Active);
         Assert.Null(status.Note);
         Assert.Equal(1, status.PersonalWordCount);
-        Assert.Equal(["de-DE", "en-US", "es-ES", "ja-JP", "nb-NO"], status.Languages.Select(l => l.Id).Order());
-
-        var german = status.Languages.Single(l => l.Id == "de-DE");
-        Assert.False(german.Installed);
-        Assert.False(german.Bundled);
-        Assert.Equal(ProofingLanguageState.Absent, german.State);
-        Assert.False(string.IsNullOrWhiteSpace(german.ReasonKey));
+        Assert.Equal(["en-US", "es-ES"], status.Languages.Select(l => l.Id).Order());
 
         var english = status.Languages.Single(l => l.Id == "en-US");
         Assert.True(english.Installed);
         Assert.True(english.Bundled);
-        Assert.Null(english.ReasonKey);
-        Assert.False(string.IsNullOrWhiteSpace(english.License.Name));
-
-        // The names on the status are English, and the keys beside them are what a screen in
-        // another language reads. They follow from the tag, so a manifest that grows a language
-        // carries one without anybody editing the catalog.
-        Assert.Equal("proofing.language.name.en-US", english.NameKey);
-        Assert.Equal("proofing.language.region.en-US", english.RegionKey);
-        Assert.Equal("proofing.language.name.de-DE", german.NameKey);
-        Assert.Equal("proofing.language.region.de-DE", german.RegionKey);
+        Assert.Equal("English", english.Name);
+        Assert.Equal("United States", english.Region);
     }
 
     [Fact]
@@ -397,11 +366,9 @@ public sealed class ProofingServiceTests
         await service.GetStatusAsync(null, CancellationToken.None);
         var english = status.Languages.Single(l => l.Id == "en-US");
 
-        // Broken rather than loading, or the client would poll for a ready that never comes; the
-        // reason key is what the settings page prints under the row.
+        // Broken rather than loading, or the client would poll for a ready that never comes.
         Assert.True(english.Installed);
         Assert.Equal(ProofingLanguageState.Broken, english.State);
-        Assert.Equal(ProofingService.UnreadableReasonKey, english.ReasonKey);
         Assert.Equal(0, engine.CheckCount);
     }
 
@@ -426,31 +393,17 @@ public sealed class ProofingServiceTests
     }
 
     [Fact]
-    public async Task SuggestAnswersFromTheFirstLanguageEvenWhenBothHaveSomethingToOffer()
+    public async Task SuggestOffersEachLanguageFirstChoiceInTheOrderOfTheSet()
     {
-        // Order is the whole point of an ordered set: the first language is the one the user writes
-        // in most, and its spellings are the ones offered.
         var spanish = new StubProofingEngine(Spanish) { SuggestionLabel = "palabra" };
         var english = new StubProofingEngine(English) { SuggestionLabel = "myocytes" };
         var service = BuildWith(spanish, english);
 
-        var spanishFirst = await service.SuggestAsync(
-            ["es-ES", "en-US"],
-            "the myocyte here",
-            4,
-            11,
-            null,
-            CancellationToken.None);
-        Assert.Equal("palabra", Assert.Single(spanishFirst).Replacement);
+        var spanishFirst = await service.SuggestAsync(["es-ES", "en-US"], "the myocyte here", 4, 11, null, CancellationToken.None);
+        Assert.Equal(["palabra", "myocytes"], spanishFirst.Select(f => f.Replacement));
 
-        var englishFirst = await service.SuggestAsync(
-            ["en-US", "es-ES"],
-            "the myocyte here",
-            4,
-            11,
-            null,
-            CancellationToken.None);
-        Assert.Equal("myocytes", Assert.Single(englishFirst).Replacement);
+        var englishFirst = await service.SuggestAsync(["en-US", "es-ES"], "the myocyte here", 4, 11, null, CancellationToken.None);
+        Assert.Equal(["myocytes", "palabra"], englishFirst.Select(f => f.Replacement));
     }
 
     [Fact]

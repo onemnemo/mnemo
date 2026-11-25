@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Mnemo.Core.Enums;
@@ -70,7 +71,7 @@ internal sealed class StubProofingEngine : IProofingEngine
         _flagged = flagged;
     }
 
-    public string Id => "stub";
+    public string Id => EngineId;
 
     public IReadOnlyList<string> Languages { get; }
 
@@ -99,6 +100,16 @@ internal sealed class StubProofingEngine : IProofingEngine
 
     public int CheckCount { get; private set; }
 
+    public string EngineId { get; set; } = "stub";
+
+    public int PriorityValue { get; set; }
+
+    public string Source { get; set; } = ProofingLanguageSource.Bundled;
+
+    public int Priority(string language) => PriorityValue;
+
+    public string SourceOf(string language) => Source;
+
     public bool IsReady(string language) => Ready && !Unreadable.Contains(language);
 
     public bool HasFailed(string language) => Unreadable.Contains(language);
@@ -125,11 +136,22 @@ internal sealed class StubProofingEngine : IProofingEngine
         return issues;
     }
 
+    /// <summary>Several suggestions for one language, in order, instead of the single one.</summary>
+    public Dictionary<string, string[]> SuggestionsFor { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public ValueTask<IReadOnlyList<ProofingFix>> SuggestAsync(
         string language,
         ProofingIssue issue,
         string text,
         CancellationToken ct)
-        => ValueTask.FromResult<IReadOnlyList<ProofingFix>>(
+    {
+        if (SuggestionsFor.TryGetValue(language, out var several))
+        {
+            IReadOnlyList<ProofingFix> fixes = [.. several.Select(s => new ProofingFix(s, null))];
+            return ValueTask.FromResult(fixes);
+        }
+
+        return ValueTask.FromResult<IReadOnlyList<ProofingFix>>(
             Suggests ? [new ProofingFix(SuggestionLabel ?? issue.Text.ToUpperInvariant(), null)] : []);
+    }
 }

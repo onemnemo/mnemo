@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Routing;
 using Mnemo.Core.Models.Proofing;
 using Mnemo.Core.Services.Proofing;
 using Mnemo.Host.Contracts;
-using Mnemo.Infrastructure.Modules.Proofing;
 
 namespace Mnemo.Host.Proofing;
 
@@ -40,7 +39,7 @@ internal static class ProofingNoteLanguageEndpoints
             ProofingNoteLanguagesRequestDto? body,
             INoteLanguageService noteLanguages,
             IProofingService proofing,
-            [FromServices] ProofingDictionaryCatalog catalog,
+            IProofingEngineRegistry registry,
             CancellationToken cancellationToken) =>
         {
             if (ProofingEndpoints.BadNoteIdOrNull(noteId) is { } invalid)
@@ -77,22 +76,21 @@ internal static class ProofingNoteLanguageEndpoints
                         "A note checked in its own languages needs at least one.");
                 }
 
-                // The catalog is the whole population, so anything longer carries duplicates or
+                // The registry is the whole population, so anything longer carries duplicates or
                 // junk. Taking the first entries bounds the lookups rather than trusting the request.
-                var capped = requested.Count > catalog.Entries.Count
-                    ? requested.Take(catalog.Entries.Count).ToArray()
+                var population = registry.Languages.Count;
+                var capped = requested.Count > population
+                    ? requested.Take(population).ToArray()
                     : requested;
 
-                // A language with no dictionary yet is kept rather than refused: resolution filters
-                // it out, so a choice made before the files ship survives until they do.
-                if (capped.Any(id => catalog.Find(id) is null))
+                if (capped.Any(id => registry.Find(id) is null))
                 {
                     return ProofingEndpoints.Refuse(
                         "proofing_language_unknown",
-                        "A language must be one this build knows about.");
+                        "A language must be one this machine can check.");
                 }
 
-                entry = new NoteLanguageEntry(NoteProofingMode.Custom, ProofingLanguages.Canonical(catalog, capped));
+                entry = new NoteLanguageEntry(NoteProofingMode.Custom, registry.Canonical(capped));
             }
 
             var stored = await noteLanguages.SetAsync(noteId, entry, cancellationToken).ConfigureAwait(false);

@@ -16,11 +16,21 @@ public interface IProofingEngineRegistry
     IReadOnlyList<IProofingEngine> Engines { get; }
 
     /// <summary>
-    /// The engines that serve <paramref name="language"/>, in registration order. Empty when no
+    /// The engine that serves <paramref name="language"/>, as a list of one: the engine with the
+    /// highest <see cref="IProofingEngine.Priority"/>, the first registered on a tie. Empty when no
     /// engine claims the language.
     /// </summary>
     IReadOnlyList<IProofingEngine> EnginesFor(string language);
 
     /// <summary>Every language any registered engine claims, deduplicated and sorted.</summary>
     IReadOnlyList<string> Languages { get; }
+
+    /// <summary>The registry's own spelling of a language tag, or null when no engine serves it.</summary>
+    string? Find(string? id);
+
+    /// <summary>
+    /// The registry's spelling of each tag in first-occurrence order, without duplicates. Tags no
+    /// engine serves are dropped.
+    /// </summary>
+    IReadOnlyList<string> Canonical(IEnumerable<string?>? ids);
 }

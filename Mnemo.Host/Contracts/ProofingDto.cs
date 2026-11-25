@@ -2,27 +2,22 @@ using System.Collections.Generic;
 
 namespace Mnemo.Host.Contracts;
 
-/// <summary>A licence name and where its text can be read.</summary>
-public sealed record ProofingLicenseDto(string Name, string Url);
-
-/// <summary>One language, whether or not this build can check it.</summary>
-/// <param name="Name">The English name. The client prints it when its bundle has no entry for
-/// <paramref name="NameKey"/>, so a dictionary added after a translation pass still reads as a word.</param>
-/// <param name="NameKey">Translation key naming the language.</param>
-/// <param name="RegionKey">Translation key naming the region, null when the language names none.</param>
-/// <param name="State"><c>ready</c>, <c>loading</c>, <c>broken</c> or <c>absent</c>.</param>
-/// <param name="ReasonKey">Translation key explaining an absence or a failed read. Serialised as null when there is none.</param>
+/// <summary>One language a check can run in.</summary>
+/// <param name="Name">The English name. The client prints it when <c>Intl.DisplayNames</c> has no name for the language.</param>
+/// <param name="Source"><c>system</c>, <c>bundled</c> or <c>imported</c>.</param>
+/// <param name="State"><c>ready</c>, <c>loading</c> or <c>broken</c>.</param>
+/// <param name="Removable">True for an imported dictionary, which can be deleted.</param>
+/// <param name="Revision">Changes when an imported dictionary is replaced.</param>
 public sealed record ProofingLanguageDto(
     string Id,
     string Name,
-    string NameKey,
     string Region,
-    string? RegionKey,
     bool Installed,
     bool Bundled,
+    string Source,
     string State,
-    string? ReasonKey,
-    ProofingLicenseDto License);
+    bool Removable,
+    string Revision);
 
 /// <summary>What one note is checked in. <paramref name="Mode"/> is <c>default</c>, <c>custom</c> or <c>off</c>.</summary>
 public sealed record NoteProofingDto(

@@ -38,8 +38,8 @@ public sealed class ProofingService : IProofingService
     /// <summary>The older editor setting, read only as a fallback when neither of the above is stored.</summary>
     public const string LegacyLanguageKey = "Editor.SpellCheckLanguages";
 
-    /// <summary>Reason key carried by a language whose files are present but could not be read.</summary>
-    public const string UnreadableReasonKey = "proofing.language.unreadable";
+    /// <summary>How many suggestions a request returns across every language.</summary>
+    public const int MaxSuggestions = 8;
 
     private const string SpellingKind = "spelling";
     private const string DefaultLanguage = "en-US";
@@ -58,6 +58,7 @@ public sealed class ProofingService : IProofingService
     private readonly INoteIgnoreService _ignores;
     private readonly INoteLanguageService _noteLanguages;
     private readonly ISettingsService _settings;
+    private readonly SemaphoreSlim _languagesGate = new(1, 1);
 
     public ProofingService(
         IProofingEngineRegistry engines,
@@ -75,7 +76,76 @@ public sealed class ProofingService : IProofingService
         _settings = settings;
     }
 
-    public bool IsInstalled(string language) => _catalog.Find(language) is { Installed: true };
+    public bool IsInstalled(string language) => _engines.Find(language) is not null;
+
+    public async Task<IReadOnlyList<string>?> SetLanguagesAsync(IReadOnlyList<string> requested, CancellationToken ct)
+    {
+        // The registry is the whole population, so anything longer is duplicates or junk. Cutting it
+        // bounds the lookups rather than trusting the request's length.
+        var population = _engines.Languages.Count;
+        var capped = requested.Count > population ? [.. requested.Take(population)] : requested;
+        if (capped.Any(id => _engines.Find(id) is null))
+            return null;
+
+        var canonical = _engines.Canonical(capped);
+
+        // Stored as string[] because that is the type this service reads it back as. The settings
+        // cache holds the written value and type-tests it on read.
+        await WriteLanguagesAsync(canonical, ct).ConfigureAwait(false);
+        return canonical;
+    }
+
+    public async Task AppendLanguageAsync(string language, CancellationToken ct)
+    {
+        if (_engines.Find(language) is not { } id)
+            return;
+
+        await _languagesGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var current = await ResolveActiveAsync(ct).ConfigureAwait(false);
+            if (current.Contains(id, StringComparer.OrdinalIgnoreCase))
+                return;
+
+            await _settings.SetAsync(LanguagesKey, current.Append(id).ToArray()).ConfigureAwait(false);
+        }
+        finally
+        {
+            _languagesGate.Release();
+        }
+    }
+
+    public async Task RemoveLanguageAsync(string language, CancellationToken ct)
+    {
+        await _languagesGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var stored = await _settings.GetAsync<string[]?>(LanguagesKey, null).ConfigureAwait(false);
+            if (stored is null)
+                return;
+
+            var kept = stored.Where(l => !string.Equals(l, language, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (kept.Length != stored.Length)
+                await _settings.SetAsync(LanguagesKey, kept).ConfigureAwait(false);
+        }
+        finally
+        {
+            _languagesGate.Release();
+        }
+    }
+
+    private async Task WriteLanguagesAsync(IReadOnlyList<string> languages, CancellationToken ct)
+    {
+        await _languagesGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await _settings.SetAsync(LanguagesKey, languages.ToArray()).ConfigureAwait(false);
+        }
+        finally
+        {
+            _languagesGate.Release();
+        }
+    }
 
     public async Task<ProofingStatus> GetStatusAsync(string? noteId, CancellationToken ct)
     {
@@ -86,25 +156,13 @@ public sealed class ProofingService : IProofingService
             : await ResolveForNoteAsync(noteId, ct).ConfigureAwait(false);
         var personal = await _personal.ListAsync(ct).ConfigureAwait(false);
 
-        foreach (var language in active.Concat(note?.Effective ?? []).Distinct(StringComparer.OrdinalIgnoreCase))
+        var wanted = active.Concat(note?.Effective ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        foreach (var language in wanted)
             StartLoading(language);
 
-        var languages = _catalog.Entries
-            .Select(entry =>
-            {
-                var state = StateOf(entry);
-                return new ProofingLanguageStatus(
-                    entry.Id,
-                    entry.Name,
-                    entry.NameKey,
-                    entry.Region,
-                    entry.RegionKey,
-                    entry.Installed,
-                    entry.Bundled,
-                    state,
-                    state == ProofingLanguageState.Broken ? UnreadableReasonKey : entry.ReasonKey,
-                    entry.License);
-            })
+        var languages = _engines.Languages
+            .Select(id => RowFor(id, wanted.Contains(id, StringComparer.OrdinalIgnoreCase)))
+            .OfType<ProofingLanguageStatus>()
             .ToArray();
 
         return new ProofingStatus(enabled, active, languages, personal.Count, note);
@@ -116,11 +174,11 @@ public sealed class ProofingService : IProofingService
         // and falling through to a default there would hand back a language the user just removed.
         var stored = await _settings.GetAsync<string[]?>(LanguagesKey, null).ConfigureAwait(false);
         if (stored is not null)
-            return [.. ProofingLanguages.Canonical(_catalog, stored).Where(IsInstalled)];
+            return [.. _engines.Canonical(stored)];
 
         var single = await _settings.GetAsync<string?>(LanguageKey, null).ConfigureAwait(false);
-        if (_catalog.Find(single) is { Installed: true } entry)
-            return [entry.Id];
+        if (_engines.Find(single) is { } known)
+            return [known];
 
         var legacy = await _settings.GetAsync<string?>(LegacyLanguageKey, null).ConfigureAwait(false);
         if (legacy is not null
@@ -130,10 +188,10 @@ public sealed class ProofingService : IProofingService
             return [mapped];
         }
 
-        if (IsInstalled(DefaultLanguage))
-            return [DefaultLanguage];
+        if (_engines.Find(DefaultLanguage) is { } fallback)
+            return [fallback];
 
-        return _catalog.InstalledLanguages.Take(1).ToArray();
+        return _engines.Languages.Take(1).ToArray();
     }
 
     public async Task<NoteProofing> ResolveForNoteAsync(string noteId, CancellationToken ct)
@@ -154,8 +212,8 @@ public sealed class ProofingService : IProofingService
             return new NoteProofing(NoteProofingMode.Default, [], active);
         }
 
-        var languages = ProofingLanguages.Canonical(_catalog, entry!.Languages);
-        return new NoteProofing(NoteProofingMode.Custom, languages, [.. languages.Where(IsInstalled)]);
+        var languages = _engines.Canonical(entry!.Languages);
+        return new NoteProofing(NoteProofingMode.Custom, languages, languages);
     }
 
     public async Task<IReadOnlyList<ProofingIssue>> CheckAsync(
@@ -246,17 +304,30 @@ public sealed class ProofingService : IProofingService
             MessageKey: null,
             Fixes: []);
 
+        var perLanguage = new List<IReadOnlyList<ProofingFix>>();
         foreach (var language in languages)
         {
+            var fixes = new List<ProofingFix>();
             foreach (var engine in _engines.EnginesFor(language))
+                fixes.AddRange(await engine.SuggestAsync(language, issue, text, ct).ConfigureAwait(false));
+
+            if (fixes.Count > 0)
+                perLanguage.Add(fixes);
+        }
+
+        // One from each language in turn, so no language's list crowds the others out of the cap.
+        var merged = new List<ProofingFix>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var rank = 0; merged.Count < MaxSuggestions && perLanguage.Any(l => rank < l.Count); rank++)
+        {
+            foreach (var list in perLanguage)
             {
-                var fixes = await engine.SuggestAsync(language, issue, text, ct).ConfigureAwait(false);
-                if (fixes.Count > 0)
-                    return fixes;
+                if (rank < list.Count && merged.Count < MaxSuggestions && seen.Add(list[rank].Replacement))
+                    merged.Add(list[rank]);
             }
         }
 
-        return [];
+        return merged;
     }
 
     /// <summary>
@@ -306,21 +377,49 @@ public sealed class ProofingService : IProofingService
     private static HashSet<(int Start, int End)> Spans(List<ProofingIssue> issues) =>
         [.. issues.Where(IsSpelling).Select(i => (i.Start, i.End))];
 
-    private string StateOf(ProofingDictionaryEntry entry)
+    public ProofingLanguageStatus? GetLanguage(string language)
     {
-        if (!entry.Installed)
-            return ProofingLanguageState.Absent;
+        var id = _engines.Find(language);
+        return id is null ? null : RowFor(id, wanted: false);
+    }
 
-        var engines = _engines.EnginesFor(entry.Id);
-        if (engines.Any(e => e.IsReady(entry.Id)))
-            return ProofingLanguageState.Ready;
+    private ProofingLanguageStatus? RowFor(string id, bool wanted)
+    {
+        var engine = _engines.EnginesFor(id).FirstOrDefault();
+        if (engine is null)
+            return null;
 
+        var source = engine.SourceOf(id);
+        var entry = _catalog.Find(id);
+        var (name, region) = entry is { Name.Length: > 0 }
+            ? (entry.Name, entry.Region)
+            : ProofingLanguageNames.Describe(id);
+        var imported = string.Equals(source, ProofingLanguageSource.Imported, StringComparison.Ordinal);
+        var bundled = string.Equals(source, ProofingLanguageSource.Bundled, StringComparison.Ordinal);
+        var state = StateOf(engine, id, wanted);
+
+        return new ProofingLanguageStatus(
+            id,
+            name,
+            region,
+            Installed: true,
+            bundled,
+            source,
+            state,
+            Removable: imported,
+            imported ? entry?.Revision ?? "0" : "0");
+    }
+
+    private static string StateOf(IProofingEngine engine, string id, bool wanted)
+    {
         // A failed read is stable for this process. Calling it loading would make the client poll
         // for a ready state that cannot arrive.
-        if (engines.Any(e => e.HasFailed(entry.Id)))
+        if (engine.HasFailed(id))
             return ProofingLanguageState.Broken;
 
-        return ProofingLanguageState.Loading;
+        // Only a language somebody asked for can be mid-load, so a language nobody has touched is
+        // ready rather than something the client would poll on.
+        return engine.IsReady(id) || !wanted ? ProofingLanguageState.Ready : ProofingLanguageState.Loading;
     }
 
     /// <summary>

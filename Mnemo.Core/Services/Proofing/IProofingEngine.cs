@@ -49,4 +49,18 @@ public interface IProofingEngine
     /// suggestions costs thousands of times more than deciding a word is wrong.
     /// </summary>
     ValueTask<IReadOnlyList<ProofingFix>> SuggestAsync(string language, ProofingIssue issue, string text, CancellationToken ct);
+
+    /// <summary>
+    /// How strongly this engine claims a language. When several engines serve one language the
+    /// registry uses only the one with the highest number, and the first registered wins a tie.
+    /// </summary>
+    int Priority(string language) => 0;
+
+    /// <summary>Where this engine's words for a language come from, one of <see cref="ProofingLanguageSource"/>.</summary>
+    string SourceOf(string language) => ProofingLanguageSource.Bundled;
+
+    /// <summary>Drops anything held for a language so the next use reads it again. A no-op for engines that hold nothing.</summary>
+    void Evict(string language)
+    {
+    }
 }
