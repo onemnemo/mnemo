@@ -152,7 +152,7 @@ public sealed class HunspellProofingEngine : IProofingEngine
     /// text the offsets index, because composing that would move every offset after the first accent.
     /// </para>
     /// </summary>
-    private static string Composed(string word)
+    internal static string Composed(string word)
     {
         try
         {

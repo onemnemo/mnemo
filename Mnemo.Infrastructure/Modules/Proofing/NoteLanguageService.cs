@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Mnemo.Core.Models.Proofing;
@@ -88,6 +89,37 @@ public sealed class NoteLanguageService : INoteLanguageService
                 return;
 
             await PersistAsync(all).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task RemoveLanguageAsync(string language, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var all = await LoadAsync().ConfigureAwait(false);
+            var changed = false;
+            foreach (var (noteId, entry) in all.ToArray())
+            {
+                if (!entry.Languages.Contains(language, StringComparer.OrdinalIgnoreCase))
+                    continue;
+
+                changed = true;
+                var kept = entry.Languages
+                    .Where(l => !string.Equals(l, language, StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                if (kept.Length == 0 && string.Equals(entry.Mode, NoteProofingMode.Custom, StringComparison.Ordinal))
+                    all.Remove(noteId);
+                else
+                    all[noteId] = entry with { Languages = kept };
+            }
+
+            if (changed)
+                await PersistAsync(all).ConfigureAwait(false);
         }
         finally
         {

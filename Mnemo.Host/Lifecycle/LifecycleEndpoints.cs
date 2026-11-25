@@ -204,6 +204,25 @@ public static class LifecycleEndpoints
             return Results.NoContent();
         });
 
+        // Opens the Windows page where spelling languages are installed. The route does not exist
+        // elsewhere, so every other platform answers 404.
+        if (OperatingSystem.IsWindows())
+        {
+            endpoints.MapPost("/api/app/open-language-settings", () =>
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo("ms-settings:regionlanguage") { UseShellExecute = true });
+                }
+                catch (Exception)
+                {
+                    return Results.Problem("Could not open Windows settings.", statusCode: StatusCodes.Status502BadGateway);
+                }
+
+                return Results.NoContent();
+            });
+        }
+
         // Shows one of the app's own directories in the system file manager.
         //
         // Separate from open-external rather than a scheme added to it: that endpoint

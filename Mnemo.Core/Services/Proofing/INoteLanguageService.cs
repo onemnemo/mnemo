@@ -27,6 +27,12 @@ public interface INoteLanguageService
     /// <summary>Drops a note's choice, so it follows settings again. Clearing an unknown note changes nothing.</summary>
     Task ClearAsync(string noteId, CancellationToken ct);
 
+    /// <summary>
+    /// Takes a language out of every note that names it. A note left with no language goes back to
+    /// following settings, and a note that is switched off keeps that choice.
+    /// </summary>
+    Task RemoveLanguageAsync(string language, CancellationToken ct);
+
     /// <summary>Every stored choice, by note id. What a backup has to carry.</summary>
     Task<IReadOnlyDictionary<string, NoteLanguageEntry>> GetAllAsync(CancellationToken ct);
 }

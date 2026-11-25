@@ -163,6 +163,7 @@ public static class ProofingEndpoints
 
         endpoints.MapProofingWordLists();
         endpoints.MapProofingNoteLanguages();
+        endpoints.MapProofingDictionaries();
     }
 
     /// <summary>

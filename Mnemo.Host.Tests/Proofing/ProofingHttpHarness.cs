@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,7 +26,7 @@ internal sealed class ProofingHttpHarness : IAsyncDisposable
     private readonly WebApplication _app;
     private HttpClient? _client;
 
-    public ProofingHttpHarness(IProofingEngine? engine = null, TimeSpan? loadTimeout = null)
+    public ProofingHttpHarness(IProofingEngine? engine = null, TimeSpan? loadTimeout = null, string? dataRoot = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -34,13 +35,17 @@ internal sealed class ProofingHttpHarness : IAsyncDisposable
         Settings = new MemorySettings();
         builder.Services.AddSingleton<ISettingsService>(Settings);
         builder.Services.AddSingleton<ILoggerService, SilentLogger>();
-        builder.Services.AddSingleton<ProofingDictionaryCatalog>();
-        builder.Services.AddSingleton<IProofingEngine>(engine ?? new HunspellProofingEngine(new ProofingDictionaryCatalog(), new SilentLogger()));
+        var catalog = dataRoot is null
+            ? new ProofingDictionaryCatalog()
+            : new ProofingDictionaryCatalog(Path.Combine(AppContext.BaseDirectory, "Dictionaries", "Proofing"), dataRoot);
+        builder.Services.AddSingleton(catalog);
+        builder.Services.AddSingleton<IProofingEngine>(engine ?? new HunspellProofingEngine(catalog, new SilentLogger()));
         builder.Services.AddSingleton<IProofingEngineRegistry, ProofingEngineRegistry>();
         builder.Services.AddSingleton<IPersonalDictionaryService, PersonalDictionaryService>();
         builder.Services.AddSingleton<INoteIgnoreService, NoteIgnoreService>();
         builder.Services.AddSingleton<INoteLanguageService, NoteLanguageService>();
         builder.Services.AddSingleton<IProofingService, ProofingService>();
+        builder.Services.AddSingleton<IProofingDictionaryManager, ProofingDictionaryManager>();
 
         _app = builder.Build();
         _app.MapProofing(loadTimeout);
