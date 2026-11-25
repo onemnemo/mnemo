@@ -32,7 +32,8 @@ const KIND_BY_HEADING: Record<string, ChangeKind> = {
   security: "security",
 }
 
-const KIND_ORDER: ChangeKind[] = ["new", "improved", "fixed", "removed", "security", "other"]
+// Sections with their own heading, such as upgrade notes, read first.
+const KIND_ORDER: ChangeKind[] = ["other", "new", "improved", "fixed", "removed", "security"]
 
 const AREA_PREFIX = /^\*\*(.+?)\.?\*\*\.?\s*/
 

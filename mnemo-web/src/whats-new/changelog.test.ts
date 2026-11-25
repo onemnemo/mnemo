@@ -49,16 +49,16 @@ describe("parseChangelog", () => {
   })
 
   it("maps headings to groups in reading order and keeps the others under their own name", () => {
-    expect(releases[0]!.groups.map((g) => g.kind)).toEqual(["new", "fixed", "removed", "other"])
+    expect(releases[0]!.groups.map((g) => g.kind)).toEqual(["other", "new", "fixed", "removed"])
     expect(releases[1]!.groups.map((g) => g.kind)).toEqual(["improved"])
   })
 
   it("splits the bold area from the text and drops its full stop", () => {
-    expect(releases[0]!.groups[0]!.items).toEqual([{ area: "Import and export", text: "Many files at once." }])
+    expect(releases[0]!.groups[1]!.items).toEqual([{ area: "Import and export", text: "Many files at once." }])
   })
 
   it("joins wrapped lines and flattens inline markdown", () => {
-    expect(releases[0]!.groups[1]!.items).toEqual([
+    expect(releases[0]!.groups[2]!.items).toEqual([
       { area: "Notes", text: "A fix that wraps onto a second line." },
       { area: null, text: "Plain entry with code and a link." },
     ])
@@ -70,15 +70,15 @@ describe("parseChangelog", () => {
   })
 
   it("keeps a group that is not a standard one, with its heading and entries", () => {
-    const other = releases[0]!.groups[3]!
+    const other = releases[0]!.groups[0]!
     expect(other.heading).toBe("Upgrading")
     expect(other.items).toEqual([{ area: null, text: "Back up first." }])
   })
 
   it("keeps prose written under a heading", () => {
     const [release] = parseChangelog("## 1.0.0\n\n### Upgrading from 0.6.x\n\nDownload it directly.\n\n### Added\n\n- One.\n")
-    expect(release!.groups[1]!.heading).toBe("Upgrading from 0.6.x")
-    expect(release!.groups[1]!.paragraphs).toEqual(["Download it directly."])
+    expect(release!.groups[0]!.heading).toBe("Upgrading from 0.6.x")
+    expect(release!.groups[0]!.paragraphs).toEqual(["Download it directly."])
   })
 
   it("reads CRLF files the same way", () => {

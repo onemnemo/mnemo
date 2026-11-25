@@ -52,12 +52,6 @@ export const HIGHLIGHTS: Readonly<Record<string, readonly Highlight[]>> = {
       description: "Notes, maps and decks can now open beside the page you are on.",
       media: { kind: "image", src: "/whats-new/0.9/peek.webp", alt: "A note with a mind map open in the side peek" },
     },
-    {
-      id: "studyall",
-      title: "Study all due decks",
-      description: "All due decks can now be studied in one session.",
-      media: { kind: "image", src: "/whats-new/0.9/studyall.webp", alt: "The screen between decks when studying all due decks" },
-    },
   ],
 }
 
