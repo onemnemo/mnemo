@@ -30,8 +30,8 @@ public sealed class WindowsSpellCheckerEngineTests : IDisposable
     public void ItReportsTheSystemSourceAndAboveBundledPriority()
     {
         Assert.Equal(ProofingLanguageSource.System, _engine!.SourceOf("en-US"));
-        Assert.True(_engine.Priority("en-US") > HunspellProofingEngine.BundledPriority);
-        Assert.True(_engine.Priority("en-US") < HunspellProofingEngine.ImportedPriority);
+        Assert.True(_engine.Priority("en-US") > ProofingEnginePriorities.Bundled);
+        Assert.True(_engine.Priority("en-US") < ProofingEnginePriorities.Imported);
     }
 
     [WindowsSpellingFact]

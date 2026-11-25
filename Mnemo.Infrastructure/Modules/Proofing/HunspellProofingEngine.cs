@@ -34,12 +34,6 @@ public sealed class HunspellProofingEngine : IProofingEngine
     /// <summary>How many suggestions a single request will ever return.</summary>
     public const int MaxSuggestions = 8;
 
-    /// <summary>Priority of a dictionary the person imported, which beats the system checker.</summary>
-    public const int ImportedPriority = 300;
-
-    /// <summary>Priority of a bundled dictionary, which only serves a language nothing else does.</summary>
-    public const int BundledPriority = 100;
-
     private const string SpellingKind = "spelling";
     private const string ErrorTone = "error";
     private const string LogCategory = "Proofing";
@@ -70,7 +64,7 @@ public sealed class HunspellProofingEngine : IProofingEngine
     public IReadOnlyList<string> Languages => _catalog.InstalledLanguages;
 
     public int Priority(string language) =>
-        _catalog.Find(language)?.Source == ProofingLanguageSource.Imported ? ImportedPriority : BundledPriority;
+        _catalog.Find(language)?.Source == ProofingLanguageSource.Imported ? ProofingEnginePriorities.Imported : ProofingEnginePriorities.Bundled;
 
     public string SourceOf(string language) =>
         _catalog.Find(language)?.Source ?? ProofingLanguageSource.Bundled;

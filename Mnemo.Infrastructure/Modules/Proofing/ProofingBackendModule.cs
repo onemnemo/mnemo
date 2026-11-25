@@ -5,7 +5,7 @@ using Mnemo.Core.Services.Proofing;
 namespace Mnemo.Infrastructure.Modules.Proofing;
 
 /// <summary>
-/// Registers spell checking: the dictionary catalog, the Hunspell engine, the Windows engine on Windows, the registry that
+/// Registers spell checking: the dictionary catalog, the Hunspell engine, the system engine on Windows and macOS, the registry that
 /// picks engines per language, the two stores holding what the user has told the checker to accept,
 /// and the per-note record of which languages to check in.
 /// <para>
@@ -25,6 +25,8 @@ public sealed class ProofingBackendModule : IModule
         services.AddSingleton<IProofingEngine, HunspellProofingEngine>();
         if (OperatingSystem.IsWindows())
             services.AddSingleton<IProofingEngine, WindowsSpellCheckerEngine>();
+        else if (OperatingSystem.IsMacOS())
+            services.AddSingleton<IProofingEngine, MacSpellCheckerEngine>();
 
         services.AddSingleton<IProofingEngineRegistry, ProofingEngineRegistry>();
         services.AddSingleton<IPersonalDictionaryService, PersonalDictionaryService>();

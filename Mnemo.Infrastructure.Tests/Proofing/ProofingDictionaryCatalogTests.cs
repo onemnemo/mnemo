@@ -132,9 +132,9 @@ public sealed class ProofingDictionaryCatalogTests : IDisposable
         ProofingDictionaryFiles.WriteImported(_data, "nb-NO", "nb_NO", "hallo");
         var engine = new HunspellProofingEngine(Catalog(), new SilentLogger());
 
-        Assert.Equal(HunspellProofingEngine.ImportedPriority, engine.Priority("nb-NO"));
+        Assert.Equal(ProofingEnginePriorities.Imported, engine.Priority("nb-NO"));
         Assert.Equal(ProofingLanguageSource.Imported, engine.SourceOf("nb-NO"));
-        Assert.Equal(HunspellProofingEngine.BundledPriority, engine.Priority("en-US"));
+        Assert.Equal(ProofingEnginePriorities.Bundled, engine.Priority("en-US"));
         Assert.Equal(ProofingLanguageSource.Bundled, engine.SourceOf("en-US"));
     }
 

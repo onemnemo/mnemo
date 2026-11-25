@@ -34,9 +34,6 @@ namespace Mnemo.Infrastructure.Modules.Proofing;
 [SupportedOSPlatform("windows")]
 public sealed class WindowsSpellCheckerEngine : IProofingEngine, IDisposable
 {
-    /// <summary>Priority of the system checker, above bundled dictionaries and below imported ones.</summary>
-    public const int SystemPriority = 200;
-
     private const string SpellingKind = "spelling";
     private const string ErrorTone = "error";
     private const string LogCategory = "Proofing";
@@ -69,7 +66,7 @@ public sealed class WindowsSpellCheckerEngine : IProofingEngine, IDisposable
 
     public IReadOnlyList<string> Languages => [.. Supported().Keys.Order(StringComparer.OrdinalIgnoreCase)];
 
-    public int Priority(string language) => SystemPriority;
+    public int Priority(string language) => ProofingEnginePriorities.System;
 
     public string SourceOf(string language) => ProofingLanguageSource.System;
 
