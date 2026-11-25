@@ -50,6 +50,16 @@ jobs:
         working-directory: mnemo-web
         run: npx vitest run
 
+  # The release and nightly tooling decides which tags ship to whom, and a mistake there only
+  # shows on a release day, so its tests run with everything else.
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test the release scripts
+        run: python3 -m unittest discover -s scripts -p "test_*.py"
+
   dotnet:
     # Every platform release.yml ships, so a platform-only failure shows up here and not at a tag.
     strategy:

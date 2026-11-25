@@ -17,9 +17,22 @@ on:
   push:
     tags:
       - "v*"
+  # nightly.yml calls this after pushing its own tag, because a tag the workflow token pushes
+  # does not start a workflow. The run then builds the caller's commit, which is the one the
+  # tag points at.
+  workflow_call:
+    inputs:
+      tag:
+        description: "The tag to release, such as v0.9.0-nightly.3"
+        required: true
+        type: string
 
 permissions:
   contents: write
+
+# The tag this run releases, whichever way it was started. Every step reads it from here.
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   # Read once, here, so the build and the two publish jobs cannot disagree about what
@@ -46,7 +59,7 @@ jobs:
         id: tag
         shell: bash
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ env.RELEASE_TAG }}
         run: |
           set -euo pipefail
           SEMVER="${TAG#v}"
@@ -79,7 +92,7 @@ jobs:
       - name: Refuse a tag that sorts below an existing release
         shell: bash
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ env.RELEASE_TAG }}
         run: |
           set -euo pipefail
           git ls-remote --tags --refs origin | python3 scripts/release_version_guard.py "$TAG"
@@ -527,8 +540,8 @@ jobs:
                 --channel "$rid-$ch" \
                 --repoUrl "$REPO_URL" \
                 --token "$GH_TOKEN" \
-                --tag "${{ github.ref_name }}" \
-                --releaseName "${{ github.ref_name }}" \
+                --tag "${{ env.RELEASE_TAG }}" \
+                --releaseName "${{ env.RELEASE_TAG }}" \
                 --targetCommitish "${{ github.sha }}" \
                 --merge \
                 --publish $pre
@@ -562,7 +575,7 @@ jobs:
           done
           echo "keeping:$keep"
 
-          curl -sS -H "Authorization: Bearer $GH_TOKEN" "$api/releases/tags/${{ github.ref_name }}" \
+          curl -sS -H "Authorization: Bearer $GH_TOKEN" "$api/releases/tags/${{ env.RELEASE_TAG }}" \
             | jq -r --arg keep "$keep" '
                 ($keep | split(" ") | map(select(length > 0))) as $keep
                 | .assets[]
@@ -591,7 +604,7 @@ jobs:
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ env.RELEASE_TAG }}
           prerelease: ${{ needs.meta.outputs.prerelease }}
           # The curated notes are what the in-app update prompt shows; the release page also
           # gets the commit list appended, which is the part worth reading on a nightly.
@@ -614,7 +627,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ env.RELEASE_TAG }}
         run: |
           set -euo pipefail
           mkdir -p downloads
@@ -642,7 +655,7 @@ jobs:
       - name: Upload update feed files
         uses: actions/upload-artifact@v4
         with:
-          name: update-feed-${{ needs.meta.outputs.channel }}-${{ github.ref_name }}
+          name: update-feed-${{ needs.meta.outputs.channel }}-${{ env.RELEASE_TAG }}
           path: |
             artifacts/**/*.nupkg
             artifacts/**/RELEASES-*

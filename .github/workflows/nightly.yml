@@ -1,0 +1,83 @@
+# Tags main as a nightly once a day and releases it to the nightly channel.
+#
+# Nothing happens on a day main has not moved: a nightly that already points at the commit
+# means there is nothing new to ship. The tag number comes from scripts/nightly_tag.py, which
+# asks the same guard release.yml runs, so a nightly can never read as a downgrade.
+#
+# A tag pushed with the workflow token does not start other workflows, so the release is run
+# here as a called workflow rather than left to the tag push.
+name: Nightly
+
+on:
+  schedule:
+    # 03:17 UTC, off the hour because scheduled runs on the hour are the most often delayed.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      core:
+        description: "Number the nightly as a prerelease of this X.Y.Z (empty to work it out)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    # Forks keep the workflow file but have no business publishing Mnemo nightlies, and a
+    # nightly is only ever cut from main, even when started by hand from another branch.
+    if: github.repository == 'onemnemo/mnemo' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.next.outputs.tag }}
+    steps:
+      # The run's own commit, not whatever main is by the time this step runs, so the tag and
+      # the release build below are the same commit.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Work out the next nightly tag
+        id: next
+        shell: bash
+        env:
+          CORE: ${{ inputs.core }}
+        run: |
+          set -euo pipefail
+          already="$(git tag --points-at HEAD -l 'v*-nightly.*')"
+          if [ -n "$already" ]; then
+            echo "main has not moved since $already, so there is no nightly today"
+            exit 0
+          fi
+          core_args=()
+          if [ -n "${CORE:-}" ]; then
+            core_args=(--core "$CORE")
+          fi
+          tag="$(git tag -l 'v*' | python3 scripts/nightly_tag.py ${core_args[@]+"${core_args[@]}"})"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "tagging $(git rev-parse --short HEAD) as $tag"
+
+      - name: Push the tag
+        if: steps.next.outputs.tag != ''
+        shell: bash
+        env:
+          TAG: ${{ steps.next.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Mnemo $TAG"
+          git push origin "refs/tags/$TAG"
+
+  release:
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+    secrets: inherit
