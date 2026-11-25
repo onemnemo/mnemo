@@ -1,91 +1,79 @@
 # Architecture and layering
 
-## The map
+## Layers
 
-| Project | What it is | May depend on |
+| Project | What it holds | May depend on |
 |---|---|---|
-| `Mnemo.Core` | Interfaces, models, contracts, enums. Zero implementation dependencies. | nothing |
-| `Mnemo.Infrastructure` | Concrete implementations: storage, AI, knowledge management, services. | Core |
+| `Mnemo.Core` | Interfaces, models, enums, contracts. No implementations. | nothing in this repository |
+| `Mnemo.Infrastructure` | Implementations: storage, services, modules, language packs. | Core |
 | `Mnemo.Host` | The loopback HTTP API and the desktop shell that hosts the web UI. | Core, Infrastructure |
-| `mnemo-web` | The React single page app, the user interface. | the Host HTTP API |
+| `mnemo-web` | The React single page app. | the Host HTTP API |
 
-Rules that do not bend:
-
-- `Mnemo.Core` never depends on `Infrastructure` or `Host`. It holds no implementation.
-- Implementation lives in `Infrastructure`. Presentation lives in `mnemo-web`.
-- No circular dependencies between layers, ever.
-- Implementation details do not leak across a boundary. A Core interface must not expose a
-  type that only one implementation could satisfy.
-- `mnemo-web` talks to the Host over HTTP. It does not bind to .NET services directly.
+- `Mnemo.Core` never references `Mnemo.Infrastructure` or `Mnemo.Host`.
+- Implementation lives in Infrastructure. Presentation lives in `mnemo-web`.
+- No circular dependencies between projects.
+- A Core interface does not expose a type that only one implementation could satisfy.
+- `mnemo-web` talks to the Host over HTTP. It does not call .NET services directly.
 
 ## Dependency injection
 
-- Services are consumed through interfaces and injected by constructor.
-- No hard-coded singletons, no service locator, no static mutable state standing in for a
-  dependency.
-- A class that news up its own collaborators cannot be tested or swapped. Inject instead.
+- Consume services through interfaces and receive them by constructor.
+- No service locator, no hard-coded singletons, no static mutable state in place of a dependency.
+- Do not create a collaborator with `new` inside the class that uses it. Inject it, so a test can
+  replace it.
 
-## Modules and extension points
+## Modules
 
-Features are self-contained modules implementing `IModule`, auto-discovered at startup, that
-register their services, routes, and tools in `InitializeAsync()`. Nothing is registered by
-editing a central list.
+A feature is a module: a class implementing `IModule` in `Mnemo.Infrastructure/Modules/<Name>`.
+The Host discovers modules at startup. A module registers its services, translation sources,
+sidebar items, dashboard widgets and keybind entries through the methods of `IModule`.
 
-When you add a feature, add its module. When you add a capability that other features will
-want, add a registry rather than a switch:
+- Do not register a feature by editing a central list.
+- When other features will need the same capability, add a registry instead of a switch.
+- Block types contribute their schema, renderer, serializers and slash entry from one module.
+- If adding a feature needs edits in three unrelated files, a seam is missing. Add it.
 
-- Extension tools register through `IFunctionRegistry`.
-- Block types contribute schema, renderer, serializers, and slash entry from one module.
-  A closed enum touched in six places is the shape being replaced, not copied.
-- If adding your feature required editing three unrelated files, the seam is missing. Add it.
+## Seams
 
-Known gap, deliberately deferred: analytics has no module extension seam. Statistics schema
-registration is reachable only through the AI tools hook, so the Host never runs it. Fixing
-that is its own piece of work; do not build new statistics extensibility on the current seam
-in the meantime.
+Before merging a feature, count the files that change if storage, the icon set or the rendering
+strategy is replaced. It should be the seam and its registration, nothing more.
 
-## Seams and swappability
-
-Before merging a feature, answer: if we replaced the storage, the model provider, the icon
-set, or the rendering strategy tomorrow, how many files change? If the answer is more than
-the seam plus its registration, the seam is in the wrong place.
-
-- Keep the data layer free of React so the data source can change without touching the UI.
+- Keep the data layer free of React.
 - Keep pure logic (tree building, tallying, mapping, command building) in modules that import
-  neither React nor the HTTP client. These are the parts worth testing and the parts most
-  likely to be reused.
-- Wrap third party dependencies at one point of contact.
+  neither React nor the HTTP client.
+- Wrap each third party dependency at one point of contact.
 
 ## Persisted data
 
-Views render whatever the store gives them, including rows written by versions of the code
-that no longer exist. Treat storage as a public contract.
+Views render whatever the store returns, including rows written by older versions. Treat
+storage as a public contract.
 
-- SQLite for runtime data, `.mnemo` ZIP for portable exports, and keep the two concerns
-  separate.
-- Do not store large binaries in SQLite. Store the file and reference its path or id.
-- Version schemas and keep a migration path. The schema uses `CREATE TABLE IF NOT EXISTS` and
-  never alters an existing file, so a new column has to be added on open, guarded by
-  `PRAGMA table_info`. `FlashcardStore.EnsureSchemaVersionAsync` is the pattern.
-- **Persisted enums are append only.** `BlockType` and friends are on disk in real user data.
-  Inserting a member renumbers everything after it. Check how the converter serializes before
-  touching one.
-- **Normalize legacy shapes at load**, not in the view. Any pass that restyles persisted
-  content must first read the hydrate path and list every persisted field that reaches the
-  view.
-- **Never restore view state from disk.** Expansion, selection, and scroll position are
-  transient.
-- An identifier that has been backfilled into real user data is frozen. Note short ids use a
-  fixed alphabet and length and are guarded by a test; if more space is ever needed, mint
-  longer ids for new objects only.
+- SQLite holds runtime data. The `.mnemo` ZIP holds portable exports. Keep the two separate.
+- Do not store large binaries in SQLite. Store the file and keep its path or id.
+- Schemas use `CREATE TABLE IF NOT EXISTS` and never alter an existing file. Add a new column on
+  open, guarded by `PRAGMA table_info`. `FlashcardStore.EnsureSchemaVersionAsync` is the
+  pattern.
+- Persisted enums are append only. `BlockType` and its relatives are on disk. Inserting a member
+  renumbers the rest. Check how the converter serializes before changing one.
+- Normalize legacy shapes when loading, not in the view. A change that restyles persisted
+  content first lists every persisted field that reaches the view.
+- Never restore view state (expansion, selection, scroll position) from disk.
+- A backfilled identifier is frozen. Short ids use a fixed alphabet and length, and a test
+  guards both. Longer ids are minted for new objects only.
 
 ## Security invariants
 
-These were found by adversarial review and must not be weakened:
+Do not weaken these.
 
-- Unsafe link schemes are gated at the link mark itself, in both `getAttrs` and `toDOM`, not
-  only in the clipboard sanitizer. A crafted payload reconstructs marks through
-  `Slice.fromJSON`, which never runs `getAttrs`, so the render-time guard is the load-bearing
-  one. Route every new URL-bearing attribute through the same allowlist.
-- The internal paste handler must never throw. A throw skips `preventDefault`, and the
-  browser native-pastes the raw unsanitized HTML.
+- SQL values always go in as parameters. Only compile-time constants, such as column lists and
+  table names written in code, are interpolated into SQL text.
+- Archive import resolves each entry path and rejects any path that leaves the target folder.
+  `MnemoPackageService`, `ProfileBackupArchive` and `AnkiPackageReader` each do this. A new
+  reader of an archive does the same.
+- `Mnemo.Host` binds to the loopback address only, never `0.0.0.0` (see `Program.cs`).
+- Unsafe link schemes are rejected at the link mark itself, in both `getAttrs` and `toDOM`,
+  and not only in the clipboard sanitizer. A crafted payload rebuilds marks through
+  `Slice.fromJSON`, which does not run `getAttrs`, so the render-time check is the one that
+  holds. Route every new URL attribute through the same allowlist (`safe-url.ts`).
+- The internal paste handler never throws. A throw skips `preventDefault`, and the browser then
+  pastes the raw HTML without sanitizing it.

@@ -2,78 +2,80 @@
 
 ## What gets a test
 
-- Business logic in Infrastructure, and every pure function in the web tree: tree building,
-  grade tallying, mappers, command builders, parsers, schedulers.
-- Edge cases and failure paths, not only the happy path.
-- UI wiring does not need a test. A new pure function does.
-- Mock dependencies through their interfaces. Do not couple a test to an implementation
-  detail; it should survive a rewrite of the thing it covers.
-- Do not require an external service without a test double.
+- Business logic in Infrastructure.
+- Every pure function in the web tree: tree building, tallying, mappers, command builders,
+  parsers and schedulers.
+- Edge cases and failure paths, not only the success path.
+- A new pure function gets a test. UI wiring does not need one.
+- A test does not depend on an implementation detail. It survives a rewrite of the code it
+  covers.
+- A test does not need an external service. Use a test double.
 
-## Running things
+## Upgrade tests
 
-Web, from `mnemo-web`:
+A change to a stored schema or a stored shape comes with a test that opens a database written
+in the older schema and loads it with the new code. Examples are `FlashcardStoreUpgradeTests`
+and `MindmapStoreUpgradeTests`.
 
-```bash
-npx tsc -b && npx oxlint src && npx vitest run
-```
+## Running the checks
 
-- Lint is oxlint through `npm run lint`. `.oxlintrc.json` enables the `react`, `typescript`,
-  and `oxc` rule sets including `react/rules-of-hooks`.
-- Tests are vitest through `npm run test`, colocated with the code they cover.
-- A test that touches the DOM needs `// @vitest-environment jsdom` at the top of the file.
-  There is no project-wide override.
-- Component tests render with `createRoot` from `react-dom/client` and `act` from `react`, and
-  clean up in `afterEach` (unmount, remove the container). `@testing-library/react` is not a
-  dependency; do not assume it.
-
-.NET:
+From the repository root:
 
 ```bash
-dotnet build MnemoApp.sln
-dotnet test MnemoApp.sln
+dotnet build MnemoApp.sln -c Release
+dotnet test MnemoApp.sln -c Release --no-build
 ```
 
-- Run .NET tests from PowerShell. Git bash mangles the `/p:` argument form.
-- A debugger or a running app often locks `Mnemo.Host/bin`, which fails the copy step even
-  though compilation succeeded. Redirect the whole build with a scratch `OutDir`, keeping the
-  trailing backslash and using a path without spaces. Passing `-o` on the test project alone
-  is not enough, because referenced projects still build into their own `bin`.
-- To check that something compiles without touching the locked output, build the single
-  project into a scratch output folder.
+From `mnemo-web`:
 
-## Verifying a change for real
+```bash
+npx tsc -b
+npx oxlint src
+npx vitest run
+```
 
-- Verify against real persisted data, not a fresh profile. Legacy rows are where a restyle
-  breaks, and a fresh profile has none of them.
-- When a visual change is reported as broken, ask whether the screenshot shows old content
-  before assuming the new styling is at fault.
-- Say what you ran and what it produced. If part of the suite was skipped, say that.
+CI runs the same checks.
+
+## Test stack
+
+- .NET tests use xUnit. Host endpoint tests use `Microsoft.AspNetCore.TestHost`.
+- Fakes are written by hand. There is no mocking library.
+- Web tests use vitest. `src/test/setup.ts` is the shared setup.
+- A web test that touches the DOM starts with `// @vitest-environment jsdom`. There is no
+  project-wide setting.
+- Component tests render with `createRoot` from `react-dom/client` and `act` from `react`.
+  They clean up in `afterEach` by unmounting and removing the container.
+  `@testing-library/react` is not a dependency.
+
+## Windows
+
+- Run .NET commands that take `/p:` arguments from PowerShell. Git bash rewrites that form.
+- A debugger or a running app can lock `Mnemo.Host/bin` and fail the copy step after a
+  successful compile. Build with a scratch `OutDir` instead. Keep the trailing backslash and use
+  a path without spaces:
+
+  ```powershell
+  dotnet build MnemoApp.sln -c Release /p:OutDir=C:\scratch\mnemo-out\
+  ```
+
+- `-o` on the test project alone is not enough, because referenced projects still build into
+  their own `bin`.
+
+## Verifying a change
+
+- Run the change against saved data from an older version, not only a fresh profile. Old rows
+  are where a new view breaks.
+- Set `MNEMO_DATA_DIR` to an empty folder to run the app against a scratch profile. Import a
+  `.mnemo` package to fill it.
+- Before blaming new styling for a visual problem, check whether the screen shows old content.
+- Report what you ran and what it printed. If part of the suite was skipped, say so.
 
 ## Performance claims
 
-Two rules, both learned the expensive way.
+- A performance number comes with proof, from the same run, that the output was correct.
+  Name the count and the value it should have. A result near zero is void, not a win.
+- When two configurations are compared, their output counts match.
+- Both configurations run in the same process, in balanced order (A, B, B, A).
+- Do not compare runs from different process launches.
 
-**A performance number needs a proof of correct output from the same run.**
-Prove non-blank, correct rendering from engine truth (a computed-style or equivalent readback,
-not the component's own bookkeeping, not element bounds, not "the screenshot looked fine
-earlier"). Name the count and its expected value, and treat a near-zero as void rather than as
-a result. A culling change once reported a flawless 600 of 600 frames with a supporting trace,
-and the page was blank. A rendering optimization that renders nothing always wins, so the
-best-looking result is exactly the one that most needs the proof. When comparing two
-configurations, the output counts must match between them, or the comparison is not
-like for like.
-
-**Never compare runs across process launches.**
-Run both arms inside one process, separated by a state reset, with the order balanced
-(A-B-B-A, then B-A-A-B on another pass). Machine drift over a heavy session was several times
-larger than the effect being measured: the same scene walked from 1409ms to 2859ms mount time,
-and two consecutive repeats of one configuration gave 60 and 47 over-budget frames against an
-earlier 9. An idle calibration gate does not catch this, because sixty idle frames hit 60fps
-even on a loaded machine. Record a work signal instead and refuse to compare across a gap in
-it. Toggle the arm at runtime and prove the toggle fired in the run that produced the numbers.
-If the toggle is CSS, make it idempotent, and count drawn boxes with `getClientRects()` rather
-than computed display, because a descendant of a hidden element still reports its own display.
-
-When analysing a trace, read every thread. A scan of one thread that merely totalled the
-others missed a 165ms GPU task and produced a confident wrong conclusion.
+The full protocol is in [benchmarking.md](benchmarking.md).

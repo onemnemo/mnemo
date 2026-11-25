@@ -1,37 +1,55 @@
 # .NET and C#
 
-## Async and concurrency
+## Language
 
-- All I/O and long-running work is `async`/`await` returning `Task` or `Task<T>`.
-- Accept a `CancellationToken` on anything cancellable or long, and honour it once it is
-  passed in.
-- Use `ConfigureAwait(false)` in library and non-UI code.
-- Report progress with `IProgress<T>` where a caller can use it.
-- `TaskExecutionMode.Exclusive` for resource-heavy work such as local model inference,
-  `TaskExecutionMode.Parallel` for lightweight independent I/O.
+- Nullable reference types are on in every project. Do not suppress a warning to avoid
+  handling null.
+- Classes are `sealed` unless a design needs inheritance.
+- Use `record` types for immutable data.
+- New code reads the time from an injected `TimeProvider`, not from `DateTime.Now` or
+  `DateTime.UtcNow`. A test can then control the clock.
+- Add a `CancellationToken` parameter to anything long or cancellable and honour it.
+
+## Async
+
+- All I/O and long-running work is `async` and returns `Task` or `Task<T>`.
 - Never block on async. No `.Result`, no `.Wait()`, no `GetAwaiter().GetResult()`.
-- Use the right concurrent structure (`ConcurrentDictionary` and friends) rather than locking
-  a plain one.
+- Use `ConfigureAwait(false)` in `Mnemo.Core` and `Mnemo.Infrastructure`. The Host runs a
+  desktop UI shell with a synchronization context, and code that resumes on it can deadlock or
+  stall the window. Library code never needs that context.
+- Report progress with `IProgress<T>` where a caller can use it.
+- Use a concurrent collection such as `ConcurrentDictionary` instead of locking a plain one.
+
+## SQL
+
+- Pass every value as a parameter.
+- Interpolate only compile-time constants, such as column lists and table names that exist
+  in code.
 
 ## Errors
 
-- Throw for exceptional failures. Use `Result<T>` or a boolean for expected outcomes that are
-  part of normal flow.
+- Throw for exceptional failures. Use `Result` or `Result<T>` from `Mnemo.Core.Models`, or a
+  boolean, for expected outcomes.
 - Never swallow an exception. An empty catch, or a catch that logs nothing, is a defect.
-- Catch at clear boundaries: the service or API edge. Not in the middle of a call chain where
-  the caller could have handled it better.
-- Log with context, structured where possible. "Failed to load" with no identifier is not a
-  log line, it is noise.
-- Do not use exceptions as control flow.
+- Catch at the service or API edge, not in the middle of a call chain.
+- Do not use exceptions for control flow.
+
+## Logging
+
+- Log through `ILoggerService` with a category and a message. Pass the exception as the last
+  argument, not inside the message text.
+- `ILoggerService` takes a finished string and has no template overload, so the message is
+  built with string interpolation. Include the identifier of the thing involved. A line such as
+  "Failed to load" with no identifier is not useful.
+- Do not log note text, card text or other content a user wrote.
 
 ## Lifecycle
 
-- Unsubscribe from events and dispose what you own. A leak in a long-running desktop app is a
-  bug that only shows up for the users who like the product most.
-- Lazy-load heavy resources rather than loading everything at startup.
+- Unsubscribe from events and dispose what you own.
+- Load heavy resources when they are first needed, not at startup.
 
 ## Documentation
 
-- XML `<summary>` on public members, capturing behavior plus the edge cases a caller needs
-  (what happens on null, on empty, on not found).
-- Explain non-obvious business rules and algorithms. Do not restate the code.
+- Write an XML `<summary>` on public members. Cover the behaviour and what happens on null, on
+  empty and on not found.
+- Explain business rules and algorithms that are not obvious. Do not restate the code.

@@ -2,8 +2,7 @@
 
 ## Comments
 
-Comment the **why**, and only when the why is not obvious from the code. A file with no
-comments is a fine outcome. Most code should not need one.
+Comment the why, and only when the why is not obvious from the code. Most code needs no comment.
 
 Good:
 
@@ -16,59 +15,46 @@ if (!items.length) return null
 /// <summary>Look up a template by id. Returns null if none matches.</summary>
 ```
 
-Bad, and why:
+Bad:
 
 ```ts
 // We check this first because otherwise the loop below would crash when the array is empty.
-// (narrating your own reasoning; the code already says this)
+// (narrates reasoning, and the code already says it)
 
 // Added error handling here for the alpha release.
-// (changelog comment; git already records when and why)
+// (a changelog entry, which git records)
 
 // Toolbar with a dropshadow and a glowing border
-// (restates the obvious; the markup already says this)
+// (restates the markup)
 ```
 
 Rules:
 
-- No narration of your own reasoning. Not "first we normalise, then we map", not "this is
-  tricky because", not "we need to handle the case where".
-- No changelog comments. Not "changed from X", not "previously this used Y".
-- **A comment stands on its own.** No milestone identifiers, no section numbers, no plan or
-  spec filenames, no issue ids. A pointer to a document the reader does not have open says
-  nothing. Name the thing instead: "the formatting toolbar", "the read path", "the schema
-  layer".
-- No `TODO`, `FIXME`, or `HACK`. The repo has zero of these. Raise the follow-up as an issue
-  instead.
-- Keep it short. A file header is a few lines, not an essay. Pick the one or two non-obvious
-  facts a maintainer needs and cut the rest. A long multi-section header with "## Why X"
-  narration is notes to self, not documentation.
-- If a comment only says what the next line says, delete it.
-- Sound like an engineer explaining a constraint to the next engineer. No padding, no
-  incidental detail.
-- XML `<summary>` on public members, covering behavior plus edge cases, is wanted.
+- Do not narrate your reasoning ("first we normalise, then we map", "this is tricky because").
+- Do not write changelog comments ("changed from X", "previously this used Y").
+- A comment stands on its own. Do not refer to a private document, a section number, a plan or a
+  spec. Name the thing instead, such as "the formatting toolbar" or "the read path".
+- No `TODO`, `FIXME` or `HACK`. Open an issue for the follow-up. A tracked workaround may link
+  its public GitHub issue in a comment at the seam.
+- Keep a file header to a few lines with the one or two facts a maintainer needs.
+- Delete a comment that only repeats the next line.
+- Write as one engineer explaining a constraint to another. No padding.
+- Write an XML `<summary>` on public C# members covering behaviour and edge cases.
 
-## No em dashes or en dashes. Anywhere a person can read.
+## Dashes
 
-This is a house voice rule, not a formatting preference, and it is absolute.
+Do not write em dashes or en dashes. Use a comma, parentheses or a new sentence. Do not
+replace one with a hyphen or a double hyphen.
 
-It covers:
+- Checked: every user-facing string, every translation file in all five languages, and commit
+  subjects and pull request titles.
+- Preferred, not checked: code comments, commit bodies and pull request descriptions.
 
-- Code comments and doc blocks.
-- Commit messages, PR titles, and PR bodies.
-- Every user-facing string: UI copy, translation JSON in all five languages, error messages,
-  tooltips, README, NOTICE, release notes, changelog entries.
-
-Rewrite the sentence with a comma, parentheses, or a new sentence. Do not substitute a hyphen
-or a double hyphen as a disguise; that just looks broken.
-
-Two em dashes survive on purpose as rendered placeholder glyphs in the flashcards deck view
-and the keybind overlay. Those are UI content, not prose.
+A dash character shown in the UI as the placeholder for an empty value, such as an empty keycap
+or a missing date, is rendered content and is allowed.
 
 ## User-facing copy
 
-- Every string is a translation key, present in `en`, `de`, `es`, `ja`, `nb`. See
-  `04-web.md` for where they live and how to add one.
-- Write copy the way the product should sound: plain, direct, no filler.
-- When porting copy out of a design prototype, expect to rewrite rather than transliterate.
-  Prototype strings carry dashes and are English only.
+- Every string is a translation key present in `en`, `de`, `es`, `ja`, `nb`. See `04-web.md`
+  for where the files are and how to add a key.
+- Write plain, direct copy with no filler.

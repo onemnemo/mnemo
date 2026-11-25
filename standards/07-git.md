@@ -1,17 +1,17 @@
-# Git, commits, and pull requests
+# Git, commits and pull requests
 
-The audience for a commit message is somebody reading this repository on GitHub who has never
-seen the author's machine. Everything below follows from that.
+A commit message is read on GitHub by someone who has never seen the author's machine. Write it
+for that reader.
 
 ## Subject line
 
-The format is mandatory, not optional:
+The format is required:
 
 ```
 type(scope): subject
 ```
 
-Subject is lowercase and imperative. A bare `overview: build edit mode` is wrong; it must be
+The subject is lowercase and imperative. `overview: build edit mode` is wrong. Write
 `feat(overview): build edit mode`.
 
 ```
@@ -26,31 +26,32 @@ perf(notes): mint identity for a pasted run in one grouped step
   build and dependencies, `ci` is the workflows, and `revert` undoes an earlier commit.
 - Scope is the feature area: `notes`, `flashcards`, `mindmap`, `overview`, `settings`,
   `onboarding`, `host`, `web`, `chrome`, `i18n`, `dnd`, `stats`, `release`, `repo`, `transfer`,
-  `backup`, `pdf`, `proofing`, `keybinds`, `trash`, `sync`, `ai`, `app`.
-- A new feature area may use a new scope. Add it to this list in the same pull request.
+  `backup`, `pdf`, `proofing`, `keybinds`, `trash`, `app`.
+- A new feature area may use a new scope. Add it to the scope list in the same pull request.
 - The subject says what changed for a user, not which function was edited.
+
+The pull request check reads the "Types in use:" and "Scope is the feature area:" lines above.
+Keep those labels and the backticked names. A type outside the list fails the check. A scope
+outside the list only warns.
 
 ## Body
 
-A one-line summary of the change, then bullets, one per distinct part.
+A one-line summary of the change, then one bullet for each distinct part.
 
-- Bullets are terse by default: state what changed.
-- Add a reason to a bullet **only** when the change is non-obvious, a bug fix, a migration, a
-  workaround, or a deliberate divergence. Features skew terse, fixes keep the why.
-- Skip the summary line when there is a single bullet or the subject already says it all.
-  Do not bullet a single-idea change.
-- A small self-evident change gets a one-line body, or none at all.
-- The body is a plain changelog of the resulting repository state: what changed, and when
-  necessary, the constraint or invariant that explains why the code must be this way.
+- State what changed. Add a reason to a bullet only when the change is not obvious, such as a
+  bug fix, a migration, a workaround or a deliberate difference from the usual pattern.
+- Skip the summary line when there is one bullet or the subject says it all. Do not bullet a
+  single-idea change.
+- A small, self-evident change gets a one-line body or none.
+- Describe the repository as it is after the commit. Give the constraint or invariant that
+  explains why the code has to be this way.
 
-Good reasons describe facts that remain true after the commit:
+Good reasons describe facts that stay true after the commit:
 
-- why an unusual implementation is necessary
-- what invariant the code preserves
+- why an unusual implementation is needed
+- what invariant the code keeps
 - what bug or compatibility constraint required the change
-- why an apparently simpler alternative cannot be used
-
-Write about the code as it stands, not the path that led there.
+- why a simpler alternative cannot be used
 
 ```
 fix(notes): read the paste progress strings from the namespace they live in
@@ -60,42 +61,43 @@ registered under Keybinds, so every user saw raw key strings whenever
 more than one image was pasted.
 ```
 
-## Hard rules
+## Rules
 
-- **No em dashes or en dashes**, in the subject or the body. Commas, parentheses, or a new
-  sentence. Self-check this before every commit.
-- **No references to local-only material.** No section numbers, no milestone identifiers, no
-  plan or spec filenames, no "per the spec" or "per the plan". Those files are not visible to
-  anyone reading the repository.
-- **No agent attribution.** An agent must never add a `Co-Authored-By` trailer or another
-  attribution line for itself. Never invent attribution for a person. Preserve an intentional
-  human `Signed-off-by` or genuine human co-author trailer.
-- The message must stand alone for a first-time reader.
+- No em dashes or en dashes in the subject. Use a comma, parentheses or a new sentence. In the
+  body they are discouraged. See `06-comments-and-copy.md`.
+- No references to private material: no section numbers, milestone identifiers, or plan or spec
+  filenames. Readers of the repository cannot open them.
+- No attribution trailers for tools. The person who opens the pull request is the author. Keep
+  a `Signed-off-by` line if the author added one. A sign-off is not required.
+- The message makes sense without any other context.
 
 ## Granularity
 
-Bundle related work into one commit. Do not commit every tiny step.
+Bundle related work into one commit. Do not commit every small step.
 
-- A milestone lands in roughly two or three commits along its natural seams: one per
-  user-visible surface, or one per layer. Not eight.
-- A pure-logic module and the component that is its only consumer belong in the same commit.
-- A shared primitive touched on the way belongs with whatever needed it, unless it stands on
-  its own.
-- A trivial follow-up that refines the commit before it should be folded into that parent
-  rather than added as its own commit.
-- The goal is a git history that is genuinely good to read, so the same standard applies
-  retroactively when curating a branch.
+- A feature lands in about two or three commits along its natural seams, such as one per
+  user-visible surface or one per layer.
+- A pure-logic module and the component that is its only consumer go in the same commit.
+- A shared primitive changed along the way goes with whatever needed it, unless it stands alone.
+- A small follow-up that refines the previous commit is folded into it.
+- Apply the same standard when curating a branch before review.
 
 ## When to commit
 
-- Commit at a **logical boundary**: a working, verified unit such as a layer, a user-visible
-  surface, or a self-contained backend change. Build it, run the tests, then commit.
-- Never commit a mid-refactor state or an unverified change.
-- Anything pushed is public history. Read the message and the diff once more before it leaves
-  the machine.
-- Never use `--no-verify` or skip signing. If a hook fails, fix the cause.
-- Do not amend or rewrite commits that have been pushed.
+- Commit at a logical boundary: a working, verified unit such as a layer, a user-visible surface
+  or a self-contained backend change. Build it and run the tests first.
+- Do not commit a half-finished refactor or an unverified change.
+- Do not use `--no-verify`. If a hook fails, fix the cause.
+- Do not amend or rewrite commits that were already pushed.
+- Contributors open pull requests from a fork. Signed commits are expected from maintainers and
+  optional for contributors. Maintainers do not skip signing.
+- An agent does not push or publish unless asked. Read the message and the diff once more before
+  anything is pushed.
 
 ## Pull requests
 
-Same rules as commit bodies: self-contained for a first-time reader, no dashes, no trailers.
+- The title follows the commit subject format.
+- The description follows the commit body rules and makes sense to a first-time reader.
+- A user-visible change adds a line under `## Unreleased` in `CHANGELOG.md`.
+- Fill in [the pull request template](../.github/pull_request_template.md). It asks for the
+  verification you ran, and for notes on translations and on saved data from older versions.
