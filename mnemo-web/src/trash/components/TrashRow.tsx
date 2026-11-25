@@ -52,7 +52,7 @@ export const TrashRow = memo(function TrashRow({
 
   const contained =
     entry.containedCount > 0
-      ? tPlural(t, "Trash", { one: "ContainedOne", many: "ContainedMany" }, entry.containedCount)
+      ? tPlural(t, "Trash", "Contained", entry.containedCount)
       : null
 
   return (

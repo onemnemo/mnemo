@@ -27,8 +27,8 @@ const RETENTION_KEYS = ["ExpiresSoon", "ExpiresHour", "ExpiresHours", "ExpiresDa
 const UNDO_KEYS = [
   "DeletedOneFormat",
   "DeletedManyFormat",
-  "KeptForDaysOne",
-  "KeptForDaysMany",
+  "KeptForDays_one",
+  "KeptForDays_other",
   "Undo",
   "UndoIncomplete",
   "UndoFailed",
@@ -39,10 +39,10 @@ const PAGE_KEYS = [
   "SearchPlaceholder",
   "EmptyTrash",
   "EmptyTrashConfirm",
-  "EmptyDoneOne",
-  "EmptyDoneMany",
-  "EmptyBlockedOne",
-  "EmptyBlockedMany",
+  "EmptyDone_one",
+  "EmptyDone_other",
+  "EmptyBlocked_one",
+  "EmptyBlocked_other",
   "LoadMore",
   "NoMatches",
   "EmptyTitle",
@@ -52,8 +52,8 @@ const PAGE_KEYS = [
   "DeleteForever",
   "DeleteForeverConfirmFormat",
   "SourceUnavailable",
-  "ContainedOne",
-  "ContainedMany",
+  "Contained_one",
+  "Contained_other",
   "NoDecks",
 ] as const
 
@@ -73,8 +73,8 @@ const OUTCOME_KEYS = [
 /** The title and its keep-time tip, the table's columns, and the plural kind names on the chips. */
 const TABLE_KEYS = [
   "TipLabel",
-  "TipTitleOne",
-  "TipTitleMany",
+  "TipTitle_one",
+  "TipTitle_other",
   "TipBody",
   "ColName",
   "ColFrom",
@@ -90,16 +90,16 @@ const TABLE_KEYS = [
   "KindPluralCard",
   "KindPluralFact",
   "KindPluralLibraryFolder",
-  "EmptyKeepOne",
-  "EmptyKeepMany",
+  "EmptyKeep_one",
+  "EmptyKeep_other",
 ] as const
 
 /** Selecting rows, the bulk bar, and the questions that confirm a destructive step. */
 const SELECTION_KEYS = [
   "SelectAll",
   "SelectRowFormat",
-  "SelectedOne",
-  "SelectedMany",
+  "Selected_one",
+  "Selected_other",
   "SelectionLabel",
   "ClearSelection",
   "DeleteForeverTitle",
@@ -125,8 +125,8 @@ const FORMAT_KEYS = TRASH_KEYS.filter((key) => key.endsWith("Format") || key.sta
   (key) => key !== "ExpiresSoon",
 )
 
-/** One and Many halves of a count pair, which read `{count}`. */
-const PAIR_KEYS = TRASH_KEYS.filter((key) => key.endsWith("One") || key.endsWith("Many"))
+/** The _one and _other forms of a count string, which read `{count}`. */
+const PAIR_KEYS = TRASH_KEYS.filter((key) => key.endsWith("_one") || key.endsWith("_other"))
 
 describe("Trash translations", () => {
   const bundle = mergedEnglishBundle()

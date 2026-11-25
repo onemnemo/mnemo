@@ -29,7 +29,7 @@ import { canTurnInto, isCurrentType, TURN_INTO_OPTIONS, type TurnIntoOption } fr
 import { blockContext } from '../commands/caret-block';
 import { convertBlockType } from '../commands/structure';
 import { asOwnUndoStep } from '../history';
-import { formatCount, pluralKey } from '@/i18n/plural';
+import { formatCount, pluralKeyFor } from '@/i18n/plural';
 import { getIconMarkup } from '../../../components/icon/icon-registry';
 import { useI18nStore } from '../../../i18n/store';
 import { createTranslate } from '../../../i18n/translate';
@@ -150,7 +150,7 @@ interface BlockReadout {
 function readBlock(state: EditorState, translate: (key: string) => string): BlockReadout {
   const count = blocksInSelection(state);
   if (count > 1) {
-    const key = pluralKey({ one: 'BlockCountOne', many: 'BlockCountMany' }, count);
+    const key = pluralKeyFor(translate, 'BlockCount', count);
     return {
       label: translate(key).replace('{count}', formatCount(count)),
       icon: 'notes/text',

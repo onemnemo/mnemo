@@ -15,7 +15,7 @@ import {
   MenuTrigger,
 } from '@/components/ui/menu';
 import { useI18nStore } from '@/i18n/store';
-import { formatCount, pluralKey } from '@/i18n/plural';
+import { tPlural } from '@/i18n/plural';
 import { intlLocale } from '@/i18n/intl-locale';
 import { useT } from '@/i18n/useT';
 import { cn } from '@/lib/utils';
@@ -33,8 +33,6 @@ import { NoteLanguageMenu } from './NoteLanguageMenu';
 import { ProofingIgnoresDialog } from './ProofingIgnoresDialog';
 import { CoverPicker } from './NoteHeaderChrome';
 import { EDITOR_WIDTH_KEY, useEditorMeasure, useEditorWidthOptions } from './useEditorMeasure';
-
-const WORD_COUNT = { one: 'WordCountOne', many: 'WordCountMany' };
 
 /**
  * The note's own actions for the page bar: the favourite star and the page menu.
@@ -215,7 +213,7 @@ export function PaneActions({
           <MenuSeparator />
           <div className="px-3 pb-1.5 pt-1 text-[12px] leading-5 text-ink-3" data-testid="note-menu-footer">
             <div>{nt('EditedFormat', { 0: editedAt })}</div>
-            <div>{nt(pluralKey(WORD_COUNT, wordCount), { count: formatCount(wordCount) })}</div>
+            <div>{tPlural(t, 'Notes', 'WordCount', wordCount)}</div>
           </div>
         </MenuContent>
       </Menu>

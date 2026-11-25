@@ -21,7 +21,7 @@ import { useTabs } from '@/app/tabs/store';
 
 import { PaneActions } from './PaneActions';
 
-vi.mock('@/i18n/useT', () => ({ useT: () => (_ns: string, key: string) => key }));
+vi.mock('@/i18n/useT', () => ({ useT: () => (_ns: string, key: string) => (key.endsWith('_other') ? `${key}!` : key) }));
 vi.mock('@/app/router', () => ({ navigate: vi.fn() }));
 // Nothing here should reach the host: this is about the menu's shape alone.
 vi.mock('@/api/client', () => ({
@@ -150,7 +150,7 @@ it('ends the menu with when the note was edited and how long it is', () => {
   openMenu();
   const footer = document.querySelector("[data-testid='note-menu-footer']");
   expect(footer?.textContent).toContain('EditedFormat');
-  expect(footer?.textContent).toContain('WordCountMany');
+  expect(footer?.textContent).toContain('WordCount_other!');
 });
 
 it('shows the favourite star beside the menu, outlined until the note is a favourite', () => {

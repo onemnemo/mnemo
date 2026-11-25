@@ -1,4 +1,4 @@
-import { tPlural, type PluralKeys } from "@/i18n/plural"
+import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { dialog } from "@/stores/dialog"
 import { useUndoDelete } from "@/trash/undo"
@@ -7,10 +7,10 @@ import { useDeleteLibraryFolder } from "./api"
 import { hiddenKindCounts } from "./tree-model"
 import { KIND_ORDER, type LibraryFilter, type LibraryFolder, type LibraryItem, type LibraryKind } from "./types"
 
-const COUNT_KEYS: Record<LibraryKind, PluralKeys> = {
-  note: { one: "PagesOne", many: "PagesMany" },
-  deck: { one: "DecksOne", many: "DecksMany" },
-  map: { one: "MapsOne", many: "MapsMany" },
+const COUNT_KEYS: Record<LibraryKind, string> = {
+  note: "Pages",
+  deck: "Decks",
+  map: "Maps",
 }
 
 /** Moves a folder to the trash, asking first when it also holds kinds the filter hides. */

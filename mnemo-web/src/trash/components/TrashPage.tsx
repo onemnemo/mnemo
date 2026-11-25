@@ -65,7 +65,7 @@ export function TrashPage() {
   const pickedSet = useMemo(() => new Set(picked), [picked])
   const needsSet = useMemo(() => new Set(needsDestination), [needsDestination])
   const selected = useMemo(() => entries.filter((entry) => pickedSet.has(entry.id)), [entries, pickedSet])
-  const selectedNote = selected.length > 0 ? tPlural(t, "Trash", { one: "SelectedOne", many: "SelectedMany" }, selected.length) : ""
+  const selectedNote = selected.length > 0 ? tPlural(t, "Trash", "Selected", selected.length) : ""
   const allSelected = entries.length > 0 && selected.length === entries.length
   // Rounded up to the minute so memoized rows keep still and a fresh entry never reads 31 days left.
   const now = Math.ceil(Date.now() / 60_000) * 60_000
@@ -257,8 +257,8 @@ export function TrashPage() {
     const purged = gone.size
     const blocked = waiting.length
 
-    if (purged > 0) toast.success(tPlural(t, "Trash", { one: "EmptyDoneOne", many: "EmptyDoneMany" }, purged))
-    if (blocked > 0) toast.warning(tPlural(t, "Trash", { one: "EmptyBlockedOne", many: "EmptyBlockedMany" }, blocked))
+    if (purged > 0) toast.success(tPlural(t, "Trash", "EmptyDone", purged))
+    if (blocked > 0) toast.warning(tPlural(t, "Trash", "EmptyBlocked", blocked))
     if (failed) toast.warning(t("Common", "Error"))
   }
 
@@ -275,8 +275,8 @@ export function TrashPage() {
 
     try {
       const result = await empty.mutateAsync()
-      if (result.blocked.length > 0) toast.warning(tPlural(t, "Trash", { one: "EmptyBlockedOne", many: "EmptyBlockedMany" }, result.blocked.length))
-      else toast.success(tPlural(t, "Trash", { one: "EmptyDoneOne", many: "EmptyDoneMany" }, result.purgedCount))
+      if (result.blocked.length > 0) toast.warning(tPlural(t, "Trash", "EmptyBlocked", result.blocked.length))
+      else toast.success(tPlural(t, "Trash", "EmptyDone", result.purgedCount))
     } catch {
       toast.warning(t("Common", "Error"))
     }
@@ -380,7 +380,7 @@ export function TrashPage() {
               className="pt-24"
               art={<TrashArt />}
               title={t("Trash", "EmptyTitle")}
-              description={tPlural(t, "Trash", { one: "EmptyKeepOne", many: "EmptyKeepMany" }, keepDays)}
+              description={tPlural(t, "Trash", "EmptyKeep", keepDays)}
             />
           )
         ) : null}

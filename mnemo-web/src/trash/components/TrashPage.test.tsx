@@ -21,8 +21,9 @@ vi.mock("@/api/client", () => ({
 }))
 
 vi.mock("@/i18n/useT", () => ({
+  // A plural form is found when its key translates to something else, so the bare lookup adds a dot.
   useT: () => (_ns: string, key: string, params?: Record<string, unknown>) =>
-    params ? `${key} ${Object.values(params).join(" ")}` : key,
+    params ? `${key} ${Object.values(params).join(" ")}` : /_(one|other)$/.test(key) ? `${key}.` : key,
 }))
 
 const DAY = 24 * 60 * 60 * 1000
@@ -179,7 +180,7 @@ describe("TrashPage", () => {
     listResponse = () => Promise.resolve(page([entry({ kind: "deck", containedCount: 4 })]))
     await mount()
 
-    expect(host.querySelector('[role="row"]:nth-child(2) small')?.textContent).toContain("ContainedMany")
+    expect(host.querySelector('[role="row"]:nth-child(2) small')?.textContent).toContain("Contained_other")
   })
 
   it("puts the title and Empty trash above the table and drops the subtitle", async () => {
@@ -201,7 +202,7 @@ describe("TrashPage", () => {
 
     await act(async () => mark.focus())
 
-    expect(document.body.textContent).toContain("TipTitleMany 30")
+    expect(document.body.textContent).toContain("TipTitle_other 30")
     expect(document.body.textContent).toContain("TipBody")
     expect(document.body.textContent).not.toContain("Storage")
   })
@@ -224,7 +225,7 @@ describe("TrashPage", () => {
 
     await act(async () => button("TipLabel").focus())
 
-    expect(document.body.textContent).toContain("TipTitleMany 30")
+    expect(document.body.textContent).toContain("TipTitle_other 30")
   })
 
   it("leaves Empty trash, the chips and the table out when the trash holds nothing", async () => {
@@ -241,7 +242,7 @@ describe("TrashPage", () => {
     await mount()
 
     expect(host.querySelector("svg[viewBox='0 0 132 116']")).not.toBeNull()
-    expect(host.textContent).toContain("EmptyKeepMany 30")
+    expect(host.textContent).toContain("EmptyKeep_other 30")
   })
 
   it("reveals Restore and the bin on hover or focus, and always on touch", async () => {
@@ -643,7 +644,7 @@ describe("TrashPage", () => {
 
       expect(box("SelectRowFormat Cell biology").getAttribute("aria-checked")).toBe("true")
       expect(bar()?.getAttribute("aria-label")).toBe("SelectionLabel")
-      expect(bar()?.textContent).toContain("SelectedOne 1")
+      expect(bar()?.textContent).toContain("Selected_one 1")
       expect(host.querySelector('[role="radiogroup"]')).toBeNull()
       expect(host.querySelector('[role="row"][aria-selected]')).toBeNull()
     })
@@ -661,7 +662,7 @@ describe("TrashPage", () => {
       await mount()
 
       await click(box("SelectAll"))
-      expect(bar()?.textContent).toContain("SelectedMany 3")
+      expect(bar()?.textContent).toContain("Selected_other 3")
       expect(box("SelectAll").getAttribute("aria-checked")).toBe("true")
 
       await click(box("SelectAll"))
@@ -684,7 +685,7 @@ describe("TrashPage", () => {
     await click(box("SelectRowFormat Cell biology"))
 
     expect(host.querySelector(':scope > div > [aria-live="polite"]')).toBe(live)
-    expect(live.textContent).toBe("SelectedOne 1")
+    expect(live.textContent).toBe("Selected_one 1")
   })
 
   it("moves focus to the table when the selection is cleared", async () => {
@@ -812,7 +813,7 @@ describe("TrashPage", () => {
 
       expect(api.expecting.mock.calls.map(([path]) => path)).toEqual(["/trash/e1", "/trash/e2", "/trash/e3"])
       expect(success).toHaveBeenCalledTimes(1)
-      expect(success).toHaveBeenCalledWith("EmptyDoneMany 3")
+      expect(success).toHaveBeenCalledWith("EmptyDone_other 3")
       expect(warning).not.toHaveBeenCalled()
     })
 
@@ -828,8 +829,8 @@ describe("TrashPage", () => {
 
       await click(button("DeleteForever"))
 
-      expect(success).toHaveBeenCalledWith("EmptyDoneMany 2")
-      expect(warning).toHaveBeenCalledWith("EmptyBlockedOne 1")
+      expect(success).toHaveBeenCalledWith("EmptyDone_other 2")
+      expect(warning).toHaveBeenCalledWith("EmptyBlocked_one 1")
     })
 
     it("tries a container again once the rows holding it back have been deleted", async () => {
@@ -849,7 +850,7 @@ describe("TrashPage", () => {
       await click(button("DeleteForever"))
 
       expect(api.expecting.mock.calls.map(([path]) => path)).toEqual(["/trash/e1", "/trash/e2", "/trash/e3", "/trash/e1"])
-      expect(success).toHaveBeenCalledWith("EmptyDoneMany 3")
+      expect(success).toHaveBeenCalledWith("EmptyDone_other 3")
       expect(warning).not.toHaveBeenCalled()
     })
 
@@ -865,7 +866,7 @@ describe("TrashPage", () => {
       await click(button("DeleteForever"))
 
       expect(api.expecting.mock.calls.filter(([path]) => path === "/trash/e1")).toHaveLength(1)
-      expect(warning).toHaveBeenCalledWith("EmptyBlockedOne 1")
+      expect(warning).toHaveBeenCalledWith("EmptyBlocked_one 1")
     })
 
     it("reports what went before a delete failed midway", async () => {
@@ -883,7 +884,7 @@ describe("TrashPage", () => {
       await click(button("DeleteForever"))
 
       expect(api.expecting.mock.calls.map(([path]) => path)).toEqual(["/trash/e1", "/trash/e2"])
-      expect(success).toHaveBeenCalledWith("EmptyDoneOne 1")
+      expect(success).toHaveBeenCalledWith("EmptyDone_one 1")
       expect(warning).toHaveBeenCalledWith("Error")
     })
 

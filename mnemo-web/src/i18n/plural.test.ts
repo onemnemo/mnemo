@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest"
 
-import { formatCount, pluralKey, tPlural } from "@/i18n/plural"
+import { formatCount, pluralKey, pluralKeyFor, tPlural } from "@/i18n/plural"
 import { useI18nStore } from "@/i18n/store"
+import { createTranslate } from "@/i18n/translate"
 import type { TranslateFn } from "@/i18n/types"
 
 const KEYS = { one: "CardsAddedOne", many: "CardsAddedMany" }
@@ -54,6 +55,47 @@ describe("tPlural", () => {
     expect(tPlural(t, "TransferWarnings", KEYS, 12345, undefined, "de")).toBe(
       `TransferWarnings.CardsAddedMany(count=${formatCount(12345, "de")})`,
     )
+  })
+})
+
+describe("suffixed plural keys", () => {
+  const bundle = {
+    Ns: {
+      Files_one: "{count} file",
+      Files_few: "{count} files (few)",
+      Files_many: "{count} files (many)",
+      Files_other: "{count} files",
+      Only_other: "{count} things",
+      Plain: "things",
+    },
+  }
+  const translate = createTranslate(bundle)
+  const inNs = (key: string) => translate("Ns", key)
+
+  it("reads the key for the language's category", () => {
+    expect(pluralKeyFor(inNs, "Files", 1, "pl")).toBe("Files_one")
+    expect(pluralKeyFor(inNs, "Files", 3, "pl")).toBe("Files_few")
+    expect(pluralKeyFor(inNs, "Files", 5, "pl")).toBe("Files_many")
+    expect(pluralKeyFor(inNs, "Files", 1.5, "pl")).toBe("Files_other")
+  })
+
+  it("falls back to the other form when the category has no key", () => {
+    expect(pluralKeyFor(inNs, "Only", 1, "en")).toBe("Only_other")
+    expect(pluralKeyFor(inNs, "Files", 5, "en")).toBe("Files_other")
+  })
+
+  it("falls back to the plain key when no suffixed key exists", () => {
+    expect(pluralKeyFor(inNs, "Plain", 4, "en")).toBe("Plain")
+  })
+
+  it("reads the other form for every count in Japanese", () => {
+    expect(pluralKeyFor(inNs, "Files", 1, "ja")).toBe("Files_other")
+  })
+
+  it("fills in the count", () => {
+    expect(tPlural(translate, "Ns", "Files", 1, undefined, "en")).toBe("1 file")
+    expect(tPlural(translate, "Ns", "Files", 2, undefined, "en")).toBe("2 files")
+    expect(tPlural(translate, "Ns", "Files", 3, undefined, "pl")).toBe("3 files (few)")
   })
 })
 

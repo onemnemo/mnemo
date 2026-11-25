@@ -51,14 +51,31 @@ export function formatCount(count: number, locale?: string): string {
   return format.format(count)
 }
 
-/** Translates the form `count` takes, with `{count}` filled in beside any other params; the count wins a clash. */
+/**
+ * The key a count reads for a base name: `Base_one`, `Base_few`, `Base_many` or `Base_other` by the
+ * language's CLDR category, then `Base_other`, then `Base`. A key is present when `translate` returns
+ * something other than the key itself.
+ */
+export function pluralKeyFor(translate: (key: string) => string, base: string, count: number, locale?: string): string {
+  const category = rulesFor(locale ?? useI18nStore.getState().language).select(count)
+  for (const key of [`${base}_${category}`, `${base}_other`]) {
+    if (translate(key) !== key) return key
+  }
+  return base
+}
+
+/**
+ * Translates the form `count` takes, with `{count}` filled in beside any other params; the count wins a
+ * clash. `keys` is a base name resolved by `pluralKeyFor`, or a literal One and Many pair.
+ */
 export function tPlural(
   t: TranslateFn,
   ns: string,
-  keys: PluralKeys,
+  keys: PluralKeys | string,
   count: number,
   params?: Record<string, string | number>,
   locale?: string,
 ): string {
-  return t(ns, pluralKey(keys, count, locale), { ...params, count: formatCount(count, locale) })
+  const key = typeof keys === "string" ? pluralKeyFor((candidate) => t(ns, candidate), keys, count, locale) : pluralKey(keys, count, locale)
+  return t(ns, key, { ...params, count: formatCount(count, locale) })
 }

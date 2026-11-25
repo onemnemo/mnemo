@@ -33,7 +33,7 @@ vi.mock("./api", () => ({
 }))
 vi.mock("@/app/router", () => ({ navigate: mocks.navigate, useHashRoute: () => mocks.hash }))
 vi.mock("@/i18n/useT", () => ({ useT: () => (ns: string, key: string, params?: Record<string, string | number>) => `${ns}.${key}${params ? JSON.stringify(params) : ""}` }))
-vi.mock("@/i18n/plural", () => ({ tPlural: (_t: unknown, _ns: string, keys: { one: string }, count: number) => `${count} ${keys.one}` }))
+vi.mock("@/i18n/plural", () => ({ tPlural: (_t: unknown, _ns: string, base: string, count: number) => `${count} ${base}` }))
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => mocks.undo }))
 vi.mock("@/stores/dialog", () => ({ dialog: { confirm: mocks.confirm, prompt: mocks.prompt } }))
 vi.mock("@/notes/api", () => ({
@@ -218,8 +218,8 @@ describe("LibraryTree", () => {
     expect(mocks.confirm).toHaveBeenCalledOnce()
     const message = mocks.confirm.mock.calls[0][0].message as string
     expect(message).toContain("Biology")
-    expect(message).toContain("1 DecksOne")
-    expect(message).toContain("1 MapsOne")
+    expect(message).toContain("1 Decks")
+    expect(message).toContain("1 Maps")
     expect(mocks.deleteFolder).not.toHaveBeenCalled()
   })
 

@@ -1253,7 +1253,7 @@ describe('the block type button', () => {
   it('counts the blocks when the selection crosses several, and cannot turn them', () => {
     const view = mount([textBlock('one'), textBlock('two'), textBlock('three')], undefined, true);
     selectAll(view);
-    expect(blockButton().textContent).toContain('t:BlockCountMany');
+    expect(blockButton().textContent).toContain('t:BlockCount_other');
     expect(blockButton().disabled).toBe(true);
   });
 

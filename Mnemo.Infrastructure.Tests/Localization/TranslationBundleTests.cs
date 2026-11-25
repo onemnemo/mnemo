@@ -28,6 +28,19 @@ public class TranslationBundleTests
 
     private static readonly Regex Placeholders = new(@"\{[^}]*\}", RegexOptions.Compiled);
 
+    /// <summary>A count string is written as <c>Key_one</c>, <c>Key_other</c> and so on.</summary>
+    private static readonly Regex PluralKey = new("^(.+)_(zero|one|two|few|many|other)$", RegexOptions.Compiled);
+
+    /// <summary>The forms each language's plural rules use. A language only needs those.</summary>
+    private static readonly Dictionary<string, string[]> PluralForms = new()
+    {
+        ["en"] = ["one", "other"],
+        ["de"] = ["one", "other"],
+        ["es"] = ["one", "many", "other"],
+        ["ja"] = ["other"],
+        ["nb"] = ["one", "other"],
+    };
+
     /// <summary>One culture's file, named the way the translation loaders name it.</summary>
     private sealed record Bundle(string Family, string Language, string Resource, Assembly Assembly)
     {
@@ -60,7 +73,8 @@ public class TranslationBundleTests
     {
         var gaps = CompareWithEnglish((bundle, english, translated) =>
         {
-            var missing = Sorted(english.Keys.Except(translated.Keys));
+            var missing = Sorted(english.Keys.Except(translated.Keys)
+                .Where(key => !IsUnusedPluralForm(bundle.Language, key)));
             return missing.Count == 0 ? null : $"{bundle} is missing {missing.Count}: {Sample(missing)}";
         });
 
@@ -72,7 +86,8 @@ public class TranslationBundleTests
     {
         var gaps = CompareWithEnglish((bundle, english, translated) =>
         {
-            var orphans = Sorted(translated.Keys.Except(english.Keys));
+            var orphans = Sorted(translated.Keys.Except(english.Keys)
+                .Where(key => !IsUsedPluralForm(bundle.Language, key, english)));
             return orphans.Count == 0 ? null : $"{bundle} still has {orphans.Count}: {Sample(orphans)}";
         });
 
@@ -258,6 +273,17 @@ public class TranslationBundleTests
 
     private static string Show(string value) =>
         NamesIn(value).Count == 0 ? "none" : string.Join(" ", Sorted(NamesIn(value)));
+
+    private static bool IsUnusedPluralForm(string language, string key) =>
+        PluralKey.Match(key) is { Success: true } plural
+        && PluralForms.TryGetValue(language, out var forms)
+        && !forms.Contains(plural.Groups[2].Value);
+
+    private static bool IsUsedPluralForm(string language, string key, Dictionary<string, string> english) =>
+        PluralKey.Match(key) is { Success: true } plural
+        && PluralForms.TryGetValue(language, out var forms)
+        && forms.Contains(plural.Groups[2].Value)
+        && english.ContainsKey(plural.Groups[1].Value + "_other");
 
     private static List<string> Sorted(IEnumerable<string> values) =>
         values.OrderBy(value => value, StringComparer.Ordinal).ToList();

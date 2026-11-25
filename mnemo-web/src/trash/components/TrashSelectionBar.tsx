@@ -27,7 +27,7 @@ export function TrashSelectionBar({
       className="mt-6 flex min-h-10 animate-fade-in items-center gap-1"
     >
       <span className="mr-2.5 font-semibold tabular-nums">
-        {tPlural(t, "Trash", { one: "SelectedOne", many: "SelectedMany" }, count)}
+        {tPlural(t, "Trash", "Selected", count)}
       </span>
       <Button
         size="sm"

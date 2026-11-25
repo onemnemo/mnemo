@@ -58,8 +58,8 @@ export function NotesOverview() {
   const totals = notesQuery.isPending
     ? null
     : [
-        tPlural(t, 'Notes', { one: 'OverviewCountOne', many: 'OverviewCountMany' }, rows.length),
-        tPlural(t, 'Notes', { one: 'OverviewFolderCountOne', many: 'OverviewFolderCountMany' }, folderCount),
+        tPlural(t, 'Notes', 'OverviewCount', rows.length),
+        tPlural(t, 'Notes', 'OverviewFolderCount', folderCount),
       ];
 
   const newPageOnce = async () => {

@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NoteSummaryDto } from '@/api/types';
 
+import { useI18nStore } from '@/i18n/store';
+
 import { NotesOverview } from './NotesOverview';
 
 const mocks = vi.hoisted(() => ({ peek: vi.fn(), toast: vi.fn() }));
@@ -118,6 +120,7 @@ afterEach(() => {
   client.clear();
   globalThis.fetch = realFetch;
   window.location.hash = '';
+  useI18nStore.setState({ bundle: {} });
 });
 
 describe('the notes overview states', () => {
@@ -195,7 +198,7 @@ describe('the notes overview table', () => {
     expect(root[1]).toBe('');
     expect(filed.slice(0, 3)).toEqual(['filed', 'Biology', 'ab+3']);
     expect(child[1]).toBe('Biology');
-    expect(container.textContent).not.toContain('OverviewCountMany');
+    expect(container.textContent).not.toContain('OverviewCount_other');
   });
 
   it('lists the newest first and the three newest above the table', async () => {
@@ -234,9 +237,12 @@ describe('the notes overview table', () => {
   });
 
   it('puts the page and folder totals in the menu footer and the actions in the menu', async () => {
+    useI18nStore.setState({
+      bundle: { Notes: { OverviewCount_other: '{count} pages', OverviewFolderCount_one: '{count} folder' } },
+    });
     library = [note('a'), note('b')];
     await show();
-    expect(container.querySelector('header')?.textContent).not.toContain('OverviewCount');
+    expect(container.querySelector('header')?.textContent).not.toContain('pages');
     const trigger = container.querySelector('[aria-label="MoreActions"]') as HTMLElement;
     await act(async () => {
       trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, ctrlKey: false }));
@@ -245,8 +251,8 @@ describe('the notes overview table', () => {
     const items = Array.from(document.querySelectorAll('[role="menuitem"]')).map((el) => el.textContent);
     expect(items).toEqual(['NewFolder', 'Import']);
     expect(Array.from(document.querySelectorAll('[data-menu-footer] p'), (el) => el.textContent)).toEqual([
-      'OverviewCountMany',
-      'OverviewFolderCountOne',
+      '2 pages',
+      '1 folder',
     ]);
   });
 

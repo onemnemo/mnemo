@@ -33,7 +33,7 @@ export function TrashHeader({
       </h1>
       <InfoTip
         label={t("Trash", "TipLabel")}
-        title={tPlural(t, "Trash", { one: "TipTitleOne", many: "TipTitleMany" }, keepDays)}
+        title={tPlural(t, "Trash", "TipTitle", keepDays)}
         art={<KeepArt days={keepDays} />}
         className="mb-[16px]"
       >

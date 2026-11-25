@@ -56,8 +56,8 @@ const BUNDLE = {
     ProofingLanguagesWindowsSettings: "Windows language settings",
     ProofingWordsTitle: "Your words",
     ProofingPersonalTitle: "Your dictionary",
-    ProofingPersonalCountOne: "{0} word",
-    ProofingPersonalCountMany: "{0} words",
+    ProofingPersonalCount_one: "{0} word",
+    ProofingPersonalCount_other: "{0} words",
     ProofingPersonalManage: "Manage",
   },
 }

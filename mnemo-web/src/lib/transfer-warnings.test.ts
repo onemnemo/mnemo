@@ -182,6 +182,16 @@ describe("transferWarningText", () => {
     expect(transferWarningText(t, counted(1), "ja")).toBe("TransferWarnings.CardsAddedMany(count=1)")
   })
 
+  it("reads the form of a base key a counted warning agrees with", () => {
+    const skipped = (count: number): TransferWarningDto => ({
+      key: "ProofingWordsSkipped",
+      count,
+      params: { count: String(count) },
+    })
+    expect(transferWarningText(real, skipped(1), "en")).toBe("1 word could not be added to your dictionary.")
+    expect(transferWarningText(real, skipped(3), "en")).toBe("3 words could not be added to your dictionary.")
+  })
+
   it("reads the key as sent when the warning carries no count", () => {
     expect(transferWarningText(t, { key: "UploadPreviewUnavailable", params: {} })).toBe(
       "TransferWarnings.UploadPreviewUnavailable",

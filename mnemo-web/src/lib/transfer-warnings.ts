@@ -1,5 +1,5 @@
 import type { TransferWarningDto } from "@/api/types"
-import { pluralKey } from "@/i18n/plural"
+import { pluralKey, tPlural } from "@/i18n/plural"
 import type { TranslateFn } from "@/i18n/types"
 
 // Groups repeated import warnings into one line with a count and a few example names, so a
@@ -62,6 +62,9 @@ const MAX_EXAMPLES = 3
 
 /** One warning as display text, in the form its count takes when the host sent one. */
 export function transferWarningText(t: TranslateFn, warning: TransferWarningDto, locale?: string): string {
+  if (warning.count != null && !warning.oneKey) {
+    return tPlural(t, "TransferWarnings", warning.key, warning.count, warning.params, locale)
+  }
   const key =
     warning.oneKey && warning.count != null
       ? pluralKey({ one: warning.oneKey, many: warning.key }, warning.count, locale)

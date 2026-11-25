@@ -74,7 +74,7 @@ export function ProofingPage() {
           label={st("ProofingWordsTitle")}
           description={
             personal
-              ? tPlural(t, NS, { one: "ProofingPersonalCountOne", many: "ProofingPersonalCountMany" }, personal.words.length, { 0: personal.words.length })
+              ? tPlural(t, NS, "ProofingPersonalCount", personal.words.length, { 0: personal.words.length })
               : undefined
           }
         >

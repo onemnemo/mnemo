@@ -611,7 +611,7 @@ export type ConflictPolicy = "KeepBoth" | "Skip" | "Replace"
 export interface TransferWarningDto {
   key: string
   params: Record<string, string>
-  /** Set on a counted warning: the singular key, with `key` as the plural one. */
+  /** Set on a counted warning that still uses a literal pair: the singular key, with `key` as the plural one. */
   oneKey?: string | null
   count?: number | null
   /** Absent reads as "warning". An "info" line is news, not a problem, and gets no warning treatment. */

@@ -62,7 +62,7 @@ describe("Proofing settings translations", () => {
     expect(resolves(bundle, "Settings", "ProofingLanguageBrokenFormat")).toBe(true)
   })
 
-  it.each(["ProofingPersonalCountOne", "ProofingPersonalCountMany"])("keeps %s a slot for the number", (key) => {
+  it.each(["ProofingPersonalCount_one", "ProofingPersonalCount_other"])("keeps %s a slot for the number", (key) => {
     expect(bundle.Settings?.[key] ?? "").toContain("{0}")
   })
 })

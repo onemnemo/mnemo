@@ -32,7 +32,7 @@ public sealed record TransferWarning
     /// </summary>
     public string? OneKey { get; init; }
 
-    /// <summary>The count <see cref="OneKey"/> and <see cref="Key"/> agree with, also sent as the <c>count</c> param.</summary>
+    /// <summary>The count the wording agrees with, also sent as the <c>count</c> param. Without a <see cref="OneKey"/>, <see cref="Key"/> is a base name the client reads the plural forms of.</summary>
     public int? Count { get; init; }
 
     /// <summary>
@@ -64,6 +64,20 @@ public sealed record TransferWarning
         var merged = parameters.ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
         merged["count"] = count.ToString(CultureInfo.InvariantCulture);
         return new TransferWarning { Key = manyKey, OneKey = oneKey, Count = count, Params = merged };
+    }
+
+    /// <summary>
+    /// A warning whose wording agrees with <paramref name="count"/>, with the form picked by the client
+    /// from <c>Key_one</c>, <c>Key_few</c>, <c>Key_other</c> and so on in the reader's language.
+    /// </summary>
+    public static TransferWarning Plural(
+        string key,
+        int count,
+        params (string Name, string Value)[] parameters)
+    {
+        var merged = parameters.ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
+        merged["count"] = count.ToString(CultureInfo.InvariantCulture);
+        return new TransferWarning { Key = key, Count = count, Params = merged };
     }
 
     /// <summary>The same line reported as information, such as how many cards came across.</summary>

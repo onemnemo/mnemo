@@ -14,6 +14,7 @@ import { IconButton } from "@/components/ui/icon-button"
 import { Modal } from "@/components/ui/modal"
 import { Segmented } from "@/components/ui/segmented"
 import { Switch } from "@/components/ui/switch"
+import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
 import { cn } from "@/lib/utils"
@@ -238,7 +239,7 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
 
   const paperLabel = nt(PAPER_KEYS[options.paper])
   const summary = nt("PdfPreviewSummary", {
-    0: pageCount === 1 ? nt("PdfPageCountOne", { 0: 1 }) : nt("PdfPageCountMany", { 0: pageCount }),
+    0: tPlural(t, "Notes", "PdfPageCount", pageCount, { 0: pageCount }),
     1: paperLabel,
     2: nt(options.landscape ? "PdfOrientationLandscape" : "PdfOrientationPortrait"),
     3: formatFileSize(preview?.byteLength ?? 0),

@@ -54,7 +54,7 @@ export function useUndoDelete() {
           ? t("Trash", "DeletedOneFormat", { 0: first.title })
           : t("Trash", "DeletedManyFormat", { 0: action.entries.length }),
         {
-          description: tPlural(t, "Trash", { one: "KeptForDaysOne", many: "KeptForDaysMany" }, days),
+          description: tPlural(t, "Trash", "KeptForDays", days),
           // Longer than the default: the whole point is that it can be read and answered, and
           // five seconds is not long enough to notice a mistake in what was just deleted.
           durationMs: 9000,
