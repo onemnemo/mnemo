@@ -2,6 +2,7 @@ name: Bug report
 description: Report something broken, confusing, or inconsistent in Mnemo.
 labels:
   - bug
+  - needs-triage
 body:
   - type: markdown
     attributes:

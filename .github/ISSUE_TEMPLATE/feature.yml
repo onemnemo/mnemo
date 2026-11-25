@@ -2,6 +2,7 @@ name: Feature or enhancement
 description: Propose a specific change to how Mnemo works.
 labels:
   - enhancement
+  - needs-triage
 body:
   - type: markdown
     attributes:

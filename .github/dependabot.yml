@@ -1,0 +1,53 @@
+# Weekly dependency updates. Minor and patch updates arrive as one pull request per ecosystem;
+# a major update gets a pull request of its own, since it is the kind that needs reading.
+#
+# Commit subjects follow standards/07-git.md, so the pull request checks pass on them. The
+# no-changelog label is set because a dependency bump is not something users notice; remove it
+# from a pull request whose update does change behaviour, and add the changelog line instead.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /mnemo-web
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Europe/Oslo
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(web)
+    labels: [no-changelog]
+    groups:
+      web-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Europe/Oslo
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(host)
+    labels: [no-changelog]
+    groups:
+      dotnet-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Europe/Oslo
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(repo)
+    labels: [no-changelog]
+    groups:
+      actions:
+        patterns: ["*"]
