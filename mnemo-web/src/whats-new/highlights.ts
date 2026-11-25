@@ -26,7 +26,40 @@ export interface Highlight {
  * prerelease tag). A release with no entry opens no dialog. Release content, so it is English only
  * and lives here rather than in the language files.
  */
-export const HIGHLIGHTS: Readonly<Record<string, readonly Highlight[]>> = {}
+export const HIGHLIGHTS: Readonly<Record<string, readonly Highlight[]>> = {
+  "0.9.0": [
+    {
+      id: "look",
+      title: "New design",
+      description: "First UI pass with our new designer. Mnemo is redesigned from the window frame to the smallest menu.",
+      media: { kind: "image", src: "/whats-new/0.9/look.webp", alt: "A note open in the redesigned window" },
+    },
+    {
+      id: "tabs",
+      title: "Tabs",
+      description: "All content in the app is now available as tabs.",
+      media: { kind: "image", src: "/whats-new/0.9/tabs.webp", alt: "Notes, a deck and a mind map open as tabs in the title bar" },
+    },
+    {
+      id: "search",
+      title: "Search",
+      description: "Search now includes content across notes, cards and maps.",
+      media: { kind: "image", src: "/whats-new/0.9/search.webp", alt: "Search results from notes, cards and maps with a preview" },
+    },
+    {
+      id: "peek",
+      title: "Side peek",
+      description: "Notes, maps and decks can now open beside the page you are on.",
+      media: { kind: "image", src: "/whats-new/0.9/peek.webp", alt: "A note with a mind map open in the side peek" },
+    },
+    {
+      id: "studyall",
+      title: "Study all due decks",
+      description: "All due decks can now be studied in one session.",
+      media: { kind: "image", src: "/whats-new/0.9/studyall.webp", alt: "The screen between decks when studying all due decks" },
+    },
+  ],
+}
 
 export function highlightsFor(version: string, table: Readonly<Record<string, readonly Highlight[]>> = HIGHLIGHTS): readonly Highlight[] {
   return table[baseVersion(version)] ?? []
