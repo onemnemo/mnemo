@@ -401,9 +401,8 @@ public static class HostComposition
         // resolve in the language the user chose rather than the default.
         var settings = services.GetRequiredService<ISettingsService>();
         var localization = services.GetRequiredService<ILocalizationService>();
-        var savedLanguage = await settings.GetAsync<string>("App.Language", "en").ConfigureAwait(false);
-        await localization.SetLanguageAsync(string.IsNullOrWhiteSpace(savedLanguage) ? "en" : savedLanguage)
-            .ConfigureAwait(false);
+        var savedLanguage = await Settings.AppLanguage.ResolveAsync(settings, localization).ConfigureAwait(false);
+        await localization.SetLanguageAsync(savedLanguage).ConfigureAwait(false);
 
         try
         {

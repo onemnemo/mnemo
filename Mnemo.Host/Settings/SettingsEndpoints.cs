@@ -20,8 +20,7 @@ namespace Mnemo.Host.Settings;
 public static class SettingsEndpoints
 {
     // The stored key holding the chosen UI language.
-    private const string LanguageSettingKey = "App.Language";
-    private const string DefaultLanguage = "en";
+    private const string LanguageSettingKey = AppLanguage.SettingKey;
 
     // The proofing languages, checked below against what actually shipped.
     private const string ProofingLanguageKey = "Proofing.Language";
@@ -29,12 +28,12 @@ public static class SettingsEndpoints
 
     public static void MapSettings(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/settings", async (IThemeService themes, ISettingsService settings) =>
+        endpoints.MapGet("/api/settings", async (IThemeService themes, ISettingsService settings, ILocalizationService localization) =>
         {
             var theme = await themes.GetCurrentThemeAsync().ConfigureAwait(false);
-            var language = await settings.GetAsync(LanguageSettingKey, DefaultLanguage).ConfigureAwait(false);
+            var language = await AppLanguage.ResolveAsync(settings, localization).ConfigureAwait(false);
             // The SPA renders with the lowercase id; the DB holds the canonical name.
-            return new AppSettingsDto(theme.ToLowerInvariant(), language ?? DefaultLanguage);
+            return new AppSettingsDto(theme.ToLowerInvariant(), language);
         });
 
         endpoints.MapGet("/api/themes", async (IThemeService themes) =>
