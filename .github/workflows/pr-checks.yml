@@ -1,0 +1,78 @@
+# Checks the parts of a pull request that are about history and process rather than code: the
+# title and commit messages against standards/07-git.md, and a changelog line for anything that
+# ships in the app. Contributor agreements are handled by the CLA Assistant app, not here. The
+# logic and its tests live in scripts/check-pr.mjs, so it can be run locally against a branch.
+#
+# This runs on pull_request, not pull_request_target, so a fork's code never runs with write
+# access. The checks run from the base commit, so a pull request cannot loosen a check by
+# editing it, and its own commits are fetched only as data. Each check is its own job so
+# branch protection can require them by name.
+name: Pull request checks
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: Title
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+
+      # Through the environment, never inline, because a title is text anyone can write.
+      - name: Check the title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/check-pr.mjs title
+
+  commits:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+
+      - name: Fetch the pull request's commits
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "+refs/pull/$NUMBER/head:refs/remotes/pull/head"
+
+      - name: Check every commit message
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/check-pr.mjs commits "$BASE" "$HEAD"
+
+  changelog:
+    name: Changelog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+
+      - name: Fetch the pull request's commits
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "+refs/pull/$NUMBER/head:refs/remotes/pull/head"
+
+      - name: Check for a changelog line or the no-changelog label
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node scripts/check-pr.mjs changelog "$BASE" "$HEAD"

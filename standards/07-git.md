@@ -20,9 +20,14 @@ fix(host): answer 409 with the stored version on stale note writes
 perf(notes): mint identity for a pasted run in one grouped step
 ```
 
-- Types in use: `feat`, `fix`, `perf`, `refactor`, `test`, `chore`.
+- Types in use: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `style`, `build`, `ci`,
+  `revert`, `chore`.
+- `docs` is documentation only, `style` is formatting with no change in behaviour, `build` is the
+  build and dependencies, `ci` is the workflows, and `revert` undoes an earlier commit.
 - Scope is the feature area: `notes`, `flashcards`, `mindmap`, `overview`, `settings`,
-  `onboarding`, `host`, `web`, `chrome`, `i18n`, `dnd`, `stats`, `release`, `repo`.
+  `onboarding`, `host`, `web`, `chrome`, `i18n`, `dnd`, `stats`, `release`, `repo`, `transfer`,
+  `backup`, `pdf`, `proofing`, `keybinds`, `trash`, `sync`, `ai`, `app`.
+- A new feature area may use a new scope. Add it to this list in the same pull request.
 - The subject says what changed for a user, not which function was edited.
 
 ## Body

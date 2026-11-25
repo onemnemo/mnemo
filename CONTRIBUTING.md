@@ -34,6 +34,16 @@ Before your first pull request can be merged, you sign the Contributor License A
 
 You keep the copyright to your work. The agreement gives the project the right to distribute your contribution under the project licenses and under commercial licenses, which is how Mnemo pays for its development while staying free to use.
 
+## Pull request checks
+
+Besides the build and tests, every pull request is checked for:
+
+- a title and commit subjects in the `type(scope): subject` form, with the types listed in `standards/07-git.md`. A scope that is not in the list there gives a warning, not a failure
+- no em or en dashes in the title or commit messages, and no attribution lines for tools
+- a line under `## Unreleased` in `CHANGELOG.md` when the change touches the app (`mnemo-web/src` or a `Mnemo.*` project). A maintainer adds the `no-changelog` label when a change is not something users would notice.
+
+The same checks run locally with `node scripts/check-pr.mjs commits main HEAD` (or `changelog` in place of `commits`).
+
 ## Before contributing
 
 Please try to:
