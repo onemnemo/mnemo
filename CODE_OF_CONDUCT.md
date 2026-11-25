@@ -1,40 +1,33 @@
-# Code of Conduct
+# Code of conduct
 
-Mnemo is a passion project and an open-source community. The goal is to make collaboration productive, respectful, and sustainable.
+This code applies to everyone taking part in Mnemo's issues, discussions, pull requests and
+other official project spaces.
 
-## Expected behavior
+## Expected
 
-Participants are expected to:
+- Be respectful and constructive.
+- Assume good intent.
+- Criticize work, not people.
+- Respect maintainers' time. Maintainers are not obliged to provide support or features.
+- Keep discussions on topic.
+- Accept maintainer decisions once they are made.
 
-- be respectful and constructive
-- assume good intent when reasonable
-- give feedback about work, not personal attacks
-- respect maintainer time and boundaries
-- keep discussions relevant to the project
-- accept decisions once maintainers have made them
+## Not accepted
 
-## Unacceptable behavior
+- Harassment, threats or intimidation.
+- Hateful, discriminatory or sexually explicit language.
+- Personal attacks or repeated hostility.
+- Spam.
+- Publishing someone's private information.
+- Repeatedly ignoring project rules or maintainer decisions.
 
-The following behavior is not acceptable:
+## Reporting
 
-- harassment, threats, or intimidation
-- hateful, discriminatory, or sexually explicit language
-- personal attacks or repeated hostile behavior
-- spam or low-effort disruption
-- doxxing or publishing private information
-- pressuring maintainers or contributors for unpaid work
-- repeatedly ignoring project rules or maintainer decisions
+Report a problem to [contact@mnemo.one](mailto:contact@mnemo.one). Reports are kept
+confidential.
 
 ## Enforcement
 
-The project owner and maintainers may moderate issues, discussions, pull requests, and community spaces.
-
-Depending on the situation, maintainers may:
-
-- edit or remove comments
-- lock discussions
-- close issues or pull requests
-- warn participants
-- temporarily or permanently block participants from official project spaces
-
-Maintainer decisions are final for official Mnemo project spaces.
+Maintainers may edit or remove comments, lock discussions, close issues and pull requests,
+warn participants, and block them from official project spaces for a time or permanently.
+Maintainer decisions are final for official project spaces.

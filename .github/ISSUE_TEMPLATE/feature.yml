@@ -17,9 +17,9 @@ body:
       options:
         - Notes
         - Flashcards
-        - Mindmaps
+        - Mind maps
+        - Overview
         - Import and export
-        - Assistant
         - Window and app shell
         - Settings
         - Other

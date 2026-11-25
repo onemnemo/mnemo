@@ -23,8 +23,8 @@ proxied without the header instead of crashing the dev server.
 npm run build
 ```
 
-The build output (`dist/`) is consumed directly by Mnemo.Host's static file server - there is
-no separate deployment step.
+The build output (`dist/`) is served directly by Mnemo.Host's static file server. There is no
+separate deployment step.
 
 ## Same-origin design
 
@@ -39,5 +39,5 @@ CORS configuration anywhere in this stack.
 - **Dev:** `window.__MNEMO_TOKEN__` is absent. Instead, the Vite proxy reads the token from
   `.dev/api.json` and injects the header at the proxy layer (see `vite.config.ts`).
 
-Either way, `apiFetch` in `src/api/client.ts` is the single place requests are made - callers
-don't need to know which mechanism is in play.
+Either way, `apiFetch` in `src/api/client.ts` is the only place requests are made. Callers do
+not need to know which mechanism is in use.

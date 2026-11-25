@@ -1,84 +1,79 @@
-# Agent contract
+# AGENTS.md
 
-This file is the entry point for automated coding tools. Many contributors prepare changes
-with one, and this exists so the tool picks up the project's standard before it writes a line
-rather than after review. If you are reading by hand, go straight to
-[standards/](standards/).
+This file summarizes the rules for coding agents working in this repository. The full rules
+are in [standards/](standards/README.md).
 
-Read this before the first edit.
+## The project
 
-## What Mnemo is
+Mnemo is a local-first desktop app for notes, flashcards and mind maps.
 
-A free, open source learning platform (flashcards, notes, mind maps, AI study tools) built to
-put tools that are normally behind steep paywalls into everyone's hands. Access and quality
-come before profit. Mnemo is meant to genuinely help people, so craftsmanship matters more
-than shipping something quickly.
+| Path | Contents |
+| --- | --- |
+| `Mnemo.Core` | Models and service interfaces. References no other Mnemo project. |
+| `Mnemo.Infrastructure` | Service implementations, SQLite storage, import and export, translations. |
+| `Mnemo.Host` | The .NET 10 host. Serves a loopback HTTP API and the web UI in a PhotinoX window. |
+| `mnemo-web` | The React and TypeScript UI. |
+| `*.Tests` | xUnit tests for Infrastructure and Host. Web tests sit next to their source as `*.test.ts(x)`. |
+| `standards` | How code in this repository is written. |
 
-Stack: .NET 10, a loopback HTTP host, a React and TypeScript single page app in `mnemo-web`
-served through a PhotinoX window, SQLite for runtime data.
+## Before you change code
 
-## The standard
+1. Read the standard that covers the area you are changing.
+2. Find the code with the code map before searching broadly:
 
-`standards/` is the source of truth. Read the file that covers what you are about to touch.
+   ```bash
+   node scripts/code-map.mjs --list
+   node scripts/code-map.mjs <area> --topic <word>
+   ```
 
-- `standards/00-principles.md` engineering philosophy
-- `standards/01-architecture.md` layers, DI, modules, persisted data, security invariants
-- `standards/02-naming-and-structure.md` folder layout and the naming table
-- `standards/03-dotnet.md` C#, async, errors
-- `standards/04-web.md` React, tokens, internationalization
-- `standards/05-testing-and-verification.md` tests, and what a performance claim requires
-- `standards/06-comments-and-copy.md` comments and user-facing copy
-- `standards/07-git.md` commits and pull requests
+3. Read the source before saying something exists, is missing or is correct.
 
-## Non-negotiables
+## Rules
 
-If you read nothing else, read these.
+Rules marked *checked* fail CI. The rest are checked in review.
 
-1. **No em dashes or en dashes.** Not in code comments, not in commit messages, not in any
-   string a user can read. Use a comma, parentheses, or a new sentence.
-2. **No `TODO`, `FIXME`, or `HACK`.** The tree has zero of these. File the follow-up as an
-   issue instead.
-3. **No internal document references in code or commits.** No milestone identifiers, no
-   section numbers, no plan or spec filenames. Those files are local and private; a commit or
-   a comment is read by strangers.
-4. **No agent attribution.** An agent must never add a `Co-Authored-By` trailer or another
-   attribution line for itself. Never invent attribution for a person. Preserve a human
-   contributor's intentional `Signed-off-by` or genuine human co-author trailer.
-5. **Commit format is `type(scope): subject`**, lowercase imperative. Bundle related work;
-   do not commit every tiny step.
-6. **Commit at logical boundaries without asking. Ask before pushing** or before anything
-   else that leaves the machine.
-7. **Every user-facing string is a translation key** in `en`, `de`, `es`, `ja`, `nb`.
-8. **No raw colors in `mnemo-web`.** Use the design tokens.
-9. **Icons go through `AppIcon`**, never a direct `lucide-react` import.
-10. **A performance number needs a proof of correct output from the same run.** A render
-    optimization that renders nothing always wins the benchmark.
+1. Every string a user can read is a translation key, present in `en`, `de`, `es`, `ja` and
+   `nb`. *Checked.*
+2. `mnemo-web` uses design tokens for colour. No raw colour values.
+3. Icons go through `AppIcon`. Never import `lucide-react` directly.
+4. No `TODO`, `FIXME` or `HACK`. Open an issue for the follow-up and link it at the seam.
+5. No em or en dashes in user-facing text, translations or commit subjects. *Checked.*
+6. Commit subjects use `type(scope): subject`. Types and scopes are listed in
+   [standards/07-git.md](standards/07-git.md). *Checked.*
+7. Commits carry no attribution for tools: no `Co-Authored-By` line for an AI and no "Generated
+   with" line. The person who opens the pull request is the author and is responsible for the
+   code. *Checked.*
+8. Comments and commit messages do not refer to private files, plans or local paths.
+9. A performance claim comes with proof, from the same run, that the output was correct.
+10. Do not push, open a pull request or publish anything unless the person you work for asked
+    you to.
 
-## Working rules
-
-- Comment the why, and only when the why is not obvious. Most code needs no comment.
-- Prefer a new file over a growing one. Around 400 lines is the point to split.
-- Build for what the product is becoming, not for today's data. Do not ship a stopgap without
-  isolating it behind one seam and writing the follow-up down.
-- Verify against real saved data, not a fresh profile. Old rows render through new views.
-- Report what you actually ran and what it produced. If something is skipped or failing, say
-  so plainly.
-
-## Code navigation
-
-For work across feature layers, run `node scripts/code-map.mjs --list`, then
-`node scripts/code-map.mjs <area> --topic <literal>` before broad source searches. The map
-returns bounded paths from the current checkout. Read the source before making correctness or
-absence claims. Run `node scripts/code-map.mjs --check` after changing the map.
-
-## Verification
+## Verify
 
 From `mnemo-web`:
 
 ```bash
-npx tsc -b && npx oxlint src && npx vitest run
+npm ci
+npx tsc -b
+npx oxlint src
+npx vitest run
 ```
 
-.NET tests run from PowerShell (git bash mangles the `/p:` argument form), and need a scratch
-`OutDir` when a debugger or the running app holds a lock on `Mnemo.Host/bin`. Details in
-`standards/05-testing-and-verification.md`.
+From the repository root:
+
+```bash
+dotnet build MnemoApp.sln -c Release
+dotnet test MnemoApp.sln -c Release --no-build
+```
+
+PDF export tests are skipped until the Typst binary is restored with `scripts/restore-typst.sh`
+(or `scripts/restore-typst.ps1` on Windows). Notes for Windows shells are in
+[standards/05-testing-and-verification.md](standards/05-testing-and-verification.md).
+
+Report what you ran and what it printed. If something was skipped or failed, say so.
+
+## Running the app
+
+The [README](README.md#build-from-source) covers building and running Mnemo for development.
+Set `MNEMO_DATA_DIR` to an empty folder to run against a separate profile instead of your own
+data.

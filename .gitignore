@@ -168,7 +168,9 @@ logs/
 
 docs/
 lucid-icons/
-Claude.md
+# Local agent instructions. Public instructions for agents are in AGENTS.md.
+CLAUDE.md
+CLAUDE.local.md
 # Improvement notes and deferred rework, not part of the shipped repo
 future-review/
 

@@ -1,92 +1,72 @@
 # Contributing to Mnemo
 
-Thank you for wanting to contribute to Mnemo.
+This page describes how to propose a change to Mnemo.
 
-Mnemo is a free, open-source, local-first study application founded and maintained by **@torstfugl** under the **@onemnemo** GitHub organization.
+## Before you start
 
-Please read this document before opening a pull request.
+- **Bugs:** use the [bug report form](https://github.com/onemnemo/mnemo/issues/new?template=bug.yml).
+- **Larger changes:** open an issue or an [Ideas discussion](https://github.com/onemnemo/mnemo/discussions/categories/ideas)
+  first. A new feature, a change to how data is stored or a visible redesign is easier to agree
+  on before the code exists.
+- **Translations:** see [TRANSLATING.md](TRANSLATING.md).
+- **Security problems:** do not open a public issue. See [SECURITY.md](SECURITY.md).
 
-## Project license
+To build and run Mnemo, follow [Build from source](README.md#build-from-source) in the README.
 
-Mnemo is licensed under the GNU Affero General Public License, version 3, and its sync engine under the Functional Source License, version 1.1. `LICENSING.md` explains which applies where.
+## Making a change
 
-You retain copyright to your own contributions.
+1. Read the [standards](standards/README.md) for the part of the code you are changing.
+2. Keep the pull request to one change. Unrelated cleanup goes in its own pull request.
+3. Add tests for new logic and for the bug you fixed.
+4. Add a line under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md) if users will notice the
+   change.
+5. For a visible change, add a screenshot or a short recording to the pull request.
 
-## Project governance
+New runtime dependencies need agreement in an issue first. Their license must be compatible
+with the AGPLv3.
 
-Mnemo uses a founder-led governance model.
+## AI-assisted contributions
 
-The project owner and maintainers may accept, reject, modify, revert, or remove contributions. Contributing does not grant ownership, voting rights, release rights, administrative access, maintainership, or decision-making authority over the official project.
+AI tools may be used. The person who opens the pull request is the author and is responsible
+for the code.
 
-For more detail, see `GOVERNANCE.md`.
+- Read and understand every line before you open the pull request, and run the checks yourself.
+- Say in the pull request whether AI helped. The template asks.
+- Do not add `Co-Authored-By` or "Generated with" lines for a tool.
 
-## No employment or payment promise
+Pull requests that look generated and unreviewed are closed.
 
-Contributions are voluntary.
+## What gets checked
 
-Contributing to Mnemo does not create employment, contractor status, partnership, ownership, equity, revenue share, or a guarantee of future payment.
+Every pull request runs:
 
-If Mnemo later receives donations, sponsorships, grants, or revenue from optional hosted convenience services, any funding distribution will be handled under a separate written policy.
+| Check | What it wants |
+| --- | --- |
+| Build and tests | The web UI and the .NET solution build, lint and pass their tests on Windows, macOS and Linux. |
+| Title and commits | `type(scope): subject`, as described in [standards/07-git.md](standards/07-git.md). An unknown scope only warns. |
+| Changelog | A new line under `## Unreleased` when the app changes, or the `no-changelog` label from a maintainer. |
+| CLA | Your signature on the Contributor License Agreement. |
+
+You can run the commit and changelog checks before pushing:
+
+```bash
+node scripts/check-pr.mjs commits main HEAD
+node scripts/check-pr.mjs changelog main HEAD
+```
 
 ## Contributor License Agreement
 
-Before your first pull request can be merged, you sign the Contributor License Agreement in `CLA.md`. The CLA Assistant bot posts a link on the pull request, and signing takes one click with your GitHub account. You only sign once.
+Before your first pull request is merged, you sign the [CLA](CLA.md). The CLA Assistant bot posts
+a link on the pull request. Signing takes one click with your GitHub account. You sign again only
+if a new version of the agreement is published.
 
-You keep the copyright to your work. The agreement gives the project the right to distribute your contribution under the project licenses and under commercial licenses, which is how Mnemo pays for its development while staying free to use.
+You keep the copyright to your work. The agreement gives the project owner a license to
+distribute it under the project's licenses, including commercial licenses. Every released
+version that includes your work stays available under an open source license.
 
-## Pull request checks
+## Other
 
-Besides the build and tests, every pull request is checked for:
-
-- a title and commit subjects in the `type(scope): subject` form, with the types listed in `standards/07-git.md`. A scope that is not in the list there gives a warning, not a failure
-- no em or en dashes in the title or commit messages, and no attribution lines for tools
-- a line under `## Unreleased` in `CHANGELOG.md` when the change touches the app (`mnemo-web/src` or a `Mnemo.*` project). A maintainer adds the `no-changelog` label when a change is not something users would notice.
-
-The same checks run locally with `node scripts/check-pr.mjs commits main HEAD` (or `changelog` in place of `commits`).
-
-## Before contributing
-
-Please try to:
-
-1. Read the `README.md`.
-2. Read `coding-standard.md` if your change touches code.
-3. Search existing issues and pull requests.
-4. Open an issue first for large features, architecture changes, or major UI changes.
-5. Keep pull requests focused and reasonably small.
-
-## Pull request expectations
-
-A good pull request should:
-
-- explain what changed
-- explain why the change is useful
-- link related issues when relevant
-- include screenshots or recordings for UI changes when possible
-- include tests when practical
-- avoid unrelated formatting or cleanup
-- follow the existing architecture and coding style
-- avoid adding large dependencies without discussion
-
-## Architecture and dependency decisions
-
-Mnemo values clean architecture, local-first behavior, modularity, performance, and long-term maintainability.
-
-New dependencies should be intentional. A dependency may be rejected if it adds unnecessary complexity, size, licensing issues, security risk, platform issues, or architectural debt.
-
-## AI-generated contributions
-
-AI-assisted contributions are allowed, but contributors are responsible for the result.
-
-Do not submit generated code, assets, or text unless you understand it, have reviewed it, and have the right to contribute it under the project license.
-
-## Security issues
-
-Please do not publicly disclose security vulnerabilities before giving the maintainers a reasonable chance to respond.
-
-Use the contact instructions in `SECURITY.md`.
-
-## Code of conduct
-
-Participation in Mnemo is covered by `CODE_OF_CONDUCT.md`.
-
-Be kind, be constructive, and remember that this is a passion project maintained by real people.
+- Contributions are voluntary and unpaid.
+- Maintainers decide what is merged. [GOVERNANCE.md](GOVERNANCE.md) explains how decisions are
+  made.
+- Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).

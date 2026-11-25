@@ -1,125 +1,76 @@
 <p align="center">
-  <img width="600" alt="Mnemo" src="https://github.com/user-attachments/assets/7e52d41a-f3d9-42fe-ada7-d44c6b3da574" />
+  <img alt="Mnemo" src=".github/assets/banner.webp" width="100%" />
+</p>
+
+<p align="center">
+  Notes, flashcards and mind maps in one local-first desktop app.
 </p>
 
 <div align="center">
 
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSING.md)
-[![Status](https://img.shields.io/badge/status-Beta-blue.svg)](https://github.com/onemnemo/mnemo/releases)
+[![Latest release](https://img.shields.io/github/v/release/onemnemo/mnemo?include_prereleases&label=release)](https://github.com/onemnemo/mnemo/releases)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL%20v3-blue.svg)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#install)
 
-**Free. Open source. Local first. Built by learners, for learners.**
-
-[Downloads](https://github.com/onemnemo/mnemo/releases) · [Documentation](https://www.mnemo.one/docs) · [Support](SUPPORT.md) · [Contributing](CONTRIBUTING.md)
+[Download](https://github.com/onemnemo/mnemo/releases) | [Documentation](https://www.mnemo.one/docs) | [Roadmap](https://www.mnemo.one/roadmap) | [Support](SUPPORT.md) | [Contributing](CONTRIBUTING.md)
 
 </div>
 
-## What is Mnemo?
+<p align="center">
+  <img alt="A note in the Mnemo editor" src="https://www.mnemo.one/shots-v2/note.webp" />
+</p>
 
-Mnemo is a desktop study app for **notes, flashcards, mind maps and progress tracking**. It
-keeps those tools together without taking ownership of your work.
+Mnemo is a free and open source study app for Windows, macOS and Linux. It keeps notes,
+flashcards and mind maps in one library on your computer, so you can write, review and plan in
+the same place.
 
-Your notes and study data live on your machine. Mnemo has no accounts and no tracking. By
-default, it makes a request to GitHub Releases when it starts to check for updates. You can
-turn this off in **Settings > Updates**. Mnemo sends no account or analytics data with that
-request.
+## Features
 
-> **No ads. No accounts. No tracking. Local by default.**
-
-Mnemo combines a React and TypeScript interface with a local .NET backend. PhotinoX hosts the
-interface in the operating system's native web view.
-
-## Screenshots
+- **Notes.** Block editor with rich text, math, code, images, callouts and columns. Links
+  between notes, tabs, and find and replace. Export to Markdown, PDF and `.mnemo`.
+- **Flashcards.** Basic, cloze and image occlusion cards, organised in decks and folders.
+  Scheduling with FSRS, and a test mode that leaves the schedule unchanged. Import and export
+  with Anki, CSV and `.mnemo`.
+- **Mind maps.** Infinite canvas with shapes, images, frames, several layouts, custom edges and
+  a minimap. Export to PNG, SVG, a Markdown outline and `.mnemo`.
+- **Overview.** A study dashboard made of widgets you arrange yourself.
+- **Languages and themes.** English, German, Spanish, Japanese and Norwegian Bokmål, light and
+  dark themes, remappable shortcuts and global search.
 
 <table>
 <tr>
-<td width="50%">
-
-**Notes Editor**
-
-![Notes editor](https://www.mnemo.one/screenshots/notes.png)
-
-</td>
-<td width="50%">
-
-**Flashcards**
-
-![Flashcard review](https://www.mnemo.one/screenshots/flashcards.png)
-
-</td>
-</tr>
-<tr>
-<td colspan="2">
-
-**Mind map**
-
-![Mind map](https://www.mnemo.one/screenshots/mindmaps.png)
-
-</td>
+<td width="50%"><img alt="Flashcard decks" src="https://www.mnemo.one/shots-v2/decks.webp" /></td>
+<td width="50%"><img alt="A mind map" src="https://www.mnemo.one/shots-v2/mindmap.webp" /></td>
 </tr>
 </table>
 
-## Built for studying
+## Privacy
 
-**Notes** use a block editor built for long documents, with rich text, math, code, images,
-callouts, columns, page links, tabs, find and replace, and a draggable note tree. Notes export
-to Markdown, portable `.mnemo` packages, or PDF through a bundled Typst compiler.
+Everything you create is stored on your computer. Mnemo has no accounts, ads or
+analytics. At startup it checks GitHub Releases for a new version. That request carries no
+account or usage data, and you can turn it off in **Settings > Updates**.
 
-**Flashcards** support classic, cloze and image occlusion cards, decks and folders, and
-review scheduling through FSRS. A separate self-graded test mode lets you test yourself without
-changing the review schedule. Decks can move through Anki packages, CSV and `.mnemo` packages.
+## Status
 
-**Mind maps** run on an infinite canvas built for Mnemo. Maps support nodes, shapes, text,
-images, frames, several layout algorithms, custom edges, reusable styles and a minimap. You can
-export a map to PNG, SVG or a Markdown outline.
+Mnemo is in beta. Keep a backup of anything important.
 
-**Overview** is a configurable study dashboard. Its widgets cover activity, recent notes and
-decks, study goals, usage, memory and testing.
-
-Across the app you also get light and dark themes, remappable shortcuts, global search,
-notification history and interface support for English, German, Spanish, Japanese and
-Norwegian Bokmål.
-
-## Your work stays portable
-
-Mnemo does not try to trap your material inside the application.
-
-* Notes export to Markdown, PDF and `.mnemo` packages
-* Flashcards import and export through Anki packages, CSV and `.mnemo` packages
-* Mind maps export to PNG, SVG, Markdown and `.mnemo` packages
-* The application database and managed files stay in your local application data directory
-
-## Project status
-
-Mnemo is currently in the **0.8.1 beta**.
-
-| Platform | Build | Status |
+| Platform | Downloads | Notes |
 | --- | --- | --- |
-| Windows 10 and 11, x64 | Installer and portable zip | Most stable, unsigned |
-| macOS, Apple silicon | Installer package and portable app | Tested on an Apple silicon Mac, signed from 0.8.1-nightly.5 |
-| Linux, x64 | AppImage and portable archive | First preview |
+| Windows 10 and 11, x64 | Installer and portable zip | Most tested. Not code signed yet. |
+| macOS, Apple silicon | Installer package and portable app | Signed and notarized. Less tested than Windows. |
+| Linux, x64 | AppImage and portable archive | Least tested. |
 
-Windows has had months of daily use. macOS has been tested on an Apple silicon Mac but has seen
-far less use. Linux is the least tested, so treat it as a preview. Please report problems
-specific to your platform.
-
-Starting with v0.8.1-nightly.5, the macOS downloads are signed and notarized. macOS still asks
-you to confirm the first time you open an app downloaded from the internet, but no longer blocks
-it. Earlier macOS releases, including the 0.8.0 release candidates, are unsigned; see
-[macOS](#macos). The Windows builds are not code signed yet, so SmartScreen warns before the
-first run. Tagged releases are built from public source through GitHub Actions, and the 0.8
-release workflow publishes a `SHA256SUMS.txt` file for its installers and portable archives;
-see [Verify a download](#verify-a-download).
-
-This is pre-release software. Keep a current backup of anything important.
+Releases are built from this repository by GitHub Actions. Each release includes a
+`SHA256SUMS.txt` file for its downloads.
 
 ## Install
 
-Choose the newest 0.8 beta on the [releases page](https://github.com/onemnemo/mnemo/releases).
+Download the newest release from the [releases page](https://github.com/onemnemo/mnemo/releases).
 
 ### Verify a download
 
 Download `SHA256SUMS.txt` from the same release into the folder that holds your download, then
-run the line for your platform there. A match prints the file name (with `OK` on macOS and Linux).
+run the line for your platform there. A match prints the file name, with `OK` on macOS and Linux.
 
 * Windows, in PowerShell: `Select-String (Get-FileHash .\<downloaded file>).Hash SHA256SUMS.txt`
 * macOS: `shasum -a 256 -c SHA256SUMS.txt --ignore-missing`
@@ -127,10 +78,9 @@ run the line for your platform there. A match prints the file name (with `OK` on
 
 ### Upgrading from 0.6.x
 
-An existing 0.6.x installation will not offer the 0.8 update because the package identity
-changed with the rebuild. Download and run the 0.8 installer directly. Your notes, flashcards,
-mind maps and settings stay in the same data directory and are migrated when 0.8 first opens.
-Close Mnemo and make a backup of that directory before upgrading.
+Version 0.6.x does not offer the update, because the app's package identity changed in 0.8. Run
+the new installer directly. Your data stays in the same folder and is migrated the first time
+the new version opens. Close Mnemo and back up the data folder first.
 
 ### Windows
 
@@ -143,22 +93,15 @@ Server, LTSC and stripped Windows images may need it installed separately.
 
 ### macOS
 
-The current macOS build supports Apple silicon. Most people should use the installer package:
-download the `.pkg` file, open it and follow the installer.
+The macOS build supports Apple silicon. Download the `.pkg` installer, open it and follow the
+steps.
 
-To use the portable app instead, download `Mnemo-Portable-osx-arm64.zip` and open it to unpack
-**Mnemo.app**. Move **Mnemo.app** into your **Applications** folder before you open it for the
-first time. If you open it from Downloads, macOS runs it from a temporary read-only copy and
-Mnemo cannot update itself.
+For the portable app, download `Mnemo-Portable-osx-arm64.zip` and unpack it. Move **Mnemo.app**
+into **Applications** before opening it the first time. Opened from Downloads, macOS runs it
+from a read-only copy and Mnemo cannot update itself.
 
 The first time you open Mnemo, macOS asks whether you want to open an app downloaded from the
 internet. Choose **Open**.
-
-Releases before v0.8.1-nightly.5 are unsigned, and macOS blocks them.
-Their portable download is a `.tar.gz` folder rather than **Mnemo.app**. First check the
-download against the release's `SHA256SUMS.txt`. Then try to open it once, open **System
-Settings > Privacy & Security**, scroll to Security, choose **Open Anyway**, and confirm
-**Open**.
 
 ### Linux
 
@@ -186,10 +129,9 @@ Other distributions need equivalent GTK 3, WebKitGTK 4.1, JavaScriptCoreGTK, lib
 FUSE 2 packages. If libnotify, WebKitGTK, JavaScriptCoreGTK or GTK 3 is missing, Mnemo does not
 start and says which package to install.
 
-Mnemo turns off WebKit's DMA-BUF renderer before GTK starts, which avoids a blank or black window
-on some graphics stacks, unless `WEBKIT_DISABLE_DMABUF_RENDERER` is already set in your
-environment. If the window still opens blank or black, make sure the variable is not set to `0`,
-or start Mnemo with it set explicitly:
+Mnemo turns off WebKit's DMA-BUF renderer at startup, because it causes a blank or black window
+on some graphics drivers. It skips this if `WEBKIT_DISABLE_DMABUF_RENDERER` is already set. If
+the window is still blank, check that the variable is not `0`, or set it explicitly:
 
 ```bash
 WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Mnemo.Desktop.V2-linux-x64-*.AppImage
@@ -197,24 +139,21 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Mnemo.Desktop.V2-linux-x64-*.AppImage
 
 ## Backups
 
-Open **Settings > Storage & data** to create one complete backup file containing your notes,
-flashcards, mind maps, conversations, settings, trash, and the images and files inside them. API
-keys stay on the device. Restore the file from the same page. Mnemo validates it before replacing
-anything and keeps a recovery copy of the previous data.
+**Settings > Storage & data** creates a single backup file with your notes, flashcards, mind
+maps, settings, trash, and the images and files they use. Restore it from the same page. Mnemo
+checks the file before replacing anything and keeps a copy of the data it replaces.
 
-For a manual backup, open **Settings > Support > Open data folder**, close Mnemo, then copy the
-complete data directory somewhere safe. Restoring that copy restores the application as a whole.
+For a manual backup, open the data folder from **Settings > Storage & data**, close Mnemo, and
+copy the whole folder.
 
-A `.mnemo` export covers the notes, decks or maps selected for that export. It does not include
-the trash, Overview layout or all application settings. Items in the trash are permanently
-removed after 30 days.
+A `.mnemo` export contains only the notes, decks or maps you selected. It does not include the
+trash, the Overview layout or settings. Items in the trash are deleted after 30 days.
 
 ## Uninstall
 
-An installed copy can be removed through the operating system; on macOS, drag **Mnemo.app** from
-Applications to the Trash. A portable copy can be removed by deleting its extracted folder, or
-**Mnemo.app** on macOS. Mnemo leaves your data directory in place so uninstalling or upgrading
-does not erase your work. Delete that directory yourself only when you want to remove all Mnemo
+Remove an installed copy through the operating system. On macOS, drag **Mnemo.app** from
+Applications to the Trash. Remove a portable copy by deleting its folder, or **Mnemo.app** on
+macOS. Uninstalling does not delete your data folder. Delete it yourself to remove all Mnemo
 data.
 
 Turn off **Launch at startup** before uninstalling. If Mnemo was removed first, clear the leftover
@@ -223,20 +162,18 @@ Linux desktop's autostart settings.
 
 ## Roadmap
 
-Optional sync and a mobile app are next. See [ROADMAP.md](ROADMAP.md) for what we're working
-on and what comes after.
+The roadmap is on [mnemo.one](https://www.mnemo.one/roadmap).
 
 ## Architecture
 
-Mnemo ships a web frontend and .NET backend together as one desktop application.
+| Project | Contents |
+| --- | --- |
+| `mnemo-web` | The interface: React, TypeScript, Tailwind and Vite, with ProseMirror for editing and KaTeX for math. |
+| `Mnemo.Host` | Opens the PhotinoX window, serves the interface and runs the local API on loopback only. |
+| `Mnemo.Core` | Models and service interfaces. |
+| `Mnemo.Infrastructure` | SQLite storage, notes, flashcards, mind maps, import, export and PDF output through Typst. |
 
-* **`mnemo-web`** contains the React, TypeScript and Tailwind interface.
-* **`Mnemo.Host`** opens the PhotinoX window, runs the loopback-only local API and serves the frontend.
-* **`Mnemo.Core`** contains shared models, interfaces and contracts.
-* **`Mnemo.Infrastructure`** contains storage, notes, flashcards, mind maps, import, export and assistant implementations.
-
-The backend uses .NET 10, ASP.NET Core and SQLite. The frontend uses React 19, TypeScript and
-Vite, with ProseMirror for editing, KaTeX for math and Typst for PDF export.
+The backend uses .NET 10 and ASP.NET Core.
 
 ## Build from source
 
@@ -254,16 +191,11 @@ npm ci
 cd ..
 ```
 
-Restore the bundled Typst binary:
-
-```powershell
-./scripts/restore-typst.ps1
-```
-
-On Linux or macOS:
+Restore the bundled Typst binary, which PDF export needs:
 
 ```bash
-./scripts/restore-typst.sh
+./scripts/restore-typst.sh      # Linux and macOS
+./scripts/restore-typst.ps1     # Windows
 ```
 
 For development, start the host first:
@@ -279,36 +211,20 @@ cd mnemo-web
 npm run dev
 ```
 
-The host and Vite communicate through a per-launch development handshake, so the host needs to
-start first.
+Start the host first. It writes the port and a token that Vite reads when it starts. On
+Windows, `dev.bat` starts both in the right order.
 
-On Windows, `dev.bat` starts both processes, each in its own terminal, and installs the web
-dependencies on first run.
-
-For development workflow, testing and contribution guidelines, see
-[CONTRIBUTING.md](CONTRIBUTING.md).
+Set `MNEMO_DATA_DIR` to an empty folder to develop against a separate profile.
 
 ## Contributing
 
-Contributions are welcome.
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and [coding-standard.md](coding-standard.md) before
-opening a pull request. Issues labelled `good first issue` are a good place to start.
-
-Please also see:
-
-* [Code of Conduct](CODE_OF_CONDUCT.md)
-* [Security Policy](SECURITY.md)
-* [Documentation](https://www.mnemo.one/docs)
+See [CONTRIBUTING.md](CONTRIBUTING.md). The rules for code are in [standards/](standards/README.md).
 
 ## License
 
-Mnemo is licensed under the **GNU Affero General Public License v3**, and its sync engine under the
-**Functional Source License 1.1** (it becomes Apache 2.0 two years after each release). Versions up to
-and including 0.8.2 were released under the Apache License 2.0. [LICENSING.md](LICENSING.md) explains
-what each license allows and how to get a commercial license.
+Mnemo is licensed under the [GNU Affero General Public License v3](LICENSE), except where a
+directory contains its own `LICENSE` file. Versions up to and including 0.8.2 were released
+under the Apache License 2.0. [NOTICE](NOTICE) has the details, and
+[THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES) covers bundled dependencies.
 
-See [LICENSE](LICENSE) for the full license, [NOTICE](NOTICE) for attribution and
-[THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES) for bundled dependencies.
-
-The Mnemo name, logo and visual identity are covered separately by [BRAND.md](BRAND.md).
+The Mnemo name and logo are covered by [BRAND.md](BRAND.md).

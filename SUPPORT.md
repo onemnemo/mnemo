@@ -1,28 +1,16 @@
 # Support
 
-Mnemo is maintained as an open source project. Support is offered on a best-effort basis.
+Support is best effort.
 
-## Bugs
+| For | Use |
+| --- | --- |
+| A bug you can reproduce | The [bug report form](https://github.com/onemnemo/mnemo/issues/new?template=bug.yml) |
+| Installation help and questions | [Discussions, Q&A](https://github.com/onemnemo/mnemo/discussions/categories/q-a) |
+| Feature ideas | [Discussions, Ideas](https://github.com/onemnemo/mnemo/discussions/categories/ideas) |
+| Feedback and first impressions | [Discussions](https://github.com/onemnemo/mnemo/discussions) |
+| A problem you cannot share publicly | [help@mnemo.one](mailto:help@mnemo.one) |
+| A security vulnerability | [SECURITY.md](SECURITY.md). Never a public issue. |
+| Other enquiries | [contact@mnemo.one](mailto:contact@mnemo.one) |
+| Press | [press@mnemo.one](mailto:press@mnemo.one) |
 
-Report a reproducible problem through the [bug report form](https://github.com/onemnemo/mnemo/issues/new?template=bug.yml).
-
-Do not attach API keys, private material, complete backups, or other sensitive data to a public issue.
-
-## Questions
-
-Use [GitHub Discussions Q&A](https://github.com/onemnemo/mnemo/discussions/categories/q-a) for installation help and questions about using Mnemo. Public answers can help the next person with the same question.
-
-For a support request that cannot be discussed publicly, email [help@mnemo.one](mailto:help@mnemo.one).
-
-## Ideas and beta feedback
-
-Use [Ideas](https://github.com/onemnemo/mnemo/discussions/categories/ideas) for feature proposals. Use [Discussions](https://github.com/onemnemo/mnemo/discussions) for broader beta feedback and first impressions.
-
-## Security
-
-Do not report a vulnerability in a public issue or discussion. Follow the private reporting instructions in [SECURITY.md](SECURITY.md).
-
-## Other contact
-
-- General project enquiries: [contact@mnemo.one](mailto:contact@mnemo.one)
-- Press enquiries: [press@mnemo.one](mailto:press@mnemo.one)
+Do not attach backups, private material or other sensitive data to a public issue.

@@ -1,80 +1,47 @@
 # Governance
 
-Mnemo is an open-source project founded and maintained by **@torstfugl**.
+This document describes how decisions are made for the official Mnemo project, hosted at
+[onemnemo/mnemo](https://github.com/onemnemo/mnemo).
 
-The official Mnemo project is currently hosted under the **@onemnemo** GitHub organization at:
+## Project owner
 
-- `onemnemo/mnemo`
+Mnemo was founded by **@torstfugl**, who is the project owner and has final say over:
 
-This document explains how project decisions are made for the official Mnemo project.
-
-## Founder-led project
-
-Mnemo uses a founder-led governance model.
-
-The project owner, **@torstfugl**, has final decision-making authority over the official Mnemo project, including but not limited to:
-
-- the official repository and organization
-- the website and documentation
-- project branding and visual identity
-- roadmap and product direction
-- architecture and implementation direction
-- release timing and release process
-- maintainer appointments and removals
-- acceptance, rejection, modification, or removal of contributions
-- contribution requirements and community rules
-- future funding, sponsorship, donation, or hosted-service policies
-
-Contributors are welcome and appreciated, but contributing to Mnemo does not grant ownership, voting rights, release rights, administrative access, maintainership, or decision-making authority over the official project.
-
-## Project changes
-
-The project owner and appointed maintainers may make changes to Mnemo without requiring permission from contributors.
-
-This includes, but is not limited to:
-
-- changing or removing code
-- changing or removing features
-- redesigning systems
-- changing the roadmap
-- changing project structure
-- changing documentation
-- changing contribution rules
-- changing release plans
-- changing branding, website content, or public messaging
-
-Contributions may be accepted, rejected, modified, reverted, or removed at the discretion of the project owner and maintainers.
+- the repository, the GitHub organization and the website
+- the product direction, the roadmap and release timing
+- the architecture and the engineering standards
+- which contributions are accepted, changed or reverted
+- the contribution rules and the community rules
+- the name, logo and brand
+- appointing and removing maintainers
+- funding and hosted services
 
 ## Maintainers
 
-Maintainers may be appointed by the project owner.
-
-Maintainers may help review issues, review pull requests, manage releases, maintain documentation, triage bugs, and guide contributors.
-
-Maintainer status is a responsibility, not ownership of the project. The project owner may add, change, or remove maintainers when needed.
+The project owner may appoint maintainers. Maintainers review issues and pull requests, manage
+releases, maintain documentation and help contributors. Being a maintainer is a role, not
+ownership of the project.
 
 ## Contributors
 
-Contributors retain copyright to their own contributions unless otherwise agreed in writing.
+Contributions are made under the [Contributor License Agreement](CLA.md). Contributors keep the
+copyright to their work.
 
-By contributing to Mnemo, contributors agree that their contributions may be included in the project and distributed under the project license.
+Contributing does not give ownership, voting rights, release rights, administrative access or
+maintainer status. It does not create employment or any right to payment.
 
-Contributing does not create employment, contractor status, partnership, ownership, equity, revenue share, or a guarantee of future payment.
+The project owner and maintainers may change, revert or remove any part of the project,
+including contributed code.
 
-## Funding and monetization
+## Funding
 
-Mnemo is intended to remain free and open-source.
+The Mnemo app is free. No feature of the app is behind a paywall.
 
-The project may later receive donations, sponsorships, grants, or revenue from optional hosted convenience services such as managed sync, managed cloud AI, support, or infrastructure.
-
-Core application functionality should not be locked behind a paywall.
-
-Any future funding or revenue-sharing model will require a separate written policy. No current contribution creates a promise of future payment, equity, ownership, or revenue share.
+The project may earn money from optional hosted services, commercial licenses, donations and
+sponsorships. How any income is shared with contributors would need its own written policy.
+None exists today.
 
 ## Forks
 
-The project license may allow others to fork and modify Mnemo.
-
-However, forks are not the official Mnemo project. Forks may not imply that they are official, endorsed, or operated by the Mnemo project unless explicitly authorized.
-
-Use of the Mnemo name, logo, and branding is governed by `BRAND.md`.
+The license allows forks. A fork is not the official Mnemo project and may not present itself as
+official or endorsed. Use of the Mnemo name and logo is covered by [BRAND.md](BRAND.md).

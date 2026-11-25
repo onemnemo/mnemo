@@ -1,41 +1,30 @@
-# Security Policy
-
-Mnemo is a local-first study application, so security and user trust matter.
+# Security policy
 
 ## Reporting a vulnerability
 
-Please do not publicly disclose security vulnerabilities before giving the maintainers a reasonable chance to respond.
+Report vulnerabilities privately. Do not open a public issue or discussion.
 
-To report a vulnerability, contact the project maintainer:
-
-- Submit a [private vulnerability report](https://github.com/onemnemo/mnemo/security/advisories/new), or
+- Use GitHub's [private vulnerability report](https://github.com/onemnemo/mnemo/security/advisories/new), or
 - email [security@mnemo.one](mailto:security@mnemo.one).
 
-Do not include a vulnerability in a public issue or discussion. General support requests belong in
-[SUPPORT.md](SUPPORT.md).
+Include:
 
-## What to include
+- a description of the problem
+- steps to reproduce it
+- the affected versions or commits, if known
+- the possible impact
+- a suggested fix, if you have one
 
-Please include:
-
-- a clear description of the issue
-- steps to reproduce
-- affected versions or commits if known
-- potential impact
-- suggested fix if you have one
+Please give us a reasonable amount of time to release a fix before publishing details.
 
 ## Scope
 
-Security issues may include, but are not limited to:
+In scope:
 
-- unsafe file handling
-- arbitrary code execution
-- insecure update behavior
-- data loss or data exposure
-- unsafe AI/model loading behavior
-- unsafe plugin, theme, or extension behavior
-- local privacy issues
+- code execution through files Mnemo opens, imports or renders
+- unsafe handling of imported archives and packages
+- the local API being reachable by other programs or websites
+- the update process
+- loss or exposure of user data
 
-## Response
-
-Mnemo is maintained as a passion project. Response times may vary, but responsible reports are appreciated.
+Questions and other bugs belong in [SUPPORT.md](SUPPORT.md).

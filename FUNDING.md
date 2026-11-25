@@ -1,33 +1,14 @@
 # Funding
 
-Mnemo is a free and open-source project founded and maintained by @torstfugl under the @onemnemo GitHub organization.
+The Mnemo app is free. No feature of the app is behind a paywall.
 
-Mnemo itself is intended to remain free. Core local application functionality should not be locked behind a paywall.
+Development is paid for by:
 
-## Optional paid services
+- optional paid services run by the project
+- commercial licenses for uses the open source license does not allow
+- donations and sponsorships through official project channels
 
-The project may later offer optional paid convenience services, such as:
+Donations are voluntary. They do not buy ownership, governance rights, feature priority,
+support guarantees or any other right.
 
-- managed cloud sync
-- managed backups
-- managed cloud AI
-- hosted infrastructure
-- support
-- setup assistance
-- other convenience services
-
-These services are optional. They are intended to pay for infrastructure, development, maintenance, support, and continued work on Mnemo.
-
-Where practical, users should be able to self-manage equivalent functionality instead of using a hosted Mnemo service.
-
-## Donations and sponsorships
-
-Donations and sponsorships may be accepted through official project channels or maintainer-controlled channels.
-
-Unless otherwise stated in writing, donations are voluntary support for the maintainer and the continued development of Mnemo. Donations do not purchase ownership, governance rights, feature priority, support guarantees, employment, equity, revenue share, or decision-making power.
-
-## Contributors
-
-Contributions are voluntary and do not create a promise of payment.
-
-If Mnemo later receives meaningful funding and decides to compensate contributors, that will be handled under a separate written policy.
+Contributions are voluntary and unpaid. See [GOVERNANCE.md](GOVERNANCE.md).
