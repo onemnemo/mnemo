@@ -52,11 +52,19 @@ describe("StreakWidget", () => {
     expect(show(2, { state: "ready", days: longer, retry: () => {} }).textContent).toContain("BestFormat")
   })
 
-  it("draws grey dots and a zero for a quiet week", () => {
-    const quiet = days.map((day) => ({ ...day, reviews: 0 }))
+  it("draws grey dots and a zero for a quiet week after earlier study", () => {
+    const quiet = days.map((day, index) => ({ ...day, reviews: index === 0 ? 4 : 0 }))
     const view = show(1, { state: "ready", days: quiet, retry: () => {} })
     expect(view.textContent).toContain("0")
     expect(view.querySelectorAll("span.bg-tone-amber").length).toBe(0)
+  })
+
+  it.each([1, 2, 4])("shows only a faint zero before any review at %i columns", (columns) => {
+    const none = days.map((day) => ({ ...day, reviews: 0 }))
+    const view = show(columns, { state: "ready", days: none, retry: () => {} })
+    expect(view.textContent).toBe("Title0")
+    expect(view.querySelector(".text-ink-4")?.textContent).toBe("0")
+    expect(view.querySelectorAll("span.rounded-full").length).toBe(0)
   })
 
   it("paints a loading state", () => {

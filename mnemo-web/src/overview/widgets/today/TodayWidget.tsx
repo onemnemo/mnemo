@@ -1,14 +1,49 @@
 import { navigate } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
+import { useCommandRunner } from "@/components/shell/palette/useCommandRunner"
 import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/useT"
+import { openImport } from "@/library/transfer"
 
-import { Body, Empty, Head, ItemRow, Legend, MixBar, Stat, useWidgetTitle } from "../../parts"
+import { Body, Head, ItemRow, Legend, MixBar, Stat, useWidgetTitle } from "../../parts"
 import type { WidgetProps } from "../registry"
 import { WidgetError, WidgetLoading } from "../states"
 import { estimateMinutes, useToday } from "./useToday"
 
 const NS = "WidgetToday"
+
+/** What the box says while the library holds no card at all, with the two ways to make some. */
+function NoCards({ wide, title }: { wide: boolean; title: string }) {
+  const t = useT()
+  const { run } = useCommandRunner()
+  const newDeck = (
+    <Button size={wide ? "md" : "sm"} icon={<AppIcon name="plus" size={14} strokeWidth={1.9} />} onClick={() => run("new-deck")}>
+      {t("Library", "NewDeck")}
+    </Button>
+  )
+
+  if (!wide) {
+    return (
+      <Body>
+        <Head title={title} icon="calendar-clock" />
+        <p className="text-[17px] font-bold leading-[1.15] tracking-[-0.01em] text-ink">{t(NS, "NoCards")}</p>
+        <div className="mt-auto">{newDeck}</div>
+      </Body>
+    )
+  }
+  return (
+    <Body className="justify-center px-5 py-[18px]">
+      <div className="flex items-center gap-[18px]">
+        <AppIcon name="graduation-cap" size={22} strokeWidth={1.7} className="shrink-0 text-ink-3" />
+        <p className="min-w-0 flex-1 truncate text-[22px] font-bold leading-[1.1] tracking-[-0.02em] text-ink">{t(NS, "NoCards")}</p>
+        {newDeck}
+        <Button variant="quiet" icon={<AppIcon name="download" size={14} strokeWidth={1.8} />} onClick={() => openImport("decks")}>
+          {t("Sidebar", "Import")}
+        </Button>
+      </div>
+    </Body>
+  )
+}
 
 /**
  * Today's queue.
@@ -35,19 +70,27 @@ export function TodayWidget({ instance, manifest, renderColumns }: WidgetProps) 
     )
   }
 
+  if (today.cards === 0) return <NoCards wide={wide} title={title} />
+
   if (total === 0) {
     if (!wide) {
       return (
         <Body>
           <Head title={title} icon="calendar-clock" />
-          <Empty ok>{t(NS, "DoneForToday")}</Empty>
+          <div className="mt-auto">
+            <p className="flex items-center gap-2 text-[17px] font-bold leading-[1.15] tracking-[-0.01em] text-ink">
+              <AppIcon name="target" size={18} strokeWidth={1.8} className="shrink-0 text-tone-green" />
+              {t(NS, "DoneForToday")}
+            </p>
+            <p className="mt-1.5 text-[12.5px] text-ink-3">{t(NS, "CaughtUp")}</p>
+          </div>
         </Body>
       )
     }
     return (
       <Body className="justify-center px-5 py-[18px]">
         <p className="flex items-center gap-3 text-[26px] font-bold leading-[1.1] tracking-[-0.02em] text-ink">
-          <AppIcon name="circle-check" size={26} strokeWidth={1.8} className="shrink-0 text-tone-green" />
+          <AppIcon name="target" size={26} strokeWidth={1.8} className="shrink-0 text-tone-green" />
           {t(NS, "DoneForToday")}
         </p>
         <p className="mt-2 text-[13.5px] text-ink-3">{t(NS, "CaughtUp")}</p>

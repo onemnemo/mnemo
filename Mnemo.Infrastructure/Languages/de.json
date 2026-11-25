@@ -1425,12 +1425,18 @@
     "CountNew": "{0} neu",
     "CountLearning": "{0} im Lernen",
     "CountReview": "{0} zur Wiederholung",
-    "WhereTheWorkIs": "Wo die Arbeit liegt"
+    "WhereTheWorkIs": "Wo die Arbeit liegt",
+    "NoCards": "Noch keine Karten"
   },
   "WidgetRecent": {
     "Title": "Mach da weiter, wo du aufgehört hast",
     "Description": "Deine letzten Notizen und Stapel zusammen, das Neueste zuerst.",
-    "EmptyState": "Noch nichts. Öffne eine Notiz oder einen Stapel, dann erscheint sie hier.",
+    "StartNote": "Neue Notiz",
+    "StartNoteHint": "Eine Seite zum Schreiben",
+    "StartDeckHint": "Karten zum Lernen",
+    "StartMap": "Neue Mindmap",
+    "StartMapHint": "Ideen auf einer Fläche",
+    "StartImportHint": "Markdown- oder Mnemo-Dateien",
     "Untitled": "Ohne Titel",
     "SettingCount": "Einträge"
   },
@@ -1464,7 +1470,6 @@
   "WidgetRetention": {
     "Title": "Behaltensrate",
     "Description": "Wie viel von dem, was du wiederholst, du tatsächlich richtig hast.",
-    "EmptyState": "Noch keine Wiederholungen, also gibt es nichts zu messen.",
     "WindowDays": "Letzte {0} Tage",
     "TrendFormat": "{0} Punkte in {1} Tagen"
   },

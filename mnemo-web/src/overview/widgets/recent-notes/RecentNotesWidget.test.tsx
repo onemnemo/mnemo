@@ -58,11 +58,15 @@ describe("RecentNotesWidget", () => {
     expect(show(4, 1).querySelectorAll("button[title]").length).toBe(5)
   })
 
-  it("says so when the window holds no notes, in cards and in a list", () => {
+  it("shows a faint dash and no sentence when the window holds no notes", () => {
     const empty = { state: "empty", rows: [], retry: () => {} }
-    expect(show(4, 1, empty).textContent).toContain("EmptyWindow")
-    mounted?.unmount()
-    expect(show(2, 2, empty).textContent).toContain("EmptyWindow")
+    for (const [columns, rows] of [[4, 1], [2, 2]]) {
+      const view = show(columns, rows, empty)
+      expect(view.textContent).toBe("Title")
+      expect(view.querySelector(".text-ink-4")).not.toBeNull()
+      expect(view.querySelector(".text-ink-4 [aria-hidden]")).not.toBeNull()
+      mounted?.unmount()
+    }
   })
 
   it("paints a loading state and an error with a retry", () => {

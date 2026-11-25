@@ -42,6 +42,14 @@ export function StreakWidget({ manifest, renderColumns }: WidgetProps) {
     )
   }
 
+  if (!activity.days.some((day) => day.reviews > 0)) {
+    return (
+      <Body>
+        <Head title={title} icon="flame" />
+        <Stat faint value={0} scale={renderColumns >= 2 ? 34 / 28 : 1} />
+      </Body>
+    )
+  }
   const streak = summarizeStreak(activity.days)
   const wide = renderColumns >= 2
   const recent = activity.days.slice(renderColumns >= 4 ? -14 : -7)

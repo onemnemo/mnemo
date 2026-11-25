@@ -1425,12 +1425,18 @@
     "CountNew": "新規 {0}",
     "CountLearning": "学習中 {0}",
     "CountReview": "復習 {0}",
-    "WhereTheWorkIs": "どのデッキに残っているか"
+    "WhereTheWorkIs": "どのデッキに残っているか",
+    "NoCards": "カードはまだありません"
   },
   "WidgetRecent": {
     "Title": "続きから",
     "Description": "最近開いたノートとデッキをまとめて、新しい順に。",
-    "EmptyState": "まだ何もありません。ノートかデッキを開くとここに表示されます。",
+    "StartNote": "新しいノート",
+    "StartNoteHint": "書くためのページ",
+    "StartDeckHint": "学習するカード",
+    "StartMap": "新しいマインドマップ",
+    "StartMapHint": "キャンバス上のアイデア",
+    "StartImportHint": "MarkdownまたはMnemoファイル",
     "Untitled": "無題",
     "SettingCount": "表示件数"
   },
@@ -1464,7 +1470,6 @@
   "WidgetRetention": {
     "Title": "定着率",
     "Description": "復習したもののうち、実際に正解できている割合。",
-    "EmptyState": "まだ復習がないため、測れるものがありません。",
     "WindowDays": "過去 {0} 日間",
     "TrendFormat": "{1} 日間で {0} ポイント"
   },

@@ -1425,12 +1425,18 @@
     "CountNew": "{0} nuevas",
     "CountLearning": "{0} en aprendizaje",
     "CountReview": "{0} de repaso",
-    "WhereTheWorkIs": "Dónde está el trabajo"
+    "WhereTheWorkIs": "Dónde está el trabajo",
+    "NoCards": "Aún no hay tarjetas"
   },
   "WidgetRecent": {
     "Title": "Sigue donde lo dejaste",
     "Description": "Tus últimas notas y mazos juntos, lo más reciente primero.",
-    "EmptyState": "Todavía nada. Abre una nota o un mazo y aparecerá aquí.",
+    "StartNote": "Nueva nota",
+    "StartNoteHint": "Una página para escribir",
+    "StartDeckHint": "Tarjetas para estudiar",
+    "StartMap": "Nuevo mapa mental",
+    "StartMapHint": "Ideas en un lienzo",
+    "StartImportHint": "Archivos Markdown o Mnemo",
     "Untitled": "Sin título",
     "SettingCount": "Elementos"
   },
@@ -1464,7 +1470,6 @@
   "WidgetRetention": {
     "Title": "Retención",
     "Description": "Cuánto de lo que repasas aciertas de verdad.",
-    "EmptyState": "Todavía no hay repasos, así que no hay nada que medir.",
     "WindowDays": "Últimos {0} días",
     "TrendFormat": "{0} puntos en {1} días"
   },

@@ -55,6 +55,16 @@ describe("ForecastWidget", () => {
     expect(view.textContent).toContain("64")
   })
 
+  it("keeps flat bars and no sentence when nothing is due", () => {
+    const flat = { ...ok(7), data: points(7).map((point) => ({ ...point, due: 0, new: 0 })) }
+    const view = show(2, 1, flat)
+    const bars = [...view.querySelectorAll<HTMLElement>("div[title]")]
+    expect(bars.length).toBe(7)
+    expect(bars.every((bar) => bar.style.minHeight === "2px" && bar.className.includes("bg-frame-active"))).toBe(true)
+    expect(view.querySelector(".bg-ink")).toBeNull()
+    expect(view.textContent).toMatch(/^TitleTotalInWindow\p{L}{0,7}$/u)
+  })
+
   it("draws a day with nothing due as a thin stub and a light day at the minimum bar", () => {
     const mixed = { ...ok(7), data: points(7).map((point, index) => ({ ...point, due: index === 1 ? 0 : 1, new: 0 })) }
     const bars = [...show(2, 1, mixed).querySelectorAll<HTMLElement>("div[title]")]

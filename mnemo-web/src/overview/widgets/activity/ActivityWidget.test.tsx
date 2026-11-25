@@ -54,6 +54,15 @@ describe("ActivityWidget", () => {
     expect(view.querySelectorAll("span[title].bg-frame-active").length).toBeGreaterThan(0)
   })
 
+  it("keeps the count and the empty squares and adds no sentence for a year with no review", () => {
+    const quiet = days.map((day) => ({ ...day, reviews: 0 }))
+    const view = show(2, 1, { state: "ready", days: quiet, retry: () => {} })
+    expect(view.textContent).toBe("TitleReviewsTotalMany")
+    const squares = [...view.querySelectorAll("span[title]")]
+    expect(squares.length).toBeGreaterThan(0)
+    expect(squares.every((square) => square.className.includes("bg-frame-active"))).toBe(true)
+  })
+
   it("paints a loading state and an error with a retry", () => {
     expect(show(2, 1, { state: "loading", days: [], retry: () => {} }).querySelector("[data-slot=skeleton]")).not.toBeNull()
     mounted?.unmount()

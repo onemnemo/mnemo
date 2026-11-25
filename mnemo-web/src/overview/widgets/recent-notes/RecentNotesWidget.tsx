@@ -2,9 +2,8 @@ import type { ReactNode } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useT } from "@/i18n/useT"
 
-import { Body, CardRow, Empty, Head, ItemCard, ItemRow, useWidgetTitle } from "../../parts"
+import { Body, CardRow, Dash, Head, ItemCard, ItemRow, Stat, useWidgetTitle } from "../../parts"
 import type { WidgetProps } from "../registry"
 import { WidgetError, WidgetLoading } from "../states"
 import { RECENT_NOTES_CARDS, recentNotesFrameless } from "./layout"
@@ -22,7 +21,6 @@ const glyph = (emoji: string | null, size: number): ReactNode =>
  * path shows only where there is a wide row to put it in.
  */
 export function RecentNotesWidget({ instance, manifest, renderColumns }: WidgetProps) {
-  const t = useT()
   const title = useWidgetTitle(manifest)
   const notes = useRecentNotes(instance, manifest)
 
@@ -43,7 +41,7 @@ export function RecentNotesWidget({ instance, manifest, renderColumns }: WidgetP
         ) : notes.state === "error" ? (
           panel(<WidgetError onRetry={notes.retry} />)
         ) : notes.state === "empty" ? (
-          panel(<Empty>{t("RecentNotes", "EmptyWindow")}</Empty>)
+          panel(<Stat faint value={<Dash />} />)
         ) : (
           <CardRow columns={RECENT_NOTES_CARDS}>
             {notes.rows.slice(0, RECENT_NOTES_CARDS).map((row) => (
@@ -66,7 +64,7 @@ export function RecentNotesWidget({ instance, manifest, renderColumns }: WidgetP
       ) : notes.state === "error" ? (
         <WidgetError onRetry={notes.retry} />
       ) : notes.state === "empty" ? (
-        <Empty>{t("RecentNotes", "EmptyWindow")}</Empty>
+        <Stat faint value={<Dash />} />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {rows.map((row) => (

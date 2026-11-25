@@ -1,7 +1,7 @@
 import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 
-import { Body, Empty, Foot, Head, Stat, useWidgetTitle } from "../../parts"
+import { Body, Dash, Foot, Head, Stat, useWidgetTitle } from "../../parts"
 import type { WidgetProps } from "../registry"
 import { WidgetError, WidgetLoading } from "../states"
 import { RETENTION_DAYS, useFlashcardMemory } from "./useFlashcardMemory"
@@ -28,7 +28,7 @@ export function FlashcardMemoryWidget({ instance, manifest, renderColumns }: Wid
         ) : memory.state === "error" ? (
           <WidgetError onRetry={memory.retry} />
         ) : (
-          <Empty>{t(NS, "EmptyState")}</Empty>
+          <Stat faint value={<Dash />} />
         )}
       </Body>
     )

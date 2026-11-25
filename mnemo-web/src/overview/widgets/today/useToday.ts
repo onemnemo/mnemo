@@ -22,12 +22,19 @@ export interface TodayDeck {
 export interface TodayData {
   state: "loading" | "error" | "ready"
   counts: DueCountsDto
+  /** Cards in the whole library, due or not. Zero means no deck holds a card yet. */
+  cards: number
   /** The busiest decks with work waiting, most first. Empty when nothing is due. */
   decks: TodayDeck[]
   retry: () => void
 }
 
 const NOTHING: DueCountsDto = { new: 0, learning: 0, due: 0, total: 0 }
+
+/** Every card in the given decks, due or not. */
+export function countCards(decks: readonly DeckSummaryDto[]): number {
+  return decks.reduce((sum, deck) => sum + deck.totalCards, 0)
+}
 
 /** The decks with anything waiting, busiest first. Split out so the ranking can be tested. */
 export function rankDecksByWork(decks: readonly DeckSummaryDto[], limit = DECK_ROWS): TodayDeck[] {
@@ -69,6 +76,7 @@ export function useToday(): TodayData {
   return {
     state: due.isError || decks.isError ? "error" : due.isPending || decks.isPending ? "loading" : "ready",
     counts: due.data ?? NOTHING,
+    cards: countCards(deckList ?? []),
     decks: ranked,
     retry,
   }

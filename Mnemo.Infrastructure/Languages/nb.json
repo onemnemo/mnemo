@@ -1425,12 +1425,18 @@
     "CountNew": "{0} nye",
     "CountLearning": "{0} under innlæring",
     "CountReview": "{0} til repetisjon",
-    "WhereTheWorkIs": "Hvor arbeidet ligger"
+    "WhereTheWorkIs": "Hvor arbeidet ligger",
+    "NoCards": "Ingen kort ennå"
   },
   "WidgetRecent": {
     "Title": "Fortsett der du slapp",
     "Description": "De siste notatene og kortstokkene dine samlet, nyeste først.",
-    "EmptyState": "Ingenting ennå. Åpne et notat eller en kortstokk, så dukker det opp her.",
+    "StartNote": "Nytt notat",
+    "StartNoteHint": "En side å skrive på",
+    "StartDeckHint": "Kort å øve på",
+    "StartMap": "Nytt tankekart",
+    "StartMapHint": "Ideer på et lerret",
+    "StartImportHint": "Markdown- eller Mnemo-filer",
     "Untitled": "Uten tittel",
     "SettingCount": "Elementer"
   },
@@ -1464,7 +1470,6 @@
   "WidgetRetention": {
     "Title": "Hukommelse",
     "Description": "Hvor mye av det du repeterer du faktisk husker riktig.",
-    "EmptyState": "Ingen repetisjoner ennå, så det er ikke noe å måle.",
     "WindowDays": "Siste {0} dager",
     "TrendFormat": "{0} poeng over {1} dager"
   },

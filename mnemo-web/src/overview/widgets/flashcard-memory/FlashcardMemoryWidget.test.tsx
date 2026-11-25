@@ -50,8 +50,11 @@ describe("FlashcardMemoryWidget", () => {
     expect(view.textContent).toContain("88%")
   })
 
-  it("says there is nothing to measure before the first review", () => {
-    expect(show(2, 1, { ...ready, state: "empty" }).textContent).toContain("EmptyState")
+  it("shows only a faint dash before the first review", () => {
+    const view = show(2, 1, { ...ready, state: "empty" })
+    expect(view.textContent).toBe("Title")
+    expect(view.querySelector(".text-ink-4")).not.toBeNull()
+    expect(view.querySelector(".text-ink-4 [aria-hidden]")).not.toBeNull()
   })
 
   it("paints a loading state and an error with a retry", () => {

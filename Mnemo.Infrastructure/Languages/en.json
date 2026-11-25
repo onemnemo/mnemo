@@ -1425,12 +1425,18 @@
     "CountNew": "{0} new",
     "CountLearning": "{0} learning",
     "CountReview": "{0} review",
-    "WhereTheWorkIs": "Where the work is"
+    "WhereTheWorkIs": "Where the work is",
+    "NoCards": "No cards yet"
   },
   "WidgetRecent": {
     "Title": "Pick up where you left off",
     "Description": "Your last notes and decks together, newest first.",
-    "EmptyState": "Nothing yet. Open a note or a deck and it will show up here.",
+    "StartNote": "New note",
+    "StartNoteHint": "A page to write in",
+    "StartDeckHint": "Cards to study",
+    "StartMap": "New mind map",
+    "StartMapHint": "Ideas on a canvas",
+    "StartImportHint": "Markdown or Mnemo files",
     "Untitled": "Untitled",
     "SettingCount": "Items"
   },
@@ -1464,7 +1470,6 @@
   "WidgetRetention": {
     "Title": "Retention",
     "Description": "How much of what you review you actually get right.",
-    "EmptyState": "No reviews yet, so there is nothing to measure.",
     "WindowDays": "Last {0} days",
     "TrendFormat": "{0} points over {1} days"
   },

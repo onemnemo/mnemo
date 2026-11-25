@@ -91,18 +91,21 @@ export function Stat({
   value,
   unit,
   scale = 1,
+  faint,
   className,
 }: {
   value: ReactNode
   unit?: string
   /** 1 is the standard 28px. Smaller for cramped tiles, larger for a hero. */
   scale?: number
+  /** The quiet tone for a figure that has nothing behind it yet. */
+  faint?: boolean
   className?: string
 }) {
   return (
     <p className={cn("flex items-baseline gap-2", className)}>
       <span
-        className="font-bold leading-[1.1] tracking-[-0.02em] tabular-nums text-ink"
+        className={cn("font-bold leading-[1.1] tracking-[-0.02em] tabular-nums", faint ? "text-ink-4" : "text-ink")}
         style={{ fontSize: Math.round(28 * scale) }}
       >
         {value}
@@ -110,6 +113,11 @@ export function Stat({
       {unit && <span className="truncate text-[14px] font-medium text-ink-3">{unit}</span>}
     </p>
   )
+}
+
+/** A short bar standing in for a figure that does not exist yet. */
+export function Dash({ className }: { className?: string }) {
+  return <span aria-hidden className={cn("inline-block h-[3px] w-4 rounded-full bg-current align-middle", className)} />
 }
 
 /** The quiet line under a number: what it measures. Sits at the foot of the tile. */

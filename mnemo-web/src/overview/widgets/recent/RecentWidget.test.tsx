@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
 
+import { act } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { mountWidget, type Mounted } from "../test-mount"
 import { RECENT_CARDS, recentFrameless } from "./layout"
 import type { RecentRow } from "./rows"
 
-const state = vi.hoisted(() => ({ data: null as unknown, limit: 0 }))
+const state = vi.hoisted(() => ({ data: null as unknown, limit: 0, run: vi.fn(), openImport: vi.fn() }))
+
+vi.mock("@/components/shell/palette/useCommandRunner", () => ({
+  useCommandRunner: () => ({ run: state.run, due: 0, choices: () => [] }),
+}))
+vi.mock("@/library/transfer", () => ({ openImport: state.openImport }))
 
 vi.mock("./useRecent", () => ({
   useRecent: (limit: number) => {
@@ -64,10 +70,61 @@ describe("RecentWidget", () => {
     expect(state.limit).toBe(6)
   })
 
-  it("says so when there is nothing to pick up, in cards and in a list", () => {
-    expect(show(4, 1, { state: "empty", rows: [], retry: () => {} }).textContent).toContain("EmptyState")
-    mounted?.unmount()
-    expect(show(2, 2, { state: "empty", rows: [], retry: () => {} }).textContent).toContain("EmptyState")
+  const empty = { state: "empty", rows: [], retry: () => {} }
+  const titles = ["StartNote", "NewDeck", "StartMap", "Import"]
+
+  it("draws four tiles with their hints at 4x1", () => {
+    const view = show(4, 1, empty)
+    const buttons = [...view.querySelectorAll("button")]
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      "StartNoteStartNoteHint",
+      "NewDeckStartDeckHint",
+      "StartMapStartMapHint",
+      "ImportStartImportHint",
+    ])
+    expect(view.querySelector<HTMLElement>("div.grid")?.style.gridTemplateColumns).toContain("repeat(4")
+    expect(view.textContent).not.toContain("EmptyState")
+  })
+
+  it("names each tile by its title and describes it by its hint", () => {
+    const view = show(4, 1, empty)
+    for (const button of view.querySelectorAll("button")) {
+      const hint = document.getElementById(button.getAttribute("aria-describedby") ?? "")
+      expect(hint?.textContent).toMatch(/Hint$/)
+      expect(button.textContent?.startsWith(hint?.previousElementSibling?.textContent ?? "?")).toBe(true)
+    }
+  })
+
+  it("draws two columns of tiles on a sunken tone at 2x2", () => {
+    const view = show(2, 2, empty)
+    expect(view.querySelector<HTMLElement>("div.grid")?.style.gridTemplateColumns).toContain("repeat(2")
+    expect(view.textContent).toContain("StartNoteHint")
+    expect(view.querySelector("button")?.className).toContain("bg-canvas-sunken")
+  })
+
+  it.each([
+    [2, 1, 2],
+    [1, 2, 1],
+  ])("draws compact rows with no hint at %ix%i", (columns, rows, count) => {
+    const view = show(columns, rows, empty)
+    expect([...view.querySelectorAll("button")].map((button) => button.textContent)).toEqual(titles)
+    expect(view.textContent).not.toContain("Hint")
+    expect(view.querySelector<HTMLElement>("div.grid")?.style.gridTemplateColumns).toContain(`repeat(${count}`)
+    expect(view.querySelector("button")?.className).toContain("bg-canvas-sunken")
+  })
+
+  it("wires each start tile to the create and import actions", () => {
+    state.run.mockClear()
+    state.openImport.mockClear()
+    const view = show(4, 1, { state: "empty", rows: [], retry: () => {} })
+    const buttons = [...view.querySelectorAll("button")]
+    act(() => buttons.forEach((button) => button.click()))
+    expect(state.run.mock.calls.map((call) => call[0])).toEqual(["new-page", "new-deck", "new-map"])
+    expect(state.openImport).toHaveBeenCalledWith("home")
+  })
+
+  it("shows no start tiles once there is something to pick up", () => {
+    expect(show(4, 1).textContent).not.toContain("StartNote")
   })
 
   it("paints skeletons while loading", () => {
