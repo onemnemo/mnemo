@@ -1,7 +1,7 @@
 Mnemo third-party notices
 
-Mnemo's own source code is licensed under the Apache License, Version 2.0; see LICENSE
-at the repository root. This file lists the third-party software, fonts, and other
+Mnemo's own source code is licensed under the GNU Affero General Public License,
+version 3. See LICENSE at the repository root. This file lists the third-party software, fonts, and other
 assets that Mnemo bundles, redistributes, or depends on, together with their licenses.
 It supplements, and does not replace, the license each package already carries.
 
@@ -61,7 +61,7 @@ vendors the mitex Typst package, used together to render Notes documents to PDF.
   Typst
     Version:   0.15.1
     Source:    https://github.com/typst/typst
-    License:   Apache License, Version 2.0 (same license as this project; see LICENSE)
+    License:   Apache License, Version 2.0. The full text ships at LICENSES/Apache-2.0.txt.
 
   mitex
     Version:   0.2.7
@@ -101,11 +101,11 @@ record in prose.
     Version:   2.9
     SHA-256:   3eea87836b24b6004aa1ee6fd285b6c71774b0996aec70d096d75d5526efb4ac (archive)
     License:   Offered under GNU GPL v3 or later, GNU LGPL v3 or later, or Mozilla
-               Public License 1.1 or later, at the recipient's choice. Mnemo exercises
-               the MPL 1.1 option. The full text ships at LICENSES/MPL-1.1.txt, and per
-               MPL 1.1 section 3.6 the Source Code form of these files is available
-               under the same license from https://github.com/sbosio/rla-es at tag v2.9.
-               The files are redistributed unmodified.
+               Public License 1.1 or later, at the recipient's choice. Mnemo uses
+               the GNU GPL v3 or later option. The full text ships at
+               LICENSES/GPL-3.0.txt. The files are redistributed unmodified, and
+               their source is available from https://github.com/sbosio/rla-es at
+               tag v2.9.
 
 German, Norwegian Bokmal and Japanese are not bundled. The German and Norwegian
 Bokmal dictionaries in practical circulation carry GPL terms whose source obligation
@@ -156,8 +156,8 @@ cover" below.
     not import lucide-react's icons directly outside that one module.
 
 The full text of the MIT and ISC licenses is short and standard; copies live at
-LICENSES/MIT.txt and LICENSES/ISC.txt. Apache License 2.0 is the same license this
-project's own source code uses; see LICENSE at the repository root for its full text.
+LICENSES/MIT.txt and LICENSES/ISC.txt. The Apache License 2.0 text is at
+LICENSES/Apache-2.0.txt.
 
 
 BACKEND (.NET) NUGET DEPENDENCIES
@@ -186,24 +186,26 @@ cover" below.
     License:   BSD 2-Clause License. The full copyright notice and license text
                ship at LICENSES/BSD-2-Clause.txt.
 
-  MPL-1.1 / GPL-2.0 / LGPL-2.1 (tri-licensed, choose one)
+  MPL-1.1 / GPL-2.0-or-later / LGPL-2.1-or-later (tri-licensed, choose one)
     WeCantSpell.Hunspell 7.0.1. The package is a C# port of the original Hunspell
     project and inherits its license, which is offered under the Mozilla Public
-    License 1.1, the GNU General Public License 2.0 or the GNU Lesser General Public
-    License 2.1 at the recipient's choice; a copy ships with the package's own NuGet
-    metadata. Mnemo exercises the Mozilla Public License 1.1 option, whose full text
-    ships at LICENSES/MPL-1.1.txt. Per MPL 1.1 section 3.6, the Source Code form of
-    this assembly is available under the same license from
+    License 1.1, the GNU General Public License 2.0 or later, or the GNU Lesser
+    General Public License 2.1 or later, at the recipient's choice. A copy ships
+    with the package's own NuGet metadata. Mnemo uses the GNU Lesser General Public
+    License 2.1 or later option, whose full text ships at LICENSES/LGPL-2.1.txt.
+    The assembly is redistributed unmodified as a separate file, so it can be
+    replaced with a modified version. Its source is available from
     https://github.com/aarondandy/WeCantSpell.Hunspell.git at commit
     ab5709d95b2d23541984d22baa0ab2d1e783582f, which is the commit the published
-    package records. The assembly is redistributed unmodified.
+    package records.
 
   Custom fork, upstream license Apache-2.0
-    UglyToad.PdfPig, restored from a private feed at version 1.7.0-custom-5. That
-    package build carries no license metadata of its own. The upstream open-source
-    project it is forked from (https://github.com/UglyToad/PdfPig) is Apache License
-    2.0; this notice records that as the best available basis rather than as a
-    verified statement about the exact custom build in use.
+    UglyToad.PdfPig 1.7.0-custom-5, restored from nuget.org. This build was
+    published in June 2023 outside the upstream release line. It carries no license
+    metadata, and the source commit it records is not in the upstream repository.
+    The upstream project (https://github.com/UglyToad/PdfPig) is licensed under the
+    Apache License 2.0, and this notice relies on that until the build is replaced
+    by an upstream release.
 
 Mnemo.Host also declares a FrameworkReference on Microsoft.AspNetCore.App, and every
 .NET project targets net10.0. Both are part of the .NET runtime and ASP.NET Core,

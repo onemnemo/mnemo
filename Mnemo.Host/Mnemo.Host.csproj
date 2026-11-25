@@ -63,10 +63,10 @@
   <!--
     Redistribution terms have to travel with the binary. vpk packs the publish directory, so a
     licence text that only exists in the repo is absent from every installed copy. Apache-2.0
-    section 4(a) covers the bundled Typst and mitex, the Geist fonts are OFL, and MPL 1.1 covers
-    both the spell checking engine and the Spanish dictionary, whose section 3.6 notice lives in
-    THIRD-PARTY-NOTICES. Each proofing dictionary also keeps its own notice file beside its word
-    list, which reaches the output as ordinary content.
+    section 4(a) covers the bundled Typst and mitex, the Geist fonts are OFL, the spell checking
+    engine is used under the LGPL 2.1 and the Spanish dictionary under the GPL v3. Their source
+    notices live in THIRD-PARTY-NOTICES. Each proofing dictionary also keeps its own notice file
+    beside its word list, which reaches the output as ordinary content.
   -->
   <Target Name="PublishLicenseTexts" AfterTargets="ComputeFilesToPublish">
     <ItemGroup>

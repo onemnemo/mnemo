@@ -30,10 +30,9 @@ exist, and the terms require them to travel with every copy, so it is kept verba
 
 The `.oxt` is a zip holding a hyphenation dictionary and a thesaurus as well; only the spelling pair
 and its notices are kept. rla-es is offered under GPLv3, LGPLv3 or MPL 1.1 at the recipient's
-choice, and Mnemo exercises the **MPL 1.1** option, the same option it exercises for the engine. The
-MPL 1.1 text ships once at `LICENSES/MPL-1.1.txt`, which the publish step copies into every packaged
-build. `THIRD-PARTY-NOTICES` carries the section 3.6 source availability notice naming the upstream
-repository and tag.
+choice, and Mnemo uses the **GPLv3 or later** option. The GPLv3 text ships at
+`LICENSES/GPL-3.0.txt`, which the publish step copies into every packaged build.
+`THIRD-PARTY-NOTICES` names the upstream repository and tag where the source is available.
 
 ## Languages that are not bundled
 

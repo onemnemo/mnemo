@@ -32,8 +32,8 @@
         "sizeBytes": 1423283
       },
       "license": {
-        "name": "MPL 1.1 (chosen from GPLv3 / LGPLv3 / MPL 1.1)",
-        "url": "https://www.mozilla.org/en-US/MPL/1.1/"
+        "name": "GPLv3 or later (chosen from GPLv3 / LGPLv3 / MPL 1.1)",
+        "url": "https://www.gnu.org/licenses/gpl-3.0.html"
       },
       "files": {
         "es_ES.aff": "e73a9bf8e1383f4986a5dc9e2fbed49371c0c61f511c626d15586bd433c1cad9",
