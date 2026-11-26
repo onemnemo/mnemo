@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 
+import { windowPlatform } from "@/lib/platform"
 import { isNativeWindow, reportDragRegions, type DragRect } from "@/lib/window"
 
 /**
@@ -58,6 +59,8 @@ export function useDragRegions(): void {
       const surfaces = document.querySelectorAll<HTMLElement>(".drag-region")
 
       for (const surface of surfaces) {
+        // A closed sheet is inert, and its row must stop being a drag surface.
+        if (surface.closest("[inert]")) continue
         const rect = clamped(surface)
         if (!rect) continue
         drag.push(rect)
@@ -69,6 +72,7 @@ export function useDragRegions(): void {
       }
 
       for (const element of document.querySelectorAll(".no-drag, [data-radix-popper-content-wrapper]")) {
+        if (element.closest("[inert]")) continue
         const carved = clamped(element)
         if (carved) noDrag.push(carved)
       }
@@ -116,15 +120,26 @@ export function useDragRegions(): void {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["class"],
+      attributeFilter: ["class", "inert"],
     })
     window.addEventListener("resize", schedule)
+    // A slide moves a surface without touching the DOM, so its end is measured again. Only Linux
+    // reads the rectangles.
+    const watchSlides = windowPlatform() === "linux"
+    if (watchSlides) {
+      document.addEventListener("transitionend", schedule)
+      document.addEventListener("transitioncancel", schedule)
+    }
 
     return () => {
       if (frame) cancelAnimationFrame(frame)
       resizeObserver.disconnect()
       mutationObserver.disconnect()
       window.removeEventListener("resize", schedule)
+      if (watchSlides) {
+        document.removeEventListener("transitionend", schedule)
+        document.removeEventListener("transitioncancel", schedule)
+      }
     }
   }, [])
 }

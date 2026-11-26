@@ -8,6 +8,8 @@ import { useDragRegions } from "./useDragRegions"
 
 const mocks = vi.hoisted(() => ({ report: vi.fn() }))
 
+vi.mock("@/lib/platform", () => ({ windowPlatform: () => "linux" }))
+
 vi.mock("@/lib/window", () => ({
   isNativeWindow: true,
   reportDragRegions: mocks.report,
@@ -170,5 +172,35 @@ describe("useDragRegions", () => {
       ],
       [],
     )
+  })
+
+  it("drops a surface inside an inert sheet and measures again when a slide ends", async () => {
+    const sheet = document.createElement("div")
+    const row = document.createElement("div")
+    row.className = "drag-region"
+    box(row, 8, 48, 240, 40)
+    sheet.appendChild(row)
+    document.body.appendChild(sheet)
+
+    mount()
+    expect(mocks.report).toHaveBeenLastCalledWith([{ x: 8, y: 48, w: 240, h: 40 }], [])
+
+    // The row is still at its open position, only the sheet's state says it is gone.
+    await act(async () => {
+      sheet.setAttribute("inert", "")
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    expect(mocks.report).toHaveBeenLastCalledWith([], [])
+
+    await act(async () => {
+      sheet.removeAttribute("inert")
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    box(row, -260, 48, 240, 40)
+    await act(async () => {
+      row.dispatchEvent(new Event("transitionend", { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    expect(mocks.report).toHaveBeenLastCalledWith([], [])
   })
 })
