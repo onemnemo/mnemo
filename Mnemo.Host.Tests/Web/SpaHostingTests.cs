@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
 using Mnemo.Host.Web;
 using Xunit;
 
@@ -132,6 +133,17 @@ public sealed class SpaHostingTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    [Theory]
+    [InlineData("/assets/index-BBdDdkQJ.js", "public, max-age=31536000, immutable")]
+    [InlineData("/assets/fonts/x.woff2", "public, max-age=31536000, immutable")]
+    [InlineData("/fonts/Inter.woff2", "public, max-age=86400")]
+    [InlineData("/favicon.svg", null)]
+    [InlineData("/assetsfoo.js", null)]
+    public void Static_files_get_a_cache_policy_by_folder(string path, string? expected)
+    {
+        Assert.Equal(expected, SpaHosting.CacheControlFor(new PathString(path)));
     }
 
     private static SpaDocument Load(string html, string bearerToken = "deadbeef")

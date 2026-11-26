@@ -5,8 +5,8 @@ import { TextSelection } from 'prosemirror-state';
 
 import type { RefObject } from 'react';
 import type { BlockRegistry } from '../editor/registry/build';
-import { type BlockSelection } from './block-selection';
-import { clearBlockSelection, setBlockSelection } from './block-selection-plugin';
+import { type BlockSelection, sameBlockSelection } from './block-selection';
+import { clearBlockSelection, getBlockSelection, setBlockSelection } from './block-selection-plugin';
 import {
   bandFrom,
   firstRowTouching,
@@ -172,6 +172,8 @@ export function BlockSelectionOverlay({
       }
 
       const selection: BlockSelection = { selected, anchorSid };
+      // A live text range still has to be collapsed by the dispatch.
+      if (view.state.selection.empty && sameBlockSelection(getBlockSelection(view.state), selection)) return;
       setBlockSelection(view, selection);
     };
 

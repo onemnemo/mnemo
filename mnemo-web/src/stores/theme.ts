@@ -1,6 +1,7 @@
 import { create } from "zustand"
 
 import { putTheme } from "@/api/settings"
+import { swapQuietly } from "@/lib/swap-quietly"
 import {
   DEFAULT_THEME,
   themeFor,
@@ -17,7 +18,7 @@ import {
 const PAINT_HINT_KEY = "mnemo.theme"
 
 function applyTheme(theme: ThemeId, preference: ThemePreference): void {
-  document.documentElement.setAttribute("data-theme", theme)
+  swapQuietly(() => document.documentElement.setAttribute("data-theme", theme))
   try {
     // The preference, not the resolved theme: a machine that changed its mind while
     // the app was closed should paint the new answer, not the one from last time.

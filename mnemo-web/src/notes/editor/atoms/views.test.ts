@@ -5,15 +5,17 @@
  * cover the composition wiring (`withAtomViews`) as well as the views.
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import katex from 'katex';
 import { createEditorSchema } from '../schema';
 import type { RealizedBlockView, RealizedBlockViewArgs } from '../registry/types';
-import { fallbackClass } from './katex';
+import { clearMathCache, fallbackClass } from './katex';
 
 const { schema, registry } = createEditorSchema();
+
+beforeEach(clearMathCache);
 
 /**
  * The realized view for a node, from the registry the app actually builds.

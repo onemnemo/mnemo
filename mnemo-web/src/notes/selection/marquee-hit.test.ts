@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 
+import { selectableEntries } from './block-selection';
 import { createEditorSchema } from '../editor/schema';
 import {
   bandFrom,
@@ -119,5 +120,53 @@ describe('marqueeRows', () => {
     // Each leaf of the inner row is its own hit unit; the inner row never
     // appears as one child covering all three.
     expect(rows[0].cellChildren?.map((cell) => cell.sids)).toEqual([['sP'], ['sQ'], ['sR'], ['sS']]);
+  });
+});
+
+describe('marqueeRows against a per-range filter', () => {
+  /** Each range answered by filtering the whole selectable list. */
+  function expectedSids(doc: PMNode, from: number, to: number): string[] {
+    return selectableEntries(doc, registry)
+      .filter((entry) => entry.pos >= from && entry.pos < to)
+      .map((entry) => entry.sid);
+  }
+
+  function expectMatches(doc: PMNode) {
+    const rows = marqueeRows(doc, registry);
+    let offset = 0;
+    doc.forEach((child, _o, index) => {
+      expect(rows[index].pos).toBe(offset);
+      expect(rows[index].sids).toEqual(expectedSids(doc, offset, offset + child.nodeSize));
+      for (const cell of rows[index].cellChildren ?? []) {
+        const node = doc.nodeAt(cell.pos)!;
+        expect(cell.sids).toEqual(expectedSids(doc, cell.pos, cell.pos + node.nodeSize));
+      }
+      offset += child.nodeSize;
+    });
+  }
+
+  it('matches on the mixed document', () => expectMatches(mixedDoc()));
+
+  it('matches on a long run of plain blocks with sid-less ones between', () => {
+    const blocks = Array.from({ length: 60 }, (_, i) =>
+      i % 7 === 3 ? schema.nodes.paragraph.create(null, line('x')) : para('t', `s${i}`),
+    );
+    expectMatches(schema.nodes.doc.create(null, blocks));
+  });
+
+  it('matches on adjacent two-column rows and a nested one', () => {
+    const row = (tag: string) =>
+      schema.nodes.twoColumn.create({ sid: `tc${tag}`, id: `tc${tag}` }, [
+        line(),
+        column(`l${tag}`, para('a', `a${tag}`), para('b', `b${tag}`)),
+        column(`r${tag}`, para('c', `c${tag}`)),
+      ]);
+    const inner = row('in');
+    const nested = schema.nodes.twoColumn.create({ sid: 'tcN', id: 'tcN' }, [
+      line(),
+      column('nl', para('p', 'sP'), inner),
+      column('nr', para('q', 'sQ')),
+    ]);
+    expectMatches(schema.nodes.doc.create(null, [para('x', 'sX'), row('1'), row('2'), nested, para('y', 'sY')]));
   });
 });

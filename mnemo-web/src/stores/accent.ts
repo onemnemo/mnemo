@@ -1,3 +1,4 @@
+import { swapQuietly } from "@/lib/swap-quietly"
 import { resolveAccent, DEFAULT_ACCENT, type AccentId } from "@/lib/accents"
 import { useSettingsStore } from "@/settings/store"
 
@@ -13,8 +14,10 @@ const PAINT_HINT_KEY = "mnemo.accent"
 
 export function applyAccent(accent: AccentId): void {
   const root = document.documentElement
-  if (accent === DEFAULT_ACCENT) root.removeAttribute("data-accent")
-  else root.setAttribute("data-accent", accent)
+  swapQuietly(() => {
+    if (accent === DEFAULT_ACCENT) root.removeAttribute("data-accent")
+    else root.setAttribute("data-accent", accent)
+  })
 
   try {
     if (accent === DEFAULT_ACCENT) localStorage.removeItem(PAINT_HINT_KEY)

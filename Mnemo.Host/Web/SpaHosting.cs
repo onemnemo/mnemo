@@ -116,6 +116,11 @@ public static class SpaHosting
         app.UseStaticFiles(new StaticFileOptions
         {
             FileProvider = new PhysicalFileProvider(spaRoot),
+            OnPrepareResponse = ctx =>
+            {
+                if (CacheControlFor(ctx.Context.Request.Path) is { } cacheControl)
+                    ctx.Context.Response.Headers.CacheControl = cacheControl;
+            },
         });
 
         app.MapFallback(async ctx =>
@@ -129,6 +134,20 @@ public static class SpaHosting
 
             await WriteIndexAsync(ctx, document, imageCookie).ConfigureAwait(false);
         });
+    }
+
+    /// <summary>
+    /// The cache policy for a static file, or null to leave the default. Files under /assets/ carry
+    /// a content hash in their name, so a changed file is always a new URL. Fonts keep their
+    /// names, so they only get a day.
+    /// </summary>
+    internal static string? CacheControlFor(PathString path)
+    {
+        if (path.StartsWithSegments("/assets"))
+            return "public, max-age=31536000, immutable";
+        if (path.StartsWithSegments("/fonts"))
+            return "public, max-age=86400";
+        return null;
     }
 
     private static Task WriteIndexAsync(HttpContext ctx, SpaDocument document, ImageCookie imageCookie)

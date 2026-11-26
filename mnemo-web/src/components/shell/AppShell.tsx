@@ -1,3 +1,5 @@
+import { useMemo } from "react"
+
 import { isTransientRoute } from "@/app/tabs/route"
 import { forgetRouteMemory } from "@/app/route-memory"
 import { useHashRoute } from "@/app/router"
@@ -36,7 +38,8 @@ export function AppShell() {
   const edgeEnabled = useSettingValue("Appearance.EdgeReveal", true)
   const edge = useEdgeReveal({ enabled: edgeEnabled, collapsed })
 
-  const resolved = resolveRoute(hash)
+  // The page element is rebuilt only when the location changes, so a shell re-render lets React skip the page.
+  const resolved = useMemo(() => resolveRoute(hash), [hash])
   const hasBar = !isTransientRoute(resolved.key) && !isModuleHome(resolved.key, resolved.params)
   const activeRoute = activeNavRoute(categories, resolved.key)
   const activeItem = navItemForRoute(categories, activeRoute)

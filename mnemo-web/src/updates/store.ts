@@ -189,8 +189,15 @@ function announceInstalled(version: string): void {
   })
 }
 
+/** Starts mirroring the host's updater state. Cheap, so it runs at mount and misses no event. */
+export function watchUpdateEvents(): () => void {
+  return onAppEvent(EventType.UpdateStatus, (event) => {
+    useUpdateStore.getState().receive(event.data as UpdateStatus)
+  })
+}
+
 /**
- * Starts mirroring the host's updater state, and runs the launch check.
+ * Runs the launch notice, the status read and the automatic check.
  *
  * The order is the order the user should read it in. The launch notice goes first
  * because it is about the update that already happened, and arriving after a prompt
@@ -200,11 +207,7 @@ function announceInstalled(version: string): void {
  * check is the automatic kind, and the host decides whether it happens at all, since
  * the auto-check setting and the cooldown both live where the last check time is stored.
  */
-export function startUpdateWatch(): () => void {
-  const stop = onAppEvent(EventType.UpdateStatus, (event) => {
-    useUpdateStore.getState().receive(event.data as UpdateStatus)
-  })
-
+export function runLaunchUpdateCheck(): void {
   void reportUpdateLaunch()
     .then((notice) => {
       if (notice.updatedToVersion) announceInstalled(notice.updatedToVersion)
@@ -215,6 +218,4 @@ export function startUpdateWatch(): () => void {
     })
     .then(() => useUpdateStore.getState().refresh())
     .then(() => useUpdateStore.getState().check(true))
-
-  return stop
 }

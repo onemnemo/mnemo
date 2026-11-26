@@ -14,7 +14,7 @@
  * Nothing is fetched for a map with no references, which is almost all of them.
  */
 
-import { useMemo } from "react"
+import { useMemo, useRef } from "react"
 
 import { useDecksQuery } from "@/flashcards/api"
 import { useT } from "@/i18n/useT"
@@ -52,7 +52,7 @@ export function useMindmapRefs(document: MindmapDocument | undefined): ReadonlyM
   const noteRows = notes.data
   const deckRows = decks.data
 
-  return useMemo(() => {
+  const resolved = useMemo(() => {
     const map = new Map<string, RefInfo>()
     if (!document) {
       return map
@@ -105,4 +105,26 @@ export function useMindmapRefs(document: MindmapDocument | undefined): ReadonlyM
 
     return map
   }, [document, noteRows, deckRows, t])
+
+  // A library refetch hands back new rows even when nothing a label reads changed, and the
+  // projector reprojects the whole scene whenever this map's identity changes.
+  const stable = useRef(resolved)
+  if (stable.current !== resolved && !sameRefs(stable.current, resolved)) {
+    stable.current = resolved
+  }
+  return stable.current
+}
+
+/** Whether two resolution maps hold the same keys with the same label, badge and missing flag. */
+export function sameRefs(a: ReadonlyMap<string, RefInfo>, b: ReadonlyMap<string, RefInfo>): boolean {
+  if (a.size !== b.size) {
+    return false
+  }
+  for (const [key, left] of a) {
+    const right = b.get(key)
+    if (!right || left.label !== right.label || left.badge !== right.badge || !left.missing !== !right.missing) {
+      return false
+    }
+  }
+  return true
 }

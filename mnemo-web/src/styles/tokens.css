@@ -230,6 +230,14 @@
   }
 }
 
+/* A theme or accent swap restyles every element at once, so transitions are off for
+   that frame (see swapQuietly). Keyframe animations are untouched. */
+:root[data-swapping] *,
+:root[data-swapping] *::before,
+:root[data-swapping] *::after {
+  transition: none !important;
+}
+
 /* ---- Light ---- */
 :root,
 [data-theme="light"] {

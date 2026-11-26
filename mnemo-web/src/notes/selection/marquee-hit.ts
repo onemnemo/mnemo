@@ -119,11 +119,20 @@ export function marqueeRows(doc: PMNode, registry: BlockRegistry): readonly Marq
   const selectable = entries.filter(
     (entry) => entry.sid !== '' && !containerBlockNames.has(entry.node.type.name),
   );
-  const sidsWithinRange = (from: number, to: number): string[] =>
-    selectable.filter((entry) => entry.pos >= from && entry.pos < to).map((entry) => entry.sid);
+  // `selectable` is in document order and the ranges asked for below only move forward, so
+  // each lookup resumes where the previous one ended instead of rescanning the list.
+  const sidsFrom = (start: number, from: number, to: number): { sids: string[]; next: number } => {
+    let index = start;
+    while (index < selectable.length && selectable[index].pos < from) index++;
+    const sids: string[] = [];
+    let end = index;
+    while (end < selectable.length && selectable[end].pos < to) sids.push(selectable[end++].sid);
+    return { sids, next: end };
+  };
 
   const rows: MarqueeRow[] = [];
   let offset = 0;
+  let rowStart = 0;
   doc.forEach((child) => {
     const pos = offset;
     offset += child.nodeSize;
@@ -131,6 +140,7 @@ export function marqueeRows(doc: PMNode, registry: BlockRegistry): readonly Marq
     let cellChildren: MarqueeCellChild[] | null = null;
     if (child.type.name === 'twoColumn') {
       const cells: MarqueeCellChild[] = [];
+      let cellStart = rowStart;
       const collect = (row: PMNode, rowPos: number) => {
         let inRow = rowPos + 1;
         row.forEach((cell) => {
@@ -147,7 +157,11 @@ export function marqueeRows(doc: PMNode, registry: BlockRegistry): readonly Marq
             // one of its inner cells selects only that cell's blocks rather
             // than the whole nested row as one opaque rect.
             if (grand.type.name === 'twoColumn') collect(grand, grandPos);
-            else cells.push({ pos: grandPos, sids: sidsWithinRange(grandPos, grandPos + grand.nodeSize) });
+            else {
+              const range = sidsFrom(cellStart, grandPos, grandPos + grand.nodeSize);
+              cellStart = range.next;
+              cells.push({ pos: grandPos, sids: range.sids });
+            }
           });
         });
       };
@@ -155,7 +169,9 @@ export function marqueeRows(doc: PMNode, registry: BlockRegistry): readonly Marq
       cellChildren = cells;
     }
 
-    rows.push({ pos, sids: sidsWithinRange(pos, pos + child.nodeSize), cellChildren });
+    const own = sidsFrom(rowStart, pos, pos + child.nodeSize);
+    rowStart = own.next;
+    rows.push({ pos, sids: own.sids, cellChildren });
   });
 
   rowCache.set(doc, rows);

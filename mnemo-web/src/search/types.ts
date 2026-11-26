@@ -19,6 +19,14 @@ export interface Hit {
   snippet?: string
   front?: string
   back?: string
+  /** Lowercased text the scorer reads, filled once when the pool is built. */
+  folded?: FoldedHit
+}
+
+export interface FoldedHit {
+  title: string
+  context: string
+  keywords: string
 }
 
 export type Scope = null | "tags"

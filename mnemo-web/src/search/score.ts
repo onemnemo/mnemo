@@ -1,4 +1,4 @@
-import type { Hit, Scope } from "./types"
+import type { FoldedHit, Hit, Scope } from "./types"
 
 const WORD = /\w/
 
@@ -10,6 +10,19 @@ function startsAWord(title: string, needle: string): boolean {
   return false
 }
 
+function foldedOf(hit: Hit): FoldedHit {
+  return {
+    title: hit.title.toLowerCase(),
+    context: (hit.context ?? "").toLowerCase(),
+    keywords: (hit.keywords ?? "").toLowerCase(),
+  }
+}
+
+/** The hit with its lowercased text attached, so scoring a keystroke does not lowercase it again. */
+export function foldHit(hit: Hit): Hit {
+  return { ...hit, folded: foldedOf(hit) }
+}
+
 /**
  * How well a hit answers a query.
  *
@@ -19,12 +32,12 @@ function startsAWord(title: string, needle: string): boolean {
  * they act as a safety net rather than as competition for real title matches.
  */
 export function score(hit: Hit, needle: string): number {
-  const title = hit.title.toLowerCase()
+  const { title, context, keywords } = hit.folded ?? foldedOf(hit)
   if (title === needle) return 120
   if (title.startsWith(needle)) return 100
   if (title.includes(needle)) return startsAWord(title, needle) ? 72 : 44
-  if ((hit.context ?? "").toLowerCase().includes(needle)) return 24
-  if ((hit.keywords ?? "").toLowerCase().includes(needle)) return 16
+  if (context.includes(needle)) return 24
+  if (keywords.includes(needle)) return 16
   return 0
 }
 

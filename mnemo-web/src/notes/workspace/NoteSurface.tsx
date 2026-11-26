@@ -3,7 +3,7 @@ import '../editor/marks/inline-marks.css';
 import '../page/notes-editor.css';
 import '../proofing/proofing.css';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Selection, type EditorState } from 'prosemirror-state';
 
 import { useTabScroll } from '@/app/tabs/scroll';
@@ -153,13 +153,22 @@ export function NoteSurface({
   const autosave = useSettingValue('Editor.AutoSave', true);
   useSaveShortcut(save);
 
-  // Recomputed off the live document each time a save settles (and on load),
-  // which matches the desktop: cheap, canonical, and never per keystroke.
-  const wordCount = useMemo(
-    () => documentWordCount(view ? view.state.doc : state.doc, registry),
+  // The count only shows in the page menu, so it is taken at idle after the note paints
+  // and again each time the menu opens, which is when an edit since then would show.
+  const [wordCount, setWordCount] = useState(0);
+  const refreshWordCount = useCallback(
+    () => setWordCount(documentWordCount(view ? view.state.doc : state.doc, registry)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [view, registry, saveState],
+    [view, registry],
   );
+  useEffect(() => {
+    if (typeof requestIdleCallback !== 'function') {
+      const timer = setTimeout(refreshWordCount, 0);
+      return () => clearTimeout(timer);
+    }
+    const handle = requestIdleCallback(refreshWordCount, { timeout: 2000 });
+    return () => cancelIdleCallback(handle);
+  }, [refreshWordCount]);
 
   const coverSet = hasCover(note.cover);
   const { maxWidth } = useEditorMeasure();
@@ -189,7 +198,7 @@ export function NoteSurface({
         </span>
       </PageBarSlot>
       <PageBarSlot slot="actions">
-        <PaneActions note={note} wordCount={wordCount} measureBandAspect={measureBandAspect} />
+        <PaneActions note={note} wordCount={wordCount} onMenuOpen={refreshWordCount} measureBandAspect={measureBandAspect} />
       </PageBarSlot>
       {/* A stable gutter so the centered column does not jump left the first time
           the note grows tall enough to want a scrollbar (and back when it shrinks). */}

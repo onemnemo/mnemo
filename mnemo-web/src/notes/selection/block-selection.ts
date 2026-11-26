@@ -35,6 +35,13 @@ export interface BlockSelection {
 
 export const EMPTY_SELECTION: BlockSelection = { selected: new Set<string>(), anchorSid: null };
 
+/** Whether two selections hold the same sids and the same anchor. */
+export function sameBlockSelection(a: BlockSelection, b: BlockSelection): boolean {
+  if (a.anchorSid !== b.anchorSid || a.selected.size !== b.selected.size) return false;
+  for (const sid of a.selected) if (!b.selected.has(sid)) return false;
+  return true;
+}
+
 export function isEmptySelection(selection: BlockSelection): boolean {
   return selection.selected.size === 0;
 }

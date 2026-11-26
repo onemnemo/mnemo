@@ -31,7 +31,13 @@ vi.mock("@/app/shutdown", () => shutdown)
 const router = vi.hoisted(() => ({ navigateTo: vi.fn() }))
 vi.mock("@/app/router", () => router)
 
-const { dismissInstalledToast, startUpdateWatch, useUpdateStore } = await import("./store")
+const { dismissInstalledToast, runLaunchUpdateCheck, useUpdateStore, watchUpdateEvents } = await import("./store")
+
+function startUpdateWatch(): () => void {
+  const stop = watchUpdateEvents()
+  runLaunchUpdateCheck()
+  return stop
+}
 
 
 function status(patch: Partial<UpdateStatus> = {}): UpdateStatus {

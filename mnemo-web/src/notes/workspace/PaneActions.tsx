@@ -41,10 +41,13 @@ import { EDITOR_WIDTH_KEY, useEditorMeasure, useEditorWidthOptions } from './use
 export function PaneActions({
   note,
   wordCount,
+  onMenuOpen,
   measureBandAspect,
 }: {
   note: NoteSummaryDto;
   wordCount: number;
+  /** Called as the menu opens, so the footer's figures can be refreshed first. */
+  onMenuOpen?: () => void;
   /** The cover banner's live width over its fixed height, read fresh each time its editor opens. */
   measureBandAspect: () => number;
 }) {
@@ -147,7 +150,13 @@ export function PaneActions({
       >
         <AppIcon name={note.isFavorite ? 'common/star-filled' : 'common/star'} size={16} />
       </button>
-      <Menu open={menuOpen} onOpenChange={setMenuOpen}>
+      <Menu
+        open={menuOpen}
+        onOpenChange={(open) => {
+          if (open) onMenuOpen?.();
+          setMenuOpen(open);
+        }}
+      >
         <MenuTrigger asChild>
           <button
             type="button"

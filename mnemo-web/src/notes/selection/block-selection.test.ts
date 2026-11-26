@@ -9,6 +9,7 @@ import {
   selectAll,
   selectableEntries,
   selectRange,
+  sameBlockSelection,
   selectSingle,
   sidsWithin,
   toggleSid,
@@ -95,5 +96,20 @@ describe('sidsWithin', () => {
     const tc = doc.child(1);
     const tcPos = doc.child(0).nodeSize; // right after the first paragraph
     expect(sidsWithin(doc, registry, tcPos, tc)).toEqual(['sA', 'sB']);
+  });
+});
+
+describe('sameBlockSelection', () => {
+  const of = (sids: string[], anchorSid: string | null) => ({ selected: new Set(sids), anchorSid });
+
+  it('matches the same sids and anchor whatever the insertion order', () => {
+    expect(sameBlockSelection(of(['a', 'b'], 'a'), of(['b', 'a'], 'a'))).toBe(true);
+    expect(sameBlockSelection(EMPTY_SELECTION, of([], null))).toBe(true);
+  });
+
+  it('differs on a sid, a size or the anchor', () => {
+    expect(sameBlockSelection(of(['a', 'b'], 'a'), of(['a', 'c'], 'a'))).toBe(false);
+    expect(sameBlockSelection(of(['a'], 'a'), of(['a', 'b'], 'a'))).toBe(false);
+    expect(sameBlockSelection(of(['a', 'b'], 'a'), of(['a', 'b'], 'b'))).toBe(false);
   });
 });

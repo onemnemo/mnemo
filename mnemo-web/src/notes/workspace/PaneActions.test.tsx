@@ -83,12 +83,12 @@ afterEach(() => {
 });
 
 /** The menu's own rows and separators, in the order they are drawn. */
-function openMenu(note: NoteSummaryDto = NOTE): Element[] {
+function openMenu(note: NoteSummaryDto = NOTE, onMenuOpen?: () => void): Element[] {
   act(() =>
     root.render(
       <StrictMode>
         <QueryClientProvider client={new QueryClient()}>
-          <PaneActions note={note} wordCount={1234} measureBandAspect={() => 1} />
+          <PaneActions note={note} wordCount={1234} onMenuOpen={onMenuOpen} measureBandAspect={() => 1} />
         </QueryClientProvider>
       </StrictMode>,
     ),
@@ -151,6 +151,12 @@ it('ends the menu with when the note was edited and how long it is', () => {
   const footer = document.querySelector("[data-testid='note-menu-footer']");
   expect(footer?.textContent).toContain('EditedFormat');
   expect(footer?.textContent).toContain('WordCount_other!');
+});
+
+it('asks for a fresh word count as the menu opens', () => {
+  const onMenuOpen = vi.fn();
+  openMenu(NOTE, onMenuOpen);
+  expect(onMenuOpen).toHaveBeenCalledTimes(1);
 });
 
 it('shows the favourite star beside the menu, outlined until the note is a favourite', () => {

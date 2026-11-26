@@ -118,9 +118,10 @@ function useCardMutation<TArgs, TResult = unknown>(deckId: string, mutationFn: (
   const client = useQueryClient()
   return useMutation<TResult, ApiError, TArgs>({
     mutationFn,
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: deckKey(deckId) })
-      await client.invalidateQueries({ queryKey: libraryKey })
+    // Not awaited: the save resolves once the write lands, the refetches follow.
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: deckKey(deckId) })
+      void client.invalidateQueries({ queryKey: libraryKey })
     },
   })
 }

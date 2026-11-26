@@ -36,7 +36,10 @@ function useEditorSave<TArgs>(mutationFn: (args: TArgs) => Promise<unknown>) {
   const client = useQueryClient()
   return useMutation<unknown, ApiError, TArgs>({
     mutationFn,
-    onSuccess: () => client.invalidateQueries({ queryKey: ["flashcards"] }),
+    // Not awaited: the save resolves once the write lands, the refetches follow.
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["flashcards"] })
+    },
   })
 }
 

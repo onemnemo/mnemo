@@ -7,6 +7,7 @@ import { useMindmapListQuery } from "@/mindmap/api"
 import { navIcon } from "@/nav/icons"
 import { useNavCategories } from "@/nav/store"
 import { useNotesQuery } from "@/notes/api"
+import { foldHit } from "./score"
 import type { Hit } from "./types"
 
 export interface SearchPool {
@@ -88,6 +89,6 @@ export function useSearchPool(): SearchPool {
       })
     }
 
-    return { hits, hasDecks: (decks.data?.length ?? 0) > 0 }
+    return { hits: hits.map(foldHit), hasDecks: (decks.data?.length ?? 0) > 0 }
   }, [categories, notes.data, decks.data, maps.data, library.folders, library.items, t])
 }

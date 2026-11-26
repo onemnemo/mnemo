@@ -1,9 +1,8 @@
 import { useEffect } from "react"
 
 import { BetaNoticeHost } from "@/app/BetaNoticeHost"
-import { reportClientInfo } from "@/app/client-info"
 import { installExitConfirm } from "@/app/exit-confirm"
-import { checkLegacyInstallWarning } from "@/app/legacy-install-warning"
+import { LaunchChecks } from "@/app/LaunchChecks"
 import { startRoutePrefetch } from "@/app/prefetch"
 import { useTabsSync } from "@/app/tabs/sync"
 import { useTabKeys } from "@/app/tabs/useTabKeys"
@@ -27,12 +26,11 @@ import { installContextMenuGuard } from "@/lib/native-menu"
 import { OnboardingWizard } from "@/onboarding/OnboardingWizard"
 import { openSettings } from "@/settings/dialog-store"
 import { SettingsHost } from "@/settings/components/SettingsHost"
-import { announcePendingRestoreOutcome } from "@/settings/restore-outcome"
 import { dialog } from "@/stores/dialog"
 import { startRecentRecording } from "@/search/recent"
 import { usePaletteStore } from "@/stores/palette"
 import { toast } from "@/stores/toast"
-import { startUpdateWatch } from "@/updates/store"
+import { watchUpdateEvents } from "@/updates/store"
 import { WhatsNewHost } from "@/whats-new/WhatsNewHost"
 
 // Dev-only console handles for exercising the toast/dialog systems by hand
@@ -62,19 +60,9 @@ function App() {
 
   // Here rather than in the settings page, because the launch check has to run whether
   // or not anyone opens settings, and the download it may start has to keep reporting
-  // once they navigate away from it.
-  useEffect(() => startUpdateWatch(), [])
-
-  // Runs on every boot; the host answers true at most once ever, so this never repeats
-  // the warning once it has been shown.
-  useEffect(() => checkLegacyInstallWarning(), [])
-
-  // A restore finishes across a restart, and the window reopens wherever the launch lands.
-  useEffect(() => announcePendingRestoreOutcome(), [])
-
-  // So a report of a blank or broken window has an engine and a user agent in the
-  // host log to match against.
-  useEffect(() => reportClientInfo(), [])
+  // once they navigate away from it. The listener is subscribed at mount so no status is
+  // missed, and the checks that follow it wait for idle in LaunchChecks.
+  useEffect(() => watchUpdateEvents(), [])
 
   // Mounted rather than called at import time on purpose: the code the pages need is worth
   // fetching with time the window is not otherwise using, and never at the expense of the
@@ -100,6 +88,7 @@ function App() {
 
   return (
     <>
+      <LaunchChecks />
       <AppShell />
       <CommandPalette />
       <DialogHost />

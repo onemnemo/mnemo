@@ -91,13 +91,20 @@ export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionRe
     // uploads, and a session the host never heard of cannot block cleanup forever.
     let assetSession: string | null = null;
     let closed = false;
-    openNoteAssetSession().then(
-      (sessionId) => {
-        if (closed) void closeNoteAssetSession(sessionId).catch(() => {});
-        else assetSession = sessionId;
-      },
-      () => {},
-    );
+    const registerAssetSession = () => {
+      void openNoteAssetSession().then(
+        (sessionId) => {
+          if (closed) void closeNoteAssetSession(sessionId).catch(() => {});
+          else assetSession = sessionId;
+        },
+        () => {},
+      );
+    };
+    // Off the open path: nothing writes an upload before the note has painted.
+    const idleStart =
+      typeof requestIdleCallback === 'function'
+        ? requestIdleCallback(registerAssetSession, { timeout: 1000 })
+        : setTimeout(registerAssetSession, 0);
 
     return () => {
       unregister();
@@ -108,6 +115,8 @@ export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionRe
       // close rather than starting a write against a session on its way out.
       if (sessionRef.current === session) sessionRef.current = null;
       closed = true;
+      if (typeof requestIdleCallback === 'function') cancelIdleCallback(idleStart as number);
+      else clearTimeout(idleStart as ReturnType<typeof setTimeout>);
       // Not awaited, because a React cleanup cannot wait. The session keeps
       // itself alive until the final save settles; what is released here is
       // this component's interest in it. The asset session closes only after
