@@ -65,4 +65,36 @@ public sealed class ProofingEngineRegistryTests
 
         Assert.Equal(["en-US", "es-ES", "nb-NO"], registry.Languages);
     }
+
+    [Fact]
+    public void AFailedEngineGivesWayToTheNextHighestPriority()
+    {
+        var system = Engine("system", 200, "en-US");
+        system.Unreadable.Add("en-US");
+        var registry = new ProofingEngineRegistry([Engine("bundled", 100, "en-US"), system]);
+
+        Assert.Equal("bundled", Assert.Single(registry.EnginesFor("en-US")).Id);
+    }
+
+    [Fact]
+    public void TheFailureIsPerLanguage()
+    {
+        var system = Engine("system", 200, "en-US", "es-ES");
+        system.Unreadable.Add("en-US");
+        var registry = new ProofingEngineRegistry([Engine("bundled", 100, "en-US", "es-ES"), system]);
+
+        Assert.Equal("system", registry.EnginesFor("es-ES").Single().Id);
+    }
+
+    [Fact]
+    public void WhenEveryEngineFailedTheBestOneStillAnswers()
+    {
+        var system = Engine("system", 200, "en-US");
+        var bundled = Engine("bundled", 100, "en-US");
+        system.Unreadable.Add("en-US");
+        bundled.Unreadable.Add("en-US");
+        var registry = new ProofingEngineRegistry([bundled, system]);
+
+        Assert.Equal("system", Assert.Single(registry.EnginesFor("en-US")).Id);
+    }
 }

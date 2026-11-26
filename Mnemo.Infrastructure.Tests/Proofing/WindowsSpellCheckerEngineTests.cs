@@ -138,6 +138,33 @@ public sealed class WindowsSpellCheckerEngineTests : IDisposable
     }
 
     [WindowsOnlyFact]
+    public async Task ABrokenSystemCheckerLeavesTheBundledDictionaryCheckingTheLanguage()
+    {
+        var settings = new MemorySettings();
+        using var system = new WindowsSpellCheckerEngine(
+            new SilentLogger(),
+            () => new FakeFactory(["en-US"], _ => throw new InvalidOperationException("no checker")));
+        var bundled = new HunspellProofingEngine(new ProofingDictionaryCatalog(), new SilentLogger());
+        var service = new ProofingService(
+            new ProofingEngineRegistry([bundled, system]),
+            new ProofingDictionaryCatalog(),
+            new PersonalDictionaryService(settings),
+            new NoteIgnoreService(settings),
+            new NoteLanguageService(settings),
+            settings);
+
+        // The first look is what finds out the system checker cannot be created.
+        await service.CheckAsync(["en-US"], null, "teh", CancellationToken.None);
+        Assert.True(system.HasFailed("en-US"));
+
+        var issues = await service.CheckAsync(["en-US"], null, "teh", CancellationToken.None);
+        var status = await service.GetStatusAsync(null, CancellationToken.None);
+
+        Assert.Equal("teh", Assert.Single(issues).Text);
+        Assert.NotEqual(ProofingLanguageState.Broken, status.Languages.Single(l => l.Id == "en-US").State);
+    }
+
+    [WindowsOnlyFact]
     public void AFaultedCreationTaskCountsAsFailed()
     {
         using var engine = new WindowsSpellCheckerEngine(new SilentLogger(), () => null);

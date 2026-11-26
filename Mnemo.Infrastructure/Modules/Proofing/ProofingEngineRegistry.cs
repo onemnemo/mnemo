@@ -34,18 +34,24 @@ public sealed class ProofingEngineRegistry : IProofingEngineRegistry
         if (string.IsNullOrWhiteSpace(language))
             return [];
 
+        // A failed engine gives way to the next one, so a broken system checker falls back to the
+        // bundled dictionary. When every engine has failed the best one still answers, so the
+        // language reads as broken rather than missing.
         IProofingEngine? best = null;
         var bestPriority = 0;
+        var bestFailed = true;
         foreach (var engine in _engines)
         {
             if (!engine.Languages.Contains(language, StringComparer.OrdinalIgnoreCase))
                 continue;
 
             var priority = engine.Priority(language);
-            if (best is null || priority > bestPriority)
+            var failed = engine.HasFailed(language);
+            if (best is null || (bestFailed && !failed) || (failed == bestFailed && priority > bestPriority))
             {
                 best = engine;
                 bestPriority = priority;
+                bestFailed = failed;
             }
         }
 
