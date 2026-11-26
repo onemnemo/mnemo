@@ -51,6 +51,7 @@ import {
   captureSelection,
   copyShortfall,
   heldCopy,
+  heldFootprint,
   heldSize,
   holdCopy,
   offsetPlacement,
@@ -62,7 +63,7 @@ import { carriedText, isPlainKind, linkContent, plainContent } from "../edit/con
 import { labelCommit, type FieldResult } from "../edit/label-commit"
 import { forgetOpenIntent, openWithEquation } from "../edit/label-intent"
 import { detachOps, lineContent, lineOps, moveOps, resizeLineOps, rotateLineOps } from "../edit/line-ops"
-import { placeChild, type PlacedBox } from "../edit/placement"
+import { placeChild, type PlacedBox, stepDownClear } from "../edit/placement"
 import { palettePlan } from "../edit/palette"
 import { clearsAnything, restyled } from "../edit/restyle"
 import type { MovedElement, NodeChrome } from "../interaction/controller"
@@ -912,11 +913,20 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
         : { ids: [], specs: [], links: [] }
     if (taken.specs.length > 0) {
       const first = scene?.elements.find((element) => element.id === taken.ids[0])
-      holdCopy(taken, first ? { width: first.width, height: first.height } : undefined)
+      const footprint: PlacedBox[] = []
+      for (const id of taken.ids) {
+        for (const each of [id, ...(hierarchy ? descendantsOf(hierarchy, id) : [])]) {
+          const drawn = boxes.get(each)
+          if (drawn) {
+            footprint.push(drawn)
+          }
+        }
+      }
+      holdCopy(taken, first ? { width: first.width, height: first.height } : undefined, footprint)
     }
     reportShortfall(taken)
     return taken
-  }, [capture, hierarchy, map.data, reportShortfall, scene, styling])
+  }, [boxes, capture, hierarchy, map.data, reportShortfall, scene, styling])
 
   /** Includes collapsed descendants removed by the server cascade. */
   const withDescendants = useCallback(
@@ -971,8 +981,20 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
       y: Math.round(centre.y - size.height / 2),
     }
 
+    // Moved down as one piece until no node of it lands on a node already there.
     const anchor = captureAnchor(held)
-    const placed = anchor ? translated(held, at.x - anchor.x, at.y - anchor.y) : held
+    let placed = held
+    if (anchor) {
+      const dx = at.x - anchor.x
+      const dy = at.y - anchor.y
+      const footprint = heldFootprint()
+      const landing =
+        footprint.length > 0
+          ? footprint.map((box) => ({ ...box, x: box.x + dx, y: box.y + dy }))
+          : [{ ...at, ...size }]
+      const nodes = (scene?.elements ?? []).filter((element) => element.kind === "node")
+      placed = translated(held, dx, dy + stepDownClear(landing, nodes))
+    }
     const result = await editor.apply(
       [op.addNodes(unpinned(placed, under !== undefined), under?.id, undefined, [...links])],
       { label: t("Mindmap", "Paste") },

@@ -89,4 +89,47 @@ export function placeLoose(existing: readonly PlacedBox[]): Point {
   return { x: Math.round(right + GAP_X), y: Math.round(top) }
 }
 
+/**
+ * How far a group of boxes has to move down before none of them overlaps an obstacle.
+ *
+ * Down rather than aside, so a paste beside a parent stays on the side it was put. Each step clears
+ * one overlap for good, since the boxes only ever move further down, so it ends.
+ */
+export function stepDownClear(boxes: readonly PlacedBox[], obstacles: readonly PlacedBox[]): number {
+  if (boxes.length === 0) {
+    return 0
+  }
+  let left = Infinity
+  let right = -Infinity
+  for (const box of boxes) {
+    left = Math.min(left, box.x)
+    right = Math.max(right, box.x + box.width)
+  }
+  // Only what shares a column with the group can be in its way on the way down.
+  const inColumn = obstacles.filter((other) => other.x < right && other.x + other.width > left)
+
+  let dy = 0
+  for (let pass = 0; pass <= boxes.length * inColumn.length; pass++) {
+    let need = dy
+    for (const box of boxes) {
+      const top = box.y + dy
+      for (const other of inColumn) {
+        const overlaps =
+          box.x < other.x + other.width &&
+          box.x + box.width > other.x &&
+          top < other.y + other.height &&
+          top + box.height > other.y
+        if (overlaps) {
+          need = Math.max(need, other.y + other.height + GAP_Y - box.y)
+        }
+      }
+    }
+    if (need === dy) {
+      break
+    }
+    dy = need
+  }
+  return Math.ceil(dy)
+}
+
 export { GAP_X as PLACEMENT_GAP_X, GAP_Y as PLACEMENT_GAP_Y }

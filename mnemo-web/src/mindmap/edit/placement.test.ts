@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { placeChild, placeLoose, PLACEMENT_GAP_X, PLACEMENT_GAP_Y } from "./placement"
+import { placeChild, placeLoose, PLACEMENT_GAP_X, PLACEMENT_GAP_Y, stepDownClear } from "./placement"
 
 const box = (x: number, y: number, width = 100, height = 40) => ({ x, y, width, height })
 const SIZE = { width: 68, height: 30 }
@@ -42,5 +42,33 @@ describe("placing a loose node", () => {
 
   it("goes clear to the right of everything else", () => {
     expect(placeLoose([box(0, 0), box(300, 40)])).toEqual({ x: 400 + PLACEMENT_GAP_X, y: 0 })
+  })
+})
+
+describe("moving a paste clear of what is already there", () => {
+  it("stays put when nothing is in the way", () => {
+    expect(stepDownClear([box(0, 0)], [box(200, 0), box(0, 100)])).toBe(0)
+  })
+
+  it("moves below a node it would land on", () => {
+    expect(stepDownClear([box(0, 0)], [box(20, 10)])).toBe(50 + PLACEMENT_GAP_Y)
+  })
+
+  it("keeps going past a node the first step lands it on", () => {
+    // Clear of the first node, the paste would sit on the second, so it goes below that one too.
+    const dy = stepDownClear([box(0, 0)], [box(0, 0), box(0, 60)])
+
+    expect(dy).toBe(100 + PLACEMENT_GAP_Y)
+  })
+
+  it("moves the group by the most any one of its boxes needs", () => {
+    // The lower box of the group is the one in the way, and the whole group moves with it.
+    const dy = stepDownClear([box(0, 0), box(150, 100)], [box(160, 110)])
+
+    expect(dy).toBe(110 + 40 + PLACEMENT_GAP_Y - 100)
+  })
+
+  it("leaves nodes beside the group out of it", () => {
+    expect(stepDownClear([box(0, 0)], [box(100, 0)])).toBe(0)
   })
 })

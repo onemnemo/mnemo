@@ -15,6 +15,7 @@ import { edgeKind, type ElementContent, type ElementStyle, type MindmapDocument,
 import type { DrawnLook } from "../scene/project"
 import type { LinkSpec, NodeSpec } from "../model/ops"
 import { childrenIds, type Hierarchy } from "../scene/hierarchy"
+import type { PlacedBox } from "./placement"
 
 export interface Placement {
   x: number
@@ -258,6 +259,7 @@ export function unpinned(specs: readonly NodeSpec[], tops = true): NodeSpec[] {
 let held: readonly NodeSpec[] = []
 let heldLinks: readonly LinkSpec[] = []
 let heldBox: { width: number; height: number } | null = null
+let heldBoxes: readonly PlacedBox[] = []
 
 /**
  * The last copy, kept for the session.
@@ -268,15 +270,22 @@ let heldBox: { width: number; height: number } | null = null
  * is not text and the shape of it would not survive the trip.
  *
  * `size` is the drawn size of the first copied node, so a paste can line it up beside a parent on
- * either side and centre it on the pointer.
+ * either side and centre it on the pointer. `footprint` is where each copied node was drawn, in the
+ * frame of the copy's own coordinates, so a paste can tell what it would land on.
  */
 export function holdCopy(
   copy: { specs: readonly NodeSpec[]; links: readonly LinkSpec[] },
   size?: { width: number; height: number },
+  footprint: readonly PlacedBox[] = [],
 ): void {
   held = copy.specs
   heldLinks = copy.links
   heldBox = size ?? null
+  heldBoxes = footprint
+}
+
+export function heldFootprint(): readonly PlacedBox[] {
+  return heldBoxes
 }
 
 export function heldCopy(): { specs: readonly NodeSpec[]; links: readonly LinkSpec[] } {
