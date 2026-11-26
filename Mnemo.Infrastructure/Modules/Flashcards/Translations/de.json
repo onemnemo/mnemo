@@ -369,6 +369,7 @@
     "ReviewSettingsDeleteConfirmMessage": "\"{0}\" löschen? Dies kann nicht rückgängig gemacht werden.",
     "ReviewSettingsInUse": "In Benutzung",
     "ReviewSettingsUseForDeck": "Für {0} verwenden",
+    "ReviewSettingsUse": "Verwenden",
     "ReviewSettingsUseForThisDeck": "Für diesen Stapel verwenden",
     "ReviewSettingsDeleteBlockedTitle": "Profil kann nicht gelöscht werden",
     "ReviewSettingsDeleteBlockedMessage": "Dieses Profil wird noch von mindestens einem Stapel verwendet.",

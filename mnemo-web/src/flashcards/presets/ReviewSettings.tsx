@@ -308,6 +308,7 @@ export function ReviewSettings({
                   selectedKey={selectedKey}
                   renamingKey={renamingKey}
                   inUseKey={target.deckId ? assignedKey : null}
+                  useFor={target.deckId ? { deckName: target.deckName, onUse: setAssignedKey } : null}
                   onSelect={selectPreset}
                   onBeginRename={setRenamingKey}
                   onCommitRename={commitRename}
@@ -319,11 +320,6 @@ export function ReviewSettings({
                   draft={selected}
                   stepsText={stepsText}
                   stepsInvalid={stepsInvalid}
-                  useForDeck={
-                    target.deckId && selected.key !== assignedKey
-                      ? { deckName: target.deckName, onUse: () => setAssignedKey(selected.key) }
-                      : null
-                  }
                   onPatch={patchSelected}
                   onStepsTextChange={changeStepsText}
                 />

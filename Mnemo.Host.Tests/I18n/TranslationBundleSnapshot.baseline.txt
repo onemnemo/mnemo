@@ -3,16 +3,16 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 13cd78a89796e4a32a5e6e3e4568df7fe0e857bb590ba90e12614cd9784d98a5
+sha256 02109f0d3e755ce8ea3bb63a046c7334a478cf318524157056cbe2ecaef8168a
 namespaces 37
-keys 2891
+keys 2892
   App 60
   Common 107
   EmojiPicker 14
   Errors 58
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 586
+  Flashcards 587
   GlobalSearch 58
   Inbox 31
   Keybinds 184
@@ -45,16 +45,16 @@ keys 2891
   WidgetToday 13
 
 culture de
-sha256 988c420266bcb201c762dd73d4c700e907eb06f2d7b987eb69fcb732f524ebe3
+sha256 cb9870efee1aafb4e5aa1c0754ba6becb0c92b05e4aa92ba890a471a1ad97a55
 namespaces 37
-keys 2891
+keys 2892
   App 60
   Common 107
   EmojiPicker 14
   Errors 58
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 586
+  Flashcards 587
   GlobalSearch 58
   Inbox 31
   Keybinds 184
@@ -87,16 +87,16 @@ keys 2891
   WidgetToday 13
 
 culture es
-sha256 a4248b60adb8b395ac9c24fddf33a75e7c64ef90364991ae0768cdaa7e2205d2
+sha256 26f3b1d02b50927a1716f6925bcd390f3cfa07e231c27fb45524c36edeca59e1
 namespaces 37
-keys 2891
+keys 2892
   App 60
   Common 107
   EmojiPicker 14
   Errors 58
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 586
+  Flashcards 587
   GlobalSearch 58
   Inbox 31
   Keybinds 184
@@ -129,16 +129,16 @@ keys 2891
   WidgetToday 13
 
 culture ja
-sha256 afbd385194b0d0414d988db58dc1e280b0e03862e19867633c596413f58cf6c4
+sha256 248e497e3e202ffd2c947ef3da7da701027e5f9367744755a69b3fded3626f0a
 namespaces 37
-keys 2891
+keys 2892
   App 60
   Common 107
   EmojiPicker 14
   Errors 58
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 586
+  Flashcards 587
   GlobalSearch 58
   Inbox 31
   Keybinds 184
@@ -171,16 +171,16 @@ keys 2891
   WidgetToday 13
 
 culture nb
-sha256 99dbd1e0fbe9ed5e6029cca8610c6487f11bdd5498e99c0afac13860e8c3e97d
+sha256 793b5f66a7b892070d9ed3a051dcd07c725091c431dae44ecbb4e10228e9769e
 namespaces 37
-keys 2891
+keys 2892
   App 60
   Common 107
   EmojiPicker 14
   Errors 58
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 586
+  Flashcards 587
   GlobalSearch 58
   Inbox 31
   Keybinds 184

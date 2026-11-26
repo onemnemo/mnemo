@@ -369,6 +369,7 @@
     "ReviewSettingsDeleteConfirmMessage": "Slette «{0}»? Dette kan ikke angres.",
     "ReviewSettingsInUse": "I bruk",
     "ReviewSettingsUseForDeck": "Bruk for {0}",
+    "ReviewSettingsUse": "Bruk",
     "ReviewSettingsUseForThisDeck": "Bruk for denne bunken",
     "ReviewSettingsDeleteBlockedTitle": "Kan ikke slette profilen",
     "ReviewSettingsDeleteBlockedMessage": "Denne profilen brukes fortsatt av én eller flere kortstokker.",

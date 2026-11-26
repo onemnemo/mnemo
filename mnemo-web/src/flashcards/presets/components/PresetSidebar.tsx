@@ -25,6 +25,7 @@ export function PresetSidebar({
   selectedKey,
   renamingKey,
   inUseKey,
+  useFor,
   onSelect,
   onBeginRename,
   onCommitRename,
@@ -37,6 +38,8 @@ export function PresetSidebar({
   renamingKey: string | null
   /** The deck's preset, or null when the dialog is not open for a deck. */
   inUseKey: string | null
+  /** Set when the dialog is open for a deck. The selected row then offers to become its preset. */
+  useFor: { deckName: string | null; onUse: (key: string) => void } | null
   onSelect: (key: string) => void
   onBeginRename: (key: string) => void
   onCommitRename: (key: string, name: string) => void
@@ -59,6 +62,8 @@ export function PresetSidebar({
             selected={draft.key === selectedKey}
             renaming={draft.key === renamingKey}
             inUse={draft.key === inUseKey}
+            useLabel={useFor ? (useFor.deckName ? fc("ReviewSettingsUseForDeck", { 0: useFor.deckName }) : fc("ReviewSettingsUseForThisDeck")) : null}
+            onUse={() => useFor?.onUse(draft.key)}
             deckCountLabel={tPlural(
               t,
               "Flashcards",
@@ -91,6 +96,8 @@ function PresetRow({
   selected,
   renaming,
   inUse,
+  useLabel,
+  onUse,
   deckCountLabel,
   onSelect,
   onBeginRename,
@@ -102,6 +109,9 @@ function PresetRow({
   selected: boolean
   renaming: boolean
   inUse: boolean
+  /** The full "Use for {deck}" wording, or null when the dialog is not open for a deck. */
+  useLabel: string | null
+  onUse: () => void
   deckCountLabel: string
   onSelect: () => void
   onBeginRename: () => void
@@ -157,14 +167,27 @@ function PresetRow({
               >
                 {draft.name}
               </span>
-              <span
-                className={cn(
-                  "ml-2 shrink-0 text-[11px] tabular-nums",
-                  inUse ? "font-medium text-ink-2" : "text-ink-3",
-                )}
-              >
-                {inUse ? fc("ReviewSettingsInUse") : deckCountLabel}
-              </span>
+              {selected && !inUse && useLabel ? (
+                <button
+                  type="button"
+                  aria-label={useLabel}
+                  title={useLabel}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={onUse}
+                  className="ml-2 h-6 shrink-0 cursor-pointer rounded-md px-2 text-[11.5px] font-medium text-ink shadow-[0_0_0_1px_var(--line)] transition-colors hover:bg-frame-hover"
+                >
+                  {fc("ReviewSettingsUse")}
+                </button>
+              ) : (
+                <span
+                  className={cn(
+                    "ml-2 shrink-0 text-[11px] tabular-nums",
+                    inUse ? "font-medium text-ink-2" : "text-ink-3",
+                  )}
+                >
+                  {inUse ? fc("ReviewSettingsInUse") : deckCountLabel}
+                </span>
+              )}
             </>
           )}
         </div>

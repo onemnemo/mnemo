@@ -369,6 +369,7 @@
     "ReviewSettingsDeleteConfirmMessage": "Delete \"{0}\"? This cannot be undone.",
     "ReviewSettingsInUse": "In use",
     "ReviewSettingsUseForDeck": "Use for {0}",
+    "ReviewSettingsUse": "Use",
     "ReviewSettingsUseForThisDeck": "Use for this deck",
     "ReviewSettingsDeleteBlockedTitle": "Can't delete preset",
     "ReviewSettingsDeleteBlockedMessage": "This preset is still used by one or more decks.",
