@@ -3,6 +3,8 @@ import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { TitleProofing } from '../proofing/useTitleProofing';
+
 import { NoteTitle } from './NoteTitle';
 
 let root: Root | null = null;
@@ -88,5 +90,30 @@ describe('NoteTitle', () => {
     act(() => el.blur());
     act(() => root!.render(<StrictMode><NoteTitle title="Saved" placeholder="" onCommit={() => {}} /></StrictMode>));
     expect(el.textContent).toBe('Saved');
+  });
+
+  it('keeps the typed text and the focus when proofing turns on and off', () => {
+    const onCommit = vi.fn();
+    const checked = { text: 'Cells', issues: [], actions: {} } as unknown as TitleProofing;
+    const render = (proofing: TitleProofing | null) =>
+      act(() =>
+        root!.render(
+          <StrictMode>
+            <NoteTitle title="Cells" placeholder="" onCommit={onCommit} proofing={proofing} />
+          </StrictMode>,
+        ),
+      );
+    const el = mount({ title: 'Cells', placeholder: '', onCommit });
+    type(el, 'Cell biology');
+    render(checked);
+    expect(container!.querySelector('h1')).toBe(el);
+    expect(el.textContent).toBe('Cell biology');
+    expect(document.activeElement).toBe(el);
+    render(null);
+    expect(container!.querySelector('h1')).toBe(el);
+    expect(el.textContent).toBe('Cell biology');
+    expect(onCommit).not.toHaveBeenCalled();
+    act(() => el.blur());
+    expect(onCommit).toHaveBeenCalledWith('Cell biology');
   });
 });

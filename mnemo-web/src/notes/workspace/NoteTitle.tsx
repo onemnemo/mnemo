@@ -56,14 +56,12 @@ export function NoteTitle({
 }) {
   const ownRef = useRef<HTMLHeadingElement>(null);
   const ref = elementRef ?? ownRef;
-  const wrapped = Boolean(proofing);
 
-  // The field remounts when the menu wrapper comes or goes, so the text is written again.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || document.activeElement === el) return;
     if (el.textContent !== title) el.textContent = title;
-  }, [ref, title, wrapped]);
+  }, [ref, title]);
 
   const marksOwner = useRef({}).current;
   const proofingRef = useRef(proofing);
@@ -99,7 +97,7 @@ export function NoteTitle({
 
   useLayoutEffect(() => {
     paint();
-  }, [paint, proofing, title, wrapped]);
+  }, [paint, proofing, title]);
   useLayoutEffect(() => () => clearTitleMarks(marksOwner), [marksOwner]);
 
   const issueAtPoint = (x: number, y: number): ProofingIssue | null => {
@@ -116,6 +114,7 @@ export function NoteTitle({
   };
 
   const onContextMenu = (event: ReactMouseEvent) => {
+    if (!proofingRef.current) return;
     const fromKeyboard = keyboardTarget.current;
     keyboardTarget.current = null;
     pressed.current = null;
@@ -246,12 +245,12 @@ export function NoteTitle({
     />
   );
 
-  if (!proofing) return field;
+  // The wrapper stays in place when proofing turns on or off, so the focused field is never remounted.
   return (
     <ContextMenu onOpenChange={onOpenChange}>
       <ContextMenuTrigger
         asChild
-        disabled={pressOffWord}
+        disabled={pressOffWord || !proofing}
         onContextMenu={onContextMenu}
         onPointerDown={onPointerDown}
         onPointerUp={endPress}
@@ -259,17 +258,19 @@ export function NoteTitle({
       >
         {field}
       </ContextMenuTrigger>
-      <ContextMenuContent contentRef={contentRef}>
-        {target ? (
-          <SpellingMenuRows
-            state={spelling}
-            separator={false}
-            onChoose={(replacement) => replaceWord(target, replacement)}
-            onAdd={() => resolveWord(proofing.actions.addToDictionary(target))}
-            onIgnore={() => resolveWord(proofing.actions.ignoreInNote(target))}
-          />
-        ) : null}
-      </ContextMenuContent>
+      {proofing ? (
+        <ContextMenuContent contentRef={contentRef}>
+          {target ? (
+            <SpellingMenuRows
+              state={spelling}
+              separator={false}
+              onChoose={(replacement) => replaceWord(target, replacement)}
+              onAdd={() => resolveWord(proofing.actions.addToDictionary(target))}
+              onIgnore={() => resolveWord(proofing.actions.ignoreInNote(target))}
+            />
+          ) : null}
+        </ContextMenuContent>
+      ) : null}
     </ContextMenu>
   );
 }
