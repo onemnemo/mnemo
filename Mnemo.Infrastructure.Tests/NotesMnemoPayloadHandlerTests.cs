@@ -115,6 +115,21 @@ public sealed class NotesMnemoPayloadHandlerTests
         Assert.Equal(bytes, data.Files["assets/note-assets/cover-abc.png"]);
     }
 
+    [Theory]
+    [InlineData(@"C:\Users\old\AppData\Local\Mnemo\images\moved.png")]
+    [InlineData("/Users/old/Library/Mnemo/images/moved.png")]
+    public async Task ExportAsync_BundlesTheImageAnAbsolutePathFromAnotherProfileNames(string stored)
+    {
+        using var profile = new TempDataRoot();
+        profile.WriteAsset(MnemoAppPaths.GetImagesDirectory(), "moved.png", [7, 7]);
+        var block = new Block { Type = BlockType.Image, Payload = new ImagePayload(stored, "alt", 320, "left") };
+        var handler = CreateHandler(new Note { NoteId = "n1", Title = "Moved", Blocks = [block] });
+
+        var data = await handler.ExportAsync(ExportContext()).ConfigureAwait(false);
+
+        Assert.Equal(new byte[] { 7, 7 }, data.Files["assets/images/moved.png"]);
+    }
+
     [Fact]
     public async Task ExportAsync_CarriesNoAsset_ForAPresetCover()
     {

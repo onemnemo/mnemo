@@ -76,16 +76,27 @@ public sealed class NoteAssetReferenceSourceTests
     }
 
     [Fact]
-    public async Task IgnoresDesktopEraAbsolutePathsAndUrls()
+    public async Task IgnoresUrlsAndEmptyPaths()
     {
-        AddNote("n1",
-            ImageBlock(@"C:\Users\someone\AppData\Local\Mnemo\images\block1.png"),
-            ImageBlock("https://example.com/x.png"),
-            ImageBlock(""));
+        AddNote("n1", ImageBlock("https://example.com/x.png"), ImageBlock(""));
 
         var ids = await Source().CollectReferencedIdsAsync();
 
         Assert.Empty(ids);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\someone\AppData\Local\Mnemo\images\block1.png")]
+    [InlineData(@"D:\old\note-assets\block1.png")]
+    [InlineData(@"\\server\share\block1.png")]
+    [InlineData("/Users/someone/Library/Mnemo/images/block1.png")]
+    public async Task KeepsTheFileAnAbsolutePathNamesFromProfilesElsewhere(string path)
+    {
+        AddNote("n1", ImageBlock(path));
+
+        var ids = await Source().CollectReferencedIdsAsync();
+
+        Assert.Equal("block1.png", Assert.Single(ids));
     }
 
     [Fact]

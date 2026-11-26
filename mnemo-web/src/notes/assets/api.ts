@@ -37,8 +37,8 @@ export function noteAssetRequestPath(path: string): string | null {
     return guid.length > 0 ? `/api/notes/assets/${encodeURIComponent(guid)}` : null
   }
 
-  // Desktop-era blocks store where the file actually is; the host serves it read-only from
-  // there after checking the path stays inside the profile's images directory.
+  // Desktop-era blocks store where the file was. The host serves it read-only from the profile's
+  // images or note-assets folder, matching by file name when the path is from another profile.
   if (isAbsolutePath(path)) {
     return `/api/notes/assets/legacy?path=${encodeURIComponent(path)}`
   }

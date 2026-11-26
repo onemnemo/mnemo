@@ -134,6 +134,54 @@ public static class MnemoAppPaths
     public static bool IsPathUnder(string absolutePath, string directory)
         => IsPathUnderDirectory(absolutePath, directory);
 
+    /// <summary>
+    /// True for a stored absolute path of any platform. A drive-letter or UNC path counts even on
+    /// macOS and Linux, where .NET does not see it as rooted.
+    /// </summary>
+    public static bool IsStoredAbsolutePath(string path)
+        => !string.IsNullOrEmpty(path)
+           && (Path.IsPathRooted(path)
+               || (path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is '\\' or '/')
+               || path.StartsWith("\\\\", StringComparison.Ordinal));
+
+    /// <summary>The last segment of a stored path, split on both separators.</summary>
+    public static string StoredFileName(string path)
+        => path.Trim().Split('\\', '/')[^1];
+
+    /// <summary>
+    /// The managed file a stored desktop-era absolute image path stands for. A path under the
+    /// current images or note-assets folder is used as it is. Any other path, such as a Windows
+    /// profile path read on another machine or user, falls back to its file name in those folders.
+    /// Null when no such file exists.
+    /// </summary>
+    public static string? ResolveStoredImagePath(string storedPath, string imagesDirectory, string noteAssetsDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(storedPath))
+            return null;
+
+        if ((IsPathUnderDirectory(storedPath, imagesDirectory) || IsPathUnderDirectory(storedPath, noteAssetsDirectory))
+            && File.Exists(storedPath))
+            return Path.GetFullPath(storedPath);
+
+        // Both separators, because on macOS and Linux .NET does not split a Windows path.
+        var name = StoredFileName(storedPath);
+        if (name.Length == 0 || name is "." or ".." || name.Contains(':') || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            return null;
+
+        foreach (var directory in new[] { imagesDirectory, noteAssetsDirectory })
+        {
+            var candidate = Path.Combine(directory, name);
+            if (File.Exists(candidate))
+                return candidate;
+        }
+
+        return null;
+    }
+
+    /// <summary><see cref="ResolveStoredImagePath(string, string, string)"/> over this profile's folders.</summary>
+    public static string? ResolveStoredImagePath(string storedPath)
+        => ResolveStoredImagePath(storedPath, GetImagesDirectory(), GetNoteAssetsDirectory());
+
     private static bool IsPathUnderDirectory(string absolutePath, string directory)
     {
         if (string.IsNullOrWhiteSpace(absolutePath))

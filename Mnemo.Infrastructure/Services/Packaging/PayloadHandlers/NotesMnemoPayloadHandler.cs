@@ -472,13 +472,16 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         }
 
         // A desktop-era absolute path, bundled only when it lands inside a managed directory.
-        if (Path.IsPathRooted(path))
+        if (MnemoAppPaths.IsStoredAbsolutePath(path))
         {
             if (MnemoAppPaths.IsPathUnderNoteAssetsDirectory(path) && File.Exists(path))
                 return new ResolvedAsset(path, NoteAssetsArchivePrefix + Path.GetFileName(path));
             if (MnemoAppPaths.IsPathUnderImagesDirectory(path) && File.Exists(path))
                 return new ResolvedAsset(path, LegacyImagesArchivePrefix + Path.GetFileName(path));
-            return null;
+
+            return MnemoAppPaths.ResolveStoredImagePath(path, dirs.Images, dirs.NoteAssets) is { } moved
+                ? new ResolvedAsset(moved, (MnemoAppPaths.IsPathUnder(moved, dirs.NoteAssets) ? NoteAssetsArchivePrefix : LegacyImagesArchivePrefix) + Path.GetFileName(moved))
+                : null;
         }
 
         // A URL or any other multi-segment or scheme-bearing reference is not a managed file.

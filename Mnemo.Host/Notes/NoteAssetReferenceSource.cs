@@ -171,12 +171,12 @@ public sealed class NoteAssetReferenceSource : IAssetReferenceSource
             return string.IsNullOrWhiteSpace(guid) ? null : guid;
         }
 
-        if (Path.IsPathRooted(path))
+        if (MnemoAppPaths.IsStoredAbsolutePath(path))
         {
-            // Absolute paths are desktop-era references into the shared images directory and
-            // are never swept. One pointing into note-assets should not exist, but if it does,
-            // treating it as a reference errs toward keeping the file.
-            return MnemoAppPaths.IsPathUnderNoteAssetsDirectory(path) ? Path.GetFileName(path) : null;
+            // Desktop-era references resolve by file name, so a file in note-assets that one of them
+            // names stays referenced and is never swept, whichever profile the path came from.
+            var name = MnemoAppPaths.StoredFileName(path);
+            return name.Length == 0 ? null : name;
         }
 
         // Anything else that is a single safe segment is a managed asset id. URLs and other

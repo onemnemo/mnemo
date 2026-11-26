@@ -56,18 +56,18 @@ public static class NoteAssetEndpoints
         }).RequireNotesMigrated();
 
         // Desktop-era image blocks store an absolute path into the shared images directory.
-        // Those files stay where they are and are served read-only; the containment check is
-        // what keeps this from being an arbitrary-file endpoint.
+        // Those files stay where they are and are served read-only. Only a file in the images or
+        // note-assets folder is ever served, which keeps this from being an arbitrary-file endpoint.
         endpoints.MapGet("/api/notes/assets/legacy", (string? path, HttpResponse response) =>
         {
-            if (string.IsNullOrWhiteSpace(path) || !MnemoAppPaths.IsPathUnderImagesDirectory(path))
+            if (string.IsNullOrWhiteSpace(path))
                 return Results.NotFound();
 
-            var extension = Path.GetExtension(path);
-            if (!ManagedAssetStore.ImageExtensions.Contains(extension) || !File.Exists(path))
+            var resolved = MnemoAppPaths.ResolveStoredImagePath(path);
+            if (resolved is null || !ManagedAssetStore.ImageExtensions.Contains(Path.GetExtension(resolved)))
                 return Results.NotFound();
 
-            return ImageFileResults.Revalidated(response, path);
+            return ImageFileResults.Revalidated(response, resolved);
         }).RequireNotesMigrated().AllowImageCookie();
 
         // Only a content name is cached for good. Other shapes can change.

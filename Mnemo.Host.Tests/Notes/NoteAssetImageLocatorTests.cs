@@ -128,4 +128,34 @@ public sealed class NoteAssetImageLocatorTests : IDisposable
         // A url is neither a managed id nor a rooted path; nothing on disk backs it.
         Assert.Null(Locator().LocateImageFilePath("https://example.com/x.png"));
     }
+
+    [Theory]
+    [InlineData(@"C:\Users\old\AppData\Local\Mnemo\images\be8ba4ed.png")]
+    [InlineData("/Users/old/Library/Mnemo/images/be8ba4ed.png")]
+    public void AnImagePathFromAnotherProfileResolvesByFileName(string stored)
+    {
+        var expected = WriteFile(_imagesDir, "be8ba4ed.png");
+        Assert.Equal(expected, Locator().LocateImageFilePath(stored));
+    }
+
+    [Fact]
+    public void AnImagePathFromAnotherProfileFindsTheFileInNoteAssets()
+    {
+        var expected = WriteFile(_noteAssetsDir, "moved.png");
+        Assert.Equal(expected, Locator().LocateImageFilePath(@"D:\old\note-assets\moved.png"));
+    }
+
+    [Fact]
+    public void AnImagePathFromAnotherProfileWithNoFileHereStaysUnresolved()
+    {
+        Assert.Null(Locator().LocateImageFilePath(@"C:\Users\old\images\gone.png"));
+    }
+
+    [Fact]
+    public void AFileNameFallbackNeverEscapesTheManagedFolders()
+    {
+        WriteFile(_root, "secret.png");
+        Assert.Null(Locator().LocateImageFilePath(@"C:\x\..\secret.png"));
+        Assert.Null(Locator().LocateImageFilePath(@"C:\x\.."));
+    }
 }

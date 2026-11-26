@@ -123,6 +123,24 @@ public sealed class NoteAssetCacheHttpTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ALegacyPathFromAnotherProfileIsServedByFileName()
+    {
+        var path = "/api/notes/assets/legacy?path=" + Uri.EscapeDataString(@"C:\Users\old\AppData\Local\Mnemo\images\legacy.png");
+        using var response = await GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ALegacyPathWithNoMatchingFileIsNotFound()
+    {
+        var path = "/api/notes/assets/legacy?path=" + Uri.EscapeDataString(@"C:\Users\old\images\absent.png");
+        using var response = await GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
     public async Task TheCookieOpensTheImageRoutesAndNothingElseHere()
     {
         using var image = await GetAsync($"/api/notes/assets/{ContentName}", bearer: false);
