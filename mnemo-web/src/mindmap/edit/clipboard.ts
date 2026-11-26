@@ -6,13 +6,12 @@
  * nothing has to walk the tree a second time on the way back in. No id crosses over, which is what
  * makes a paste a copy and not a second name for the same node.
  *
- * What a spec carries is content and shape. Per-element style overrides are left behind, because the
- * op vocabulary has nowhere to put them: a pasted branch takes the look its new template gives it.
- * That is the one place a copy is not a copy, and it is the wire format's decision rather than this
- * file's.
+ * A spec holds content, position, style and a ref for each selected node, and the style and label of
+ * the line to each copied child.
  */
 
-import type { ElementContent, MindmapDocument } from "../model/document"
+import { edgeKind, type ElementContent, type ElementStyle, type MindmapDocument, type MindmapEdge } from "../model/document"
+import type { DrawnLook } from "../scene/project"
 import type { NodeSpec } from "../model/ops"
 import { childrenIds, type Hierarchy } from "../scene/hierarchy"
 
@@ -40,12 +39,17 @@ const NOTHING: Capture = { ids: [], specs: [] }
  * layout here is freeform until an arrange is asked for, that means the whole thing lands on the
  * origin in a heap. So every caller passes one: a duplicate offsets from the original, and a copy
  * records where it was so a later paste can move it somewhere as a piece.
+ *
+ * `lookOf` gives each node the style it is drawn with and the colour of the line into it. Without it
+ * a node and its line keep only what is stored on them, and whatever the template or the branch gave
+ * them is worked out again where they land.
  */
 export function captureSelection(
   document: MindmapDocument,
   hierarchy: Hierarchy,
   ids: Iterable<string>,
   placeAt?: (id: string) => Placement | undefined,
+  lookOf?: (id: string) => DrawnLook | undefined,
 ): Capture {
   const nodes = [...ids].filter((id) => hierarchy.byId.has(id))
   if (nodes.length === 0) {
@@ -53,13 +57,28 @@ export function captureSelection(
   }
 
   const contents = new Map<string, ElementContent>()
+  const styles = new Map<string, ElementStyle>()
   for (const element of document.elements ?? []) {
     contents.set(element.id, element.content)
+    const style = lookOf?.(element.id)?.style ?? element.style
+    if (style && Object.keys(style).length > 0) {
+      styles.set(element.id, style)
+    }
+  }
+  // The line into each node, keyed by the node. A tree node has at most one.
+  const lines = new Map<string, MindmapEdge>()
+  for (const edge of document.edges ?? []) {
+    if (edgeKind(edge) === "hierarchy") {
+      lines.set(edge.toId, edge)
+    }
   }
 
+  const selected = new Set(nodes)
   const capture: Capture = { ids: [], specs: [] }
+  let refs = 0
+  const refFor = (id: string) => (selected.has(id) ? `n${refs++}` : undefined)
   for (const id of topLevelIds(hierarchy, nodes)) {
-    const spec = captureSubtree(id, contents, hierarchy, placeAt)
+    const spec = captureSubtree(id, contents, styles, lines, hierarchy, refFor, placeAt, lookOf)
     if (spec) {
       capture.ids.push(id)
       capture.specs.push(spec)
@@ -137,28 +156,15 @@ export function offsetPlacement(
 }
 
 /**
- * The top-left corner of everything a capture holds, or null when none of it was placed.
+ * Where the first copied node was, or null when it was not placed.
  *
- * Every node and not just the tops, because a child can be drawn above or to the left of the node it
- * hangs off, and a paste measured from the tops alone would drop part of the copy outside the spot it
- * was asked for.
+ * A paste puts this node on the spot it was given and moves the rest with it. Its children can sit to
+ * the left of it or above it, so lining up the corner of the whole copy instead would put the node
+ * itself somewhere else, sometimes on top of its new parent.
  */
-export function captureOrigin(specs: readonly NodeSpec[]): Placement | null {
-  let x = Infinity
-  let y = Infinity
-  const visit = (spec: NodeSpec) => {
-    if (spec.xy) {
-      x = Math.min(x, spec.xy[0])
-      y = Math.min(y, spec.xy[1])
-    }
-    for (const child of spec.c ?? []) {
-      visit(child)
-    }
-  }
-  for (const spec of specs) {
-    visit(spec)
-  }
-  return Number.isFinite(x) ? { x, y } : null
+export function captureAnchor(specs: readonly NodeSpec[]): Placement | null {
+  const xy = specs[0]?.xy
+  return xy ? { x: xy[0], y: xy[1] } : null
 }
 
 /**
@@ -196,6 +202,7 @@ export function unpinned(specs: readonly NodeSpec[], tops = true): NodeSpec[] {
 /* -------------------------------------------------------------------------- */
 
 let held: readonly NodeSpec[] = []
+let heldBox: { width: number; height: number } | null = null
 
 /**
  * The last copy, kept for the session.
@@ -204,20 +211,32 @@ let held: readonly NodeSpec[] = []
  * into another is the reason to have a clipboard at all, and a copy that emptied itself on the way
  * between them would only ever work within one document. Not the system clipboard, because a subtree
  * is not text and the shape of it would not survive the trip.
+ *
+ * `size` is the drawn size of the first copied node, so a paste can line it up beside a parent on
+ * either side and centre it on the pointer.
  */
-export function holdCopy(specs: readonly NodeSpec[]): void {
+export function holdCopy(specs: readonly NodeSpec[], size?: { width: number; height: number }): void {
   held = specs
+  heldBox = size ?? null
 }
 
 export function heldCopy(): readonly NodeSpec[] {
   return held
 }
 
+export function heldSize(): { width: number; height: number } | null {
+  return heldBox
+}
+
 function captureSubtree(
   id: string,
   contents: ReadonlyMap<string, ElementContent>,
+  styles: ReadonlyMap<string, ElementStyle>,
+  lines: ReadonlyMap<string, MindmapEdge>,
   hierarchy: Hierarchy,
+  refFor: (id: string) => string | undefined,
   placeAt?: (id: string) => Placement | undefined,
+  lookOf?: (id: string) => DrawnLook | undefined,
 ): NodeSpec | null {
   const content = contents.get(id)
   if (!content) {
@@ -225,10 +244,27 @@ function captureSubtree(
   }
 
   const spec: NodeSpec = { content }
+  const ref = refFor(id)
+  if (ref) {
+    spec.ref = ref
+  }
+  const style = styles.get(id)
+  if (style) {
+    spec.style = { ...style }
+  }
   const children: NodeSpec[] = []
   for (const childId of childrenIds(hierarchy, id)) {
-    const child = captureSubtree(childId, contents, hierarchy, placeAt)
+    const child = captureSubtree(childId, contents, styles, lines, hierarchy, refFor, placeAt, lookOf)
     if (child) {
+      const line = lines.get(childId)
+      const lineColor = lookOf?.(childId)?.lineColor
+      const lineStyle = { ...line?.style, ...(lineColor ? { color: lineColor } : {}) }
+      if (Object.keys(lineStyle).length > 0) {
+        child.edge_style = lineStyle
+      }
+      if (line?.label) {
+        child.edge_label = line.label
+      }
       children.push(child)
     }
   }

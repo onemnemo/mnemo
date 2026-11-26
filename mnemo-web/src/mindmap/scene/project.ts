@@ -30,8 +30,10 @@ import {
   edgeKind,
   elementKind,
   type ElementKind,
+  type ElementStyle,
   type FrameContent,
   type MindmapDocument,
+  type MindmapEdge,
   type MindmapElement,
   type ShapeContent,
   type StyleTemplate,
@@ -102,24 +104,25 @@ export interface ProjectOptions {
   readonly refs?: ReadonlyMap<string, RefInfo>
 }
 
-export function projectScene(document: MindmapDocument, options: ProjectOptions): Scene {
-  const hierarchy = analyzeHierarchy(document)
-
+/** The template chain for each cluster of a document, looked up by its root and cached. */
+function chainsOf(
+  document: MindmapDocument,
+  templates: readonly StyleTemplate[],
+  defaultTemplateId: string,
+): (rootId: string) => readonly StyleTemplate[] {
   const byId = new Map<string, StyleTemplate>()
-  for (const template of options.templates) {
+  for (const template of templates) {
     byId.set(template.id, template)
   }
   const documentTemplate =
-    byId.get(document.canvas?.defaultTemplateId ?? "") ??
-    byId.get(options.defaultTemplateId) ??
-    EMPTY_TEMPLATE
+    byId.get(document.canvas?.defaultTemplateId ?? "") ?? byId.get(defaultTemplateId) ?? EMPTY_TEMPLATE
 
   const clusterTemplates = new Map<string, string | null>()
   for (const cluster of document.clusters ?? []) {
     clusterTemplates.set(cluster.rootId, cluster.templateId ?? null)
   }
   const chains = new Map<string, readonly StyleTemplate[]>()
-  const chainFor = (rootId: string): readonly StyleTemplate[] => {
+  return (rootId) => {
     const cached = chains.get(rootId)
     if (cached) {
       return cached
@@ -128,6 +131,67 @@ export function projectScene(document: MindmapDocument, options: ProjectOptions)
     chains.set(rootId, chain)
     return chain
   }
+}
+
+/** A tree node's look as it is drawn, and the colour of the line into it when it has one. */
+export interface DrawnLook {
+  readonly style: ElementStyle
+  readonly lineColor?: string
+}
+
+/**
+ * Each tree node's style as it is drawn, with the template's part filled in.
+ *
+ * A copy needs this rather than the node's own style. Most of a node's look, its ink above all,
+ * comes from the template rule for its depth, and its colour can come from the branch it sits in, so
+ * a copy pasted at another depth or in another branch would change colour.
+ */
+export function drawnLookOf(
+  document: MindmapDocument,
+  hierarchy: Hierarchy,
+  templates: readonly StyleTemplate[],
+  defaultTemplateId: string,
+): (id: string) => DrawnLook | undefined {
+  const chainFor = chainsOf(document, templates, defaultTemplateId)
+  const own = new Map<string, ElementStyle | undefined>()
+  for (const element of document.elements ?? []) {
+    own.set(element.id, element.style ?? undefined)
+  }
+  const lines = new Map<string, MindmapEdge>()
+  for (const edge of document.edges ?? []) {
+    if (edgeKind(edge) === "hierarchy") {
+      lines.set(edge.toId, edge)
+    }
+  }
+  return (id) => {
+    const node = hierarchy.byId.get(id)
+    if (!node) {
+      return undefined
+    }
+    const style = resolveStyle(own.get(id), contextOf(node), chainFor(node.rootId))
+    // A stroke that names no colour is drawn in the branch colour, as `accentOf` does.
+    const stroke = cssColor(style.stroke) === undefined && style.branchColor ? style.branchColor : style.stroke
+    // The same fallback the projector draws a line with: its own colour, then the branch colour.
+    const line = lines.get(id)
+    const lineStyle = line ? resolveEdgeStyle(line.style, "hierarchy", document.canvas?.edgeDefaults, chainFor(node.rootId)) : null
+    const lineColor = cssColor(lineStyle?.color) !== undefined ? lineStyle?.color : style.branchColor
+    return {
+      style: {
+        fill: style.fill,
+        stroke,
+        textColor: inkOf("node", style),
+        fontScale: style.fontScale,
+        nodeShape: style.nodeShape,
+        ...(style.icon ? { icon: style.icon } : {}),
+      },
+      ...(line && lineColor ? { lineColor } : {}),
+    }
+  }
+}
+
+export function projectScene(document: MindmapDocument, options: ProjectOptions): Scene {
+  const hierarchy = analyzeHierarchy(document)
+  const chainFor = chainsOf(document, options.templates, options.defaultTemplateId)
 
   const elements: SceneElement[] = []
   const frames: { element: MindmapElement; base: SceneElement }[] = []

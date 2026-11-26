@@ -11,8 +11,9 @@ import type { MindmapDocument, MindmapEdge, MindmapElement, StyleTemplate } from
 import type { Scene, SceneElement } from "../model/scene"
 
 import type { RefInfo } from "./content"
+import { analyzeHierarchy } from "./hierarchy"
 import { estimateWidth, measurersFrom } from "./measure"
-import { projectScene, type ProjectOptions } from "./project"
+import { drawnLookOf, projectScene, type ProjectOptions } from "./project"
 
 const DAWN: StyleTemplate = {
   id: "dawn-classic",
@@ -661,5 +662,56 @@ describe("lines", () => {
 
     expect(scene.elements.find((e) => e.id === "s1")!.rotation).toBe(30)
     expect(lineOf(scene).rotation).toBeUndefined()
+  })
+})
+
+describe("the style a copy takes with it", () => {
+  const drawn = (id: string) => drawnLookOf(SAMPLE, analyzeHierarchy(SAMPLE), [DAWN], DAWN.id)(id)?.style
+  const rainbow = (doc: MindmapDocument, id: string) =>
+    drawnLookOf(doc, analyzeHierarchy(doc), [RAINBOW], RAINBOW.id)(id)
+
+  it("takes the branch colour as the stroke and the line colour when the map colours by branch", () => {
+    const b = rainbow(SAMPLE, "b")!
+    expect(b.style.stroke).toMatch(/^palette.[1-8]$/)
+    expect(b.lineColor).toBe(b.style.stroke)
+    expect(rainbow(SAMPLE, "deep")?.lineColor).toBe(b.style.stroke)
+  })
+
+  it("takes the branch colour over a stroke that names no colour", () => {
+    const doc = { ...SAMPLE, elements: [node("r"), node("a"), node("b", { style: { stroke: "palette.0" } }), node("deep")] }
+    expect(rainbow(doc, "b")?.style.stroke).toBe(rainbow(SAMPLE, "b")?.style.stroke)
+  })
+
+  it("keeps a colour the line or the node names itself", () => {
+    const doc = {
+      ...SAMPLE,
+      elements: [node("r"), node("a"), node("b", { style: { stroke: "#112233" } }), node("deep")],
+      edges: [branch("r", "a"), branch("r", "b", { style: { color: "#445566" } }), branch("b", "deep")],
+    }
+    expect(rainbow(doc, "b")?.style.stroke).toBe("#112233")
+    expect(rainbow(doc, "b")?.lineColor).toBe("#445566")
+  })
+
+  it("has no line colour for a root, which has no line", () => {
+    expect(rainbow(SAMPLE, "r")?.lineColor).toBeUndefined()
+  })
+
+  it("fills in what the template gives the node at its depth", () => {
+    expect(drawn("r")).toEqual({ fill: "solid", stroke: "stroke", textColor: "onSolid", fontScale: "l", nodeShape: "card" })
+    expect(drawn("deep")).toMatchObject({ nodeShape: "plain", fontScale: "s", textColor: "textPrimary" })
+  })
+
+  it("draws a root's copy the same when it lands as a child", () => {
+    const root = projectScene(SAMPLE, options()).elements.find((element) => element.id === "r")!
+    const pasted = projectScene(
+      { ...SAMPLE, elements: [node("r"), node("a", { style: drawn("r") }), node("b"), node("deep")] },
+      options(),
+    ).elements.find((element) => element.id === "a")!
+    expect(pasted.textColor).toBe(root.textColor)
+    expect(pasted.fill).toBe(root.fill)
+  })
+
+  it("has nothing for an element outside a tree", () => {
+    expect(drawn("free")).toBeUndefined()
   })
 })

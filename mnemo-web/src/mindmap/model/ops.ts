@@ -39,6 +39,10 @@ export interface NodeSpec {
   pin?: boolean
   /** A style override the node is created with. Absent leaves it to the template and theme. */
   style?: ElementStyle
+  /** A style override for the line from the parent. Ignored for a node with no parent. */
+  edge_style?: EdgeStyle
+  /** A label on the line from the parent. Ignored for a node with no parent. */
+  edge_label?: string
 }
 
 export type MindmapOp =

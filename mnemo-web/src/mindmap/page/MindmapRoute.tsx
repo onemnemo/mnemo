@@ -47,10 +47,11 @@ import { canDistribute, planAlign, type AlignCandidate } from "../edit/align-pla
 import { connectOps, forestOf, planConnect } from "../edit/connect-plan"
 import {
   type Capture,
-  captureOrigin,
+  captureAnchor,
   captureSelection,
   copyShortfall,
   heldCopy,
+  heldSize,
   holdCopy,
   offsetPlacement,
   translated,
@@ -85,7 +86,7 @@ import {
   type ShapeType,
   type StyleTemplate,
 } from "../model/document"
-import { op, type FrameOp, type MindmapOp, type NodeSpec } from "../model/ops"
+import { op, type FrameOp, type MindmapOp } from "../model/ops"
 import { absoluteUrl, followRef, isFollowable } from "./follow"
 import { PLANT_LABEL, plantOp } from "./plant"
 import { focusCanvas, isChromeControl, isOnToolbar, isTyping, keyBelongsToMap } from "./route-guards"
@@ -106,7 +107,7 @@ import {
   hierarchyEdgesBelow,
   reachedBySelection,
 } from "../scene/hierarchy"
-import { frameBox, projectScene, type FrameMemberBox } from "../scene/project"
+import { drawnLookOf, frameBox, projectScene, type FrameMemberBox } from "../scene/project"
 import { sceneMeasurers } from "../scene/measurers"
 import { useFontEpoch } from "../scene/useFontEpoch"
 import { isImageSlot } from "./image-fill"
@@ -122,9 +123,6 @@ const NO_SUBTREE: readonly string[] = []
 
 /** How far a duplicate sits from what it was copied from. Far enough to be two nodes, near enough to be a pair. */
 const DUPLICATE_STEP = 48
-
-/** A ref on a top-level spec, which is the only way the ids the server made come back. */
-const withRef = (spec: NodeSpec, index: number): NodeSpec => ({ ...spec, ref: `n${index}` })
 
 /**
  * What a node is assumed to be before anything has measured it.
@@ -399,7 +397,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
    * to gain a child, typing one and pasting one, ask this.
    */
   const childSpot = useCallback(
-    (parentId: string): Point | null => {
+    (parentId: string, size: { width: number; height: number } = NEW_NODE_SIZE): Point | null => {
       const parent = hierarchy && boxes.get(parentId)
       if (!hierarchy || !parent) {
         return null
@@ -416,11 +414,22 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
         parent,
         grandparentId ? (boxes.get(grandparentId) ?? null) : null,
         siblings,
-        NEW_NODE_SIZE,
+        size,
       )
     },
     [boxes, hierarchy],
   )
+
+  /** The pointer in canvas coordinates, or null when it is not over the map. */
+  const pointerOnCanvas = useCallback((): Point | null => {
+    const at = pointer.current
+    const bounds = stage.current?.getBoundingClientRect()
+    const canvas = runtime.current
+    if (!at || !bounds || !canvas) {
+      return null
+    }
+    return canvas.toCanvas(bounds.left + at.x, bounds.top + at.y)
+  }, [])
 
   /** The middle of what is on screen, in canvas coordinates. Where something with nothing to hang off goes. */
   const viewportCentre = useCallback((): Point => {
@@ -854,21 +863,14 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
 
   /** What a copy or a cut would carry off, with each node's subtree under it. */
   const capture = useCallback(
-    (placeAt?: Parameters<typeof captureSelection>[3]) =>
+    (placeAt?: Parameters<typeof captureSelection>[3], lookOf?: Parameters<typeof captureSelection>[4]) =>
       map.data && hierarchy
-        ? captureSelection(map.data, hierarchy, selection.elements, placeAt)
+        ? captureSelection(map.data, hierarchy, selection.elements, placeAt, lookOf)
         : { ids: [], specs: [] },
     [hierarchy, map.data, selection],
   )
 
-  /**
-   * Selects whatever an add op just made.
-   *
-   * Every spec sent for a paste or a duplicate carries a ref, and nothing else in the batch does, so
-   * what comes back is exactly the new tops and not their children. Selecting them is what makes a
-   * paste feel like the thing you pasted arrived, and it puts a second press of the same keys where
-   * you would expect it.
-   */
+  /** Selects the copies of the nodes that were selected, which are the specs with a ref. */
   const selectCreated = useCallback((result: MindmapOpsResult | null | undefined) => {
     const created = Object.values(result?.createdIds ?? {})
     if (created.length > 0) {
@@ -895,17 +897,25 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
    * Captured where it is drawn, which a paste then moves as one piece. The absolute coordinates are
    * meaningless anywhere else, but the distances between them are the shape of the branch, and that is
    * what a paste has to arrive with.
+   *
+   * Each node keeps the style it is drawn with, so a copy pasted at another depth or into another
+   * map still looks the same.
    */
   const copySelection = useCallback(() => {
-    const taken = map.data
-      ? capture(offsetPlacement(map.data, scene?.elements ?? [], 0, 0))
-      : { ids: [], specs: [] }
+    const taken =
+      map.data && hierarchy
+        ? capture(
+            offsetPlacement(map.data, scene?.elements ?? [], 0, 0),
+            styling ? drawnLookOf(map.data, hierarchy, styling.templates, styling.defaultId) : undefined,
+          )
+        : { ids: [], specs: [] }
     if (taken.specs.length > 0) {
-      holdCopy(taken.specs)
+      const first = scene?.elements.find((element) => element.id === taken.ids[0])
+      holdCopy(taken.specs, first ? { width: first.width, height: first.height } : undefined)
     }
     reportShortfall(taken)
     return taken
-  }, [capture, map.data, reportShortfall, scene])
+  }, [capture, hierarchy, map.data, reportShortfall, scene, styling])
 
   /** Includes collapsed descendants removed by the server cascade. */
   const withDescendants = useCallback(
@@ -937,9 +947,8 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
    * Puts the held copy down, under the selected node.
    *
    * Under rather than beside, because a mindmap is written by hanging things off other things and the
-   * node you have selected is the one you are working on. With nothing selected it lands in the middle
-   * of what is on screen, which is the only other honest answer: a paste has to arrive somewhere you
-   * are looking, and off-screen is the same as lost.
+   * node you have selected is the one you are working on. With nothing selected it is centred on the
+   * pointer, or on the middle of the screen when the pointer is not over the map.
    *
    * Placed here rather than left to the server for the reason a new child is, and moved as one piece
    * so the branch keeps its shape. One op for the whole thing however deep it is: the add op plants a
@@ -954,16 +963,21 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     const under = scene?.elements.find(
       (candidate) => candidate.id === primary && candidate.kind === "node",
     )
-    const at = (under ? childSpot(under.id) : null) ?? viewportCentre()
+    const size = heldSize() ?? NEW_NODE_SIZE
+    const centre = pointerOnCanvas() ?? viewportCentre()
+    const at = (under ? childSpot(under.id, size) : null) ?? {
+      x: Math.round(centre.x - size.width / 2),
+      y: Math.round(centre.y - size.height / 2),
+    }
 
-    const origin = captureOrigin(held)
-    const placed = origin ? translated(held, at.x - origin.x, at.y - origin.y) : held
+    const anchor = captureAnchor(held)
+    const placed = anchor ? translated(held, at.x - anchor.x, at.y - anchor.y) : held
     const result = await editor.apply(
-      [op.addNodes(unpinned(placed, under !== undefined).map(withRef), under?.id)],
+      [op.addNodes(unpinned(placed, under !== undefined), under?.id)],
       { label: t("Mindmap", "Paste") },
     )
     selectCreated(result)
-  }, [childSpot, editor, scene, selectCreated, selection, t, viewportCentre])
+  }, [childSpot, editor, pointerOnCanvas, scene, selectCreated, selection, t, viewportCentre])
 
   /**
    * A second copy of the selection, a step down and to the right of the first.
@@ -988,7 +1002,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     const result = await editor.apply(
       taken.specs.map((spec, index) => {
         const parentId = hierarchy?.byId.get(taken.ids[index])?.parentId ?? undefined
-        return op.addNodes(unpinned([withRef(spec, index)], parentId !== undefined), parentId)
+        return op.addNodes(unpinned([spec], parentId !== undefined), parentId)
       }),
       { label: t("Mindmap", "Duplicate") },
     )

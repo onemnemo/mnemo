@@ -313,6 +313,41 @@ public sealed class MindmapDocumentServiceTests
     }
 
     [Fact]
+    public async Task AddNodes_WritesTheLineStyleAndLabelTheSpecCarries()
+    {
+        await using var h = new MindmapTestHarness();
+        var map = (await h.Service.CreateAsync("m")).Value!;
+
+        var result = (await h.Service.ApplyAsync(map.Id, map.Revision, new MindmapEditOp[]
+        {
+            new AddNodesOp
+            {
+                Nodes = new List<MindmapNodeSpec>
+                {
+                    new()
+                    {
+                        Ref = "p",
+                        Text = "p",
+                        Children = new List<MindmapNodeSpec>
+                        {
+                            new() { Ref = "styled", Text = "s", EdgeStyle = new EdgeStyle { Line = LineStyle.Dashed }, EdgeLabel = "via" },
+                            new() { Ref = "bare", Text = "b", EdgeStyle = new EdgeStyle() },
+                        },
+                    },
+                },
+            },
+        })).Value!;
+
+        var doc = (await h.Service.GetAsync(map.Id)).Value!;
+        var styled = doc.Edges.Single(e => e.ToId == result.CreatedIds["styled"]);
+        var bare = doc.Edges.Single(e => e.ToId == result.CreatedIds["bare"]);
+        Assert.Equal(LineStyle.Dashed, styled.Style?.Line);
+        Assert.Equal("via", styled.Label);
+        Assert.Null(bare.Style);
+        Assert.Null(bare.Label);
+    }
+
+    [Fact]
     public async Task Delete_CascadesSubtree_AndEchoesCount()
     {
         await using var h = new MindmapTestHarness();

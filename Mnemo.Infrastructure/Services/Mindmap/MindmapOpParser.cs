@@ -468,6 +468,8 @@ public static class MindmapOpParser
 
         if (!TryOptStyle<ElementStyle>(n, "style", out var style, out error))
             return false;
+        if (!TryOptStyle<EdgeStyle>(n, "edge_style", out var edgeStyle, out error))
+            return false;
 
         spec = new MindmapNodeSpec
         {
@@ -479,6 +481,8 @@ public static class MindmapOpParser
             Y = y,
             Pin = OptBool(n, "pin"),
             Style = style,
+            EdgeStyle = edgeStyle,
+            EdgeLabel = OptString(n, "edge_label"),
         };
         return true;
     }

@@ -1009,7 +1009,15 @@ public sealed class MindmapDocumentService : IMindmapService
         if (parentId is not null)
         {
             createdEdgeId = working.NewId();
-            working.AddEdge(new MindmapEdge { Id = createdEdgeId, FromId = parentId, ToId = id, Kind = EdgeKind.Hierarchy }, afterEdgeId);
+            working.AddEdge(new MindmapEdge
+            {
+                Id = createdEdgeId,
+                FromId = parentId,
+                ToId = id,
+                Kind = EdgeKind.Hierarchy,
+                Label = string.IsNullOrEmpty(spec.EdgeLabel) ? null : spec.EdgeLabel,
+                Style = spec.EdgeStyle == new EdgeStyle() ? null : spec.EdgeStyle,
+            }, afterEdgeId);
         }
 
         string? childAfter = null;

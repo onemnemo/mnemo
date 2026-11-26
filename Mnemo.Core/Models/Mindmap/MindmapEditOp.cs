@@ -39,6 +39,12 @@ public sealed record MindmapNodeSpec
 
     /// <summary>Optional style override the node is created with. Null leaves it to the template and theme.</summary>
     public ElementStyle? Style { get; init; }
+
+    /// <summary>Style override for the line from the parent to this node. Ignored for a node with no parent.</summary>
+    public EdgeStyle? EdgeStyle { get; init; }
+
+    /// <summary>Label on the line from the parent to this node. Ignored for a node with no parent.</summary>
+    public string? EdgeLabel { get; init; }
 }
 
 /// <summary>Insert a nested subtree. No <see cref="Under"/> = a new floating cluster. Returns an id map.</summary>

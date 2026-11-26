@@ -73,6 +73,19 @@ public sealed class MindmapOpParserTests
     }
 
     [Fact]
+    public void Add_NodeCarriesTheStyleAndLabelOfItsParentLine()
+    {
+        var ops = ParseOk("""
+            [{ "op": "add", "nodes": [ { "t": "p", "c": [ { "t": "c", "edge_style": { "line": "dashed", "color": "palette.2" }, "edge_label": "via" } ] } ] }]
+            """);
+
+        var child = Assert.Single(Assert.IsType<AddNodesOp>(ops.Single()).Nodes.Single().Children);
+        Assert.Equal(LineStyle.Dashed, child.EdgeStyle?.Line);
+        Assert.Equal("palette.2", child.EdgeStyle?.Color);
+        Assert.Equal("via", child.EdgeLabel);
+    }
+
+    [Fact]
     public void Add_NodeWithContentObject_ParsesTypedContent()
     {
         var ops = ParseOk("""
