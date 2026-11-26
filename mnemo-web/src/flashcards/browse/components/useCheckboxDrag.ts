@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef } from "react"
 
+import { restoreTextSelection, suppressTextSelection } from "@/lib/dnd/drag-select"
+
 /** How close to the scroller's top or bottom edge, in px, a drag starts scrolling it. */
 const EDGE = 48
 /** Scroll speed at the very edge, in px per frame. It eases off toward the inner side. */
@@ -142,7 +144,7 @@ export function useCheckboxDrag(
     window.removeEventListener("pointerup", onPointerUp)
     window.removeEventListener("pointercancel", onPointerUp)
     window.removeEventListener("keydown", onKeyDown, true)
-    document.body.style.userSelect = ""
+    restoreTextSelection()
     if (!current) return
     cancelAnimationFrame(current.frame)
     if (cancel) {
@@ -199,7 +201,7 @@ export function useCheckboxDrag(
         scroller: scrollerOf(strip ?? null),
         frame: 0,
       }
-      document.body.style.userSelect = "none"
+      suppressTextSelection()
       window.addEventListener("pointermove", onPointerMove)
       window.addEventListener("pointerup", onPointerUp)
       window.addEventListener("pointercancel", onPointerUp)

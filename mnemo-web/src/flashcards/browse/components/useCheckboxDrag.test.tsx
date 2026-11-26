@@ -4,6 +4,8 @@ import { act, useState } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, expect, it } from "vitest"
 
+import { DRAGGING_CLASS } from "@/lib/dnd/drag-select"
+
 import { useCheckboxDrag } from "./useCheckboxDrag"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -223,4 +225,13 @@ it("keeps the start row when the list reorders mid-drag", () => {
   moveTo(3)
   release()
   expect(sorted()).toEqual(["a", "b", "c"])
+})
+
+it("turns text selection off for the drag through the shared body class and back on after", () => {
+  act(() => root.render(<Rows initial={[]} />))
+  press(0)
+  expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(true)
+  expect(document.body.style.userSelect).toBe("")
+  release()
+  expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false)
 })
