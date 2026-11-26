@@ -1578,6 +1578,7 @@
     "InternalError": "Noe gikk galt inne i appen. Prøv igjen.",
     "NotFound": "Noe gikk galt. Oppdater Mnemo og prøv igjen.",
     "NotesMigrating": "Notatene klargjøres fortsatt. Prøv igjen om et øyeblikk.",
+    "LibraryMigrating": "Mappene klargjøres fortsatt. Prøv igjen om et øyeblikk.",
     "TrashReconciling": "Papirkurven er ikke klar ennå. Prøv igjen om et øyeblikk.",
     "UnknownDeck": "Den kortstokken finnes ikke lenger.",
     "UnknownCard": "Det kortet finnes ikke lenger.",

@@ -1578,6 +1578,7 @@
     "InternalError": "Algo salió mal dentro de la aplicación. Inténtalo de nuevo.",
     "NotFound": "Algo salió mal. Actualiza Mnemo e inténtalo de nuevo.",
     "NotesMigrating": "Las notas aún se están preparando. Inténtalo de nuevo en un momento.",
+    "LibraryMigrating": "Las carpetas aún se están preparando. Inténtalo de nuevo en un momento.",
     "TrashReconciling": "La papelera aún no está lista. Inténtalo de nuevo en un momento.",
     "UnknownDeck": "Ese mazo ya no existe.",
     "UnknownCard": "Esa tarjeta ya no existe.",

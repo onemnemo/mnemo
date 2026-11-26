@@ -1578,6 +1578,7 @@
     "InternalError": "Something went wrong inside the app. Try again.",
     "NotFound": "Something went wrong. Update Mnemo and try again.",
     "NotesMigrating": "Notes are still being prepared. Try again in a moment.",
+    "LibraryMigrating": "Folders are still being prepared. Try again in a moment.",
     "TrashReconciling": "The trash isn't ready yet. Try again in a moment.",
     "UnknownDeck": "That deck no longer exists.",
     "UnknownCard": "That card no longer exists.",

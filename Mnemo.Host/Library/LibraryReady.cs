@@ -20,12 +20,15 @@ public static class LibraryReady
             if (migrator is null or { IsReady: true })
                 return await next(context).ConfigureAwait(false);
 
+            var failed = migrator.FailureMessage is { Length: > 0 };
             var message = "Folders are unavailable until the folder migration completes.";
-            if (migrator.FailureMessage is { Length: > 0 } failure)
-                message = $"{message} {failure}";
+            if (failed)
+                message = $"{message} {migrator.FailureMessage}";
 
+            // A failed run has its own code: the client words a run in progress itself, and the failure
+            // and the snapshot path have to reach the person rather than a "try again".
             return Results.Json(
-                new LibraryMigratingDto("library_migrating", message, migrator.FailureMessage, migrator.SnapshotPath),
+                new LibraryMigratingDto(failed ? "library_migration_failed" : "library_migrating", message, migrator.FailureMessage, migrator.SnapshotPath),
                 statusCode: StatusCodes.Status503ServiceUnavailable);
         });
 }

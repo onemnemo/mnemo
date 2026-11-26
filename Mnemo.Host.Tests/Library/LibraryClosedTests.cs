@@ -50,17 +50,30 @@ public sealed class LibraryClosedTests
         Assert.Equal(HttpStatusCode.ServiceUnavailable, list.StatusCode);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, move.StatusCode);
         using var body = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
-        Assert.Equal("library_migrating", body.RootElement.GetProperty("error").GetString());
+        Assert.Equal("library_migration_failed", body.RootElement.GetProperty("error").GetString());
         Assert.Contains("boom", body.RootElement.GetProperty("message").GetString());
         Assert.Equal("boom", body.RootElement.GetProperty("failure").GetString());
         Assert.Equal(@"C:\backups\mnemo-pre-library.db", body.RootElement.GetProperty("snapshotPath").GetString());
     }
 
-    private sealed class FailedMigrator : ILibraryMigrator
+    [Fact]
+    public async Task Deck_routes_answer_library_migrating_while_the_migration_is_still_running()
+    {
+        await using var harness = new FlashcardHttpHarness(new FailedMigrator(failure: null));
+        await harness.StartAsync();
+
+        var list = await harness.Client.GetAsync("/api/decks");
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, list.StatusCode);
+        using var body = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+        Assert.Equal("library_migrating", body.RootElement.GetProperty("error").GetString());
+    }
+
+    private sealed class FailedMigrator(string? failure = "boom") : ILibraryMigrator
     {
         public bool IsReady => false;
 
-        public string? FailureMessage => "boom";
+        public string? FailureMessage => failure;
 
         public string? SnapshotPath => @"C:\backups\mnemo-pre-library.db";
 

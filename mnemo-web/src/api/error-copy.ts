@@ -25,6 +25,7 @@ export const ERROR_KEYS: Readonly<Record<string, string>> = {
   internal_error: "InternalError",
   not_found: "NotFound",
   notes_migrating: "NotesMigrating",
+  library_migrating: "LibraryMigrating",
   trash_reconciling: "TrashReconciling",
   unknown_deck: "UnknownDeck",
   unknown_card: "UnknownCard",

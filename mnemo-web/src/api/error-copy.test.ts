@@ -24,6 +24,18 @@ describe("describeError", () => {
     expect(describeError(t, refused, { unknown_deck: "not this code" })).toBe("Errors.PresetInUse")
   })
 
+  it("words the folder migration refusal through the shared key", () => {
+    const refused = new ApiError("Folders are unavailable until the folder migration completes.", 503, "library_migrating")
+
+    expect(describeError(t, refused)).toBe("Errors.LibraryMigrating")
+  })
+
+  it("keeps the host's message for a failed folder migration so the reason reaches the toast", () => {
+    const message = "Folders are unavailable until the folder migration completes. boom"
+
+    expect(describeError(t, new ApiError(message, 503, "library_migration_failed"))).toBe(message)
+  })
+
   it("keeps the server's sentence for a code it does not know, so a newer host still says something", () => {
     expect(describeError(t, new ApiError("Something newer.", 400, "brand_new_code"))).toBe("Something newer.")
   })

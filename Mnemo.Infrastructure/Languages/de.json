@@ -1578,6 +1578,7 @@
     "InternalError": "In der App ist etwas schiefgelaufen. Versuche es noch einmal.",
     "NotFound": "Etwas ist schiefgelaufen. Aktualisiere Mnemo und versuche es erneut.",
     "NotesMigrating": "Die Notizen werden noch vorbereitet. Versuche es gleich noch einmal.",
+    "LibraryMigrating": "Die Ordner werden noch vorbereitet. Versuche es gleich noch einmal.",
     "TrashReconciling": "Der Papierkorb ist noch nicht bereit. Versuche es gleich noch einmal.",
     "UnknownDeck": "Diesen Stapel gibt es nicht mehr.",
     "UnknownCard": "Diese Karte gibt es nicht mehr.",
