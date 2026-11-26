@@ -169,6 +169,39 @@ describe("useTabScroll", () => {
     expect(scroller.scrollTop).toBe(200)
   })
 
+  it("keeps a long page's position when the next page is shorter and clamps the scroller in the same commit", async () => {
+    start(["flashcard-deck/a", "flashcard-deck/b"], "#/flashcard-deck/a")
+    await scrollTo(600)
+    const stored = recallScroll(`${keyOf(0)}|flashcard-deck/a`)
+    expect(stored).toBe(600)
+
+    // The browser clamps scrollTop while the next page is committed, before the old effect cleans up.
+    act(() => {
+      limit = 0
+      scroller.scrollTop = 0
+      window.location.replace("#/flashcard-deck/b")
+      tabs.activate(keyOf(1))
+    })
+    await frames(3)
+
+    expect(recallScroll(`${keyOf(0)}|flashcard-deck/a`)).toBe(600)
+  })
+
+  it("keeps a position when one tab moves from a long page to a shorter one", async () => {
+    start(["flashcard-deck/a"], "#/flashcard-deck/a")
+    await scrollTo(600)
+
+    act(() => {
+      limit = 0
+      scroller.scrollTop = 0
+      window.location.replace("#/flashcard-deck/b")
+      tabs.visit("flashcard-deck/b")
+    })
+    await frames(3)
+
+    expect(recallScroll(`${keyOf(0)}|flashcard-deck/a`)).toBe(600)
+  })
+
   it("forgets what a closed tab remembered", async () => {
     start(["notes/a", "notes/b"], "#/notes/a")
     await scrollTo(300)

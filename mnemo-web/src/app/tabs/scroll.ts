@@ -58,9 +58,11 @@ export function useTabScroll(ref: RefObject<HTMLElement | null>): void {
     return () => {
       cancelAnimationFrame(frame)
       element.removeEventListener("scroll", onScroll)
-      // A page that stays mounted for another tab is saved here, one that unmounts is detached.
-      const tabOpen = useTabs.getState().tabs.some((tab) => id.startsWith(`${tab.key}|`))
-      if (!restoring && element.isConnected && tabOpen) rememberScroll(id, element.scrollTop)
+      // Saved only while the same page is showing: a different page is already in this scroller, clamped.
+      const state = useTabs.getState()
+      const tabOpen = state.tabs.some((tab) => id.startsWith(`${tab.key}|`))
+      const samePage = activeRoute(state) === id.slice(id.indexOf("|") + 1)
+      if (!restoring && element.isConnected && tabOpen && samePage) rememberScroll(id, element.scrollTop)
     }
   }, [ref, id])
 }
