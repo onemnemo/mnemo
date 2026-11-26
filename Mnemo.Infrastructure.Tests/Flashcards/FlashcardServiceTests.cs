@@ -369,6 +369,12 @@ public sealed class FlashcardServiceTests
         public Task<FlashcardDailyStat> GetAsync(SqliteConnection conn, string deckId, string localDay, CancellationToken cancellationToken) =>
             Task.FromResult(new FlashcardDailyStat(deckId, localDay, 0, 0));
 
+        public Task<FlashcardDailyStat> SumForDayAsync(SqliteConnection conn, string localDay, CancellationToken cancellationToken) =>
+            Task.FromResult(new FlashcardDailyStat("", localDay, 0, 0));
+
+        public Task<FlashcardDailyStat> SumOrphansForDayAsync(SqliteConnection conn, string localDay, CancellationToken cancellationToken) =>
+            Task.FromResult(new FlashcardDailyStat("", localDay, 0, 0));
+
         public Task IncrementAsync(SqliteConnection conn, SqliteTransaction tx, string deckId, string localDay, int newDelta, int reviewsDelta, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("simulated daily-stats failure");
 

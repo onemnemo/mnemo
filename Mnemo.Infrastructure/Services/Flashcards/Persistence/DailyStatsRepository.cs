@@ -15,6 +15,12 @@ public interface IDailyStatsRepository
 {
     Task<FlashcardDailyStat> GetAsync(SqliteConnection conn, string deckId, string localDay, CancellationToken cancellationToken);
 
+    /// <summary>What every deck has recorded for one day, so a deck the trash holds still counts.</summary>
+    Task<FlashcardDailyStat> SumForDayAsync(SqliteConnection conn, string localDay, CancellationToken cancellationToken);
+
+    /// <summary>What a day recorded for decks that no longer exist, left behind by a hard delete.</summary>
+    Task<FlashcardDailyStat> SumOrphansForDayAsync(SqliteConnection conn, string localDay, CancellationToken cancellationToken);
+
     /// <summary>
     /// Adds the given deltas to today's row, creating it if absent, floored at zero. A negative
     /// delta undoes a prior increment; the floor is what stops an undo replayed past its own
@@ -53,6 +59,30 @@ public sealed class DailyStatsRepository : IDailyStatsRepository
         if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             return new FlashcardDailyStat(deckId, localDay, reader.GetInt32(0), reader.GetInt32(1));
         return new FlashcardDailyStat(deckId, localDay, 0, 0);
+    }
+
+    public async Task<FlashcardDailyStat> SumForDayAsync(SqliteConnection conn, string localDay, CancellationToken cancellationToken)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT COALESCE(SUM(NewIntroduced), 0), COALESCE(SUM(ReviewsDone), 0) FROM FlashcardDailyStats WHERE Date = $day;";
+        cmd.Parameters.AddWithValue("$day", localDay);
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        return new FlashcardDailyStat("", localDay, reader.GetInt32(0), reader.GetInt32(1));
+    }
+
+    public async Task<FlashcardDailyStat> SumOrphansForDayAsync(SqliteConnection conn, string localDay, CancellationToken cancellationToken)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT COALESCE(SUM(NewIntroduced), 0), COALESCE(SUM(ReviewsDone), 0)
+            FROM FlashcardDailyStats
+            WHERE Date = $day AND DeckId NOT IN (SELECT Id FROM FlashcardDecks);
+            """;
+        cmd.Parameters.AddWithValue("$day", localDay);
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        return new FlashcardDailyStat("", localDay, reader.GetInt32(0), reader.GetInt32(1));
     }
 
     public async Task IncrementAsync(SqliteConnection conn, SqliteTransaction tx, string deckId, string localDay, int newDelta, int reviewsDelta, CancellationToken cancellationToken)

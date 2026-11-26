@@ -12,6 +12,8 @@ namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 public interface IDeckRepository
 {
     Task<IReadOnlyList<FlashcardDeckHeader>> ListHeadersAsync(SqliteConnection conn, CancellationToken cancellationToken);
+    /// <summary>The preset of every deck, live or held by the trash, keyed by deck id.</summary>
+    Task<IReadOnlyDictionary<string, string>> ListPresetIdsIncludingTrashedAsync(SqliteConnection conn, CancellationToken cancellationToken);
     Task<FlashcardDeckHeader?> GetHeaderAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
     Task UpsertAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardDeckHeader deck, CancellationToken cancellationToken);
     Task<bool> DeleteAsync(SqliteConnection conn, SqliteTransaction tx, string deckId, CancellationToken cancellationToken);
@@ -45,6 +47,17 @@ public sealed class DeckRepository : IDeckRepository
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             list.Add(Read(reader));
         return list;
+    }
+
+    public async Task<IReadOnlyDictionary<string, string>> ListPresetIdsIncludingTrashedAsync(SqliteConnection conn, CancellationToken cancellationToken)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT Id, PresetId FROM FlashcardDecks;";
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            map[reader.GetString(0)] = reader.GetString(1);
+        return map;
     }
 
     public async Task<FlashcardDeckHeader?> GetHeaderAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken)

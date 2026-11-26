@@ -57,19 +57,34 @@ public sealed class FlashcardSharedBudget
         var newLimit = await ReadLimitAsync(NewPerDayKey, DefaultNewPerDay, MaxNewPerDay).ConfigureAwait(false);
         var reviewLimit = await ReadLimitAsync(ReviewsPerDayKey, DefaultReviewsPerDay, MaxReviewsPerDay).ConfigureAwait(false);
 
-        var presets = new Dictionary<string, FlashcardPreset>(StringComparer.Ordinal);
-        foreach (var preset in await _presets.ListAsync(conn, cancellationToken).ConfigureAwait(false))
-            presets[preset.Id] = preset;
-
-        var now = _clock.Now;
         var introduced = 0;
         var reviewed = 0;
-        foreach (var header in await _decks.ListHeadersAsync(conn, cancellationToken).ConfigureAwait(false))
+        if (appHour is { } hour)
         {
-            var hour = appHour ?? (presets.TryGetValue(header.PresetId, out var p) ? p : FlashcardPreset.CreateStandard(now)).DayStartHour;
-            var stat = await _dailyStats.GetAsync(conn, header.Id, _clock.TodayKey(hour), cancellationToken).ConfigureAwait(false);
-            introduced += stat.NewIntroduced;
-            reviewed += stat.ReviewsDone;
+            var total = await _dailyStats.SumForDayAsync(conn, _clock.TodayKey(hour), cancellationToken).ConfigureAwait(false);
+            introduced = total.NewIntroduced;
+            reviewed = total.ReviewsDone;
+        }
+        else
+        {
+            var presets = new Dictionary<string, FlashcardPreset>(StringComparer.Ordinal);
+            foreach (var preset in await _presets.ListAsync(conn, cancellationToken).ConfigureAwait(false))
+                presets[preset.Id] = preset;
+
+            var standardHour = FlashcardPreset.CreateStandard(_clock.Now).DayStartHour;
+            // Decks in the trash count too, so trashing a studied deck does not hand its share back.
+            // A hard deleted deck leaves its rows behind with no preset, so they count on the standard day.
+            foreach (var (deckId, presetId) in await _decks.ListPresetIdsIncludingTrashedAsync(conn, cancellationToken).ConfigureAwait(false))
+            {
+                var deckHour = presets.TryGetValue(presetId, out var p) ? p.DayStartHour : standardHour;
+                var stat = await _dailyStats.GetAsync(conn, deckId, _clock.TodayKey(deckHour), cancellationToken).ConfigureAwait(false);
+                introduced += stat.NewIntroduced;
+                reviewed += stat.ReviewsDone;
+            }
+
+            var orphans = await _dailyStats.SumOrphansForDayAsync(conn, _clock.TodayKey(standardHour), cancellationToken).ConfigureAwait(false);
+            introduced += orphans.NewIntroduced;
+            reviewed += orphans.ReviewsDone;
         }
 
         return new SharedRemaining(Math.Max(0, newLimit - introduced), Math.Max(0, reviewLimit - reviewed));

@@ -2,7 +2,10 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Mnemo.Core.Models.Flashcards;
+using Mnemo.Core.Models.Trash;
+using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Flashcards;
+using Mnemo.Infrastructure.Services.Flashcards.Trash;
 using Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 using Mnemo.Infrastructure.Tests.Proofing;
 using Xunit;
@@ -145,5 +148,80 @@ public sealed class FlashcardSharedLimitTests
         Assert.Equal(2, (await study.GetDueCountsAsync(a)).New);
         Assert.Equal(2, (await study.GetAggregateDueCountsAsync()).New);
         Assert.Equal(2, await StudyThroughAsync(study, a));
+    }
+
+    private static FlashcardStudyService StudyWithDay(FlashcardStoreHarness h, MemorySettings settings, int appHour) =>
+        new(h.Store, h.Decks, h.Schedules, h.Presets, h.Reviews, h.DailyStats, h.Cards, h.Facts,
+            new FsrsScheduler(h.Clock), h.Clock,
+            new FlashcardSharedBudget(settings, h.Decks, h.Presets, h.DailyStats, h.Clock),
+            AppStudyDay(h, appHour));
+
+    private static IStudyDayService AppStudyDay(FlashcardStoreHarness h, int hour) =>
+        new StudyDayService(
+            new FlashcardPresetService(h.Store, h.Presets, h.Decks, h.Clock),
+            new MemorySettings().Seed(IStudyDayService.DayStartSettingKey, hour.ToString()),
+            h.Clock);
+
+    private static async Task AssertTrashingKeepsTheShareAsync(FlashcardStoreHarness h, FlashcardStudyService study, string studied, string other)
+    {
+        Assert.Equal(4, await StudyThroughAsync(study, studied));
+        Assert.Equal(1, (await study.GetDueCountsAsync(other)).New);
+
+        await h.Trash.DeleteAsync([new TrashDeleteRequest(FlashcardDeckTrashSource.TrashKind, studied)]);
+
+        Assert.Equal(1, (await study.GetDueCountsAsync(other)).New);
+        Assert.Equal(1, (await study.GetAggregateDueCountsAsync()).New);
+    }
+
+    [Fact]
+    public async Task WhenOn_TrashingAStudiedDeckDoesNotGiveItsShareBack()
+    {
+        await using var h = new FlashcardStoreHarness();
+        var settings = Settings(on: true, newPerDay: 5);
+        var a = await NewCardDeckAsync(h, "A", 4);
+        var b = await NewCardDeckAsync(h, "B", 4);
+
+        await AssertTrashingKeepsTheShareAsync(h, Study(h, settings), a, b);
+    }
+
+    [Fact]
+    public async Task WhenOnWithAnAppStudyDay_TrashingAStudiedDeckDoesNotGiveItsShareBack()
+    {
+        await using var h = new FlashcardStoreHarness();
+        var settings = Settings(on: true, newPerDay: 5);
+        var a = await NewCardDeckAsync(h, "A", 4);
+        var b = await NewCardDeckAsync(h, "B", 4);
+
+        await AssertTrashingKeepsTheShareAsync(h, StudyWithDay(h, settings, 4), a, b);
+    }
+
+    [Fact]
+    public async Task WhenOnWithAnAppStudyDay_APresetHourThatDiffersDoesNotSplitTheDay()
+    {
+        // 06:00 is today for a preset that rolls over at 4 and yesterday for an app day that rolls over at 9.
+        await using var h = new FlashcardStoreHarness(new DateTimeOffset(2026, 3, 10, 6, 0, 0, TimeSpan.Zero));
+        var settings = Settings(on: true, newPerDay: 5);
+        var a = await NewCardDeckAsync(h, "A", 4);
+        var b = await NewCardDeckAsync(h, "B", 4);
+
+        await AssertTrashingKeepsTheShareAsync(h, StudyWithDay(h, settings, 9), a, b);
+    }
+
+    [Fact]
+    public async Task WhenOn_ADeletedStudiedDeckStillCountsAgainstTheShareWithOrWithoutAnAppStudyDay()
+    {
+        foreach (var appHour in new int?[] { null, 4 })
+        {
+            await using var h = new FlashcardStoreHarness();
+            var settings = Settings(on: true, newPerDay: 5);
+            var a = await NewCardDeckAsync(h, "A", 4);
+            var b = await NewCardDeckAsync(h, "B", 4);
+            var study = appHour is { } hour ? StudyWithDay(h, settings, hour) : Study(h, settings);
+            Assert.Equal(4, await StudyThroughAsync(study, a));
+
+            Assert.True(await Library(h, settings).DeleteDeckAsync(a));
+
+            Assert.Equal(1, (await study.GetDueCountsAsync(b)).New);
+        }
     }
 }
