@@ -26,6 +26,38 @@ public sealed class RetiredAssistantKeysBackupTests
     }
 
     [Fact]
+    public async Task AnOldBackupStillMatchesItsDeclaredContents_WhenItHoldsTheLegacyFlashcardBlob()
+    {
+        using var scratch = new ScratchDatabase();
+        await scratch.ExecuteAsync("""
+            CREATE TABLE Storage (Key TEXT PRIMARY KEY, Value TEXT);
+            INSERT INTO Storage VALUES ('User.DisplayName', '"Ada"');
+            INSERT INTO Storage VALUES ('flashcards.state.v2', '{"Decks":[]}');
+            """);
+        var declaredByOldManifest = new ProfileBackupContentSummary { PortableSettings = 2 };
+
+        var actual = await ProfileBackupDatabase.DescribeAsync(scratch.Path, CancellationToken.None);
+
+        Assert.True(ProfileBackupDatabase.ContentSummaryMatches(declaredByOldManifest, actual));
+    }
+
+    [Fact]
+    public async Task ANewBackupLeavesTheLegacyFlashcardBlobOut()
+    {
+        using var scratch = new ScratchDatabase();
+        await scratch.ExecuteAsync("""
+            CREATE TABLE Storage (Key TEXT PRIMARY KEY, Value TEXT);
+            INSERT INTO Storage VALUES ('User.DisplayName', '"Ada"');
+            INSERT INTO Storage VALUES ('flashcards.state.v2', '{"Decks":[]}');
+            """);
+
+        var summary = await ProfileBackupDatabase.SanitizeAndDescribeAsync(scratch.Path, CancellationToken.None);
+
+        Assert.Equal(1, summary.PortableSettings);
+        Assert.Equal(["User.DisplayName"], await scratch.KeysAsync());
+    }
+
+    [Fact]
     public async Task ANewBackupLeavesTheRetiredValuesOut()
     {
         using var scratch = new ScratchDatabase();

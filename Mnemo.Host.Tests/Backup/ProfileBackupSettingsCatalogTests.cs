@@ -35,6 +35,16 @@ public sealed class ProfileBackupSettingsCatalogTests
     }
 
     [Fact]
+    public void TheLegacyFlashcardBlobStaysOutOfBackups()
+    {
+        // Restoring it next to a populated store would run the import over the user's decks. It is
+        // Retired rather than Derived because old backups declare it in their counts.
+        Assert.Equal(
+            ProfileSettingClassification.Retired,
+            ProfileBackupSettingsCatalog.Classify("flashcards.state.v2"));
+    }
+
+    [Fact]
     public void TagColoursAreTextAndTravelWithTheProfile()
     {
         Assert.True(SettingsKeyRegistry.TryGet("Notes.TagColours", out var descriptor));

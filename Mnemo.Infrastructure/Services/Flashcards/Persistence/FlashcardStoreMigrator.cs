@@ -25,6 +25,7 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
 {
     private const string LegacyKey = "flashcards.state.v2";
     private const string BackupKey = "flashcards.state.v2.migrated-backup";
+    private const string SkippedKey = "flashcards.state.v2.skipped";
     private const int LegacyFsrsAlgorithm = 1; // FlashcardSchedulingAlgorithm.Fsrs
 
     private readonly IFlashcardStore _store;
@@ -77,13 +78,28 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
             return; // fresh install or nothing to import
 
         var legacy = load.Value;
+
+        // A restored backup can carry the blob without the marker. The store already holds the
+        // collection then, and importing again would overwrite its decks and clear their reviews.
+        // The blob goes under its own key because the marker key would tell the card repair that an
+        // import ran here.
+        var holdsDecks = await _store.ReadAsync(HoldsAnyDeckAsync, cancellationToken).ConfigureAwait(false);
+        if (holdsDecks)
+        {
+            await _storage.SaveAsync(SkippedKey, legacy).ConfigureAwait(false);
+            await _storage.DeleteAsync(LegacyKey).ConfigureAwait(false);
+            _logger.Info("Flashcards", "Skipped the legacy flashcard import because the relational store already holds decks.");
+            return;
+        }
+
         var now = _time.GetUtcNow();
 
         try
         {
             await _store.WriteAsync(async (conn, tx, ct) =>
             {
-                await _presets.UpsertAsync(conn, tx, FlashcardPreset.CreateStandard(now), ct).ConfigureAwait(false);
+                if (await _presets.GetAsync(conn, FlashcardPreset.StandardPresetId, ct).ConfigureAwait(false) is null)
+                    await _presets.UpsertAsync(conn, tx, FlashcardPreset.CreateStandard(now), ct).ConfigureAwait(false);
 
                 foreach (var folder in legacy.Folders ?? new List<LegacyFolder>())
                     await _folders.UpsertAsync(conn, tx,
@@ -180,6 +196,14 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
             _logger.Error("Flashcards", "Flashcard import failed; legacy blob left intact for retry.", ex);
             throw;
         }
+    }
+
+    // Trashed decks count, since the import would clear their reviews too.
+    private static async Task<bool> HoldsAnyDeckAsync(SqliteConnection conn, CancellationToken cancellationToken)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT EXISTS (SELECT 1 FROM FlashcardDecks);";
+        return Convert.ToInt64(await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)) != 0;
     }
 
     private static async Task ClearReviewsAsync(SqliteConnection conn, SqliteTransaction tx, IReadOnlyList<string> deckIds, CancellationToken cancellationToken)

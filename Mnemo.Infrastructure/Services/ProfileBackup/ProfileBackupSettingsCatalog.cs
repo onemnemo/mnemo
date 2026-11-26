@@ -63,7 +63,6 @@ internal static class ProfileBackupSettingsCatalog
             ["Collection.Id"] = ProfileSettingClassification.Portable,
             ["overview_layout_v2"] = ProfileSettingClassification.Portable,
             ["overview_dashboard_layout"] = ProfileSettingClassification.Portable,
-            ["flashcards.state.v2"] = ProfileSettingClassification.Portable,
             ["Flashcards.DayStartHour"] = ProfileSettingClassification.Portable,
             ["Flashcards.SharedLimit.Enabled"] = ProfileSettingClassification.Portable,
             ["Flashcards.SharedLimit.NewPerDay"] = ProfileSettingClassification.Portable,
@@ -87,7 +86,10 @@ internal static class ProfileBackupSettingsCatalog
             ["AI.WebSearch.BraveApiKey"] = ProfileSettingClassification.Retired,
 
             ["notes_sid_migration"] = ProfileSettingClassification.Derived,
+            // Old backups still hold the blob and declare it in their counts. New ones leave it out.
+            ["flashcards.state.v2"] = ProfileSettingClassification.Retired,
             ["flashcards.state.v2.migrated-backup"] = ProfileSettingClassification.Derived,
+            ["flashcards.state.v2.skipped"] = ProfileSettingClassification.Derived,
             ["flashcards.factless-card-repair"] = ProfileSettingClassification.Derived,
             ["App.DeveloperModeGateUnlocked"] = ProfileSettingClassification.Derived,
             ["App.BetaNoticeSeenVersion"] = ProfileSettingClassification.Derived,

@@ -16,6 +16,7 @@ public sealed class FlashcardStoreMigratorTests
 {
     private const string LegacyKey = "flashcards.state.v2";
     private const string BackupKey = "flashcards.state.v2.migrated-backup";
+    private const string SkippedKey = "flashcards.state.v2.skipped";
 
     [Fact]
     public async Task Migrate_MovesFoldersDecksCards_AndPreservesFsrsState()
@@ -185,6 +186,103 @@ public sealed class FlashcardStoreMigratorTests
     {
         var cards = await h.Store.ReadAsync((c, ct) => h.Cards.ListByDeckAsync(c, "d1", ct));
         return cards.Select(c => $"{c.Id}|{c.FactId}|{c.LayoutKey}").Order().ToList();
+    }
+
+    [Fact]
+    public async Task Migrate_SkipsTheBlob_WhenARestoredBackupBringsItWithoutTheMarker()
+    {
+        await using var h = new FlashcardStoreHarness();
+        var storage = new InMemoryStorageProvider();
+        var blob = BuildLegacyBlob(DateTimeOffset.UtcNow);
+        await storage.SaveAsync(LegacyKey, blob);
+        await CreateMigrator(h, storage).MigrateAsync();
+
+        // The user tunes Standard, edits a card and studies, then a backup of that state is
+        // restored: the blob is back and the marker is not.
+        var tuned = (await h.Store.ReadAsync((c, ct) => h.Presets.GetAsync(c, FlashcardPreset.StandardPresetId, ct)))!
+            with { NewPerDay = 7, BuryRelated = !FlashcardPreset.CreateStandard(DateTimeOffset.UtcNow).BuryRelated };
+        var edited = (await h.Store.ReadAsync((c, ct) => h.Cards.GetAsync(c, "c1", ct)))! with { Front = "Edited front" };
+        await h.Store.WriteAsync(async (c, tx, ct) =>
+        {
+            await h.Presets.UpsertAsync(c, tx, tuned, ct);
+            await h.Cards.UpsertAsync(c, tx, edited, ct);
+            await h.Reviews.AppendAsync(c, tx, new FlashcardReviewLog(
+                FlashcardReviewLog.Unassigned, "c1", "d1", "later", FlashcardReviewGrade.Good,
+                DateTimeOffset.UtcNow, 0, 0, null, null, null, FlashcardFsrsState.Review), ct);
+        });
+        await storage.DeleteAsync(BackupKey);
+        await storage.SaveAsync(LegacyKey, blob);
+
+        await CreateMigrator(h, storage).MigrateAsync();
+
+        var preset = await h.Store.ReadAsync((c, ct) => h.Presets.GetAsync(c, FlashcardPreset.StandardPresetId, ct));
+        Assert.Equal(7, preset!.NewPerDay);
+        Assert.Equal(tuned.BuryRelated, preset.BuryRelated);
+        var card = await h.Store.ReadAsync((c, ct) => h.Cards.GetAsync(c, "c1", ct));
+        Assert.Equal("Edited front", card!.Front);
+        Assert.Equal(2, await h.Store.ReadAsync((c, ct) => h.Reviews.CountForDeckAsync(c, "d1", ct)));
+        Assert.False(storage.Raw.ContainsKey(LegacyKey));
+        Assert.False(storage.Raw.ContainsKey(BackupKey));
+        Assert.True(storage.Raw.ContainsKey(SkippedKey));
+    }
+
+    [Fact]
+    public async Task Migrate_SkipsTheBlob_WhenEveryDeckIsInTheTrash()
+    {
+        await using var h = new FlashcardStoreHarness();
+        var storage = new InMemoryStorageProvider();
+        await h.SeedDeckAsync("d1");
+        await h.AddCardAsync(FlashcardStoreHarness.Card("c1", "d1", "F", "B"), FlashcardSchedule.NewFor("c1", DateTimeOffset.UtcNow));
+        await h.Store.WriteAsync(async (c, tx, ct) =>
+        {
+            for (var i = 0; i < 2; i++)
+                await h.Reviews.AppendAsync(c, tx, new FlashcardReviewLog(
+                    FlashcardReviewLog.Unassigned, "c1", "d1", "s" + i, FlashcardReviewGrade.Good,
+                    DateTimeOffset.UtcNow, 0, 0, null, null, null, FlashcardFsrsState.Review), ct);
+            await using var trash = c.CreateCommand();
+            trash.Transaction = tx;
+            trash.CommandText = "UPDATE FlashcardDecks SET TrashId = 'trash-1' WHERE Id = 'd1';";
+            await trash.ExecuteNonQueryAsync(ct);
+        });
+        await storage.SaveAsync(LegacyKey, BuildLegacyBlob(DateTimeOffset.UtcNow));
+
+        await CreateMigrator(h, storage).MigrateAsync();
+
+        Assert.Equal(2, await h.Store.ReadAsync((c, ct) => h.Reviews.CountForDeckAsync(c, "d1", ct)));
+        Assert.True(storage.Raw.ContainsKey(SkippedKey));
+    }
+
+    [Fact]
+    public async Task Migrate_Skip_DoesNotMakeTheCardRepairGiveMaterialToAFactlessCard()
+    {
+        await using var h = new FlashcardStoreHarness();
+        var storage = new InMemoryStorageProvider();
+        await h.SeedDeckAsync("d1");
+        await h.AddCardAsync(FlashcardStoreHarness.Card("c1", "d1", "F", "B"), FlashcardSchedule.NewFor("c1", DateTimeOffset.UtcNow));
+        await storage.SaveAsync(LegacyKey, BuildLegacyBlob(DateTimeOffset.UtcNow));
+
+        await CreateMigrator(h, storage).MigrateAsync();
+        await new FlashcardFactlessCardRepair(h.Store, storage, new TestLogger(), h.Time).RepairAsync();
+
+        var card = await h.Store.ReadAsync((c, ct) => h.Cards.GetAsync(c, "c1", ct));
+        Assert.Null(card!.FactId);
+    }
+
+    [Fact]
+    public async Task Migrate_KeepsAnExistingStandardPreset_WhenImportingIntoAnEmptyStore()
+    {
+        await using var h = new FlashcardStoreHarness();
+        var storage = new InMemoryStorageProvider();
+        var tuned = (await h.Store.ReadAsync((c, ct) => h.Presets.GetAsync(c, FlashcardPreset.StandardPresetId, ct)))
+            ?? FlashcardPreset.CreateStandard(DateTimeOffset.UtcNow);
+        tuned = tuned with { NewPerDay = 9 };
+        await h.Store.WriteAsync((c, tx, ct) => h.Presets.UpsertAsync(c, tx, tuned, ct));
+        await storage.SaveAsync(LegacyKey, BuildLegacyBlob(DateTimeOffset.UtcNow));
+
+        await CreateMigrator(h, storage).MigrateAsync();
+
+        var preset = await h.Store.ReadAsync((c, ct) => h.Presets.GetAsync(c, FlashcardPreset.StandardPresetId, ct));
+        Assert.Equal(9, preset!.NewPerDay);
     }
 
     [Fact]
