@@ -163,6 +163,7 @@ export type CustomRowId =
   | "release-channel"
   | "about-identity"
   | "day-start-hour"
+  | "shared-limit"
 
 export type SettingsRow =
   | ToggleRow

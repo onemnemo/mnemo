@@ -8,6 +8,7 @@ import { CheckForUpdatesRow } from "./custom/CheckForUpdatesRow"
 import { DayStartHourRow } from "./custom/DayStartHourRow"
 import { LanguageRow } from "./custom/LanguageRow"
 import { LogoGalleryRow } from "./custom/LogoGalleryRow"
+import { SharedLimitRow } from "./custom/SharedLimitRow"
 import { ProfileColourRow } from "./custom/ProfileColourRow"
 import { ProfilePictureRow } from "./custom/ProfilePictureRow"
 import { ReduceMotionRow } from "./custom/ReduceMotionRow"
@@ -54,6 +55,9 @@ export function CustomRow({ row, divider }: { row: CustomRowSchema; divider: boo
 
     case "day-start-hour":
       return <DayStartHourRow {...shared} />
+
+    case "shared-limit":
+      return <SharedLimitRow {...shared} />
 
     case "about-identity":
       return <AboutIdentityRow />

@@ -369,6 +369,7 @@
     "ReviewSettingsDeleteConfirmMessage": "¿Eliminar \"{0}\"? Esta acción no se puede deshacer.",
     "ReviewSettingsInUse": "En uso",
     "ReviewSettingsUseForDeck": "Usar para {0}",
+    "ReviewSettingsUseForThisDeck": "Usar para este mazo",
     "ReviewSettingsDeleteBlockedTitle": "No se puede eliminar el perfil",
     "ReviewSettingsDeleteBlockedMessage": "Este perfil todavía lo usan uno o más mazos.",
     "ReviewSettingsLoadErrorTitle": "No se pudieron cargar los ajustes de repaso",

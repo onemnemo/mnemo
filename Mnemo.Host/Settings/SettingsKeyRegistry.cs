@@ -126,6 +126,11 @@ public static class SettingsKeyRegistry
         // which also copies it onto every scheduling profile.
         new("Flashcards.DayStartHour", SettingValueKind.Text),
 
+        // The optional limit across all decks. The two numbers are stored as text, like the other numeric rows.
+        new("Flashcards.SharedLimit.Enabled", SettingValueKind.Boolean),
+        new("Flashcards.SharedLimit.NewPerDay", SettingValueKind.Text),
+        new("Flashcards.SharedLimit.ReviewsPerDay", SettingValueKind.Text),
+
         new("Updates.AutoCheck", SettingValueKind.Boolean),
         new("Updates.ShowWhatsNew", SettingValueKind.Boolean),
         // The update track, as one of UpdateChannels' names. Written through the generic

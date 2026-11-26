@@ -247,6 +247,7 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             buttonLabel: "ReviewPresetsButton",
             action: "open-review-presets",
           },
+          { kind: "custom", id: "shared-limit", title: "SharedLimit", description: "SharedLimitDescription" },
         ],
       },
     ],

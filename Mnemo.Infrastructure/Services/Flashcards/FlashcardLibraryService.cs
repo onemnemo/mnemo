@@ -27,6 +27,8 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
     private readonly IDailyStatsRepository _dailyStats;
     private readonly IPresetRepository _presets;
     private readonly FlashcardClock _clock;
+    private readonly FlashcardSharedBudget? _shared;
+    private readonly IStudyDayService? _studyDay;
     private readonly ILoggerService? _logger;
 
     public FlashcardLibraryService(
@@ -40,7 +42,9 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
         IDailyStatsRepository dailyStats,
         IPresetRepository presets,
         FlashcardClock clock,
-        ILoggerService? logger = null)
+        ILoggerService? logger = null,
+        FlashcardSharedBudget? shared = null,
+        IStudyDayService? studyDay = null)
     {
         _store = store;
         _folders = folders;
@@ -53,6 +57,8 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
         _presets = presets;
         _clock = clock;
         _logger = logger;
+        _shared = shared;
+        _studyDay = studyDay;
     }
 
     public Task<IReadOnlyList<FlashcardFolder>> ListFoldersAsync(CancellationToken cancellationToken = default) =>
@@ -62,24 +68,7 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
         _store.ReadAsync((conn, ct) => _decks.ListHeadersAsync(conn, ct), cancellationToken);
 
     public Task<IReadOnlyList<FlashcardDeckSummary>> ListDecksAsync(CancellationToken cancellationToken = default) =>
-        _store.ReadAsync(async (conn, ct) =>
-        {
-            var headers = await _decks.ListHeadersAsync(conn, ct).ConfigureAwait(false);
-            var presets = await _presets.ListAsync(conn, ct).ConfigureAwait(false);
-            var byId = new Dictionary<string, FlashcardPreset>(StringComparer.Ordinal);
-            foreach (var p in presets)
-                byId[p.Id] = p;
-
-            var now = _clock.Now;
-            var summaries = new List<FlashcardDeckSummary>(headers.Count);
-            foreach (var header in headers)
-            {
-                var preset = byId.TryGetValue(header.PresetId, out var p) ? p : FlashcardPreset.CreateStandard(now);
-                // Each deck's preset decides when its day turns over, so the key is per deck.
-                summaries.Add(await BuildSummaryAsync(conn, header, preset, now, _clock.TodayKey(preset.DayStartHour), ct).ConfigureAwait(false));
-            }
-            return (IReadOnlyList<FlashcardDeckSummary>)summaries;
-        }, cancellationToken);
+        _store.ReadAsync(SummariesAsync, cancellationToken);
 
     public Task<FlashcardDeckSummary?> GetDeckAsync(string deckId, CancellationToken cancellationToken = default) =>
         _store.ReadAsync(async (conn, ct) =>
@@ -87,11 +76,42 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
             var header = await _decks.GetHeaderAsync(conn, deckId, ct).ConfigureAwait(false);
             if (header is null)
                 return null;
+
+            var appHour = await StudyDayHour.ResolveAsync(_studyDay, ct).ConfigureAwait(false);
+            // With the shared limit on, a deck's share depends on the decks ahead of it in the library.
+            if (_shared is not null && await _shared.RemainingAsync(conn, appHour, ct).ConfigureAwait(false) is not null)
+                return (await SummariesAsync(conn, ct).ConfigureAwait(false)).FirstOrDefault(summary => summary.Header.Id == deckId);
+
             var now = _clock.Now;
-            var preset = await _presets.GetAsync(conn, header.PresetId, ct).ConfigureAwait(false)
-                         ?? FlashcardPreset.CreateStandard(now);
-            return await BuildSummaryAsync(conn, header, preset, now, _clock.TodayKey(preset.DayStartHour), ct).ConfigureAwait(false);
+            var preset = StudyDayHour.Apply(
+                await _presets.GetAsync(conn, header.PresetId, ct).ConfigureAwait(false) ?? FlashcardPreset.CreateStandard(now),
+                appHour);
+            return await BuildSummaryAsync(conn, header, preset, now, _clock.TodayKey(preset.DayStartHour), null, ct).ConfigureAwait(false);
         }, cancellationToken);
+
+    private async Task<IReadOnlyList<FlashcardDeckSummary>> SummariesAsync(SqliteConnection conn, CancellationToken ct)
+    {
+        var headers = await _decks.ListHeadersAsync(conn, ct).ConfigureAwait(false);
+        var presets = await _presets.ListAsync(conn, ct).ConfigureAwait(false);
+        var byId = new Dictionary<string, FlashcardPreset>(StringComparer.Ordinal);
+        foreach (var p in presets)
+            byId[p.Id] = p;
+
+        var now = _clock.Now;
+        var appHour = await StudyDayHour.ResolveAsync(_studyDay, ct).ConfigureAwait(false);
+        // Handed out in library order, so the decks together never show more than the shared limit has left.
+        var left = _shared is null ? null : await _shared.RemainingAsync(conn, appHour, ct).ConfigureAwait(false);
+        var summaries = new List<FlashcardDeckSummary>(headers.Count);
+        foreach (var header in headers)
+        {
+            var preset = StudyDayHour.Apply(byId.TryGetValue(header.PresetId, out var p) ? p : FlashcardPreset.CreateStandard(now), appHour);
+            var summary = await BuildSummaryAsync(conn, header, preset, now, _clock.TodayKey(preset.DayStartHour), left, ct).ConfigureAwait(false);
+            if (left is { } remaining)
+                left = new SharedRemaining(remaining.New - summary.DueCounts.New, remaining.Reviews - summary.DueCounts.Due);
+            summaries.Add(summary);
+        }
+        return summaries;
+    }
 
     public Task SaveFolderAsync(FlashcardFolder folder, CancellationToken cancellationToken = default)
     {
@@ -221,12 +241,12 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
 
     private async Task<FlashcardDeckSummary> BuildSummaryAsync(
         SqliteConnection conn, FlashcardDeckHeader header, FlashcardPreset preset,
-        DateTimeOffset now, string today, CancellationToken cancellationToken)
+        DateTimeOffset now, string today, SharedRemaining? shared, CancellationToken cancellationToken)
     {
         var counts = await _cards.GetCountsAsync(conn, header.Id, cancellationToken).ConfigureAwait(false);
         var raw = await _schedules.GetRawDueCountsAsync(conn, header.Id, now, cancellationToken).ConfigureAwait(false);
         var stat = await _dailyStats.GetAsync(conn, header.Id, today, cancellationToken).ConfigureAwait(false);
-        var due = FlashcardDueCalculator.Cap(raw, preset, stat);
+        var due = FlashcardDueCalculator.Cap(raw, preset, stat, shared);
         var sample = await _reviews.GetRetentionSampleAsync(conn, header.Id, now.AddDays(-RetentionWindowDays), cancellationToken).ConfigureAwait(false);
         var retention = sample.Total == 0 ? 0 : (int)Math.Round(100.0 * sample.Passed / sample.Total, MidpointRounding.AwayFromZero);
         return new FlashcardDeckSummary(

@@ -208,6 +208,7 @@ public static class HostComposition
 
         services.AddSingleton<FlashcardCardMaterializer>();
 
+        services.AddSingleton<FlashcardSharedBudget>();
         services.AddSingleton<IFlashcardLibraryService, FlashcardLibraryService>();
         services.AddSingleton<IFlashcardCardService, FlashcardCardService>();
         services.AddSingleton<IFlashcardRescheduleService, FlashcardRescheduleService>();

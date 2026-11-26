@@ -143,6 +143,7 @@ describe("isRowHidden", () => {
     expect(rows).toMatchObject([
       { kind: "custom", id: "day-start-hour" },
       { kind: "action", id: "review-presets", action: "open-review-presets" },
+      { kind: "custom", id: "shared-limit" },
     ])
   })
 
