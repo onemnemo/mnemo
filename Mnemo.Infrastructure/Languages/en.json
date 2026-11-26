@@ -153,6 +153,8 @@
     "MindmapSubtitle": "Canvas grid and interaction defaults.",
     "Flashcards": "Flashcards",
     "FlashcardsSubtitle": "How your decks are scheduled for review.",
+    "DayStartHour": "Next day starts at",
+    "DayStartHourDescription": "Reviews before this hour still count towards the previous day",
     "ReviewPresets": "Review presets",
     "ReviewPresetsDescription": "Daily limits, learning steps and the retention target for your decks.",
     "ReviewPresetsButton": "Edit presets",

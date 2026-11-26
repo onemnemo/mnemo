@@ -11,7 +11,6 @@ import { NumberStepper } from "../controls/NumberStepper"
 import { RetentionSlider } from "../controls/RetentionSlider"
 import { StepsField } from "../controls/StepsField"
 import {
-  DAY_START_HOURS,
   MAX_LEECH_LAPSES,
   MAX_NEW_PER_DAY,
   MAX_REVIEWS_PER_DAY,
@@ -39,13 +38,6 @@ export function PresetDetails({
 }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
-
-  // Plain 24-hour labels rather than localised times: the row is about a boundary, and every
-  // locale reads "04:00" the same way.
-  const dayStartChoices = DAY_START_HOURS.map((hour) => ({
-    value: String(hour),
-    label: `${String(hour).padStart(2, "0")}:00`,
-  }))
 
   const lapseActionChoices: { value: LeechAction; label: string }[] = [
     { value: "none", label: fc("ReviewSettingsLapseActionNone") },
@@ -123,18 +115,6 @@ export function PresetDetails({
             invalid={stepsInvalid}
             onChange={onStepsTextChange}
             label={fc("ReviewSettingsLearningStepsTitle")}
-          />
-        </SettingRowShell>
-
-        <SettingRowShell
-          title={fc("ReviewSettingsDayStartTitle")}
-          description={fc("ReviewSettingsDayStartDescription")}
-        >
-          <SelectControl
-            value={String(draft.nextDayStartsAtHour)}
-            choices={dayStartChoices}
-            onChange={(value) => onPatch({ nextDayStartsAtHour: Number(value) })}
-            label={fc("ReviewSettingsDayStartTitle")}
           />
         </SettingRowShell>
 

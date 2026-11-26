@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Mnemo.Core.Models.Flashcards;
@@ -8,28 +9,36 @@ namespace Mnemo.Infrastructure.Services.Flashcards;
 
 /// <inheritdoc />
 /// <remarks>
-/// The rollover hour is stored on a scheduling profile, and a deck may be pointed at any of them,
-/// but a day has to be one thing: analytics counts every deck into a single row per day, so a
-/// per-deck hour would file one evening's study under two different days. The seeded profile is
-/// the collection's answer. It always exists, deleting it is refused, and it is the profile a deck
-/// keeps until somebody deliberately points it at another one.
+/// A day has to be one thing: analytics counts every deck into a single row per day, so a per-deck
+/// hour would file one evening's study under two different days. The hour is an app setting. Until
+/// it is set, the seeded Standard profile answers, because it always exists and deleting it is
+/// refused. Scheduling profiles keep their own copy of the hour for older builds and old backups.
 /// </remarks>
 public sealed class StudyDayService : IStudyDayService
 {
     private readonly IFlashcardPresetService _presets;
+    private readonly ISettingsService _settings;
     private readonly FlashcardClock _clock;
 
-    public StudyDayService(IFlashcardPresetService presets, FlashcardClock clock)
+    public StudyDayService(IFlashcardPresetService presets, ISettingsService settings, FlashcardClock clock)
     {
         ArgumentNullException.ThrowIfNull(presets);
+        ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(clock);
         _presets = presets;
+        _settings = settings;
         _clock = clock;
     }
 
     /// <inheritdoc />
     public async ValueTask<int> GetDayStartHourAsync(CancellationToken cancellationToken = default)
     {
+        var stored = await _settings
+            .GetAsync<string?>(IStudyDayService.DayStartSettingKey, null)
+            .ConfigureAwait(false);
+        if (TryParseHour(stored, out var hour))
+            return hour;
+
         // Read rather than seeded: recording a statistic must not create a scheduling profile as a
         // side effect, and a collection that has never opened flashcards still has to have a day.
         var standard = await _presets
@@ -37,6 +46,10 @@ public sealed class StudyDayService : IStudyDayService
             .ConfigureAwait(false);
         return standard?.DayStartHour ?? FlashcardPreset.DefaultNextDayStartsAtHour;
     }
+
+    /// <summary>Reads a stored hour, refusing anything outside 0 to 23.</summary>
+    public static bool TryParseHour(string? text, out int hour) =>
+        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out hour) && hour is >= 0 and <= 23;
 
     /// <inheritdoc />
     public async ValueTask<DateOnly> DayOfAsync(DateTimeOffset instant, CancellationToken cancellationToken = default) =>

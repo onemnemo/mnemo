@@ -153,6 +153,8 @@
     "MindmapSubtitle": "Rutenett og interaksjon på lerretet.",
     "Flashcards": "Flashkort",
     "FlashcardsSubtitle": "Hvordan kortstokkene planlegges for repetisjon.",
+    "DayStartHour": "Neste dag starter klokken",
+    "DayStartHourDescription": "Repetisjoner før denne timen teller fortsatt til dagen før",
     "ReviewPresets": "Repetisjonsmaler",
     "ReviewPresetsDescription": "Daglige grenser, læringstrinn og målet for hvor mye du husker, for kortstokkene dine.",
     "ReviewPresetsButton": "Rediger maler",

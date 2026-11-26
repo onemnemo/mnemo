@@ -138,9 +138,12 @@ describe("isRowHidden", () => {
     expect(modules).toEqual(["Editor", "Flashcards", "Mindmap"])
   })
 
-  it("holds one real action on the Flashcards page, the review presets", () => {
+  it("holds the day start row and the review presets action on the Flashcards page", () => {
     const rows = SETTINGS_SCHEMA.find((c) => c.id === "Flashcards")!.groups.flatMap((g) => g.rows)
-    expect(rows).toMatchObject([{ kind: "action", id: "review-presets", action: "open-review-presets" }])
+    expect(rows).toMatchObject([
+      { kind: "custom", id: "day-start-hour" },
+      { kind: "action", id: "review-presets", action: "open-review-presets" },
+    ])
   })
 
   it("offers the editor width as a dropdown over the same four widths", () => {

@@ -567,7 +567,6 @@ export interface SavePresetDto {
   shuffleOrder: boolean
   buryRelated: boolean
   autoReveal: AutoReveal
-  nextDayStartsAtHour: number
   leechThreshold: number
   leechAction: LeechAction
 }

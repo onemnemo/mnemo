@@ -152,6 +152,8 @@
     "MindmapSubtitle": "キャンバスのグリッドと操作の既定値。",
     "Flashcards": "フラッシュカード",
     "FlashcardsSubtitle": "デッキを復習に組み込む方法です。",
+    "DayStartHour": "翌日の開始時刻",
+    "DayStartHourDescription": "この時刻より前の復習は前日分として数えられます",
     "ReviewPresets": "復習プリセット",
     "ReviewPresetsDescription": "デッキの1日の上限、学習ステップ、目標の定着率です。",
     "ReviewPresetsButton": "プリセットを編集",

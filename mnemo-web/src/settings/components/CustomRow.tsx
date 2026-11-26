@@ -5,6 +5,7 @@ import type { CustomRow as CustomRowSchema } from "../types"
 import { AboutIdentityRow } from "./custom/AboutIdentityRow"
 import { AccentRow } from "./custom/AccentRow"
 import { CheckForUpdatesRow } from "./custom/CheckForUpdatesRow"
+import { DayStartHourRow } from "./custom/DayStartHourRow"
 import { LanguageRow } from "./custom/LanguageRow"
 import { LogoGalleryRow } from "./custom/LogoGalleryRow"
 import { ProfileColourRow } from "./custom/ProfileColourRow"
@@ -50,6 +51,9 @@ export function CustomRow({ row, divider }: { row: CustomRowSchema; divider: boo
 
     case "release-channel":
       return <ReleaseChannelRow {...shared} />
+
+    case "day-start-hour":
+      return <DayStartHourRow {...shared} />
 
     case "about-identity":
       return <AboutIdentityRow />

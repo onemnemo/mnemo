@@ -31,7 +31,7 @@ vi.mock("../api", () => ({
 }))
 
 vi.mock("../presets/api", () => ({
-  usePresetsQuery: () => ({ data: [{ id: "preset-1", nextDayStartsAtHour: 4 }] }),
+  usePresetsQuery: () => ({ data: [{ id: "preset-1", isStandard: true, nextDayStartsAtHour: 4 }] }),
 }))
 
 // Keys rather than English: the sentences themselves are pinned against the real bundle in

@@ -64,6 +64,7 @@ internal static class ProfileBackupSettingsCatalog
             ["overview_layout_v2"] = ProfileSettingClassification.Portable,
             ["overview_dashboard_layout"] = ProfileSettingClassification.Portable,
             ["flashcards.state.v2"] = ProfileSettingClassification.Portable,
+            ["Flashcards.DayStartHour"] = ProfileSettingClassification.Portable,
             ["Updates.AutoCheck"] = ProfileSettingClassification.Portable,
             ["Updates.ShowWhatsNew"] = ProfileSettingClassification.Portable,
             ["Updates.Channel"] = ProfileSettingClassification.Portable,

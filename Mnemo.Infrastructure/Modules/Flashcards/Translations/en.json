@@ -331,8 +331,6 @@
     "ReviewSettingsRetentionDescription": "Higher means more frequent reviews",
     "ReviewSettingsLearningStepsTitle": "Learning steps",
     "ReviewSettingsLearningStepsDescription": "Space-separated minutes, e.g. \"1m 10m\"",
-    "ReviewSettingsDayStartTitle": "Next day starts at",
-    "ReviewSettingsDayStartDescription": "Reviews before this hour still count towards the previous day",
     "ReviewSettingsLapseLimitTitle": "Lapse limit",
     "ReviewSettingsLapseLimitDescription": "How many times you can forget a card before the action below runs",
     "ReviewSettingsLapseActionTitle": "When the limit is reached",

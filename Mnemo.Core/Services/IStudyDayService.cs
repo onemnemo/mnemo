@@ -13,9 +13,12 @@ namespace Mnemo.Core.Services;
 /// </remarks>
 public interface IStudyDayService
 {
+    /// <summary>The app setting that holds the rollover hour, stored as text.</summary>
+    const string DayStartSettingKey = "Flashcards.DayStartHour";
+
     /// <summary>
-    /// The local hour a day rolls over at, 0 to 23. Falls back to the built-in default when the
-    /// collection has no stored scheduling profile yet.
+    /// The local hour a day rolls over at, 0 to 23. Reads the app setting, then the Standard
+    /// scheduling profile when nothing is stored, then the built-in default.
     /// </summary>
     ValueTask<int> GetDayStartHourAsync(CancellationToken cancellationToken = default);
 

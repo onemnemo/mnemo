@@ -74,7 +74,7 @@ internal sealed class StudySessionHttpHarness : IAsyncDisposable
         var presetService = new FlashcardPresetService(Store, presets, decks, clock);
         var studyService = new FlashcardStudyService(
             Store, decks, schedules, presets, reviews, dailyStats, cards, facts, scheduler, clock);
-        var studyDay = new StudyDayService(presetService, clock);
+        var studyDay = new StudyDayService(presetService, new Proofing.ProofingHttpHarness.MemorySettings(), clock);
         var statistics = StatisticsManager.CreateInMemory(Logger);
 
         // The study routes only read material, so the sweep to the trash is never reached.

@@ -3,7 +3,7 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 bb7ec220a4dca5eed0f8c2e5ec123da5cc1b92888dd81af52d7e8a4a0e16b13b
+sha256 58d919a227bbb173afd2abec16f5babb3878fa8f47a812901d575da5744a56cf
 namespaces 37
 keys 2887
   App 60
@@ -12,7 +12,7 @@ keys 2887
   Errors 58
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 588
+  Flashcards 586
   GlobalSearch 58
   Inbox 31
   Keybinds 184
@@ -25,7 +25,7 @@ keys 2887
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 347
+  Settings 349
   Sidebar 28
   StudyGoals 14
   Topbar 21
@@ -45,7 +45,7 @@ keys 2887
   WidgetToday 13
 
 culture de
-sha256 670bf6d6abcd52a2f87e4828091d9cddbdca93254b0bcc8dd4f8d91506d6143f
+sha256 00201f05459ca69aa78cd3b0a8a26342a251681ad3bc81d9469c1a495a31ff07
 namespaces 37
 keys 2887
   App 60
@@ -54,7 +54,7 @@ keys 2887
   Errors 58
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 588
+  Flashcards 586
   GlobalSearch 58
   Inbox 31
   Keybinds 184
@@ -67,7 +67,7 @@ keys 2887
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 347
+  Settings 349
   Sidebar 28
   StudyGoals 14
   Topbar 21
@@ -87,7 +87,7 @@ keys 2887
   WidgetToday 13
 
 culture es
-sha256 ec3b0c1cb0fbe1fdae05688d6d77ef1c8cf31d8c5d999dda3793b0fc834ebfb6
+sha256 65846ce546952f7ace7c3cb9c9484aec7cbee79bdec0632b4f536cb89e0b4b51
 namespaces 37
 keys 2887
   App 60
@@ -96,7 +96,7 @@ keys 2887
   Errors 58
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 588
+  Flashcards 586
   GlobalSearch 58
   Inbox 31
   Keybinds 184
@@ -109,7 +109,7 @@ keys 2887
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 347
+  Settings 349
   Sidebar 28
   StudyGoals 14
   Topbar 21
@@ -129,7 +129,7 @@ keys 2887
   WidgetToday 13
 
 culture ja
-sha256 dcbd8835c8f948faf2705d23223c89d74330734f0c2a139576d820885c39d30b
+sha256 f159290a109e7def45d92424bc2bd9d5f08aed16b81de8db96869e0ce08962b3
 namespaces 37
 keys 2887
   App 60
@@ -138,7 +138,7 @@ keys 2887
   Errors 58
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 588
+  Flashcards 586
   GlobalSearch 58
   Inbox 31
   Keybinds 184
@@ -151,7 +151,7 @@ keys 2887
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 347
+  Settings 349
   Sidebar 28
   StudyGoals 14
   Topbar 21
@@ -171,7 +171,7 @@ keys 2887
   WidgetToday 13
 
 culture nb
-sha256 8fdbde54eb8cd39c675de06632d43ec8f93566ca28c60fd87a80567f89d3675b
+sha256 a536f044c600cb8ada46821786cea458d5dba155149b4767248230c59a1f7069
 namespaces 37
 keys 2887
   App 60
@@ -180,7 +180,7 @@ keys 2887
   Errors 58
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 588
+  Flashcards 586
   GlobalSearch 58
   Inbox 31
   Keybinds 184
@@ -193,7 +193,7 @@ keys 2887
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 347
+  Settings 349
   Sidebar 28
   StudyGoals 14
   Topbar 21

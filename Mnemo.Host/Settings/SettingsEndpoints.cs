@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Core.Services;
 using Mnemo.Core.Services.Proofing;
 using Mnemo.Host.Contracts;
+using Mnemo.Infrastructure.Services.Flashcards;
 
 namespace Mnemo.Host.Settings;
 
@@ -88,6 +89,9 @@ public static class SettingsEndpoints
             if (RejectBadTagColours(key, body.Value) is { } badColours)
                 return badColours;
 
+            if (RejectBadDayStart(key, body.Value) is { } badHour)
+                return badHour;
+
             switch (descriptor.Kind)
             {
                 case SettingValueKind.Boolean when body.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
@@ -156,6 +160,20 @@ public static class SettingsEndpoints
 
     private const string TagColoursKey = "Notes.TagColours";
     private const int MaxTagColoursLength = 64 * 1024;
+
+    /// <summary>Refuses a study day start that is not a whole hour from 0 to 23.</summary>
+    internal static IResult? RejectBadDayStart(string key, JsonElement value)
+    {
+        if (!string.Equals(key, IStudyDayService.DayStartSettingKey, StringComparison.Ordinal)
+            || value.ValueKind is not JsonValueKind.String)
+        {
+            return null;
+        }
+
+        return StudyDayService.TryParseHour(value.GetString(), out _)
+            ? null
+            : InvalidValue($"'{key}' is an hour from 0 to 23.");
+    }
 
     /// <summary>
     /// Refuses a tag colour map that is not a JSON object of tag name to number, or is unreasonably

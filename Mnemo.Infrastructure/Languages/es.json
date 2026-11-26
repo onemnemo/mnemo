@@ -153,6 +153,8 @@
     "MindmapSubtitle": "Cuadrícula del lienzo e interacción.",
     "Flashcards": "Tarjetas de estudio",
     "FlashcardsSubtitle": "Cómo se programan tus mazos para el repaso.",
+    "DayStartHour": "El día siguiente empieza a las",
+    "DayStartHourDescription": "Los repasos anteriores a esta hora siguen contando para el día anterior",
     "ReviewPresets": "Preajustes de repaso",
     "ReviewPresetsDescription": "Límites diarios, pasos de aprendizaje y objetivo de retención de tus mazos.",
     "ReviewPresetsButton": "Editar preajustes",

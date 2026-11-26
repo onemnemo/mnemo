@@ -122,6 +122,10 @@ public static class SettingsKeyRegistry
         new("Mindmap.ToolNodeStyle", SettingValueKind.Text),
         new("Mindmap.ToolConnector", SettingValueKind.Text),
 
+        // The hour a study day rolls over at, as "0" to "23". Written through the generic endpoint,
+        // which also copies it onto every scheduling profile.
+        new("Flashcards.DayStartHour", SettingValueKind.Text),
+
         new("Updates.AutoCheck", SettingValueKind.Boolean),
         new("Updates.ShowWhatsNew", SettingValueKind.Boolean),
         // The update track, as one of UpdateChannels' names. Written through the generic

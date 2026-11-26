@@ -43,6 +43,11 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
 
     public FlashcardStore Store { get; }
 
+    /// <summary>The app settings the study day reads its rollover hour from.</summary>
+    public Proofing.ProofingHttpHarness.MemorySettings Settings { get; } = new();
+
+    public IServiceProvider Services => _app.Services;
+
     /// <summary>
     /// Only valid once <see cref="StartAsync"/> has run: <c>TestServer</c> refuses to hand out a
     /// client for an application that has not been started yet.
@@ -110,7 +115,7 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
         builder.Services.AddSingleton<IFlashcardOptimizerService>(optimizerService);
         builder.Services.AddSingleton<IFlashcardStudyService>(studyService);
         builder.Services.AddSingleton<IFlashcardStatsService>(statsService);
-        builder.Services.AddSingleton<IStudyDayService>(new StudyDayService(presetService, clock));
+        builder.Services.AddSingleton<IStudyDayService>(new StudyDayService(presetService, Settings, clock));
         builder.Services.AddSingleton<IStatisticsManager>(StatisticsManager.CreateInMemory(logger));
         builder.Services.AddSingleton<SharedImageStore>();
         builder.Services.AddSingleton<ImageFileLocks>();

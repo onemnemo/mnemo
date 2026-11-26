@@ -238,6 +238,7 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
       {
         id: "Review",
         rows: [
+          { kind: "custom", id: "day-start-hour", title: "DayStartHour", description: "DayStartHourDescription" },
           {
             kind: "action",
             id: "review-presets",

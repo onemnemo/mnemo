@@ -27,6 +27,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
     private readonly IPresetRepository _presets;
     private readonly IFsrsScheduler _scheduler;
     private readonly FlashcardClock _clock;
+    private readonly IStudyDayService? _studyDay;
 
     public FlashcardRescheduleService(
         IFlashcardStore store,
@@ -35,7 +36,8 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
         IDeckRepository decks,
         IPresetRepository presets,
         IFsrsScheduler scheduler,
-        FlashcardClock clock)
+        FlashcardClock clock,
+        IStudyDayService? studyDay = null)
     {
         _store = store;
         _cards = cards;
@@ -44,6 +46,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
         _presets = presets;
         _scheduler = scheduler;
         _clock = clock;
+        _studyDay = studyDay;
     }
 
     public Task SetDueAsync(IReadOnlyList<string> cardIds, int daysFromNow, bool matchInterval, CancellationToken cancellationToken = default)
@@ -56,7 +59,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
         var now = _clock.Now;
         return _store.WriteAsync(async (conn, tx, ct) =>
         {
-            var presets = new PresetLookup(_decks, _presets, now);
+            var presets = new PresetLookup(_decks, _presets, now, await StudyDayHour.ResolveAsync(_studyDay, ct).ConfigureAwait(false));
             foreach (var (card, schedule) in await ActiveAsync(conn, cardIds, ct).ConfigureAwait(false))
             {
                 var preset = await presets.ForDeckAsync(conn, card.DeckId, ct).ConfigureAwait(false);
@@ -218,13 +221,15 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
         private readonly IDeckRepository _decks;
         private readonly IPresetRepository _presets;
         private readonly DateTimeOffset _now;
+        private readonly int? _appHour;
         private readonly Dictionary<string, FlashcardPreset> _byDeck = new(StringComparer.Ordinal);
 
-        public PresetLookup(IDeckRepository decks, IPresetRepository presets, DateTimeOffset now)
+        public PresetLookup(IDeckRepository decks, IPresetRepository presets, DateTimeOffset now, int? appHour)
         {
             _decks = decks;
             _presets = presets;
             _now = now;
+            _appHour = appHour;
         }
 
         public async Task<FlashcardPreset> ForDeckAsync(SqliteConnection conn, string deckId, CancellationToken ct)
@@ -236,7 +241,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
             var preset = header is null
                 ? null
                 : await _presets.GetAsync(conn, header.PresetId, ct).ConfigureAwait(false);
-            preset ??= FlashcardPreset.CreateStandard(_now);
+            preset = StudyDayHour.Apply(preset ?? FlashcardPreset.CreateStandard(_now), _appHour);
             _byDeck[deckId] = preset;
             return preset;
         }

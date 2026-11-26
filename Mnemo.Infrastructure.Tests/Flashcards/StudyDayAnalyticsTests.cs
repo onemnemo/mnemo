@@ -142,7 +142,7 @@ public sealed class StudyDayAnalyticsTests
     }
 
     private static IStudyDayService StudyDay(FlashcardStoreHarness h) =>
-        new StudyDayService(new FlashcardPresetService(h.Store, h.Presets, h.Decks, h.Clock), h.Clock);
+        new StudyDayService(new FlashcardPresetService(h.Store, h.Presets, h.Decks, h.Clock), new Mnemo.Infrastructure.Tests.Proofing.MemorySettings(), h.Clock);
 
     private static FlashcardStudyService Study(FlashcardStoreHarness h) =>
         new(h.Store, h.Decks, h.Schedules, h.Presets, h.Reviews, h.DailyStats, h.Cards, h.Facts, new FsrsScheduler(h.Clock), h.Clock);

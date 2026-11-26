@@ -331,8 +331,6 @@
     "ReviewSettingsRetentionDescription": "値が高いほど復習の頻度が上がります",
     "ReviewSettingsLearningStepsTitle": "学習ステップ",
     "ReviewSettingsLearningStepsDescription": "分単位でスペース区切り、例: \"1m 10m\"",
-    "ReviewSettingsDayStartTitle": "翌日の開始時刻",
-    "ReviewSettingsDayStartDescription": "この時刻より前の復習は前日分として数えられます",
     "ReviewSettingsLapseLimitTitle": "失敗の上限",
     "ReviewSettingsLapseLimitDescription": "下の操作が実行されるまでに、カードを何回まで忘れてよいか",
     "ReviewSettingsLapseActionTitle": "上限に達したとき",

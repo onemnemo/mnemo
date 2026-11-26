@@ -331,8 +331,6 @@
     "ReviewSettingsRetentionDescription": "Höher bedeutet häufigere Wiederholungen",
     "ReviewSettingsLearningStepsTitle": "Lernschritte",
     "ReviewSettingsLearningStepsDescription": "Minuten durch Leerzeichen getrennt, z. B. \"1m 10m\"",
-    "ReviewSettingsDayStartTitle": "Nächster Tag beginnt um",
-    "ReviewSettingsDayStartDescription": "Wiederholungen vor dieser Uhrzeit zählen noch zum Vortag",
     "ReviewSettingsLapseLimitTitle": "Fehlergrenze",
     "ReviewSettingsLapseLimitDescription": "Wie oft du eine Karte vergessen darfst, bevor die Aktion darunter ausgeführt wird",
     "ReviewSettingsLapseActionTitle": "Wenn die Grenze erreicht ist",

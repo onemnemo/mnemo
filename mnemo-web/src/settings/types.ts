@@ -162,6 +162,7 @@ export type CustomRowId =
   | "check-for-updates"
   | "release-channel"
   | "about-identity"
+  | "day-start-hour"
 
 export type SettingsRow =
   | ToggleRow

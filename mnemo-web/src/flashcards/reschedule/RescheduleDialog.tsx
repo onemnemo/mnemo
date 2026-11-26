@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 
 import { describeError } from "@/api/error-copy"
 import type { CardViewDto, QueuePlace } from "@/api/types"
@@ -10,6 +10,7 @@ import { useI18nStore } from "@/i18n/store"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
+import { useSettingsStore, useSettingValue } from "@/settings/store"
 import { toast } from "@/stores/toast"
 
 import { useDecksQuery } from "../api"
@@ -76,7 +77,19 @@ export function RescheduleDialog({
   // date the way the server will land on it, or counts days while it cannot know.
   const decks = useDecksQuery()
   const presets = usePresetsQuery(true)
-  const dayStartHour = dayStartHourOf(views, decks.data, presets.data)
+  // One hour for every deck: the app setting, or the Standard preset's until it is set.
+  const appHour = useSettingValue("Flashcards.DayStartHour", "")
+  const settingsLoaded = useSettingsStore((state) => state.loaded)
+  const loadSettings = useSettingsStore((state) => state.load)
+  useEffect(() => {
+    if (!settingsLoaded) void loadSettings()
+  }, [settingsLoaded, loadSettings])
+  const studyDayPresets = useMemo(() => {
+    const standard = presets.data?.find((preset) => preset.isStandard)
+    const hour = /^\d+$/.test(appHour) ? Number(appHour) : standard?.nextDayStartsAtHour
+    return hour === undefined ? undefined : presets.data?.map((preset) => ({ ...preset, nextDayStartsAtHour: hour }))
+  }, [appHour, presets.data])
+  const dayStartHour = dayStartHourOf(views, decks.data, studyDayPresets)
 
   const reschedule = useRescheduleCards()
   const summary = consequence(t, split, options, queueAhead, locale, new Date(), dayStartHour)

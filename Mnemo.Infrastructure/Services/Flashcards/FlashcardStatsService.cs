@@ -18,6 +18,7 @@ public sealed class FlashcardStatsService : IFlashcardStatsService
     private readonly IDeckRepository _decks;
     private readonly IPresetRepository _presets;
     private readonly FlashcardClock _clock;
+    private readonly IStudyDayService? _studyDay;
 
     public FlashcardStatsService(
         IFlashcardStore store,
@@ -25,7 +26,8 @@ public sealed class FlashcardStatsService : IFlashcardStatsService
         ITestAttemptRepository tests,
         IDeckRepository decks,
         IPresetRepository presets,
-        FlashcardClock clock)
+        FlashcardClock clock,
+        IStudyDayService? studyDay = null)
     {
         _store = store;
         _reviews = reviews;
@@ -33,6 +35,7 @@ public sealed class FlashcardStatsService : IFlashcardStatsService
         _decks = decks;
         _presets = presets;
         _clock = clock;
+        _studyDay = studyDay;
     }
 
     public async Task<int> GetTrueRetentionAsync(string deckId, int windowDays = 30, CancellationToken cancellationToken = default)
@@ -64,7 +67,8 @@ public sealed class FlashcardStatsService : IFlashcardStatsService
             var preset = header is null
                 ? null
                 : await _presets.GetAsync(conn, header.PresetId, ct).ConfigureAwait(false);
-            var hour = (preset ?? FlashcardPreset.CreateStandard(now)).DayStartHour;
+            var hour = await StudyDayHour.ResolveAsync(_studyDay, ct).ConfigureAwait(false)
+                       ?? (preset ?? FlashcardPreset.CreateStandard(now)).DayStartHour;
 
             var start = _clock.Today(hour).AddDays(-(span - 1));
             var boundaries = new DateTimeOffset[span + 1];
