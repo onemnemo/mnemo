@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { bakeImage, bakedImageFileName } from './image-bake';
+import { bakeImage, bakedImageFileName, copyBakedImage } from './image-bake';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -22,6 +22,35 @@ describe('bakeImage', () => {
       ns: 'NotesEditor',
       key: 'ImageBakeDecodeFailed',
     });
+  });
+});
+
+describe('copyBakedImage', () => {
+  it('hands the clipboard the pending blob in the same call, before anything resolves', async () => {
+    const items: unknown[][] = [];
+    const write = vi.fn((list: unknown[]) => {
+      items.push(list);
+      return Promise.resolve();
+    });
+    class FakeItem {
+      data: Record<string, Promise<Blob>>;
+      constructor(data: Record<string, Promise<Blob>>) {
+        this.data = data;
+      }
+    }
+    vi.stubGlobal('ClipboardItem', FakeItem);
+    vi.stubGlobal('navigator', { clipboard: { write } });
+
+    const pending = new Promise<Blob>(() => {});
+    void copyBakedImage(pending);
+
+    expect(write).toHaveBeenCalledTimes(1);
+    expect((items[0][0] as FakeItem).data['image/png']).toBe(pending);
+  });
+
+  it('rejects when the clipboard cannot take an image', async () => {
+    vi.stubGlobal('ClipboardItem', undefined);
+    await expect(copyBakedImage(Promise.resolve(new Blob()))).rejects.toThrow();
   });
 });
 

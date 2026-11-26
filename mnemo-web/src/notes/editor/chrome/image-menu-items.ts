@@ -36,7 +36,7 @@ import {
   isPresetImageWidth,
   presetImageWidth,
 } from '../blocks/image-attrs';
-import { bakedImageFileName, bakeImage } from '../blocks/image-bake';
+import { bakedImageFileName, bakeImage, copyBakedImage } from '../blocks/image-bake';
 import { imageColumnWidthAt } from '../blocks/image-column';
 import type { CaptionReveal } from '../blocks/image-caption-reveal';
 import { lineText } from '../blocks/shared';
@@ -273,8 +273,7 @@ export function imageMenuItems({
     disabled: path.length === 0,
     run: async (_target, loc) => {
       try {
-        const blob = await bytesOf(loc);
-        await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+        await copyBakedImage(bytesOf(loc));
       } catch {
         // A successful copy says nothing; the paste is its own receipt. A failure has to, because
         // nothing else would tell you the clipboard is empty.

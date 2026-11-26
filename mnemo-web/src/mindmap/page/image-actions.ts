@@ -11,7 +11,7 @@ import { fetchAssetBlobUrl } from "@/api/asset-blob"
 import { isWholeCrop, type ImageCrop } from "@/components/ui/image-editor/geometry"
 import { editImage } from "@/components/ui/image-editor/store"
 import type { TranslateFn } from "@/i18n/types"
-import { bakedImageFileName, bakeImage } from "@/notes/editor/blocks/image-bake"
+import { bakedImageFileName, bakeImage, copyBakedImage } from "@/notes/editor/blocks/image-bake"
 import { cropsEqual, readCrop } from "@/notes/model/image-crop"
 import { toast } from "@/stores/toast"
 
@@ -148,8 +148,7 @@ export async function runImageAction(host: ImageActionHost, id: string, action: 
 
     case "copy":
       try {
-        const blob = await baked(found.content)
-        await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })])
+        await copyBakedImage(baked(found.content))
       } catch {
         toast.warning(t("Mindmap", "ImageCopyFailed"))
       }

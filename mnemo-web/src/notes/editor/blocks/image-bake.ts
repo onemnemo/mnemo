@@ -80,6 +80,21 @@ export async function bakeImage(url: string, crop: ImageCrop | null): Promise<Bl
 }
 
 /**
+ * Puts a baked picture on the clipboard.
+ *
+ * The item is built from the pending blob with nothing awaited first, because WebKit only accepts
+ * the write while the click that asked for it is still live. Call it straight from the handler.
+ */
+export function copyBakedImage(pending: Promise<Blob>): Promise<void> {
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
+    return Promise.reject(new Error('The clipboard cannot take an image.'));
+  }
+  // The write rejects with the same error, so the pending blob must not also surface as unhandled.
+  pending.catch(() => {});
+  return navigator.clipboard.write([new ClipboardItem({ 'image/png': pending })]);
+}
+
+/**
  * A file name a person recognizes: the caption, reduced to what a file system will take.
  *
  * Built on exportFileName's own sanitizing, with the one thing a caption needs beyond it: the

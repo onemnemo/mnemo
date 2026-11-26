@@ -10,6 +10,7 @@
 
 import { exportRequest, saveExport, saveServerExport, type ExportOutcome, type ExportSaveOptions } from "@/api/export-file"
 import { KeyedError } from "@/i18n/keyed-error"
+import { copyBakedImage } from "@/notes/editor/blocks/image-bake"
 
 import { fetchImageDataUri } from "../assets"
 import { imageRefOf } from "../scene/content"
@@ -78,12 +79,8 @@ export async function renderMapPng(request: MapExportRequest, scale = 2): Promis
 }
 
 export async function copyMapImage(request: MapExportRequest, scale = 2): Promise<void> {
-  if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
-    throw new KeyedError("Mindmap", "ExportCopyFailed")
-  }
   try {
-    // The item is built with the pending blob, with nothing awaited first, so WebKit still sees the click.
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": renderMapPng(request, scale) })])
+    await copyBakedImage(renderMapPng(request, scale))
   } catch {
     throw new KeyedError("Mindmap", "ExportCopyFailed")
   }
