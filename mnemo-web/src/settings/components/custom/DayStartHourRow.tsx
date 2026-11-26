@@ -1,5 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query"
+
 import { usePresetsQuery, useRefreshAfterPresetWrite } from "@/flashcards/presets/api"
 import { InfoTip } from "@/components/ui/info-tip"
+import { overviewKey } from "@/overview/api"
 
 import { useSettingsStore, useSettingValue } from "../../store"
 import { SettingRowShell } from "../SettingRowShell"
@@ -30,6 +33,7 @@ export function DayStartHourRow({
   const stored = useSettingValue(SETTING_KEY, "")
   const setValue = useSettingsStore((s) => s.setValue)
   const refresh = useRefreshAfterPresetWrite()
+  const client = useQueryClient()
   const presets = usePresetsQuery(stored === "")
   const seeded = presets.data?.find((preset) => preset.isStandard)?.nextDayStartsAtHour ?? DEFAULT_HOUR
   const value = CHOICES.some((choice) => choice.value === stored) ? stored : String(seeded)
@@ -48,7 +52,13 @@ export function DayStartHourRow({
         size="row"
         value={value}
         choices={CHOICES}
-        onChange={(next) => void setValue(SETTING_KEY, next).then(refresh)}
+        onChange={(next) =>
+          void setValue(SETTING_KEY, next).then(() => {
+            // Home reads the day boundary from its own cache, and every day window hangs off it.
+            void client.invalidateQueries({ queryKey: overviewKey })
+            return refresh()
+          })
+        }
         label={title}
       />
     </SettingRowShell>
