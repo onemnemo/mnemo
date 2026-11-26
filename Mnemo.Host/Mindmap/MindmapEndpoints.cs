@@ -431,8 +431,7 @@ public static class MindmapEndpoints
     {
         var name = Blank(title) ?? "mindmap";
 
-        foreach (var invalid in Path.GetInvalidFileNameChars())
-            name = name.Replace(invalid, '_');
+        name = PortableFileName.ReplaceInvalidCharacters(name);
 
         // Trimmed again after the dots: a space a trailing dot was hiding would otherwise stay.
         name = name.Trim().Trim('.').Trim();
