@@ -580,7 +580,7 @@
     "WidgetTileHint": "Alt and arrow keys to move, Enter for settings, Delete to remove.",
     "DropSlot": "Drop:",
     "WidgetUnavailable": "Widget unavailable",
-    "WidgetUnavailableHint": "This widget isn't installed. Remove it or reinstall it.",
+    "WidgetUnavailableHint": "This widget could not load. Try again or remove it.",
     "LayoutLoadFailed": "Your dashboard could not be loaded",
     "LayoutLoadFailedHint": "Your widgets are safe. Nothing is saved until the dashboard loads again.",
     "LayoutSaveFailed": "Your dashboard could not be saved",

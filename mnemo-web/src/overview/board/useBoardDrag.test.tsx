@@ -27,10 +27,13 @@ const BOARD_WIDTH = 1040
 let grid = { columnCount: 4 }
 
 function manifestOf(widgetId: string): WidgetManifest {
-  const supportedSizes = [
-    { columns: 2, rows: 1 },
-    { columns: 4, rows: 1 },
-  ]
+  // The x.* widgets stand in for tiles of any span, so their stored sizes pass through the snap.
+  const supportedSizes = widgetId.startsWith("x.")
+    ? [1, 2, 3, 4].map((columns) => ({ columns, rows: 1 }))
+    : [
+        { columns: 2, rows: 1 },
+        { columns: 4, rows: 1 },
+      ]
   return {
     widgetId,
     ns: "Overview",
@@ -43,7 +46,7 @@ function manifestOf(widgetId: string): WidgetManifest {
 }
 
 const lookup: ManifestLookup = (widgetId) =>
-  widgetId === "mnemo.today" || widgetId === "mnemo.recent" ? manifestOf(widgetId) : undefined
+  widgetId === "mnemo.today" || widgetId === "mnemo.recent" || widgetId.startsWith("x.") ? manifestOf(widgetId) : undefined
 
 /** Two 2x1 tiles side by side on the top row and a 4x1 below them. */
 const STORED: OverviewLayoutDto = {

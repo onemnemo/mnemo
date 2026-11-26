@@ -63,8 +63,6 @@ export function WidgetTile({
   const t = useT()
   const registration = findWidget(instance.widgetId)
 
-  // An unavailable widget offers no spans: there is no manifest saying which ones it has, and its
-  // stored size has to round-trip untouched.
   const sizes = registration?.manifest.supportedSizes ?? []
   const { resizing, preview, handleProps } = useTileResize({
     instanceId: instance.instanceId,
@@ -77,7 +75,7 @@ export function WidgetTile({
 
   const sizeList = sizesInOrder(sizes).map(sizeLabel).join(", ")
 
-  const name = registration ? t(registration.manifest.ns, registration.manifest.displayNameKey ?? "Title") : instance.widgetId
+  const name = registration && t(registration.manifest.ns, registration.manifest.displayNameKey ?? "Title")
   const stop = (event: SyntheticEvent) => event.stopPropagation()
   const hasChrome = isEditMode && registration !== undefined
   const frameless = registration?.manifest.frameless?.(instance.size, renderColumns) ?? false
@@ -136,11 +134,8 @@ export function WidgetTile({
         )}
       </div>
 
-      {/* Outside the clipped card so the badges sit on the corners instead of inside them. The
-          remove button renders outside edit mode too when the widget is missing: a tile whose
-          widget no longer exists would otherwise be unremovable without entering edit mode to
-          arrange something that cannot be shown. */}
-      {(isEditMode || registration === undefined) && (
+      {/* Outside the clipped card so the badges sit on the corners instead of inside them. */}
+      {isEditMode && (
         <button
           type="button"
           onPointerDown={stop}
@@ -151,7 +146,7 @@ export function WidgetTile({
             "absolute -left-2 -top-2 z-10 grid size-5 place-items-center rounded-full",
             "bg-ink-3 text-canvas shadow-[0_0_0_2px_var(--canvas)] transition-[opacity,background-color] hover:bg-ink",
             FOCUS,
-            isEditMode ? REVEAL : "opacity-100",
+            REVEAL,
             isDragging && HIDE_WHILE_DRAGGING,
           )}
           style={{ transitionDuration: "var(--duration-fast)" }}

@@ -61,6 +61,8 @@ export interface BoardSlice {
 }
 
 interface OverviewState extends OverviewDeps, BoardSlice {
+  /** Whether configure() has supplied a manifest lookup, so a load never trusts the empty default. */
+  configured: boolean
   boardState: BoardState
   isEditMode: boolean
   /**
@@ -190,21 +192,15 @@ function packedDraft(draft: readonly WidgetInstanceDto[], order: readonly string
 const sameBoard = (a: readonly WidgetInstanceDto[], b: readonly WidgetInstanceDto[]) =>
   a.length === b.length && a.every((w, i) => w.instanceId === b[i].instanceId && w.column === b[i].column && w.row === b[i].row)
 
-/** Widgets that shipped once and were removed, so a stored tile for one is dropped instead of shown as unavailable. */
-const RETIRED_WIDGET_IDS: ReadonlySet<string> = new Set(["mnemo.flashcard-tests"])
-
-/** The draft a stored layout populates: cloned, in stored order, sizes snapped to the manifests, retired tiles dropped and the rest repacked. */
+/** The draft a stored layout populates: cloned, in stored order, sizes snapped to the manifests, tiles for widgets this build does not have dropped and the rest repacked. */
 function draftFrom(layout: OverviewLayoutDto, manifest: ManifestLookup): WidgetInstanceDto[] {
-  const kept = layout.widgets.filter((widget) => !RETIRED_WIDGET_IDS.has(widget.widgetId))
-  const draft = [...kept]
+  const draft = [...layout.widgets]
     .sort((a, b) => a.order - b.order)
-    .map((widget) => {
+    .flatMap((widget) => {
       const found = manifest(widget.widgetId)
-      // An unknown widget id keeps its stored size verbatim. There is nothing to snap against, and
-      // the unavailable tile still has to round-trip the row it came from unchanged.
-      return { ...cloneInstance(widget), size: found ? nearestSupportedSize(found, widget.size) : { ...widget.size } }
+      return found ? [{ ...cloneInstance(widget), size: nearestSupportedSize(found, widget.size) }] : []
     })
-  return kept.length === layout.widgets.length ? draft : settled(draft)
+  return draft.length === layout.widgets.length ? draft : settled(draft)
 }
 
 /**
@@ -229,13 +225,14 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
   sessionId: 0,
   undoEpoch: 0,
 
+  configured: false,
   manifest: () => undefined,
   // Reaching a write before configure() has handed the store a sink is a mount-order bug, and a
   // board that quietly stops sticking is the one failure nothing else in here surfaces.
   save: () => console.error("[overview] a board write was dropped: no save sink is configured"),
   newInstanceId: () => crypto.randomUUID(),
 
-  configure: (deps) => set(deps),
+  configure: (deps) => set({ ...deps, configured: get().configured || deps.manifest !== undefined }),
 
   layoutLoaded: (layout) =>
     set((state) => {
@@ -245,6 +242,17 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
       // Done would write the refetched board over the whole session's work. The live board belongs
       // to the edit session until Done or Cancel says otherwise.
       if (state.isEditMode) return {}
+      // Without a lookup every tile reads as unknown. Keeping them is recoverable, dropping them is
+      // not, because the next save would write the empty board over the stored one.
+      if (!state.configured) {
+        console.error("[overview] keeping every stored widget: the manifest lookup was not configured before the load")
+        return {
+          boardState: "ready",
+          schemaVersion: layout.schemaVersion,
+          profileId: layout.profileId,
+          draft: [...layout.widgets].sort((a, b) => a.order - b.order).map(cloneInstance),
+        }
+      }
       return {
         boardState: "ready",
         schemaVersion: layout.schemaVersion,

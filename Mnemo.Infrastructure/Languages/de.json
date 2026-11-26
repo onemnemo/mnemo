@@ -580,7 +580,7 @@
     "WidgetTileHint": "Alt und Pfeiltasten zum Verschieben, Eingabe für Einstellungen, Entf zum Entfernen.",
     "DropSlot": "Ablegen:",
     "WidgetUnavailable": "Widget nicht verfügbar",
-    "WidgetUnavailableHint": "Dieses Widget ist nicht installiert. Entferne es oder installiere es erneut.",
+    "WidgetUnavailableHint": "Dieses Widget konnte nicht geladen werden. Versuche es erneut oder entferne es.",
     "LayoutLoadFailed": "Ihr Dashboard konnte nicht geladen werden",
     "LayoutLoadFailedHint": "Ihre Widgets sind sicher. Es wird nichts gespeichert, bis das Dashboard wieder geladen ist.",
     "LayoutSaveFailed": "Ihr Dashboard konnte nicht gespeichert werden",

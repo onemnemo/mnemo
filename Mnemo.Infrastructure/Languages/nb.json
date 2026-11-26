@@ -580,7 +580,7 @@
     "WidgetTileHint": "Alt og piltaster for å flytte, Enter for innstillinger, Delete for å fjerne.",
     "DropSlot": "Slipp:",
     "WidgetUnavailable": "Widget utilgjengelig",
-    "WidgetUnavailableHint": "Denne widgeten er ikke installert. Fjern den eller installer den på nytt.",
+    "WidgetUnavailableHint": "Denne widgeten kunne ikke lastes. Prøv igjen eller fjern den.",
     "LayoutLoadFailed": "Kunne ikke laste inn dashbordet",
     "LayoutLoadFailedHint": "Widgetene dine er trygge. Ingenting lagres før dashbordet er lastet inn igjen.",
     "LayoutSaveFailed": "Kunne ikke lagre dashbordet",

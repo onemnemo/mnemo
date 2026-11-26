@@ -5,10 +5,8 @@
  * so adding a widget is one entry here and no edits anywhere else. That is the shape an extension
  * store needs later: a third party ships a manifest and a component, not a patch to the board.
  *
- * A widget id with no entry is not an error. The board renders it as an unavailable tile and keeps
- * its stored row intact, which is how a layout written by a build with one more widget than this
- * one survives a round trip, and how the two widgets this catalogue dropped leave a removable tile
- * rather than a hole.
+ * A widget id with no entry is dropped from the board when the layout loads, so `lookupManifest`
+ * must stay unfiltered: hiding a widget by gating the lookup would delete its tiles.
  */
 
 import type { ComponentType } from "react"

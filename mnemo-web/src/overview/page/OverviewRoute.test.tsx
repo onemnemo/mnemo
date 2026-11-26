@@ -212,7 +212,7 @@ describe("OverviewRoute", () => {
     expect(saves()).toHaveLength(0)
   })
 
-  it("renders an unknown widget id as a removable placeholder rather than dropping the tile", async () => {
+  it("leaves a tile for a widget this build does not have off the board", async () => {
     const stored: OverviewLayoutDto = {
       schemaVersion: 3,
       profileId: "default",
@@ -231,15 +231,8 @@ describe("OverviewRoute", () => {
     serve(200, JSON.stringify(stored))
     await render()
 
-    // The raw id, because there is no manifest to localize a name from and the id is the only
-    // thing that names the missing extension.
-    expect(container.textContent).toContain("acme.not-installed")
-    expect(container.textContent).toContain("WidgetUnavailable")
-
-    // Remove is the one control that renders outside edit mode; without it the tile could only be
-    // deleted from a mode that has not been built yet.
-    const remove = container.querySelector('button[aria-label="RemoveWidget"]')
-    expect(remove).not.toBeNull()
+    expect(container.textContent).not.toContain("acme.not-installed")
+    expect(container.textContent).not.toContain("WidgetUnavailable")
     expect(saves()).toHaveLength(0)
   })
 

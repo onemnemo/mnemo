@@ -175,7 +175,7 @@ describe("transition table", () => {
     expect(saves).toEqual([])
   })
 
-  it("layout GET drops a retired widget and repacks the board without a gap", () => {
+  it("layout GET drops a widget this build does not have and repacks the board without a gap", () => {
     const tile = (instanceId: string, widgetId: string, column: number, order: number): OverviewLayoutDto["widgets"][number] => ({
       instanceId,
       widgetId,
@@ -188,7 +188,7 @@ describe("transition table", () => {
 
     store().layoutLoaded({
       ...STORED,
-      widgets: [tile("today", "mnemo.today", 0, 0), tile("tests", "mnemo.flashcard-tests", 2, 1), tile("recent", "mnemo.recent", 0, 2)],
+      widgets: [tile("today", "mnemo.today", 0, 0), tile("gone", "mnemo.soma", 2, 1), tile("recent", "mnemo.recent", 0, 2)],
     })
 
     expect(dto().widgets.map((widget) => [widget.instanceId, widget.column, widget.row, widget.order])).toEqual([
@@ -198,26 +198,35 @@ describe("transition table", () => {
     expect(saves).toEqual([])
   })
 
-  // Row 1, second half: a widget this build does not have keeps the row it came from intact.
-  it("layout GET resolves a board holding an unknown widget id", () => {
-    const withUnknown: OverviewLayoutDto = {
+  it("layout GET keeps every stored widget when the manifest lookup was never configured", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    useOverviewStore.setState({ configured: false, manifest: () => undefined })
+    const stored: OverviewLayoutDto = {
       ...STORED,
-      widgets: [
-        {
-          instanceId: "gone",
-          widgetId: "ext.acme.pomodoro",
-          size: { columns: 7, rows: 3 },
-          column: 1,
-          row: 4,
-          order: 0,
-          settings: { mode: "long" },
-        },
-      ],
+      widgets: [{ instanceId: "a", widgetId: "mnemo.today", size: { columns: 2, rows: 1 }, column: 0, row: 0, order: 0, settings: {} }],
     }
 
-    store().layoutLoaded(withUnknown)
+    store().layoutLoaded(stored)
 
-    expect(dto().widgets[0]).toEqual(withUnknown.widgets[0])
+    expect(dto().widgets).toEqual(stored.widgets)
+    expect(error).toHaveBeenCalled()
+    error.mockRestore()
+  })
+
+  it("layout GET drops a board's unknown widget ids, whichever they are", () => {
+    const unknown = (instanceId: string, widgetId: string, order: number): OverviewLayoutDto["widgets"][number] => ({
+      instanceId,
+      widgetId,
+      size: { columns: 7, rows: 3 },
+      column: 1,
+      row: 4,
+      order,
+      settings: { mode: "long" },
+    })
+
+    store().layoutLoaded({ ...STORED, widgets: [unknown("a", "ext.acme.pomodoro", 0), unknown("b", "mnemo.soma", 1)] })
+
+    expect(dto().widgets).toEqual([])
     expect(saves).toEqual([])
   })
 

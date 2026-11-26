@@ -580,7 +580,7 @@
     "WidgetTileHint": "Alt y las flechas para mover, Intro para los ajustes, Supr para quitar.",
     "DropSlot": "Soltar:",
     "WidgetUnavailable": "Widget no disponible",
-    "WidgetUnavailableHint": "Este widget no está instalado. Quítalo o vuelve a instalarlo.",
+    "WidgetUnavailableHint": "Este widget no se pudo cargar. Inténtalo de nuevo o quítalo.",
     "LayoutLoadFailed": "No se ha podido cargar su panel",
     "LayoutLoadFailedHint": "Sus widgets están a salvo. No se guardará nada hasta que el panel vuelva a cargarse.",
     "LayoutSaveFailed": "No se ha podido guardar su panel",

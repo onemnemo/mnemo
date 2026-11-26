@@ -579,7 +579,7 @@
     "WidgetTileHint": "Altと矢印キーで移動、Enterで設定、Deleteで削除します。",
     "DropSlot": "ドロップ：",
     "WidgetUnavailable": "ウィジェットを利用できません",
-    "WidgetUnavailableHint": "このウィジェットはインストールされていません。削除するか、再インストールしてください。",
+    "WidgetUnavailableHint": "このウィジェットを読み込めませんでした。もう一度試すか、削除してください。",
     "LayoutLoadFailed": "ダッシュボードを読み込めませんでした",
     "LayoutLoadFailedHint": "ウィジェットは保持されています。ダッシュボードが再び読み込まれるまで保存は行われません。",
     "LayoutSaveFailed": "ダッシュボードを保存できませんでした",
