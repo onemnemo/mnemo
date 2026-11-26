@@ -141,7 +141,6 @@ export function deckMenuItems({
       id: "export",
       label: fc("Export"),
       icon: "flyout/export",
-      hint: ".apkg, .csv, .mnemo",
       run: on.export,
     },
     {

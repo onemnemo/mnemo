@@ -114,7 +114,6 @@ export function DeckMenu({ deck }: { deck: DeckSummaryDto }) {
         </MenuItem>
         <MenuItem
           icon="flyout/export"
-          hint=".apkg, .csv, .mnemo"
           onSelect={() =>
             useTransfer.getState().open({
               direction: "export",
