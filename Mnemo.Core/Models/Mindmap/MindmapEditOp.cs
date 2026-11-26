@@ -57,6 +57,24 @@ public sealed record AddNodesOp : MindmapEditOp
     public string? After { get; init; }
 
     public required IReadOnlyList<MindmapNodeSpec> Nodes { get; init; }
+
+    /// <summary>
+    /// Link lines between nodes this op creates, named by their <see cref="MindmapNodeSpec.Ref"/>. A link op
+    /// cannot name them because their ids do not exist until this op runs.
+    /// </summary>
+    public IReadOnlyList<MindmapLinkSpec> Links { get; init; } = Array.Empty<MindmapLinkSpec>();
+}
+
+/// <summary>A link line between two nodes of the same add op, each named by its spec ref.</summary>
+public sealed record MindmapLinkSpec
+{
+    public required string A { get; init; }
+
+    public required string B { get; init; }
+
+    public string? Label { get; init; }
+
+    public EdgeStyle? Style { get; init; }
 }
 
 /// <summary>Partial update of a single element. Null members are left unchanged.</summary>

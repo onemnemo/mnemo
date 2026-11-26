@@ -54,6 +54,7 @@ import {
   heldSize,
   holdCopy,
   offsetPlacement,
+  pastedSelection,
   translated,
   unpinned,
 } from "../edit/clipboard"
@@ -866,13 +867,13 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     (placeAt?: Parameters<typeof captureSelection>[3], lookOf?: Parameters<typeof captureSelection>[4]) =>
       map.data && hierarchy
         ? captureSelection(map.data, hierarchy, selection.elements, placeAt, lookOf)
-        : { ids: [], specs: [] },
+        : { ids: [], specs: [], links: [] },
     [hierarchy, map.data, selection],
   )
 
-  /** Selects the copies of the nodes that were selected, which are the specs with a ref. */
+  /** Selects the copies of the nodes that were selected. */
   const selectCreated = useCallback((result: MindmapOpsResult | null | undefined) => {
-    const created = Object.values(result?.createdIds ?? {})
+    const created = pastedSelection(result?.createdIds ?? {})
     if (created.length > 0) {
       setSelection(selectElements(created))
     }
@@ -908,10 +909,10 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
             offsetPlacement(map.data, scene?.elements ?? [], 0, 0),
             styling ? drawnLookOf(map.data, hierarchy, styling.templates, styling.defaultId) : undefined,
           )
-        : { ids: [], specs: [] }
+        : { ids: [], specs: [], links: [] }
     if (taken.specs.length > 0) {
       const first = scene?.elements.find((element) => element.id === taken.ids[0])
-      holdCopy(taken.specs, first ? { width: first.width, height: first.height } : undefined)
+      holdCopy(taken, first ? { width: first.width, height: first.height } : undefined)
     }
     reportShortfall(taken)
     return taken
@@ -955,7 +956,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
    * nested subtree in a single step, so a paste of forty nodes is one undo.
    */
   const pasteCopy = useCallback(async () => {
-    const held = heldCopy()
+    const { specs: held, links } = heldCopy()
     if (held.length === 0) {
       return
     }
@@ -973,7 +974,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     const anchor = captureAnchor(held)
     const placed = anchor ? translated(held, at.x - anchor.x, at.y - anchor.y) : held
     const result = await editor.apply(
-      [op.addNodes(unpinned(placed, under !== undefined), under?.id)],
+      [op.addNodes(unpinned(placed, under !== undefined), under?.id, undefined, [...links])],
       { label: t("Mindmap", "Paste") },
     )
     selectCreated(result)

@@ -64,6 +64,16 @@ export interface AddNodesOp {
   under?: string
   after?: string
   nodes: NodeSpec[]
+  /** Link lines between nodes this op creates, named by their refs, since none of them has an id yet. */
+  links?: LinkSpec[]
+}
+
+/** A link line between two nodes of one add op. */
+export interface LinkSpec {
+  a: string
+  b: string
+  label?: string
+  style?: EdgeStyle
 }
 
 /** Partial update of one element. Absent members are left alone. */
@@ -170,8 +180,8 @@ export interface FrameOp {
 /* -------------------------------------------------------------------------- */
 
 export const op = {
-  addNodes: (nodes: NodeSpec[], under?: string, after?: string): AddNodesOp =>
-    prune({ op: "add", nodes, under, after }),
+  addNodes: (nodes: NodeSpec[], under?: string, after?: string, links?: LinkSpec[]): AddNodesOp =>
+    prune({ op: "add", nodes, under, after, links: links && links.length > 0 ? links : undefined }),
 
   set: (id: string, patch: Omit<SetOp, "op" | "id">): SetOp => prune({ op: "set", id, ...patch }),
 

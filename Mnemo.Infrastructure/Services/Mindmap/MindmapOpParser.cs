@@ -113,7 +113,32 @@ public static class MindmapOpParser
             return false;
         }
 
-        op = new AddNodesOp { Under = OptString(el, "under"), After = OptString(el, "after"), Nodes = nodes };
+        var links = new List<MindmapLinkSpec>();
+        if (el.TryGetProperty("links", out var linksEl))
+        {
+            if (linksEl.ValueKind != JsonValueKind.Array)
+            {
+                error = "add \"links\" must be an array.";
+                return false;
+            }
+
+            foreach (var link in linksEl.EnumerateArray())
+            {
+                var a = link.ValueKind == JsonValueKind.Object ? OptString(link, "a") : null;
+                var b = link.ValueKind == JsonValueKind.Object ? OptString(link, "b") : null;
+                if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b))
+                {
+                    error = "each add link needs \"a\" and \"b\".";
+                    return false;
+                }
+
+                if (!TryOptStyle<EdgeStyle>(link, "style", out var style, out error))
+                    return false;
+                links.Add(new MindmapLinkSpec { A = a!, B = b!, Label = OptString(link, "label"), Style = style });
+            }
+        }
+
+        op = new AddNodesOp { Under = OptString(el, "under"), After = OptString(el, "after"), Nodes = nodes, Links = links };
         return true;
     }
 

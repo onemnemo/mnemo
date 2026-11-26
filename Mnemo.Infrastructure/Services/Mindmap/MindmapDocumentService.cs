@@ -968,19 +968,48 @@ public sealed class MindmapDocumentService : IMindmapService
             afterEdge = null;
         }
 
+        // Refs made by this op alone, so a link names a node of this op and never one an earlier op in
+        // the batch made under the same ref.
+        var made = new Dictionary<string, string>();
         foreach (var spec in op.Nodes)
         {
-            var error = CreateNodeTree(working, spec, op.Under, afterEdge, accumulator, out var createdEdgeId);
+            var error = CreateNodeTree(working, spec, op.Under, afterEdge, accumulator, made, out var createdEdgeId);
             if (error is not null)
                 return error;
             afterEdge = createdEdgeId ?? afterEdge;
+        }
+
+        foreach (var link in op.Links)
+        {
+            if (!made.TryGetValue(link.A, out var from))
+                return Err(MindmapEditErrorCode.InvalidOperation, $"add link names '{link.A}', which no node in this add carries as its ref.");
+            if (!made.TryGetValue(link.B, out var to))
+                return Err(MindmapEditErrorCode.InvalidOperation, $"add link names '{link.B}', which no node in this add carries as its ref.");
+            if (from == to)
+                return Err(MindmapEditErrorCode.InvalidOperation, "A link edge must join two different elements.");
+
+            working.AddEdge(new MindmapEdge
+            {
+                Id = working.NewId(),
+                FromId = from,
+                ToId = to,
+                Kind = EdgeKind.Link,
+                Label = string.IsNullOrEmpty(link.Label) ? null : link.Label,
+                Style = link.Style == new EdgeStyle() ? null : link.Style,
+            }, insertAfterEdgeId: null);
         }
 
         return null;
     }
 
     private MindmapEditError? CreateNodeTree(
-        MindmapWorkingDocument working, MindmapNodeSpec spec, string? parentId, string? afterEdgeId, EditAccumulator accumulator, out string? createdEdgeId)
+        MindmapWorkingDocument working,
+        MindmapNodeSpec spec,
+        string? parentId,
+        string? afterEdgeId,
+        EditAccumulator accumulator,
+        Dictionary<string, string> made,
+        out string? createdEdgeId)
     {
         createdEdgeId = null;
 
@@ -1004,7 +1033,10 @@ public sealed class MindmapDocumentService : IMindmapService
         });
 
         if (spec.Ref is not null)
+        {
             accumulator.CreatedIds[spec.Ref] = id;
+            made[spec.Ref] = id;
+        }
 
         if (parentId is not null)
         {
@@ -1023,7 +1055,7 @@ public sealed class MindmapDocumentService : IMindmapService
         string? childAfter = null;
         foreach (var child in spec.Children)
         {
-            var error = CreateNodeTree(working, child, id, childAfter, accumulator, out var childEdgeId);
+            var error = CreateNodeTree(working, child, id, childAfter, accumulator, made, out var childEdgeId);
             if (error is not null)
                 return error;
             childAfter = childEdgeId ?? childAfter;

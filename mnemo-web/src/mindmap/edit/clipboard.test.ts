@@ -7,6 +7,7 @@ import {
   captureSelection,
   copyShortfall,
   offsetPlacement,
+  pastedSelection,
   topLevelIds,
   translated,
   unpinned,
@@ -166,7 +167,7 @@ describe("what a selection can carry off", () => {
   })
 
   it("carries nothing at all out of a selection of no nodes", () => {
-    expect(captureSelection(TREE, H, ["s"])).toEqual({ ids: [], specs: [] })
+    expect(captureSelection(TREE, H, ["s"])).toEqual({ ids: [], specs: [], links: [] })
   })
 
   it("gives a copy no coordinates when it is not told where to put it", () => {
@@ -339,5 +340,45 @@ describe("which of a copy's coordinates were chosen and which were guessed", () 
     unpinned(placed)
     expect(placed[0]).not.toHaveProperty("pin")
     expect(placed[0]!.c![0]).not.toHaveProperty("pin")
+  })
+})
+
+describe("link lines inside a copy", () => {
+  /** r > a, r > b, a free line from a to b, and one from b out to a node outside the copy. */
+  const LINKED = doc(
+    [node("r"), node("a"), node("b"), node("out")],
+    [
+      link("r", "a"),
+      link("r", "b"),
+      { id: "ab", fromId: "a", toId: "b", kind: "link", label: "see", style: { line: "dashed" } },
+      { id: "bo", fromId: "b", toId: "out", kind: "link" },
+    ],
+  )
+  const LH = analyzeHierarchy(LINKED)
+
+  it("carries a line whose two ends are both copied, with its label and style", () => {
+    const { specs, links } = captureSelection(LINKED, LH, ["r"])
+
+    const [a, b] = specs[0]!.c!
+    expect(links).toEqual([{ a: a!.ref, b: b!.ref, label: "see", style: { line: "dashed" } }])
+  })
+
+  it("leaves out a line to a node the copy does not hold", () => {
+    expect(captureSelection(LINKED, LH, ["b"]).links).toEqual([])
+  })
+
+  it("names an unselected end with a ref a paste does not select", () => {
+    const { specs } = captureSelection(LINKED, LH, ["r"])
+
+    expect(specs[0]!.ref).toBe("n0")
+    expect(specs[0]!.c!.map((child) => child.ref)).toEqual(["l1", "l2"])
+    expect(pastedSelection({ n0: "x", l1: "y", l2: "z" })).toEqual(["x"])
+  })
+
+  it("names a selected end with the ref it already has", () => {
+    const { specs, links } = captureSelection(LINKED, LH, ["a", "b"])
+
+    expect(specs.map((spec) => spec.ref)).toEqual(["n0", "n1"])
+    expect(links).toEqual([{ a: "n0", b: "n1", label: "see", style: { line: "dashed" } }])
   })
 })

@@ -7,12 +7,13 @@
  * makes a paste a copy and not a second name for the same node.
  *
  * A spec holds content, position, style and a ref for each selected node, and the style and label of
- * the line to each copied child.
+ * the line to each copied child. Link lines between two copied nodes travel beside the specs, naming
+ * their ends by ref, because the add op is the only place those nodes have a name before they exist.
  */
 
 import { edgeKind, type ElementContent, type ElementStyle, type MindmapDocument, type MindmapEdge } from "../model/document"
 import type { DrawnLook } from "../scene/project"
-import type { NodeSpec } from "../model/ops"
+import type { LinkSpec, NodeSpec } from "../model/ops"
 import { childrenIds, type Hierarchy } from "../scene/hierarchy"
 
 export interface Placement {
@@ -24,9 +25,21 @@ export interface Placement {
 export interface Capture {
   ids: string[]
   specs: NodeSpec[]
+  links: LinkSpec[]
 }
 
-const NOTHING: Capture = { ids: [], specs: [] }
+const NOTHING: Capture = { ids: [], specs: [], links: [] }
+
+/** Refs on selected nodes start with this. The others name only the end of a copied link line. */
+const SELECTED_REF = "n"
+const LINK_END_REF = "l"
+
+/** The ids a paste made for the nodes that were selected when the copy was taken. */
+export function pastedSelection(createdIds: Readonly<Record<string, string>>): string[] {
+  return Object.entries(createdIds)
+    .filter(([ref]) => ref.startsWith(SELECTED_REF))
+    .map(([, id]) => id)
+}
 
 /**
  * Everything worth copying out of a selection.
@@ -67,21 +80,58 @@ export function captureSelection(
   }
   // The line into each node, keyed by the node. A tree node has at most one.
   const lines = new Map<string, MindmapEdge>()
+  const freeLines: MindmapEdge[] = []
   for (const edge of document.edges ?? []) {
     if (edgeKind(edge) === "hierarchy") {
       lines.set(edge.toId, edge)
+    } else if (edgeKind(edge) === "link") {
+      freeLines.push(edge)
     }
   }
 
+  const tops = topLevelIds(hierarchy, nodes)
+  const copied = new Set<string>()
+  const reach = (id: string) => {
+    copied.add(id)
+    childrenIds(hierarchy, id).forEach(reach)
+  }
+  tops.forEach(reach)
+  const carried = (id: string) => copied.has(id) && contents.has(id)
+  const keptLines = freeLines.filter(
+    (edge) => edge.fromId !== edge.toId && carried(edge.fromId) && carried(edge.toId),
+  )
+  const linkEnds = new Set(keptLines.flatMap((edge) => [edge.fromId, edge.toId]))
+
   const selected = new Set(nodes)
-  const capture: Capture = { ids: [], specs: [] }
+  const capture: Capture = { ids: [], specs: [], links: [] }
+  const given = new Map<string, string>()
   let refs = 0
-  const refFor = (id: string) => (selected.has(id) ? `n${refs++}` : undefined)
-  for (const id of topLevelIds(hierarchy, nodes)) {
+  const refFor = (id: string) => {
+    const prefix = selected.has(id) ? SELECTED_REF : linkEnds.has(id) ? LINK_END_REF : null
+    if (prefix === null) {
+      return undefined
+    }
+    const ref = `${prefix}${refs++}`
+    given.set(id, ref)
+    return ref
+  }
+  for (const id of tops) {
     const spec = captureSubtree(id, contents, styles, lines, hierarchy, refFor, placeAt, lookOf)
     if (spec) {
       capture.ids.push(id)
       capture.specs.push(spec)
+    }
+  }
+  for (const edge of keptLines) {
+    const a = given.get(edge.fromId)
+    const b = given.get(edge.toId)
+    if (a && b) {
+      capture.links.push({
+        a,
+        b,
+        ...(edge.label ? { label: edge.label } : {}),
+        ...(edge.style && Object.keys(edge.style).length > 0 ? { style: { ...edge.style } } : {}),
+      })
     }
   }
   return capture
@@ -202,6 +252,7 @@ export function unpinned(specs: readonly NodeSpec[], tops = true): NodeSpec[] {
 /* -------------------------------------------------------------------------- */
 
 let held: readonly NodeSpec[] = []
+let heldLinks: readonly LinkSpec[] = []
 let heldBox: { width: number; height: number } | null = null
 
 /**
@@ -215,13 +266,17 @@ let heldBox: { width: number; height: number } | null = null
  * `size` is the drawn size of the first copied node, so a paste can line it up beside a parent on
  * either side and centre it on the pointer.
  */
-export function holdCopy(specs: readonly NodeSpec[], size?: { width: number; height: number }): void {
-  held = specs
+export function holdCopy(
+  copy: { specs: readonly NodeSpec[]; links: readonly LinkSpec[] },
+  size?: { width: number; height: number },
+): void {
+  held = copy.specs
+  heldLinks = copy.links
   heldBox = size ?? null
 }
 
-export function heldCopy(): readonly NodeSpec[] {
-  return held
+export function heldCopy(): { specs: readonly NodeSpec[]; links: readonly LinkSpec[] } {
+  return { specs: held, links: heldLinks }
 }
 
 export function heldSize(): { width: number; height: number } | null {
