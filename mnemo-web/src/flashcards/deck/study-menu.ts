@@ -30,7 +30,6 @@ export type StudyGo = (...route: Parameters<typeof navigate>) => void
 export interface StudyMenuProps {
   deckId: string
   reviewCount: number
-  cramDueCount: number
   allCount: number
   ahead3: number | null
   ahead7: number | null

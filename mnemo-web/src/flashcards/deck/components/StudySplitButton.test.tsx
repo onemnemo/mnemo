@@ -31,7 +31,7 @@ function mount(over: Partial<Parameters<typeof StudySplitButton>[0]> = {}) {
   act(() =>
     root.render(
       <StrictMode>
-        <StudySplitButton deckId="d1" dueCount={20} cramDueCount={5} allCount={400} ahead3={36} ahead7={90} {...over} />
+        <StudySplitButton deckId="d1" dueCount={20} allCount={400} ahead3={36} ahead7={90} {...over} />
       </StrictMode>,
     ),
   )
@@ -62,7 +62,7 @@ function press(row: HTMLElement, key: string) {
 }
 
 describe("the study menu", () => {
-  it("is one flat list with a count on each row and nothing nested", () => {
+  it("is one flat list with a count on the rows that have one and nothing nested", () => {
     mount()
     openMenu()
 
@@ -70,7 +70,7 @@ describe("the study menu", () => {
       "SessionReview20",
       "StudyAhead3DaysLabel36",
       "StudyAhead7DaysLabel90",
-      "StudyCramDueLabel5",
+      "StudyCramDueLabel",
       "StudyCramAllLabel400",
       "SessionTest400",
     ])
@@ -123,13 +123,18 @@ describe("the study menu", () => {
   })
 
   it("keeps a row with nothing behind it and disables it", () => {
-    mount({ cramDueCount: 0, ahead3: 0 })
+    mount({ ahead3: 0 })
     openMenu()
 
-    expect(rowNamed("StudyCramDueLabel").hasAttribute("data-disabled")).toBe(true)
-    expect(rowNamed("StudyCramDueLabel").textContent).toContain("0")
     expect(rowNamed("StudyAhead3DaysLabel").hasAttribute("data-disabled")).toBe(true)
     expect(rowNamed("StudyAhead7DaysLabel").hasAttribute("data-disabled")).toBe(false)
+  })
+
+  it("keeps cram on due cards enabled when the review limit leaves nothing to review", () => {
+    mount({ dueCount: 0 })
+    openMenu()
+
+    expect(rowNamed("StudyCramDueLabel").hasAttribute("data-disabled")).toBe(false)
   })
 
   it("shows no count while the forecast loads, never a zero", () => {

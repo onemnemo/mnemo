@@ -17,15 +17,12 @@ import { StudyMenu } from "./StudyMenu"
 export function StudySplitButton({
   deckId,
   dueCount,
-  cramDueCount,
   allCount,
   ahead3,
   ahead7,
 }: {
   deckId: string
   dueCount: number
-  /** Cards a cram over the due ones draws: learning and review, never the new queue. */
-  cramDueCount: number
   allCount: number
   /** Cards due on the next 3 and 7 days, null while the forecast loads. */
   ahead3: number | null
@@ -43,7 +40,7 @@ export function StudySplitButton({
     navigate(...route)
   }
 
-  const menu = { deckId, reviewCount: dueCount, cramDueCount, allCount, ahead3, ahead7, go }
+  const menu = { deckId, reviewCount: dueCount, allCount, ahead3, ahead7, go }
 
   const onMenuKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return

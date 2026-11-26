@@ -78,7 +78,6 @@ export function DeckHeader({ deck }: { deck: DeckSummaryDto }) {
           <StudySplitButton
             deckId={deck.id}
             dueCount={work}
-            cramDueCount={deck.dueCounts.learning + deck.dueCounts.due}
             allCount={deck.activeCards}
             ahead3={ahead.ahead3}
             ahead7={ahead.ahead7}

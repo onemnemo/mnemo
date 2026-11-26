@@ -7,7 +7,7 @@ import { isEmpty, type StudyMenuProps } from "../study-menu"
 const count = (value: number | null) => (value === null ? undefined : formatCount(value))
 
 /** One flat list: what is scheduled, then the practice modes, each with the cards it would draw. */
-export function StudyMenu({ deckId, reviewCount, cramDueCount, allCount, ahead3, ahead7, go }: StudyMenuProps) {
+export function StudyMenu({ deckId, reviewCount, allCount, ahead3, ahead7, go }: StudyMenuProps) {
   const t = useT()
   const fc = (key: string) => t("Flashcards", key)
   const aheadTip = fc("StudyMenuAheadTip")
@@ -46,8 +46,6 @@ export function StudyMenu({ deckId, reviewCount, cramDueCount, allCount, ahead3,
       <MenuItem
         icon="common/repeat"
         tooltip={cramTip}
-        hint={formatCount(cramDueCount)}
-        disabled={cramDueCount === 0}
         onSelect={() => go("flashcard-session", deckId, "cram", "due")}
       >
         {fc("StudyCramDueLabel")}
