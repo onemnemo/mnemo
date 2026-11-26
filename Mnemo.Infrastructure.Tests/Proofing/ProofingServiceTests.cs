@@ -194,13 +194,13 @@ public sealed class ProofingServiceTests
     }
 
     [Fact]
-    public async Task AStoredSetWithNothingInstalledMeansNothingIsChecked()
+    public async Task AStoredSetWithNothingInstalledFallsBackToTheDefaultNotTheOlderChoice()
     {
         var (service, settings, _, _, _, _) = Build();
         await settings.SetAsync(ProofingService.LanguagesKey, new[] { "de-DE" });
         await settings.SetAsync(ProofingService.LanguageKey, "es-ES");
 
-        Assert.Empty(await service.ResolveActiveAsync(CancellationToken.None));
+        Assert.Equal(["en-US"], await service.ResolveActiveAsync(CancellationToken.None));
     }
 
     [Fact]

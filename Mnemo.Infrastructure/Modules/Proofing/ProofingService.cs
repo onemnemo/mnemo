@@ -89,8 +89,6 @@ public sealed class ProofingService : IProofingService
 
         var canonical = _engines.Canonical(capped);
 
-        // Stored as string[] because that is the type this service reads it back as. The settings
-        // cache holds the written value and type-tests it on read.
         await WriteLanguagesAsync(canonical, ct).ConfigureAwait(false);
         return canonical;
     }
@@ -107,7 +105,8 @@ public sealed class ProofingService : IProofingService
             if (current.Contains(id, StringComparer.OrdinalIgnoreCase))
                 return;
 
-            await _settings.SetAsync(LanguagesKey, current.Append(id).ToArray()).ConfigureAwait(false);
+            var stored = await _settings.GetAsync<string[]?>(LanguagesKey, null).ConfigureAwait(false);
+            await _settings.SetAsync(LanguagesKey, WithUnknownStored([.. current, id], stored)).ConfigureAwait(false);
         }
         finally
         {
@@ -139,12 +138,38 @@ public sealed class ProofingService : IProofingService
         await _languagesGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            await _settings.SetAsync(LanguagesKey, languages.ToArray()).ConfigureAwait(false);
+            // An empty set is the user switching everything off, so it replaces what was stored. That also
+            // drops any languages another machine chose.
+            var stored = languages.Count == 0
+                ? null
+                : await _settings.GetAsync<string[]?>(LanguagesKey, null).ConfigureAwait(false);
+            await _settings.SetAsync(LanguagesKey, WithUnknownStored(languages, stored)).ConfigureAwait(false);
         }
         finally
         {
             _languagesGate.Release();
         }
+    }
+
+    /// <summary>
+    /// The set to store: the languages this machine resolved, then any stored id it does not know.
+    /// A profile restored from another machine can name languages only that machine can check, and
+    /// they have to survive a change made here.
+    /// </summary>
+    private string[] WithUnknownStored(IReadOnlyList<string> resolved, string[]? stored)
+    {
+        var result = new List<string>(resolved);
+        foreach (var id in stored ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(id)
+                && _engines.Find(id) is null
+                && !result.Contains(id, StringComparer.OrdinalIgnoreCase))
+            {
+                result.Add(id);
+            }
+        }
+
+        return [.. result];
     }
 
     public async Task<ProofingStatus> GetStatusAsync(string? noteId, CancellationToken ct)
@@ -172,9 +197,16 @@ public sealed class ProofingService : IProofingService
     {
         // A stored set answers even when it is empty. Switching the last language off is a choice,
         // and falling through to a default there would hand back a language the user just removed.
+        // A set with entries that none resolve here came from another machine, so it gets the default.
         var stored = await _settings.GetAsync<string[]?>(LanguagesKey, null).ConfigureAwait(false);
         if (stored is not null)
-            return [.. _engines.Canonical(stored)];
+        {
+            var resolved = _engines.Canonical(stored);
+            if (resolved.Count > 0 || stored.Length == 0)
+                return [.. resolved];
+
+            return DefaultOrFirst();
+        }
 
         var single = await _settings.GetAsync<string?>(LanguageKey, null).ConfigureAwait(false);
         if (_engines.Find(single) is { } known)
@@ -188,11 +220,11 @@ public sealed class ProofingService : IProofingService
             return [mapped];
         }
 
-        if (_engines.Find(DefaultLanguage) is { } fallback)
-            return [fallback];
-
-        return _engines.Languages.Take(1).ToArray();
+        return DefaultOrFirst();
     }
+
+    private IReadOnlyList<string> DefaultOrFirst() =>
+        _engines.Find(DefaultLanguage) is { } fallback ? [fallback] : _engines.Languages.Take(1).ToArray();
 
     public async Task<NoteProofing> ResolveForNoteAsync(string noteId, CancellationToken ct)
     {

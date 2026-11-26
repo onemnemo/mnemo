@@ -191,4 +191,69 @@ public sealed class ProofingServiceLanguagesTests
 
         Assert.Equal(English, await settings.GetAsync<string[]?>(ProofingService.LanguagesKey, null));
     }
+
+    private static async Task WithHunspellOnlyAsync(string[] stored, Func<ProofingService, MemorySettings, Task> body)
+    {
+        var data = ProofingDictionaryFiles.NewDataRoot();
+        try
+        {
+            var catalog = new ProofingDictionaryCatalog(ProofingDictionaryFiles.BundledRoot, data);
+            var settings = new MemorySettings().Seed(ProofingService.LanguagesKey, stored);
+            var service = new ProofingService(
+                new ProofingEngineRegistry([new HunspellProofingEngine(catalog, new SilentLogger())]),
+                catalog,
+                new PersonalDictionaryService(settings),
+                new NoteIgnoreService(settings),
+                new NoteLanguageService(settings),
+                settings);
+            await body(service, settings);
+        }
+        finally
+        {
+            Directory.Delete(data, recursive: true);
+        }
+    }
+
+    [Fact]
+    public Task AStoredSetNoneOfWhichResolvesHereFallsBackToTheDefault() =>
+        WithHunspellOnlyAsync(["nb-NO"], async (service, _) =>
+        {
+            Assert.Equal(English, await service.ResolveActiveAsync(CancellationToken.None));
+            Assert.Equal(English, (await service.GetStatusAsync(null, CancellationToken.None)).Active);
+        });
+
+    [Fact]
+    public Task AStoredEmptySetStaysEmpty() =>
+        WithHunspellOnlyAsync([], async (service, _) =>
+            Assert.Empty(await service.ResolveActiveAsync(CancellationToken.None)));
+
+    [Fact]
+    public Task SettingLanguagesKeepsStoredIdsThisMachineDoesNotKnow() =>
+        WithHunspellOnlyAsync(["nb-NO"], async (service, settings) =>
+        {
+            var result = await service.SetLanguagesAsync(["en-US"], CancellationToken.None);
+
+            Assert.Equal(English, result);
+            Assert.Equal(["en-US", "nb-NO"], await settings.GetAsync<string[]?>(ProofingService.LanguagesKey, null));
+            Assert.Equal(English, await service.ResolveActiveAsync(CancellationToken.None));
+        });
+
+    [Fact]
+    public Task SwitchingEveryLanguageOffClearsTheStoredSet() =>
+        WithHunspellOnlyAsync(["en-US", "nb-NO"], async (service, settings) =>
+        {
+            await service.SetLanguagesAsync([], CancellationToken.None);
+
+            Assert.Empty((await settings.GetAsync<string[]?>(ProofingService.LanguagesKey, null))!);
+            Assert.Empty(await service.ResolveActiveAsync(CancellationToken.None));
+        });
+
+    [Fact]
+    public Task AppendingALanguageKeepsStoredIdsThisMachineDoesNotKnow() =>
+        WithHunspellOnlyAsync(["nb-NO"], async (service, settings) =>
+        {
+            await service.AppendLanguageAsync("es-ES", CancellationToken.None);
+
+            Assert.Equal(["en-US", "es-ES", "nb-NO"], await settings.GetAsync<string[]?>(ProofingService.LanguagesKey, null));
+        });
 }
