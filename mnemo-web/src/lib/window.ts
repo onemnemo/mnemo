@@ -123,6 +123,8 @@ let lastPress = { time: 0, x: 0, y: 0 }
 export function onTitlebarPointerDown(event: React.PointerEvent): void {
   // Primary button only, and never from a control or a tab in the bar.
   if (event.button !== 0) return
+  // React bubbles events out of portals, so a press in a menu opened from the bar arrives here too.
+  if (!(event.currentTarget as Node).contains(event.target as Node)) return
   if ((event.target as HTMLElement).closest("button, a, input, [role='button'], [role='tab'], [role='tablist'], .no-drag")) {
     return
   }

@@ -42,9 +42,15 @@ describe("onTitlebarPointerDown", () => {
     const { onTitlebarPointerDown } = await import("./window")
     document.body.innerHTML = markup
     const target = document.querySelector(pick) as HTMLElement
-    onTitlebarPointerDown({ button: 0, target, clientX: 1, clientY: 1 } as unknown as React.PointerEvent)
+    const bar = document.body.firstElementChild as HTMLElement
+    onTitlebarPointerDown({ button: 0, target, currentTarget: bar, clientX: 1, clientY: 1 } as unknown as React.PointerEvent)
     return sent
   }
+
+  it("ignores a press in a menu that was opened from the bar but drawn outside it", async () => {
+    const markup = '<header id="bar"></header><div data-radix-popper-content-wrapper><div role="menu"><div id="item">Close other tabs</div></div></div>'
+    expect(await press(markup, "#item")).toEqual([])
+  })
 
   it("starts a window drag from the bare bar", async () => {
     const sent = await press('<header><span id="gap"></span></header>', "#gap")

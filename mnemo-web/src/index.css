@@ -364,10 +364,13 @@
         -webkit-app-region: drag;
         app-region: drag;
     }
+    /* Menus and popovers portal to the body, so they sit outside any drag region
+       yet still need carving out where they float over the bars. */
     .no-drag,
     .drag-region button,
     .drag-region a,
-    .drag-region input {
+    .drag-region input,
+    [data-radix-popper-content-wrapper] {
         -webkit-app-region: no-drag;
         app-region: no-drag;
     }
