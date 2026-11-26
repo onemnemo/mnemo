@@ -53,21 +53,28 @@ function classesOf(el: Element): string[] {
 /** The frame: the one element sized against the viewport. */
 function shell(): HTMLElement {
   const frame = [...document.body.querySelectorAll<HTMLElement>("div")].find((el) =>
-    classesOf(el).some((c) => c.includes("86vh")),
+    classesOf(el).some((c) => c.includes("86vh")) || el.style.height !== "",
   )
   expect(frame, "the loading shell is not on screen").toBeDefined()
   return frame!
 }
 
+/** A frame with an inline height gives its flex-1 body a definite one. */
 function hasDefiniteHeight(el: Element): boolean {
+  const parent = el.parentElement
+  if (parent instanceof HTMLElement && parent.style.height !== "" && classesOf(el).includes("flex-1")) return true
   return classesOf(el).some((c) => /^(h|size)-\[\d+px\]$/.test(c) || /^(h|size)-\d+(\.\d+)?$/.test(c))
 }
 
 function expectShellShape(): void {
   const frame = shell()
   const classes = classesOf(frame)
-  expect(classes).toContain("max-h-[86vh]")
-  expect(classes).not.toContain("h-[86vh]")
+  if (frame.style.height === "") {
+    expect(classes).toContain("max-h-[86vh]")
+    expect(classes).not.toContain("h-[86vh]")
+  } else {
+    expect(frame.style.maxHeight).not.toBe("")
+  }
 
   // Header, body, footer: the frame is the whole dialog's outline, not the top of one.
   expect(frame.children.length).toBeGreaterThanOrEqual(3)

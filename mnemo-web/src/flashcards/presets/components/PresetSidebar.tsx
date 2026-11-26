@@ -24,7 +24,7 @@ export function PresetSidebar({
   drafts,
   selectedKey,
   renamingKey,
-  editingNote,
+  inUseKey,
   onSelect,
   onBeginRename,
   onCommitRename,
@@ -35,7 +35,8 @@ export function PresetSidebar({
   drafts: PresetDraft[]
   selectedKey: string | null
   renamingKey: string | null
-  editingNote: string
+  /** The deck's preset, or null when the dialog is not open for a deck. */
+  inUseKey: string | null
   onSelect: (key: string) => void
   onBeginRename: (key: string) => void
   onCommitRename: (key: string, name: string) => void
@@ -57,6 +58,7 @@ export function PresetSidebar({
             draft={draft}
             selected={draft.key === selectedKey}
             renaming={draft.key === renamingKey}
+            inUse={draft.key === inUseKey}
             deckCountLabel={tPlural(
               t,
               "Flashcards",
@@ -80,10 +82,6 @@ export function PresetSidebar({
           <span>{fc("ReviewSettingsNewPreset")}</span>
         </button>
       </div>
-
-      {editingNote ? (
-        <p className="mt-2.5 px-1.5 text-[11px] leading-[15px] text-ink-3">{editingNote}</p>
-      ) : null}
     </div>
   )
 }
@@ -92,6 +90,7 @@ function PresetRow({
   draft,
   selected,
   renaming,
+  inUse,
   deckCountLabel,
   onSelect,
   onBeginRename,
@@ -102,6 +101,7 @@ function PresetRow({
   draft: PresetDraft
   selected: boolean
   renaming: boolean
+  inUse: boolean
   deckCountLabel: string
   onSelect: () => void
   onBeginRename: () => void
@@ -157,7 +157,14 @@ function PresetRow({
               >
                 {draft.name}
               </span>
-              <span className="ml-2 shrink-0 text-[11px] tabular-nums text-ink-3">{deckCountLabel}</span>
+              <span
+                className={cn(
+                  "ml-2 shrink-0 text-[11px] tabular-nums",
+                  inUse ? "font-medium text-ink-2" : "text-ink-3",
+                )}
+              >
+                {inUse ? fc("ReviewSettingsInUse") : deckCountLabel}
+              </span>
             </>
           )}
         </div>

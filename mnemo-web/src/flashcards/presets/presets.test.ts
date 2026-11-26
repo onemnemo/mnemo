@@ -11,7 +11,7 @@ describe("isDirty", () => {
     expect(isDirty({
       drafts: [clean("a"), newDraft("b", "B")],
       deckId: "deck",
-      selectedKey: "a",
+      assignedKey: "a",
       originalPresetId: "a",
     })).toBe(true)
   })
@@ -21,7 +21,7 @@ describe("isDirty", () => {
     expect(isDirty({
       drafts: [clean("a"), clean("b")],
       deckId: "deck",
-      selectedKey: "b",
+      assignedKey: "b",
       originalPresetId: "a",
     })).toBe(true)
   })
@@ -30,7 +30,7 @@ describe("isDirty", () => {
     expect(isDirty({
       drafts: [clean("a"), clean("b")],
       deckId: "deck",
-      selectedKey: "a",
+      assignedKey: "a",
       originalPresetId: "a",
     })).toBe(false)
   })
@@ -39,7 +39,7 @@ describe("isDirty", () => {
     expect(isDirty({
       drafts: [clean("a"), clean("b")],
       deckId: null,
-      selectedKey: "b",
+      assignedKey: "b",
       originalPresetId: "a",
     })).toBe(false)
   })
@@ -51,7 +51,7 @@ describe("canSave", () => {
       drafts: [clean("a"), newDraft("b", "B")],
       stepsValid: true,
       deckId: "deck",
-      selectedKey: "a",
+      assignedKey: "a",
       originalPresetId: "a",
     })).toBe(true)
   })
@@ -61,7 +61,7 @@ describe("canSave", () => {
     const state = {
       drafts: [clean("a"), newDraft("b", "B")],
       deckId: "deck",
-      selectedKey: "a",
+      assignedKey: "a",
       originalPresetId: "a",
     }
 

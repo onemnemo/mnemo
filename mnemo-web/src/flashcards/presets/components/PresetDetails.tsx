@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 
 import type { AutoReveal, LeechAction } from "@/api/types"
+import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/useT"
 import { SettingRowShell } from "@/settings/components/SettingRowShell"
 import { SelectControl } from "@/settings/components/controls/SelectControl"
@@ -24,17 +25,20 @@ export function PresetDetails({
   draft,
   stepsText,
   stepsInvalid,
+  useForDeck,
   onPatch,
   onStepsTextChange,
 }: {
   draft: PresetDraft
   stepsText: string
   stepsInvalid: boolean
+  /** Set when the dialog is open for a deck and this preset is not the one it will use. */
+  useForDeck: { deckName: string | null; onUse: () => void } | null
   onPatch: (patch: Partial<PresetDraft>) => void
   onStepsTextChange: (next: string) => void
 }) {
   const t = useT()
-  const fc = (key: string) => t("Flashcards", key)
+  const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
 
   // Plain 24-hour labels rather than localised times: the row is about a boundary, and every
   // locale reads "04:00" the same way.
@@ -57,6 +61,15 @@ export function PresetDetails({
 
   return (
     <div className="min-w-0 flex-1 overflow-y-auto px-6 pb-2.5 pt-1.5">
+      {useForDeck ? (
+        <div className="pt-3">
+          <Button variant="outline" className="h-8 px-3 text-[12.5px]" onClick={useForDeck.onUse}>
+            {useForDeck.deckName
+              ? fc("ReviewSettingsUseForDeck", { 0: useForDeck.deckName })
+              : fc("ReviewSettingsUseForThisDeck")}
+          </Button>
+        </div>
+      ) : null}
       <Section label={fc("ReviewSettingsDailyLimitsLabel")} first>
         <SettingRowShell title={fc("ReviewSettingsNewPerDayTitle")}>
           <NumberStepper

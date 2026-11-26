@@ -8,6 +8,7 @@ import { IconButton } from "@/components/ui/icon-button"
 import { NESTED_MODAL_CLASS } from "@/components/ui/nested-modal"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
+import { SETTINGS_SURFACE_STYLE } from "@/settings/components/surface"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
@@ -57,6 +58,8 @@ export function ReviewSettings({
   const [renamingKey, setRenamingKey] = useState<string | null>(null)
   const [stepsText, setStepsText] = useState("")
   const [originalPresetId, setOriginalPresetId] = useState<string | null>(null)
+  // The preset the deck will use once Save is pressed. Selecting a row never changes it.
+  const [assignedKey, setAssignedKey] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   const selected = drafts.find((draft) => draft.key === selectedKey) ?? null
@@ -81,6 +84,7 @@ export function ReviewSettings({
 
     setDrafts(built)
     setOriginalPresetId(deckPresetId ?? null)
+    setAssignedKey(deckPresetId ?? null)
     setSelectedKey(initial?.key ?? null)
     setStepsText(initial ? formatSteps(initial.learningSteps) : "")
   }, [presetList, deckPresetId, target.deckId])
@@ -96,8 +100,8 @@ export function ReviewSettings({
   }, [loadError, onClose, t])
 
   // Read current state through a ref without re-registering on every edit.
-  const latest = useRef({ drafts, deckId: target.deckId, selectedKey, originalPresetId })
-  latest.current = { drafts, deckId: target.deckId, selectedKey, originalPresetId }
+  const latest = useRef({ drafts, deckId: target.deckId, assignedKey, originalPresetId })
+  latest.current = { drafts, deckId: target.deckId, assignedKey, originalPresetId }
   useEffect(() => onDirtyCheck(() => hasUnsavedChanges(latest.current)), [])
 
   const patchSelected = (patch: Partial<PresetDraft>) => {
@@ -162,6 +166,7 @@ export function ReviewSettings({
     if (saving || !draft) return
 
     const dropLocally = () => {
+      if (key === assignedKey) setAssignedKey(originalPresetId)
       setDrafts((current) => {
         const index = current.findIndex((item) => item.key === key)
         const next = current.filter((item) => item.key !== key)
@@ -208,11 +213,11 @@ export function ReviewSettings({
     drafts,
     stepsValid: !stepsInvalid,
     deckId: target.deckId,
-    selectedKey,
+    assignedKey,
     originalPresetId,
   })
   const requestClose = useDiscardGuard({
-    isDirty: () => hasUnsavedChanges({ drafts, deckId: target.deckId, selectedKey, originalPresetId }),
+    isDirty: () => hasUnsavedChanges({ drafts, deckId: target.deckId, assignedKey, originalPresetId }),
     onClose,
     confirmation: {
       title: fc("ReviewSettingsDiscardTitle"),
@@ -245,9 +250,9 @@ export function ReviewSettings({
         )
       }
 
-      if (target.deckId && selectedKey) {
+      if (target.deckId && assignedKey) {
         const boundId =
-          savedIds.get(selectedKey) ?? drafts.find((item) => item.key === selectedKey)?.serverId
+          savedIds.get(assignedKey) ?? drafts.find((item) => item.key === assignedKey)?.serverId
         if (boundId && boundId !== originalPresetId) {
           await assignDeckPreset(target.deckId, boundId)
           setOriginalPresetId(boundId)
@@ -279,8 +284,9 @@ export function ReviewSettings({
             // reaching it. The dialog declines the dismiss and the box still cancels itself.
             if (document.activeElement?.closest("[data-inline-editor]")) event.preventDefault()
           }}
+          style={SETTINGS_SURFACE_STYLE}
           className={cn(
-            "fixed left-1/2 top-1/2 flex max-h-[86vh] w-[856px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none",
+            "fixed left-1/2 top-1/2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none",
             NESTED_MODAL_CLASS,
           )}
         >
@@ -301,7 +307,7 @@ export function ReviewSettings({
                   drafts={drafts}
                   selectedKey={selectedKey}
                   renamingKey={renamingKey}
-                  editingNote={fc("ReviewSettingsEditingNoteFormat", { 0: selected.name })}
+                  inUseKey={target.deckId ? assignedKey : null}
                   onSelect={selectPreset}
                   onBeginRename={setRenamingKey}
                   onCommitRename={commitRename}
@@ -313,12 +319,17 @@ export function ReviewSettings({
                   draft={selected}
                   stepsText={stepsText}
                   stepsInvalid={stepsInvalid}
+                  useForDeck={
+                    target.deckId && selected.key !== assignedKey
+                      ? { deckName: target.deckName, onUse: () => setAssignedKey(selected.key) }
+                      : null
+                  }
                   onPatch={patchSelected}
                   onStepsTextChange={changeStepsText}
                 />
               </>
             ) : (
-              <div className="grid h-[420px] w-full place-items-center text-ink-3">{fc("StudyLoading")}</div>
+              <div className="grid h-full w-full place-items-center text-ink-3">{fc("StudyLoading")}</div>
             )}
           </div>
 

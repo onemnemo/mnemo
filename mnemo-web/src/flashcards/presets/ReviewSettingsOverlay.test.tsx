@@ -162,13 +162,12 @@ describe("ReviewSettingsOverlay gate", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
 
-  it("shows the loading shell at a bounded height, not a fixed one", () => {
+  it("shows the loading shell at the Settings dialog's size", () => {
     act(() => useReviewSettings.getState().open(null, null))
     mount(<ReviewSettingsOverlay />)
 
-    const shell = [...document.querySelectorAll("div")].find((el) => el.className.includes("86vh"))
+    const shell = [...document.querySelectorAll<HTMLElement>("div")].find((el) => el.style.height === "660px")
     expect(shell, "the loading shell is not on screen").not.toBeUndefined()
-    expect(shell!.className.split(/\s+/)).toContain("max-h-[86vh]")
   })
 
   it("mounts the dialog's lazily-loaded content once a target is set", async () => {

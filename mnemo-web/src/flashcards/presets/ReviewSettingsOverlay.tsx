@@ -4,6 +4,7 @@ import { createPortal } from "react-dom"
 import { NESTED_MODAL_CLASS } from "@/components/ui/nested-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
+import { SETTINGS_SURFACE_STYLE } from "@/settings/components/surface"
 
 import { useReviewSettings } from "./store"
 
@@ -32,13 +33,15 @@ export function ReviewSettingsOverlay() {
  * by hand rather than through Radix: there is no dialog primitive mounted until the real content
  * lands, only this placeholder.
  *
- * Sized to the geometry the dialog first paints, so the chunk landing swaps the contents and not
- * the frame. The body needs a definite height: left to size itself it collapses to its padding.
+ * Sized like the real dialog, so the chunk landing swaps the contents and not the frame.
  */
 function ReviewSettingsShell() {
   return createPortal(
     <div className={cn("fixed inset-0 bg-black/50", NESTED_MODAL_CLASS)}>
-      <div className="fixed left-1/2 top-1/2 flex max-h-[86vh] w-[856px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop">
+      <div
+        style={SETTINGS_SURFACE_STYLE}
+        className="fixed left-1/2 top-1/2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop"
+      >
         <div className="flex items-start gap-3.5 border-b border-line-soft px-5 py-3.5">
           <div className="min-w-0 flex-1 space-y-2">
             <Skeleton className="h-4 w-40" />
@@ -46,8 +49,8 @@ function ReviewSettingsShell() {
           </div>
           <Skeleton className="size-7 shrink-0 rounded-md" />
         </div>
-        <div className="flex h-[420px] shrink-0 gap-4 p-5">
-          <Skeleton className="h-full w-[200px] shrink-0" />
+        <div className="flex min-h-0 flex-1 gap-4 p-5">
+          <Skeleton className="h-full w-[210px] shrink-0" />
           <Skeleton className="h-full flex-1" />
         </div>
         <div className="flex shrink-0 items-center gap-2 border-t border-line-soft px-5 py-3">

@@ -17,6 +17,7 @@ import { StorageDataPage } from "./pages/StorageDataPage"
 import { SettingsGroupView } from "./SettingsGroupView"
 import { SettingsNav, SettingsSearchField } from "./SettingsNav"
 import { SettingsSearchResults } from "./SettingsSearchResults"
+import { SETTINGS_SURFACE_STYLE } from "./surface"
 
 /** Marks of something inside that answers Escape itself: a shortcut being recorded, a text field with an edit to revert. */
 const ESCAPE_OWNER_SELECTOR = "[data-keybind-recording],[data-escape-reverts]:focus"
@@ -24,12 +25,6 @@ const ESCAPE_OWNER_SELECTOR = "[data-keybind-recording],[data-escape-reverts]:fo
 function escapeHandledInside(): boolean {
   return document.querySelector(ESCAPE_OWNER_SELECTOR) !== null
 }
-
-const SURFACE_STYLE = {
-  width: "min(1020px, calc(100vw - 32px))",
-  height: 660,
-  maxHeight: "calc(100vh - 48px)",
-} as const
 
 /**
  * Settings as a dialog over whatever page is open: a rail with search on the left, the selected
@@ -92,7 +87,7 @@ export function SettingsDialog() {
       escapeHandledInside={escapeHandledInside}
       title={t("Settings", "Title")}
       closeButton={false}
-      surface={{ style: SURFACE_STYLE }}
+      surface={{ style: SETTINGS_SURFACE_STYLE }}
       className="max-w-[calc(100vw-32px)]"
     >
       <SettingsNav

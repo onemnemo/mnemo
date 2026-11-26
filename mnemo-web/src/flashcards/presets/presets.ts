@@ -161,22 +161,22 @@ export function uniqueName(base: string, taken: readonly string[]): string {
 }
 
 /**
- * Checks for edited presets or a changed deck assignment, including invalid drafts that cannot yet
+ * Checks for edited presets or a queued change of the deck's preset, including invalid drafts that cannot yet
  * be saved.
  */
 export function isDirty({
   drafts,
   deckId,
-  selectedKey,
+  assignedKey,
   originalPresetId,
 }: {
   drafts: readonly PresetDraft[]
   deckId: string | null
-  selectedKey: string | null
+  assignedKey: string | null
   originalPresetId: string | null
 }): boolean {
   if (drafts.some((draft) => draft.dirty)) return true
-  return deckId !== null && selectedKey !== null && selectedKey !== originalPresetId
+  return deckId !== null && assignedKey !== null && assignedKey !== originalPresetId
 }
 
 /**
@@ -187,16 +187,16 @@ export function canSave({
   drafts,
   stepsValid,
   deckId,
-  selectedKey,
+  assignedKey,
   originalPresetId,
 }: {
   drafts: readonly PresetDraft[]
   stepsValid: boolean
   deckId: string | null
-  selectedKey: string | null
+  assignedKey: string | null
   originalPresetId: string | null
 }): boolean {
-  return stepsValid && isDirty({ drafts, deckId, selectedKey, originalPresetId })
+  return stepsValid && isDirty({ drafts, deckId, assignedKey, originalPresetId })
 }
 
 /** Percent for the slider; the wire keeps the fraction. */
