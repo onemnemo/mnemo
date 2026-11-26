@@ -326,7 +326,6 @@
     "ReviewSettingsNewPerDayTitle": "1日あたりの新規カード数",
     "ReviewSettingsMaxReviewsTitle": "1日あたりの復習上限数",
     "ReviewSettingsSchedulingLabel": "スケジューリング",
-    "ReviewSettingsAlgorithmTitle": "アルゴリズム",
     "ReviewSettingsRetentionTitle": "目標保持率",
     "ReviewSettingsRetentionDescription": "値が高いほど復習の頻度が上がります",
     "ReviewSettingsLearningStepsTitle": "学習ステップ",

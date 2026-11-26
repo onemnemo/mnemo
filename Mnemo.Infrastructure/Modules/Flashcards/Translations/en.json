@@ -326,7 +326,6 @@
     "ReviewSettingsNewPerDayTitle": "New cards per day",
     "ReviewSettingsMaxReviewsTitle": "Maximum reviews per day",
     "ReviewSettingsSchedulingLabel": "SCHEDULING",
-    "ReviewSettingsAlgorithmTitle": "Algorithm",
     "ReviewSettingsRetentionTitle": "Desired retention",
     "ReviewSettingsRetentionDescription": "Higher means more frequent reviews",
     "ReviewSettingsLearningStepsTitle": "Learning steps",
