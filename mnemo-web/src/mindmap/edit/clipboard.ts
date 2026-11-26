@@ -6,8 +6,8 @@
  * nothing has to walk the tree a second time on the way back in. No id crosses over, which is what
  * makes a paste a copy and not a second name for the same node.
  *
- * A spec holds content, position, style and a ref for each selected node, and the style and label of
- * the line to each copied child. Link lines between two copied nodes travel beside the specs, naming
+ * A spec holds content, position, style, collapsed state and a ref for each selected node, and the
+ * style and label of the line to each copied child. Link lines between two copied nodes travel beside the specs, naming
  * their ends by ref, because the add op is the only place those nodes have a name before they exist.
  */
 
@@ -71,8 +71,12 @@ export function captureSelection(
 
   const contents = new Map<string, ElementContent>()
   const styles = new Map<string, ElementStyle>()
+  const collapsed = new Set<string>()
   for (const element of document.elements ?? []) {
     contents.set(element.id, element.content)
+    if (element.collapsed) {
+      collapsed.add(element.id)
+    }
     const style = lookOf?.(element.id)?.style ?? element.style
     if (style && Object.keys(style).length > 0) {
       styles.set(element.id, style)
@@ -116,7 +120,7 @@ export function captureSelection(
     return ref
   }
   for (const id of tops) {
-    const spec = captureSubtree(id, contents, styles, lines, hierarchy, refFor, placeAt, lookOf)
+    const spec = captureSubtree(id, { contents, styles, collapsed, lines }, hierarchy, refFor, placeAt, lookOf)
     if (spec) {
       capture.ids.push(id)
       capture.specs.push(spec)
@@ -283,17 +287,23 @@ export function heldSize(): { width: number; height: number } | null {
   return heldBox
 }
 
+/** What a capture reads about each node, looked up once for the whole document. */
+interface NodeFacts {
+  contents: ReadonlyMap<string, ElementContent>
+  styles: ReadonlyMap<string, ElementStyle>
+  collapsed: ReadonlySet<string>
+  lines: ReadonlyMap<string, MindmapEdge>
+}
+
 function captureSubtree(
   id: string,
-  contents: ReadonlyMap<string, ElementContent>,
-  styles: ReadonlyMap<string, ElementStyle>,
-  lines: ReadonlyMap<string, MindmapEdge>,
+  facts: NodeFacts,
   hierarchy: Hierarchy,
   refFor: (id: string) => string | undefined,
   placeAt?: (id: string) => Placement | undefined,
   lookOf?: (id: string) => DrawnLook | undefined,
 ): NodeSpec | null {
-  const content = contents.get(id)
+  const content = facts.contents.get(id)
   if (!content) {
     return null
   }
@@ -303,15 +313,18 @@ function captureSubtree(
   if (ref) {
     spec.ref = ref
   }
-  const style = styles.get(id)
+  const style = facts.styles.get(id)
   if (style) {
     spec.style = { ...style }
   }
+  if (facts.collapsed.has(id)) {
+    spec.collapsed = true
+  }
   const children: NodeSpec[] = []
   for (const childId of childrenIds(hierarchy, id)) {
-    const child = captureSubtree(childId, contents, styles, lines, hierarchy, refFor, placeAt, lookOf)
+    const child = captureSubtree(childId, facts, hierarchy, refFor, placeAt, lookOf)
     if (child) {
-      const line = lines.get(childId)
+      const line = facts.lines.get(childId)
       const lineColor = lookOf?.(childId)?.lineColor
       const lineStyle = { ...line?.style, ...(lineColor ? { color: lineColor } : {}) }
       if (Object.keys(lineStyle).length > 0) {

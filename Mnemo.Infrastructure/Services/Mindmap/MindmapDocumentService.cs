@@ -1029,6 +1029,7 @@ public sealed class MindmapDocumentService : IMindmapService
             X = spec.X ?? 0,
             Y = spec.Y ?? 0,
             Pinned = pinned,
+            Collapsed = spec.Collapsed ?? false,
             Style = spec.Style == new ElementStyle() ? null : spec.Style,
         });
 

@@ -103,4 +103,35 @@ public sealed class MindmapAddCopyTests
         Assert.Equal(MindmapEditErrorCode.InvalidOperation, result.Error!.Code);
         Assert.Empty((await h.Service.GetAsync(map.Id)).Value!.Elements);
     }
+
+    [Fact]
+    public void Parse_NodeCarriesItsCollapsedFlag()
+    {
+        var add = ParseAdd("""[{ "op": "add", "nodes": [ { "t": "p", "collapsed": true, "c": [ { "t": "c" } ] } ] }]""");
+
+        Assert.True(add.Nodes.Single().Collapsed);
+        Assert.Null(add.Nodes.Single().Children.Single().Collapsed);
+    }
+
+    [Fact]
+    public async Task AddNodes_KeepsACollapsedNodeCollapsed()
+    {
+        await using var h = new MindmapTestHarness();
+        var map = (await h.Service.CreateAsync("m")).Value!;
+
+        var result = (await h.Service.ApplyAsync(map.Id, map.Revision, new MindmapEditOp[]
+        {
+            new AddNodesOp
+            {
+                Nodes = new List<MindmapNodeSpec>
+                {
+                    new() { Ref = "folded", Text = "f", Collapsed = true, Children = new List<MindmapNodeSpec> { new() { Ref = "open", Text = "o" } } },
+                },
+            },
+        })).Value!;
+
+        var doc = (await h.Service.GetAsync(map.Id)).Value!;
+        Assert.True(doc.Elements.Single(e => e.Id == result.CreatedIds["folded"]).Collapsed);
+        Assert.False(doc.Elements.Single(e => e.Id == result.CreatedIds["open"]).Collapsed);
+    }
 }

@@ -43,6 +43,8 @@ export interface NodeSpec {
   edge_style?: EdgeStyle
   /** A label on the line from the parent. Ignored for a node with no parent. */
   edge_label?: string
+  /** Creates the node with its children hidden. */
+  collapsed?: boolean
 }
 
 export type MindmapOp =

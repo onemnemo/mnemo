@@ -382,3 +382,15 @@ describe("link lines inside a copy", () => {
     expect(links).toEqual([{ a: "n0", b: "n1", label: "see", style: { line: "dashed" } }])
   })
 })
+
+describe("collapsed branches inside a copy", () => {
+  const FOLDED = doc([node("r"), node("a", { collapsed: true }), node("deep")], [link("r", "a"), link("a", "deep")])
+
+  it("keeps a collapsed node collapsed, with its hidden children still in the copy", () => {
+    const { specs } = captureSelection(FOLDED, analyzeHierarchy(FOLDED), ["r"])
+
+    expect(specs[0]).not.toHaveProperty("collapsed")
+    expect(specs[0]!.c![0]!.collapsed).toBe(true)
+    expect(specs[0]!.c![0]!.c![0]!.content).toEqual({ $type: "text", text: "deep" })
+  })
+})

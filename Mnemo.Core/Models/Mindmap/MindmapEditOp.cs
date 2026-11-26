@@ -45,6 +45,9 @@ public sealed record MindmapNodeSpec
 
     /// <summary>Label on the line from the parent to this node. Ignored for a node with no parent.</summary>
     public string? EdgeLabel { get; init; }
+
+    /// <summary>Creates the node with its children hidden. Null or false leaves it expanded.</summary>
+    public bool? Collapsed { get; init; }
 }
 
 /// <summary>Insert a nested subtree. No <see cref="Under"/> = a new floating cluster. Returns an id map.</summary>

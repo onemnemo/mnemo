@@ -508,6 +508,7 @@ public static class MindmapOpParser
             Style = style,
             EdgeStyle = edgeStyle,
             EdgeLabel = OptString(n, "edge_label"),
+            Collapsed = OptBool(n, "collapsed"),
         };
         return true;
     }
