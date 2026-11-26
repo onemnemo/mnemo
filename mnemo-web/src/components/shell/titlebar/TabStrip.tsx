@@ -203,7 +203,8 @@ export function TabStrip({
       onSelect(shown[index].id);
       return;
     }
-    if (event.key === 'Delete') {
+    // The key labelled delete on a Mac sends Backspace.
+    if (event.key === 'Delete' || (isMac && event.key === 'Backspace')) {
       if (!canClose) return;
       event.preventDefault();
       closeVerb(shown[index].id, null)();
@@ -262,7 +263,7 @@ export function TabStrip({
                 aria-selected={active}
                 aria-posinset={index + 1}
                 aria-setsize={tabs.length}
-                aria-keyshortcuts={canClose ? (isMac ? 'Delete Meta+W' : 'Delete Control+W') : undefined}
+                aria-keyshortcuts={canClose ? (isMac ? 'Delete Backspace Meta+W' : 'Delete Control+W') : undefined}
                 tabIndex={active ? 0 : -1}
                 onFocus={() => {
                   focusedTab.current = tab.id;

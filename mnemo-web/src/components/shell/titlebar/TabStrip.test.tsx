@@ -22,6 +22,13 @@ import { tabsToClose, type TabCloseScope } from '@/app/tabs/model';
 
 import { TabStrip, type StripTab } from './TabStrip';
 
+const platform = vi.hoisted(() => ({ isMac: false }));
+vi.mock('@/keybinds/chord', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/keybinds/chord')>()),
+  get isMac() {
+    return platform.isMac;
+  },
+}));
 vi.mock('@/i18n/useT', () => ({ useT: () => (_ns: string, key: string) => key }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -181,6 +188,25 @@ describe('TabStrip keyboard reachability', () => {
     keydown(b, 'Delete');
     expect(closed).toEqual(['b']);
     expect(selected).toEqual([]);
+  });
+
+  it('ignores Backspace off a Mac', () => {
+    mount('b');
+    keydown(tabElements()[1], 'Backspace');
+    expect(closed).toEqual([]);
+  });
+
+  it('closes the focused tab on Backspace on a Mac and announces it', () => {
+    platform.isMac = true;
+    try {
+      mount('b');
+      const [, b] = tabElements();
+      expect(b.getAttribute('aria-keyshortcuts')).toBe('Delete Backspace Meta+W');
+      keydown(b, 'Backspace');
+      expect(closed).toEqual(['b']);
+    } finally {
+      platform.isMac = false;
+    }
   });
 
   it('opens a new tab from the plus button', () => {
