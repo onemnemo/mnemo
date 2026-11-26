@@ -4,6 +4,7 @@ import { Dialog } from "radix-ui"
 import { describeError } from "@/api/error-copy"
 import { onDirtyCheck } from "@/app/shutdown"
 import type { IconName } from "@/components/icon/icon-registry"
+import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { useT } from "@/i18n/useT"
 import type { CardTypeDto } from "@/api/types"
 import { dialog } from "@/stores/dialog"
@@ -385,7 +386,7 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
                   void save()
                 }
               }}
-              className="fixed left-1/2 top-1/2 z-50 flex max-h-[86vh] w-[680px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none"
+              className={`fixed left-1/2 top-1/2 z-50 flex h-[min(560px,86vh)] ${DIALOG_WIDTH_CLASS.lg} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none`}
             >
               <div className="contents" inert={saving}>
                 <FactEditorHeader {...header} />

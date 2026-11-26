@@ -74,7 +74,7 @@ export function SaveTemplateDialog({ mapId, rootId, onClose }: SaveTemplateDialo
       title={mm("SaveTemplateTitle")}
       subtitle={nothingStyled ? undefined : mm("SaveTemplateDescription")}
       closeLabel={t("Common", "Close")}
-      width={440}
+      size="sm"
       footer={
         <>
           <span />

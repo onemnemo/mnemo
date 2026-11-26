@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 /**
- * The four lazy overlays draw a placeholder shell while their chunk loads, and the shell has to
+ * The lazy overlays draw a placeholder shell while their chunk loads, and the shell has to
  * open at the geometry the dialog will have: a bounded frame, a body with a definite height
  * wherever a skeleton fills it, and a footer so the frame is complete.
  */
@@ -10,6 +10,8 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { NotePdfExportOverlay } from "../notes/pdf/NotePdfExportOverlay"
+import { useNotePdf } from "../notes/pdf/store"
 import { CardTypeOverlay } from "./cardtypes/CardTypeOverlay"
 import { useCardTypeManager } from "./cardtypes/store"
 import { useCardEditor } from "./editor/store"
@@ -23,6 +25,7 @@ import { TransferOverlay } from "./transfer/TransferOverlay"
 // instant the store opens, before any import settles.
 vi.mock("./cardtypes/CardTypeManager", () => ({ CardTypeManager: () => null }))
 vi.mock("./facts/FactEditor", () => ({ FactEditor: () => null }))
+vi.mock("../notes/pdf/NotePdfExport", () => ({ NotePdfExport: () => null }))
 vi.mock("./presets/ReviewSettings", () => ({ ReviewSettings: () => null }))
 vi.mock("./transfer/TransferDialog", () => ({ TransferDialog: () => null }))
 
@@ -44,25 +47,30 @@ afterEach(() => {
   useCardEditor.setState({ target: null })
   useReviewSettings.setState({ target: null })
   useTransfer.setState({ target: null })
+  useNotePdf.setState({ target: null })
 })
 
 function classesOf(el: Element): string[] {
   return el.className.split(/\s+/).filter(Boolean)
 }
 
+/** A fixed dialog height that still gives way to a short window. */
+const CAPPED_HEIGHT = /^h-\[min\(\d+px,.*vh.*\)\]$/
+
 /** The frame: the one element sized against the viewport. */
 function shell(): HTMLElement {
   const frame = [...document.body.querySelectorAll<HTMLElement>("div")].find((el) =>
-    classesOf(el).some((c) => c.includes("86vh")) || el.style.height !== "",
+    classesOf(el).some((c) => c.includes("86vh") || CAPPED_HEIGHT.test(c)) || el.style.height !== "",
   )
   expect(frame, "the loading shell is not on screen").toBeDefined()
   return frame!
 }
 
-/** A frame with an inline height gives its flex-1 body a definite one. */
+/** A frame with an inline or capped fixed height gives its flex-1 body a definite one. */
 function hasDefiniteHeight(el: Element): boolean {
   const parent = el.parentElement
-  if (parent instanceof HTMLElement && parent.style.height !== "" && classesOf(el).includes("flex-1")) return true
+  const fixedParent = parent instanceof HTMLElement && (parent.style.height !== "" || classesOf(parent).some((c) => CAPPED_HEIGHT.test(c)))
+  if (fixedParent && classesOf(el).includes("flex-1")) return true
   return classesOf(el).some((c) => /^(h|size)-\[\d+px\]$/.test(c) || /^(h|size)-\d+(\.\d+)?$/.test(c))
 }
 
@@ -70,7 +78,7 @@ function expectShellShape(): void {
   const frame = shell()
   const classes = classesOf(frame)
   if (frame.style.height === "") {
-    expect(classes).toContain("max-h-[86vh]")
+    expect(classes.includes("max-h-[86vh]") || classes.some((c) => CAPPED_HEIGHT.test(c)), "the frame is bounded by the window").toBe(true)
     expect(classes).not.toContain("h-[86vh]")
   } else {
     expect(frame.style.maxHeight).not.toBe("")
@@ -110,6 +118,9 @@ describe("the lazy overlay shells", () => {
     try {
       act(() => useCardEditor.getState().openAdd("deck-1"))
       act(() => root.render(<FactEditorOverlay />))
+      // The wash is up at once, and only the frame waits out the delay.
+      expect(document.body.querySelector("[class~='bg-black/50']"), "no scrim during the delay").not.toBeNull()
+      expect(document.body.querySelector('[data-slot="skeleton"]')).toBeNull()
       act(() => {
         vi.advanceTimersByTime(200)
       })
@@ -117,6 +128,15 @@ describe("the lazy overlay shells", () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it("note pdf export: the frame has the dialog's height and surface", () => {
+    act(() => useNotePdf.getState().open({ noteId: "n1", title: "Note" }))
+    act(() => root.render(<NotePdfExportOverlay />))
+    expectShellShape()
+    const frame = shell()
+    expect(classesOf(frame)).toEqual(expect.arrayContaining(["h-[min(820px,92vh)]", "animate-dialog-in", "rounded-dialog", "bg-surface-float"]))
+    expect(document.body.querySelector(".animate-scrim-in.bg-scrim")).not.toBeNull()
   })
 
   it("transfer: a bounded frame with a definite body", () => {

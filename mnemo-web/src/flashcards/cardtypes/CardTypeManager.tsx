@@ -5,6 +5,7 @@ import { describeError } from "@/api/error-copy"
 import type { CardTypeLayoutDto } from "@/api/types"
 import { onDirtyCheck } from "@/app/shutdown"
 import { Button } from "@/components/ui/button"
+import { DIALOG_WIDTH_CLASS, DIALOG_XL_HEIGHT_CLASS } from "@/components/ui/dialog-size"
 import { IconButton } from "@/components/ui/icon-button"
 import { InfoTip } from "@/components/ui/info-tip"
 import { tPlural } from "@/i18n/plural"
@@ -285,7 +286,7 @@ export function CardTypeManager({
             event.preventDefault()
             content.current?.focus()
           }}
-          className="fixed left-1/2 top-1/2 z-50 flex max-h-[86vh] w-[880px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none"
+          className={`fixed left-1/2 top-1/2 z-50 flex ${DIALOG_WIDTH_CLASS.xl} ${DIALOG_XL_HEIGHT_CLASS} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none`}
         >
           <div className="flex items-center gap-3.5 border-b border-line-soft px-5 py-3.5">
             <Dialog.Title className="min-w-0 flex-1 text-[14px] font-semibold text-ink">{fc("CardTypesTitle")}</Dialog.Title>
@@ -317,7 +318,7 @@ export function CardTypeManager({
                 />
               </>
             ) : (
-              <div className="grid h-[420px] w-full place-items-center text-ink-3">{fc("StudyLoading")}</div>
+              <div className="grid h-full w-full place-items-center text-ink-3">{fc("StudyLoading")}</div>
             )}
           </div>
 

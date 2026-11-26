@@ -99,7 +99,7 @@ export function WidgetConfigOverlay({ instance, manifest, onApply, onResize, onR
       onClose={onClose}
       title={title}
       closeLabel={t("WidgetLibrary", "Close")}
-      width={500}
+      size="md"
       maxHeight="min(720px, calc(100vh - 48px))"
     >
       <div className="flex min-w-0 flex-1 flex-col">

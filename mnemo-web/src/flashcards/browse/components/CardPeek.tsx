@@ -3,6 +3,7 @@ import { Dialog } from "radix-ui"
 import type { CardViewDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
+import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { IconButton } from "@/components/ui/icon-button"
 import { useT } from "@/i18n/useT"
 
@@ -42,7 +43,7 @@ export function CardPeek({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed left-1/2 top-1/2 z-50 flex max-h-[80vh] w-[560px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none"
+          className={`fixed left-1/2 top-1/2 z-50 flex max-h-[80vh] ${DIALOG_WIDTH_CLASS.md} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none`}
         >
           <div className="flex items-center gap-2.5 border-b border-line-soft px-5 py-3.5">
             <Dialog.Title className="text-[14px] font-semibold text-ink">{fc("PeekCard")}</Dialog.Title>

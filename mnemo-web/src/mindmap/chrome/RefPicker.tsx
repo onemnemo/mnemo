@@ -2,6 +2,7 @@ import { Dialog } from "radix-ui"
 import { useEffect, useMemo, useState } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
+import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { useDecksQuery } from "@/flashcards/api"
 import { useT } from "@/i18n/useT"
 import { useNotesQuery } from "@/notes/api"
@@ -73,7 +74,7 @@ export function RefPicker({ target, onPick, onClose }: RefPickerProps) {
     <Dialog.Root open={target != null} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px]" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[70vh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border bg-[var(--overlay-background)] p-5 shadow-elevation-4 focus:outline-none">
+        <Dialog.Content className={`fixed left-1/2 top-1/2 z-50 flex max-h-[70vh] ${DIALOG_WIDTH_CLASS.sm} -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border bg-[var(--overlay-background)] p-5 shadow-elevation-4 focus:outline-none`}>
           <Dialog.Title className="text-heading-6 font-semibold text-foreground">
             {mm(target === "flashcard" ? "PickDeckTitle" : "PickNoteTitle")}
           </Dialog.Title>

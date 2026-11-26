@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
+import { DIALOG_WIDTH } from "@/components/ui/dialog-size"
 import { IconButton } from "@/components/ui/icon-button"
 import { FOCUS } from "@/components/ui/interaction"
 import { Modal } from "@/components/ui/modal"
@@ -13,7 +14,6 @@ import { HighlightHero } from "./HighlightHero"
 import { baseVersion, type Highlight } from "./highlights"
 import { ReleaseNotesView } from "./ReleaseNotesView"
 
-const WIDTH = 560
 const MAX_HEIGHT = "min(680px, 88vh)"
 const NOTES_HEIGHT = 480
 
@@ -107,10 +107,9 @@ export function WhatsNewDialog({ version, highlights, notes, suspended = false, 
       onBackdropClick={onClose}
       title={t("App", "WhatsNewTitle", { version: shown })}
       suspended={suspended}
-      width={WIDTH}
       surface={{
         style: {
-          width: WIDTH,
+          width: DIALOG_WIDTH.md,
           maxHeight: MAX_HEIGHT,
           height: height ?? undefined,
           transition: "height var(--duration-panel) ease-out",

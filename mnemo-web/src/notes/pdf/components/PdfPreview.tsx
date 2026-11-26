@@ -256,7 +256,7 @@ export function PdfPreview({
         canPan && (grabbing ? "cursor-grabbing select-none" : "cursor-grab"),
       )}
     >
-      <div className="flex w-max min-w-full flex-col items-center" style={{ gap: GAP, padding: GAP }}>
+      <div className="flex min-h-full w-max min-w-full flex-col items-center justify-center" style={{ gap: GAP, padding: GAP }}>
         {doc && width > 0
           ? Array.from({ length: doc.numPages }, (_, index) => (
               <Sheet

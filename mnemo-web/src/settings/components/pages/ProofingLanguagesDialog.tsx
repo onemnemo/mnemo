@@ -125,7 +125,7 @@ export function ProofingLanguagesDialog({
       onClose={onClose}
       title={st("ProofingLanguagesTitle")}
       closeLabel={t("Common", "Close")}
-      width={520}
+      size="md"
       footer={
         <div className="flex items-center gap-2">
           <Button variant="quiet" onClick={() => fileInput.current?.click()}>

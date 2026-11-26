@@ -170,7 +170,7 @@ export function ProofingWordsDialog({
       title={st("ProofingPersonalTitle")}
       subtitle={st("ProofingPersonalSubtitle")}
       closeLabel={t("Common", "Close")}
-      width={560}
+      size="md"
       headerRight={
         words.length > SEARCH_FROM ? (
           <div className="flex h-8 w-[172px] shrink-0 items-center gap-2 rounded-lg bg-frame-hover px-2.5 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">

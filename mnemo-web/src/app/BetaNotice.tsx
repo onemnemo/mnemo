@@ -9,9 +9,6 @@ import { formatVersion } from "@/settings/version"
 
 import { NEW_ISSUE_URL } from "./links"
 
-/** Narrower than the default dialog: a paragraph and one row do not need a gallery's width. */
-const WIDTH = 460
-
 interface BetaNoticeProps {
   /** The running build as the host reports it. Shown without its build metadata. */
   version: string
@@ -53,7 +50,7 @@ export function BetaNotice({ version, suspended, onContinue }: BetaNoticeProps) 
       closeButton={false}
       dismissOnBackdrop={false}
       suspended={suspended}
-      width={WIDTH}
+      size="sm"
       footer={
         <div className="ml-auto flex items-center gap-2">
           <Button

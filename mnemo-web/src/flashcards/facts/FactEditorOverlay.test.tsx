@@ -199,7 +199,7 @@ describe("FactEditorOverlay gate", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
 
-  it("shows the loading shell at a bounded height, not a fixed one", () => {
+  it("shows the loading shell at the editor's fixed height", () => {
     vi.useFakeTimers()
     try {
       openAddEditor()
@@ -209,7 +209,7 @@ describe("FactEditorOverlay gate", () => {
 
       const shell = [...document.querySelectorAll("div")].find((el) => el.className.includes("86vh"))
       expect(shell, "the loading shell is not on screen").not.toBeUndefined()
-      expect(shell!.className.split(/\s+/)).toContain("max-h-[86vh]")
+      expect(shell!.className.split(/\s+/)).toContain("h-[min(560px,86vh)]")
     } finally {
       vi.useRealTimers()
     }

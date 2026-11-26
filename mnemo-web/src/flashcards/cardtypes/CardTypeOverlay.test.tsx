@@ -11,6 +11,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/api/client"
+import { DIALOG_WIDTH_CLASS, DIALOG_XL_HEIGHT_CLASS } from "@/components/ui/dialog-size"
 import type { ConfirmOptions } from "@/stores/dialog"
 
 import { CardTypeOverlay } from "./CardTypeOverlay"
@@ -229,12 +230,12 @@ describe("CardTypeOverlay gate", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
 
-  it("shows the loading shell at a bounded height, not a fixed one", () => {
+  it("shows the loading shell in the xl dialog frame", () => {
     open()
 
-    const shell = [...document.querySelectorAll("div")].find((el) => el.className.includes("86vh"))
+    const shell = [...document.querySelectorAll("div")].find((el) => el.className.includes(DIALOG_XL_HEIGHT_CLASS))
     expect(shell, "the loading shell is not on screen").not.toBeUndefined()
-    expect(shell!.className.split(/\s+/)).toContain("max-h-[86vh]")
+    expect(shell!.className).toContain(DIALOG_WIDTH_CLASS.xl)
   })
 })
 

@@ -2,6 +2,7 @@ import { Dialog } from "radix-ui"
 import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { useDialogStore } from "@/stores/dialog"
 
 import { getTopLayer } from "./top-layer"
@@ -33,7 +34,7 @@ export function DialogHost() {
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px]" />
         <Dialog.Content
           {...(request?.message ? {} : { "aria-describedby": undefined })}
-          className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-[var(--overlay-background)] p-5 shadow-elevation-4 focus:outline-none"
+          className={`fixed left-1/2 top-1/2 z-50 ${DIALOG_WIDTH_CLASS.sm} -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-[var(--overlay-background)] p-5 shadow-elevation-4 focus:outline-none`}
         >
           {request && (
             <>

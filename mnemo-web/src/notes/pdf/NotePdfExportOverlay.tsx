@@ -1,10 +1,14 @@
 import { lazy, Suspense } from "react"
 import { createPortal } from "react-dom"
 
+import { DIALOG_XL_STYLE } from "@/components/ui/dialog-size"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Z_LAYERS } from "@/lib/z-layers"
 
 import { useNotePdf } from "./store"
+
+/** The real dialog's ceiling, taken as the shell's height so the preview body has room from the first frame. */
+const PDF_DIALOG_HEIGHT_CLASS = "h-[min(820px,92vh)]"
 
 const NotePdfExport = lazy(() =>
   import("./NotePdfExport").then((m) => ({ default: m.NotePdfExport })),
@@ -35,13 +39,13 @@ export function NotePdfExportOverlay() {
 function NotePdfExportShell() {
   return createPortal(
     <div
-      className="animate-fade-in fixed inset-0 flex items-center justify-center p-8"
+      className="fixed inset-0 flex items-center justify-center p-8"
       style={{ zIndex: Z_LAYERS.modal }}
     >
-      <div className="absolute inset-0 bg-ink/25 backdrop-blur-[2px]" />
+      <div className="animate-scrim-in absolute inset-0 bg-scrim" />
       <div
-        style={{ width: 960, maxHeight: "min(820px, 92vh)" }}
-        className="animate-pop-in relative flex max-w-full flex-col overflow-hidden rounded-2xl bg-canvas shadow-pop"
+        style={{ width: DIALOG_XL_STYLE.width }}
+        className={`animate-dialog-in ${PDF_DIALOG_HEIGHT_CLASS} relative flex max-w-full flex-col overflow-hidden rounded-dialog bg-surface-float shadow-pop`}
       >
         <header className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-4">
           <Skeleton className="h-4 w-48" />

@@ -211,7 +211,6 @@ export function ImageEditorDialog({
       onClose={() => {
         onSettle(null)
       }}
-      width={620}
       title={request.title}
       closeLabel={t("Common", "Close")}
       surface={surface}

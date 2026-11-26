@@ -2,6 +2,7 @@ import { useEffect, useRef, type HTMLAttributes, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 
 import { AppIcon } from "@/components/icon/AppIcon"
+import { DIALOG_WIDTH, DIALOG_XL_STYLE, type DialogSize } from "@/components/ui/dialog-size"
 import { cn } from "@/lib/utils"
 import { Z_LAYERS } from "@/lib/z-layers"
 
@@ -35,7 +36,8 @@ interface ModalBaseProps {
    * title still names the dialog for assistive technology, and the caller supplies a way to close.
    */
   bare?: boolean
-  width?: number
+  /** One of the shared dialog sizes. xl also fixes the height unless `maxHeight` is given. */
+  size?: DialogSize
   /**
    * Overrides the default ceiling. For a dialog whose content has a fixed aspect (a page
    * preview), height is what decides how big that content gets drawn, and the default is
@@ -96,8 +98,8 @@ export function Modal({
   onBackdropClick,
   suspended = false,
   bare = false,
-  width = 720,
-  maxHeight = "min(680px, 88vh)",
+  size = "lg",
+  maxHeight,
   surface,
   escapeHandledInside,
   children,
@@ -201,7 +203,13 @@ export function Modal({
         data-state="open"
         ref={surfaceRef}
         tabIndex={-1}
-        style={{ width, maxHeight }}
+        style={
+          size !== "xl"
+            ? { width: DIALOG_WIDTH[size], maxHeight: maxHeight ?? "min(680px, 88vh)" }
+            : maxHeight
+              ? { ...DIALOG_XL_STYLE, height: undefined, maxHeight }
+              : DIALOG_XL_STYLE
+        }
         {...surface}
         className={cn(
           "animate-dialog-in relative flex max-w-full flex-col overflow-hidden rounded-dialog bg-surface-float shadow-pop",

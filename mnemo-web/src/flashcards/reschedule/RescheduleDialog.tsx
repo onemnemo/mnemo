@@ -121,7 +121,7 @@ export function RescheduleDialog({
       title={fc("RescheduleTitle")}
       subtitle={tPlural(t, "Flashcards", { one: "RescheduleSelectedOne", many: "RescheduleSelectedMany" }, views.length, undefined, locale)}
       closeLabel={t("Common", "Close")}
-      width={560}
+      size="md"
       footer={
         <>
           <span />

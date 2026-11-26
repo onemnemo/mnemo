@@ -94,7 +94,7 @@ export function WhatsNewHost() {
       onClose={close}
       title={t("App", "ReleaseNotesTitle")}
       suspended={dialogPending}
-      width={560}
+      size="md"
       maxHeight="min(480px, 88vh)"
     >
       <ReleaseNotesView version={baseVersion(version)} notes={releaseNotesFor(version)} onClose={close} />

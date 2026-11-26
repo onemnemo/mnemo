@@ -249,11 +249,12 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
     <Modal
       open
       onClose={() => !busy && onClose()}
-      width={960}
+      size="xl"
       // Taller than the app's other dialogs on purpose. The preview shows a whole page, so the
       // height left over after the header and the footer is what decides how big that page is
       // drawn, and at the usual ceiling an A4 sheet lands at roughly a third of its real size.
       maxHeight="min(820px, 92vh)"
+      className="h-[min(820px,92vh)]"
       title={nt("PdfExportTitle")}
       subtitle={target.title}
       closeLabel={common("Close")}

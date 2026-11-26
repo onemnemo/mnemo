@@ -50,7 +50,7 @@ export function ProofingIgnoresDialog({ noteId, onClose }: { noteId: string; onC
       title={nt('SpellingIgnoredTitle')}
       subtitle={nt('SpellingIgnoredSubtitle')}
       closeLabel={t('Common', 'Close')}
-      width={460}
+      size="sm"
     >
       <div className="scroll-thin min-h-0 w-full flex-1 overflow-y-auto px-5 pb-5 pt-1">
         {isPending ? (

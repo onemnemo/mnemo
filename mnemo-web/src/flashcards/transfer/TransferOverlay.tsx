@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react"
 import { createPortal } from "react-dom"
 
+import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import { useTransfer } from "./store"
@@ -34,7 +35,7 @@ export function TransferOverlay() {
 function TransferShell() {
   return createPortal(
     <div className="fixed inset-0 z-50 bg-black/50">
-      <div className="fixed left-1/2 top-1/2 z-50 flex max-h-[86vh] w-[520px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-line bg-[var(--overlay-background)] shadow-[0_16px_40px_0_rgba(0,0,0,0.22)]">
+      <div className={`fixed left-1/2 top-1/2 z-50 flex max-h-[86vh] ${DIALOG_WIDTH_CLASS.md} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line bg-[var(--overlay-background)] shadow-pop`}>
         <div className="flex items-center gap-3 border-b border-divider-subtle px-5 py-3.5">
           <Skeleton className="h-4 w-32" />
           <div className="flex-1" />

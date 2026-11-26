@@ -3,6 +3,7 @@ import { Dialog } from "radix-ui"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
+import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { IconButton } from "@/components/ui/icon-button"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
@@ -72,7 +73,7 @@ export function TransferShell({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed left-1/2 top-1/2 z-50 flex w-[560px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line bg-[var(--overlay-background)] shadow-pop focus:outline-none"
+          className={`fixed left-1/2 top-1/2 z-50 flex ${DIALOG_WIDTH_CLASS.md} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line bg-[var(--overlay-background)] shadow-pop focus:outline-none`}
         >
           {both ? (
             <header className="flex items-center border-b border-divider-subtle pr-4 pl-3.5">

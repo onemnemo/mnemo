@@ -12,6 +12,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { ApiError } from "@/api/client"
 import type { FactDto } from "@/api/types"
+import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import type { ConfirmOptions } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
@@ -397,7 +398,7 @@ describe("classic editor", () => {
 
     expect(classicOverlay()).not.toBeNull()
     expect(editor()).toBeNull()
-    expect(document.querySelector('[role="dialog"]')?.className).toContain("w-[680px]")
+    expect(document.querySelector('[role="dialog"]')?.className).toContain(DIALOG_WIDTH_CLASS.lg)
     expect(buttonNamed("Add card")?.disabled).toBe(true)
   })
 })

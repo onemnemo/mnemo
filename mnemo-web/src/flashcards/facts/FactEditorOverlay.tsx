@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 
+import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import { useCardEditor, type CardEditorTarget } from "../editor/store"
@@ -26,7 +27,7 @@ function targetKey(target: CardEditorTarget): string {
   return target.kind === "add" ? `add:${target.deckId}` : `edit:${target.cardId}`
 }
 
-// A chunk that lands inside this wait never shows a placeholder at all.
+// A chunk that lands inside this wait never shows the placeholder frame. The scrim is up at once.
 const SHELL_DELAY_MS = 150
 
 function DelayedShell() {
@@ -35,7 +36,7 @@ function DelayedShell() {
     const timer = setTimeout(() => setShown(true), SHELL_DELAY_MS)
     return () => clearTimeout(timer)
   }, [])
-  return shown ? <FactEditorShell /> : null
+  return <FactEditorShell showFrame={shown} />
 }
 
 /**
@@ -46,10 +47,10 @@ function DelayedShell() {
  *
  * Shaped like the editor's common case, so the chunk landing swaps the contents and not the frame.
  */
-function FactEditorShell() {
+function FactEditorShell({ showFrame }: { showFrame: boolean }) {
   return createPortal(
     <div className="fixed inset-0 z-50 bg-black/50">
-      <div className="fixed left-1/2 top-1/2 z-50 flex max-h-[86vh] w-[680px] max-w-[calc(100vw-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop">
+      {showFrame && <div className={`fixed left-1/2 top-1/2 z-50 flex h-[min(560px,86vh)] ${DIALOG_WIDTH_CLASS.lg} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop`}>
         <div className="flex items-center gap-1.5 py-3 pr-3 pl-5">
           <Skeleton className="h-4 w-20" />
           <Skeleton className="h-8 w-[130px] rounded-lg" />
@@ -57,7 +58,7 @@ function FactEditorShell() {
           <Skeleton className="h-8 w-[110px] rounded-lg" />
           <Skeleton className="size-7 shrink-0 rounded-md" />
         </div>
-        <div className="flex shrink-0 flex-col gap-2.5 px-5 pt-1 pb-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden px-5 pt-1 pb-3">
           <Skeleton className="h-[132px] w-full rounded-[10px]" />
           <Skeleton className="h-[104px] w-full rounded-[10px]" />
           <Skeleton className="h-6 w-40 rounded-full" />
@@ -69,7 +70,7 @@ function FactEditorShell() {
             <Skeleton className="h-[34px] w-24" />
           </div>
         </div>
-      </div>
+      </div>}
     </div>,
     document.body,
   )

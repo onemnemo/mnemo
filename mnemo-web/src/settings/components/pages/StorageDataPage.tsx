@@ -201,7 +201,7 @@ function BackupPreviewDialog({
       closeLabel={t("Common", "Close")}
       title={t("Settings", "RestorePreviewTitle")}
       subtitle={t("Settings", "RestorePreviewSubtitle")}
-      width={560}
+      size="md"
       footer={
         <>
           <div className="ml-auto flex items-center gap-2">

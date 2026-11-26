@@ -70,8 +70,8 @@ export function WidgetLibraryPanel() {
       title={t("WidgetLibrary", "Title")}
       closeLabel={t("WidgetLibrary", "Close")}
       bare
-      width={1020}
-      className="h-[min(660px,calc(100vh-64px))] [--frame:var(--well)]"
+      size="xl"
+      className="[--frame:var(--well)]"
     >
       <div className="flex w-[240px] shrink-0 flex-col bg-frame px-2 py-3">
         <label className="mx-1 mb-2.5 mt-0.5 flex h-8 items-center gap-2 rounded-lg bg-frame-hover px-2.5 text-ink-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
