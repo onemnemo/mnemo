@@ -252,11 +252,51 @@ public sealed class LaunchAtStartupService : IDisposable
         [Desktop Entry]
         Type=Application
         Name=Mnemo
-        Exec="{executable}"
+        Exec="{EscapeLinuxExec(executable)}"
         Terminal=false
         X-GNOME-Autostart-enabled=true
 
         """;
+
+    /// <summary>
+    /// Escapes a path for the inside of a quoted Exec argument. The quoting rule puts a backslash
+    /// before a double quote, backtick, dollar sign or backslash, and the general string rule is
+    /// applied before it, so every backslash is written twice more. A percent sign starts a field
+    /// code, so a literal one is doubled. Line breaks and tabs use the string rule's own escapes.
+    /// </summary>
+    internal static string EscapeLinuxExec(string executable)
+    {
+        var escaped = new System.Text.StringBuilder(executable.Length + 8);
+        foreach (var c in executable)
+        {
+            switch (c)
+            {
+                case '\\':
+                    escaped.Append(@"\\\\");
+                    break;
+                case '"' or '`' or '$':
+                    escaped.Append(@"\\").Append(c);
+                    break;
+                case '%':
+                    escaped.Append("%%");
+                    break;
+                case '\n':
+                    escaped.Append(@"\n");
+                    break;
+                case '\t':
+                    escaped.Append(@"\t");
+                    break;
+                case '\r':
+                    escaped.Append(@"\r");
+                    break;
+                default:
+                    escaped.Append(c);
+                    break;
+            }
+        }
+
+        return escaped.ToString();
+    }
 
     /// <summary>
     /// The command line Windows runs at sign-in, quoted because install paths contain

@@ -105,6 +105,20 @@ public sealed class LaunchAtStartupServiceTests
         Assert.Contains("X-GNOME-Autostart-enabled=true", entry);
     }
 
+    [Theory]
+    [InlineData("/opt/Mnemo 100%/mnemo", "/opt/Mnemo 100%%/mnemo")]
+    [InlineData("/opt/$HOME/mnemo", @"/opt/\\$HOME/mnemo")]
+    [InlineData("/opt/`id`/mnemo", @"/opt/\\`id\\`/mnemo")]
+    [InlineData("/opt/a\"b/mnemo", "/opt/a\\\\\"b/mnemo")]
+    [InlineData(@"/opt/a\b/mnemo", @"/opt/a\\\\b/mnemo")]
+    [InlineData("/opt/a\nb\tc\rd/mnemo", @"/opt/a\nb\tc\rd/mnemo")]
+    public void ComposeLinuxAutostart_EscapesTheExecutableInsideTheQuotes(string executable, string escaped)
+    {
+        var entry = LaunchAtStartupService.ComposeLinuxAutostart(executable);
+
+        Assert.Contains($"Exec=\"{escaped}\"", entry);
+    }
+
     [Fact]
     public void LinuxAutostartPath_UsesXdgConfigHome_WhenSet()
     {
