@@ -188,7 +188,7 @@ function MapMenu({
   const findChord = useShortcutLabel("mindmap.find")
   const { folders, items } = useLibraryData()
   const move = useApplyLibraryMove()
-  const duplicate = useDuplicateMindmap()
+  const duplicate = useDuplicateMindmap({ silentError: true })
   const remove = useDeleteMindmap()
   const undo = useUndoDelete()
 

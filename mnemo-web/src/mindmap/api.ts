@@ -469,6 +469,8 @@ export function useCreateMindmap() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: createMindmap,
+    // Every caller reports the failure itself.
+    meta: { silentError: true },
     onSuccess: (document) => {
       client.setQueryData(mapKey(document.id), document)
       void client.invalidateQueries({ queryKey: mindmapKey })
@@ -500,10 +502,12 @@ export function useRenameMindmap() {
   })
 }
 
-export function useDuplicateMindmap() {
+/** `silentError` is for a caller that shows its own failure message. */
+export function useDuplicateMindmap({ silentError = false }: { silentError?: boolean } = {}) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: ({ id, title }: { id: string; title?: string }) => duplicateMindmap(id, title),
+    meta: silentError ? { silentError: true } : undefined,
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: mindmapKey })
       invalidateLibrary(client)
