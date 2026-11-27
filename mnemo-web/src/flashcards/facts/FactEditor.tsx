@@ -38,7 +38,7 @@ import {
   type FactDraft,
   type OcclusionStash,
 } from "./fact-draft"
-import { cardTypeName, localizeCardType } from "../cardtypes/builtin-names"
+import { cardTypeName, displayNames, localizeCardType } from "../cardtypes/builtin-names"
 import { optionalFieldIds, typeIcon, waitingFields, type FieldWaiting } from "./fact-fields"
 import { CLOZE_GENERATOR, OCCLUSION_GENERATOR } from "./generation"
 import { OCCLUSION_IMAGE_FIELD, OCCLUSION_MASKS_FIELD, parseOcclusion, serializeOcclusion } from "./occlusion"
@@ -316,9 +316,13 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
   const occlusion = type?.generator === OCCLUSION_GENERATOR ? type : null
   const shownType = type ? localizeCardType(t, type) : undefined
   const optional = type ? optionalFieldIds(type) : new Set<string>()
-  const waiting = type
-    ? waitingFields(type, draft, (field, layout) => fc("FactWaitingFormat", { 0: field, 1: layout }))
-    : new Map<string, FieldWaiting>()
+  const names = type ? displayNames(t, type) : null
+  const waiting =
+    type && names
+      ? waitingFields(type, draft, (field, layout) =>
+          fc("FactWaitingFormat", { 0: names.field(field), 1: names.layout(layout) }),
+        )
+      : new Map<string, FieldWaiting>()
 
   return (
     <Dialog.Root open onOpenChange={(next) => { if (!next) void requestClose() }}>

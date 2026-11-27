@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { CardTypeDto } from "@/api/types"
 import type { TranslateFn } from "@/i18n/types"
 
-import { cardTypeName, draftFieldName, draftLayoutName, localizeCardType } from "./builtin-names"
+import { cardTypeName, displayNames, draftFieldName, draftLayoutName, localizeCardType } from "./builtin-names"
 
 const t: TranslateFn = (ns, key) => `${ns}.${key}`
 
@@ -82,6 +82,22 @@ describe("localizeCardType", () => {
     const own = basic({ id: "9c1d", isBuiltIn: false })
 
     expect(localizeCardType(t, own)).toBe(own)
+  })
+})
+
+describe("displayNames", () => {
+  it("words the stored field and layout names for tips and tooltips", () => {
+    const names = displayNames(t, basic())
+
+    expect(names.field("Front")).toBe("Flashcards.BuiltInFieldFront")
+    expect(names.layout("Recognition")).toBe("Flashcards.BuiltInLayoutRecognition")
+  })
+
+  it("keeps a renamed layout and an unknown name as typed", () => {
+    const names = displayNames(t, basic({ layouts: [{ id: "recognition", name: "Forward", front: "{{Front}}", back: "{{Back}}", requires: null }] }))
+
+    expect(names.layout("Forward")).toBe("Forward")
+    expect(names.field("Nothing")).toBe("Nothing")
   })
 })
 

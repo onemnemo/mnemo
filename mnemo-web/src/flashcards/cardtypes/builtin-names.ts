@@ -78,6 +78,22 @@ export function cardTypeName(t: TranslateFn, id: string | null | undefined, name
   return known && known.name === name ? t(NS, known.key) : name
 }
 
+/**
+ * Maps a stored field or layout name to the name shown for it, for text built from names the
+ * logic copy holds. A name the type does not have is returned as it is.
+ */
+export function displayNames(t: TranslateFn, type: CardTypeDto): { field: (name: string) => string; layout: (name: string) => string } {
+  const shown = localizeCardType(t, type)
+  const pick = (stored: readonly { name: string }[], display: readonly { name: string }[], name: string) => {
+    const index = stored.findIndex((entry) => entry.name === name)
+    return index >= 0 ? display[index].name : name
+  }
+  return {
+    field: (name) => pick(type.fields, shown.fields, name),
+    layout: (name) => pick(type.layouts, shown.layouts, name),
+  }
+}
+
 type Field = CardTypeDto["fields"][number]
 type Layout = CardTypeDto["layouts"][number]
 
