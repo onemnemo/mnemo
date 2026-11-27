@@ -1,3 +1,4 @@
+using Mnemo.Core.Models.Notes;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Notes;

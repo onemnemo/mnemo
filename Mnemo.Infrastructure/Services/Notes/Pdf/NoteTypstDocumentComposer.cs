@@ -1,3 +1,4 @@
+using Mnemo.Core.Models.Notes;
 using System;
 using System.Collections.Generic;
 using System.Globalization;

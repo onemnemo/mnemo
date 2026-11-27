@@ -1,3 +1,4 @@
+using Mnemo.Core.Models.Notes;
 using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Notes.Pdf;

@@ -1,3 +1,4 @@
+using Mnemo.Core.Models.Notes;
 using System.Collections.Generic;
 
 namespace Mnemo.Core.Services;

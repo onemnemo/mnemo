@@ -1,3 +1,4 @@
+using Mnemo.Core.Models.Notes;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Core.History;

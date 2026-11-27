@@ -32,6 +32,3 @@ public static class LibraryReady
                 statusCode: StatusCodes.Status503ServiceUnavailable);
         });
 }
-
-/// <summary>The 503 body while folders are closed. Carries why and where the pre-migration copy is when a run failed.</summary>
-public sealed record LibraryMigratingDto(string Error, string Message, string? Failure, string? SnapshotPath);

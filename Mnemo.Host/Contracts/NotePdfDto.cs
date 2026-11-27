@@ -1,3 +1,5 @@
+using Mnemo.Core.Models.Notes;
+
 namespace Mnemo.Host.Contracts;
 
 /// <summary>

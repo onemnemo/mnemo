@@ -1,3 +1,4 @@
+using Mnemo.Core.Models.Notes;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Notes.Pdf;
 using Mnemo.Infrastructure.Tests.Proofing;
