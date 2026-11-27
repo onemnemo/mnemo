@@ -21,32 +21,12 @@ import { itemOfRoute, routeHash } from "@/app/tabs/route"
 import { useTabs } from "@/app/tabs/store"
 import { launchModel } from "@/app/tabs/sync"
 import { deckQueryOptions } from "@/flashcards/deck/api"
+import { whenIdle } from "@/lib/idle"
 import { mindmapQueryOptions } from "@/mindmap/api"
 import { isNoteSaving, noteQueryOptions } from "@/notes/api"
 
-/**
- * How long to let the main thread stay busy before warming anyway.
- *
- * Long enough that the warm-up loses to the shell's own work on a slow machine, short
- * enough that it still lands before someone has finished reading the page they arrived on.
- */
-const IDLE_GRACE_MS = 2000
-
 /** Schedules the warm-up and returns a function that calls it off. */
 type Schedule = (run: () => void) => () => void
-
-const whenIdle: Schedule = (run) => {
-  // requestIdleCallback is the right instrument and is a platform API, not a dependency,
-  // but it is still missing often enough to need an answer. A plain timer is a worse
-  // approximation of "quiet", not a broken one.
-  if (typeof requestIdleCallback !== "function") {
-    const timer = setTimeout(run, IDLE_GRACE_MS)
-    return () => clearTimeout(timer)
-  }
-
-  const handle = requestIdleCallback(run, { timeout: IDLE_GRACE_MS })
-  return () => cancelIdleCallback(handle)
-}
 
 const never: Schedule = () => () => {}
 

@@ -6,9 +6,34 @@
  * "match system" preference into a frozen light or dark on the next launch.
  */
 
+import { readFileSync } from "node:fs"
+
 import { describe, expect, it } from "vitest"
 
-import { DEFAULT_THEME, resolveThemeId, resolveThemePreference, themeFor } from "./themes"
+import { DEFAULT_THEME, resolveThemeId, resolveThemePreference, themeFor, THEMES } from "./themes"
+
+const tokens = readFileSync(new URL("../styles/tokens.css", import.meta.url), "utf-8")
+
+/** The value a theme's block gives a token, from the block that opens at `marker`. */
+function tokenIn(marker: string, name: string): string | undefined {
+  return new RegExp(`--${name}:\\s*([^;]+);`).exec(tokens.slice(tokens.indexOf(marker)))?.[1]
+}
+
+describe("the theme swatches", () => {
+  it.each([
+    ["light", "[data-theme=\"light\"] {"],
+    ["dark", "[data-theme=\"dark\"] {"],
+  ])("draw the colours the %s theme uses", (id, marker) => {
+    const info = THEMES.find((theme) => theme.id === id)
+    expect(info).toBeDefined()
+    expect(info?.surfaces).toEqual({
+      frame: tokenIn(marker, "frame"),
+      canvas: tokenIn(marker, "canvas"),
+      ink: tokenIn(marker, "ink"),
+      line: tokenIn(marker, "line"),
+    })
+  })
+})
 
 describe("resolveThemeId", () => {
   it("passes a known id through", () => {

@@ -2,18 +2,11 @@ import { useLayoutEffect, useRef, useState } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import type { IconName } from "@/components/icon/icon-registry"
+import { rovingIndex } from "@/lib/roving"
 import { cn } from "@/lib/utils"
 
 import { DISABLED, FOCUS } from "./interaction"
 import { Tooltip } from "./tooltip"
-
-/** Arrow key to step direction. */
-const ARROW_STEPS: Record<string, number | undefined> = {
-  ArrowRight: 1,
-  ArrowDown: 1,
-  ArrowLeft: -1,
-  ArrowUp: -1,
-}
 
 export interface SegmentedOption<T extends string> {
   value: T
@@ -91,20 +84,12 @@ export function Segmented<T extends string>({
               // Roving tab stop: arrows move between options.
               tabIndex={isTabStop ? 0 : -1}
               onKeyDown={(event) => {
-                const step = ARROW_STEPS[event.key]
-                if (!step) return
+                const at = rovingIndex(event.key, index, options.length, (i) => Boolean(options[i].disabled))
+                if (at === null) return
                 event.preventDefault()
-
-                // Wraps and skips disabled options.
-                const count = options.length
-                for (let hop = 1; hop <= count; hop++) {
-                  const at = (((index + step * hop) % count) + count) % count
-                  if (options[at].disabled) continue
-                  onChange(options[at].value)
-                  // Focus follows the selection.
-                  rail.current?.querySelectorAll<HTMLElement>('[role="radio"]')[at]?.focus()
-                  break
-                }
+                onChange(options[at].value)
+                // Focus follows the selection.
+                rail.current?.querySelectorAll<HTMLElement>('[role="radio"]')[at]?.focus()
               }}
               onClick={() => onChange(option.value)}
               className={cn(

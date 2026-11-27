@@ -3,14 +3,14 @@ import { useMemo } from "react"
 import { navigate } from "@/app/router"
 import { activeRoute } from "@/app/tabs/model"
 import { useTabs } from "@/app/tabs/store"
+import { useNewPage } from "@/components/shell/useNewPage"
 import { useAggregateDueQuery, useCreateDeck, useDecksQuery } from "@/flashcards/api"
 import { sortDecks } from "@/flashcards/library/tree"
-import { studyDueRoute } from "@/flashcards/session/run"
+import { studyNowRoute } from "@/flashcards/session/run"
 import { useT } from "@/i18n/useT"
 import { THEMES, type ThemePreference } from "@/lib/themes"
 import { useCreateLibraryFolder, useLibraryData } from "@/library/api"
 import { useNewMap } from "@/mindmap/library/useNewMap"
-import { useCreateNote } from "@/notes/api"
 import { openSettings } from "@/settings/dialog-store"
 import type { Choice, CommandId } from "@/search/commands"
 import { folderOfRoute } from "@/search/place"
@@ -25,13 +25,13 @@ export interface CommandRunner {
   choices: (source: "decks" | "theme") => Choice[]
 }
 
-const GO: Partial<Record<CommandId, string[]>> = {
-  browse: ["flashcard-browse"],
-  "go-home": ["overview"],
-  "go-notes": ["notes"],
-  "go-decks": ["flashcards"],
-  "go-maps": ["mindmap"],
-  "go-trash": ["trash"],
+const GO: Partial<Record<CommandId, string>> = {
+  browse: "flashcard-browse",
+  "go-home": "overview",
+  "go-notes": "notes",
+  "go-decks": "flashcards",
+  "go-maps": "mindmap",
+  "go-trash": "trash",
 }
 
 export function useCommandRunner(): CommandRunner {
@@ -39,7 +39,7 @@ export function useCommandRunner(): CommandRunner {
   const decks = useDecksQuery()
   const due = useAggregateDueQuery().data?.total ?? 0
   const library = useLibraryData()
-  const createNote = useCreateNote()
+  const newPage = useNewPage()
   const createDeck = useCreateDeck()
   const { newMap } = useNewMap()
   const createFolder = useCreateLibraryFolder()
@@ -51,11 +51,6 @@ export function useCommandRunner(): CommandRunner {
 
     const ask = (title: string, defaultValue: string, placeholder: string) =>
       dialog.prompt({ title, defaultValue, placeholder, confirmLabel: t("Common", "Create"), cancelLabel: t("Common", "Cancel") })
-
-    async function newPage(): Promise<void> {
-      const created = await createNote.mutateAsync({ folderId: here() })
-      if (created && typeof created === "object" && "id" in created) navigate("notes", String(created.id))
-    }
 
     async function newDeck(): Promise<void> {
       const name = (await ask(t("Flashcards", "NewDeck"), t("Flashcards", "DefaultDeckName"), t("Flashcards", "DeckNamePlaceholder")))?.trim()
@@ -72,7 +67,7 @@ export function useCommandRunner(): CommandRunner {
     }
 
     function study(): void {
-      const route = studyDueRoute(decks.data ?? [])
+      const route = studyNowRoute(decks.data ?? [])
       if (route) navigate("flashcard-session", ...route)
       else navigate("flashcards")
     }
@@ -82,8 +77,8 @@ export function useCommandRunner(): CommandRunner {
       run: (id, arg) => {
         const route = GO[id]
         if (id === "go-settings") openSettings()
-        else if (route) navigate(route[0], ...route.slice(1))
-        else if (id === "new-page") void newPage()
+        else if (route) navigate(route)
+        else if (id === "new-page") void newPage(here())
         else if (id === "new-deck") void newDeck()
         else if (id === "new-map") void makeMap()
         else if (id === "new-folder") void newFolder()
@@ -113,5 +108,5 @@ export function useCommandRunner(): CommandRunner {
         return named.map((entry) => ({ ...entry, current: entry.value === theme }))
       },
     }
-  }, [t, decks.data, due, library.items, createNote, createDeck, createFolder, newMap, theme])
+  }, [t, decks.data, due, library.items, newPage, createDeck, createFolder, newMap, theme])
 }

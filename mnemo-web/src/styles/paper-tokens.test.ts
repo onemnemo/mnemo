@@ -66,7 +66,7 @@ describe("--accent-paper-asked", () => {
 })
 
 describe("paper tokens", () => {
-  it.each(["--paper", "--paper-fg", "--paper-ink", "--paper-line", "--mask", "--mask-edge"])(
+  it.each(["--paper", "--paper-fg", "--paper-ink", "--mask", "--mask-edge"])(
     "defines %s once",
     (name) => {
       const defined = tokens.match(new RegExp(`^\\s*${name}:`, "gm")) ?? []

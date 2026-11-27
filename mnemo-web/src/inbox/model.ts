@@ -1,6 +1,7 @@
+import { tPlural } from "@/i18n/plural"
 import type { TranslateFn } from "@/i18n/types"
 
-import { InboxKind, OPEN_UPDATES_ACTION, REPORTED_KINDS, RESTART_ACTION, type InboxItem } from "./types"
+import { InboxKind, isReportedKind, OPEN_UPDATES_ACTION, RESTART_ACTION, type InboxItem } from "./types"
 
 /** What one row shows, worded for the active language. */
 export interface InboxRowModel {
@@ -9,8 +10,6 @@ export interface InboxRowModel {
   detail: string | null
   /** The one quiet button a row may carry. Clicking the row does the same thing. */
   button: { label: string } | null
-  /** Waiting on the user, as against merely informing them. */
-  needsAction: boolean
 }
 
 export function describeItem(item: InboxItem, t: TranslateFn): InboxRowModel {
@@ -21,7 +20,6 @@ export function describeItem(item: InboxItem, t: TranslateFn): InboxRowModel {
         title: t("Inbox", "TitleUpdateReady", { 0: item.detail ?? "" }),
         detail: t("Inbox", "DetailUpdateReady"),
         button: item.action === RESTART_ACTION ? { label: t("Inbox", "Restart") } : null,
-        needsAction: false,
       }
     case InboxKind.UpdateAvailable:
       return {
@@ -29,15 +27,14 @@ export function describeItem(item: InboxItem, t: TranslateFn): InboxRowModel {
         title: t("Inbox", "TitleUpdateAvailable", { 0: item.detail ?? "" }),
         detail: t("Inbox", "DetailUpdateAvailable"),
         button: item.action === OPEN_UPDATES_ACTION ? { label: t("Inbox", "ViewUpdate") } : null,
-        needsAction: false,
       }
     // The host keeps the raw error in its log. A row says what happened in one short line.
     case InboxKind.BackupFailed:
-      return { icon: "circle-alert", title: t("Inbox", "TitleBackupFailed"), detail: t("Inbox", "DetailBackupFailed"), button: null, needsAction: true }
+      return { icon: "circle-alert", title: t("Inbox", "TitleBackupFailed"), detail: t("Inbox", "DetailBackupFailed"), button: null }
     case InboxKind.ImportFailed: {
       const failed = Number.parseInt(item.detail ?? "", 10)
-      const detail = failed > 1 ? t("Inbox", "DetailImportFailedMany", { 0: failed }) : t("Inbox", "DetailImportFailedOne")
-      return { icon: "circle-alert", title: t("Inbox", "TitleImportFailed"), detail, button: null, needsAction: true }
+      const detail = tPlural(t, "Inbox", "DetailImportFailed", Number.isNaN(failed) ? 1 : failed)
+      return { icon: "circle-alert", title: t("Inbox", "TitleImportFailed"), detail, button: null }
     }
     case InboxKind.UpdateFailed: {
       const code = item.detail === "download_failed" ? "Download" : item.detail === "apply_failed" ? "Apply" : "Check"
@@ -46,17 +43,16 @@ export function describeItem(item: InboxItem, t: TranslateFn): InboxRowModel {
         title: t("Inbox", "TitleUpdateFailed"),
         detail: t("Inbox", `DetailUpdateFailed${code}`),
         button: item.action === OPEN_UPDATES_ACTION ? { label: t("Inbox", "ViewUpdate") } : null,
-        needsAction: true,
       }
     }
     case InboxKind.SaveLost: {
       const description = item.detail === "conflict" ? "SaveLostConflictDescription" : item.detail === "incomplete" ? "SaveLostIncompleteDescription" : "SaveLostFailedDescription"
-      return { icon: "circle-alert", title: t("Inbox", "TitleSaveLost"), detail: t("Notes", description), button: null, needsAction: true }
+      return { icon: "circle-alert", title: t("Inbox", "TitleSaveLost"), detail: t("Notes", description), button: null }
     }
     default:
-      if (REPORTED_KINDS.includes(item.kind))
-        return { icon: "circle-alert", title: item.title, detail: item.detail, button: null, needsAction: true }
-      return { icon: "info", title: item.title, detail: null, button: null, needsAction: true }
+      if (isReportedKind(item.kind))
+        return { icon: "circle-alert", title: item.title, detail: item.detail, button: null }
+      return { icon: "info", title: item.title, detail: null, button: null }
   }
 }
 

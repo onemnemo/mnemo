@@ -1,24 +1,17 @@
-import { useRef, type KeyboardEvent, type ReactNode } from "react"
+import type { ReactNode } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import type { IconName } from "@/components/icon/icon-registry"
 import { Button } from "@/components/ui/button"
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu"
-import { cn } from "@/lib/utils"
+import { ModuleHomeViewSwitch } from "./ModuleHomeViewSwitch"
 
 /** The label that names a list on a module home, shared by the toolbar and the strips above it. */
 export const MODULE_HOME_SECTION_LABEL = "text-[13px] font-semibold text-ink"
 
-export interface ModuleHomeSortProps<T extends string> {
-  /** The trigger text, for example "Sort: Edited". */
-  label: string
-  options: readonly { id: T; icon: IconName; label: string }[]
-  value: T
-  onChange: (id: T) => void
-}
-
-export interface ModuleHomeViewProps<T extends string> {
-  /** The accessible name of the switch, for example "Layout". */
+/** One control on the toolbar that picks among a few options, such as the sort order or the layout. */
+export interface ModuleHomeChoice<T extends string> {
+  /** The trigger text or accessible name, for example "Sort: Edited" or "Layout". */
   label: string
   options: readonly { id: T; icon: IconName; label: string }[]
   value: T
@@ -39,8 +32,8 @@ export function ModuleHomeToolbar<S extends string = string, V extends string = 
   search: { value: string; onChange: (value: string) => void; placeholder: string }
   /** A control that narrows the list, for homes that have one. */
   filter?: ReactNode
-  sort: ModuleHomeSortProps<S>
-  view?: ModuleHomeViewProps<V>
+  sort: ModuleHomeChoice<S>
+  view?: ModuleHomeChoice<V>
 }) {
   return (
     <div className="flex items-center gap-2">
@@ -77,57 +70,7 @@ export function ModuleHomeToolbar<S extends string = string, V extends string = 
         </MenuContent>
       </Menu>
 
-      {view ? <ViewSwitch view={view} /> : null}
-    </div>
-  )
-}
-
-function ViewSwitch<V extends string>({ view }: { view: ModuleHomeViewProps<V> }) {
-  const refs = useRef(new Map<V, HTMLButtonElement>())
-  const ids = view.options.map((option) => option.id)
-
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const forward = event.key === "ArrowRight" || event.key === "ArrowDown"
-    const backward = event.key === "ArrowLeft" || event.key === "ArrowUp"
-    if (!forward && !backward) return
-    event.preventDefault()
-    const next = ids[(ids.indexOf(view.value) + (forward ? 1 : -1) + ids.length) % ids.length]
-    view.onChange(next)
-    refs.current.get(next)?.focus()
-  }
-
-  return (
-    <div
-      role="radiogroup"
-      aria-label={view.label}
-      onKeyDown={onKeyDown}
-      className="flex h-8 shrink-0 items-center gap-0.5 rounded-lg bg-canvas-sunken p-0.5"
-    >
-      {view.options.map((option) => {
-        const checked = view.value === option.id
-        return (
-          <button
-            key={option.id}
-            ref={(node) => {
-              if (node) refs.current.set(option.id, node)
-              else refs.current.delete(option.id)
-            }}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            aria-label={option.label}
-            title={option.label}
-            tabIndex={checked ? 0 : -1}
-            onClick={() => view.onChange(option.id)}
-            className={cn(
-              "grid size-7 place-items-center rounded-md transition-colors",
-              checked ? "bg-canvas text-ink shadow-[0_1px_2px_oklch(0_0_0/0.07)]" : "text-ink-3 hover:text-ink-2",
-            )}
-          >
-            <AppIcon name={option.icon} size={16} strokeWidth={1.7} />
-          </button>
-        )
-      })}
+      {view ? <ModuleHomeViewSwitch view={view} /> : null}
     </div>
   )
 }

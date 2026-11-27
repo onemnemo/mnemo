@@ -1,5 +1,5 @@
 import { BrandLogo } from "@/components/brand/BrandLogo"
-import { TrafficLights } from "@/components/shell/chrome/WindowControls"
+import { TrafficLights } from "@/components/shell/chrome/TrafficLights"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"

@@ -5,7 +5,9 @@ import { Menu, MenuCheckItem, MenuContent, MenuTrigger } from "@/components/ui/m
 import { FOCUS } from "@/components/ui/interaction"
 import { formatCount } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
+import { rovingIndex } from "@/lib/roving"
 import { cn } from "@/lib/utils"
+import { ITEM_ICON } from "@/search/entity"
 import {
   CHIPS,
   EDITED_RANGES,
@@ -17,13 +19,6 @@ import {
 
 const CHIP =
   "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[7px] px-[9px] text-[13px] font-medium text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink-2 aria-checked:bg-frame-active aria-checked:text-ink aria-pressed:bg-frame-active aria-pressed:text-ink data-[state=open]:bg-frame-active data-[state=open]:text-ink"
-
-const CHIP_ICON: Record<ChipKind, string> = {
-  note: "common/file-text",
-  card: "rectangle-horizontal",
-  deck: "square-stack",
-  map: "network",
-}
 
 const CHIP_LABEL: Record<ChipKind, string> = { note: "GroupNotes", card: "GroupCards", deck: "GroupDecks", map: "GroupMaps" }
 const EDITED_ICON: Record<EditedRange, string> = { today: "clock", week: "calendar-days", month: "calendar-clock" }
@@ -46,11 +41,10 @@ export function PaletteFilters({ filters, counts, typed, onChange, container, on
   const stop = filters.chip ? CHIPS.indexOf(filters.chip) : 0
 
   function onChipKeys(event: KeyboardEvent): void {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0
-    if (!step) return
-    event.preventDefault()
     const from = chipRefs.current.findIndex((node) => node === document.activeElement)
-    const next = (from + step + CHIPS.length) % CHIPS.length
+    const next = rovingIndex(event.key, from, CHIPS.length)
+    if (next === null) return
+    event.preventDefault()
     chipRefs.current[next]?.focus()
     onChange({ chip: CHIPS[next] })
   }
@@ -77,7 +71,7 @@ export function PaletteFilters({ filters, counts, typed, onChange, container, on
               }}
               className={cn(CHIP, typed && n === 0 && "opacity-50", FOCUS)}
             >
-              <AppIcon name={CHIP_ICON[kind]} size={14} />
+              <AppIcon name={ITEM_ICON[kind]} size={14} />
               {gs(CHIP_LABEL[kind])}
               {typed && n ? <i className="text-[12px] not-italic tabular-nums text-ink-3">{`${formatCount(n)}${capped ? "+" : ""}`}</i> : null}
             </button>

@@ -2,6 +2,9 @@ import { cn } from "@/lib/utils"
 
 import { formatChordParts } from "@/keybinds/chord"
 
+/** The hairline around a cap that is not filled, for the places that draw a literal glyph as a cap of their own. */
+export const KEYCAP_HAIRLINE = "shadow-[0_0_0_1px_var(--line-soft)]"
+
 /**
  * A shortcut drawn as the keys you press.
  *
@@ -39,7 +42,7 @@ export function Keycap({
             flat
               ? cn("bg-frame-hover", muted ? "text-ink-3" : "text-ink-2")
               : muted
-                ? "text-ink-3 shadow-[0_0_0_1px_var(--line-soft)]"
+                ? cn("text-ink-3", KEYCAP_HAIRLINE)
                 : "bg-canvas text-ink-2 shadow-[0_0_0_1px_var(--line)]",
           )}
         >

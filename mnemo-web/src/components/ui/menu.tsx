@@ -286,7 +286,7 @@ export function MenuSeparator() {
   return <DropdownMenu.Separator className={SEPARATOR_CLASS} />
 }
 
-/** A non-interactive grouping caption, e.g. "PRACTICE · NO SCHEDULE". */
+/** A non-interactive grouping caption, e.g. "Practice". */
 export function MenuSectionLabel({ children }: { children: ReactNode }) {
   return (
     <DropdownMenu.Label className={LABEL_CLASS}>

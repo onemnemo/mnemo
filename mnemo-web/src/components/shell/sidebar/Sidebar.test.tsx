@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/app/router", () => ({ navigate: mocks.navigate, useHashRoute: () => "#/overview" }))
 vi.mock("@/app/RouteLink", () => ({ RouteLink: (props: Record<string, unknown>) => <a {...props} /> }))
 vi.mock("@/i18n/useT", () => ({ useT: () => (_ns: string, key: string) => key }))
-vi.mock("@/keybinds/store", () => ({ useShortcutLabel: () => "Primary+K" }))
+vi.mock("@/keybinds/store", () => ({ useShortcutChord: () => "Primary+K" }))
 vi.mock("@/library/LibraryTree", () => ({
   LibraryTree: ({ filter }: { filter: string }) => {
     mocks.tree(filter)
@@ -150,6 +150,7 @@ describe("Sidebar", () => {
 
   it("opens the command palette from the search row", () => {
     show("overview")
+    expect(document.querySelectorAll("kbd")).toHaveLength(2)
     act(() => button("SearchLabel").click())
     expect(mocks.togglePalette).toHaveBeenCalledOnce()
   })

@@ -1,4 +1,4 @@
-import { OpenInNewTabItem } from "@/components/shell/sidebar/OpenInNewTab"
+import { OpenInNewTabItem } from "@/components/shell/sidebar/OpenInNewTabItem"
 import { useDecksQuery } from "@/flashcards/api"
 
 import { DeckMenuEntries } from "./DeckMenuEntries"

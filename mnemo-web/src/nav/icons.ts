@@ -1,7 +1,7 @@
 import type { NavItemModel } from "./types"
 
 /**
- * The glyph each module shows in the rail.
+ * The glyph each module is drawn with.
  *
  * Keyed by route rather than by the icon the server sends, because that string is
  * a desktop resource path: an implementation detail of the other frontend, not a

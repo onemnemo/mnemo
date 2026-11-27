@@ -11,12 +11,10 @@ const SIDEBAR_KEY = "mnemo.shell.sidebarCollapsed"
 /**
  * Closed until the reader opens it, and afterwards whatever they left it as.
  *
- * The rail carries every destination, so a fresh profile loses nothing by
- * starting narrow, and the canvas is what the app is for. Someone who opens
- * the sidebar has made a decision about their screen, and re-taking it on
- * every launch is a worse default than either fixed one. It is kept in local
- * storage, so the choice survives a restart without a settings key nobody
- * would look for.
+ * A fresh profile starts closed because the canvas is what the app is for. Someone who
+ * opens the sidebar has made a decision about their screen, and re-taking it on every
+ * launch is a worse default than either fixed one. It is kept in local storage, so the
+ * choice survives a restart without a settings key nobody would look for.
  */
 function readCollapsed(): boolean {
   try {

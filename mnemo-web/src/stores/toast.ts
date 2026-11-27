@@ -61,7 +61,6 @@ interface ToastState {
   spawn: (type: ToastType, title: string, options?: ToastOptions) => string
   update: (id: string, patch: ToastUpdate) => void
   dismiss: (id: string) => void
-  discard: (id: string) => void
 }
 
 export const useToastStore = create<ToastState>((set) => ({
@@ -101,7 +100,6 @@ export const useToastStore = create<ToastState>((set) => ({
       }),
     })),
   dismiss: (id) => set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) })),
-  discard: (id) => set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) })),
 }))
 
 type ProgressToastOptions = Omit<ToastOptions, "durationMs">
@@ -116,5 +114,4 @@ export const toast = {
     useToastStore.getState().spawn("progress", title, { ...options, durationMs: 0 }),
   update: (id: string, patch: ToastUpdate) => useToastStore.getState().update(id, patch),
   dismiss: (id: string) => useToastStore.getState().dismiss(id),
-  discard: (id: string) => useToastStore.getState().discard(id),
 }

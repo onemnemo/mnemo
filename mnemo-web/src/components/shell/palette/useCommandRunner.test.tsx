@@ -84,8 +84,15 @@ describe("useCommandRunner", () => {
     expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "busy", "review", "due")
   })
 
-  it("opens the decks page when nothing is due", () => {
+  it("reviews the deck itself when nothing is due", () => {
     mocks.decks = [deck("quiet", 0)]
+    act(() => root.render(<Probe />))
+    runner.run("study")
+    expect(mocks.navigate).toHaveBeenCalledWith("flashcard-session", "quiet", "review", "all")
+  })
+
+  it("opens the decks page when there are no decks", () => {
+    mocks.decks = []
     act(() => root.render(<Probe />))
     runner.run("study")
     expect(mocks.navigate).toHaveBeenCalledWith("flashcards")

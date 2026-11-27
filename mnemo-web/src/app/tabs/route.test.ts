@@ -8,8 +8,18 @@ import {
   migrateRoute,
   moduleRouteOf,
   routeHash,
+  settingsLinkRoute,
   settledRoute,
 } from "./route"
+
+describe("settingsLinkRoute", () => {
+  it("names a page only for the trash", () => {
+    expect(settingsLinkRoute("trash")).toBe("trash")
+    expect(settingsLinkRoute("Trash")).toBe("trash")
+    expect(settingsLinkRoute("keyboard")).toBeNull()
+    expect(settingsLinkRoute(null)).toBeNull()
+  })
+})
 
 describe("canonicalRoute", () => {
   it("drops the hash and the leading slash", () => {

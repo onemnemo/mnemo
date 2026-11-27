@@ -38,6 +38,11 @@ export const Z_LAYERS = {
    */
   modalMenu: 150,
   /**
+   * The command palette, over every dialog and the menus opened inside one. Spelled as a
+   * utility class in components/shell/palette/palette-layer.ts, which is pinned to this number.
+   */
+  palette: 160,
+  /**
    * The paste staging overlay: a scrim with a cancel in it, held up for as long as
    * restaging a multi image paste takes. A takeover rather than feedback, so it sits
    * above the modal band and below the toasts and the dialog queue: a progress readout

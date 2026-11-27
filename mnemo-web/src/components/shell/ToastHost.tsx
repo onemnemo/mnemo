@@ -163,8 +163,8 @@ function ToastRow({ toast, paused }: { toast: Toast; paused: boolean }) {
 /**
  * The stack lives inside the canvas region, not the window.
  *
- * That is the whole reason it never has to negotiate with the rail, the titlebar
- * or the dock: it is scoped to the one area a module owns, so it can only ever
+ * That is the whole reason it never has to negotiate with the sidebar or the
+ * title bar: it is scoped to the one area a module owns, so it can only ever
  * cover a module's own content, and only for a few seconds.
  */
 export function ToastHost() {

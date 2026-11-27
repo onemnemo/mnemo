@@ -1,18 +1,20 @@
 import { warmTabRoute } from "@/app/prefetch"
-import { canStep } from "@/app/tabs/model"
+import { canCloseTabs, canStep } from "@/app/tabs/model"
 import { tabs, useTabs } from "@/app/tabs/store"
 import { useTabItems } from "@/app/tabs/useTabItems"
-import { DEFAULT_ROUTE } from "@/app/route-keys"
-import { itemOfRoute, routeKeyOf } from "@/app/tabs/route"
-import { TrafficLights, WindowControls } from "@/components/shell/chrome/WindowControls"
+import { itemOfRoute } from "@/app/tabs/route"
+import { TrafficLights } from "@/components/shell/chrome/TrafficLights"
+import { WindowControls } from "@/components/shell/chrome/WindowControls"
 import { TabStrip, type StripTab } from "@/components/shell/titlebar/TabStrip"
 import { FrameButton } from "@/components/shell/topbar/FrameButton"
 import { useNewPage } from "@/components/shell/useNewPage"
 import { useT } from "@/i18n/useT"
 import { InboxButton } from "@/inbox/InboxButton"
-import { useShortcutLabel } from "@/keybinds/store"
+import { useShortcutChord } from "@/keybinds/store"
 import { onTitlebarPointerDown } from "@/lib/window"
 import { openNoteInPeek } from "@/peek/store"
+
+const TITLE_BUTTON = "size-7 rounded-md text-ink-3 hover:bg-frame-active disabled:opacity-40 disabled:hover:bg-transparent"
 
 interface TitleBarProps {
   collapsed: boolean
@@ -26,10 +28,11 @@ export function TitleBar({ collapsed, onExpand }: TitleBarProps) {
   const newPage = useNewPage()
   const canBack = useTabs((state) => canStep(state, -1))
   const canForward = useTabs((state) => canStep(state, 1))
+  const canClose = useTabs(canCloseTabs)
 
-  const newTabChord = useShortcutLabel("tabs.new")
-  const backChord = useShortcutLabel("tabs.back")
-  const forwardChord = useShortcutLabel("tabs.forward")
+  const newTabChord = useShortcutChord("tabs.new")
+  const backChord = useShortcutChord("tabs.back")
+  const forwardChord = useShortcutChord("tabs.forward")
 
   const warmTab = (id: string) => {
     if (id === useTabs.getState().activeKey) return
@@ -37,15 +40,17 @@ export function TitleBar({ collapsed, onExpand }: TitleBarProps) {
     if (item) warmTabRoute(item.route)
   }
 
-  const strip: StripTab[] = items.map((item) => ({
-    id: item.id,
-    title: item.title,
-    icon: item.icon,
-    emoji: item.emoji,
-    parents: item.parents,
-    home: routeKeyOf(item.route) === DEFAULT_ROUTE,
-    peekNoteId: itemOfRoute(item.route)?.kind === "note" ? itemOfRoute(item.route)?.id : undefined,
-  }))
+  const strip: StripTab[] = items.map((item) => {
+    const entity = itemOfRoute(item.route)
+    return {
+      id: item.id,
+      title: item.title,
+      icon: item.icon,
+      emoji: item.emoji,
+      parents: item.parents,
+      peekNoteId: entity?.kind === "note" ? entity.id : undefined,
+    }
+  })
 
   return (
     <header
@@ -64,7 +69,7 @@ export function TitleBar({ collapsed, onExpand }: TitleBarProps) {
             label={t("Sidebar", "ExpandSidebar")}
             onClick={onExpand}
             strokeWidth={1.6}
-            className="size-7 rounded-md text-ink-3 hover:bg-frame-active"
+            className={TITLE_BUTTON}
           />
           <InboxButton />
           <FrameButton
@@ -72,7 +77,7 @@ export function TitleBar({ collapsed, onExpand }: TitleBarProps) {
             label={t("Sidebar", "NewPage")}
             onClick={() => void newPage()}
             strokeWidth={1.6}
-            className="size-7 rounded-md text-ink-3 hover:bg-frame-active"
+            className={TITLE_BUTTON}
           />
         </div>
       )}
@@ -81,30 +86,31 @@ export function TitleBar({ collapsed, onExpand }: TitleBarProps) {
         <FrameButton
           icon="chevron-left"
           label={t("Topbar", "Back")}
-          hint={hint(t("Topbar", "Back"), backChord)}
+          chord={backChord}
           disabled={!canBack}
           onClick={tabs.back}
-          className="size-7 rounded-md text-ink-3 hover:bg-frame-active disabled:opacity-40 disabled:hover:bg-transparent"
+          className={TITLE_BUTTON}
         />
         <FrameButton
           icon="chevron-right"
           label={t("Topbar", "Forward")}
-          hint={hint(t("Topbar", "Forward"), forwardChord)}
+          chord={forwardChord}
           disabled={!canForward}
           onClick={tabs.forward}
-          className="size-7 rounded-md text-ink-3 hover:bg-frame-active disabled:opacity-40 disabled:hover:bg-transparent"
+          className={TITLE_BUTTON}
         />
       </div>
 
       <TabStrip
         tabs={strip}
         activeId={activeKey}
+        canClose={canClose}
         onSelect={tabs.activate}
         onClose={tabs.close}
         onCloseScope={tabs.closeScope}
         onReorder={tabs.move}
-        onAdd={() => tabs.open("overview")}
-        addHint={hint(t("Topbar", "NewTab"), newTabChord)}
+        onAdd={tabs.openNew}
+        addChord={newTabChord}
         onOpenInPeek={openNoteInPeek}
         onWarm={warmTab}
       />
@@ -113,8 +119,4 @@ export function TitleBar({ collapsed, onExpand }: TitleBarProps) {
       <WindowControls />
     </header>
   )
-}
-
-function hint(label: string, shortcut: string | null | undefined): string {
-  return shortcut ? `${label} · ${shortcut}` : label
 }

@@ -2,6 +2,7 @@ import type { KeyboardEvent, MouseEvent, ReactNode } from "react"
 
 import { tabs } from "@/app/tabs/store"
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { FOCUS_INSET } from "@/components/ui/interaction"
 import { cn } from "@/lib/utils"
 import { routeOfItem } from "@/library/selection"
 import type { LibraryKind } from "@/library/types"
@@ -105,8 +106,8 @@ export function Row({
             transitionDuration: "var(--duration-instant)",
           }}
           className={cn(
-            "group relative flex h-[30px] w-full cursor-pointer items-center gap-[9px] rounded-md pr-1.5 text-[14px] font-medium outline-none transition-colors",
-            "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+            "group relative flex h-[30px] w-full cursor-pointer items-center gap-[9px] rounded-md pr-1.5 text-[14px] font-medium transition-colors",
+            FOCUS_INSET,
             selected ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover",
           )}
         >

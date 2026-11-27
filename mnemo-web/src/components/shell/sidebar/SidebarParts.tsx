@@ -1,12 +1,12 @@
 import type { KeyboardEvent, ReactNode } from "react"
 
+import { middleClickOpens } from "@/app/tabs/middle-click"
 import { AppIcon } from "@/components/icon/AppIcon"
-import { middleClickOpens, NewTabMenu } from "@/components/shell/sidebar/OpenInNewTab"
+import { NewTabMenu } from "@/components/shell/sidebar/NewTabMenu"
+import { FOCUS_INSET } from "@/components/ui/interaction"
 import { Keycap } from "@/components/ui/keycap"
+import { rovingIndex } from "@/lib/roving"
 import { cn } from "@/lib/utils"
-
-const FOCUS_INSET =
-  "outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-accent"
 
 /** The find box at the top: it looks like a field and behaves like a button that opens the palette. */
 export function SidebarSearch({
@@ -62,12 +62,8 @@ export function SidebarModes<T extends string>({
 }) {
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const current = modes.findIndex((mode) => mode.value === value)
-    let at: number
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") at = (current + 1) % modes.length
-    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") at = (current - 1 + modes.length) % modes.length
-    else if (event.key === "Home") at = 0
-    else if (event.key === "End") at = modes.length - 1
-    else return
+    const at = rovingIndex(event.key, current, modes.length)
+    if (at === null) return
     event.preventDefault()
     if (at !== current) onChange(modes[at].value)
     ;(event.currentTarget.parentElement?.children[at] as HTMLElement | undefined)?.focus()

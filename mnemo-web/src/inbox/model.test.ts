@@ -26,15 +26,14 @@ describe("describeItem", () => {
       title: 'Inbox.TitleUpdateReady{"0":"0.9.0"}',
       detail: "Inbox.DetailUpdateReady",
       button: { label: "Inbox.Restart" },
-      needsAction: false,
     })
   })
 
   it("words a failed backup or import in one short line and offers no button", () => {
     const backup = describeItem(item({ kind: "backup-failed", detail: "C:\\Users\\x\\disk full" }), t)
-    expect(backup).toMatchObject({ icon: "circle-alert", title: "Inbox.TitleBackupFailed", detail: "Inbox.DetailBackupFailed", button: null, needsAction: true })
-    expect(describeItem(item({ kind: "import-failed", detail: "1" }), t)).toMatchObject({ title: "Inbox.TitleImportFailed", detail: "Inbox.DetailImportFailedOne" })
-    expect(describeItem(item({ kind: "import-failed", detail: "3" }), t).detail).toBe('Inbox.DetailImportFailedMany{"0":3}')
+    expect(backup).toMatchObject({ icon: "circle-alert", title: "Inbox.TitleBackupFailed", detail: "Inbox.DetailBackupFailed", button: null })
+    expect(describeItem(item({ kind: "import-failed", detail: "1" }), t)).toMatchObject({ title: "Inbox.TitleImportFailed", detail: 'Inbox.DetailImportFailed_one{"count":"1"}' })
+    expect(describeItem(item({ kind: "import-failed", detail: "3" }), t).detail).toBe('Inbox.DetailImportFailed_other{"count":"3"}')
   })
 
   it("words a failed update by its code and a reported row by what the web sent", () => {
@@ -48,7 +47,6 @@ describe("describeItem", () => {
       icon: "circle-alert",
       title: "Could not save",
       detail: "ApiError",
-      needsAction: true,
     })
   })
 
@@ -63,7 +61,7 @@ describe("describeItem", () => {
 
   it("words an offered update with a button to the updates page", () => {
     const row = describeItem(item({ kind: "update-available", detail: "0.9.0", action: "open-updates" }), t)
-    expect(row).toMatchObject({ icon: "download", title: 'Inbox.TitleUpdateAvailable{"0":"0.9.0"}', button: { label: "Inbox.ViewUpdate" }, needsAction: false })
+    expect(row).toMatchObject({ icon: "download", title: 'Inbox.TitleUpdateAvailable{"0":"0.9.0"}', button: { label: "Inbox.ViewUpdate" } })
   })
 
   it("falls back to the host's own title for a kind it does not know and shows no raw detail", () => {

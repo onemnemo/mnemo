@@ -18,7 +18,7 @@ interface TrailState {
 /**
  * The breadcrumb trail, owned by whichever module is on screen.
  *
- * A static module name is something the rail already told you. The trail is the
+ * A static module name is something the sidebar already told you. The trail is the
  * only thing in the frame that can say where you are *inside* a module, so the
  * module has to be the one filling it in; the frame only draws it, and falls back
  * to the module's own name until one is set.

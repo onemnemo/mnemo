@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 
 import { RouteLink } from '@/app/RouteLink';
 import { AppIcon } from '@/components/icon/AppIcon';
 import type { IconName } from '@/components/icon/icon-registry';
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu';
+import { TagPill } from '@/components/ui/tag-pill';
 import { useI18nStore } from '@/i18n/store';
 import { useT } from '@/i18n/useT';
 import { NoteMenuItems } from '@/library/NoteMenuItems';
@@ -164,7 +165,9 @@ function PageRow({
           </span>
           <span role="gridcell" className="flex min-w-0 items-center gap-1 overflow-hidden px-3">
             {row.tags.slice(0, MAX_TAGS).map((tag) => (
-              <TagPill key={tag} tag={tag} colours={colours} />
+              <TagPill key={tag} hue={hueOfTag(tag, colours)} className="min-w-0 max-w-[96px] shrink">
+                <span className="truncate">{tag}</span>
+              </TagPill>
             ))}
             {row.tags.length > MAX_TAGS ? (
               <span className="shrink-0 text-[12px] text-ink-3">+{row.tags.length - MAX_TAGS}</span>
@@ -182,13 +185,3 @@ function PageRow({
   );
 }
 
-function TagPill({ tag, colours }: { tag: string; colours: TagColours }) {
-  return (
-    <span
-      className="inline-flex min-w-0 max-w-[96px] shrink items-center rounded-full bg-[oklch(0.62_0.14_var(--tag-hue)/0.16)] px-2 py-0.5 text-[12px] font-medium text-[oklch(0.78_0.12_var(--tag-hue))] [[data-theme=light]_&]:text-[oklch(0.42_0.13_var(--tag-hue))]"
-      style={{ '--tag-hue': hueOfTag(tag, colours) } as CSSProperties}
-    >
-      <span className="truncate">{tag}</span>
-    </span>
-  );
-}

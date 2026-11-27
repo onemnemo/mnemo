@@ -121,7 +121,6 @@
     --color-ink-3: var(--ink-3);
     --color-ink-icon: var(--ink-icon);
     --color-ink-4: var(--ink-4);
-    --color-desk: var(--desk);
     --color-scrim: var(--scrim);
     --color-media-scrim: var(--media-scrim);
     --color-media-scrim-hover: var(--media-scrim-hover);
@@ -129,23 +128,13 @@
     --color-on-media-dim: var(--on-media-dim);
     --color-on-media-track: var(--on-media-track);
     --color-due: var(--due);
-    --color-avatar: var(--avatar);
     --color-avatar-fg: var(--avatar-fg);
 
-    --color-tone-grey: var(--tone-grey);
-    --color-tone-grey-wash: var(--tone-grey-wash);
     --color-tone-blue: var(--tone-blue);
     --color-tone-blue-wash: var(--tone-blue-wash);
     --color-tone-green: var(--tone-green);
-    --color-tone-green-wash: var(--tone-green-wash);
     --color-tone-amber: var(--tone-amber);
     --color-tone-amber-wash: var(--tone-amber-wash);
-    --color-tone-red: var(--tone-red);
-    --color-tone-red-wash: var(--tone-red-wash);
-    --color-tone-violet: var(--tone-violet);
-    --color-tone-violet-wash: var(--tone-violet-wash);
-    --color-tone-teal: var(--tone-teal);
-    --color-tone-teal-wash: var(--tone-teal-wash);
 
     --color-tip: var(--tip);
     --color-tip-ink: var(--tip-ink);
@@ -352,6 +341,12 @@
 }
 
 @layer utilities {
+    /* The fill and ink of a tag pill, from the --tag-hue set on the element. */
+    .tag-pill {
+        background-color: oklch(var(--tag-wash-l) var(--tag-wash-c) var(--tag-hue) / var(--tag-wash-a));
+        color: oklch(var(--tag-ink-l) var(--tag-ink-c) var(--tag-hue));
+    }
+
     /*
      * Native window dragging.
      *

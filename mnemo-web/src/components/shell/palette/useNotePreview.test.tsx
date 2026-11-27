@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { apiFetch } from "@/api/client"
+import { noteKey } from "@/notes/api"
 
 import { NOTE_DEBOUNCE_MS, useNotePreview, type NotePreview } from "./useNotePreview"
 
@@ -72,5 +73,14 @@ describe("useNotePreview", () => {
     await advance(NOTE_DEBOUNCE_MS - 10)
     expect(fetchNote).not.toHaveBeenCalled()
     expect(seen.status).toBe("loading")
+  })
+
+  it("reads a cached note without fetching it again", async () => {
+    const blocks = [{ id: "b", type: "Paragraph", spans: [{ kind: "text", text: "cached" }], children: null }]
+    shared.setQueryData(noteKey("n1"), { blocks }, { updatedAt: Date.now() - 10 * 60_000 })
+    show("n1")
+    await advance(NOTE_DEBOUNCE_MS + 10)
+    expect(fetchNote).not.toHaveBeenCalled()
+    expect(seen).toEqual({ status: "ready", text: "cached" })
   })
 })

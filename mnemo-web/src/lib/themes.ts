@@ -19,16 +19,16 @@ export type ThemeAppearance = "light" | "dark"
  *
  * Literal rather than read off the live tokens, because every theme has to be
  * previewable at once and only one of them is applied at any moment. Transcribed from
- * `styles/tokens.css`; a change there is a change here.
+ * `styles/tokens.css`, which `themes.test.ts` holds them to.
  */
 export interface ThemeSurfaces {
-  /** The sidebar rail. */
+  /** The sidebar and title bar. */
   frame: string
   /** The page the module sits on. */
   canvas: string
   /** Text, at full strength. The preview steps it down with opacity. */
   ink: string
-  /** The hairline between rail and canvas. */
+  /** The hairline between the sidebar and the canvas. */
   line: string
 }
 
@@ -47,10 +47,10 @@ export const THEMES: readonly ThemeInfo[] = [
     description: "Paper",
     appearance: "light",
     surfaces: {
-      frame: "oklch(0.988 0 0)",
+      frame: "oklch(0.975 0 0)",
       canvas: "oklch(1 0 0)",
-      ink: "oklch(0.26 0 0)",
-      line: "oklch(0.9 0 0)",
+      ink: "oklch(0.24 0 0)",
+      line: "oklch(0.25 0 0 / 0.1)",
     },
   },
   {
@@ -62,7 +62,7 @@ export const THEMES: readonly ThemeInfo[] = [
       frame: "oklch(0.2351 0 0)",
       canvas: "oklch(0.209 0 0)",
       ink: "oklch(0.94 0 0)",
-      line: "oklch(0.31 0 0)",
+      line: "oklch(1 0 0 / 0.095)",
     },
   },
 ]

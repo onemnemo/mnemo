@@ -1,13 +1,11 @@
 import { useEffect } from "react"
 
-import { DEFAULT_ROUTE } from "@/app/route-keys"
 import { installBackgroundTabOpening } from "@/app/router"
 import { registerKeybindAction } from "@/keybinds/registry"
 import { isModalOpen } from "@/lib/modal"
 
-import { activeTab, currentRoute } from "./model"
-import { routeKeyOf } from "./route"
-import { tabs, tabsNow } from "./store"
+import { canCloseTabs } from "./model"
+import { tabs, useTabs } from "./store"
 
 const JUMPS = [1, 2, 3, 4, 5, 6, 7, 8] as const
 
@@ -19,11 +17,10 @@ const MOUSE_FORWARD = 4
 export function useTabKeys(): void {
   useEffect(() => {
     const disposers = [
-      registerKeybindAction("tabs.new", () => tabs.open("overview")),
+      registerKeybindAction("tabs.new", tabs.openNew),
       registerKeybindAction("tabs.close", () => {
-        const now = tabsNow()
-        const active = activeTab(now)
-        if (now.tabs.length > 1 || (active && routeKeyOf(currentRoute(active)) !== DEFAULT_ROUTE)) tabs.close(now.activeKey)
+        const now = useTabs.getState()
+        if (canCloseTabs(now)) tabs.close(now.activeKey)
       }),
       registerKeybindAction("tabs.reopen", tabs.reopen),
       registerKeybindAction("tabs.next", () => tabs.cycle(1)),

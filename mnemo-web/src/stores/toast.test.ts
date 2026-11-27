@@ -57,7 +57,7 @@ describe("progress toast lifecycle", () => {
   it("removes a cancelled operation", () => {
     const id = toast.progress("Backing up")
 
-    toast.discard(id)
+    toast.dismiss(id)
 
     expect(useToastStore.getState().toasts).toHaveLength(0)
   })

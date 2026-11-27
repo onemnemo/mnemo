@@ -98,6 +98,14 @@ export function studyDueRoute(decks: readonly DeckSummaryDto[]): [string, string
   return [set.length === 1 ? set[0].id : STUDY_ALL, "review", "due"]
 }
 
+/** The route behind a Study button: what is due, else a full review of the deck with the most work. Null with no decks. */
+export function studyNowRoute(decks: readonly DeckSummaryDto[]): [string, string, string] | null {
+  const due = studyDueRoute(decks)
+  if (due) return due
+  const top = sortDecks([...decks], "due")[0]
+  return top ? [top.id, "review", "all"] : null
+}
+
 export function startRun(order: readonly RunDeck[]): RunProgress {
   return { order, current: 0, skipped: new Set(), results: [] }
 }

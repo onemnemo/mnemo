@@ -15,7 +15,8 @@ import { usePeekStore } from "@/peek/store"
 
 import { TitleBar } from "./TitleBar"
 
-vi.mock("@/components/shell/chrome/WindowControls", () => ({ WindowControls: () => null, TrafficLights: () => null }))
+vi.mock("@/components/shell/chrome/WindowControls", () => ({ WindowControls: () => null }))
+vi.mock("@/components/shell/chrome/TrafficLights", () => ({ TrafficLights: () => null }))
 vi.mock("@/components/shell/topbar/FrameButton", () => ({
   FrameButton: ({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) => (
     <button type="button" aria-label={label} onClick={onClick} disabled={disabled} />
@@ -23,7 +24,7 @@ vi.mock("@/components/shell/topbar/FrameButton", () => ({
 }))
 vi.mock("@/inbox/InboxButton", () => ({ InboxButton: () => <button type="button" aria-label="inbox" /> }))
 vi.mock("@/i18n/useT", () => ({ useT: () => (_ns: string, key: string) => key }))
-vi.mock("@/keybinds/store", () => ({ useShortcutLabel: () => null }))
+vi.mock("@/keybinds/store", () => ({ useShortcutChord: () => null }))
 vi.mock("@/lib/window", () => ({ onTitlebarPointerDown: () => {} }))
 vi.mock("@/components/shell/useNewPage", () => ({ useNewPage: () => async () => {} }))
 vi.mock("@/app/tabs/useTabItems", () => ({
@@ -96,7 +97,7 @@ describe("TitleBar", () => {
 
   it("draws a tab for each open page and marks the active one", () => {
     show(false)
-    const rows = [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
+    const rows = [...host.querySelectorAll<HTMLElement>("[role=\"tab\"]")]
     expect(rows.map((row) => row.getAttribute("aria-selected"))).toEqual(["true", "false"])
   })
 
@@ -111,7 +112,7 @@ describe("TitleBar", () => {
 
   it("switches to a tab when it is pressed", () => {
     show(false)
-    const [, second] = [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
+    const [, second] = [...host.querySelectorAll<HTMLElement>("[role=\"tab\"]")]
     act(() => second.click())
     expect(useTabs.getState().activeKey).toBe(useTabs.getState().tabs[1].key)
   })
@@ -126,7 +127,7 @@ describe("TitleBar", () => {
 
   it("opens the note in the side peek by its note id, not by the tab's key", () => {
     show(false)
-    const [, noteTab] = [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
+    const [, noteTab] = [...host.querySelectorAll<HTMLElement>("[role=\"tab\"]")]
     expect(openMenuOn(noteTab)).toContain("OpenInSidePeek")
 
     const item = [...document.querySelectorAll<HTMLElement>("[role='menuitem']")].find(
@@ -139,14 +140,14 @@ describe("TitleBar", () => {
 
   it("offers no side peek for a tab that is not a note", () => {
     show(false)
-    const [homeTab] = [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
+    const [homeTab] = [...host.querySelectorAll<HTMLElement>("[role=\"tab\"]")]
 
     expect(openMenuOn(homeTab)).not.toContain("OpenInSidePeek")
   })
 
   it("closes a tab from its close button", () => {
     show(false)
-    const close = host.querySelectorAll<HTMLButtonElement>('button[aria-label="CloseTabFormat"]')[1]
+    const close = host.querySelectorAll<HTMLButtonElement>("button[aria-label=\"CloseTabFormat\"]")[1]
     act(() => close.click())
     expect(useTabs.getState().tabs).toHaveLength(1)
   })

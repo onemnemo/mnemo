@@ -9,6 +9,7 @@ import { Selection, type EditorState } from 'prosemirror-state';
 import { useTabScroll } from '@/app/tabs/scroll';
 import { useT } from '@/i18n/useT';
 import { PageBarSlot } from '@/components/shell/pagebar/page-bar-slots';
+import { whenIdle } from '@/lib/idle';
 import { cn } from '@/lib/utils';
 import { formatRelative } from '@/lib/relative-date';
 import { useSettingValue } from '@/settings/store';
@@ -161,14 +162,7 @@ export function NoteSurface({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [view, registry],
   );
-  useEffect(() => {
-    if (typeof requestIdleCallback !== 'function') {
-      const timer = setTimeout(refreshWordCount, 0);
-      return () => clearTimeout(timer);
-    }
-    const handle = requestIdleCallback(refreshWordCount, { timeout: 2000 });
-    return () => cancelIdleCallback(handle);
-  }, [refreshWordCount]);
+  useEffect(() => whenIdle(refreshWordCount, { fallbackMs: 0 }), [refreshWordCount]);
 
   const coverSet = hasCover(note.cover);
   const { maxWidth } = useEditorMeasure();

@@ -12,7 +12,7 @@ interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
   label: string
 }
 
-/** Quiet square icon button (sidebar collapse, topbar bell, etc.): rests at ink-3, lifts to a chip on hover. */
+/** Quiet square icon button (sidebar collapse and the like): rests at ink-3, lifts to a chip on hover. */
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
   { icon, iconSize = 16, label, className, ...props },
   ref,

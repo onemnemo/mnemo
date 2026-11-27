@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { MODAL_MENU_CLASS } from "@/components/ui/modal-menu"
+import { PALETTE_LAYER_CLASS } from "@/components/shell/palette/palette-layer"
 import { NESTED_MODAL_CLASS } from "@/components/ui/nested-modal"
 
 import { Z_LAYERS } from "./z-layers"
@@ -27,5 +28,11 @@ describe("the app's stacking order", () => {
     expect(MODAL_MENU_CLASS).toBe(`z-[${String(Z_LAYERS.modalMenu)}]`)
     expect(Z_LAYERS.modalMenu).toBeGreaterThan(Z_LAYERS.modal)
     expect(Z_LAYERS.modalMenu).toBeLessThan(Z_LAYERS.toast)
+  })
+
+  it("puts the palette above the menus inside a modal and below the paste overlay", () => {
+    expect(PALETTE_LAYER_CLASS).toBe(`z-[${String(Z_LAYERS.palette)}]`)
+    expect(Z_LAYERS.palette).toBeGreaterThan(Z_LAYERS.modalMenu)
+    expect(Z_LAYERS.palette).toBeLessThan(Z_LAYERS.progress)
   })
 })

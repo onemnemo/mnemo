@@ -1,5 +1,7 @@
 import { create } from "zustand"
 
+import { DEFAULT_ROUTE } from "@/app/route-keys"
+
 import * as model from "./model"
 import { emptyModel, type TabCloseScope, type TabsModel } from "./model"
 import { moduleRouteOf } from "./route"
@@ -30,13 +32,14 @@ export const tabs = {
   forward: () => apply((m) => model.step(m, 1)),
   activate: (key: string) => apply((m) => model.activate(m, key)),
   open: (route: string, options?: model.OpenOptions) => apply((m) => model.open(m, route, options)),
+  /** A new tab on the landing page. */
+  openNew: () => apply((m) => model.open(m, DEFAULT_ROUTE)),
   /** A new tab on a route, right of the active one, without leaving the page. */
   openInBackground: (route: string) =>
     apply((m) => model.open(m, route, { activate: false, after: m.activeKey })),
   /** A new tab on a route, right of the active one, and switch to it. */
   openBeside: (route: string) => apply((m) => model.open(m, route, { after: m.activeKey })),
   close: (key: string) => apply((m) => model.close(m, [key])),
-  closeMany: (keys: readonly string[]) => apply((m) => model.close(m, keys)),
   closeScope: (key: string, scope: TabCloseScope) =>
     apply((m) => model.close(m, model.tabsToClose(m.tabs.map((tab) => tab.key), key, scope))),
   reopen: () => apply((m) => model.reopen(m)),
@@ -58,9 +61,4 @@ export const tabs = {
       const target = position === "last" ? m.tabs[m.tabs.length - 1] : m.tabs[position - 1]
       return target ? model.activate(m, target.key) : m
     }),
-}
-
-/** The tab state as it stands, for code that is not a component. */
-export function tabsNow(): TabsState {
-  return useTabs.getState()
 }

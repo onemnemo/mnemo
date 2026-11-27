@@ -31,10 +31,10 @@ export function DialogHost() {
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && cancel()}>
       <Dialog.Portal container={getTopLayer()}>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px]" />
+        <Dialog.Overlay className="animate-scrim-in fixed inset-0 z-50 bg-scrim" />
         <Dialog.Content
           {...(request?.message ? {} : { "aria-describedby": undefined })}
-          className={`fixed left-1/2 top-1/2 z-50 ${DIALOG_WIDTH_CLASS.sm} -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-[var(--overlay-background)] p-5 shadow-elevation-4 focus:outline-none`}
+          className={`animate-dialog-in fixed left-1/2 top-1/2 z-50 ${DIALOG_WIDTH_CLASS.sm} -translate-x-1/2 -translate-y-1/2 rounded-dialog bg-surface-float p-5 shadow-pop focus:outline-none`}
         >
           {request && (
             <>

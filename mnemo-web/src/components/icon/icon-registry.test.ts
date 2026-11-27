@@ -15,7 +15,7 @@ describe("lucide lookup", () => {
     // lucide's own docs do.
     expect(getLucideIcon("notebook-text")).not.toBeNull()
     expect(getLucideIcon("square-stack")).not.toBeNull()
-    expect(getLucideIcon("chevrons-left")).not.toBeNull()
+    expect(getLucideIcon("chevrons-up-down")).not.toBeNull()
     expect(getLucideIcon("picture-in-picture-2")).not.toBeNull()
     expect(getLucideIcon("zoom-in")).not.toBeNull()
   })

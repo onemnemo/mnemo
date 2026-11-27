@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react"
 
 import { clearStoredTabs } from "@/app/tabs/storage"
 import { openSettings, settingsPageOfHash } from "@/settings/dialog-store"
-import { canonicalRoute, isEmptyHash } from "@/app/tabs/route"
+import { canonicalRoute, isEmptyHash, settingsLinkRoute } from "@/app/tabs/route"
 
 function subscribe(onStoreChange: () => void): () => void {
   window.addEventListener("hashchange", onStoreChange)
@@ -45,8 +45,10 @@ export function clearHashIntents(): void {
   intents.clear()
 }
 
+const toHash = (hash: string): string => (hash.startsWith("#") ? hash : `#${hash}`)
+
 function setHash(hash: string, intent: HashIntent | null): void {
-  const target = hash.startsWith("#") ? hash : `#${hash}`
+  const target = toHash(hash)
   // The same address fires nothing, so an intent marked for it would never be taken.
   if (target === window.location.hash) return
   if (intent) markIntent(canonicalRoute(target), intent)
@@ -79,12 +81,15 @@ export function installBackgroundTabOpening(open: (route: string) => void): () =
 export function navigateTo(hash: string, options: NavigateOptions = {}): void {
   if (!options.replace && openInBackground && performance.now() - modifiedClickAt < MODIFIED_CLICK_MS) {
     modifiedClickAt = Number.NEGATIVE_INFINITY
-    const target = hash.startsWith("#") ? hash : `#${hash}`
+    const target = toHash(hash)
     const settingsPage = settingsPageOfHash(target)
     // Settings is a dialog, so a modified press has no tab to open it in.
     if (settingsPage === undefined) openInBackground(canonicalRoute(target))
-    else if (settingsPage?.toLowerCase() === "trash") openInBackground("trash")
-    else openSettings(settingsPage ?? undefined)
+    else {
+      const page = settingsLinkRoute(settingsPage)
+      if (page) openInBackground(page)
+      else openSettings(settingsPage ?? undefined)
+    }
     return
   }
   setHash(hash, options.replace ? "replace" : null)

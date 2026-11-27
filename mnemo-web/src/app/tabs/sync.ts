@@ -7,9 +7,9 @@ import { getSettingValue } from "@/settings/store"
 
 import * as model from "./model"
 import type { TabsModel } from "./model"
-import { canonicalRoute, isEmptyHash, itemOfRoute, migrateRoute, moduleRouteOf, settledRoute } from "./route"
+import { canonicalRoute, isEmptyHash, itemOfRoute, migrateRoute, moduleRouteOf, routeHash, settingsLinkRoute, settledRoute } from "./route"
 import { allowStoredRoute, readStoredTabs, writeStoredTabs } from "./storage"
-import { tabs, tabsNow, useTabs } from "./store"
+import { tabs, useTabs } from "./store"
 
 const SAVE_DELAY_MS = 150
 
@@ -68,22 +68,23 @@ function removeLegacyKeys(): void {
 
 /** Moves the address to the active tab's route when it is somewhere else. */
 function followActiveTab(): void {
-  const route = model.activeRoute(tabsNow())
+  const route = model.activeRoute(useTabs.getState())
   if (route !== null) setHashForTabs(route)
 }
 
 /** A link to settings opens the dialog and puts the address back on the page behind it. */
 function landOnSettings(page: string | null): void {
-  if (page?.toLowerCase() === "trash") {
-    navigateTo("#/trash")
+  const route = settingsLinkRoute(page)
+  if (route) {
+    navigateTo(routeHash(route))
     return
   }
   openSettings(page ?? undefined)
-  setHashForTabs(model.activeRoute(tabsNow()) ?? DEFAULT_ROUTE)
+  setHashForTabs(model.activeRoute(useTabs.getState()) ?? DEFAULT_ROUTE)
 }
 
 function onHashChange(event: HashChangeEvent): void {
-  const state = tabsNow()
+  const state = useTabs.getState()
   if (!state.ready) return
   const landing = settingsPageOfHash(new URL(event.newURL).hash)
   if (landing !== undefined) {
@@ -107,7 +108,7 @@ function onHashChange(event: HashChangeEvent): void {
 }
 
 function saveNow(): void {
-  const state = tabsNow()
+  const state = useTabs.getState()
   if (!state.ready) return
   const index = state.tabs.findIndex((tab) => tab.key === state.activeKey)
   writeStoredTabs(state.tabs.map(model.currentRoute), index)
@@ -116,7 +117,7 @@ function saveNow(): void {
 /** Binds the tab store to the address and to storage until the returned disposer runs. */
 export function startTabs(): () => void {
   const landing = settingsPageOfHash(window.location.hash)
-  if (!tabsNow().ready) {
+  if (!useTabs.getState().ready) {
     tabs.start(launchModel(window.location.hash))
     removeLegacyKeys()
   }
@@ -126,7 +127,7 @@ export function startTabs(): () => void {
   if (landing !== undefined) landOnSettings(landing)
 
   let timer: number | undefined
-  let shownKey = tabsNow().activeKey
+  let shownKey = useTabs.getState().activeKey
   const unsubscribe = useTabs.subscribe((state) => {
     // Switching to a tab shows its page again, so a crash it had is given another chance.
     if (state.activeKey !== shownKey) {

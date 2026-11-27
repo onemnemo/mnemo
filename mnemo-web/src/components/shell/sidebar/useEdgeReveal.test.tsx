@@ -4,7 +4,8 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { EDGE_CLOSE_DELAY, EDGE_OPEN_DELAY, EdgeStrip, useEdgeReveal } from "./EdgeReveal"
+import { EdgeStrip } from "./EdgeStrip"
+import { EDGE_CLOSE_DELAY, EDGE_OPEN_DELAY, useEdgeReveal } from "./useEdgeReveal"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

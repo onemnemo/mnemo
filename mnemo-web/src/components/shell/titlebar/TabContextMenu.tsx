@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode } from "react"
 
 import {
   ContextMenu,
@@ -6,9 +6,9 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuTrigger,
-} from '@/components/ui/context-menu';
+} from "@/components/ui/context-menu"
 
-import type { TabMenuEntry } from './tab-menu-items';
+import type { TabMenuEntry } from "./tab-menu-items"
 
 /**
  * Right-click a tab and get its verbs.
@@ -23,15 +23,15 @@ export function TabContextMenu({
   entries,
   children,
 }: {
-  entries: readonly TabMenuEntry[];
-  children: ReactNode;
+  entries: readonly TabMenuEntry[]
+  children: ReactNode
 }) {
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent>
         {entries.map((entry) =>
-          entry.kind === 'separator' ? (
+          entry.kind === "separator" ? (
             <ContextMenuSeparator key={entry.id} />
           ) : (
             <ContextMenuItem key={entry.id} icon={entry.icon} disabled={entry.disabled} onSelect={entry.run}>
@@ -41,5 +41,5 @@ export function TabContextMenu({
         )}
       </ContextMenuContent>
     </ContextMenu>
-  );
+  )
 }

@@ -5,6 +5,7 @@ import { navigate, navigateTo } from "@/app/router"
 import { canonicalRoute } from "@/app/tabs/route"
 import { tabs } from "@/app/tabs/store"
 import { AppIcon } from "@/components/icon/AppIcon"
+import { KEYCAP_HAIRLINE } from "@/components/ui/keycap"
 import { useDecksQuery } from "@/flashcards/api"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
@@ -22,20 +23,25 @@ import {
   type CommandGroup,
   type RankedChoice,
 } from "@/search/commands"
-import { backspaceStep, escapeStep, leadsIntoCommands, type PaletteView } from "@/search/flow"
+import { backspaceStep, escapeStep, leadsIntoCommands, leaveStep, type LeaveStep, type PaletteView } from "@/search/flow"
 import { fetchCardView, warmSearch } from "@/search/host"
-import { activeIndex, NO_FILTERS, searchView, settledActive, tagList, tagView, tokensOf, type Filters } from "@/search/model"
+import { activeIndex, NO_COUNTS, NO_FILTERS, searchView, settledActive, tagList, tagView, tokensOf, type Filters } from "@/search/model"
 import { readRecent, resolveRecent } from "@/search/recent"
 import { scopeFor } from "@/search/score"
-import type { GroupKey, Hit, Scope } from "@/search/types"
+import { canOpenInTab, canPeek, type GroupKey, type Hit, type Scope } from "@/search/types"
 import { useHostSearch } from "@/search/useHostSearch"
 import { useSearchPool } from "@/search/useSearchPool"
 import { usePaletteStore } from "@/stores/palette"
 
-import { ChoiceRow, CommandRow, HitRow, SectionLabel, TagRow } from "./PaletteRow"
 import { howOf, type OpenHow } from "./open-how"
+import { PALETTE_LAYER_CLASS } from "./palette-layer"
 import { PaletteFilters } from "./PaletteFilters"
 import { PalettePreview } from "./PalettePreview"
+import { ChoiceRow } from "./rows/ChoiceRow"
+import { CommandRow } from "./rows/CommandRow"
+import { HitRow } from "./rows/HitRow"
+import { SectionLabel } from "./rows/SectionLabel"
+import { TagRow } from "./rows/TagRow"
 import { useCommandRunner } from "./useCommandRunner"
 
 const GROUP_LABEL: Record<GroupKey | CommandGroup, string> = {
@@ -227,7 +233,7 @@ function PaletteBody() {
     else if (how === "peek" && hit.kind === "card") void peekCard(hit)
     else if (how === "peek" && hit.kind === "map") openMapInPeek(hit.entityId)
     else if (how === "peek" && hit.kind === "deck") openDeckInPeek(hit.entityId)
-    else if (how === "tab" && hit.kind !== "route" && hit.href) tabs.openBeside(canonicalRoute(hit.href))
+    else if (how === "tab" && canOpenInTab(hit)) tabs.openBeside(canonicalRoute(hit.href))
     else if (hit.href) navigateTo(hit.href)
   }
 
@@ -251,7 +257,7 @@ function PaletteBody() {
     runner.run(command.id)
   }
 
-  function leave(step: "back-to-commands" | "back-to-search" | "clear-scope"): void {
+  function leave(step: LeaveStep): void {
     if (step === "clear-scope") {
       setScope(null)
       setQuery("")
@@ -321,8 +327,8 @@ function PaletteBody() {
   }
 
   const activeHit = active?.k === "hit" ? active.hit : null
-  const openable = searching && Boolean(activeHit?.href) && activeHit?.kind !== "route"
-  const peekable = searching && (activeHit?.kind === "note" || activeHit?.kind === "card" || activeHit?.kind === "map" || activeHit?.kind === "deck")
+  const openable = searching && activeHit !== null && canOpenInTab(activeHit)
+  const peekable = searching && activeHit !== null && canPeek(activeHit)
   const token =
     view.kind === "commands" ? gs("TokenCommands") : view.kind === "choose" ? t(view.command.label[0], view.command.label[1]).replace(/…$/, "") : scope === "tags" ? t("GlobalSearch", "ScopeTags") : null
   const placeholder =
@@ -352,7 +358,9 @@ function PaletteBody() {
   const rows = (list: Row[]): ReactNode =>
     list.map((row) => {
       const { key, ...props } = rowProps(row)
-      if (row.k === "hit") return <HitRow
+      if (row.k === "hit") {
+        return (
+          <HitRow
             key={key}
             {...props}
             hit={row.hit}
@@ -361,13 +369,15 @@ function PaletteBody() {
             onMenuOpenChange={(open) => (menuOpen.current = open)}
             onMenuClosed={refocus}
           />
+        )
+      }
       if (row.k === "tag") return <TagRow key={key} {...props} tag={row.tag} count={row.count} />
       if (row.k === "command") return <CommandRow key={key} {...props} entry={row.entry} count={row.count} />
       return <ChoiceRow key={key} {...props} ranked={row.ranked} />
     })
 
   return createPortal(
-    <div className="fixed inset-0 z-[160] flex justify-center px-6 pt-[72px]">
+    <div className={cn(PALETTE_LAYER_CLASS, "fixed inset-0 flex justify-center px-6 pt-[72px]")}>
       <div
         className="animate-scrim-in absolute inset-0 bg-scrim"
         onPointerDownCapture={() => (scrimFoundMenu.current = menuOpen.current)}
@@ -397,7 +407,10 @@ function PaletteBody() {
               type="button"
               tabIndex={-1}
               aria-label={`${token}, ${t("Common", "Close")}`}
-              onClick={() => leave(view.kind === "choose" ? "back-to-commands" : view.kind === "commands" ? "back-to-search" : "clear-scope")}
+              onClick={() => {
+                const step = leaveStep(view, scope)
+                if (step) leave(step)
+              }}
               className="inline-flex h-[26px] shrink-0 items-center whitespace-nowrap rounded-md bg-frame-active px-2.5 text-[13.5px] font-medium text-ink"
             >
               {token}
@@ -420,20 +433,13 @@ function PaletteBody() {
             className="min-w-0 flex-1 bg-transparent text-[17px] text-ink outline-none placeholder:text-ink-3"
           />
 
-          <kbd className="shrink-0 rounded-md px-1.5 py-1 font-sans text-[11px] text-ink-3 shadow-[0_0_0_1px_var(--line-soft)]">Esc</kbd>
+          <kbd className={cn("shrink-0 rounded-md px-1.5 py-1 font-sans text-[11px] text-ink-3", KEYCAP_HAIRLINE)}>Esc</kbd>
         </div>
 
         {searching && !scope ? (
           <PaletteFilters
             filters={filters}
-            counts={
-              results?.counts ?? {
-                note: { n: null, capped: false },
-                card: { n: null, capped: false },
-                deck: { n: null, capped: false },
-                map: { n: null, capped: false },
-              }
-            }
+            counts={results?.counts ?? NO_COUNTS}
             typed={Boolean(trimmed)}
             onChange={changeFilters}
             container={dialog}
@@ -501,7 +507,7 @@ function PaletteBody() {
 function Hint({ keys, children }: { keys: string; children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-[7px]">
-      <kbd className="rounded px-1 py-px font-sans text-[11px] text-ink-2 shadow-[0_0_0_1px_var(--line-soft)]">{keys}</kbd>
+      <kbd className={cn("rounded px-1 py-px font-sans text-[11px] text-ink-2", KEYCAP_HAIRLINE)}>{keys}</kbd>
       {children}
     </span>
   )

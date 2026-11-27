@@ -21,7 +21,7 @@ interface RouteErrorBoundaryState {
  * Contains one route's render failure to the canvas.
  *
  * Without this a page throwing reaches the root boundary, which replaces the whole window with
- * the crash screen: sidebar, titlebar and dock go with it, for a bug in one page. Here the chrome
+ * the crash screen: sidebar and title bar go with it, for a bug in one page. Here the chrome
  * stands, and the user can pick another page.
  *
  * There is no retry. React has discarded the subtree, and a page that threw on mount throws

@@ -1,5 +1,6 @@
 import { STUDY_ALL } from "@/flashcards/session/study-all"
 import type { LibraryItem } from "@/library/types"
+import { ITEM_ICON } from "@/search/entity"
 
 import { itemOfRoute, routeKeyOf, routeParamsOf } from "./route"
 
@@ -35,9 +36,9 @@ export interface TabLabels {
 
 const ICON = {
   home: "house",
-  note: "common/file-text",
-  deck: "square-stack",
-  map: "network",
+  note: ITEM_ICON.note,
+  deck: ITEM_ICON.deck,
+  map: ITEM_ICON.map,
   trash: "trash-2",
   study: "graduation-cap",
   browse: "search",

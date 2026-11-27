@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 
 import { navigate } from "@/app/router"
-import type { EdgeRevealSheetProps } from "@/components/shell/sidebar/EdgeReveal"
+import type { EdgeRevealSheetProps } from "@/components/shell/sidebar/useEdgeReveal"
 import { FavouritesSection } from "@/components/shell/sidebar/FavouritesSection"
 import { ProfileRow } from "@/components/shell/sidebar/ProfileRow"
 import { SidebarBrand } from "@/components/shell/sidebar/SidebarBrand"
@@ -14,15 +14,14 @@ import {
   type SidebarMode,
 } from "@/components/shell/sidebar/SidebarParts"
 import { useDecksQuery, useAggregateDueQuery } from "@/flashcards/api"
-import { sortDecks } from "@/flashcards/library/tree"
-import { studyDueRoute } from "@/flashcards/session/run"
+import { studyNowRoute } from "@/flashcards/session/run"
 import { useT } from "@/i18n/useT"
 import { Z_LAYERS } from "@/lib/z-layers"
 import { useIdleReady } from "@/lib/useIdleReady"
 import { cn } from "@/lib/utils"
 import { OverlayScrollArea } from "@/components/ui/overlay-scroll-area"
 import { InboxButton } from "@/inbox/InboxButton"
-import { useShortcutLabel } from "@/keybinds/store"
+import { useShortcutChord } from "@/keybinds/store"
 import { LibraryTree } from "@/library/LibraryTree"
 import { openImport } from "@/library/transfer"
 import type { LibraryFilter } from "@/library/types"
@@ -31,29 +30,31 @@ import { useTrashCountQuery } from "@/trash/api"
 
 type Mode = "home" | "notes" | "decks" | "maps"
 
-const MODES: readonly SidebarMode<Mode>[] = [
-  { value: "home", label: "Home", icon: "house", route: "overview" },
-  { value: "notes", label: "Notes", icon: "notebook-text", route: "notes" },
-  { value: "decks", label: "Decks", icon: "square-stack", route: "flashcards" },
-  { value: "maps", label: "Maps", icon: "network", route: "mindmap" },
+interface ModeEntry extends SidebarMode<Mode> {
+  /** Every route that belongs to the mode, the first one being where the mode opens. */
+  routes: readonly string[]
+  filter: LibraryFilter
+  section: string
+}
+
+const MODES: readonly ModeEntry[] = [
+  { value: "home", label: "Home", icon: "house", routes: ["overview"], filter: "all", section: "SectionLibrary" },
+  { value: "notes", label: "Notes", icon: "notebook-text", routes: ["notes"], filter: "note", section: "SectionPages" },
+  {
+    value: "decks",
+    label: "Decks",
+    icon: "square-stack",
+    routes: ["flashcards", "flashcard-deck", "flashcard-browse", "flashcard-session", "flashcard-test"],
+    filter: "deck",
+    section: "SectionDecks",
+  },
+  { value: "maps", label: "Maps", icon: "network", routes: ["mindmap"], filter: "map", section: "SectionMaps" },
 ]
 
-const FILTER_OF_MODE: Record<Mode, LibraryFilter> = { home: "all", notes: "note", decks: "deck", maps: "map" }
-
-const ROUTE_OF_MODE: Record<Mode, readonly string[]> = {
-  home: ["overview"],
-  notes: ["notes"],
-  decks: ["flashcards", "flashcard-deck", "flashcard-browse", "flashcard-session", "flashcard-test"],
-  maps: ["mindmap"],
-}
+const modeEntry = (mode: Mode): ModeEntry => MODES.find((entry) => entry.value === mode) ?? MODES[0]
 
 /** The mode a route belongs to. Settings and the rest belong to none, so the mode stays as it was. */
-function modeOfRoute(route: string): Mode | null {
-  for (const mode of Object.keys(ROUTE_OF_MODE) as Mode[]) if (ROUTE_OF_MODE[mode].includes(route)) return mode
-  return null
-}
-
-const MODE_ROUTE: Record<Mode, string> = { home: "overview", notes: "notes", decks: "flashcards", maps: "mindmap" }
+const modeOfRoute = (route: string): Mode | null => MODES.find((entry) => entry.routes.includes(route))?.value ?? null
 
 interface SidebarProps {
   activeRoute: string
@@ -83,12 +84,12 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
 
   const chooseMode = (next: Mode) => {
     setMode(next)
-    navigate(MODE_ROUTE[next])
+    navigate(modeEntry(next).routes[0])
   }
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const [hovered, setHovered] = useState(false)
-  const searchChord = useShortcutLabel("global.search")
+  const searchChord = useShortcutChord("global.search")
   const togglePalette = usePaletteStore((s) => s.toggle)
 
   const decks = useDecksQuery()
@@ -96,17 +97,12 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
   const trash = useTrashCountQuery(useIdleReady()).data?.count ?? 0
 
   const modes = MODES.map((entry) => ({ ...entry, label: sb(`Mode${entry.label}`) }))
-  const sectionLabel = sb({ home: "SectionLibrary", notes: "SectionPages", decks: "SectionDecks", maps: "SectionMaps" }[mode])
+  const sectionLabel = sb(modeEntry(mode).section)
   const showStudy = (mode === "home" || mode === "decks") && (decks.data?.length ?? 0) > 0
 
   const study = () => {
-    const route = studyDueRoute(decks.data ?? [])
-    if (route) {
-      navigate("flashcard-session", ...route)
-      return
-    }
-    const target = sortDecks(decks.data ?? [], "due")[0]
-    if (target) navigate("flashcard-session", target.id, "review", "all")
+    const route = studyNowRoute(decks.data ?? [])
+    if (route) navigate("flashcard-session", ...route)
   }
 
   const newPage = useNewPage()
@@ -159,7 +155,7 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
           <FavouritesSection />
 
           <SidebarSection label={sectionLabel}>
-            <LibraryTree filter={FILTER_OF_MODE[mode]} scrollRef={scrollRef} />
+            <LibraryTree filter={modeEntry(mode).filter} scrollRef={scrollRef} />
           </SidebarSection>
         </OverlayScrollArea>
 

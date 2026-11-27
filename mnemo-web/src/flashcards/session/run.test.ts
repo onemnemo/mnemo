@@ -14,6 +14,7 @@ import {
   skipNext,
   startRun,
   studyDueRoute,
+  studyNowRoute,
   tallyLog,
   trackerOf,
   type DeckResult,
@@ -78,6 +79,20 @@ describe("studyDueRoute", () => {
 
   it("starts the run when several decks have work", () => {
     expect(studyDueRoute([deck("a", 3), deck("b", 2)])).toEqual(["all", "review", "due"])
+  })
+})
+
+describe("studyNowRoute", () => {
+  it("studies what is due", () => {
+    expect(studyNowRoute([deck("a", 3), deck("b", 2)])).toEqual(["all", "review", "due"])
+  })
+
+  it("reviews the deck with the most work when nothing is due", () => {
+    expect(studyNowRoute([deck("a", 0)])).toEqual(["a", "review", "all"])
+  })
+
+  it("is null with no decks", () => {
+    expect(studyNowRoute([])).toBeNull()
   })
 })
 

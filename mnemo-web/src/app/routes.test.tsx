@@ -17,7 +17,8 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { DEFAULT_ROUTE, ROUTE_KEYS, resolveRoute, warmRoute } from "./routes"
+import { DEFAULT_ROUTE, ROUTE_KEYS } from "./route-keys"
+import { resolveRoute, warmRoute } from "./routes"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 

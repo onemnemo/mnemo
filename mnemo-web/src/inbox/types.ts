@@ -28,12 +28,11 @@ export const InboxKind = {
 } as const
 
 /** The kinds the web reports itself. Their title and detail arrive already worded. */
-export const REPORTED_KINDS: readonly string[] = [
-  "restore-failed",
-  "layout-save-failed",
-  "legacy-install",
-  "error",
-]
+export const REPORTED_KINDS = ["restore-failed", "layout-save-failed", "legacy-install", "error"] as const
+
+export type ReportKind = (typeof REPORTED_KINDS)[number]
+
+export const isReportedKind = (kind: string): kind is ReportKind => REPORTED_KINDS.some((reported) => reported === kind)
 
 export const RESTART_ACTION = "restart"
 export const OPEN_UPDATES_ACTION = "open-updates"

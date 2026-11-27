@@ -1,6 +1,6 @@
 import { DEFAULT_ROUTE } from "@/app/route-keys"
 
-import { isTransientRoute, settledRoute } from "./route"
+import { isTransientRoute, routeKeyOf, settledRoute } from "./route"
 
 /** One tab: its own history of routes, and where in it the tab is now. */
 export interface Tab {
@@ -40,6 +40,12 @@ export function currentRoute(tab: Tab): string {
 
 export function activeTab(model: TabsModel): Tab | undefined {
   return model.tabs.find((tab) => tab.key === model.activeKey)
+}
+
+/** False for the one tab left on the landing page, since closing it would only open it again. */
+export function canCloseTabs(model: TabsModel): boolean {
+  const tab = activeTab(model)
+  return model.tabs.length > 1 || (tab !== undefined && routeKeyOf(currentRoute(tab)) !== DEFAULT_ROUTE)
 }
 
 export function emptyModel(): TabsModel {

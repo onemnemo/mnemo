@@ -1,7 +1,8 @@
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
 
 import type { IconName } from '@/components/icon/icon-registry';
-import { ModuleHomePage, ModuleHomeSection } from '@/components/module-home/ModuleHomePage';
+import { ModuleHomePage } from '@/components/module-home/ModuleHomePage';
+import { ModuleHomeSection } from '@/components/module-home/ModuleHomeSection';
 import { ModuleHomeHeader } from '@/components/module-home/ModuleHomeHeader';
 import { ModuleHomeToolbar } from '@/components/module-home/ModuleHomeToolbar';
 import { useNewPage } from '@/components/shell/useNewPage';

@@ -256,7 +256,7 @@ describe("the menus", () => {
 
     act(() => choices[2].click())
     expect(mocks.views).toContain("archived")
-    expect(rows()[0].textContent).toContain("Inbox.DetailImportFailedOne")
+    expect(rows()[0].textContent).toContain("Inbox.DetailImportFailed_one")
     // An archived row has nothing left to archive.
     expect(rows()[0].querySelector('button[aria-label="Inbox.Archive"]')).toBeNull()
   })

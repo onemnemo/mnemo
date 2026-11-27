@@ -7,6 +7,7 @@ import { useMindmapListQuery } from "@/mindmap/api"
 import { navIcon } from "@/nav/icons"
 import { useNavCategories } from "@/nav/store"
 import { useNotesQuery } from "@/notes/api"
+import { entityHit, stamp } from "./entity"
 import { foldHit } from "./score"
 import type { Hit } from "./types"
 
@@ -45,29 +46,19 @@ export function useSearchPool(): SearchPool {
 
     for (const note of notes.data ?? []) {
       hits.push({
-        id: `note:${note.id}`,
-        kind: "note",
-        entityId: note.id,
-        title: note.title,
+        ...entityHit("note", note.id, note.title),
         context: contextOf(note.folderId),
-        icon: "common/file-text",
         emoji: note.emoji,
         tags: note.tags,
-        href: `#/notes/${note.id}`,
-        touchedAt: Date.parse(note.modifiedAt) || undefined,
+        touchedAt: stamp(note.modifiedAt),
       })
     }
 
     for (const deck of decks.data ?? []) {
       hits.push({
-        id: `deck:${deck.id}`,
-        kind: "deck",
-        entityId: deck.id,
-        title: deck.name,
+        ...entityHit("deck", deck.id, deck.name),
         context: contextOf(deck.folderId),
-        icon: "square-stack",
-        href: `#/flashcard-deck/${deck.id}`,
-        touchedAt: deck.lastStudied ? Date.parse(deck.lastStudied) || undefined : undefined,
+        touchedAt: stamp(deck.lastStudied),
         tags: deck.tags,
         keywords: [deck.description ?? "", ...deck.tags].join(" "),
       })
@@ -77,14 +68,9 @@ export function useSearchPool(): SearchPool {
     for (const map of maps.data ?? []) {
       const folderId = mapFolder.get(map.id) ?? null
       hits.push({
-        id: `map:${map.id}`,
-        kind: "map",
-        entityId: map.id,
-        title: map.title,
+        ...entityHit("map", map.id, map.title),
         context: contextOf(folderId),
-        icon: "network",
-        href: `#/mindmap/${map.id}`,
-        touchedAt: map.modifiedAt ? Date.parse(map.modifiedAt) || undefined : undefined,
+        touchedAt: stamp(map.modifiedAt),
       })
     }
 

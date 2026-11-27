@@ -6,7 +6,8 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { TrafficLights, WindowControls } from "./WindowControls"
+import { TrafficLights } from "./TrafficLights"
+import { WindowControls } from "./WindowControls"
 
 const platform = vi.hoisted(() => ({ current: "windows" as "mac" | "windows" | "linux" }))
 vi.mock("@/lib/platform", () => ({ windowPlatform: () => platform.current }))

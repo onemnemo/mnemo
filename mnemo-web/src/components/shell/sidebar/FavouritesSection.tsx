@@ -1,10 +1,13 @@
 import { useState } from "react"
 
 import { navigate, useHashRoute } from "@/app/router"
+import { middleClickOpens } from "@/app/tabs/middle-click"
 import { AppIcon } from "@/components/icon/AppIcon"
-import { middleClickOpens, NewTabMenu } from "@/components/shell/sidebar/OpenInNewTab"
+import { NewTabMenu } from "@/components/shell/sidebar/NewTabMenu"
+import { SidebarSection } from "@/components/shell/sidebar/SidebarParts"
 import { NoteMark } from "@/library/tree/NoteMark"
 import { useT } from "@/i18n/useT"
+import { FOCUS_INSET } from "@/components/ui/interaction"
 import { cn } from "@/lib/utils"
 import { selectionFromHash } from "@/library/selection"
 import { useNotesQuery, useUpdateNoteMetadata } from "@/notes/api"
@@ -15,7 +18,7 @@ import type { NoteSummaryDto } from "@/api/types"
 const SHOWN = 4
 
 /** Favourite pages, newest edit first. Pages are the only favourite kind for now. */
-export function favouritePages(notes: readonly NoteSummaryDto[]): NoteSummaryDto[] {
+function favouritePages(notes: readonly NoteSummaryDto[]): NoteSummaryDto[] {
   return notes.filter((note) => note.isFavorite).sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
 }
 
@@ -35,8 +38,7 @@ export function FavouritesSection() {
   const hidden = favourites.length - shown.length
 
   return (
-    <div role="group" aria-label={nt("Favourites")} className="mt-[18px] first:mt-0">
-      <div className="mb-1 flex h-5 items-center px-2 text-[12px] font-medium text-ink-3">{nt("Favourites")}</div>
+    <SidebarSection label={nt("Favourites")}>
       <div className="flex flex-col gap-px">
         {shown.map((note) => {
           const current = selection?.kind === "note" && selection.id === note.id
@@ -54,7 +56,7 @@ export function FavouritesSection() {
                   onClick={() => navigate("notes", note.id)}
                   {...middleClickOpens(`notes/${note.id}`)}
                   aria-current={current ? "page" : undefined}
-                  className="flex h-full min-w-0 flex-1 items-center gap-[9px] rounded-md text-left outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                  className={cn("flex h-full min-w-0 flex-1 items-center gap-[9px] rounded-md text-left", FOCUS_INSET)}
                 >
                   <span className="grid size-4 shrink-0 place-items-center text-ink-3">
                     <NoteMark icon={note.emoji} />
@@ -78,12 +80,15 @@ export function FavouritesSection() {
           <button
             type="button"
             onClick={() => setAll((value) => !value)}
-            className="flex h-7 w-full items-center rounded-md pl-[33px] text-left text-[13px] text-ink-3 outline-none transition-colors duration-[var(--duration-instant)] hover:bg-frame-hover hover:text-ink-2 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-accent"
+            className={cn(
+              "flex h-7 w-full items-center rounded-md pl-[33px] text-left text-[13px] text-ink-3 transition-colors duration-[var(--duration-instant)] hover:bg-frame-hover hover:text-ink-2",
+              FOCUS_INSET,
+            )}
           >
             {all ? nt("ShowLess") : nt("ShowMoreCount", { 0: hidden })}
           </button>
         ) : null}
       </div>
-    </div>
+    </SidebarSection>
   )
 }

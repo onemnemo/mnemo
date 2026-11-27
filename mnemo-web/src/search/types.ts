@@ -37,3 +37,6 @@ export interface Group {
   key: GroupKey
   hits: Hit[]
 }
+
+export const canPeek = (hit: Hit) => hit.kind !== "route"
+export const canOpenInTab = (hit: Hit): hit is Hit & { href: string } => hit.kind !== "route" && Boolean(hit.href)

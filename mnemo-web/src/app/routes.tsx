@@ -1,9 +1,8 @@
 import { lazy, Suspense, type ReactNode } from "react"
 
-import { DEFAULT_ROUTE, isRouteKey, ROUTE_KEYS, type RouteKey } from "@/app/route-keys"
+import { DEFAULT_ROUTE, isRouteKey, type RouteKey } from "@/app/route-keys"
+import { canonicalRoute, routeKeyOf, routeParamsOf } from "@/app/tabs/route"
 import { OverviewRoute } from "@/overview/page/OverviewRoute"
-
-export { DEFAULT_ROUTE, ROUTE_KEYS }
 
 /**
  * How each module's code is fetched.
@@ -129,10 +128,9 @@ export interface ResolvedRoute {
  * the default one, so a wrong hash never blanks the shell.
  */
 function matchRoute(hash: string): { key: RouteKey; params: readonly string[] } {
-  const segments = hash.replace(/^#\/?/, "").split("/").filter(Boolean)
-  const key = segments[0] ?? DEFAULT_ROUTE
-  if (!isRouteKey(key)) return { key: DEFAULT_ROUTE, params: [] }
-  return { key, params: segments.slice(1) }
+  const route = canonicalRoute(hash)
+  const key = routeKeyOf(route)
+  return { key: isRouteKey(key) ? key : DEFAULT_ROUTE, params: routeParamsOf(route) }
 }
 
 /** Parses a location hash ("#/mindmap/abc") into a resolved route. */

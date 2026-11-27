@@ -10,9 +10,10 @@ import { useT } from "@/i18n/useT"
 import { formatRelative } from "@/lib/relative-date"
 import { cn } from "@/lib/utils"
 import type { CommandEntry } from "@/search/commands"
-import type { Hit } from "@/search/types"
+import { canOpenInTab, type Hit } from "@/search/types"
 
-import { HitIcon, Marked } from "./PaletteRow"
+import { HitIcon } from "./rows/HitIcon"
+import { Marked } from "./rows/Marked"
 import { useNotePreview, type NotePreview } from "./useNotePreview"
 
 const WHERE = "block truncate text-[12.5px] text-ink-3"
@@ -31,7 +32,7 @@ interface PalettePreviewProps {
 
 export function PalettePreview({ hit, command, tokens, decks, canPeek, onPeek, onNewTab, onStudy }: PalettePreviewProps) {
   const t = useT()
-  const openable = hit !== null && hit.kind !== "route"
+  const openable = hit !== null && canOpenInTab(hit)
   // Above the keyed body, so the settle delay survives moving from row to row.
   const note = useNotePreview(hit?.kind === "note" ? hit.entityId : null)
 
@@ -151,11 +152,14 @@ function DeckBody({ hit, deck, onStudy }: { hit: Hit; deck: DeckSummaryDto | und
             ))}
           </div>
           <p className="mb-4 text-[12.5px] text-ink-3">
-            {tPlural(t, "GlobalSearch", { one: "PreviewCardsOne", many: "PreviewCardsMany" }, deck.totalCards)}
-            {" · "}
-            {deck.lastStudied
-              ? fc("DeckLastStudiedFormat", { 0: formatRelative(deck.lastStudied, Date.now(), t) })
-              : fc("DeckNeverStudied")}
+            <span className="block">
+              {tPlural(t, "GlobalSearch", { one: "PreviewCardsOne", many: "PreviewCardsMany" }, deck.totalCards)}
+            </span>
+            <span className="block">
+              {deck.lastStudied
+                ? fc("DeckLastStudiedFormat", { 0: formatRelative(deck.lastStudied, Date.now(), t) })
+                : fc("DeckNeverStudied")}
+            </span>
           </p>
           {due && due.total > 0 ? (
             <Button size="sm" icon={<AppIcon name="common/play-filled" size={13} />} onClick={() => onStudy(deck.id)}>

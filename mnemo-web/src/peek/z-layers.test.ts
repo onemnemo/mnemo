@@ -56,7 +56,7 @@ describe("what has to paint over the side peek", () => {
       expect(Z_LAYERS.menu).toBeLessThan(tier)
     }
     expect(Z_LAYERS.menu).toBeLessThan(
-      Math.min(...zLayers("components", "shell", "palette", "CommandPalette.tsx")),
+      Math.min(...zLayers("components", "shell", "palette", "palette-layer.ts")),
     )
     expect(Z_LAYERS.menu).toBeLessThan(soleZLayer("components", "ui", "tooltip", "TooltipHost.tsx"))
   })
@@ -69,7 +69,7 @@ describe("the side peek's stacking tier", () => {
   })
 
   it("sits below the command palette", () => {
-    const tiers = zLayers("components", "shell", "palette", "CommandPalette.tsx")
+    const tiers = zLayers("components", "shell", "palette", "palette-layer.ts")
     expect(tiers).toContain(160)
     expect(Z_LAYERS.peek).toBeLessThan(Math.min(...tiers))
   })

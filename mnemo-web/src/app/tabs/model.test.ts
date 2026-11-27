@@ -13,6 +13,7 @@ import {
   activate,
   activeRoute,
   activeTab,
+  canCloseTabs,
   canStep,
   close,
   currentRoute,
@@ -184,6 +185,12 @@ describe("opening and closing tabs", () => {
     const model = open(base, "new", { activate: false, after: base.activeKey })
     expect(routes(model)).toEqual(["a", "new", "b"])
     expect(model.activeKey).toBe(base.activeKey)
+  })
+
+  it("keeps a lone Home tab open and closes any other", () => {
+    expect(canCloseTabs(modelOf(["overview"], 0))).toBe(false)
+    expect(canCloseTabs(modelOf(["notes"], 0))).toBe(true)
+    expect(canCloseTabs(modelOf(["overview", "overview"], 0))).toBe(true)
   })
 
   it("lands on the right neighbour when the active tab closes, then the left", () => {

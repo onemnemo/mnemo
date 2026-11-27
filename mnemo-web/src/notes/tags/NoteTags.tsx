@@ -1,6 +1,7 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useRef, useState } from 'react';
 
 import { Menu, MenuTrigger } from '@/components/ui/menu';
+import { TagPill } from '@/components/ui/tag-pill';
 import { useT } from '@/i18n/useT';
 
 import { TagMenu } from './TagMenu';
@@ -84,29 +85,30 @@ export function NoteTags({
         return (
           <Menu key={tag} open={menuTag === tag} onOpenChange={(open) => setMenuTag(open ? tag : null)}>
             <MenuTrigger asChild>
-              <button
-                type="button"
-                data-tag-stop={tag}
-                aria-label={nt('TagMenuFormat', { 0: tag })}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  setMenuTag(tag);
-                }}
-                onDoubleClick={() => {
-                  setMenuTag(null);
-                  startEditing(tag);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Delete' || event.key === 'Backspace') {
+              <TagPill hue={hue} asChild>
+                <button
+                  type="button"
+                  data-tag-stop={tag}
+                  aria-label={nt('TagMenuFormat', { 0: tag })}
+                  onContextMenu={(event) => {
                     event.preventDefault();
-                    remove(tag);
-                  }
-                }}
-                className="inline-flex items-center rounded-full bg-[oklch(0.62_0.14_var(--tag-hue)/0.16)] px-2 py-0.5 text-[12px] font-medium text-[oklch(0.78_0.12_var(--tag-hue))] outline-none focus-visible:ring-2 focus-visible:ring-accent [[data-theme=light]_&]:text-[oklch(0.42_0.13_var(--tag-hue))]"
-                style={{ '--tag-hue': hue } as CSSProperties}
-              >
-                {tag}
-              </button>
+                    setMenuTag(tag);
+                  }}
+                  onDoubleClick={() => {
+                    setMenuTag(null);
+                    startEditing(tag);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Delete' || event.key === 'Backspace') {
+                      event.preventDefault();
+                      remove(tag);
+                    }
+                  }}
+                  className="outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  {tag}
+                </button>
+              </TagPill>
             </MenuTrigger>
             <TagMenu tag={tag} onRename={() => startEditing(tag)} onRemove={() => remove(tag)} />
           </Menu>

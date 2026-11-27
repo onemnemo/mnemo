@@ -34,6 +34,7 @@
 
 import type { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
+import { whenIdle } from '@/lib/idle';
 import type { BlockRegistry } from '../editor/registry/build';
 import { dispatchProofing, getProofingState, type LocatedIssue } from './proofing-plugin';
 import { checkableSegments, resolveRange, type CheckableSegment } from './segments';
@@ -78,21 +79,8 @@ const MAX_REMEMBERED_KEYS = 20_000;
 /** Schedules deferred work and hands back the way to cancel it. */
 export type ProofingSchedule = (run: () => void) => () => void;
 
-interface IdleGlobals {
-  requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
-  cancelIdleCallback?: (handle: number) => void;
-}
-
 export function idleSchedule(run: () => void): () => void {
-  const host = globalThis as IdleGlobals;
-  if (typeof host.requestIdleCallback === 'function') {
-    const handle = host.requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS });
-    return () => host.cancelIdleCallback?.(handle);
-  }
-  const timer = setTimeout(run, IDLE_TIMEOUT_MS);
-  return () => {
-    clearTimeout(timer);
-  };
+  return whenIdle(run, { timeoutMs: IDLE_TIMEOUT_MS });
 }
 
 export interface ProofingSchedulerOptions {

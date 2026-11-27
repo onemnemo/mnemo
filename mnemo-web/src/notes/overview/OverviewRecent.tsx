@@ -1,6 +1,6 @@
 import { RouteLink } from '@/app/RouteLink';
 import { useAssetObjectUrl } from '@/api/asset-blob';
-import { ModuleHomeSection } from '@/components/module-home/ModuleHomePage';
+import { ModuleHomeSection } from '@/components/module-home/ModuleHomeSection';
 import { MODULE_HOME_SECTION_LABEL } from '@/components/module-home/ModuleHomeToolbar';
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { useI18nStore } from '@/i18n/store';

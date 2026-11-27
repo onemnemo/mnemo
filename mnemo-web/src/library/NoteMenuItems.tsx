@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
 import { navigate } from "@/app/router"
-import { OpenInNewTabItem } from "@/components/shell/sidebar/OpenInNewTab"
+import { OpenInNewTabItem } from "@/components/shell/sidebar/OpenInNewTabItem"
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu"
 import { useT } from "@/i18n/useT"
 import { readNoteSummary, useDeleteNote, useDuplicateNote, useUpdateNoteMetadata } from "@/notes/api"

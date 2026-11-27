@@ -6,7 +6,8 @@ import { useHashRoute } from "@/app/router"
 import { resolveRoute } from "@/app/routes"
 import { RouteErrorBoundary } from "@/components/error/RouteErrorBoundary"
 import { ResizeEdges } from "@/components/shell/chrome/ResizeEdges"
-import { EdgeStrip, useEdgeReveal } from "@/components/shell/sidebar/EdgeReveal"
+import { EdgeStrip } from "@/components/shell/sidebar/EdgeStrip"
+import { useEdgeReveal } from "@/components/shell/sidebar/useEdgeReveal"
 import { Sidebar } from "@/components/shell/sidebar/Sidebar"
 import { ToastHost } from "@/components/shell/ToastHost"
 import { TitleBar } from "@/components/shell/titlebar/TitleBar"
@@ -24,7 +25,7 @@ import { useSettingValue } from "@/settings/store"
 import { useShellStore } from "@/stores/shell"
 
 /**
- * The application frame: sidebar, title bar with the tabs, canvas, dock.
+ * The application frame: sidebar, title bar with the tabs, and the canvas.
  *
  * The sidebar and the canvas sit flush with a hairline between them. Modules own the
  * canvas and the breadcrumb trail; they touch nothing else in here.

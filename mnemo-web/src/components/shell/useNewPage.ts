@@ -1,11 +1,16 @@
+import { useCallback } from "react"
+
 import { navigate } from "@/app/router"
 import { useCreateNote } from "@/notes/api"
 
-/** Creates an untitled note and opens it. Shared by the sidebar and the collapsed title bar. */
-export function useNewPage(): () => Promise<void> {
-  const createNote = useCreateNote()
-  return async () => {
-    const created = await createNote.mutateAsync({})
-    if (created && typeof created === "object" && "id" in created) navigate("notes", String(created.id))
-  }
+/** Creates an untitled note, in a folder when given one, and opens it. */
+export function useNewPage(): (folderId?: string | null) => Promise<void> {
+  const { mutateAsync } = useCreateNote()
+  return useCallback(
+    async (folderId) => {
+      const created = await mutateAsync({ folderId })
+      navigate("notes", created.id)
+    },
+    [mutateAsync],
+  )
 }

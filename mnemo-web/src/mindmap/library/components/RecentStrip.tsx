@@ -1,4 +1,4 @@
-import { ModuleHomeSection } from "@/components/module-home/ModuleHomePage"
+import { ModuleHomeSection } from "@/components/module-home/ModuleHomeSection"
 import { MODULE_HOME_SECTION_LABEL } from "@/components/module-home/ModuleHomeToolbar"
 import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"

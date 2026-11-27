@@ -26,7 +26,7 @@ vi.mock("@/stores/dialog", () => ({
 }))
 
 vi.mock("@/stores/toast", () => ({
-  toast: { discard: vi.fn(), success: vi.fn(), update: vi.fn(), warning: vi.fn() },
+  toast: { dismiss: vi.fn(), success: vi.fn(), update: vi.fn(), warning: vi.fn() },
 }))
 
 interface Call {
@@ -345,7 +345,7 @@ describe("announceExport", () => {
 
   it("discards progress when a replacement chooser is cancelled", () => {
     expect(announceExport({ status: "cancelled" }, strings, "progress-id")).toBe(false)
-    expect(toast.discard).toHaveBeenCalledWith("progress-id")
+    expect(toast.dismiss).toHaveBeenCalledWith("progress-id")
     expect(toast.update).not.toHaveBeenCalled()
   })
 })

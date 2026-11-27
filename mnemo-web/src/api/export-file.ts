@@ -201,7 +201,7 @@ export function announceExport(
 ): boolean {
   const description = exportReport(outcome, strings.downloaded)
   if (description === null) {
-    if (progressToastId) toast.discard(progressToastId)
+    if (progressToastId) toast.dismiss(progressToastId)
     return false
   }
 

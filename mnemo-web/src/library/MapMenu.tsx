@@ -1,4 +1,4 @@
-import { OpenInNewTabItem } from "@/components/shell/sidebar/OpenInNewTab"
+import { OpenInNewTabItem } from "@/components/shell/sidebar/OpenInNewTabItem"
 import { useT } from "@/i18n/useT"
 import { renderContextMenu } from "@/mindmap/library/components/LibraryMenu"
 import { mapMenuItems } from "@/mindmap/library/menu-items"

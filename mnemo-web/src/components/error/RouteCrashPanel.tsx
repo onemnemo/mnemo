@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { DEFAULT_ROUTE } from "@/app/routes"
+import { DEFAULT_ROUTE } from "@/app/route-keys"
 import { navigateTo, resetToOverview } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"

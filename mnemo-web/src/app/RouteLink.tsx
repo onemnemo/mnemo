@@ -1,8 +1,8 @@
 import type { ComponentPropsWithoutRef, MouseEvent } from "react"
 
 import { navigateTo } from "@/app/router"
+import { middleClickOpens } from "@/app/tabs/middle-click"
 import { canonicalRoute } from "@/app/tabs/route"
-import { tabs } from "@/app/tabs/store"
 import { cn } from "@/lib/utils"
 
 /**
@@ -30,19 +30,12 @@ export function RouteLink({ to, className, onClick, ...rest }: RouteLinkProps) {
     navigateTo(to)
   }
 
-  const openBeside = (event: MouseEvent<HTMLButtonElement>) => {
-    if (event.button !== 1) return
-    event.preventDefault()
-    tabs.openInBackground(canonicalRoute(to))
-  }
-
   return (
     <button
       {...rest}
       type="button"
       onClick={press}
-      onAuxClick={openBeside}
-      onMouseDown={(event) => event.button === 1 && event.preventDefault()}
+      {...middleClickOpens(canonicalRoute(to))}
       className={cn("cursor-pointer text-left", className)}
     />
   )

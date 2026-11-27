@@ -18,7 +18,7 @@ interface PaletteState {
  * The global search overlay's open state.
  *
  * A store rather than shell state because three different things open it: the
- * topbar button, the global.search and global.commands keybinds, and eventually rows
+ * sidebar search row, the global.search and global.commands keybinds, and eventually rows
  * inside other overlays. None of them are children of the component that renders it.
  */
 export const usePaletteStore = create<PaletteState>((set, get) => ({

@@ -1,10 +1,11 @@
 import type { GlobalSearchResponseDto, SearchResultItemDto } from "@/api/types"
 import { tagCounts, type TagCount } from "@/notes/tags/tag-model"
 
+import { entityHit, stamp, type EntityKind } from "./entity"
 import { score } from "./score"
 import type { Group, Hit, HitKind } from "./types"
 
-export type ChipKind = "note" | "card" | "deck" | "map"
+export type ChipKind = EntityKind
 export const CHIPS: readonly ChipKind[] = ["note", "card", "deck", "map"]
 
 export type EditedRange = "today" | "week" | "month"
@@ -18,7 +19,7 @@ export interface Filters {
 
 export const NO_FILTERS: Filters = { chip: null, titleOnly: false, edited: null }
 
-export function hasFilters(filters: Filters): boolean {
+function hasFilters(filters: Filters): boolean {
   return filters.titleOnly || filters.edited !== null
 }
 
@@ -49,7 +50,7 @@ export function titleHas(hit: Hit, tokens: readonly string[]): boolean {
 }
 
 /** Pool hits that answer the query, best first. Shorter titles break ties because the more specific one is usually shorter. */
-export function poolMatches(pool: readonly Hit[], query: string): Hit[] {
+function poolMatches(pool: readonly Hit[], query: string): Hit[] {
   const needle = query.trim().toLowerCase()
   if (!needle) return []
   return pool
@@ -59,33 +60,10 @@ export function poolMatches(pool: readonly Hit[], query: string): Hit[] {
     .map((entry) => entry.hit)
 }
 
-function stamp(iso: string | null): number | undefined {
-  if (!iso) return undefined
-  const value = Date.parse(iso)
-  return Number.isNaN(value) ? undefined : value
-}
-
-export function hostItemToHit(item: SearchResultItemDto): Hit | null {
-  if (item.type === "note") {
+function hostItemToHit(item: SearchResultItemDto): Hit | null {
+  if (item.type === "note" || item.type === "mindmap") {
     return {
-      id: `note:${item.id}`,
-      kind: "note",
-      entityId: item.id,
-      title: item.title,
-      href: `#/notes/${item.id}`,
-      icon: "common/file-text",
-      touchedAt: stamp(item.modifiedAt),
-      snippet: item.preview ?? undefined,
-    }
-  }
-  if (item.type === "mindmap") {
-    return {
-      id: `map:${item.id}`,
-      kind: "map",
-      entityId: item.id,
-      title: item.title,
-      href: `#/mindmap/${item.id}`,
-      icon: "network",
+      ...entityHit(item.type === "note" ? "note" : "map", item.id, item.title),
       touchedAt: stamp(item.modifiedAt),
       snippet: item.preview ?? undefined,
     }
@@ -94,13 +72,9 @@ export function hostItemToHit(item: SearchResultItemDto): Hit | null {
     const deckId = item.deckId ?? item.flashcard?.deckId ?? undefined
     const front = item.flashcard?.frontText || item.title
     return {
-      id: `card:${item.id}`,
-      kind: "card",
-      entityId: item.id,
-      title: front,
+      ...entityHit("card", item.id, front),
       context: item.flashcard?.deckTitle ?? undefined,
       href: deckId ? `#/flashcard-deck/${deckId}` : undefined,
-      icon: "rectangle-horizontal",
       deckId,
       front,
       back: item.flashcard?.backText ?? item.preview ?? undefined,
@@ -175,13 +149,18 @@ export interface ChipCount {
   capped: boolean
 }
 
+export const NO_COUNTS: Record<ChipKind, ChipCount> = {
+  note: { n: null, capped: false },
+  card: { n: null, capped: false },
+  deck: { n: null, capped: false },
+  map: { n: null, capped: false },
+}
+
 export interface SearchView {
   groups: Group[]
   flat: Hit[]
   counts: Record<ChipKind, ChipCount>
 }
-
-const KIND_ORDER: readonly ChipKind[] = ["note", "card", "deck", "map"]
 
 export function searchView(input: SearchInput): SearchView {
   const { pool, host, query, filters, now } = input
@@ -202,7 +181,7 @@ export function searchView(input: SearchInput): SearchView {
 
   const rows: Record<ChipKind, Hit[]> = {
     note: mergeKind(of("note"), hostOf("note")).filter(passes),
-    card: mergeKind([], hostOf("card")).filter(passes),
+    card: hostOf("card").filter(passes),
     deck: of("deck").filter(passes),
     map: mergeKind(of("map"), hostOf("map")).filter(passes),
   }
@@ -221,7 +200,7 @@ export function searchView(input: SearchInput): SearchView {
 
   const cap = filters.chip ? HOST_LIMIT : GROUP_CAP
   const groups: Group[] = []
-  for (const kind of KIND_ORDER) {
+  for (const kind of CHIPS) {
     if (filters.chip && filters.chip !== kind) continue
     if (rows[kind].length > 0) groups.push({ key: kind, hits: rows[kind].slice(0, cap) })
   }

@@ -5,17 +5,9 @@ import { apiFetch, apiSend, ApiError } from "@/api/client"
 import { onAppEvent } from "@/events/subscribers"
 import { EventType } from "@/events/types"
 
-import type { InboxItem, InboxView } from "./types"
+import type { InboxItem, InboxView, ReportKind } from "./types"
 
 export const inboxKey = ["inbox"] as const
-
-function post(): RequestInit {
-  return { method: "POST" }
-}
-
-function put(): RequestInit {
-  return { method: "PUT" }
-}
 
 export function useInboxQuery(view: InboxView, enabled = true) {
   return useQuery<InboxItem[], ApiError>({
@@ -42,7 +34,12 @@ function useInboxMutation<TArgs = void>(mutationFn: (args: TArgs) => Promise<voi
   })
 }
 
-export const useMarkRead = () => useInboxMutation((id: string) => apiSend(`/inbox/${id}/read`, put()))
-export const useArchive = () => useInboxMutation((id: string) => apiSend(`/inbox/${id}/archive`, put()))
-export const useMarkAllRead = () => useInboxMutation(() => apiSend("/inbox/read-all", post()))
-export const useArchiveRead = () => useInboxMutation(() => apiSend("/inbox/archive-read", post()))
+export const useMarkRead = () => useInboxMutation((id: string) => apiSend(`/inbox/${id}/read`, { method: "PUT" }))
+export const useArchive = () => useInboxMutation((id: string) => apiSend(`/inbox/${id}/archive`, { method: "PUT" }))
+export const useMarkAllRead = () => useInboxMutation(() => apiSend("/inbox/read-all", { method: "POST" }))
+export const useArchiveRead = () => useInboxMutation(() => apiSend("/inbox/archive-read", { method: "POST" }))
+
+/** Records an error the web caught as an inbox row. The title and detail arrive already worded. */
+export function postInboxReport(report: { kind: ReportKind; title: string; detail: string | null }): Promise<void> {
+  return apiSend("/inbox", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) })
+}

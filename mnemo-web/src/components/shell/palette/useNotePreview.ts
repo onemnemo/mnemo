@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 
-import { apiFetch } from "@/api/client"
-import type { NoteDto } from "@/api/types"
+import { noteQueryOptions } from "@/notes/api"
 import { noteLines } from "@/search/note-text"
 
 export const NOTE_DEBOUNCE_MS = 150
@@ -19,15 +18,13 @@ function useSettled<T>(value: T, ms: number): T | null {
   return settled
 }
 
-/** The first lines of a note, fetched once the highlight rests on it. The cache cancels a request nobody waits for. */
+/** The first lines of a note, fetched once the highlight rests on it. */
 export function useNotePreview(noteId: string | null): NotePreview {
   const settled = useSettled(noteId, NOTE_DEBOUNCE_MS)
+  // The editor's cache entry for the note. Autosave patches it, so an entry that exists is current and is never refetched here.
   const query = useQuery({
-    queryKey: ["palette", "note", settled],
-    queryFn: ({ signal }) => apiFetch<NoteDto>(`/notes/${settled}`, { signal }),
-    enabled: settled !== null,
-    staleTime: 60_000,
-    gcTime: 60_000,
+    ...noteQueryOptions(settled ?? undefined),
+    staleTime: Infinity,
     retry: false,
     select: (note) => noteLines(note.blocks).join("\n\n"),
   })

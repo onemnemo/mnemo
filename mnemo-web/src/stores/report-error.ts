@@ -1,13 +1,8 @@
-import { ApiError, apiSend } from "@/api/client"
+import { ApiError } from "@/api/client"
+import { postInboxReport } from "@/inbox/api"
+import type { ReportKind } from "@/inbox/types"
 
 import { toast, type ToastOptions } from "./toast"
-
-/** The kinds the host accepts at POST /api/inbox. */
-export type ReportKind =
-  | "restore-failed"
-  | "layout-save-failed"
-  | "legacy-install"
-  | "error"
 
 export interface ReportOptions extends ToastOptions {
   /** What the inbox row carries. Defaults to the toast description. */
@@ -45,14 +40,11 @@ export function reportError(kind: ReportKind, title: string, options: ReportOpti
   try {
     if (!shouldPost(`${kind}|${title}`, Date.now())) return
     const text = detail ?? options.description
-    const body = JSON.stringify({
+    void postInboxReport({
       kind,
       title: clip(title, MAX_TITLE),
       detail: text ? clip(text, MAX_DETAIL) : null,
-    })
-    void apiSend("/inbox", { method: "POST", headers: { "Content-Type": "application/json" }, body }).catch(
-      () => undefined,
-    )
+    }).catch(() => undefined)
   } catch {
     // Reporting is best effort and must never raise a second error.
   }

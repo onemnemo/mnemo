@@ -92,10 +92,6 @@
 
   /* Frame metrics. The brand row matches the topbar so the two share a baseline. */
   --topbar-h: 40px;
-  --strip-h: 40px;
-  --pagebar-h: 44px;
-  --row-h: 30px;
-  --menu-row-h: 32px;
   --sidebar-w: 248px;
 
   /* Neutral temperature. 40 is warm and matches the brand orange, 250 is cool,
@@ -123,13 +119,11 @@
   --paper: oklch(1 0 0);
   --paper-fg: oklch(0.99 0 0);
   --paper-ink: oklch(0.23 0 0);
-  --paper-line: oklch(0.615 0 0);
   --mask: color-mix(in oklab, var(--accent-paper) 72%, var(--paper));
   --mask-edge: var(--accent-paper);
   --accent-paper: oklch(0.58 0.17 253);
   --accent-paper-asked: oklch(0.53 0.17 253);
   --media-glass: oklch(0.18 0 0 / 0.62);
-  --media-glass-strong: oklch(0.18 0 0 / 0.8);
   --media-glass-ring: oklch(1 0 0 / 0.55);
   --media-glass-fg: oklch(1 0 0 / 0.92);
 }
@@ -243,10 +237,14 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  /* The window surround, a step behind the frame. */
-  --desk: oklch(0.925 0 0);
+  /* A tag's pill is tinted from its own hue. The wash is the same in both themes, the ink is not. */
+  --tag-wash-l: 0.62;
+  --tag-wash-c: 0.14;
+  --tag-wash-a: 0.16;
+  --tag-ink-l: 0.42;
+  --tag-ink-c: 0.13;
 
-  /* The sidebar rail and window strip, a step back from the canvas. */
+  /* The sidebar and title bar, a step back from the canvas. */
   --frame: oklch(0.975 0 0);
   --frame-hover: oklch(0.25 0 0 / 0.055);
   --frame-active: oklch(0.25 0 0 / 0.09);
@@ -282,31 +280,18 @@
   --accent-wash: oklch(0.955 0.027 253);
   --accent-fg: oklch(0.99 0.005 253);
 
-  /* Light themes leave preset covers as they are. */
-  --cover-dim: none;
-
   /* A recessed panel inside a dialog. */
   --well: var(--frame);
 
   /* Status tones: a wash to sit behind, a deep to sit in front. */
-  --tone-grey: oklch(0.64 0 0);
-  --tone-grey-wash: oklch(0.93 0 0);
   --tone-blue: oklch(0.58 0.16 253);
   --tone-blue-wash: oklch(0.925 0.04 253);
   --tone-green: oklch(0.6 0.13 152);
-  --tone-green-wash: oklch(0.93 0.05 152);
   --tone-amber: oklch(0.68 0.14 72);
   --tone-amber-wash: oklch(0.935 0.06 82);
   --callout-warn: color-mix(in oklab, var(--tone-amber-wash) 65%, transparent);
-  --tone-red: oklch(0.58 0.17 28);
-  --tone-red-wash: oklch(0.94 0.04 28);
-  --tone-violet: oklch(0.6 0.15 300);
-  --tone-violet-wash: oklch(0.94 0.035 300);
-  --tone-teal: oklch(0.62 0.11 195);
-  --tone-teal-wash: oklch(0.94 0.035 195);
   --due: oklch(0.52 0.17 38);
 
-  --avatar: oklch(0.86 0.08 50);
   --avatar-fg: oklch(0.36 0.08 40);
 
   --scrim: oklch(0.2 0 0 / 0.3);
@@ -525,8 +510,6 @@
     0 1px 2px oklch(0.2 0 0 / 0.18);
   /* The radial ring, as a filter: its wedges are separate shapes, so a box shadow would outline
      each one instead of the ring. */
-  --ring-hot: color-mix(in oklab, var(--surface-float), var(--ink) 9%);
-  --ring-parent: color-mix(in oklab, var(--surface-float), var(--ink) 6%);
   --ring-shadow:
     drop-shadow(0 0 0.6px oklch(0.2 0 0 / 0.3))
     drop-shadow(0 18px 36px oklch(0.2 0 0 / 0.12));
@@ -536,7 +519,8 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --desk: oklch(0.15 0 0);
+  --tag-ink-l: 0.78;
+  --tag-ink-c: 0.12;
 
   --frame: oklch(0.2351 0 0);
   --frame-hover: oklch(1 0 0 / 0.055);
@@ -565,29 +549,16 @@
   --accent-wash: oklch(0.3 0.067 253);
   --accent-fg: oklch(0.18 0.03 253);
 
-  /* Preset cover gradients are toned down so a bright banner does not glare over a dark page. */
-  --cover-dim: brightness(0.62) saturate(0.9);
-
   --well: oklch(0.205 0 0);
 
-  --tone-grey: oklch(0.62 0 0);
-  --tone-grey-wash: oklch(0.34 0 0);
   --tone-blue: oklch(0.7 0.14 253);
   --tone-blue-wash: oklch(0.36 0.07 253);
   --tone-green: oklch(0.7 0.13 152);
-  --tone-green-wash: oklch(0.36 0.055 152);
   --tone-amber: oklch(0.78 0.13 78);
   --tone-amber-wash: oklch(0.38 0.055 80);
   --callout-warn: color-mix(in oklab, var(--tone-amber-wash) 38%, transparent);
-  --tone-red: oklch(0.72 0.15 28);
-  --tone-red-wash: oklch(0.36 0.07 28);
-  --tone-violet: oklch(0.74 0.13 300);
-  --tone-violet-wash: oklch(0.36 0.06 300);
-  --tone-teal: oklch(0.74 0.1 195);
-  --tone-teal-wash: oklch(0.34 0.05 195);
   --due: oklch(0.72 0.15 45);
 
-  --avatar: oklch(0.5 0.08 50);
   --avatar-fg: oklch(0.95 0.03 60);
 
   --scrim: oklch(0 0 0 / 0.5);
@@ -738,10 +709,6 @@
   --e-handle:
     0 0 0 0.5px oklch(0 0 0 / 0.5),
     0 1px 2px oklch(0 0 0 / 0.5);
-  /* The ring rests on the bar surface, which is lighter than the frame's hover here, so its hot
-     and parent steps are its own. */
-  --ring-hot: oklch(0.34 0 0);
-  --ring-parent: oklch(0.315 0 0);
   --ring-shadow:
     drop-shadow(0 0 0.6px oklch(0 0 0 / 0.8))
     drop-shadow(0 18px 36px oklch(0 0 0 / 0.45));
