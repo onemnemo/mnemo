@@ -72,13 +72,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     internal static readonly Regex ImageTagRegex = new(
         @"<img\s+[^>]*src\s*=\s*(?:['""](?<src>[^'""]+)['""]|(?<src>[^\s>'""/]+(?:/[^\s>'""/]+)*))[^>]*>",
         RegexOptions.NonBacktracking | RegexOptions.IgnoreCase);
-    private static readonly Regex BreakRegex = new(@"<\s*br\s*/?\s*>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    /// <summary>Closing tags that end a line of text. Without them a list or a table reads as one run-on line.</summary>
-    private static readonly Regex BlockCloseRegex = new(
-        @"<\s*/\s*(div|p|li|ul|ol|tr|h[1-6]|blockquote|pre)\s*>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
-    /// <summary>Table cells sit side by side on their row's line rather than each taking one of their own.</summary>
-    private static readonly Regex CellCloseRegex = new(@"<\s*/\s*(td|th)\s*>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex AllTagsRegex = new(@"<[^>]+>", RegexOptions.Compiled);
     private static readonly Regex TagRegex = new(@"<[a-zA-Z/][^<>]*>", RegexOptions.Compiled);
     private static readonly Regex WhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
@@ -1358,6 +1351,54 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return cards;
     }
 
+    private async Task AttachAsync(
+        string src,
+        string resolvedMediaPath,
+        string side,
+        List<FlashcardAttachment> attachments,
+        List<string> overflowTokens,
+        ICollection<TransferWarning> warnings,
+        CancellationToken cancellationToken)
+    {
+        var attachmentId = Guid.NewGuid().ToString("N");
+        var copied = await _imageAssetService.ImportAndCopyAsync(resolvedMediaPath, cancellationToken).ConfigureAwait(false);
+        if (!copied.IsSuccess || string.IsNullOrWhiteSpace(copied.Value))
+        {
+            warnings.Add(copied.ErrorMessage is { } mediaError
+                ? TransferWarning.Of("AnkiMediaImportFailed", ("mediaName", src), ("error", mediaError))
+                : TransferWarning.Of("AnkiMediaImportFailedUnknown", ("mediaName", src)));
+            return;
+        }
+
+        var displayName = Path.GetFileName(WebUtility.HtmlDecode(src));
+        if (string.IsNullOrWhiteSpace(displayName))
+            displayName = Path.GetFileName(copied.Value!);
+
+        if (attachments.Count < IFlashcardCardService.MaxAttachmentsPerSide)
+        {
+            long sizeBytes = 0;
+            try { sizeBytes = new FileInfo(copied.Value!).Length; } catch (IOException) { }
+
+            attachments.Add(new FlashcardAttachment(
+                Id: attachmentId,
+                Side: side,
+                FilePath: copied.Value!,
+                DisplayName: displayName,
+                SizeBytes: sizeBytes,
+                Caption: null));
+        }
+        else
+        {
+            // Beyond the 3-per-side cap: keep the image visible as an inline markdown token
+            // rather than dropping it. Warn so the user knows overflow landed in the text.
+            overflowTokens.Add($"![{displayName}]({copied.Value})");
+            var max = IFlashcardCardService.MaxAttachmentsPerSide.ToString(CultureInfo.InvariantCulture);
+            warnings.Add(side == FlashcardAttachment.FrontSide
+                ? TransferWarning.Of("AnkiFrontOverflowToken", ("max", max), ("fileName", displayName))
+                : TransferWarning.Of("AnkiBackOverflowToken", ("max", max), ("fileName", displayName)));
+        }
+    }
+
     /// <summary>
     /// Extracts one side's text, image-free rich blocks, and image attachments from Anki field HTML.
     /// The first <see cref="IFlashcardCardService.MaxAttachmentsPerSide"/> images become
@@ -1377,47 +1418,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         var blocks = new List<Block>();
         var attachments = new List<FlashcardAttachment>();
         var overflowTokens = new List<string>();
-
-        async Task AttachAsync(string src, string resolvedMediaPath)
-        {
-            var attachmentId = Guid.NewGuid().ToString("N");
-            var copied = await _imageAssetService.ImportAndCopyAsync(resolvedMediaPath, cancellationToken).ConfigureAwait(false);
-            if (!copied.IsSuccess || string.IsNullOrWhiteSpace(copied.Value))
-            {
-                warnings.Add(copied.ErrorMessage is { } mediaError
-                    ? TransferWarning.Of("AnkiMediaImportFailed", ("mediaName", src), ("error", mediaError))
-                    : TransferWarning.Of("AnkiMediaImportFailedUnknown", ("mediaName", src)));
-                return;
-            }
-
-            var displayName = Path.GetFileName(WebUtility.HtmlDecode(src));
-            if (string.IsNullOrWhiteSpace(displayName))
-                displayName = Path.GetFileName(copied.Value!);
-
-            if (attachments.Count < IFlashcardCardService.MaxAttachmentsPerSide)
-            {
-                long sizeBytes = 0;
-                try { sizeBytes = new FileInfo(copied.Value!).Length; } catch (IOException) { }
-
-                attachments.Add(new FlashcardAttachment(
-                    Id: attachmentId,
-                    Side: side,
-                    FilePath: copied.Value!,
-                    DisplayName: displayName,
-                    SizeBytes: sizeBytes,
-                    Caption: null));
-            }
-            else
-            {
-                // Beyond the 3-per-side cap: keep the image visible as an inline markdown token
-                // rather than dropping it. Warn so the user knows overflow landed in the text.
-                overflowTokens.Add($"![{displayName}]({copied.Value})");
-                var max = IFlashcardCardService.MaxAttachmentsPerSide.ToString(CultureInfo.InvariantCulture);
-                warnings.Add(side == FlashcardAttachment.FrontSide
-                    ? TransferWarning.Of("AnkiFrontOverflowToken", ("max", max), ("fileName", displayName))
-                    : TransferWarning.Of("AnkiBackOverflowToken", ("max", max), ("fileName", displayName)));
-            }
-        }
 
         var (withoutDrawings, drawings) = AnkiInlineSvg.Take(html);
         html = withoutDrawings;
@@ -1455,7 +1455,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                     continue;
                 }
 
-                await AttachAsync(src, resolvedMediaPath).ConfigureAwait(false);
+                await AttachAsync(src, resolvedMediaPath, side, attachments, overflowTokens, warnings, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -1463,7 +1463,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         {
             var path = Path.Combine(tempDirectory, $"inline-{Guid.NewGuid():N}.svg");
             await File.WriteAllTextAsync(path, drawing, Utf8WithoutBom, cancellationToken).ConfigureAwait(false);
-            await AttachAsync("drawing.svg", path).ConfigureAwait(false);
+            await AttachAsync("drawing.svg", path, side, attachments, overflowTokens, warnings, cancellationToken).ConfigureAwait(false);
         }
 
         if (blocks.Count == 0)
@@ -1608,10 +1608,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         // Generators such as pandoc wrap long tags, and the field is read one line at a time.
         var normalized = TagRegex.Replace(html, tag => WhitespaceRegex.Replace(tag.Value, " "));
         normalized = AnkiMathDelimiters.JoinWrappedFormulas(normalized);
-        normalized = BreakRegex.Replace(normalized, "\n");
-        normalized = CellCloseRegex.Replace(normalized, " ");
-        normalized = BlockCloseRegex.Replace(normalized, "\n");
-        return normalized;
+        return AnkiLineBreaks.Apply(normalized);
     }
 
     private static string ToPlainText(string html)
