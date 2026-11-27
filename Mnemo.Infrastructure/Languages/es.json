@@ -643,7 +643,18 @@
     "ReleaseNotesSecurity": "Seguridad",
     "ReleaseNotesOlder": "Versiones anteriores en GitHub",
     "ReleaseNotesEmpty": "Esta versión aún no tiene notas.",
-    "NotificationsLabel": "Notificaciones"
+    "NotificationsLabel": "Notificaciones",
+    "MacMenuHide": "Ocultar Mnemo",
+    "MacMenuHideOthers": "Ocultar otros",
+    "MacMenuShowAll": "Mostrar todo",
+    "MacMenuQuit": "Salir de Mnemo",
+    "MacMenuEdit": "Edición",
+    "MacMenuUndo": "Deshacer",
+    "MacMenuRedo": "Rehacer",
+    "MacMenuCut": "Cortar",
+    "MacMenuCopy": "Copiar",
+    "MacMenuPaste": "Pegar",
+    "MacMenuSelectAll": "Seleccionar todo"
   },
   "Notes": {
     "SpellingManageIgnored": "Palabras ignoradas aquí",

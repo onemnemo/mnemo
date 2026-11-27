@@ -643,7 +643,18 @@
     "ReleaseNotesSecurity": "Sikkerhet",
     "ReleaseNotesOlder": "Eldre versjoner på GitHub",
     "ReleaseNotesEmpty": "Denne versjonen har ingen utgivelsesnotater ennå.",
-    "NotificationsLabel": "Varsler"
+    "NotificationsLabel": "Varsler",
+    "MacMenuHide": "Skjul Mnemo",
+    "MacMenuHideOthers": "Skjul andre",
+    "MacMenuShowAll": "Vis alle",
+    "MacMenuQuit": "Avslutt Mnemo",
+    "MacMenuEdit": "Rediger",
+    "MacMenuUndo": "Angre",
+    "MacMenuRedo": "Gjør om",
+    "MacMenuCut": "Klipp ut",
+    "MacMenuCopy": "Kopier",
+    "MacMenuPaste": "Lim inn",
+    "MacMenuSelectAll": "Velg alt"
   },
   "Notes": {
     "SpellingManageIgnored": "Ord som ignoreres her",

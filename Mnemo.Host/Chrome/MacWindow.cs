@@ -39,7 +39,7 @@ internal static class MacWindow
     private const ulong ShiftKey = 1UL << 17;
     private const ulong OptionKey = 1UL << 19;
 
-    public static void Attach(PhotinoWindow window, bool inspectable, ILoggerService? logger)
+    public static void Attach(PhotinoWindow window, bool inspectable, ILoggerService? logger, ILocalizationService? localization = null)
     {
         // The NSWindow only exists once PhotinoX has created it, on the main thread, and
         // after it has installed its own menu, so the one set here is the one that stays.
@@ -48,7 +48,22 @@ internal static class MacWindow
             if (sender is not PhotinoWindow created)
                 return;
 
-            Run("menu bar", InstallMenu, logger);
+            Run("menu bar", () => InstallMenu(MacMenuLabels.From(localization)), logger);
+            if (localization is not null)
+            {
+                // The language can change while the app runs. The menu is rebuilt on the main thread.
+                localization.LanguageChanged += (_, _) =>
+                {
+                    try
+                    {
+                        created.Invoke(() => Run("menu bar", () => InstallMenu(MacMenuLabels.From(localization)), logger));
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // The window has closed.
+                    }
+                };
+            }
             Run("window corners", () => RoundCorners(created.WindowHandle), logger);
             if (inspectable)
                 Run("web inspector", () => MakeInspectable(created.WindowHandle), logger);
@@ -98,27 +113,27 @@ internal static class MacWindow
         }
     }
 
-    private static void InstallMenu()
+    private static void InstallMenu(MacMenuLabels labels)
     {
         var mainMenu = NewMenu("");
 
         // macOS titles the first menu with the app's name, whatever it is called here.
-        var appMenu = NewMenu("Mnemo");
-        AddItem(appMenu, "Hide Mnemo", "hide:", "h");
-        AddItem(appMenu, "Hide Others", "hideOtherApplications:", "h", CommandKey | OptionKey);
-        AddItem(appMenu, "Show All", "unhideAllApplications:", "");
+        var appMenu = NewMenu(labels.AppName);
+        AddItem(appMenu, labels.Hide, "hide:", "h");
+        AddItem(appMenu, labels.HideOthers, "hideOtherApplications:", "h", CommandKey | OptionKey);
+        AddItem(appMenu, labels.ShowAll, "unhideAllApplications:", "");
         AddSeparator(appMenu);
-        AddItem(appMenu, "Quit Mnemo", "terminate:", "q");
+        AddItem(appMenu, labels.Quit, "terminate:", "q");
         AddSubmenu(mainMenu, appMenu);
 
-        var editMenu = NewMenu("Edit");
-        AddItem(editMenu, "Undo", "undo:", "z");
-        AddItem(editMenu, "Redo", "redo:", "z", CommandKey | ShiftKey);
+        var editMenu = NewMenu(labels.Edit);
+        AddItem(editMenu, labels.Undo, "undo:", "z");
+        AddItem(editMenu, labels.Redo, "redo:", "z", CommandKey | ShiftKey);
         AddSeparator(editMenu);
-        AddItem(editMenu, "Cut", "cut:", "x");
-        AddItem(editMenu, "Copy", "copy:", "c");
-        AddItem(editMenu, "Paste", "paste:", "v");
-        AddItem(editMenu, "Select All", "selectAll:", "a");
+        AddItem(editMenu, labels.Cut, "cut:", "x");
+        AddItem(editMenu, labels.Copy, "copy:", "c");
+        AddItem(editMenu, labels.Paste, "paste:", "v");
+        AddItem(editMenu, labels.SelectAll, "selectAll:", "a");
         AddSubmenu(mainMenu, editMenu);
 
         var app = Send(Class("NSApplication"), Sel("sharedApplication"));

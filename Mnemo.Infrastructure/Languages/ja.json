@@ -640,7 +640,18 @@
     "ReleaseNotesSecurity": "セキュリティ",
     "ReleaseNotesOlder": "GitHub で過去のバージョンを見る",
     "ReleaseNotesEmpty": "このバージョンのリリースノートはまだありません。",
-    "NotificationsLabel": "通知"
+    "NotificationsLabel": "通知",
+    "MacMenuHide": "Mnemoを隠す",
+    "MacMenuHideOthers": "ほかを隠す",
+    "MacMenuShowAll": "すべてを表示",
+    "MacMenuQuit": "Mnemoを終了",
+    "MacMenuEdit": "編集",
+    "MacMenuUndo": "取り消す",
+    "MacMenuRedo": "やり直す",
+    "MacMenuCut": "カット",
+    "MacMenuCopy": "コピー",
+    "MacMenuPaste": "ペースト",
+    "MacMenuSelectAll": "すべてを選択"
   },
   "Notes": {
     "SpellingManageIgnored": "このノートで無視した単語",

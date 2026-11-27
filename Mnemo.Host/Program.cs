@@ -529,7 +529,7 @@ public static class Program
         WindowChrome.Configure(window, logger);
         if (OperatingSystem.IsMacOS())
         {
-            MacWindow.Attach(window, options.DevTools, logger);
+            MacWindow.Attach(window, options.DevTools, logger, server.App.Services.GetRequiredService<ILocalizationService>());
 
             // Cmd+Q, the Dock's Quit and logout all arrive as terminate:, which PhotinoX
             // raises here and, left unanswered, follows with a forced shutdown that skips
