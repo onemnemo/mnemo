@@ -34,8 +34,6 @@ export interface ThemeSurfaces {
 
 export interface ThemeInfo {
   id: ThemeId
-  name: string
-  description: string
   appearance: ThemeAppearance
   surfaces: ThemeSurfaces
 }
@@ -43,8 +41,6 @@ export interface ThemeInfo {
 export const THEMES: readonly ThemeInfo[] = [
   {
     id: "light",
-    name: "Light",
-    description: "Paper",
     appearance: "light",
     surfaces: {
       frame: "oklch(0.975 0 0)",
@@ -55,8 +51,6 @@ export const THEMES: readonly ThemeInfo[] = [
   },
   {
     id: "dark",
-    name: "Dark",
-    description: "Ink",
     appearance: "dark",
     surfaces: {
       frame: "oklch(0.2351 0 0)",

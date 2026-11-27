@@ -249,7 +249,7 @@ describe("the look", () => {
     const tiles = [...container.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].filter(
       (b) => !b.hasAttribute("data-accent"),
     )
-    expect(tiles.map((b) => b.textContent)).toEqual(["Light", "Dark", "ThemeSystem"])
+    expect(tiles.map((b) => b.textContent)).toEqual(["ChoiceLight", "ChoiceDark", "ThemeSystem"])
     expect(container.textContent).not.toContain("Paper")
     expect(container.textContent).not.toContain("ThemeSystemNote")
     const labels = [...container.querySelectorAll("main div")].filter((node) => node.children.length === 0)

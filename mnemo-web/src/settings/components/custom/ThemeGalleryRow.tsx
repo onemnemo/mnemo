@@ -20,7 +20,7 @@ export function ThemeGalleryRow({
   // column beside their own label.
   return (
     <Block label={title} description={description}>
-      <ThemeChoices notes />
+      <ThemeChoices />
     </Block>
   )
 }

@@ -7,7 +7,7 @@ import { SystemThemePreview } from "./SystemThemePreview"
 import { ThemePreview } from "./ThemePreview"
 
 /** The theme cards: each catalog theme, then Match system. */
-export function ThemeChoices({ notes = false }: { notes?: boolean }) {
+export function ThemeChoices() {
   const t = useT()
   const preference = useThemeStore((s) => s.preference)
   const setPreference = useThemeStore((s) => s.setPreference)
@@ -17,8 +17,7 @@ export function ThemeChoices({ notes = false }: { notes?: boolean }) {
       {THEMES.map((option) => (
         <ChoiceCard
           key={option.id}
-          name={option.name}
-          note={notes ? option.description : undefined}
+          name={t("GlobalSearch", option.id === "dark" ? "ChoiceDark" : "ChoiceLight")}
           selected={preference === option.id}
           onSelect={() => setPreference(option.id)}
         >
@@ -28,7 +27,6 @@ export function ThemeChoices({ notes = false }: { notes?: boolean }) {
 
       <ChoiceCard
         name={t("Settings", "ThemeSystem")}
-        note={notes ? t("Settings", "ThemeSystemNote") : undefined}
         selected={preference === "system"}
         onSelect={() => setPreference("system")}
       >
