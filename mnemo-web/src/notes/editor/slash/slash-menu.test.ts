@@ -310,11 +310,6 @@ describe('the rows', () => {
     expect(rows()[0].querySelector('.notes-slash-menu-row-aside')?.textContent).toBe('>');
   });
 
-  it('leaves the description undrawn by default', () => {
-    openMenu('quo');
-    expect(rows()[0].querySelector('.notes-slash-menu-row-desc')).toBeNull();
-  });
-
   it('shows no shortcut for a block nothing typed can make', () => {
     openMenu('equation');
     expect(rows()[0].querySelector('.notes-slash-menu-row-aside')).toBeNull();

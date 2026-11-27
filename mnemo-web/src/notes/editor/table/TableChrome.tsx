@@ -2,16 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { createPortal } from 'react-dom'
 import type { Node as PMNode } from 'prosemirror-model'
 
-import { AppIcon } from '@/components/icon/AppIcon'
 import { Menu, MenuContent, MenuTrigger } from '@/components/ui/menu'
-import { cn } from '@/lib/utils'
 import { restoreTextSelection, suppressTextSelection } from '@/lib/dnd/drag-select'
 import { useT } from '@/i18n/useT'
 
 import {
   TABLE_COL_W,
-  clearRect,
-  colRect,
   columnCount,
   insertCols,
   insertRows,
@@ -20,23 +16,22 @@ import {
   moveCol,
   moveRow,
   movesAnything,
-  normalizeRect,
-  readRectLines,
-  readRectText,
   rectHolds,
   rowCells,
-  rowRect,
   setColumnWidth,
   tableRows,
   trimCols,
   trimRows,
-  type Rect,
 } from './model'
-import { trackDrag } from './drag-gesture'
+import { DragGhost } from '../chrome/DragGhost'
+import { trackDrag } from '../floating/drag-gesture'
+import { AxisHandle } from './AxisHandle'
+import { Rail } from './Rail'
+import { selRect, type Sel, type TableCaret } from './table-selection'
 import { AxisMenuItems, CellMenuItems } from './TableMenus'
+import { useTableKeys } from './useTableKeys'
+import { useTablePaste } from './useTablePaste'
 import { useTableGrid } from './useTableGrid'
-import { gridToTsv, isMultiCell, linesToHtml, parseClipboardGrid, writeGridToClipboard } from '../../clipboard/table-grid'
-import { readClipMeta } from '../../clipboard/read-clipboard'
 
 /**
  * Everything on a table that is not the text in it.
@@ -80,8 +75,6 @@ import { readClipMeta } from '../../clipboard/read-clipboard'
 const DRAG_PX = 4
 /** A press held longer than this before release is not a click, so it opens nothing. */
 const CLICK_MS = 350
-/** On the body for the length of a handle drag, so the cursor stays `grabbing` wherever it goes. */
-const DRAGGING_BODY = 'notes-table-dragging'
 /** Where the drag ghost rides, from the pointer. */
 const GHOST_DX = 14
 const GHOST_DY = 12
@@ -97,34 +90,6 @@ const MAX_ADD = 20
  * towards it is worse than one that was never there.
  */
 const REACH = 28
-/**
- * The four arrows as one step each, plus which end of the cell's text they leave
- * from. Written once so the two axes cannot drift: the sideways pair shipped
- * unhandled, and the outline stayed behind every time the caret crossed a cell
- * boundary left or right.
- */
-const ARROWS: Readonly<Record<string, { row: number; col: number; back: boolean }>> = {
-  ArrowUp: { row: -1, col: 0, back: true },
-  ArrowDown: { row: 1, col: 0, back: false },
-  ArrowLeft: { row: 0, col: -1, back: true },
-  ArrowRight: { row: 0, col: 1, back: false },
-}
-
-type Sel =
-  | { kind: 'cells'; rect: Rect }
-  | { kind: 'row'; at: number }
-  | { kind: 'col'; at: number }
-
-/** Where the caret is inside a table: which cell, and whether it is at either end of its text. */
-export interface TableCaret {
-  readonly row: number
-  readonly col: number
-  /** At the very start of the cell's own text, so a backward arrow leaves the cell. */
-  readonly atStart: boolean
-  /** ...and the same at the other end. */
-  readonly atEnd: boolean
-}
-
 export interface TableChromeProps {
   node: PMNode
   /** The positioned element every overlay is measured and drawn against. */
@@ -169,9 +134,6 @@ function bandAt(edges: readonly number[], value: number): number {
   for (let i = 0; i < edges.length - 1; i++) if (value < edges[i + 1]) return i
   return -1
 }
-
-const selRect = (sel: Sel, node: PMNode): Rect =>
-  sel.kind === 'row' ? rowRect(node, sel.at) : sel.kind === 'col' ? colRect(node, sel.at) : normalizeRect(sel.rect)
 
 export function TableChrome({
   node,
@@ -423,254 +385,22 @@ export function TableChrome({
     return () => document.removeEventListener('contextmenu', onKeyboardMenu)
   }, [frame, editable, caretCell, grid])
 
-  /* -- keyboard ---------------------------------------------------------- */
+  useTableKeys({
+    frame,
+    scroll,
+    editable,
+    sel,
+    setSel,
+    latest,
+    apply,
+    replaceTable,
+    focusCell,
+    runHistory,
+    caretCell,
+    atTextEdge,
+  })
 
-  /**
-   * Bound on the document, in the capture phase, and not on the table.
-   *
-   * The caret lives in ProseMirror's own contentEditable root, so that is where a
-   * keystroke fires; the table's frame is a *descendant* of it and never sees the
-   * event at all. Bound there, every key below was dead in the running editor and
-   * ProseMirror's fallback took the arrows, which walks the cells in document
-   * order: up landed one cell to the left and down one cell to the right.
-   *
-   * Capture rather than bubble, because ProseMirror's own handler sits on a
-   * deeper element and would otherwise act first. That makes the gate strict on
-   * purpose: this editor's subtree, this table's caret, and only the keys the
-   * table actually owns. Everything else falls through untouched.
-   */
-  useEffect(() => {
-    if (!editable) return
-
-    const goTo = (row: number, col: number, edge: 'start' | 'end' = 'start'): void => {
-      focusCell(row, col, { edge })
-      setSel({ kind: 'cells', rect: { r0: row, c0: col, r1: row, c1: col } })
-    }
-
-    const onKeyDown = (event: KeyboardEvent): void => {
-      // This editor's subtree: the root the caret is in contains the table. Or the
-      // table's own chrome, where focus rests after a handle's menu closes.
-      const target = event.target
-      if (!(target instanceof Node) || !(target.contains(frame) || scroll.contains(target))) return
-
-      const table = latest.current
-      const rowCount = tableRows(table).length
-      const colCount = columnCount(table)
-      const here = caretCell()
-
-      /**
-       * The caret is this table's licence to answer a key, and every table in the
-       * note is asked about every keystroke, because the gate above can only test
-       * that the event came from *an* editor containing this one.
-       *
-       * Without this, a row left selected went on owning Backspace after the caret
-       * had moved to another block entirely: pressing it in a code block wiped a
-       * row of a table further up the page instead of deleting a character. Escape
-       * was swallowed the same way. So a caret that is not in this table takes the
-       * paint with it, and the key falls through untouched to whatever the caret
-       * is actually in.
-       */
-      if (!here) {
-        if (sel) setSel(null)
-        return
-      }
-
-      // Copy, cut or paste with cells held. The paint is chrome state, invisible to
-      // the editor's own clipboard, so a copy writes the grid here as tab separated
-      // text and an HTML table, the two a spreadsheet reads. A single cell is left
-      // to the ordinary text copy; only a real rectangle is a grid.
-      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
-        const key = event.key.toLowerCase()
-        if ((key === 'c' || key === 'x') && sel) {
-          const rect = selRect(sel, table)
-          if (!(sel.kind === 'cells' && isSingleCell(rect))) {
-            event.preventDefault()
-            event.stopPropagation()
-            void writeGridToClipboard({
-              text: gridToTsv(readRectText(table, rect)),
-              html: linesToHtml(readRectLines(table, rect)),
-            }).then((written) => {
-              // A cut that never reached the clipboard must not lose the cells.
-              if (key === 'x' && written) apply(clearRect(latest.current, rect))
-            })
-            return
-          }
-        }
-        if ((key === 'z' || key === 'y') && sel) {
-          // A held run took focus out of the editor, so the editor never hears the
-          // key. Put the caret back and run the history command directly.
-          const root = frame.closest<HTMLElement>('.ProseMirror')
-          if (root && !root.contains(document.activeElement)) {
-            event.preventDefault()
-            event.stopPropagation()
-            focusCell(here.row, here.col, { edge: 'end' })
-            runHistory(key === 'y' || event.shiftKey ? 'redo' : 'undo')
-            return
-          }
-        }
-        if (key === 'v' && sel) {
-          // A held run has taken focus out of the editor, and a paste goes to the
-          // focused element. Putting the caret in the run's first cell, with focus,
-          // before the key's own paste runs is what lets it land there.
-          const rect = selRect(sel, table)
-          const single = sel.kind === 'cells' && isSingleCell(rect)
-          if (!single || !frame.closest('.ProseMirror')?.contains(document.activeElement)) {
-            focusCell(rect.r0, rect.c0, { edge: 'end' })
-          }
-          return
-        }
-      }
-
-      if (event.key === 'Escape') {
-        // Escape steps out one level at a time: text, then cells, then the block,
-        // which is the editor's Escape and not ours.
-        if (!sel) return
-        event.stopPropagation()
-        setSel(null)
-        return
-      }
-
-      // A range of cells is a selection the caret is not in, so the key that
-      // would delete a character empties the range instead. A single cell is left
-      // to ProseMirror: there the caret is the selection.
-      if (event.key === 'Delete' || event.key === 'Backspace') {
-        const range = sel ? selRect(sel, table) : null
-        if (!range || (sel?.kind === 'cells' && isSingleCell(range))) return
-        event.preventDefault()
-        event.stopPropagation()
-        apply(clearRect(table, range))
-        return
-      }
-
-      if (event.key === 'Tab') {
-        event.preventDefault()
-        event.stopPropagation()
-        let row = here.row
-        let col = here.col + (event.shiftKey ? -1 : 1)
-        if (col < 0) {
-          col = colCount - 1
-          row -= 1
-        }
-        if (col >= colCount) {
-          col = 0
-          row += 1
-        }
-        if (row < 0) return
-        if (row >= rowCount) {
-          // Tab off the last cell grows the table, which is how a table gets
-          // typed rather than built.
-          replaceTable(insertRows(table, rowCount, 1), { caret: { row, col: 0 } })
-          setSel({ kind: 'cells', rect: { r0: row, c0: 0, r1: row, c1: 0 } })
-          return
-        }
-        goTo(row, col)
-        return
-      }
-
-      const arrow = ARROWS[event.key]
-      if (arrow) {
-        // Only from the ends of the cell's own text, so the cell is walked before
-        // the grid is. The two axes ask different things because they *are*
-        // different questions: up and down ask the layout (endOfTextblock), since a
-        // wrapped or multi-line cell has lines the document knows nothing about;
-        // left and right ask the document, which is exact, where the DOM would
-        // answer about the text node the caret is in and jump a column out of the
-        // middle of a sentence with a bold word in it.
-        const leaving =
-          arrow.col === 0
-            ? atTextEdge(arrow.row < 0 ? 'up' : 'down')
-            : arrow.back
-              ? here.atStart
-              : here.atEnd
-        const held = sel?.kind === 'cells' ? normalizeRect(sel.rect) : null
-        const ranged = held !== null && !isSingleCell(held)
-
-        if (event.shiftKey) {
-          // Within a cell Shift extends a text selection, which is ProseMirror's to
-          // grow. From the edge of its text it extends a range of cells instead, and
-          // once there is a range every press grows it.
-          // Word and line selection stay native.
-          if (event.ctrlKey || event.metaKey || event.altKey) return
-          if (!ranged && !leaving) return
-          const tip = sel?.kind === 'cells' ? sel.rect : { r0: here.row, c0: here.col, r1: here.row, c1: here.col }
-          const next = {
-            r0: tip.r0,
-            c0: tip.c0,
-            r1: Math.max(0, Math.min(rowCount - 1, tip.r1 + arrow.row)),
-            c1: Math.max(0, Math.min(colCount - 1, tip.c1 + arrow.col)),
-          }
-          event.preventDefault()
-          event.stopPropagation()
-          setSel({ kind: 'cells', rect: next })
-          return
-        }
-        // A plain arrow ends a range of cells, back to the cell the caret is in.
-        if (ranged) setSel({ kind: 'cells', rect: { r0: here.row, c0: here.col, r1: here.row, c1: here.col } })
-        if (!leaving) return
-
-        let row = here.row + arrow.row
-        let col = here.col + arrow.col
-        // Sideways off one end continues on the next row along, which is where the
-        // caret was going anyway. Taking the key is only so the outline goes too:
-        // left it to ProseMirror, the caret moved and the black cell stayed put,
-        // which is the one thing the outline exists not to do.
-        if (col < 0) {
-          col = colCount - 1
-          row -= 1
-        } else if (col >= colCount) {
-          col = 0
-          row += 1
-        }
-        // Off the grid entirely: the caret is leaving the table, and getting out
-        // is ProseMirror's business.
-        if (row < 0 || row >= rowCount) return
-        event.preventDefault()
-        event.stopPropagation()
-        // Arriving from the right lands on the right, so the next press walks the
-        // text of the cell just entered rather than leaving it again.
-        goTo(row, col, arrow.back && arrow.col !== 0 ? 'end' : 'start')
-      }
-    }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
-  }, [frame, scroll, editable, sel, apply, replaceTable, focusCell, runHistory, caretCell, atTextEdge])
-
-  /* -- a pasted block of cells ----------------------------------------- */
-
-  /**
-   * Paints the block a paste fills, so what arrived reads as one thing.
-   *
-   * The paste itself is the clipboard plugin's. This only reads the same clipboard
-   * a moment earlier to learn how large the block is, and where it starts.
-   */
-  useEffect(() => {
-    if (!editable) return
-    const onPaste = (event: ClipboardEvent): void => {
-      const data = event.clipboardData
-      const target = event.target
-      // The target is the element the caret is in, a cell's own text more often than the editor root.
-      if (!data || !(target instanceof Node) || !(target.contains(frame) || frame.contains(target))) return
-      const here = caretCell()
-      if (!here) return
-      const parsed = readClipMeta(data) ? null : parseClipboardGrid(data)
-      if (!parsed || !isMultiCell(parsed.grid)) {
-        // Text went into the first held cell, so the range it was held over is spent.
-        setSel((prev) =>
-          prev && !(prev.kind === 'cells' && isSingleCell(normalizeRect(prev.rect)))
-            ? { kind: 'cells', rect: { r0: here.row, c0: here.col, r1: here.row, c1: here.col } }
-            : prev,
-        )
-        return
-      }
-      const width = parsed.grid.reduce((widest, row) => Math.max(widest, row.length), 0)
-      setSel({
-        kind: 'cells',
-        rect: { r0: here.row, c0: here.col, r1: here.row + parsed.grid.length - 1, c1: here.col + width - 1 },
-      })
-    }
-    document.addEventListener('paste', onPaste, true)
-    return () => document.removeEventListener('paste', onPaste, true)
-  }, [frame, editable, caretCell])
+  useTablePaste({ frame, editable, setSel, caretCell })
 
   /* -- the pointer, when it lands somewhere else ------------------------- */
 
@@ -737,7 +467,6 @@ export function TableChrome({
     let dragged = false
 
     const finish = (): void => {
-      document.body.classList.remove(DRAGGING_BODY)
       if (dragged) restoreTextSelection()
       endHandleDrag.current = null
     }
@@ -749,7 +478,6 @@ export function TableChrome({
         if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < DRAG_PX) return
         dragged = true
         suppressTextSelection()
-        document.body.classList.add(DRAGGING_BODY)
       }
       placeGhost()
       const local = now - (kind === 'col' ? box.left : box.top)
@@ -1012,14 +740,13 @@ export function TableChrome({
 
       {move
         ? createPortal(
-            <div ref={ghostRef} aria-hidden className="notes-table-ghost">
-              <AppIcon name="common/grip-vertical" size={14} />
-              <span>
-                {t('NotesEditor', move.kind === 'row' ? 'TableRowDragLabel' : 'TableColumnDragLabel', {
-                  0: move.from + 1,
-                })}
-              </span>
-            </div>,
+            <DragGhost
+              ref={ghostRef}
+              icon="common/grip-vertical"
+              label={t('NotesEditor', move.kind === 'row' ? 'TableRowDragLabel' : 'TableColumnDragLabel', {
+                0: move.from + 1,
+              })}
+            />,
             document.body,
           )
         : null}
@@ -1156,108 +883,5 @@ export function TableChrome({
         </>
       ) : null}
     </>
-  )
-}
-
-/**
- * The handle for one row or column.
- *
- * One control, pressed once. The press selects, the release of a quick click
- * opens the menu, and a drag instead of a click reorders, so the three things you
- * can want from a column are three ways of putting a finger on the same object
- * rather than a queue of clicks.
- *
- * It is the same pill either way, quiet while it only says "this column is a thing you can hold"
- * and filled once it is the one being talked about. The hit target is the whole strip, so
- * nothing moves under the pointer between the press and the click.
- */
-function AxisHandle({
-  kind,
-  at,
-  on,
-  label,
-  open,
-  onDown,
-  onOpenChange,
-  children,
-}: {
-  kind: 'row' | 'col'
-  at: number
-  on: boolean
-  label: string
-  open: boolean
-  onDown: (event: ReactPointerEvent, kind: 'row' | 'col', at: number) => void
-  onOpenChange: (open: boolean, kind: 'row' | 'col', at: number) => void
-  children: React.ReactNode
-}) {
-  return (
-    <div onPointerDown={(event) => onDown(event, kind, at)} className="size-full">
-      <Menu open={open} onOpenChange={(next) => onOpenChange(next, kind, at)}>
-        <MenuTrigger asChild>
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={label}
-            className="notes-table-handle"
-            // The menu opens on release, once the press is known to be a click. Radix
-            // opens on the press itself unless it is told the event is already handled.
-            onPointerDown={(event) => {
-              if (event.button === 0) event.preventDefault()
-            }}
-          >
-            <span data-on={on ? 'true' : undefined} data-axis={kind}>
-              <Dots kind={kind} />
-            </span>
-          </button>
-        </MenuTrigger>
-        <MenuContent align="start">{children}</MenuContent>
-      </Menu>
-    </div>
-  )
-}
-
-/** Three dots, laid out along the axis they belong to. */
-function Dots({ kind }: { kind: 'row' | 'col' }) {
-  return (
-    <span aria-hidden className={cn('notes-table-dots', kind === 'col' ? 'grid-flow-col' : 'grid-flow-row')}>
-      {Array.from({ length: 3 }, (_unused, index) => (
-        <span key={index} />
-      ))}
-    </span>
-  )
-}
-
-/**
- * The add rail: a long thin bar rather than a button at one end, so the target is
- * the whole edge and "add a row" is wherever you happen to be looking. The plus is
- * centred because that is where the eye lands, not because that is the part that
- * works.
- */
-function Rail({
-  kind,
-  label,
-  shown,
-  style,
-  onPointerDown,
-}: {
-  kind: 'row' | 'col'
-  label: string
-  /** Whether the edge it belongs to is being reached for. */
-  shown: boolean
-  style: CSSProperties
-  onPointerDown: (event: ReactPointerEvent) => void
-}) {
-  return (
-    <button
-      type="button"
-      tabIndex={-1}
-      aria-label={label}
-      data-shown={shown ? '' : undefined}
-      onPointerDown={onPointerDown}
-      style={style}
-      className={cn('notes-table-rail', kind === 'row' ? 'cursor-s-resize' : 'cursor-e-resize')}
-    >
-      <AppIcon name="plus" size={13} />
-    </button>
   )
 }

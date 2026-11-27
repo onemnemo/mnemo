@@ -3,7 +3,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import type { ProofingSuggestion } from './types';
 
 /** The most suggestions the menu lists. */
-export const MAX_SUGGESTIONS = 5;
+const MAX_SUGGESTIONS = 5;
 
 /** What is known about one issue's fixes. `settled` is set once the checker has answered. */
 interface Suggestions<T> {

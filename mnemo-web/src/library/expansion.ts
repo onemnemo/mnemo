@@ -7,7 +7,7 @@ import {
   readExpandedNotes,
   rememberCollapsedFolders,
   rememberExpandedNotes,
-} from "@/notes/workspace/session"
+} from "./expansion-memory"
 import { drawnAncestors, type NoteHierarchy } from "@/library/tree/note-hierarchy"
 
 import type { LibrarySelection } from "./selection"

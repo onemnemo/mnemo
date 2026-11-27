@@ -238,7 +238,7 @@ export function NoteTitle({
       onInput={paint}
       onKeyDown={onKeyDown}
       className={cn(
-        'mt-1 cursor-text text-[2.5rem] font-bold leading-[1.15] tracking-[-0.03em] text-text-primary outline-none',
+        'mt-1 cursor-text text-[2.5rem] font-bold leading-[1.15] tracking-[-0.03em] text-ink outline-none',
         'empty:before:pointer-events-none empty:before:text-ink-3 empty:before:content-[attr(data-placeholder)]',
         className,
       )}

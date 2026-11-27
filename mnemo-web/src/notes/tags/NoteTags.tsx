@@ -7,6 +7,7 @@ import { useT } from '@/i18n/useT';
 import { TagMenu } from './TagMenu';
 import { TagPicker } from './TagPicker';
 import { hueOfTag, useTagColours } from './tag-colours';
+import { normalizeTag, sameTag } from './tag-model';
 
 /** Page tags under the title as coloured pills, with a picker to add and a menu on each. */
 export function NoteTags({
@@ -32,8 +33,8 @@ export function NoteTags({
   const list = tags ?? [];
 
   const add = (raw: string) => {
-    const label = raw.trim().replace(/^#/, '');
-    if (!label || list.some((tag) => tag.toLowerCase() === label.toLowerCase())) return;
+    const label = normalizeTag(raw);
+    if (!label || list.some((tag) => sameTag(tag, label))) return;
     onAdd(label);
   };
 
@@ -44,7 +45,7 @@ export function NoteTags({
 
   const commitRename = (from: string, to: string) => {
     setEditing(null);
-    const label = to.trim().replace(/^#/, '');
+    const label = normalizeTag(to);
     if (label && label !== from) onRename(from, label);
   };
 

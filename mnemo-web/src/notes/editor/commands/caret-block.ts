@@ -28,6 +28,12 @@ export function blockContext(state: EditorState): BlockContext | null {
   return blockContextAt(state.selection.$from);
 }
 
+/** Whether text can be typed at the caret: in a line, and not in a source line. */
+export function canTypeAt(state: EditorState): boolean {
+  const context = blockContext(state);
+  return context !== null && context.line.type.spec.code !== true;
+}
+
 /**
  * The same coordinates for any resolved position, so a command that has already
  * changed the document can ask about the caret its own transaction produced

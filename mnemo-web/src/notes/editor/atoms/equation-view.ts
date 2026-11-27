@@ -47,11 +47,12 @@ import type { EditorView } from 'prosemirror-view';
 import type { RealizedBlockView, RealizedBlockViewArgs } from '../registry/types';
 import { asOwnUndoStep } from '../history';
 import { openTransientFocus, type TransientFocusScope } from '../focus';
-import { useI18nStore } from '../../../i18n/store';
-import { createTranslate } from '../../../i18n/translate';
+import { useI18nStore } from '@/i18n/store';
+import { createTranslate } from '@/i18n/translate';
 import { fallbackClass, renderMath } from './katex';
 import { mountEquationEditor, type ArrowEscape, type EquationEditorHandle } from './equation-editor';
 import { consumeOpenOnInsert, opensEditorAt } from './open-on-insert';
+import { editorText } from '../editor-text';
 
 const ROOT = 'notes-equation';
 
@@ -62,11 +63,6 @@ function latexOf(node: PMNode): string {
 /** A source KaTeX would typeset to nothing, so the atom has to draw itself. */
 function isBlank(latex: string): boolean {
   return latex.trim().length === 0;
-}
-
-/** Reads the active bundle at call time, so it follows a language change. */
-function translate(key: string): string {
-  return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key);
 }
 
 /** The flyout's commit label, the desktop's "Done ↵". */
@@ -99,9 +95,9 @@ export function equationView(args: RealizedBlockViewArgs<Record<string, unknown>
       // Not maths any more: the chip is a control, and naming it as a formula
       // would have a screen reader announce an equation that has none.
       dom.removeAttribute('role');
-      dom.textContent = translate('Equation');
-      dom.title = translate('EquationPlaceholder');
-      dom.setAttribute('aria-label', translate('EquationPlaceholder'));
+      dom.textContent = editorText('Equation');
+      dom.title = editorText('EquationPlaceholder');
+      dom.setAttribute('aria-label', editorText('EquationPlaceholder'));
       return;
     }
     dom.classList.remove(`${ROOT}-empty`);
@@ -181,7 +177,7 @@ export function equationView(args: RealizedBlockViewArgs<Record<string, unknown>
       // atom it would sit inside ProseMirror's content, which strips foreign
       // DOM on the next redraw.
       anchor: dom,
-      placeholder: translate('EquationFlyoutPlaceholder'),
+      placeholder: editorText('EquationFlyoutPlaceholder'),
       doneLabel: doneLabel(),
       // The atom is its own live preview while the card is open.
       onChange(latex) {

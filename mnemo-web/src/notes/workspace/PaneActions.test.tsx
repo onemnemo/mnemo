@@ -31,7 +31,7 @@ vi.mock('@/api/client', () => ({
 vi.mock('@/components/emoji/EmojiPickerPopover', () => ({
   EmojiPickerPopover: () => null,
 }));
-vi.mock('./NoteHeaderChrome', () => ({ CoverPicker: () => null }));
+vi.mock('./CoverPicker', () => ({ CoverPicker: () => null }));
 vi.mock('./useEditorMeasure', () => ({
   EDITOR_WIDTH_KEY: 'Editor.Width',
   useEditorMeasure: () => ({ value: 'Normal' }),

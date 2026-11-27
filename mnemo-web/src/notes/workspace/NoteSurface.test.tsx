@@ -23,7 +23,7 @@ import { block, span } from '../editor/mapper/fixtures';
 import { proofingStatusOf } from '../proofing/fixtures';
 import { PROOFING_STATUS_KEY } from '../proofing/status';
 import type { ProofingStatus } from '../proofing/types';
-import { COVER_BANNER_HEIGHT } from './NoteHeaderChrome';
+import { COVER_BANNER_HEIGHT } from './CoverBanner';
 import { PageBar } from '@/components/shell/pagebar/PageBar';
 
 import { NoteSurface } from './NoteSurface';

@@ -1,6 +1,7 @@
+/** The first line of a block as drawn, so the gutter row can be centred on it. */
+
 import { boxLine, type FirstLine } from './chrome-row';
 
-/** The first line of a block as drawn, so the gutter row can be centred on it. */
 /** The first text node under `el` that holds something to draw, or null for an empty line. */
 function firstText(el: Element): Text | null {
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -27,8 +28,6 @@ function lineOf(line: Element): FirstLine {
 
 /** The first line element that takes up room. A table's own and each row's hold nothing and are not drawn. */
 function drawnLine(scope: Element): Element | null {
-  const first = scope.querySelector('[data-line]');
-  if (first && first.getBoundingClientRect().height > 0) return first;
   for (const line of scope.querySelectorAll('[data-line]')) if (line.getBoundingClientRect().height > 0) return line;
   return null;
 }

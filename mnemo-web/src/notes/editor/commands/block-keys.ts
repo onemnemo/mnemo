@@ -16,12 +16,8 @@ import { Plugin, TextSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
 
-import { matchesEvent, parseChord, type ParsedChord } from '@/keybinds/chord';
-import { localMatcher, type LocalActionMatcher } from '@/keybinds/local';
-import { useKeybindStore } from '@/keybinds/store';
-import type { Keybind } from '@/keybinds/types';
-
 import { asOwnUndoStep } from '../history';
+import { liveChordAction } from './live-chord';
 import { deepestBlockAt } from '../pipeline/block-locate';
 import type { BlockRegistry } from '../registry/build';
 import { duplicateBlockRun, locateBlock, moveBlockRun, type BlockLocation } from '../chrome/block-commands';
@@ -43,29 +39,9 @@ export const BLOCK_KEY_DEFAULTS = {
 
 export type BlockKeyAction = keyof typeof BLOCK_KEY_DEFAULTS;
 
-const ACTIONS = Object.keys(BLOCK_KEY_DEFAULTS) as BlockKeyAction[];
-const PARSED_DEFAULTS = new Map<BlockKeyAction, ParsedChord>(
-  ACTIONS.map((action) => [action, parseChord(BLOCK_KEY_DEFAULTS[action])]),
-);
-
-function isBlockKeyAction(id: string): id is BlockKeyAction {
-  return id in BLOCK_KEY_DEFAULTS;
-}
-
-let matcherFor: { source: readonly Keybind[]; match: LocalActionMatcher } | null = null;
-
 /** Which block action a press is, or null. A row the catalog lacks answers to its default chord. */
 export function blockKeyAction(event: KeyboardEvent): BlockKeyAction | null {
-  const { keybinds, byAction } = useKeybindStore.getState();
-  if (matcherFor?.source !== keybinds) matcherFor = { source: keybinds, match: localMatcher(keybinds, 'editor') };
-  const hit = matcherFor.match(event);
-  if (hit) return isBlockKeyAction(hit.actionId) ? hit.actionId : null;
-  for (const action of ACTIONS) {
-    if (action in byAction) continue;
-    const chord = PARSED_DEFAULTS.get(action);
-    if (chord && matchesEvent(chord, event)) return action;
-  }
-  return null;
+  return liveChordAction(event, BLOCK_KEY_DEFAULTS);
 }
 
 function unitAt(state: EditorState, registry: BlockRegistry, pos: number): BlockLocation | null {
@@ -90,7 +66,7 @@ function caretRun(state: EditorState, registry: BlockRegistry): Run | null {
 }
 
 /** What a block key did, for the gutter to say aloud. */
-export type BlockKeyNotice = 'movedUp' | 'movedDown' | 'duplicated';
+type BlockKeyNotice = 'movedUp' | 'movedDown' | 'duplicated';
 
 const announcers = new WeakMap<EditorView, (notice: BlockKeyNotice) => void>();
 
@@ -125,6 +101,22 @@ function liftWhole(
   return unit;
 }
 
+/** The registered blocks directly under `parent`, with their positions. */
+function blockSiblings(parent: PMNode, parentPos: number, registry: BlockRegistry): { pos: number; node: PMNode }[] {
+  const siblings: { pos: number; node: PMNode }[] = [];
+  let offset = parentPos + 1;
+  parent.forEach((child) => {
+    if (registry.byNodeName.has(child.type.name)) siblings.push({ pos: offset, node: child });
+    offset += child.nodeSize;
+  });
+  return siblings;
+}
+
+/** The end of the range `lo` to `hi` that the selection grows from, the one farther from the anchor. */
+function rangeHead(anchor: number, lo: number, hi: number): number {
+  return anchor === lo && anchor === hi ? anchor : hi - anchor >= anchor - lo ? hi : lo;
+}
+
 /** The marked blocks as one run of adjacent siblings, or null when they are not one. */
 export function markedRun(state: EditorState, registry: BlockRegistry, selected: ReadonlySet<string>): Run | null {
   const units = new Map<number, BlockLocation>();
@@ -142,12 +134,7 @@ export function markedRun(state: EditorState, registry: BlockRegistry, selected:
   if (outer.length === 0) return null;
 
   const first = outer[0];
-  const siblings: number[] = [];
-  let offset = first.parentPos + 1;
-  first.parent.forEach((child) => {
-    if (registry.byNodeName.has(child.type.name)) siblings.push(offset);
-    offset += child.nodeSize;
-  });
+  const siblings = blockSiblings(first.parent, first.parentPos, registry).map((sibling) => sibling.pos);
   const at = siblings.indexOf(first.pos);
   if (at < 0 || !outer.every((unit, i) => siblings[at + i] === unit.pos)) return null;
   return { first, last: outer[outer.length - 1] };
@@ -176,12 +163,7 @@ function extendRun(view: EditorView, registry: BlockRegistry, step: 1 | -1): boo
   const current = getBlockSelection(state);
   const run = markedRun(state, registry, current.selected);
   if (!run) return null;
-  const siblings: { pos: number; node: PMNode }[] = [];
-  let offset = run.first.parentPos + 1;
-  run.first.parent.forEach((child) => {
-    if (registry.byNodeName.has(child.type.name)) siblings.push({ pos: offset, node: child });
-    offset += child.nodeSize;
-  });
+  const siblings = blockSiblings(run.first.parent, run.first.parentPos, registry);
   const lo = siblings.findIndex((sibling) => sibling.pos === run.first.pos);
   const hi = siblings.findIndex((sibling) => sibling.pos === run.last.pos);
   if (lo < 0 || hi < 0) return null;
@@ -193,7 +175,7 @@ function extendRun(view: EditorView, registry: BlockRegistry, step: 1 | -1): boo
     ? siblings.findIndex((sibling) => anchorEntry.pos >= sibling.pos && anchorEntry.pos < sibling.pos + sibling.node.nodeSize)
     : -1;
   if (anchor < lo || anchor > hi) anchor = lo;
-  const head = anchor === lo && anchor === hi ? anchor : hi - anchor >= anchor - lo ? hi : lo;
+  const head = rangeHead(anchor, lo, hi);
   const next = head + step;
   if (next < 0 || next >= siblings.length) return run.first.parentPos >= 0 && run.first.parent.type.name !== 'columnGroup' ? null : true;
   const selected = new Set<string>();
@@ -219,7 +201,7 @@ function extendSelection(view: EditorView, registry: BlockRegistry, step: 1 | -1
   const hi = Math.max(...marked);
   let anchor = current.anchorSid === null ? -1 : order.indexOf(current.anchorSid);
   if (anchor < lo || anchor > hi) anchor = lo;
-  const head = anchor === lo && anchor === hi ? anchor : hi - anchor >= anchor - lo ? hi : lo;
+  const head = rangeHead(anchor, lo, hi);
   const next = head + step;
   if (next < 0 || next >= order.length) return true;
   const from = Math.min(anchor, next);

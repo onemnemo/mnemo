@@ -87,7 +87,7 @@ export async function bakeImage(url: string, crop: ImageCrop | null): Promise<Bl
  */
 export function copyBakedImage(pending: Promise<Blob>): Promise<void> {
   if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
-    return Promise.reject(new Error('The clipboard cannot take an image.'));
+    return Promise.reject(new KeyedError('NotesEditor', 'ImageCopyFailed'));
   }
   // The write rejects with the same error, so the pending blob must not also surface as unhandled.
   pending.catch(() => {});

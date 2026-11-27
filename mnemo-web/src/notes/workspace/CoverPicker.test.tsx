@@ -15,7 +15,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImageCrop } from '@/components/ui/image-editor/geometry';
 import { toast } from '@/stores/toast';
 
-import { AddHeaderChrome, CoverPicker } from './NoteHeaderChrome';
+import { AddHeaderChrome } from './AddHeaderChrome';
+import { CoverPicker } from './CoverPicker';
 
 vi.mock('@/stores/toast', () => ({
   toast: { warning: vi.fn() },
@@ -473,8 +474,8 @@ describe('CoverPicker swatch group', () => {
     mount(picker(vi.fn(), 'berry'));
     openPicker();
 
-    expect(swatch('berry')?.className).toContain('0_0_0_4px_var(--solid)');
-    expect(swatch('sunset')?.className).not.toContain('0_0_0_4px_var(--solid)');
+    expect(swatch('berry')?.className).toContain('--swatch-shadow-selected');
+    expect(swatch('sunset')?.className).not.toContain('--swatch-shadow-selected');
   });
 
   it('moves focus with the arrow keys and stops at the ends', () => {

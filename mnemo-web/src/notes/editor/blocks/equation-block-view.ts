@@ -39,15 +39,11 @@ import { asOwnUndoStep } from '../history';
 import { openTransientFocus, type TransientFocusScope } from '../focus';
 import { fallbackClass, renderMath } from '../atoms/katex';
 import { mountEquationEditor, type EquationEditorHandle } from '../atoms/equation-editor';
-import { useI18nStore } from '../../../i18n/store';
-import { createTranslate } from '../../../i18n/translate';
+import { useI18nStore } from '@/i18n/store';
+import { createTranslate } from '@/i18n/translate';
+import { editorText } from '../editor-text';
 
 const ROOT = 'notes-equation-block';
-
-/** Reads the active bundle at call time, so it follows a language change. */
-function translate(key: string): string {
-  return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key);
-}
 
 /** The flyout's commit label, the desktop's "Done ↵". */
 function doneLabel(): string {
@@ -86,8 +82,8 @@ export function equationBlockView(
       // Emptying the source clears a previous render's failure with it.
       dom.classList.remove(fallbackClass);
       dom.removeAttribute('role');
-      dom.textContent = translate('EquationPlaceholder');
-      dom.setAttribute('aria-label', translate('Equation'));
+      dom.textContent = editorText('EquationPlaceholder');
+      dom.setAttribute('aria-label', editorText('Equation'));
       return;
     }
     dom.classList.remove(`${ROOT}-empty`);
@@ -134,7 +130,7 @@ export function equationBlockView(
     editor = mountEquationEditor({
       initialLatex: original,
       anchor: dom,
-      placeholder: translate('EquationFlyoutPlaceholder'),
+      placeholder: editorText('EquationFlyoutPlaceholder'),
       doneLabel: doneLabel(),
       // The block itself is the preview: every keystroke redraws it, the
       // desktop's write-through behaviour, without touching the document.

@@ -10,7 +10,8 @@ import {
   useProofingNoteIgnores,
   useProofingPersonalWords,
 } from './status';
-import type { ProofingIssue, ProofingSuggestion } from './types';
+import { fixesOf, suggestWithFixes, type ProofingActions } from './proofing-actions';
+import type { ProofingIssue } from './types';
 
 /** The one segment id the title is checked under. */
 export const TITLE_SEGMENT_ID = 'title:0';
@@ -29,12 +30,7 @@ export interface UseTitleProofingOptions {
 }
 
 /** What the title's menu can do about a flagged word. */
-export interface TitleProofingActions {
-  fixes(issue: ProofingIssue): readonly ProofingSuggestion[];
-  suggest(issue: ProofingIssue): Promise<readonly ProofingSuggestion[]>;
-  addToDictionary(issue: ProofingIssue): Promise<void>;
-  ignoreInNote(issue: ProofingIssue): Promise<void>;
-}
+export type TitleProofingActions = Omit<ProofingActions<ProofingIssue>, 'apply'>;
 
 export interface TitleProofing {
   /** The text the issues' offsets are into. */
@@ -96,8 +92,6 @@ export function useTitleProofing(options: UseTitleProofingOptions): TitleProofin
   const text = answer.text;
 
   const actions = useMemo<TitleProofingActions>(() => {
-    const fixes = (issue: ProofingIssue) =>
-      (issue.fixes ?? []).map((fix) => ({ replacement: fix.replacement, label: fix.label }));
     const resolved = (word: string) => {
       const folded = word.toLocaleLowerCase();
       setAnswer((current) => ({
@@ -107,23 +101,20 @@ export function useTitleProofing(options: UseTitleProofingOptions): TitleProofin
       onWordResolved?.(word);
     };
     return {
-      fixes,
-      async suggest(issue) {
-        const own = fixes(issue);
-        try {
-          const reply = await client.suggest({
+      fixes: fixesOf,
+      suggest: (issue) =>
+        suggestWithFixes(
+          client,
+          {
             languages: languagesKey.split(','),
             noteId,
             text,
             start: issue.start,
             end: issue.end,
             ruleId: issue.ruleId,
-          });
-          return [...own, ...reply.suggestions];
-        } catch {
-          return own;
-        }
-      },
+          },
+          issue,
+        ),
       // Unscoped, because a note can be checked in several languages.
       addToDictionary: async (issue) => {
         await addWord({ word: issue.text, language: null });

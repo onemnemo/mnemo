@@ -8,10 +8,10 @@ import {
 } from './image-attrs';
 
 /** How close, in pixels, a drag has to come to a preset before it is pulled onto it. */
-export const SNAP_PULL = 8;
+const SNAP_PULL = 8;
 
 /** Share of the column one arrow key press moves a pill. */
-export const KEY_STEP = 0.05;
+const KEY_STEP = 0.05;
 
 export type ResizeSide = 'left' | 'right';
 

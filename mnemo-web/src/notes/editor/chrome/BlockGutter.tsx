@@ -8,15 +8,7 @@ import type { EditorState, Transaction } from 'prosemirror-state';
 import { AppIcon } from '@/components/icon/AppIcon';
 import type { DragPress } from '@/lib/dnd/usePointerDrag';
 import { cn } from '@/lib/utils';
-import {
-  Menu,
-  MenuCheckItem,
-  MenuContent,
-  MenuItem,
-  MenuSeparator,
-  MenuSubMenu,
-  MenuTrigger,
-} from '@/components/ui/menu';
+import { Menu, MenuContent, MenuTrigger } from '@/components/ui/menu';
 import { useT } from '@/i18n/useT';
 
 import { deepestBlockAt } from '../pipeline/block-locate';
@@ -26,6 +18,8 @@ import { clearBlockSelection, getBlockSelection, setBlockSelection } from '../..
 import { markedRun, registerBlockKeyAnnouncer } from '../commands/block-keys';
 import { applyGrip, gripIntent } from '../../selection/grip-selection';
 import { sidsWithin } from '../../selection/block-selection';
+import { BlockMenuEntries } from './BlockMenuEntries';
+import { DragGhost } from './DragGhost';
 import { useBlockDrag, type BlockDragHandle } from './useBlockDrag';
 import { insertBlockBelow, locateBlock, type BlockLocation } from './block-commands';
 import { openInsertMenu } from '../slash';
@@ -42,7 +36,6 @@ import {
   runBlockRequest,
   runBlockVerb,
   type BlockMenuAction,
-  type BlockMenuChoice,
   type BlockMenuRequest,
   type BlockMenuVerb,
 } from './block-menu-items';
@@ -52,14 +45,13 @@ import {
   chromeRowGeometry,
   chromeRowTop,
   rowTopForLine,
-  splitterBarY,
   type ChromeRow,
   type FirstLine,
 } from './chrome-row';
 import { firstLineBox, rowReserve } from './first-line';
 import { Announcer } from './Announcer';
 import { useAnnouncer } from './useAnnouncer';
-import { useBlockKeyHints } from './useBlockKeyHints';
+import { COLUMN_SPLITTER, useSplitterBars } from './useSplitterBars';
 
 /**
  * The gutter chrome for one note's blocks: a drag handle and an add-below button
@@ -99,32 +91,6 @@ import { useBlockKeyHints } from './useBlockKeyHints';
 
 /** Where in the text column a lane hover probes for the block on that row. */
 const PROBE_INSET = 8;
-
-/** A row's cell, and the divider drawn between two of them. */
-const COLUMN_GROUP = '[data-two-column]';
-const COLUMN_SPLITTER = '.notes-column-splitter';
-/** The custom property that holds the bar's centre, from the splitter's top, while the row is over it. */
-const SPLITTER_BAR_Y = '--notes-splitter-bar-y';
-const SPLITTER_BAR_HEIGHT = '--notes-splitter-bar-h';
-
-/** Puts a splitter's bar back at the middle, once a drag that holds it where it is has ended. */
-function releaseBar(splitter: HTMLElement, afterDrag: boolean): void {
-  const clear = () => {
-    splitter.style.removeProperty(SPLITTER_BAR_Y);
-    splitter.style.removeProperty(SPLITTER_BAR_HEIGHT);
-  };
-  if (!afterDrag) {
-    clear();
-    return;
-  }
-  const done = () => {
-    window.removeEventListener('pointerup', done);
-    window.removeEventListener('pointercancel', done);
-    clear();
-  };
-  window.addEventListener('pointerup', done);
-  window.addEventListener('pointercancel', done);
-}
 
 /** How far past the row's own box the corridor that protects it reaches. */
 const CORRIDOR_MARGIN = 4;
@@ -246,7 +212,7 @@ function handleFor(
     sid: String(block.node.attrs.sid ?? ''),
     label: blockLabel(block.node, t),
     preview: blockPreview(block.node, t),
-    icon: blockIcon(block.node),
+    icon: blockIcon(block.node, registry),
     count: 1,
   };
   const selected = getBlockSelection(view.state).selected;
@@ -262,7 +228,7 @@ function handleFor(
     index: first,
     pos: run.first.pos,
     preview: blockPreview(run.first.node, t),
-    icon: blockIcon(run.first.node),
+    icon: blockIcon(run.first.node, registry),
     count: last - first + 1,
   };
 }
@@ -313,7 +279,6 @@ export function BlockGutter({
   scrollRef: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
-  const hintFor = useBlockKeyHints();
   const drag = useBlockDrag(view);
   const dragging = drag.handle !== null;
 
@@ -681,46 +646,6 @@ export function BlockGutter({
       ? blockMenuItems({ state: view.state, registry, node: handleBlock.node, location: menuLocation, t })
       : [];
 
-  const renderVerb = (verb: BlockMenuVerb) => (
-    <MenuItem
-      key={verb.id}
-      icon={verb.icon}
-      danger={verb.danger}
-      emphasis={verb.emphasis}
-      disabled={verb.disabled}
-      hint={verb.disabled ? undefined : hintFor(verb.id, getBlockSelection(view.state).selected.size > 0)}
-      onSelect={() => runVerb(verb)}
-    >
-      {verb.label}
-    </MenuItem>
-  );
-
-  const renderAction = (action: BlockMenuAction) =>
-    action.checked === undefined ? (
-      <MenuItem
-        key={action.id}
-        icon={action.icon}
-        danger={action.danger}
-        disabled={action.disabled}
-        onSelect={() => runAction(action)}
-      >
-        {action.label}
-      </MenuItem>
-    ) : (
-      <MenuCheckItem
-        key={action.id}
-        checked={action.checked}
-        icon={action.icon}
-        disabled={action.disabled}
-        onSelect={() => runAction(action)}
-      >
-        {action.label}
-      </MenuCheckItem>
-    );
-
-  const renderChoice = (choice: BlockMenuChoice) =>
-    choice.kind === 'verb' ? renderVerb(choice) : renderAction(choice);
-
   // The same two buttons side by side beside every block, centred on its first line, whatever
   // the block is. A block with its own affordance carries it in the document rather than in
   // this row.
@@ -744,47 +669,7 @@ export function BlockGutter({
   const rowLeft = row?.left ?? 0;
   const rowWidth = row?.width ?? 0;
   const rowHeight = row?.height ?? 0;
-  const movedBars = useRef(new Map<HTMLElement, { key: string; y: number; height: number | null }>());
-  useLayoutEffect(() => {
-    // Everything is read before anything is written, and a bar already where it should be is left alone.
-    const next = new Map<HTMLElement, { key: string; y: number; height: number | null }>();
-    if (rowBlockDom && rowTop !== null) {
-      let group = rowBlockDom.parentElement?.closest(COLUMN_GROUP) ?? null;
-      while (group) {
-        const splitter = group.querySelector(`:scope > ${COLUMN_SPLITTER}`);
-        if (splitter instanceof HTMLElement) {
-          const box = splitter.getBoundingClientRect();
-          if (rowLeft < box.right && rowLeft + rowWidth > box.left) {
-            const y = splitterBarY({
-              splitterTop: box.top,
-              splitterHeight: box.height,
-              rowTop,
-              rowBottom: rowTop + rowHeight,
-            });
-            if (y !== null) next.set(splitter, { key: `${String(y.y)}/${String(y.height)}`, ...y });
-          }
-        }
-        group = group.parentElement?.closest(COLUMN_GROUP) ?? null;
-      }
-    }
-    const moved = movedBars.current;
-    // A bar being dragged stays where it was pressed, and goes back when the drag ends.
-    for (const splitter of moved.keys()) if (!next.has(splitter)) releaseBar(splitter, splitter.classList.contains('is-dragging'));
-    for (const [splitter, bar] of next) {
-      if (moved.get(splitter)?.key === bar.key) continue;
-      splitter.style.setProperty(SPLITTER_BAR_Y, `${String(bar.y)}px`);
-      if (bar.height === null) splitter.style.removeProperty(SPLITTER_BAR_HEIGHT);
-      else splitter.style.setProperty(SPLITTER_BAR_HEIGHT, `${String(bar.height)}px`);
-    }
-    movedBars.current = next;
-  }, [rowBlockDom, rowTop, rowLeft, rowWidth, rowHeight]);
-  useEffect(() => {
-    const moved = movedBars;
-    return () => {
-      for (const splitter of moved.current.keys()) releaseBar(splitter, false);
-      moved.current = new Map();
-    };
-  }, []);
+  useSplitterBars({ rowBlockDom, rowTop, rowLeft, rowWidth, rowHeight });
 
   /**
    * Fades in, and then moves without animating.
@@ -906,52 +791,22 @@ export function BlockGutter({
           <span aria-hidden className="pointer-events-none absolute bottom-0 right-0 h-0 w-0" />
         </MenuTrigger>
         <MenuContent align="start" opensDialog={() => itemRanRef.current}>
-          {menuEntries.map((entry) => {
-            switch (entry.kind) {
-              case 'separator':
-                return <MenuSeparator key={entry.id} />;
-              case 'submenu':
-                return (
-                  <MenuSubMenu key={entry.id} label={entry.label} icon={entry.icon}>
-                    {entry.items.map(renderChoice)}
-                  </MenuSubMenu>
-                );
-              case 'request':
-                return (
-                  <MenuItem key={entry.id} icon={entry.icon} onSelect={() => raise(entry)}>
-                    {entry.label}
-                  </MenuItem>
-                );
-              case 'verb':
-                return renderVerb(entry);
-              case 'action':
-                return renderAction(entry);
-            }
-            // A new entry kind with no case above would render as undefined, which
-            // React rejects with an error naming this component rather than the
-            // row. The annotation makes it a build failure instead.
-            const unhandled: never = entry;
-            throw new Error(`[notes] no renderer for block menu entry ${JSON.stringify(unhandled)}`);
-          })}
+          <BlockMenuEntries
+            entries={menuEntries}
+            view={view}
+            onVerb={runVerb}
+            onAction={runAction}
+            onRequest={raise}
+          />
         </MenuContent>
       </Menu>
     </div>
   ) : null;
 
-  const ghost = dragging && drag.handle ? (
-    <div
-      ref={drag.ghostRef}
-      className="pointer-events-none fixed left-0 top-0 z-[999] inline-flex h-8 max-w-[300px] items-center gap-2 rounded-pop bg-surface-float pl-2 pr-2.5 text-[13px] text-ink shadow-pop"
-    >
-      <AppIcon name={drag.handle.icon} size={15} className="shrink-0 text-ink-3" />
-      <span className="min-w-0 truncate">{drag.handle.preview}</span>
-      {drag.handle.count > 1 ? (
-        <span className="ml-0.5 shrink-0 rounded-[4px] bg-frame-active px-1.5 text-[11.5px] font-medium tabular-nums text-ink-2">
-          {drag.handle.count}
-        </span>
-      ) : null}
-    </div>
-  ) : null;
+  const ghost =
+    dragging && drag.handle ? (
+      <DragGhost ref={drag.ghostRef} icon={drag.handle.icon} label={drag.handle.preview} count={drag.handle.count} />
+    ) : null;
 
   const line = dragging && drag.target ? (
     <div

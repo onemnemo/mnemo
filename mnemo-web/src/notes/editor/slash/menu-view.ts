@@ -5,20 +5,16 @@
  * all belong to the plugin that owns the rows.
  *
  * Each row is an icon, a name and, on the right, a quiet aside: the markdown
- * shortcut for a block row, the LaTeX name for a symbol row. A one-line
- * description can be drawn under the name, but is off by default. The icon is
+ * shortcut for a block row, the LaTeX name for a symbol row. The icon is
  * a project icon for a block row and a glyph for a symbol row; both draw the
  * same way otherwise, which is what lets the slash menu, the insert menu and
  * the symbol palette share one view and one stylesheet.
  */
 
-import type { IconName } from '../../../components/icon/icon-registry';
-import { getIconMarkup } from '../../../components/icon/icon-registry';
+import type { IconName } from '@/components/icon/icon-registry';
+import { getIconMarkup } from '@/components/icon/icon-registry';
 
 const ROOT = 'notes-slash-menu';
-
-/** Whether a row draws its one-line description under the name. */
-export const SHOW_ROW_DESCRIPTIONS = false;
 
 /** Distinguishes one editor's rows from another's on the same page. */
 let instanceCount = 0;
@@ -33,8 +29,6 @@ export interface MenuRow {
   readonly tile: MenuTile;
   /** Resolved once, so the language is read at build and matching agrees with it. */
   readonly label: string;
-  /** The one-line description, resolved in the same pass; empty draws nothing. */
-  readonly description: string;
   /** Quiet text on the right of the row; empty draws nothing. */
   readonly aside?: string;
   /** Part of the label to draw in full ink, the matched part of a query. */
@@ -46,7 +40,6 @@ export interface MenuViewOptions {
   readonly variant?: 'blocks' | 'symbols';
   /** Puts a search field above the list, for a menu whose query has no text to live in. */
   readonly search?: { readonly label: string };
-  readonly descriptions?: boolean;
 }
 
 export interface MenuView {
@@ -94,7 +87,6 @@ export function createMenuView(
   listLabel: string,
   options: MenuViewOptions = {},
 ): MenuView {
-  const descriptions = options.descriptions ?? SHOW_ROW_DESCRIPTIONS;
   // `scroll-thin` is the app's own scrollbar. The menu is the one place in the
   // note that scrolls without it otherwise, and a system scrollbar down the side
   // of a floating palette is the loudest thing in it. The menu-in replays on
@@ -197,9 +189,6 @@ export function createMenuView(
         name.textContent = row.label;
       }
       text.appendChild(name);
-      if (descriptions && row.description.length > 0) {
-        text.appendChild(element('span', `${ROOT}-row-desc`, row.description));
-      }
       el.append(tile(row.tile), text);
       if (row.aside) el.appendChild(element('span', `${ROOT}-row-aside`, row.aside));
 

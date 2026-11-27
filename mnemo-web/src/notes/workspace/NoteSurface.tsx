@@ -18,7 +18,9 @@ import type { NoteSummaryDto } from '@/api/types';
 import { useEditNoteTags, useRenameNoteTag, useNoteContentCommitter, useUpdateNoteMetadata } from '../api';
 import { metadataUpdateOf } from '../note-metadata';
 import { hasCover } from './covers';
-import { AddHeaderChrome, COVER_BANNER_HEIGHT, CoverBanner, NoteIcon } from './NoteHeaderChrome';
+import { AddHeaderChrome } from './AddHeaderChrome';
+import { COVER_BANNER_HEIGHT, CoverBanner } from './CoverBanner';
+import { NoteIcon } from './NoteIcon';
 import { NoteTags } from '@/notes/tags/NoteTags';
 import { NoteTitle } from './NoteTitle';
 import { PasteProgressOverlay } from '../clipboard/PasteProgressOverlay';
@@ -31,7 +33,7 @@ import { useSpellcheck } from '../edit/useSpellcheck';
 import { useEquationAlign } from '../page/useEquationAlign';
 import { useProofing } from '../proofing/useProofing';
 import { useTitleProofing } from '../proofing/useTitleProofing';
-import { useProofingPausedToast } from './useProofingPausedToast';
+import { useProofingPausedToast } from '../proofing/useProofingPausedToast';
 import { LEAVE_TOP_EVENT } from '../selection/gap-cursor-plugin';
 import { BlockGutter } from '../editor/chrome/BlockGutter';
 import { CalloutIconPicker } from '../editor/chrome/CalloutIconPicker';
@@ -250,15 +252,17 @@ export function NoteSurface({
           </EditorContextMenu>
         </div>
       </div>
-      {view ? <IndexChip view={view} registry={registry} scrollRef={scrollRef} /> : null}
       {view ? (
-        <BlockSelectionOverlay view={view} registry={registry} paneRef={paneRef} scrollRef={scrollRef} />
+        <>
+          <IndexChip view={view} registry={registry} scrollRef={scrollRef} />
+          <BlockSelectionOverlay view={view} registry={registry} paneRef={paneRef} scrollRef={scrollRef} />
+          <SelectionBands view={view} registry={registry} scrollRef={scrollRef} />
+          <BlockSelectionAnnouncer view={view} />
+          <BlockGutter view={view} registry={registry} scrollRef={scrollRef} />
+          <CalloutIconPicker view={view} registry={registry} />
+          <FindReplaceOverlay view={view} registry={registry} />
+        </>
       ) : null}
-      {view ? <SelectionBands view={view} registry={registry} scrollRef={scrollRef} /> : null}
-      {view ? <BlockSelectionAnnouncer view={view} /> : null}
-      {view ? <BlockGutter view={view} registry={registry} scrollRef={scrollRef} /> : null}
-      {view ? <CalloutIconPicker view={view} registry={registry} /> : null}
-      {view ? <FindReplaceOverlay view={view} registry={registry} /> : null}
       <NodeViewPortals registry={portals} />
       <PasteProgressOverlay />
     </div>

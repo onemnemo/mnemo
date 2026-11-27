@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { mergedEnglishBundle, readRepoText, resolves } from '@/i18n/test-bundle';
 
 const MENU = readRepoText('mnemo-web', 'src', 'notes', 'proofing', 'SpellingMenuRows.tsx');
-const PAUSED = readRepoText('mnemo-web', 'src', 'notes', 'workspace', 'useProofingPausedToast.ts');
+const PAUSED = readRepoText('mnemo-web', 'src', 'notes', 'proofing', 'useProofingPausedToast.ts');
 
 function keysIn(source: string): string[] {
   return [...new Set([...source.matchAll(/t\('NotesEditor', '(Proofing[A-Za-z0-9_.]*)'\)/g)].map((match) => match[1]))];

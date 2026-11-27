@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest"
 import {
   DEFAULT_PDF_OPTIONS,
   firstFreePosition,
+  folderOf,
   newHeaderField,
   pageNumberSample,
   sanitizeFileStem,
+  stemOf,
   toRequestBody,
   type PdfOptions,
 } from "./options"
@@ -113,5 +115,32 @@ describe("pageNumberSample", () => {
 describe("sanitizeFileStem", () => {
   it("drops the characters no filesystem accepts and keeps the rest", () => {
     expect(sanitizeFileStem('Week 3: notes/drafts <v2>')).toBe("Week 3 notesdrafts v2")
+  })
+})
+
+describe("folderOf and stemOf", () => {
+  it("split a Windows path on its backslash", () => {
+    expect(folderOf("C:\\Users\\me\\Notes\\Biology.pdf")).toBe("C:\\Users\\me\\Notes")
+    expect(stemOf("C:\\Users\\me\\Notes\\Biology.pdf")).toBe("Biology")
+  })
+
+  it("split a POSIX path on its slash", () => {
+    expect(folderOf("/home/me/Notes/Biology.pdf")).toBe("/home/me/Notes")
+    expect(stemOf("/home/me/Notes/Biology.pdf")).toBe("Biology")
+  })
+
+  it("take the last separator when both kinds appear", () => {
+    expect(folderOf("C:/Users\\me/Biology.pdf")).toBe("C:/Users\\me")
+  })
+
+  it("leave no folder for a bare name", () => {
+    expect(folderOf("Biology.pdf")).toBe("")
+    expect(stemOf("Biology.pdf")).toBe("Biology")
+  })
+
+  it("drop the extension whatever its case, and only that one", () => {
+    expect(stemOf("/a/Notes.PDF")).toBe("Notes")
+    expect(stemOf("/a/Notes.pdf.pdf")).toBe("Notes.pdf")
+    expect(stemOf("/a/Notes.txt")).toBe("Notes.txt")
   })
 })

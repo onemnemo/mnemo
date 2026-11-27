@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installControllableResizeObserver, type ResizeObserverController } from '@/test/setup';
 
-import { CoverBanner } from './NoteHeaderChrome';
+import { CoverBanner } from './CoverBanner';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

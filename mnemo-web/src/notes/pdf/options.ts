@@ -167,3 +167,19 @@ export function pageNumberSample(
 export function sanitizeFileStem(value: string): string {
   return value.replace(/[\\/:*?"<>|]/g, "")
 }
+
+/** Where the separator falls in a path the chooser returned, on either platform's. */
+function lastSeparator(path: string): number {
+  return Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"))
+}
+
+/** The folder the file is going into, for the row that names it. */
+export function folderOf(path: string): string {
+  const cut = lastSeparator(path)
+  return cut < 0 ? "" : path.slice(0, cut)
+}
+
+/** The name, without the extension the field spells out beside it. */
+export function stemOf(path: string): string {
+  return path.slice(lastSeparator(path) + 1).replace(/\.pdf$/i, "")
+}

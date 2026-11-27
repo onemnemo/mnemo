@@ -43,7 +43,7 @@ import { createElement } from 'react';
 import type { Node as PMNode } from 'prosemirror-model';
 import { TextSelection } from 'prosemirror-state';
 import type { AssetFault, RealizedBlockView, RealizedBlockViewArgs } from '../registry/types';
-import type { ImageCrop } from '../../../components/ui/image-editor/geometry';
+import type { ImageCrop } from '@/components/ui/image-editor/geometry';
 import { readCrop } from '../../model/image-crop';
 import { getBlockSelection, setBlockSelection } from '../../selection/block-selection-plugin';
 import { applyGrip, gripIntent } from '../../selection/grip-selection';
@@ -64,23 +64,17 @@ import {
 } from './image-attrs';
 import { resizeImageWidth, steppedImageWidth, type ResizeSide } from './image-resize';
 import { lineText } from './shared';
-import { useI18nStore } from '../../../i18n/store';
-import { createTranslate } from '../../../i18n/translate';
-import { holdGrabbingCursor } from '../chrome/drag-cursor';
+import { trackDrag } from '../floating/drag-gesture';
+import { editorText } from '../editor-text';
 
 const ROOT = 'notes-image';
 
 const ACCEPTED_TYPES = 'image/png,image/jpeg,image/gif,image/webp,image/bmp';
 
-/** Reads the active bundle at call time, so it follows a language change. */
-function translate(key: string): string {
-  return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key);
-}
-
 /** A width as the share of its column, or as pixels where the column cannot be measured. */
 function percent(width: number, column: number): string {
   if (column <= 0) return `${String(Math.round(width))}px`;
-  return translate('ImageSizeFormat').replace('{0}', String(Math.round((width / column) * 100)));
+  return editorText('ImageSizeFormat').replace('{0}', String(Math.round((width / column) * 100)));
 }
 
 function cropOf(node: PMNode): ImageCrop | null {
@@ -178,7 +172,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
   caption.className = `${ROOT}-caption`;
   // The hint rides a data attribute so the CSS can draw it only while the line is empty;
   // read-only notes get no hint, an empty caption there is simply absent.
-  if (view.editable) caption.dataset.placeholder = translate('ImageCaptionPlaceholder');
+  if (view.editable) caption.dataset.placeholder = editorText('ImageCaptionPlaceholder');
   dom.appendChild(caption);
 
   // What the media area shows right now. `path` and `crop` are the doc's say, and the
@@ -389,7 +383,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       event.preventDefault();
       over += 1;
       el.classList.add('is-drop-target');
-      if (text) text.textContent = translate('ImageEditorDropToAdd');
+      if (text) text.textContent = editorText('ImageEditorDropToAdd');
     });
     el.addEventListener('dragover', (event) => {
       if (!carriesFiles(event)) return;
@@ -461,7 +455,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     const add = document.createElement('button');
     add.type = 'button';
     add.className = `${ROOT}-caption-add`;
-    add.textContent = translate('ImageAddCaption');
+    add.textContent = editorText('ImageAddCaption');
     add.addEventListener('click', openCaption);
     frame.appendChild(add);
     captionAddEl = add;
@@ -475,7 +469,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     pill.dataset.side = side;
     pill.tabIndex = 0;
     pill.setAttribute('role', 'slider');
-    pill.setAttribute('aria-label', translate(side === 'left' ? 'ImageResizeLeft' : 'ImageResizeRight'));
+    pill.setAttribute('aria-label', editorText(side === 'left' ? 'ImageResizeLeft' : 'ImageResizeRight'));
     pill.setAttribute('aria-valuemin', '0');
     pill.setAttribute('aria-valuemax', '100');
     const bar = document.createElement('span');
@@ -586,47 +580,38 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       const next = widthAt(move.clientX, move.shiftKey);
       show(next.width, next.snapped);
     };
-    const releaseCursor = holdGrabbingCursor();
-    const stopTracking = () => {
+    const finishResize = () => {
       stopResize = null;
-      releaseCursor();
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onCancel);
-      window.removeEventListener('keydown', onKey, true);
       media.classList.remove('is-resizing');
     };
     // A cancelled pointer commits nothing; the preview goes back to the stored width.
-    const onCancel = () => {
-      stopTracking();
-      applyDimensions(currentNode);
-    };
-    const onKey = (key: KeyboardEvent) => {
-      if (key.key !== 'Escape') return;
-      key.preventDefault();
-      key.stopImmediatePropagation();
-      onCancel();
-    };
-    const onUp = (up: PointerEvent) => {
-      stopTracking();
-      const finalWidth = widthAt(up.clientX, up.shiftKey).width;
-      if (Math.abs(finalWidth - startWidth) < 1) {
-        // a click that never moved
+    const stopDrag = trackDrag({
+      move: onMove,
+      grabbing: true,
+      abort: () => {
+        finishResize();
         applyDimensions(currentNode);
-        return;
-      }
-      // One committed step from the pre-drag width to the released one.
-      commitAttrs({ width: finalWidth });
-    };
+      },
+      end: (up) => {
+        finishResize();
+        const finalWidth = widthAt(up.clientX, up.shiftKey).width;
+        if (Math.abs(finalWidth - startWidth) < 1) {
+          // a click that never moved
+          applyDimensions(currentNode);
+          return;
+        }
+        // One committed step from the pre-drag width to the released one.
+        commitAttrs({ width: finalWidth });
+      },
+    });
 
-    stopResize = stopTracking;
+    stopResize = () => {
+      stopDrag();
+      finishResize();
+    };
     media.classList.add('is-resizing');
     if (readoutText) readoutText.textContent = percent(startWidth, column);
     readoutEl?.classList.remove('is-snapped');
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onCancel);
-    window.addEventListener('keydown', onKey, true);
   }
 
   function applyDimensions(node: PMNode): void {
@@ -686,26 +671,26 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     const path = imagePathOf(currentNode);
 
     if (uploading) {
-      const el = card('placeholder', translate('ImageImporting'));
+      const el = card('placeholder', editorText('ImageImporting'));
       el.classList.add('is-busy');
       media.appendChild(el);
       return;
     }
     if (path.length === 0) {
-      const row = card('placeholder', translate(uploadFailed ? 'ImageImportFailed' : 'ImagePlaceholder'));
+      const row = card('placeholder', editorText(uploadFailed ? 'ImageImportFailed' : 'ImagePlaceholder'));
       if (uploadFailed) row.classList.add('is-failed');
       media.appendChild(row);
       return;
     }
     if (fault === 'unavailable') {
-      media.appendChild(card('unavailable', translate('ImageUnavailable'), displayNameOf(path)));
+      media.appendChild(card('unavailable', editorText('ImageUnavailable'), displayNameOf(path)));
       return;
     }
     if (fault === 'missing' || url === null) {
       media.appendChild(
         card(
           'missing',
-          translate(view.editable ? 'ImageMissingRelink' : 'ImageMissing'),
+          editorText(view.editable ? 'ImageMissingRelink' : 'ImageMissing'),
           displayNameOf(path),
         ),
       );

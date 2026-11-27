@@ -17,20 +17,14 @@
 
 import type { EditorView } from 'prosemirror-view';
 import { openExternally } from '@/lib/external';
-import { getIconMarkup } from '../../../components/icon/icon-registry';
-import { useI18nStore } from '../../../i18n/store';
-import { createTranslate } from '../../../i18n/translate';
+import { getIconMarkup } from '@/components/icon/icon-registry';
 import { openTransientFocus, type TransientFocusScope } from '../focus';
 import type { Rect } from '../floating/position';
 import { canOpenExternally } from '../marks/link-chip';
 import { applyLink, currentLinkContext, isLinkableAddress, removeLink } from '../marks/link-commands';
+import { editorText } from '../editor-text';
 
 const ROOT = 'notes-link-flyout';
-
-/** Reads the active bundle at call time, so it follows a language change. */
-function translate(key: string): string {
-  return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key);
-}
 
 /**
  * Over the anchor and centred on it when the field replaces the toolbar, otherwise below the anchor
@@ -73,7 +67,7 @@ function buildCard(context: NonNullable<ReturnType<typeof currentLinkContext>>):
   // Never let ProseMirror treat this card's own DOM as document content.
   dom.setAttribute('contenteditable', 'false');
   dom.setAttribute('role', 'dialog');
-  dom.setAttribute('aria-label', translate(context.hasLink ? 'EditLinkTitle' : 'InsertLinkTitle'));
+  dom.setAttribute('aria-label', editorText(context.hasLink ? 'EditLinkTitle' : 'InsertLinkTitle'));
   // A press on the bar's own chrome must not take the caret out of the text.
   dom.addEventListener('mousedown', (event) => {
     if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
@@ -91,8 +85,8 @@ function buildCard(context: NonNullable<ReturnType<typeof currentLinkContext>>):
   urlInput.type = 'text';
   urlInput.className = `${ROOT}-input`;
   urlInput.value = context.href;
-  urlInput.placeholder = translate('LinkFieldPlaceholder');
-  urlInput.setAttribute('aria-label', translate('InsertLinkUrlLabel'));
+  urlInput.placeholder = editorText('LinkFieldPlaceholder');
+  urlInput.setAttribute('aria-label', editorText('InsertLinkUrlLabel'));
   urlInput.spellcheck = false;
   urlInput.autocomplete = 'off';
   urlInput.inputMode = 'url';
@@ -101,13 +95,13 @@ function buildCard(context: NonNullable<ReturnType<typeof currentLinkContext>>):
   let remove: HTMLButtonElement | null = null;
   if (context.hasLink) {
     if (canOpenExternally(context.href)) {
-      const open = iconButton('common/globe', translate('LinkOpen'), `${ROOT}-open`);
+      const open = iconButton('common/globe', editorText('LinkOpen'), `${ROOT}-open`);
       open.addEventListener('click', () => {
         openExternally(context.href);
       });
       bar.appendChild(open);
     }
-    remove = iconButton('formatting-toolbar/unlink', translate('InsertLinkRemoveLink'), `${ROOT}-remove`);
+    remove = iconButton('formatting-toolbar/unlink', editorText('InsertLinkRemoveLink'), `${ROOT}-remove`);
     bar.appendChild(remove);
     const divider = document.createElement('span');
     divider.className = `${ROOT}-divider`;
@@ -117,7 +111,7 @@ function buildCard(context: NonNullable<ReturnType<typeof currentLinkContext>>):
   const done = document.createElement('button');
   done.type = 'button';
   done.className = `${ROOT}-done`;
-  done.textContent = translate(context.hasLink ? 'LinkFieldSave' : 'LinkFieldAdd');
+  done.textContent = editorText(context.hasLink ? 'LinkFieldSave' : 'LinkFieldAdd');
   const enter = document.createElement('span');
   enter.className = `${ROOT}-enter`;
   enter.textContent = '↵';
@@ -127,7 +121,7 @@ function buildCard(context: NonNullable<ReturnType<typeof currentLinkContext>>):
   const error = document.createElement('p');
   error.className = `${ROOT}-error`;
   error.setAttribute('role', 'alert');
-  error.textContent = translate('LinkNotAnAddress');
+  error.textContent = editorText('LinkNotAnAddress');
   error.hidden = true;
 
   dom.append(bar, error);

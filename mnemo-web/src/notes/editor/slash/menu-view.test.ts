@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createMenuView, type MenuRow } from './menu-view';
 
 const rows: MenuRow[] = [
-  { key: 'Quote', group: 'Basic', tile: { icon: 'notes/quote' }, label: 'Quote', description: 'A pull quote', aside: '>' },
-  { key: 'Text', group: 'Basic', tile: { icon: 'notes/text' }, label: 'Text', description: '' },
+  { key: 'Quote', group: 'Basic', tile: { icon: 'notes/quote' }, label: 'Quote', aside: '>' },
+  { key: 'Text', group: 'Basic', tile: { icon: 'notes/text' }, label: 'Text' },
 ];
 
 afterEach(() => {
@@ -20,11 +20,6 @@ function draw(options?: Parameters<typeof createMenuView>[2]): HTMLElement {
 }
 
 describe('the menu view', () => {
-  it('draws no description unless asked', () => {
-    expect(draw().querySelector('.notes-slash-menu-row-desc')).toBeNull();
-    expect(draw({ descriptions: true }).querySelector('.notes-slash-menu-row-desc')?.textContent).toBe('A pull quote');
-  });
-
   it('draws the aside only on the row that has one', () => {
     const asides = [...draw().querySelectorAll('.notes-slash-menu-row-aside')].map((el) => el.textContent);
     expect(asides).toEqual(['>']);

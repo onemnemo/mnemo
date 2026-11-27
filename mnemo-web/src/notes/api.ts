@@ -32,6 +32,16 @@ function json(body: unknown): RequestInit {
   }
 }
 
+/** The note list read, shared by the hook and by reads from outside React. */
+function noteListQueryOptions(options: { enabled?: boolean; staleTime?: number } = {}) {
+  return queryOptions<NoteSummaryDto[], ApiError>({
+    queryKey: noteListKey,
+    queryFn: () => apiFetch<NoteSummaryDto[]>("/notes"),
+    enabled: options.enabled,
+    staleTime: options.staleTime ?? LIST_STALE_MS,
+  })
+}
+
 /**
  * Every note without its body, newest-modified first.
  *
@@ -43,12 +53,7 @@ function json(body: unknown): RequestInit {
  * mutation's invalidation still refetches. A cold cache asks once either way.
  */
 export function useNotesQuery(enabled = true, options: { staleTime?: number } = {}) {
-  return useQuery<NoteSummaryDto[], ApiError>({
-    queryKey: noteListKey,
-    queryFn: () => apiFetch<NoteSummaryDto[]>("/notes"),
-    enabled,
-    staleTime: options.staleTime ?? LIST_STALE_MS,
-  })
+  return useQuery(noteListQueryOptions({ enabled, staleTime: options.staleTime }))
 }
 
 export function useNoteFoldersQuery() {
@@ -90,11 +95,7 @@ function useNotesMutation<TArgs, TResult = unknown>(mutationFn: (args: TArgs) =>
 
 /** One note's summary from the cached list, fetched when the list is not held. */
 export async function readNoteSummary(id: string): Promise<NoteSummaryDto | undefined> {
-  const list = await queryClient.fetchQuery({
-    queryKey: noteListKey,
-    queryFn: () => apiFetch<NoteSummaryDto[]>("/notes"),
-    staleTime: 5_000,
-  })
+  const list = await queryClient.fetchQuery(noteListQueryOptions())
   return list.find((note) => note.id === id)
 }
 
@@ -208,6 +209,13 @@ export function commitNoteContent(id: string, body: CommitNoteContentDto): Promi
   }).then((response) => response.data)
 }
 
+const savingNotes = new Set<string>()
+
+/** Whether a content save for the note is on its way to the host. */
+export function isNoteSaving(id: string): boolean {
+  return savingNotes.has(id)
+}
+
 /**
  * The commit autosave uses, with the cached note patched to match what landed.
  *
@@ -219,13 +227,6 @@ export function commitNoteContent(id: string, body: CommitNoteContentDto): Promi
  * this, a second visit would build the editor from the version that predates
  * everything typed in the first one.
  */
-const savingNotes = new Set<string>()
-
-/** Whether a content save for the note is on its way to the host. */
-export function isNoteSaving(id: string): boolean {
-  return savingNotes.has(id)
-}
-
 export function useNoteContentCommitter() {
   const client = useQueryClient()
   return async (id: string, body: CommitNoteContentDto): Promise<NoteCommitResultDto> => {

@@ -18,6 +18,16 @@ export function tagCounts(notes: readonly Pick<NoteSummaryDto, 'tags'>[]): TagCo
   return [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
+/** A typed tag as it is stored: trimmed, without a leading #. */
+export function normalizeTag(raw: string): string {
+  return raw.trim().replace(/^#/, '');
+}
+
+/** Whether two tags are the same label, ignoring case. */
+export function sameTag(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
 export function hasTag(note: Pick<NoteSummaryDto, 'tags'>, tag: string): boolean {
-  return (note.tags ?? []).some((t) => t.toLowerCase() === tag.toLowerCase());
+  return (note.tags ?? []).some((t) => sameTag(t, tag));
 }

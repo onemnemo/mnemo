@@ -9,7 +9,7 @@ import { blockSelectionKey } from '../../selection/block-selection-plugin';
 import { block, span } from '../mapper/fixtures';
 import type { BlockRegistry } from '../registry/build';
 import { locateBlock } from './block-commands';
-import { blockLabel, blockMenuItems, type BlockMenuEntry, type BlockMenuVerb } from './block-menu-items';
+import { blockIcon, blockLabel, blockMenuItems, blockPreview, type BlockMenuEntry, type BlockMenuVerb } from './block-menu-items';
 
 type Blocks = Parameters<typeof buildNoteEditState>[0];
 
@@ -71,6 +71,40 @@ describe('blockLabel', () => {
     const { state } = mount([block('Heading2', [span('h')])]);
     const deep = state.doc.child(0).type.create({ ...state.doc.child(0).attrs, level: 9 });
     expect(blockLabel(deep, t)).toBe('Heading4');
+  });
+});
+
+describe('blockIcon', () => {
+  it('takes the slash menu glyph of the block type, and the heading by its level', () => {
+    const { state, registry } = mount([
+      block('Text', [span('p')]),
+      block('Heading2', [span('h')]),
+      block('Heading4', [span('h')]),
+      block('Quote', [span('q')]),
+      block('Divider', []),
+      block('Callout', [span('c')], { kind: 'callout', emoji: '', tone: 'note' }),
+      block('Page', [span('')], { kind: 'page', referenceNoteId: 'note-1' }),
+      block('Code', [span('x')], { kind: 'code', language: 'ts', source: 'x' }),
+    ]);
+    const icons = Array.from({ length: state.doc.childCount }, (_, i) => blockIcon(state.doc.child(i), registry));
+    expect(icons).toEqual([
+      'notes/text',
+      'notes/heading-2',
+      'notes/heading-4',
+      'notes/quote',
+      'notes/divider',
+      'notes/callout',
+      'common/file-text',
+      'notes/code',
+    ]);
+  });
+});
+
+describe('blockPreview', () => {
+  it('shows the first words, cut at forty characters, or the type name when there is no text', () => {
+    const { state } = mount([block('Text', [span(`${'word '.repeat(20)}`)]), block('Divider', [])]);
+    expect(blockPreview(state.doc.child(0), t)).toBe(`${'word '.repeat(8).trim()}…`);
+    expect(blockPreview(state.doc.child(1), t)).toBe('Divider');
   });
 });
 

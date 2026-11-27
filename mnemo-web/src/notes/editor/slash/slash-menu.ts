@@ -21,7 +21,8 @@ import type { EditorServices } from '../registry/types';
 import { caretMenuPlugin, type CaretTrigger } from './caret-menu';
 import { readToken, type TokenReader, type TriggerToken } from './caret-token';
 import { registerInsertHost } from './insert-menu';
-import { buildRows, defaultTranslate, type SlashRow } from './rows';
+import { buildRows, type SlashRow } from './rows';
+import { editorText } from '../editor-text';
 import { runRow } from './run-row';
 import { matchesQuery } from './search';
 
@@ -56,7 +57,7 @@ function pickRow(
 }
 
 export function slashMenuPlugin(registry: BlockRegistry, options: SlashMenuOptions = {}) {
-  const translate = options.translate ?? defaultTranslate;
+  const translate = options.translate ?? editorText;
   const allRows = buildRows(registry.slash, translate);
 
   return caretMenuPlugin<SlashRow>({

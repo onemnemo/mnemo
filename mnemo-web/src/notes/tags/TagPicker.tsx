@@ -5,7 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useT } from '@/i18n/useT';
 import { useNotesQuery } from '@/notes/api';
 
-import { tagCounts } from './tag-model';
+import { normalizeTag, sameTag, tagCounts } from './tag-model';
 
 /** The add control for coloured tags: a field over the tags already in use, with how many pages carry each. */
 export function TagPicker({ current, onAdd }: { current: readonly string[]; onAdd: (tag: string) => void }) {
@@ -15,12 +15,12 @@ export function TagPicker({ current, onAdd }: { current: readonly string[]; onAd
   const [draft, setDraft] = useState('');
   const notes = useNotesQuery();
 
-  const query = draft.trim().replace(/^#/, '');
+  const query = normalizeTag(draft);
   const taken = new Set(current.map((tag) => tag.toLowerCase()));
   const options = tagCounts(notes.data ?? []).filter(
     (entry) => !taken.has(entry.tag.toLowerCase()) && entry.tag.toLowerCase().includes(query.toLowerCase()),
   );
-  const exact = options.find((entry) => entry.tag.toLowerCase() === query.toLowerCase());
+  const exact = options.find((entry) => sameTag(entry.tag, query));
   const onPage = taken.has(query.toLowerCase());
 
   const choose = (tag: string) => {

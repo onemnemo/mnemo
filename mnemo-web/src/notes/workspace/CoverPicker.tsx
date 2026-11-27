@@ -1,18 +1,17 @@
 import { Popover } from 'radix-ui';
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-import { fetchAssetBlobUrl, useAssetObjectUrl } from '@/api/asset-blob';
-import { EmojiPickerPopover } from '@/components/emoji/EmojiPickerPopover';
+import { fetchAssetBlobUrl } from '@/api/asset-blob';
 import { AppIcon } from '@/components/icon/AppIcon';
-import { fitCropToContainer, isWholeCrop, type ImageCrop, type Size } from '@/components/ui/image-editor/geometry';
+import { isWholeCrop, type ImageCrop } from '@/components/ui/image-editor/geometry';
 import { editImage } from '@/components/ui/image-editor/store';
 import { FOCUS, PRESS } from '@/components/ui/interaction';
 import { useT } from '@/i18n/useT';
-import { useMeasuredWidth } from '@/lib/useMeasuredWidth';
+import { cn } from '@/lib/utils';
 import { toast } from '@/stores/toast';
 
-import { NOTE_COVERS, coverCss, hasCover } from './covers';
+import { NOTE_COVERS } from './covers';
 import {
   customCoverRequestPath,
   isCustomCover,
@@ -20,9 +19,7 @@ import {
   serializeCoverCrop,
   uploadCover,
 } from './cover-upload';
-
-/** The banner's fixed height in pixels; only its width follows the pane. */
-export const COVER_BANNER_HEIGHT = 140;
+import { moveSwatchFocus } from './cover-swatch-keys';
 
 /**
  * The band aspect assumed when the banner cannot be measured, such as opening the editor
@@ -34,144 +31,6 @@ const COVER_BAND_ASPECT_FALLBACK = 30 / 7;
 export interface CoverChange {
   cover: string | null;
   coverCrop: string | null;
-}
-
-/**
- * The page cover: a full-bleed banner over the document, or nothing. It carries
- * no controls of its own; changing and removing a cover live in the affordance
- * row under it, beside the icon control, so there is one place to look for the
- * header's controls whether or not a cover is set.
- *
- * The bytes load before either branch is chosen, because switching a note between
- * a preset and an uploaded cover would otherwise change how many hooks this runs.
- * A custom cover with a stored crop draws through `fitCropToContainer`, measuring
- * its own width so the frame can widen or narrow (the pane resizing, the sidebar
- * opening) without the crop sliding the subject out of view; one still uncropped,
- * unmeasured, or carrying a crop this build cannot parse falls back to plain cover
- * fit.
- *
- * A parsed crop with the natural size not in yet is a layout that has not been
- * computed, not a decision that it is uncropped: painting it plain would show the
- * whole picture for a frame and then snap to the crop the moment the size answers.
- * That image stays invisible until both answers are in, rather than choosing
- * a class ahead of the layout that decides which one is right.
- */
-export function CoverBanner({
-  token,
-  crop,
-  onBandWidth,
-}: {
-  token: string | null;
-  crop: string | null;
-  /** The banner's own measured width in pixels, for a caller framing a new crop against the same band. */
-  onBandWidth?: (width: number) => void;
-}) {
-  const url = useAssetObjectUrl(customCoverRequestPath(token));
-  const { ref, width } = useMeasuredWidth<HTMLDivElement>();
-  const [natural, setNatural] = useState<Size | null>(null);
-
-  useEffect(() => {
-    onBandWidth?.(width);
-  }, [width, onBandWidth]);
-
-  // A new source invalidates whatever size the last one reported; the fallback framing
-  // covers the gap until the new image's own load event answers.
-  useEffect(() => {
-    setNatural(null);
-  }, [url]);
-
-  const css = coverCss(token);
-  if (css) return <div ref={ref} className="h-[140px] w-full overflow-hidden" style={{ background: css }} />;
-  if (!isCustomCover(token)) return null;
-
-  const parsed = parseCoverCrop(crop);
-  const layout =
-    parsed && natural && width > 0
-      ? fitCropToContainer(parsed, { width, height: COVER_BANNER_HEIGHT }, natural)
-      : null;
-  const cropped = layout !== null && layout.width > 0 && layout.height > 0;
-  // A stored crop with no layout yet is a snap waiting to happen (the natural size or the
-  // band's own width has not answered), not a picture that is genuinely uncropped.
-  const layoutPending = parsed !== null && layout === null;
-
-  return (
-    <div ref={ref} className="relative h-[140px] w-full overflow-hidden bg-canvas-sunken">
-      {url === null ? null : (
-        <img
-          src={url}
-          alt=""
-          draggable={false}
-          onLoad={(event) =>
-            setNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })
-          }
-          className={
-            (cropped ? 'absolute max-w-none select-none' : 'h-full w-full object-cover object-center') +
-            (layoutPending ? ' opacity-0' : '')
-          }
-          style={
-            cropped ? { width: layout.width, height: layout.height, left: layout.left, top: layout.top } : undefined
-          }
-        />
-      )}
-    </div>
-  );
-}
-
-/** The 64px page icon. Presentation only; it is changed from the affordance row. */
-export function NoteIcon({ value }: { value: string | null }) {
-  if (!value) return null;
-  return (
-    <span aria-hidden className="inline-block select-none text-[64px] leading-none">
-      {value}
-    </span>
-  );
-}
-
-const CHROME_BUTTON =
-  'flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] text-ink-3 hover:bg-frame-hover hover:text-ink';
-
-/**
- * The header affordances, between the page icon and the title: the icon and the
- * cover are both set, changed and cleared from here, in one row that reads the
- * same whether or not either is present. Revealed on pane hover, so a note being
- * read carries no permanent chrome.
- */
-export function AddHeaderChrome({
-  cover,
-  coverCrop,
-  hasIcon,
-  onCover,
-  onIcon,
-  measureBandAspect,
-}: {
-  cover: string | null;
-  coverCrop: string | null;
-  hasIcon: boolean;
-  onCover: (next: CoverChange) => void;
-  onIcon: (next: string | null) => void;
-  /** The banner's live width over its fixed height, read fresh each time the editor opens. */
-  measureBandAspect: () => number;
-}) {
-  const t = useT();
-  const nt = (key: string) => t('Notes', key);
-  const coverSet = hasCover(cover);
-
-  return (
-    <div className="mt-3 flex h-7 items-center gap-1 opacity-0 transition-opacity duration-150 hover:opacity-100 has-[button:focus-visible]:opacity-100 group-hover/pane:opacity-100">
-      <EmojiPickerPopover value={null} label={nt('AddIcon')} onChange={onIcon}>
-        <button type="button" className={CHROME_BUTTON}>
-          <AppIcon name="notes/emoji" size={14} />
-          {hasIcon ? nt('ChangeIcon') : nt('AddIcon')}
-        </button>
-      </EmojiPickerPopover>
-      <CoverPicker token={cover} coverCrop={coverCrop} measureBandAspect={measureBandAspect} onChange={onCover}>
-        <button type="button" className={CHROME_BUTTON}>
-          <AppIcon name="common/image" size={14} />
-          {coverSet ? nt('ChangeCover') : nt('AddCover')}
-        </button>
-      </CoverPicker>
-    </div>
-  );
 }
 
 /** The crop to store for a confirmed edit, null instead of a no-op crop over the whole source. */
@@ -370,17 +229,14 @@ export function CoverPicker({
                   onClick={() => pick({ cover: cover.token, coverCrop: null })}
                   onKeyDown={(e) => moveSwatchFocus(e)}
                   style={{ background: cover.css }}
-                  className={
-                    'relative grid h-[46px] place-items-center rounded-lg text-white transition-[transform,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:scale-[1.03] ' +
-                    PRESS +
-                    ' ' +
-                    FOCUS +
-                    (selected
-                      ? ' shadow-[inset_0_0_0_1px_oklch(0_0_0/0.08),0_0_0_2px_var(--canvas),0_0_0_4px_var(--solid)]'
-                      : ' shadow-[inset_0_0_0_1px_oklch(0_0_0/0.08)]')
-                  }
+                  className={cn(
+                    'relative grid h-[46px] place-items-center rounded-lg text-[var(--swatch-check)] transition-[transform,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:scale-[1.03]',
+                    PRESS,
+                    FOCUS,
+                    selected ? '[box-shadow:var(--swatch-shadow-selected)]' : '[box-shadow:var(--swatch-shadow)]',
+                  )}
                 >
-                  {selected ? <AppIcon name="check" size={16} className="drop-shadow-[0_1px_2px_oklch(0_0_0/0.35)]" /> : null}
+                  {selected ? <AppIcon name="check" size={16} className="[filter:var(--swatch-check-shadow)]" /> : null}
                 </button>
               );
             })}
@@ -390,7 +246,7 @@ export function CoverPicker({
               <AppIcon
                 name={uploading ? 'loader-circle' : 'upload'}
                 size={15}
-                className={'text-ink-3' + (uploading ? ' animate-spin' : '')}
+                className={cn('text-ink-3', uploading && 'animate-spin')}
               />
               {nt('UploadCover')}
             </button>
@@ -405,7 +261,7 @@ export function CoverPicker({
                 type="button"
                 disabled={uploading}
                 onClick={() => pick({ cover: null, coverCrop: null })}
-                className={COVER_ROW + ' hover:bg-danger-wash hover:text-danger'}
+                className={cn(COVER_ROW, 'hover:bg-danger-wash hover:text-danger')}
               >
                 <AppIcon name="trash-2" size={15} className="text-ink-3" />
                 {nt('RemoveCover')}
@@ -424,19 +280,7 @@ export function CoverPicker({
   );
 }
 
-const COVER_ROW =
-  'flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-left text-[13.5px] text-ink-2 transition-colors duration-[var(--duration-instant)] hover:bg-frame-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45 ' +
-  FOCUS;
-
-const SWATCH_STEP: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 };
-
-/** Arrow keys, Home and End move focus between swatches, clamped at the ends. */
-function moveSwatchFocus(e: KeyboardEvent<HTMLElement>) {
-  const all = Array.from(e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role=radio]') ?? []);
-  const at = all.indexOf(e.currentTarget);
-  const step = SWATCH_STEP[e.key];
-  const to = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : step === undefined ? undefined : at + step;
-  if (to === undefined) return;
-  e.preventDefault();
-  all[Math.min(all.length - 1, Math.max(0, to))]?.focus();
-}
+const COVER_ROW = cn(
+  'flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-left text-[13.5px] text-ink-2 transition-colors duration-[var(--duration-instant)] hover:bg-frame-hover hover:text-ink disabled:pointer-events-none disabled:opacity-45',
+  FOCUS,
+);

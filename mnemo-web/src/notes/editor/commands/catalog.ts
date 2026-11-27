@@ -18,7 +18,7 @@
  */
 
 import type { Command, EditorState } from 'prosemirror-state';
-import type { IconName } from '../../../components/icon/icon-registry';
+import type { IconName } from '@/components/icon/icon-registry';
 import {
   activeSwatchToken,
   clearSwatch,

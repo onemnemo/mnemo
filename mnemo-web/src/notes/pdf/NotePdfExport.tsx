@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import {
   announceExport,
@@ -10,13 +10,11 @@ import {
 import { describeError } from "@/api/error-copy"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
-import { IconButton } from "@/components/ui/icon-button"
 import { Modal } from "@/components/ui/modal"
 import { Segmented } from "@/components/ui/segmented"
-import { Switch } from "@/components/ui/switch"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
-import { isMac } from "@/keybinds/chord"
+import { formatChord, isMac } from "@/keybinds/chord"
 import { cn } from "@/lib/utils"
 import { formatFileSize } from "@/components/transfer/import-queue"
 import { useEquationAlign } from "@/notes/page/useEquationAlign"
@@ -24,20 +22,25 @@ import { SelectControl } from "@/settings/components/controls/SelectControl"
 import { toast } from "@/stores/toast"
 
 import { fetchNotePdfHeader, fetchNotePdfPreview, saveNotePdf, saveNotePdfHeader } from "./api"
+import { HeaderFieldRow } from "./components/HeaderFieldRow"
+import { PdfGroup } from "./components/PdfGroup"
 import { PdfPreview, type PdfPreviewHandle } from "./components/PdfPreview"
+import { PdfRow } from "./components/PdfRow"
+import { PdfStep } from "./components/PdfStep"
+import { PdfToggle } from "./components/PdfToggle"
 import { zoomState, type PdfZoom } from "./components/pdf-zoom"
 import {
   DEFAULT_PDF_OPTIONS,
   FONT_SIZE_PT,
-  HEADER_POSITIONS,
   MARGIN_MM,
   MAX_HEADER_FIELDS,
-  MAX_HEADER_TEXT,
   firstFreePosition,
   headerBody,
   newHeaderField,
   pageNumberSample,
+  folderOf,
   sanitizeFileStem,
+  stemOf,
   toRequestBody,
   type FontSizeId,
   type HeaderField,
@@ -48,7 +51,7 @@ import {
 } from "./options"
 import type { NotePdfTarget } from "./store"
 
-const SHORTCUT_HINT = isMac ? "⌘ ↵" : "Ctrl ↵"
+const SHORTCUT_HINT = formatChord("Primary+Enter")
 const PREVIEW_DEBOUNCE_MS = 280
 
 type PreviewState = "loading" | "ready" | "error"
@@ -345,7 +348,7 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
         />
         {tab === "page" && (
           <div role="group" aria-label={nt("PdfTabPage")} className="[&>*+*]:border-t [&>*+*]:border-line-soft">
-            <Row label={nt("PdfPaperSize")}>
+            <PdfRow label={nt("PdfPaperSize")}>
               <SelectControl
                 label={nt("PdfPaperSize")}
                 value={options.paper}
@@ -353,10 +356,10 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
                 choices={PAPERS.map((paper) => ({ value: paper, label: nt(PAPER_KEYS[paper]) }))}
                 className="min-w-[112px]"
               />
-            </Row>
+            </PdfRow>
             {/* Named rather than drawn. Two bare rectangles are the convention, but they are also two
                 buttons with no accessible name directly above a control that spells its options out. */}
-            <Row label={nt("PdfOrientation")}>
+            <PdfRow label={nt("PdfOrientation")}>
               <Segmented
                 className="w-[176px]"
                 label={nt("PdfOrientation")}
@@ -367,10 +370,10 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
                   { value: "wide", label: nt("PdfOrientationLandscape") },
                 ]}
               />
-            </Row>
+            </PdfRow>
             {/* A scale, so all three stay on screen. A dropdown reading "Normal" hides the fact that
                 it is the middle of one. */}
-            <Row label={nt("PdfMargins")} hint={nt("PdfMillimetres", { 0: MARGIN_MM[options.margin] })}>
+            <PdfRow label={nt("PdfMargins")} hint={nt("PdfMillimetres", { 0: MARGIN_MM[options.margin] })}>
               <Segmented
                 className="w-[168px]"
                 label={nt("PdfMargins")}
@@ -378,8 +381,8 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
                 onChange={(value) => set("margin", value as MarginId)}
                 options={MARGINS.map((margin) => ({ value: margin, label: nt(MARGIN_KEYS[margin]) }))}
               />
-            </Row>
-            <Row label={nt("PdfBaseFontSize")}>
+            </PdfRow>
+            <PdfRow label={nt("PdfBaseFontSize")}>
               <SelectControl
                 label={nt("PdfBaseFontSize")}
                 value={options.fontSize}
@@ -390,13 +393,13 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
                 }))}
                 className="min-w-[132px]"
               />
-            </Row>
+            </PdfRow>
           </div>
         )}
 
         {tab === "headerFooter" && (
           <div role="group" aria-label={nt("PdfTabHeaderFooter")}>
-            <Group label={nt("PdfGroupHeader")}>
+            <PdfGroup label={nt("PdfGroupHeader")}>
               <div className="space-y-2.5 py-2.5">
                 {options.headerFields.map((field) => (
                   <HeaderFieldRow
@@ -427,17 +430,17 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
                   </button>
                 )}
               </div>
-              <Toggle
+              <PdfToggle
                 label={nt("PdfHeaderSkipFirstPage")}
                 on={options.skipFirstPage}
                 onChange={(v) => set("skipFirstPage", v)}
               />
-            </Group>
+            </PdfGroup>
 
             {/* Position and "off" are the same decision, so they are one control. The old pair, a
                 position dropdown and a separate style dropdown both always present, asked you to
                 choose a numbering format for a document that might not be numbered. */}
-            <Group label={nt("PdfPageNumberPosition")} className="mt-5">
+            <PdfGroup label={nt("PdfPageNumberPosition")} className="mt-5">
               <div className="py-2">
                 <Segmented
                   label={nt("PdfPageNumberPosition")}
@@ -452,7 +455,7 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
                 />
               </div>
               {options.pageNumbers !== "none" && (
-                <Row label={nt("PdfPageNumberStyle")}>
+                <PdfRow label={nt("PdfPageNumberStyle")}>
                   <SelectControl
                     label={nt("PdfPageNumberFormat")}
                     value={options.pageNumberStyle}
@@ -465,9 +468,9 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
                     }))}
                     className="min-w-[132px]"
                   />
-                </Row>
+                </PdfRow>
               )}
-            </Group>
+            </PdfGroup>
           </div>
         )}
 
@@ -476,15 +479,15 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
             after, and no preview says so. */}
         {tab === "content" && (
           <div role="group" aria-label={nt("PdfTabContent")} className="[&>*+*]:border-t [&>*+*]:border-line-soft">
-            <Toggle label={nt("PdfIncludeTitle")} on={options.includeTitle} onChange={(v) => set("includeTitle", v)} />
-            <Toggle label={nt("PdfIncludeTags")} on={options.includeTags} onChange={(v) => set("includeTags", v)} />
-            <Toggle
+            <PdfToggle label={nt("PdfIncludeTitle")} on={options.includeTitle} onChange={(v) => set("includeTitle", v)} />
+            <PdfToggle label={nt("PdfIncludeTags")} on={options.includeTags} onChange={(v) => set("includeTags", v)} />
+            <PdfToggle
               label={nt("PdfRenderHighlights")}
               on={options.renderColors}
               onChange={(v) => set("renderColors", v)}
             />
-            <Toggle label={nt("PdfRenderImages")} on={options.renderImages} onChange={(v) => set("renderImages", v)} />
-            <Toggle
+            <PdfToggle label={nt("PdfRenderImages")} on={options.renderImages} onChange={(v) => set("renderImages", v)} />
+            <PdfToggle
               label={nt("PdfIncludeSubpages")}
               hint={nt("PdfIncludeSubpagesHint")}
               on={options.renderSubpages}
@@ -507,19 +510,19 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
               that exists to say it has nothing to do. */}
           {pageCount > 1 && (
             <div className="flex items-center gap-0.5">
-              <Step label={nt("PdfPreviousPage")} disabled={view === 0} onClick={() => goTo(view - 1)}>
+              <PdfStep label={nt("PdfPreviousPage")} disabled={view === 0} onClick={() => goTo(view - 1)}>
                 <AppIcon name="common/chevron-left" size={16} strokeWidth={1.8} />
-              </Step>
+              </PdfStep>
               <span className="min-w-[52px] text-center text-[12px] tabular-nums text-ink-2">
                 {view + 1} / {pageCount}
               </span>
-              <Step
+              <PdfStep
                 label={nt("PdfNextPage")}
                 disabled={view === pageCount - 1}
                 onClick={() => goTo(view + 1)}
               >
                 <AppIcon name="common/chevron-right" size={16} strokeWidth={1.8} />
-              </Step>
+              </PdfStep>
             </div>
           )}
 
@@ -594,144 +597,3 @@ const FONT_SIZE_KEYS: Record<FontSizeId, string> = {
 }
 
 const PAGE_NUMBER_STYLES = ["current", "currentAndTotal", "worded"] as const
-
-/**
- * A titled run of rows.
- *
- * Sentence case rather than letterspaced uppercase: a caps micro-label shouts its word louder than
- * the dialog title above it, and three of them stacked down a 336px rail is most of what makes a
- * settings column look like a pile.
- */
-function Group({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
-  return (
-    <section className={className}>
-      <h3 className="text-[12.5px] font-medium text-ink-3">{label}</h3>
-      {/* Hairlines between rows, not around the group. The rows are what run together; a box
-          around all of them separates the wrong thing. */}
-      <div className="mt-0.5 [&>*+*]:border-t [&>*+*]:border-line-soft">{children}</div>
-    </section>
-  )
-}
-
-/** Label on the left, the control on the right, as everywhere else in Settings. */
-function Row({
-  label,
-  hint,
-  children,
-}: {
-  label: string
-  hint?: string
-  children: ReactNode
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4 py-2">
-      <div className="min-w-0">
-        <p className="text-[13.5px] text-ink">{label}</p>
-        {hint && <p className="mt-0.5 text-[12px] leading-snug text-ink-3">{hint}</p>}
-      </div>
-      <div className="shrink-0">{children}</div>
-    </div>
-  )
-}
-
-function Toggle({
-  label,
-  hint,
-  on,
-  onChange,
-}: {
-  label: string
-  hint?: string
-  on: boolean
-  onChange: (next: boolean) => void
-}) {
-  return (
-    <Row label={label} hint={hint}>
-      <Switch checked={on} onChange={onChange} label={label} />
-    </Row>
-  )
-}
-
-function HeaderFieldRow({
-  field,
-  taken,
-  labels,
-  onChange,
-  onRemove,
-}: {
-  field: HeaderField
-  /** Positions the other rows already use. */
-  taken: HeaderPosition[]
-  labels: Record<"text" | "placeholder" | "position" | "remove" | "left" | "center" | "right", string>
-  onChange: (patch: Partial<HeaderField>) => void
-  onRemove: () => void
-}) {
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-1">
-        <input
-          value={field.text}
-          onChange={(event) => onChange({ text: event.target.value })}
-          maxLength={MAX_HEADER_TEXT}
-          aria-label={labels.text}
-          placeholder={labels.placeholder}
-          spellCheck={false}
-          className="h-8 min-w-0 flex-1 rounded-lg bg-transparent px-2.5 text-[13px] text-ink shadow-[0_0_0_1px_var(--line)] outline-none placeholder:text-ink-3 focus:shadow-[0_0_0_1.5px_var(--solid)]"
-        />
-        <IconButton icon="common/x" iconSize={14} label={labels.remove} onClick={onRemove} />
-      </div>
-      <Segmented
-        className="h-7"
-        label={labels.position}
-        value={field.position}
-        onChange={(position) => onChange({ position })}
-        options={HEADER_POSITIONS.map((position) => ({
-          value: position,
-          label: labels[position],
-          disabled: taken.includes(position),
-        }))}
-      />
-    </div>
-  )
-}
-
-function Step({
-  label,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string
-  disabled: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="flex size-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink disabled:pointer-events-none disabled:opacity-35"
-      style={{ transitionDuration: "var(--duration-fast)" }}
-    >
-      {children}
-    </button>
-  )
-}
-
-/** Where the separator falls in a path the chooser returned, on either platform's. */
-function lastSeparator(path: string): number {
-  return Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"))
-}
-
-/** The folder the file is going into, for the row that names it. */
-function folderOf(path: string): string {
-  const cut = lastSeparator(path)
-  return cut < 0 ? "" : path.slice(0, cut)
-}
-
-/** The name, without the extension the field spells out beside it. */
-function stemOf(path: string): string {
-  return path.slice(lastSeparator(path) + 1).replace(/\.pdf$/i, "")
-}

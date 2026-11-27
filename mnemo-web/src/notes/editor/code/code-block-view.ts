@@ -29,10 +29,9 @@ import type { RealizedBlockView, RealizedBlockViewArgs } from '../registry/types
 import { asOwnUndoStep } from '../history';
 import { lineText } from '../blocks/shared';
 import { mountPortalNodeView, type PortalNodeView } from '../view/portal-registry';
-import { useI18nStore } from '../../../i18n/store';
-import { createTranslate } from '../../../i18n/translate';
 import { CodeChrome } from './CodeChrome';
 import { codeLanguageLabel } from './languages';
+import { editorText } from '../editor-text';
 
 const ROOT = 'notes-code';
 
@@ -42,11 +41,6 @@ const ROOT = 'notes-code';
  * being a file you scrolled into by accident.
  */
 export const CODE_FOLD_AT = 24;
-
-/** Reads the active bundle at call time, so it follows a language change. */
-function translate(key: string, params?: Record<string, string | number>): string {
-  return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key, params);
-}
 
 function lineCount(node: PMNode): number {
   const text = lineText(node);
@@ -96,7 +90,7 @@ export function codeBlockView(
   less.tabIndex = -1;
   less.className = `${ROOT}-less`;
   less.setAttribute('contenteditable', 'false');
-  less.textContent = translate('CodeShowLess');
+  less.textContent = editorText('CodeShowLess');
 
   const staticHeader = document.createElement('div');
   staticHeader.className = `${ROOT}-static-header`;
@@ -107,8 +101,8 @@ export function codeBlockView(
   captionRow.setAttribute('contenteditable', 'false');
   const captionField = document.createElement('input');
   captionField.type = 'text';
-  captionField.placeholder = translate('CodeCaptionPlaceholder');
-  captionField.setAttribute('aria-label', translate('CodeCaption'));
+  captionField.placeholder = editorText('CodeCaptionPlaceholder');
+  captionField.setAttribute('aria-label', editorText('CodeCaption'));
   captionRow.appendChild(captionField);
 
   let currentNode = args.node;
@@ -258,7 +252,7 @@ export function codeBlockView(
     const folded = lines > CODE_FOLD_AT && !expanded;
     frame.toggleAttribute('data-folded', folded);
     if (folded) {
-      foldText.data = translate('CodeShowAll', { 0: lines });
+      foldText.data = editorText('CodeShowAll', { 0: lines });
       if (fold.parentNode !== frame) frame.appendChild(fold);
     } else {
       fold.remove();

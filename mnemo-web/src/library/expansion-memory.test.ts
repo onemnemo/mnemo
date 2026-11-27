@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
 /**
- * What the workspace is allowed to believe about what it stored.
+ * What the library tree is allowed to believe about what it stored.
  *
  * The memory is read at mount and acted on immediately, so a value written by
- * something else, or a store that refuses to answer, has to leave the workspace
+ * something else, or a store that refuses to answer, has to leave the tree
  * in its unremembered state rather than throwing on the way up.
  */
 
@@ -17,7 +17,7 @@ import {
   readExpandedNotes,
   rememberCollapsedFolders,
   rememberExpandedNotes,
-} from './session';
+} from './expansion-memory';
 
 const COLLAPSED_KEY = 'mnemo.notes.collapsed-folders';
 

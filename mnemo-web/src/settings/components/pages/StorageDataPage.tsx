@@ -11,6 +11,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { Modal } from "@/components/ui/modal"
 import { useT } from "@/i18n/useT"
+import { formatDateTime } from "@/i18n/date-time"
 import { intlLocale } from "@/i18n/intl-locale"
 import { useI18nStore } from "@/i18n/store"
 import { dialog } from "@/stores/dialog"
@@ -230,9 +231,7 @@ function BackupPreviewDialog({
         <dl className="rounded-[10px] bg-frame-hover px-4 py-2.5 text-[13px]">
           <Metadata
             label={t("Settings", "BackupCreated")}
-            value={new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
-              new Date(inspection.createdAtUtc),
-            )}
+            value={formatDateTime(locale, inspection.createdAtUtc)}
           />
           <Metadata label={t("Settings", "BackupVersion")} value={inspection.createdByAppVersion} />
           <Metadata

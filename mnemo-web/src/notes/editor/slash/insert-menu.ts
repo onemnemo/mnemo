@@ -13,8 +13,6 @@ import { insertBlockBelow, locateBlock } from '../chrome/block-commands';
 import { placeMenu, type Rect } from '../floating/position';
 import type { BlockRegistry } from '../registry/build';
 import type { EditorServices } from '../registry/types';
-import { useI18nStore } from '../../../i18n/store';
-import { createTranslate } from '../../../i18n/translate';
 import { createMenuView } from './menu-view';
 import type { SlashRow } from './rows';
 import { OPEN_SYMBOL_PICKER, runRow, type SymbolPickerRequest } from './run-row';
@@ -60,9 +58,8 @@ export function openInsertMenu(
   openMenus.get(view)?.();
 
   const sid = String(view.state.doc.nodeAt(blockPos)?.attrs.sid ?? '');
-  const translate = createTranslate(useI18nStore.getState().bundle);
   const menu = createMenuView(host.translate, 'SlashMenuLabel', {
-    search: { label: translate('NotesEditor', 'InsertMenuSearch') },
+    search: { label: host.translate('InsertMenuSearch') },
   });
   const input = menu.input;
   if (!input) return false;

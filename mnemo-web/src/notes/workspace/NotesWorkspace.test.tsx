@@ -12,7 +12,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NoteSummaryDto } from '@/api/types';
 
+import { useI18nStore } from '@/i18n/store';
 import { installNativeKeyGuard } from '@/lib/native-keys';
+import { useTrail } from '@/nav/trail';
 import { usePaletteStore } from '@/stores/palette';
 
 import { NotesWorkspace } from './NotesWorkspace';
@@ -215,6 +217,39 @@ describe('the print chord', () => {
     expect(press(container).defaultPrevented).toBe(true);
     field.remove();
     await settle();
+  });
+});
+
+function TrailProbe() {
+  return <output data-testid="trail">{useTrail()?.map((crumb) => crumb.label).join('|')}</output>;
+}
+
+describe('the breadcrumb', () => {
+  afterEach(() => useI18nStore.setState({ bundle: {} }));
+
+  it('follows a change of interface language', async () => {
+    reads = 'succeed';
+    useI18nStore.setState({ bundle: { Notes: { Title: 'Pages' } } });
+    act(() =>
+      root.render(
+        <StrictMode>
+          {withClient(
+            <>
+              <TrailProbe />
+              <NotesWorkspace />
+            </>,
+          )}
+        </StrictMode>,
+      ),
+    );
+    mounted = true;
+    await settle();
+    const trail = () => container.querySelector('[data-testid="trail"]')?.textContent;
+    expect(trail()).toBe('Pages');
+
+    act(() => useI18nStore.setState({ bundle: { Notes: { Title: 'Seiten' } } }));
+    await settle();
+    expect(trail()).toBe('Seiten');
   });
 });
 

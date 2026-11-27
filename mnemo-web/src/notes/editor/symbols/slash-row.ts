@@ -7,7 +7,7 @@
  */
 
 import type { SlashContribution } from '../registry/types';
-import { blockContext } from '../commands/caret-block';
+import { canTypeAt } from '../commands/caret-block';
 import { OPEN_SYMBOL_PICKER } from '../slash';
 
 export const symbolSlashRow: SlashContribution = {
@@ -17,8 +17,7 @@ export const symbolSlashRow: SlashContribution = {
   keywords: ['greek', 'latex', 'character', 'math', 'arrow', 'unicode'],
   group: 'insert',
   insert: (state, dispatch) => {
-    const ctx = blockContext(state);
-    if (!ctx || ctx.line.type.spec.code === true) return;
+    if (!canTypeAt(state)) return;
     dispatch(state.tr.setMeta(OPEN_SYMBOL_PICKER, true));
   },
 };

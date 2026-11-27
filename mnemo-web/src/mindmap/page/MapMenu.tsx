@@ -14,8 +14,7 @@ import {
   MenuSubMenu,
   MenuTrigger,
 } from "@/components/ui/menu"
-import { intlLocale } from "@/i18n/intl-locale"
-import { useI18nStore } from "@/i18n/store"
+import { useDateTimeFormat } from "@/i18n/date-time"
 import { useT } from "@/i18n/useT"
 import { useShortcutLabel } from "@/keybinds/store"
 import { useLibraryData } from "@/library/api"
@@ -45,7 +44,6 @@ export function MapMenu({
 }) {
   const t = useT()
   const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)
-  const language = useI18nStore((state) => state.language)
   const renameChord = useShortcutLabel("mindmap.edit-edge-label")
   const findChord = useShortcutLabel("mindmap.find")
   const { folders, items } = useLibraryData()
@@ -55,11 +53,8 @@ export function MapMenu({
   const here = items.find((item) => item.kind === "map" && item.id === mapId)?.folderId ?? null
   const sorted = useMemo(() => [...folders].sort((a, b) => a.name.localeCompare(b.name)), [folders])
   const labels = useMemo(() => folderLabels(folders), [folders])
-  const edited = useMemo(() => {
-    if (!modifiedAt) return null
-    const format = new Intl.DateTimeFormat(intlLocale(language), { dateStyle: "medium", timeStyle: "short" })
-    return format.format(new Date(modifiedAt))
-  }, [language, modifiedAt])
+  const formatDateTime = useDateTimeFormat()
+  const edited = modifiedAt ? formatDateTime(modifiedAt) : null
 
   const copy = async () => {
     try {

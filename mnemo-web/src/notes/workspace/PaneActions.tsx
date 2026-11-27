@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { navigate } from '@/app/router';
 import { tabs } from '@/app/tabs/store';
@@ -14,24 +14,22 @@ import {
   MenuSubMenu,
   MenuTrigger,
 } from '@/components/ui/menu';
-import { useI18nStore } from '@/i18n/store';
 import { tPlural } from '@/i18n/plural';
-import { intlLocale } from '@/i18n/intl-locale';
+import { useDateTimeFormat } from '@/i18n/date-time';
 import { useT } from '@/i18n/useT';
 import { cn } from '@/lib/utils';
 import { dialog } from '@/stores/dialog';
 import { useSettingsStore } from '@/settings/store';
-import { useUndoDelete } from '@/trash/undo';
 import type { NoteSummaryDto } from '@/api/types';
 
-import { useDeleteNote, useDuplicateNote, useUpdateNoteMetadata } from '../api';
+import { useUpdateNoteMetadata } from '../api';
 import { metadataUpdateOf } from '../note-metadata';
+import { useNoteVerbs } from '../useNoteVerbs';
 import { useNotePdf } from '../pdf/store';
-import { useNoteTransfer } from '../transfer/store';
 import { hasCover } from './covers';
 import { NoteLanguageMenu } from './NoteLanguageMenu';
 import { ProofingIgnoresDialog } from './ProofingIgnoresDialog';
-import { CoverPicker } from './NoteHeaderChrome';
+import { CoverPicker } from './CoverPicker';
 import { EDITOR_WIDTH_KEY, useEditorMeasure, useEditorWidthOptions } from './useEditorMeasure';
 
 /**
@@ -53,13 +51,9 @@ export function PaneActions({
 }) {
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);
-  const undo = useUndoDelete();
   const updateNote = useUpdateNoteMetadata();
-  const deleteNote = useDeleteNote();
-  const duplicateNote = useDuplicateNote();
-  const openTransfer = useNoteTransfer((state) => state.open);
   const openPdf = useNotePdf((state) => state.open);
-  const language = useI18nStore((state) => state.language);
+  const formatDateTime = useDateTimeFormat();
 
   const setSetting = useSettingsStore((state) => state.setValue);
   const widthOptions = useEditorWidthOptions();
@@ -92,13 +86,8 @@ export function PaneActions({
   }, [menuOpen, pending]);
 
   const title = note.title.trim() || nt('Untitled');
-  const dateFormat = useMemo(
-    () => new Intl.DateTimeFormat(intlLocale(language), { dateStyle: 'medium', timeStyle: 'short' }),
-    [language],
-  );
-  const editedAt = dateFormat.format(new Date(note.modifiedAt));
+  const editedAt = formatDateTime(note.modifiedAt);
   const overCover = hasCover(note.cover);
-  const toggleFavourite = () => void updateNote.mutateAsync(metadataUpdateOf(note, { isFavorite: !note.isFavorite }));
   const patch = (next: Partial<Pick<NoteSummaryDto, 'emoji' | 'cover' | 'coverCrop'>>) =>
     void updateNote.mutateAsync(metadataUpdateOf(note, next));
 
@@ -115,25 +104,16 @@ export function PaneActions({
     await updateNote.mutateAsync(metadataUpdateOf(note, { title: trimmed }));
   };
 
-  const duplicate = async () => {
-    const copy = await duplicateNote.mutateAsync({ id: note.id, title: nt('CopyOfFormat', { 0: title }) });
-    if (copy && typeof copy === 'object' && 'id' in copy) navigate('notes', String(copy.id));
-  };
-
-  const remove = async () => {
+  const verbs = useNoteVerbs({
+    id: note.id,
+    title,
+    favourite: note.isFavorite,
+    note,
     // Leave the note before the request so the page never shows it going missing. The tab
     // goes back to the page it came from, or to the notes page when there was none.
-    tabs.forgetRoute(`notes/${note.id}`);
-    let action: Awaited<ReturnType<typeof deleteNote.mutateAsync>>;
-    try {
-      action = await deleteNote.mutateAsync(note.id);
-    } catch {
-      // Nothing was deleted, so go back to the note. The mutation reports the failure.
-      navigate('notes', note.id);
-      return;
-    }
-    undo(action);
-  };
+    beforeDelete: () => tabs.forgetRoute(`notes/${note.id}`),
+    deleteFailed: () => navigate('notes', note.id),
+  });
 
   return (
     <div className="relative flex items-center gap-0.5">
@@ -142,7 +122,7 @@ export function PaneActions({
         aria-label={nt('Favourite')}
         title={note.isFavorite ? nt('Unfavourite') : nt('Favourite')}
         aria-pressed={note.isFavorite}
-        onClick={toggleFavourite}
+        onClick={verbs.favourite.run}
         className={cn(
           'grid size-7 place-items-center rounded-md transition-[color,background-color] hover:bg-frame-hover',
           note.isFavorite ? 'text-tone-amber' : 'text-ink-3 hover:text-ink',
@@ -171,8 +151,8 @@ export function PaneActions({
           </button>
         </MenuTrigger>
         <MenuContent align="end">
-          <MenuItem icon={note.isFavorite ? 'common/star-filled' : 'common/star'} onSelect={toggleFavourite}>
-            {note.isFavorite ? nt('Unfavourite') : nt('Favourite')}
+          <MenuItem icon={verbs.favourite.icon} onSelect={verbs.favourite.run}>
+            {verbs.favourite.label}
           </MenuItem>
           <MenuSeparator />
           <MenuItem icon="flyout/rename" onSelect={() => void rename()}>
@@ -184,8 +164,8 @@ export function PaneActions({
           <MenuItem icon="common/image" onSelect={() => setPending('cover')}>
             {overCover ? nt('ChangeCover') : nt('AddCover')}
           </MenuItem>
-          <MenuItem icon="common/copy" onSelect={() => void duplicate()}>
-            {nt('Duplicate')}
+          <MenuItem icon={verbs.duplicate.icon} onSelect={verbs.duplicate.run}>
+            {verbs.duplicate.label}
           </MenuItem>
           <MenuSeparator />
           {/* The same Editor Width the settings page writes, reachable from the
@@ -201,12 +181,8 @@ export function PaneActions({
           </MenuSubMenu>
           <NoteLanguageMenu noteId={note.id} onManageIgnores={() => setPending('ignores')} />
           <MenuSeparator />
-          <MenuItem
-            icon="common/upload"
-           
-            onSelect={() => openTransfer({ direction: 'export', scope: { label: title, noteIds: [note.id] } })}
-          >
-            {nt('Export')}
+          <MenuItem icon={verbs.export.icon} onSelect={verbs.export.run}>
+            {verbs.export.label}
           </MenuItem>
           {/* Its own row rather than a format inside the export dialog: a PDF is a layout
               decision, and the dialog behind this one is a page-setup panel with a preview,
@@ -216,8 +192,8 @@ export function PaneActions({
             {nt('ToolbarExportPdf')}
           </MenuItem>
           <MenuSeparator />
-          <MenuItem icon="common/trash" danger onSelect={() => void remove()}>
-            {nt('DeleteNote')}
+          <MenuItem icon={verbs.remove.icon} danger onSelect={verbs.remove.run}>
+            {verbs.remove.label}
           </MenuItem>
           <MenuSeparator />
           <div className="px-3 pb-1.5 pt-1 text-[12px] leading-5 text-ink-3" data-testid="note-menu-footer">

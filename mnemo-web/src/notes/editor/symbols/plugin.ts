@@ -17,12 +17,11 @@
 
 import { PluginKey } from 'prosemirror-state';
 import { asOwnUndoStep } from '../history';
-import { useI18nStore } from '../../../i18n/store';
-import { createTranslate } from '../../../i18n/translate';
 import { caretMenuPlugin, type CaretTrigger, type MenuRow, type TokenReader } from '../slash';
 import { SYMBOL_GROUP_LABEL_KEY, type SymbolEntry } from './catalog';
 import { readRecentSymbols, rememberSymbol } from './recent';
 import { searchSymbols } from './search';
+import { editorText } from '../editor-text';
 
 export const symbolPaletteKey = new PluginKey<CaretTrigger | null>('mnemo-symbol-palette');
 
@@ -36,11 +35,6 @@ export interface SymbolPaletteOptions {
 
 interface SymbolRow extends MenuRow {
   readonly entry: SymbolEntry;
-}
-
-/** Reads the active bundle at call time, so it follows a language change. */
-function defaultTranslate(key: string): string {
-  return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key);
 }
 
 /** A short list reads as a menu, a long one as a place to scroll. */
@@ -61,7 +55,6 @@ function rowsFor(query: string): readonly SymbolRow[] {
     tile: { glyph: entry.char },
     label: `\\${entry.name}`,
     match: searching ? query.trim() : undefined,
-    description: '',
   }));
 }
 
@@ -69,7 +62,7 @@ export function symbolPalettePlugin(options: SymbolPaletteOptions = {}) {
   return caretMenuPlugin<SymbolRow>({
     key: symbolPaletteKey,
     reader: BACKSLASH_READER,
-    translate: options.translate ?? defaultTranslate,
+    translate: options.translate ?? editorText,
     listLabel: 'SymbolPaletteLabel',
     variant: 'symbols',
     rows: rowsFor,

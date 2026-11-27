@@ -9,7 +9,7 @@ import { buildNoteEditState } from '../edit/build-edit-state';
 import type { InlineSpan } from '../model/types';
 import type { ProofingClient } from './client';
 import { blockOf, boldText, equation, italicText, liveSegmentIds, locatedIssueFor, text } from './fixtures';
-import { createProofingActions } from './proofing-actions';
+import { createProofingActions, fixesOf, suggestWithFixes } from './proofing-actions';
 import { proofingIssues, proofingKey, type LocatedIssue } from './proofing-plugin';
 import type { ProofingSuggestRequest } from './types';
 
@@ -203,5 +203,28 @@ describe('proofing actions', () => {
     expect(h.calls.ignores).toEqual(['wrold']);
     expect(h.calls.resolved).toEqual(['wrold']);
     expect(proofingIssues(h.view.state)).toHaveLength(0);
+  });
+});
+
+describe('suggestWithFixes', () => {
+  const request: ProofingSuggestRequest = { languages: ['en-US'], noteId: 'n', text: 'helo', start: 0, end: 4 };
+  const issue = { fixes: [{ replacement: 'hello', label: 'Fix', extra: 1 }] };
+
+  it('keeps only the replacement and label of a fix', () => {
+    expect(fixesOf(issue)).toEqual([{ replacement: 'hello', label: 'Fix' }]);
+    expect(fixesOf({})).toEqual([]);
+  });
+
+  it('puts the host fixes ahead of the checker answer', async () => {
+    const client = { suggest: () => Promise.resolve({ suggestions: [{ replacement: 'help' }] }) } as unknown as ProofingClient;
+    expect(await suggestWithFixes(client, request, issue)).toEqual([
+      { replacement: 'hello', label: 'Fix' },
+      { replacement: 'help' },
+    ]);
+  });
+
+  it('falls back to the host fixes when the checker fails', async () => {
+    const client = { suggest: () => Promise.reject(new Error('down')) } as unknown as ProofingClient;
+    expect(await suggestWithFixes(client, request, issue)).toEqual([{ replacement: 'hello', label: 'Fix' }]);
   });
 });

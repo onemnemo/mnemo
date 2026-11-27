@@ -36,7 +36,8 @@ import type { RealizedBlockView, RealizedBlockViewArgs } from '../registry/types
 import { asOwnUndoStep, redo, undo } from '../history';
 import { mountPortalNodeView, type PortalNodeView } from '../view/portal-registry';
 import { cellAtPos, cellCaretPos, columnWidths } from './model';
-import { TableChrome, type TableCaret } from './TableChrome';
+import { TableChrome } from './TableChrome';
+import type { TableCaret } from './table-selection';
 
 const ROOT = 'notes-table';
 

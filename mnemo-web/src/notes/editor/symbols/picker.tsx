@@ -11,16 +11,14 @@ import { createRoot } from "react-dom/client"
 import { Plugin, PluginKey } from "prosemirror-state"
 import type { EditorView } from "prosemirror-view"
 
-import { matchesEvent, parseChord } from "@/keybinds/chord"
-import { localMatcher } from "@/keybinds/local"
-import { useKeybindStore } from "@/keybinds/store"
-import type { Keybind } from "@/keybinds/types"
-
-import { blockContext } from "../commands/caret-block"
+import { canTypeAt } from "../commands/caret-block"
+import { liveChordMatches } from "../commands/live-chord"
 import { openTransientFocus } from "../focus"
+import { caretRect } from "../floating/caret-rect"
 import type { Rect } from "../floating/position"
 import { asOwnUndoStep } from "../history"
-import { OPEN_SYMBOL_PICKER, type SymbolPickerRequest } from "../slash/run-row"
+import { OPEN_SYMBOL_PICKER } from "../slash"
+import type { SymbolPickerRequest } from "../slash/run-row"
 import type { SymbolEntry } from "./catalog"
 import { readRecentSymbols, rememberSymbol } from "./recent"
 import { SymbolPicker } from "./SymbolPicker"
@@ -28,22 +26,9 @@ import { SymbolPicker } from "./SymbolPicker"
 export const SYMBOL_PICKER_ACTION = "editor.symbols.picker"
 const DEFAULT_CHORD = "Primary+Shift+D8"
 
+const NO_RECT: Rect = { top: 0, bottom: 0, left: 0, right: 0 }
+
 const open = new WeakMap<EditorView, (defer?: boolean) => void>()
-
-function caretRect(view: EditorView): Rect {
-  try {
-    const { top, bottom, left, right } = view.coordsAtPos(view.state.selection.from)
-    return { top, bottom, left, right }
-  } catch {
-    return { top: 0, bottom: 0, left: 0, right: 0 }
-  }
-}
-
-/** Whether a symbol can go at the caret: in a text line, and not in code. */
-function canInsert(view: EditorView): boolean {
-  const context = blockContext(view.state)
-  return context !== null && context.line.type.spec.code !== true
-}
 
 export interface SymbolPickerOptions {
   readonly anchor?: Rect
@@ -53,7 +38,7 @@ export interface SymbolPickerOptions {
 
 /** Opens the picker at the caret, or at `anchor`. Returns false where a symbol has no place. */
 export function openSymbolPicker(view: EditorView, options: SymbolPickerOptions = {}): boolean {
-  if (!options.prepare && !canInsert(view)) return false
+  if (!options.prepare && !canTypeAt(view.state)) return false
   open.get(view)?.()
 
   const scope = openTransientFocus(view)
@@ -99,7 +84,7 @@ export function openSymbolPicker(view: EditorView, options: SymbolPickerOptions 
   open.set(view, dismiss)
   root.render(
     <SymbolPicker
-      anchor={options.anchor ?? caretRect(view)}
+      anchor={options.anchor ?? caretRect(view) ?? NO_RECT}
       container={container}
       recents={readRecentSymbols()}
       onPick={pick}
@@ -110,20 +95,8 @@ export function openSymbolPicker(view: EditorView, options: SymbolPickerOptions 
   return true
 }
 
-let cached: { source: readonly Keybind[]; match: ReturnType<typeof localMatcher> } | null = null
-
-/**
- * Whether a press is the picker's chord. The live binding wins, so a rebind or
- * an unbind in the settings is honoured, and the default stands in until the
- * catalog has a row for it.
- */
 function isPickerChord(event: KeyboardEvent): boolean {
-  const { keybinds } = useKeybindStore.getState()
-  if (!keybinds.some((keybind) => keybind.actionId === SYMBOL_PICKER_ACTION)) {
-    return matchesEvent(parseChord(DEFAULT_CHORD), event)
-  }
-  if (cached?.source !== keybinds) cached = { source: keybinds, match: localMatcher(keybinds, "editor") }
-  return cached.match(event)?.actionId === SYMBOL_PICKER_ACTION
+  return liveChordMatches(event, SYMBOL_PICKER_ACTION, DEFAULT_CHORD)
 }
 
 interface PickerState {
@@ -153,7 +126,7 @@ export function symbolPickerPlugin(): Plugin<PickerState> {
       update(view, previous) {
         const state = symbolPickerKey.getState(view.state)
         if (!state || state.count === symbolPickerKey.getState(previous)?.count) return
-        openSymbolPicker(view, state.request ? { anchor: state.request.anchor, prepare: state.request.prepare } : {})
+        openSymbolPicker(view, state.request ?? {})
       },
       destroy() {
         open.get(editorView)?.(true)

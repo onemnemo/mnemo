@@ -51,15 +51,9 @@ import type { RealizedBlockView, RealizedBlockViewArgs } from '../registry/types
 import { getIconMarkup } from '@/components/icon/icon-registry';
 import { navigate } from '@/app/router';
 import { openNoteInPeek } from '@/peek/store';
-import { useI18nStore } from '../../../i18n/store';
-import { createTranslate } from '../../../i18n/translate';
+import { editorText } from '../editor-text';
 
 const ROOT = 'notes-page-row';
-
-/** Reads the active bundle at call time, so the row follows a language change. */
-function translate(key: string): string {
-  return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key);
-}
 
 function referenceOf(node: PMNode): string {
   return String(node.attrs.referenceNoteId ?? '');
@@ -109,7 +103,7 @@ export function pageBlockView(
     if (missing) {
       dom.setAttribute('data-page-state', 'missing');
       dom.removeAttribute('href');
-      title.textContent = translate('PageMissingTitle');
+      title.textContent = editorText('PageMissingTitle');
       drawNeutralMark(mark);
       return;
     }
@@ -128,7 +122,7 @@ export function pageBlockView(
     dom.setAttribute('data-page-state', 'ready');
     // An untitled note is resolved, not missing. Only one of the two is
     // something to go and fix, so they must not read the same.
-    title.textContent = resolved.trim() || translate('PageUntitled');
+    title.textContent = resolved.trim() || editorText('PageUntitled');
 
     const emoji = services.resolveNoteEmoji?.(reference)?.trim();
     if (emoji) {

@@ -1,12 +1,10 @@
 /**
- * What the notes workspace remembers between visits: the collapsed folders and the
- * expanded notes.
+ * What the library tree remembers between visits: the collapsed folders and the expanded notes.
  *
- * localStorage rather than a stored setting, for the same reason the tabs are kept
- * there. Both are written every time the user clicks a different note or folder, and
- * a round trip per click to remember something only this machine's next visit cares
- * about is not a trade worth making. Nothing breaks when the store refuses: the
- * workspace opens with every folder expanded, which is where it started before it
+ * localStorage rather than a stored setting. Both are written every time the user clicks a
+ * different note or folder, and a round trip per click to remember something only this
+ * machine's next visit cares about is not a trade worth making. Nothing breaks when the store
+ * refuses: the tree opens with every folder expanded, which is where it started before it
  * remembered anything.
  */
 

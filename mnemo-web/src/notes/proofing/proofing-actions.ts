@@ -12,7 +12,7 @@ import {
   type LocatedIssue,
   type ProofingIssue,
 } from './proofing-plugin';
-import type { ProofingSuggestion } from './types';
+import type { ProofingFix, ProofingSuggestion, ProofingSuggestRequest } from './types';
 
 export interface ProofingActionsOptions {
   readonly view: EditorView;
@@ -26,15 +26,21 @@ export interface ProofingActionsOptions {
   onIssueResolved(segmentId: string): void;
 }
 
-export interface ProofingActions {
+/** What the fixes of an issue are read from. */
+interface HasFixes {
+  readonly fixes?: readonly ProofingFix[];
+}
+
+/** `I` is the issue the actions are about, the body's or the title's. */
+export interface ProofingActions<I extends HasFixes = ProofingIssue> {
   /** The fixes that came with the issue, known without asking the checker. */
-  fixes(issue: ProofingIssue): readonly ProofingSuggestion[];
+  fixes(issue: I): readonly ProofingSuggestion[];
   /** The fixes the host sent with the issue, then the dictionary's, in that order. */
-  suggest(issue: ProofingIssue): Promise<readonly ProofingSuggestion[]>;
+  suggest(issue: I): Promise<readonly ProofingSuggestion[]>;
   /** Writes a replacement over the flagged word in one undoable transaction. */
-  apply(issue: ProofingIssue, replacement: string): void;
-  addToDictionary(issue: ProofingIssue): Promise<void>;
-  ignoreInNote(issue: ProofingIssue): Promise<void>;
+  apply(issue: I, replacement: string): void;
+  addToDictionary(issue: I): Promise<void>;
+  ignoreInNote(issue: I): Promise<void>;
 }
 
 /** The mark under an event target, and its box. */
@@ -53,6 +59,26 @@ export function issueAtSelection(view: EditorView): LocatedIssue | null {
   return located && to <= located.to ? located : null;
 }
 
+/** The fixes that came with an issue, without asking the checker. */
+export function fixesOf(issue: HasFixes): readonly ProofingSuggestion[] {
+  return (issue.fixes ?? []).map((fix) => ({ replacement: fix.replacement, label: fix.label }));
+}
+
+/** The host's fixes, then the checker's, falling back to the host's alone when the checker fails. */
+export async function suggestWithFixes(
+  client: ProofingClient,
+  request: ProofingSuggestRequest,
+  issue: HasFixes,
+): Promise<readonly ProofingSuggestion[]> {
+  const fixes = fixesOf(issue);
+  try {
+    const answer = await client.suggest(request);
+    return [...fixes, ...answer.suggestions];
+  } catch {
+    return fixes;
+  }
+}
+
 export function createProofingActions(options: ProofingActionsOptions): ProofingActions {
   const { view, client, noteId } = options;
 
@@ -64,28 +90,22 @@ export function createProofingActions(options: ProofingActionsOptions): Proofing
     });
   }
 
-  const fixesOf = (issue: ProofingIssue) =>
-    (issue.fixes ?? []).map((fix) => ({ replacement: fix.replacement, label: fix.label }));
-
   return {
     fixes: fixesOf,
 
-    async suggest(issue) {
-      const fixes = fixesOf(issue);
-      try {
-        const answer = await client.suggest({
+    suggest: (issue) =>
+      suggestWithFixes(
+        client,
+        {
           languages: options.languages(),
           noteId,
           text: issue.segmentText,
           start: issue.segmentStart,
           end: issue.segmentEnd,
           ruleId: issue.ruleId,
-        });
-        return [...fixes, ...answer.suggestions];
-      } catch {
-        return fixes;
-      }
-    },
+        },
+        issue,
+      ),
 
     // The range is re-read from live state, and a word that no longer matches is left alone.
     apply(issue, replacement) {

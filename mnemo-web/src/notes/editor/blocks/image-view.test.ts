@@ -489,6 +489,19 @@ describe('image NodeView', () => {
     expect(img.style.width).toBe('300px');
   });
 
+  it('restores the stored width when the window loses focus mid drag', async () => {
+    const { realized, dispatched } = mountImage({ path: 'aaaa.png', width: 300 });
+    await flush();
+    const pill = realized.dom.querySelector('.notes-image-resize')!;
+    const img = realized.dom.querySelector('img')!;
+    pill.dispatchEvent(new MouseEvent('pointerdown', { clientX: 100, bubbles: true }));
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 400 }));
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new MouseEvent('pointerup', { clientX: 400 }));
+    expect(dispatched).toHaveLength(0);
+    expect(img.style.width).toBe('300px');
+  });
+
   it('restores the stored width when Escape ends the drag', async () => {
     const { realized, dispatched } = mountImage({ path: 'aaaa.png', width: 300 });
     await flush();

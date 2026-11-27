@@ -6,8 +6,6 @@
 
 import type { SlashEntry } from '../registry/build';
 import type { SlashGroup } from '../registry/types';
-import { useI18nStore } from '../../../i18n/store';
-import { createTranslate } from '../../../i18n/translate';
 import type { MenuRow } from './menu-view';
 import { searchCandidates } from './search';
 
@@ -25,11 +23,6 @@ export interface SlashRow extends MenuRow {
   readonly candidates: readonly string[];
 }
 
-/** Reads the active bundle at call time, so it follows a language change. */
-export function defaultTranslate(key: string): string {
-  return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key);
-}
-
 export function buildRows(entries: readonly SlashEntry[], translate: (key: string) => string): readonly SlashRow[] {
   return entries.map((entry) => {
     const label = translate(entry.label);
@@ -40,7 +33,6 @@ export function buildRows(entries: readonly SlashEntry[], translate: (key: strin
       group: GROUP_LABEL_KEY[entry.group],
       tile: { icon: entry.icon },
       label,
-      description,
       aside: entry.hint && !NOT_TYPED.has(entry.hint) ? entry.hint : '',
       // Both the resolved strings and the keys behind them: the first follows
       // the UI language, the second keeps the English names findable in a UI

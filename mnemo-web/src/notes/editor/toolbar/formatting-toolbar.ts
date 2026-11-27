@@ -30,9 +30,7 @@ import { blockContext } from '../commands/caret-block';
 import { convertBlockType } from '../commands/structure';
 import { asOwnUndoStep } from '../history';
 import { formatCount, pluralKeyFor } from '@/i18n/plural';
-import { getIconMarkup } from '../../../components/icon/icon-registry';
-import { useI18nStore } from '../../../i18n/store';
-import { createTranslate } from '../../../i18n/translate';
+import { getIconMarkup } from '@/components/icon/icon-registry';
 import { TEXT_SWATCHES, BACKGROUND_SWATCHES } from './palette';
 import { placePopover, placeToolbar, type Rect } from '../floating/position';
 import { anchorInContainer, scrollContainerOf } from '../floating/scroll-container';
@@ -40,8 +38,9 @@ import { createRovingFocus } from '../floating/roving-focus';
 import { openTransientFocus, type TransientFocusScope } from '../focus';
 import { createLinkPopover } from './link-popover';
 import { linkPopoverFor, registerLinkPopover, unregisterLinkPopover } from './link-popover-registry';
-import { liveChordMatches } from './live-chord';
+import { liveChordMatches } from '../commands/live-chord';
 import { BLOCK_ICONS, ROOT, buildBlockPopover, buildToolbarDom, type BlockItem, type ToolbarDom } from './toolbar-dom';
+import { editorText } from '../editor-text';
 
 /**
  * The chord that moves focus into the toolbar, as CKEditor and TinyMCE have
@@ -109,25 +108,9 @@ function measureAnchor(view: EditorView): Rect | null {
   }
 }
 
-/** Reads the active bundle at call time, so it follows a language change. */
-function defaultTranslate(key: string): string {
-  return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key);
-}
-
-const isMac = typeof navigator !== 'undefined' && /Mac|iP(hone|[oa]d)/.test(navigator.platform);
-
-/**
- * The desktop's `editor.link` chord (`Primary+Shift+L` in
- * `EditorKeybindManifest.Chords`), matched by hand rather than through
- * `editorKeymap`'s catalog-driven binding: this command opens UI, which is
- * exactly what a catalog `run` must not do, `isCommandEnabled` dry-runs every
- * entry with no `dispatch` on every selection change. `Mod` follows
- * `prosemirror-keymap`'s own reading of it, Cmd on Mac, Ctrl elsewhere.
- */
-function isLinkChord(event: KeyboardEvent): boolean {
-  const mod = isMac ? event.metaKey : event.ctrlKey;
-  return mod && event.shiftKey && event.key.toLowerCase() === 'l';
-}
+/** The link chord opens UI, which a catalog `run` must not do, so it is matched here and not bound by the keymap. */
+const LINK_ACTION = 'editor.link';
+const LINK_DEFAULT_CHORD = 'Primary+Shift+L';
 
 /** How many text lines the selection touches, which is how many blocks it covers. */
 function blocksInSelection(state: EditorState): number {
@@ -178,7 +161,7 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
   const foreground = commandsById.get('editor.color.foreground') as SwatchCommand | undefined;
   const background = commandsById.get('editor.color.background') as SwatchCommand | undefined;
   const clearMarks = commandsById.get('editor.clearMarks') as DirectCommand | undefined;
-  const translate = options.translate ?? defaultTranslate;
+  const translate = options.translate ?? editorText;
   const closeDelayMs = options.closeDelayMs ?? CLOSE_DELAY_MS;
   const withBlockType = options.blockType ?? true;
   // Keyed by view rather than captured: one plugin instance can be reached from
@@ -719,7 +702,7 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
         if (event.key === FOCUS_CHORD && event.altKey) {
           return focusEntries.get(view)?.() ?? false;
         }
-        if (isLinkChord(event)) {
+        if (liveChordMatches(event, LINK_ACTION, LINK_DEFAULT_CHORD)) {
           // A bare caret has `from === to`, and `measureAnchor` handles that
           // the same as any other selection; the fallback is only for the
           // environments it already returns null for.

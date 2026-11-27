@@ -52,6 +52,16 @@ describe('copyBakedImage', () => {
     vi.stubGlobal('ClipboardItem', undefined);
     await expect(copyBakedImage(Promise.resolve(new Blob()))).rejects.toThrow();
   });
+
+  it('rejects with a keyed error where the clipboard cannot take an image', async () => {
+    vi.stubGlobal('ClipboardItem', undefined);
+    vi.stubGlobal('navigator', {});
+    await expect(copyBakedImage(Promise.resolve(new Blob()))).rejects.toMatchObject({
+      name: 'KeyedError',
+      ns: 'NotesEditor',
+      key: 'ImageCopyFailed',
+    });
+  });
 });
 
 describe('bakedImageFileName', () => {

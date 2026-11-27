@@ -18,19 +18,13 @@
 
 import type { Node as PMNode } from 'prosemirror-model';
 import type { RealizedBlockView, RealizedBlockViewArgs } from '../registry/types';
-import { useI18nStore } from '../../../i18n/store';
-import { createTranslate } from '../../../i18n/translate';
 import {
   calloutIconRequest,
   closeCalloutIcon,
   openCalloutIcon,
   type CalloutIconRequest,
 } from '../chrome/callout-icon-request';
-
-/** Reads the active bundle at call time, so the glyph follows a language change. */
-function translate(key: string): string {
-  return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key);
-}
+import { editorText } from '../editor-text';
 
 /** Matches the node's own default, so a callout that arrives without one still tints. */
 const defaultTone = 'note';
@@ -47,7 +41,7 @@ export function calloutView(
   glyph.type = 'button';
   glyph.className = 'notes-callout-glyph';
   glyph.setAttribute('contenteditable', 'false');
-  glyph.setAttribute('aria-label', translate('CalloutIcon'));
+  glyph.setAttribute('aria-label', editorText('CalloutIcon'));
   // The editable surface is the tab stop; the glyph is a pointer affordance, and
   // keyboard users reach the same verb through the block menu.
   glyph.tabIndex = -1;

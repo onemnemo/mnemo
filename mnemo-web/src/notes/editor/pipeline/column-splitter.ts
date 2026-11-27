@@ -22,16 +22,11 @@ import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
 import { displaySplitRatio } from '../blocks/columns';
-import { restoreTextSelection, suppressTextSelection } from '../../../lib/dnd/drag-select';
+import { restoreTextSelection, suppressTextSelection } from '@/lib/dnd/drag-select';
+import { trackDrag } from '../floating/drag-gesture';
 import { asOwnUndoStep } from '../history';
 import { hasAttributeStep, spansToRebuild, staleIn } from './rebuild-spans';
-import { useI18nStore } from '../../../i18n/store';
-import { createTranslate } from '../../../i18n/translate';
-
-/** Reads the active bundle at call time, so it follows a language change. */
-function translate(key: string): string {
-  return createTranslate(useI18nStore.getState().bundle)('NotesEditor', key);
-}
+import { editorText } from '../editor-text';
 
 const splitterKey = new PluginKey<DecorationSet>('notes-column-splitter');
 
@@ -82,7 +77,7 @@ function buildSplitter(view: EditorView, getPos: () => number | undefined): HTML
   el.setAttribute('aria-orientation', 'vertical');
   el.setAttribute('aria-valuemin', String(MIN_RATIO * 100));
   el.setAttribute('aria-valuemax', String(MAX_RATIO * 100));
-  el.setAttribute('aria-label', translate('ColumnSplitter'));
+  el.setAttribute('aria-label', editorText('ColumnSplitter'));
   el.tabIndex = 0;
   const grip = document.createElement('div');
   grip.className = 'notes-column-splitter-grip';
@@ -132,34 +127,20 @@ function buildSplitter(view: EditorView, getPos: () => number | undefined): HTML
     readout.textContent = readoutText(ratio);
   };
 
-  const stopTracking = () => {
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('pointercancel', onCancel);
-    window.removeEventListener('blur', onCancel);
-    el.removeEventListener('lostpointercapture', onCancel);
-    window.removeEventListener('keydown', onKey, true);
+  const finishDrag = () => {
     el.classList.remove('is-dragging');
     container?.removeAttribute('data-resizing');
     restoreTextSelection();
   };
 
   // A cancelled pointer or Escape commits nothing, so the preview goes back to the start.
-  const onCancel = () => {
-    if (!el.classList.contains('is-dragging')) return;
-    stopTracking();
+  const abortDrag = () => {
+    finishDrag();
     if (container) container.style.setProperty('--notes-split', String(originalRatio));
   };
 
-  const onKey = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    event.stopPropagation();
-    onCancel();
-  };
-
-  const onUp = (event: PointerEvent) => {
-    stopTracking();
+  const endDrag = (event: PointerEvent) => {
+    finishDrag();
     if (Math.abs(event.clientX - startX) >= CLICK_SLOP) moved = true;
     const tc = current();
     if (!tc) return;
@@ -189,17 +170,12 @@ function buildSplitter(view: EditorView, getPos: () => number | undefined): HTML
     if (container && selection && !selection.isCollapsed && selection.getRangeAt(0).intersectsNode(container)) {
       selection.collapseToStart();
     }
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onCancel);
-    window.addEventListener('blur', onCancel);
     try {
       if (!el.hasPointerCapture(event.pointerId)) el.setPointerCapture(event.pointerId);
     } catch {
       // A synthetic press has no active pointer to capture.
     }
-    el.addEventListener('lostpointercapture', onCancel);
-    window.addEventListener('keydown', onKey, true);
+    trackDrag({ move: onMove, end: endDrag, abort: abortDrag, capturedBy: el });
   });
 
   el.addEventListener('dblclick', (event) => {

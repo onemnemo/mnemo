@@ -17,7 +17,7 @@
 
 import type { AiSegment, AnyBlockModule } from '../registry/types';
 import type { Block, BlockType, InlineSpan } from '../../model/types';
-import type { ImageCrop } from '../../../components/ui/image-editor/geometry';
+import type { ImageCrop } from '@/components/ui/image-editor/geometry';
 import { cropAttributeOf, readCrop, readCropAttribute } from '../../model/image-crop';
 import { plainSpan } from '../../model/spans';
 import { defineBlock, lineText, type BlockDeps } from './shared';

@@ -56,7 +56,7 @@ vi.mock("@/peek/store", () => ({
   openDeckInPeek: mocks.peekDeck,
   openMapInPeek: mocks.peekMap,
 }))
-vi.mock("@/notes/workspace/session", () => ({
+vi.mock("./expansion-memory", () => ({
   readCollapsedFolders: () => new Set<string>(),
   rememberCollapsedFolders: () => {},
   pruneCollapsedFolders: (ids: ReadonlySet<string>) => ids,

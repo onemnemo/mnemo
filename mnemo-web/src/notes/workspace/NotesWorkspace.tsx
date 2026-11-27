@@ -1,19 +1,23 @@
 import { useCallback, useEffect, useMemo } from 'react';
 
+import type { NoteSummaryDto } from '@/api/types';
 import { navigate } from '@/app/router';
 import { useT } from '@/i18n/useT';
 import { isEditableTarget, isMac } from '@/keybinds/chord';
 import { isModalOpen } from '@/lib/modal';
 import { isNativeKeyRefusal } from '@/lib/native-keys';
+import { useNewPage } from '@/components/shell/useNewPage';
 import { useLibraryData } from '@/library/api';
 import { usePublishTrail } from '@/nav/trail';
 import { usePaletteStore } from '@/stores/palette';
 
-import { useCreateNote, useNoteQuery, useNotesQuery } from '../api';
+import { useNoteQuery, useNotesQuery } from '../api';
 import { NotesOverview } from '../overview/NotesOverview';
 import { NotePdfExportOverlay } from '../pdf/NotePdfExportOverlay';
 import { NotePane } from './NotePane';
 import { notesTrailCrumbs } from './trail';
+
+const NO_NOTES: readonly NoteSummaryDto[] = [];
 
 /** The notes workspace: the editor, or the pages overview when no note is open. */
 export function NotesWorkspace({ noteId }: { noteId?: string }) {
@@ -21,17 +25,17 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
   const nt = (key: string) => t('Notes', key);
 
   const notesQuery = useNotesQuery();
-  const createNote = useCreateNote();
   const { folders } = useLibraryData();
 
-  const notes = notesQuery.data ?? [];
+  const notes = notesQuery.data ?? NO_NOTES;
 
   // The note's place in the tree is published to the shared topbar breadcrumb,
   // the same slot every module fills, rather than a bar of its own over the editor.
+  const rootLabel = nt('Title');
+  const untitled = nt('Untitled');
   const trail = useMemo(
-    () => notesTrailCrumbs({ noteId, notes, folders, rootLabel: nt('Title'), untitled: nt('Untitled') }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [noteId, notes, folders],
+    () => notesTrailCrumbs({ noteId, notes, folders, rootLabel, untitled }),
+    [noteId, notes, folders, rootLabel, untitled],
   );
   usePublishTrail(trail);
 
@@ -46,10 +50,7 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
     if (noteGone) navigate('notes', { replace: true });
   }, [noteGone]);
 
-  const newNote = useCallback(async () => {
-    const created = await createNote.mutateAsync({});
-    if (created && typeof created === 'object' && 'id' in created) navigate('notes', String(created.id));
-  }, [createNote]);
+  const newNote = useNewPage();
 
   const focusSearch = useCallback(() => usePaletteStore.getState().setOpen(true), []);
 

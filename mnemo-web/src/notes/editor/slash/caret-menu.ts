@@ -22,6 +22,7 @@ import { Plugin, type EditorState, type PluginKey, type Transaction } from 'pros
 import type { EditorView } from 'prosemirror-view';
 import { changedRanges } from '../pipeline/invariants';
 import { isHistoryRestore } from '../history';
+import { caretRect } from '../floating/caret-rect';
 import { placeMenu, type Rect } from '../floating/position';
 import { anchorInContainer, scrollContainerOf } from '../floating/scroll-container';
 import { readToken, type TokenReader, type TriggerToken } from './caret-token';
@@ -120,15 +121,6 @@ function nextTrigger(
   // Anywhere else, including the offset in front of the trigger, is the user
   // having gone back to the text.
   return readToken(state, reader, trigger.pos) ? trigger : null;
-}
-
-function anchorRect(view: EditorView): Rect | null {
-  try {
-    const coords = view.coordsAtPos(view.state.selection.from);
-    return { top: coords.top, bottom: coords.bottom, left: coords.left, right: coords.right };
-  } catch {
-    return null;
-  }
 }
 
 interface MenuController {
@@ -268,7 +260,7 @@ function createController<Row extends MenuRow>(view: EditorView, spec: CaretMenu
 
   function onViewportChange(): void {
     if (!open || !anchor) return;
-    const fresh = anchorRect(view);
+    const fresh = caretRect(view);
     // The vertical only. The held horizontal is deliberately the trigger's, not
     // the caret's, and taking the caret's here would slide the menu right by
     // the width of whatever has been typed since it opened.
@@ -320,7 +312,7 @@ function createController<Row extends MenuRow>(view: EditorView, spec: CaretMenu
       // The anchor is taken once; the placement is redone on every query, since
       // the list it is placing has just changed size.
       if (!wasOpen) {
-        anchor = anchorRect(view);
+        anchor = caretRect(view);
         scroller = scrollContainerOf(view.dom);
       }
       reposition();

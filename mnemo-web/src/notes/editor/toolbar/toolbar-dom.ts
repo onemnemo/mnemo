@@ -5,7 +5,7 @@
 
 import { TURN_INTO_OPTIONS, type TurnIntoOption } from '../chrome/block-commands';
 import type { DirectCommand, EditorCommand } from '../commands/catalog';
-import { getIconMarkup } from '../../../components/icon/icon-registry';
+import { getIconMarkup } from '@/components/icon/icon-registry';
 import { BACKGROUND_SWATCHES, TEXT_SWATCHES, type SwatchCell } from './palette';
 
 export const ROOT = 'notes-formatting-toolbar';

@@ -71,29 +71,16 @@ export function blockLabel(node: PMNode, t: TranslateFn): string {
   return t('NotesEditor', BLOCK_LABEL_KEYS[name] ?? 'Block');
 }
 
-const BLOCK_ICONS: Record<string, IconName> = {
-  paragraph: 'notes/text',
-  quote: 'notes/quote',
-  bulletItem: 'notes/bullet-list',
-  numberedItem: 'notes/numbered-list',
-  checklistItem: 'notes/todo',
-  codeBlock: 'notes/code',
-  divider: 'notes/divider',
-  image: 'common/image',
-  equationBlock: 'notes/equation',
-  twoColumn: 'notes/two-column',
-  columnGroup: 'notes/two-column',
-  page: 'common/file-text',
-  callout: 'notes/callout',
-  table: 'notes/table',
-};
-
 /** The glyph the slash menu gives this block's type, for the drag ghost. */
-export function blockIcon(node: PMNode): IconName {
-  if (node.type.name === 'heading') {
-    return `notes/heading-${String(Math.min(Math.max(Number(node.attrs.level ?? 1), 1), 3))}` as IconName;
-  }
-  return BLOCK_ICONS[node.type.name] ?? 'notes/text';
+export function blockIcon(node: PMNode, registry: BlockRegistry): IconName {
+  // A column group has no row of its own and reads as the two-column it holds.
+  const name = node.type.name === 'columnGroup' ? 'twoColumn' : node.type.name;
+  const entries = registry.slash.filter((entry) => entry.nodeName === name);
+  const entry =
+    name === 'heading'
+      ? entries.find((candidate) => candidate.label === `Heading${String(Math.min(Math.max(Number(node.attrs.level ?? 1), 1), 4))}`)
+      : entries[0];
+  return entry?.icon ?? 'notes/text';
 }
 
 /** How many characters of a block's text the drag ghost shows. */

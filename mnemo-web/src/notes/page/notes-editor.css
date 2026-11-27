@@ -651,34 +651,6 @@
   background: color-mix(in oklab, var(--canvas) 60%, transparent);
   pointer-events: none;
 }
-/* Rides on the body above the page, like the block drag's ghost. */
-.notes-table-ghost {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 999;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  max-width: 280px;
-  padding: 0 10px 0 8px;
-  border-radius: var(--radius-pop);
-  background: var(--surface-float);
-  box-shadow: var(--e-pop);
-  color: var(--ink);
-  font-size: 13px;
-  pointer-events: none;
-}
-.notes-table-ghost > svg {
-  flex: none;
-  color: var(--ink-3);
-}
-body.notes-table-dragging,
-body.notes-table-dragging * {
-  cursor: grabbing !important;
-}
-
 /* Chrome that appears on approach.
  *
  * One rule for every piece of it, so the handles, the rails and the resize strips
@@ -2245,13 +2217,6 @@ body.notes-table-dragging * {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.notes-slash-menu-row-desc {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11.5px;
-  color: var(--ink-3);
 }
 /* The markdown shortcut of a block, or the LaTeX name of a symbol. */
 .notes-slash-menu-row-aside {

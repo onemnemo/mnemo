@@ -23,7 +23,7 @@ vi.mock('@/api/client', () => ({
 vi.mock('@/components/emoji/EmojiPickerPopover', () => ({
   EmojiPickerPopover: () => null,
 }));
-vi.mock('./NoteHeaderChrome', () => ({
+vi.mock('./CoverPicker', () => ({
   CoverPicker: ({ open }: { open?: boolean }) => <div data-testid="cover-picker" data-open={String(open)} />,
 }));
 vi.mock('./useEditorMeasure', () => ({
