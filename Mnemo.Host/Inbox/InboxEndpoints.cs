@@ -13,8 +13,6 @@ public static class InboxEndpoints
     private const int MaxTitleLength = 120;
     private const int MaxDetailLength = 500;
 
-    private static readonly SemaphoreSlim ReportGate = new(1, 1);
-
     public static void MapInbox(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/api/inbox", async (string? view, IInboxService inbox, CancellationToken cancellationToken) =>
@@ -38,22 +36,12 @@ public static class InboxEndpoints
             if (detail is not null && detail.Length > MaxDetailLength)
                 return Results.BadRequest(new ErrorDto("invalid_detail", $"The detail must be at most {MaxDetailLength} characters."));
 
-            // One host process writes the inbox, so a gate makes the check and the insert one step.
-            await ReportGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                var unread = await inbox.ListAsync(InboxView.Unread, cancellationToken).ConfigureAwait(false);
-                var same = unread.FirstOrDefault(item => item.Kind == body.Kind && item.Title == title);
-                if (same is not null)
-                    return Results.Ok(InboxItemDto.FromModel(same));
-
-                var added = await inbox.AddAsync(new InboxItemDraft(body.Kind!, title, detail), cancellationToken).ConfigureAwait(false);
-                return Results.Created($"/api/inbox/{added.Id}", InboxItemDto.FromModel(added));
-            }
-            finally
-            {
-                ReportGate.Release();
-            }
+            var (item, added) = await inbox
+                .AddUnlessUnreadAsync(new InboxItemDraft(body.Kind!, title, detail), cancellationToken)
+                .ConfigureAwait(false);
+            return added
+                ? Results.Created($"/api/inbox/{item.Id}", InboxItemDto.FromModel(item))
+                : Results.Ok(InboxItemDto.FromModel(item));
         });
 
         endpoints.MapPut("/api/inbox/{id}/read", async (string id, IInboxService inbox, CancellationToken cancellationToken) =>

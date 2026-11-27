@@ -8,6 +8,7 @@ using Mnemo.Host.Contracts;
 using Mnemo.Host.Trash;
 using Mnemo.Host.Library;
 using Mnemo.Infrastructure.Services.Library;
+using static Mnemo.Host.Contracts.Input;
 
 namespace Mnemo.Host.Mindmap;
 
@@ -54,5 +55,4 @@ public static class MindmapLibraryEndpoints
     private static IResult Error(string? detail, string fallback) =>
         Results.Json(new ErrorDto("mindmap_error", detail ?? fallback), statusCode: StatusCodes.Status500InternalServerError);
 
-    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

@@ -8,6 +8,7 @@ using Mnemo.Host.Contracts;
 using Mnemo.Host.Notes;
 using Mnemo.Host.Trash;
 using Mnemo.Infrastructure.Services.Library;
+using static Mnemo.Host.Contracts.Input;
 
 namespace Mnemo.Host.Library;
 
@@ -109,7 +110,6 @@ public static class LibraryTreeEndpoints
         }).RequireNotesMigrated().RequireLibraryReady();
     }
 
-    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
 /// <summary>A folder in the shared tree.</summary>

@@ -12,7 +12,6 @@ public static class AppLanguage
 {
     public const string SettingKey = "App.Language";
     public const string Fallback = "en";
-    private const string OnboardingCompletedKey = "Onboarding.Completed";
 
     /// <summary>The stored language, or the detected one stored on the way out when none exists yet.</summary>
     public static async Task<string> ResolveAsync(
@@ -24,7 +23,7 @@ public static class AppLanguage
             return string.IsNullOrWhiteSpace(stored) ? Fallback : stored;
         }
 
-        if (await settings.GetAsync(OnboardingCompletedKey, false).ConfigureAwait(false))
+        if (await settings.GetAsync(ProfileSetup.OnboardingCompletedKey, false).ConfigureAwait(false))
             return Fallback;
 
         var shipped = (await localization.GetAvailableLanguagesAsync().ConfigureAwait(false))

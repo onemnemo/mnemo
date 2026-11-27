@@ -190,6 +190,26 @@ public sealed class InboxServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_unread_item_of_the_same_kind_and_title_is_kept_as_it_is()
+    {
+        var draft = new InboxItemDraft("update-ready", "Same", "detail", null, null);
+
+        var first = await _inbox.AddUnlessUnreadAsync(draft);
+        var second = await _inbox.AddUnlessUnreadAsync(draft);
+
+        Assert.True(first.Added);
+        Assert.False(second.Added);
+        Assert.Equal(first.Item.Id, second.Item.Id);
+        Assert.Single(await _inbox.ListAsync(InboxView.All));
+
+        await _inbox.MarkReadAsync(first.Item.Id);
+        var third = await _inbox.AddUnlessUnreadAsync(draft);
+
+        Assert.True(third.Added);
+        Assert.Equal(2, (await _inbox.ListAsync(InboxView.All)).Count);
+    }
+
+    [Fact]
     public async Task A_failed_first_purge_does_not_break_later_lists()
     {
         var failing = new FailsOnce(_time);

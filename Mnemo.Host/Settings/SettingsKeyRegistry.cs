@@ -138,7 +138,7 @@ public static class SettingsKeyRegistry
         // rather than caching it, so the switch needs no side effect of its own.
         new("Updates.Channel", SettingValueKind.Text),
 
-        new("Onboarding.Completed", SettingValueKind.Boolean),
+        new(ProfileSetup.OnboardingCompletedKey, SettingValueKind.Boolean),
     ];
 
     private static readonly Dictionary<string, SettingKeyDescriptor> ByKey =

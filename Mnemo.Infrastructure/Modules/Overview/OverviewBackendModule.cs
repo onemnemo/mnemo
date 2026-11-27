@@ -8,7 +8,7 @@ namespace Mnemo.Infrastructure.Modules.Overview;
 
 /// <summary>
 /// The overview board's widget manifests, their translations, and the module's place in the
-/// navigation. The board screen is registered by the Avalonia half of this module.
+/// navigation.
 /// </summary>
 public sealed class OverviewBackendModule : IModule
 {

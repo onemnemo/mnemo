@@ -8,6 +8,7 @@ using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Trash;
 using Mnemo.Infrastructure.Services.Notes.Trash;
+using static Mnemo.Host.Contracts.Input;
 
 namespace Mnemo.Host.Notes;
 
@@ -231,6 +232,4 @@ public static class NoteEndpoints
     private static List<string> CleanTags(IReadOnlyList<string>? tags) =>
         tags is null ? [] : [.. tags.Select(t => t.Trim()).Where(t => t.Length > 0)];
 
-    /// <summary>Null and empty both mean "unset", and a client may send either.</summary>
-    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

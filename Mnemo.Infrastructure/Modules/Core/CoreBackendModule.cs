@@ -7,8 +7,7 @@ namespace Mnemo.Infrastructure.Modules.Core;
 
 /// <summary>
 /// The application-wide registrations that belong to no single feature: the global chords and
-/// the editor chord catalog. The
-/// shell's own view models are registered by the Avalonia half of this module.
+/// the editor chord catalog.
 /// </summary>
 public sealed class CoreBackendModule : IModule
 {

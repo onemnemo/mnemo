@@ -12,6 +12,7 @@ using Mnemo.Host.Trash;
 using Mnemo.Infrastructure.Services.Mindmap;
 using Mnemo.Infrastructure.Services.Mindmap.Trash;
 using Mnemo.Infrastructure.Services.Notes.Markdown;
+using static Mnemo.Host.Contracts.Input;
 
 namespace Mnemo.Host.Mindmap;
 
@@ -420,8 +421,6 @@ public static class MindmapEndpoints
         errorMessage is not null
         && errorMessage.Contains(id, StringComparison.Ordinal)
         && errorMessage.Contains("not found", StringComparison.OrdinalIgnoreCase);
-
-    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>
     /// What an outline lands under. The title with anything a file system would refuse taken out, which

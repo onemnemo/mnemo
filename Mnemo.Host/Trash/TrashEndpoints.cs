@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
+using static Mnemo.Host.Contracts.Input;
 
 namespace Mnemo.Host.Trash;
 
@@ -111,6 +112,4 @@ public static class TrashEndpoints
         return containerId is null ? null : new TrashRestoreTarget(containerId);
     }
 
-    private static string? Blank(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

@@ -10,9 +10,7 @@ public sealed record CardTypeFieldDto(string Id, string Name, string? Hint)
 {
     public static CardTypeFieldDto FromModel(FlashcardField model) => new(model.Id, model.Name, model.Hint);
 
-    public FlashcardField ToModel() => new(Id?.Trim() ?? string.Empty, Name?.Trim() ?? string.Empty, Blank(Hint));
-
-    internal static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    public FlashcardField ToModel() => new(Id?.Trim() ?? string.Empty, Name?.Trim() ?? string.Empty, Input.Blank(Hint));
 }
 
 /// <summary>One recipe for turning material into a card.</summary>
@@ -26,7 +24,7 @@ public sealed record CardTypeLayoutDto(string Id, string Name, string Front, str
         Name?.Trim() ?? string.Empty,
         Front ?? string.Empty,
         Back ?? string.Empty,
-        CardTypeFieldDto.Blank(Requires));
+        Input.Blank(Requires));
 }
 
 /// <summary>

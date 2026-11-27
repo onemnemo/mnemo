@@ -1,5 +1,6 @@
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
+using Mnemo.Host.Settings;
 
 namespace Mnemo.Host.HeadlessShell;
 
@@ -33,7 +34,6 @@ public sealed class HeadlessThemeService : IThemeService
     /// </summary>
     private const string EarlierDefaultTheme = "Light";
 
-    private const string OnboardingCompletedKey = "Onboarding.Completed";
 
     /// <summary>
     /// Follow the operating system. Stored like a theme but absent from the catalog:
@@ -68,7 +68,7 @@ public sealed class HeadlessThemeService : IThemeService
         if (!await _settings.ExistsAsync(ThemeSettingKey).ConfigureAwait(false))
         {
             // Stored on first read, so finishing setup later cannot turn a new install light.
-            var setUp = await _settings.GetAsync(OnboardingCompletedKey, false).ConfigureAwait(false);
+            var setUp = await _settings.GetAsync(ProfileSetup.OnboardingCompletedKey, false).ConfigureAwait(false);
             var initial = setUp ? EarlierDefaultTheme : DefaultTheme;
             await _settings.SetAsync(ThemeSettingKey, initial).ConfigureAwait(false);
             return initial;

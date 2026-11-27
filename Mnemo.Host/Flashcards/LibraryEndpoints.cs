@@ -9,6 +9,7 @@ using Mnemo.Host.Trash;
 using Mnemo.Host.Library;
 using Mnemo.Infrastructure.Services.Flashcards.Trash;
 using Mnemo.Infrastructure.Services.Library;
+using static Mnemo.Host.Contracts.Input;
 
 namespace Mnemo.Host.Flashcards;
 
@@ -176,6 +177,4 @@ public static class LibraryEndpoints
         });
     }
 
-    /// <summary>Empty and whitespace both mean "not set", so only one of them reaches storage.</summary>
-    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

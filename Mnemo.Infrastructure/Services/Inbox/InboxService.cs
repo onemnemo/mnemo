@@ -49,34 +49,63 @@ public sealed class InboxService : IInboxService
 
     public async Task<InboxItem> AddAsync(InboxItemDraft draft, CancellationToken cancellationToken = default)
     {
-        var item = new InboxItem(
-            Guid.NewGuid().ToString("N"),
-            draft.Kind,
-            draft.Title,
-            draft.Detail,
-            draft.Action,
-            draft.ActionArg,
-            _time.GetUtcNow(),
-            null,
-            null);
-
-        await _store.WriteAsync(async (connection, tx, ct) =>
-        {
-            await using var cmd = connection.CreateCommand();
-            cmd.Transaction = tx;
-            cmd.CommandText = $"INSERT INTO InboxItems ({Columns}) VALUES ($id, $kind, $title, $detail, $action, $arg, $created, NULL, NULL)";
-            cmd.Parameters.AddWithValue("$id", item.Id);
-            cmd.Parameters.AddWithValue("$kind", item.Kind);
-            cmd.Parameters.AddWithValue("$title", item.Title);
-            cmd.Parameters.AddWithValue("$detail", (object?)item.Detail ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("$action", (object?)item.Action ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("$arg", (object?)item.ActionArg ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("$created", Text(item.CreatedAt));
-            return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-        }, cancellationToken).ConfigureAwait(false);
+        var item = NewItem(draft);
+        await _store.WriteAsync(
+            (connection, tx, ct) => InsertAsync(connection, tx, item, ct), cancellationToken).ConfigureAwait(false);
 
         Changed?.Invoke();
         return item;
+    }
+
+    public async Task<(InboxItem Item, bool Added)> AddUnlessUnreadAsync(InboxItemDraft draft, CancellationToken cancellationToken = default)
+    {
+        var item = NewItem(draft);
+        var (stored, added) = await _store.WriteAsync(async (connection, tx, ct) =>
+        {
+            await using var find = connection.CreateCommand();
+            find.Transaction = tx;
+            find.CommandText = $"SELECT {Columns} FROM InboxItems WHERE Kind = $kind AND Title = $title AND ReadAt IS NULL AND ArchivedAt IS NULL ORDER BY CreatedAt DESC LIMIT 1";
+            find.Parameters.AddWithValue("$kind", item.Kind);
+            find.Parameters.AddWithValue("$title", item.Title);
+            await using (var reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false))
+            {
+                if (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    return (Read(reader), false);
+            }
+
+            await InsertAsync(connection, tx, item, ct).ConfigureAwait(false);
+            return (item, true);
+        }, cancellationToken).ConfigureAwait(false);
+
+        if (added)
+            Changed?.Invoke();
+        return (stored, added);
+    }
+
+    private InboxItem NewItem(InboxItemDraft draft) => new(
+        Guid.NewGuid().ToString("N"),
+        draft.Kind,
+        draft.Title,
+        draft.Detail,
+        draft.Action,
+        draft.ActionArg,
+        _time.GetUtcNow(),
+        null,
+        null);
+
+    private static async Task<int> InsertAsync(SqliteConnection connection, SqliteTransaction tx, InboxItem item, CancellationToken ct)
+    {
+        await using var cmd = connection.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = $"INSERT INTO InboxItems ({Columns}) VALUES ($id, $kind, $title, $detail, $action, $arg, $created, NULL, NULL)";
+        cmd.Parameters.AddWithValue("$id", item.Id);
+        cmd.Parameters.AddWithValue("$kind", item.Kind);
+        cmd.Parameters.AddWithValue("$title", item.Title);
+        cmd.Parameters.AddWithValue("$detail", (object?)item.Detail ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$action", (object?)item.Action ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$arg", (object?)item.ActionArg ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$created", Text(item.CreatedAt));
+        return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     public async Task<bool> MarkReadAsync(string id, CancellationToken cancellationToken = default)

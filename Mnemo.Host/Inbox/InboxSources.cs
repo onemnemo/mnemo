@@ -1,33 +1,8 @@
 using Mnemo.Core.Models.Inbox;
 using Mnemo.Core.Services;
+using Mnemo.Host.Updates;
 
 namespace Mnemo.Host.Inbox;
-
-/// <summary>The kinds of item the host raises, so a producer and the client wording agree on the names.</summary>
-public static class InboxKinds
-{
-    public const string UpdateReady = "update-ready";
-    public const string UpdateAvailable = "update-available";
-    public const string BackupFailed = "backup-failed";
-    public const string ImportFailed = "import-failed";
-    public const string UpdateFailed = "update-failed";
-    public const string SaveLost = "save-lost";
-
-    /// <summary>The kinds the web may report through the inbox endpoint. The host owns the rest.</summary>
-    public static readonly IReadOnlySet<string> WebReported = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "restore-failed",
-        "layout-save-failed",
-        "legacy-install",
-        "error",
-    };
-
-    /// <summary>The action that restarts into a staged update.</summary>
-    public const string RestartAction = "restart";
-
-    /// <summary>The action that opens the updates page of the settings.</summary>
-    public const string OpenUpdatesAction = "open-updates";
-}
 
 /// <summary>Writes what the host noticed into the inbox. A failure to write never fails the work that raised it.</summary>
 public static class InboxSources
@@ -35,77 +10,38 @@ public static class InboxSources
     private const string LogCategory = "App.Inbox";
 
     /// <summary>One row for an update the user can act on. A newer offer replaces the older row of its kind.</summary>
-    public static async Task UpdateOfferedAsync(IInboxService? inbox, ILoggerService logger, string kind, string version, string action)
-    {
-        if (inbox is null)
-            return;
-
-        try
+    public static Task UpdateOfferedAsync(IInboxService? inbox, ILoggerService logger, string kind, string version, string action) =>
+        GuardAsync(inbox, logger, $"record {kind} in the inbox", async service =>
         {
-            await inbox.ResolveKindAsync(kind).ConfigureAwait(false);
+            await service.ResolveKindAsync(kind).ConfigureAwait(false);
             var title = kind == InboxKinds.UpdateReady ? "Update ready" : "Update available";
-            await inbox.AddAsync(new InboxItemDraft(kind, title, version, action, version)).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            logger.Warning(LogCategory, $"Could not record {kind} in the inbox: {ex.Message}");
-        }
-    }
+            await service.AddAsync(new InboxItemDraft(kind, title, version, action, version)).ConfigureAwait(false);
+        });
 
     /// <summary>One row for a failed check, download or apply. The detail is the error code, and a newer failure replaces the older row.</summary>
-    public static async Task UpdateFailedAsync(IInboxService? inbox, ILoggerService logger, string? code)
-    {
-        if (inbox is null)
-            return;
-
-        try
+    public static Task UpdateFailedAsync(IInboxService? inbox, ILoggerService logger, string? code) =>
+        GuardAsync(inbox, logger, $"record {InboxKinds.UpdateFailed} in the inbox", async service =>
         {
-            await inbox.ResolveKindAsync(InboxKinds.UpdateFailed).ConfigureAwait(false);
-            await inbox.AddAsync(new InboxItemDraft(InboxKinds.UpdateFailed, "Update failed", code, InboxKinds.OpenUpdatesAction)).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            logger.Warning(LogCategory, $"Could not record {InboxKinds.UpdateFailed} in the inbox: {ex.Message}");
-        }
-    }
+            await service.ResolveKindAsync(InboxKinds.UpdateFailed).ConfigureAwait(false);
+            await service.AddAsync(new InboxItemDraft(InboxKinds.UpdateFailed, "Update failed", code, InboxKinds.OpenUpdatesAction)).ConfigureAwait(false);
+        });
 
     /// <summary>Archives failed-update rows from an earlier run, except an apply failure the user has not read.</summary>
-    public static async Task UpdateFailedStaleAsync(IInboxService? inbox, ILoggerService logger)
-    {
-        if (inbox is null)
-            return;
-
-        try
+    public static Task UpdateFailedStaleAsync(IInboxService? inbox, ILoggerService logger) =>
+        GuardAsync(inbox, logger, $"clear {InboxKinds.UpdateFailed} from the inbox", async service =>
         {
-            var items = await inbox.ListAsync(InboxView.All).ConfigureAwait(false);
-            foreach (var item in items.Where(i => i.Kind == InboxKinds.UpdateFailed && !(i.Detail == "apply_failed" && i.ReadAt is null)))
-                await inbox.ArchiveAsync(item.Id).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            logger.Warning(LogCategory, $"Could not clear {InboxKinds.UpdateFailed} from the inbox: {ex.Message}");
-        }
-    }
+            var items = await service.ListAsync(InboxView.All).ConfigureAwait(false);
+            foreach (var item in items.Where(i => i.Kind == InboxKinds.UpdateFailed && !(i.Detail == UpdateErrorCodes.ApplyFailed && i.ReadAt is null)))
+                await service.ArchiveAsync(item.Id).ConfigureAwait(false);
+        });
 
     /// <summary>One row for a note whose last write did not land. It names no note and carries the verdict only.</summary>
     public static Task SaveLostAsync(IInboxService? inbox, ILoggerService logger, string verdict) =>
         AddAsync(inbox, logger, new InboxItemDraft(InboxKinds.SaveLost, "A note was not saved", verdict));
 
     /// <summary>The update is no longer waiting, so its row has nothing left to offer.</summary>
-    public static async Task UpdateResolvedAsync(IInboxService? inbox, ILoggerService logger, string kind)
-    {
-        if (inbox is null)
-            return;
-
-        try
-        {
-            await inbox.ResolveKindAsync(kind).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            logger.Warning(LogCategory, $"Could not clear {kind} from the inbox: {ex.Message}");
-        }
-    }
+    public static Task UpdateResolvedAsync(IInboxService? inbox, ILoggerService logger, string kind) =>
+        GuardAsync(inbox, logger, $"clear {kind} from the inbox", service => service.ResolveKindAsync(kind));
 
     /// <summary>The row carries no detail. The raw message can hold a path, so it stays in the log.</summary>
     public static Task BackupFailedAsync(IInboxService? inbox, ILoggerService logger, string message)
@@ -125,18 +61,21 @@ public static class InboxSources
         return AddAsync(inbox, logger, new InboxItemDraft(InboxKinds.ImportFailed, "Import failed", errors.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
     }
 
-    private static async Task AddAsync(IInboxService? inbox, ILoggerService logger, InboxItemDraft draft)
+    private static Task AddAsync(IInboxService? inbox, ILoggerService logger, InboxItemDraft draft) =>
+        GuardAsync(inbox, logger, $"record {draft.Kind} in the inbox", service => service.AddAsync(draft));
+
+    private static async Task GuardAsync(IInboxService? inbox, ILoggerService logger, string what, Func<IInboxService, Task> write)
     {
         if (inbox is null)
             return;
 
         try
         {
-            await inbox.AddAsync(draft).ConfigureAwait(false);
+            await write(inbox).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            logger.Warning(LogCategory, $"Could not record {draft.Kind} in the inbox: {ex.Message}");
+            logger.Warning(LogCategory, $"Could not {what}: {ex.Message}");
         }
     }
 }

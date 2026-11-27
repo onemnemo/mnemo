@@ -59,6 +59,9 @@ public sealed class InboxSourcesTests
             return Task.FromResult(new InboxItem("1", draft.Kind, draft.Title, draft.Detail, draft.Action, draft.ActionArg, DateTimeOffset.UtcNow, null, null));
         }
 
+        public async Task<(InboxItem Item, bool Added)> AddUnlessUnreadAsync(InboxItemDraft draft, CancellationToken cancellationToken = default) =>
+            (await AddAsync(draft, cancellationToken), true);
+
         public Task<IReadOnlyList<InboxItem>> ListAsync(InboxView view, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<InboxItem>>([]);
 

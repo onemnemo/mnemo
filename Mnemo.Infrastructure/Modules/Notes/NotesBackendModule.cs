@@ -13,7 +13,6 @@ namespace Mnemo.Infrastructure.Modules.Notes;
 /// <summary>
 /// Everything the notes module contributes that is not a screen: its translations, its place
 /// in the navigation, the search provider and the editor chords.
-/// The editor itself is registered by the Avalonia half of this module.
 /// </summary>
 public sealed class NotesBackendModule : IModule
 {

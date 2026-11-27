@@ -124,11 +124,7 @@ public sealed class UpdateCoordinator
     private int _launchHandled;
 
     private readonly UpdateCheckOptions _options;
-    private readonly IInboxService? _inbox;
-    private readonly object _inboxGate = new();
-    private Task _inboxWrites = Task.CompletedTask;
-    private string? _inboxOffered;
-    private string? _inboxFailed;
+    private readonly UpdateInboxRecorder? _inboxRecorder;
     private bool _failedCheckWasAutomatic;
 
     public UpdateCoordinator(
@@ -139,7 +135,7 @@ public sealed class UpdateCoordinator
         UpdateCheckOptions options,
         IInboxService? inbox = null)
     {
-        _inbox = inbox;
+        _inboxRecorder = inbox is null ? null : new UpdateInboxRecorder(inbox, logger);
         _updates = updates;
         _settings = settings;
         _events = events;
@@ -270,7 +266,7 @@ public sealed class UpdateCoordinator
         if (Interlocked.Exchange(ref _launchHandled, 1) == 1)
             return null;
 
-        ClearStaleUpdateRows();
+        _inboxRecorder?.ClearStaleRows();
 
         var launches = await _settings.GetAsync<int?>(UpdateSettingsKeys.SnoozeLaunchesRemaining).ConfigureAwait(false);
         if (launches is > 0)
@@ -369,7 +365,7 @@ public sealed class UpdateCoordinator
                 _logger.Warning("Updates", $"Update check failed: {result.ErrorMessage}");
                 _available = null;
                 _serviceHoldsOffer = false;
-                _error = "check_failed";
+                _error = UpdateErrorCodes.CheckFailed;
                 _failedCheckWasAutomatic = automatic;
                 await RefreshPromptGateAsync().ConfigureAwait(false);
                 SetStage(UpdateStage.Failed, channel, lastChecked);
@@ -453,7 +449,7 @@ public sealed class UpdateCoordinator
             if (!result.IsSuccess)
             {
                 _logger.Warning("Updates", $"Update download failed: {result.ErrorMessage}");
-                _error = "download_failed";
+                _error = UpdateErrorCodes.DownloadFailed;
                 SetStage(UpdateStage.Failed, channel, lastChecked);
                 return;
             }
@@ -464,7 +460,7 @@ public sealed class UpdateCoordinator
         catch (Exception ex)
         {
             _logger.Error("Updates", "Update download threw.", ex);
-            _error = "download_failed";
+            _error = UpdateErrorCodes.DownloadFailed;
             SetStage(UpdateStage.Failed, channel, await ReadLastCheckedAsync().ConfigureAwait(false));
         }
         finally
@@ -514,7 +510,7 @@ public sealed class UpdateCoordinator
         // The channel read clears the error on a channel change, so the code the row shows
         // is set after it rather than before.
         var channel = await ReadChannelAsync(CancellationToken.None).ConfigureAwait(false);
-        _error = "apply_failed";
+        _error = UpdateErrorCodes.ApplyFailed;
         SetStage(UpdateStage.Failed, channel, await ReadLastCheckedAsync().ConfigureAwait(false));
     }
 
@@ -555,92 +551,7 @@ public sealed class UpdateCoordinator
         _stage = stage;
         Publish(BuildStatus(channel, lastChecked));
 
-        RecordInbox(previous, stage);
-    }
-
-    /// <summary>
-    /// The inbox keeps an offered or waiting update after its toast is gone, and lets go of it when
-    /// it is not there any more. The writes run in order behind each other and off the caller, so a
-    /// stage change never holds on the database and a Ready followed by a clear cannot land the
-    /// wrong way round. Only a change of state writes.
-    /// </summary>
-    private void RecordInbox(UpdateStage previous, UpdateStage stage)
-    {
-        if (_inbox is null)
-            return;
-
-        var steps = new List<Func<Task>>();
-        var version = _available?.Version ?? _updates.CurrentDisplayVersion;
-
-        switch (stage)
-        {
-            case UpdateStage.Failed when _inboxFailed != _error && !(_error == "check_failed" && _failedCheckWasAutomatic):
-                _inboxFailed = _error;
-                var code = _error;
-                steps.Add(() => InboxSources.UpdateFailedAsync(_inbox, _logger, code));
-                break;
-            case UpdateStage.Ready:
-                _inboxOffered = null;
-                steps.Add(() => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateAvailable));
-                steps.Add(() => InboxSources.UpdateOfferedAsync(_inbox, _logger, InboxKinds.UpdateReady, version, InboxKinds.RestartAction));
-                break;
-            case UpdateStage.Available when _inboxOffered != version:
-                _inboxOffered = version;
-                steps.Add(() => InboxSources.UpdateOfferedAsync(_inbox, _logger, InboxKinds.UpdateAvailable, version, InboxKinds.OpenUpdatesAction));
-                break;
-            case UpdateStage.UpToDate when _inboxOffered is not null:
-                _inboxOffered = null;
-                steps.Add(() => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateAvailable));
-                break;
-        }
-
-        if ((stage is UpdateStage.Ready or UpdateStage.Available or UpdateStage.UpToDate) && _inboxFailed is not null and not "apply_failed")
-        {
-            _inboxFailed = null;
-            steps.Add(() => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateFailed));
-        }
-
-        if (previous == UpdateStage.Ready && stage != UpdateStage.Ready)
-            steps.Add(() => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateReady));
-
-        Enqueue(steps);
-    }
-
-    /// <summary>Neither update state outlives the process, so a row left by an earlier run is stale. An apply failure nobody has read stays.</summary>
-    private void ClearStaleUpdateRows()
-    {
-        if (_inbox is null)
-            return;
-
-        Enqueue(
-        [
-            () => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateReady),
-            () => InboxSources.UpdateResolvedAsync(_inbox, _logger, InboxKinds.UpdateAvailable),
-            () => InboxSources.UpdateFailedStaleAsync(_inbox, _logger),
-        ]);
-    }
-
-    private void Enqueue(List<Func<Task>> steps)
-    {
-        if (steps.Count == 0)
-            return;
-
-        lock (_inboxGate)
-            _inboxWrites = WriteInboxAsync(_inboxWrites, steps);
-    }
-
-    private async Task WriteInboxAsync(Task previous, List<Func<Task>> steps)
-    {
-        try
-        {
-            await previous.ConfigureAwait(false);
-            foreach (var step in steps)
-                await step().ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            _logger.Warning("Updates", $"Could not update the inbox: {ex.Message}");
-        }
+        _inboxRecorder?.OnStage(previous, stage, _error, _available?.Version ?? _updates.CurrentDisplayVersion, _failedCheckWasAutomatic);
     }
 
     private void Publish(UpdateStatus status) => _events.Publish(new AppEvent("update-status", status));
