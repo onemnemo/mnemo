@@ -41,6 +41,8 @@ Mnemo 0.9.0 is the first UI pass with our new designer. Every page, menu and dia
 - **Flashcards.** All due decks can be studied in one session, with a summary between decks.
 - **Flashcards.** When nothing is due, cards due in the next few days can be studied ahead.
 - **Flashcards.** An optional daily limit can cap reviews across all decks.
+- **Flashcards.** Card images can be SVG files, in the card editor, in image occlusion and in Anki imports.
+- **Flashcards.** Japanese furigana from Anki decks shows as small reading text above the kanji.
 - **Mind maps.** Find marks every match on the map, and a map can be read as a topic outline.
 - **Home.** Widgets are added from a library with live previews. Tiles can be resized from a corner and moved with the mouse or the keyboard.
 - **Spelling.** On Windows and macOS, spelling uses the system spell checker, so the languages installed on the computer work in Mnemo. A note can be checked in several languages at once, and dictionaries can be added from files.
@@ -63,6 +65,8 @@ Mnemo 0.9.0 is the first UI pass with our new designer. Every page, menu and dia
 - **Notes.** The word Mnemo is no longer marked as misspelled.
 - **Flashcards.** Restoring a backup no longer imports the old flashcard data a second time.
 - **Flashcards.** A new card shows when it will be introduced instead of showing as overdue.
+- **Flashcards.** Anki imports accept `.colpkg` collection files. Images and formulas whose markup wraps onto a new line are read, and a cloze that spans several lines or holds an image imports as a cloze card. A cloze with an empty deletion keeps its card, and text no longer runs into the next line.
+- **Flashcards.** When an Anki template hides the answer on the front with CSS, the answer stays on the back. Drawings stored in card fields import as images, and a template that draws content Mnemo cannot import is named in a warning. Sound references no longer show as text.
 - **Mind maps.** A pasted branch keeps its colours, shapes, collapsed state, line styles and the links between its nodes. A paste lands at the pointer or beside the selected node without covering another node.
 - **App.** Ctrl+wheel and pinch no longer zoom the whole window.
 - **App.** A page keeps its scroll position when you go back to it.
