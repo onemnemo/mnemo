@@ -21,7 +21,7 @@ using Mnemo.Infrastructure.Services.ImportExport.Adapters.Anki;
 namespace Mnemo.Infrastructure.Services.ImportExport.Adapters;
 
 /// <summary>
-/// Imports and exports flashcards in Anki package format (.apkg).
+/// Imports and exports flashcards in Anki package format (.apkg), and imports whole-collection .colpkg files.
 /// </summary>
 public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
 {
@@ -119,7 +119,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     public string ContentType => "flashcards";
     public string FormatId => "flashcards.anki";
     public string DisplayName => "Anki Package (.apkg)";
-    public IReadOnlyList<string> Extensions => [".apkg"];
+    public IReadOnlyList<string> Extensions => [".apkg", ".colpkg"];
     public bool SupportsImport => true;
     public bool SupportsExport => true;
 
