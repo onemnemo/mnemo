@@ -16,9 +16,57 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
-### Removed
+## 0.9.0
 
-- **Soma.** The assistant has been removed, along with its settings, its chat page and its stored chat history. Saved keys for it are deleted on the next start.
+Mnemo 0.9.0 is the first UI pass with our new designer. Every page, menu and dialog has been redrawn, every page opens as a tab, and notes, decks and maps share one library. Mnemo is licensed under AGPLv3 from this release.
+
+### Before you upgrade
+
+- **Back up first.** Close Mnemo and back up your data folder. The first launch moves note, deck and map folders into one shared tree.
+- **No way back to 0.8.** A profile opened in 0.9 shows no notes in 0.8. Nothing is deleted, and opening it in 0.9 again shows everything. Folders made in 0.8 after going back are lost on the next 0.9 launch.
+- **Next day starts at.** The hour a new study day begins is now one setting for the whole app, under Settings and Flashcards. Until you change it, the hour of the Standard preset applies to every deck, including decks that used a preset with a different hour.
+- **Soma removed.** The assistant is gone. Its settings, chat history and saved keys are deleted on the first launch.
+
+### Added
+
+- **Tabs.** Every page opens as a tab in the title bar, and tabs come back when Mnemo starts. Ctrl+T opens a tab, Ctrl+W closes it, Ctrl+Shift+T reopens it and Ctrl+Tab moves between tabs. On macOS, Cmd replaces Ctrl. The mouse side buttons go back and forward.
+- **Search.** Search finds text inside notes, cards and maps. Results can be filtered by kind and show a preview, and the same palette runs actions.
+- **Side peek.** Notes, maps and decks can open beside the page you are on. Alt+click a link to open it there. A deck can be read, edited and studied in the peek.
+- **Library.** Notes, decks and maps share one sidebar, and their folders form one tree.
+- **Inbox.** The notification bell is replaced by an inbox. It keeps things that wait for you, such as a failed update or an error you missed.
+- **Notes.** When no note is open, an overview of your notes shows. Notes can have coloured tags.
+- **Notes.** Blocks can be moved and duplicated from the keyboard. The plus button opens a searchable block list, and a symbol picker inserts symbols.
+- **Notes.** Code blocks have a header row. Table rows and columns can be dragged, and copied table cells keep their formatting.
+- **Notes.** Exported PDFs can have a header on each page, and the export preview can be zoomed.
+- **Flashcards.** All due decks can be studied in one session, with a summary between decks.
+- **Flashcards.** When nothing is due, cards due in the next few days can be studied ahead.
+- **Flashcards.** An optional daily limit can cap reviews across all decks.
+- **Mind maps.** Find marks every match on the map, and a map can be read as a topic outline.
+- **Home.** Widgets are added from a library with live previews. Tiles can be resized from a corner and moved with the mouse or the keyboard.
+- **Spelling.** On Windows and macOS, spelling uses the system spell checker, so the languages installed on the computer work in Mnemo. A note can be checked in several languages at once, and dictionaries can be added from files.
+- **What's new.** The highlights of a release show once after an update. They can be turned off in Settings.
+
+### Changed
+
+- **Design.** Every page, menu and dialog has been redrawn, with neutral greys in light and dark. New installs start in the dark theme.
+- **Settings.** Settings open as a dialog. Review presets have their own Flashcards page.
+- **Flashcards.** The study card, the deck page, the library and the card and occlusion editors are redrawn. The deck page counts new, learning and due cards separately.
+- **Mind maps.** The map controls sit in the page bar, and maps and folders can be dragged into folders.
+- **Trash.** The trash is a table that can be filtered by kind. Several rows can be restored or deleted at once.
+- **Onboarding.** Setup is shorter, starts in the system language and ends on your name and three shortcuts.
+- **Licence.** Mnemo is licensed under AGPLv3.
+
+### Fixed
+
+- **Notes.** Images in older notes show again after the data folder moves to another folder or computer.
+- **Notes.** Exported PDFs draw checklist boxes, callout icons, table cell colours and bold table headers. C# and Objective-C code is highlighted, and block equations line up as they do in the editor.
+- **Notes.** The word Mnemo is no longer marked as misspelled.
+- **Flashcards.** Restoring a backup no longer imports the old flashcard data a second time.
+- **Flashcards.** A new card shows when it will be introduced instead of showing as overdue.
+- **Mind maps.** A pasted branch keeps its colours, shapes, collapsed state, line styles and the links between its nodes. A paste lands at the pointer or beside the selected node without covering another node.
+- **App.** Ctrl+wheel and pinch no longer zoom the whole window.
+- **App.** A page keeps its scroll position when you go back to it.
+- **Linux.** Start at login works when the install path has spaces or other special characters.
 
 ## 0.8.2
 
