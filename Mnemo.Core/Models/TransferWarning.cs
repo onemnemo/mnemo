@@ -41,7 +41,24 @@ public sealed record TransferWarning
     /// </summary>
     public TransferWarningSeverity Severity { get; init; } = TransferWarningSeverity.Warning;
 
+    /// <summary>The exception text or message behind a reason code. Logged by the host and never sent to the client.</summary>
+    public string? Detail { get; init; }
+
     public static TransferWarning Of(string key) => new() { Key = key };
+
+    /// <summary>A warning for an exception. The client gets a reason code and the exception message stays in <see cref="Detail"/>.</summary>
+    public static TransferWarning Failed(string key, Exception ex, params (string Name, string Value)[] parameters) =>
+        Build(key, TransferReason.Of(ex), ex.Message, parameters);
+
+    /// <summary>A warning for a failure that only has English text. The text stays in <see cref="Detail"/>.</summary>
+    public static TransferWarning Failed(string key, string? detail, params (string Name, string Value)[] parameters) =>
+        Build(key, TransferReason.Unknown, detail, parameters);
+
+    private static TransferWarning Build(string key, string reason, string? detail, (string Name, string Value)[] parameters)
+    {
+        var warning = Of(key, [.. parameters, ("error", reason)]);
+        return warning with { Detail = detail };
+    }
 
     public static TransferWarning Of(string key, params (string Name, string Value)[] parameters) =>
         new()

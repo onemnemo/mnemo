@@ -11,6 +11,10 @@ public sealed record TransferWarningDto(string Key, IReadOnlyDictionary<string, 
     private static readonly IReadOnlyDictionary<string, string> EmptyParams =
         new Dictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>See <see cref="TransferWarning.Detail"/>. Not serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? Detail { get; init; }
+
     /// <summary>See <see cref="TransferWarning.OneKey"/>.</summary>
     public string? OneKey { get; init; }
 
@@ -28,6 +32,7 @@ public sealed record TransferWarningDto(string Key, IReadOnlyDictionary<string, 
         {
             OneKey = model.OneKey,
             Count = model.Count,
+            Detail = model.Detail,
             Severity = model.Severity == TransferWarningSeverity.Info ? SeverityInfo : SeverityWarning
         };
 
@@ -37,7 +42,7 @@ public sealed record TransferWarningDto(string Key, IReadOnlyDictionary<string, 
     /// </summary>
     public static TransferWarningDto UploadPreviewFailed(string? errorMessage) =>
         errorMessage is { } message
-            ? new TransferWarningDto("UploadPreviewFailed", new Dictionary<string, string>(StringComparer.Ordinal) { ["error"] = message })
+            ? new TransferWarningDto("UploadPreviewFailed", new Dictionary<string, string>(StringComparer.Ordinal) { ["error"] = TransferReason.Unknown }) { Detail = message }
             : new TransferWarningDto("UploadPreviewUnavailable", EmptyParams);
 
     /// <summary>Same key, with <paramref name="fileName"/> folded into the params so a batch result

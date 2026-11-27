@@ -245,7 +245,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             if (!stored.IsSuccess || stored.Value is null)
             {
                 result.Warnings.Add(stored.ErrorMessage is { } storeError
-                    ? TransferWarning.Of("MindmapImportFailed", ("mapTitle", document.Title), ("error", storeError))
+                    ? TransferWarning.Failed("MindmapImportFailed", storeError, ("mapTitle", document.Title))
                     : TransferWarning.Of("MindmapStoreFailedGeneric", ("mapTitle", document.Title)));
                 continue;
             }
@@ -253,7 +253,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             if (!stored.Value.Success)
             {
                 result.Warnings.Add(stored.Value.Error?.Message is { } validationError
-                    ? TransferWarning.Of("MindmapImportFailed", ("mapTitle", document.Title), ("error", validationError))
+                    ? TransferWarning.Failed("MindmapImportFailed", validationError, ("mapTitle", document.Title))
                     : TransferWarning.Of("MindmapValidationFailedGeneric", ("mapTitle", document.Title)));
                 continue;
             }

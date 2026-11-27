@@ -198,3 +198,26 @@ describe("transferWarningText", () => {
     )
   })
 })
+
+describe("a reason code from the host", () => {
+  it("drops the reason clause when the reason is unknown", () => {
+    expect(transferWarningText(real, { key: "AnkiPackageUnreadable", params: { error: "Unknown" } })).toBe(
+      "Unable to read the Anki package",
+    )
+    expect(transferWarningText(real, { key: "MindmapImportFailed", params: { mapTitle: "A", error: "Unknown" } })).toBe(
+      "Could not import mind map 'A'",
+    )
+  })
+
+  it("is worded in the app language inside the warning", () => {
+    expect(transferWarningText(real, { key: "AnkiPackageUnreadable", params: { error: "Damaged" } })).toBe(
+      "Unable to read the Anki package: the data is damaged or in an unexpected format",
+    )
+  })
+
+  it("is worded in a grouped line", () => {
+    const lines = groupedWarningLines(real, [mediaFailed("a.png", "Unreadable"), mediaFailed("b.png", "Unreadable")])
+
+    expect(lines[0]).toContain("the file could not be read")
+  })
+})

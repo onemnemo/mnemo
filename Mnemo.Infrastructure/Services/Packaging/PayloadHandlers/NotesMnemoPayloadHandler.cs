@@ -114,7 +114,7 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
 
             var save = await _folderService.SaveFolderAsync(imported).ConfigureAwait(false);
             if (!save.IsSuccess)
-                result.Warnings.Add(TransferWarning.Of("NoteFolderImportFailed", ("folderName", row.Source.Name), ("error", save.ErrorMessage ?? string.Empty)));
+                result.Warnings.Add(TransferWarning.Failed("NoteFolderImportFailed", save.ErrorMessage, ("folderName", row.Source.Name)));
         }
 
         // Every note's id is settled before any is written, so a note that refers to another note in
@@ -177,7 +177,7 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
             var save = await _noteService.SaveNoteAsync(imported).ConfigureAwait(false);
             if (!save.IsSuccess)
             {
-                result.Warnings.Add(TransferWarning.Of("NoteImportFailed", ("noteTitle", note.Title), ("error", save.ErrorMessage ?? string.Empty)));
+                result.Warnings.Add(TransferWarning.Failed("NoteImportFailed", save.ErrorMessage, ("noteTitle", note.Title)));
                 continue;
             }
 

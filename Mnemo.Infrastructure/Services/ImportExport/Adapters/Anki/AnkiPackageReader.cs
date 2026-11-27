@@ -114,7 +114,7 @@ internal static class AnkiPackageReader
             {
                 // One unreadable media file should cost that one picture, not the whole deck. The
                 // card that referenced it reports the miss when its src fails to resolve.
-                warnings.Add(TransferWarning.Of("AnkiEntryUnpackFailed", ("entryName", entry.FullName), ("error", ex.Message)));
+                warnings.Add(TransferWarning.Failed("AnkiEntryUnpackFailed", ex, ("entryName", entry.FullName)));
                 TryDeleteFile(destinationPath);
             }
         }
@@ -308,7 +308,7 @@ internal static class AnkiPackageReader
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException)
         {
-            warnings.Add(TransferWarning.Of("AnkiMediaTableUnreadable", ("error", ex.Message)));
+            warnings.Add(TransferWarning.Failed("AnkiMediaTableUnreadable", ex));
             return empty;
         }
     }

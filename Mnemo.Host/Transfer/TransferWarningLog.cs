@@ -39,7 +39,7 @@ public static partial class TransferWarningLog
     /// <summary>The warning's reported reason, redacted, or null when absent or blank.</summary>
     private static string? ReasonOf(TransferWarningDto warning)
     {
-        if (!warning.Params.TryGetValue("error", out var error))
+        if (warning.Detail is not { } error && !warning.Params.TryGetValue("error", out error))
             return null;
 
         var trimmed = error.Trim();

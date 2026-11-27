@@ -1751,7 +1751,20 @@
     "ImportFileTypeUnsupported": "„{fileName}“ ist kein unterstützter Dateityp.",
     "ImportFileFailed": "„{fileName}“ konnte nicht importiert werden.",
     "ImportNoCards": "„{fileName}“ enthält keine Karten, die importiert werden können.",
-    "ImportCsvEmpty": "„{fileName}“ ist leer."
+    "ImportCsvEmpty": "„{fileName}“ ist leer.",
+    "ReasonMissing": "die Datei wurde nicht gefunden",
+    "ReasonDamaged": "die Daten sind beschädigt oder haben ein unerwartetes Format",
+    "ReasonUnreadable": "die Datei konnte nicht gelesen werden",
+    "ReasonUnsupported": "das Format wird nicht unterstützt",
+    "AnkiPackageUnreadableNoReason": "Das Anki-Paket konnte nicht gelesen werden",
+    "AnkiDeckImportFailedNoReason": "Der Stapel „{deckName}“ konnte nicht importiert werden",
+    "AnkiEntryUnpackFailedNoReason": "Der Paketeintrag „{entryName}“ konnte nicht entpackt werden",
+    "AnkiMediaTableUnreadableNoReason": "Die Medientabelle des Pakets konnte nicht gelesen werden, daher fehlen möglicherweise Bilder",
+    "PackagePreviewFailedNoReason": "Vorschau des Pakets nicht möglich",
+    "UploadPreviewFailedNoReason": "Die Datei konnte nicht gelesen werden",
+    "NoteFolderImportFailedNoReason": "Ordner „{folderName}“ konnte nicht importiert werden",
+    "NoteImportFailedNoReason": "Notiz „{noteTitle}“ konnte nicht importiert werden",
+    "MindmapImportFailedNoReason": "Mindmap „{mapTitle}“ konnte nicht importiert werden"
   },
   "Library": {
     "TreeLabel": "Bibliothek",

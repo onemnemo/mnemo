@@ -15,6 +15,6 @@ internal static class MnemoPackagePreviewWarning
     /// </summary>
     public static TransferWarning PreviewFailed(string? errorMessage) =>
         errorMessage is { } message
-            ? TransferWarning.Of("PackagePreviewFailed", ("error", message))
+            ? TransferWarning.Failed("PackagePreviewFailed", message)
             : TransferWarning.Of("PackagePreviewUnavailable");
 }

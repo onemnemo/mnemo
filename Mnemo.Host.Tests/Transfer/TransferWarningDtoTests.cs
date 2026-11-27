@@ -59,4 +59,27 @@ public sealed class TransferWarningDtoTests
         Assert.Equal("CardsAddedOne", asInfo.GetProperty("oneKey").GetString());
         Assert.Equal(3, asInfo.GetProperty("count").GetInt32());
     }
+
+    [Fact]
+    public void FailedWarning_SendsAReasonCodeAndKeepsTheExceptionTextOffTheWire()
+    {
+        var model = TransferWarning.Failed("AnkiDeckImportFailed", new InvalidDataException("bad header at C:/x/y"), ("deckName", "Spanish"));
+
+        var dto = TransferWarningDto.FromModel(model);
+        var json = JsonSerializer.Serialize(dto, Json);
+
+        Assert.Equal("Damaged", dto.Params["error"]);
+        Assert.Equal("bad header at C:/x/y", dto.Detail);
+        Assert.DoesNotContain("bad header", json);
+        Assert.DoesNotContain("detail", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void FailedWarning_WithOnlyEnglishText_SendsTheUnknownReason()
+    {
+        var dto = TransferWarningDto.FromModel(TransferWarning.Failed("NoteImportFailed", "The store refused it.", ("noteTitle", "a")));
+
+        Assert.Equal("Unknown", dto.Params["error"]);
+        Assert.Equal("The store refused it.", dto.Detail);
+    }
 }

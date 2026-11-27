@@ -1733,7 +1733,20 @@
     "ImportFileTypeUnsupported": "「{fileName}」は対応していないファイル形式です。",
     "ImportFileFailed": "「{fileName}」をインポートできませんでした。",
     "ImportNoCards": "「{fileName}」にインポートできるカードがありません。",
-    "ImportCsvEmpty": "「{fileName}」は空です。"
+    "ImportCsvEmpty": "「{fileName}」は空です。",
+    "ReasonMissing": "ファイルが見つかりません",
+    "ReasonDamaged": "データが破損しているか、想定外の形式です",
+    "ReasonUnreadable": "ファイルを読み込めませんでした",
+    "ReasonUnsupported": "非対応の形式です",
+    "AnkiPackageUnreadableNoReason": "Ankiパッケージを読み込めませんでした",
+    "AnkiDeckImportFailedNoReason": "デッキ「{deckName}」をインポートできませんでした",
+    "AnkiEntryUnpackFailedNoReason": "パッケージ内の項目「{entryName}」を展開できませんでした",
+    "AnkiMediaTableUnreadableNoReason": "パッケージのメディアテーブルを読み込めなかったため、画像が欠けている可能性があります",
+    "PackagePreviewFailedNoReason": "パッケージをプレビューできませんでした",
+    "UploadPreviewFailedNoReason": "ファイルを読み込めませんでした",
+    "NoteFolderImportFailedNoReason": "フォルダー「{folderName}」をインポートできませんでした",
+    "NoteImportFailedNoReason": "ノート「{noteTitle}」をインポートできませんでした",
+    "MindmapImportFailedNoReason": "マインドマップ「{mapTitle}」をインポートできませんでした"
   },
   "Library": {
     "TreeLabel": "ライブラリ",

@@ -1751,7 +1751,20 @@
     "ImportFileTypeUnsupported": "«{fileName}» er ikke en støttet filtype.",
     "ImportFileFailed": "«{fileName}» kunne ikke importeres.",
     "ImportNoCards": "«{fileName}» har ingen kort som kan importeres.",
-    "ImportCsvEmpty": "«{fileName}» er tom."
+    "ImportCsvEmpty": "«{fileName}» er tom.",
+    "ReasonMissing": "filen ble ikke funnet",
+    "ReasonDamaged": "dataene er skadet eller har et uventet format",
+    "ReasonUnreadable": "filen kunne ikke leses",
+    "ReasonUnsupported": "formatet støttes ikke",
+    "AnkiPackageUnreadableNoReason": "Kunne ikke lese Anki-pakken",
+    "AnkiDeckImportFailedNoReason": "Kunne ikke importere bunken «{deckName}»",
+    "AnkiEntryUnpackFailedNoReason": "Pakkeoppføringen «{entryName}» kunne ikke pakkes ut",
+    "AnkiMediaTableUnreadableNoReason": "Mediatabellen i pakken kunne ikke leses, så bilder kan mangle",
+    "PackagePreviewFailedNoReason": "Kunne ikke forhåndsvise pakken",
+    "UploadPreviewFailedNoReason": "Filen kunne ikke leses",
+    "NoteFolderImportFailedNoReason": "Kunne ikke importere mappen «{folderName}»",
+    "NoteImportFailedNoReason": "Kunne ikke importere notatet «{noteTitle}»",
+    "MindmapImportFailedNoReason": "Kunne ikke importere tankekartet «{mapTitle}»"
   },
   "Library": {
     "TreeLabel": "Bibliotek",

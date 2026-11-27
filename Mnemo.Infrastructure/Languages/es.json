@@ -1751,7 +1751,20 @@
     "ImportFileTypeUnsupported": "«{fileName}» no es un tipo de archivo compatible.",
     "ImportFileFailed": "No se pudo importar «{fileName}».",
     "ImportNoCards": "«{fileName}» no contiene tarjetas que se puedan importar.",
-    "ImportCsvEmpty": "«{fileName}» está vacío."
+    "ImportCsvEmpty": "«{fileName}» está vacío.",
+    "ReasonMissing": "no se encontró el archivo",
+    "ReasonDamaged": "los datos están dañados o tienen un formato inesperado",
+    "ReasonUnreadable": "no se pudo leer el archivo",
+    "ReasonUnsupported": "el formato no es compatible",
+    "AnkiPackageUnreadableNoReason": "No se pudo leer el paquete de Anki",
+    "AnkiDeckImportFailedNoReason": "No se pudo importar el mazo «{deckName}»",
+    "AnkiEntryUnpackFailedNoReason": "No se pudo extraer la entrada del paquete «{entryName}»",
+    "AnkiMediaTableUnreadableNoReason": "No se pudo leer la tabla multimedia del paquete, por lo que pueden faltar imágenes",
+    "PackagePreviewFailedNoReason": "No se pudo previsualizar el paquete",
+    "UploadPreviewFailedNoReason": "No se pudo leer el archivo",
+    "NoteFolderImportFailedNoReason": "No se pudo importar la carpeta «{folderName}»",
+    "NoteImportFailedNoReason": "No se pudo importar la nota «{noteTitle}»",
+    "MindmapImportFailedNoReason": "No se pudo importar el mapa mental «{mapTitle}»"
   },
   "Library": {
     "TreeLabel": "Biblioteca",

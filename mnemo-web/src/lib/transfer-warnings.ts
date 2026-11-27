@@ -60,8 +60,43 @@ const GROUPABLE: Readonly<Record<string, GroupSpec>> = {
 /** Names collected into a grouped warning's "for example" list. */
 const MAX_EXAMPLES = 3
 
+const REASON_CODES = new Set(["Missing", "Damaged", "Unreadable", "Unsupported"])
+
+/** Warnings with a ": {error}" tail, and the key that says the same without a reason. */
+const WITHOUT_REASON: Readonly<Record<string, string>> = {
+  AnkiPackageUnreadable: "AnkiPackageUnreadableNoReason",
+  AnkiDeckImportFailed: "AnkiDeckImportFailedNoReason",
+  AnkiEntryUnpackFailed: "AnkiEntryUnpackFailedNoReason",
+  AnkiMediaTableUnreadable: "AnkiMediaTableUnreadableNoReason",
+  AnkiMediaImportFailed: "AnkiMediaImportFailedUnknown",
+  PackagePreviewFailed: "PackagePreviewFailedNoReason",
+  UploadPreviewFailed: "UploadPreviewFailedNoReason",
+  NoteFolderImportFailed: "NoteFolderImportFailedNoReason",
+  NoteImportFailed: "NoteImportFailedNoReason",
+  MindmapImportFailed: "MindmapImportFailedNoReason",
+}
+
+/** The reason param in the reader's language. The host sends a code, never the exception text. An unknown reason is empty. */
+function reasonText(t: TranslateFn, value: string): string {
+  if (REASON_CODES.has(value)) return t("TransferWarnings", `Reason${value}`)
+  return value === "Unknown" ? "" : value
+}
+
+function withReason(t: TranslateFn, warning: TransferWarningDto): TransferWarningDto {
+  const error = warning.params.error
+  if (error === undefined) return warning
+  const text = reasonText(t, error)
+  const noReason = WITHOUT_REASON[warning.key]
+  if (text === "" && noReason) {
+    const { error: _dropped, ...rest } = warning.params
+    return { ...warning, key: noReason, params: rest }
+  }
+  return { ...warning, params: { ...warning.params, error: text } }
+}
+
 /** One warning as display text, in the form its count takes when the host sent one. */
-export function transferWarningText(t: TranslateFn, warning: TransferWarningDto, locale?: string): string {
+export function transferWarningText(t: TranslateFn, source: TransferWarningDto, locale?: string): string {
+  const warning = withReason(t, source)
   if (warning.count != null && !warning.oneKey) {
     return tPlural(t, "TransferWarnings", warning.key, warning.count, warning.params, locale)
   }
@@ -88,9 +123,9 @@ export function withoutTrailingPeriod(text: string): string {
 }
 
 /** The reason text for a group, or null when the key has none or it resolved to nothing. */
-function reasonFor(spec: GroupSpec, warning: TransferWarningDto): string | null {
+function reasonFor(t: TranslateFn, spec: GroupSpec, warning: TransferWarningDto): string | null {
   if (!spec.reasonParam) return null
-  const reason = withoutTrailingPeriod(warning.params[spec.reasonParam] ?? "")
+  const reason = withoutTrailingPeriod(reasonText(t, warning.params[spec.reasonParam] ?? ""))
   return reason.length > 0 ? reason : null
 }
 
@@ -127,7 +162,7 @@ function renderGroup(t: TranslateFn, members: readonly TransferWarningDto[]): st
     t,
     members.map((member) => member.params[spec.identityParam]),
   )
-  const reason = reasonFor(spec, members[0])
+  const reason = reasonFor(t, spec, members[0])
 
   if (spec.reasonParam && reason === null) {
     return t("TransferWarnings", spec.noReasonKey, { count: members.length, examples })

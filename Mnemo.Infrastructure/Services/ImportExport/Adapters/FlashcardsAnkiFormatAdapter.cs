@@ -165,7 +165,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                 CanImport = false,
                 ContentType = ContentType,
                 FormatId = FormatId,
-                Warnings = { TransferWarning.Of("AnkiPackageUnreadable", ("error", ex.Message)) }
+                Warnings = { TransferWarning.Failed("AnkiPackageUnreadable", ex) }
             };
         }
     }
@@ -329,7 +329,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     failedDecks++;
-                    warnings.Add(TransferWarning.Of("AnkiDeckImportFailed", ("deckName", deckPath), ("error", ex.Message)));
+                    warnings.Add(TransferWarning.Failed("AnkiDeckImportFailed", ex, ("deckName", deckPath)));
                     if (createdDeckId is not null)
                         await TryDeleteDeckAsync(createdDeckId, cancellationToken).ConfigureAwait(false);
                 }
@@ -1366,7 +1366,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         if (!copied.IsSuccess || string.IsNullOrWhiteSpace(copied.Value))
         {
             warnings.Add(copied.ErrorMessage is { } mediaError
-                ? TransferWarning.Of("AnkiMediaImportFailed", ("mediaName", src), ("error", mediaError))
+                ? TransferWarning.Failed("AnkiMediaImportFailed", mediaError, ("mediaName", src))
                 : TransferWarning.Of("AnkiMediaImportFailedUnknown", ("mediaName", src)));
             return;
         }
