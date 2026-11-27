@@ -17,7 +17,8 @@ import {
   type StyleTemplate,
 } from "../model/document"
 import { returnFocusToMap } from "../page/route-guards"
-import { barButton, keepCanvasFocus } from "./bar-button"
+import { barButton } from "@/components/shell/pagebar/bar-button"
+import { keepCanvasFocus } from "./keep-canvas-focus"
 import { BackgroundGlyph, BranchGlyph } from "./glyphs"
 import { LayoutSection } from "./LayoutSection"
 import { StyleTile } from "./StyleTile"

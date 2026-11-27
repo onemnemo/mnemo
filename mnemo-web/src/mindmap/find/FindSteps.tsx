@@ -1,7 +1,8 @@
 import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 
-import { barIconButton, keepCanvasFocus } from "../chrome/bar-button"
+import { barIconButton } from "@/components/shell/pagebar/bar-button"
+import { keepCanvasFocus } from "../chrome/keep-canvas-focus"
 import type { MindmapFind } from "./useMindmapFind"
 
 /** Previous and next. A press leaves the keyboard in the field. */

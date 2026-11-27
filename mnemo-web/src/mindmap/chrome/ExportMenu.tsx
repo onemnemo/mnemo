@@ -8,7 +8,8 @@ import { useT } from "@/i18n/useT"
 import { rasterSize } from "../export/raster"
 import type { MapExportFormat } from "../export/save"
 import { returnFocusToMap } from "../page/route-guards"
-import { barButton, keepCanvasFocus } from "./bar-button"
+import { barButton } from "@/components/shell/pagebar/bar-button"
+import { keepCanvasFocus } from "./keep-canvas-focus"
 import { ExportSegmentRow } from "./ExportSegmentRow"
 
 export type ExportScale = 1 | 2 | 3

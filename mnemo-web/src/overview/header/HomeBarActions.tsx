@@ -1,33 +1,10 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react"
-
 import { AppIcon } from "@/components/icon/AppIcon"
+import { barButton } from "@/components/shell/pagebar/bar-button"
 import { PageBarSlot } from "@/components/shell/pagebar/page-bar-slots"
 import { Button } from "@/components/ui/button"
-import { FOCUS, PRESS } from "@/components/ui/interaction"
 import { useT } from "@/i18n/useT"
-import { cn } from "@/lib/utils"
 
 import { useOverviewStore } from "../store"
-
-function BarAction({ icon, children, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { icon?: ReactNode }) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        "inline-flex h-[26px] items-center gap-1.5 rounded-[5px] px-[7px] text-[13.5px] text-ink-3 transition-colors",
-        "hover:bg-frame-hover hover:text-ink",
-        PRESS,
-        FOCUS,
-        "duration-[var(--duration-fast)]",
-        className,
-      )}
-      {...props}
-    >
-      {icon}
-      {children}
-    </button>
-  )
-}
 
 /**
  * Home's actions in the page bar. At rest one quiet Customize. While customizing, Add widget stays
@@ -50,17 +27,19 @@ export function HomeBarActions() {
     <PageBarSlot slot="actions">
       {isEditMode ? (
         <span className="flex items-center gap-0.5">
-          <BarAction onClick={openLibrary} icon={<AppIcon name="plus" size={14} strokeWidth={1.8} />}>
+          <button type="button" className={barButton()} onClick={openLibrary}>
+            <AppIcon name="plus" size={14} strokeWidth={1.8} />
             {t("Overview", "AddWidget")}
-          </BarAction>
+          </button>
           <Button size="sm" className="ml-1 h-[26px] px-2.5" onClick={done}>
             {t("Overview", "Done")}
           </Button>
         </span>
       ) : (
-        <BarAction onClick={enterEdit} icon={<AppIcon name="layout-grid" size={14} strokeWidth={1.7} />}>
+        <button type="button" className={barButton()} onClick={enterEdit}>
+          <AppIcon name="layout-grid" size={14} strokeWidth={1.7} />
           {t("Overview", "Customize")}
-        </BarAction>
+        </button>
       )}
     </PageBarSlot>
   )

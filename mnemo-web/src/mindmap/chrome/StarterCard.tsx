@@ -4,7 +4,7 @@ import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
 import type { StyleTemplate } from "../model/document"
-import { keepCanvasFocus } from "./bar-button"
+import { keepCanvasFocus } from "./keep-canvas-focus"
 import { TemplatePreview } from "./template-look"
 
 export interface StarterCardProps {

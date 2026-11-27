@@ -4,6 +4,7 @@ import { navigate } from '@/app/router';
 import { tabs } from '@/app/tabs/store';
 import { EmojiPickerPopover } from '@/components/emoji/EmojiPickerPopover';
 import { AppIcon } from '@/components/icon/AppIcon';
+import { barIconButton } from '@/components/shell/pagebar/bar-button';
 import {
   Menu,
   MenuContent,
@@ -17,7 +18,6 @@ import {
 import { tPlural } from '@/i18n/plural';
 import { useDateTimeFormat } from '@/i18n/date-time';
 import { useT } from '@/i18n/useT';
-import { cn } from '@/lib/utils';
 import { dialog } from '@/stores/dialog';
 import { useSettingsStore } from '@/settings/store';
 import type { NoteSummaryDto } from '@/api/types';
@@ -123,10 +123,7 @@ export function PaneActions({
         title={note.isFavorite ? nt('Unfavourite') : nt('Favourite')}
         aria-pressed={note.isFavorite}
         onClick={verbs.favourite.run}
-        className={cn(
-          'grid size-7 place-items-center rounded-md transition-[color,background-color] hover:bg-frame-hover',
-          note.isFavorite ? 'text-tone-amber' : 'text-ink-3 hover:text-ink',
-        )}
+        className={barIconButton(note.isFavorite ? 'text-tone-amber hover:text-tone-amber' : undefined)}
       >
         <AppIcon name={note.isFavorite ? 'common/star-filled' : 'common/star'} size={16} />
       </button>
@@ -142,10 +139,7 @@ export function PaneActions({
             type="button"
             aria-label={nt('NoteActions')}
             title={nt('NoteActions')}
-            className={cn(
-              'grid size-7 place-items-center rounded-md text-ink-3 transition-[color,background-color]',
-              'hover:bg-frame-hover hover:text-ink aria-expanded:bg-frame-hover aria-expanded:text-ink',
-            )}
+            className={barIconButton()}
           >
             <AppIcon name="common/ellipsis" size={16} />
           </button>

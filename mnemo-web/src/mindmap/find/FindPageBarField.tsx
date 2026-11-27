@@ -2,7 +2,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { Keycap } from "@/components/ui/keycap"
 import { useT } from "@/i18n/useT"
 
-import { keepCanvasFocus } from "../chrome/bar-button"
+import { keepCanvasFocus } from "../chrome/keep-canvas-focus"
 import { FindField, findCountText } from "./FindField"
 import { FindSteps } from "./FindSteps"
 import type { MindmapFind } from "./useMindmapFind"
