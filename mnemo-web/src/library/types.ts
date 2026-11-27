@@ -25,3 +25,6 @@ export type LibraryFilter = "all" | LibraryKind
 
 /** The sibling order of kinds inside a folder. */
 export const KIND_ORDER: readonly LibraryKind[] = ["note", "deck", "map"]
+
+/** The icon of each kind on a kind row and on the drag ghost. */
+export const KIND_ICON: Record<LibraryKind, string> = { note: "common/file-text", deck: "square-stack", map: "network" }

@@ -8,10 +8,10 @@ import {
   rememberCollapsedFolders,
   rememberExpandedNotes,
 } from "@/notes/workspace/session"
-import type { NoteHierarchy } from "@/library/tree/note-hierarchy"
+import { drawnAncestors, type NoteHierarchy } from "@/library/tree/note-hierarchy"
 
 import type { LibrarySelection } from "./selection"
-import { effectiveFolderId, effectiveParentId } from "./tree-model"
+import { effectiveFolderId, effectiveParentId, itemTreeKey } from "./tree-model"
 import type { LibraryFolder, LibraryItem } from "./types"
 
 function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
@@ -61,7 +61,7 @@ export function useLibraryExpansion({
       revealedFor.current = null
       return
     }
-    const key = `${selection.kind}:${selection.id}`
+    const key = itemTreeKey(selection.kind, selection.id)
     if (!loaded || revealedFor.current === key) return
     const item = items.find((candidate) => candidate.kind === selection.kind && candidate.id === selection.id)
     if (!item) return
@@ -70,13 +70,9 @@ export function useLibraryExpansion({
     const known = new Set(folders.map((folder) => folder.id))
     const byId = new Map(folders.map((folder) => [folder.id, folder]))
     const open: string[] = []
+    const parents = drawnAncestors(item.id, hierarchy)
     // The folder holding the topmost drawn ancestor, or the item itself.
-    let top = item
-    const parents: string[] = []
-    for (let id = hierarchy.parentOf.get(item.id); id !== undefined; id = hierarchy.parentOf.get(id)) {
-      parents.push(id)
-      top = items.find((candidate) => candidate.id === id) ?? top
-    }
+    const top = items.find((candidate) => candidate.id === parents[0]) ?? item
     for (let folderId = effectiveFolderId(top, known); folderId !== null && !open.includes(folderId); ) {
       open.push(folderId)
       folderId = effectiveParentId(byId.get(folderId)!, known)

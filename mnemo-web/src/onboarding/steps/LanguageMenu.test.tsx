@@ -67,8 +67,8 @@ describe("the welcome language menu", () => {
     expect(container.querySelector("button")?.textContent).toBe("English")
   })
 
-  it("gives the button an accessible name with the field and the language", () => {
-    expect(container.querySelector("button")?.getAttribute("aria-label")).toBe("LangLabel English")
+  it("gives the button an accessible name from one format key", () => {
+    expect(container.querySelector("button")?.getAttribute("aria-label")).toBe("LangLabelFormat")
   })
 
   it("lists every language the host offers by its own name", async () => {

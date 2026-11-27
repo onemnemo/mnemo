@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { ApiError } from "@/api/client"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
+import { SearchField } from "@/components/ui/search-field"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Modal } from "@/components/ui/modal"
 import { useT } from "@/i18n/useT"
@@ -146,18 +147,14 @@ export function ProofingLanguagesDialog({
     >
       <div className="flex min-h-0 w-full flex-1 flex-col">
         <div className="flex shrink-0 px-5 pb-1 pt-1">
-          <div className="flex h-[34px] flex-1 items-center gap-2 rounded-lg bg-frame-hover px-2.5 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
-            <AppIcon name="search" size={15} className="shrink-0 text-ink-icon" strokeWidth={1.7} />
-            <input
-              autoFocus
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={st("ProofingLanguagesSearch")}
-              aria-label={st("ProofingLanguagesSearch")}
-              spellCheck={false}
-              className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
-            />
-          </div>
+          <SearchField
+            autoFocus
+            value={query}
+            onChange={setQuery}
+            placeholder={st("ProofingLanguagesSearch")}
+            spellCheck={false}
+            className="h-[34px] flex-1"
+          />
         </div>
 
         <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-1">

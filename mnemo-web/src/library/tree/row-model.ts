@@ -1,5 +1,5 @@
-import type { TreeRow } from "../tree-model"
-import { treeKeyOf } from "../tree-model"
+import type { TreeRow } from "@/library/tree-model"
+import { treeKeyOf } from "@/library/tree-model"
 import type { Box, MeasuredRow } from "./geometry"
 
 export interface RowPosition {

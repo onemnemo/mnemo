@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 db2d0a18f846c75af11085c4fb86e999e3afcec9eeba8cb58f4559aa7577b6c0
+sha256 5c7fad60a02192c6ccf1d080f8c344da9db1219735c38d25d7a7c09c0431c977
 namespaces 37
-keys 2890
+keys 2894
   App 60
   Common 107
   EmojiPicker 14
@@ -25,12 +25,12 @@ keys 2890
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 353
+  Settings 352
   Sidebar 28
   StudyGoals 14
   Topbar 21
   TransferWarnings 88
-  Trash 78
+  Trash 83
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6
@@ -45,9 +45,9 @@ keys 2890
   WidgetToday 13
 
 culture de
-sha256 947bf95fe05911f4dbdb32e6299dddf76ceab315f43b611649845faa8ab327d8
+sha256 bed2f410e0fdc948cfc170688349daf9fe878536b907f20c3a8931cda59c330a
 namespaces 37
-keys 2890
+keys 2894
   App 60
   Common 107
   EmojiPicker 14
@@ -67,12 +67,12 @@ keys 2890
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 353
+  Settings 352
   Sidebar 28
   StudyGoals 14
   Topbar 21
   TransferWarnings 88
-  Trash 78
+  Trash 83
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6
@@ -87,9 +87,9 @@ keys 2890
   WidgetToday 13
 
 culture es
-sha256 69dd901a211e770fec06a421a640a252b1bee067f9f5adf71b291b813c732412
+sha256 adfeef0ba525d0708877e61b2864ba139d223b6a8862e849785b2352f0ffdb71
 namespaces 37
-keys 2890
+keys 2894
   App 60
   Common 107
   EmojiPicker 14
@@ -109,12 +109,12 @@ keys 2890
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 353
+  Settings 352
   Sidebar 28
   StudyGoals 14
   Topbar 21
   TransferWarnings 88
-  Trash 78
+  Trash 83
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6
@@ -129,9 +129,9 @@ keys 2890
   WidgetToday 13
 
 culture ja
-sha256 14f9f9327966193ed6ceda357c0c505dc8e457dda482c0dae11d1d48626cd691
+sha256 0aa1c4a0d6cc1d118cc220e3bf1cd509056f7baea1549d0a19793f2a1df4b81c
 namespaces 37
-keys 2890
+keys 2894
   App 60
   Common 107
   EmojiPicker 14
@@ -151,12 +151,12 @@ keys 2890
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 353
+  Settings 352
   Sidebar 28
   StudyGoals 14
   Topbar 21
   TransferWarnings 88
-  Trash 78
+  Trash 83
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6
@@ -171,9 +171,9 @@ keys 2890
   WidgetToday 13
 
 culture nb
-sha256 8ecb903cdf34d70cadfe2db74abb84e8c601305d641d4471e0ee48947be4936d
+sha256 e1de566726aa31b48dd4f3eadfeab6a1f61663cc1abacfa7c8100df84801365f
 namespaces 37
-keys 2890
+keys 2894
   App 60
   Common 107
   EmojiPicker 14
@@ -193,12 +193,12 @@ keys 2890
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 353
+  Settings 352
   Sidebar 28
   StudyGoals 14
   Topbar 21
   TransferWarnings 88
-  Trash 78
+  Trash 83
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6

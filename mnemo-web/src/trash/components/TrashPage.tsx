@@ -10,17 +10,27 @@ import { cn } from "@/lib/utils"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
-import { listKey, purgeEntry as purgeRequest, useEmptyTrashMutation, usePurgeMutation, useRestoreMutation, useTrashCountQuery, useTrashInvalidator, useTrashQuery } from "../api"
-import { DEFAULT_RETENTION_DAYS, retentionDays } from "../retention"
-import type { TrashEntryDto, TrashRestoreResultDto } from "../types"
-import { useCheckboxDrag } from "../../flashcards/browse/components/useCheckboxDrag"
+import { useCheckboxDrag } from "@/components/ui/useCheckboxDrag"
+import {
+  purgeEntry as purgeRequest,
+  resetUnfilteredTrashList,
+  useEmptyTrashMutation,
+  usePurgeMutation,
+  useRestoreMutation,
+  useTrashCountQuery,
+  useTrashInvalidator,
+  useTrashQuery,
+} from "@/trash/api"
+import { purgeMany } from "@/trash/purge-many"
+import { DEFAULT_RETENTION_DAYS, retentionDays } from "@/trash/retention"
+import type { TrashEntryDto, TrashRestoreResultDto } from "@/trash/types"
 import { TrashArt } from "./TrashArt"
 import { TrashHeader } from "./TrashHeader"
 import { TrashRow } from "./TrashRow"
 import { TrashSelectionBar } from "./TrashSelectionBar"
 import { TrashSkeletonRows } from "./TrashSkeletonRows"
 import { TrashTableHead } from "./TrashTableHead"
-import { TrashToolbar } from "./TrashToolbar"
+import { TrashChips } from "./TrashChips"
 
 /** One request per pause in typing rather than one per keystroke. */
 const SEARCH_DEBOUNCE_MS = 250
@@ -29,9 +39,9 @@ const SEARCH_DEBOUNCE_MS = 250
  * The recovery surface: everything deleted that has not expired, and the two things that can be
  * done with each of them.
  *
- * It lives in settings rather than in a module because the trash is one list across all of them.
- * Somebody who deleted the wrong thing an hour ago and cannot remember which module it was in
- * has one place to look, and the alternative, a trash per module, makes that person search four.
+ * It is one list across every module. Somebody who deleted the wrong thing an hour ago and
+ * cannot remember which module it was in has one place to look, and the alternative, a trash per
+ * module, makes that person search four.
  */
 export function TrashPage() {
   const t = useT()
@@ -60,6 +70,17 @@ export function TrashPage() {
   const counts = useTrashCountQuery()
   const invalidate = useTrashInvalidator()
 
+  const reportError = () => toast.warning(t("Common", "Error"))
+  const confirmForever = (title: string, message: string, confirmLabel: string) =>
+    dialog.confirm({
+      title,
+      message,
+      destructive: true,
+      initialFocus: "cancel",
+      confirmLabel,
+      cancelLabel: t("Common", "Cancel"),
+    })
+
   const entries = useMemo(() => trash.data?.pages.flatMap((page) => page.entries) ?? [], [trash.data])
   const busy = restore.isPending || purge.isPending || empty.isPending || bulkBusy
   const pickedSet = useMemo(() => new Set(picked), [picked])
@@ -81,7 +102,7 @@ export function TrashPage() {
     if (entries.length > 0) seenKind.current = kind
     else if (seenKind.current === kind && query.trim() === "") {
       // The cached All list still holds what was just restored, so drop it before showing it.
-      void client.resetQueries({ queryKey: [...listKey, "", ""], exact: true })
+      void resetUnfilteredTrashList(client)
       seenKind.current = null
       setKind(null)
     }
@@ -137,7 +158,7 @@ export function TrashPage() {
     try {
       result = (await restore.mutateAsync({ entryIds: [entry.id], destinationId })).results[0]
     } catch {
-      toast.warning(t("Common", "Error"))
+      reportError()
       return
     }
     if (!result) return
@@ -148,15 +169,13 @@ export function TrashPage() {
     reportRestore(result, t)
   }
 
+  /** Resolves to whether the person confirmed, whatever the request then did. */
   async function purgeEntry(entry: TrashEntryDto): Promise<boolean> {
-    const confirmed = await dialog.confirm({
-      title: t("Trash", "DeleteForeverTitle"),
-      message: t("Trash", "DeleteForeverConfirmFormat", { 0: entry.title }),
-      destructive: true,
-      initialFocus: "cancel",
-      confirmLabel: t("Trash", "DeleteForever"),
-      cancelLabel: t("Common", "Cancel"),
-    })
+    const confirmed = await confirmForever(
+      t("Trash", "DeleteForeverTitle"),
+      t("Trash", "DeleteForeverConfirmFormat", { 0: entry.title }),
+      t("Trash", "DeleteForever"),
+    )
     if (!confirmed) return false
 
     try {
@@ -169,10 +188,10 @@ export function TrashPage() {
       toast.warning(
         holding
           ? t("Trash", "PurgeBlockedByFormat", { 0: holding })
-          : t("Trash", "PurgeBlockedFormat", { 0: result.blockingEntryIds.length }),
+          : tPlural(t, "Trash", "PurgeBlocked", result.blockingEntryIds.length),
       )
     } catch {
-      toast.warning(t("Common", "Error"))
+      reportError()
     }
     return true
   }
@@ -189,7 +208,7 @@ export function TrashPage() {
     try {
       results = (await restore.mutateAsync({ entryIds: chosen.map((entry) => entry.id) })).results
     } catch {
-      toast.warning(t("Common", "Error"))
+      reportError()
       return
     }
 
@@ -197,80 +216,47 @@ export function TrashPage() {
     if (asking.length > 0) setNeedsDestination((current) => [...current, ...asking.filter((id) => !current.includes(id))])
 
     const back = results.filter((result) => result.outcome === "restored" || result.outcome === "rooted").length
-    if (back === chosen.length) toast.success(t("Trash", "BulkRestoredFormat", { 0: back }))
+    if (back === chosen.length) toast.success(tPlural(t, "Trash", "BulkRestored", back))
     else if (back === 0) toast.warning(t("Trash", "BulkRestoredNone"))
-    else toast.warning(t("Trash", "BulkRestoredSomeFormat", { 0: back, 1: chosen.length }))
+    else toast.warning(tPlural(t, "Trash", "BulkRestoredSome", chosen.length, { restored: back }))
   }
 
   async function purgeSelected() {
     const chosen = selected
     if (chosen.length === 1) {
-      if (await purgeEntry(chosen[0]!)) clearSelection()
+      const confirmed = await purgeEntry(chosen[0]!)
+      if (confirmed) clearSelection()
       return
     }
 
-    const confirmed = await dialog.confirm({
-      title: t("Trash", "DeleteForeverTitle"),
-      message: t("Trash", "DeleteSelectedConfirmFormat", { 0: chosen.length }),
-      destructive: true,
-      initialFocus: "cancel",
-      confirmLabel: t("Trash", "DeleteForever"),
-      cancelLabel: t("Common", "Cancel"),
-    })
+    const confirmed = await confirmForever(
+      t("Trash", "DeleteForeverTitle"),
+      tPlural(t, "Trash", "DeleteSelectedConfirm", chosen.length),
+      t("Trash", "DeleteForever"),
+    )
     if (!confirmed) return
 
     clearSelection()
     setBulkBusy(true)
-    let failed = false
-    const gone = new Set<string>()
-    let waiting: { entry: TrashEntryDto; blockers: string[] }[] = []
-    try {
-      for (const entry of chosen) {
-        const result = await purgeRequest(entry.id)
-        if (result.purged) gone.add(entry.id)
-        else waiting.push({ entry, blockers: result.blockingEntryIds })
-      }
-
-      // A container deleted before its child is blocked until the child is gone, so it gets another go.
-      for (let progress = true; progress && waiting.length > 0; ) {
-        progress = false
-        const still: typeof waiting = []
-        for (const item of waiting) {
-          if (!item.blockers.every((id) => gone.has(id))) {
-            still.push(item)
-            continue
-          }
-          const result = await purgeRequest(item.entry.id)
-          if (result.purged) {
-            gone.add(item.entry.id)
-            progress = true
-          } else still.push({ entry: item.entry, blockers: result.blockingEntryIds })
-        }
-        waiting = still
-      }
-    } catch {
-      failed = true
-    } finally {
+    const { purged, blocked, failed } = await purgeMany(
+      chosen.map((entry) => entry.id),
+      purgeRequest,
+    ).finally(() => {
       setBulkBusy(false)
       invalidate()
-    }
-    const purged = gone.size
-    const blocked = waiting.length
+    })
 
     if (purged > 0) toast.success(tPlural(t, "Trash", "EmptyDone", purged))
     if (blocked > 0) toast.warning(tPlural(t, "Trash", "EmptyBlocked", blocked))
-    if (failed) toast.warning(t("Common", "Error"))
+    if (failed) reportError()
   }
 
   async function emptyEverything() {
-    const confirmed = await dialog.confirm({
-      title: t("Trash", "EmptyTrashTitle"),
-      message: t("Trash", "EmptyTrashConfirm"),
-      destructive: true,
-      initialFocus: "cancel",
-      confirmLabel: t("Trash", "EmptyTrash"),
-      cancelLabel: t("Common", "Cancel"),
-    })
+    const confirmed = await confirmForever(
+      t("Trash", "EmptyTrashTitle"),
+      t("Trash", "EmptyTrashConfirm"),
+      t("Trash", "EmptyTrash"),
+    )
     if (!confirmed) return
 
     try {
@@ -278,7 +264,7 @@ export function TrashPage() {
       if (result.blocked.length > 0) toast.warning(tPlural(t, "Trash", "EmptyBlocked", result.blocked.length))
       else toast.success(tPlural(t, "Trash", "EmptyDone", result.purgedCount))
     } catch {
-      toast.warning(t("Common", "Error"))
+      reportError()
     }
   }
 
@@ -300,7 +286,7 @@ export function TrashPage() {
         keepDays={keepDays}
         query={typed}
         onQueryChange={setTyped}
-        showEmpty={!nothingHere}
+        hasEntries={!nothingHere}
         onEmpty={() => void emptyEverything()}
         // Empty destroys the whole trash, not the filtered view, so it is only offered when
         // the list on screen is the whole trash and the button cannot mean two things.
@@ -316,13 +302,15 @@ export function TrashPage() {
           onClear={clearSelection}
         />
       ) : (
-        <TrashToolbar
-          kind={kind}
-          onKindChange={changeKind}
-          counts={counts.data?.byKind}
-          total={counts.data?.count}
-          loading={counts.isPending}
-        />
+        <div className="mt-6 flex min-h-10 items-center">
+          <TrashChips
+            kind={kind}
+            onChange={changeKind}
+            counts={counts.data?.byKind}
+            total={counts.data?.count}
+            loading={counts.isPending}
+          />
+        </div>
       )}
 
       {trash.isPending || entries.length > 0 || (trash.isSuccess && filtering) ? (
@@ -331,7 +319,7 @@ export function TrashPage() {
           tabIndex={-1}
           role="table"
           onPointerDown={startCheckDrag}
-          aria-label={t("Settings", "TrashCategoryTitle")}
+          aria-label={t("Trash", "Title")}
           className={cn("mt-3 text-[14px] outline-none", entries.length > 0 || trash.isPending ? "border-b border-line" : "")}
         >
           <TrashTableHead

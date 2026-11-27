@@ -8,6 +8,7 @@ import { isModalOpen } from "@/lib/modal"
 import { useSettingsDialog } from "@/settings/dialog-store"
 import { useSettingsStore } from "@/settings/store"
 
+import { typeInto } from "@/test/type-into"
 import { SettingsDialog } from "./SettingsDialog"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -82,11 +83,7 @@ function press(key: string) {
 
 function type(value: string) {
   const input = dialog()!.querySelector("input")!
-  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
-  act(() => {
-    set.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-  })
+  act(() => typeInto(input, value))
   return input
 }
 
@@ -161,11 +158,7 @@ describe("the settings dialog", () => {
     const inputs = dialog()!.querySelectorAll("input")
     expect(inputs).toHaveLength(2)
     const narrow = inputs[1]
-    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
-    act(() => {
-      set.call(narrow, "keyboard")
-      narrow.dispatchEvent(new Event("input", { bubbles: true }))
-    })
+    act(() => typeInto(narrow, "keyboard"))
     act(() => {
       narrow.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
     })

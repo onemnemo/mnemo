@@ -4,9 +4,8 @@ import { useT } from "@/i18n/useT"
 import { ProfileColourPicker } from "@/profile/ProfileColourPicker"
 import { ProfileMark } from "@/profile/ProfileMark"
 import { ProfilePictureControl } from "@/profile/ProfilePictureControl"
-import { DEFAULT_PROFILE_COLOUR, profileColour } from "@/profile/profile-colours"
 import { useProfileIdentity } from "@/profile/useProfileIdentity"
-import { useSettingsStore, useSettingValue } from "@/settings/store"
+import { useSettingsStore } from "@/settings/store"
 
 import { Head } from "./kit"
 
@@ -28,8 +27,7 @@ export function IdentityStep({
 }) {
   const t = useT()
   const field = useRef<HTMLInputElement>(null)
-  const profile = useProfileIdentity()
-  const colour = profileColour(useSettingValue("User.ProfileColour", DEFAULT_PROFILE_COLOUR))
+  const { colour, pictureUrl } = useProfileIdentity()
   const setValue = useSettingsStore((state) => state.setValue)
 
   useEffect(() => field.current?.focus(), [])
@@ -39,7 +37,7 @@ export function IdentityStep({
       <Head title={t("Onboarding", "NameTitle")} />
 
       <div className="flex items-center gap-4">
-        <ProfileMark name={name} colour={colour} pictureUrl={profile.pictureUrl} size={56} />
+        <ProfileMark name={name} colour={colour} pictureUrl={pictureUrl} size={56} />
         <label htmlFor="onboarding-name" className="sr-only">
           {t("Onboarding", "NameLabel")}
         </label>

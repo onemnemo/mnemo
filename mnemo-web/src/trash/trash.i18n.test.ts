@@ -36,6 +36,7 @@ const UNDO_KEYS = [
 
 /** The page, its toolbar and one row. */
 const PAGE_KEYS = [
+  "Title",
   "SearchPlaceholder",
   "EmptyTrash",
   "EmptyTrashConfirm",
@@ -65,7 +66,8 @@ const OUTCOME_KEYS = [
   "RestoreNeedsDestination",
   "RestoreNoLongerGenerated",
   "RestoreMissing",
-  "PurgeBlockedFormat",
+  "PurgeBlocked_one",
+  "PurgeBlocked_other",
   "PurgeBlockedByFormat",
   "PurgedFormat",
 ] as const
@@ -104,9 +106,12 @@ const SELECTION_KEYS = [
   "ClearSelection",
   "DeleteForeverTitle",
   "EmptyTrashTitle",
-  "DeleteSelectedConfirmFormat",
-  "BulkRestoredFormat",
-  "BulkRestoredSomeFormat",
+  "DeleteSelectedConfirm_one",
+  "DeleteSelectedConfirm_other",
+  "BulkRestored_one",
+  "BulkRestored_other",
+  "BulkRestoredSome_one",
+  "BulkRestoredSome_other",
   "BulkRestoredNone",
 ] as const
 
@@ -148,11 +153,12 @@ describe("Trash translations", () => {
     expect(bundle.Trash?.[key] ?? "").toContain("{count}")
   })
 
-  it("names the page the title reads from", () => {
-    expect(resolves(bundle, "Settings", "TrashCategoryTitle")).toBe(true)
+  it("keeps the page title in its own namespace", () => {
+    expect(resolves(bundle, "Trash", "Title")).toBe(true)
+    expect(resolves(bundle, "Settings", "TrashCategoryTitle")).toBe(false)
   })
 
-  it("no longer carries the subtitle the page dropped", () => {
+  it("has no subtitle key", () => {
     expect(resolves(bundle, "Settings", "TrashSubtitle")).toBe(false)
   })
 })

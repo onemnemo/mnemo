@@ -27,7 +27,8 @@ import {
 import { openHostFolder } from "../../folders"
 import { announceRestoreOutcome } from "../../restore-outcome"
 import { useProfileBackup } from "../../useProfileBackup"
-import { Row, Section } from "../kit"
+import { SettingRowShell } from "../SettingRowShell"
+import { Section, SectionTitle } from "../kit"
 
 export function StorageDataPage() {
   const t = useT()
@@ -107,7 +108,7 @@ export function StorageDataPage() {
   return (
     <>
       <Section title={t("Settings", "StorageLocationTitle")}>
-        <Row label={t("Settings", "DataFolder")} description={t("Settings", "DataFolderDescription")}>
+        <SettingRowShell title={t("Settings", "DataFolder")} description={t("Settings", "DataFolderDescription")}>
           <Button
             variant="outline"
             icon={<AppIcon name="folder-open" size={14} strokeWidth={1.7} />}
@@ -115,11 +116,11 @@ export function StorageDataPage() {
           >
             {t("Settings", "OpenFolder")}
           </Button>
-        </Row>
+        </SettingRowShell>
       </Section>
 
       <Section title={t("Settings", "PortabilityTitle")}>
-        <Row label={t("Settings", "BackUpMnemo")} description={t("Settings", "BackUpMnemoDescription")}>
+        <SettingRowShell title={t("Settings", "BackUpMnemo")} description={t("Settings", "BackUpMnemoDescription")}>
           <Button
             variant="outline"
             disabled={working}
@@ -135,8 +136,8 @@ export function StorageDataPage() {
           >
             {backup.label}
           </Button>
-        </Row>
-        <Row label={t("Settings", "RestoreBackup")} description={t("Settings", "RestoreBackupDescription")}>
+        </SettingRowShell>
+        <SettingRowShell title={t("Settings", "RestoreBackup")} description={t("Settings", "RestoreBackupDescription")}>
           <Button
             variant="outline"
             disabled={working}
@@ -152,7 +153,7 @@ export function StorageDataPage() {
           >
             {t("Settings", busy === "select" ? "InspectingBackup" : "ChooseBackup")}
           </Button>
-        </Row>
+        </SettingRowShell>
       </Section>
 
       {selection ? (
@@ -239,7 +240,9 @@ function BackupPreviewDialog({
             value={t("Settings", inspection.fromThisCollection ? "BackupThisCollection" : "BackupOtherCollection")}
           />
         </dl>
-        <h3 className="mb-1 mt-5 border-b border-line pb-2 text-[13px] font-medium text-ink-3">{t("Settings", "BackupContains")}</h3>
+        <SectionTitle level={3} className="mb-1 mt-5">
+          {t("Settings", "BackupContains")}
+        </SectionTitle>
         <div className="divide-y divide-line">
           {rows.map(([key, count]) => (
             <div key={key} className="flex items-center justify-between py-[11px] text-[14px] text-ink">

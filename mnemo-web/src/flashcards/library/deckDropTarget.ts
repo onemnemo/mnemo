@@ -1,11 +1,10 @@
-import type { TreeDropTarget, Box, MeasuredRow } from "@/library/tree/geometry"
+import type { TreeDropTarget, Box, MeasuredRow, TreeDragHandle } from "@/library/tree/geometry"
 import { subtreeBox } from "@/library/tree/geometry"
-import type { LibraryDragHandle } from "@/library/plan"
 
 /** A deck dropped between two rows files last in that folder, so the page lights the folder instead of a line. */
 export function deckDropTarget(
   target: TreeDropTarget,
-  { rows, surface, source }: { rows: readonly MeasuredRow[]; surface: Box; source: LibraryDragHandle },
+  { rows, surface, source }: { rows: readonly MeasuredRow[]; surface: Box; source: TreeDragHandle },
 ): TreeDropTarget | null {
   if (source.kind === "folder" || (target.mode !== "above" && target.mode !== "below")) return target
   if (target.parentId === null) return { mode: "root", parentId: null, highlight: surface }

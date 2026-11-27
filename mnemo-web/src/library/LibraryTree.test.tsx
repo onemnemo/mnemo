@@ -260,7 +260,7 @@ describe("LibraryTree", () => {
     setData(folders, [parent, child])
     show("all")
     const childRow = row("note:n2")!
-    expect(childRow.getAttribute("data-row-key")).toBe("note:n2")
+    expect(childRow.getAttribute("data-tree-key")).toBe("note:n2")
     expect(childRow.getAttribute("data-row-kind")).toBe("child")
   })
 

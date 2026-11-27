@@ -1,7 +1,7 @@
 import type { SettingValue } from "@/settings/types"
 import { UpdateChannel, type UpdateChannelName } from "@/updates/types"
 
-import { baseVersion } from "./highlights"
+import { baseVersion } from "./changelog"
 
 /** The base version whose dialog has been closed on this machine. */
 export const WHATS_NEW_SEEN_VERSION_KEY = "App.WhatsNewSeenVersion"

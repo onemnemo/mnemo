@@ -30,7 +30,6 @@ const PAIRS = [
   ["WidgetStreak", "ReviewsOnDay"],
   ["WidgetDeck", "CaughtUp"],
   ["Settings", "HiddenSettings"],
-  ["Settings", "SearchResultsSubtitle"],
   ["Settings", "KeyboardConflicts"],
   ["Common", "MinutesAgo"],
   ["Common", "HoursAgo"],
@@ -48,6 +47,7 @@ const SUFFIXED = [
   ["Notes", "PdfPageCount"],
   ["NotesEditor", "BlockCount"],
   ["Settings", "ProofingPersonalCount"],
+  ["Settings", "SearchResultsSubtitle"],
   ["TransferWarnings", "ProofingWordsSkipped"],
   ["Trash", "EmptyDone"],
   ["Trash", "EmptyBlocked"],
@@ -55,6 +55,10 @@ const SUFFIXED = [
   ["Trash", "KeptForDays"],
   ["Trash", "TipTitle"],
   ["Trash", "Selected"],
+  ["Trash", "PurgeBlocked"],
+  ["Trash", "DeleteSelectedConfirm"],
+  ["Trash", "BulkRestored"],
+  ["Trash", "BulkRestoredSome"],
   ["Trash", "EmptyKeep"],
   ["Library", "Pages"],
   ["Library", "Decks"],
@@ -124,6 +128,9 @@ describe("count strings outside flashcards", () => {
     expect(tPlural(t, "Trash", "Contained", 1, undefined, "en")).toBe("1 item inside")
     expect(tPlural(t, "Trash", "KeptForDays", 1, undefined, "en")).toBe("Kept for 1 day, then deleted for good.")
     expect(tPlural(t, "Trash", "EmptyDone", 1, undefined, "en")).toBe("Deleted 1 item for good")
+    expect(tPlural(t, "Trash", "PurgeBlocked", 1, undefined, "en")).toBe(
+      "1 other item in the trash belongs to this one. Restore or delete it first.",
+    )
     expect(tPlural(createTranslate(mergedBundle("en")), "Notes", "WordCount", 1, undefined, "en")).toBe("1 word")
     expect(tPlural(createTranslate(mergedBundle("ja")), "Trash", "Contained", 1, undefined, "ja")).toBe("1 件が中にあります")
   })

@@ -96,7 +96,6 @@ export function PresetOptimizer({ presetId }: { presetId: string | null }) {
       <SettingRowShell
         title={fc("ReviewSettingsOptimizeTitle")}
         description={message()}
-        divider={stored?.weights != null}
         dimmed={presetId === null}
         align="start"
       >
@@ -120,7 +119,6 @@ export function PresetOptimizer({ presetId }: { presetId: string | null }) {
         <SettingRowShell
           title={fc("ReviewSettingsWeightsCustomTitle")}
           description={fc("ReviewSettingsWeightsCustomDescription")}
-          divider={false}
         >
           <Button
             variant="ghost"

@@ -8,9 +8,6 @@ import type { FolderWrite, ItemMove, LibraryMovePlan } from "./api"
 import { compareFolders, compareItems, effectiveFolderId, effectiveParentId } from "./tree-model"
 import type { LibraryFolder, LibraryItem } from "./types"
 
-/** What a drag carries. Folders and every kind of item share one handle shape. */
-export type LibraryDragHandle = TreeDragHandle
-
 const EMPTY: LibraryMovePlan = { folderWrites: [], itemMoves: [] }
 
 function insertAt<T>(list: readonly T[], item: T, index: number): T[] {
@@ -31,7 +28,7 @@ function insertionIndex(siblings: readonly { id: string }[], target: TreeDropTar
 
 /** A drop that files an item last in the folder the target names, as one write. A no-op when it stays put. */
 export function planAppendMove(
-  handle: LibraryDragHandle,
+  handle: TreeDragHandle,
   target: TreeDropTarget,
   data: { folders: readonly LibraryFolder[]; items: readonly LibraryItem[] },
 ): LibraryMovePlan {
@@ -53,7 +50,7 @@ export function planAppendMove(
  * hidden folders keep their order relative to each other.
  */
 export function planLibraryMove(
-  handle: LibraryDragHandle,
+  handle: TreeDragHandle,
   target: TreeDropTarget,
   data: { folders: readonly LibraryFolder[]; items: readonly LibraryItem[] },
 ): LibraryMovePlan {

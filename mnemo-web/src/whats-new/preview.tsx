@@ -32,22 +32,13 @@ export const PREVIEW_HIGHLIGHTS: readonly Highlight[] = [
   },
 ]
 
-export const PREVIEW_HIGHLIGHTS_PLAIN: readonly Highlight[] = [
-  {
-    id: "plain",
-    title: "Fixes and small improvements",
-    description: "",
-    bullets: ["A release with no pictures lists what changed", "The hero is left out"],
-  },
-]
-
 /** Opens the dialog with placeholder highlights. The notes fall back to the newest section when the build has none. */
-export function previewWhatsNew(plain = false): void {
+export function previewWhatsNew(): void {
   const version = useUpdateStore.getState().status?.version ?? "0.9.0"
   useWhatsNewStore.getState().open({
     kind: "update",
     version,
-    highlights: plain ? PREVIEW_HIGHLIGHTS_PLAIN : PREVIEW_HIGHLIGHTS,
+    highlights: PREVIEW_HIGHLIGHTS,
     notes: releaseNotesFor(version) ?? newestReleaseNotes(),
     record: false,
   })

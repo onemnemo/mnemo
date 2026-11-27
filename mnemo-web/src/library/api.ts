@@ -5,7 +5,7 @@ import { readNoteSummary } from "@/notes/api"
 import { metadataUpdateOf } from "@/notes/note-metadata"
 import type { TrashActionDto } from "@/trash/types"
 
-import { libraryKey } from "./keys"
+import { invalidateLibrary, libraryKey } from "./keys"
 import { effectiveParentId } from "./tree-model"
 import type { QueryClient } from "@tanstack/react-query"
 import type { LibraryFolder, LibraryItem } from "./types"
@@ -17,7 +17,7 @@ function json(body: unknown, method = "POST"): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
 }
 
-export interface LibraryData {
+interface LibraryData {
   folders: LibraryFolder[]
   items: LibraryItem[]
   loading: boolean
@@ -55,7 +55,7 @@ const EMPTY_ITEMS: LibraryItem[] = []
  * refreshing only the shared tree leaves the notes, decks and maps pages showing the old shape.
  */
 function refreshAfterFolderWrite(client: QueryClient): void {
-  void client.invalidateQueries({ queryKey: libraryKey })
+  invalidateLibrary(client)
   for (const queryKey of [["notes"], ["flashcards"], ["mindmap"]]) void client.invalidateQueries({ queryKey })
 }
 
@@ -75,7 +75,7 @@ export interface FolderWrite {
   order?: number
 }
 
-export function writeFolder({ id, ...body }: FolderWrite): Promise<void> {
+function writeFolder({ id, ...body }: FolderWrite): Promise<void> {
   return apiSend(`/library/folders/${id}`, json(body, "PUT"))
 }
 
@@ -107,7 +107,7 @@ export interface ItemMove {
   order: number
 }
 
-export async function writeItemMove(move: ItemMove): Promise<void> {
+async function writeItemMove(move: ItemMove): Promise<void> {
   if (move.kind === "deck") {
     await apiSend(`/decks/${move.id}/move`, json({ folderId: move.folderId, sortOrder: move.order }))
   } else if (move.kind === "map") {

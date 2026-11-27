@@ -10,7 +10,7 @@ describe("trash kinds", () => {
     expect(kindLabel("library-folder", t)).toBe("Trash.KindLibraryFolder")
   })
 
-  it("offers the library folder as a filter and no longer the per module folder kinds", () => {
+  it("offers one filter for library folders", () => {
     expect(FILTER_KINDS).toContain("library-folder")
     expect(FILTER_KINDS).not.toContain("note-folder")
     expect(FILTER_KINDS).not.toContain("deck-folder")

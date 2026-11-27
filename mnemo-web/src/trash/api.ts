@@ -1,7 +1,8 @@
 import { useCallback } from "react"
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
 import { apiFetch, apiFetchExpecting, type ApiError } from "@/api/client"
+import { libraryKey } from "@/library/keys"
 import type {
   TrashCountDto,
   TrashEmptyResultDto,
@@ -19,7 +20,7 @@ import type {
  */
 export const trashKey = ["trash"] as const
 const countKey = [...trashKey, "count"] as const
-export const listKey = [...trashKey, "list"] as const
+const listKey = [...trashKey, "list"] as const
 
 /**
  * Every module a restore can put content back into, at its root.
@@ -28,7 +29,7 @@ export const listKey = [...trashKey, "list"] as const
  * in the library counts, and an undo that refreshed only the list would leave whichever of those
  * the user is looking at showing content that is back but not on screen.
  */
-const OWNER_KEYS = [["flashcards"], ["notes"], ["mindmap"], ["library"]] as const
+const OWNER_KEYS = [["flashcards"], ["notes"], ["mindmap"], libraryKey] as const
 
 function json(body: unknown): RequestInit {
   return {
@@ -77,6 +78,11 @@ export async function purgeEntry(entryId: string): Promise<TrashPurgeResultDto> 
     method: "DELETE",
   })
   return data
+}
+
+/** Drops the cached list with no filter, so it is fetched again instead of shown stale. */
+export function resetUnfilteredTrashList(client: QueryClient) {
+  return client.resetQueries({ queryKey: [...listKey, "", ""], exact: true })
 }
 
 export function emptyTrash() {

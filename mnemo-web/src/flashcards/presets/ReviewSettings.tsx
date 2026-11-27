@@ -8,7 +8,7 @@ import { IconButton } from "@/components/ui/icon-button"
 import { NESTED_MODAL_CLASS } from "@/components/ui/nested-modal"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
-import { SETTINGS_SURFACE_STYLE } from "@/settings/components/surface"
+import { DIALOG_XL_STYLE } from "@/components/ui/dialog-size"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
@@ -284,7 +284,7 @@ export function ReviewSettings({
             // reaching it. The dialog declines the dismiss and the box still cancels itself.
             if (document.activeElement?.closest("[data-inline-editor]")) event.preventDefault()
           }}
-          style={SETTINGS_SURFACE_STYLE}
+          style={DIALOG_XL_STYLE}
           className={cn(
             "fixed left-1/2 top-1/2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none",
             NESTED_MODAL_CLASS,

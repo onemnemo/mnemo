@@ -4,7 +4,7 @@ import { createPortal } from "react-dom"
 import { NESTED_MODAL_CLASS } from "@/components/ui/nested-modal"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
-import { SETTINGS_SURFACE_STYLE } from "@/settings/components/surface"
+import { DIALOG_XL_STYLE } from "@/components/ui/dialog-size"
 
 import { useReviewSettings } from "./store"
 
@@ -39,7 +39,7 @@ function ReviewSettingsShell() {
   return createPortal(
     <div className={cn("fixed inset-0 bg-black/50", NESTED_MODAL_CLASS)}>
       <div
-        style={SETTINGS_SURFACE_STYLE}
+        style={DIALOG_XL_STYLE}
         className="fixed left-1/2 top-1/2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop"
       >
         <div className="flex items-start gap-3.5 border-b border-line-soft px-5 py-3.5">

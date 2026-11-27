@@ -1,10 +1,8 @@
-import { useQuery } from "@tanstack/react-query"
-
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu"
-import { fetchLanguages } from "@/i18n/api"
 import { useI18nStore } from "@/i18n/store"
+import { useLanguagesQuery } from "@/i18n/useLanguagesQuery"
 import { useT } from "@/i18n/useT"
 
 /** The language, applied as it is picked so the screen proves it did something. */
@@ -12,7 +10,7 @@ export function LanguageMenu({ container, disabled }: { container: HTMLElement |
   const t = useT()
   const language = useI18nStore((s) => s.language)
   const setLanguage = useI18nStore((s) => s.setLanguage)
-  const { data } = useQuery({ queryKey: ["i18n", "languages"], queryFn: fetchLanguages })
+  const { data } = useLanguagesQuery()
 
   const choices = data && data.length > 0 ? data : [{ code: language, name: language, nativeName: language }]
   const current = choices.find((choice) => choice.code === language)?.nativeName ?? language
@@ -23,7 +21,7 @@ export function LanguageMenu({ container, disabled }: { container: HTMLElement |
         <Button
           variant="outline"
           disabled={disabled}
-          aria-label={`${t("Onboarding", "LangLabel")} ${current}`}
+          aria-label={t("Onboarding", "LangLabelFormat", { 0: current })}
           icon={<AppIcon name="globe" size={15} />}
           trailing={<AppIcon name="chevron-down" size={14} className="text-ink-3" />}
         >

@@ -4,6 +4,7 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { typeInto } from "@/test/type-into"
 import { TextControl } from "./TextControl"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -17,11 +18,7 @@ function input(): HTMLInputElement {
 }
 
 function type(value: string) {
-  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
-  act(() => {
-    set.call(input(), value)
-    input().dispatchEvent(new Event("input", { bubbles: true }))
-  })
+  act(() => typeInto(input(), value))
 }
 
 beforeEach(() => {

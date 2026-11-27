@@ -12,7 +12,8 @@ import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { useApplyLibraryMove, useCreateLibraryFolder, useLibraryData } from "@/library/api"
 import { useRemoveFolder } from "@/library/folder-removal"
-import { planAppendMove, planLibraryMove, type LibraryDragHandle } from "@/library/plan"
+import { planAppendMove, planLibraryMove } from "@/library/plan"
+import type { TreeDragHandle } from "@/library/tree/geometry"
 import { deckDropTarget } from "./deckDropTarget"
 import { TreeDragLayer } from "@/library/tree/TreeDragLayer"
 import { foldersForFilter } from "@/library/tree-model"
@@ -126,7 +127,7 @@ export function LibraryPage() {
     folders: shared.folders,
     retarget: deckDropTarget,
     // Planned from the data in hand: while a move settles there is nothing to plan against.
-    plan: (handle: LibraryDragHandle, target) => {
+    plan: (handle: TreeDragHandle, target) => {
       if (applyMove.isPending) return null
       const data = { folders: shared.folders, items: shared.items }
       // The table sorts decks by due or name, so a deck drop files last rather than reordering siblings.

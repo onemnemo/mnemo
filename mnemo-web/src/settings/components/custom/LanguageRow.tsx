@@ -1,7 +1,5 @@
-import { useQuery } from "@tanstack/react-query"
-
-import { fetchLanguages } from "@/i18n/api"
 import { useI18nStore } from "@/i18n/store"
+import { useLanguagesQuery } from "@/i18n/useLanguagesQuery"
 
 import { SettingRowShell } from "../SettingRowShell"
 import { SelectControl } from "../controls/SelectControl"
@@ -14,20 +12,18 @@ import { SelectControl } from "../controls/SelectControl"
 export function LanguageRow({
   title,
   description,
-  divider,
 }: {
   title: string
   description?: string
-  divider: boolean
 }) {
   const language = useI18nStore((s) => s.language)
   const setLanguage = useI18nStore((s) => s.setLanguage)
-  const { data } = useQuery({ queryKey: ["i18n", "languages"], queryFn: fetchLanguages })
+  const { data } = useLanguagesQuery()
 
   const choices = (data ?? []).map((l) => ({ value: l.code, label: l.nativeName }))
 
   return (
-    <SettingRowShell title={title} description={description} divider={divider}>
+    <SettingRowShell title={title} description={description}>
       <SelectControl
         size="row"
         value={language}

@@ -45,7 +45,7 @@ function Rail({
         "[&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--accent)_var(--fill),var(--frame-active)_var(--fill))]",
         "[&::-webkit-slider-thumb]:-mt-[7px] [&::-webkit-slider-thumb]:size-[18px] [&::-webkit-slider-thumb]:appearance-none",
         "[&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-0 [&::-webkit-slider-thumb]:bg-canvas",
-        "[&::-webkit-slider-thumb]:shadow-[0_0_0_1.5px_var(--accent),0_1px_3px_oklch(0_0_0/0.2)]",
+        "[&::-webkit-slider-thumb]:shadow-[0_0_0_1.5px_var(--accent),var(--e-handle)]",
         "[&::-webkit-slider-thumb]:transition-transform [&::-webkit-slider-thumb]:duration-[var(--duration-fast)]",
         "active:[&::-webkit-slider-thumb]:scale-110 focus-visible:[&::-webkit-slider-thumb]:shadow-[0_0_0_1.5px_var(--accent),0_0_0_4px_color-mix(in_oklab,var(--accent),transparent_65%)]",
         className,

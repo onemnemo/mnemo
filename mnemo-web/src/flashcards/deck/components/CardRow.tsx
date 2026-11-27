@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils"
 
 import { StateTag, cardStateKind } from "../../bits"
 import { backCell, dueLabel, frontPreview, typeMarker } from "../cards"
-import { SelectStrip, STRIP_HOVER } from "../../browse/components/SelectStrip"
+import { SelectStrip, STRIP_HOVER } from "@/components/ui/select-strip"
 import { BACK_CELL, ROW_GRID } from "./rowLayout"
 
 export interface CardRowActions {

@@ -17,7 +17,7 @@ let container: HTMLElement
 let root: Root
 
 function mount() {
-  act(() => root.render(<SharedLimitRow title="Limit" description="Why" divider={false} />))
+  act(() => root.render(<SharedLimitRow title="Limit" description="Why" />))
 }
 
 beforeEach(() => {

@@ -46,7 +46,7 @@ function mount() {
   act(() =>
     root.render(
       <QueryClientProvider client={client}>
-        <DayStartHourRow title="Next day starts at" description="Why" divider={false} />
+        <DayStartHourRow title="Next day starts at" description="Why" />
       </QueryClientProvider>,
     ),
   )

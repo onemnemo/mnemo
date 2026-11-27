@@ -1,8 +1,8 @@
 import { lazy, Suspense } from "react"
 
+import { useTransfer } from "@/flashcards/transfer/store"
 import { useMindmapTransfer } from "@/mindmap/transfer/store"
 import { useNoteTransfer } from "@/notes/transfer/store"
-import { useTransfer } from "@/flashcards/transfer/store"
 
 import { subtreeItemIds } from "./subtree"
 import type { LibraryFolder, LibraryItem, LibraryKind } from "./types"
@@ -16,8 +16,7 @@ const MindmapOverlay = lazy(() =>
 
 /**
  * The note and mind map transfer dialogs, mounted once at the shell. The sidebar tree and its
- * Import row raise them from every page, so they can no longer live inside the page that used to
- * own them. Each loads only when its store holds a target.
+ * Import row raise them from every page. Each loads only when its store holds a target.
  */
 export function LibraryTransferOverlays() {
   const note = useNoteTransfer((state) => state.target)
@@ -38,11 +37,46 @@ export function LibraryTransferOverlays() {
   )
 }
 
+interface ImportDestination {
+  folderId: string
+  label: string
+}
+
+interface ExportScope {
+  label: string
+  folderIds: string[]
+}
+
+/** How each kind opens its transfer dialog. */
+const TRANSFER: Record<
+  LibraryKind,
+  {
+    open: (destination?: ImportDestination) => void
+    openExport: (scope: ExportScope, ids: string[]) => void
+  }
+> = {
+  note: {
+    open: (destination) => useNoteTransfer.getState().open({ direction: "import", scope: null, destination }),
+    openExport: (scope, ids) =>
+      useNoteTransfer.getState().open({ direction: "export", scope: { ...scope, noteIds: ids } }),
+  },
+  deck: {
+    open: (destination) => useTransfer.getState().open({ direction: "import", scope: null, destination }),
+    openExport: (scope, ids) =>
+      useTransfer.getState().open({ direction: "export", scope: { ...scope, deckIds: ids } }),
+  },
+  map: {
+    open: (destination) => useMindmapTransfer.getState().open({ direction: "import", scope: null, destination }),
+    openExport: (scope, ids) =>
+      useMindmapTransfer.getState().open({ direction: "export", scope: { ...scope, mapIds: ids } }),
+  },
+}
+
+const MODE_KIND = { home: "note", notes: "note", decks: "deck", maps: "map" } as const
+
 /** The import dialog of the mode the sidebar is in. Home takes notes, whose dialog reads packages. */
-export function openImport(mode: "home" | "notes" | "decks" | "maps"): void {
-  if (mode === "decks") useTransfer.getState().open({ direction: "import", scope: null })
-  else if (mode === "maps") useMindmapTransfer.getState().open({ direction: "import", scope: null })
-  else useNoteTransfer.getState().open({ direction: "import", scope: null })
+export function openImport(mode: keyof typeof MODE_KIND): void {
+  TRANSFER[MODE_KIND[mode]].open()
 }
 
 /** The folder's name with its parents in front, so the dialog says where the import lands. */
@@ -59,10 +93,7 @@ function folderPath(folder: LibraryFolder, folders: readonly LibraryFolder[]): s
 
 /** Opens the import dialog of one kind with the folder as the place its content lands. */
 export function importIntoFolder(kind: LibraryKind, folder: LibraryFolder, folders: readonly LibraryFolder[]): void {
-  const destination = { folderId: folder.id, label: folderPath(folder, folders) }
-  if (kind === "deck") useTransfer.getState().open({ direction: "import", scope: null, destination })
-  else if (kind === "map") useMindmapTransfer.getState().open({ direction: "import", scope: null, destination })
-  else useNoteTransfer.getState().open({ direction: "import", scope: null, destination })
+  TRANSFER[kind].open({ folderId: folder.id, label: folderPath(folder, folders) })
 }
 
 /** Opens the export dialog of one kind for everything of that kind under the folder, structure included. */
@@ -72,9 +103,5 @@ export function exportFolderOf(
   folders: readonly LibraryFolder[],
   items: readonly LibraryItem[],
 ): void {
-  const ids = subtreeItemIds(kind, folder.id, folders, items)
-  const base = { label: folder.name, folderIds: [folder.id] }
-  if (kind === "deck") useTransfer.getState().open({ direction: "export", scope: { ...base, deckIds: ids } })
-  else if (kind === "map") useMindmapTransfer.getState().open({ direction: "export", scope: { ...base, mapIds: ids } })
-  else useNoteTransfer.getState().open({ direction: "export", scope: { ...base, noteIds: ids } })
+  TRANSFER[kind].openExport({ label: folder.name, folderIds: [folder.id] }, subtreeItemIds(kind, folder.id, folders, items))
 }

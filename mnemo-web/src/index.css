@@ -123,6 +123,11 @@
     --color-ink-4: var(--ink-4);
     --color-desk: var(--desk);
     --color-scrim: var(--scrim);
+    --color-media-scrim: var(--media-scrim);
+    --color-media-scrim-hover: var(--media-scrim-hover);
+    --color-on-media: var(--on-media);
+    --color-on-media-dim: var(--on-media-dim);
+    --color-on-media-track: var(--on-media-track);
     --color-due: var(--due);
     --color-avatar: var(--avatar);
     --color-avatar-fg: var(--avatar-fg);

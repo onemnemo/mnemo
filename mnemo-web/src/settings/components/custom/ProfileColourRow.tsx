@@ -7,17 +7,15 @@ import { SettingRowShell } from "../SettingRowShell"
 export function ProfileColourRow({
   title,
   description,
-  divider,
 }: {
   title: string
   description?: string
-  divider: boolean
 }) {
   const stored = useSettingValue("User.ProfileColour", DEFAULT_PROFILE_COLOUR)
   const setValue = useSettingsStore((state) => state.setValue)
 
   return (
-    <SettingRowShell title={title} description={description} divider={divider}>
+    <SettingRowShell title={title} description={description}>
       <ProfileColourPicker
         onFloat
         value={profileColour(stored)}

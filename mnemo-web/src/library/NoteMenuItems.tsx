@@ -10,6 +10,8 @@ import { useNoteTransfer } from "@/notes/transfer/store"
 import { openNoteInPeek } from "@/peek/store"
 import { useUndoDelete } from "@/trash/undo"
 
+import { routeOfItem } from "./selection"
+
 /** The page verbs the tree and the notes overview share. */
 export function NoteMenuItems({
   id,
@@ -37,7 +39,7 @@ export function NoteMenuItems({
 
   const duplicate = async () => {
     const copy = await duplicateNote.mutateAsync({ id, title: nt("DuplicateNoteTitleFormat", { 0: title }) })
-    if (copy && typeof copy === "object" && "id" in copy) navigate("notes", String(copy.id))
+    navigate("notes", copy.id)
   }
 
   return (
@@ -47,7 +49,7 @@ export function NoteMenuItems({
         {favourite ? nt("Unfavourite") : nt("Favourite")}
       </ContextMenuItem>
       <ContextMenuSeparator />
-      <OpenInNewTabItem route={`notes/${id}`} />
+      <OpenInNewTabItem route={routeOfItem("note", id).join("/")} />
       <ContextMenuItem icon="common/panel-right" onSelect={() => openNoteInPeek(id)}>
         {t("App", "PeekOpenInSidePeek")}
       </ContextMenuItem>

@@ -3,6 +3,9 @@ import type { ReactNode } from "react"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { cn } from "@/lib/utils"
 
+import { RowLabel } from "./RowLabel"
+import { SettingRowList } from "./SettingRowList"
+
 /** A pane's heading. The dialog owns the scroll and the column, so this is only the title and its line. */
 export function SettingsPageShell({
   title,
@@ -46,37 +49,31 @@ export function ModuleHead({ icon, title, description }: { icon: string; title: 
  * Sentence case, not letterspaced uppercase. An all-caps micro-label shouts a
  * word like "APPLICATION" louder than the page title it sits under.
  */
-export function Section({ title, note, children }: { title?: string; note?: string; children: ReactNode }) {
-  return (
-    <section className="mt-[26px]">
-      {title && <h2 className="border-b border-line pb-2 text-[13px] font-medium text-ink-3">{title}</h2>}
-      {note && <p className="mt-2 text-[13px] text-ink-3">{note}</p>}
-      <div className="[&>*+*]:border-t [&>*+*]:border-line">{children}</div>
-    </section>
-  )
+export function SectionTitle({ level = 2, className, children }: { level?: 2 | 3; className?: string; children: ReactNode }) {
+  const Heading = level === 2 ? "h2" : "h3"
+  return <Heading className={cn("border-b border-line pb-2 text-[13px] font-medium text-ink-3", className)}>{children}</Heading>
 }
 
-/** Label and description on the left, exactly one control on the right. */
-export function Row({
-  label,
-  description,
+/** A titled run of rows, with a hairline between each. */
+export function Section({
+  title,
+  note,
+  level,
+  className,
   children,
-  align = "center",
 }: {
-  label: ReactNode
-  description?: ReactNode
-  children?: ReactNode
-  /** `start` for controls taller than a line: swatch grids, key lists. */
-  align?: "center" | "start"
+  title?: string
+  note?: string
+  level?: 2 | 3
+  className?: string
+  children: ReactNode
 }) {
   return (
-    <div className={cn("flex justify-between gap-8 py-[13px]", align === "center" ? "items-center" : "items-start")}>
-      <div className="min-w-0">
-        <p className="text-[14px] font-[550] text-ink">{label}</p>
-        {description && <p className="mt-0.5 text-[13px] leading-snug text-ink-3">{description}</p>}
-      </div>
-      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
-    </div>
+    <section className={cn("mt-[26px]", className)}>
+      {title && <SectionTitle level={level}>{title}</SectionTitle>}
+      {note && <p className="mt-2 text-[13px] text-ink-3">{note}</p>}
+      <SettingRowList>{children}</SettingRowList>
+    </section>
   )
 }
 
@@ -92,8 +89,7 @@ export function Block({
 }) {
   return (
     <div className="py-[13px]">
-      <p className="text-[14px] font-[550] text-ink">{label}</p>
-      {description && <p className="mt-0.5 text-[13px] leading-snug text-ink-3">{description}</p>}
+      <RowLabel title={label} description={description} />
       <div className="mt-3">{children}</div>
     </div>
   )

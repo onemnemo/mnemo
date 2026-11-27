@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { Keycap } from "@/components/ui/keycap"
+import { SearchField } from "@/components/ui/search-field"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import type { TranslateFn } from "@/i18n/types"
@@ -133,16 +134,12 @@ export function KeyboardPage() {
   return (
     <>
       <div className="mt-6 flex items-center gap-1.5">
-        <label className="flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-lg bg-frame-hover px-2.5 text-ink-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
-          <AppIcon name="search" size={15} strokeWidth={1.7} className="shrink-0" />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t(NS, "keybindManager.searchPlaceholder")}
-            aria-label={t(NS, "keybindManager.searchPlaceholder")}
-            className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
-          />
-        </label>
+        <SearchField
+          value={query}
+          onChange={setQuery}
+          placeholder={t(NS, "keybindManager.searchPlaceholder")}
+          className="h-[34px] min-w-0 flex-1"
+        />
         <Button
           variant="ghost"
           size="md"

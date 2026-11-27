@@ -24,11 +24,9 @@ const CHOICES = Array.from({ length: 24 }, (_, hour) => ({
 export function DayStartHourRow({
   title,
   description,
-  divider,
 }: {
   title: string
   description?: string
-  divider: boolean
 }) {
   const stored = useSettingValue(SETTING_KEY, "")
   const setValue = useSettingsStore((s) => s.setValue)
@@ -46,7 +44,6 @@ export function DayStartHourRow({
           {description ? <InfoTip label={title}>{description}</InfoTip> : null}
         </span>
       }
-      divider={divider}
     >
       <SelectControl
         size="row"

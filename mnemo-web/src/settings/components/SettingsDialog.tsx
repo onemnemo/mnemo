@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ComponentType } from "react"
 
 import { IconButton } from "@/components/ui/icon-button"
 import { Modal } from "@/components/ui/modal"
+import { SearchField } from "@/components/ui/search-field"
 import { useT } from "@/i18n/useT"
 import { DEFAULT_SETTINGS_PAGE, useSettingsDialog } from "@/settings/dialog-store"
-import { UNTRANSLATED_CATEGORY_TITLES, visibleCategories } from "@/settings/schema"
+import { visibleCategories } from "@/settings/schema"
 import { searchCategories, searchSettings } from "@/settings/search"
 import { useSettingsStore, useSettingValue } from "@/settings/store"
 import type { SettingsPageId } from "@/settings/types"
@@ -15,8 +16,15 @@ import { KeyboardPage } from "./pages/KeyboardPage"
 import { ProofingPage } from "./pages/ProofingPage"
 import { StorageDataPage } from "./pages/StorageDataPage"
 import { SettingsGroupView } from "./SettingsGroupView"
-import { SettingsNav, SettingsSearchField } from "./SettingsNav"
+import { SettingsNav } from "./SettingsNav"
 import { SettingsSearchResults } from "./SettingsSearchResults"
+
+/** The pages that render one bespoke surface instead of schema rows. */
+const CATEGORY_PAGES: Record<SettingsPageId, ComponentType> = {
+  keyboard: KeyboardPage,
+  proofing: ProofingPage,
+  storage: StorageDataPage,
+}
 
 /** Marks of something inside that answers Escape itself: a shortcut being recorded, a text field with an edit to revert. */
 const ESCAPE_OWNER_SELECTOR = "[data-keybind-recording],[data-escape-reverts]:focus"
@@ -75,8 +83,9 @@ export function SettingsDialog() {
     if (first) selectCategory(first.id)
   }
 
-  const title = selected ? (UNTRANSLATED_CATEGORY_TITLES[selected.id] ?? t("Settings", selected.title)) : ""
+  const title = selected ? t("Settings", selected.title) : ""
   const description = selected?.subtitle ? t("Settings", selected.subtitle) : undefined
+  const Page = selected?.page ? CATEGORY_PAGES[selected.page] : null
 
   return (
     <Modal
@@ -101,11 +110,12 @@ export function SettingsDialog() {
         <IconButton label={t("Common", "Close")} icon="x" onClick={close} className="absolute right-3 top-3" />
         {/* The rail is hidden on a narrow window, so the pages are reached from here instead. */}
         <div className="mx-auto mb-6 hidden w-[calc(100%-32px)] max-w-[620px] max-md:block">
-          <SettingsSearchField
-            className="mb-3"
-            query={query}
-            onQueryChange={setQuery}
-            onSubmitQuery={submitQuery}
+          <SearchField
+            className="mb-3 flex-none"
+            value={query}
+            onChange={setQuery}
+            placeholder={t("Settings", "SearchPlaceholder")}
+            onEnter={submitQuery}
           />
           <SelectControl
             size="row"
@@ -114,7 +124,7 @@ export function SettingsDialog() {
             value={selected?.id ?? ""}
             choices={categories.map((c) => ({
               value: c.id,
-              label: UNTRANSLATED_CATEGORY_TITLES[c.id] ?? t("Settings", c.title),
+              label: t("Settings", c.title),
             }))}
             onChange={selectCategory}
           />
@@ -131,8 +141,8 @@ export function SettingsDialog() {
                 <ModuleHead icon={selected.icon} title={title} description={description} />
               ) : null}
               <SettingsPageShell title={selected.section === "modules" ? undefined : title} description={selected.section === "modules" ? undefined : description}>
-                {selected.page ? (
-                  <SettingsCategoryPage id={selected.page} />
+                {Page ? (
+                  <Page />
                 ) : (
                   selected.groups.map((group) => <SettingsGroupView key={group.id} group={group} context={context} />)
                 )}
@@ -145,16 +155,4 @@ export function SettingsDialog() {
       </div>
     </Modal>
   )
-}
-
-/** The body of a category that renders one bespoke surface instead of schema rows. */
-function SettingsCategoryPage({ id }: { id: SettingsPageId }) {
-  switch (id) {
-    case "keyboard":
-      return <KeyboardPage />
-    case "proofing":
-      return <ProofingPage />
-    case "storage":
-      return <StorageDataPage />
-  }
 }

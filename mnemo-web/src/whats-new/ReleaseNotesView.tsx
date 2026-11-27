@@ -6,6 +6,7 @@ import { RELEASES_URL } from "@/app/links"
 import { openExternally } from "@/lib/external"
 import { cn } from "@/lib/utils"
 
+import { BulletList } from "./BulletList"
 import type { ChangeKind, ChangelogRelease } from "./changelog"
 
 const GROUP_LABEL: Record<Exclude<ChangeKind, "other">, string> = {
@@ -54,17 +55,18 @@ export function ReleaseNotesView({ version, notes, onBack, onClose }: ReleaseNot
                     {text}
                   </p>
                 ))}
-                <ul className="flex flex-col gap-1.5">
-                  {group.items.map((item, i) => (
-                    <li key={i} className="flex items-baseline gap-2.5 text-[14px] leading-5 text-ink-2">
-                      <span aria-hidden className="mt-[7px] size-1 flex-none rounded-full bg-ink-4" />
+                <BulletList
+                  className="gap-1.5"
+                  items={group.items.map((item, i) => ({
+                    key: String(i),
+                    content: (
                       <span>
                         {item.area ? <span className="font-medium text-ink">{item.area}. </span> : null}
                         {item.text}
                       </span>
-                    </li>
-                  ))}
-                </ul>
+                    ),
+                  }))}
+                />
               </section>
             ))}
           </div>

@@ -10,10 +10,10 @@ import { useI18nStore } from "@/i18n/store"
 import { formatDeleted } from "@/lib/deleted-date"
 import { cn } from "@/lib/utils"
 
-import { SelectStrip, STRIP_HOVER } from "../../flashcards/browse/components/SelectStrip"
-import { kindIcon, kindLabel } from "../kinds"
-import { expiresSoon, formatExpiresIn } from "../retention"
-import type { TrashEntryDto } from "../types"
+import { SelectStrip, STRIP_HOVER } from "@/components/ui/select-strip"
+import { kindIcon, kindLabel } from "@/trash/kinds"
+import { expiresSoon, formatExpiresIn } from "@/trash/retention"
+import type { TrashEntryDto } from "@/trash/types"
 import { DestinationMenu } from "./DestinationMenu"
 import { FOLDS_NARROW, SHOWS_ON_HOVER, TRASH_GRID } from "./grid"
 
@@ -48,7 +48,6 @@ export const TrashRow = memo(function TrashRow({
   // A build without the module that owns the kind can still show the row, so somebody can see
   // what is being kept and can throw it away, but it cannot put it back.
   const unavailable = !entry.sourceAvailable
-  const shown = selected
 
   const contained =
     entry.containedCount > 0
@@ -106,7 +105,7 @@ export const TrashRow = memo(function TrashRow({
             aria-describedby={unavailable ? reasonId : undefined}
             onClick={() => onRestore(entry)}
             // Stays on the row under 760px, where there is no room for a hover to reveal it.
-            className={cn(!shown && "@max-[760px]:opacity-100", !shown && SHOWS_ON_HOVER)}
+            className={cn(!selected && "@max-[760px]:opacity-100", !selected && SHOWS_ON_HOVER)}
           >
             {t("Trash", "Restore")}
           </Button>
@@ -123,7 +122,7 @@ export const TrashRow = memo(function TrashRow({
           label={t("Trash", "DeleteForever")}
           disabled={busy}
           onClick={() => onPurge(entry)}
-          className={cn("hover:text-danger", !shown && SHOWS_ON_HOVER)}
+          className={cn("hover:text-danger", !selected && SHOWS_ON_HOVER)}
         />
       </span>
     </div>

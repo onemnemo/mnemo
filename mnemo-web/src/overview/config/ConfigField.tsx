@@ -2,7 +2,7 @@ import { useDecksQuery } from "@/flashcards/api"
 import { useT } from "@/i18n/useT"
 import { SelectControl } from "@/settings/components/controls/SelectControl"
 import { StepSliderControl } from "@/settings/components/controls/StepSliderControl"
-import { ToggleControl } from "@/settings/components/controls/ToggleControl"
+import { Switch } from "@/components/ui/switch"
 
 import type { WidgetManifest, WidgetSettingSchema } from "../widgets/manifest"
 import type { FieldValue } from "./fields"
@@ -75,7 +75,7 @@ export function ConfigField({ manifest, schema, value, onChange }: ConfigFieldPr
       <div className="flex items-center justify-between gap-6">
         <p className="min-w-0 text-[13.5px] text-ink">{label}</p>
         {value.type === "toggle" ? (
-          <ToggleControl
+          <Switch
             checked={value.value}
             onChange={(next) => onChange({ type: "toggle", value: next })}
             label={label}

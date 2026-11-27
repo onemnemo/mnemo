@@ -17,7 +17,7 @@ import { SettingRowShell } from "../SettingRowShell"
  * rather than the update: the main button keeps offering it, because someone who asked
  * the app to stop bringing it up has not said they will never install it.
  */
-export function CheckForUpdatesRow({ title, divider }: { title: string; divider: boolean }) {
+export function CheckForUpdatesRow({ title }: { title: string }) {
   const t = useT()
   const status = useUpdateStore((s) => s.status)
   const busy = useUpdateStore((s) => s.busy)
@@ -34,7 +34,6 @@ export function CheckForUpdatesRow({ title, divider }: { title: string; divider:
           {note ? <span className="mt-0.5 block">{t("Settings", note.key, note.params)}</span> : null}
         </>
       }
-      divider={divider}
     >
       {offersSkip(status) && (
         <Button

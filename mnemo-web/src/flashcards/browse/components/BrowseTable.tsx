@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils"
 import { PAGE_SIZE, pageRange, selectAllState } from "../../deck/cards"
 import { useBrowseView } from "../store"
 import { BrowseRow, type BrowseRowActions } from "./BrowseRow"
-import { SelectStrip, STRIP_HOVER } from "./SelectStrip"
-import { useCheckboxDrag } from "./useCheckboxDrag"
+import { SelectStrip, STRIP_HOVER } from "@/components/ui/select-strip"
+import { useCheckboxDrag } from "@/components/ui/useCheckboxDrag"
 import { BACK_CELL, DECK_CELL, ROW_GRID } from "./rowLayout"
 
 /** The column header, the rows and the count-and-pager footer, for the collection-wide table. */

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuSectionLabel, MenuTrigger } from "@/components/ui/menu"
 import { ListState } from "@/components/ui/list-state"
 import { Modal } from "@/components/ui/modal"
+import { SearchField } from "@/components/ui/search-field"
 import { MODAL_MENU_CLASS } from "@/components/ui/modal-menu"
 import { useT } from "@/i18n/useT"
 import { useLanguageNamer } from "@/notes/proofing/useLanguageNamer"
@@ -173,16 +174,12 @@ export function ProofingWordsDialog({
       size="md"
       headerRight={
         words.length > SEARCH_FROM ? (
-          <div className="flex h-8 w-[172px] shrink-0 items-center gap-2 rounded-lg bg-frame-hover px-2.5 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
-            <AppIcon name="search" size={14} className="shrink-0 text-ink-icon" strokeWidth={1.7} />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={st("ProofingPersonalSearch")}
-              aria-label={st("ProofingPersonalSearch")}
-              className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-3"
-            />
-          </div>
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder={st("ProofingPersonalSearch")}
+            className="w-[172px] shrink-0"
+          />
         ) : undefined
       }
     >

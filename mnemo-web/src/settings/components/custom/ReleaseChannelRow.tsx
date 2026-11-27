@@ -14,11 +14,9 @@ const SETTING_KEY = "Updates.Channel"
  */
 export function ReleaseChannelRow({
   title,
-  divider,
 }: {
   title: string
   description?: string
-  divider: boolean
 }) {
   const t = useT()
   const selected = useSettingValue(SETTING_KEY, UpdateChannel.Stable) as UpdateChannelName
@@ -33,7 +31,7 @@ export function ReleaseChannelRow({
   }
 
   return (
-    <SettingRowShell title={title} description={describe(selected, t)} divider={divider}>
+    <SettingRowShell title={title} description={describe(selected, t)}>
       <SelectControl
         size="row"
         value={selected}

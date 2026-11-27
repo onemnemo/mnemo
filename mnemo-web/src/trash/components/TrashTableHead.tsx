@@ -3,7 +3,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import { SelectStrip, STRIP_HOVER } from "../../flashcards/browse/components/SelectStrip"
+import { SelectStrip, STRIP_HOVER } from "@/components/ui/select-strip"
 import { FOLDS_NARROW, TRASH_GRID } from "./grid"
 
 /** The column titles. */

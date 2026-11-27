@@ -11,7 +11,8 @@ import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { ItemRow } from "@/library/LibraryRows"
+import { KindRow } from "@/library/KindRow"
+import { NoteRow } from "@/library/NoteRow"
 import type { ItemRowModel } from "@/library/tree-model"
 import type { TreeDrag } from "@/library/useLibraryDrag"
 
@@ -96,7 +97,7 @@ afterEach(() => {
 
 describe("opening a note in the side peek from the tree", () => {
   it("offers the entry in the note actions", () => {
-    mount(<ItemRow row={row} selected={false} drag={drag} onToggleNote={() => {}} />)
+    mount(<NoteRow row={row} treeKey="note:n1" selected={false} drag={drag} onToggleNote={() => {}} />)
     act(() => {
       rowElement().focus()
       rowElement().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
@@ -108,7 +109,7 @@ describe("opening a note in the side peek from the tree", () => {
   })
 
   it("opens the row's own note from the menu, without navigating", () => {
-    mount(<ItemRow row={row} selected={false} drag={drag} onToggleNote={() => {}} />)
+    mount(<NoteRow row={row} treeKey="note:n1" selected={false} drag={drag} onToggleNote={() => {}} />)
     act(() => {
       rowElement().focus()
       rowElement().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
@@ -124,7 +125,7 @@ describe("opening a note in the side peek from the tree", () => {
   })
 
   it("opens it on Alt and Enter, and navigates on Enter alone", () => {
-    mount(<ItemRow row={row} selected={false} drag={drag} onToggleNote={() => {}} />)
+    mount(<NoteRow row={row} treeKey="note:n1" selected={false} drag={drag} onToggleNote={() => {}} />)
 
     act(() => {
       rowElement().dispatchEvent(
@@ -143,7 +144,7 @@ describe("opening a note in the side peek from the tree", () => {
   })
 
   it("opens it on Alt and click, and navigates on a plain click", () => {
-    mount(<ItemRow row={row} selected={false} drag={drag} onToggleNote={() => {}} />)
+    mount(<NoteRow row={row} treeKey="note:n1" selected={false} drag={drag} onToggleNote={() => {}} />)
 
     act(() => {
       rowElement().dispatchEvent(new MouseEvent("click", { altKey: true, bubbles: true, cancelable: true }))
@@ -163,7 +164,7 @@ describe("opening a map in the side peek from the tree", () => {
   const mapRow = { ...row, item: { id: "m1", kind: "map", title: "Memory", folderId: null, parentNoteId: null, order: 0 } } as typeof row
 
   it("opens it on Alt and click, and navigates on a plain click", () => {
-    mount(<ItemRow row={mapRow} selected={false} drag={drag} onToggleNote={() => {}} />)
+    mount(<KindRow row={mapRow} treeKey="map:m1" selected={false} drag={drag} />)
 
     act(() => {
       rowElement().dispatchEvent(new MouseEvent("click", { altKey: true, bubbles: true, cancelable: true }))
@@ -179,7 +180,7 @@ describe("opening a map in the side peek from the tree", () => {
   })
 
   it("offers the entry in the map actions", () => {
-    mount(<ItemRow row={mapRow} selected={false} drag={drag} onToggleNote={() => {}} />)
+    mount(<KindRow row={mapRow} treeKey="map:m1" selected={false} drag={drag} />)
     act(() => {
       rowElement().focus()
       rowElement().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))

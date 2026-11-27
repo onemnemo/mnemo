@@ -17,6 +17,7 @@ import type { ProofingLanguage } from "@/notes/proofing/types"
 import { useSettingsStore } from "@/settings/store"
 import { toast } from "@/stores/toast"
 
+import { typeInto } from "@/test/type-into"
 import { ProofingLanguagesDialog } from "./ProofingLanguagesDialog"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -108,11 +109,7 @@ const box = (label: string) => dialog().querySelector(`[role="checkbox"][aria-la
 
 function type(value: string) {
   const input = dialog().querySelector("input[aria-label='Search languages']") as HTMLInputElement
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
-  act(() => {
-    setter.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-  })
+  act(() => typeInto(input, value))
 }
 
 describe("the list", () => {

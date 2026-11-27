@@ -3,8 +3,8 @@ import { useCallback } from "react"
 import { useT } from "@/i18n/useT"
 import { COMMIT_DISTANCE, DRAG_START_THRESHOLD, usePointerDrag, type Point } from "@/lib/dnd/usePointerDrag"
 import { useApplyLibraryMove, useLibraryData, type LibraryMovePlan } from "@/library/api"
-import { planLibraryMove, type LibraryDragHandle } from "@/library/plan"
-import type { Box, TreeDropTarget } from "@/library/tree/geometry"
+import { planLibraryMove } from "@/library/plan"
+import type { Box, TreeDragHandle, TreeDropTarget } from "@/library/tree/geometry"
 import type { TreeDrag } from "@/library/useLibraryDrag"
 import { toast } from "@/stores/toast"
 
@@ -13,11 +13,11 @@ export const DROP_ATTRIBUTE = "data-drop-folder"
 /** Marks what inside a draggable surface keeps its own pointer, such as the overflow button. */
 export const NO_DRAG_ATTRIBUTE = "data-no-drag"
 
-export function mapHandle(id: string, label: string): LibraryDragHandle {
+export function mapHandle(id: string, label: string): TreeDragHandle {
   return { key: `map:${id}`, kind: "note", itemKind: "map", id, label }
 }
 
-export function folderHandle(id: string, label: string): LibraryDragHandle {
+export function folderHandle(id: string, label: string): TreeDragHandle {
   return { key: `folder:${id}`, kind: "folder", id, label }
 }
 
@@ -62,7 +62,7 @@ export function useMapDrag(): TreeDrag {
   const move = useApplyLibraryMove()
 
   const plan = useCallback(
-    (handle: LibraryDragHandle, target: TreeDropTarget): LibraryMovePlan | null => {
+    (handle: TreeDragHandle, target: TreeDropTarget): LibraryMovePlan | null => {
       if (move.isPending) return null
       if (handle.kind === "folder") {
         const dragged = folders.find((candidate) => candidate.id === handle.id)
@@ -74,7 +74,7 @@ export function useMapDrag(): TreeDrag {
     [move.isPending, folders, items],
   )
 
-  const drag = usePointerDrag<LibraryDragHandle, TreeDropTarget, LibraryMovePlan>({
+  const drag = usePointerDrag<TreeDragHandle, TreeDropTarget, LibraryMovePlan>({
     getKey: (handle) => handle.key,
     ignorePressWithin: `[${NO_DRAG_ATTRIBUTE}]`,
     ghost: { offset: { x: 20, y: 14 }, tiltDeg: -1.5 },

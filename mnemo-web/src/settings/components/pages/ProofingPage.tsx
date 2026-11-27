@@ -10,7 +10,8 @@ import { useBrokenLanguageToast } from "@/notes/proofing/useBrokenLanguageToast"
 import { useLanguageNamer } from "@/notes/proofing/useLanguageNamer"
 import { useSettingsStore, useSettingValue } from "@/settings/store"
 
-import { Row, Section, SettingsPageShell } from "../kit"
+import { SettingRowShell } from "../SettingRowShell"
+import { Section, SettingsPageShell } from "../kit"
 import { ProofingLanguagesDialog } from "./ProofingLanguagesDialog"
 import { ProofingWordsDialog } from "./ProofingWordsDialog"
 
@@ -51,7 +52,7 @@ export function ProofingPage() {
   return (
     <SettingsPageShell>
       <Section>
-        <Row label={st("ProofingEnable")} description={st("ProofingEnableDescription")}>
+        <SettingRowShell title={st("ProofingEnable")} description={st("ProofingEnableDescription")}>
           <Switch
             checked={enabled}
             label={st("ProofingEnable")}
@@ -59,29 +60,29 @@ export function ProofingPage() {
               void setValue("Proofing.Enabled", next).then(invalidate)
             }}
           />
-        </Row>
+        </SettingRowShell>
 
-        <Row
-          label={st("ProofingLanguagesTitle")}
+        <SettingRowShell
+          title={st("ProofingLanguagesTitle")}
           description={status ? (names.length > 0 ? names.join(", ") : st("ProofingLanguagesNone")) : undefined}
         >
           <Button variant="outline" disabled={!status} onClick={() => setDialog("languages")}>
             {st("ProofingLanguagesChange")}
           </Button>
-        </Row>
+        </SettingRowShell>
 
-        <Row
-          label={st("ProofingWordsTitle")}
+        <SettingRowShell
+          title={st("ProofingWordsTitle")}
           description={
             personal
-              ? tPlural(t, NS, "ProofingPersonalCount", personal.words.length, { 0: personal.words.length })
+              ? tPlural(t, NS, "ProofingPersonalCount", personal.words.length)
               : undefined
           }
         >
           <Button variant="outline" onClick={() => setDialog("words")}>
             {st("ProofingPersonalManage")}
           </Button>
-        </Row>
+        </SettingRowShell>
       </Section>
 
       {dialog === "languages" && (

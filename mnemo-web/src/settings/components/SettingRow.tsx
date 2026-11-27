@@ -25,49 +25,49 @@ import { SettingRowShell } from "./SettingRowShell"
 import { SelectControl } from "./controls/SelectControl"
 import { StepSliderControl } from "./controls/StepSliderControl"
 import { TextControl } from "./controls/TextControl"
-import { ToggleControl } from "./controls/ToggleControl"
+import { Switch } from "@/components/ui/switch"
 
 /** Renders one schema row, bound to its stored value. */
-export function SettingRow({ row, divider }: { row: SettingsRow; divider: boolean }) {
+export function SettingRow({ row }: { row: SettingsRow }) {
   const t = useT()
 
   switch (row.kind) {
     case "subheader":
-      // Sentence case, matching the group headings above it. A letterspaced all-caps
-      // micro-label shouts a word like "WEB SEARCH" louder than the page title it sits under.
-      return <div className="pb-1 pt-6 text-[12.5px] font-medium text-ink-3">{rowTitle(row, t)}</div>
-    case "notice":
       return (
-        <SettingRowShell title={rowTitle(row, t)} description={rowDescription(row, t)} divider={divider} />
+        <div data-subheader className="pb-1 pt-6 text-[12.5px] font-medium text-ink-3">
+          {rowTitle(row, t)}
+        </div>
       )
+    case "notice":
+      return <SettingRowShell title={rowTitle(row, t)} description={rowDescription(row, t)} />
     case "toggle":
-      return <ToggleSettingRow row={row} divider={divider} t={t} />
+      return <ToggleSettingRow row={row} t={t} />
     case "dropdown":
-      return <DropdownSettingRow row={row} divider={divider} t={t} />
+      return <DropdownSettingRow row={row} t={t} />
     case "text":
-      return <TextSettingRow row={row} divider={divider} t={t} />
+      return <TextSettingRow row={row} t={t} />
     case "slider":
-      return <SliderSettingRow row={row} divider={divider} t={t} />
+      return <SliderSettingRow row={row} t={t} />
     case "action":
-      return <ActionSettingRow row={row} divider={divider} t={t} />
+      return <ActionSettingRow row={row} t={t} />
     case "custom":
-      return <CustomRow row={row} divider={divider} />
+      return <CustomRow row={row} />
   }
 }
 
-function ToggleSettingRow({ row, divider, t }: { row: ToggleRow; divider: boolean; t: TranslateFn }) {
+function ToggleSettingRow({ row, t }: { row: ToggleRow; t: TranslateFn }) {
   const value = useSettingValue(row.key, row.defaultValue)
   const setValue = useSettingsStore((s) => s.setValue)
   const title = rowTitle(row, t)
 
   return (
-    <SettingRowShell title={title} description={rowDescription(row, t)} divider={divider}>
-      <ToggleControl checked={value} onChange={(next) => void setValue(row.key, next)} label={title} />
+    <SettingRowShell title={title} description={rowDescription(row, t)}>
+      <Switch checked={value} onChange={(next) => void setValue(row.key, next)} label={title} />
     </SettingRowShell>
   )
 }
 
-function DropdownSettingRow({ row, divider, t }: { row: DropdownRow; divider: boolean; t: TranslateFn }) {
+function DropdownSettingRow({ row, t }: { row: DropdownRow; t: TranslateFn }) {
   const setValue = useSettingsStore((s) => s.setValue)
   const choices = row.options.map((o) => ({
     value: optionValue(o, t, row.localizedValues),
@@ -87,7 +87,6 @@ function DropdownSettingRow({ row, divider, t }: { row: DropdownRow; divider: bo
     <SettingRowShell
       title={title}
       description={rowDescription(row, t)}
-      divider={divider}
       dimmed={row.disabled}
     >
       <SelectControl
@@ -102,7 +101,7 @@ function DropdownSettingRow({ row, divider, t }: { row: DropdownRow; divider: bo
   )
 }
 
-function TextSettingRow({ row, divider, t }: { row: TextRow; divider: boolean; t: TranslateFn }) {
+function TextSettingRow({ row, t }: { row: TextRow; t: TranslateFn }) {
   const setValue = useSettingsStore((s) => s.setValue)
   const stored = useSettingValue(row.key, row.defaultValue)
   const secretIsSet = useSecretIsSet(row.key)
@@ -114,7 +113,7 @@ function TextSettingRow({ row, divider, t }: { row: TextRow; divider: boolean; t
   const placeholder = row.secret && secretIsSet ? "••••••••••••" : row.placeholder
 
   return (
-    <SettingRowShell title={title} description={rowDescription(row, t)} divider={divider}>
+    <SettingRowShell title={title} description={rowDescription(row, t)}>
       <TextControl
         value={value}
         onCommit={(next) => void setValue(row.key, next)}
@@ -126,14 +125,14 @@ function TextSettingRow({ row, divider, t }: { row: TextRow; divider: boolean; t
   )
 }
 
-function SliderSettingRow({ row, divider, t }: { row: StepSliderRow; divider: boolean; t: TranslateFn }) {
+function SliderSettingRow({ row, t }: { row: StepSliderRow; t: TranslateFn }) {
   const setValue = useSettingsStore((s) => s.setValue)
   const steps = row.options.map((o) => optionValue(o, t, row.localizedValues))
   const stored = useSettingValue(row.key, row.defaultValue)
   const title = rowTitle(row, t)
 
   return (
-    <SettingRowShell title={title} description={rowDescription(row, t)} divider={divider}>
+    <SettingRowShell title={title} description={rowDescription(row, t)}>
       <StepSliderControl
         steps={steps}
         value={stored}
@@ -144,13 +143,13 @@ function SliderSettingRow({ row, divider, t }: { row: StepSliderRow; divider: bo
   )
 }
 
-function ActionSettingRow({ row, divider, t }: { row: ActionRow; divider: boolean; t: TranslateFn }) {
+function ActionSettingRow({ row, t }: { row: ActionRow; t: TranslateFn }) {
   const label = row.buttonLabelText ?? (row.buttonLabel ? t("Settings", row.buttonLabel) : "")
   const variant = row.destructive ? "danger" : "outline"
   const press = actionPress(row, t)
 
   return (
-    <SettingRowShell title={rowTitle(row, t)} description={rowDescription(row, t)} divider={divider}>
+    <SettingRowShell title={rowTitle(row, t)} description={rowDescription(row, t)}>
       {press ? (
         <Button variant={variant} size="sm" onClick={press.run} trailing={press.icon}>
           {label}

@@ -39,8 +39,7 @@ export function searchSettings(
       const groupTitle = group.title ? t("Settings", group.title) : ""
       const breadcrumb = groupTitle ? `${categoryTitle} › ${groupTitle}` : categoryTitle
 
-      const candidates: SettingsRow[] = group.rows
-      for (const row of candidates) {
+      for (const row of group.rows) {
         if (row.kind === "subheader" || row.kind === "notice") continue
         if (isRowHidden(row, context)) continue
         if (!rowMatches(row, needle, t)) continue

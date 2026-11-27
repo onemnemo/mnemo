@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import type { MeasuredRow, TreeDropTarget } from "@/library/tree/geometry"
-import type { LibraryDragHandle } from "@/library/plan"
+import type { MeasuredRow, TreeDragHandle, TreeDropTarget } from "@/library/tree/geometry"
 
 import { deckDropTarget } from "./deckDropTarget"
 
@@ -12,8 +11,8 @@ const rows: MeasuredRow[] = [
   { key: "note:d1", kind: "note", id: "d1", depth: 1, folderId: "f1", box: box(20) },
   { key: "note:d2", kind: "note", id: "d2", depth: 1, folderId: "f1", box: box(40) },
 ]
-const deck = { key: "note:x", kind: "note", id: "x", label: "x", itemKind: "deck" } as LibraryDragHandle
-const folder = { key: "folder:y", kind: "folder", id: "y", label: "y" } as LibraryDragHandle
+const deck = { key: "note:x", kind: "note", id: "x", label: "x", itemKind: "deck" } as TreeDragHandle
+const folder = { key: "folder:y", kind: "folder", id: "y", label: "y" } as TreeDragHandle
 
 describe("deckDropTarget", () => {
   it("lights the folder block instead of a line between two decks", () => {

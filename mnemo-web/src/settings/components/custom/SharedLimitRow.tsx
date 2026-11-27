@@ -5,7 +5,7 @@ import { useT } from "@/i18n/useT"
 
 import { useSettingsStore, useSettingValue } from "../../store"
 import { SettingRowShell } from "../SettingRowShell"
-import { ToggleControl } from "../controls/ToggleControl"
+import { Switch } from "@/components/ui/switch"
 
 const ENABLED_KEY = "Flashcards.SharedLimit.Enabled"
 const NEW_KEY = "Flashcards.SharedLimit.NewPerDay"
@@ -25,11 +25,9 @@ function readCount(stored: string, fallback: number): number {
 export function SharedLimitRow({
   title,
   description,
-  divider,
 }: {
   title: string
   description?: string
-  divider: boolean
 }) {
   const t = useT()
   const enabled = useSettingValue(ENABLED_KEY, false)
@@ -45,8 +43,8 @@ export function SharedLimitRow({
 
   return (
     <>
-      <SettingRowShell title={title} description={description} divider={divider || enabled}>
-        <ToggleControl checked={enabled} onChange={(next) => void setValue(ENABLED_KEY, next)} label={title} />
+      <SettingRowShell title={title} description={description}>
+        <Switch checked={enabled} onChange={(next) => void setValue(ENABLED_KEY, next)} label={title} />
       </SettingRowShell>
       {enabled ? (
         <>
@@ -58,7 +56,7 @@ export function SharedLimitRow({
               label={newTitle}
             />
           </SettingRowShell>
-          <SettingRowShell title={reviewsTitle} divider={divider}>
+          <SettingRowShell title={reviewsTitle}>
             <NumberStepper
               value={reviewsPerDay}
               max={MAX_REVIEWS_PER_DAY}

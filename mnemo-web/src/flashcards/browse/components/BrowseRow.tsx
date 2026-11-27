@@ -17,7 +17,7 @@ import { usePeekStore } from "@/peek/store"
 import { StateTag, cardStateKind } from "../../bits"
 import { backCell, dueLabel, frontPreview, typeMarker } from "../../deck/cards"
 import { ACTIONS_CELL, BACK_CELL, DECK_CELL, ROW_GRID } from "./rowLayout"
-import { SelectStrip, STRIP_HOVER } from "./SelectStrip"
+import { SelectStrip, STRIP_HOVER } from "@/components/ui/select-strip"
 
 export interface BrowseRowActions {
   onPeek: (id: string) => void

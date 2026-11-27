@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { planAppendMove, planLibraryMove, type LibraryDragHandle } from "./plan"
+import { planAppendMove, planLibraryMove } from "./plan"
+import type { TreeDragHandle } from "./tree/geometry"
 import type { LibraryFolder, LibraryItem } from "./types"
 
 const folder = (id: string, parentId: string | null, order: number): LibraryFolder => ({ id, name: id, parentId, order })
@@ -13,8 +14,8 @@ const item = (id: string, kind: LibraryItem["kind"], folderId: string | null, or
   parentNoteId: null,
 })
 
-const folderHandle = (id: string): LibraryDragHandle => ({ key: `folder:${id}`, kind: "folder", id, label: id })
-const itemHandle = (kind: LibraryItem["kind"], id: string): LibraryDragHandle => ({
+const folderHandle = (id: string): TreeDragHandle => ({ key: `folder:${id}`, kind: "folder", id, label: id })
+const itemHandle = (kind: LibraryItem["kind"], id: string): TreeDragHandle => ({
   key: `${kind}:${id}`,
   kind: "note",
   itemKind: kind,

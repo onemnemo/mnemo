@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
@@ -9,19 +9,15 @@ import { Modal } from "@/components/ui/modal"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import type { ChangelogRelease } from "./changelog"
+import { BulletList } from "./BulletList"
 import { HighlightHero } from "./HighlightHero"
-import { baseVersion, type Highlight } from "./highlights"
+import { baseVersion, type ChangelogRelease } from "./changelog"
+import type { Highlight } from "./highlights"
 import { ReleaseNotesView } from "./ReleaseNotesView"
+import { Slide, slideState } from "./Slide"
 
 const MAX_HEIGHT = "min(680px, 88vh)"
 const NOTES_HEIGHT = 480
-
-type SlideState = "active" | "before" | "after"
-
-function slideState(index: number, step: number): SlideState {
-  return index === step ? "active" : index < step ? "before" : "after"
-}
 
 interface WhatsNewDialogProps {
   version: string
@@ -137,7 +133,7 @@ export function WhatsNewDialog({ version, highlights, notes, suspended = false, 
                   {h.media ? <HighlightHero media={h.media} active={i === step} /> : null}
                 </Slide>
               ))}
-              <span className="pointer-events-none absolute left-3.5 top-3.5 inline-flex h-6 items-center rounded-full bg-black/45 px-2.5 text-[12px] font-medium text-white backdrop-blur-md">
+              <span className="pointer-events-none absolute left-3.5 top-3.5 inline-flex h-6 items-center rounded-full bg-media-scrim px-2.5 text-[12px] font-medium text-on-media backdrop-blur-md">
                 {t("App", "WhatsNewBadge", { version: shown })}
               </span>
               <button
@@ -145,7 +141,7 @@ export function WhatsNewDialog({ version, highlights, notes, suspended = false, 
                 aria-label={t("Common", "Close")}
                 onClick={onClose}
                 className={cn(
-                  "absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md transition-[background-color,transform] duration-[var(--duration-fast)] hover:bg-black/65 active:scale-95",
+                  "absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-media-scrim text-on-media backdrop-blur-md transition-[background-color,transform] duration-[var(--duration-fast)] hover:bg-media-scrim-hover active:scale-95",
                   FOCUS,
                 )}
               >
@@ -169,7 +165,15 @@ export function WhatsNewDialog({ version, highlights, notes, suspended = false, 
             <div className="grid" aria-live="polite">
               {highlights.map((h, i) => (
                 <Slide key={h.id} state={slideState(i, step)} axis="y" className="[grid-area:1/1]">
-                  <HighlightText highlight={h} hasMedia={hasMedia} />
+                  <h2 className="text-[20px] font-semibold leading-[26px] tracking-[-0.015em]">{h.title}</h2>
+                  {h.description ? (
+                    <p className={cn("mt-1.5 max-w-[470px] text-[14px] leading-[21px] text-ink-3", hasMedia && "min-h-[42px]")}>
+                      {h.description}
+                    </p>
+                  ) : null}
+                  {h.bullets?.length ? (
+                    <BulletList className="mt-4 gap-2" items={h.bullets.map((bullet) => ({ key: bullet, content: bullet }))} />
+                  ) : null}
                 </Slide>
               ))}
             </div>
@@ -246,63 +250,5 @@ export function WhatsNewDialog({ version, highlights, notes, suspended = false, 
         </div>
       )}
     </Modal>
-  )
-}
-
-function Slide({
-  state,
-  axis,
-  children,
-  className,
-}: {
-  state: SlideState
-  axis: "x" | "y"
-  children: ReactNode
-  className?: string
-}) {
-  const off =
-    axis === "x"
-      ? state === "before"
-        ? "-translate-x-6"
-        : "translate-x-6"
-      : state === "before"
-        ? "-translate-y-1"
-        : "translate-y-1"
-  return (
-    <div
-      aria-hidden={state !== "active" || undefined}
-      inert={state !== "active"}
-      className={cn(
-        "transition-[opacity,transform] duration-[var(--duration-slow)] ease-out",
-        axis === "x" && "absolute inset-0",
-        state === "active" ? "opacity-100" : cn("pointer-events-none opacity-0", off),
-        className,
-      )}
-    >
-      {children}
-    </div>
-  )
-}
-
-function HighlightText({ highlight, hasMedia }: { highlight: Highlight; hasMedia: boolean }) {
-  return (
-    <div>
-      <h2 className="text-[20px] font-semibold leading-[26px] tracking-[-0.015em]">{highlight.title}</h2>
-      {highlight.description ? (
-        <p className={cn("mt-1.5 max-w-[470px] text-[14px] leading-[21px] text-ink-3", hasMedia && "min-h-[42px]")}>
-          {highlight.description}
-        </p>
-      ) : null}
-      {highlight.bullets?.length ? (
-        <ul className="mt-4 flex flex-col gap-2">
-          {highlight.bullets.map((bullet) => (
-            <li key={bullet} className="flex items-baseline gap-2.5 text-[14px] leading-5 text-ink-2">
-              <span aria-hidden className="mt-[7px] size-1 flex-none rounded-full bg-ink-4" />
-              {bullet}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
   )
 }

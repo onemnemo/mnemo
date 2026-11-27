@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useT } from "@/i18n/useT"
 import { TreeDragLayer } from "@/library/tree/TreeDragLayer"
 import { TreeNav } from "@/library/tree/TreeNav"
+import type { TreeDragHandle } from "@/library/tree/geometry"
 import { RenamingContext } from "@/library/tree/renaming"
 import { modelMeasuredRows, rowPositions } from "@/library/tree/row-model"
 import { ROW_STRIDE, useRowWindow } from "@/library/tree/useRowWindow"
@@ -24,11 +25,15 @@ import { useNotesQuery } from "@/notes/api"
 import { useLibraryExpansion } from "./expansion"
 import { useFolderActions } from "./folder-actions"
 import { useRemoveFolder } from "./folder-removal"
-import { FavouriteIdsContext, FolderRow, ItemRow } from "./LibraryRows"
-import { planLibraryMove, type LibraryDragHandle } from "./plan"
+import { FolderRow } from "./FolderRow"
+import { KindRow } from "./KindRow"
+import { NoteRow } from "./NoteRow"
+import { FavouriteIdsContext } from "./favourite-ids"
+import { planLibraryMove } from "./plan"
 import { selectionFromHash } from "./selection"
 import {
   buildLibraryTree,
+  itemTreeKey,
   noteHierarchyOf,
   treeKeyOf,
   type TreeRow,
@@ -86,7 +91,7 @@ export function LibraryTree({
     [rows, keys],
   )
   const indexOfKey = useMemo(() => new Map(keys.map((key, index) => [key, index])), [keys])
-  const selectedKey = selection ? `${selection.kind}:${selection.id}` : null
+  const selectedKey = selection ? itemTreeKey(selection.kind, selection.id) : null
 
   const surfaceRef = useRef<HTMLDivElement>(null)
   const folderActions = useFolderActions({ filter, folders, items })
@@ -108,8 +113,8 @@ export function LibraryTree({
       (element) => element.dataset.treeKey === key,
     )
 
-  // Bring the open item into view once, when it is first drawn, as the notes sidebar did. Later
-  // renders leave the scroll alone so a person scrolling the list is not fought.
+  // Brings the open item into view once, when it is first drawn. Later renders leave the scroll
+  // alone so a person scrolling the list is not fought.
   const revealed = useRef<string | null>(null)
   useEffect(() => {
     const index = selectedKey ? indexOfKey.get(selectedKey) : undefined
@@ -154,7 +159,7 @@ export function LibraryTree({
     folders,
     fullRows,
     // Planned from the data in hand: while a move settles there is nothing to plan against.
-    plan: (handle: LibraryDragHandle, target) => {
+    plan: (handle: TreeDragHandle, target) => {
       if (applyMove.isPending) return null
       const planned = planLibraryMove(handle, target, { folders, items })
       return planned.folderWrites.length === 0 && planned.itemMoves.length === 0 ? null : planned
@@ -179,9 +184,11 @@ export function LibraryTree({
 
   const renderRow = (row: TreeRow, index: number) => {
     const position = positions[index]
+    const treeKey = keys[index]
     return row.kind === "folder" ? (
       <FolderRow
-        key={treeKeyOf(row)}
+        key={treeKey}
+        treeKey={treeKey}
         row={row}
         position={position}
         drag={drag}
@@ -194,14 +201,24 @@ export function LibraryTree({
         }}
         onNewFolder={addFolder}
       />
-    ) : (
-      <ItemRow
-        key={treeKeyOf(row)}
+    ) : row.item.kind === "note" ? (
+      <NoteRow
+        key={treeKey}
+        treeKey={treeKey}
         row={row}
         position={position}
-        selected={selectedKey === `${row.item.kind}:${row.id}`}
+        selected={selectedKey === treeKey}
         drag={drag}
         onToggleNote={toggleNote}
+      />
+    ) : (
+      <KindRow
+        key={treeKey}
+        treeKey={treeKey}
+        row={row}
+        position={position}
+        selected={selectedKey === treeKey}
+        drag={drag}
       />
     )
   }
@@ -281,5 +298,3 @@ export function LibraryTree({
     </FavouriteIdsContext.Provider>
   )
 }
-
-export type { TreeRow }

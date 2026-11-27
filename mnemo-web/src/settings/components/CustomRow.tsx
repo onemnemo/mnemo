@@ -19,11 +19,11 @@ import { ThemeGalleryRow } from "./custom/ThemeGalleryRow"
  * Rows that need bespoke rendering. The schema keeps their position, labels and
  * searchability; only the control is special.
  */
-export function CustomRow({ row, divider }: { row: CustomRowSchema; divider: boolean }) {
+export function CustomRow({ row }: { row: CustomRowSchema }) {
   const t = useT()
   const title = rowTitle(row, t)
   const description = rowDescription(row, t) || undefined
-  const shared = { title, description, divider }
+  const shared = { title, description }
 
   switch (row.id) {
     case "language":
@@ -36,7 +36,7 @@ export function CustomRow({ row, divider }: { row: CustomRowSchema; divider: boo
       return <ReduceMotionRow {...shared} />
 
     case "accent-picker":
-      return <AccentRow {...shared} />
+      return <AccentRow {...shared} onFloat />
 
     case "logo-gallery":
       return <LogoGalleryRow {...shared} />
@@ -48,7 +48,7 @@ export function CustomRow({ row, divider }: { row: CustomRowSchema; divider: boo
       return <ProfileColourRow {...shared} />
 
     case "check-for-updates":
-      return <CheckForUpdatesRow title={title} divider={divider} />
+      return <CheckForUpdatesRow title={title} />
 
     case "release-channel":
       return <ReleaseChannelRow {...shared} />

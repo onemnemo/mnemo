@@ -15,11 +15,9 @@ import { SettingRowShell } from "../SettingRowShell"
 export function ReduceMotionRow({
   title,
   description,
-  divider,
 }: {
   title: string
   description?: string
-  divider: boolean
 }) {
   const t = useT()
   const preference = useMotionStore((s) => s.preference)
@@ -32,7 +30,7 @@ export function ReduceMotionRow({
   ]
 
   return (
-    <SettingRowShell title={title} description={description} divider={divider}>
+    <SettingRowShell title={title} description={description}>
       <SelectControl
         size="row"
         label={title}

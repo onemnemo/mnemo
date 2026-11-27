@@ -3,7 +3,7 @@ import { FOCUS, PRESS } from "@/components/ui/interaction"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import { FILTER_KINDS, kindIcon, kindPluralLabel } from "../kinds"
+import { FILTER_KINDS, kindIcon, kindPluralLabel } from "@/trash/kinds"
 
 /** The value the All chip carries. */
 const ALL = ""

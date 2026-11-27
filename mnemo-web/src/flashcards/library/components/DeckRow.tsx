@@ -8,7 +8,7 @@ import { openDeckInPeek } from "@/peek/store"
 import { formatRelative } from "@/lib/relative-date"
 
 import { Counts, Retention, retentionReading } from "../../bits"
-import type { LibraryDragHandle } from "@/library/plan"
+import type { TreeDragHandle } from "@/library/tree/geometry"
 import type { TreeDrag } from "@/library/useLibraryDrag"
 import type { DeckRowModel } from "../tree"
 import { DeckRowContextMenu } from "./DeckRowContextMenu"
@@ -41,14 +41,14 @@ export function DeckRow({
   const idle = dueToday === 0 && started
   const menuEntries = useDeckMenuEntries(deck, idle)
 
-  const handle: LibraryDragHandle = { key: `deck:${deck.id}`, kind: "note", itemKind: "deck", id: deck.id, label: deck.name }
+  const handle: TreeDragHandle = { key: `deck:${deck.id}`, kind: "note", itemKind: "deck", id: deck.id, label: deck.name }
 
   return (
     <DeckRowContextMenu entries={menuEntries}>
       <div
         role="row"
         tabIndex={0}
-        data-row-key={handle.key}
+        data-tree-key={handle.key}
         data-row-kind="note"
         data-row-item-kind="deck"
         data-row-id={deck.id}

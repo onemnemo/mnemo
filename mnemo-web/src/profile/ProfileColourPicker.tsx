@@ -1,5 +1,6 @@
 import { AppIcon } from "@/components/icon/AppIcon"
 import { FOCUS } from "@/components/ui/interaction"
+import { swatchRing } from "@/components/ui/swatch-ring"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
@@ -34,13 +35,7 @@ export function ProfileColourPicker({
             "grid place-items-center rounded-full text-avatar-fg transition-shadow duration-[var(--duration-fast)]",
             FOCUS,
             size === "sm" ? "size-6" : "size-7",
-            selected === colour.id
-              ? onFloat
-                ? "shadow-[0_0_0_2.5px_var(--surface-float),0_0_0_4px_var(--ink)]"
-                : "shadow-[0_0_0_2.5px_var(--canvas),0_0_0_4px_var(--ink)]"
-              : onFloat
-                ? "hover:shadow-[0_0_0_2.5px_var(--surface-float),0_0_0_4px_var(--ink-4)]"
-                : "hover:shadow-[0_0_0_2.5px_var(--canvas),0_0_0_4px_var(--ink-4)]",
+            swatchRing(selected === colour.id, onFloat),
           )}
           style={{ background: colour.background }}
         >

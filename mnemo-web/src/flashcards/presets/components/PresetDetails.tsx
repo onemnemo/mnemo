@@ -2,9 +2,10 @@ import type { ReactNode } from "react"
 
 import type { AutoReveal, LeechAction } from "@/api/types"
 import { useT } from "@/i18n/useT"
+import { SettingRowList } from "@/settings/components/SettingRowList"
 import { SettingRowShell } from "@/settings/components/SettingRowShell"
 import { SelectControl } from "@/settings/components/controls/SelectControl"
-import { ToggleControl } from "@/settings/components/controls/ToggleControl"
+import { Switch } from "@/components/ui/switch"
 
 import { NumberStepper } from "../controls/NumberStepper"
 import { RetentionSlider } from "../controls/RetentionSlider"
@@ -59,7 +60,7 @@ export function PresetDetails({
           />
         </SettingRowShell>
 
-        <SettingRowShell title={fc("ReviewSettingsMaxReviewsTitle")} divider={false}>
+        <SettingRowShell title={fc("ReviewSettingsMaxReviewsTitle")}>
           <NumberStepper
             value={draft.maxReviewsPerDay}
             max={MAX_REVIEWS_PER_DAY}
@@ -106,7 +107,7 @@ export function PresetDetails({
           />
         </SettingRowShell>
 
-        <SettingRowShell title={fc("ReviewSettingsLapseActionTitle")} divider={false}>
+        <SettingRowShell title={fc("ReviewSettingsLapseActionTitle")}>
           <SelectControl
             value={draft.leechAction}
             choices={lapseActionChoices}
@@ -123,7 +124,7 @@ export function PresetDetails({
 
       <Section label={fc("ReviewSettingsSessionLabel")}>
         <SettingRowShell title={fc("ReviewSettingsShuffleTitle")}>
-          <ToggleControl
+          <Switch
             checked={draft.shuffleOrder}
             onChange={(shuffleOrder) => onPatch({ shuffleOrder })}
             label={fc("ReviewSettingsShuffleTitle")}
@@ -134,14 +135,14 @@ export function PresetDetails({
           title={fc("ReviewSettingsBuryTitle")}
           description={fc("ReviewSettingsBuryHint")}
         >
-          <ToggleControl
+          <Switch
             checked={draft.buryRelated}
             onChange={(buryRelated) => onPatch({ buryRelated })}
             label={fc("ReviewSettingsBuryTitle")}
           />
         </SettingRowShell>
 
-        <SettingRowShell title={fc("ReviewSettingsAutoRevealTitle")} divider={false}>
+        <SettingRowShell title={fc("ReviewSettingsAutoRevealTitle")}>
           <SelectControl
             value={draft.autoReveal}
             choices={autoRevealChoices}
@@ -166,7 +167,7 @@ function Section({
   return (
     <section className={first ? "pt-3" : "pt-5"}>
       <div className="pb-1 text-[12.5px] font-medium text-ink-3">{label}</div>
-      {children}
+      <SettingRowList>{children}</SettingRowList>
     </section>
   )
 }

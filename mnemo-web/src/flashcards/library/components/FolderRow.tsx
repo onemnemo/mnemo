@@ -6,7 +6,7 @@ import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 import { useRenameLibraryFolder } from "@/library/api"
-import type { LibraryDragHandle } from "@/library/plan"
+import type { TreeDragHandle } from "@/library/tree/geometry"
 import type { TreeDrag } from "@/library/useLibraryDrag"
 
 import type { FolderRowModel } from "../tree"
@@ -37,7 +37,7 @@ export function FolderRow({
   const rename = useInlineEditor()
   const { folder, counts } = row
 
-  const handle: LibraryDragHandle = { key: `folder:${folder.id}`, kind: "folder", id: folder.id, label: folder.name }
+  const handle: TreeDragHandle = { key: `folder:${folder.id}`, kind: "folder", id: folder.id, label: folder.name }
 
   const commitRename = async (name: string) => {
     rename.close()
@@ -63,7 +63,7 @@ export function FolderRow({
       <div
         role="row"
         tabIndex={0}
-        data-row-key={handle.key}
+        data-tree-key={handle.key}
         data-row-kind="folder"
         data-row-id={folder.id}
         data-row-depth={row.depth}

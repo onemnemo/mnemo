@@ -563,8 +563,3 @@ export function isRowHidden(row: SettingsRow, context: { developerGateUnlocked: 
   if (identity === "App.DeveloperMode") return !context.developerGateUnlocked
   return identity !== undefined && UNWIRED_ROW_IDS.has(identity)
 }
-
-/** The Developer category's title is untranslated, so the nav renders it literally. */
-export const UNTRANSLATED_CATEGORY_TITLES: Record<string, string> = {
-  Developer: "Developer",
-}

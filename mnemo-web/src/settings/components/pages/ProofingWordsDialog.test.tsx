@@ -28,6 +28,7 @@ import { useI18nStore } from "@/i18n/store"
 import { PROOFING_PERSONAL_KEY } from "@/notes/proofing/status"
 import type { PersonalWord, ProofingLanguage } from "@/notes/proofing/types"
 
+import { typeInto } from "@/test/type-into"
 import { ProofingWordsDialog } from "./ProofingWordsDialog"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -244,11 +245,7 @@ function renderedWords(): (string | undefined)[] {
 function type(value: string) {
   const input = document.body.querySelector<HTMLInputElement>('input[aria-label="Add a word"]')
   if (!input) throw new Error("no add field")
-  act(() => {
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
-    setter?.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-  })
+  act(() => typeInto(input, value))
 }
 
 function clickAdd() {

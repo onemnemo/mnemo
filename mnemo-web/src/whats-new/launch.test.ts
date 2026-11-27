@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { baseVersion } from "./highlights"
+import { baseVersion } from "./changelog"
 import { compareVersions, decideWhatsNew, SHOW_WHATS_NEW_KEY, WHATS_NEW_SEEN_VERSION_KEY, type LaunchInput } from "./launch"
 
 function input(patch: Partial<LaunchInput> & { values?: Record<string, string | boolean> } = {}): LaunchInput {

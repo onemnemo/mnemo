@@ -12,6 +12,7 @@ import { useThemeStore } from "@/stores/theme"
 import type { SettingValue } from "@/settings/types"
 import { useDialogStore } from "@/stores/dialog"
 
+import { typeInto } from "@/test/type-into"
 import { OnboardingWizard } from "./OnboardingWizard"
 
 vi.mock("@/i18n/useT", () => ({
@@ -251,7 +252,8 @@ describe("the look", () => {
     expect(tiles.map((b) => b.textContent)).toEqual(["Light", "Dark", "ThemeSystem"])
     expect(container.textContent).not.toContain("Paper")
     expect(container.textContent).not.toContain("ThemeSystemNote")
-    expect(container.querySelector("main p")?.textContent).toBe("Theme")
+    const labels = [...container.querySelectorAll("main div")].filter((node) => node.children.length === 0)
+    expect(labels.some((node) => node.textContent === "Theme")).toBe(true)
   })
 
   it("applies a theme as it is picked and saves it", async () => {
@@ -273,9 +275,7 @@ describe("the look", () => {
 async function type(value: string) {
   const field = container.querySelector<HTMLInputElement>("#onboarding-name")!
   await act(async () => {
-    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
-    set.call(field, value)
-    field.dispatchEvent(new Event("input", { bubbles: true }))
+    typeInto(field, value)
   })
 }
 

@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
-import type { TrashEntryDto, TrashPageDto } from "../types"
+import { typeInto } from "@/test/type-into"
+import type { TrashEntryDto, TrashPageDto } from "@/trash/types"
 import { TrashPage } from "./TrashPage"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -93,8 +94,7 @@ async function click(el: HTMLElement) {
 async function type(value: string) {
   const input = host.querySelector("input") as HTMLInputElement
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
+    typeInto(input, value)
     await new Promise((resolve) => setTimeout(resolve, 320))
   })
   await flush()
@@ -186,7 +186,7 @@ describe("TrashPage", () => {
   it("puts the title and Empty trash above the table and drops the subtitle", async () => {
     await mount()
 
-    expect(host.querySelector("h1")?.textContent).toBe("TrashCategoryTitle")
+    expect(host.querySelector("h1")?.textContent).toBe("Title")
     expect(host.textContent).not.toContain("TrashSubtitle")
     expect(button("EmptyTrash")).toBeDefined()
   })
@@ -578,7 +578,7 @@ describe("TrashPage", () => {
     await mount()
 
     const table = host.querySelector('[role="table"]')
-    expect(table?.getAttribute("aria-label")).toBe("TrashCategoryTitle")
+    expect(table?.getAttribute("aria-label")).toBe("Title")
     expect(table?.querySelectorAll('[role="row"]').length).toBe(2)
   })
 
@@ -755,7 +755,7 @@ describe("TrashPage", () => {
       expect(calls).toHaveLength(1)
       const init = calls[0]![1] as RequestInit
       expect(JSON.parse(init.body as string).entryIds).toEqual(["e1", "e2"])
-      expect(success).toHaveBeenCalledWith("BulkRestoredFormat 2")
+      expect(success).toHaveBeenCalledWith("BulkRestored_other 2")
       expect(bar()).toBeNull()
     })
 
@@ -767,7 +767,7 @@ describe("TrashPage", () => {
 
       await click(button("Restore"))
 
-      expect(warning).toHaveBeenCalledWith("BulkRestoredSomeFormat 2 3")
+      expect(warning).toHaveBeenCalledWith("BulkRestoredSome_other 2 3")
       expect(button("RestoreInto")).toBeDefined()
     })
 
@@ -791,7 +791,7 @@ describe("TrashPage", () => {
       await click(button("DeleteForever"))
 
       expect(confirm.mock.calls[0]?.[0]).toMatchObject({
-        message: "DeleteSelectedConfirmFormat 3",
+        message: "DeleteSelectedConfirm_other 3",
         initialFocus: "cancel",
         destructive: true,
       })

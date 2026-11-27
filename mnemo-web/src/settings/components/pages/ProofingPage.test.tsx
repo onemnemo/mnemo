@@ -56,8 +56,8 @@ const BUNDLE = {
     ProofingLanguagesWindowsSettings: "Windows language settings",
     ProofingWordsTitle: "Your words",
     ProofingPersonalTitle: "Your dictionary",
-    ProofingPersonalCount_one: "{0} word",
-    ProofingPersonalCount_other: "{0} words",
+    ProofingPersonalCount_one: "{count} word",
+    ProofingPersonalCount_other: "{count} words",
     ProofingPersonalManage: "Manage",
   },
 }
@@ -123,14 +123,14 @@ function buttonSaying(scope: ParentNode, label: string): HTMLButtonElement | und
 }
 
 function rowOf(label: string): HTMLElement {
-  const title = [...container.querySelectorAll("p")].find((node) => node.textContent === label)
-  return title!.closest("div")!.parentElement!
+  const title = [...container.querySelectorAll("div")].find((node) => node.children.length === 0 && node.textContent === label)
+  return title!.parentElement!.parentElement!
 }
 
 describe("the spelling page", () => {
   it("has the three rows and nothing else", () => {
     render()
-    const titles = [...container.querySelectorAll("p.font-\\[550\\]")].map((node) => node.textContent)
+    const titles = [...container.querySelectorAll("div.font-\\[550\\]")].map((node) => node.textContent)
     expect(titles).toEqual(["Spell check", "Languages", "Your words"])
     expect(container.querySelectorAll("h2")).toHaveLength(0)
   })

@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+import type { ReactNode } from "react"
 
-import { AppIcon } from '@/components/icon/AppIcon';
+import { AppIcon } from "@/components/icon/AppIcon"
 
-import { useT } from '@/i18n/useT';
+import { useT } from "@/i18n/useT"
 
 /** The note icon. A note with children shows the fold arrow in its place on hover. */
 export function ChildToggle({
@@ -11,20 +11,20 @@ export function ChildToggle({
   toggleable,
   onToggle,
 }: {
-  icon: ReactNode;
-  expanded: boolean;
-  toggleable: boolean;
-  onToggle: () => void;
+  icon: ReactNode
+  expanded: boolean
+  toggleable: boolean
+  onToggle: () => void
 }) {
-  const t = useT();
-  if (!toggleable) return <span className="grid size-4 shrink-0 place-items-center">{icon}</span>;
+  const t = useT()
+  if (!toggleable) return <span className="grid size-4 shrink-0 place-items-center">{icon}</span>
   return (
     <span
       aria-hidden
-      title={expanded ? t('Notes', 'CollapseChildren') : t('Notes', 'ExpandChildren')}
+      title={expanded ? t("Notes", "CollapseChildren") : t("Notes", "ExpandChildren")}
       onClick={(event) => {
-        event.stopPropagation();
-        onToggle();
+        event.stopPropagation()
+        onToggle()
       }}
       onPointerDown={(event) => event.stopPropagation()}
       // Not focusable. A focus move mid-press re-renders the row and loses the click.
@@ -36,8 +36,8 @@ export function ChildToggle({
         {icon}
       </span>
       <span className="col-start-1 row-start-1 hidden group-hover:grid">
-        <AppIcon name={expanded ? 'common/chevron-down' : 'common/chevron-right'} size={12} />
+        <AppIcon name={expanded ? "common/chevron-down" : "common/chevron-right"} size={12} />
       </span>
     </span>
-  );
+  )
 }

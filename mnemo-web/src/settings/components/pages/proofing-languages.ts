@@ -23,14 +23,17 @@ export const ANY_LANGUAGE = "*"
  */
 export function resolveScope(stored: string | null, languages: readonly ProofingLanguage[]): string {
   if (stored === null) return ANY_LANGUAGE
-  const offered = languages
-  // The word's own id wins over a relative of it, or a machine carrying both
+  return languageForScope(stored, languages)?.id ?? stored
+}
+
+/** The listed language a scope names: its own id first, then one sharing its primary subtag. */
+function languageForScope(scope: string, languages: readonly ProofingLanguage[]): ProofingLanguage | undefined {
+  // The scope's own id wins over a relative of it, or a machine carrying both
   // en-GB and en-US would move an en-US word onto whichever came first.
-  const exact = offered.find((language) => language.id === stored)
-  if (exact) return exact.id
-  const primary = primarySubtag(stored)
-  const related = offered.find((language) => primarySubtag(language.id) === primary)
-  return related ? related.id : stored
+  const exact = languages.find((language) => language.id === scope)
+  if (exact) return exact
+  const primary = primarySubtag(scope)
+  return languages.find((language) => primarySubtag(language.id) === primary)
 }
 
 /**
@@ -93,11 +96,8 @@ export function scopeLabel(
   languages: readonly ProofingLanguage[],
   tr: LanguageNamer,
 ): string {
-  const exact = languages.find((language) => language.id === scope)
-  if (exact) return labelOf(exact, languages, tr)
-  const primary = primarySubtag(scope)
-  const related = languages.find((language) => primarySubtag(language.id) === primary)
-  return related ? labelOf(related, languages, tr) : scope
+  const language = languageForScope(scope, languages)
+  return language ? labelOf(language, languages, tr) : scope
 }
 
 function primarySubtag(id: string): string {

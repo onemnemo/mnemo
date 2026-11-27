@@ -35,7 +35,12 @@ export type TreeRow = FolderRowModel | ItemRowModel
 
 /** The key the roving tab stop, the arrow keys and React address a row by. */
 export function treeKeyOf(row: TreeRow): string {
-  return row.kind === "folder" ? `folder:${row.id}` : `${row.item.kind}:${row.id}`
+  return row.kind === "folder" ? `folder:${row.id}` : itemTreeKey(row.item.kind, row.id)
+}
+
+/** The tree key of an item row. */
+export function itemTreeKey(kind: LibraryKind, id: string): string {
+  return `${kind}:${id}`
 }
 
 export type KindCounts = Record<LibraryKind, number>
@@ -203,7 +208,7 @@ export function buildLibraryTree({ folders, items, filter, collapsed, expandedNo
   return rows
 }
 
-/** The ids of a folder and every folder below it. */
+/** The ids of a folder and every folder below it. A cycle in stored data cannot loop it. */
 export function folderSubtreeIds(folderId: string, folders: readonly LibraryFolder[]): Set<string> {
   const known = new Set(folders.map((folder) => folder.id))
   const subtree = new Set<string>()

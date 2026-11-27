@@ -1,5 +1,7 @@
 import type { ReactNode } from "react"
 
+import { baseVersion } from "./changelog"
+
 export interface HighlightMedia {
   kind: "image" | "video"
   /** A path under `public/whats-new/`, such as `/whats-new/0.9/occlusion.webp`. */
@@ -57,9 +59,4 @@ export const HIGHLIGHTS: Readonly<Record<string, readonly Highlight[]>> = {
 
 export function highlightsFor(version: string, table: Readonly<Record<string, readonly Highlight[]>> = HIGHLIGHTS): readonly Highlight[] {
   return table[baseVersion(version)] ?? []
-}
-
-/** `0.9.0-beta.2+abc` as `0.9.0`: what a release is called whatever build of it is running. */
-export function baseVersion(version: string): string {
-  return version.split("+")[0]!.split("-")[0]!
 }

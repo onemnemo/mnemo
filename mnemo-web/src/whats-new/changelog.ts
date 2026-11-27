@@ -122,6 +122,11 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
  */
 export function findRelease(releases: ChangelogRelease[], version: string): ChangelogRelease | null {
   const bare = version.split("+")[0]!
-  const base = bare.split("-")[0]!
+  const base = baseVersion(version)
   return releases.find((r) => r.version === bare) ?? releases.find((r) => r.version === base) ?? null
+}
+
+/** `0.9.0-beta.2+abc` as `0.9.0`: what a release is called whatever build of it is running. */
+export function baseVersion(version: string): string {
+  return version.split("+")[0]!.split("-")[0]!
 }

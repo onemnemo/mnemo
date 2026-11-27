@@ -5,11 +5,19 @@ import { useNewMap } from "@/mindmap/library/useNewMap"
 import { useCreateNote } from "@/notes/api"
 import { dialog } from "@/stores/dialog"
 
-import type { FolderActions } from "./LibraryRows"
 import { subtreeItemIds } from "./subtree"
 import { exportFolderOf, importIntoFolder } from "./transfer"
 import type { LibraryFilter, LibraryFolder, LibraryItem, LibraryKind } from "./types"
 import { KIND_ORDER } from "./types"
+
+/** What a folder row can do for each kind it shows. Every verb takes the kind, so a filtered tree offers one. */
+export interface FolderActions {
+  kinds: readonly LibraryKind[]
+  create: (kind: LibraryKind, folderId: string) => void
+  importInto: (kind: LibraryKind, folder: LibraryFolder) => void
+  exportFrom: (kind: LibraryKind, folder: LibraryFolder) => void
+  hasItems: (kind: LibraryKind, folderId: string) => boolean
+}
 
 /** The kinds a tree shows: all three on Home, the one that is filtered to otherwise. */
 export function kindsOf(filter: LibraryFilter): readonly LibraryKind[] {
@@ -34,7 +42,7 @@ export function useFolderActions({
   const create = async (kind: LibraryKind, folderId: string) => {
     if (kind === "note") {
       const created = await createNote.mutateAsync({ folderId })
-      if (created && typeof created === "object" && "id" in created) navigate("notes", String(created.id))
+      navigate("notes", created.id)
       return
     }
     if (kind === "map") {
@@ -51,7 +59,7 @@ export function useFolderActions({
     const name = value?.trim()
     if (!name) return
     const created = await createDeck.mutateAsync({ name, folderId, presetId: null })
-    if (created && typeof created === "object" && "id" in created) navigate("flashcard-deck", String(created.id))
+    navigate("flashcard-deck", created.id)
   }
 
   return {
