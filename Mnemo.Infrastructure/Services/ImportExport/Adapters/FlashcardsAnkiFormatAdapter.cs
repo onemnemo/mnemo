@@ -80,6 +80,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     /// <summary>Table cells sit side by side on their row's line rather than each taking one of their own.</summary>
     private static readonly Regex CellCloseRegex = new(@"<\s*/\s*(td|th)\s*>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex AllTagsRegex = new(@"<[^>]+>", RegexOptions.Compiled);
+    private static readonly Regex TagRegex = new(@"<[a-zA-Z/][^<>]*>", RegexOptions.Compiled);
     private static readonly Regex WhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
 
     /// <summary>How Anki references an audio clip inside a field. Cards here hold images only.</summary>
@@ -1510,7 +1511,8 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     {
         if (string.IsNullOrWhiteSpace(html))
             return string.Empty;
-        var normalized = html;
+        // Generators such as pandoc wrap long tags, and the field is read one line at a time.
+        var normalized = TagRegex.Replace(html, tag => WhitespaceRegex.Replace(tag.Value, " "));
         normalized = BreakRegex.Replace(normalized, "\n");
         normalized = CellCloseRegex.Replace(normalized, " ");
         normalized = BlockCloseRegex.Replace(normalized, "\n");
