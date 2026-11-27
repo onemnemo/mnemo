@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Mnemo.Core.Enums;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
@@ -31,6 +32,7 @@ public sealed class NoteTextIndex : INoteTextIndex, IDisposable
 
     private readonly INoteSearchSource _source;
     private readonly INoteTrashStore _trash;
+    private readonly ILoggerService? _logger;
     private readonly object _sync = new();
     private readonly ConcurrentDictionary<string, NoteText> _entries = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, byte> _dirty = new(StringComparer.Ordinal);
@@ -39,10 +41,11 @@ public sealed class NoteTextIndex : INoteTextIndex, IDisposable
     private IReadOnlyList<string>? _lastIds;
     private IReadOnlyDictionary<string, string>? _lastHeld;
 
-    public NoteTextIndex(INoteSearchSource source, INoteTrashStore trash)
+    public NoteTextIndex(INoteSearchSource source, INoteTrashStore trash, ILoggerService? logger = null)
     {
         _source = source;
         _trash = trash;
+        _logger = logger;
         _source.NotesChanged += OnNotesChanged;
     }
 
@@ -68,7 +71,13 @@ public sealed class NoteTextIndex : INoteTextIndex, IDisposable
     {
         var (task, joined) = StartOrJoin();
         if (!joined)
-            task.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            task.ContinueWith(
+                t =>
+                {
+                    var error = t.Exception?.GetBaseException();
+                    _logger?.Log(LogLevel.Warning, "Search", "Building the note text index in the background failed.", error);
+                },
+                TaskContinuationOptions.OnlyOnFaulted);
     }
 
     public void Dispose() => _source.NotesChanged -= OnNotesChanged;

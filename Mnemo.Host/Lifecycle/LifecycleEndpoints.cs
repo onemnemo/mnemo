@@ -5,6 +5,7 @@ using System.IO;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Mnemo.Core.Enums;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Inbox;
@@ -182,7 +183,7 @@ public static class LifecycleEndpoints
         // the string to the shell, which would happily launch a `file:` path or a
         // registered protocol handler. Only the two schemes a link in this UI can
         // legitimately carry get through.
-        endpoints.MapPost("/api/app/open-external", (OpenExternalRequest body) =>
+        endpoints.MapPost("/api/app/open-external", (OpenExternalRequest body, ILoggerService logger) =>
         {
             if (!Uri.TryCreate(body.Url, UriKind.Absolute, out var uri))
                 return Results.BadRequest(new { error = "invalid_url" });
@@ -194,10 +195,11 @@ public static class LifecycleEndpoints
             {
                 Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // No browser, or the shell refused. Nothing to recover, but the caller
                 // should hear about it rather than watch a button do nothing.
+                logger.Log(LogLevel.Warning, "Lifecycle", $"Could not open the {uri.Scheme} link in the system browser.", ex);
                 return Results.Problem("Could not open the link.", statusCode: StatusCodes.Status502BadGateway);
             }
 
@@ -208,14 +210,15 @@ public static class LifecycleEndpoints
         // elsewhere, so every other platform answers 404.
         if (OperatingSystem.IsWindows())
         {
-            endpoints.MapPost("/api/app/open-language-settings", () =>
+            endpoints.MapPost("/api/app/open-language-settings", (ILoggerService logger) =>
             {
                 try
                 {
                     Process.Start(new ProcessStartInfo("ms-settings:regionlanguage") { UseShellExecute = true });
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
+                    logger.Log(LogLevel.Warning, "Lifecycle", "Could not open the Windows language settings.", ex);
                     return Results.Problem("Could not open Windows settings.", statusCode: StatusCodes.Status502BadGateway);
                 }
 

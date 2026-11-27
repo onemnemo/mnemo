@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using Mnemo.Core.Enums;
 using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Services.Notes.Persistence;
@@ -67,13 +68,15 @@ public sealed partial class NoteCommitStore : INoteSearchSource
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 // A row that no longer parses is left out, the way loading it whole leaves it out of the library.
+                var noteId = reader.GetString(0)[NoteKeyPrefix.Length..];
                 try
                 {
                     if (JsonSerializer.Deserialize<Note>(reader.GetString(1)) is { } note)
-                        notes[reader.GetString(0)[NoteKeyPrefix.Length..]] = note;
+                        notes[noteId] = note;
                 }
-                catch (JsonException)
+                catch (JsonException ex)
                 {
+                    _logger.Log(LogLevel.Warning, "Notes", $"Left note {noteId} out of the search read because it does not parse.", ex);
                 }
             }
         }

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Mnemo.Infrastructure.Storage;
+using Mnemo.Core.Enums;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Common;
@@ -94,7 +95,7 @@ public sealed class LibraryMigrator : ILibraryMigrator
             && await SqliteCommands.ScalarAsync(
                 conn,
                 null,
-                "SELECT 1 FROM Storage WHERE Key = 'note_folders_index' OR Key LIKE 'note\\_folder\\_%' ESCAPE '\\' LIMIT 1;",
+                $"SELECT 1 FROM Storage WHERE Key = '{NoteFolderIndexKey}' OR Key LIKE 'note\\_folder\\_%' ESCAPE '\\' LIMIT 1;",
                 ct).ConfigureAwait(false) is not null;
         var hasDeckFolders = await SqliteCommands.TableExistsAsync(conn, null, "FlashcardFolders", ct).ConfigureAwait(false);
         var hasMapFolders = await SqliteCommands.TableExistsAsync(conn, null, "MindmapFolders", ct).ConfigureAwait(false);
@@ -399,7 +400,7 @@ public sealed class LibraryMigrator : ILibraryMigrator
             await SqliteCommands.ExecuteAsync(
                 conn,
                 tx,
-                "DELETE FROM Storage WHERE Key IN ('note_folders_index', 'note_folders_trash') OR Key LIKE 'note\\_folder\\_%' ESCAPE '\\';",
+                $"DELETE FROM Storage WHERE Key IN ('{NoteFolderIndexKey}', '{NoteFolderTrashKey}') OR Key LIKE 'note\\_folder\\_%' ESCAPE '\\';",
                 ct).ConfigureAwait(false);
         }
 
@@ -471,8 +472,9 @@ public sealed class LibraryMigrator : ILibraryMigrator
             {
                 old.Delete();
             }
-            catch (IOException)
+            catch (IOException ex)
             {
+                _logger.Log(LogLevel.Warning, "Library", $"Could not delete the older backup {old.FullName}.", ex);
             }
         }
 
