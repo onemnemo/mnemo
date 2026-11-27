@@ -156,7 +156,7 @@ function GlyphView({ glyph, hot }: { glyph: RingGlyph; hot: boolean }) {
     case "node":
       return <NodeShapeGlyph shape={glyph.shape} />
     case "layout":
-      return <LayoutGlyph algorithm={glyph.algorithm} />
+      return <LayoutGlyph algorithm={glyph.algorithm} width={22} />
     case "swatch":
       return (
         <span
