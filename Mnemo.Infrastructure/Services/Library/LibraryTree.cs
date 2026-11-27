@@ -1,3 +1,4 @@
+using System.Text;
 using Mnemo.Core.Models.Library;
 
 namespace Mnemo.Infrastructure.Services.Library;
@@ -5,14 +6,8 @@ namespace Mnemo.Infrastructure.Services.Library;
 /// <summary>Rules every folder move shares, whichever module asks.</summary>
 public static class LibraryTree
 {
-    /// <summary>
-    /// Depth ceiling for a walk up the tree. Nesting is unbounded by design, so this is not a rule
-    /// about how deep a tree may be. It stops a walk that a corrupt parent chain would run forever.
-    /// </summary>
-    public const int MaxWalkDepth = 512;
-
     /// <summary>The comparison key for a folder name: trimmed and composed. Compare keys ignoring case.</summary>
-    public static string NameKey(string name) => LibraryFolderPlanner.NameKey(name);
+    public static string NameKey(string name) => name.Trim().Normalize(NormalizationForm.FormC);
 
     /// <summary>True when two folder names are the same folder name: trimmed, composed, ignoring case.</summary>
     public static bool SameName(string? a, string? b) =>
@@ -35,7 +30,7 @@ public static class LibraryTree
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var current = candidateId;
-        while (!string.IsNullOrEmpty(current) && seen.Add(current) && seen.Count <= MaxWalkDepth)
+        while (!string.IsNullOrEmpty(current) && seen.Add(current))
         {
             if (string.Equals(current, folderId, StringComparison.Ordinal))
                 return true;
@@ -59,7 +54,7 @@ public static class LibraryTree
         var names = new List<string>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var current = folderId;
-        while (!string.IsNullOrEmpty(current) && seen.Add(current) && names.Count < MaxWalkDepth)
+        while (!string.IsNullOrEmpty(current) && seen.Add(current))
         {
             if (!folders.TryGetValue(current, out var folder))
                 break;

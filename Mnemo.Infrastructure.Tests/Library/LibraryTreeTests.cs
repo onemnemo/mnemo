@@ -34,4 +34,14 @@ public sealed class LibraryTreeTests
 
         Assert.False(LibraryTree.IsSelfOrDescendant(loop, "other", "p"));
     }
+
+    [Fact]
+    public void A_folder_under_a_very_deep_chain_still_counts_as_a_descendant()
+    {
+        var deep = new Dictionary<string, string?> { ["n0"] = null };
+        for (var i = 1; i <= 600; i++)
+            deep["n" + i] = "n" + (i - 1);
+
+        Assert.True(LibraryTree.IsSelfOrDescendant(deep, "n0", "n600"));
+    }
 }

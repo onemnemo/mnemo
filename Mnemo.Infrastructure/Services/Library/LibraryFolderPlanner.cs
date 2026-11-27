@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Mnemo.Infrastructure.Services.Library;
 
 /// <summary>Which module's storage a folder came from. The order is the order folders win a merge and sort within a parent.</summary>
@@ -44,9 +42,6 @@ internal sealed record LibraryFolderPlan(
 /// </summary>
 internal static class LibraryFolderPlanner
 {
-    /// <summary>The comparison key for a name: trimmed and composed. Compared ignoring case.</summary>
-    public static string NameKey(string name) => name.Trim().Normalize(NormalizationForm.FormC);
-
     /// <param name="input">Every module's folders. Parent ids are read within the module they came from.</param>
     /// <param name="newId">Makes a fresh id for a folder whose id another module already holds.</param>
     public static LibraryFolderPlan Plan(IReadOnlyList<OldFolder> input, Func<string>? newId = null)
@@ -159,7 +154,7 @@ internal static class LibraryFolderPlanner
 
             foreach (var group in children
                 .Where(n => n.TrashId is null)
-                .GroupBy(n => NameKey(n.Name), StringComparer.OrdinalIgnoreCase))
+                .GroupBy(n => LibraryTree.NameKey(n.Name), StringComparer.OrdinalIgnoreCase))
             {
                 var members = group.ToList();
                 if (members.Count < 2 || members.GroupBy(m => m.Source).Any(g => g.Count() > 1))
