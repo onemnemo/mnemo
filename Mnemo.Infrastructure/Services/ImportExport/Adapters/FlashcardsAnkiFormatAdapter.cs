@@ -1323,6 +1323,50 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         var attachments = new List<FlashcardAttachment>();
         var overflowTokens = new List<string>();
 
+        async Task AttachAsync(string src, string resolvedMediaPath)
+        {
+            var attachmentId = Guid.NewGuid().ToString("N");
+            var copied = await _imageAssetService.ImportAndCopyAsync(resolvedMediaPath, cancellationToken).ConfigureAwait(false);
+            if (!copied.IsSuccess || string.IsNullOrWhiteSpace(copied.Value))
+            {
+                warnings.Add(copied.ErrorMessage is { } mediaError
+                    ? TransferWarning.Of("AnkiMediaImportFailed", ("mediaName", src), ("error", mediaError))
+                    : TransferWarning.Of("AnkiMediaImportFailedUnknown", ("mediaName", src)));
+                return;
+            }
+
+            var displayName = Path.GetFileName(WebUtility.HtmlDecode(src));
+            if (string.IsNullOrWhiteSpace(displayName))
+                displayName = Path.GetFileName(copied.Value!);
+
+            if (attachments.Count < IFlashcardCardService.MaxAttachmentsPerSide)
+            {
+                long sizeBytes = 0;
+                try { sizeBytes = new FileInfo(copied.Value!).Length; } catch (IOException) { }
+
+                attachments.Add(new FlashcardAttachment(
+                    Id: attachmentId,
+                    Side: side,
+                    FilePath: copied.Value!,
+                    DisplayName: displayName,
+                    SizeBytes: sizeBytes,
+                    Caption: null));
+            }
+            else
+            {
+                // Beyond the 3-per-side cap: keep the image visible as an inline markdown token
+                // rather than dropping it. Warn so the user knows overflow landed in the text.
+                overflowTokens.Add($"![{displayName}]({copied.Value})");
+                var max = IFlashcardCardService.MaxAttachmentsPerSide.ToString(CultureInfo.InvariantCulture);
+                warnings.Add(side == FlashcardAttachment.FrontSide
+                    ? TransferWarning.Of("AnkiFrontOverflowToken", ("max", max), ("fileName", displayName))
+                    : TransferWarning.Of("AnkiBackOverflowToken", ("max", max), ("fileName", displayName)));
+            }
+        }
+
+        var (withoutDrawings, drawings) = AnkiInlineSvg.Take(html);
+        html = withoutDrawings;
+
         var normalized = AnkiMathDelimiters.ToCardText(NormalizeHtmlLineBreaks(html));
         foreach (var line in normalized.Split('\n'))
         {
@@ -1356,44 +1400,15 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                     continue;
                 }
 
-                var attachmentId = Guid.NewGuid().ToString("N");
-                var copied = await _imageAssetService.ImportAndCopyAsync(resolvedMediaPath, cancellationToken).ConfigureAwait(false);
-                if (!copied.IsSuccess || string.IsNullOrWhiteSpace(copied.Value))
-                {
-                    warnings.Add(copied.ErrorMessage is { } mediaError
-                        ? TransferWarning.Of("AnkiMediaImportFailed", ("mediaName", src), ("error", mediaError))
-                        : TransferWarning.Of("AnkiMediaImportFailedUnknown", ("mediaName", src)));
-                    continue;
-                }
-
-                var displayName = Path.GetFileName(WebUtility.HtmlDecode(src));
-                if (string.IsNullOrWhiteSpace(displayName))
-                    displayName = Path.GetFileName(copied.Value!);
-
-                if (attachments.Count < IFlashcardCardService.MaxAttachmentsPerSide)
-                {
-                    long sizeBytes = 0;
-                    try { sizeBytes = new FileInfo(copied.Value!).Length; } catch (IOException) { }
-
-                    attachments.Add(new FlashcardAttachment(
-                        Id: attachmentId,
-                        Side: side,
-                        FilePath: copied.Value!,
-                        DisplayName: displayName,
-                        SizeBytes: sizeBytes,
-                        Caption: null));
-                }
-                else
-                {
-                    // Beyond the 3-per-side cap: keep the image visible as an inline markdown token
-                    // rather than dropping it. Warn so the user knows overflow landed in the text.
-                    overflowTokens.Add($"![{displayName}]({copied.Value})");
-                    var max = IFlashcardCardService.MaxAttachmentsPerSide.ToString(CultureInfo.InvariantCulture);
-                    warnings.Add(side == FlashcardAttachment.FrontSide
-                        ? TransferWarning.Of("AnkiFrontOverflowToken", ("max", max), ("fileName", displayName))
-                        : TransferWarning.Of("AnkiBackOverflowToken", ("max", max), ("fileName", displayName)));
-                }
+                await AttachAsync(src, resolvedMediaPath).ConfigureAwait(false);
             }
+        }
+
+        foreach (var drawing in drawings)
+        {
+            var path = Path.Combine(tempDirectory, $"inline-{Guid.NewGuid():N}.svg");
+            await File.WriteAllTextAsync(path, drawing, Utf8WithoutBom, cancellationToken).ConfigureAwait(false);
+            await AttachAsync("drawing.svg", path).ConfigureAwait(false);
         }
 
         if (blocks.Count == 0)
