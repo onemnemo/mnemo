@@ -98,8 +98,7 @@ public static class LibraryFolderSql
             return LibraryFolderWrite.WouldLoop;
 
         await using var cmd = connection.CreateCommand();
-        if (transaction is not null)
-            cmd.Transaction = transaction;
+        cmd.Transaction = transaction;
         cmd.CommandText = """
             INSERT INTO LibraryFolders (Id, ParentId, Name, SortOrder, CreatedAt, UpdatedAt)
             VALUES ($id, $parent, $name, $sort, $created, $updated)
@@ -140,8 +139,7 @@ public static class LibraryFolderSql
         }
 
         await using var cmd = connection.CreateCommand();
-        if (transaction is not null)
-            cmd.Transaction = transaction;
+        cmd.Transaction = transaction;
         cmd.CommandText = "DELETE FROM LibraryFolders WHERE Id = $id AND TrashId IS NULL;";
         cmd.Parameters.AddWithValue("$id", id);
         return await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
@@ -163,20 +161,6 @@ public static class LibraryFolderSql
             """;
         cmd.Parameters.AddWithValue("$parent", (object?)parentId ?? DBNull.Value);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture);
-    }
-
-    internal static async Task<bool> TableExistsAsync(
-        SqliteConnection connection,
-        SqliteTransaction? transaction,
-        string table,
-        CancellationToken cancellationToken)
-    {
-        await using var cmd = connection.CreateCommand();
-        if (transaction is not null)
-            cmd.Transaction = transaction;
-        cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = $name;";
-        cmd.Parameters.AddWithValue("$name", table);
-        return await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
     }
 
     /// <summary>Every folder id mapped to its parent and trash mark, held rows included.</summary>

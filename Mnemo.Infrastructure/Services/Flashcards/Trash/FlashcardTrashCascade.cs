@@ -39,9 +39,9 @@ internal static class FlashcardTrashCascade
         if (factIds.Count == 0)
             return;
 
-        for (var offset = 0; offset < factIds.Count; offset += FlashcardTrashSql.ChunkSize)
+        for (var offset = 0; offset < factIds.Count; offset += TrashSql.ChunkSize)
         {
-            var take = Math.Min(FlashcardTrashSql.ChunkSize, factIds.Count - offset);
+            var take = Math.Min(TrashSql.ChunkSize, factIds.Count - offset);
             await using var cmd = writer.CreateCommand();
             cmd.Transaction = tx;
 

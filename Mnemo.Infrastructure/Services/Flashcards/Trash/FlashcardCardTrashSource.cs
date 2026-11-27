@@ -9,6 +9,7 @@ using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Flashcards.Generation;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
+using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 
@@ -113,7 +114,7 @@ public sealed class FlashcardCardTrashSource : ITrashSource
             if (snapshot is null)
                 return null;
 
-            await FlashcardTrashSql
+            await TrashSql
                 .MarkAsync(writer, tx, "FlashcardCards", [itemId], entryId, ct)
                 .ConfigureAwait(false);
 
@@ -218,7 +219,7 @@ public sealed class FlashcardCardTrashSource : ITrashSource
                 await move.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            await FlashcardTrashSql
+            await TrashSql
                 .ClearMarksAsync(writer, tx, "FlashcardCards", [entryId], ct)
                 .ConfigureAwait(false);
 
@@ -248,7 +249,7 @@ public sealed class FlashcardCardTrashSource : ITrashSource
                             AND (other.TrashId IS NULL OR other.TrashId <> $entry));
                     """;
                 read.Parameters.AddWithValue("$entry", entryId);
-                orphaned = await FlashcardTrashSql.ReadStringsAsync(read, ct).ConfigureAwait(false);
+                orphaned = await TrashSql.ReadStringsAsync(read, ct).ConfigureAwait(false);
             }
 
             await FlashcardTrashContents.DestroyAsync(writer, tx, entryId, _logger, ct).ConfigureAwait(false);
@@ -266,17 +267,17 @@ public sealed class FlashcardCardTrashSource : ITrashSource
     /// <inheritdoc />
     public Task<bool> HoldsAsync(string entryId, CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) =>
-            FlashcardTrashSql.HoldsAsync(conn, "FlashcardCards", Above, entryId, ct), cancellationToken);
+            TrashSql.HoldsAsync(conn, "FlashcardCards", Above, entryId, ct), cancellationToken);
 
     /// <inheritdoc />
     public Task<IReadOnlyCollection<string>> HeldEntryIdsAsync(CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) =>
-            FlashcardTrashSql.HeldEntryIdsAsync(conn, "FlashcardCards", Above, ct), cancellationToken);
+            TrashSql.HeldEntryIdsAsync(conn, "FlashcardCards", Above, ct), cancellationToken);
 
     /// <inheritdoc />
     public Task ReleaseAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) =>
         _store.WriteAsync((writer, tx, ct) =>
-            FlashcardTrashSql.ClearMarksAsync(writer, tx, "FlashcardCards", entryIds, ct), cancellationToken);
+            TrashSql.ClearMarksAsync(writer, tx, "FlashcardCards", entryIds, ct), cancellationToken);
 
     /// <summary>
     /// Whether the card this entry holds belongs to a layout its material's card type no longer
@@ -374,9 +375,9 @@ public sealed class FlashcardCardTrashSource : ITrashSource
     {
         var ids = itemIds.ToList();
         var rows = new List<CardCaptureRow>();
-        for (var offset = 0; offset < ids.Count; offset += FlashcardTrashSql.ChunkSize)
+        for (var offset = 0; offset < ids.Count; offset += TrashSql.ChunkSize)
         {
-            var take = Math.Min(FlashcardTrashSql.ChunkSize, ids.Count - offset);
+            var take = Math.Min(TrashSql.ChunkSize, ids.Count - offset);
             await using var cmd = connection.CreateCommand();
             cmd.Transaction = transaction;
             var names = new List<string>(take);

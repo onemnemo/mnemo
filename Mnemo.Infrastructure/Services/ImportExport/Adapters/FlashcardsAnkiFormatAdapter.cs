@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
+using Mnemo.Infrastructure.Storage;
 using Mnemo.Core.Models;
 using Mnemo.Core.Models.Flashcards;
 using Mnemo.Core.Services;
@@ -1066,7 +1067,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         CancellationToken cancellationToken)
     {
         var map = new Dictionary<long, string>();
-        if (!await TableExistsAsync(connection, tableName, cancellationToken).ConfigureAwait(false))
+        if (!await SqliteCommands.TableExistsAsync(connection, tableName, cancellationToken).ConfigureAwait(false))
             return map;
 
         try
@@ -1092,14 +1093,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         }
 
         return map;
-    }
-
-    private static async Task<bool> TableExistsAsync(SqliteConnection connection, string tableName, CancellationToken cancellationToken)
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = $name LIMIT 1";
-        command.Parameters.AddWithValue("$name", tableName);
-        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
     }
 
     private static Dictionary<long, string> ParseNameMap(string json)
@@ -1148,7 +1141,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         SqliteConnection connection, CancellationToken cancellationToken)
     {
         var byCard = new Dictionary<long, List<AnkiRevlogRow>>();
-        if (!await TableExistsAsync(connection, "revlog", cancellationToken).ConfigureAwait(false))
+        if (!await SqliteCommands.TableExistsAsync(connection, "revlog", cancellationToken).ConfigureAwait(false))
             return byCard;
 
         await using var command = connection.CreateCommand();

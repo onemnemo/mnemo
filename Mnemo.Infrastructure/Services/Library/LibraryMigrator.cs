@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Mnemo.Infrastructure.Storage;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Common;
@@ -77,33 +78,33 @@ public sealed class LibraryMigrator : ILibraryMigrator
     {
         await using var conn = new SqliteConnection($"Data Source={_databasePath};Pooling=False");
         await conn.OpenAsync(ct).ConfigureAwait(false);
-        await ExecuteAsync(conn, null, "PRAGMA busy_timeout=5000;", ct).ConfigureAwait(false);
-        await ExecuteAsync(conn, null, LibrarySchema.CreateSql, ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(conn, null, "PRAGMA busy_timeout=5000;", ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(conn, null, LibrarySchema.CreateSql, ct).ConfigureAwait(false);
 
-        if (await ScalarAsync(conn, null, "SELECT 1 FROM LibrarySchemaVersion WHERE Version >= 1 LIMIT 1;", ct).ConfigureAwait(false) is not null)
+        if (await SqliteCommands.ScalarAsync(conn, null, "SELECT 1 FROM LibrarySchemaVersion WHERE Version >= 1 LIMIT 1;", ct).ConfigureAwait(false) is not null)
             return;
 
-        var decksHaveFolderKey = await LibraryFolderSql.TableExistsAsync(conn, null, "FlashcardDecks", ct).ConfigureAwait(false)
-            && await ScalarAsync(
+        var decksHaveFolderKey = await SqliteCommands.TableExistsAsync(conn, null, "FlashcardDecks", ct).ConfigureAwait(false)
+            && await SqliteCommands.ScalarAsync(
                 conn,
                 null,
                 "SELECT 1 FROM pragma_foreign_key_list('FlashcardDecks') WHERE \"table\" = 'FlashcardFolders' LIMIT 1;",
                 ct).ConfigureAwait(false) is not null;
-        var hasNoteFolders = await LibraryFolderSql.TableExistsAsync(conn, null, "Storage", ct).ConfigureAwait(false)
-            && await ScalarAsync(
+        var hasNoteFolders = await SqliteCommands.TableExistsAsync(conn, null, "Storage", ct).ConfigureAwait(false)
+            && await SqliteCommands.ScalarAsync(
                 conn,
                 null,
                 "SELECT 1 FROM Storage WHERE Key = 'note_folders_index' OR Key LIKE 'note\\_folder\\_%' ESCAPE '\\' LIMIT 1;",
                 ct).ConfigureAwait(false) is not null;
-        var hasDeckFolders = await LibraryFolderSql.TableExistsAsync(conn, null, "FlashcardFolders", ct).ConfigureAwait(false);
-        var hasMapFolders = await LibraryFolderSql.TableExistsAsync(conn, null, "MindmapFolders", ct).ConfigureAwait(false);
+        var hasDeckFolders = await SqliteCommands.TableExistsAsync(conn, null, "FlashcardFolders", ct).ConfigureAwait(false);
+        var hasMapFolders = await SqliteCommands.TableExistsAsync(conn, null, "MindmapFolders", ct).ConfigureAwait(false);
 
         if (decksHaveFolderKey || hasNoteFolders || hasDeckFolders || hasMapFolders)
             SnapshotPath = await SnapshotAsync(conn, ct).ConfigureAwait(false);
 
         // foreign_keys cannot change inside a transaction, so it is set first. With it off the decks
         // rebuild does not cascade into the cards.
-        await ExecuteAsync(conn, null, "PRAGMA foreign_keys = OFF;", ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(conn, null, "PRAGMA foreign_keys = OFF;", ct).ConfigureAwait(false);
         await using var tx = (SqliteTransaction)await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
         try
         {
@@ -152,11 +153,11 @@ public sealed class LibraryMigrator : ILibraryMigrator
 
         var create = FlashcardStoreSchema.DecksTableSql
             .Replace("CREATE TABLE IF NOT EXISTS FlashcardDecks", $"CREATE TABLE {RebuiltDecks}", StringComparison.Ordinal);
-        await ExecuteAsync(conn, tx, $"DROP TABLE IF EXISTS {RebuiltDecks};", ct).ConfigureAwait(false);
-        await ExecuteAsync(conn, tx, create, ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(conn, tx, $"DROP TABLE IF EXISTS {RebuiltDecks};", ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(conn, tx, create, ct).ConfigureAwait(false);
 
-        var oldColumns = await ColumnsAsync(conn, tx, "FlashcardDecks", ct).ConfigureAwait(false);
-        var newColumns = await ColumnsAsync(conn, tx, RebuiltDecks, ct).ConfigureAwait(false);
+        var oldColumns = await SqliteCommands.ColumnsAsync(conn, tx, "FlashcardDecks", ct).ConfigureAwait(false);
+        var newColumns = await SqliteCommands.ColumnsAsync(conn, tx, RebuiltDecks, ct).ConfigureAwait(false);
         var unknown = oldColumns.Where(c => !newColumns.Contains(c)).ToList();
         if (unknown.Count > 0)
             throw new InvalidOperationException(
@@ -173,12 +174,12 @@ public sealed class LibraryMigrator : ILibraryMigrator
         }
 
         var list = string.Join(", ", oldColumns);
-        await ExecuteAsync(conn, tx, $"INSERT INTO {RebuiltDecks} ({list}) SELECT {list} FROM FlashcardDecks;", ct).ConfigureAwait(false);
-        await ExecuteAsync(conn, tx, "DROP TABLE FlashcardDecks;", ct).ConfigureAwait(false);
-        await ExecuteAsync(conn, tx, $"ALTER TABLE {RebuiltDecks} RENAME TO FlashcardDecks;", ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(conn, tx, $"INSERT INTO {RebuiltDecks} ({list}) SELECT {list} FROM FlashcardDecks;", ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(conn, tx, "DROP TABLE FlashcardDecks;", ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(conn, tx, $"ALTER TABLE {RebuiltDecks} RENAME TO FlashcardDecks;", ct).ConfigureAwait(false);
         foreach (var index in indexes)
-            await ExecuteAsync(conn, tx, index, ct).ConfigureAwait(false);
-        await ExecuteAsync(
+            await SqliteCommands.ExecuteAsync(conn, tx, index, ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(
             conn,
             tx,
             "CREATE INDEX IF NOT EXISTS IX_Decks_Trash ON FlashcardDecks(TrashId) WHERE TrashId IS NOT NULL;"
@@ -199,19 +200,6 @@ public sealed class LibraryMigrator : ILibraryMigrator
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
             count++;
         return count;
-    }
-
-    private static async Task<HashSet<string>> ColumnsAsync(SqliteConnection conn, SqliteTransaction? tx, string table, CancellationToken ct)
-    {
-        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var cmd = conn.CreateCommand();
-        if (tx is not null)
-            cmd.Transaction = tx;
-        cmd.CommandText = $"SELECT name FROM pragma_table_info('{table}');";
-        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        while (await reader.ReadAsync(ct).ConfigureAwait(false))
-            columns.Add(reader.GetString(0));
-        return columns;
     }
 
     /// <summary>Note folders are listed by their index only. A row outside it is invisible today and stays out.</summary>
@@ -254,15 +242,14 @@ public sealed class LibraryMigrator : ILibraryMigrator
     private static async Task<List<OldFolder>> ReadTableFoldersAsync(
         SqliteConnection conn, SqliteTransaction tx, string table, LibraryFolderSource source, CancellationToken ct)
     {
-        var columns = await ColumnsAsync(conn, tx, table, ct).ConfigureAwait(false);
+        var columns = await SqliteCommands.ColumnsAsync(conn, tx, table, ct).ConfigureAwait(false);
         var trash = columns.Contains("TrashId") ? "TrashId" : "NULL";
         var created = columns.Contains("CreatedAt") ? "CreatedAt" : "NULL";
         var updated = columns.Contains("UpdatedAt") ? "UpdatedAt" : "NULL";
 
         var folders = new List<OldFolder>();
         await using var cmd = conn.CreateCommand();
-        if (tx is not null)
-            cmd.Transaction = tx;
+        cmd.Transaction = tx;
         cmd.CommandText = $"SELECT Id, ParentId, Name, SortOrder, {trash}, {created}, {updated} FROM {table} ORDER BY SortOrder, Name;";
         await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -293,8 +280,7 @@ public sealed class LibraryMigrator : ILibraryMigrator
         foreach (var folder in plan.Folders)
         {
             await using var cmd = conn.CreateCommand();
-            if (tx is not null)
-                cmd.Transaction = tx;
+            cmd.Transaction = tx;
             cmd.CommandText = """
                 INSERT INTO LibraryFolders (Id, ParentId, Name, SortOrder, CreatedAt, UpdatedAt, TrashId)
                 VALUES ($id, $parent, $name, $sort, $created, $updated, $trash);
@@ -321,7 +307,7 @@ public sealed class LibraryMigrator : ILibraryMigrator
         IReadOnlyDictionary<(LibraryFolderSource Source, string OldId), string> remap,
         CancellationToken ct)
     {
-        await ExecuteAsync(
+        await SqliteCommands.ExecuteAsync(
             conn,
             tx,
             "CREATE TEMP TABLE IF NOT EXISTS LibraryFolderRedirect (Source INTEGER NOT NULL, OldId TEXT NOT NULL, NewId TEXT NOT NULL, PRIMARY KEY (Source, OldId));"
@@ -342,18 +328,18 @@ public sealed class LibraryMigrator : ILibraryMigrator
         if (remap.Count == 0)
             return;
 
-        if (await LibraryFolderSql.TableExistsAsync(conn, tx, "FlashcardDecks", ct).ConfigureAwait(false))
+        if (await SqliteCommands.TableExistsAsync(conn, tx, "FlashcardDecks", ct).ConfigureAwait(false))
             await RepointTableAsync(conn, tx, "FlashcardDecks", LibraryFolderSource.Decks, ct).ConfigureAwait(false);
 
-        if (await LibraryFolderSql.TableExistsAsync(conn, tx, "Mindmaps", ct).ConfigureAwait(false))
+        if (await SqliteCommands.TableExistsAsync(conn, tx, "Mindmaps", ct).ConfigureAwait(false))
             await RepointTableAsync(conn, tx, "Mindmaps", LibraryFolderSource.Maps, ct).ConfigureAwait(false);
 
-        if (await LibraryFolderSql.TableExistsAsync(conn, tx, "Storage", ct).ConfigureAwait(false))
+        if (await SqliteCommands.TableExistsAsync(conn, tx, "Storage", ct).ConfigureAwait(false))
         {
             // Notes are JSON rows, and older rows may carry the property in either case.
             foreach (var property in new[] { "FolderId", "folderId" })
             {
-                await ExecuteAsync(
+                await SqliteCommands.ExecuteAsync(
                     conn,
                     tx,
                     $"""
@@ -370,7 +356,7 @@ public sealed class LibraryMigrator : ILibraryMigrator
     }
 
     private static Task RepointTableAsync(SqliteConnection conn, SqliteTransaction tx, string table, LibraryFolderSource source, CancellationToken ct) =>
-        ExecuteAsync(
+        SqliteCommands.ExecuteAsync(
             conn,
             tx,
             $"UPDATE {table} SET FolderId = (SELECT NewId FROM LibraryFolderRedirect WHERE Source = {(int)source} AND OldId = {table}.FolderId)"
@@ -383,7 +369,7 @@ public sealed class LibraryMigrator : ILibraryMigrator
     /// </summary>
     private static async Task RewriteLedgerAsync(SqliteConnection conn, SqliteTransaction tx, CancellationToken ct)
     {
-        if (await LibraryFolderSql.TableExistsAsync(conn, tx, "TrashEntries", ct).ConfigureAwait(false))
+        if (await SqliteCommands.TableExistsAsync(conn, tx, "TrashEntries", ct).ConfigureAwait(false))
         {
             var kinds = new[]
             {
@@ -393,7 +379,7 @@ public sealed class LibraryMigrator : ILibraryMigrator
             };
             foreach (var (kind, source) in kinds)
             {
-                await ExecuteAsync(
+                await SqliteCommands.ExecuteAsync(
                     conn,
                     tx,
                     $"UPDATE TrashEntries SET Kind = '{LibraryFolderTrashSource.TrashKind}', "
@@ -403,21 +389,21 @@ public sealed class LibraryMigrator : ILibraryMigrator
             }
         }
 
-        await ExecuteAsync(conn, tx, "DROP TABLE LibraryFolderRedirect;", ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(conn, tx, "DROP TABLE LibraryFolderRedirect;", ct).ConfigureAwait(false);
     }
 
     private static async Task DeleteOldStorageAsync(SqliteConnection conn, SqliteTransaction tx, CancellationToken ct)
     {
-        if (await LibraryFolderSql.TableExistsAsync(conn, tx, "Storage", ct).ConfigureAwait(false))
+        if (await SqliteCommands.TableExistsAsync(conn, tx, "Storage", ct).ConfigureAwait(false))
         {
-            await ExecuteAsync(
+            await SqliteCommands.ExecuteAsync(
                 conn,
                 tx,
                 "DELETE FROM Storage WHERE Key IN ('note_folders_index', 'note_folders_trash') OR Key LIKE 'note\\_folder\\_%' ESCAPE '\\';",
                 ct).ConfigureAwait(false);
         }
 
-        await ExecuteAsync(conn, tx, "DROP TABLE IF EXISTS FlashcardFolders; DROP TABLE IF EXISTS MindmapFolders;", ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(conn, tx, "DROP TABLE IF EXISTS FlashcardFolders; DROP TABLE IF EXISTS MindmapFolders;", ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -427,14 +413,13 @@ public sealed class LibraryMigrator : ILibraryMigrator
     /// </summary>
     private async Task StampAsync(SqliteConnection conn, SqliteTransaction tx, DateTimeOffset now, CancellationToken ct)
     {
-        await ExecuteAsync(conn, tx, $"INSERT OR IGNORE INTO LibrarySchemaVersion (Version) VALUES ({LibrarySchema.Version});", ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(conn, tx, $"INSERT OR IGNORE INTO LibrarySchemaVersion (Version) VALUES ({LibrarySchema.Version});", ct).ConfigureAwait(false);
 
-        if (await LibraryFolderSql.TableExistsAsync(conn, tx, "FlashcardSchemaVersion", ct).ConfigureAwait(false)
-            && await ScalarAsync(conn, tx, "SELECT 1 FROM FlashcardSchemaVersion WHERE Version >= 13 LIMIT 1;", ct).ConfigureAwait(false) is not null)
+        if (await SqliteCommands.TableExistsAsync(conn, tx, "FlashcardSchemaVersion", ct).ConfigureAwait(false)
+            && await SqliteCommands.ScalarAsync(conn, tx, "SELECT 1 FROM FlashcardSchemaVersion WHERE Version >= 13 LIMIT 1;", ct).ConfigureAwait(false) is not null)
         {
             await using var cmd = conn.CreateCommand();
-            if (tx is not null)
-                cmd.Transaction = tx;
+            cmd.Transaction = tx;
             cmd.CommandText = $"INSERT OR IGNORE INTO FlashcardSchemaVersion (Version, AppliedAt) VALUES ({FlashcardDecksVersion}, $at);";
             cmd.Parameters.AddWithValue("$at", LibraryFolderSql.Timestamp(now));
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -498,30 +483,11 @@ public sealed class LibraryMigrator : ILibraryMigrator
     private static async Task<T?> ReadJsonAsync<T>(SqliteConnection conn, SqliteTransaction tx, string key, CancellationToken ct)
     {
         await using var cmd = conn.CreateCommand();
-        if (tx is not null)
-            cmd.Transaction = tx;
+        cmd.Transaction = tx;
         cmd.CommandText = "SELECT Value FROM Storage WHERE Key = $key;";
         cmd.Parameters.AddWithValue("$key", key);
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string value
             ? JsonSerializer.Deserialize<T>(value)
             : default;
-    }
-
-    private static async Task ExecuteAsync(SqliteConnection conn, SqliteTransaction? tx, string sql, CancellationToken ct)
-    {
-        await using var cmd = conn.CreateCommand();
-        if (tx is not null)
-            cmd.Transaction = tx;
-        cmd.CommandText = sql;
-        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-    }
-
-    private static async Task<object?> ScalarAsync(SqliteConnection conn, SqliteTransaction? tx, string sql, CancellationToken ct)
-    {
-        await using var cmd = conn.CreateCommand();
-        if (tx is not null)
-            cmd.Transaction = tx;
-        cmd.CommandText = sql;
-        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
     }
 }

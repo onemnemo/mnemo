@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using Mnemo.Infrastructure.Storage;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Common;
 
@@ -164,7 +165,7 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
         {
             foreach (var (table, column, definition) in FlashcardStoreSchema.AddedColumns)
             {
-                if (await ColumnExistsAsync(writer, tx, table, column, cancellationToken).ConfigureAwait(false))
+                if (await SqliteCommands.ColumnExistsAsync(writer, tx, table, column, cancellationToken).ConfigureAwait(false))
                     continue;
 
                 await using var alter = writer.CreateCommand();
@@ -205,16 +206,6 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
             await tx.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
             throw;
         }
-    }
-
-    private static async Task<bool> ColumnExistsAsync(
-        SqliteConnection writer, SqliteTransaction tx, string table, string column, CancellationToken cancellationToken)
-    {
-        await using var cmd = writer.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = $"SELECT 1 FROM pragma_table_info('{table}') WHERE name = $column LIMIT 1;";
-        cmd.Parameters.AddWithValue("$column", column);
-        return await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
     }
 
     /// <inheritdoc />

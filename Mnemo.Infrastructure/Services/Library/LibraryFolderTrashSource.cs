@@ -4,6 +4,7 @@ using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Flashcards.Trash;
 using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
+using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Library;
 
@@ -30,25 +31,23 @@ public sealed class LibraryFolderTrashSource : ITrashSource
         _logger = logger;
     }
 
-    /// <summary>Preparing only reads, so it runs on a read connection with no transaction and never waits for the writer.</summary>
-    private static readonly SqliteTransaction NoTransaction = null!;
-
     /// <inheritdoc />
     public string Kind => TrashKind;
 
     /// <inheritdoc />
     public Task<TrashSnapshot?> PrepareAsync(string itemId, CancellationToken cancellationToken = default) =>
+        // Preparing only reads, so it runs on a read connection with no transaction and never waits for the writer.
         _store.ReadAsync<TrashSnapshot?>(async (conn, ct) =>
         {
-            var root = await ReadRootAsync(conn, NoTransaction, itemId, entryId: null, ct).ConfigureAwait(false);
+            var root = await ReadRootAsync(conn, null, itemId, entryId: null, ct).ConfigureAwait(false);
             if (root is null)
                 return null;
 
-            var subtree = await ReadSubtreeAsync(conn, NoTransaction, itemId, entryId: null, ct).ConfigureAwait(false);
+            var subtree = await ReadSubtreeAsync(conn, null, itemId, entryId: null, ct).ConfigureAwait(false);
             var contained =
-                await NoteCommitStore.CountLiveNotesInAsync(conn, NoTransaction, subtree, ct).ConfigureAwait(false)
-                + await FlashcardFolderTrash.CountLiveDecksInAsync(conn, NoTransaction, itemId, ct).ConfigureAwait(false)
-                + await MindmapStore.CountLiveMapsInAsync(conn, NoTransaction, itemId, ct).ConfigureAwait(false);
+                await NoteCommitStore.CountLiveNotesInAsync(conn, null, subtree, ct).ConfigureAwait(false)
+                + await FlashcardFolderTrash.CountLiveDecksInAsync(conn, null, itemId, ct).ConfigureAwait(false)
+                + await MindmapStore.CountLiveMapsInAsync(conn, null, itemId, ct).ConfigureAwait(false);
 
             return new TrashSnapshot(root.Value.Name, root.Value.Origin, contained);
         }, cancellationToken);
@@ -65,7 +64,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
             // out from under another. Its own marks are walked through, which is what lets a repeated
             // capture finish a run that was interrupted halfway.
             var subtree = await ReadSubtreeAsync(conn, tx, itemId, entryId, ct).ConfigureAwait(false);
-            await FlashcardTrashSql.MarkAsync(conn, tx, "LibraryFolders", [.. subtree], entryId, ct).ConfigureAwait(false);
+            await TrashSql.MarkAsync(conn, tx, "LibraryFolders", [.. subtree], entryId, ct).ConfigureAwait(false);
 
             var held = await ReadHeldFolderIdsAsync(conn, tx, entryId, ct).ConfigureAwait(false);
             var contained =
@@ -133,7 +132,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
             await NoteCommitStore.RestoreNotesAsync(conn, tx, entryId, ct).ConfigureAwait(false);
             await FlashcardFolderTrash.RestoreDecksAsync(conn, tx, entryId, ct).ConfigureAwait(false);
             await MindmapStore.RestoreMapsAsync(conn, tx, entryId, ct).ConfigureAwait(false);
-            await FlashcardTrashSql.ClearMarksAsync(conn, tx, "LibraryFolders", [entryId], ct).ConfigureAwait(false);
+            await TrashSql.ClearMarksAsync(conn, tx, "LibraryFolders", [entryId], ct).ConfigureAwait(false);
 
             return rooted
                 ? new TrashRestore(TrashRestoreOutcome.Rooted)
@@ -157,7 +156,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
                       AND child.TrashId <> $entry;
                     """;
                 read.Parameters.AddWithValue("$entry", entryId);
-                blocking = await FlashcardTrashSql.ReadStringsAsync(read, ct).ConfigureAwait(false);
+                blocking = await TrashSql.ReadStringsAsync(read, ct).ConfigureAwait(false);
             }
 
             blocking.AddRange(await FlashcardFolderTrash.BlockingEntryIdsAsync(conn, tx, entryId, ct).ConfigureAwait(false));
@@ -166,7 +165,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
 
             // A live subfolder under a held folder is not something the library can produce. Lifting
             // it keeps the rule that permanent deletion only ever destroys what the entry itself holds.
-            await FlashcardTrashSql.ExecuteForEntryAsync(
+            await TrashSql.ExecuteForEntryAsync(
                 conn,
                 tx,
                 """
@@ -180,7 +179,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
             await NoteCommitStore.PurgeNotesAsync(conn, tx, entryId, ct).ConfigureAwait(false);
             await FlashcardFolderTrash.PurgeDecksAsync(conn, tx, entryId, _logger, ct).ConfigureAwait(false);
             await MindmapStore.PurgeMapsAsync(conn, tx, entryId, ct).ConfigureAwait(false);
-            await FlashcardTrashSql.ExecuteForEntryAsync(
+            await TrashSql.ExecuteForEntryAsync(
                 conn, tx, "DELETE FROM LibraryFolders WHERE TrashId = $entry;", entryId, ct).ConfigureAwait(false);
 
             return TrashPurge.Done();
@@ -189,12 +188,12 @@ public sealed class LibraryFolderTrashSource : ITrashSource
     /// <inheritdoc />
     public Task<bool> HoldsAsync(string entryId, CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) =>
-            FlashcardTrashSql.HoldsAsync(conn, "LibraryFolders", [], entryId, ct), cancellationToken);
+            TrashSql.HoldsAsync(conn, "LibraryFolders", [], entryId, ct), cancellationToken);
 
     /// <inheritdoc />
     public Task<IReadOnlyCollection<string>> HeldEntryIdsAsync(CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) =>
-            FlashcardTrashSql.HeldEntryIdsAsync(conn, "LibraryFolders", [], ct), cancellationToken);
+            TrashSql.HeldEntryIdsAsync(conn, "LibraryFolders", [], ct), cancellationToken);
 
     /// <inheritdoc />
     public Task ReleaseAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) =>
@@ -203,12 +202,12 @@ public sealed class LibraryFolderTrashSource : ITrashSource
             await NoteCommitStore.ReleaseNotesAsync(conn, tx, entryIds, ct).ConfigureAwait(false);
             await FlashcardFolderTrash.ReleaseDecksAsync(conn, tx, entryIds, ct).ConfigureAwait(false);
             await MindmapStore.ReleaseMapsAsync(conn, tx, entryIds, ct).ConfigureAwait(false);
-            await FlashcardTrashSql.ClearMarksAsync(conn, tx, "LibraryFolders", entryIds, ct).ConfigureAwait(false);
+            await TrashSql.ClearMarksAsync(conn, tx, "LibraryFolders", entryIds, ct).ConfigureAwait(false);
             return true;
         }, cancellationToken);
 
     private static async Task<(string Name, string? Origin)?> ReadRootAsync(
-        SqliteConnection conn, SqliteTransaction tx, string folderId, string? entryId, CancellationToken ct)
+        SqliteConnection conn, SqliteTransaction? tx, string folderId, string? entryId, CancellationToken ct)
     {
         await using var read = conn.CreateCommand();
         read.Transaction = tx;
@@ -231,7 +230,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
     }
 
     private static async Task<HashSet<string>> ReadSubtreeAsync(
-        SqliteConnection conn, SqliteTransaction tx, string rootId, string? entryId, CancellationToken ct)
+        SqliteConnection conn, SqliteTransaction? tx, string rootId, string? entryId, CancellationToken ct)
     {
         await using var walk = conn.CreateCommand();
         walk.Transaction = tx;
@@ -242,7 +241,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
         walk.Parameters.AddWithValue("$id", rootId);
         if (entryId is not null)
             walk.Parameters.AddWithValue("$entry", entryId);
-        return [.. await FlashcardTrashSql.ReadStringsAsync(walk, ct).ConfigureAwait(false)];
+        return [.. await TrashSql.ReadStringsAsync(walk, ct).ConfigureAwait(false)];
     }
 
     private static async Task<HashSet<string>> ReadHeldFolderIdsAsync(
@@ -252,6 +251,6 @@ public sealed class LibraryFolderTrashSource : ITrashSource
         read.Transaction = tx;
         read.CommandText = "SELECT Id FROM LibraryFolders WHERE TrashId = $entry;";
         read.Parameters.AddWithValue("$entry", entryId);
-        return [.. await FlashcardTrashSql.ReadStringsAsync(read, ct).ConfigureAwait(false)];
+        return [.. await TrashSql.ReadStringsAsync(read, ct).ConfigureAwait(false)];
     }
 }

@@ -7,6 +7,7 @@ using Mnemo.Core.Models.Flashcards;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
+using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 
@@ -78,14 +79,14 @@ public sealed class FlashcardFactTrashSource : ITrashSource
             if (snapshot is null)
                 return null;
 
-            await FlashcardTrashSql
+            await TrashSql
                 .MarkAsync(writer, tx, "FlashcardFacts", [itemId], entryId, ct)
                 .ConfigureAwait(false);
 
             // Every card this material makes goes with it, including one somebody filed into another
             // deck. Without the material the card cannot be regenerated or edited, so leaving it
             // behind would leave a card nothing can maintain.
-            await FlashcardTrashSql.ExecuteForEntryAsync(
+            await TrashSql.ExecuteForEntryAsync(
                 writer,
                 tx,
                 """
@@ -143,8 +144,8 @@ public sealed class FlashcardFactTrashSource : ITrashSource
             }
 
             var entries = new[] { entryId };
-            await FlashcardTrashSql.ClearMarksAsync(writer, tx, "FlashcardCards", entries, ct).ConfigureAwait(false);
-            await FlashcardTrashSql.ClearMarksAsync(writer, tx, "FlashcardFacts", entries, ct).ConfigureAwait(false);
+            await TrashSql.ClearMarksAsync(writer, tx, "FlashcardCards", entries, ct).ConfigureAwait(false);
+            await TrashSql.ClearMarksAsync(writer, tx, "FlashcardFacts", entries, ct).ConfigureAwait(false);
 
             return new TrashRestore(TrashRestoreOutcome.Restored, placement.DeckId, placement.DeckName);
         }, cancellationToken);
@@ -166,19 +167,19 @@ public sealed class FlashcardFactTrashSource : ITrashSource
     /// <inheritdoc />
     public Task<bool> HoldsAsync(string entryId, CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) =>
-            FlashcardTrashSql.HoldsAsync(conn, "FlashcardFacts", Above, entryId, ct), cancellationToken);
+            TrashSql.HoldsAsync(conn, "FlashcardFacts", Above, entryId, ct), cancellationToken);
 
     /// <inheritdoc />
     public Task<IReadOnlyCollection<string>> HeldEntryIdsAsync(CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) =>
-            FlashcardTrashSql.HeldEntryIdsAsync(conn, "FlashcardFacts", Above, ct), cancellationToken);
+            TrashSql.HeldEntryIdsAsync(conn, "FlashcardFacts", Above, ct), cancellationToken);
 
     /// <inheritdoc />
     public Task ReleaseAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
-            await FlashcardTrashSql.ClearMarksAsync(writer, tx, "FlashcardCards", entryIds, ct).ConfigureAwait(false);
-            await FlashcardTrashSql.ClearMarksAsync(writer, tx, "FlashcardFacts", entryIds, ct).ConfigureAwait(false);
+            await TrashSql.ClearMarksAsync(writer, tx, "FlashcardCards", entryIds, ct).ConfigureAwait(false);
+            await TrashSql.ClearMarksAsync(writer, tx, "FlashcardFacts", entryIds, ct).ConfigureAwait(false);
         }, cancellationToken);
 
     /// <summary>

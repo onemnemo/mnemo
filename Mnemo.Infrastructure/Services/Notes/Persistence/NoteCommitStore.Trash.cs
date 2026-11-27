@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using Mnemo.Infrastructure.Storage;
 using Mnemo.Core.Models;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Infrastructure.Services.Library;
@@ -159,7 +160,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
 
     /// <summary>How many live notes are filed in any of the folders.</summary>
     internal static async Task<int> CountLiveNotesInAsync(
-        SqliteConnection conn, SqliteTransaction tx, IReadOnlySet<string> folderIds, CancellationToken ct)
+        SqliteConnection conn, SqliteTransaction? tx, IReadOnlySet<string> folderIds, CancellationToken ct)
     {
         if (!await HasNotesAsync(conn, tx, ct).ConfigureAwait(false))
             return 0;
@@ -239,8 +240,8 @@ public sealed partial class NoteCommitStore : INoteTrashStore
     // ---- Shared ----------------------------------------------------------------------------------
 
     /// <summary>Whether the key and value table exists, which it does not on a database no note was ever written to.</summary>
-    private static Task<bool> HasNotesAsync(SqliteConnection conn, SqliteTransaction tx, CancellationToken ct) =>
-        LibraryFolderSql.TableExistsAsync(conn, tx, "Storage", ct);
+    private static Task<bool> HasNotesAsync(SqliteConnection conn, SqliteTransaction? tx, CancellationToken ct) =>
+        SqliteCommands.TableExistsAsync(conn, tx, "Storage", ct);
 
     /// <summary>Where an item filed in <paramref name="folderId"/> would come back to.</summary>
     private static async Task<(TrashRestoreOutcome Outcome, string? FolderId, string? FolderName)> ResolvePlacementAsync(
@@ -287,7 +288,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
     }
 
-    private static async Task<List<string>> ListNoteIdsAsync(SqliteConnection conn, SqliteTransaction tx, CancellationToken ct) =>
+    private static async Task<List<string>> ListNoteIdsAsync(SqliteConnection conn, SqliteTransaction? tx, CancellationToken ct) =>
         await ReadValueAsync<List<string>>(conn, tx, IndexKey, ct).ConfigureAwait(false) ?? [];
 
     private static async Task DestroyNoteRowsAsync(
@@ -324,7 +325,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
     }
 
     private static async Task<Dictionary<string, string>> ReadMapAsync(
-        SqliteConnection conn, SqliteTransaction tx, string key, CancellationToken ct) =>
+        SqliteConnection conn, SqliteTransaction? tx, string key, CancellationToken ct) =>
         await ReadValueAsync<Dictionary<string, string>>(conn, tx, key, ct).ConfigureAwait(false) ?? [];
 
     /// <summary>The entry ids that hold at least one folder.</summary>

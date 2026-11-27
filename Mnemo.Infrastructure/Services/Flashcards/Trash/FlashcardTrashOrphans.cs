@@ -31,9 +31,9 @@ internal static class FlashcardTrashOrphans
 
         var paths = new HashSet<string>(FlashcardAssetPaths.Comparer);
 
-        for (var offset = 0; offset < factIds.Count; offset += FlashcardTrashSql.ChunkSize)
+        for (var offset = 0; offset < factIds.Count; offset += TrashSql.ChunkSize)
         {
-            var take = Math.Min(FlashcardTrashSql.ChunkSize, factIds.Count - offset);
+            var take = Math.Min(TrashSql.ChunkSize, factIds.Count - offset);
             var names = new List<string>(take);
 
             await using (var read = writer.CreateCommand())

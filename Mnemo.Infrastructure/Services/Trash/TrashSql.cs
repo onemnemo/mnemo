@@ -1,13 +1,9 @@
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 
-namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
+namespace Mnemo.Infrastructure.Services.Trash;
 
 /// <summary>
-/// The small SQL moves every flashcard trash source makes: stamping rows with an entry id, taking
+/// The small SQL moves the trash sources make: stamping rows with an entry id, taking
 /// the stamp back off, and asking which entries a table is holding.
 /// </summary>
 /// <remarks>
@@ -17,7 +13,7 @@ namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 /// stamps only cards. <see cref="HoldsAsync"/> takes the tables above a kind as exclusions, which is
 /// what keeps one source from answering for another's entry.
 /// </remarks>
-internal static class FlashcardTrashSql
+internal static class TrashSql
 {
     /// <summary>How many ids one parameterized IN list carries.</summary>
     public const int ChunkSize = 400;

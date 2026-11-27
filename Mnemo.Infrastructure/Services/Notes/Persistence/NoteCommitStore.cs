@@ -352,7 +352,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         await WriteValueAsync(conn, tx, IndexKey, index, ct).ConfigureAwait(false);
     }
 
-    private static async Task<T?> ReadValueAsync<T>(SqliteConnection conn, SqliteTransaction tx, string key, CancellationToken ct)
+    private static async Task<T?> ReadValueAsync<T>(SqliteConnection conn, SqliteTransaction? tx, string key, CancellationToken ct)
     {
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;

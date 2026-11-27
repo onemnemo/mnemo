@@ -41,7 +41,7 @@ internal static class FlashcardTrashContents
         string entryId,
         CancellationToken cancellationToken)
     {
-        await FlashcardTrashSql.ExecuteForEntryAsync(
+        await TrashSql.ExecuteForEntryAsync(
             writer,
             tx,
             $"""
@@ -55,7 +55,7 @@ internal static class FlashcardTrashContents
         // gone, so it has no reason to stay in a collection the user can see. The cards this entry
         // is holding count as much as the filing does: a card moved into a held deck brings its
         // material's last card in with it, whatever deck that material still names.
-        await FlashcardTrashSql.ExecuteForEntryAsync(
+        await TrashSql.ExecuteForEntryAsync(
             writer,
             tx,
             $"""
@@ -73,7 +73,7 @@ internal static class FlashcardTrashContents
 
         // Everything still unmarked under a held deck has a live card elsewhere. It moves in with the
         // oldest of those cards, and the move is recorded before it happens so a restore can read it.
-        await FlashcardTrashSql.ExecuteForEntryAsync(
+        await TrashSql.ExecuteForEntryAsync(
             writer,
             tx,
             $"""
@@ -91,7 +91,7 @@ internal static class FlashcardTrashContents
             entryId,
             cancellationToken).ConfigureAwait(false);
 
-        await FlashcardTrashSql.ExecuteForEntryAsync(
+        await TrashSql.ExecuteForEntryAsync(
             writer,
             tx,
             """
@@ -119,7 +119,7 @@ internal static class FlashcardTrashContents
         string entryId,
         CancellationToken cancellationToken)
     {
-        await FlashcardTrashSql.ExecuteForEntryAsync(
+        await TrashSql.ExecuteForEntryAsync(
             writer,
             tx,
             """
@@ -138,9 +138,9 @@ internal static class FlashcardTrashContents
         await ForgetMovesAsync(writer, tx, entryId, cancellationToken).ConfigureAwait(false);
 
         var entries = new[] { entryId };
-        await FlashcardTrashSql.ClearMarksAsync(writer, tx, "FlashcardCards", entries, cancellationToken).ConfigureAwait(false);
-        await FlashcardTrashSql.ClearMarksAsync(writer, tx, "FlashcardFacts", entries, cancellationToken).ConfigureAwait(false);
-        await FlashcardTrashSql.ClearMarksAsync(writer, tx, "FlashcardDecks", entries, cancellationToken).ConfigureAwait(false);
+        await TrashSql.ClearMarksAsync(writer, tx, "FlashcardCards", entries, cancellationToken).ConfigureAwait(false);
+        await TrashSql.ClearMarksAsync(writer, tx, "FlashcardFacts", entries, cancellationToken).ConfigureAwait(false);
+        await TrashSql.ClearMarksAsync(writer, tx, "FlashcardDecks", entries, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -162,7 +162,7 @@ internal static class FlashcardTrashContents
                    OR c.FactId IN (SELECT Id FROM FlashcardFacts WHERE TrashId = $entry));
             """;
         cmd.Parameters.AddWithValue("$entry", entryId);
-        return await FlashcardTrashSql.ReadStringsAsync(cmd, cancellationToken).ConfigureAwait(false);
+        return await TrashSql.ReadStringsAsync(cmd, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -183,9 +183,9 @@ internal static class FlashcardTrashContents
     {
         var paths = await CollectPathsAsync(writer, tx, entryId, logger, cancellationToken).ConfigureAwait(false);
 
-        await FlashcardTrashSql.ExecuteForEntryAsync(
+        await TrashSql.ExecuteForEntryAsync(
             writer, tx, "DELETE FROM FlashcardCards WHERE TrashId = $entry;", entryId, cancellationToken).ConfigureAwait(false);
-        await FlashcardTrashSql.ExecuteForEntryAsync(
+        await TrashSql.ExecuteForEntryAsync(
             writer, tx, "DELETE FROM FlashcardFacts WHERE TrashId = $entry;", entryId, cancellationToken).ConfigureAwait(false);
 
         await ForgetMovesAsync(writer, tx, entryId, cancellationToken).ConfigureAwait(false);
@@ -205,7 +205,7 @@ internal static class FlashcardTrashContents
         SqliteTransaction? tx,
         string entryId,
         CancellationToken cancellationToken) =>
-        FlashcardTrashSql.CountForEntryAsync(
+        TrashSql.CountForEntryAsync(
             writer, tx, "SELECT COUNT(*) FROM FlashcardCards WHERE TrashId = $entry;", entryId, cancellationToken);
 
     /// <summary>
@@ -269,6 +269,6 @@ internal static class FlashcardTrashContents
         SqliteTransaction tx,
         string entryId,
         CancellationToken cancellationToken) =>
-        FlashcardTrashSql.ExecuteForEntryAsync(
+        TrashSql.ExecuteForEntryAsync(
             writer, tx, "DELETE FROM FlashcardTrashFactHomes WHERE TrashId = $entry;", entryId, cancellationToken);
 }

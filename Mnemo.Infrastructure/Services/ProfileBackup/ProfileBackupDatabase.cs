@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Mnemo.Infrastructure.Storage;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 
@@ -69,7 +70,7 @@ internal static class ProfileBackupDatabase
             await journal.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        if (await TableExistsAsync(connection, "Storage", cancellationToken).ConfigureAwait(false))
+        if (await SqliteCommands.TableExistsAsync(connection, "Storage", cancellationToken).ConfigureAwait(false))
         {
             var keys = await ReadStorageKeysAsync(connection, cancellationToken).ConfigureAwait(false);
             var excluded = keys
@@ -86,7 +87,7 @@ internal static class ProfileBackupDatabase
             }
         }
 
-        if (await TableExistsAsync(connection, "AssetCleanupJobs", cancellationToken).ConfigureAwait(false))
+        if (await SqliteCommands.TableExistsAsync(connection, "AssetCleanupJobs", cancellationToken).ConfigureAwait(false))
         {
             await using var cleanup = connection.CreateCommand();
             cleanup.CommandText = "DELETE FROM AssetCleanupJobs";
@@ -94,7 +95,7 @@ internal static class ProfileBackupDatabase
         }
 
         // The inbox is this machine's own notices, so a restore must not bring old ones back.
-        if (await TableExistsAsync(connection, "InboxItems", cancellationToken).ConfigureAwait(false))
+        if (await SqliteCommands.TableExistsAsync(connection, "InboxItems", cancellationToken).ConfigureAwait(false))
         {
             await using var inbox = connection.CreateCommand();
             inbox.CommandText = "DELETE FROM InboxItems";
@@ -186,7 +187,7 @@ internal static class ProfileBackupDatabase
         CancellationToken cancellationToken)
     {
         var keys = new List<string>();
-        if (!await TableExistsAsync(connection, "Storage", cancellationToken).ConfigureAwait(false))
+        if (!await SqliteCommands.TableExistsAsync(connection, "Storage", cancellationToken).ConfigureAwait(false))
             return keys;
         await using var read = connection.CreateCommand();
         read.CommandText = "SELECT Key FROM Storage";
@@ -201,7 +202,7 @@ internal static class ProfileBackupDatabase
         string table,
         CancellationToken cancellationToken)
     {
-        if (!await TableExistsAsync(connection, table, cancellationToken).ConfigureAwait(false))
+        if (!await SqliteCommands.TableExistsAsync(connection, table, cancellationToken).ConfigureAwait(false))
             return 0;
         await using var command = connection.CreateCommand();
         command.CommandText = $"SELECT COUNT(*) FROM [{table}]";
@@ -213,7 +214,7 @@ internal static class ProfileBackupDatabase
         string where,
         CancellationToken cancellationToken)
     {
-        if (!await TableExistsAsync(connection, "Storage", cancellationToken).ConfigureAwait(false))
+        if (!await SqliteCommands.TableExistsAsync(connection, "Storage", cancellationToken).ConfigureAwait(false))
             return 0;
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT COUNT(*) FROM Storage WHERE " + where;
@@ -246,22 +247,11 @@ internal static class ProfileBackupDatabase
         string key,
         CancellationToken cancellationToken)
     {
-        if (!await TableExistsAsync(connection, "Storage", cancellationToken).ConfigureAwait(false))
+        if (!await SqliteCommands.TableExistsAsync(connection, "Storage", cancellationToken).ConfigureAwait(false))
             return null;
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT Value FROM Storage WHERE Key = $key";
         command.Parameters.AddWithValue("$key", key);
         return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
-    }
-
-    private static async Task<bool> TableExistsAsync(
-        SqliteConnection connection,
-        string table,
-        CancellationToken cancellationToken)
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = $name";
-        command.Parameters.AddWithValue("$name", table);
-        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
     }
 }

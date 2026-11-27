@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
+using Mnemo.Infrastructure.Storage;
 
 namespace Mnemo.Infrastructure.Services.ImportExport.Adapters.Anki;
 
@@ -189,9 +190,9 @@ internal static class AnkiNoteTypeReader
         CancellationToken cancellationToken)
     {
         var map = new Dictionary<long, AnkiNoteType>();
-        if (!await TableExistsAsync(connection, "notetypes", cancellationToken).ConfigureAwait(false)
-            || !await TableExistsAsync(connection, "fields", cancellationToken).ConfigureAwait(false)
-            || !await TableExistsAsync(connection, "templates", cancellationToken).ConfigureAwait(false))
+        if (!await SqliteCommands.TableExistsAsync(connection, "notetypes", cancellationToken).ConfigureAwait(false)
+            || !await SqliteCommands.TableExistsAsync(connection, "fields", cancellationToken).ConfigureAwait(false)
+            || !await SqliteCommands.TableExistsAsync(connection, "templates", cancellationToken).ConfigureAwait(false))
             return map;
 
         var heads = new List<(long Id, string Name, bool IsCloze, AnkiStockKind StockKind)>();
@@ -469,12 +470,4 @@ internal static class AnkiNoteTypeReader
         element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString() ?? string.Empty
             : string.Empty;
-
-    private static async Task<bool> TableExistsAsync(SqliteConnection connection, string tableName, CancellationToken cancellationToken)
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = $name LIMIT 1";
-        command.Parameters.AddWithValue("$name", tableName);
-        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
-    }
 }

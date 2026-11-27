@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using Mnemo.Infrastructure.Storage;
 using Mnemo.Core.Identity;
 using Mnemo.Core.Models.Library;
 using Mnemo.Core.Models.Mindmap;
@@ -70,7 +71,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
 
             await EnsureSchemaVersionAsync(writer, cancellationToken).ConfigureAwait(false);
             await BackfillMindmapSidsAsync(writer, cancellationToken).ConfigureAwait(false);
-            await ExecuteAsync(writer, MindmapStoreSchema.TrashIndexSql, cancellationToken).ConfigureAwait(false);
+            await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.TrashIndexSql, cancellationToken).ConfigureAwait(false);
 
             _writer = writer;
             _initialized = true;
@@ -523,49 +524,27 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
 
         // v1 → v2: add the library columns to an existing Mindmaps table (the folders table and any
         // fresh table already carry them via CreateSql). Guarded so re-runs are safe.
-        if (!await ColumnExistsAsync(writer, "Mindmaps", "FolderId", cancellationToken).ConfigureAwait(false))
-            await ExecuteAsync(writer, MindmapStoreSchema.AddFolderIdColumnSql, cancellationToken).ConfigureAwait(false);
-        if (!await ColumnExistsAsync(writer, "Mindmaps", "LinkedDecksJson", cancellationToken).ConfigureAwait(false))
-            await ExecuteAsync(writer, MindmapStoreSchema.AddLinkedDecksColumnSql, cancellationToken).ConfigureAwait(false);
+        if (!await SqliteCommands.ColumnExistsAsync(writer, null, "Mindmaps", "FolderId", cancellationToken).ConfigureAwait(false))
+            await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.AddFolderIdColumnSql, cancellationToken).ConfigureAwait(false);
+        if (!await SqliteCommands.ColumnExistsAsync(writer, null, "Mindmaps", "LinkedDecksJson", cancellationToken).ConfigureAwait(false))
+            await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.AddLinkedDecksColumnSql, cancellationToken).ConfigureAwait(false);
 
         // v3 → v4: the trash column. Existing rows get NULL, which is what live means, so an upgraded
         // library reads exactly as it did before.
-        if (!await ColumnExistsAsync(writer, "Mindmaps", "TrashId", cancellationToken).ConfigureAwait(false))
-            await ExecuteAsync(writer, MindmapStoreSchema.AddMapTrashIdColumnSql, cancellationToken).ConfigureAwait(false);
+        if (!await SqliteCommands.ColumnExistsAsync(writer, null, "Mindmaps", "TrashId", cancellationToken).ConfigureAwait(false))
+            await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.AddMapTrashIdColumnSql, cancellationToken).ConfigureAwait(false);
 
         // v5 → v6: the sid column and its uniqueness index. Existing rows get NULL here; the backfill
         // step that runs right after this mints one for every row still missing it.
-        if (!await ColumnExistsAsync(writer, "Mindmaps", "Sid", cancellationToken).ConfigureAwait(false))
-            await ExecuteAsync(writer, MindmapStoreSchema.AddMapSidColumnSql, cancellationToken).ConfigureAwait(false);
-        await ExecuteAsync(writer, MindmapStoreSchema.MapSidIndexSql, cancellationToken).ConfigureAwait(false);
+        if (!await SqliteCommands.ColumnExistsAsync(writer, null, "Mindmaps", "Sid", cancellationToken).ConfigureAwait(false))
+            await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.AddMapSidColumnSql, cancellationToken).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.MapSidIndexSql, cancellationToken).ConfigureAwait(false);
 
         await using var insert = writer.CreateCommand();
         insert.CommandText = "INSERT OR IGNORE INTO MindmapSchemaVersion (Version, AppliedAt) VALUES ($v, $at);";
         insert.Parameters.AddWithValue("$v", MindmapStoreSchema.TargetVersion);
         insert.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToString(DateFormat, CultureInfo.InvariantCulture));
         await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private static async Task<bool> ColumnExistsAsync(SqliteConnection connection, string table, string column, CancellationToken cancellationToken)
-    {
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = $"PRAGMA table_info({table});";
-        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            // table_info column 1 is the column name.
-            if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-
-        return false;
-    }
-
-    private static async Task ExecuteAsync(SqliteConnection connection, string sql, CancellationToken cancellationToken)
-    {
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = sql;
-        await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

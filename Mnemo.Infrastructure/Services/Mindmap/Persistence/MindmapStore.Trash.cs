@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using Mnemo.Infrastructure.Storage;
 using Mnemo.Core.Models.Mindmap;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Infrastructure.Services.Library;
@@ -30,9 +31,6 @@ namespace Mnemo.Infrastructure.Services.Mindmap.Persistence;
 /// </remarks>
 public sealed partial class MindmapStore : IMindmapTrashStore
 {
-    /// <summary>How many ids one parameterized IN list carries, matching the search delta chunking.</summary>
-    private const int TrashChunkSize = 400;
-
     public Task<TrashSnapshot?> PrepareMapAsync(string mapId, CancellationToken cancellationToken = default) =>
         ReadAsync(async connection =>
         {
@@ -160,13 +158,13 @@ public sealed partial class MindmapStore : IMindmapTrashStore
                 WHERE m.TrashId IS NOT NULL
                   AND NOT EXISTS (SELECT 1 FROM LibraryFolders f WHERE f.TrashId = m.TrashId);
                 """;
-            return (IReadOnlyCollection<string>)await ReadStringsAsync(cmd, cancellationToken).ConfigureAwait(false);
+            return (IReadOnlyCollection<string>)await TrashSql.ReadStringsAsync(cmd, cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
 
     public Task ReleaseMapsAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) =>
         WriteAsync(async (writer, tx) =>
         {
-            await ClearMarksAsync(writer, tx, "Mindmaps", entryIds, cancellationToken).ConfigureAwait(false);
+            await TrashSql.ClearMarksAsync(writer, tx, "Mindmaps", entryIds, cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
 
     public Task<IReadOnlyList<string>> ListAllOwnedIdsAsync(CancellationToken cancellationToken = default) =>
@@ -174,7 +172,7 @@ public sealed partial class MindmapStore : IMindmapTrashStore
         {
             await using var cmd = connection.CreateCommand();
             cmd.CommandText = "SELECT Id FROM Mindmaps;";
-            return (IReadOnlyList<string>)await ReadStringsAsync(cmd, cancellationToken).ConfigureAwait(false);
+            return (IReadOnlyList<string>)await TrashSql.ReadStringsAsync(cmd, cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
 
     public Task<MindmapDocument?> LoadAllOwnedAsync(string id, CancellationToken cancellationToken = default) =>
@@ -198,9 +196,9 @@ public sealed partial class MindmapStore : IMindmapTrashStore
 
     /// <summary>How many live maps are filed in the live subtree under <paramref name="rootId"/>.</summary>
     internal static async Task<int> CountLiveMapsInAsync(
-        SqliteConnection writer, SqliteTransaction tx, string rootId, CancellationToken cancellationToken)
+        SqliteConnection writer, SqliteTransaction? tx, string rootId, CancellationToken cancellationToken)
     {
-        if (!await LibraryFolderSql.TableExistsAsync(writer, tx, "Mindmaps", cancellationToken).ConfigureAwait(false))
+        if (!await SqliteCommands.TableExistsAsync(writer, tx, "Mindmaps", cancellationToken).ConfigureAwait(false))
             return 0;
 
         await using var cmd = writer.CreateCommand();
@@ -220,7 +218,7 @@ public sealed partial class MindmapStore : IMindmapTrashStore
     internal static async Task<int> HoldMapsAsync(
         SqliteConnection writer, SqliteTransaction tx, string entryId, CancellationToken cancellationToken)
     {
-        if (!await LibraryFolderSql.TableExistsAsync(writer, tx, "Mindmaps", cancellationToken).ConfigureAwait(false))
+        if (!await SqliteCommands.TableExistsAsync(writer, tx, "Mindmaps", cancellationToken).ConfigureAwait(false))
             return 0;
 
         await using (var mark = writer.CreateCommand())
@@ -245,21 +243,21 @@ public sealed partial class MindmapStore : IMindmapTrashStore
     internal static async Task RestoreMapsAsync(
         SqliteConnection writer, SqliteTransaction tx, string entryId, CancellationToken cancellationToken)
     {
-        if (await LibraryFolderSql.TableExistsAsync(writer, tx, "Mindmaps", cancellationToken).ConfigureAwait(false))
-            await ClearMarksAsync(writer, tx, "Mindmaps", [entryId], cancellationToken).ConfigureAwait(false);
+        if (await SqliteCommands.TableExistsAsync(writer, tx, "Mindmaps", cancellationToken).ConfigureAwait(false))
+            await TrashSql.ClearMarksAsync(writer, tx, "Mindmaps", [entryId], cancellationToken).ConfigureAwait(false);
     }
 
     internal static async Task ReleaseMapsAsync(
         SqliteConnection writer, SqliteTransaction tx, IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken)
     {
-        if (await LibraryFolderSql.TableExistsAsync(writer, tx, "Mindmaps", cancellationToken).ConfigureAwait(false))
-            await ClearMarksAsync(writer, tx, "Mindmaps", entryIds, cancellationToken).ConfigureAwait(false);
+        if (await SqliteCommands.TableExistsAsync(writer, tx, "Mindmaps", cancellationToken).ConfigureAwait(false))
+            await TrashSql.ClearMarksAsync(writer, tx, "Mindmaps", entryIds, cancellationToken).ConfigureAwait(false);
     }
 
     internal static async Task PurgeMapsAsync(
         SqliteConnection writer, SqliteTransaction tx, string entryId, CancellationToken cancellationToken)
     {
-        if (await LibraryFolderSql.TableExistsAsync(writer, tx, "Mindmaps", cancellationToken).ConfigureAwait(false))
+        if (await SqliteCommands.TableExistsAsync(writer, tx, "Mindmaps", cancellationToken).ConfigureAwait(false))
             await DestroyHeldMapsAsync(writer, tx, entryId, cancellationToken).ConfigureAwait(false);
     }
 
@@ -268,7 +266,7 @@ public sealed partial class MindmapStore : IMindmapTrashStore
         {
             await using var cmd = connection.CreateCommand();
             cmd.CommandText = sql;
-            var ids = await ReadStringsAsync(cmd, cancellationToken).ConfigureAwait(false);
+            var ids = await TrashSql.ReadStringsAsync(cmd, cancellationToken).ConfigureAwait(false);
             return (IReadOnlySet<string>)new HashSet<string>(ids, StringComparer.Ordinal);
         }, cancellationToken);
 
@@ -294,9 +292,9 @@ public sealed partial class MindmapStore : IMindmapTrashStore
         if (mapIds.Count == 0)
             return;
 
-        for (var offset = 0; offset < mapIds.Count; offset += TrashChunkSize)
+        for (var offset = 0; offset < mapIds.Count; offset += TrashSql.ChunkSize)
         {
-            var chunk = mapIds.GetRange(offset, Math.Min(TrashChunkSize, mapIds.Count - offset));
+            var chunk = mapIds.GetRange(offset, Math.Min(TrashSql.ChunkSize, mapIds.Count - offset));
             await using var clear = writer.CreateCommand();
             clear.Transaction = tx;
 
@@ -321,36 +319,6 @@ public sealed partial class MindmapStore : IMindmapTrashStore
         }
     }
 
-    private static async Task ClearMarksAsync(
-        SqliteConnection writer,
-        SqliteTransaction tx,
-        string table,
-        IReadOnlyCollection<string> entryIds,
-        CancellationToken cancellationToken)
-    {
-        if (entryIds.Count == 0)
-            return;
-
-        var ids = new List<string>(entryIds);
-        for (var offset = 0; offset < ids.Count; offset += TrashChunkSize)
-        {
-            var chunk = ids.GetRange(offset, Math.Min(TrashChunkSize, ids.Count - offset));
-            await using var cmd = writer.CreateCommand();
-            cmd.Transaction = tx;
-
-            var names = new List<string>(chunk.Count);
-            for (var i = 0; i < chunk.Count; i++)
-            {
-                var name = $"$e{i}";
-                names.Add(name);
-                cmd.Parameters.AddWithValue(name, chunk[i]);
-            }
-
-            cmd.CommandText = $"UPDATE {table} SET TrashId = NULL WHERE TrashId IN ({string.Join(", ", names)});";
-            await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        }
-    }
-
     private static async Task<TrashSnapshot?> ReadMapSnapshotAsync(SqliteCommand cmd, CancellationToken cancellationToken)
     {
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -360,18 +328,5 @@ public sealed partial class MindmapStore : IMindmapTrashStore
         var title = reader.IsDBNull(0) ? string.Empty : reader.GetString(0);
         var origin = reader.IsDBNull(1) ? null : reader.GetString(1);
         return new TrashSnapshot(title, origin, 0);
-    }
-
-    private static async Task<List<string>> ReadStringsAsync(SqliteCommand cmd, CancellationToken cancellationToken)
-    {
-        var values = new List<string>();
-        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            if (!reader.IsDBNull(0))
-                values.Add(reader.GetString(0));
-        }
-
-        return values;
     }
 }
