@@ -85,6 +85,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
 
     /// <summary>How Anki references an audio clip inside a field. Cards here hold images only.</summary>
     private static readonly Regex SoundTagRegex = new(@"\[sound:[^\]]+\]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex SoundTagWithSpaceRegex = new(@"[ \t]*\[sound:[^\]]+\]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private static readonly Regex InlineTagRegex = new(@"</?(b|strong|i|em|u|s|strike)>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
@@ -920,10 +921,14 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         if (note.Fields.Length > 2 && !collectionInfo.NoteTypes.ContainsKey(note.ModelId))
             tally.NoteTypesWithExtraFields.Add(note.ModelName ?? $"note type {note.ModelId}");
 
-        // A card holds images and nothing else, so an audio reference stays as the text it is
-        // written as. Counted rather than silently left on the card.
+        // A card holds images and nothing else, so an audio reference would show as a file name.
+        // It is removed and counted for the warning.
         if (SoundTagRegex.IsMatch(frontHtml) || SoundTagRegex.IsMatch(backHtml))
+        {
             tally.CardsWithAudio += rowCount;
+            frontHtml = SoundTagWithSpaceRegex.Replace(frontHtml, string.Empty);
+            backHtml = SoundTagWithSpaceRegex.Replace(backHtml, string.Empty);
+        }
 
         // Images become FlashcardAttachments (up to 3 per side). The block pipeline emits no image
         // blocks: the canonical body is the text field, and attachments render as framed figures.

@@ -71,10 +71,10 @@ public sealed class FlashcardAnkiFuriganaTests
     public async Task Import_BracketsInAFieldWithoutAFilter_AreLeftAsText()
     {
         var (front, back) = await ImportAsync(
-            "{{furigana:Expression}}", "{{FrontSide}}<hr id=answer>{{Reading}}", "頑固[がんこ]", "see [1] and [sound:a.mp3]");
+            "{{furigana:Expression}}", "{{FrontSide}}<hr id=answer>{{Reading}}", "頑固[がんこ]", "see [1] and [2](x)");
 
         Assert.Equal("[頑固](がんこ)", front);
-        Assert.Equal("see [1] and [sound:a.mp3]", back);
+        Assert.Equal("see [1] and [2](x)", back);
     }
 
     [Fact]
