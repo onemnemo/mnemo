@@ -32,6 +32,8 @@ internal enum AnkiStockKind
 /// already showed is not counted again in <see cref="BackFields"/>.
 /// </remarks>
 /// <param name="ClozeField">The field the template runs the cloze filter over, when it does.</param>
+/// <param name="FrontFilters">The furigana filter the question runs a field through, by field position.</param>
+/// <param name="BackFilters">The same for the fields <see cref="BackFields"/> lists.</param>
 internal sealed record AnkiTemplate(
     int Ord,
     string Name,
@@ -39,7 +41,9 @@ internal sealed record AnkiTemplate(
     string AnswerFormat,
     IReadOnlyList<int> FrontFields,
     IReadOnlyList<int> BackFields,
-    int? ClozeField);
+    int? ClozeField,
+    IReadOnlyDictionary<int, AnkiFuriganaFilter>? FrontFilters = null,
+    IReadOnlyDictionary<int, AnkiFuriganaFilter>? BackFilters = null);
 
 /// <summary>A note type's field names, the templates it makes cards from, and what kind it is.</summary>
 internal sealed record AnkiNoteType(
@@ -346,7 +350,41 @@ internal static class AnkiNoteTypeReader
             .Except(front)
             .ToArray();
         var clozeField = ClozeFieldPosition(question, fieldNames) ?? ClozeFieldPosition(answer, fieldNames);
-        return new AnkiTemplate(ord, name, question, answer, front, back, clozeField);
+        var frontFilters = FuriganaFilters(question, fieldNames, hidden: false);
+        var backFilters = FuriganaFilters(answer, fieldNames, hidden: null);
+        foreach (var (position, filter) in FuriganaFilters(question, fieldNames, hidden: true))
+            backFilters.TryAdd(position, filter);
+        return new AnkiTemplate(ord, name, question, answer, front, back, clozeField, frontFilters, backFilters);
+    }
+
+    /// <summary>The furigana filter a template runs each field through, by field position. The first one found for a field wins.</summary>
+    private static Dictionary<int, AnkiFuriganaFilter> FuriganaFilters(string template, IReadOnlyList<string> fieldNames, bool? hidden)
+    {
+        var filters = new Dictionary<int, AnkiFuriganaFilter>();
+        if (string.IsNullOrEmpty(template))
+            return filters;
+
+        foreach (Match match in TemplateMarkerRegex.Matches(template))
+        {
+            var token = match.Groups[1].Value.Trim();
+            var colon = token.LastIndexOf(':');
+            if (colon < 0 || IsUnseen(template, match.Index))
+                continue;
+
+            var names = token[..colon].Split(':', StringSplitOptions.TrimEntries);
+            var isHidden = names.Any(f => f.Equals("type", StringComparison.OrdinalIgnoreCase) || f.Equals("hint", StringComparison.OrdinalIgnoreCase));
+            if (hidden is { } wanted && wanted != isHidden)
+                continue;
+            if (names.Select(AnkiFurigana.FilterFor).FirstOrDefault(f => f is not null) is not { } filter)
+                continue;
+
+            var field = token[(colon + 1)..].Trim();
+            var position = fieldNames.ToList().FindIndex(n => string.Equals(n, field, StringComparison.OrdinalIgnoreCase));
+            if (position >= 0)
+                filters.TryAdd(position, filter);
+        }
+
+        return filters;
     }
 
     /// <summary>

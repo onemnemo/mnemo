@@ -684,7 +684,9 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                 JoinFields(fields, [.. template.BackFields.Where(i => i != masks)]));
         }
 
-        return (JoinFields(fields, template.FrontFields), JoinFields(fields, template.BackFields));
+        return (
+            JoinFields(fields, template.FrontFields, template.FrontFilters),
+            JoinFields(fields, template.BackFields, template.BackFilters));
     }
 
     /// <summary>
@@ -707,7 +709,10 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         }
         else
         {
-            extra = JoinFields(fields, [.. shown.FrontFields.Concat(shown.BackFields).Where(i => i != clozeField)]);
+            var filters = (shown.BackFilters ?? new Dictionary<int, AnkiFuriganaFilter>())
+                .Concat(shown.FrontFilters ?? new Dictionary<int, AnkiFuriganaFilter>())
+                .GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.First().Value);
+            extra = JoinFields(fields, [.. shown.FrontFields.Concat(shown.BackFields).Where(i => i != clozeField)], filters);
         }
 
         return (text, extra + images);
@@ -1060,12 +1065,15 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         _ => null,
     };
 
-    private static string JoinFields(string[] fields, IReadOnlyList<int> positions) =>
+    private static string JoinFields(
+        string[] fields, IReadOnlyList<int> positions, IReadOnlyDictionary<int, AnkiFuriganaFilter>? filters = null) =>
         string.Join(
             "<br><br>",
             positions
                 .Where(i => i >= 0 && i < fields.Length)
-                .Select(i => fields[i])
+                .Select(i => filters is not null && filters.TryGetValue(i, out var filter)
+                    ? AnkiFurigana.Apply(filter, fields[i])
+                    : fields[i])
                 .Where(value => !string.IsNullOrWhiteSpace(value)));
 
     /// <summary>
@@ -1535,7 +1543,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     {
         if (string.IsNullOrWhiteSpace(html))
             return string.Empty;
-        var normalized = AnkiMathDelimiters.ToCardText(NormalizeHtmlLineBreaks(html));
+        var normalized = AnkiMathDelimiters.ToCardText(NormalizeHtmlLineBreaks(AnkiFurigana.FromRubyElements(html)));
         var stripped = AllTagsRegex.Replace(normalized, string.Empty);
         return AnkiClozeText.JoinDeletionBlocks(WebUtility.HtmlDecode(stripped).Trim());
     }
@@ -2401,7 +2409,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             // Anki collapses a raw newline to a space, so a multi-line card would arrive as one run-on line.
             fragments.Add(AnkiMathDelimiters.ToAnkiField(
                 WebUtility.HtmlEncode(plain ?? string.Empty),
-                literal => literal.Replace("\n", "<br>", StringComparison.Ordinal)));
+                literal => AnkiFurigana.ToRubyElements(literal.Replace("\n", "<br>", StringComparison.Ordinal))));
         }
 
         foreach (var attachment in attachments ?? Array.Empty<FlashcardAttachment>())

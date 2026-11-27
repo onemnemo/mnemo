@@ -23,6 +23,7 @@
     <None Include="Flashcards\Fixtures\Anki\*.apkg" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Flashcards\Fixtures\occlusion-generation.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Flashcards\Fixtures\math-split.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Flashcards\Fixtures\ruby-pairs.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
