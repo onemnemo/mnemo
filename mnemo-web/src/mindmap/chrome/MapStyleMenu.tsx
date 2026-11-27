@@ -22,6 +22,7 @@ import { keepCanvasFocus } from "./keep-canvas-focus"
 import { BackgroundGlyph, BranchGlyph } from "./glyphs"
 import { LayoutSection } from "./LayoutSection"
 import { StyleTile } from "./StyleTile"
+import { templateName } from "./template-names"
 import { TemplateDots } from "./template-look"
 import { BRANCH_MATERIALS, type BranchMaterial } from "./material"
 import { useArrangeCount } from "./useArrangeCount"
@@ -158,7 +159,7 @@ export function MapStyleMenu({
                   )}
                 >
                   <TemplateDots template={template} />
-                  <span className="truncate">{template.name}</span>
+                  <span className="truncate">{templateName(t, template)}</span>
                   {template.id === templateId ? (
                     <AppIcon
                       name="common/check"

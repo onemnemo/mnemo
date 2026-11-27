@@ -242,6 +242,12 @@
     "StarterLine": "Eller begynn å skrive. Du kan endre stilen på kartet når som helst.",
     "RenameMap": "Gi kartet nytt navn",
     "FindCountFormat": "{0} av {1}",
-    "FindNoMatches": "Ingen treff"
+    "FindNoMatches": "Ingen treff",
+    "BuiltInTemplateDawnClassic": "Daggry klassisk",
+    "BuiltInTemplateRainbowBranches": "Regnbuegrener",
+    "BuiltInTemplateMonochrome": "Monokrom",
+    "BuiltInTemplateStudy": "Studie",
+    "BuiltInTemplateOrgChart": "Organisasjonskart",
+    "BuiltInTemplateBlueprint": "Blåkopi"
   }
 }

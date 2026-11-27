@@ -242,6 +242,12 @@
     "StarterLine": "Oder fang einfach an zu tippen. Den Stil der Mindmap kannst du jederzeit ändern.",
     "RenameMap": "Karte umbenennen",
     "FindCountFormat": "{0} von {1}",
-    "FindNoMatches": "Keine Treffer"
+    "FindNoMatches": "Keine Treffer",
+    "BuiltInTemplateDawnClassic": "Morgenrot klassisch",
+    "BuiltInTemplateRainbowBranches": "Regenbogenzweige",
+    "BuiltInTemplateMonochrome": "Monochrom",
+    "BuiltInTemplateStudy": "Lernen",
+    "BuiltInTemplateOrgChart": "Organigramm",
+    "BuiltInTemplateBlueprint": "Bauplan"
   }
 }

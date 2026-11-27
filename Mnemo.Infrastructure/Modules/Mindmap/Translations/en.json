@@ -242,6 +242,12 @@
     "StarterLine": "Or start typing. You can restyle the map any time.",
     "RenameMap": "Rename map",
     "FindCountFormat": "{0} of {1}",
-    "FindNoMatches": "No matches"
+    "FindNoMatches": "No matches",
+    "BuiltInTemplateDawnClassic": "Dawn classic",
+    "BuiltInTemplateRainbowBranches": "Rainbow branches",
+    "BuiltInTemplateMonochrome": "Monochrome",
+    "BuiltInTemplateStudy": "Study",
+    "BuiltInTemplateOrgChart": "Org chart",
+    "BuiltInTemplateBlueprint": "Blueprint"
   }
 }

@@ -242,6 +242,12 @@
     "StarterLine": "O empieza a escribir. Puedes cambiar el estilo del mapa en cualquier momento.",
     "RenameMap": "Renombrar mapa",
     "FindCountFormat": "{0} de {1}",
-    "FindNoMatches": "Sin resultados"
+    "FindNoMatches": "Sin resultados",
+    "BuiltInTemplateDawnClassic": "Amanecer clásico",
+    "BuiltInTemplateRainbowBranches": "Ramas arcoíris",
+    "BuiltInTemplateMonochrome": "Monocromo",
+    "BuiltInTemplateStudy": "Estudio",
+    "BuiltInTemplateOrgChart": "Organigrama",
+    "BuiltInTemplateBlueprint": "Plano"
   }
 }

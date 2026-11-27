@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils"
 
 import type { StyleTemplate } from "../model/document"
 import { keepCanvasFocus } from "./keep-canvas-focus"
+import { templateName } from "./template-names"
 import { TemplatePreview } from "./template-look"
 
 export interface StarterCardProps {
@@ -67,7 +68,7 @@ export function StarterCard({ templates, currentId, onPick, onClose, at, pane }:
             >
               <TemplatePreview template={template} />
               <span className={cn("max-w-full truncate text-[12px]", current ? "font-medium text-ink" : "text-ink-2")}>
-                {template.name}
+                {templateName(t, template)}
               </span>
             </button>
           )

@@ -240,6 +240,12 @@
     "StarterLine": "またはそのまま入力を始めてください。マップのスタイルはいつでも変更できます。",
     "RenameMap": "マップの名前を変更",
     "FindCountFormat": "{0} / {1}",
-    "FindNoMatches": "一致なし"
+    "FindNoMatches": "一致なし",
+    "BuiltInTemplateDawnClassic": "ドーンクラシック",
+    "BuiltInTemplateRainbowBranches": "レインボーブランチ",
+    "BuiltInTemplateMonochrome": "モノクロ",
+    "BuiltInTemplateStudy": "学習",
+    "BuiltInTemplateOrgChart": "組織図",
+    "BuiltInTemplateBlueprint": "ブループリント"
   }
 }
