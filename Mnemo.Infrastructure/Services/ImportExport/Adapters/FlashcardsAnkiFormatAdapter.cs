@@ -87,6 +87,19 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     private static readonly Regex SoundTagRegex = new(@"\[sound:[^\]]+\]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex SoundTagWithSpaceRegex = new(@"[ \t]*\[sound:[^\]]+\]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    // A drawing in a field is kept, so only the script and style blocks around it are matched.
+    private static readonly Regex DroppedBlockRegex = new(
+        @"<svg\b[\s\S]*?</svg\s*>|<(?<tag>script|style)\b[\s\S]*?</\k<tag>\s*>",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    // A script that builds or reads the page, an svg that is empty because a script fills it, or a
+    // script or svg with a field placed inside it. A helper script that touches no markup is left out.
+    private static readonly Regex TemplateDrawsRegex = new(
+        @"<(?<tag>svg|script)\b(?:(?!</\k<tag>\s*>)[\s\S])*?\{\{"
+        + @"|<script\b(?:(?!</script\s*>)[\s\S])*?(?:getElementById|querySelector|createElement|innerHTML|appendChild|replaceChildren)"
+        + @"|<svg\b[^>]*>\s*</svg\s*>",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
     private static readonly Regex InlineTagRegex = new(@"</?(b|strong|i|em|u|s|strike)>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private readonly IFlashcardLibraryService _library;
@@ -345,6 +358,12 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                 warnings.Add(TransferWarning.Of(
                     "AnkiExtraFieldsDropped", ("noteTypes", string.Join(", ", tally.NoteTypesWithExtraFields))));
             }
+
+            foreach (var drawn in TemplatesThatDraw(cards, notes, collectionInfo))
+                warnings.Add(TransferWarning.Of("AnkiTemplateDrawsContent", ("noteType", drawn.NoteType), ("deckName", drawn.Decks)));
+
+            if (tally.FieldBlocksDropped > 0)
+                warnings.Add(TransferWarning.Counted("AnkiFieldBlocksDroppedOne", "AnkiFieldBlocksDroppedMany", tally.FieldBlocksDropped));
 
             if (tally.ClozeCardsNotRead > 0)
                 warnings.Add(TransferWarning.Counted("AnkiClozeNotReadOne", "AnkiClozeNotReadMany", tally.ClozeCardsNotRead));
@@ -930,6 +949,19 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             backHtml = SoundTagWithSpaceRegex.Replace(backHtml, string.Empty);
         }
 
+        var dropped = 0;
+        string DropBlocks(string html) => DroppedBlockRegex.Replace(html, block =>
+        {
+            if (!block.Groups["tag"].Success)
+                return block.Value;
+            dropped++;
+            return string.Empty;
+        });
+
+        frontHtml = DropBlocks(frontHtml);
+        backHtml = DropBlocks(backHtml);
+        tally.FieldBlocksDropped += dropped * rowCount;
+
         // Images become FlashcardAttachments (up to 3 per side). The block pipeline emits no image
         // blocks: the canonical body is the text field, and attachments render as framed figures.
         var front = await BuildSideAsync(
@@ -1069,6 +1101,29 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         1 => FlashcardCardType.RecallLayoutId,
         _ => null,
     };
+
+    /// <summary>
+    /// The note types in use whose templates build a drawing or run script, with the decks that hold
+    /// their notes. A card made from one reads as plain fields here, so it can come in blank.
+    /// </summary>
+    private static IEnumerable<(string NoteType, string Decks)> TemplatesThatDraw(
+        IReadOnlyList<CardRow> cards, IReadOnlyDictionary<long, NoteRow> notes, CollectionInfo info)
+    {
+        var decksByType = new SortedDictionary<long, SortedSet<string>>();
+        foreach (var card in cards)
+        {
+            if (!notes.TryGetValue(card.NoteId, out var note) || !info.NoteTypes.TryGetValue(note.ModelId, out var type))
+                continue;
+            if (!type.Templates.Any(t => TemplateDrawsRegex.IsMatch(t.QuestionFormat) || TemplateDrawsRegex.IsMatch(t.AnswerFormat)))
+                continue;
+            if (!decksByType.TryGetValue(type.Id, out var decks))
+                decksByType[type.Id] = decks = new SortedSet<string>(StringComparer.Ordinal);
+            decks.Add(info.Decks.TryGetValue(card.HomeDeckId, out var name) && !string.IsNullOrWhiteSpace(name) ? name : $"Imported Deck {card.HomeDeckId}");
+        }
+
+        foreach (var (id, decks) in decksByType)
+            yield return (info.NoteTypes[id].Name, string.Join(", ", decks));
+    }
 
     private static string JoinFields(
         string[] fields, IReadOnlyList<int> positions, IReadOnlyDictionary<int, AnkiFuriganaFilter>? filters = null) =>
@@ -2774,6 +2829,9 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         public SortedSet<string> NoteTypesWithExtraFields { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public int CardsWithAudio { get; set; }
+
+        /// <summary>Script and style blocks written into fields, which a card cannot run or apply.</summary>
+        public int FieldBlocksDropped { get; set; }
 
         /// <summary>Cards of a cloze note whose deletion could not be read, imported as plain cards.</summary>
         public int ClozeCardsNotRead { get; set; }
