@@ -188,4 +188,28 @@ public sealed class InboxServiceTests : IAsyncLifetime
 
         public override DateTimeOffset GetUtcNow() => _now;
     }
+
+    [Fact]
+    public async Task A_failed_first_purge_does_not_break_later_lists()
+    {
+        var failing = new FailsOnce(_time);
+        var inbox = new InboxService(_store, failing);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => inbox.ListAsync(InboxView.All));
+
+        Assert.Empty(await inbox.ListAsync(InboxView.All));
+    }
+
+    private sealed class FailsOnce(TimeProvider inner) : TimeProvider
+    {
+        private bool _failed;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            if (_failed)
+                return inner.GetUtcNow();
+            _failed = true;
+            throw new InvalidOperationException("first read of the clock fails");
+        }
+    }
 }

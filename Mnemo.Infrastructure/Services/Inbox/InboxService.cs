@@ -122,11 +122,15 @@ public sealed class InboxService : IInboxService
             cancellationToken,
             ("$kind", kind));
 
-    /// <summary>Expired archived rows go once, the first time the inbox is used, not on every read.</summary>
+    /// <summary>Expired archived rows go once, the first time the inbox is used, not on every read. A failed purge is tried again on the next read.</summary>
     private Task EnsurePurgedAsync()
     {
         lock (_purgeGate)
+        {
+            if (_purged is { IsFaulted: true })
+                _purged = null;
             return _purged ??= PurgeAsync();
+        }
     }
 
     private async Task PurgeAsync()
