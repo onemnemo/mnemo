@@ -5,7 +5,12 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using Mnemo.Core.Models.Flashcards;
+using Mnemo.Core.Models.Trash;
+using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
+using Mnemo.Infrastructure.Services.Library;
 using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
@@ -76,10 +81,8 @@ public sealed class FlashcardTrashHttpTests
         var folderId = await CreateFolderAsync(h, "Languages");
         var deckId = await CreateDeckAsync(h, "Spanish", folderId);
 
-        var response = await h.Client.DeleteAsync($"/api/deck-folders/{folderId}");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var action = Parse<TrashActionDto>(await response.Content.ReadAsStringAsync());
+        var action = await h.Services.GetRequiredService<ITrashService>()
+            .DeleteAsync([new TrashDeleteRequest(LibraryFolderTrashSource.TrashKind, folderId)]);
         var entry = Assert.Single(action.Entries);
         Assert.Equal("library-folder", entry.Kind);
         Assert.Equal(1, entry.ContainedCount);
@@ -198,9 +201,9 @@ public sealed class FlashcardTrashHttpTests
 
     private static async Task<string> CreateFolderAsync(FlashcardHttpHarness h, string name)
     {
-        var response = await h.Client.PostAsync("/api/deck-folders", JsonBody(new { name, parentId = (string?)null }));
-        response.EnsureSuccessStatusCode();
-        return Parse<FolderDto>(await response.Content.ReadAsStringAsync()).Id;
+        var folder = new FlashcardFolder(Guid.NewGuid().ToString("N"), name, null, 0);
+        await h.Services.GetRequiredService<IFlashcardLibraryService>().SaveFolderAsync(folder);
+        return folder.Id;
     }
 
     private static async Task<string> CreateDeckAsync(FlashcardHttpHarness h, string name, string? folderId = null)

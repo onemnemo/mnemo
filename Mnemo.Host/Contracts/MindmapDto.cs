@@ -4,17 +4,13 @@ using Mnemo.Core.Models.Mindmap;
 
 namespace Mnemo.Host.Contracts;
 
-/// <summary>
-/// Wire shapes for the mindmap surface.
-/// <para>
-/// Documents, deltas, elements, edges and styles are NOT re-declared here: they go over the wire as
-/// the storage records themselves, serialized with <c>MindmapDocumentSerializer.Options</c>. That
-/// keeps the wire and the file byte-identical in shape, so a content kind added to the model reaches
-/// the SPA without a DTO to update and cannot silently lose a field in translation. What lives here
-/// is only the request/response envelopes, which have no storage counterpart.
-/// </para>
-/// </summary>
-public sealed record MindmapFolderDto(string Id, string Name, string? ParentId, int Order);
+// Wire shapes for the mindmap surface.
+//
+// Documents, deltas, elements, edges and styles are not re-declared here: they go over the wire as
+// the storage records themselves, serialized with MindmapDocumentSerializer.Options. That keeps the
+// wire and the file byte-identical in shape, so a content kind added to the model reaches the SPA
+// without a DTO to update and cannot silently lose a field in translation. What lives here is only
+// the request and response envelopes, which have no storage counterpart.
 
 /// <summary>
 /// Creates an empty map. Seeding from an outline is deliberately not here: the SPA creates the map

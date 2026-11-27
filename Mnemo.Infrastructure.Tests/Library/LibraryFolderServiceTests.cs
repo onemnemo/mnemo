@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using Mnemo.Core.Models.Library;
 using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Tests.Widgets;
 using Xunit;
@@ -42,9 +43,9 @@ public sealed class LibraryFolderServiceTests : IAsyncLifetime
         var x = (await _folders.CreateAsync("X", b.Id)).Value!;
         var y = (await _folders.CreateAsync("Y", b.Id)).Value!;
 
-        var result = await _folders.UpdateAsync(y.Id, new Mnemo.Core.Models.Library.LibraryFolderUpdate("Renamed", a.Id, 0));
+        var result = await _folders.UpdateAsync(y.Id, new LibraryFolderUpdate("Renamed", a.Id, 0));
 
-        Assert.True(result.IsSuccess);
+        Assert.Equal(LibraryFolderUpdateResult.Updated, result);
         var moved = await _folders.GetAsync(y.Id);
         Assert.Equal("Renamed", moved!.Name);
         Assert.Equal(a.Id, moved.ParentId);
@@ -58,7 +59,7 @@ public sealed class LibraryFolderServiceTests : IAsyncLifetime
         var a = (await _folders.CreateAsync("A", null)).Value!;
         var b = (await _folders.CreateAsync("B", null)).Value!;
 
-        await _folders.UpdateAsync(b.Id, new Mnemo.Core.Models.Library.LibraryFolderUpdate(null, a.Id, null));
+        await _folders.UpdateAsync(b.Id, new LibraryFolderUpdate(null, a.Id, null));
 
         var moved = await _folders.GetAsync(b.Id);
         Assert.Equal("B", moved!.Name);
@@ -71,13 +72,13 @@ public sealed class LibraryFolderServiceTests : IAsyncLifetime
         var parent = (await _folders.CreateAsync("Parent", null)).Value!;
         var child = (await _folders.CreateAsync("Child", parent.Id)).Value!;
 
-        var loop = await _folders.UpdateAsync(parent.Id, new Mnemo.Core.Models.Library.LibraryFolderUpdate("Renamed", child.Id, 0));
-        var unknownParent = await _folders.UpdateAsync(parent.Id, new Mnemo.Core.Models.Library.LibraryFolderUpdate("Renamed", "nope", 0));
-        var missing = await _folders.UpdateAsync("nope", new Mnemo.Core.Models.Library.LibraryFolderUpdate("Renamed", null, 0));
+        var loop = await _folders.UpdateAsync(parent.Id, new LibraryFolderUpdate("Renamed", child.Id, 0));
+        var unknownParent = await _folders.UpdateAsync(parent.Id, new LibraryFolderUpdate("Renamed", "nope", 0));
+        var missing = await _folders.UpdateAsync("nope", new LibraryFolderUpdate("Renamed", null, 0));
 
-        Assert.False(loop.IsSuccess);
-        Assert.False(unknownParent.IsSuccess);
-        Assert.False(missing.IsSuccess);
+        Assert.Equal(LibraryFolderUpdateResult.WouldLoop, loop);
+        Assert.Equal(LibraryFolderUpdateResult.UnknownParent, unknownParent);
+        Assert.Equal(LibraryFolderUpdateResult.NotFound, missing);
         var kept = await _folders.GetAsync(parent.Id);
         Assert.Equal("Parent", kept!.Name);
         Assert.Null(kept.ParentId);
@@ -103,7 +104,7 @@ public sealed class LibraryFolderServiceTests : IAsyncLifetime
         Assert.False((await _folders.CreateAsync("   ", null)).IsSuccess);
 
         var folder = (await _folders.CreateAsync("A", null)).Value!;
-        Assert.False((await _folders.RenameAsync(folder.Id, "")).IsSuccess);
+        Assert.Equal(LibraryFolderUpdateResult.InvalidName, await _folders.UpdateAsync(folder.Id, new LibraryFolderUpdate("", null, null)));
     }
 
     [Fact]
@@ -113,11 +114,11 @@ public sealed class LibraryFolderServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Rename_keeps_the_place_and_changes_the_name()
+    public async Task A_rename_keeps_the_place_and_changes_the_name()
     {
         var folder = (await _folders.CreateAsync("Old", null)).Value!;
 
-        Assert.True((await _folders.RenameAsync(folder.Id, "  New  ")).IsSuccess);
+        Assert.Equal(LibraryFolderUpdateResult.Updated, await _folders.UpdateAsync(folder.Id, new LibraryFolderUpdate("  New  ", null, null)));
 
         var read = await _folders.GetAsync(folder.Id);
         Assert.Equal("New", read!.Name);
@@ -126,13 +127,13 @@ public sealed class LibraryFolderServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Move_puts_the_folder_last_under_the_new_parent()
+    public async Task A_move_without_an_order_puts_the_folder_last_under_the_new_parent()
     {
         var a = (await _folders.CreateAsync("A", null)).Value!;
         var b = (await _folders.CreateAsync("B", null)).Value!;
         await _folders.CreateAsync("Existing", b.Id);
 
-        Assert.True((await _folders.MoveAsync(a.Id, b.Id)).IsSuccess);
+        Assert.Equal(LibraryFolderUpdateResult.Updated, await _folders.UpdateAsync(a.Id, new LibraryFolderUpdate(null, b.Id, null)));
 
         var moved = await _folders.GetAsync(a.Id);
         Assert.Equal(b.Id, moved!.ParentId);
@@ -140,12 +141,12 @@ public sealed class LibraryFolderServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Move_to_the_root_accepts_null_and_blank()
+    public async Task A_move_to_the_root_accepts_null_and_blank()
     {
         var a = (await _folders.CreateAsync("A", null)).Value!;
         var child = (await _folders.CreateAsync("Child", a.Id)).Value!;
 
-        Assert.True((await _folders.MoveAsync(child.Id, " ")).IsSuccess);
+        Assert.Equal(LibraryFolderUpdateResult.Updated, await _folders.UpdateAsync(child.Id, new LibraryFolderUpdate(null, " ", null)));
 
         Assert.Null((await _folders.GetAsync(child.Id))!.ParentId);
     }
@@ -157,32 +158,34 @@ public sealed class LibraryFolderServiceTests : IAsyncLifetime
         var b = (await _folders.CreateAsync("B", a.Id)).Value!;
         var c = (await _folders.CreateAsync("C", b.Id)).Value!;
 
-        Assert.False((await _folders.MoveAsync(a.Id, a.Id)).IsSuccess);
-        Assert.False((await _folders.MoveAsync(a.Id, c.Id)).IsSuccess);
+        Assert.Equal(LibraryFolderUpdateResult.WouldLoop, await _folders.UpdateAsync(a.Id, new LibraryFolderUpdate(null, a.Id, null)));
+        Assert.Equal(LibraryFolderUpdateResult.WouldLoop, await _folders.UpdateAsync(a.Id, new LibraryFolderUpdate(null, c.Id, null)));
         Assert.Null((await _folders.GetAsync(a.Id))!.ParentId);
     }
 
     [Fact]
-    public async Task Reorder_sets_the_listed_children_first()
+    public async Task An_order_places_the_folder_among_its_siblings()
     {
         var a = (await _folders.CreateAsync("A", null)).Value!;
         var b = (await _folders.CreateAsync("B", null)).Value!;
         var c = (await _folders.CreateAsync("C", null)).Value!;
 
-        Assert.True((await _folders.ReorderAsync(null, [c.Id, a.Id])).IsSuccess);
+        await _folders.UpdateAsync(c.Id, new LibraryFolderUpdate(null, null, 0));
 
         var order = (await _folders.ListAsync()).Select(f => f.Id).ToList();
         Assert.Equal([c.Id, a.Id, b.Id], order);
     }
 
     [Fact]
-    public async Task Reorder_refuses_an_id_that_is_not_a_child_of_the_parent()
+    public async Task An_order_past_the_end_puts_the_folder_last()
     {
         var a = (await _folders.CreateAsync("A", null)).Value!;
-        var b = (await _folders.CreateAsync("B", a.Id)).Value!;
+        var b = (await _folders.CreateAsync("B", null)).Value!;
 
-        Assert.False((await _folders.ReorderAsync(null, [b.Id])).IsSuccess);
-        Assert.False((await _folders.ReorderAsync(null, [a.Id, a.Id])).IsSuccess);
+        await _folders.UpdateAsync(a.Id, new LibraryFolderUpdate(null, null, 99));
+
+        var order = (await _folders.ListAsync()).Select(f => f.Id).ToList();
+        Assert.Equal([b.Id, a.Id], order);
     }
 
     [Fact]
@@ -201,8 +204,7 @@ public sealed class LibraryFolderServiceTests : IAsyncLifetime
 
         Assert.Empty(await _folders.ListAsync());
         Assert.Null(await _folders.GetAsync(a.Id));
-        Assert.False((await _folders.RenameAsync(a.Id, "B")).IsSuccess);
-        Assert.False((await _folders.CreateAsync("Again", null, a.Id)).IsSuccess);
+        Assert.Equal(LibraryFolderUpdateResult.NotFound, await _folders.UpdateAsync(a.Id, new LibraryFolderUpdate("B", null, null)));
     }
 
     [Fact]

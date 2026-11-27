@@ -25,7 +25,6 @@ public sealed class LibraryFolderService : ILibraryFolderService
     public Task<Result<LibraryFolder>> CreateAsync(
         string name,
         string? parentId,
-        string? id = null,
         CancellationToken cancellationToken = default)
     {
         var trimmed = name?.Trim();
@@ -38,7 +37,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
             if (parent is not null && await LibraryFolderSql.GetLiveAsync(conn, tx, parent, ct).ConfigureAwait(false) is null)
                 return Result<LibraryFolder>.Failure($"No folder '{parent}'.");
 
-            var folderId = Blank(id) ?? Guid.NewGuid().ToString();
+            var folderId = Guid.NewGuid().ToString();
             var now = _time.GetUtcNow();
             var folder = new LibraryFolder(
                 folderId,
@@ -48,50 +47,28 @@ public sealed class LibraryFolderService : ILibraryFolderService
                 now,
                 now);
 
-            return await LibraryFolderSql.UpsertAsync(conn, tx, folder, ct).ConfigureAwait(false) switch
-            {
-                LibraryFolderWrite.Written => Result<LibraryFolder>.Success(folder),
-                LibraryFolderWrite.HeldByTrash => Result<LibraryFolder>.Failure($"Folder '{folderId}' is in the trash."),
-                _ => Result<LibraryFolder>.Failure("A folder cannot be moved inside itself."),
-            };
+            return await LibraryFolderSql.UpsertAsync(conn, tx, folder, ct).ConfigureAwait(false) == LibraryFolderWrite.Written
+                ? Result<LibraryFolder>.Success(folder)
+                : Result<LibraryFolder>.Failure($"Folder '{folderId}' could not be written.");
         }, cancellationToken);
     }
 
-    public Task<Result> RenameAsync(string id, string name, CancellationToken cancellationToken = default)
-    {
-        var trimmed = name?.Trim();
-        if (string.IsNullOrEmpty(trimmed))
-            return Task.FromResult(Result.Failure("A folder name is required."));
-
-        return _store.WriteAsync(async (conn, tx, ct) =>
-        {
-            var folder = await LibraryFolderSql.GetLiveAsync(conn, tx, id, ct).ConfigureAwait(false);
-            if (folder is null)
-                return Result.Failure($"No folder '{id}'.");
-
-            await LibraryFolderSql.UpsertAsync(
-                conn, tx, folder with { Name = trimmed, UpdatedAt = _time.GetUtcNow() }, ct).ConfigureAwait(false);
-            return Result.Success();
-        }, cancellationToken);
-    }
-
-    public Task<Result> UpdateAsync(string id, LibraryFolderUpdate update, CancellationToken cancellationToken = default)
+    public Task<LibraryFolderUpdateResult> UpdateAsync(string id, LibraryFolderUpdate update, CancellationToken cancellationToken = default)
     {
         var name = update.Name?.Trim();
-        if (update.Name is not null && string.IsNullOrEmpty(name))
-            return Task.FromResult(Result.Failure("A folder name is required."));
-
         var parent = Blank(update.ParentId);
         return _store.WriteAsync(async (conn, tx, ct) =>
         {
             var all = await LibraryFolderSql.ListLiveAsync(conn, tx, ct).ConfigureAwait(false);
             var folder = all.FirstOrDefault(f => f.Id == id);
             if (folder is null)
-                return Result.Failure($"No folder '{id}'.");
+                return LibraryFolderUpdateResult.NotFound;
+            if (update.Name is not null && string.IsNullOrEmpty(name))
+                return LibraryFolderUpdateResult.InvalidName;
             if (parent is not null && all.All(f => f.Id != parent))
-                return Result.Failure($"No folder '{parent}'.");
+                return LibraryFolderUpdateResult.UnknownParent;
             if (LibraryTree.IsSelfOrDescendant(all.ToDictionary(f => f.Id, f => f.ParentId, StringComparer.Ordinal), id, parent))
-                return Result.Failure("A folder cannot be moved inside itself.");
+                return LibraryFolderUpdateResult.WouldLoop;
 
             var now = _time.GetUtcNow();
             var sameParent = string.Equals(folder.ParentId, parent, StringComparison.Ordinal);
@@ -122,65 +99,7 @@ public sealed class LibraryFolderService : ILibraryFolderService
                     throw new InvalidOperationException($"Folder '{write.Id}' could not be written.");
             }
 
-            return Result.Success();
-        }, cancellationToken);
-    }
-
-    public Task<Result> MoveAsync(string id, string? parentId, CancellationToken cancellationToken = default)
-    {
-        var parent = Blank(parentId);
-        return _store.WriteAsync(async (conn, tx, ct) =>
-        {
-            var folder = await LibraryFolderSql.GetLiveAsync(conn, tx, id, ct).ConfigureAwait(false);
-            if (folder is null)
-                return Result.Failure($"No folder '{id}'.");
-            if (parent is not null && await LibraryFolderSql.GetLiveAsync(conn, tx, parent, ct).ConfigureAwait(false) is null)
-                return Result.Failure($"No folder '{parent}'.");
-
-            var moved = folder with
-            {
-                ParentId = parent,
-                SortOrder = await LibraryFolderSql.NextSortOrderAsync(conn, tx, parent, ct).ConfigureAwait(false),
-                UpdatedAt = _time.GetUtcNow(),
-            };
-
-            return await LibraryFolderSql.UpsertAsync(conn, tx, moved, ct).ConfigureAwait(false) == LibraryFolderWrite.Written
-                ? Result.Success()
-                : Result.Failure("A folder cannot be moved inside itself.");
-        }, cancellationToken);
-    }
-
-    public Task<Result> ReorderAsync(
-        string? parentId,
-        IReadOnlyList<string> orderedIds,
-        CancellationToken cancellationToken = default)
-    {
-        var parent = Blank(parentId);
-        return _store.WriteAsync(async (conn, tx, ct) =>
-        {
-            var siblings = (await LibraryFolderSql.ListLiveAsync(conn, tx, ct).ConfigureAwait(false))
-                .Where(f => string.Equals(f.ParentId, parent, StringComparison.Ordinal))
-                .ToList();
-
-            var wanted = new HashSet<string>(orderedIds, StringComparer.Ordinal);
-            if (wanted.Count != orderedIds.Count || wanted.Any(w => siblings.All(s => s.Id != w)))
-                return Result.Failure("Every id must be a different live child of the parent.");
-
-            var now = _time.GetUtcNow();
-            var sequence = orderedIds
-                .Select(w => siblings.First(s => s.Id == w))
-                .Concat(siblings.Where(s => !wanted.Contains(s.Id)))
-                .ToList();
-
-            for (var i = 0; i < sequence.Count; i++)
-            {
-                if (sequence[i].SortOrder == i)
-                    continue;
-                await LibraryFolderSql.UpsertAsync(
-                    conn, tx, sequence[i] with { SortOrder = i, UpdatedAt = now }, ct).ConfigureAwait(false);
-            }
-
-            return Result.Success();
+            return LibraryFolderUpdateResult.Updated;
         }, cancellationToken);
     }
 

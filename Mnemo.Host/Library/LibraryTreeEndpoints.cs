@@ -34,14 +34,14 @@ public static class LibraryTreeEndpoints
                 return Results.BadRequest(new ErrorDto("unknown_folder", $"No folder '{parentId}'."));
 
             var created = await folders
-                .CreateAsync(Blank(body.Name) ?? DefaultName, parentId, null, cancellationToken)
+                .CreateAsync(Blank(body.Name) ?? DefaultName, parentId, cancellationToken)
                 .ConfigureAwait(false);
             if (!created.IsSuccess || created.Value is null)
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
 
             var folder = created.Value;
             if (body.Order is { } order)
-                await PlaceAsync(folders, folder.Id, parentId, order, cancellationToken).ConfigureAwait(false);
+                await folders.UpdateAsync(folder.Id, new LibraryFolderUpdate(null, parentId, order), cancellationToken).ConfigureAwait(false);
 
             var saved = await folders.GetAsync(folder.Id, cancellationToken).ConfigureAwait(false) ?? folder;
             return Results.Ok(LibraryFolderDto.FromModel(saved));
@@ -53,31 +53,19 @@ public static class LibraryTreeEndpoints
             ILibraryFolderService folders,
             CancellationToken cancellationToken) =>
         {
-            var all = await folders.ListAsync(cancellationToken).ConfigureAwait(false);
-            if (all.All(f => f.Id != id))
-                return Results.NotFound(new ErrorDto("unknown_folder", $"No folder '{id}'."));
-
             var name = body.Name?.Trim();
-            if (body.Name is not null && string.IsNullOrEmpty(name))
-                return Results.BadRequest(new ErrorDto("invalid_name", "A folder name is required."));
-
-            var parentId = Blank(body.ParentId);
-            if (parentId is not null && all.All(f => f.Id != parentId))
-                return Results.BadRequest(new ErrorDto("unknown_folder", $"No folder '{parentId}'."));
-
-            var parentById = all.ToDictionary(f => f.Id, f => f.ParentId, StringComparer.Ordinal);
-            if (LibraryTree.IsSelfOrDescendant(parentById, id, parentId))
-                return Results.BadRequest(new ErrorDto("invalid_parent", "A folder cannot be moved inside itself."));
-
             var updated = await folders
-                .UpdateAsync(id, new LibraryFolderUpdate(name, parentId, body.Order), cancellationToken)
+                .UpdateAsync(id, new LibraryFolderUpdate(name, body.ParentId, body.Order), cancellationToken)
                 .ConfigureAwait(false);
-            if (updated.IsSuccess)
-                return Results.NoContent();
 
-            return await folders.GetAsync(id, cancellationToken).ConfigureAwait(false) is null
-                ? Results.NotFound(new ErrorDto("unknown_folder", $"No folder '{id}'."))
-                : Results.BadRequest(new ErrorDto("invalid_parent", "The folder could not be moved there."));
+            return updated switch
+            {
+                LibraryFolderUpdateResult.Updated => Results.NoContent(),
+                LibraryFolderUpdateResult.NotFound => Results.NotFound(new ErrorDto("unknown_folder", $"No folder '{id}'.")),
+                LibraryFolderUpdateResult.InvalidName => Results.BadRequest(new ErrorDto("invalid_name", "A folder name is required.")),
+                LibraryFolderUpdateResult.UnknownParent => Results.BadRequest(new ErrorDto("unknown_folder", $"No folder '{Blank(body.ParentId)}'.")),
+                _ => Results.BadRequest(new ErrorDto("invalid_parent", "A folder cannot be moved inside itself.")),
+            };
         }).RequireLibraryReady();
 
         endpoints.MapDelete("/api/library/folders/{id}", async (
@@ -119,22 +107,6 @@ public static class LibraryTreeEndpoints
 
             return Results.Ok(items);
         }).RequireNotesMigrated().RequireLibraryReady();
-    }
-
-    /// <summary>Puts the folder at <paramref name="order"/> among its siblings, counted without itself.</summary>
-    private static async Task PlaceAsync(
-        ILibraryFolderService folders,
-        string id,
-        string? parentId,
-        int order,
-        CancellationToken cancellationToken)
-    {
-        var siblings = (await folders.ListAsync(cancellationToken).ConfigureAwait(false))
-            .Where(f => string.Equals(f.ParentId, parentId, StringComparison.Ordinal) && f.Id != id)
-            .Select(f => f.Id)
-            .ToList();
-        siblings.Insert(Math.Clamp(order, 0, siblings.Count), id);
-        await folders.ReorderAsync(parentId, siblings, cancellationToken).ConfigureAwait(false);
     }
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

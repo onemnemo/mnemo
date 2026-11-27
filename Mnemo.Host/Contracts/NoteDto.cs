@@ -153,5 +153,3 @@ public sealed record NoteFolderDto(string Id, string Name, string? ParentId, int
         => new(model.FolderId, model.Name, model.ParentId, model.Order);
 }
 
-/// <summary>Note folder create/update body. The id comes from the route on update.</summary>
-public sealed record SaveNoteFolderDto(string Name, string? ParentId, int Order);

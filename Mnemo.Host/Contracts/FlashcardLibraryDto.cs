@@ -12,9 +12,6 @@ public sealed record FolderDto(string Id, string Name, string? ParentId, int Ord
         => new(model.Id, model.Name, model.ParentId, model.Order);
 }
 
-/// <summary>Folder create/update body. The id comes from the route on update.</summary>
-public sealed record SaveFolderDto(string Name, string? ParentId, int Order);
-
 /// <summary>Deck create body. A null preset falls back to the shared Standard preset.</summary>
 public sealed record CreateDeckDto(string Name, string? FolderId, string? PresetId);
 
