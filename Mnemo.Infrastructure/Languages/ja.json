@@ -651,7 +651,12 @@
     "MacMenuCut": "カット",
     "MacMenuCopy": "コピー",
     "MacMenuPaste": "ペースト",
-    "MacMenuSelectAll": "すべてを選択"
+    "MacMenuSelectAll": "すべてを選択",
+    "StartupFailedTitle": "Mnemo を起動できませんでした",
+    "StoppedTitle": "Mnemo が停止しました",
+    "DetailsWrittenTo": "詳細は次の場所に書き込まれました:",
+    "AlreadyRunningTitle": "Mnemo はまだ実行中です",
+    "AlreadyRunningBody": "Mnemo は実行中ですが応答しませんでした。しばらく待ってからもう一度お試しいただくか、先に Mnemo を閉じてください。"
   },
   "Notes": {
     "SpellingManageIgnored": "このノートで無視した単語",

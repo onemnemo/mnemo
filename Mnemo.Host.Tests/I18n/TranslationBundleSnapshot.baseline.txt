@@ -3,10 +3,10 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 98ca685e75467028ee863feba2ec0a008617fb1ce20c5186c17d0dd664eb51f9
+sha256 9def9d056a06cf492d1789426dfa5ada0272fb4d6a06149700986b2f39bf136b
 namespaces 37
-keys 2958
-  App 72
+keys 2963
+  App 77
   Common 107
   EmojiPicker 14
   Errors 77
@@ -45,10 +45,10 @@ keys 2958
   WidgetToday 13
 
 culture de
-sha256 8b6cbafe724d37f5092e09ce584a6439186d20de388828c1c537875219b7c851
+sha256 c20c6ecb666643140a4ecc7602324e4839a4fa35baa5ad179faf3af1b5b77fdf
 namespaces 37
-keys 2958
-  App 72
+keys 2963
+  App 77
   Common 107
   EmojiPicker 14
   Errors 77
@@ -87,10 +87,10 @@ keys 2958
   WidgetToday 13
 
 culture es
-sha256 fa2293793b15dc52ae18678233ad5492db19556a9c2ad0ea73bd799a135bb24c
+sha256 77b98bab232288767b5e1584a58760b64daa2034493df9d5376535b46de0f1ed
 namespaces 37
-keys 2958
-  App 72
+keys 2963
+  App 77
   Common 107
   EmojiPicker 14
   Errors 77
@@ -129,10 +129,10 @@ keys 2958
   WidgetToday 13
 
 culture ja
-sha256 429027f340fc073c595f0816f5b3b8bd5c0e7bdaaef174abef6a1e32675a44ba
+sha256 7a0f25958c85ed021058ee47012bbf5456f0bca8c7f55bde2a48c44a192d5c62
 namespaces 37
-keys 2958
-  App 72
+keys 2963
+  App 77
   Common 107
   EmojiPicker 14
   Errors 77
@@ -171,10 +171,10 @@ keys 2958
   WidgetToday 13
 
 culture nb
-sha256 a57b985c2a2ec056f98dcd69439c93c43e7aac8d044900c3aba0aaf425b48ef7
+sha256 beefcfcc2e1f939d670ac5f3930af0e509109cbc4baeec4881acb46a9d60bbdb
 namespaces 37
-keys 2958
-  App 72
+keys 2963
+  App 77
   Common 107
   EmojiPicker 14
   Errors 77

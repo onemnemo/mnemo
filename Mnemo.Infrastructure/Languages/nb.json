@@ -654,7 +654,12 @@
     "MacMenuCut": "Klipp ut",
     "MacMenuCopy": "Kopier",
     "MacMenuPaste": "Lim inn",
-    "MacMenuSelectAll": "Velg alt"
+    "MacMenuSelectAll": "Velg alt",
+    "StartupFailedTitle": "Mnemo kunne ikke starte",
+    "StoppedTitle": "Mnemo har stoppet",
+    "DetailsWrittenTo": "Alle detaljer ble skrevet til:",
+    "AlreadyRunningTitle": "Mnemo kjører fortsatt",
+    "AlreadyRunningBody": "Mnemo kjører fortsatt, men svarte ikke. Vent litt og prøv igjen, eller lukk Mnemo først."
   },
   "Notes": {
     "SpellingManageIgnored": "Ord som ignoreres her",

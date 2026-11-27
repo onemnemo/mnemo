@@ -654,7 +654,12 @@
     "MacMenuCut": "Cortar",
     "MacMenuCopy": "Copiar",
     "MacMenuPaste": "Pegar",
-    "MacMenuSelectAll": "Seleccionar todo"
+    "MacMenuSelectAll": "Seleccionar todo",
+    "StartupFailedTitle": "Mnemo no se pudo iniciar",
+    "StoppedTitle": "Mnemo se ha detenido",
+    "DetailsWrittenTo": "Los detalles completos se guardaron en:",
+    "AlreadyRunningTitle": "Mnemo sigue en ejecución",
+    "AlreadyRunningBody": "Mnemo sigue en ejecución pero no respondió. Espera un momento e inténtalo de nuevo, o cierra Mnemo primero."
   },
   "Notes": {
     "SpellingManageIgnored": "Palabras ignoradas aquí",

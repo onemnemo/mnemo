@@ -120,8 +120,8 @@ public static class Program
 
             // The holder is shutting down or hung; say so rather than exit silently.
             FatalDialog.ShowNotice(
-                "Mnemo is still running",
-                "Mnemo is still running but did not respond, so it was not opened a second time. Wait a moment and try again, or close Mnemo first.");
+                StartupText.Get("AlreadyRunningTitle"),
+                StartupText.Get("AlreadyRunningBody"));
             return 1;
         }
 
@@ -142,6 +142,7 @@ public static class Program
         // is completed before the native message loop takes ownership of this thread.
         var server = Task.Run(() => StartServerAsync(options, startupLogger, instanceLock)).GetAwaiter().GetResult();
         _localization = server.App.Services.GetRequiredService<ILocalizationService>();
+        StartupText.Use(_localization);
         var restart = false;
         try
         {

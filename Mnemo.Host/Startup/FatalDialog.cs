@@ -29,7 +29,7 @@ internal static class FatalDialog
     private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
 
     /// <summary>Reports a fault that stopped the app from starting at all.</summary>
-    public static void ShowStartupFailure(Exception error) => Show(error, "Mnemo could not start");
+    public static void ShowStartupFailure(Exception error) => Show(error, StartupText.Get("StartupFailedTitle"));
 
     /// <summary>
     /// Reports a fault that has brought the running app down.
@@ -39,7 +39,7 @@ internal static class FatalDialog
     /// different places: one never opened, and the other was working a moment ago and
     /// took whatever was on screen with it.
     /// </remarks>
-    public static void ShowCrash(Exception error) => Show(error, "Mnemo has stopped");
+    public static void ShowCrash(Exception error) => Show(error, StartupText.Get("StoppedTitle"));
 
     /// <summary>
     /// Explains why a launch ended without a window when nothing is broken. Never throws.
@@ -50,7 +50,7 @@ internal static class FatalDialog
     public static void ShowError(string title, string message) => Show(message, title, isError: true);
 
     private static void Show(Exception error, string title) =>
-        Show(ComposeMessage(error, title, SafeLogsDirectory()), title, isError: true);
+        Show(ComposeMessage(error, title, SafeLogsDirectory(), StartupText.Get("DetailsWrittenTo")), title, isError: true);
 
     /// <summary>
     /// Shows the message if anyone can see it. Never throws: a second fault raised while
@@ -167,14 +167,15 @@ internal static class FatalDialog
     /// Builds the text a person sees for a fault. The logs directory is passed in so the
     /// wording can be tested without a real data root.
     /// </summary>
-    internal static string ComposeMessage(Exception error, string title, string? logsDirectory)
+    internal static string ComposeMessage(
+        Exception error, string title, string? logsDirectory, string writtenTo = "The full details were written to:")
     {
         var detail = $"{error.GetType().Name}: {error.Message}";
 
         return logsDirectory is null
             ? $"{title}.{Environment.NewLine}{Environment.NewLine}{detail}"
             : $"{title}.{Environment.NewLine}{Environment.NewLine}{detail}"
-              + $"{Environment.NewLine}{Environment.NewLine}The full details were written to:{Environment.NewLine}{logsDirectory}";
+              + $"{Environment.NewLine}{Environment.NewLine}{writtenTo}{Environment.NewLine}{logsDirectory}";
     }
 
     internal static string? SafeLogsDirectory()
