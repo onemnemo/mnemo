@@ -1,5 +1,6 @@
 import { RouteLink } from "@/app/RouteLink"
 import { AppIcon } from "@/components/icon/AppIcon"
+import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 import type { Crumb } from "@/nav/trail"
 import { useTitleEdit } from "@/nav/trail-title"
@@ -25,9 +26,10 @@ function Separator() {
 export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
   const shown = collapse(crumbs)
   const titleEdit = useTitleEdit()
+  const t = useT()
 
   return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-0.5">
+    <nav aria-label={t("Topbar", "BreadcrumbLabel")} className="flex min-w-0 flex-1 items-center gap-0.5">
       {shown.map((crumb, index) => {
         const last = index === shown.length - 1
 

@@ -168,6 +168,7 @@ function ToastRow({ toast, paused }: { toast: Toast; paused: boolean }) {
  * cover a module's own content, and only for a few seconds.
  */
 export function ToastHost() {
+  const t = useT()
   const toasts = useToastStore((s) => s.toasts)
   const [held, setHeld] = useState(false)
 
@@ -178,7 +179,7 @@ export function ToastHost() {
       // pointer-events-none on the container, auto on each toast: the empty
       // column above the stack must not swallow clicks meant for the canvas.
       role="region"
-      aria-label="Notifications"
+      aria-label={t("App", "NotificationsLabel")}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
       className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center px-4 pb-4"

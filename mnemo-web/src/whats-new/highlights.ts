@@ -33,7 +33,7 @@ export const HIGHLIGHTS: Readonly<Record<string, readonly Highlight[]>> = {
     {
       id: "look",
       title: "New design",
-      description: "First UI pass with our new designer. Mnemo is redesigned from the window frame to the smallest menu.",
+      description: "Every page, menu and dialog has been redrawn.",
       media: { kind: "image", src: "/whats-new/0.9/look.webp", alt: "A note open in the redesigned window" },
     },
     {

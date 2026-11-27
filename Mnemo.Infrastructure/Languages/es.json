@@ -642,7 +642,8 @@
     "ReleaseNotesRemoved": "Eliminado",
     "ReleaseNotesSecurity": "Seguridad",
     "ReleaseNotesOlder": "Versiones anteriores en GitHub",
-    "ReleaseNotesEmpty": "Esta versión aún no tiene notas."
+    "ReleaseNotesEmpty": "Esta versión aún no tiene notas.",
+    "NotificationsLabel": "Notificaciones"
   },
   "Notes": {
     "SpellingManageIgnored": "Palabras ignoradas aquí",
@@ -1267,7 +1268,8 @@
     "Forward": "Adelante",
     "TestTab": "Prueba",
     "StudyTabFormat": "Estudiar: {0}",
-    "TestTabFormat": "Prueba: {0}"
+    "TestTabFormat": "Prueba: {0}",
+    "BreadcrumbLabel": "Ruta de navegación"
   },
   "WidgetLibrary": {
     "Title": "Biblioteca de widgets",

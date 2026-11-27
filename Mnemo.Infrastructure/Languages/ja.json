@@ -639,7 +639,8 @@
     "ReleaseNotesRemoved": "削除",
     "ReleaseNotesSecurity": "セキュリティ",
     "ReleaseNotesOlder": "GitHub で過去のバージョンを見る",
-    "ReleaseNotesEmpty": "このバージョンのリリースノートはまだありません。"
+    "ReleaseNotesEmpty": "このバージョンのリリースノートはまだありません。",
+    "NotificationsLabel": "通知"
   },
   "Notes": {
     "SpellingManageIgnored": "このノートで無視した単語",
@@ -1261,7 +1262,8 @@
     "Forward": "進む",
     "TestTab": "テスト",
     "StudyTabFormat": "学習: {0}",
-    "TestTabFormat": "テスト: {0}"
+    "TestTabFormat": "テスト: {0}",
+    "BreadcrumbLabel": "パンくずリスト"
   },
   "WidgetLibrary": {
     "Title": "ウィジェットライブラリ",

@@ -3,10 +3,10 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 6d41066abefeb8e8d59d2a1f524d31244ff0532e350860903a855e453cce18cf
+sha256 c0cca1473cca97674fd1ff9287b9c53ffc9e813453f33976ef0a0b2e84039ff3
 namespaces 37
-keys 2882
-  App 60
+keys 2884
+  App 61
   Common 107
   EmojiPicker 14
   Errors 59
@@ -28,7 +28,7 @@ keys 2882
   Settings 348
   Sidebar 26
   StudyGoals 14
-  Topbar 21
+  Topbar 22
   TransferWarnings 93
   Trash 83
   UsageSummary 22
@@ -45,10 +45,10 @@ keys 2882
   WidgetToday 13
 
 culture de
-sha256 30262c3d59e2f7f8cc05481067edd45211034d4eacb4948b8e2b75c2e7ce5bf4
+sha256 26da7fc9737142a3afbcc95730780ea26be0182427d82054bbdbff525bb051c1
 namespaces 37
-keys 2882
-  App 60
+keys 2884
+  App 61
   Common 107
   EmojiPicker 14
   Errors 59
@@ -70,7 +70,7 @@ keys 2882
   Settings 348
   Sidebar 26
   StudyGoals 14
-  Topbar 21
+  Topbar 22
   TransferWarnings 93
   Trash 83
   UsageSummary 22
@@ -87,10 +87,10 @@ keys 2882
   WidgetToday 13
 
 culture es
-sha256 9c95592c6857d8e992b751ee8e95af9770da0938744219e1bc3adfae0e2b2eae
+sha256 69d1c1ccd48b4c8594eb9007473078f9b806a47967b2e508254e0e3bd24cbcee
 namespaces 37
-keys 2882
-  App 60
+keys 2884
+  App 61
   Common 107
   EmojiPicker 14
   Errors 59
@@ -112,7 +112,7 @@ keys 2882
   Settings 348
   Sidebar 26
   StudyGoals 14
-  Topbar 21
+  Topbar 22
   TransferWarnings 93
   Trash 83
   UsageSummary 22
@@ -129,10 +129,10 @@ keys 2882
   WidgetToday 13
 
 culture ja
-sha256 9e5289dd4de12365ac185a3d10e152b2e39263a953a1b56e75fa2f73ae141aa9
+sha256 3ac497d5a0e63316323105ca763b5b73f23978eed6fa0d20234fe886c6c05224
 namespaces 37
-keys 2882
-  App 60
+keys 2884
+  App 61
   Common 107
   EmojiPicker 14
   Errors 59
@@ -154,7 +154,7 @@ keys 2882
   Settings 348
   Sidebar 26
   StudyGoals 14
-  Topbar 21
+  Topbar 22
   TransferWarnings 93
   Trash 83
   UsageSummary 22
@@ -171,10 +171,10 @@ keys 2882
   WidgetToday 13
 
 culture nb
-sha256 a38f83af28b43f0828e92f2c091912475464fc6976d706e0ed571e91e0bbfd80
+sha256 21d191302a14ab38987e26a61f35896c82f86a21befca01047a23ff30fdb686d
 namespaces 37
-keys 2882
-  App 60
+keys 2884
+  App 61
   Common 107
   EmojiPicker 14
   Errors 59
@@ -196,7 +196,7 @@ keys 2882
   Settings 348
   Sidebar 26
   StudyGoals 14
-  Topbar 21
+  Topbar 22
   TransferWarnings 93
   Trash 83
   UsageSummary 22

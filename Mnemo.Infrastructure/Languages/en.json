@@ -642,7 +642,8 @@
     "ReleaseNotesRemoved": "Removed",
     "ReleaseNotesSecurity": "Security",
     "ReleaseNotesOlder": "Older versions on GitHub",
-    "ReleaseNotesEmpty": "This version has no release notes yet."
+    "ReleaseNotesEmpty": "This version has no release notes yet.",
+    "NotificationsLabel": "Notifications"
   },
   "Notes": {
     "SpellingManageIgnored": "Words ignored here",
@@ -1267,7 +1268,8 @@
     "Forward": "Forward",
     "TestTab": "Test",
     "StudyTabFormat": "Study: {0}",
-    "TestTabFormat": "Test: {0}"
+    "TestTabFormat": "Test: {0}",
+    "BreadcrumbLabel": "Breadcrumb"
   },
   "WidgetLibrary": {
     "Title": "Widget library",

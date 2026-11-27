@@ -642,7 +642,8 @@
     "ReleaseNotesRemoved": "Fjernet",
     "ReleaseNotesSecurity": "Sikkerhet",
     "ReleaseNotesOlder": "Eldre versjoner på GitHub",
-    "ReleaseNotesEmpty": "Denne versjonen har ingen utgivelsesnotater ennå."
+    "ReleaseNotesEmpty": "Denne versjonen har ingen utgivelsesnotater ennå.",
+    "NotificationsLabel": "Varsler"
   },
   "Notes": {
     "SpellingManageIgnored": "Ord som ignoreres her",
@@ -1267,7 +1268,8 @@
     "Forward": "Fremover",
     "TestTab": "Test",
     "StudyTabFormat": "Studer: {0}",
-    "TestTabFormat": "Test: {0}"
+    "TestTabFormat": "Test: {0}",
+    "BreadcrumbLabel": "Brødsmulesti"
   },
   "WidgetLibrary": {
     "Title": "Widget-bibliotek",
