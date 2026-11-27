@@ -640,6 +640,27 @@
     "BetweenBackToFlashcards": "Tilbake til Flashcards",
     "BetweenSkipHint": "hopp over {0}",
     "BetweenStopHint": "stopp her",
-    "BetweenCloseHint": "lukk"
+    "BetweenCloseHint": "lukk",
+    "BuiltInTypeBasic": "Enkel",
+    "BuiltInTypeBasicReverse": "Enkel og omvendt",
+    "BuiltInTypeVocabulary": "Vokabular",
+    "BuiltInFieldFront": "Forside",
+    "BuiltInFieldBack": "Bakside",
+    "BuiltInFieldWord": "Ord",
+    "BuiltInFieldMeaning": "Betydning",
+    "BuiltInFieldExample": "Eksempel",
+    "BuiltInFieldText": "Tekst",
+    "BuiltInFieldExtra": "Ekstra",
+    "BuiltInFieldImage": "Bilde",
+    "BuiltInFieldMasks": "Masker",
+    "BuiltInLayoutRecognition": "Gjenkjenning",
+    "BuiltInLayoutRecall": "Gjenkalling",
+    "BuiltInLayoutProduction": "Produksjon",
+    "BuiltInLayoutInContext": "I kontekst",
+    "BuiltInHintQuestion": "Spørsmålet",
+    "BuiltInHintAnswer": "Svaret",
+    "BuiltInHintShownWithAnswer": "Vises sammen med hvert svar",
+    "BuiltInHintExample": "En setning som bruker det, valgfritt",
+    "BuiltInHintExtra": "Vises på hvert kort laget fra denne oppføringen"
   }
 }

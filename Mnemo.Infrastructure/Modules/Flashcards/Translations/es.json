@@ -640,6 +640,27 @@
     "BetweenBackToFlashcards": "Volver a Tarjetas",
     "BetweenSkipHint": "omitir {0}",
     "BetweenStopHint": "parar aquí",
-    "BetweenCloseHint": "cerrar"
+    "BetweenCloseHint": "cerrar",
+    "BuiltInTypeBasic": "Básica",
+    "BuiltInTypeBasicReverse": "Básica y reversa",
+    "BuiltInTypeVocabulary": "Vocabulario",
+    "BuiltInFieldFront": "Anverso",
+    "BuiltInFieldBack": "Reverso",
+    "BuiltInFieldWord": "Palabra",
+    "BuiltInFieldMeaning": "Significado",
+    "BuiltInFieldExample": "Ejemplo",
+    "BuiltInFieldText": "Texto",
+    "BuiltInFieldExtra": "Extra",
+    "BuiltInFieldImage": "Imagen",
+    "BuiltInFieldMasks": "Máscaras",
+    "BuiltInLayoutRecognition": "Reconocimiento",
+    "BuiltInLayoutRecall": "Recuerdo",
+    "BuiltInLayoutProduction": "Producción",
+    "BuiltInLayoutInContext": "En contexto",
+    "BuiltInHintQuestion": "La pregunta",
+    "BuiltInHintAnswer": "La respuesta",
+    "BuiltInHintShownWithAnswer": "Se muestra con cada respuesta",
+    "BuiltInHintExample": "Una frase que lo use, opcional",
+    "BuiltInHintExtra": "Se muestra en cada tarjeta creada a partir de esta entrada"
   }
 }

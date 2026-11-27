@@ -640,6 +640,27 @@
     "BetweenBackToFlashcards": "Back to Flashcards",
     "BetweenSkipHint": "skip {0}",
     "BetweenStopHint": "stop here",
-    "BetweenCloseHint": "close"
+    "BetweenCloseHint": "close",
+    "BuiltInTypeBasic": "Basic",
+    "BuiltInTypeBasicReverse": "Basic and reverse",
+    "BuiltInTypeVocabulary": "Vocabulary",
+    "BuiltInFieldFront": "Front",
+    "BuiltInFieldBack": "Back",
+    "BuiltInFieldWord": "Word",
+    "BuiltInFieldMeaning": "Meaning",
+    "BuiltInFieldExample": "Example",
+    "BuiltInFieldText": "Text",
+    "BuiltInFieldExtra": "Extra",
+    "BuiltInFieldImage": "Image",
+    "BuiltInFieldMasks": "Masks",
+    "BuiltInLayoutRecognition": "Recognition",
+    "BuiltInLayoutRecall": "Recall",
+    "BuiltInLayoutProduction": "Production",
+    "BuiltInLayoutInContext": "In context",
+    "BuiltInHintQuestion": "The question",
+    "BuiltInHintAnswer": "The answer",
+    "BuiltInHintShownWithAnswer": "Shown with every answer",
+    "BuiltInHintExample": "A sentence using it, optional",
+    "BuiltInHintExtra": "Shown on every card made from this entry"
   }
 }

@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 import { SelectControl } from "@/settings/components/controls/SelectControl"
 
+import { draftLayoutName } from "../builtin-names"
 import { marker, type CardTypeDraft, type CardTypeLayoutDraft } from "../card-types"
 import { AREA, FIELD, PICK } from "./field-styles"
 
@@ -66,7 +67,7 @@ export function CardTypeCards({
           <div key={layout.id} className="space-y-2 py-1">
             <div className="flex items-center gap-1.5">
               <input
-                value={layout.name}
+                value={draftLayoutName(t, draft, layout.name)}
                 onChange={(event) => onPatchLayout(layout.id, { name: event.target.value })}
                 placeholder={fc("CardTypesCardNamePlaceholder")}
                 aria-label={fc("CardTypesCardNamePlaceholder")}

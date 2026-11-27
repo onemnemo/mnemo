@@ -38,6 +38,7 @@ import {
   type FactDraft,
   type OcclusionStash,
 } from "./fact-draft"
+import { cardTypeName, localizeCardType } from "../cardtypes/builtin-names"
 import { optionalFieldIds, typeIcon, waitingFields, type FieldWaiting } from "./fact-fields"
 import { CLOZE_GENERATOR, OCCLUSION_GENERATOR } from "./generation"
 import { OCCLUSION_IMAGE_FIELD, OCCLUSION_MASKS_FIELD, parseOcclusion, serializeOcclusion } from "./occlusion"
@@ -305,7 +306,7 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
     deckChoices: options.map((option) => ({ value: option.id, label: option.pathLabel, name: option.name, parent: option.parent })),
     onDeck: (next: string) => setDraft((current) => ({ ...current, deckId: next })),
     typeId: draft.typeId,
-    typeChoices: typeList.map((candidate) => ({ value: candidate.id, label: candidate.name, icon: typeIcon(candidate) })),
+    typeChoices: typeList.map((candidate) => ({ value: candidate.id, label: cardTypeName(t, candidate.id, candidate.name, candidate.isBuiltIn), icon: typeIcon(candidate) })),
     onType: changeType,
     typeLockedReason: savedOcclusion ? fc("CardTypeLockedOcclusion") : undefined,
   }
@@ -313,6 +314,7 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
   if (!hydratedOnce || (isEditMode && typeList.length === 0)) return null
 
   const occlusion = type?.generator === OCCLUSION_GENERATOR ? type : null
+  const shownType = type ? localizeCardType(t, type) : undefined
   const optional = type ? optionalFieldIds(type) : new Set<string>()
   const waiting = type
     ? waitingFields(type, draft, (field, layout) => fc("FactWaitingFormat", { 0: field, 1: layout }))
@@ -364,7 +366,7 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
               </div>
 
               <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-5 pt-1 pb-3" inert={saving}>
-                {(type?.fields ?? []).map((field, index) => (
+                {(shownType?.fields ?? []).map((field, index) => (
                   <FieldEditor
                     key={field.id}
                     field={field}

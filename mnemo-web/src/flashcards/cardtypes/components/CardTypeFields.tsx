@@ -3,6 +3,7 @@ import { IconButton } from "@/components/ui/icon-button"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
+import { draftFieldHint, draftFieldName } from "../builtin-names"
 import { OCCLUSION_GENERATOR } from "../../facts/generation"
 import { OCCLUSION_BACK_FIELD, OCCLUSION_FRONT_FIELD, OCCLUSION_IMAGE_FIELD, OCCLUSION_MASKS_FIELD } from "../../facts/occlusion"
 import type { CardTypeDraft, CardTypeFieldDraft } from "../card-types"
@@ -51,14 +52,14 @@ export function CardTypeFields({
         {draft.fields.map((field, index) => (
           <div key={field.id} className="flex items-center gap-1.5">
             <input
-              value={field.name}
+              value={draftFieldName(t, draft, field.name)}
               onChange={(event) => onPatchField(field.id, { name: event.target.value })}
               placeholder={fc("CardTypesFieldNamePlaceholder")}
               aria-label={fc("CardTypesFieldNamePlaceholder")}
               className={cn(FIELD, "w-[168px] shrink-0")}
             />
             <input
-              value={field.hint}
+              value={draftFieldHint(t, draft, field.hint)}
               onChange={(event) => onPatchField(field.id, { hint: event.target.value })}
               placeholder={fc("CardTypesFieldHintPlaceholder")}
               aria-label={fc("CardTypesFieldHintPlaceholder")}

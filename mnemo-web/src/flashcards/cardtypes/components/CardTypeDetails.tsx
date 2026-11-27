@@ -2,6 +2,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
+import { cardTypeName } from "../builtin-names"
 import { OCCLUSION_GENERATOR } from "../../facts/generation"
 import type { CardTypeDraft, CardTypeFieldDraft, CardTypeLayoutDraft } from "../card-types"
 import { problems } from "../card-types"
@@ -45,7 +46,7 @@ export function CardTypeDetails({
       <label className="flex items-center gap-3">
         <span className="w-[92px] shrink-0 text-[12.5px] text-ink-2">{fc("CardTypesNameLabel")}</span>
         <input
-          value={draft.name}
+          value={cardTypeName(t, draft.serverId, draft.name, draft.isBuiltIn)}
           onChange={(event) => onRename(event.target.value)}
           aria-label={fc("CardTypesNameLabel")}
           className={cn(FIELD, "flex-1")}

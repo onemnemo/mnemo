@@ -8,6 +8,7 @@ import {
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
+import { cardTypeName } from "../builtin-names"
 import type { CardTypeDraft } from "../card-types"
 
 /**
@@ -105,7 +106,7 @@ function CardTypeRow({
               selected ? "font-medium text-ink" : "text-ink-2",
             )}
           >
-            {draft.name}
+            {cardTypeName(t, draft.serverId, draft.name, draft.isBuiltIn)}
           </span>
           <span className="ml-2 shrink-0 text-[11px] tabular-nums text-ink-3" title={useLabel}>
             {draft.factCount}

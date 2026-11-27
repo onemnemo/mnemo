@@ -20,6 +20,7 @@ import {
   useCardTypesQuery,
   useRefreshAfterFactWrite,
 } from "../facts/api"
+import { cardTypeName } from "./builtin-names"
 import { useDiscardGuard } from "../useDiscardGuard"
 import {
   addField,
@@ -124,7 +125,7 @@ export function CardTypeManager({
 
     const confirmed = await dialog.confirm({
       title: fc("CardTypesDeleteTitle"),
-      message: fc("CardTypesDeleteMessage", { 0: draft.name }),
+      message: fc("CardTypesDeleteMessage", { 0: cardTypeName(t, draft.serverId, draft.name, draft.isBuiltIn) }),
       confirmLabel: t("Common", "Delete"),
       cancelLabel: t("Common", "Cancel"),
       destructive: true,
@@ -201,9 +202,9 @@ export function CardTypeManager({
       // cards cannot be restored until the card is back on the type, so it is the one asked.
       const confirmed =
         removed.length > 0
-          ? await ask("CardTypesRemoveCards", removed, draft.name, count)
+          ? await ask("CardTypesRemoveCards", removed, cardTypeName(t, draft.serverId, draft.name, draft.isBuiltIn), count)
           : required.length > 0
-            ? await ask("CardTypesRequiresChange", required, draft.name, count)
+            ? await ask("CardTypesRequiresChange", required, cardTypeName(t, draft.serverId, draft.name, draft.isBuiltIn), count)
             : await dialog.confirm({
                 title: fc("CardTypesUnlistedCardsTitle"),
                 message: tPlural(
@@ -211,7 +212,7 @@ export function CardTypeManager({
                   "Flashcards",
                   "CardTypesUnlistedCards",
                   count,
-                  { 0: draft.name.trim() },
+                  { 0: cardTypeName(t, draft.serverId, draft.name, draft.isBuiltIn).trim() },
                 ),
                 confirmLabel: fc("CardTypesUnlistedCardsConfirm"),
                 cancelLabel: t("Common", "Cancel"),

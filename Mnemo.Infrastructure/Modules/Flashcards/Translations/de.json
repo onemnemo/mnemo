@@ -640,6 +640,27 @@
     "BetweenBackToFlashcards": "Zurück zu Karteikarten",
     "BetweenSkipHint": "{0} überspringen",
     "BetweenStopHint": "hier aufhören",
-    "BetweenCloseHint": "schließen"
+    "BetweenCloseHint": "schließen",
+    "BuiltInTypeBasic": "Einfach",
+    "BuiltInTypeBasicReverse": "Einfach und umgekehrt",
+    "BuiltInTypeVocabulary": "Vokabeln",
+    "BuiltInFieldFront": "Vorderseite",
+    "BuiltInFieldBack": "Rückseite",
+    "BuiltInFieldWord": "Wort",
+    "BuiltInFieldMeaning": "Bedeutung",
+    "BuiltInFieldExample": "Beispiel",
+    "BuiltInFieldText": "Text",
+    "BuiltInFieldExtra": "Zusatz",
+    "BuiltInFieldImage": "Bild",
+    "BuiltInFieldMasks": "Masken",
+    "BuiltInLayoutRecognition": "Erkennen",
+    "BuiltInLayoutRecall": "Abrufen",
+    "BuiltInLayoutProduction": "Produzieren",
+    "BuiltInLayoutInContext": "Im Kontext",
+    "BuiltInHintQuestion": "Die Frage",
+    "BuiltInHintAnswer": "Die Antwort",
+    "BuiltInHintShownWithAnswer": "Wird bei jeder Antwort angezeigt",
+    "BuiltInHintExample": "Ein Satz mit dem Wort, optional",
+    "BuiltInHintExtra": "Wird auf jeder Karte aus diesem Eintrag angezeigt"
   }
 }

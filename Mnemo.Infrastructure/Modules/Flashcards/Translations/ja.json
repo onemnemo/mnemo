@@ -629,6 +629,27 @@
     "BetweenBackToFlashcards": "フラッシュカードに戻る",
     "BetweenSkipHint": "{0}をスキップ",
     "BetweenStopHint": "ここで終了",
-    "BetweenCloseHint": "閉じる"
+    "BetweenCloseHint": "閉じる",
+    "BuiltInTypeBasic": "基本",
+    "BuiltInTypeBasicReverse": "基本と逆",
+    "BuiltInTypeVocabulary": "語彙",
+    "BuiltInFieldFront": "表面",
+    "BuiltInFieldBack": "裏面",
+    "BuiltInFieldWord": "単語",
+    "BuiltInFieldMeaning": "意味",
+    "BuiltInFieldExample": "例文",
+    "BuiltInFieldText": "テキスト",
+    "BuiltInFieldExtra": "補足",
+    "BuiltInFieldImage": "画像",
+    "BuiltInFieldMasks": "マスク",
+    "BuiltInLayoutRecognition": "認識",
+    "BuiltInLayoutRecall": "想起",
+    "BuiltInLayoutProduction": "産出",
+    "BuiltInLayoutInContext": "文脈の中",
+    "BuiltInHintQuestion": "質問",
+    "BuiltInHintAnswer": "答え",
+    "BuiltInHintShownWithAnswer": "すべての答えと一緒に表示されます",
+    "BuiltInHintExample": "使った文、任意",
+    "BuiltInHintExtra": "この素材から作られるすべてのカードに表示されます"
   }
 }

@@ -148,7 +148,7 @@ public sealed record FlashcardCardType(
             Fields:
             [
                 new FlashcardField(ClozeTextFieldId, "Text"),
-                new FlashcardField(ClozeExtraFieldId, "Extra", "Shown on every card from this fact"),
+                new FlashcardField(ClozeExtraFieldId, "Extra", "Shown on every card made from this entry"),
             ],
             SortFieldId: ClozeTextFieldId,
             Layouts: [],

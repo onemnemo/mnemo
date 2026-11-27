@@ -296,7 +296,7 @@ describe("FactEditorOverlay save rule", () => {
     openAddEditor()
     await settle()
 
-    expect(fields().map((el) => el.getAttribute("aria-label"))).toEqual(["Front", "Back"])
+    expect(fields().map((el) => el.getAttribute("aria-label"))).toEqual(["BuiltInFieldFront", "BuiltInFieldBack"])
   })
 
   it("will not save an empty form", async () => {

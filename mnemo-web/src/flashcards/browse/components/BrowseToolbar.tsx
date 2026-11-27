@@ -3,6 +3,7 @@ import type { CardTypeDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Menu, MenuContent, MenuItem, MenuSubMenu, MenuTrigger } from "@/components/ui/menu"
 import { useT } from "@/i18n/useT"
+import { cardTypeName } from "@/flashcards/cardtypes/builtin-names"
 import { cn } from "@/lib/utils"
 
 import {
@@ -52,7 +53,8 @@ export function BrowseToolbar({
   const query = useBrowseView((s) => s.query)
 
   const deckLabel = deckOptions.find((option) => option.id === deckFilter)?.pathLabel ?? undefined
-  const cardTypeLabel = cardTypes.find((type) => type.id === cardTypeFilter)?.name ?? undefined
+  const filterType = cardTypes.find((type) => type.id === cardTypeFilter)
+  const cardTypeLabel = filterType ? cardTypeName(t, filterType.id, filterType.name, filterType.isBuiltIn) : undefined
 
   const filtered =
     stateFilter !== "all" ||
@@ -130,7 +132,7 @@ export function BrowseToolbar({
                     key={type.id}
                     onSelect={() => (type.id === cardTypeFilter ? clearCardTypeFilter() : setCardTypeFilter(type.id))}
                   >
-                    <Checkable label={type.name} active={type.id === cardTypeFilter} />
+                    <Checkable label={cardTypeName(t, type.id, type.name, type.isBuiltIn)} active={type.id === cardTypeFilter} />
                   </MenuItem>
                 ))}
               </MenuSubMenu>

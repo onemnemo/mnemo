@@ -7,6 +7,7 @@ import { Segmented } from "@/components/ui/segmented"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
+import { localizeCardType } from "../../../cardtypes/builtin-names"
 import { SHEET, SHEET_LABEL } from "../../../editor/components/sheet-styles"
 import { TagEditor } from "../../../editor/components/TagEditor"
 import type { CardLoss, FactDraft } from "../../../facts/fact-draft"
@@ -41,8 +42,9 @@ export interface FieldsPanelProps {
 export function FieldsPanel(props: FieldsPanelProps) {
   const { type, draft, editor, loss } = props
   const t = useT()
-  const front = type.fields.find((field) => field.id === OCCLUSION_FRONT_FIELD)
-  const back = type.fields.find((field) => field.id === OCCLUSION_BACK_FIELD)
+  const shown = localizeCardType(t, type)
+  const front = shown.fields.find((field) => field.id === OCCLUSION_FRONT_FIELD)
+  const back = shown.fields.find((field) => field.id === OCCLUSION_BACK_FIELD)
   const count = editor.cards.length
 
   return (
