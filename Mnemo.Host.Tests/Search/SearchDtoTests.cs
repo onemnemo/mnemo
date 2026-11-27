@@ -8,8 +8,7 @@ namespace Mnemo.Host.Tests.Search;
 /// carries an <c>object? Parameter</c> the desktop shell hands straight to its in-process
 /// navigation, which does not survive JSON. This is the contract that every provider's navigation
 /// need still reaches the client through a plain field instead: <c>Id</c> for deck, note and
-/// setting hits; <see cref="SearchFlashcardMetadataDto.DeckId"/> for flashcard hits; <c>GroupId</c>
-/// for the deck-card-summary topic clusters <c>GlobalSearchService</c> synthesizes; <c>Href</c> for
+/// setting hits; <see cref="SearchFlashcardMetadataDto.DeckId"/> for flashcard hits; <c>Href</c> for
 /// navigation hits.
 /// </summary>
 public sealed class SearchDtoTests
@@ -98,27 +97,6 @@ public sealed class SearchDtoTests
     }
 
     [Fact]
-    public void TopicClusterHit_CarriesItsDominantDeckThroughGroupId()
-    {
-        // GlobalSearchService synthesizes these across decks: the id is a cluster key, not
-        // anything navigable, and only GroupId names the deck the client opens.
-        var model = new SearchResultItem
-        {
-            Id = "cluster:amiodarone",
-            Type = SearchResultType.DeckCardSummary,
-            ProviderId = "topic-clusters",
-            Title = "Amiodarone",
-            GroupId = "deck-1",
-            Href = "flashcard-deck",
-        };
-
-        var dto = SearchResultItemDto.FromModel(model);
-
-        Assert.Equal("deck-card-summary", dto.Type);
-        Assert.Equal("deck-1", dto.GroupId);
-    }
-
-    [Fact]
     public void NavigationHit_HasNoIdBeyondItsHref()
     {
         var model = new SearchResultItem
@@ -174,12 +152,11 @@ public sealed class SearchDtoTests
     }
 
     [Fact]
-    public void ResponseDto_FlattensBestMatchesAndGroupsIndependently()
+    public void ResponseDto_CarriesEachGroup()
     {
         var item = new SearchResultItem { Id = "a", ProviderId = "notes", Title = "A" };
         var model = new GlobalSearchResponse
         {
-            BestMatches = [item],
             Groups =
             [
                 new SearchResultGroup
@@ -196,8 +173,7 @@ public sealed class SearchDtoTests
 
         var dto = GlobalSearchResponseDto.FromModel(model);
 
-        Assert.Single(dto.BestMatches);
-        Assert.Single(dto.Groups);
-        Assert.Equal("a", dto.BestMatches[0].Id);
+        var group = Assert.Single(dto.Groups);
+        Assert.Equal("a", Assert.Single(group.Items).Id);
     }
 }

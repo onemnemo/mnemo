@@ -1005,7 +1005,6 @@ export type SearchResultType =
   | "mindmap"
   | "setting"
   | "navigation"
-  | "deck-card-summary"
 
 /**
  * Mirrors Mnemo.Host/Contracts/SearchDto.cs SearchFlashcardMetadataDto. A card's deck context
@@ -1022,7 +1021,7 @@ export interface SearchFlashcardMetadataDto {
 /**
  * Mirrors Mnemo.Host/Contracts/SearchDto.cs SearchResultItemDto. One search hit; a client builds
  * the navigation target from `type` (deck/note/setting on `id`, flashcard on `flashcard.deckId`
- * plus `id`, deck-card-summary on `groupId`, navigation straight to `href`).
+ * plus `id`, navigation straight to `href`).
  */
 export interface SearchResultItemDto {
   id: string
@@ -1057,9 +1056,8 @@ export interface SearchResultGroupDto {
 
 /**
  * Mirrors Mnemo.Host/Contracts/SearchDto.cs GlobalSearchResponseDto, the GET /api/search
- * response: a flat best-matches list plus the full groups it was drawn from.
+ * response: one group per provider that matched.
  */
 export interface GlobalSearchResponseDto {
-  bestMatches: SearchResultItemDto[]
   groups: SearchResultGroupDto[]
 }

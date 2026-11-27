@@ -31,8 +31,7 @@ public static class NavEndpoints
                             item.Ns,
                             NormalizeIcon(item.Icon),
                             item.Order,
-                            item.ChildRoutes,
-                            true))
+                            item.ChildRoutes))
                         .ToList()))
                 .ToList();
         });

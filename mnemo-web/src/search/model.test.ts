@@ -59,7 +59,7 @@ function group(groupKey: string, items: SearchResultItemDto[], extra: Partial<Se
 }
 
 function response(...groups: SearchResultGroupDto[]): GlobalSearchResponseDto {
-  return { bestMatches: [], groups }
+  return { groups }
 }
 
 function input(partial: Partial<SearchInput> & Pick<SearchInput, "pool" | "query">): SearchInput {

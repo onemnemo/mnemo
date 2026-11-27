@@ -74,7 +74,6 @@ public sealed class GlobalSearchServiceKindsTests
         Assert.Equal(500, group.TotalMatched);
         Assert.True(group.HasMore);
         Assert.Equal(["n499", "n498", "n497", "n496", "n495"], group.Items.Select(i => i.Id));
-        Assert.Equal("n499", response.BestMatches[0].Id);
     }
 
     [Fact]

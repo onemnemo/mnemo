@@ -15,7 +15,6 @@ const search = vi.mocked(searchHost)
 
 function answerWith(title: string): GlobalSearchResponseDto {
   return {
-    bestMatches: [],
     groups: [
       {
         groupKey: "notes",

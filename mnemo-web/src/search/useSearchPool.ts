@@ -32,7 +32,6 @@ export function useSearchPool(): SearchPool {
 
     for (const category of categories) {
       for (const item of category.items) {
-        if (!item.visible) continue
         hits.push({
           id: `route:${item.route}`,
           kind: "route",

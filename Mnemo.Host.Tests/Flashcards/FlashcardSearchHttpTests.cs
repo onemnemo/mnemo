@@ -7,11 +7,9 @@ using Xunit;
 namespace Mnemo.Host.Tests.Flashcards;
 
 /// <summary>
-/// The global search route with only the flashcards provider registered. A working
-/// <c>/api/search</c> response proves nothing about flashcards specifically as long as
-/// <c>NavigationSearchProvider</c> alone keeps returning 200s (see
-/// <c>SearchProviderRegistrationTests</c>), so what matters here is that a card actually comes
-/// back, grouped under the flashcards key, with the deck it belongs to attached.
+/// The global search route with the flashcards provider and empty stand-ins for the other groups.
+/// What matters here is that a card actually comes back, grouped under the flashcards key, with
+/// the deck it belongs to attached.
 /// </summary>
 public sealed class FlashcardSearchHttpTests
 {
@@ -45,7 +43,6 @@ public sealed class FlashcardSearchHttpTests
 
         var result = JsonSerializer.Deserialize<GlobalSearchResponseDto>(await response.Content.ReadAsStringAsync(), Json)!;
         Assert.Empty(result.Groups);
-        Assert.Empty(result.BestMatches);
     }
 
     [Fact]
@@ -115,6 +112,21 @@ public sealed class FlashcardSearchHttpTests
 
         Assert.Equal(System.Net.HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("unknown_search_kind", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task AKnownKindWithoutAProviderStillSearchesTheOthers()
+    {
+        await using var h = new FlashcardHttpHarness(withMindmapSearch: false);
+        await h.StartAsync();
+        var deckId = await CreateDeckAsync(h, "Chemistry");
+        await CreateCardAsync(h, deckId, "atomic number of carbon", "6");
+
+        var response = await h.Client.GetAsync("/api/search?q=carbon&kinds=notes,flashcards,mindmaps");
+        response.EnsureSuccessStatusCode();
+
+        var result = JsonSerializer.Deserialize<GlobalSearchResponseDto>(await response.Content.ReadAsStringAsync(), Json)!;
+        Assert.Single(result.Groups, g => g.GroupKey == "flashcards");
     }
 
     private static async Task<string> CreateDeckAsync(FlashcardHttpHarness h, string name)

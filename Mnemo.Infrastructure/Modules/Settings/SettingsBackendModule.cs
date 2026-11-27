@@ -1,20 +1,15 @@
 using System;
 using Mnemo.Core.Services;
-using Mnemo.Core.Services.Search;
-using Microsoft.Extensions.DependencyInjection;
-using Mnemo.Infrastructure.Services.Search;
 
 namespace Mnemo.Infrastructure.Modules.Settings;
 
 /// <summary>
-/// The settings module's place in the navigation, and its search provider. The settings screen is registered by the Avalonia
-/// half of this module.
+/// The settings module's place in the navigation.
 /// </summary>
 public sealed class SettingsBackendModule : IModule
 {
     public void ConfigureServices(IServiceRegistrar services)
     {
-        services.AddSingleton<ISearchProvider, SettingsSearchProvider>();
     }
 
     public void RegisterTranslationSources(ITranslationSourceRegistry registry)

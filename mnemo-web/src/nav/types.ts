@@ -10,8 +10,6 @@ export interface NavItemModel {
   icon: string
   order: number
   childRoutes: string[]
-  /** False when a visibility requirement (e.g. a setting) hides it. */
-  visible: boolean
 }
 
 export interface NavCategoryModel {

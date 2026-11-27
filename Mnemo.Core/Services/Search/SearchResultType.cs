@@ -8,6 +8,5 @@ public enum SearchResultType
     Note = 3,
     Mindmap = 4,
     Setting = 5,
-    Navigation = 6,
-    DeckCardSummary = 7
+    Navigation = 6
 }

@@ -328,7 +328,6 @@ public static class HostComposition
         services.AddSingleton<IStatisticsManager, StatisticsManager>();
         services.AddSingleton<NavigationStatisticsTracker>();
         services.AddSingleton<IGlobalSearchService, GlobalSearchService>();
-        services.AddSingleton<ISearchProvider, NavigationSearchProvider>();
 
         // 3. Modules: backend-side registrations only.
         services.AddSingleton<IReadOnlyList<IModule>>(modules);

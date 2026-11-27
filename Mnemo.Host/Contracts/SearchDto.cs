@@ -16,7 +16,6 @@ public static class SearchWire
         SearchResultType.Mindmap => "mindmap",
         SearchResultType.Setting => "setting",
         SearchResultType.Navigation => "navigation",
-        SearchResultType.DeckCardSummary => "deck-card-summary",
         _ => "unknown",
     };
 }
@@ -42,9 +41,7 @@ public sealed record SearchFlashcardMetadataDto(
 /// a serializable field. A client builds the target from <see cref="Type"/>:
 /// deck and note and setting hits navigate on <see cref="Id"/> (it is the deck id, note id, or
 /// settings key); flashcard hits navigate on <see cref="Flashcard"/>'s <c>DeckId</c>, opening the
-/// card at <see cref="Id"/> within it; deck-card-summary (topic cluster) hits navigate on
-/// <see cref="GroupId"/>, which carries the cluster's dominant deck id; navigation hits go
-/// straight to <see cref="Href"/>. Note and map hits carry their <see cref="FolderId"/> and
+/// card at <see cref="Id"/> within it; navigation hits go straight to <see cref="Href"/>. Note and map hits carry their <see cref="FolderId"/> and
 /// <see cref="ModifiedAt"/>, and card hits their <see cref="DeckId"/>, so a client can filter and
 /// order without a second lookup.
 /// </summary>
@@ -104,14 +101,11 @@ public sealed record SearchResultGroupDto(
         model.HasMore);
 }
 
-/// <summary>The global search palette's response: a flat best-matches list plus the full groups it was drawn from.</summary>
-public sealed record GlobalSearchResponseDto(
-    IReadOnlyList<SearchResultItemDto> BestMatches,
-    IReadOnlyList<SearchResultGroupDto> Groups)
+/// <summary>The global search palette's response: one group per provider that matched.</summary>
+public sealed record GlobalSearchResponseDto(IReadOnlyList<SearchResultGroupDto> Groups)
 {
-    public static readonly GlobalSearchResponseDto Empty = new([], []);
+    public static readonly GlobalSearchResponseDto Empty = new([]);
 
     public static GlobalSearchResponseDto FromModel(GlobalSearchResponse model) => new(
-        model.BestMatches.Select(SearchResultItemDto.FromModel).ToList(),
         model.Groups.Select(SearchResultGroupDto.FromModel).ToList());
 }

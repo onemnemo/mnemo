@@ -12,13 +12,11 @@ namespace Mnemo.Infrastructure.Modules.Flashcards;
 /// <summary>
 /// Everything the flashcards module contributes that is not a screen: its translations, its
 /// place in the navigation, the deck and card search providers, and the study and test chords.
-/// The screens themselves are registered by the Avalonia half of this module.
 /// </summary>
 public sealed class FlashcardsBackendModule : IModule
 {
     public void ConfigureServices(IServiceRegistrar services)
     {
-        services.AddSingleton<ISearchProvider, DecksSearchProvider>();
         services.AddSingleton<ISearchProvider, FlashcardsSearchProvider>();
     }
 

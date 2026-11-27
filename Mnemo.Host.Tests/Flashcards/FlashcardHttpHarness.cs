@@ -57,7 +57,7 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
     public HttpClient Client => _client ?? throw new InvalidOperationException(
         "Call StartAsync before using Client.");
 
-    public FlashcardHttpHarness(ILibraryMigrator? migrator = null)
+    public FlashcardHttpHarness(ILibraryMigrator? migrator = null, bool withMindmapSearch = true)
     {
         _libraryOpen = migrator is null or { IsReady: true };
         _dbPath = Path.Combine(Path.GetTempPath(), $"mnemo_host_fc_{Guid.NewGuid():N}.db");
@@ -120,6 +120,9 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
         builder.Services.AddSingleton<SharedImageStore>();
         builder.Services.AddSingleton<ImageFileLocks>();
         builder.Services.AddSingleton<ISearchProvider>(searchProvider);
+        builder.Services.AddSingleton<ISearchProvider>(new EmptySearchProvider("notes"));
+        if (withMindmapSearch)
+            builder.Services.AddSingleton<ISearchProvider>(new EmptySearchProvider("mindmaps"));
         builder.Services.AddSingleton<IGlobalSearchService, GlobalSearchService>();
         builder.Services.AddSingleton<INoteTextIndex>(NoteIndex);
 
@@ -210,6 +213,18 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
         {
         }
     }
+}
+
+/// <summary>Stands in for a search group the harness has no data for, so its key is a known kind.</summary>
+internal sealed class EmptySearchProvider(string key) : ISearchProvider
+{
+    public string ProviderId => key;
+    public string GroupKey => key;
+    public string GroupDisplayName => key;
+    public int GroupOrder => 1;
+
+    public Task<IReadOnlyList<SearchResultItem>> SearchAsync(SearchQuery query, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<SearchResultItem>>([]);
 }
 
 internal sealed class RecordingNoteTextIndex : INoteTextIndex
