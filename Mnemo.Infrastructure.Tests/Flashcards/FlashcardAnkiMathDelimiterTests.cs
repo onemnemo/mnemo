@@ -28,6 +28,12 @@ public sealed class FlashcardAnkiMathDelimiterTests
     // The field syntax older collections carry.
     [InlineData(@"Given [$]e^{i\pi}[/$] here", @"Given $e^{i\pi}$ here")]
     [InlineData(@"Given [$$]\sum_n a_n[/$$] here", @"Given $$\sum_n a_n$$ here")]
+    // A generator that wraps long lines can break one inside a formula, which is only layout.
+    [InlineData("Plot \\(f(x) =\nsin(x)\\) from $0$ to $20$", "Plot $f(x) = sin(x)$ from $0$ to $20$")]
+    [InlineData("Try \\(5x^3 + x -\r\n  7\\)?", "Try $5x^3 + x - 7$?")]
+    [InlineData("Given \\[a +\nb\\] ok", "Given $$a +\nb$$ ok")]
+    // A blank line ends the paragraph, so the pair is not one formula.
+    [InlineData("open \\( x\n\ny \\) close", "open \\( x\n\ny \\) close")]
     // Already in the dialect the renderer reads: left exactly as it is.
     [InlineData("Already $a + b$ fine", "Already $a + b$ fine")]
     // A delimiter without its partner is prose. Opening a formula here would swallow the rest of

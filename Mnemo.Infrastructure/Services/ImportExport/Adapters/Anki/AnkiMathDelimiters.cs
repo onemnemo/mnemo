@@ -29,6 +29,24 @@ internal static class AnkiMathDelimiters
     private static readonly Regex BracketInlineMathRegex = new(@"\[\$\](?<body>.+?)\[/\$\]", RegexOptions.Compiled | RegexOptions.Singleline);
     private static readonly Regex BracketDisplayMathRegex = new(@"\[\$\$\](?<body>.+?)\[/\$\$\]", RegexOptions.Compiled | RegexOptions.Singleline);
 
+    // A formula that a generator wrapped over two or more source lines. A break tag or a blank line
+    // inside the pair means the two delimiters are not one formula.
+    private static readonly Regex WrappedInlineMathRegex = new(
+        @"\\\((?<body>(?:(?!<\s*/?\s*(?:br|div|p|li|ul|ol|tr|td|th|h[1-6]|blockquote|pre)\b)[^\n]|\n(?!\s*\n))+?)\\\)",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    private static readonly Regex LineBreakRegex = new(@"[ \t]*\r?\n[ \t]*", RegexOptions.Compiled);
+
+    /// <summary>
+    /// Joins the source lines of an inline formula into one. Run on a field before its break tags
+    /// become line breaks, so only a break the generator added for layout is joined.
+    /// </summary>
+    public static string JoinWrappedFormulas(string html) =>
+        string.IsNullOrEmpty(html) || !html.Contains('\n')
+            ? html
+            : WrappedInlineMathRegex.Replace(html, match =>
+                @"\(" + LineBreakRegex.Replace(match.Groups["body"].Value, " ") + @"\)");
+
     /// <summary>Rewrites every spelling an Anki field may carry into the dollar dialect.</summary>
     public static string ToCardText(string text)
     {

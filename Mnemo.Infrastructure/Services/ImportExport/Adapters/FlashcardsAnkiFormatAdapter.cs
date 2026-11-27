@@ -1513,6 +1513,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             return string.Empty;
         // Generators such as pandoc wrap long tags, and the field is read one line at a time.
         var normalized = TagRegex.Replace(html, tag => WhitespaceRegex.Replace(tag.Value, " "));
+        normalized = AnkiMathDelimiters.JoinWrappedFormulas(normalized);
         normalized = BreakRegex.Replace(normalized, "\n");
         normalized = CellCloseRegex.Replace(normalized, " ");
         normalized = BlockCloseRegex.Replace(normalized, "\n");
