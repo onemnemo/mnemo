@@ -194,7 +194,7 @@ public static class MindmapTransferEndpoints
             var succeeded = 0;
             var importedMaps = 0;
             var warnings = new List<TransferWarningDto>();
-            var errors = new List<string>();
+            var errors = new ImportErrors();
 
             // Every id is accounted for even if the loop leaves early: a staged file whose import
             // never ran is still nobody's but ours to clean up.
@@ -208,7 +208,7 @@ public static class MindmapTransferEndpoints
                     if (path is null)
                     {
                         pending.Remove(uploadId);
-                        errors.Add("A selected file is no longer available. Add it again and retry.");
+                        errors.Add("ImportFileUnavailable", null, "A selected file is no longer available.");
                         continue;
                     }
 
@@ -218,7 +218,7 @@ public static class MindmapTransferEndpoints
                     {
                         pending.Remove(uploadId);
                         TransferStagingStore.DeleteUpload(uploadId);
-                        errors.Add($"\"{name}\" is not a supported file type.");
+                        errors.Add("ImportFileTypeUnsupported", name, "Not a supported file type.");
                         continue;
                     }
 
@@ -241,7 +241,7 @@ public static class MindmapTransferEndpoints
                         var value = result.Value;
                         if (!result.IsSuccess || value is null || !value.Success)
                         {
-                            errors.Add($"\"{name}\": {result.ErrorMessage ?? value?.ErrorMessage ?? "Import failed."}");
+                            errors.Add(value?.ErrorKey ?? "ImportFileFailed", name, result.ErrorMessage ?? value?.ErrorMessage ?? "Import failed.");
                             continue;
                         }
 
@@ -259,7 +259,7 @@ public static class MindmapTransferEndpoints
                     {
                         // An adapter is free to throw, and one bad file must not discard the results
                         // of the files around it.
-                        errors.Add($"\"{name}\": {ex.Message}");
+                        errors.Add("ImportFileFailed", name, $"{ex.GetType().Name}: {ex.Message}");
                     }
                     finally
                     {
@@ -277,7 +277,7 @@ public static class MindmapTransferEndpoints
             }
 
             // The notification groups repeats; the app log keeps the full list.
-            await InboxSources.ImportFailedAsync(inbox, logger, errors).ConfigureAwait(false);
+            await InboxSources.ImportFailedAsync(inbox, logger, errors.Log).ConfigureAwait(false);
             TransferWarningLog.Log(logger, LogCategory, warnings);
 
             return Results.Ok(new MindmapTransferImportResultDto(
@@ -285,7 +285,7 @@ public static class MindmapTransferEndpoints
                 uploadIds.Count - succeeded,
                 Math.Max(0, importedMaps),
                 warnings,
-                errors));
+                errors.Wire));
         }).RequireLibraryReady();
     }
 

@@ -1622,7 +1622,25 @@
     "RestoreRecoveryPending": "Hay que recuperar una restauración interrumpida antes de iniciar otra.",
     "RestartUnavailable": "Mnemo no pudo reiniciarse solo. Ciérralo y ábrelo de nuevo para terminar la restauración.",
     "BackupSelectionLapsed": "La elección del archivo de copia ha caducado. Elígelo de nuevo.",
-    "ProfileBackupRequiresRestore": "Esta es una copia completa. Restáurala desde Ajustes, en Almacenamiento y datos."
+    "ProfileBackupRequiresRestore": "Esta es una copia completa. Restáurala desde Ajustes, en Almacenamiento y datos.",
+    "CardHasMaterial": "Esta tarjeta procede de una entrada. Edita la entrada en su lugar.",
+    "TooManyAttachments": "Hay demasiados archivos adjuntos en este lado de la tarjeta.",
+    "NothingSelected": "No se seleccionó nada.",
+    "MarkdownSingleNote": "Markdown exporta una nota cada vez. Usa el formato de paquete para varias notas.",
+    "RevConflict": "El mapa se cambió en otro lugar. Vuelve a cargarlo e inténtalo de nuevo.",
+    "MissingDirectory": "Esa carpeta todavía no existe.",
+    "InvalidParent": "Un elemento no se puede mover dentro de sí mismo.",
+    "UpdateUnsupported": "Esta versión no puede instalar actualizaciones directamente.",
+    "NoUpdateToDownload": "No se ha encontrado ninguna actualización para descargar.",
+    "NoUpdateToApply": "No hay ninguna actualización descargada pendiente de aplicar.",
+    "ProofingLoading": "El diccionario todavía se está cargando.",
+    "ProofingLanguageUnknown": "Ese idioma no tiene ningún diccionario instalado.",
+    "NothingTested": "No se calificó nada, así que no hay puntuación.",
+    "LibraryMigrationFailed": "No se pudieron preparar las carpetas. Reinicia Mnemo e inténtalo de nuevo.",
+    "OverviewLayoutUnreadable": "No se pudo leer el diseño del resumen.",
+    "OverviewLayoutUnwritable": "No se pudo guardar el diseño del resumen.",
+    "InvalidCardType": "No se pudo guardar el tipo de tarjeta.",
+    "InvalidFact": "No se pudo guardar la entrada."
   },
   "TransferWarnings": {
     "ExampleItemFormat": "«{name}»",
@@ -1717,7 +1735,12 @@
     "MindmapValidationFailedGeneric": "Se omitió el mapa mental «{mapTitle}»: no superó la validación.",
     "MindmapFolderRestoredAtRoot": "La carpeta «{folderName}» se restauró en el nivel superior porque su carpeta principal no estaba en el paquete.",
     "UploadPreviewFailed": "No se pudo leer el archivo: {error}",
-    "UploadPreviewUnavailable": "No se pudo leer el archivo."
+    "UploadPreviewUnavailable": "No se pudo leer el archivo.",
+    "ImportFileUnavailable": "Un archivo seleccionado ya no está disponible. Añádelo de nuevo.",
+    "ImportFileTypeUnsupported": "«{fileName}» no es un tipo de archivo compatible.",
+    "ImportFileFailed": "No se pudo importar «{fileName}».",
+    "ImportNoCards": "«{fileName}» no contiene tarjetas que se puedan importar.",
+    "ImportCsvEmpty": "«{fileName}» está vacío."
   },
   "Library": {
     "TreeLabel": "Biblioteca",

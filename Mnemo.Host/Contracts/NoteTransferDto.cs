@@ -54,7 +54,7 @@ public sealed record NoteTransferImportResultDto(
     int FailedFiles,
     int ImportedNotes,
     IReadOnlyList<TransferWarningDto> Warnings,
-    IReadOnlyList<string> Errors,
+    IReadOnlyList<TransferWarningDto> Errors,
     string? OpenNoteId = null);
 
 /// <summary>

@@ -1622,7 +1622,25 @@
     "RestoreRecoveryPending": "En avbrutt gjenoppretting må gjenopprettes før en ny kan starte.",
     "RestartUnavailable": "Mnemo kunne ikke starte på nytt av seg selv. Lukk og åpne det igjen for å fullføre gjenopprettingen.",
     "BackupSelectionLapsed": "Valget av sikkerhetskopifil har utløpt. Velg den på nytt.",
-    "ProfileBackupRequiresRestore": "Dette er en fullstendig sikkerhetskopi. Gjenopprett den fra Innstillinger, under Lagring og data."
+    "ProfileBackupRequiresRestore": "Dette er en fullstendig sikkerhetskopi. Gjenopprett den fra Innstillinger, under Lagring og data.",
+    "CardHasMaterial": "Dette kortet kommer fra en oppføring. Rediger oppføringen i stedet.",
+    "TooManyAttachments": "Det er for mange filer vedlagt denne siden av kortet.",
+    "NothingSelected": "Ingenting er valgt.",
+    "MarkdownSingleNote": "Markdown eksporterer ett notat om gangen. Bruk pakkeformatet for flere notater.",
+    "RevConflict": "Kartet ble endret et annet sted. Last det inn på nytt og prøv igjen.",
+    "MissingDirectory": "Den mappen finnes ikke ennå.",
+    "InvalidParent": "Et element kan ikke flyttes inn i seg selv.",
+    "UpdateUnsupported": "Denne versjonen kan ikke installere oppdateringer direkte.",
+    "NoUpdateToDownload": "Det er ikke funnet noen oppdatering å laste ned.",
+    "NoUpdateToApply": "Ingen nedlastet oppdatering venter på å bli installert.",
+    "ProofingLoading": "Ordboken lastes fortsatt.",
+    "ProofingLanguageUnknown": "Det språket har ingen installert ordbok.",
+    "NothingTested": "Ingenting ble vurdert, så det er ingen poengsum.",
+    "LibraryMigrationFailed": "Mappene kunne ikke klargjøres. Start Mnemo på nytt og prøv igjen.",
+    "OverviewLayoutUnreadable": "Oversiktens oppsett kunne ikke leses.",
+    "OverviewLayoutUnwritable": "Oversiktens oppsett kunne ikke lagres.",
+    "InvalidCardType": "Korttypen kunne ikke lagres.",
+    "InvalidFact": "Oppføringen kunne ikke lagres."
   },
   "TransferWarnings": {
     "ExampleItemFormat": "«{name}»",
@@ -1717,7 +1735,12 @@
     "MindmapValidationFailedGeneric": "Hoppet over tankekartet «{mapTitle}»: det besto ikke valideringen.",
     "MindmapFolderRestoredAtRoot": "Mappen «{folderName}» ble gjenopprettet på øverste nivå fordi den overordnede mappen ikke var i pakken.",
     "UploadPreviewFailed": "Filen kunne ikke leses: {error}",
-    "UploadPreviewUnavailable": "Filen kunne ikke leses."
+    "UploadPreviewUnavailable": "Filen kunne ikke leses.",
+    "ImportFileUnavailable": "En valgt fil er ikke lenger tilgjengelig. Legg den til på nytt.",
+    "ImportFileTypeUnsupported": "«{fileName}» er ikke en støttet filtype.",
+    "ImportFileFailed": "«{fileName}» kunne ikke importeres.",
+    "ImportNoCards": "«{fileName}» har ingen kort som kan importeres.",
+    "ImportCsvEmpty": "«{fileName}» er tom."
   },
   "Library": {
     "TreeLabel": "Bibliotek",

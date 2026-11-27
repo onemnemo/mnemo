@@ -46,7 +46,7 @@ public sealed record MindmapTransferImportResultDto(
     int FailedFiles,
     int ImportedMaps,
     IReadOnlyList<TransferWarningDto> Warnings,
-    IReadOnlyList<string> Errors);
+    IReadOnlyList<TransferWarningDto> Errors);
 
 /// <summary>
 /// Export body. <paramref name="MapIds"/> is always explicit: the package adapter reads an empty

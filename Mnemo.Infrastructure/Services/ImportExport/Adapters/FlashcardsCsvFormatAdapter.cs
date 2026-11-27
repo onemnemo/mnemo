@@ -101,7 +101,8 @@ public sealed class FlashcardsCsvFormatAdapter : IContentFormatAdapter
                 Success = false,
                 ContentType = ContentType,
                 FormatId = FormatId,
-                ErrorMessage = "CSV file is empty."
+                ErrorMessage = "CSV file is empty.",
+                ErrorKey = "ImportCsvEmpty"
             };
         }
 

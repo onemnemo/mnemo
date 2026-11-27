@@ -18,8 +18,8 @@ const ERRORS = "Errors"
 /**
  * Translation keys under the Errors namespace, by the code the Host answers with.
  *
- * A code that is missing here falls back to the Host's own sentence. Codes whose sentence is the
- * whole point, a validation detail the client already guards against, stay out on purpose.
+ * A code that is missing here is worded as a generic failure. Codes the client already guards
+ * against, such as a malformed request, stay out on purpose.
  */
 export const ERROR_KEYS: Readonly<Record<string, string>> = {
   internal_error: "InternalError",
@@ -94,16 +94,38 @@ export const ERROR_KEYS: Readonly<Record<string, string>> = {
   restart_unavailable: "RestartUnavailable",
   unknown_backup_grant: "BackupSelectionLapsed",
   profile_backup_requires_restore: "ProfileBackupRequiresRestore",
+  card_has_material: "CardHasMaterial",
+  invalid_card_type: "InvalidCardType",
+  invalid_fact: "InvalidFact",
+  too_many_attachments: "TooManyAttachments",
+  no_cards: "NothingSelected",
+  no_facts: "NothingSelected",
+  no_entries: "NothingSelected",
+  no_decks: "NothingSelected",
+  no_notes: "NothingSelected",
+  no_maps: "NothingSelected",
+  markdown_single_note: "MarkdownSingleNote",
+  rev_conflict: "RevConflict",
+  missing_directory: "MissingDirectory",
+  invalid_parent: "InvalidParent",
+  update_unsupported: "UpdateUnsupported",
+  nothing_to_download: "NoUpdateToDownload",
+  not_ready: "NoUpdateToApply",
+  proofing_loading: "ProofingLoading",
+  proofing_language_unknown: "ProofingLanguageUnknown",
+  nothing_tested: "NothingTested",
+  library_migration_failed: "LibraryMigrationFailed",
+  overview_layout_unreadable: "OverviewLayoutUnreadable",
+  overview_layout_unwritable: "OverviewLayoutUnwritable",
 }
 
 /**
  * What a failure toast says under its title.
  *
  * The Host's code is chosen over its sentence wherever this build knows the code, and a surface
- * with wording of its own for a code passes it in and wins. A code this build does not know keeps
- * the Host's sentence so an older client still says something useful. A failure without a stable
- * code gets shared translated wording instead of leaking a browser or operating system sentence
- * in a different language.
+ * with wording of its own for a code passes it in and wins. A code this build does not know, and a
+ * failure without a stable code, get the shared generic wording. The Host's English sentence and
+ * browser or operating system messages are never shown.
  *
  * @param own Wording the calling surface has for particular codes, already translated.
  */
@@ -117,8 +139,7 @@ export function describeError(
     const wording = own[error.code]
     if (wording !== undefined) return wording
     const key = ERROR_KEYS[error.code]
-    if (key !== undefined) return t(ERRORS, key)
-    return error.message
+    return t(ERRORS, key ?? "RequestFailed")
   }
   return error instanceof Error ? t(ERRORS, "RequestFailed") : undefined
 }

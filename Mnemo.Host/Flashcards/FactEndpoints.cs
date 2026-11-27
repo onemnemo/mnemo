@@ -45,11 +45,11 @@ public static class FactEndpoints
                 : Results.Ok(CardTypeDto.FromModel(type));
         });
 
-        endpoints.MapPost("/api/card-types", (SaveCardTypeDto body, IFlashcardFactService facts, CancellationToken cancellationToken) =>
-            SaveCardTypeAsync(body, body.Id, facts, cancellationToken));
+        endpoints.MapPost("/api/card-types", (SaveCardTypeDto body, IFlashcardFactService facts, ILoggerService logger, CancellationToken cancellationToken) =>
+            SaveCardTypeAsync(body, body.Id, facts, logger, cancellationToken));
 
-        endpoints.MapPut("/api/card-types/{id}", (string id, SaveCardTypeDto body, IFlashcardFactService facts, CancellationToken cancellationToken) =>
-            SaveCardTypeAsync(body, id, facts, cancellationToken));
+        endpoints.MapPut("/api/card-types/{id}", (string id, SaveCardTypeDto body, IFlashcardFactService facts, ILoggerService logger, CancellationToken cancellationToken) =>
+            SaveCardTypeAsync(body, id, facts, logger, cancellationToken));
 
         // What the save would cost, without making it. The editor asks before it raises a
         // confirmation, because only the collection knows how much of the material a newly
@@ -67,7 +67,7 @@ public static class FactEndpoints
             return Results.Ok(CardTypePreflightDto.FromModel(preflight));
         });
 
-        endpoints.MapDelete("/api/card-types/{id}", async (string id, IFlashcardFactService facts, CancellationToken cancellationToken) =>
+        endpoints.MapDelete("/api/card-types/{id}", async (string id, IFlashcardFactService facts, ILoggerService logger, CancellationToken cancellationToken) =>
         {
             try
             {
@@ -78,7 +78,8 @@ public static class FactEndpoints
             }
             catch (InvalidOperationException ex)
             {
-                return Results.Conflict(new ErrorDto("card_type_in_use", ex.Message));
+                logger.Warning("Flashcards", $"Card type '{id}' was not deleted: {ex.Message}");
+                return Results.Conflict(new ErrorDto("card_type_in_use", "This card type is still used by some entries."));
             }
         });
     }
@@ -87,6 +88,7 @@ public static class FactEndpoints
         SaveCardTypeDto body,
         string? id,
         IFlashcardFactService facts,
+        ILoggerService logger,
         CancellationToken cancellationToken)
     {
         var name = body.Name?.Trim();
@@ -106,7 +108,8 @@ public static class FactEndpoints
         }
         catch (ArgumentException ex)
         {
-            return Results.BadRequest(new ErrorDto("invalid_card_type", ex.Message));
+            logger.Warning("Flashcards", $"Card type '{typeId}' was not saved: {ex.Message}");
+            return Results.BadRequest(new ErrorDto("invalid_card_type", "The card type could not be saved."));
         }
     }
 
@@ -156,14 +159,16 @@ public static class FactEndpoints
             SaveFactDto body,
             IFlashcardFactService facts,
             IFlashcardLibraryService library,
-            CancellationToken cancellationToken) => SaveFactAsync(body, body.Id, facts, library, cancellationToken));
+            ILoggerService logger,
+            CancellationToken cancellationToken) => SaveFactAsync(body, body.Id, facts, library, logger, cancellationToken));
 
         endpoints.MapPut("/api/facts/{id}", (
             string id,
             SaveFactDto body,
             IFlashcardFactService facts,
             IFlashcardLibraryService library,
-            CancellationToken cancellationToken) => SaveFactAsync(body, id, facts, library, cancellationToken));
+            ILoggerService logger,
+            CancellationToken cancellationToken) => SaveFactAsync(body, id, facts, library, logger, cancellationToken));
 
         // Deleting material takes every card it makes, wherever those cards were filed, because a
         // card without its material has nothing left to generate or edit it. All of it comes back
@@ -190,6 +195,7 @@ public static class FactEndpoints
         string? id,
         IFlashcardFactService facts,
         IFlashcardLibraryService library,
+        ILoggerService logger,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(body.DeckId))
@@ -237,7 +243,8 @@ public static class FactEndpoints
         }
         catch (ArgumentException ex)
         {
-            return Results.BadRequest(new ErrorDto("invalid_fact", ex.Message));
+            logger.Warning("Flashcards", $"Material was not saved: {ex.Message}");
+            return Results.BadRequest(new ErrorDto("invalid_fact", "The entry could not be saved."));
         }
     }
 

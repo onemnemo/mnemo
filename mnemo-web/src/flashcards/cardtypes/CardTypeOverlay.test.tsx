@@ -614,7 +614,7 @@ describe("CardTypeOverlay delete refusal", () => {
     expect([...document.querySelectorAll('div[role="option"]')]).toHaveLength(3)
   })
 
-  it("shows what the server said when the failure is not one it has wording for", async () => {
+  it("words a failure it has no wording for with the shared generic text", async () => {
     mocks.confirm.mockResolvedValue(true)
     mocks.deleteCardType.mockRejectedValue(new ApiError("the collection is locked", 423, "collection_locked"))
     open()
@@ -625,7 +625,7 @@ describe("CardTypeOverlay delete refusal", () => {
     await settle()
 
     expect(mocks.warn).toHaveBeenCalledWith("CardTypesDeleteBlockedTitle", {
-      description: "the collection is locked",
+      description: "RequestFailed",
     })
   })
 })

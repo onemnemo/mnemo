@@ -1605,7 +1605,25 @@
     "RestoreRecoveryPending": "別の復元を開始する前に、中断された復元を回復する必要があります。",
     "RestartUnavailable": "Mnemo を自動で再起動できませんでした。復元を完了するには、いったん閉じて開き直してください。",
     "BackupSelectionLapsed": "バックアップファイルの選択の有効期限が切れました。もう一度選択してください。",
-    "ProfileBackupRequiresRestore": "これは完全なバックアップです。設定の「ストレージとデータ」から復元してください。"
+    "ProfileBackupRequiresRestore": "これは完全なバックアップです。設定の「ストレージとデータ」から復元してください。",
+    "CardHasMaterial": "このカードは素材から作られています。代わりに素材を編集してください。",
+    "TooManyAttachments": "カードのこの面に添付されているファイルが多すぎます。",
+    "NothingSelected": "何も選択されていません。",
+    "MarkdownSingleNote": "Markdown では一度に 1 つのノートしか書き出せません。複数のノートにはパッケージ形式を使用してください。",
+    "RevConflict": "マップが別の場所で変更されました。再読み込みしてもう一度お試しください。",
+    "MissingDirectory": "そのフォルダーはまだ存在しません。",
+    "InvalidParent": "項目を自分自身の中に移動することはできません。",
+    "UpdateUnsupported": "このビルドではアップデートをその場でインストールできません。",
+    "NoUpdateToDownload": "ダウンロードできるアップデートが見つかっていません。",
+    "NoUpdateToApply": "適用待ちのダウンロード済みアップデートはありません。",
+    "ProofingLoading": "辞書をまだ読み込み中です。",
+    "ProofingLanguageUnknown": "その言語の辞書はインストールされていません。",
+    "NothingTested": "採点されたものがないため、スコアはありません。",
+    "LibraryMigrationFailed": "フォルダーを準備できませんでした。Mnemo を再起動してもう一度お試しください。",
+    "OverviewLayoutUnreadable": "概要のレイアウトを読み込めませんでした。",
+    "OverviewLayoutUnwritable": "概要のレイアウトを保存できませんでした。",
+    "InvalidCardType": "カードタイプを保存できませんでした。",
+    "InvalidFact": "素材を保存できませんでした。"
   },
   "TransferWarnings": {
     "ExampleItemFormat": "「{name}」",
@@ -1699,7 +1717,12 @@
     "MindmapValidationFailedGeneric": "マインドマップ「{mapTitle}」をスキップしました。検証に失敗しました。",
     "MindmapFolderRestoredAtRoot": "フォルダー「{folderName}」は、親フォルダーがパッケージ内になかったため、ライブラリのトップレベルに復元されました。",
     "UploadPreviewFailed": "ファイルを読み込めませんでした: {error}",
-    "UploadPreviewUnavailable": "ファイルを読み込めませんでした。"
+    "UploadPreviewUnavailable": "ファイルを読み込めませんでした。",
+    "ImportFileUnavailable": "選択したファイルは利用できなくなりました。もう一度追加してください。",
+    "ImportFileTypeUnsupported": "「{fileName}」は対応していないファイル形式です。",
+    "ImportFileFailed": "「{fileName}」をインポートできませんでした。",
+    "ImportNoCards": "「{fileName}」にインポートできるカードがありません。",
+    "ImportCsvEmpty": "「{fileName}」は空です。"
   },
   "Library": {
     "TreeLabel": "ライブラリ",

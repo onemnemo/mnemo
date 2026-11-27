@@ -694,7 +694,7 @@ export interface TransferImportResultDto {
   failedFiles: number
   importedCards: number
   warnings: TransferWarningDto[]
-  errors: string[]
+  errors: TransferWarningDto[]
 }
 
 /** Mirrors Mnemo.Host/Contracts/TransferDto.cs TransferExportDto. */
@@ -740,7 +740,7 @@ export interface NoteTransferImportResultDto {
   failedFiles: number
   importedNotes: number
   warnings: TransferWarningDto[]
-  errors: string[]
+  errors: TransferWarningDto[]
   /** Set only when the request created exactly one new note. */
   openNoteId?: string | null
 }
@@ -781,7 +781,7 @@ export interface MindmapTransferImportResultDto {
   failedFiles: number
   importedMaps: number
   warnings: TransferWarningDto[]
-  errors: string[]
+  errors: TransferWarningDto[]
 }
 
 /** Mirrors Mnemo.Host/Contracts/MindmapTransferDto.cs MindmapTransferExportDto. */

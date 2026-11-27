@@ -1622,7 +1622,25 @@
     "RestoreRecoveryPending": "An interrupted restore must be recovered before another can start.",
     "RestartUnavailable": "Mnemo couldn't restart itself. Close and reopen it to finish restoring.",
     "BackupSelectionLapsed": "The backup file choice expired. Choose it again.",
-    "ProfileBackupRequiresRestore": "This is a full backup. Restore it from Settings, under Storage & data."
+    "ProfileBackupRequiresRestore": "This is a full backup. Restore it from Settings, under Storage & data.",
+    "CardHasMaterial": "This card comes from an entry. Edit the entry instead.",
+    "TooManyAttachments": "Too many files are attached to this side of the card.",
+    "NothingSelected": "Nothing was selected.",
+    "MarkdownSingleNote": "Markdown exports one note at a time. Use the package format for several notes.",
+    "RevConflict": "The map was changed somewhere else. Reload it and try again.",
+    "MissingDirectory": "That folder does not exist yet.",
+    "InvalidParent": "An item cannot be moved inside itself.",
+    "UpdateUnsupported": "This build cannot install updates in place.",
+    "NoUpdateToDownload": "No update has been found to download.",
+    "NoUpdateToApply": "No downloaded update is waiting to be applied.",
+    "ProofingLoading": "The dictionary is still loading.",
+    "ProofingLanguageUnknown": "That language has no installed dictionary.",
+    "NothingTested": "Nothing was graded, so there is no score.",
+    "LibraryMigrationFailed": "Folders could not be prepared. Restart Mnemo and try again.",
+    "OverviewLayoutUnreadable": "The overview layout could not be read.",
+    "OverviewLayoutUnwritable": "The overview layout could not be saved.",
+    "InvalidCardType": "The card type could not be saved.",
+    "InvalidFact": "The entry could not be saved."
   },
   "TransferWarnings": {
     "ExampleItemFormat": "'{name}'",
@@ -1717,7 +1735,12 @@
     "MindmapValidationFailedGeneric": "Skipped mindmap '{mapTitle}': it failed validation.",
     "MindmapFolderRestoredAtRoot": "Folder '{folderName}' was restored at the library root because its parent folder was not in the package.",
     "UploadPreviewFailed": "The file could not be read: {error}",
-    "UploadPreviewUnavailable": "The file could not be read."
+    "UploadPreviewUnavailable": "The file could not be read.",
+    "ImportFileUnavailable": "A selected file is no longer available. Add it again.",
+    "ImportFileTypeUnsupported": "\"{fileName}\" is not a supported file type.",
+    "ImportFileFailed": "\"{fileName}\" could not be imported.",
+    "ImportNoCards": "\"{fileName}\" has no cards that can be imported.",
+    "ImportCsvEmpty": "\"{fileName}\" is empty."
   },
   "Library": {
     "TreeLabel": "Library",

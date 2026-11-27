@@ -162,7 +162,7 @@ public static class TestSessionEndpoints
 
         var tested = body.GotIt + body.Close + body.Missed;
         if (tested <= 0)
-            return Results.BadRequest(new ErrorDto("nothing_tested", "An attempt with no graded cards is not a score."));
+            return Results.BadRequest(new ErrorDto("nothing_tested", "Nothing was graded, so there is no score."));
 
         var completedAt = DateTimeOffset.UtcNow;
         // A Close counts half, which is the formula FlashcardTestAttempt.ScorePct documents.

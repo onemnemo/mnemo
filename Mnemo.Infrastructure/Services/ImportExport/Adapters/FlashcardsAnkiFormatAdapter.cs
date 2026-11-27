@@ -403,7 +403,8 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                     ["flashcards"] = importedCards
                 },
                 Warnings = warnings,
-                ErrorMessage = importedCards > 0 ? null : "No importable cards were found in the package."
+                ErrorMessage = importedCards > 0 ? null : "No importable cards were found in the package.",
+                ErrorKey = importedCards > 0 ? null : "ImportNoCards"
             };
         }
         catch (Exception ex)

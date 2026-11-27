@@ -101,4 +101,7 @@ public sealed class ImportExportResult
     public List<TransferWarning> Warnings { get; set; } = new();
 
     public string? ErrorMessage { get; set; }
+
+    /// <summary>A translation key under TransferWarnings for a failure the reader can act on. Null when the failure has no wording of its own.</summary>
+    public string? ErrorKey { get; set; }
 }

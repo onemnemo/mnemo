@@ -1622,7 +1622,25 @@
     "RestoreRecoveryPending": "Eine unterbrochene Wiederherstellung muss abgeschlossen werden, bevor eine weitere beginnen kann.",
     "RestartUnavailable": "Mnemo konnte sich nicht selbst neu starten. Schließe es und öffne es wieder, um die Wiederherstellung abzuschließen.",
     "BackupSelectionLapsed": "Die Auswahl der Sicherungsdatei ist abgelaufen. Wähle sie erneut.",
-    "ProfileBackupRequiresRestore": "Dies ist eine vollständige Sicherung. Stelle sie unter Einstellungen, Speicher & Daten wieder her."
+    "ProfileBackupRequiresRestore": "Dies ist eine vollständige Sicherung. Stelle sie unter Einstellungen, Speicher & Daten wieder her.",
+    "CardHasMaterial": "Diese Karte stammt aus einem Eintrag. Bearbeite stattdessen den Eintrag.",
+    "TooManyAttachments": "An dieser Kartenseite sind zu viele Dateien angehängt.",
+    "NothingSelected": "Es wurde nichts ausgewählt.",
+    "MarkdownSingleNote": "Markdown exportiert jeweils eine Notiz. Verwende für mehrere Notizen das Paketformat.",
+    "RevConflict": "Die Karte wurde anderswo geändert. Lade sie neu und versuche es erneut.",
+    "MissingDirectory": "Dieser Ordner existiert noch nicht.",
+    "InvalidParent": "Ein Element kann nicht in sich selbst verschoben werden.",
+    "UpdateUnsupported": "Diese Version kann Updates nicht direkt installieren.",
+    "NoUpdateToDownload": "Es wurde kein Update zum Herunterladen gefunden.",
+    "NoUpdateToApply": "Es wartet kein heruntergeladenes Update auf die Installation.",
+    "ProofingLoading": "Das Wörterbuch wird noch geladen.",
+    "ProofingLanguageUnknown": "Für diese Sprache ist kein Wörterbuch installiert.",
+    "NothingTested": "Es wurde nichts bewertet, daher gibt es kein Ergebnis.",
+    "LibraryMigrationFailed": "Die Ordner konnten nicht vorbereitet werden. Starte Mnemo neu und versuche es erneut.",
+    "OverviewLayoutUnreadable": "Das Layout der Übersicht konnte nicht gelesen werden.",
+    "OverviewLayoutUnwritable": "Das Layout der Übersicht konnte nicht gespeichert werden.",
+    "InvalidCardType": "Der Kartentyp konnte nicht gespeichert werden.",
+    "InvalidFact": "Der Eintrag konnte nicht gespeichert werden."
   },
   "TransferWarnings": {
     "ExampleItemFormat": "„{name}“",
@@ -1717,7 +1735,12 @@
     "MindmapValidationFailedGeneric": "Mindmap „{mapTitle}“ übersprungen: Sie hat die Prüfung nicht bestanden.",
     "MindmapFolderRestoredAtRoot": "Der Ordner „{folderName}“ wurde auf oberster Ebene wiederhergestellt, da sein übergeordneter Ordner nicht im Paket enthalten war.",
     "UploadPreviewFailed": "Die Datei konnte nicht gelesen werden: {error}",
-    "UploadPreviewUnavailable": "Die Datei konnte nicht gelesen werden."
+    "UploadPreviewUnavailable": "Die Datei konnte nicht gelesen werden.",
+    "ImportFileUnavailable": "Eine ausgewählte Datei ist nicht mehr verfügbar. Füge sie erneut hinzu.",
+    "ImportFileTypeUnsupported": "„{fileName}“ ist kein unterstützter Dateityp.",
+    "ImportFileFailed": "„{fileName}“ konnte nicht importiert werden.",
+    "ImportNoCards": "„{fileName}“ enthält keine Karten, die importiert werden können.",
+    "ImportCsvEmpty": "„{fileName}“ ist leer."
   },
   "Library": {
     "TreeLabel": "Bibliothek",

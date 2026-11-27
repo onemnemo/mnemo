@@ -138,7 +138,7 @@ public sealed record TransferImportResultDto(
     int FailedFiles,
     int ImportedCards,
     IReadOnlyList<TransferWarningDto> Warnings,
-    IReadOnlyList<string> Errors);
+    IReadOnlyList<TransferWarningDto> Errors);
 
 /// <summary>
 /// Export body. <paramref name="DeckIds"/> is always explicit, including for "everything visible":

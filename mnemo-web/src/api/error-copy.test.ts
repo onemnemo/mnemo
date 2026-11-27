@@ -30,14 +30,14 @@ describe("describeError", () => {
     expect(describeError(t, refused)).toBe("Errors.LibraryMigrating")
   })
 
-  it("keeps the host's message for a failed folder migration so the reason reaches the toast", () => {
-    const message = "Folders are unavailable until the folder migration completes. boom"
+  it("words a failed folder migration through its own key", () => {
+    const refused = new ApiError("Folders are unavailable until the folder migration completes. boom", 503, "library_migration_failed")
 
-    expect(describeError(t, new ApiError(message, 503, "library_migration_failed"))).toBe(message)
+    expect(describeError(t, refused)).toBe("Errors.LibraryMigrationFailed")
   })
 
-  it("keeps the server's sentence for a code it does not know, so a newer host still says something", () => {
-    expect(describeError(t, new ApiError("Something newer.", 400, "brand_new_code"))).toBe("Something newer.")
+  it("uses the generic wording for a code it does not know, never the host's sentence", () => {
+    expect(describeError(t, new ApiError("Something newer.", 400, "brand_new_code"))).toBe("Errors.RequestFailed")
   })
 
   it("uses translated fallback copy when no stable server code arrived", () => {

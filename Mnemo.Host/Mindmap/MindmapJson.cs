@@ -52,9 +52,9 @@ public static class MindmapJson
                 ? (false, null, Results.BadRequest(new ErrorDto("invalid_body", "A request body is required.")))
                 : (true, value, null);
         }
-        catch (JsonException ex)
+        catch (JsonException)
         {
-            return (false, null, Results.BadRequest(new ErrorDto("invalid_body", ex.Message)));
+            return (false, null, Results.BadRequest(new ErrorDto("invalid_body", "The request body is not valid JSON.")));
         }
     }
 }

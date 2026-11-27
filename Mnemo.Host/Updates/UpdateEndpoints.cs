@@ -63,7 +63,7 @@ public static class UpdateEndpoints
             // generic error rather than "this build updates by hand".
             if (!status.SupportsInAppApply)
                 return Results.Json(
-                    new ErrorDto("unsupported", "This build cannot install updates in place."),
+                    new ErrorDto("update_unsupported", "This build cannot install updates in place."),
                     statusCode: StatusCodes.Status409Conflict);
 
             if (status.AvailableVersion is null)

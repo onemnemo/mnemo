@@ -1,12 +1,12 @@
 import type { TransferWarningDto } from "@/api/types"
 import type { TranslateFn } from "@/i18n/types"
-import { groupedWarningLines, hasWarningLines } from "@/lib/transfer-warnings"
+import { groupedWarningLines, hasWarningLines, transferWarningText } from "@/lib/transfer-warnings"
 
 export interface ImportResultLike {
   succeededFiles: number
   failedFiles: number
   warnings: TransferWarningDto[]
-  errors: string[]
+  errors: TransferWarningDto[]
 }
 
 /** Null when there are no results. */
@@ -30,15 +30,21 @@ export interface ImportNotice {
 }
 
 /** Counts warnings as well as errors, so a payload that could not be read still shows. */
-export function importResultNotice(t: TranslateFn, result: ImportResultLike, importedPhrase: string): ImportNotice {
+export function importResultNotice(
+  t: TranslateFn,
+  result: ImportResultLike,
+  importedPhrase: string,
+  extraErrors: readonly string[] = [],
+): ImportNotice {
   const warnings = groupedWarningLines(t, result.warnings)
+  const errors = [...result.errors.map((error) => transferWarningText(t, error)), ...extraErrors].join("\n")
   const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join("\n")
 
   if (result.succeededFiles === 0) {
     return {
       tone: "warning",
       titleKey: "ImportFailedTitle",
-      description: join(result.errors.join("\n"), ...warnings),
+      description: join(errors, ...warnings),
     }
   }
 
@@ -47,7 +53,7 @@ export function importResultNotice(t: TranslateFn, result: ImportResultLike, imp
       tone: "warning",
       titleKey: "ImportCompleteTitle",
       description: join(
-        t("Common", "TransferImportPartialFormat", { 0: importedPhrase, 1: result.errors.join("\n") }),
+        t("Common", "TransferImportPartialFormat", { 0: importedPhrase, 1: errors }),
         ...warnings,
       ),
     }

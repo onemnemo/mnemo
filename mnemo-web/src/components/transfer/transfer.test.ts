@@ -122,14 +122,14 @@ describe("mergeResults", () => {
       failedFiles: 1,
       importedCards: 30,
       warnings: [{ key: "W", params: {} }],
-      errors: ["bad.apkg"],
+      errors: [{ key: "ImportFileFailed", params: { fileName: "bad.apkg" } }],
     }
     expect(mergeResults([first, second])).toEqual({
       succeededFiles: 59,
       failedFiles: 1,
       importedCards: 430,
       warnings: [{ key: "W", params: {} }],
-      errors: ["bad.apkg"],
+      errors: [{ key: "ImportFileFailed", params: { fileName: "bad.apkg" } }],
     })
     expect(mergeResults([])).toBeNull()
   })
@@ -187,14 +187,14 @@ describe("importResultNotice", () => {
   it("keeps the errors and the warnings when only some files landed", () => {
     const partial = result({
       failedFiles: 1,
-      errors: ["deck.apkg failed"],
+      errors: [{ key: "ImportFileFailed", params: { fileName: "deck.apkg" } }],
       warnings: [{ key: "FlashcardsPayloadUnreadable", params: {} }],
     })
 
     const notice = importResultNotice(t, partial, "12 cards")
 
     expect(notice.tone).toBe("warning")
-    expect(notice.description).toContain("deck.apkg failed")
+    expect(notice.description).toContain("TransferWarnings.ImportFileFailed")
     expect(notice.description).toContain("TransferWarnings.FlashcardsPayloadUnreadable")
   })
 
@@ -203,7 +203,7 @@ describe("importResultNotice", () => {
       succeededFiles: 0,
       failedFiles: 1,
       importedCards: 0,
-      errors: ["unreadable"],
+      errors: [{ key: "ImportFileFailed", params: { fileName: "bad.apkg" } }],
       warnings: [{ key: "FlashcardsPayloadUnreadable", params: {} }],
     })
 
@@ -211,7 +211,7 @@ describe("importResultNotice", () => {
 
     expect(notice.tone).toBe("warning")
     expect(notice.titleKey).toBe("ImportFailedTitle")
-    expect(notice.description).toContain("unreadable")
+    expect(notice.description).toContain("TransferWarnings.ImportFileFailed")
     expect(notice.description).toContain("TransferWarnings.FlashcardsPayloadUnreadable")
   })
 })

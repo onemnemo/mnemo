@@ -134,7 +134,7 @@ public static class ProfileBackupEndpoints
         CancellationToken cancellationToken)
     {
         if (!grants.TryConsume(body.Grant, out var selected))
-            return Results.BadRequest(new ErrorDto("unknown_backup_grant", "That backup selection has lapsed."));
+            return Results.BadRequest(new ErrorDto("unknown_backup_grant", "That backup selection is no longer available."));
 
         try
         {

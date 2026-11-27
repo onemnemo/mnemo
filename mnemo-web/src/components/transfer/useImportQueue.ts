@@ -174,15 +174,8 @@ export function announceImport<R extends ImportResultLike>(
     return false
   }
 
-  const result =
-    outcome.error === null
-      ? merged
-      : {
-          ...merged,
-          failedFiles: merged.failedFiles + outcome.unsent,
-          errors: failure ? [...merged.errors, failure] : merged.errors,
-        }
-  const notice = importResultNotice(t, result, phrase(result))
+  const result = outcome.error === null ? merged : { ...merged, failedFiles: merged.failedFiles + outcome.unsent }
+  const notice = importResultNotice(t, result, phrase(result), outcome.error === null || !failure ? [] : [failure])
   const report = notice.tone === "success" ? toast.success : toast.warning
   report(t("Common", notice.titleKey), { description: notice.description || undefined })
   return true
