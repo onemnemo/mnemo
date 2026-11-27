@@ -15,6 +15,8 @@ internal static class AnkiClozeText
         @"\{\{c\d+::(?:(?!\{\{c\d+::)[\s\S])+?\}\}",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    private static readonly Regex EmptyDeletionRegex = new(@"\{\{(?<tag>c\d+)::\s*\}\}", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
     private static readonly Regex MarkupRegex = new(@"<[^>]*>", RegexOptions.Compiled);
 
     /// <summary>What an emptied deletion says, which the card shows hidden and then, on the back, beside the picture.</summary>
@@ -70,4 +72,15 @@ internal static class AnkiClozeText
             return string.Concat(deletion.Value.AsSpan(0, open), BlankLinesRegex.Replace(body.Trim(), "\n"), "}}");
         });
     }
+
+    /// <summary>
+    /// Gives a deletion with nothing in it a space to hide. Anki makes a card for the number and
+    /// shows an empty deletion as a placeholder, which add-ons use as an extra card that reveals
+    /// everything. The card model needs something inside the braces, and without it the marker
+    /// stays in the text and the card is not made.
+    /// </summary>
+    public static string KeepEmptyDeletions(string text) =>
+        string.IsNullOrEmpty(text) || !text.Contains("{{c", StringComparison.OrdinalIgnoreCase)
+            ? text
+            : EmptyDeletionRegex.Replace(text, match => "{{" + match.Groups["tag"].Value + ":: }}");
 }

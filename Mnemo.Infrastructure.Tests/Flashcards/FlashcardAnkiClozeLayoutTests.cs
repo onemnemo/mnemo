@@ -88,4 +88,35 @@ public sealed class FlashcardAnkiClozeLayoutTests
         Assert.Equal(2, run.Cards.Count);
         Assert.All(run.Cards, card => Assert.Equal(FlashcardAttachment.BackSide, Assert.Single(card.Attachments).Side));
     }
+
+    [Fact]
+    public async Task Import_OverlappingClozeNote_KeepsTheEmptyDeletionCardAndNoRawMarker()
+    {
+        var overlapping = new AnkiFixtureNoteType(
+            Id: 1700000000002L,
+            Name: "Cloze Overlapping",
+            FieldNames: ["Text", "Replace", "Answer", "Overlapping", "Subject Clozes", "Back Extra"],
+            Templates:
+            [
+                new AnkiFixtureTemplate(
+                    "Cloze",
+                    "<div id=\"cloze-original\" hidden>{{Text}}</div><div id=\"cloze-anki-rendered\">{{cloze:Text}}</div><div id=\"config\" hidden>{{Overlapping}}</div><div hidden>{{Subject Clozes}}</div><div hidden>{{Answer}}</div><div hidden>{{Replace}}</div><script>document.getElementById('cloze-js-rendered')</script>",
+                    "{{cloze:Text}}<br>{{Back Extra}}"),
+            ],
+            IsCloze: true);
+        var text = "{{c1::Dehydration synthesis}} is when {{c2::2 monomers are bonded::what happens}} by {{c3::releasing water}}<br>{{c4::}}";
+
+        var run = await AnkiImportKit.ImportAsync(
+            [new AnkiFixtureCard("Biology", text, string.Empty, NoteType: overlapping, ExtraFields: ["", "", "1,2", "", "Extra"])]);
+
+        Assert.Equal(4, run.Cards.Count);
+        Assert.All(run.Cards, card =>
+        {
+            Assert.Equal(FlashcardType.Cloze, card.Type);
+            Assert.DoesNotContain("{{", card.Front);
+            Assert.DoesNotContain("}}", card.Front);
+        });
+        Assert.DoesNotContain(run.Result.Warnings, w => w.Key.StartsWith("AnkiCloze"));
+        Assert.Contains("{{c4:: }}", Assert.Single(run.Facts.Values).Value(FlashcardCardType.ClozeTextFieldId));
+    }
 }

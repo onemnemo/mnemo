@@ -1617,7 +1617,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             return string.Empty;
         var normalized = AnkiMathDelimiters.ToCardText(NormalizeHtmlLineBreaks(AnkiFurigana.FromRubyElements(html)));
         var stripped = AllTagsRegex.Replace(normalized, string.Empty);
-        return AnkiClozeText.JoinDeletionBlocks(WebUtility.HtmlDecode(stripped).Trim());
+        return AnkiClozeText.KeepEmptyDeletions(AnkiClozeText.JoinDeletionBlocks(WebUtility.HtmlDecode(stripped).Trim()));
     }
 
     /// <summary>
