@@ -411,6 +411,8 @@ jobs:
             sign=(--signAppIdentity "$app" --signInstallIdentity "$installer"
                   --notaryProfile mnemo-notary --keychain "$SIGN_KEYCHAIN")
           fi
+          # Velopack takes one title and one author, with no per-language values. Both are the
+          # product name, which is the same in every language.
           for ch in $CHANNELS; do
             dotnet vpk pack \
               --packId "$PACK_ID" \
