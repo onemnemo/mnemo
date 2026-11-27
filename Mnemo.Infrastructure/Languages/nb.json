@@ -1655,6 +1655,8 @@
     "AnkiExtraFieldsDropped": "Bare de to første feltene ble importert for disse notattypene: {noteTypes}. Resten ble utelatt.",
     "AnkiAudioNotImportedOne": "{count} kort viser til lyd, som kortene her ikke kan inneholde ennå. Referansen blir stående i teksten, og lydfilen ble ikke importert.",
     "AnkiAudioNotImportedMany": "{count} kort viser til lyd, som kortene her ikke kan inneholde ennå. Referansen blir stående i teksten, og lydfilen ble ikke importert.",
+    "AnkiClozeNotReadOne": "{count} kort har en luke som ikke kunne leses. Det ble importert som et vanlig kort med markørene i teksten.",
+    "AnkiClozeNotReadMany": "{count} kort har en luke som ikke kunne leses. De ble importert som vanlige kort med markørene i teksten.",
     "AnkiScheduleCarriedOver": "Kortene beholdt forfallsdatoene. Mnemo regner ut hvor godt du kan hvert enkelt kort ut fra de neste repetisjonene dine, så de første avstandene kan avvike fra den andre appen.",
     "AnkiMemoryCarriedOver": "Kortene beholdt forfallsdatoene og hukommelsesdataene, så planleggingen fortsetter som før.",
     "AnkiClozeSiblingsFiledTogetherOne": "{count} notat hadde lukekortene i flere kortstokker. Alle kortene ligger nå i kortstokken som hadde flest av dem.",

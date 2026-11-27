@@ -1655,6 +1655,8 @@
     "AnkiExtraFieldsDropped": "Für diese Notiztypen wurden nur die ersten beiden Felder importiert: {noteTypes}. Der Rest wurde weggelassen.",
     "AnkiAudioNotImportedOne": "{count} Karte verweist auf Audio, das Karten hier noch nicht enthalten können. Der Verweis bleibt im Text stehen, die Audiodatei wurde nicht importiert.",
     "AnkiAudioNotImportedMany": "{count} Karten verweisen auf Audio, das Karten hier noch nicht enthalten können. Der Verweis bleibt im Text stehen, die Audiodatei wurde nicht importiert.",
+    "AnkiClozeNotReadOne": "{count} Karte hat eine Lückentext-Auslassung, die nicht gelesen werden konnte. Sie wurde als einfache Karte mit den Markierungen im Text importiert.",
+    "AnkiClozeNotReadMany": "{count} Karten haben eine Lückentext-Auslassung, die nicht gelesen werden konnte. Sie wurden als einfache Karten mit den Markierungen im Text importiert.",
     "AnkiScheduleCarriedOver": "Die Karten behielten ihre Fälligkeitstermine. Mnemo ermittelt aus deinen nächsten Wiederholungen, wie gut du jede einzelne kennst, daher können die ersten Abstände von der anderen App abweichen.",
     "AnkiMemoryCarriedOver": "Die Karten behielten ihre Fälligkeitstermine und Lerndaten, daher läuft die Planung wie bisher weiter.",
     "AnkiClozeSiblingsFiledTogetherOne": "Bei {count} Notiz lagen die Lückentextkarten in mehreren Stapeln. Alle ihre Karten befinden sich jetzt in dem Stapel, der die meisten davon enthielt.",

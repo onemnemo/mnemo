@@ -1655,6 +1655,8 @@
     "AnkiExtraFieldsDropped": "Solo se importaron los dos primeros campos de estos tipos de nota: {noteTypes}. El resto se dejó fuera.",
     "AnkiAudioNotImportedOne": "{count} tarjeta hace referencia a audio, que las tarjetas de aquí todavía no pueden contener. La referencia queda en el texto y el archivo de sonido no se importó.",
     "AnkiAudioNotImportedMany": "{count} tarjetas hacen referencia a audio, que las tarjetas de aquí todavía no pueden contener. La referencia queda en el texto y el archivo de sonido no se importó.",
+    "AnkiClozeNotReadOne": "{count} tarjeta tiene un hueco que no se pudo leer. Se importó como tarjeta simple con los marcadores en el texto.",
+    "AnkiClozeNotReadMany": "{count} tarjetas tienen un hueco que no se pudo leer. Se importaron como tarjetas simples con los marcadores en el texto.",
     "AnkiScheduleCarriedOver": "Las tarjetas conservaron sus fechas de vencimiento. Mnemo calcula qué tan bien conoces cada una a partir de tus próximos repasos, así que los primeros intervalos pueden diferir de los de la otra aplicación.",
     "AnkiMemoryCarriedOver": "Las tarjetas conservaron sus fechas de vencimiento y sus datos de memoria, así que la planificación sigue como antes.",
     "AnkiClozeSiblingsFiledTogetherOne": "{count} nota tenía sus tarjetas de rellenar huecos en varios mazos. Todas sus tarjetas están ahora en el mazo que tenía la mayoría.",

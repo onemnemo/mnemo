@@ -256,6 +256,8 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                         }
 
                         // Preserve individual cards when a cloze note contains no cloze markers.
+                        if (ClozeRegex.IsMatch(sides.Front.Text))
+                            tally.ClozeCardsNotRead += clozeNote.Rows.Count;
                         foreach (var row in clozeNote.Rows.Values)
                         {
                             drafts.Add(DraftFor(clozeNote.Note, row, sides, collectionInfo, revlog, weights, now, tally));
@@ -342,6 +344,9 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                 warnings.Add(TransferWarning.Of(
                     "AnkiExtraFieldsDropped", ("noteTypes", string.Join(", ", tally.NoteTypesWithExtraFields))));
             }
+
+            if (tally.ClozeCardsNotRead > 0)
+                warnings.Add(TransferWarning.Counted("AnkiClozeNotReadOne", "AnkiClozeNotReadMany", tally.ClozeCardsNotRead));
 
             if (tally.CardsWithAudio > 0)
             {
@@ -691,15 +696,21 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     /// </summary>
     private static (string Front, string Back) ClozeSides(string[] fields, int clozeField, AnkiNoteType? noteType)
     {
-        var text = clozeField < fields.Length ? fields[clozeField] : string.Empty;
+        var (text, images) = AnkiClozeText.TakeDeletionImages(
+            clozeField < fields.Length ? fields[clozeField] : string.Empty, ImageTagRegex);
         var shown = noteType?.Templates.FirstOrDefault(t => t.FrontFields.Count > 0 || t.BackFields.Count > 0);
+        string extra;
         if (shown is null)
         {
             var other = clozeField + 1 < fields.Length ? clozeField + 1 : clozeField - 1;
-            return (text, other >= 0 && other < fields.Length ? fields[other] : string.Empty);
+            extra = other >= 0 && other < fields.Length ? fields[other] : string.Empty;
+        }
+        else
+        {
+            extra = JoinFields(fields, [.. shown.FrontFields.Concat(shown.BackFields).Where(i => i != clozeField)]);
         }
 
-        return (text, JoinFields(fields, [.. shown.FrontFields.Concat(shown.BackFields).Where(i => i != clozeField)]));
+        return (text, extra + images);
     }
 
     /// <summary>
@@ -1526,7 +1537,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             return string.Empty;
         var normalized = AnkiMathDelimiters.ToCardText(NormalizeHtmlLineBreaks(html));
         var stripped = AllTagsRegex.Replace(normalized, string.Empty);
-        return WebUtility.HtmlDecode(stripped).Trim();
+        return AnkiClozeText.JoinDeletionBlocks(WebUtility.HtmlDecode(stripped).Trim());
     }
 
     /// <summary>
@@ -2735,6 +2746,9 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         public SortedSet<string> NoteTypesWithExtraFields { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public int CardsWithAudio { get; set; }
+
+        /// <summary>Cards of a cloze note whose deletion could not be read, imported as plain cards.</summary>
+        public int ClozeCardsNotRead { get; set; }
 
         public int CardsWithMemory { get; set; }
 
