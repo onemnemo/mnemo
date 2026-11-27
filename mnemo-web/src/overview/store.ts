@@ -1,5 +1,5 @@
 /**
- * Edit-mode state for the overview board, ported from OverviewViewModel's draft semantics.
+ * Edit-mode state for the overview board.
  *
  * The board is one live list, not two parallel trees. Entering edit takes a deep clone of it as a
  * DTO and keeps editing the live list; Done serialises the live list and writes it; Cancel throws
@@ -58,6 +58,8 @@ export interface BoardSlice {
   schemaVersion: number
   profileId: string
   draft: readonly WidgetInstanceDto[]
+  /** Stored widgets this build cannot draw. They stay out of the draft and are written back untouched. */
+  kept: readonly WidgetInstanceDto[]
 }
 
 interface OverviewState extends OverviewDeps, BoardSlice {
@@ -67,7 +69,7 @@ interface OverviewState extends OverviewDeps, BoardSlice {
   isEditMode: boolean
   /**
    * The live board. Plain instance data rather than widget hosts: content view models are the
-   * render layer's business, and the desktop's draft is instance data too.
+   * render layer's business.
    */
   draft: WidgetInstanceDto[]
   /** The committed board as of Customize, and the only thing Cancel restores from. */
@@ -121,7 +123,7 @@ interface OverviewState extends OverviewDeps, BoardSlice {
   addWidget: (manifest: WidgetManifest, size?: WidgetSizeDto) => void
   removeWidget: (instanceId: string) => void
   /** Puts a removed instance back at its old list position with its own size, cell and settings. */
-  restoreWidget: (instance: WidgetInstanceDto, index: number, undoEpoch?: number) => void
+  restoreWidget: (instance: WidgetInstanceDto, index: number, undoEpoch: number) => void
   /**
    * Moves a tile one step for the keyboard: a column left or right, a row up or down on the grid,
    * or one place in flow order on a narrow board. Returns the tile's new 1-based place in reading
@@ -151,6 +153,7 @@ const EMPTY_SESSION = {
   boardState: "loading" as BoardState,
   isEditMode: false,
   draft: [] as WidgetInstanceDto[],
+  kept: [] as WidgetInstanceDto[],
   snapshot: null,
   schemaVersion: OVERVIEW_SCHEMA_VERSION,
   profileId: DEFAULT_PROFILE_ID,
@@ -173,7 +176,7 @@ export function buildLayout(board: BoardSlice): OverviewLayoutDto {
   return {
     schemaVersion: board.schemaVersion,
     profileId: board.profileId,
-    widgets: board.draft.map((widget, index) => ({ ...cloneInstance(widget), order: index })),
+    widgets: [...board.draft, ...board.kept].map((widget, index) => ({ ...cloneInstance(widget), order: index })),
   }
 }
 
@@ -192,15 +195,33 @@ function packedDraft(draft: readonly WidgetInstanceDto[], order: readonly string
 const sameBoard = (a: readonly WidgetInstanceDto[], b: readonly WidgetInstanceDto[]) =>
   a.length === b.length && a.every((w, i) => w.instanceId === b[i].instanceId && w.column === b[i].column && w.row === b[i].row)
 
-/** The draft a stored layout populates: cloned, in stored order, sizes snapped to the manifests, tiles for widgets this build does not have dropped and the rest repacked. */
-function draftFrom(layout: OverviewLayoutDto, manifest: ManifestLookup): WidgetInstanceDto[] {
-  const draft = [...layout.widgets]
-    .sort((a, b) => a.order - b.order)
-    .flatMap((widget) => {
-      const found = manifest(widget.widgetId)
-      return found ? [{ ...cloneInstance(widget), size: nearestSupportedSize(found, widget.size) }] : []
-    })
-  return draft.length === layout.widgets.length ? draft : settled(draft)
+/** True when the seeder resolved nothing even though the starter template has widgets, which means the manifest lookup was not wired up. */
+const seededNothing = (seeded: OverviewLayoutDto) => seeded.widgets.length === 0 && DEFAULT_BOARD_TEMPLATE.length > 0
+
+/** Whether `order` names every tile of the draft exactly once. */
+function isPermutation(order: readonly string[], draft: readonly WidgetInstanceDto[]): boolean {
+  const known = new Set(draft.map((widget) => widget.instanceId))
+  return order.length === known.size && order.every((id) => known.has(id))
+}
+
+/**
+ * Splits a stored layout into the board this build draws and the widgets it cannot. Sizes snap to the
+ * manifests and the drawn board is repacked when something was set aside. A null lookup draws every
+ * stored widget as it is.
+ */
+function boardFrom(
+  layout: OverviewLayoutDto,
+  manifest: ManifestLookup | null,
+): { draft: WidgetInstanceDto[]; kept: WidgetInstanceDto[] } {
+  const draft: WidgetInstanceDto[] = []
+  const kept: WidgetInstanceDto[] = []
+  for (const widget of [...layout.widgets].sort((a, b) => a.order - b.order)) {
+    const found = manifest?.(widget.widgetId)
+    if (manifest === null) draft.push(cloneInstance(widget))
+    else if (found) draft.push({ ...cloneInstance(widget), size: nearestSupportedSize(found, widget.size) })
+    else kept.push(cloneInstance(widget))
+  }
+  return { draft: kept.length === 0 ? draft : settled(draft), kept }
 }
 
 /**
@@ -242,22 +263,15 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
       // Done would write the refetched board over the whole session's work. The live board belongs
       // to the edit session until Done or Cancel says otherwise.
       if (state.isEditMode) return {}
-      // Without a lookup every tile reads as unknown. Keeping them is recoverable, dropping them is
-      // not, because the next save would write the empty board over the stored one.
+      // Without a lookup every tile reads as unknown, so all of them are drawn rather than set aside.
       if (!state.configured) {
         console.error("[overview] keeping every stored widget: the manifest lookup was not configured before the load")
-        return {
-          boardState: "ready",
-          schemaVersion: layout.schemaVersion,
-          profileId: layout.profileId,
-          draft: [...layout.widgets].sort((a, b) => a.order - b.order).map(cloneInstance),
-        }
       }
       return {
         boardState: "ready",
         schemaVersion: layout.schemaVersion,
         profileId: layout.profileId,
-        draft: draftFrom(layout, state.manifest),
+        ...boardFrom(layout, state.configured ? state.manifest : null),
       }
     }),
 
@@ -271,26 +285,26 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     if (state.boardState !== "loading") return
 
     const seeded = seedDefaultLayout(state.manifest, state.newInstanceId)
-    // Nothing resolving against the manifest means the lookup was not wired up before the load
-    // answered, not that first run produces an empty board. Showing one is recoverable; writing one
-    // is not, because a stored row of zero widgets reads back as a board the user deliberately
-    // cleared and the starter board would never seed again.
-    const seededNothing = seeded.widgets.length === 0 && DEFAULT_BOARD_TEMPLATE.length > 0
+    // Nothing resolving means the lookup was not wired up before the load answered, not that first
+    // run produces an empty board. Showing one is recoverable; writing one is not, because a stored
+    // row of zero widgets reads back as a board the user deliberately cleared.
+    const nothingSeeded = seededNothing(seeded)
 
     set({
       boardState: "ready",
       schemaVersion: seeded.schemaVersion,
       profileId: seeded.profileId,
       draft: seeded.widgets.map(cloneInstance),
+      kept: [],
     })
 
-    if (seededNothing) {
+    if (nothingSeeded) {
       console.error("[overview] not seeding a starter board: no template widget resolved against the manifest")
       return
     }
 
     // The only load path that writes. A profile with no stored row gets the starter board on disk
-    // on its first visit, so the desktop and the web app agree on what first run produced.
+    // on its first visit.
     persist(get)
   },
 
@@ -335,10 +349,8 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     if (!state.isEditMode) return
 
     const seeded = seedDefaultLayout(state.manifest, state.newInstanceId)
-    // Same guard as the first-run seed: nothing resolving means the manifest lookup is not wired
-    // up, not that the starter board is empty, and clearing the board over that would be a loss
-    // the user never asked for.
-    if (seeded.widgets.length === 0 && DEFAULT_BOARD_TEMPLATE.length > 0) {
+    // Same guard as the first-run seed.
+    if (seededNothing(seeded)) {
       console.error("[overview] not resetting the board: no template widget resolved against the manifest")
       return
     }
@@ -349,7 +361,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
 
   done: () => {
     if (!get().isEditMode) return
-    // Defensive, as on the desktop: Done with a drag still live reverts that drag rather than
+    // Done with a drag still live reverts that drag rather than
     // committing a cell the pointer never released on.
     get().cancelDrag()
     set((state) => ({ isEditMode: false, snapshot: null, isLibraryOpen: false, settingsId: null, undoEpoch: state.undoEpoch + 1 }))
@@ -362,9 +374,8 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
 
     state.cancelDrag()
     const snapshot = state.snapshot
-    // Restored in the same update that leaves edit mode. The desktop flips its edit flag first and
-    // rebuilds the board afterwards, so it can paint the edited draft in view chrome for a frame;
-    // there is no reason to reproduce that flash here.
+    const keptIds = new Set(state.kept.map((widget) => widget.instanceId))
+    // Restored in the same update that leaves edit mode, so the edited draft never paints in view chrome.
     set({
       isEditMode: false,
       snapshot: null,
@@ -376,7 +387,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
         : {
             schemaVersion: snapshot.schemaVersion,
             profileId: snapshot.profileId,
-            draft: snapshot.widgets.map(cloneInstance),
+            draft: snapshot.widgets.filter((widget) => !keptIds.has(widget.instanceId)).map(cloneInstance),
           }),
     })
   },
@@ -421,14 +432,14 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
 
     set({ draft: settled(remaining) })
     // In edit mode a removal is part of the draft, persisted by Done and undone by Cancel. Outside
-    // it, the only remove affordance is the unavailable tile's, and that commits straight away.
+    // it the store still commits straight away, though the UI only removes inside edit mode.
     if (!state.isEditMode) persist(get)
   },
 
   restoreWidget: (instance, index, undoEpoch) => {
     const state = get()
     if (state.boardState !== "ready") return
-    if (undoEpoch !== undefined && undoEpoch !== state.undoEpoch) return
+    if (undoEpoch !== state.undoEpoch) return
     // Already back, or never gone because Cancel restored the snapshot first.
     if (state.draft.some((widget) => widget.instanceId === instance.instanceId)) return
     // A widget that allows only one is not put back beside one that has taken its place.
@@ -488,8 +499,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
 
     const target = state.draft.find((widget) => widget.instanceId === instanceId)
     const manifest = target && state.manifest(target.widgetId)
-    // Silently ignored, as on the desktop: an unavailable widget offers no chips, and a span the
-    // manifest does not list is not a span this widget can be.
+    // Silently ignored: a span the manifest does not list is not a span this widget can be.
     if (!target || !manifest || !manifest.supportedSizes.some((supported) => sameSize(supported, size))) return
 
     const resized = state.draft.map((widget) => (widget === target ? { ...widget, size: { ...size } } : widget))
@@ -520,8 +530,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
       if (!state.isEditMode) return {}
       if (!state.draft.some((widget) => widget.instanceId === instanceId)) return {}
 
-      const known = new Set(state.draft.map((widget) => widget.instanceId))
-      const usable = order !== undefined && order.length === known.size && order.every((id) => known.has(id))
+      const usable = order !== undefined && isPermutation(order, state.draft)
       const start = usable ? order : readingOrder(state.draft, computePlacements(state.draft, MAX_COLUMNS, -1))
       return {
         dragged: instanceId,
@@ -544,8 +553,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
       if (state.dragged === null || dragOrder === null || dragBase === null) return NO_DRAG
       if (dragOrder.every((id, i) => id === dragBase[i])) return NO_DRAG
       // A list that changed under the gesture is not one this can commit cells for.
-      const known = new Set(state.draft.map((widget) => widget.instanceId))
-      if (dragOrder.length !== known.size || !dragOrder.every((id) => known.has(id))) return NO_DRAG
+      if (!isPermutation(dragOrder, state.draft)) return NO_DRAG
 
       const draft = packedDraft(state.draft, dragOrder)
       return sameBoard(draft, state.draft) ? NO_DRAG : { ...NO_DRAG, draft }

@@ -18,9 +18,9 @@ function BarAction({ icon, children, className, ...props }: ButtonHTMLAttributes
         "hover:bg-frame-hover hover:text-ink",
         PRESS,
         FOCUS,
+        "duration-[var(--duration-fast)]",
         className,
       )}
-      style={{ transitionDuration: "var(--duration-fast)" }}
       {...props}
     >
       {icon}

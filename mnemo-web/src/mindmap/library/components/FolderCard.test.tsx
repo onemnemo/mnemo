@@ -4,10 +4,10 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import type { MindmapDocument } from "../../model/document"
+import type { MindmapDocument } from "@/mindmap/model/document"
 import type { FolderCardModel } from "../shelf"
 import type { LibraryActions } from "../useLibraryActions"
-import { IDLE_DRAG } from "./idleDrag"
+import { IDLE_DRAG } from "./idle-drag"
 import { FolderCard } from "./FolderCard"
 
 vi.mock("@/i18n/useT", () => ({ useT: () => (_ns: string, key: string) => key }))
@@ -16,10 +16,10 @@ vi.mock("@/i18n/store", () => ({
     getState: () => ({ language: "en" }),
   }),
 }))
-vi.mock("../../page/MindmapThumbnail", () => ({
+vi.mock("@/mindmap/page/MindmapThumbnail", () => ({
   MindmapThumbnail: () => <div data-empty-scene className="h-[132px] bg-canvas-sunken" />,
 }))
-vi.mock("../../transfer/store", () => ({
+vi.mock("@/mindmap/transfer/store", () => ({
   useMindmapTransfer: (select: (state: { open: unknown }) => unknown) => select({ open: vi.fn() }),
 }))
 

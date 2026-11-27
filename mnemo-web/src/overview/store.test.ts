@@ -175,7 +175,7 @@ describe("transition table", () => {
     expect(saves).toEqual([])
   })
 
-  it("layout GET drops a widget this build does not have and repacks the board without a gap", () => {
+  it("layout GET sets aside a widget this build does not have, repacks the drawn board and writes it back", () => {
     const tile = (instanceId: string, widgetId: string, column: number, order: number): OverviewLayoutDto["widgets"][number] => ({
       instanceId,
       widgetId,
@@ -191,9 +191,14 @@ describe("transition table", () => {
       widgets: [tile("today", "mnemo.today", 0, 0), tile("gone", "mnemo.soma", 2, 1), tile("recent", "mnemo.recent", 0, 2)],
     })
 
-    expect(dto().widgets.map((widget) => [widget.instanceId, widget.column, widget.row, widget.order])).toEqual([
-      ["today", 0, 0, 0],
-      ["recent", 2, 0, 1],
+    expect(store().draft.map((widget) => [widget.instanceId, widget.column, widget.row])).toEqual([
+      ["today", 0, 0],
+      ["recent", 2, 0],
+    ])
+    expect(dto().widgets.map((widget) => [widget.instanceId, widget.widgetId, widget.order])).toEqual([
+      ["today", "mnemo.today", 0],
+      ["recent", "mnemo.recent", 1],
+      ["gone", "mnemo.soma", 2],
     ])
     expect(saves).toEqual([])
   })
@@ -213,7 +218,7 @@ describe("transition table", () => {
     error.mockRestore()
   })
 
-  it("layout GET drops a board's unknown widget ids, whichever they are", () => {
+  it("layout GET keeps a board's unknown widgets in the saved layout, whichever ids they have", () => {
     const unknown = (instanceId: string, widgetId: string, order: number): OverviewLayoutDto["widgets"][number] => ({
       instanceId,
       widgetId,
@@ -226,8 +231,35 @@ describe("transition table", () => {
 
     store().layoutLoaded({ ...STORED, widgets: [unknown("a", "ext.acme.pomodoro", 0), unknown("b", "mnemo.soma", 1)] })
 
-    expect(dto().widgets).toEqual([])
+    expect(store().draft).toEqual([])
+    expect(dto().widgets.map((widget) => [widget.instanceId, widget.widgetId, widget.size, widget.settings])).toEqual([
+      ["a", "ext.acme.pomodoro", { columns: 7, rows: 3 }, { mode: "long" }],
+      ["b", "mnemo.soma", { columns: 7, rows: 3 }, { mode: "long" }],
+    ])
     expect(saves).toEqual([])
+  })
+
+  it("keeps unknown widgets through an edit that is done, and through one that is cancelled", () => {
+    const stored: OverviewLayoutDto = {
+      ...STORED,
+      widgets: [
+        { instanceId: "today", widgetId: "mnemo.today", size: { columns: 2, rows: 1 }, column: 0, row: 0, order: 0, settings: {} },
+        { instanceId: "later", widgetId: "ext.acme.pomodoro", size: { columns: 1, rows: 1 }, column: 2, row: 0, order: 1, settings: { mode: "long" } },
+      ],
+    }
+    store().layoutLoaded(stored)
+    saves = []
+
+    store().enterEdit()
+    store().removeWidget("today")
+    store().cancelEdit()
+    expect(store().draft.map((widget) => widget.instanceId)).toEqual(["today"])
+    expect(dto().widgets.map((widget) => widget.instanceId)).toEqual(["today", "later"])
+
+    store().enterEdit()
+    store().removeWidget("today")
+    store().done()
+    expect(saves.at(-1)?.layout.widgets.map((widget) => [widget.instanceId, widget.settings])).toEqual([["later", { mode: "long" }]])
   })
 
   // Row 2 | loading -> view
@@ -374,7 +406,7 @@ describe("transition table", () => {
     const index = store().draft.indexOf(removed)
 
     store().removeWidget("today")
-    store().restoreWidget(removed, index)
+    store().restoreWidget(removed, index, store().undoEpoch)
 
     expect(dto()).toEqual(before)
     expect(dto().widgets[0].settings).toEqual({ range: "week" })
@@ -386,7 +418,7 @@ describe("transition table", () => {
     store().enterEdit()
     const present = store().draft[0]
 
-    store().restoreWidget(present, 1)
+    store().restoreWidget(present, 1, store().undoEpoch)
 
     expect(store().draft.map((w) => w.instanceId)).toEqual(["today", "recent"])
   })
@@ -399,7 +431,7 @@ describe("transition table", () => {
     store().resetLayout()
     const count = store().draft.length
 
-    store().restoreWidget(removed, 0)
+    store().restoreWidget(removed, 0, store().undoEpoch)
 
     expect(store().draft).toHaveLength(count)
     expect(store().draft.filter((w) => w.widgetId === removed.widgetId)).toHaveLength(1)
@@ -412,7 +444,7 @@ describe("transition table", () => {
     store().removeWidget("today")
     store().addWidget(MANIFESTS["mnemo.today"])
 
-    store().restoreWidget(removed, 0)
+    store().restoreWidget(removed, 0, store().undoEpoch)
 
     expect(store().draft.filter((w) => w.widgetId === "mnemo.today")).toHaveLength(1)
   })
@@ -493,7 +525,7 @@ describe("transition table", () => {
     store().removeWidget("today")
     saves = []
 
-    store().restoreWidget(removed, 0)
+    store().restoreWidget(removed, 0, store().undoEpoch)
 
     expect(saves).toHaveLength(1)
     expect(saves[0].layout.widgets.map((w) => w.instanceId)).toEqual(["today", "recent"])
@@ -1159,7 +1191,7 @@ describe("gravity", () => {
     const removed = store().draft.find((w) => w.instanceId === "b") as (typeof COLUMN.widgets)[number]
 
     store().removeWidget("b")
-    store().restoreWidget(removed, 1)
+    store().restoreWidget(removed, 1, store().undoEpoch)
 
     expect(cells()).toEqual(["a:0,0", "d:1,0", "b:2,0", "c:3,0"])
   })

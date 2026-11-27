@@ -37,6 +37,7 @@ const manifests = [plain, withOptions]
 vi.mock("../widgets/registry", () => ({
   findWidget: (id: string) =>
     manifests.filter((m) => m.widgetId === id).map((manifest) => ({ manifest, component: () => <div /> }))[0],
+  widgetNameOf: (_t: unknown, id: string) => id,
 }))
 
 const instance = (widgetId: string, instanceId: string): WidgetInstanceDto => ({

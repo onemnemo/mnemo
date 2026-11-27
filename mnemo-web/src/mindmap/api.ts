@@ -465,6 +465,12 @@ export function useMindmap(id: string | null) {
   return useQuery(mindmapQueryOptions(id))
 }
 
+/** Everything that lists maps, after one is made, copied or removed. */
+function invalidateMaps(client: QueryClient): void {
+  void client.invalidateQueries({ queryKey: mindmapKey })
+  invalidateLibrary(client)
+}
+
 export function useCreateMindmap() {
   const client = useQueryClient()
   return useMutation({
@@ -473,8 +479,7 @@ export function useCreateMindmap() {
     meta: { silentError: true },
     onSuccess: (document) => {
       client.setQueryData(mapKey(document.id), document)
-      void client.invalidateQueries({ queryKey: mindmapKey })
-      invalidateLibrary(client)
+      invalidateMaps(client)
     },
   })
 }
@@ -509,8 +514,7 @@ export function useDuplicateMindmap({ silentError = false }: { silentError?: boo
     mutationFn: ({ id, title }: { id: string; title?: string }) => duplicateMindmap(id, title),
     meta: silentError ? { silentError: true } : undefined,
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: mindmapKey })
-      invalidateLibrary(client)
+      invalidateMaps(client)
     },
   })
 }
@@ -521,8 +525,7 @@ export function useDeleteMindmap() {
     mutationFn: deleteMindmap,
     onSuccess: (_action, id) => {
       client.removeQueries({ queryKey: mapKey(id) })
-      void client.invalidateQueries({ queryKey: mindmapKey })
-      invalidateLibrary(client)
+      invalidateMaps(client)
     },
   })
 }

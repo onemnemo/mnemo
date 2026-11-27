@@ -11,6 +11,7 @@ import { useT } from "@/i18n/useT"
 import { removeWithUndo } from "../removal"
 import { createSampleClient } from "../sample-data"
 import { useOverviewStore } from "../store"
+import { widgetName } from "../widgets/manifest"
 import { allWidgets } from "../widgets/registry"
 import { LIBRARY_CATEGORIES, type LibraryFilter } from "./categories"
 import { matches, searchBlob } from "./search"
@@ -20,9 +21,9 @@ import { WidgetLibraryCard } from "./WidgetLibraryCard"
 /**
  * The gallery.
  *
- * A real modal, unlike the panel this replaces. The board behind it is not meant to be operable
- * while it is open, and `isModalOpen()` reads the `role="dialog"` the Modal stamps, so every window
- * shortcut is suppressed for as long as it is up. Escape belongs to the Modal for the same reason;
+ * A real modal. The board behind it is not meant to be operable while it is open, and
+ * `isModalOpen()` reads the `role="dialog"` the Modal stamps, so every window shortcut is suppressed
+ * for as long as it is up. Escape belongs to the Modal for the same reason;
  * the route's edit-mode handler sees the press stopped before it can end the session.
  *
  * Picking a widget adds it at its default size and closes the library. Size is set on the board.
@@ -50,10 +51,9 @@ export function WidgetLibraryPanel() {
 
   const entries = useMemo(() => {
     return allWidgets().map(({ manifest }) => {
-      const title = t(manifest.ns, manifest.displayNameKey ?? "Title")
+      const title = widgetName(t, manifest)
       const description = t(manifest.ns, manifest.descriptionKey ?? "Description")
-      // The gallery description is only authored for some widgets; it still feeds the search even
-      // though the cards no longer print it.
+      // The gallery description is only authored for some widgets; it feeds the search but is not printed.
       const gallery = bundle[manifest.ns]?.["GalleryDescription"] ?? ""
       return { manifest, title, blob: searchBlob({ title, description, gallery, author: manifest.author }) }
     })
@@ -97,10 +97,9 @@ export function WidgetLibraryPanel() {
                 type="button"
                 aria-pressed={selected}
                 onClick={() => setFilter(category.id)}
-                className={`flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-[14px] transition-colors ${FOCUS} ${
+                className={`flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-[14px] transition-colors duration-[var(--duration-fast)] ${FOCUS} ${
                   selected ? "bg-frame-active font-medium text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink"
                 }`}
-                style={{ transitionDuration: "var(--duration-fast)" }}
               >
                 <AppIcon name={category.icon} size={16} strokeWidth={1.6} className="shrink-0 text-ink-3" />
                 <span className="min-w-0 flex-1 truncate text-left">{t("WidgetLibrary", category.labelKey)}</span>
@@ -112,8 +111,7 @@ export function WidgetLibraryPanel() {
         <button
           type="button"
           onClick={() => void resetWithUndo(t)}
-          className={`mt-2 h-8 shrink-0 rounded-md px-2 text-left text-[13px] text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink ${PRESS} ${FOCUS}`}
-          style={{ transitionDuration: "var(--duration-fast)" }}
+          className={`mt-2 h-8 shrink-0 rounded-md px-2 text-left text-[13px] text-ink-3 transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink ${PRESS} ${FOCUS}`}
         >
           {t("Overview", "ResetToDefault")}
         </button>

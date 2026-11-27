@@ -2,6 +2,7 @@ import { useEffect, useState, type RefObject } from "react"
 
 import { cameraSignal } from "../canvas/camera-signal"
 import type { CanvasRuntime } from "../canvas/runtime"
+import { SCRIM_FILL, scrimPath } from "../chrome/scrim-path"
 import type { Scene } from "../model/scene"
 import type { MindmapFind } from "./useMindmapFind"
 
@@ -56,23 +57,12 @@ export function FindMarks({
 
   const width = bounds.clientWidth
   const height = bounds.clientHeight
-  const holes = marks
-    .map((m) => {
-      const x = m.x - HOLE_PAD
-      const y = m.y - HOLE_PAD
-      const w = m.w + 2 * HOLE_PAD
-      const h = m.h + 2 * HOLE_PAD
-      const r = Math.min(RADIUS, w / 2, h / 2)
-      return `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`
-    })
-    .join("")
-
   return (
     <svg aria-hidden data-find-marks width={width} height={height} className="pointer-events-none absolute left-0 top-0 z-30">
       <path
         fillRule="evenodd"
-        d={`M0 0H${width}V${height}H0Z${holes}`}
-        style={{ fill: "color-mix(in srgb, var(--canvas) 62%, transparent)" }}
+        d={scrimPath(marks.map((m) => ({ x: m.x, y: m.y, width: m.w, height: m.h })), HOLE_PAD)}
+        style={{ fill: SCRIM_FILL }}
       />
       {marks.map((m) => (
         <g key={m.id}>

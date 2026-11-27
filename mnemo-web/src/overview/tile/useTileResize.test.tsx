@@ -35,8 +35,10 @@ function Harness() {
     size,
     sizes: allowed,
     columnCount: 4,
-    onResize: (_id, next) => setSize(next),
-    onCommit: (_id, next) => commits.push(`${next.columns}x${next.rows}`),
+    onResize: (_id, next) => {
+      setSize(next)
+      commits.push(`${next.columns}x${next.rows}`)
+    },
   })
   preview = live
   return (
@@ -68,7 +70,7 @@ beforeEach(() => {
   allowed = SIZES
   // A 906px board of four 216px columns, and a 1x1 tile at the start of the gesture.
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(906)
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 216, height: ROW_HEIGHT } as DOMRect)
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 216, height: ROW_HEIGHT } as DOMRect)
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)

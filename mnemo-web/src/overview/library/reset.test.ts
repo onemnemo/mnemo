@@ -9,7 +9,7 @@ import { useOverviewStore } from "../store"
 import type { WidgetManifest } from "../widgets/manifest"
 import { resetWithUndo } from "./reset"
 
-vi.mock("../widgets/registry", () => ({ findWidget: () => undefined, allWidgets: () => [] }))
+vi.mock("../widgets/registry", () => ({ findWidget: () => undefined, allWidgets: () => [], widgetNameOf: (_t: unknown, id: string) => id }))
 
 const manifestOf = (widgetId: string): WidgetManifest => ({
   widgetId,

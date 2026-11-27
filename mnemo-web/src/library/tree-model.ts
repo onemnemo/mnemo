@@ -55,6 +55,24 @@ export function compareItems(a: LibraryItem, b: LibraryItem): number {
   return a.order - b.order || collator.compare(a.title, b.title)
 }
 
+/**
+ * The folders from the root down to `folderId`, root first. The walk stops at a missing parent and
+ * at a cycle, so a damaged tree gives a shorter chain rather than a hang.
+ */
+export function folderChain<F extends { id: string; parentId?: string | null }>(
+  folderId: string | null,
+  folders: readonly F[],
+): F[] {
+  const byId = new Map(folders.map((folder) => [folder.id, folder]))
+  const chain: F[] = []
+  const seen = new Set<string>()
+  for (let at = folderId ? byId.get(folderId) : undefined; at && !seen.has(at.id); at = at.parentId ? byId.get(at.parentId) : undefined) {
+    seen.add(at.id)
+    chain.unshift(at)
+  }
+  return chain
+}
+
 /** The folder an item draws in: its own, unless that folder is gone. */
 export function effectiveFolderId(item: { folderId: string | null }, known: ReadonlySet<string>): string | null {
   return item.folderId && known.has(item.folderId) ? item.folderId : null

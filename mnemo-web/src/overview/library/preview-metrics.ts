@@ -1,6 +1,7 @@
 import type { WidgetSizeDto } from "@/api/types"
 
-import { FALLBACK_WIDTH, GAP, ROW_HEIGHT, cellWidthFor, MAX_COLUMNS } from "../layout/metrics"
+import { FALLBACK_WIDTH, cellWidthFor, MAX_COLUMNS } from "../layout/metrics"
+import { sizeInPixels } from "../tile/resize"
 import type { WidgetManifest } from "../widgets/manifest"
 
 /** The well a card previews in, inside the 1020px dialog's three-up grid. */
@@ -12,10 +13,7 @@ export const PREVIEW_CELL = cellWidthFor(FALLBACK_WIDTH, MAX_COLUMNS)
 
 /** The pixel box a tile of this size has on the default board. */
 export function previewExtent(size: WidgetSizeDto): { width: number; height: number } {
-  return {
-    width: size.columns * PREVIEW_CELL + (size.columns - 1) * GAP,
-    height: size.rows * ROW_HEIGHT + (size.rows - 1) * GAP,
-  }
+  return sizeInPixels(size, PREVIEW_CELL, MAX_COLUMNS)
 }
 
 /** The smallest size of at most two columns, or the default when the widget has none. */

@@ -27,18 +27,6 @@ export function WidgetLoading({ rows = 3 }: { rows?: number }) {
 }
 
 /**
- * A centered line, for a widget with nothing to show. The desktop's own empty wording, so the two
- * apps read identically; only the widget knows which string that is.
- */
-export function WidgetMessage({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex h-full items-center justify-center px-2 text-center text-body-small text-text-tertiary">
-      {children}
-    </div>
-  )
-}
-
-/**
  * A widget whose data could not be read, with a way back.
  *
  * Compact rather than a full error panel: a tile is 120px tall at its smallest, and the board has
@@ -49,7 +37,7 @@ export function WidgetError({ onRetry }: { onRetry: () => void }) {
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-1.5 px-2 text-center">
-      <p className="text-body-small text-text-tertiary">{t("Overview", "WidgetLoadFailed")}</p>
+      <p className="text-body-small text-ink-3">{t("Overview", "WidgetLoadFailed")}</p>
       <button
         type="button"
         onClick={onRetry}

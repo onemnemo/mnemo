@@ -4,10 +4,10 @@ import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 import { formatSmart } from "@/lib/relative-date"
 import { cn } from "@/lib/utils"
+import type { StyleTemplate } from "@/mindmap/model/document"
+import { MindmapThumbnail } from "@/mindmap/page/MindmapThumbnail"
 import { openMapInPeek } from "@/peek/store"
 
-import type { StyleTemplate } from "../../model/document"
-import { MindmapThumbnail } from "../../page/MindmapThumbnail"
 import type { MapCardModel } from "../shelf"
 import type { LibraryActions } from "../useLibraryActions"
 import { NO_DRAG_ATTRIBUTE, mapHandle, type useMapDrag } from "../useMapDrag"
@@ -42,7 +42,7 @@ export function MapCard({
   const title = map.title || mm("UntitledMap")
   const handle = mapHandle(map.id, title)
   const entries = useMapMenuEntries(map, actions)
-  const nodes = tPlural(t, "Mindmap", { one: "NodeCountOne", many: "NodeCountMany" }, map.nodeCount)
+  const nodes = tPlural(t, "Mindmap", "NodeCount", map.nodeCount)
 
   return (
     <LibraryContextMenu entries={entries}>

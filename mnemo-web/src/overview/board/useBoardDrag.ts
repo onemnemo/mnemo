@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef } from "react"
 import type { PointerEvent as ReactPointerEvent, RefObject } from "react"
 
-import { restoreTextSelection, suppressTextSelection } from "../../lib/dnd/drag-select"
+import { restoreTextSelection, suppressTextSelection } from "@/lib/dnd/drag-select"
 import { placementsInOrder, readingOrder, computePlacements } from "../layout/compute"
-import { cellWidthFor, GAP, ROW_HEIGHT } from "../layout/metrics"
+import { cellWidthFor, GAP, ROW_HEIGHT, spanHeight, spanWidth } from "../layout/metrics"
 import { useOverviewStore } from "../store"
 import { insertionIndexAt, resolveCellWidth } from "./targeting"
 
@@ -65,14 +65,7 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
   // A drag outlives a render but not the page. Unmounting mid-gesture must strand neither the
   // window listeners nor the suppressed text selection, which is set on the body and would
   // otherwise leave the app unselectable until a reload.
-  useEffect(
-    () => () => {
-      teardown.current?.()
-      restoreTextSelection()
-      document.body.style.cursor = ""
-    },
-    [],
-  )
+  useEffect(() => finish, [finish])
 
   const syncToPointer = useCallback(() => {
     const board = boardRef.current
@@ -85,7 +78,7 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
 
     // The tile's own top-left, free of the grid, which is where it is drawn.
     const span = Math.min(press.columnSpan, columnCount)
-    const maxX = Math.max(0, rect.width - (span * cellWidth + (span - 1) * GAP))
+    const maxX = Math.max(0, rect.width - spanWidth(span, cellWidth))
     const x = Math.min(maxX, Math.max(0, pointer.current.x - rect.left - press.grabX))
     const y = Math.max(0, pointer.current.y - rect.top - press.grabY)
 
@@ -102,8 +95,8 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
       return {
         x: p.column * (cellWidth + GAP),
         y: p.row * (ROW_HEIGHT + GAP),
-        width: p.columnSpan * cellWidth + (p.columnSpan - 1) * GAP,
-        height: p.rowSpan * ROW_HEIGHT + (p.rowSpan - 1) * GAP,
+        width: spanWidth(p.columnSpan, cellWidth),
+        height: spanHeight(p.rowSpan),
       }
     })
     const current = shown.indexOf(press.instanceId)

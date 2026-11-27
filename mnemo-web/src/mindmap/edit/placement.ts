@@ -11,6 +11,7 @@
  * its parent on the side that branch is already growing, and a new sibling sits under the last one.
  */
 
+import { intersects } from "../interaction/marquee"
 import type { Point } from "../model/scene"
 
 export interface PlacedBox {
@@ -112,14 +113,9 @@ export function stepDownClear(boxes: readonly PlacedBox[], obstacles: readonly P
   for (let pass = 0; pass <= boxes.length * inColumn.length; pass++) {
     let need = dy
     for (const box of boxes) {
-      const top = box.y + dy
+      const moved = { ...box, y: box.y + dy }
       for (const other of inColumn) {
-        const overlaps =
-          box.x < other.x + other.width &&
-          box.x + box.width > other.x &&
-          top < other.y + other.height &&
-          top + box.height > other.y
-        if (overlaps) {
+        if (intersects(moved, other)) {
           need = Math.max(need, other.y + other.height + GAP_Y - box.y)
         }
       }

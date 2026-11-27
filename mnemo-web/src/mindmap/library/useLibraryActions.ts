@@ -7,12 +7,12 @@ import {
 } from "@/library/api"
 import { useRemoveFolder } from "@/library/folder-removal"
 import { exportFolderOf, importIntoFolder } from "@/library/transfer"
+import type { LibraryFolder } from "@/library/types"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 import { useUndoDelete } from "@/trash/undo"
 
 import { useDeleteMindmap, useDuplicateMindmap, useRenameMindmap } from "../api"
-import type { MindmapFolder } from "../model/document"
 import { useLibraryView } from "./store"
 import { useNewMap } from "./useNewMap"
 
@@ -96,17 +96,15 @@ export function useLibraryActions() {
       undo(await remove.mutateAsync(id))
     },
 
-    importIntoFolder(folder: MindmapFolder) {
-      const full = folders.find((candidate) => candidate.id === folder.id)
-      if (full) importIntoFolder("map", full, folders)
+    importIntoFolder(folder: LibraryFolder) {
+      importIntoFolder("map", folder, folders)
     },
 
-    exportFolder(folder: MindmapFolder) {
-      const full = folders.find((candidate) => candidate.id === folder.id)
-      if (full) exportFolderOf("map", full, folders, items)
+    exportFolder(folder: LibraryFolder) {
+      exportFolderOf("map", folder, folders, items)
     },
 
-    async renameFolder(folder: MindmapFolder) {
+    async renameFolder(folder: LibraryFolder) {
       const name = await dialog.prompt({
         title: mm("RenameFolderTitle"),
         defaultValue: folder.name,
@@ -118,14 +116,13 @@ export function useLibraryActions() {
       if (!trimmed || trimmed === folder.name) {
         return
       }
-      const full = folders.find((candidate) => candidate.id === folder.id)
-      if (full) await renameLibraryFolder.mutateAsync({ folder: full, name: trimmed })
+      await renameLibraryFolder.mutateAsync({ folder, name: trimmed })
     },
 
-    async deleteFolder(folder: MindmapFolder, leaving: boolean) {
+    async deleteFolder(folder: LibraryFolder, leaving: boolean) {
       // Walk out of the folder being deleted once it is gone, so the view never shows a dead folder.
       const removed = await removeLibraryFolder(folder)
-      if (removed && leaving) openFolder(folder.parentId ?? null)
+      if (removed && leaving) openFolder(folder.parentId)
     },
 
     async fileMap(id: string, target: string | null) {

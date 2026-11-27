@@ -14,7 +14,7 @@
 import { edgeKind, type ElementContent, type ElementStyle, type MindmapDocument, type MindmapEdge } from "../model/document"
 import type { DrawnLook } from "../scene/project"
 import type { LinkSpec, NodeSpec } from "../model/ops"
-import { childrenIds, type Hierarchy } from "../scene/hierarchy"
+import { childrenIds, descendantsOf, parentLines, type Hierarchy } from "../scene/hierarchy"
 import type { PlacedBox } from "./placement"
 
 export interface Placement {
@@ -29,7 +29,7 @@ export interface Capture {
   links: LinkSpec[]
 }
 
-const NOTHING: Capture = { ids: [], specs: [], links: [] }
+export const EMPTY_CAPTURE: Capture = { ids: [], specs: [], links: [] }
 
 /** Refs on selected nodes start with this. The others name only the end of a copied link line. */
 const SELECTED_REF = "n"
@@ -67,7 +67,7 @@ export function captureSelection(
 ): Capture {
   const nodes = [...ids].filter((id) => hierarchy.byId.has(id))
   if (nodes.length === 0) {
-    return NOTHING
+    return EMPTY_CAPTURE
   }
 
   const contents = new Map<string, ElementContent>()
@@ -83,16 +83,8 @@ export function captureSelection(
       styles.set(element.id, style)
     }
   }
-  // The line into each node, keyed by the node. A tree node has at most one.
-  const lines = new Map<string, MindmapEdge>()
-  const freeLines: MindmapEdge[] = []
-  for (const edge of document.edges ?? []) {
-    if (edgeKind(edge) === "hierarchy") {
-      lines.set(edge.toId, edge)
-    } else if (edgeKind(edge) === "link") {
-      freeLines.push(edge)
-    }
-  }
+  const lines = parentLines(document)
+  const freeLines = (document.edges ?? []).filter((edge) => edgeKind(edge) === "link")
 
   const tops = topLevelIds(hierarchy, nodes)
   const copied = new Set<string>()
@@ -256,10 +248,16 @@ export function unpinned(specs: readonly NodeSpec[], tops = true): NodeSpec[] {
 /* What is being held                                                         */
 /* -------------------------------------------------------------------------- */
 
-let held: readonly NodeSpec[] = []
-let heldLinks: readonly LinkSpec[] = []
-let heldBox: { width: number; height: number } | null = null
-let heldBoxes: readonly PlacedBox[] = []
+/** What the clipboard holds. `size` is the drawn size of the first copied node, if it was drawn. */
+export interface HeldCopy {
+  specs: readonly NodeSpec[]
+  links: readonly LinkSpec[]
+  size: { width: number; height: number } | null
+  /** Where each copied node was drawn, in the frame of the copy's own coordinates. */
+  footprint: readonly PlacedBox[]
+}
+
+let held: HeldCopy = { specs: [], links: [], size: null, footprint: [] }
 
 /**
  * The last copy, kept for the session.
@@ -269,31 +267,31 @@ let heldBoxes: readonly PlacedBox[] = []
  * between them would only ever work within one document. Not the system clipboard, because a subtree
  * is not text and the shape of it would not survive the trip.
  *
- * `size` is the drawn size of the first copied node, so a paste can line it up beside a parent on
- * either side and centre it on the pointer. `footprint` is where each copied node was drawn, in the
- * frame of the copy's own coordinates, so a paste can tell what it would land on.
+ * A paste lines the copy up beside a parent on either side and centres it on the pointer by `size`,
+ * and tells what it would land on by `footprint`.
  */
-export function holdCopy(
-  copy: { specs: readonly NodeSpec[]; links: readonly LinkSpec[] },
-  size?: { width: number; height: number },
-  footprint: readonly PlacedBox[] = [],
-): void {
-  held = copy.specs
-  heldLinks = copy.links
-  heldBox = size ?? null
-  heldBoxes = footprint
+export function holdCopy(copy: HeldCopy): void {
+  held = copy
 }
 
-export function heldFootprint(): readonly PlacedBox[] {
-  return heldBoxes
+export function heldCopy(): HeldCopy {
+  return held
 }
 
-export function heldCopy(): { specs: readonly NodeSpec[]; links: readonly LinkSpec[] } {
-  return { specs: held, links: heldLinks }
-}
-
-export function heldSize(): { width: number; height: number } | null {
-  return heldBox
+/** The boxes the copied nodes and everything beneath them were drawn in. */
+export function footprintOf(
+  ids: readonly string[],
+  hierarchy: Hierarchy,
+  boxes: ReadonlyMap<string, PlacedBox>,
+): PlacedBox[] {
+  const footprint: PlacedBox[] = []
+  for (const id of ids) {
+    for (const each of [id, ...descendantsOf(hierarchy, id)]) {
+      const drawn = boxes.get(each)
+      if (drawn) footprint.push(drawn)
+    }
+  }
+  return footprint
 }
 
 /** What a capture reads about each node, looked up once for the whole document. */

@@ -311,13 +311,6 @@ export interface MindmapLibraryEntry {
   linkedDeckIds?: string[]
 }
 
-export interface MindmapFolder {
-  id: string
-  name: string
-  parentId?: string | null
-  order?: number
-}
-
 /* -------------------------------------------------------------------------- */
 /* Styling templates                                                          */
 /* -------------------------------------------------------------------------- */

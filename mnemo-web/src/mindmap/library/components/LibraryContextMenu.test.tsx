@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { FolderCardModel, MapCardModel } from "../shelf"
 import type { LibraryActions } from "../useLibraryActions"
-import { IDLE_DRAG } from "./idleDrag"
+import { IDLE_DRAG } from "./idle-drag"
 import { FolderCard } from "./FolderCard"
 import { MapCard } from "./MapCard"
 
@@ -19,8 +19,8 @@ vi.mock("@/i18n/store", () => ({
   }),
 }))
 vi.mock("@/lib/relative-date", () => ({ formatSmart: () => "today" }))
-vi.mock("../../page/MindmapThumbnail", () => ({ MindmapThumbnail: () => <span data-thumb /> }))
-vi.mock("../../transfer/store", () => ({
+vi.mock("@/mindmap/page/MindmapThumbnail", () => ({ MindmapThumbnail: () => <span data-thumb /> }))
+vi.mock("@/mindmap/transfer/store", () => ({
   useMindmapTransfer: (select: (state: { open: unknown }) => unknown) => select({ open: vi.fn() }),
 }))
 
@@ -150,7 +150,7 @@ describe("a map card meta line", () => {
 
     const meta = container.querySelector("p[title]")!
     expect(meta.textContent).toBe("today")
-    expect(meta.getAttribute("title")).toBe("NodeCountMany")
+    expect(meta.getAttribute("title")).toBe("NodeCount")
   })
 })
 

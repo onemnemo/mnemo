@@ -12,8 +12,9 @@
 import type { ComponentType } from "react"
 
 import type { WidgetInstanceDto } from "@/api/types"
+import type { TranslateFn } from "@/i18n/types"
 
-import type { ManifestLookup, WidgetManifest } from "./manifest"
+import { widgetName, type ManifestLookup, type WidgetManifest } from "./manifest"
 import { ActivityWidget } from "./activity/ActivityWidget"
 import { activityManifest } from "./activity/manifest"
 import { DeckSpotlightWidget } from "./deck-spotlight/DeckSpotlightWidget"
@@ -86,6 +87,12 @@ export function allWidgets(): readonly WidgetRegistration[] {
 
 export function findWidget(widgetId: string): WidgetRegistration | undefined {
   return REGISTRY.get(widgetId)
+}
+
+/** The display name of a widget by id, or the id itself when this build does not ship it. */
+export function widgetNameOf(t: TranslateFn, widgetId: string): string {
+  const registration = findWidget(widgetId)
+  return registration ? widgetName(t, registration.manifest) : widgetId
 }
 
 /** The lookup the store and the seeder take, so neither has to import the registry itself. */

@@ -1,3 +1,4 @@
+import { folderChain } from "@/library/tree-model"
 import type { LibraryFolder, LibraryItem } from "@/library/types"
 import type { Crumb } from "@/nav/trail"
 
@@ -20,34 +21,19 @@ export function mapTrailCrumbs({
   const root: Crumb = { label: rootLabel, icon: "network", href: "#/mindmap" }
   if (!mapId) return [root]
 
-  const known = new Map(folders.map((folder) => [folder.id, folder]))
-  const path: Crumb[] = []
-  const seen = new Set<string>()
-  let at = items.find((item) => item.kind === "map" && item.id === mapId)?.folderId ?? null
-  while (at && !seen.has(at)) {
-    seen.add(at)
-    const folder = known.get(at)
-    if (!folder) break
-    path.unshift({ label: folder.name, icon: "common/folder" })
-    at = folder.parentId
-  }
+  const folderId = items.find((item) => item.kind === "map" && item.id === mapId)?.folderId ?? null
+  const path: Crumb[] = folderChain(folderId, folders).map((folder) => ({ label: folder.name, icon: "common/folder" }))
 
   return [root, ...path, { label: title?.trim() || untitled, editable: true }]
 }
 
 /** Folder names for a picker, with the whole path wherever two folders share a name. */
 export function folderLabels(folders: readonly LibraryFolder[]): Map<string, string> {
-  const byId = new Map(folders.map((folder) => [folder.id, folder]))
   const counts = new Map<string, number>()
   for (const folder of folders) counts.set(folder.name, (counts.get(folder.name) ?? 0) + 1)
-  const pathOf = (folder: LibraryFolder): string => {
-    const names: string[] = []
-    const seen = new Set<string>()
-    for (let at: LibraryFolder | undefined = folder; at && !seen.has(at.id); at = at.parentId ? byId.get(at.parentId) : undefined) {
-      seen.add(at.id)
-      names.unshift(at.name)
-    }
-    return names.join(" / ")
-  }
+  const pathOf = (folder: LibraryFolder): string =>
+    folderChain(folder.id, folders)
+      .map((link) => link.name)
+      .join(" / ")
   return new Map(folders.map((folder) => [folder.id, (counts.get(folder.name) ?? 0) > 1 ? pathOf(folder) : folder.name]))
 }

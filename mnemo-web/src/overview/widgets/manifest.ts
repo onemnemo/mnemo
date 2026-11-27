@@ -12,6 +12,7 @@
  */
 
 import type { WidgetSizeDto } from "@/api/types"
+import type { TranslateFn } from "@/i18n/types"
 import type { IconName } from "@/components/icon/icon-registry"
 
 /**
@@ -101,6 +102,11 @@ export interface WidgetManifest {
  * this can actually be tested against.
  */
 export type ManifestLookup = (widgetId: string) => WidgetManifest | undefined
+
+/** A widget's display name. */
+export function widgetName(t: TranslateFn, manifest: WidgetManifest): string {
+  return t(manifest.ns, manifest.displayNameKey ?? "Title")
+}
 
 /** Grid spans are compared by value everywhere; the DTO is a plain pair with no identity. */
 export function sameSize(a: WidgetSizeDto, b: WidgetSizeDto): boolean {

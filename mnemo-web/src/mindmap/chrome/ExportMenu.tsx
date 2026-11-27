@@ -73,7 +73,10 @@ export function ExportMenu({ onExport, onCopyImage, onMoreFormats, pictureSize, 
           label={t("Mindmap", "ExportSize")}
           value={scale}
           onPick={setScale}
-          segments={SCALES.map((value) => ({ value, label: `${value}×`, face: `${value}×` }))}
+          segments={SCALES.map((value) => {
+            const text = t("Mindmap", "ExportScaleFormat", { 0: value })
+            return { value, label: text, face: text }
+          })}
         />
 
         <MenuSeparator />

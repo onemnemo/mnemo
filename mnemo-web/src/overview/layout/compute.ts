@@ -1,22 +1,7 @@
-/**
- * The board-level layout pass, ported from Mnemo.UI WidgetBoardPanel's MeasureOverride/ArrangeOverride
- * path (ComputeLayout and ComputePlacements). Turns widget coordinates into absolute pixel rects,
- * and decides which of the two placement algorithms the current width calls for.
- *
- * The desktop's third branch, stacking children full-width when no layout engine is bound, is
- * design-time-only and has no port equivalent.
- */
+/** Grid placement for the board: which of the two placement algorithms a column count calls for. */
 
 import { compact, pack, resolve, resolveOrder, type WidgetPlacement, type WidgetSize } from "./engine"
-import { cellWidthFor, columnCountForWidth, FALLBACK_WIDTH, GAP, MAX_COLUMNS, ROW_HEIGHT } from "./metrics"
-
-/** A positioned box in board coordinates. */
-export interface PlacedRect {
-  x: number
-  y: number
-  width: number
-  height: number
-}
+import { GAP, MAX_COLUMNS, ROW_HEIGHT } from "./metrics"
 
 /** A grid cell. */
 export interface Cell {
@@ -34,25 +19,9 @@ export interface ChildDesc {
   size: WidgetSize
 }
 
-export interface BoardLayout {
-  /** One rect per child, in child order. */
-  rects: PlacedRect[]
-  /** The grid placements those rects came from, in child order. */
-  placements: WidgetPlacement[]
-  columnCount: number
-  cellWidth: number
-  /** Total board height, including the edit-mode growth row when it is shown. */
-  extentHeight: number
-  /** Rows the content actually occupies, excluding the growth row. Drives drop targeting. */
-  usedRows: number
-}
-
 /**
- * Grid coordinates for every child, with no pixel width involved.
- *
- * Split out of {@link computeLayout} because which cell a tile lands in depends on the column count
- * alone. A renderer that sizes its columns in CSS needs this and nothing else, and would otherwise
- * have to invent a width to ask for it.
+ * Grid coordinates for every child. Which cell a tile lands in depends on the column count alone,
+ * so a renderer that sizes its columns in CSS needs no pixel width.
  */
 export function computePlacements(
   children: readonly ChildDesc[],
@@ -83,11 +52,6 @@ export function readingOrder(
     .map((i) => children[i].instanceId)
 }
 
-/** The cells a list of tiles takes when it is packed densely in list order at the widest grid. */
-export function reflowCells(sizes: readonly WidgetSize[]): Cell[] {
-  return pack(sizes, MAX_COLUMNS).map(({ column, row }) => ({ column, row }))
-}
-
 /** Placements aligned to `children` for the board packed densely in `order` at `columnCount`. */
 export function placementsInOrder(
   children: readonly (ChildDesc & { instanceId: string })[],
@@ -107,7 +71,7 @@ export function placementsInOrder(
 }
 
 /** The order a drop commits, and the cell each tile in it is stored at. */
-export interface SettledOrder {
+interface SettledOrder {
   order: string[]
   cells: Cell[]
 }
@@ -128,43 +92,11 @@ export function extentHeightForRows(usedRows: number): number {
   return usedRows <= 0 ? 0 : usedRows * ROW_HEIGHT + (usedRows - 1) * GAP
 }
 
-export function computeLayout(
-  width: number,
-  children: readonly ChildDesc[],
-  anchorIndex: number,
-  showEmptyCells: boolean,
-): BoardLayout {
-  // A ResizeObserver's first callback can report 0, so an unmeasured board lays out at the fallback
-  // rather than collapsing to one column and re-flowing the whole grid a frame later.
-  const boardWidth = Number.isFinite(width) && width > 0 ? width : FALLBACK_WIDTH
-
-  const columnCount = columnCountForWidth(boardWidth)
-  const cellWidth = cellWidthFor(boardWidth, columnCount)
-
-  const placements = computePlacements(children, columnCount, anchorIndex)
-
-  const rects = placements.map((p) => ({
-    x: p.column * (cellWidth + GAP),
-    y: p.row * (ROW_HEIGHT + GAP),
-    width: p.columnSpan * cellWidth + (p.columnSpan - 1) * GAP,
-    height: p.rowSpan * ROW_HEIGHT + (p.rowSpan - 1) * GAP,
-  }))
-
-  // The 0 seed is what an empty board reports, so no length check is needed.
-  let extentHeight = Math.max(0, ...rects.map((r) => r.y + r.height))
-  const usedRows = Math.max(0, ...placements.map((p) => p.row + p.rowSpan))
-
-  // Edit mode reserves one growth row so there is always a cell to drop onto below the content.
-  if (showEmptyCells) extentHeight += (extentHeight > 0 ? GAP : 0) + ROW_HEIGHT
-
-  return { rects, placements, columnCount, cellWidth, extentHeight, usedRows }
-}
-
 /**
  * Below the widest breakpoint the stored coordinates no longer fit the grid, so they become flow
  * order input only and dense packing recomputes every position. Canonical order is the same
  * (row, column, index) ordering `resolve` processes in, which is why it is borrowed rather than
- * rewritten; the desktop never forwards the drag anchor to Pack, so there is no anchor here either.
+ * rewritten. The drag anchor is not used here.
  */
 function packInFlowOrder(children: readonly ChildDesc[], columnCount: number): WidgetPlacement[] {
   const order = resolveOrder(children, -1)

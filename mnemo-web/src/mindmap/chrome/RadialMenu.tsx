@@ -4,7 +4,8 @@ import { eventKeyToken } from "@/keybinds/chord"
 
 import { RadialHint, RadialHub, SHOW_RING_HINT } from "./RadialHub"
 import { RadialPetals } from "./RadialPetals"
-import { RadialScrim, type PaneBox } from "./RadialScrim"
+import { RadialScrim } from "./RadialScrim"
+import type { PaneBox } from "./scrim-path"
 import { HANDOVER_DWELL, RING_START, stepRing, type RingSlot, type RingState } from "./radial"
 import { pickOf, type RingSector } from "./sectors"
 

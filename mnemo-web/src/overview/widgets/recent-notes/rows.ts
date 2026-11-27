@@ -6,6 +6,7 @@
  */
 
 import type { NoteFolderDto, NoteSummaryDto } from "@/api/types"
+import { folderChain } from "@/library/tree-model"
 
 export interface RecentNoteRow {
   noteId: string
@@ -41,24 +42,10 @@ export interface RecentNoteOptions {
  * to be the more correct of the two.
  */
 export function folderPath(folders: readonly NoteFolderDto[], folderId: string | null): string {
-  if (folderId === null) return ""
-
-  const byId = new Map(folders.map((folder) => [folder.id, folder]))
-  const names: string[] = []
-  let current: string | null = folderId
-
-  // A missing parent, or a cycle in the parent chain, must not hang the render. A truncated path
-  // is a better outcome than a frozen board.
-  const visited = new Set<string>()
-  while (current !== null && !visited.has(current)) {
-    visited.add(current)
-    const folder: NoteFolderDto | undefined = byId.get(current)
-    if (folder === undefined) break
-    if (folder.name.trim() !== "") names.unshift(folder.name.trim())
-    current = folder.parentId
-  }
-
-  return names.join(" / ")
+  return folderChain(folderId, folders)
+    .map((folder) => folder.name.trim())
+    .filter((name) => name !== "")
+    .join(" / ")
 }
 
 export function buildRecentNoteRows(

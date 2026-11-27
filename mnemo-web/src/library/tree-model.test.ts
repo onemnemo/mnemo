@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { buildLibraryTree, foldersForFilter, hiddenKindCounts, noteHierarchyOf, treeKeyOf, type TreeRow } from "./tree-model"
+import { buildLibraryTree, folderChain, foldersForFilter, hiddenKindCounts, noteHierarchyOf, treeKeyOf, type TreeRow } from "./tree-model"
 import type { LibraryFilter, LibraryFolder, LibraryItem } from "./types"
 
 const folder = (id: string, parentId: string | null = null, order = 0, name = id): LibraryFolder => ({ id, name, parentId, order })
@@ -180,5 +180,23 @@ describe("foldersForFilter", () => {
   it("files an item in an unknown folder at the root", () => {
     expect(ids(foldersForFilter([folder("f")], [item("d", "deck", "ghost")], "deck"))).toEqual(["f"])
     expect(ids(foldersForFilter([folder("f")], [item("n", "note", "ghost")], "deck"))).toEqual(["f"])
+  })
+})
+
+describe("folderChain", () => {
+  const folders = [folder("a"), folder("b", "a"), folder("c", "b")]
+
+  it("lists the folders from the root down to the one asked for", () => {
+    expect(folderChain("c", folders).map((f) => f.id)).toEqual(["a", "b", "c"])
+  })
+
+  it("is empty for no folder or an unknown one", () => {
+    expect(folderChain(null, folders)).toEqual([])
+    expect(folderChain("missing", folders)).toEqual([])
+  })
+
+  it("stops at a missing parent and at a cycle", () => {
+    expect(folderChain("y", [folder("y", "gone")]).map((f) => f.id)).toEqual(["y"])
+    expect(folderChain("p", [folder("p", "q"), folder("q", "p")]).map((f) => f.id)).toEqual(["q", "p"])
   })
 })

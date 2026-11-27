@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { describeError } from "@/api/error-copy"
 import { Button } from "@/components/ui/button"
 import { Modal } from "@/components/ui/modal"
+import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 import { toast } from "@/stores/toast"
@@ -114,7 +115,7 @@ export function SaveTemplateDialog({ mapId, rootId, onClose }: SaveTemplateDialo
               <div className="flex items-baseline justify-between">
                 <span className="text-[12.5px] font-medium text-ink-2">{mm("LevelsToCapture")}</span>
                 <span className="text-[12px] text-ink-3">
-                  {(levels === 1 ? mm("LevelsCountOne") : mm("LevelsCountMany")).replace("{0}", String(levels))}
+                  {tPlural(t, "Mindmap", "LevelsCount", levels)}
                 </span>
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">

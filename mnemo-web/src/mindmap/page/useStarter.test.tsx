@@ -4,6 +4,7 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, expect, it } from "vitest"
 
+import type { Scene } from "../model/scene"
 import { useStarter } from "./useStarter"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -12,8 +13,12 @@ let container: HTMLElement
 let root: Root
 let latest: ReturnType<typeof useStarter>
 
+const runtime = { current: null }
+const pane = { current: null }
+
 function Probe({ initial, count }: { initial: boolean; count: number | null }) {
-  latest = useStarter(initial, count)
+  const scene = count === null ? null : ({ elements: Array.from({ length: count }) } as unknown as Scene)
+  latest = useStarter(initial, scene, runtime, pane)
   return null
 }
 

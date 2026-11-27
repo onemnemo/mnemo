@@ -3,7 +3,7 @@ import { toast } from "@/stores/toast"
 
 import { useOverviewStore } from "./store"
 import { findTileElement } from "./tile/find-tile"
-import { findWidget } from "./widgets/registry"
+import { widgetNameOf } from "./widgets/registry"
 
 /** The Undo toasts still on screen, so they can be taken down when their offer stops being valid. */
 const pending = new Set<string>()
@@ -38,8 +38,7 @@ export function removeWithUndo(t: TranslateFn, instanceId: string, options: { mo
 
   store.removeWidget(instanceId)
 
-  const registration = findWidget(removed.widgetId)
-  const name = registration ? t(registration.manifest.ns, registration.manifest.displayNameKey ?? "Title") : removed.widgetId
+  const name = widgetNameOf(t, removed.widgetId)
   offerUndo(t, t("Overview", "WidgetRemovedFormat", { 0: name }), () =>
     useOverviewStore.getState().restoreWidget(removed, index, epoch),
   )

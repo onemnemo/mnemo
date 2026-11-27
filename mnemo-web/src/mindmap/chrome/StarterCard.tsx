@@ -1,9 +1,10 @@
+import { useLayoutEffect, useRef, useState } from "react"
+
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import { useLayoutEffect, useRef, useState } from "react"
-
 import type { StyleTemplate } from "../model/document"
+import { keepCanvasFocus } from "./bar-button"
 import { TemplatePreview } from "./template-look"
 
 export interface StarterCardProps {
@@ -42,8 +43,8 @@ export function StarterCard({ templates, currentId, onPick, onClose, at, pane }:
         event.stopPropagation()
         onClose()
       }}
-      style={{ left, top }}
-      className="pointer-events-auto absolute z-40 w-[470px] -translate-x-1/2 animate-pop-in rounded-[14px] bg-surface-float p-3.5 pb-3 shadow-float"
+      style={{ left, top, width: WIDTH }}
+      className="pointer-events-auto absolute z-40 -translate-x-1/2 animate-pop-in rounded-[14px] bg-surface-float p-3.5 pb-3 shadow-float"
     >
       <div className="mb-2.5 flex items-baseline gap-2 px-1">
         <h2 className="text-[13.5px] font-semibold text-ink">{t("Mindmap", "StarterTitle")}</h2>
@@ -57,8 +58,7 @@ export function StarterCard({ templates, currentId, onPick, onClose, at, pane }:
               key={template.id}
               type="button"
               aria-pressed={current}
-              // A press must not take the keyboard from the canvas.
-              onMouseDown={(event) => event.preventDefault()}
+              {...keepCanvasFocus}
               onClick={() => onPick(template.id)}
               className={cn(
                 "grid justify-items-center gap-[5px] rounded-[9px] px-[3px] pb-[7px] pt-1.5 transition-colors",

@@ -1,10 +1,8 @@
 /**
- * Free-cell derivation for the edit-mode hint layer, ported from WidgetBoardPanel.RebuildHintCells.
+ * Free-cell derivation for the edit-mode hint layer.
  */
 
 import type { WidgetPlacement } from "./engine"
-import type { PlacedRect } from "./compute"
-import { GAP, ROW_HEIGHT } from "./metrics"
 
 /** A free cell, in grid coordinates. Always one column by one row. */
 export interface HintCell {
@@ -30,7 +28,7 @@ export function freeCells(placements: readonly WidgetPlacement[], columnCount: n
 
   const occupied = Array.from({ length: hintRows }, () => new Array<boolean>(columnCount).fill(false))
   for (const p of placements) {
-    // Clipped on both axes, as the C# does: a placement is never expected to overhang the grid, and
+    // Clipped on both axes: a placement is never expected to overhang the grid, and
     // the hint layer is not the place to find out that one did.
     for (let r = p.row; r < Math.min(p.row + p.rowSpan, hintRows); r++) {
       for (let c = p.column; c < Math.min(p.column + p.columnSpan, columnCount); c++) occupied[r][c] = true
@@ -45,18 +43,4 @@ export function freeCells(placements: readonly WidgetPlacement[], columnCount: n
   }
 
   return cells
-}
-
-/** The same cells as pixel rects, for a caller that has measured a column width. */
-export function computeHintCells(
-  placements: readonly WidgetPlacement[],
-  columnCount: number,
-  cellWidth: number,
-): PlacedRect[] {
-  return freeCells(placements, columnCount).map((cell) => ({
-    x: cell.column * (cellWidth + GAP),
-    y: cell.row * (ROW_HEIGHT + GAP),
-    width: cellWidth,
-    height: ROW_HEIGHT,
-  }))
 }

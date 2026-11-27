@@ -6,11 +6,11 @@ import { FOCUS, PRESS } from "@/components/ui/interaction"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import type { WidgetManifest } from "./widgets/manifest"
+import { widgetName, type WidgetManifest } from "./widgets/manifest"
 
 /** The widget's own display name. Every widget draws its own heading, so every widget needs this. */
 export function useWidgetTitle(manifest: WidgetManifest): string {
-  return useT()(manifest.ns, manifest.displayNameKey ?? "Title")
+  return widgetName(useT(), manifest)
 }
 
 /**
@@ -43,11 +43,11 @@ export function Body({
   href?: string
   title?: string
 }) {
-  const shared = cn("flex h-full w-full flex-col px-4 py-3.5 text-left", href && "transition-colors hover:bg-frame-hover", className)
+  const shared = cn("flex h-full w-full flex-col px-4 py-3.5 text-left", href && "transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover", className)
 
   if (href) {
     return (
-      <RouteLink to={href} title={title} className={shared} style={{ transitionDuration: "var(--duration-fast)" }}>
+      <RouteLink to={href} title={title} className={shared}>
         {children}
       </RouteLink>
     )
@@ -197,8 +197,8 @@ export function Meter({ percent, className }: { percent: number; className?: str
       className={cn("block h-1.5 rounded-[3px] bg-frame-active", className)}
     >
       <span
-        className="block h-full rounded-[3px] bg-ink transition-[width]"
-        style={{ width: `${Math.min(100, Math.max(0, percent))}%`, transitionDuration: "var(--duration-slow)" }}
+        className="block h-full rounded-[3px] bg-ink transition-[width] duration-[var(--duration-slow)]"
+        style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
       />
     </span>
   )
@@ -220,7 +220,7 @@ export function ItemRow({
   href?: string
 }) {
   const className = cn(
-    "-mx-1 flex min-h-[27px] w-[calc(100%+8px)] shrink-0 items-center gap-2 rounded-md pl-1.5 pr-1 text-left text-[13.5px] transition-colors hover:bg-frame-hover",
+    "-mx-1 flex min-h-[27px] w-[calc(100%+8px)] shrink-0 items-center gap-2 rounded-md pl-1.5 pr-1 text-left text-[13.5px] transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover",
     FOCUS,
   )
   const content = (
@@ -233,7 +233,7 @@ export function ItemRow({
 
   if (href) {
     return (
-      <RouteLink to={href} title={title} className={className} style={{ transitionDuration: "var(--duration-fast)" }}>
+      <RouteLink to={href} title={title} className={className}>
         {content}
       </RouteLink>
     )
@@ -264,8 +264,8 @@ export function ItemCard({
         "flex min-w-0 flex-col gap-2.5 rounded-xl bg-frame px-4 py-3.5 text-left transition-colors hover:bg-frame-hover",
         PRESS,
         FOCUS,
+        "duration-[var(--duration-fast)]",
       )}
-      style={{ transitionDuration: "var(--duration-fast)" }}
     >
       <span className="grid size-5 shrink-0 place-items-center text-[18px] leading-none text-ink-2">{glyph}</span>
       <span className="line-clamp-2 flex-1 text-[14px] font-[550] leading-[1.35] text-ink">{title}</span>

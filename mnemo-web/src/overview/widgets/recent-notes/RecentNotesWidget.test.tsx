@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { mountWidget, type Mounted } from "../test-mount"
-import { recentNotesFrameless } from "./layout"
+import { stripFrameless } from "../card-strip"
 
 const state = vi.hoisted(() => ({ data: null as unknown }))
 
@@ -30,9 +30,9 @@ function show(columns: number, rowSpan: number, data: unknown = ready) {
 
 describe("RecentNotesWidget", () => {
   it("is frameless only at four wide and one row", () => {
-    expect(recentNotesFrameless({ rows: 1 }, 4)).toBe(true)
-    expect(recentNotesFrameless({ rows: 1 }, 2)).toBe(false)
-    expect(recentNotesFrameless({ rows: 2 }, 4)).toBe(false)
+    expect(stripFrameless({ rows: 1 }, 4)).toBe(true)
+    expect(stripFrameless({ rows: 1 }, 2)).toBe(false)
+    expect(stripFrameless({ rows: 2 }, 4)).toBe(false)
   })
 
   it("draws four rows with the date alone at 2x1", () => {

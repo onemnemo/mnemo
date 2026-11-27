@@ -7,7 +7,7 @@ import { useT } from "@/i18n/useT"
 
 import { useLibraryData } from "@/library/api"
 import { TreeDragLayer } from "@/library/tree/TreeDragLayer"
-import { effectiveParentId, folderSubtreeIds, foldersForFilter } from "@/library/tree-model"
+import { folderSubtreeIds, foldersForFilter } from "@/library/tree-model"
 
 import { useMindmapLibrary, useMindmapTemplates } from "../api"
 import { Breadcrumb } from "../library/components/Breadcrumb"
@@ -20,7 +20,7 @@ import { LibraryToolbar } from "../library/components/LibraryToolbar"
 import { MapCard } from "../library/components/MapCard"
 import { NewTile } from "../library/components/NewTile"
 import { RecentStrip } from "../library/components/RecentStrip"
-import { buildShelf, folderNames, recentMaps, resolveFolderId } from "../library/shelf"
+import { buildShelf, folderCard, folderNames, recentMaps, resolveFolderId } from "../library/shelf"
 import { useLibraryView } from "../library/store"
 import { useDueByMap } from "../library/useDueByMap"
 import { useLibraryActions } from "../library/useLibraryActions"
@@ -83,16 +83,7 @@ export function MindmapLibraryRoute() {
     if (folderId === null) {
       return null
     }
-    const folder = folders.find((candidate) => candidate.id === folderId)
-    if (!folder) {
-      return null
-    }
-    const parent = buildShelf(entries, folders, {
-      folderId: effectiveParentId(folder, new Set(folders.map((candidate) => candidate.id))),
-      sort: "name",
-      search: "",
-    })
-    return parent.folders.find((candidate) => candidate.id === folderId) ?? null
+    return folderCard(entries, folders, folderId)
   }, [entries, folders, folderId])
 
   const folderDue = useMemo(() => {

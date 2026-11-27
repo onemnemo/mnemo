@@ -4,7 +4,7 @@ import { act } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { mountWidget, type Mounted } from "../test-mount"
-import { RECENT_CARDS, recentFrameless } from "./layout"
+import { STRIP_CARDS, stripFrameless } from "../card-strip"
 import type { RecentRow } from "./rows"
 
 const state = vi.hoisted(() => ({ data: null as unknown, limit: 0, run: vi.fn(), openImport: vi.fn() }))
@@ -41,11 +41,11 @@ function show(columns: number, rows_: number, data: unknown = { state: "ready", 
 
 describe("RecentWidget", () => {
   it("is frameless only when it is one row tall and four wide", () => {
-    expect(recentFrameless({ rows: 1 }, 4)).toBe(true)
-    expect(recentFrameless({ rows: 1 }, 2)).toBe(false)
-    expect(recentFrameless({ rows: 2 }, 4)).toBe(false)
-    expect(recentFrameless({ rows: 1 }, 1)).toBe(false)
-    expect(RECENT_CARDS).toBe(5)
+    expect(stripFrameless({ rows: 1 }, 4)).toBe(true)
+    expect(stripFrameless({ rows: 1 }, 2)).toBe(false)
+    expect(stripFrameless({ rows: 2 }, 4)).toBe(false)
+    expect(stripFrameless({ rows: 1 }, 1)).toBe(false)
+    expect(STRIP_CARDS).toBe(5)
   })
 
   it("draws a list of four at 2x1 and asks for no more", () => {

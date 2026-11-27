@@ -1,10 +1,8 @@
 import { useEffect, useRef, type KeyboardEvent } from "react"
 
-import { AppIcon } from "@/components/icon/AppIcon"
 import type { TranslateFn } from "@/i18n/types"
 import { useT } from "@/i18n/useT"
 
-import { barIconButton, keepCanvasFocus } from "../chrome/bar-button"
 import type { MindmapFind } from "./useMindmapFind"
 
 /** What the walk is on, as words: nothing until there is a query, then the place or that nothing matched. */
@@ -63,36 +61,5 @@ export function FindField({ find }: { find: MindmapFind }) {
       }}
       className="h-7 min-w-0 flex-1 bg-transparent text-[13.5px] text-ink placeholder:text-ink-3 focus:outline-none"
     />
-  )
-}
-
-/** Previous, next and close. A press leaves the keyboard in the field. */
-export function FindSteps({ find }: { find: MindmapFind }) {
-  const t = useT()
-  return (
-    <>
-      <button
-        type="button"
-        {...keepCanvasFocus}
-        disabled={find.count === 0}
-        onClick={find.previous}
-        aria-label={t("Mindmap", "FindPrevious")}
-        title={t("Mindmap", "FindPrevious")}
-        className={barIconButton()}
-      >
-        <AppIcon name="common/chevron-up" size={16} />
-      </button>
-      <button
-        type="button"
-        {...keepCanvasFocus}
-        disabled={find.count === 0}
-        onClick={find.next}
-        aria-label={t("Mindmap", "FindNext")}
-        title={t("Mindmap", "FindNext")}
-        className={barIconButton()}
-      >
-        <AppIcon name="common/chevron-down" size={16} />
-      </button>
-    </>
   )
 }

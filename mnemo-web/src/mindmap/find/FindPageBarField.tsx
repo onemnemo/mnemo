@@ -3,7 +3,8 @@ import { Keycap } from "@/components/ui/keycap"
 import { useT } from "@/i18n/useT"
 
 import { keepCanvasFocus } from "../chrome/bar-button"
-import { FindField, FindSteps, findCountText } from "./FindField"
+import { FindField, findCountText } from "./FindField"
+import { FindSteps } from "./FindSteps"
 import type { MindmapFind } from "./useMindmapFind"
 
 /** Find in the page bar: the field takes the place of the map's tools until Escape brings them back. */

@@ -5,6 +5,7 @@ import { useMindmapTransfer } from "@/mindmap/transfer/store"
 import { useNoteTransfer } from "@/notes/transfer/store"
 
 import { subtreeItemIds } from "./subtree"
+import { folderChain } from "./tree-model"
 import type { LibraryFolder, LibraryItem, LibraryKind } from "./types"
 
 const NoteOverlay = lazy(() =>
@@ -81,14 +82,9 @@ export function openImport(mode: keyof typeof MODE_KIND): void {
 
 /** The folder's name with its parents in front, so the dialog says where the import lands. */
 function folderPath(folder: LibraryFolder, folders: readonly LibraryFolder[]): string {
-  const byId = new Map(folders.map((candidate) => [candidate.id, candidate]))
-  const names: string[] = []
-  const seen = new Set<string>()
-  for (let at: LibraryFolder | undefined = folder; at && !seen.has(at.id); at = at.parentId ? byId.get(at.parentId) : undefined) {
-    seen.add(at.id)
-    names.unshift(at.name)
-  }
-  return names.join(" / ")
+  return folderChain(folder.id, folders)
+    .map((link) => link.name)
+    .join(" / ")
 }
 
 /** Opens the import dialog of one kind with the folder as the place its content lands. */

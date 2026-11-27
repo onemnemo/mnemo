@@ -66,8 +66,8 @@ export function WidgetLibraryCard({ manifest, title, count, onAdd, onRemove }: W
           blocked && "cursor-default",
           PRESS,
           FOCUS,
+          "duration-[var(--duration-fast)]",
         )}
-        style={{ transitionDuration: "var(--duration-fast)" }}
       >
         <WidgetPreview
           manifest={manifest}
@@ -108,8 +108,8 @@ export function WidgetLibraryCard({ manifest, title, count, onAdd, onRemove }: W
             "[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100",
             PRESS,
             FOCUS,
+            "duration-[var(--duration-fast)]",
           )}
-          style={{ transitionDuration: "var(--duration-fast)" }}
         >
           <AppIcon name="minus" size={14} strokeWidth={2.2} />
         </button>

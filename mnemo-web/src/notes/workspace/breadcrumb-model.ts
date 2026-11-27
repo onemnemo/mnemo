@@ -1,6 +1,7 @@
 import type { NoteFolderDto, NoteSummaryDto } from '@/api/types';
 
 import { storedAncestors } from '@/library/tree/note-hierarchy';
+import { folderChain } from '@/library/tree-model';
 
 /**
  * The note's place in the tree, as a chain of crumbs, and how that chain
@@ -58,25 +59,17 @@ export interface BuildBreadcrumbOptions {
 }
 
 export function buildBreadcrumb({ note, folders, notes, untitled }: BuildBreadcrumbOptions): BreadcrumbSegment[] {
-  const foldersById = new Map(folders.map((f) => [f.id, f]));
   const notesById = new Map(notes.map((n) => [n.id, n]));
   const titleOf = (n: NoteSummaryDto) => n.title.trim() || untitled;
 
-  // Folder path, root first. Cycle-safe: a looped parentId would otherwise hang.
-  const folderChain: BreadcrumbSegment[] = [];
-  const seenFolders = new Set<string>();
-  let folderId = note.folderId;
-  while (folderId && foldersById.has(folderId) && !seenFolders.has(folderId)) {
-    seenFolders.add(folderId);
-    const folder = foldersById.get(folderId)!;
-    folderChain.unshift(segment('folder', folder.id, folder.name.trim() || untitled, false));
-    folderId = folder.parentId;
-  }
+  const folderSegments = folderChain(note.folderId, folders).map((folder) =>
+    segment('folder', folder.id, folder.name.trim() || untitled, false),
+  );
 
   // Parent-page path, topmost first, not including the current note.
   const noteChain = storedAncestors(note, notesById).map((parent) => segment('note', parent.id, titleOf(parent), false));
 
-  return [...folderChain, ...noteChain, segment('note', note.id, titleOf(note), true)];
+  return [...folderSegments, ...noteChain, segment('note', note.id, titleOf(note), true)];
 }
 
 /**

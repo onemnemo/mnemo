@@ -93,7 +93,7 @@ export function MapRow({
   const language = useI18nStore((state) => state.language)
   const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)
   const entries = useMapMenuEntries(map, actions)
-  const nodes = tPlural(t, "Mindmap", { one: "NodeCountOne", many: "NodeCountMany" }, map.nodeCount)
+  const nodes = tPlural(t, "Mindmap", "NodeCount", map.nodeCount)
   const handle = mapHandle(map.id, map.title || mm("UntitledMap"))
 
   return (

@@ -8,7 +8,7 @@
  * in two apps reading the same file.
  */
 
-import { edgeKind, elementKind, type MindmapDocument } from "../model/document"
+import { edgeKind, elementKind, type MindmapDocument, type MindmapEdge } from "../model/document"
 
 export interface HierarchyNode {
   readonly id: string
@@ -120,6 +120,15 @@ export function analyzeHierarchy(document: MindmapDocument): Hierarchy {
   }
 
   return { byId, rootIds, childrenOf }
+}
+
+/** The line into each node, keyed by the node. A tree node has at most one. */
+export function parentLines(document: MindmapDocument): Map<string, MindmapEdge> {
+  const lines = new Map<string, MindmapEdge>()
+  for (const edge of document.edges ?? []) {
+    if (edgeKind(edge) === "hierarchy") lines.set(edge.toId, edge)
+  }
+  return lines
 }
 
 export function childrenIds(hierarchy: Hierarchy, id: string): readonly string[] {

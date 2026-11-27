@@ -2,8 +2,7 @@
 // cell: a column pitch of 230px and a row pitch of ROW_HEIGHT + GAP.
 
 import { describe, expect, it } from "vitest"
-import { computeLayout } from "../layout/compute"
-import { columnCountForWidth, fallbackCellWidth, FALLBACK_WIDTH, GAP, ROW_HEIGHT } from "../layout/metrics"
+import { cellWidthFor, columnCountForWidth, fallbackCellWidth, FALLBACK_WIDTH, GAP, ROW_HEIGHT } from "../layout/metrics"
 
 import { insertionIndexAt, resolveCellWidth, type Rect } from "./targeting"
 
@@ -97,9 +96,8 @@ describe("resolveCellWidth", () => {
     // a drag targets and the grid that gets drawn are the same grid. If these two ever disagree
     // again, a drag lands on the wrong column and nothing else in the suite would notice.
     for (const columnCount of [1, 2, 3, 4]) {
-      const drawn = computeLayout(FALLBACK_WIDTH, [], -1, false)
       if (columnCountForWidth(FALLBACK_WIDTH) !== columnCount) continue
-      expect(resolveCellWidth(0, columnCount)).toBe(drawn.cellWidth)
+      expect(resolveCellWidth(0, columnCount)).toBe(cellWidthFor(FALLBACK_WIDTH, columnCount))
     }
   })
 })

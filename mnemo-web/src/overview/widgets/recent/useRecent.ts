@@ -12,7 +12,7 @@ const NS = "flashcards"
 const DECK_SUMMARY = "deck.summary"
 
 /** How many deck records to consider. A user with more decks than this loses the quietest ones. */
-const RECORD_CEILING = 64
+export const RECORD_CEILING = 64
 
 export interface RecentData {
   state: "loading" | "error" | "empty" | "ready"

@@ -6,6 +6,10 @@ import {
   captureAnchor,
   captureSelection,
   copyShortfall,
+  EMPTY_CAPTURE,
+  footprintOf,
+  heldCopy,
+  holdCopy,
   offsetPlacement,
   pastedSelection,
   topLevelIds,
@@ -392,5 +396,26 @@ describe("collapsed branches inside a copy", () => {
     expect(specs[0]).not.toHaveProperty("collapsed")
     expect(specs[0]!.c![0]!.collapsed).toBe(true)
     expect(specs[0]!.c![0]!.c![0]!.content).toEqual({ $type: "text", text: "deep" })
+  })
+})
+
+describe("what is held", () => {
+  it("keeps the last copy whole until another replaces it", () => {
+    const size = { width: 80, height: 30 }
+    holdCopy({ specs: [{ ref: "n0" }], links: [], size, footprint: [{ x: 1, y: 2, width: 80, height: 30 }] })
+
+    expect(heldCopy().specs).toHaveLength(1)
+    expect(heldCopy().size).toEqual(size)
+    expect(heldCopy().footprint).toHaveLength(1)
+    expect(EMPTY_CAPTURE.specs).toEqual([])
+  })
+
+  it("lists the boxes of each copied node and of everything under it", () => {
+    const hierarchy = analyzeHierarchy(TREE)
+    const box = (x: number) => ({ x, y: 0, width: 10, height: 10 })
+    const boxes = new Map([["a", box(1)], ["deep", box(2)], ["b", box(3)]])
+
+    expect(footprintOf(["a"], hierarchy, boxes)).toEqual([box(1), box(2)])
+    expect(footprintOf(["b", "a"], hierarchy, boxes)).toEqual([box(3), box(1), box(2)])
   })
 })

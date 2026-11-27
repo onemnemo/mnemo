@@ -1,6 +1,8 @@
-import { compareFolders, effectiveFolderId, effectiveParentId } from "@/library/tree-model"
+import { compareFolders, effectiveFolderId, effectiveParentId, folderChain } from "@/library/tree-model"
 
-import type { MindmapDocument, MindmapFolder, MindmapLibraryEntry } from "../model/document"
+import type { LibraryFolder } from "@/library/types"
+
+import type { MindmapDocument, MindmapLibraryEntry } from "../model/document"
 
 /**
  * Pure derivation of what the library shows: which folders and maps live at the folder the user is
@@ -30,12 +32,12 @@ export interface MapCardModel {
 
 export interface FolderCardModel {
   id: string
-  folder: MindmapFolder
+  folder: LibraryFolder
   /** Maps anywhere beneath it, not just filed directly in it. */
   mapCount: number
   /** The newest map in the subtree, which is the only thing a folder can be dated by. */
   modifiedAt: string
-  /** Up to three of the newest maps beneath it, oldest first, which is the order a stack is drawn in. */
+  /** Up to four of the newest maps beneath it, newest first. */
   previews: MindmapDocument[]
 }
 
@@ -47,19 +49,15 @@ export interface Crumb {
 export interface Shelf {
   folders: FolderCardModel[]
   maps: MapCardModel[]
-  /** Root first, then each folder down to the one being shown. Empty at the root. */
+  /** Each folder from the top level down to the one being shown. Empty at the root. */
   crumbs: Crumb[]
-  /** The folder being shown, or null at the root. */
-  folder: MindmapFolder | null
-  /** Maps and folders here before the search filtered them, so an empty shelf can say which it is. */
-  totalHere: number
 }
 
 /**
  * A folder id that is not in the folder list resolves to the root rather than to an empty shelf: a
  * folder deleted in another window would otherwise strand the user on a page with no way back.
  */
-export function resolveFolderId(folders: readonly MindmapFolder[], folderId: string | null): string | null {
+export function resolveFolderId(folders: readonly LibraryFolder[], folderId: string | null): string | null {
   if (folderId === null) {
     return null
   }
@@ -68,7 +66,7 @@ export function resolveFolderId(folders: readonly MindmapFolder[], folderId: str
 
 export function buildShelf(
   entries: readonly MindmapLibraryEntry[],
-  folders: readonly MindmapFolder[],
+  folders: readonly LibraryFolder[],
   options: { folderId: string | null; sort: SortMode; search: string },
 ): Shelf {
   const here = resolveFolderId(folders, options.folderId)
@@ -90,9 +88,18 @@ export function buildShelf(
     folders: [...visibleFolders].sort((a, b) => compareFolders(a.folder, b.folder)),
     maps: sortMaps(visibleMaps, options.sort),
     crumbs: trailTo(folders, here),
-    folder: here === null ? null : (folders.find((folder) => folder.id === here) ?? null),
-    totalHere: folderCards.length + mapCards.length,
   }
+}
+
+/** One folder as the card the library draws for it, or null when the folder is gone. */
+export function folderCard(
+  entries: readonly MindmapLibraryEntry[],
+  folders: readonly LibraryFolder[],
+  id: string,
+): FolderCardModel | null {
+  const folder = folders.find((candidate) => candidate.id === id)
+  if (!folder) return null
+  return describeFolder(folder, childFolderIndex(folders), mapIndex(entries, new Set(folders.map((f) => f.id))))
 }
 
 /** The most recently touched maps anywhere in the library, newest first. */
@@ -103,7 +110,7 @@ export function recentMaps(entries: readonly MindmapLibraryEntry[], limit: numbe
 /** The folder each map is filed in, by map id, for the context line under a recent card. */
 export function folderNames(
   entries: readonly MindmapLibraryEntry[],
-  folders: readonly MindmapFolder[],
+  folders: readonly LibraryFolder[],
 ): Map<string, string> {
   const byId = new Map(folders.map((folder) => [folder.id, folder.name]))
   const names = new Map<string, string>()
@@ -125,8 +132,8 @@ const ROOT = "\u0000root"
 
 const ALBUM_SIZE = 4
 
-function childFolderIndex(folders: readonly MindmapFolder[]): Map<string, MindmapFolder[]> {
-  const index = new Map<string, MindmapFolder[]>()
+function childFolderIndex(folders: readonly LibraryFolder[]): Map<string, LibraryFolder[]> {
+  const index = new Map<string, LibraryFolder[]>()
   const known = new Set(folders.map((folder) => folder.id))
   for (const folder of folders) {
     const parent = effectiveParentId(folder, known) ?? ROOT
@@ -172,8 +179,8 @@ function describeMap(entry: MindmapLibraryEntry): MapCardModel {
 }
 
 function describeFolder(
-  folder: MindmapFolder,
-  childrenOf: Map<string, MindmapFolder[]>,
+  folder: LibraryFolder,
+  childrenOf: Map<string, LibraryFolder[]>,
   mapsByFolder: Map<string, MindmapLibraryEntry[]>,
 ): FolderCardModel {
   let mapCount = 0
@@ -208,23 +215,8 @@ function describeFolder(
   }
 }
 
-function trailTo(folders: readonly MindmapFolder[], folderId: string | null): Crumb[] {
-  if (folderId === null) {
-    return []
-  }
-  const byId = new Map(folders.map((folder) => [folder.id, folder]))
-  const trail: Crumb[] = []
-  const seen = new Set<string>()
-  let cursor: string | null = folderId
-  while (cursor !== null && byId.has(cursor) && !seen.has(cursor)) {
-    seen.add(cursor)
-    // Annotated because the walk assigns back into `cursor` from this very binding, and
-    // inference will not chase its own tail.
-    const folder: MindmapFolder = byId.get(cursor)!
-    trail.unshift({ id: folder.id, name: folder.name })
-    cursor = folder.parentId ?? null
-  }
-  return trail
+function trailTo(folders: readonly LibraryFolder[], folderId: string | null): Crumb[] {
+  return folderChain(folderId, folders).map((folder) => ({ id: folder.id, name: folder.name }))
 }
 
 function sortMaps(maps: readonly MapCardModel[], sort: SortMode): MapCardModel[] {

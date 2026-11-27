@@ -1,7 +1,7 @@
 import { useT } from "@/i18n/useT"
+import { useMindmapTransfer } from "@/mindmap/transfer/store"
 import { openMapInPeek } from "@/peek/store"
 
-import { useMindmapTransfer } from "../../transfer/store"
 import { folderMenuItems, mapMenuItems, type LibraryMenuEntry } from "../menu-items"
 import type { FolderCardModel, MapCardModel } from "../shelf"
 import type { LibraryActions } from "../useLibraryActions"

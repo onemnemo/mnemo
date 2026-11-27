@@ -1,18 +1,27 @@
 import { QueryClient } from "@tanstack/react-query"
 
 import type { DeckSummaryDto, ForecastDayDto, NoteFolderDto, NoteSummaryDto, StatRecordDto, StatValueDto } from "@/api/types"
-import { decksKey, libraryKey } from "@/flashcards/api"
+import { aggregateDueKey, decksKey, forecastKey } from "@/flashcards/api"
 import type { TranslateFn } from "@/i18n/types"
-import { noteListKey, notesKey } from "@/notes/api"
+import { noteFoldersKey, noteListKey } from "@/notes/api"
 
 import { deckFanOutKey, statDailyKey, statRecordKey, statRecordsKey, studyDayKeyQuery } from "./api"
+import { HISTORY_DAYS } from "./data/useDailyActivity"
 import { DEFAULT_DAY_START_HOUR, dayKeyBefore, studyDayKey, studyDayWindow } from "./stats"
+import { forecastManifest } from "./widgets/forecast/manifest"
 import { RETENTION_FAN_OUT } from "./widgets/flashcard-memory/useFlashcardMemory"
 import { LEECHES_FAN_OUT } from "./widgets/leeches/useLeeches"
+import { RECORD_CEILING } from "./widgets/recent/useRecent"
+import { WEEK_DAYS } from "./widgets/study-goals/goals"
+import { usageSummaryManifest } from "./widgets/usage-summary/manifest"
 
-/** The windows the widgets ask for at their default settings, and the ones their settings offer. */
-const SPANS = [1, 7, 14, 30, 90, 364]
-const FORECAST_DAYS = [7, 14, 30]
+const periodOptions = usageSummaryManifest.settings?.find((setting) => setting.key === "period_days")?.options ?? []
+const forecastDays = forecastManifest.settings?.find((setting) => setting.key === "days")
+
+/** The windows the widgets ask for: a day, the goal week, the usage periods and the activity history. */
+const SPANS = [...new Set([1, WEEK_DAYS, ...periodOptions.map((option) => Number(option.value)), HISTORY_DAYS])]
+/** The forecast horizons seeded: both ends of the setting and one between. */
+const FORECAST_DAYS = [forecastDays?.minimum ?? 7, 14, forecastDays?.maximum ?? 30]
 const HOUR = 3_600_000
 
 const int = (value: number): StatValueDto => ({ type: "integer", value: String(value) })
@@ -134,14 +143,14 @@ export function createSampleClient(t: TranslateFn): QueryClient {
   )
 
   client.setQueryData(decksKey, decks)
-  client.setQueryData([...libraryKey, "due"], { new: 18, learning: 6, due: 42, total: 66 })
+  client.setQueryData(aggregateDueKey, { new: 18, learning: 6, due: 42, total: 66 })
   for (const days of FORECAST_DAYS) {
     const forecast: ForecastDayDto[] = Array.from({ length: days }, (_, index) => ({
       day: new Date(Date.UTC(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate() + index)).toISOString().slice(0, 10),
       due: index === 0 ? 48 : 30 + ((index * 7) % 5) * 4,
       new: index === 0 ? 12 : 6 + (index % 3) * 2,
     }))
-    client.setQueryData([...libraryKey, "forecast", days], forecast)
+    client.setQueryData(forecastKey(days), forecast)
   }
 
   client.setQueryData(deckFanOutKey(RETENTION_FAN_OUT, deckIds), {
@@ -162,13 +171,13 @@ export function createSampleClient(t: TranslateFn): QueryClient {
   })
 
   client.setQueryData(
-    statRecordsKey("flashcards", "deck.summary", 64, true),
+    statRecordsKey("flashcards", "deck.summary", RECORD_CEILING, true),
     decks.map((deck, index) =>
       record("flashcards", "deck.summary", `deck:${deck.id}`, { last_practiced: stamp(now - (index * 22 + 1) * HOUR) }, now),
     ),
   )
   client.setQueryData(noteListKey, sampleNotes(t, now))
-  client.setQueryData([...notesKey, "folders"], [] satisfies NoteFolderDto[])
+  client.setQueryData(noteFoldersKey, [] satisfies NoteFolderDto[])
 
   return client
 }

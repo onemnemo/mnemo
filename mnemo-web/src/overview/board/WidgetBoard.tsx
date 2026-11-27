@@ -6,12 +6,13 @@ import { cn } from "@/lib/utils"
 
 import { computePlacements, extentHeightForRows, placementsInOrder } from "../layout/compute"
 import { freeCells } from "../layout/hints"
-import { GAP, ROW_HEIGHT } from "../layout/metrics"
+import { GAP, placementStyle, ROW_HEIGHT } from "../layout/metrics"
 import { useBoardWidth } from "../layout/useBoardWidth"
 import { useOverviewStore, type MoveDirection } from "../store"
+import { findTileElement } from "../tile/find-tile"
 import { sizeLabel } from "../tile/size-label"
 import { WidgetTile } from "../tile/WidgetTile"
-import { findWidget } from "../widgets/registry"
+import { widgetNameOf } from "../widgets/registry"
 import { AddHereSlot } from "./AddHereSlot"
 import { DragSlot } from "./DragSlot"
 import { useBoardDrag } from "./useBoardDrag"
@@ -23,6 +24,13 @@ interface WidgetBoardProps {
   onResize: (instanceId: string, size: WidgetSizeDto) => void
   onConfigure: (instanceId: string) => void
   onAdd: () => void
+}
+
+const ARROWS: Record<string, MoveDirection> = {
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  ArrowUp: "up",
+  ArrowDown: "down",
 }
 
 /**
@@ -37,13 +45,6 @@ interface WidgetBoardProps {
  * cell a tile lands in, so a width that moves inside its bucket repaints without re-running
  * placement or re-rendering a single tile.
  */
-const ARROWS: Record<string, MoveDirection> = {
-  ArrowLeft: "left",
-  ArrowRight: "right",
-  ArrowUp: "up",
-  ArrowDown: "down",
-}
-
 export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigure, onAdd }: WidgetBoardProps) {
   const t = useT()
   const moveWidget = useOverviewStore((state) => state.moveWidget)
@@ -74,16 +75,17 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
 
   const nameOf = (instanceId: string) => {
     const widget = widgets.find((candidate) => candidate.instanceId === instanceId)
-    const registration = widget && findWidget(widget.widgetId)
-    return registration ? t(registration.manifest.ns, registration.manifest.displayNameKey ?? "Title") : (widget?.widgetId ?? "")
+    return widget ? widgetNameOf(t, widget.widgetId) : ""
   }
 
   // The tile node can be re-parented by a reorder, which drops focus, so it is put back next frame.
   const focusTile = (instanceId: string) =>
-    requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>(`[data-instance-id="${instanceId}"]`)?.focus())
+    requestAnimationFrame(() => findTileElement(instanceId)?.focus())
 
-  const resized = (instanceId: string, size: WidgetSizeDto) =>
+  const resized = (instanceId: string, size: WidgetSizeDto) => {
+    onResize(instanceId, size)
     say(t("Overview", "WidgetResizedFormat", { 0: nameOf(instanceId), 1: sizeLabel(size) }))
+  }
 
   const onTileKeyDown = (event: KeyboardEvent<HTMLElement>, instanceId: string) => {
     const direction = ARROWS[event.key]
@@ -155,13 +157,8 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
                 isDragging && "transition-[transform] duration-[var(--duration-fast)]",
               )}
               style={{
-                left: floating
-                  ? dragPosition.x
-                  : `calc(var(--overview-cell) * ${placement.column} + ${placement.column * GAP}px)`,
-                top: floating ? dragPosition.y : placement.row * (ROW_HEIGHT + GAP),
-                width: `calc(var(--overview-cell) * ${placement.columnSpan} + ${(placement.columnSpan - 1) * GAP}px)`,
-                height: placement.rowSpan * ROW_HEIGHT + (placement.rowSpan - 1) * GAP,
-                transform: floating ? "scale(1.025)" : undefined,
+                ...placementStyle(placement),
+                ...(floating ? { left: dragPosition.x, top: dragPosition.y, transform: "scale(1.025)" } : null),
               }}
             >
               <WidgetTile
@@ -171,8 +168,7 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
                 columnCount={columnCount}
                 renderColumns={renderColumnsFor(widget)}
                 onRemove={onRemove}
-                onResize={onResize}
-                onResizeCommit={resized}
+                onResize={resized}
                 onConfigure={onConfigure}
                 onTilePointerDown={onTilePointerDown}
                 onTileKeyDown={onTileKeyDown}

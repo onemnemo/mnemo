@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { describeError } from "@/api/error-copy"
-import { announceExport, exportSaveOptions } from "@/api/export-file"
 import { navigate } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
@@ -50,9 +49,9 @@ import {
   captureAnchor,
   captureSelection,
   copyShortfall,
+  EMPTY_CAPTURE,
+  footprintOf,
   heldCopy,
-  heldFootprint,
-  heldSize,
   holdCopy,
   offsetPlacement,
   pastedSelection,
@@ -71,13 +70,8 @@ import type { ResizeBox } from "../interaction/resize"
 import { EMPTY_SELECTION, retain, selectElements, selectOnly, type Selection } from "../interaction/selection"
 import { isOneShot, SELECT_MODE_OF_ACTION, TOOL_OF_ACTION, type MindmapTool, type SelectMode } from "../interaction/tool"
 import { edgeDefaultsFor, materialOf } from "../chrome/material"
-import { copyMapImage, exportMap, type MapExportFormat } from "../export/save"
-import { pictureSize } from "../export/svg"
-import { useMindmapTransfer } from "../transfer/store"
-import type { ExportScale } from "../chrome/ExportMenu"
 import {
   edgeKind,
-  elementKind,
   LAYOUT_ALGORITHMS,
   type EdgeStyle,
   type ElementContent,
@@ -93,6 +87,7 @@ import { absoluteUrl, followRef, isFollowable } from "./follow"
 import { PLANT_LABEL, plantOp } from "./plant"
 import { focusCanvas, isChromeControl, isOnToolbar, isTyping, keyBelongsToMap } from "./route-guards"
 import { MapPageBar } from "./MapPageBar"
+import { useMapExport } from "./useMapExport"
 import { usePageKeys } from "./usePageKeys"
 import { useStarter } from "./useStarter"
 import { useMapRename } from "./useMapRename"
@@ -159,8 +154,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
   useEffect(() => () => forgetFresh(mapId), [mapId])
   const rename = useMapRename(mapId, map.data?.title, newlyMade)
   const startRename = rename.start
-  // The starter card shows for a new map until a node is added, Escape or a pick.
-  const [starterAt, setStarterAt] = useState<{ at: Point; pane: { width: number; height: number } } | null>(null)
   const runtime = useRef<CanvasRuntime | null>(null)
   const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION)
   const [editing, setEditing] = useState<string | null>(null)
@@ -224,29 +217,9 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
   }, [map.data, styling, refs, fontEpoch])
 
   const hierarchy = useMemo(() => (map.data ? analyzeHierarchy(map.data) : null), [map.data])
+  const exportActions = useMapExport(mapId, map.data?.title, scene)
 
-  const { open: starter, close: closeStarter } = useStarter(newlyMade, scene ? scene.elements.length : null)
-
-  useEffect(() => {
-    const root = scene?.elements[0]
-    if (!starter || !root) return
-    const place = () => {
-      const at = runtime.current?.toPane({ x: root.x + root.width / 2, y: root.y + root.height })
-      const bounds = stage.current
-      if (!at || !bounds) return
-      setStarterAt({ at: { x: at.x, y: at.y + 28 }, pane: { width: bounds.clientWidth, height: bounds.clientHeight } })
-    }
-    place()
-    return cameraSignal.subscribe(place)
-  }, [starter, scene])
-
-  const { nodeCount, linkCount } = useMemo(
-    () => ({
-      nodeCount: (map.data?.elements ?? []).filter((element) => elementKind(element) === "node").length,
-      linkCount: (map.data?.edges ?? []).filter((edge) => edgeKind(edge) === "link").length,
-    }),
-    [map.data],
-  )
+  const { open: starter, close: closeStarter, placement: starterAt } = useStarter(newlyMade, scene, runtime, stage)
 
   /**
    * Descendants from the document rather than the scene, so a collapsed subtree still travels with
@@ -868,7 +841,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     (placeAt?: Parameters<typeof captureSelection>[3], lookOf?: Parameters<typeof captureSelection>[4]) =>
       map.data && hierarchy
         ? captureSelection(map.data, hierarchy, selection.elements, placeAt, lookOf)
-        : { ids: [], specs: [], links: [] },
+        : EMPTY_CAPTURE,
     [hierarchy, map.data, selection],
   )
 
@@ -904,25 +877,18 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
    * map still looks the same.
    */
   const copySelection = useCallback(() => {
-    const taken =
-      map.data && hierarchy
-        ? capture(
-            offsetPlacement(map.data, scene?.elements ?? [], 0, 0),
-            styling ? drawnLookOf(map.data, hierarchy, styling.templates, styling.defaultId) : undefined,
-          )
-        : { ids: [], specs: [], links: [] }
+    const taken = capture(
+      map.data ? offsetPlacement(map.data, scene?.elements ?? [], 0, 0) : undefined,
+      map.data && hierarchy && styling ? drawnLookOf(map.data, hierarchy, styling.templates, styling.defaultId) : undefined,
+    )
     if (taken.specs.length > 0) {
       const first = scene?.elements.find((element) => element.id === taken.ids[0])
-      const footprint: PlacedBox[] = []
-      for (const id of taken.ids) {
-        for (const each of [id, ...(hierarchy ? descendantsOf(hierarchy, id) : [])]) {
-          const drawn = boxes.get(each)
-          if (drawn) {
-            footprint.push(drawn)
-          }
-        }
-      }
-      holdCopy(taken, first ? { width: first.width, height: first.height } : undefined, footprint)
+      holdCopy({
+        specs: taken.specs,
+        links: taken.links,
+        size: first ? { width: first.width, height: first.height } : null,
+        footprint: hierarchy ? footprintOf(taken.ids, hierarchy, boxes) : [],
+      })
     }
     reportShortfall(taken)
     return taken
@@ -966,7 +932,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
    * nested subtree in a single step, so a paste of forty nodes is one undo.
    */
   const pasteCopy = useCallback(async () => {
-    const { specs: held, links } = heldCopy()
+    const { specs: held, links, size: heldSize, footprint } = heldCopy()
     if (held.length === 0) {
       return
     }
@@ -974,7 +940,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     const under = scene?.elements.find(
       (candidate) => candidate.id === primary && candidate.kind === "node",
     )
-    const size = heldSize() ?? NEW_NODE_SIZE
+    const size = heldSize ?? NEW_NODE_SIZE
     const centre = pointerOnCanvas() ?? viewportCentre()
     const at = (under ? childSpot(under.id, size) : null) ?? {
       x: Math.round(centre.x - size.width / 2),
@@ -987,7 +953,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     if (anchor) {
       const dx = at.x - anchor.x
       const dy = at.y - anchor.y
-      const footprint = heldFootprint()
       const landing =
         footprint.length > 0
           ? footprint.map((box) => ({ ...box, x: box.x + dx, y: box.y + dy }))
@@ -1348,80 +1313,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [removeTemplate, t],
   )
 
-  /**
-   * Saving the map as a file.
-   *
-   * The scene rather than the document, because a picture of a map is a picture of what is on the
-   * screen: a collapsed branch is not in it, and a box is the size its label came out at here. The
-   * outline ignores all of that and is fetched from the server instead.
-   */
-  const runExport = useCallback(
-    async (format: MapExportFormat, transparent: boolean, scale: ExportScale) => {
-      if (!scene || !mapId) {
-        return
-      }
-      try {
-        const outcome = await exportMap(
-          format,
-          {
-            id: mapId,
-            title: map.data?.title ?? "",
-            scene,
-            transparent,
-            save: exportSaveOptions((key) => t("Common", key)),
-          },
-          scale,
-        )
-        // Dismissing the chooser is a decision, not a result, so nothing is said about it.
-        announceExport(outcome, {
-          title: t("Common", "ExportCompleteTitle"),
-          downloaded: t("Common", "TransferExportFinished"),
-        })
-      } catch (error) {
-        toast.warning(t("Mindmap", "ExportFailedTitle"), {
-          description: describeError(t, error),
-        })
-      }
-    },
-    [map.data?.title, mapId, scene, t],
-  )
-
-  const copyImage = useCallback(
-    async (transparent: boolean, scale: ExportScale) => {
-      if (!scene || !mapId) {
-        return
-      }
-      try {
-        await copyMapImage(
-          {
-            id: mapId,
-            title: map.data?.title ?? "",
-            scene,
-            transparent,
-            save: exportSaveOptions((key) => t("Common", key)),
-          },
-          scale,
-        )
-        toast.success(t("Mindmap", "ExportCopied"))
-      } catch (error) {
-        toast.warning(t("Mindmap", "ExportFailedTitle"), {
-          description: describeError(t, error),
-        })
-      }
-    },
-    [map.data?.title, mapId, scene, t],
-  )
-
-  const scenePictureSize = useCallback(() => (scene ? pictureSize(scene) : null), [scene])
-
-  const moreFormats = useCallback(() => {
-    if (!mapId) {
-      return
-    }
-    const label = map.data?.title || t("Mindmap", "UntitledMap")
-    useMindmapTransfer.getState().open({ direction: "export", scope: { label, mapIds: [mapId] } })
-  }, [map.data?.title, mapId, t])
-
   const endEdgeLabel = useCallback(
     (id: string, text: string | null): Promise<unknown> => {
       setEditingEdge(null)
@@ -1710,11 +1601,8 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
         mapId={mapId ?? ""}
         title={map.data?.title}
         modifiedAt={map.data?.modifiedAt}
-        nodeCount={nodeCount}
-        linkCount={linkCount}
         editor={editor}
         rename={rename}
-        onFind={find.show}
         find={find}
         styleMenu={{
           algorithm,
@@ -1736,10 +1624,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
         }}
         exportMenu={{
           canExport: scene.elements.length > 0,
-          onExport: (format, transparent, scale) => void runExport(format, transparent, scale),
-          onCopyImage: (transparent, scale) => void copyImage(transparent, scale),
-          onMoreFormats: moreFormats,
-          pictureSize: scenePictureSize,
+          ...exportActions,
         }}
       />
 

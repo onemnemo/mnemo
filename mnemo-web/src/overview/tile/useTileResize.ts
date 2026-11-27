@@ -12,9 +12,8 @@ interface Options {
   size: WidgetSizeDto
   sizes: readonly WidgetSizeDto[]
   columnCount: number
-  onResize: (instanceId: string, size: WidgetSizeDto) => void
   /** A resize that is finished: the pointer released on a new size, or one keyboard step. */
-  onCommit?: (instanceId: string, size: WidgetSizeDto) => void
+  onResize: (instanceId: string, size: WidgetSizeDto) => void
 }
 
 /** One allowed size as an outline anchored at the tile's top left. `x` is its shift off the board edge. */
@@ -61,7 +60,7 @@ interface Gesture {
  * nothing to put back. Escape is caught in the capture phase, ahead of the page's own handler that
  * would end the whole edit session.
  */
-export function useTileResize({ instanceId, size, sizes, columnCount, onResize, onCommit }: Options) {
+export function useTileResize({ instanceId, size, sizes, columnCount, onResize }: Options) {
   const [preview, setPreview] = useState<ResizePreview | null>(null)
   const gesture = useRef<Gesture | null>(null)
   const stopListening = useRef<(() => void) | null>(null)
@@ -79,10 +78,9 @@ export function useTileResize({ instanceId, size, sizes, columnCount, onResize, 
     const active = gesture.current
     if (active && !sameSize(active.picked, active.original)) {
       onResize(instanceId, active.picked)
-      onCommit?.(instanceId, active.picked)
     }
     end()
-  }, [end, instanceId, onCommit, onResize])
+  }, [end, instanceId, onResize])
 
   const onPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
@@ -104,9 +102,9 @@ export function useTileResize({ instanceId, size, sizes, columnCount, onResize, 
         startY: event.clientY,
         startWidth: box.width,
         startHeight: box.height,
-        tileLeft: box.left ?? 0,
-        tileTop: box.top ?? 0,
-        tileX: (box.left ?? 0) - (boardBox.left ?? 0),
+        tileLeft: box.left,
+        tileTop: box.top,
+        tileX: box.left - boardBox.left,
         boardWidth: board.clientWidth,
         cellWidth,
         original: size,
@@ -148,9 +146,8 @@ export function useTileResize({ instanceId, size, sizes, columnCount, onResize, 
       const next = stepSize(sizes, size, direction)
       if (sameSize(next, size)) return
       onResize(instanceId, next)
-      onCommit?.(instanceId, next)
     },
-    [instanceId, onCommit, onResize, size, sizes],
+    [instanceId, onResize, size, sizes],
   )
 
   return {

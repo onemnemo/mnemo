@@ -21,7 +21,7 @@ import { branchWidth } from "./branch-width"
 import { FREE_CONTEXT, resolveStyle, templateChain, type ResolvedStyle, type StyleContext } from "./cascade"
 import { bodyOf, displayText, isRef, refKey, runsOf, type RefInfo } from "./content"
 import { resolveEdgeStyle, ribbonWidths } from "./edge-cascade"
-import { analyzeHierarchy, childrenIds, hiddenDescendantCount, type Hierarchy } from "./hierarchy"
+import { analyzeHierarchy, childrenIds, hiddenDescendantCount, parentLines, type Hierarchy } from "./hierarchy"
 import { isAttachmentTarget, isLineShape, resolveLine, type AnchorTarget } from "./line-geometry"
 import { drawnBoundsOf, type DrawnElementBox } from "./element-geometry"
 import { measureNode, type Measurers } from "./measure"
@@ -33,7 +33,6 @@ import {
   type ElementStyle,
   type FrameContent,
   type MindmapDocument,
-  type MindmapEdge,
   type MindmapElement,
   type ShapeContent,
   type StyleTemplate,
@@ -157,12 +156,7 @@ export function drawnLookOf(
   for (const element of document.elements ?? []) {
     own.set(element.id, element.style ?? undefined)
   }
-  const lines = new Map<string, MindmapEdge>()
-  for (const edge of document.edges ?? []) {
-    if (edgeKind(edge) === "hierarchy") {
-      lines.set(edge.toId, edge)
-    }
-  }
+  const lines = parentLines(document)
   return (id) => {
     const node = hierarchy.byId.get(id)
     if (!node) {

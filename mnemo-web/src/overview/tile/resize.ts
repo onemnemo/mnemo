@@ -1,16 +1,13 @@
 import type { WidgetSizeDto } from "@/api/types"
 
-import { GAP, ROW_HEIGHT } from "../layout/metrics"
+import { spanHeight, spanWidth } from "../layout/metrics"
 import { sameSize } from "../widgets/manifest"
 
 /** The pixel size a span draws at on a board of this column count and cell width. */
 export function sizeInPixels(size: WidgetSizeDto, cellWidth: number, columnCount: number): { width: number; height: number } {
   // A narrow board clamps every span to its own width, so a wide size is no wider than a narrow one.
   const columns = Math.min(size.columns, columnCount)
-  return {
-    width: columns * cellWidth + (columns - 1) * GAP,
-    height: size.rows * ROW_HEIGHT + (size.rows - 1) * GAP,
-  }
+  return { width: spanWidth(columns, cellWidth), height: spanHeight(size.rows) }
 }
 
 /**

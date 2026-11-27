@@ -8,6 +8,7 @@ import {
   grandparentOf,
   hiddenDescendantCount,
   hierarchyEdgesBelow,
+  parentLines,
   reachedBySelection,
 } from "./hierarchy"
 
@@ -290,5 +291,14 @@ describe("an empty document", () => {
 
     expect(h.rootIds).toEqual([])
     expect(h.byId.size).toBe(0)
+  })
+})
+
+describe("parentLines", () => {
+  it("keys each tree line by the node it leads to and leaves free links out", () => {
+    const lines = parentLines(doc([node("a"), node("b"), node("c")], [link("a", "b"), link("b", "c", { kind: "link" })]))
+
+    expect([...lines.keys()]).toEqual(["b"])
+    expect(lines.get("b")?.fromId).toBe("a")
   })
 })

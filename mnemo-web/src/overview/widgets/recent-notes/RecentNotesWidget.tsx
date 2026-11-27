@@ -1,12 +1,12 @@
 import type { ReactNode } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
-import { Skeleton } from "@/components/ui/skeleton"
 
-import { Body, CardRow, Dash, Head, ItemCard, ItemRow, Stat, useWidgetTitle } from "../../parts"
+import { Body, Dash, Head, ItemCard, ItemRow, Stat, useWidgetTitle } from "../../parts"
+import { STRIP_CARDS, stripFrameless } from "../card-strip"
+import { CardStrip } from "../CardStrip"
 import type { WidgetProps } from "../registry"
 import { WidgetError, WidgetLoading } from "../states"
-import { RECENT_NOTES_CARDS, recentNotesFrameless } from "./layout"
 import { useRecentNotes } from "./useRecentNotes"
 
 /** A page's own emoji, or the neutral page glyph. */
@@ -24,32 +24,23 @@ export function RecentNotesWidget({ instance, manifest, renderColumns }: WidgetP
   const title = useWidgetTitle(manifest)
   const notes = useRecentNotes(instance, manifest)
 
-  const cards = recentNotesFrameless(instance.size, renderColumns)
+  const cards = stripFrameless(instance.size, renderColumns)
   const tall = instance.size.rows >= 2
 
   if (cards) {
-    const panel = (content: ReactNode) => <div className="flex min-h-0 flex-1 flex-col rounded-xl bg-frame px-4 py-3.5">{content}</div>
     return (
-      <div className="flex h-full w-full flex-col">
-        <Head title={title} icon="notebook-text" className="ml-1" />
-        {notes.state === "loading" ? (
-          <CardRow columns={RECENT_NOTES_CARDS}>
-            {Array.from({ length: RECENT_NOTES_CARDS }, (_, index) => (
-              <Skeleton key={index} className="rounded-xl" />
-            ))}
-          </CardRow>
-        ) : notes.state === "error" ? (
-          panel(<WidgetError onRetry={notes.retry} />)
-        ) : notes.state === "empty" ? (
-          panel(<Stat faint value={<Dash />} />)
-        ) : (
-          <CardRow columns={RECENT_NOTES_CARDS}>
-            {notes.rows.slice(0, RECENT_NOTES_CARDS).map((row) => (
-              <ItemCard key={row.noteId} glyph={glyph(row.emoji, 20)} title={row.title} meta={row.date} href={`#/notes/${row.noteId}`} />
-            ))}
-          </CardRow>
-        )}
-      </div>
+      <CardStrip
+        title={title}
+        icon="notebook-text"
+        state={notes.state}
+        retry={notes.retry}
+        empty={<Stat faint value={<Dash />} />}
+        framedEmpty
+      >
+        {notes.rows.slice(0, STRIP_CARDS).map((row) => (
+          <ItemCard key={row.noteId} glyph={glyph(row.emoji, 20)} title={row.title} meta={row.date} href={`#/notes/${row.noteId}`} />
+        ))}
+      </CardStrip>
     )
   }
 

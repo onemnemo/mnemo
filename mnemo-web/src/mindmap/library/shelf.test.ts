@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 
-import type { MindmapFolder, MindmapLibraryEntry } from "../model/document"
-import { buildShelf, folderNames, recentMaps, resolveFolderId } from "./shelf"
+import type { LibraryFolder } from "@/library/types"
+
+import type { MindmapLibraryEntry } from "../model/document"
+import { buildShelf, folderCard, folderNames, recentMaps, resolveFolderId } from "./shelf"
 
 function map(
   id: string,
@@ -22,10 +24,10 @@ function map(
 }
 
 /** Root holds "loose"; "work" holds "brief" and nests "deep", which holds "spec". */
-const folders: MindmapFolder[] = [
-  { id: "work", name: "Work" },
-  { id: "deep", name: "Deep", parentId: "work" },
-  { id: "archive", name: "Archive" },
+const folders: LibraryFolder[] = [
+  { id: "work", name: "Work", parentId: null, order: 0 },
+  { id: "deep", name: "Deep", parentId: "work", order: 0 },
+  { id: "archive", name: "Archive", parentId: null, order: 0 },
 ]
 
 const entries: MindmapLibraryEntry[] = [
@@ -92,7 +94,13 @@ describe("buildShelf", () => {
       { id: "work", name: "Work" },
       { id: "deep", name: "Deep" },
     ])
-    expect(shelf.folder?.id).toBe("deep")
+  })
+
+  it("describes one folder as the card the library draws for it", () => {
+    const card = folderCard(entries, folders, "deep")
+
+    expect(card?.folder.id).toBe("deep")
+    expect(folderCard(entries, folders, "missing")).toBeNull()
   })
 
   it("sorts maps by the mode asked for", () => {
@@ -109,12 +117,11 @@ describe("buildShelf", () => {
     ).toEqual(["brief", "loose", "spec"])
   })
 
-  it("filters both folders and maps by the search, and still reports what is here", () => {
+  it("filters both folders and maps by the search", () => {
     const shelf = buildShelf(entries, folders, { folderId: null, sort: "recent", search: "arch" })
 
     expect(shelf.folders.map((folder) => folder.id)).toEqual(["archive"])
     expect(shelf.maps).toEqual([])
-    expect(shelf.totalHere).toBe(3)
   })
 
   it("shows a map whose folder is gone at the root instead of nowhere", () => {
@@ -127,7 +134,7 @@ describe("buildShelf", () => {
   })
 
   it("shows a folder whose parent is gone at the root", () => {
-    const shelf = buildShelf([], [{ id: "loner", name: "Loner", parentId: "gone" }], {
+    const shelf = buildShelf([], [{ id: "loner", name: "Loner", parentId: "gone", order: 0 }], {
       folderId: null,
       sort: "recent",
       search: "",
@@ -162,17 +169,17 @@ describe("folderNames", () => {
 
 describe("folder order and self parents", () => {
   it("lists folders by stored order and then name", () => {
-    const ordered: MindmapFolder[] = [
-      { id: "z", name: "Zed", order: 0 },
-      { id: "a", name: "Alpha", order: 1 },
-      { id: "b", name: "Beta", order: 1 },
+    const ordered: LibraryFolder[] = [
+      { id: "z", name: "Zed", parentId: null, order: 0 },
+      { id: "a", name: "Alpha", parentId: null, order: 1 },
+      { id: "b", name: "Beta", parentId: null, order: 1 },
     ]
     const shelf = buildShelf([], ordered, { folderId: null, sort: "recent", search: "" })
     expect(shelf.folders.map((folder) => folder.id)).toEqual(["z", "a", "b"])
   })
 
   it("shows a folder that is its own parent at the root", () => {
-    const shelf = buildShelf([], [{ id: "loop", name: "Loop", parentId: "loop" }], {
+    const shelf = buildShelf([], [{ id: "loop", name: "Loop", parentId: "loop", order: 0 }], {
       folderId: null,
       sort: "recent",
       search: "",

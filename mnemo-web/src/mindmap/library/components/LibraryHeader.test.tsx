@@ -21,7 +21,7 @@ vi.mock("@/i18n/store", () => ({
     getState: () => ({ language: "en" }),
   }),
 }))
-vi.mock("../../transfer/store", () => ({
+vi.mock("@/mindmap/transfer/store", () => ({
   useMindmapTransfer: (select: (state: { open: unknown }) => unknown) => select({ open }),
 }))
 

@@ -51,7 +51,7 @@ const radio = (label: string) =>
 it("puts the settings on top of the formats", () => {
   expect(items().map((row) => row.textContent)).toEqual([
     "ExportBackgroundExportBackgroundPaperExportBackgroundNone",
-    "ExportSize1×2×3×",
+    "ExportSizeExportScaleFormat 1ExportScaleFormat 2ExportScaleFormat 3",
     "ExportPngImageExportPngSize 2,160 1,240",
     "ExportSvgImageExportSvgHint",
     "ExportMarkdownExportMarkdownHint",
@@ -62,7 +62,7 @@ it("puts the settings on top of the formats", () => {
 
 it("exports with the picked paper and size and keeps the menu open while they are picked", () => {
   act(() => radio("ExportBackgroundNone").click())
-  act(() => radio("3×").click())
+  act(() => radio("ExportScaleFormat 3").click())
   expect(document.querySelector("[role='menu']")).not.toBeNull()
   expect(item("ExportPngImage").textContent).toContain("3,240 1,860")
 
@@ -96,10 +96,10 @@ it("ignores Enter and Space on a setting and keeps the menu open", () => {
 
 it("keeps focus on the row when a segment is pressed and names the state", () => {
   const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true })
-  radio("3×").dispatchEvent(press)
+  radio("ExportScaleFormat 3").dispatchEvent(press)
   expect(press.defaultPrevented).toBe(true)
-  act(() => radio("3×").click())
-  expect(item("ExportSize").getAttribute("aria-label")).toBe("ExportSize: 3×")
+  act(() => radio("ExportScaleFormat 3").click())
+  expect(item("ExportSize").getAttribute("aria-label")).toBe("SettingValueFormat ExportSize ExportScaleFormat 3")
 })
 
 it("copies the image with the picked paper", () => {

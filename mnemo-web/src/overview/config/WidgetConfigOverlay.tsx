@@ -11,42 +11,20 @@ import { cn } from "@/lib/utils"
 
 import { WidgetPreview } from "../library/WidgetPreview"
 import { sizeLabel } from "../tile/size-label"
-import { sameSize, type WidgetManifest } from "../widgets/manifest"
+import { sameSize, widgetName, type WidgetManifest } from "../widgets/manifest"
 import { ConfigField } from "./ConfigField"
 import { decodeAll, encodeAll, type FieldValue } from "./fields"
+import { SizeGlyph } from "./SizeGlyph"
 
 interface WidgetConfigOverlayProps {
   instance: WidgetInstanceDto
   manifest: WidgetManifest
   /** Writes the encoded bag back onto the instance. The store merges it into the draft. */
   onApply: (values: Record<string, string>) => void
-  /** Called on Save with a size other than the current one. Without it the window offers no sizes. */
-  onResize?: (size: WidgetSizeDto) => void
-  /** Without it the window has no Remove. */
-  onRemove?: () => void
+  /** Called on Save with a size other than the current one. */
+  onResize: (size: WidgetSizeDto) => void
+  onRemove: () => void
   onClose: () => void
-}
-
-/** The size picker draws every size on one 4 by 2 grid, so the widest and tallest read against each other. */
-const GLYPH_COLUMNS = 4
-const GLYPH_ROWS = 2
-
-function SizeGlyph({ size }: { size: WidgetSizeDto }) {
-  return (
-    <span aria-hidden className="grid grid-cols-[repeat(4,9px)] grid-rows-[repeat(2,9px)] gap-0.5">
-      {Array.from({ length: GLYPH_COLUMNS * GLYPH_ROWS }, (_, index) => (
-        <i
-          key={index}
-          className={cn(
-            "rounded-[2px]",
-            index % GLYPH_COLUMNS < size.columns && Math.floor(index / GLYPH_COLUMNS) < size.rows
-              ? "bg-ink-2 group-aria-checked/size:bg-ink"
-              : "bg-frame-active",
-          )}
-        />
-      ))}
-    </span>
-  )
 }
 
 /**
@@ -73,8 +51,8 @@ export function WidgetConfigOverlay({ instance, manifest, onApply, onResize, onR
   // showing the tile as it was when the dialog opened.
   const draft = useMemo(() => encodeAll(schemas, fields), [schemas, fields])
 
-  const title = t(manifest.ns, manifest.displayNameKey ?? "Title")
-  const sizes = onResize ? manifest.supportedSizes : []
+  const title = widgetName(t, manifest)
+  const sizes = manifest.supportedSizes
 
   // The radio pattern: one tab stop, and the arrows move the choice and select it.
   function onSizeKey(event: KeyboardEvent<HTMLElement>, position: number) {
@@ -88,7 +66,7 @@ export function WidgetConfigOverlay({ instance, manifest, onApply, onResize, onR
 
   function save() {
     if (schemas.length > 0) onApply(draft)
-    if (onResize && !sameSize(size, instance.size)) onResize(size)
+    if (!sameSize(size, instance.size)) onResize(size)
     onClose()
   }
 
@@ -144,8 +122,8 @@ export function WidgetConfigOverlay({ instance, manifest, onApply, onResize, onR
                         "shadow-[inset_0_0_0_1px_var(--line)] transition-[background-color,box-shadow,color] hover:bg-frame-hover",
                         "aria-checked:text-ink aria-checked:shadow-[inset_0_0_0_1.5px_var(--ink)]",
                         FOCUS,
+                        "duration-[var(--duration-fast)]",
                       )}
-                      style={{ transitionDuration: "var(--duration-fast)" }}
                     >
                       <SizeGlyph size={candidate} />
                       {label}
@@ -176,18 +154,16 @@ export function WidgetConfigOverlay({ instance, manifest, onApply, onResize, onR
         </div>
 
         <footer className="flex shrink-0 items-center gap-2 border-t border-line px-[22px] py-3">
-          {onRemove && (
-            <Button
-              variant="ghost"
-              icon={<AppIcon name="minus" size={15} strokeWidth={2} />}
-              onClick={() => {
-                onRemove()
-                onClose()
-              }}
-            >
-              {t("WidgetConfig", "Remove")}
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            icon={<AppIcon name="minus" size={15} strokeWidth={2} />}
+            onClick={() => {
+              onRemove()
+              onClose()
+            }}
+          >
+            {t("WidgetConfig", "Remove")}
+          </Button>
           <span className="flex-1" />
           <Button variant="outline" onClick={onClose}>
             {t("WidgetConfig", "Cancel")}

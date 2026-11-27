@@ -42,6 +42,7 @@ vi.mock("../widgets/registry", () => {
   return {
     allWidgets: () => [fake(once), fake(many)],
     findWidget: (id: string) => [once, many].filter((m) => m.widgetId === id).map(fake)[0],
+    widgetNameOf: (_t: unknown, id: string) => id,
   }
 })
 

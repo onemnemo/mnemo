@@ -18,17 +18,18 @@ vi.mock("@/app/router", () => ({ navigate: mocks.navigate }))
 vi.mock("@/app/RouteLink", () => ({
   RouteLink: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
 }))
-vi.mock("@/trash/undo", () => ({ useUndoDelete: () => () => {} }))
 vi.mock("@/library/api", () => ({
   useLibraryData: () => ({
     folders: [{ id: "f1", name: "Psychology", parentId: null, order: 0 }],
     items: [{ id: "m1", kind: "map", title: "Memory", folderId: "f1", order: 0, parentNoteId: null }],
   }),
-  useApplyLibraryMove: () => ({ mutateAsync: vi.fn() }),
 }))
 vi.mock("../api", () => ({
-  useDeleteMindmap: () => ({ mutateAsync: mocks.remove }),
   useDuplicateMindmap: () => ({ mutateAsync: vi.fn() }),
+  useMindmap: () => ({ data: { elements: [], edges: [] } }),
+}))
+vi.mock("../library/useLibraryActions", () => ({
+  useLibraryActions: () => ({ fileMap: vi.fn(), deleteMap: mocks.remove }),
 }))
 vi.mock("../chrome/MapStyleMenu", () => ({ MapStyleMenu: () => <button type="button">style</button> }))
 vi.mock("../chrome/ExportMenu", () => ({ ExportMenu: () => <button type="button">export</button> }))
@@ -72,13 +73,10 @@ function props(over: Partial<MapPageBarProps> = {}): MapPageBarProps {
     mapId: "m1",
     title: "Memory",
     modifiedAt: "2026-03-05T10:30:00Z",
-    nodeCount: 34,
-    linkCount: 1,
     editor: { canUndo: true, canRedo: false, undo: vi.fn(), redo: vi.fn(), undoLabel: "Undo Move" },
     rename: { renaming: false, start: vi.fn(), commit: vi.fn(), cancel: vi.fn() },
     styleMenu: {} as MapPageBarProps["styleMenu"],
     exportMenu: { canExport: true, onExport: vi.fn(), onCopyImage: vi.fn(), onMoreFormats: vi.fn() },
-    onFind: vi.fn(),
     find: findState(),
     ...over,
   }

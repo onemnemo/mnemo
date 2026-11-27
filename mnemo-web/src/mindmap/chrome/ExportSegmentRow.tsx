@@ -2,6 +2,7 @@ import type { KeyboardEvent } from "react"
 import { DropdownMenu } from "radix-ui"
 
 import { itemClass } from "@/components/ui/menu-styles"
+import { useT } from "@/i18n/useT"
 
 import { Segmented, type Segment } from "./panel/Segmented"
 
@@ -23,6 +24,7 @@ export function ExportSegmentRow<T extends string | number>({
   value: T
   onPick: (value: T) => void
 }) {
+  const t = useT()
   const move = (step: number) => {
     const at = Math.max(0, segments.findIndex((segment) => segment.value === value))
     onPick(segments[(at + step + segments.length) % segments.length].value)
@@ -41,7 +43,7 @@ export function ExportSegmentRow<T extends string | number>({
     <DropdownMenu.Item
       onSelect={(event) => event.preventDefault()}
       onKeyDown={onKeyDown}
-      aria-label={`${label}: ${segments.find((segment) => segment.value === value)?.label ?? ""}`}
+      aria-label={t("Mindmap", "SettingValueFormat", { 0: label, 1: segments.find((segment) => segment.value === value)?.label ?? "" })}
       className={`${itemClass()} justify-between gap-3`}
     >
       <span>{label}</span>

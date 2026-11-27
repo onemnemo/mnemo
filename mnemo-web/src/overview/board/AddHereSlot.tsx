@@ -2,7 +2,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 
 import type { HintCell } from "../layout/hints"
-import { GAP, ROW_HEIGHT } from "../layout/metrics"
+import { placementStyle } from "../layout/metrics"
 
 /**
  * One dashed square, in the first free cell, offering to add a widget there.
@@ -19,14 +19,8 @@ export function AddHereSlot({ cell, onAdd }: { cell: HintCell; onAdd: () => void
       type="button"
       data-add-slot=""
       onClick={onAdd}
-      className="absolute flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line text-ink-3 transition-colors hover:border-ink-3/50 hover:bg-frame-hover hover:text-ink-2"
-      style={{
-        left: `calc(var(--overview-cell) * ${cell.column} + ${cell.column * GAP}px)`,
-        width: "var(--overview-cell)",
-        top: cell.row * (ROW_HEIGHT + GAP),
-        height: ROW_HEIGHT,
-        transitionDuration: "var(--duration-fast)",
-      }}
+      className="absolute flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line text-ink-3 transition-colors duration-[var(--duration-fast)] hover:border-ink-3/50 hover:bg-frame-hover hover:text-ink-2"
+      style={placementStyle({ ...cell, columnSpan: 1, rowSpan: 1 })}
     >
       <AppIcon name="plus" size={16} strokeWidth={1.8} />
       <span className="text-[11.5px]">{t("Overview", "AddWidget")}</span>

@@ -20,6 +20,7 @@ import { returnFocusToMap } from "../page/route-guards"
 import { barButton, keepCanvasFocus } from "./bar-button"
 import { BackgroundGlyph, BranchGlyph } from "./glyphs"
 import { LayoutSection } from "./LayoutSection"
+import { StyleTile } from "./StyleTile"
 import { TemplateDots } from "./template-look"
 import { BRANCH_MATERIALS, type BranchMaterial } from "./material"
 import { useArrangeCount } from "./useArrangeCount"
@@ -123,15 +124,14 @@ export function MapStyleMenu({
         <PopoverGroupLabel>{t("Mindmap", "GroupBranches")}</PopoverGroupLabel>
         <div className="grid grid-cols-3 gap-1 px-1">
           {BRANCH_MATERIALS.map((entry) => (
-            <Tile
+            <StyleTile
               key={entry.value}
               label={t("Mindmap", entry.key)}
               active={material === entry.value}
               onClick={() => onMaterial(entry.value)}
-              drawn
             >
               <BranchGlyph material={entry.value} />
-            </Tile>
+            </StyleTile>
           ))}
         </div>
 
@@ -185,53 +185,17 @@ export function MapStyleMenu({
         <PopoverGroupLabel>{t("Mindmap", "GroupBackground")}</PopoverGroupLabel>
         <div className="grid grid-cols-3 gap-1 px-1 pb-1">
           {BACKGROUNDS.map((entry) => (
-            <Tile
+            <StyleTile
               key={entry.value}
               label={t("Mindmap", entry.key)}
               active={background === entry.value}
               onClick={() => onBackground(entry.value)}
-              drawn
             >
               <BackgroundGlyph background={entry.value} />
-            </Tile>
+            </StyleTile>
           ))}
         </div>
       </PopoverContent>
     </Popover>
-  )
-}
-
-/** A preview over its own name. Every choice in this panel is a picture of what it does. */
-function Tile({
-  label,
-  active,
-  onClick,
-  drawn,
-  children,
-}: {
-  label: string
-  active: boolean
-  onClick: () => void
-  /** The roomier tile that carries a drawn glyph. The layout tiles keep their own. */
-  drawn?: boolean
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      aria-label={label}
-      onClick={onClick}
-      className={cn(
-        "flex flex-col items-center rounded-lg transition-colors",
-        drawn ? "gap-[5px] pb-[7px] pt-2" : "gap-1 py-1.5",
-        active ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink",
-      )}
-    >
-      {children}
-      <span className={cn("max-w-full truncate px-1", drawn ? "text-[11.5px]" : "text-[10.5px]", drawn && active && "font-medium")}>
-        {label}
-      </span>
-    </button>
   )
 }

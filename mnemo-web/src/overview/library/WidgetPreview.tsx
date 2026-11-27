@@ -4,8 +4,7 @@ import type { WidgetInstanceDto, WidgetSizeDto } from "@/api/types"
 import { cn } from "@/lib/utils"
 
 import { createDefaultSettings, type WidgetManifest } from "../widgets/manifest"
-import { findWidget } from "../widgets/registry"
-import { WidgetBoundary } from "../tile/WidgetBoundary"
+import { TileContent } from "../tile/TileContent"
 import { previewExtent } from "./preview-metrics"
 
 interface WidgetPreviewProps {
@@ -28,13 +27,10 @@ interface WidgetPreviewProps {
  * not a preview, it is a second design that happens to share a name. Shrinking the real thing is
  * the only version that cannot lie about what you are going to get.
  *
- * It renders the real component, so it reads the same queries the board does and shows the reader's
- * own data. Those queries are already cached by the board behind it, so a gallery of thirteen
- * previews costs no extra requests.
+ * It renders the real component, so the caller supplies the data: the gallery wraps previews in a
+ * client seeded with sample data.
  */
 export function WidgetPreview({ manifest, size, settings, boxWidth, boxHeight = 168, className, scale: fixedScale }: WidgetPreviewProps) {
-  const registration = findWidget(manifest.widgetId)
-
   // A throwaway instance, memoised only so the widget's own effects do not see a new object every
   // render. It never reaches the board or the wire.
   const instance = useMemo<WidgetInstanceDto>(
@@ -55,8 +51,6 @@ export function WidgetPreview({ manifest, size, settings, boxWidth, boxHeight = 
   // will actually land on the board.
   const scale = fixedScale ?? Math.min(boxWidth / realWidth, boxHeight / realHeight, 1)
 
-  const Body = registration?.component
-
   return (
     <div
       className={cn("flex items-center justify-center overflow-hidden", className)}
@@ -68,11 +62,7 @@ export function WidgetPreview({ manifest, size, settings, boxWidth, boxHeight = 
         inert
         className="pointer-events-none shrink-0 overflow-hidden rounded-xl bg-frame shadow-raised"
       >
-        {Body && (
-          <WidgetBoundary widgetId={manifest.widgetId}>
-            <Body instance={instance} manifest={manifest} renderColumns={size.columns} />
-          </WidgetBoundary>
-        )}
+        <TileContent instance={instance} renderColumns={size.columns} />
       </div>
     </div>
   )

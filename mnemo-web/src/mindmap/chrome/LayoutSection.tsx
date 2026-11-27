@@ -1,22 +1,15 @@
 import type { ReactNode } from "react"
 
-import { AppIcon } from "@/components/icon/AppIcon"
-import { PopoverClose } from "@/components/ui/popover"
-import { Tooltip } from "@/components/ui/tooltip"
 import { useT } from "@/i18n/useT"
-import { cn } from "@/lib/utils"
 
 import { LAYOUT_ALGORITHMS, type LayoutAlgorithm } from "../model/document"
 import { LAYOUT_KEY } from "./choices"
+import { StyleTile } from "./StyleTile"
+import { TidyButton, type TidyButtonProps } from "./TidyButton"
 
-export interface LayoutSectionProps {
+export interface LayoutSectionProps extends TidyButtonProps {
   algorithm: LayoutAlgorithm | null
   onAlgorithm: (algorithm: LayoutAlgorithm) => void
-  onArrange: () => void
-  canArrange: boolean
-  /** Nodes Tidy up would move, or null while that is not known. */
-  moves: number | null
-  arranged: boolean
 }
 
 /** The Layout section of the map style menu: its name with Tidy up beside it, then the arrangements. */
@@ -32,67 +25,19 @@ export function LayoutSection(props: LayoutSectionProps) {
         <span className="flex-1" />
         <TidyButton {...props} />
       </div>
-      <Tiles algorithm={props.algorithm} onAlgorithm={props.onAlgorithm} />
-    </div>
-  )
-}
-
-interface BodyProps {
-  algorithm: LayoutAlgorithm | null
-  onAlgorithm: (algorithm: LayoutAlgorithm) => void
-}
-
-function Tiles({ algorithm, onAlgorithm }: BodyProps) {
-  const t = useT()
-  return (
-    <div className="grid grid-cols-3 gap-1">
-      {LAYOUT_ALGORITHMS.map((value) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={algorithm === value}
-          onClick={() => onAlgorithm(value)}
-          className={cn(
-            "flex flex-col items-center gap-[5px] rounded-lg pb-[7px] pt-2 transition-colors",
-            algorithm === value ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink",
-          )}
-        >
-          <ArrangementGlyph algorithm={value} />
-          <span className={cn("max-w-full truncate px-1 text-[11.5px]", algorithm === value && "font-medium")}>
-            {t("Mindmap", LAYOUT_KEY[value])}
-          </span>
-        </button>
-      ))}
-    </div>
-  )
-}
-
-/** Lays the map out again under its arrangement. Quiet, and greyed out when nothing would move. */
-function TidyButton({ onArrange, canArrange, moves, arranged }: LayoutSectionProps) {
-  const t = useT()
-  const off = arranged || !canArrange
-  return (
-    <Tooltip label={t("Mindmap", arranged ? "AlreadyArranged" : "LayoutTooltip")}>
-      <span className="inline-flex">
-        <PopoverClose asChild>
-          <button
-            type="button"
-            // No arguments: the click would be read as the arrangement to use.
-            onClick={() => onArrange()}
-            disabled={off}
-            className="inline-flex h-6 items-center gap-1.5 rounded-md pl-[7px] pr-1.5 text-[12px] font-medium text-ink-3 outline-none transition-colors hover:bg-frame-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-45"
+      <div className="grid grid-cols-3 gap-1">
+        {LAYOUT_ALGORITHMS.map((value) => (
+          <StyleTile
+            key={value}
+            label={t("Mindmap", LAYOUT_KEY[value])}
+            active={props.algorithm === value}
+            onClick={() => props.onAlgorithm(value)}
           >
-            <AppIcon name="wand-sparkles" size={13} />
-            {t("Mindmap", "RadialTidyUp")}
-            {!off && moves !== null && moves > 0 ? (
-              <span className="inline-grid h-4 min-w-[18px] place-items-center rounded-[5px] bg-frame-hover px-1 text-[11px] tabular-nums text-ink-3">
-                {moves}
-              </span>
-            ) : null}
-          </button>
-        </PopoverClose>
-      </span>
-    </Tooltip>
+            <ArrangementGlyph algorithm={value} />
+          </StyleTile>
+        ))}
+      </div>
+    </div>
   )
 }
 

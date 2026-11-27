@@ -23,7 +23,8 @@ export const decksKey = [...libraryKey, "decks"] as const
 const foldersKey = [...libraryKey, "folders"] as const
 /** The sidebar and the page that opens with it both read the list. This keeps the second mount from asking again. */
 const DECKS_STALE_MS = 2_000
-const aggregateDueKey = [...libraryKey, "due"] as const
+export const aggregateDueKey = [...libraryKey, "due"] as const
+export const forecastKey = (days: number) => [...libraryKey, "forecast", days] as const
 
 function json(body: unknown): RequestInit {
   return {
@@ -75,7 +76,7 @@ export function useAggregateDueQuery() {
  */
 export function useReviewForecastQuery(days: number) {
   return useQuery<ForecastDayDto[], ApiError>({
-    queryKey: [...libraryKey, "forecast", days] as const,
+    queryKey: forecastKey(days),
     queryFn: () => apiFetch<ForecastDayDto[]>(`/study/forecast?days=${days}`),
   })
 }

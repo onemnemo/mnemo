@@ -6,6 +6,7 @@ import { useT } from "@/i18n/useT"
 import { FOCUS } from "@/components/ui/interaction"
 import { cn } from "@/lib/utils"
 
+import { widgetName } from "../widgets/manifest"
 import { findWidget } from "../widgets/registry"
 import { sizesInOrder } from "./resize"
 import { sizeLabel } from "./size-label"
@@ -23,8 +24,6 @@ interface WidgetTileProps {
   renderColumns: number
   onRemove: (instanceId: string) => void
   onResize: (instanceId: string, size: WidgetSizeDto) => void
-  /** Called when a resize is finished, so it can be said once rather than on every snap. */
-  onResizeCommit?: (instanceId: string, size: WidgetSizeDto) => void
   onConfigure: (instanceId: string) => void
   onTilePointerDown: (event: ReactPointerEvent, instanceId: string) => void
   onTileKeyDown: (event: KeyboardEvent<HTMLElement>, instanceId: string) => void
@@ -55,7 +54,6 @@ export function WidgetTile({
   renderColumns,
   onRemove,
   onResize,
-  onResizeCommit,
   onConfigure,
   onTilePointerDown,
   onTileKeyDown,
@@ -70,12 +68,11 @@ export function WidgetTile({
     sizes,
     columnCount,
     onResize,
-    onCommit: onResizeCommit,
   })
 
   const sizeList = sizesInOrder(sizes).map(sizeLabel).join(", ")
 
-  const name = registration && t(registration.manifest.ns, registration.manifest.displayNameKey ?? "Title")
+  const name = registration && widgetName(t, registration.manifest)
   const stop = (event: SyntheticEvent) => event.stopPropagation()
   const hasChrome = isEditMode && registration !== undefined
   const frameless = registration?.manifest.frameless?.(instance.size, renderColumns) ?? false
@@ -111,8 +108,8 @@ export function WidgetTile({
           // sliding it. At rest the tile is a plain fill; the hairline appears only while
           // customizing, and is what says every tile is manipulable before anything is hovered.
           isDragging && "shadow-raised",
+          "duration-[var(--duration-normal)]",
         )}
-        style={{ transitionDuration: "var(--duration-normal)" }}
       >
         {/* Inert while arranging: a tile you are dragging should not also be following its own
             links, and `inert` takes the content out of the tab order too. */}
@@ -128,8 +125,8 @@ export function WidgetTile({
               resizing
                 ? "shadow-[inset_0_0_0_1.5px_var(--ink-3)]"
                 : "shadow-[inset_0_0_0_1px_var(--line)] group-hover:shadow-[inset_0_0_0_1.5px_var(--ink-4)]",
+              "duration-[var(--duration-fast)]",
             )}
-            style={{ transitionDuration: "var(--duration-fast)" }}
           />
         )}
       </div>
@@ -148,8 +145,8 @@ export function WidgetTile({
             FOCUS,
             REVEAL,
             isDragging && HIDE_WHILE_DRAGGING,
+            "duration-[var(--duration-fast)]",
           )}
-          style={{ transitionDuration: "var(--duration-fast)" }}
         >
           <AppIcon name="minus" size={13} strokeWidth={2.2} />
         </button>
@@ -168,8 +165,8 @@ export function WidgetTile({
             FOCUS,
             REVEAL,
             isDragging && HIDE_WHILE_DRAGGING,
+            "duration-[var(--duration-fast)]",
           )}
-          style={{ transitionDuration: "var(--duration-fast)" }}
         >
           <AppIcon name="settings-2" size={15} strokeWidth={1.7} />
         </button>
@@ -188,8 +185,8 @@ export function WidgetTile({
             FOCUS,
             resizing ? "opacity-100" : REVEAL,
             isDragging && HIDE_WHILE_DRAGGING,
+            "duration-[var(--duration-fast)]",
           )}
-          style={{ transitionDuration: "var(--duration-fast)" }}
         />
       )}
 
