@@ -73,7 +73,7 @@ public static class CardAssetEndpoints
 
             var extension = Path.GetExtension(file.FileName);
             if (!FlashcardAssetStore.IsImageExtension(extension))
-                return Results.BadRequest(new ErrorDto("unsupported_image", "Only PNG, JPEG, GIF and WebP images can be attached."));
+                return Results.BadRequest(new ErrorDto("unsupported_image", "Only PNG, JPEG, GIF, WebP and SVG images can be attached."));
 
             string assetId;
             try

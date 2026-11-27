@@ -24,7 +24,7 @@ public static class FlashcardAssetReferences
     public const string AssetOwner = "flashcards";
 
     private static readonly Regex InlineImageName = new(
-        @"[0-9a-f]{64}\.(?:png|jpg|gif|webp|bmp)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        @"[0-9a-f]{64}\.(?:png|jpg|gif|webp|bmp|svg)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>
     /// Whether a queued path is one of the paths <see cref="CollectReferencedPathsAsync"/> gathered.

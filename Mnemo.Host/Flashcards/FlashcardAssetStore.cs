@@ -12,12 +12,13 @@ public static class FlashcardAssetStore
     /// <summary>The extensions the desktop's own image picker offers. Anything else is rejected.</summary>
     private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".png", ".jpg", ".jpeg", ".gif", ".webp",
+        ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg",
     };
 
     private static readonly ManagedAssetStore Shared = new(MnemoAppPaths.GetImageAssetsDirectory, ImageExtensions);
 
-    private static readonly ManagedAssetStore Legacy = new(MnemoAppPaths.GetImagesDirectory, ImageExtensions);
+    // The older folder predates SVG support and nothing cleans what is put there, so it serves raster images only.
+    private static readonly ManagedAssetStore Legacy = new(MnemoAppPaths.GetImagesDirectory, ManagedAssetStore.ImageExtensions);
 
     public static bool IsImageExtension(string? extension) => Shared.IsAllowedExtension(extension);
 

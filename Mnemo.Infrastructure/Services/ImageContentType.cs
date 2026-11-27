@@ -15,8 +15,8 @@ public static class ImageContentType
     /// <summary>Upper bound on a stored image file (20 MB).</summary>
     public const long MaxImageBytes = 20L * 1024 * 1024;
 
-    /// <summary>Leading bytes needed to identify every recognized type.</summary>
-    public const int HeaderBytes = 12;
+    /// <summary>Leading bytes needed to identify every recognized type. An SVG can open with a byte order mark and blank lines.</summary>
+    public const int HeaderBytes = 64;
 
     /// <summary>
     /// The canonical lowercase extension for the type <paramref name="header"/> actually carries,
@@ -34,7 +34,25 @@ public static class ImageContentType
             return ".webp";
         if (StartsWith(header, "BM"u8))
             return ".bmp";
+        if (LooksLikeXml(header))
+            return ".svg";
         return null;
+    }
+
+    /// <summary>
+    /// True when the bytes open like an XML document, after an optional byte order mark and blank
+    /// space. That is only the signature. <see cref="SvgSanitizer"/> decides whether the document
+    /// is an SVG.
+    /// </summary>
+    private static bool LooksLikeXml(ReadOnlySpan<byte> header)
+    {
+        if (StartsWith(header, [0xEF, 0xBB, 0xBF]))
+            header = header[3..];
+        var start = 0;
+        while (start < header.Length && header[start] is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n')
+            start++;
+        var rest = header[start..];
+        return StartsWith(rest, "<?xml"u8) || StartsWith(rest, "<svg"u8) || StartsWith(rest, "<!--"u8) || StartsWith(rest, "<!DOCTYPE"u8);
     }
 
     /// <summary>

@@ -35,6 +35,7 @@ public sealed class ManagedAssetStore
         [".gif"] = "image/gif",
         [".webp"] = "image/webp",
         [".bmp"] = "image/bmp",
+        [".svg"] = "image/svg+xml",
     };
 
     private readonly Func<string> _directory;

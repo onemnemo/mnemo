@@ -176,6 +176,72 @@ public sealed class FlashcardAssetUploadHttpTests
         Assert.Equal(png, await served.Content.ReadAsByteArrayAsync());
     }
 
+    private const string HostileSvg = """
+        <?xml version="1.0"?>
+        <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://evil.test/svg11.dtd">
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="20" height="20" onload="alert('onload')">
+          <script>alert('script')</script>
+          <foreignObject width="10" height="10"><div xmlns="http://www.w3.org/1999/xhtml">foreign</div></foreignObject>
+          <a xlink:href="http://evil.test/click"><rect width="5" height="5" fill="url(http://evil.test/fill)"/></a>
+          <circle id="drawn" cx="5" cy="5" r="2"/>
+          <image href="http://evil.test/pixel.png"/>
+        </svg>
+        """;
+
+    [Fact]
+    public async Task AnSvgIsCleanedOnTheWayInAndServedWithTheLockdownHeaders()
+    {
+        using var root = new TemporaryDataRoot();
+        await using var h = new FlashcardHttpHarness();
+        await h.StartAsync();
+
+        var asset = await ReadAsset(await Upload(h, "plan.svg", "image/svg+xml", System.Text.Encoding.UTF8.GetBytes(HostileSvg)));
+
+        Assert.EndsWith(".svg", asset.AssetId);
+        var stored = await File.ReadAllTextAsync(Path.Combine(MnemoAppPaths.GetImageAssetsDirectory(), asset.AssetId));
+        foreach (var payload in new[] { "script", "alert", "onload", "foreign", "evil.test", "<image", "DOCTYPE" })
+            Assert.DoesNotContain(payload, stored, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("id=\"drawn\"", stored);
+        Assert.Single(Directory.GetFiles(MnemoAppPaths.GetImageAssetsDirectory()));
+
+        var served = await h.Client.GetAsync($"/api/flashcards/assets/{asset.AssetId}");
+        Assert.Equal(HttpStatusCode.OK, served.StatusCode);
+        Assert.Equal("image/svg+xml", served.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("default-src 'none'; style-src 'unsafe-inline'; img-src data:", Assert.Single(served.Headers.GetValues("Content-Security-Policy")));
+        Assert.Equal("nosniff", Assert.Single(served.Headers.GetValues("X-Content-Type-Options")));
+        Assert.Equal(stored, await served.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task AnSvgThatDeclaresAnEntityIsRefusedAndNothingReachesDisk()
+    {
+        using var root = new TemporaryDataRoot();
+        await using var h = new FlashcardHttpHarness();
+        await h.StartAsync();
+        var svg = "<?xml version=\"1.0\"?><!DOCTYPE svg [<!ENTITY x \"boom\">]><svg xmlns=\"http://www.w3.org/2000/svg\"><text>&x;</text></svg>";
+
+        var response = await Upload(h, "bomb.svg", "image/svg+xml", System.Text.Encoding.UTF8.GetBytes(svg));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("unsupported_image", await ErrorCode(response));
+        var shared = MnemoAppPaths.GetImageAssetsDirectory();
+        Assert.Empty(Directory.Exists(shared) ? Directory.GetFiles(shared) : []);
+    }
+
+    [Fact]
+    public async Task AnSvgWearingAPngNameIsRefused()
+    {
+        using var root = new TemporaryDataRoot();
+        await using var h = new FlashcardHttpHarness();
+        await h.StartAsync();
+
+        var response = await Upload(h, "disguised.png", "image/png", System.Text.Encoding.UTF8.GetBytes(HostileSvg));
+
+        Assert.Equal("unsupported_image", await ErrorCode(response));
+        var shared = MnemoAppPaths.GetImageAssetsDirectory();
+        Assert.Empty(Directory.Exists(shared) ? Directory.GetFiles(shared) : []);
+    }
+
     [Fact]
     public async Task IdenticalUploadsShareOneFile()
     {

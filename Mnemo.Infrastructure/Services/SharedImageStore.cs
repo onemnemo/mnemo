@@ -18,7 +18,7 @@ public sealed class SharedImageStore : IImageAssetService
 
     private static readonly HashSet<string> DetectedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".png", ".jpg", ".gif", ".webp", ".bmp",
+        ".png", ".jpg", ".gif", ".webp", ".bmp", ".svg",
     };
 
     private readonly ImageFileLocks _locks;
@@ -69,6 +69,8 @@ public sealed class SharedImageStore : IImageAssetService
                 ?? throw new InvalidDataException("The bytes are not a supported image.");
             if (claimedExtension is not null && !ImageContentType.Matches(header, claimedExtension))
                 throw new InvalidDataException($"The upload does not contain {claimedExtension} image data.");
+            if (extension == ".svg")
+                hash = await SanitizeSvgAsync(temp, cancellationToken).ConfigureAwait(false);
 
             return await _locks.LockedAsync(directory, () => Publish(directory, temp, hash, extension), cancellationToken)
                 .ConfigureAwait(false);
@@ -100,7 +102,7 @@ public sealed class SharedImageStore : IImageAssetService
         }
         catch (InvalidDataException)
         {
-            return Result<string>.Failure("File is not a supported image (PNG, JPEG, GIF, WebP or BMP).");
+            return Result<string>.Failure("File is not a supported image (PNG, JPEG, GIF, WebP, BMP or SVG).");
         }
         catch (OperationCanceledException)
         {
@@ -124,8 +126,28 @@ public sealed class SharedImageStore : IImageAssetService
             return false;
         }
 
-        await SaveAsync(new MemoryStream(bytes), null, cancellationToken).ConfigureAwait(false);
+        var stored = await SaveAsync(new MemoryStream(bytes), null, cancellationToken).ConfigureAwait(false);
+        if (stored != fileName)
+        {
+            _logger.Warning("Images", $"Packaged image '{fileName}' was changed when it was cleaned, so it was stored as '{stored}' and the name it was referenced by is not restored.");
+            return false;
+        }
+
         return true;
+    }
+
+    /// <summary>
+    /// Replaces the file with its sanitized form and returns the hash the stored name is made of,
+    /// so the name pins the bytes that are served and not the bytes that were uploaded.
+    /// </summary>
+    private static async Task<string> SanitizeSvgAsync(string path, CancellationToken cancellationToken)
+    {
+        if (new FileInfo(path).Length > ImageContentType.MaxImageBytes)
+            throw new InvalidDataException("The SVG is too large.");
+
+        var clean = SvgSanitizer.Sanitize(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false));
+        await File.WriteAllBytesAsync(path, clean, cancellationToken).ConfigureAwait(false);
+        return Convert.ToHexStringLower(SHA256.HashData(clean));
     }
 
     private string Publish(string directory, string temp, string hash, string extension)

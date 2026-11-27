@@ -4,7 +4,7 @@ import type { CardType } from "@/api/types"
 export const MAX_ATTACHMENTS_PER_SIDE = 3
 
 /** The formats the host's asset route accepts, as a file-input accept list. */
-export const IMAGE_ACCEPT = "image/png,image/jpeg,image/gif,image/webp"
+export const IMAGE_ACCEPT = "image/png,image/jpeg,image/gif,image/webp,image/svg+xml"
 
 /**
  * The system cloze grammar, matched head-only the way every other reader of it is. A

@@ -8,6 +8,7 @@ using Mnemo.Core.Models.Flashcards;
 using Mnemo.Infrastructure.Services.Flashcards;
 using Mnemo.Infrastructure.Services.ImportExport.Adapters;
 using Mnemo.Infrastructure.Tests.Flashcards.Persistence;
+using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
@@ -24,7 +25,28 @@ internal static class AnkiImportKit
         IReadOnlyList<AnkiFixtureCard> notes,
         IReadOnlyDictionary<string, byte[]>? media = null,
         AnkiFixtureLayout layout = AnkiFixtureLayout.Legacy,
-        string? renameExtension = null)
+        string? renameExtension = null,
+        string? exportPath = null)
+    {
+        var package = await AnkiPackageFixture.WriteAsync(layout, notes, media ?? new Dictionary<string, byte[]>());
+        if (renameExtension is not null)
+        {
+            var renamed = Path.ChangeExtension(package, renameExtension);
+            File.Move(package, renamed);
+            package = renamed;
+        }
+
+        try
+        {
+            return await ImportFileAsync(package, exportPath);
+        }
+        finally
+        {
+            File.Delete(package);
+        }
+    }
+
+    internal static async Task<Run> ImportFileAsync(string package, string? exportPath = null)
     {
         await using var h = new FlashcardStoreHarness();
         await h.Store.InitializeAsync();
@@ -37,34 +59,25 @@ internal static class AnkiImportKit
             new FlashcardPresetService(h.Store, h.Presets, h.Decks, h.Clock),
             h.Clock, new FlashcardReviewHistoryService(h.Store, h.Reviews), TestImages.Store(images));
 
-        var package = await AnkiPackageFixture.WriteAsync(layout, notes, media ?? new Dictionary<string, byte[]>());
-        if (renameExtension is not null)
+        var result = await adapter.ImportAsync(new ImportExportRequest { FilePath = package });
+        var cards = new List<Flashcard>();
+        foreach (var deck in await library.ListDecksAsync())
+            cards.AddRange((await cardService.ListCardsAsync(new FlashcardCardQuery(deck.Id))).Items.Select(v => v.Card));
+
+        if (exportPath is not null)
         {
-            var renamed = Path.ChangeExtension(package, renameExtension);
-            File.Move(package, renamed);
-            package = renamed;
+            var exported = await adapter.ExportAsync(new ImportExportRequest { FilePath = exportPath });
+            Assert.True(exported.Success, exported.ErrorMessage);
         }
 
-        try
+        var facts = new Dictionary<string, FlashcardFact>(StringComparer.Ordinal);
+        foreach (var factId in cards.Select(c => c.FactId).Where(id => id is not null).Distinct())
         {
-            var result = await adapter.ImportAsync(new ImportExportRequest { FilePath = package });
-            var cards = new List<Flashcard>();
-            foreach (var deck in await library.ListDecksAsync())
-                cards.AddRange((await cardService.ListCardsAsync(new FlashcardCardQuery(deck.Id))).Items.Select(v => v.Card));
-
-            var facts = new Dictionary<string, FlashcardFact>(StringComparer.Ordinal);
-            foreach (var factId in cards.Select(c => c.FactId).Where(id => id is not null).Distinct())
-            {
-                if (await h.FactService.GetFactAsync(factId!) is { } fact)
-                    facts[factId!] = fact;
-            }
-
-            return new Run(result, cards, facts, images);
+            if (await h.FactService.GetFactAsync(factId!) is { } fact)
+                facts[factId!] = fact;
         }
-        finally
-        {
-            File.Delete(package);
-        }
+
+        return new Run(result, cards, facts, images);
     }
 
     /// <summary>A real 1x1 PNG.</summary>

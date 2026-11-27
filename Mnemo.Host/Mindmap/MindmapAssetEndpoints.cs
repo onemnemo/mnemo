@@ -53,13 +53,13 @@ public static class MindmapAssetEndpoints
             return Results.Ok(new MindmapAssetDto(assetId, file.Length));
         });
 
-        endpoints.MapGet("/api/mindmaps/assets/{assetId}", (string assetId, MindmapAssets assets) =>
+        endpoints.MapGet("/api/mindmaps/assets/{assetId}", (string assetId, HttpResponse response, MindmapAssets assets) =>
         {
             var path = assets.Locate(assetId);
             if (path is null)
                 return Results.NotFound();
 
-            return Results.File(path, ManagedAssetStore.ContentTypeForExtension(Path.GetExtension(assetId)));
+            return ImageFileResults.Revalidated(response, path);
         });
     }
 }

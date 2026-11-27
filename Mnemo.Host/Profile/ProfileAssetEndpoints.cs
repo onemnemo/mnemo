@@ -47,11 +47,11 @@ public static class ProfileAssetEndpoints
             return Results.Ok(new ProfileAvatarDto(assetId));
         });
 
-        endpoints.MapGet("/api/profile/avatar/{assetId}", (string assetId) =>
+        endpoints.MapGet("/api/profile/avatar/{assetId}", (string assetId, HttpResponse response) =>
         {
             var path = ProfileAssetStore.ResolvePath(assetId);
             return path is not null && File.Exists(path)
-                ? Results.File(path, ManagedAssetStore.ContentTypeForExtension(Path.GetExtension(path)))
+                ? ImageFileResults.Revalidated(response, path)
                 : Results.NotFound();
         });
     }
