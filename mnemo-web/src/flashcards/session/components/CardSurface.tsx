@@ -1,8 +1,9 @@
 import type { CardDto } from "@/api/types"
 
-import { occlusionOf } from "../../occlusion/card"
-import { OcclusionSurface } from "../../occlusion/OcclusionSurface"
-import { SlabCard } from "./looks/SlabCard"
+import { occlusionOf } from "@/flashcards/occlusion/card"
+import { OcclusionSurface } from "@/flashcards/occlusion/OcclusionSurface"
+
+import { SlabCard } from "./card/SlabCard"
 
 export interface CardSurfaceProps {
   card: CardDto

@@ -177,6 +177,14 @@ describe("shortcuts", () => {
     press(rowNamed("SessionReview"), "a")
     expect(mocks.navigate).not.toHaveBeenCalled()
   })
+
+  it("leaves T alone on a deck with no cards", () => {
+    mount({ allCount: 0 })
+    openMenu()
+
+    press(rowNamed("SessionReview"), "t")
+    expect(mocks.navigate).not.toHaveBeenCalled()
+  })
 })
 
 describe("the primary segment", () => {

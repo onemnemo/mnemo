@@ -1,8 +1,8 @@
 import type { DeckSummaryDto, ForecastDayDto } from "@/api/types"
+import { useDeckForecastsQuery } from "@/flashcards/api"
 import { openDeckInPeek } from "@/peek/store"
 
-import { useDeckForecastsQuery } from "../../api"
-import { DeckTileWeek } from "./DeckTileWeek"
+import { DeckTile } from "./DeckTile"
 
 /** The decks as flat tiles, wherever they live. */
 export function DeckGrid({
@@ -15,13 +15,13 @@ export function DeckGrid({
   folderNames: ReadonlyMap<string, string>
   onOpenDeck: (id: string) => void
 }) {
-  const forecasts = useDeckForecastsQuery(7)
+  const forecasts = useDeckForecastsQuery(8)
   const byDeck = new Map<string, ForecastDayDto[]>((forecasts.data ?? []).map((f) => [f.deckId, f.days]))
 
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3.5">
       {decks.map((deck) => (
-        <DeckTileWeek
+        <DeckTile
           key={deck.id}
           deck={deck}
           folderName={deck.folderId === null ? null : (folderNames.get(deck.folderId) ?? null)}

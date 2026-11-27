@@ -6,15 +6,13 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import { cardAssetUrl, useImageFailure } from "../../editor/assets"
+import { cardAssetUrl, useImageFailure } from "@/flashcards/editor/assets"
+
 import { forSide } from "./attachment-side"
 
-/** Frame height in px. The image is contained inside it, never cropped, so a run of cards holds steady. */
-const FRAME_HEIGHT = 220
-
-/** The frame a look gives its images: a width in px or the full column, and a height in px. */
+/** The frame the card gives its images, in px. The image is contained inside it, never cropped, so a run of cards holds steady. */
 export interface ImageFrame {
-  width: number | "full"
+  width: number
   height: number
 }
 
@@ -22,7 +20,7 @@ export interface ImageFrame {
  * The images on one side, one at a time in a fixed frame. A side can carry up to three, and
  * stacking them down the card pushes the text off screen and reads the second as a footnote to
  * the first; taking turns in one frame keeps the card's height whatever it holds. With a single
- * image there is no carousel at all - dots under a lone figure are a control that does nothing.
+ * image there is no carousel at all, because dots under a lone figure are a control that does nothing.
  *
  * Mount it keyed on the card id so a new card starts back at the first image.
  */
@@ -33,7 +31,7 @@ export function AttachmentCarousel({
 }: {
   attachments: CardAttachmentDto[]
   side: CardSide
-  frame?: ImageFrame
+  frame: ImageFrame
 }) {
   const [index, setIndex] = useState(0)
   const items = forSide(attachments, side)
@@ -45,10 +43,7 @@ export function AttachmentCarousel({
   const go = (delta: number) => setIndex((i) => (i + delta + items.length) % items.length)
 
   return (
-    <figure
-      className={cn("group/fig w-full shrink-0", !frame && "max-w-[260px]")}
-      style={frame && frame.width !== "full" ? { maxWidth: frame.width } : undefined}
-    >
+    <figure className="group/fig w-full shrink-0" style={{ maxWidth: frame.width }}>
       <Frame attachment={current} index={index} total={items.length} many={many} frame={frame} onStep={go} />
 
       {(many || current.caption) && (
@@ -89,15 +84,15 @@ function Frame({
   index: number
   total: number
   many: boolean
-  frame?: ImageFrame
+  frame: ImageFrame
   onStep: (delta: number) => void
 }) {
   const t = useT()
   const url = cardAssetUrl(attachment.assetId)
   const broken = useImageFailure(url)
   const [zoomed, setZoomed] = useState(false)
-  const height = frame?.height ?? FRAME_HEIGHT
-  const shape = frame ? "sc-frame rounded-lg bg-[var(--paper)] shadow-[0_0_0_1px_var(--line)]" : "rounded-xl bg-canvas-sunken"
+  const { height } = frame
+  const shape = "sc-frame rounded-lg bg-[var(--paper)] shadow-[0_0_0_1px_var(--line)]"
 
   if (!url || broken.failed) {
     // Imported from outside the managed images directory, or the file is gone.

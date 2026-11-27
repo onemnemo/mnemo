@@ -1,16 +1,19 @@
-import type { CardDto } from "@/api/types"
+import type { CardDto, OcclusionDto } from "@/api/types"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import { occlusionOf } from "../../occlusion/card"
-import { OcclusionAnswer } from "../../occlusion/OcclusionAnswer"
-import { OcclusionPanel } from "../../occlusion/OcclusionPanel"
-import { CardCorner } from "../../session/components/CardCorner"
-import { SlabCard } from "../../session/components/looks/SlabCard"
-import { OCCLUSION_DRESS } from "../../session/components/looks/occlusion-look"
-import { useCardScale } from "../../session/components/looks/look-state"
-import { AnswerField, Label, Prompt, YourAnswer } from "../../session/components/looks/parts"
-import { promptText } from "../../study"
+import { occlusionOf } from "@/flashcards/occlusion/card"
+import { OcclusionAnswer } from "@/flashcards/occlusion/OcclusionAnswer"
+import { OcclusionPanel } from "@/flashcards/occlusion/OcclusionPanel"
+import { CardCorner } from "@/flashcards/session/components/CardCorner"
+import { AnswerField } from "@/flashcards/session/components/card/AnswerField"
+import { Label } from "@/flashcards/session/components/card/Label"
+import { Prompt } from "@/flashcards/session/components/card/Prompt"
+import { SLAB } from "@/flashcards/session/components/card/slab"
+import { SlabCard } from "@/flashcards/session/components/card/SlabCard"
+import { useCardScale } from "@/flashcards/session/components/card/useStudyCard"
+import { YourAnswer } from "@/flashcards/session/components/card/YourAnswer"
+import { promptText } from "@/flashcards/study"
 
 interface TestCardProps {
   card: CardDto
@@ -33,7 +36,14 @@ export function TestCard({ card, answer, revealed, onAnswerChange, ...rest }: Te
   const occlusion = occlusionOf(card)
   if (occlusion) {
     return (
-      <OcclusionTestCard card={card} answer={answer} revealed={revealed} onAnswerChange={onAnswerChange} {...rest} />
+      <OcclusionTestCard
+        card={card}
+        occlusion={occlusion}
+        answer={answer}
+        revealed={revealed}
+        onAnswerChange={onAnswerChange}
+        {...rest}
+      />
     )
   }
 
@@ -42,6 +52,7 @@ export function TestCard({ card, answer, revealed, onAnswerChange, ...rest }: Te
 
 function OcclusionTestCard({
   card,
+  occlusion,
   answer,
   revealed,
   canUndo,
@@ -50,30 +61,27 @@ function OcclusionTestCard({
   onEdit,
   onFlag,
   onUndo,
-}: TestCardProps) {
+}: TestCardProps & { occlusion: OcclusionDto & { imageAssetId: string } }) {
   const t = useT()
   const fc = (key: string) => t("Flashcards", key)
-  const dress = OCCLUSION_DRESS
   const scale = useCardScale()
-  const occlusion = occlusionOf(card)
-  if (!occlusion) return null
 
   return (
     <div
       data-card-surface
       style={scale}
-      className={cn("sc-look group/card relative w-full shrink-0", "sc-slab", dress.outer)}
+      className={cn("sc-card group/card relative w-full shrink-0", SLAB.surface)}
     >
       <CardCorner isFlagged={card.isFlagged} canUndo={canUndo} onEdit={onEdit} onFlag={onFlag} onUndo={onUndo} />
 
-      <div className={dress.upper}>
+      <div className={SLAB.upper}>
         <Prompt text={promptText(card)} size="m" filled={false} className="pr-24 pb-4" />
         <div className="basis-full">
           <OcclusionPanel key={card.id} card={card} occlusion={occlusion} revealed={revealed} />
         </div>
       </div>
 
-      <div className={cn(dress.lower, "pt-7")}>
+      <div className={cn(SLAB.lower, "pt-7")}>
         <Label>{fc("TestYourAnswerLabel")}</Label>
         <div className="mt-2.5">
           {revealed ? (

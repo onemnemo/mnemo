@@ -209,7 +209,7 @@ export function CardTypeManager({
                 message: tPlural(
                   t,
                   "Flashcards",
-                  { one: "CardTypesUnlistedCardsOne", many: "CardTypesUnlistedCardsMany" },
+                  "CardTypesUnlistedCards",
                   count,
                   { 0: draft.name.trim() },
                 ),

@@ -121,7 +121,7 @@ describe("the footer counts", () => {
     typeInto(fields()[0], "Haus")
     expect(footer().textContent).not.toContain("FactSavesAs")
     typeInto(fields()[1], "house")
-    expect(footer().textContent).toContain("FactSavesAsMany 2")
+    expect(footer().textContent).toContain("FactSavesAs 2")
   })
 
   it("adds a separate added count with a check once a card was added", async () => {
@@ -136,7 +136,7 @@ describe("the footer counts", () => {
     await settle()
 
     expect(mocks.saveFact).toHaveBeenCalledTimes(1)
-    expect(footer().textContent).toContain("CardEditorAddedOne 1")
+    expect(footer().textContent).toContain("CardEditorAdded 1")
     expect(footer().textContent).not.toContain("FactSavesAs")
     expect(footer().querySelector("svg")).not.toBeNull()
   })
@@ -150,13 +150,13 @@ describe("a field a card is waiting on", () => {
     typeInto(fields()[0], "Haus")
     typeInto(fields()[1], "house")
     const sheet = fields()[2].parentElement!
-    expect(sheet.textContent).toContain("FactWaitingOne 1")
+    expect(sheet.textContent).toContain("FactSavesAs 1")
     expect(sheet.textContent).not.toContain("FieldOptional")
-    expect(fields()[0].parentElement!.textContent).not.toContain("FactWaiting")
+    expect(fields()[0].parentElement!.textContent).not.toContain("FactSavesAs")
 
     typeInto(fields()[2], "Das Haus ist alt.")
-    expect(sheet.textContent).not.toContain("FactWaiting")
-    expect(footer().textContent).toContain("FactSavesAsMany 3")
+    expect(sheet.textContent).not.toContain("FactSavesAs")
+    expect(footer().textContent).toContain("FactSavesAs 3")
   })
 })
 

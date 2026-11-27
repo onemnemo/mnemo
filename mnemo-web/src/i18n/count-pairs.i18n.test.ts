@@ -63,6 +63,18 @@ const SUFFIXED = [
   ["Library", "Pages"],
   ["Library", "Decks"],
   ["Library", "Maps"],
+  ["App", "PeekTopics"],
+  ["Flashcards", "BetweenDecksDone"],
+  ["Flashcards", "BetweenCardsLeft"],
+  ["Flashcards", "BetweenDueTomorrow"],
+  ["Flashcards", "CaughtUpTomorrow"],
+  ["Flashcards", "CaughtUpWeek"],
+  ["Flashcards", "FactSavesAs"],
+  ["Flashcards", "CardEditorAdded"],
+  ["Flashcards", "CardTypesUnlistedCards"],
+  ["Flashcards", "StudyOcclusionImage"],
+  ["Flashcards", "TileSummaryDue"],
+  ["Flashcards", "TileSummaryNew"],
 ] as const
 
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort()

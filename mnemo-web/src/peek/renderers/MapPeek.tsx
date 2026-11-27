@@ -21,7 +21,8 @@ import { useFontEpoch } from "@/mindmap/scene/useFontEpoch"
 import { useMindmapRefs } from "@/mindmap/scene/useRefs"
 
 import { closePeekForItem } from "../store"
-import { useMapPeekView, type MapPeekView } from "./map-view"
+import type { MapPeekView } from "./map-view"
+import { useMapPeekView } from "./useMapPeekView"
 
 const EMPTY_TEMPLATES: MindmapTemplates = { defaultId: "", templates: [], builtInIds: [] }
 
@@ -78,7 +79,7 @@ export function MapPeek({ mapId }: { mapId: string }) {
         </span>
         <h1 className="peek-pagehead-title">{title}</h1>
         {outline ? (
-          <p className="peek-map-meta">{tPlural(t, "App", { one: "PeekTopicsOne", many: "PeekTopicsMany" }, outline.count)}</p>
+          <p className="peek-map-meta">{tPlural(t, "App", "PeekTopics", outline.count)}</p>
         ) : (
           <Skeleton className="mt-2 h-4 w-20" />
         )}

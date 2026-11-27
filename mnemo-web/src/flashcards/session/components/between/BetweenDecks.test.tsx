@@ -6,8 +6,12 @@ import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { aroundCount } from "@/flashcards/count-label"
+
 import { advance, betweenModel, runSet, startRun, type DeckResult, type RunDeck } from "../../run"
-import { BetweenDecks, BetweenFooter } from "./BetweenDecks"
+import { BetweenDecks } from "./BetweenDecks"
+import { BetweenFooter } from "./BetweenFooter"
+import { Em } from "./Em"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -104,6 +108,15 @@ describe("the screen between decks", () => {
     expect(text).toContain("BetweenSetDone")
     expect(text).toContain("60")
     expect(text).not.toContain("BetweenUpNext")
+  })
+})
+
+describe("a figure inside a translated sentence", () => {
+  it("sets the figure the language placed, not the first matching digits", () => {
+    const around = aroundCount((m) => `13個中${m}個のデッキが完了`)
+    act(() => root.render(<Em around={around} value={3} />))
+    expect(host.querySelector("b")?.textContent).toBe("3")
+    expect(host.textContent).toBe("13個中3個のデッキが完了")
   })
 })
 

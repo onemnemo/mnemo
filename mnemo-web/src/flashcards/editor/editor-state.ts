@@ -9,7 +9,7 @@ export const IMAGE_ACCEPT = "image/png,image/jpeg,image/gif,image/webp"
 /**
  * The system cloze grammar, matched head-only the way every other reader of it is. A
  * half-typed `{{c1::` with no closing braces counts as a marker, so a card can be saved
- * mid-thought - and will then render its marker literally in the deck table.
+ * mid-thought, and will then render its marker literally in the deck table.
  *
  * Two compiled copies of one pattern, because a /g regex carries a mutable lastIndex: `test`
  * advances it, and `matchAll` starts from wherever it was left. Sharing one instance made the
@@ -26,7 +26,7 @@ export function hasClozeMarker(text: string): boolean {
 
 /**
  * The ordinal a new cloze on this side should take: one past the highest already there.
- * Deleting c2 from a side holding c1 and c3 still yields c4, matching the desktop - the
+ * Deleting c2 from a side holding c1 and c3 still yields c4, matching the desktop. The
  * ordinal is a fresh name, not a slot to be reused.
  */
 export function nextClozeOrdinal(text: string): number {
@@ -81,8 +81,8 @@ export function wrapCloze(text: string, start: number, end: number): TextEdit {
 }
 
 /**
- * Whether the card can be saved. A cloze card needs its marker on the front specifically -
- * a marker that only appears on the back does not qualify - but still needs a back, the same
+ * Whether the card can be saved. A cloze card needs its marker on the front specifically.
+ * A marker that only appears on the back does not qualify, but the card still needs a back, the same
  * as a classic card. Attachments never count: an image-only side is not a card.
  */
 export function canSaveCard(input: {
@@ -109,7 +109,7 @@ export function addTag(tags: string[], raw: string): string[] {
 
 /**
  * The "name, 12 KB" line under a thumbnail. Always kilobytes and never zero, matching the
- * desktop - a 300-byte icon reads as 1 KB rather than nothing.
+ * desktop, so a 300-byte icon reads as 1 KB rather than nothing.
  */
 export function attachmentSizeLabel(displayName: string, sizeBytes: number): string {
   const kb = Math.max(1, Math.round(sizeBytes / 1024))

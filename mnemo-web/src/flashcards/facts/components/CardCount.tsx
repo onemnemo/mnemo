@@ -30,7 +30,7 @@ export function CardCount({ type, draft }: { type: CardTypeDto | undefined; draf
         aria-live="polite"
         className="rounded-md text-[13.5px] text-ink-3 outline-none focus-visible:outline-2 focus-visible:outline-accent"
       >
-        {tPlural(t, "Flashcards", { one: "FactSavesAsOne", many: "FactSavesAsMany" }, cards.length)}
+        {tPlural(t, "Flashcards", "FactSavesAs", cards.length)}
       </span>
     </Tooltip>
   )

@@ -1,7 +1,7 @@
 import type { CardDto } from "@/api/types"
 
 // What the review, cram and test screens all need to know about showing a card. Kept out of the
-// components so the cloze rules can be read - and corrected - without wading through JSX, and out
+// components so the cloze rules can be read and corrected without wading through JSX, and out
 // of either screen so neither owns rules the other also depends on.
 
 /**
@@ -11,9 +11,12 @@ import type { CardDto } from "@/api/types"
  */
 const CLOZE = /\{\{c\d+::([\s\S]*?)\}\}/g
 
+/** What a cloze deletion shows in place of its answer. */
+export const CLOZE_MASK = "[…]"
+
 /** Front of a cloze card: every deletion becomes a placeholder, whatever its ordinal. */
 export function maskCloze(front: string): string {
-  return front.replace(CLOZE, "[…]")
+  return front.replace(CLOZE, CLOZE_MASK)
 }
 
 /**
@@ -51,12 +54,6 @@ export function promptText(card: CardDto): string {
 export function answerText(card: CardDto): string {
   if (card.type !== "cloze") return card.back
   return card.back.trim() ? revealCloze(card.back) : revealCloze(card.front)
-}
-
-/** Filled width in px of the 160px progress track both session bars draw. */
-export function progressFillWidth(completed: number, total: number): number {
-  if (total <= 0) return 0
-  return 160 * Math.min(Math.max(completed / total, 0), 1)
 }
 
 export type PromptSize = "s" | "m" | "l"

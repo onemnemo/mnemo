@@ -1,4 +1,4 @@
-/* Type and motion of the study card. Sizes are written at the 16px base and scaled by --card-k. */
+/* Type and motion of the study card. Sizes are written at the 16px base and scaled by --card-k. Prompt imports this file, because the occlusion card draws a Prompt without a SlabCard. */
 
 .sc-prompt,
 .sc-answer {
@@ -14,9 +14,9 @@
 .sc-prompt p + p,
 .sc-answer p + p { margin-top: 0.6em; }
 .sc-prompt ul { list-style: disc; padding-left: 1.4em; margin: 0.6em 0; }
-.sc-look .sc-answer.chat-prose { font-size: calc(var(--sz) * var(--card-k, 1)); line-height: var(--lh); }
-.sc-look .sc-answer.chat-prose p { margin: 0; }
-.sc-look .sc-answer.chat-prose p + p { margin-top: 0.6em; }
+.sc-card .sc-answer.chat-prose { font-size: calc(var(--sz) * var(--card-k, 1)); line-height: var(--lh); }
+.sc-card .sc-answer.chat-prose p { margin: 0; }
+.sc-card .sc-answer.chat-prose p + p { margin-top: 0.6em; }
 
 .sc-label {
   font-size: 12.5px;
@@ -41,11 +41,10 @@
 /* A white image would be the brightest thing on screen, so in dark it is toned down a little and its corners rounded. */
 :where([data-theme="dark"]) .sc-frame img { border-radius: 6px; filter: brightness(0.86); }
 
-/* Slab */
-.sc-slab .sc-prompt[data-size="s"] { --sz: 30px; --lh: 1.25; --fw: 600; --ls: -0.018em; }
-.sc-slab .sc-prompt[data-size="m"] { --sz: 24px; --lh: 1.35; --fw: 550; --ls: -0.012em; }
-.sc-slab .sc-prompt[data-size="l"] { --sz: 18px; --lh: 1.5; --fw: 500; }
-.sc-slab .sc-answer { --sz: 17px; --lh: 1.6; }
+.sc-card .sc-prompt[data-size="s"] { --sz: 30px; --lh: 1.25; --fw: 600; --ls: -0.018em; }
+.sc-card .sc-prompt[data-size="m"] { --sz: 24px; --lh: 1.35; --fw: 550; --ls: -0.012em; }
+.sc-card .sc-prompt[data-size="l"] { --sz: 18px; --lh: 1.5; --fw: 500; }
+.sc-card .sc-answer { --sz: 17px; --lh: 1.6; }
 
 /* The typed answer in Test */
 .sc-field {
@@ -61,9 +60,9 @@
   outline: none;
 }
 .sc-field::placeholder { color: var(--ink-3); }
-.sc-slab .sc-field { font-size: calc(17px * var(--card-k, 1)); line-height: 1.6; }
+.sc-card .sc-field { font-size: calc(17px * var(--card-k, 1)); line-height: 1.6; }
 .sc-yours { white-space: pre-wrap; color: var(--ink-2); }
-.sc-slab .sc-yours { font-size: calc(17px * var(--card-k, 1)); line-height: 1.6; }
+.sc-card .sc-yours { font-size: calc(17px * var(--card-k, 1)); line-height: 1.6; }
 
 /* Motion. Every duration is a token scaled by --motion-scale, so reduced motion makes them instant. */
 @keyframes sc-fade { from { opacity: 0; } }
@@ -78,6 +77,3 @@
 .sc-well[data-open="true"] { grid-template-rows: 1fr; }
 .sc-well > div { min-height: 0; overflow: hidden; }
 .sc-well[data-free="true"] > div { overflow: visible; }
-
-/* The bottom bar and hint rows stack, and swap by opacity. */
-.sc-swap { transition: opacity var(--duration-fast) ease-out; }

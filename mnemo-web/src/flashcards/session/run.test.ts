@@ -5,9 +5,11 @@ import type { DeckSummaryDto } from "@/api/types"
 import {
   advance,
   betweenModel,
+  finishedResult,
   firstTryPercent,
   minutesFor,
   minutesOf,
+  minutesUnit,
   remaining,
   resultOf,
   runSet,
@@ -186,6 +188,22 @@ describe("resultOf", () => {
   })
 })
 
+describe("finishedResult", () => {
+  const a = runSet([deck("a", 4)])[0]
+  const done = (deckId: string, startedEmpty = false) => ({ deckId, startedEmpty, ...progress(4, 4) })
+
+  it("builds the result of the deck the session belongs to", () => {
+    expect(finishedResult(a, done("a"), [], 1000)).toMatchObject({ completed: 4, seconds: 1 })
+  })
+
+  it("is null for another deck's session, an empty one or no session", () => {
+    expect(finishedResult(a, done("b"), [], 0)).toBeNull()
+    expect(finishedResult(a, done("a", true), [], 0)).toBeNull()
+    expect(finishedResult(a, null, [], 0)).toBeNull()
+    expect(finishedResult(null, done("a"), [], 0)).toBeNull()
+  })
+})
+
 describe("figures", () => {
   it("rounds first try to a whole percent and reads zero cards as zero", () => {
     expect(firstTryPercent(118, 134)).toBe(88)
@@ -235,5 +253,12 @@ describe("betweenModel", () => {
     expect(model.next).toBeNull()
     expect(model.totals.cards).toBe(60)
     expect(model.results).toHaveLength(3)
+  })
+})
+
+describe("minutesUnit", () => {
+  it("keeps what is left of the minutes format once the number is taken out", () => {
+    const fc = (_key: string, params?: Record<string, string | number>) => `${params?.[0]} min`
+    expect(minutesUnit(fc)).toBe("min")
   })
 })

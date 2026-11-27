@@ -1,4 +1,3 @@
-import { DueBuckets } from "@/flashcards/deck/components/DueBuckets"
 import { useQueryClient } from "@tanstack/react-query"
 import { lazy, Suspense, useCallback, useEffect, useRef } from "react"
 
@@ -9,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { Skeleton } from "@/components/ui/skeleton"
 import { deckKey, libraryKey } from "@/flashcards/api"
 import { useDeckQuery } from "@/flashcards/deck/api"
+import { DueBuckets } from "@/flashcards/deck/components/DueBuckets"
 import { useCardEditor } from "@/flashcards/editor/store"
 import { useSession } from "@/flashcards/session/store"
 import { formatCount, pluralKey } from "@/i18n/plural"

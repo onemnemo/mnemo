@@ -9,13 +9,15 @@ import { ModuleHomeHeader } from "@/components/module-home/ModuleHomeHeader"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useAggregateDueQuery, useCreateDeck, useDecksQuery, useDeckForecastsQuery } from "@/flashcards/api"
+import { studyDueRoute } from "@/flashcards/session/run"
+import { useTransfer } from "@/flashcards/transfer/store"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { useApplyLibraryMove, useCreateLibraryFolder, useLibraryData } from "@/library/api"
 import { useRemoveFolder } from "@/library/folder-removal"
 import { planAppendMove, planLibraryMove } from "@/library/plan"
 import type { TreeDragHandle } from "@/library/tree/geometry"
-import { deckDropTarget } from "./deckDropTarget"
 import { TreeDragLayer } from "@/library/tree/TreeDragLayer"
 import { foldersForFilter } from "@/library/tree-model"
 import { useLibraryDrag } from "@/library/useLibraryDrag"
@@ -23,14 +25,12 @@ import { exportFolderOf, importIntoFolder } from "@/library/transfer"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
-import { useAggregateDueQuery, useCreateDeck, useDecksQuery, useDeckForecastsQuery } from "../api"
 import { aheadOptions } from "./ahead-target"
-import { studyDueRoute } from "../session/run"
 import { DeckGrid } from "./components/DeckGrid"
 import { DuePanel } from "./components/DuePanel"
 import { LibraryToolbar } from "./components/LibraryToolbar"
 import { LibraryTree } from "./components/LibraryTree"
-import { useTransfer } from "../transfer/store"
+import { deckDropTarget } from "./deckDropTarget"
 import { useLibraryView } from "./store"
 import { buildLibrary, decksInScope, sortDecks, type FolderRowModel } from "./tree"
 
@@ -93,9 +93,6 @@ export function LibraryPage() {
     tPlural(t, "Flashcards", { one: "DeckCountOne", many: "DeckCountMany" }, deckCount),
     tPlural(t, "Flashcards", { one: "DeckCardCountOne", many: "DeckCardCountMany" }, cardCount),
   ]
-
-  // With nothing due, Study ahead reviews the first deck in the due sort.
-  const studyTarget = useMemo(() => sortDecks(decks.data ?? [], "due")[0] ?? null, [decks.data])
 
   const onCreateDeck = async () => {
     const value = await dialog.prompt({
@@ -219,9 +216,8 @@ export function LibraryPage() {
               due={due}
               ahead={ahead}
               onStudy={() => {
-                const route = due.total > 0 ? studyDueRoute(decks.data ?? []) : null
+                const route = studyDueRoute(decks.data ?? [])
                 if (route) navigate("flashcard-session", ...route)
-                else if (studyTarget) navigate("flashcard-session", studyTarget.id, "review", "all")
               }}
               onAhead={(deckId, days) => navigate("flashcard-session", deckId, "ahead", String(days))}
             />

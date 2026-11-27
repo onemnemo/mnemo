@@ -12,8 +12,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { CardDto } from "@/api/types"
 
-import { TestCard } from "../../../test/components/TestCard"
-import { loadImages } from "../../../occlusion/image-test-helpers"
+import { loadImages } from "@/flashcards/occlusion/image-test-helpers"
+import { TestCard } from "@/flashcards/test/components/TestCard"
+
 import { CardSurface } from "../CardSurface"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -138,7 +139,7 @@ const prompt = () => host.querySelector<HTMLElement>(".sc-prompt")
 describe("the slab card", () => {
   it("draws the card as a slab", () => {
     review(base, false)
-    expect(host.querySelector(".sc-slab")).not.toBeNull()
+    expect(host.querySelector(".sc-card")).not.toBeNull()
   })
 
   it("draws only the current card as the session moves on", () => {
@@ -231,7 +232,7 @@ describe("the slab card", () => {
   it("draws an occlusion card on the slab with the question at the medium step", () => {
     review(occluded, false)
 
-    expect(host.querySelector(".sc-slab")).not.toBeNull()
+    expect(host.querySelector(".sc-card")).not.toBeNull()
     expect(host.querySelector('[data-testid="occlusion-stage"]')).not.toBeNull()
     expect(prompt()?.getAttribute("data-size")).toBe("m")
     review(occluded, true)
@@ -334,15 +335,11 @@ describe("the slab well", () => {
 
     expect(well().getAttribute("data-free")).toBe("true")
   })
-})
 
-describe("the slab in dark", () => {
-  it("carries the dark classes that open the answer under a hairline instead of an inset box", () => {
+  it("opens the answer inside the slab", () => {
     review(base, true)
 
-    const box = host.querySelector(".sc-answer")!.closest(".sc-well-fade")!.parentElement!
-    expect(box.className).toContain("dark:border-t")
-    expect(box.className).toContain("dark:bg-transparent")
+    expect(host.querySelector(".sc-card .sc-well .sc-answer")).not.toBeNull()
   })
 })
 

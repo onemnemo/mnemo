@@ -2,13 +2,12 @@ import type { DueCountsDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { Menu, MenuContent, MenuItem, MenuSectionLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
-import { formatCount, pluralKey } from "@/i18n/plural"
+import { MixBar } from "@/flashcards/bits"
+import { aroundCount } from "@/flashcards/count-label"
+import type { AheadChoice, AheadOptions } from "@/flashcards/library/ahead-target"
+import { estimatedMinutes } from "@/flashcards/library/tree"
+import { formatCount, tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
-
-import { MixBar } from "../../bits"
-import { aroundCount } from "../../count-label"
-import type { AheadChoice, AheadOptions } from "../ahead-target"
-import { estimatedMinutes } from "../tree"
 
 /** Today's work and the button that starts it, or the study ahead menu once caught up. */
 export function DuePanel({
@@ -76,11 +75,9 @@ function CaughtUpBox({ ahead, onAhead }: { ahead: AheadOptions | null; onAhead: 
 
   const line = (() => {
     if (!ahead) return null
-    const [count, one, many] =
-      ahead.tomorrow > 0
-        ? ([ahead.tomorrow, "CaughtUpTomorrowOne", "CaughtUpTomorrowMany"] as const)
-        : ([ahead.week, "CaughtUpWeekOne", "CaughtUpWeekMany"] as const)
-    return count > 0 ? fc(pluralKey({ one, many }, count), { count: formatCount(count) }) : fc("CaughtUpNothingAhead")
+    const [count, base] =
+      ahead.tomorrow > 0 ? ([ahead.tomorrow, "CaughtUpTomorrow"] as const) : ([ahead.week, "CaughtUpWeek"] as const)
+    return count > 0 ? tPlural(t, "Flashcards", base, count) : fc("CaughtUpNothingAhead")
   })()
 
   const rows = (choices: readonly AheadChoice[], days: 3 | 7) =>

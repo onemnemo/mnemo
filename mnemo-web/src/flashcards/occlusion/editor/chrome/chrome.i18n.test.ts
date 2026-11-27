@@ -19,7 +19,7 @@ describe("editor chrome strings", () => {
   const bundle = mergedEnglishBundle()
   const keys = new Set<string>()
   for (const file of sourceFiles()) {
-    for (const match of readFileSync(file, "utf8").matchAll(/"(Occlusion[A-Za-z]+|FactSavesAs(?:None|One|Many))"/g)) keys.add(match[1])
+    for (const match of readFileSync(file, "utf8").matchAll(/"(Occlusion[A-Za-z]+|FactSavesAsNone)"/g)) keys.add(match[1])
   }
 
   it("reads some keys", () => {
@@ -29,5 +29,10 @@ describe("editor chrome strings", () => {
   it("resolves every key it names in the Flashcards namespace", () => {
     const missing = [...keys].filter((key) => !resolves(bundle, "Flashcards", key))
     expect(missing).toEqual([])
+  })
+
+  it("fills both forms of the card count", () => {
+    expect(resolves(bundle, "Flashcards", "FactSavesAs_one")).toBe(true)
+    expect(resolves(bundle, "Flashcards", "FactSavesAs_other")).toBe(true)
   })
 })

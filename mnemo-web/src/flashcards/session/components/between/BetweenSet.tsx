@@ -1,12 +1,15 @@
 import { AppIcon } from "@/components/icon/AppIcon"
-import { tPlural } from "@/i18n/plural"
+import { aroundCount } from "@/flashcards/count-label"
+import { DeckMark } from "@/flashcards/library/components/DeckMark"
+import { minutesFor, minutesUnit, type BarState, type BetweenProps } from "@/flashcards/session/run"
+import { pluralKeyFor, tPlural } from "@/i18n/plural"
+import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 import { formatDayHeading } from "@/lib/relative-date"
 
-import { minutesFor, type BarState } from "../../run"
 import { AnswerCard } from "./AnswerCard"
-import { minutesUnit, useLanguage } from "./format"
-import { DeckMark, Em, Figure, type BetweenProps } from "./parts"
+import { Em } from "./Em"
+import { Figure } from "./Figure"
 
 const CHART_HEIGHT = 144
 const BAR_MIN = 10
@@ -21,8 +24,11 @@ const BAR_FILL: Record<BarState, string> = {
 /** One bar per deck, the answers of the deck just finished, then the deck up next or the day's totals. */
 export function BetweenSet({ model, tomorrow }: BetweenProps) {
   const t = useT()
-  const language = useLanguage()
+  const language = useI18nStore((s) => s.language)
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
+  // The count form is chosen by the real count and the marker takes the {count} slot.
+  const counted = (base: string, count: number) =>
+    aroundCount((m) => fc(pluralKeyFor((k) => fc(k), base, count), { count: m }))
 
   const { last, finished, next, results, totals, deckCount, cardsLeft, minutesLeft, bars } = model
   const tallest = Math.max(1, ...bars.map((b) => b.weight))
@@ -32,9 +38,9 @@ export function BetweenSet({ model, tomorrow }: BetweenProps) {
       <div className="mb-3.5 flex items-baseline gap-5 text-[13px] text-ink-3">
         <span>
           <Em
-            text={tPlural(t, "Flashcards", { one: "BetweenDecksDoneOne", many: "BetweenDecksDoneMany" }, deckCount, {
-              0: results.length,
-            })}
+            around={aroundCount((m) =>
+              tPlural(t, "Flashcards", "BetweenDecksDone", deckCount, { 0: m }),
+            )}
             value={results.length}
           />
         </span>
@@ -42,7 +48,7 @@ export function BetweenSet({ model, tomorrow }: BetweenProps) {
           tomorrow ? (
             <span className="ml-auto">
               <Em
-                text={tPlural(t, "Flashcards", { one: "BetweenDueTomorrowOne", many: "BetweenDueTomorrowMany" }, tomorrow)}
+                around={counted("BetweenDueTomorrow", tomorrow)}
                 value={tomorrow}
               />
             </span>
@@ -51,12 +57,12 @@ export function BetweenSet({ model, tomorrow }: BetweenProps) {
           <>
             <span className="ml-auto">
               <Em
-                text={tPlural(t, "Flashcards", { one: "BetweenCardsLeftOne", many: "BetweenCardsLeftMany" }, cardsLeft)}
+                around={counted("BetweenCardsLeft", cardsLeft)}
                 value={cardsLeft}
               />
             </span>
             <span>
-              <Em text={fc("EstimatedMinutesFormat", { 0: minutesLeft })} value={minutesLeft} />
+              <Em around={aroundCount((m) => fc("EstimatedMinutesFormat", { 0: m }))} value={minutesLeft} />
             </span>
           </>
         )}
@@ -96,7 +102,7 @@ export function BetweenSet({ model, tomorrow }: BetweenProps) {
           />
         ) : finished ? (
           <AnswerCard
-            mark={<DeckMark deck={finished.deck} size={40} />}
+            mark={<DeckMark icon={finished.deck.icon} size={40} />}
             title={fc("BetweenDeckDoneFormat", { 0: finished.deck.name })}
             totals={finished}
           />
@@ -105,7 +111,7 @@ export function BetweenSet({ model, tomorrow }: BetweenProps) {
 
       {next ? (
         <div className="mt-6 flex items-center gap-3.5 px-[17px]">
-          <DeckMark deck={next} size={40} />
+          <DeckMark icon={next.icon} size={40} />
           <div className="min-w-0 flex-1">
             <div className="text-[12.5px] font-medium text-ink-3">{fc("BetweenUpNext")}</div>
             <div className="truncate text-[22px] leading-[1.2] font-bold tracking-[-0.02em] text-ink">{next.name}</div>

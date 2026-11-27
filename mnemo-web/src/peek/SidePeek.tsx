@@ -8,14 +8,13 @@ import { cn } from "@/lib/utils"
 import { Z_LAYERS } from "@/lib/z-layers"
 
 import { PEEK_BAR_INSET, PEEK_CARD_GAP } from "./bar-inset"
-import { FoldTab } from "./FoldLook"
+import { FoldTab } from "./FoldTab"
 import { PeekBody } from "./PeekBody"
 import { PeekHeader } from "./PeekHeader"
 import { escapeContextOf, escapeShouldClosePeek } from "./escape"
 import { overlayWidth } from "./overlay-geometry"
 import {
   dockedTooNarrow,
-  escapeClosesPeek,
   PEEK_DEFAULT_WIDTH,
   PEEK_MAX_WIDTH,
   PEEK_MIN_WIDTH,
@@ -98,7 +97,7 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
       const inside = Boolean(
         node && (node.contains(event.target as Node | null) || node.contains(document.activeElement)),
       )
-      if (!escapeShouldClosePeek(escapeContextOf(event, escapeClosesPeek(inside, !docked)))) return
+      if (!escapeShouldClosePeek(escapeContextOf(event, !usePeekStore.getState().collapsed && (!docked || inside)))) return
       event.preventDefault()
       usePeekStore.getState().closePeek()
     }
@@ -178,7 +177,6 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
     ...(docked ? {} : { zIndex: Z_LAYERS.peek, ["--peek-card-gap" as string]: `${PEEK_CARD_GAP}px` }),
   }
   const show = () => usePeekStore.getState().toggleCollapsed()
-  const foldSubject = { title: subject.title, emoji: subject.emoji, kind: item.kind } as const
 
   return (
     <>
@@ -234,10 +232,10 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
 
         <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]", collapsed && "hidden")}>
           <PeekHeader title={subject.title} loading={subject.loading} emoji={subject.emoji} kind={item.kind} onOpenFull={subject.openFull} docked={docked} forcedFloat={forcedFloat} />
-          <PeekBody head={subject.head} key={`${item.kind}:${"id" in item ? item.id : ""}:${nonce}`} item={item} refresh={nonce} />
+          <PeekBody head={subject.head} key={`${item.kind}:${item.id}:${nonce}`} item={item} refresh={nonce} />
         </div>
       </aside>
-      {collapsed ? <FoldTab subject={foldSubject} barInset={barInset} onShow={show} /> : null}
+      {collapsed ? <FoldTab title={subject.title} emoji={subject.emoji} kind={item.kind} barInset={barInset} onShow={show} /> : null}
     </>
   )
 }

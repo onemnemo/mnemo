@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent, type R
 import type { CardDto } from "@/api/types"
 import { useSettingValue } from "@/settings/store"
 
-import { answerText, promptSize, promptText, type PromptSize } from "../../../study"
-import { useElementSize } from "../../../occlusion/hooks"
-import { forSide } from "../attachment-side"
-import { isCardActionClick } from "../card-click"
+import { useElementSize } from "@/flashcards/occlusion/hooks"
+import { forSide } from "@/flashcards/session/components/attachment-side"
+import { isCardActionClick } from "@/flashcards/session/components/card-click"
+import { answerText, promptSize, promptText, type PromptSize } from "@/flashcards/study"
 
 /** The typed answer a Test card carries. Review cards have none. */
 export interface TestInput {
@@ -14,7 +14,7 @@ export interface TestInput {
   onAnswerChange: (text: string) => void
 }
 
-export interface LookCardProps {
+export interface StudyCardProps {
   card: CardDto
   revealed: boolean
   canUndo: boolean
@@ -25,22 +25,22 @@ export interface LookCardProps {
   test?: TestInput
 }
 
-/** Below this the column is a panel and each look makes room. */
-export const NARROW_WIDTH = 600
+/** Below this the column is a panel and the card makes room. */
+const NARROW_WIDTH = 600
 
-/** The look root's scale factor: the Markdown font size over the 16px every look is written at. */
+/** The card root's scale factor: the Markdown font size over the 16px the card is written at. */
 export function useCardScale(): CSSProperties {
   const size = useSettingValue("Markdown.FontSize", "16px")
   const px = parseFloat(size)
   return { "--card-k": Number.isFinite(px) && px > 0 ? px / 16 : 1 } as CSSProperties
 }
 
-export function useNarrow(ref: RefObject<HTMLElement | null>): boolean {
+function useNarrow(ref: RefObject<HTMLElement | null>): boolean {
   const width = useElementSize(ref).w
   return width > 0 && width < NARROW_WIDTH
 }
 
-export interface CardParts {
+interface CardParts {
   size: PromptSize
   /** What the prompt line says now: for a cloze card in review, the filled sentence once revealed. */
   prompt: string
@@ -51,7 +51,7 @@ export interface CardParts {
   backImage: boolean
 }
 
-export function useCardParts(card: CardDto, revealed: boolean, test: boolean): CardParts {
+function useCardParts(card: CardDto, revealed: boolean, test: boolean): CardParts {
   return useMemo(() => {
     const frontImage = forSide(card.attachments, "front").length > 0
     const backImage = forSide(card.attachments, "back").length > 0
@@ -81,7 +81,7 @@ export function prefersReducedMotion(): boolean {
 }
 
 /** Brings a revealed answer into view when it lands below the visible part of the column. */
-export function useRevealScroll(ref: RefObject<HTMLElement | null>, revealed: boolean): void {
+function useRevealScroll(ref: RefObject<HTMLElement | null>, revealed: boolean): void {
   useEffect(() => {
     const element = ref.current
     if (!revealed || !element || typeof element.scrollIntoView !== "function") return
@@ -89,8 +89,8 @@ export function useRevealScroll(ref: RefObject<HTMLElement | null>, revealed: bo
   }, [ref, revealed])
 }
 
-/** The state every look needs: its scale, its parts, whether the column is a panel, and the click that reveals. */
-export function useLook(props: LookCardProps) {
+/** The state the card needs: its scale, its parts, whether the column is a panel, and the click that reveals. */
+export function useStudyCard(props: StudyCardProps) {
   const { card, revealed, test, onReveal } = props
   const root = useRef<HTMLDivElement | null>(null)
   const answerRef = useRef<HTMLDivElement | null>(null)

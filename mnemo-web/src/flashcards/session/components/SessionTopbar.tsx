@@ -9,7 +9,7 @@ import { useReviewSettings } from "../../presets/store"
  * The session's own thin bar. Everything it needs to say fits on one line so the card gets the
  * rest of the window: close, the deck, whether this run touches the schedule, and how far in.
  *
- * The new/learning/due breakdown the server tracks is deliberately not here - the design keeps
+ * The new/learning/due breakdown the server tracks is deliberately not here. The design keeps
  * this line to a single progress bar, and the deck page is where that breakdown is read.
  */
 export function SessionTopbar({

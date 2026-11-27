@@ -1,14 +1,7 @@
-import type { StudyProgressDto, StudySessionDto } from "@/api/types"
+import type { StudySessionDto } from "@/api/types"
 
-import { progressFillWidth } from "../study"
-
-// Pure view helpers for the review and cram screen. The card-text and progress-bar rules it
-// shares with the test screen live in ../study; what is left here is what only a session has.
-
-/** Filled width in px of the progress track, from the session's own progress shape. */
-export function sessionFillWidth(progress: StudyProgressDto): number {
-  return progressFillWidth(progress.completed, progress.total)
-}
+// Pure view helpers for the review and cram screen. The card-text rules it shares with the
+// test screen live in ../study; what is left here is what only a session has.
 
 /**
  * Which end panel a finished session gets. Only a Review that had nothing scheduled is "caught

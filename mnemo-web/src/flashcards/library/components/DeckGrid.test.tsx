@@ -155,7 +155,7 @@ describe("the tile", () => {
   it("names the tile with its status and nests no button in a button", () => {
     render()
 
-    expect(tile("due").querySelector("button.inset-0")!.getAttribute("aria-label")).toContain("49 TileLabelDue")
+    expect(tile("due").querySelector("button.inset-0")!.getAttribute("aria-label")).toContain("TileSummaryDue:49")
     expect(container.querySelector("button button, [role=button] button")).toBeNull()
   })
 

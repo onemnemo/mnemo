@@ -15,7 +15,7 @@ vi.mock("@/i18n/useT", () => ({
 vi.mock("@/components/emoji/EmojiPickerButton", () => ({ EmojiPickerButton: () => null }))
 vi.mock("../../api", () => ({ useUpdateDeck: () => ({ mutateAsync: vi.fn() }) }))
 vi.mock("../../editor/store", () => ({ useCardEditor: (select: (s: { openAdd: () => void }) => unknown) => select({ openAdd: vi.fn() }) }))
-vi.mock("../study-menu", () => ({ useAheadCounts: () => ({ ahead3: 1, ahead7: 2 }) }))
+vi.mock("../useAheadCounts", () => ({ useAheadCounts: () => ({ ahead3: 1, ahead7: 2 }) }))
 vi.mock("./DeckMenu", () => ({ DeckMenu: () => null }))
 vi.mock("./StudySplitButton", () => ({ StudySplitButton: () => null }))
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

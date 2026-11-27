@@ -32,7 +32,7 @@ vi.mock("./api", () => ({
 }))
 
 vi.mock("../session/api", () => ({ fetchCard: vi.fn() }))
-vi.mock("../session/components/KeyHints", () => ({ Hint: () => null, Kbd: () => null, Swap: () => null, UNDO_KEY_LABEL: "Ctrl+Z" }))
+vi.mock("../session/components/KeyHints", () => ({ ActionHint: () => null, Hint: () => null, HintLine: () => null }))
 vi.mock("../deck/api", () => ({ useFlagCards: () => ({ mutateAsync: vi.fn() }) }))
 vi.mock("@/app/router", () => ({ navigate: vi.fn() }))
 vi.mock("./components/ScorePanel", () => ({ ScorePanel: () => null }))

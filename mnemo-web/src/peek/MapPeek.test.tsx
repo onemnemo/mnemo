@@ -90,7 +90,7 @@ describe("a map in the peek", () => {
 
   it("counts the topics", () => {
     mount()
-    expect(container.textContent).toContain("PeekTopicsMany")
+    expect(container.textContent).toContain("PeekTopics")
   })
 
   it("switches to the outline and shows each topic with its note", () => {

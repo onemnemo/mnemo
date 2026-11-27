@@ -5,11 +5,9 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { CardText } from "@/flashcards/CardText"
 import { cardAssetUrl, useImageFailure } from "@/flashcards/editor/assets"
 import { occlusionOf } from "@/flashcards/occlusion/card"
-import { answerText } from "@/flashcards/study"
+import { answerText, promptText } from "@/flashcards/study"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
-
-import { questionParts } from "./deck-cards"
 
 const QUESTION_SIZE = { "--font-size-body-medium": "15px" } as CSSProperties
 const ANSWER_SIZE = { "--font-size-body-medium": "13.5px" } as CSSProperties
@@ -58,20 +56,11 @@ export function DeckPeekCard({ view, onEdit }: { view: CardViewDto; onEdit: (car
 }
 
 function Question({ card }: { card: CardViewDto["card"] }) {
-  const parts = questionParts(card)
-  const gapped = parts.some((part) => part.kind === "gap")
-
   return (
-    <div className={cn("chat-prose whitespace-pre-wrap", gapped && "[&_p]:inline")} style={QUESTION_SIZE}>
-      {parts.map((part, index) =>
-        part.kind === "gap" ? (
-          <span key={index} className="mx-0.5 rounded-md bg-canvas-sunken px-2.5 py-0.5 text-ink-3">
-            {"…"}
-          </span>
-        ) : (
-          <CardText key={index}>{part.value}</CardText>
-        ),
-      )}
+    <div className="chat-prose whitespace-pre-wrap" style={QUESTION_SIZE}>
+      <CardText blank={<span className="mx-0.5 rounded-md bg-canvas-sunken px-2.5 py-0.5 text-ink-3">{"…"}</span>}>
+        {promptText(card)}
+      </CardText>
     </div>
   )
 }

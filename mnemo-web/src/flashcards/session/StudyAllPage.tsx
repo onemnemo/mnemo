@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { navigate } from "@/app/router"
 
 import { useDecksQuery, useReviewForecastQuery } from "../api"
-import { betweenModel, advance, resultOf, runSet, skipNext, startRun, trackerOf, type RunProgress } from "./run"
-import { SessionPage, type RunControls } from "./SessionPage"
+import { advance, betweenModel, finishedResult, remaining, runSet, skipNext, startRun, trackerOf, type RunControls, type RunProgress } from "./run"
+import { SessionPage } from "./SessionPage"
 import { isActive } from "./session"
 import { useSession } from "./store"
 
@@ -31,7 +31,7 @@ export function StudyAllPage() {
   const current = run?.order[run.current] ?? null
   const mine = session && current && session.deckId === current.id ? session : null
   const finished = mine !== null && !isActive(mine)
-  const result = finished && current && !mine.startedEmpty ? resultOf(current, mine, log, activeMs) : null
+  const result = finished ? finishedResult(current, mine, log, activeMs) : null
 
   const exit = useCallback(() => navigate("flashcards", { replace: true }), [])
 
@@ -39,9 +39,7 @@ export function StudyAllPage() {
     const old = runRef.current
     if (!old) return
     const state = useSession.getState()
-    const deck = old.order[old.current]
-    const done = state.session && deck && state.session.deckId === deck.id && !state.session.startedEmpty
-    setRun(advance(old, done && state.session ? resultOf(deck, state.session, state.log, state.activeMs) : null))
+    setRun(advance(old, finishedResult(old.order[old.current] ?? null, state.session, state.log, state.activeMs)))
   }, [])
 
   const onSkip = useCallback(() => {
@@ -59,7 +57,7 @@ export function StudyAllPage() {
 
   // A deck with nothing to study after its limits is passed over without a screen of its own.
   const emptyHere = finished && mine.startedEmpty
-  const hasNext = run ? run.order.slice(run.current + 1).some((d) => !run.skipped.has(d.id)) : false
+  const hasNext = run ? remaining(run).length > 0 : false
   useEffect(() => {
     if (emptyHere && hasNext) onContinue()
   }, [emptyHere, hasNext, onContinue])

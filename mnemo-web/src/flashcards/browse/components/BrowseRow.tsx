@@ -31,8 +31,8 @@ export interface BrowseRowActions {
 
 /**
  * One card in the collection-wide browser. Generalizes deck/components/CardRow.tsx with a
- * Deck cell and a peek action; everything else - the flag rail, the front/back preview, the
- * state tag, due and lapses - reads exactly the way it does on one deck's table, because it is
+ * Deck cell and a peek action. Everything else (the flag rail, the front/back preview, the
+ * state tag, due and lapses) reads exactly the way it does on one deck's table, because it is
  * the same card shape and the same reading of it.
  */
 export function BrowseRow({

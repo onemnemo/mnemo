@@ -1,5 +1,5 @@
 import type { CardDto, OcclusionDto } from "@/api/types"
-import { pluralKey } from "@/i18n/plural"
+import { tPlural } from "@/i18n/plural"
 import type { TranslateFn } from "@/i18n/types"
 import { useT } from "@/i18n/useT"
 
@@ -13,11 +13,10 @@ export function stageLabel(
   t: TranslateFn,
   args: { name: string; number: number; asked: number; answer: string | null },
 ): string {
-  const params = { name: args.name, number: args.number, count: args.asked }
+  const params = { name: args.name, number: args.number }
   if (args.answer !== null) return t("Flashcards", "StudyOcclusionAnswer", { ...params, label: args.answer })
 
-  const key = pluralKey({ one: "StudyOcclusionImageOne", many: "StudyOcclusionImageMany" }, args.asked)
-  return t("Flashcards", key, params)
+  return tPlural(t, "Flashcards", "StudyOcclusionImage", args.asked, params)
 }
 
 /** The accessible name for a card's image, from its question, the masks it asks and whether it is revealed. */

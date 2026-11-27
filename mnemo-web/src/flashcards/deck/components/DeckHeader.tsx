@@ -5,16 +5,16 @@ import { EmojiPickerButton } from "@/components/emoji/EmojiPickerButton"
 import { AppIcon } from "@/components/icon/AppIcon"
 import type { IconName } from "@/components/icon/icon-registry"
 import { Button } from "@/components/ui/button"
+import { useUpdateDeck } from "@/flashcards/api"
+import { Retention, retentionReading } from "@/flashcards/bits"
+import { useCardEditor } from "@/flashcards/editor/store"
+import { estimatedMinutes } from "@/flashcards/library/tree"
 import { formatCount, pluralKey } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
-import { cn } from "@/lib/utils"
 import { formatRelative } from "@/lib/relative-date"
+import { cn } from "@/lib/utils"
 
-import { useUpdateDeck } from "../../api"
-import { RETENTION_WARN, retentionReading } from "../../bits"
-import { useCardEditor } from "../../editor/store"
-import { estimatedMinutes } from "../../library/tree"
-import { useAheadCounts } from "../study-menu"
+import { useAheadCounts } from "../useAheadCounts"
 import { DeckMenu } from "./DeckMenu"
 import { DueBuckets } from "./DueBuckets"
 import { StudySplitButton } from "./StudySplitButton"
@@ -106,17 +106,7 @@ export function DeckHeader({ deck }: { deck: DeckSummaryDto }) {
         {/* No reviews to measure is not 0% remembered, so a small sample shows nothing at all.
             lastStudied cannot answer this: it is a lifetime timestamp, while the score is
             measured over a window that may hold nothing. */}
-        {retention !== null ? (
-          <span className="flex items-center gap-2">
-            <span aria-hidden className="h-[5px] w-16 overflow-hidden rounded-full bg-canvas-sunken">
-              <span
-                className={cn("block h-full rounded-full", retention < RETENTION_WARN ? "bg-state-learn" : "bg-ink-2")}
-                style={{ width: `${Math.min(100, Math.max(0, retention))}%` }}
-              />
-            </span>
-            {fc("DeckRetentionFormat", { 0: retention })}
-          </span>
-        ) : null}
+        {retention !== null ? <Retention percent={retention} variant="header" label={fc("DeckRetentionFormat", { 0: retention })} /> : null}
 
         <Fact icon="calendar-clock">
           {deck.lastStudied

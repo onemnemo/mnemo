@@ -13,5 +13,5 @@ export function overlayWidth(row: number, width: number): number {
 
   if (row - PEEK_CANVAS_STRIP >= PEEK_MIN_WIDTH) return Math.min(width, row - PEEK_CANVAS_STRIP)
 
-  return Math.min(Math.max(row, PEEK_MIN_WIDTH), row)
+  return row
 }

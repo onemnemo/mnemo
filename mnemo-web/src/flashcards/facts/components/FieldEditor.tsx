@@ -19,12 +19,7 @@ import {
   wrapWithMarker,
   type TextEdit,
 } from "../../editor/editor-state"
-
-/** The cards that wait on a field being filled, and the line that names them. */
-export interface FieldWaiting {
-  count: number
-  tip: string
-}
+import type { FieldWaiting } from "../fact-fields"
 
 /** One field of a card type as a sheet. Attachments hang off the field, not off a card side. */
 export function FieldEditor({
@@ -122,7 +117,7 @@ export function FieldEditor({
         {waiting ? (
           <Tooltip label={waiting.tip}>
             <span className="truncate text-[12.5px] text-ink-4">
-              {tPlural(t, "Flashcards", { one: "FactWaitingOne", many: "FactWaitingMany" }, waiting.count)}
+              {tPlural(t, "Flashcards", "FactSavesAs", waiting.count)}
             </span>
           </Tooltip>
         ) : optional ? (

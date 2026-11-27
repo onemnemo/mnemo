@@ -61,7 +61,7 @@ function SessionAdded({ count }: { count: number }) {
     <span aria-live="polite" className="flex animate-menu-in items-center gap-1.5 text-[13px] text-ink-3">
       <i aria-hidden className="mx-1 h-3.5 w-px bg-line" />
       <AppIcon name="check" size={14} className="text-tone-green" />
-      {tPlural(t, "Flashcards", { one: "CardEditorAddedOne", many: "CardEditorAddedMany" }, count)}
+      {tPlural(t, "Flashcards", "CardEditorAdded", count)}
     </span>
   )
 }

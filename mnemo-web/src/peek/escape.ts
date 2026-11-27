@@ -27,7 +27,7 @@ export interface EscapeContext {
   readonly overlayOpen: boolean
   /** Focus is in a field or a live editor, wherever that field happens to be. */
   readonly focusIsEditable: boolean
-  /** The peek is an unpinned overlay, the only shape Escape may close. */
+  /** The peek is floating, or focus is inside the docked peek, and it is not folded. */
   readonly closable: boolean
 }
 

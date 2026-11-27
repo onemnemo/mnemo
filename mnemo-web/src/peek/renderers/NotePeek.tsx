@@ -150,7 +150,7 @@ export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: n
     return (
       <div className="peek-doc" ref={attachGuard}>
         <PageHead emoji={head ? head.emoji : note.emoji} title={head ? head.title : note.title} fallback={nt("Untitled")} />
-        <p className="text-body-medium whitespace-pre-wrap text-text-primary">{note.content}</p>
+        <p className="text-body-medium whitespace-pre-wrap text-ink">{note.content}</p>
       </div>
     )
   }

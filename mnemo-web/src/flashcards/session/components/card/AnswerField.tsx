@@ -1,69 +1,10 @@
-import { memo, useLayoutEffect, useRef, type KeyboardEvent } from "react"
+import { useLayoutEffect, useRef, type KeyboardEvent } from "react"
 
 import type { CardDto } from "@/api/types"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import { CardText } from "../../../CardText"
-import type { PromptSize } from "../../../study"
-import { AttachmentCarousel, type ImageFrame } from "../AttachmentCarousel"
-import type { TestInput } from "./look-state"
-import "./card-looks.css"
-
-export const Prompt = memo(function Prompt({
-  text,
-  size,
-  filled,
-  className,
-  endPad,
-}: {
-  text: string
-  size: PromptSize
-  filled: boolean
-  className?: string
-  /** Room kept free on the right, in px, so a long first line stays clear of the corner actions. */
-  endPad?: number
-}) {
-  return (
-    <div
-      style={endPad ? { paddingRight: endPad } : undefined}
-      data-selectable
-      data-size={size}
-      data-cloze={filled ? "" : undefined}
-      className={cn("sc-prompt whitespace-pre-wrap", className)}
-    >
-      <div key={filled ? "filled" : "masked"} className={filled ? "sc-fade" : undefined}>
-        <CardText blanks>{text}</CardText>
-      </div>
-    </div>
-  )
-})
-
-export function Answer({ paragraphs, size, className }: { paragraphs: string[]; size: PromptSize; className?: string }) {
-  return (
-    <div data-selectable data-size={size} className={cn("chat-prose sc-answer whitespace-pre-wrap", className)}>
-      {paragraphs.map((para, i) => (
-        <CardText key={i}>{para}</CardText>
-      ))}
-    </div>
-  )
-}
-
-export function Label({ children, className }: { children: string; className?: string }) {
-  return <div className={cn("sc-label", className)}>{children}</div>
-}
-
-export function CardImages({
-  card,
-  side,
-  frame,
-}: {
-  card: CardDto
-  side: "front" | "back"
-  frame: ImageFrame
-}) {
-  return <AttachmentCarousel key={`${card.id}-${side}`} attachments={card.attachments} side={side} frame={frame} />
-}
+import type { TestInput } from "./useStudyCard"
 
 const SUPPORTS_FIELD_SIZING = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content")
 
@@ -132,14 +73,5 @@ export function AnswerField({
       className={cn("sc-field", className)}
       style={{ minHeight: `calc(${minRows} * 1lh)` }}
     />
-  )
-}
-
-/** The text a Test card shows in place of the box once revealed. */
-export function YourAnswer({ text, blank, className }: { text: string; blank: string; className?: string }) {
-  return text.trim() ? (
-    <div className={cn("sc-yours", className)}>{text}</div>
-  ) : (
-    <div className={cn("sc-yours opacity-70", className)}>{blank}</div>
   )
 }

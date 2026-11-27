@@ -340,7 +340,7 @@ describe("an image occlusion card in review", () => {
   it("names the image for assistive tech with the card, then the answer once revealed", () => {
     render(occlusionCard())
     const front = stage().getAttribute("aria-label")!
-    expect(front).toContain("StudyOcclusionImageOne")
+    expect(front).toContain("StudyOcclusionImage")
     expect(front).toContain('"name":"Label the parts of a plant cell"')
     expect(front).toContain('"number":4')
 
@@ -365,8 +365,8 @@ describe("an image occlusion card in review", () => {
     render(occlusionCard({ back: "Rough ER, Ribosomes" }, ["m3", "m4"]))
 
     const label = stage().getAttribute("aria-label")!
-    expect(label).toContain("StudyOcclusionImageMany")
-    expect(label).toContain('"count":2')
+    expect(label).toContain("StudyOcclusionImage")
+    expect(label).toContain('"count":"2"')
     expect(label).toContain('"number":3')
   })
 

@@ -4,21 +4,20 @@ import { navigate } from "@/app/router"
 import { onShutdown } from "@/app/shutdown"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
+import { useFlagCards } from "@/flashcards/deck/api"
+import { useCardEditor } from "@/flashcards/editor/store"
+import { occlusionOf } from "@/flashcards/occlusion/card"
+import { fetchCard } from "@/flashcards/session/api"
+import { ActionHint, Hint, HintLine } from "@/flashcards/session/components/KeyHints"
+import { RevealBar } from "@/flashcards/session/components/RevealBar"
+import { StudyFrame } from "@/flashcards/session/components/StudyFrame"
+import { StudyAnnouncer, useStudyAnnouncer } from "@/flashcards/study-announcer"
 import { useT } from "@/i18n/useT"
 import { isEditableTarget } from "@/keybinds/chord"
 import { useLocalActions } from "@/keybinds/local"
+import { isModalOpen } from "@/lib/modal"
 import { dialog } from "@/stores/dialog"
 
-import { useFlagCards } from "../deck/api"
-import { isModalOpen } from "@/lib/modal"
-
-import { useCardEditor } from "../editor/store"
-import { occlusionOf } from "../occlusion/card"
-import { fetchCard } from "../session/api"
-import { RevealBar } from "../session/components/RevealBar"
-import { Hint, Swap, UNDO_KEY_LABEL } from "../session/components/KeyHints"
-import { StudyAnnouncer, useStudyAnnouncer } from "../study-announcer"
 import { ScorePanel } from "./components/ScorePanel"
 import { TestCard } from "./components/TestCard"
 import { TestGradeRow } from "./components/TestGradeRow"
@@ -33,8 +32,8 @@ const GRADE_ACTIONS: Record<string, TestGrade> = {
 }
 
 /**
- * The test screen. Everything it runs on is client-side - Test scores itself and writes no
- * schedule - so unlike the review screen there is no server session behind it, only a queue it
+ * The test screen. Everything it runs on is client-side, since Test scores itself and writes no
+ * schedule, so unlike the review screen there is no server session behind it, only a queue it
  * was handed and two records it leaves behind.
  */
 export function TestPage({ deckId }: { deckId?: string }) {
@@ -90,7 +89,7 @@ export function TestPage({ deckId }: { deckId?: string }) {
     }
   }, [deckId])
 
-  // A queue that could not be fetched leaves nothing to run, so the reader goes back to the deck -
+  // A queue that could not be fetched leaves nothing to run, so the reader goes back to the deck,
   // which is also where the desktop lands when a test fails to start.
   useEffect(() => {
     if (status !== "gone") return
@@ -151,14 +150,14 @@ export function TestPage({ deckId }: { deckId?: string }) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat) return
-      // A dialog is focus-trapped, but this listener is on the window and still fires - including
+      // A dialog is focus-trapped, but this listener is on the window and still fires, including
       // behind the app's own "leave test?" confirm, where Enter would grade the card it asks about.
       if (isModalOpen()) return
 
       const hit = actionFor(event)
 
-      // Checked before the answer box, because Escape leaves the test from anywhere - including
-      // mid-sentence - exactly as it does on the desktop.
+      // Checked before the answer box, because Escape leaves the test from anywhere, including
+      // mid-sentence, exactly as it does on the desktop.
       if (hit?.actionId === "flashcards-test.close") {
         event.preventDefault()
         void actions.current.close()
@@ -176,7 +175,7 @@ export function TestPage({ deckId }: { deckId?: string }) {
         return
       }
 
-      // Before the answer is revealed nothing here is bound - the box owns the keyboard, and
+      // Before the answer is revealed nothing here is bound. The box owns the keyboard, and
       // grading a card the reader has not answered yet would be nonsense.
       if (!hit || !state.revealed) return
 
@@ -199,43 +198,6 @@ export function TestPage({ deckId }: { deckId?: string }) {
 
   const missed = queue.filter((_, i) => grades[i] === "missed")
   const occlusion = card !== null && occlusionOf(card) !== null
-
-  const testCard = card && (
-    <TestCard
-      card={card}
-      answer={answers[index] ?? ""}
-      revealed={revealed}
-      canUndo={index > 0}
-      onAnswerChange={(text) => useTest.getState().setAnswer(text)}
-      onReveal={() => useTest.getState().reveal()}
-      onEdit={editCurrent}
-      onFlag={toggleFlag}
-      onUndo={() => useTest.getState().undo()}
-    />
-  )
-
-  const controls = (
-    <>
-      <Swap
-        second={revealed}
-        className="h-11"
-        first={
-          <RevealBar
-            label={fc("TestReveal")}
-            keyLabel={fc("StudyKeyEnter")}
-            onClick={() => useTest.getState().reveal()}
-          />
-        }
-        next={<TestGradeRow onGrade={(grade) => useTest.getState().grade(grade)} />}
-      />
-      <Swap
-        second={revealed}
-        className="min-h-5"
-        first={<HintRow revealed={false} />}
-        next={<HintRow revealed />}
-      />
-    </>
-  )
 
   // Fills the module canvas rather than taking over the whole window: an overlay pinned to the
   // window would sit its own bar on top of the OS titlebar's drag region, which swallows the
@@ -269,20 +231,33 @@ export function TestPage({ deckId }: { deckId?: string }) {
       )}
 
       {active && card && (
-        // The study screen's frame: a pinned card column over a bottom bar. An occlusion card pins to the
-        // top so its image is sized to what the column leaves.
-        <div className="flex min-h-0 flex-1 flex-col items-center px-6">
-          <div
-            data-card-column
-            className={cn(
-              "scroll-thin flex min-h-0 w-full max-w-[720px] flex-1 flex-col overflow-y-auto",
-              occlusion ? "justify-start pt-6 pb-3" : "pb-6",
-            )}
-          >
-            {testCard}
-          </div>
-          <div className="flex w-full max-w-[720px] shrink-0 flex-col gap-3 pb-8">{controls}</div>
-        </div>
+        <StudyFrame
+          occlusion={occlusion}
+          revealed={revealed}
+          card={
+            <TestCard
+              card={card}
+              answer={answers[index] ?? ""}
+              revealed={revealed}
+              canUndo={index > 0}
+              onAnswerChange={(text) => useTest.getState().setAnswer(text)}
+              onReveal={() => useTest.getState().reveal()}
+              onEdit={editCurrent}
+              onFlag={toggleFlag}
+              onUndo={() => useTest.getState().undo()}
+            />
+          }
+          bar={[
+            <RevealBar
+              key="reveal"
+              label={fc("TestReveal")}
+              keyLabel={fc("StudyKeyEnter")}
+              onClick={() => useTest.getState().reveal()}
+            />,
+            <TestGradeRow key="grade" onGrade={(grade) => useTest.getState().grade(grade)} />,
+          ]}
+          hints={[<HintRow key="pre" revealed={false} />, <HintRow key="post" revealed />]}
+        />
       )}
 
       {status === "complete" && (
@@ -300,24 +275,24 @@ export function TestPage({ deckId }: { deckId?: string }) {
   )
 }
 
-/** The shortcut legend under the card. Test grades on 1-3 and takes Enter for "got it". */
+/** The shortcut legend under the card. Test grades on 1 to 3 and takes Enter for "got it". */
 function HintRow({ revealed }: { revealed: boolean }) {
   const t = useT()
   const fc = (key: string) => t("Flashcards", key)
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+    <HintLine>
       {revealed ? (
         <>
           <Hint keys={fc("TestKeyGradeRange")}>{fc("StudyHintGrade")}</Hint>
           <Hint keys={fc("StudyKeyEnter")}>{fc("TestHintGotIt")}</Hint>
-          <Hint keys="E">{fc("StudyHintEdit")}</Hint>
-          <Hint keys={UNDO_KEY_LABEL}>{fc("StudyHintUndo")}</Hint>
+          <ActionHint action="flashcards-test.edit">{fc("StudyHintEdit")}</ActionHint>
+          <ActionHint action="flashcards-test.undo">{fc("StudyHintUndo")}</ActionHint>
         </>
       ) : (
-        // The answer box has focus, so only Esc applies before the reveal.
-        <Hint keys="Esc">{fc("StudyHintEnd")}</Hint>
+        // The answer box has focus, so only the close key applies before the reveal.
+        <ActionHint action="flashcards-test.close">{fc("StudyHintEnd")}</ActionHint>
       )}
-    </div>
+    </HintLine>
   )
 }

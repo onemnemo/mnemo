@@ -5,8 +5,8 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { Menu, MenuContent, MenuTrigger } from "@/components/ui/menu"
 import { useT } from "@/i18n/useT"
 
-import type { StudyGo } from "../study-menu"
-import { StudyMenu } from "./StudyMenu"
+import { studyMenuItems } from "../study-menu"
+import { StudyMenu, type StudyGo } from "./StudyMenu"
 
 /**
  * The Study control: a primary segment that starts a review straight away and a
@@ -40,16 +40,16 @@ export function StudySplitButton({
     navigate(...route)
   }
 
-  const menu = { deckId, reviewCount: dueCount, allCount, ahead3, ahead7, go }
+  const items = studyMenuItems(deckId, dueCount, allCount, { ahead3, ahead7 })
 
   const onMenuKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return
     const key = event.key.toLowerCase()
-    if (key === "a" && (ahead3 ?? 0) > 0) go("flashcard-session", deckId, "ahead", "3")
-    else if (key === "c" && allCount > 0) go("flashcard-session", deckId, "cram", "all")
-    else if (key === "t") go("flashcard-test", deckId)
-    else return
+    const item = items.find((candidate) => candidate.shortcut === key)
+    // A count still loading leaves its item clickable but not on a key.
+    if (!item || item.disabled || item.count === null) return
     event.preventDefault()
+    go(...item.route)
   }
 
   const chevron = (
@@ -88,7 +88,7 @@ export function StudySplitButton({
         <MenuTrigger asChild>{chevron}</MenuTrigger>
         {leaving ? null : (
           <MenuContent align="end" className="w-[184px] min-w-0 [&_[role=menuitem]]:min-h-[28px] [&_[role=menuitem]]:py-0" onKeyDown={onMenuKey}>
-            <StudyMenu {...menu} />
+            <StudyMenu items={items} go={go} />
           </MenuContent>
         )}
       </Menu>

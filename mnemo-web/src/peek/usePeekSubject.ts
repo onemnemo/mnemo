@@ -15,7 +15,6 @@ export interface PeekSubject {
   readonly title: string
   /** True until the title is known, so no placeholder is shown or stored in its place. */
   readonly loading: boolean
-  readonly subtitle?: string
   readonly emoji?: string
   /** The page head from the library list, when the note is in it. */
   readonly head?: PeekPageHead
@@ -101,7 +100,6 @@ export function usePeekSubject(item: PeekItem | null): PeekSubject {
       return {
         title: t("Flashcards", "PeekCard"),
         loading: false,
-        subtitle: item.deckName,
         openFull: promote("flashcard-deck", item.deckId),
       }
   }

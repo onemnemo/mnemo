@@ -12,7 +12,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   clampPeekWidth,
   closePeekForItem,
-  escapeClosesPeek,
   usePeekStore,
   PEEK_DEFAULT_WIDTH,
   PEEK_MAX_WIDTH,
@@ -56,7 +55,7 @@ describe("peek store shape", () => {
     expect(localStorage.getItem("mnemo.peek.collapsed")).toBe("true")
   })
 
-  it("removes the stored side, pin and background settings and reads none of them", async () => {
+  it("stores only the width, placement and fold state", async () => {
     const store = usePeekStore.getState()
     store.setWidth(640)
     store.setPlacement("docked")
@@ -67,13 +66,7 @@ describe("peek store shape", () => {
       "mnemo.peek.width",
     ])
 
-    localStorage.setItem("mnemo.peek.side", "left")
-    localStorage.setItem("mnemo.peek.pinned", "true")
-    localStorage.setItem("mnemo.peek.alpha", "50")
     const state = (await reload()).usePeekStore.getState()
-    expect(localStorage.getItem("mnemo.peek.side")).toBeNull()
-    expect(localStorage.getItem("mnemo.peek.pinned")).toBeNull()
-    expect(localStorage.getItem("mnemo.peek.alpha")).toBeNull()
     expect(state).not.toHaveProperty("side")
     expect(state).not.toHaveProperty("pinned")
     expect(state).not.toHaveProperty("alpha")
@@ -118,25 +111,6 @@ describe("peek store behaviour", () => {
     usePeekStore.getState().toggleCollapsed()
     usePeekStore.getState().openPeek(NOTE)
     expect(usePeekStore.getState().collapsed).toBe(false)
-  })
-
-  it("lets Escape close a floating peek wherever focus is", () => {
-    usePeekStore.getState().openPeek(NOTE)
-    expect(escapeClosesPeek(false)).toBe(true)
-    expect(escapeClosesPeek(true)).toBe(true)
-  })
-
-  it("lets Escape close a docked peek only while focus is inside it", () => {
-    usePeekStore.getState().openPeek(NOTE)
-    usePeekStore.getState().setPlacement("docked")
-    expect(escapeClosesPeek(false)).toBe(false)
-    expect(escapeClosesPeek(true)).toBe(true)
-  })
-
-  it("never lets Escape close a folded peek", () => {
-    usePeekStore.getState().openPeek(NOTE)
-    usePeekStore.getState().toggleCollapsed()
-    expect(escapeClosesPeek(true)).toBe(false)
   })
 
   it("drops the current item only when that item is the one that went away", () => {

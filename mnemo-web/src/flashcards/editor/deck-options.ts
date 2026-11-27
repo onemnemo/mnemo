@@ -12,7 +12,7 @@ export interface DeckOption {
 
 /**
  * The deck picker's options: root decks first, then grouped by folder name, then by deck name.
- * Only the immediate folder is named even when it is nested, matching the desktop - the label
+ * Only the immediate folder is named even when it is nested, matching the desktop. The label
  * is there to disambiguate same-named decks, not to draw the tree.
  */
 export function deckOptions(decks: DeckSummaryDto[], folders: FolderDto[]): DeckOption[] {

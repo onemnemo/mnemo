@@ -1,5 +1,6 @@
 import type { DeckSummaryDto, ForecastDayDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
+import { FOCUS } from "@/components/ui/interaction"
 import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
@@ -7,15 +8,18 @@ import { cn } from "@/lib/utils"
 import { tileState, weekBarHeight, weekdayLabel, type TileState } from "../tile-state"
 import { tileSummary } from "../tile-summary"
 import { DeckMark } from "./DeckMark"
+import { DeckRowContextMenu } from "./DeckRowContextMenu"
 import { DeckTileActions } from "./DeckTileActions"
-import { DeckTileShell } from "./DeckTileShell"
 import { useDeckMenuEntries } from "./useDeckMenuEntries"
 
 const WEEK = 7
 const TALLEST_BAR = 36
 
-/** Today's figure and the next seven days as a small chart. Only today's bar takes a colour. */
-export function DeckTileWeek({
+/**
+ * Today's figure and the next seven days as a small chart. Only today's bar takes a colour. The tile
+ * is a plain box with one button stretched over it, so Study and the menu sit beside it, not inside it.
+ */
+export function DeckTile({
   deck,
   folderName,
   forecast,
@@ -28,40 +32,45 @@ export function DeckTileWeek({
 }) {
   const t = useT()
   const language = useI18nStore((s) => s.language)
-  const state = tileState(deck, forecast)
+  // The grid asks for one more day than the tile shows, so the week is cut here.
+  const week = forecast?.slice(0, WEEK)
+  const state = tileState(deck, week)
   const idle = state.status === "done" || state.status === "empty"
   const entries = useDeckMenuEntries(deck, idle)
 
   return (
-    <DeckTileShell
-      label={`${deck.name}, ${tileSummary(state, t, language)}`}
-      entries={entries}
-      onOpen={onOpen}
-      className="flex h-[148px] flex-col justify-between rounded-xl px-4 py-3.5 shadow-[0_0_0_1px_var(--line-soft)] hover:bg-frame-hover has-[:focus-visible]:bg-frame-hover"
-    >
-      <div className="relative flex min-w-0 items-center gap-[11px]">
-        <DeckMark icon={deck.icon} size={34} />
-        <div className="min-w-0 flex-1 group-focus-within/deck:pr-[110px] group-hover/deck:pr-[110px] group-has-[[aria-expanded=true]]/deck:pr-[110px] [@media(hover:none)]:pr-[110px]">
-          <span className="block truncate text-[14px] font-[550] text-ink" title={deck.name}>
-            {deck.name}
-          </span>
-          <span className="block truncate text-[12.5px] text-ink-3">{folderName ?? t("Flashcards", "NoFolder")}</span>
+    <DeckRowContextMenu entries={entries}>
+      <div className="group/deck relative flex h-[148px] flex-col justify-between rounded-xl px-4 py-3.5 shadow-[0_0_0_1px_var(--line-soft)] transition-shadow hover:bg-frame-hover has-[:focus-visible]:bg-frame-hover">
+        <div className="relative flex min-w-0 items-center gap-[11px]">
+          <DeckMark icon={deck.icon} size={34} />
+          <div className="min-w-0 flex-1 group-focus-within/deck:pr-[110px] group-hover/deck:pr-[110px] group-has-[[aria-expanded=true]]/deck:pr-[110px] [@media(hover:none)]:pr-[110px]">
+            <span className="block truncate text-[14px] font-[550] text-ink" title={deck.name}>
+              {deck.name}
+            </span>
+            <span className="block truncate text-[12.5px] text-ink-3">{folderName ?? t("Flashcards", "NoFolder")}</span>
+          </div>
+          <DeckTileActions deck={deck} entries={entries} idle={idle} className="absolute right-0 top-1/2 -translate-y-1/2" />
         </div>
-        <DeckTileActions deck={deck} entries={entries} idle={idle} className="absolute right-0 top-1/2 -translate-y-1/2" />
-      </div>
 
-      <div className="flex items-end justify-between gap-3">
-        <Figure state={state} />
-        <WeekChart deck={deck} state={state} forecast={forecast} />
+        <div className="flex items-end justify-between gap-3">
+          <Figure state={state} language={language} />
+          <WeekChart deck={deck} state={state} forecast={week} language={language} />
+        </div>
+
+        <button
+          type="button"
+          aria-label={`${deck.name}, ${tileSummary(state, t, language)}`}
+          onClick={(event) => onOpen(event.altKey)}
+          className={cn("absolute inset-0 cursor-pointer rounded-xl", FOCUS)}
+        />
       </div>
-    </DeckTileShell>
+    </DeckRowContextMenu>
   )
 }
 
-function Figure({ state }: { state: TileState }) {
+function Figure({ state, language }: { state: TileState; language: string }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
-  const language = useI18nStore((s) => s.language)
 
   const big = "block text-[26px] font-[650] tracking-[-0.02em] tabular-nums"
   const small = "mt-[3px] block text-[12.5px] text-ink-3"
@@ -79,18 +88,11 @@ function Figure({ state }: { state: TileState }) {
       )
       break
     case "new":
-      body = (
-        <>
-          <b className={big}>{state.fresh}</b>
-          <span className={small}>{fc("TileNewToday")}</span>
-        </>
-      )
-      break
     case "never":
       body = (
         <>
           <b className={big}>{state.fresh}</b>
-          <span className={small}>{fc("TileNewNotStarted")}</span>
+          <span className={small}>{fc(state.status === "never" ? "TileNewNotStarted" : "TileNewToday")}</span>
         </>
       )
       break
@@ -119,13 +121,14 @@ function WeekChart({
   deck,
   state,
   forecast,
+  language,
 }: {
   deck: DeckSummaryDto
   state: TileState
   forecast: readonly ForecastDayDto[] | undefined
+  language: string
 }) {
   const t = useT()
-  const language = useI18nStore((s) => s.language)
   const known = forecast !== undefined && forecast.length >= WEEK
   const days = known ? forecast.slice(0, WEEK).map((d) => d.day) : Array.from({ length: WEEK }, (_, i) => String(i))
   const values = days.map((_, i) => (i === 0 ? (state.status === "never" ? 0 : deck.dueCounts.total) : (forecast?.[i]?.due ?? 0)))

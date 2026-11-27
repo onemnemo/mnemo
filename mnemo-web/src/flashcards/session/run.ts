@@ -1,8 +1,9 @@
 import type { DeckSummaryDto, ReviewGrade, StudySessionDto } from "@/api/types"
 
-import { estimatedMinutes, sortDecks } from "../library/tree"
-import { STUDY_ALL } from "./study-all"
+import { estimatedMinutes, sortDecks } from "@/flashcards/library/tree"
+
 import type { GradeLogEntry } from "./store"
+import { STUDY_ALL } from "./study-all"
 
 export type GradeTally = Record<ReviewGrade, number>
 
@@ -44,6 +45,24 @@ export interface RunProgress {
   skipped: ReadonlySet<string>
   /** Decks already finished and handed on, oldest first. */
   results: readonly DeckResult[]
+}
+
+export interface BetweenProps {
+  model: BetweenModel
+  /** Cards due tomorrow, or null while that is still unknown. */
+  tomorrow: number | null
+}
+
+/** What a Study all run hands the page: the tracker over the whole set and, between two decks, what to show. */
+export interface RunControls {
+  tracker: { done: number; total: number }
+  /** Set while the deck just finished is on screen and the run is waiting on the reader. */
+  between: BetweenProps | null
+  onContinue: () => void
+  onSkip: () => void
+  onExit: () => void
+  /** A deck whose session could not start is left out rather than ending the run. */
+  onDeckFailed: () => void
 }
 
 export type BarState = "done" | "next" | "pending" | "skipped"
@@ -159,6 +178,17 @@ export function resultOf(
   }
 }
 
+/** The result of the deck just studied, or null when its session is not this deck's or never had a card. */
+export function finishedResult(
+  deck: RunDeck | null,
+  session: Pick<StudySessionDto, "deckId" | "startedEmpty" | "progress"> | null,
+  log: readonly GradeLogEntry[],
+  activeMs: number,
+): DeckResult | null {
+  if (!deck || !session || session.deckId !== deck.id || session.startedEmpty) return null
+  return resultOf(deck, session, log, activeMs)
+}
+
 /** The tracker over the whole set, counting decks not yet started by what the library said was due. */
 export function trackerOf(
   run: RunProgress,
@@ -231,4 +261,9 @@ export function betweenModel(run: RunProgress, finished: DeckResult | null): Bet
     totals,
     secondsPerCard,
   }
+}
+
+/** The unit of the minutes format on its own, so a figure and its unit can be styled apart. */
+export function minutesUnit(fc: (key: string, params?: Record<string, string | number>) => string): string {
+  return fc("BetweenMinutesFormat", { 0: "" }).trim()
 }

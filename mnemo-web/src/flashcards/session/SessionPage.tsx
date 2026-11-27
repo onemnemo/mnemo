@@ -1,44 +1,31 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { ApiError } from "@/api/client"
-import type { ReviewGrade, SessionMode, SessionScope } from "@/api/types"
+import type { SessionMode, SessionScope } from "@/api/types"
 import { navigate } from "@/app/router"
 import { onShutdown } from "@/app/shutdown"
+import { useFlagCards } from "@/flashcards/deck/api"
+import { useCardEditor } from "@/flashcards/editor/store"
+import { canShowMasks, occlusionOf } from "@/flashcards/occlusion/card"
+import { StudyAnnouncer, useStudyAnnouncer } from "@/flashcards/study-announcer"
 import { useT } from "@/i18n/useT"
-import { isEditableTarget } from "@/keybinds/chord"
 import { useLocalActions } from "@/keybinds/local"
-import { cn } from "@/lib/utils"
 import { dialog } from "@/stores/dialog"
 
-import { useFlagCards } from "../deck/api"
-import { canShowMasks, occlusionOf } from "../occlusion/card"
-import { isModalOpen } from "@/lib/modal"
-
-import { useCardEditor } from "../editor/store"
-import { StudyAnnouncer, useStudyAnnouncer } from "../study-announcer"
 import { fetchCard } from "./api"
-import { aheadDaysOf, isActive, isAllCaughtUp } from "./session"
-import { shownCard, useSession, type SessionState } from "./store"
 import { CardSurface } from "./components/CardSurface"
 import { EndPanel } from "./components/EndPanel"
 import { GradeRow } from "./components/GradeRow"
+import { PostRevealHint, PreRevealHint } from "./components/KeyHints"
 import { RevealBar } from "./components/RevealBar"
-import { PostRevealHint, PreRevealHint, Swap } from "./components/KeyHints"
 import { SessionTopbar } from "./components/SessionTopbar"
-import { BetweenDecks, BetweenFooter } from "./components/between/BetweenDecks"
-import type { BetweenProps } from "./components/between/parts"
-
-/** What a Study all run hands the page: the tracker over the whole set and, between two decks, what to show. */
-export interface RunControls {
-  tracker: { done: number; total: number }
-  /** Set while the deck just finished is on screen and the run is waiting on the reader. */
-  between: BetweenProps | null
-  onContinue: () => void
-  onSkip: () => void
-  onExit: () => void
-  /** A deck whose session could not start is left out rather than ending the run. */
-  onDeckFailed: () => void
-}
+import { StudyFrame } from "./components/StudyFrame"
+import { BetweenDecks } from "./components/between/BetweenDecks"
+import { BetweenFooter } from "./components/between/BetweenFooter"
+import type { RunControls } from "./run"
+import { aheadDaysOf, isActive, isAllCaughtUp } from "./session"
+import { shownCard, useSession, type SessionState } from "./store"
+import { useSessionKeys } from "./useSessionKeys"
 
 const AUTO_REVEAL_SECONDS: Record<string, number> = { "five-seconds": 5, "ten-seconds": 10 }
 
@@ -51,16 +38,9 @@ function cardViewKey(state: Pick<SessionState, "overlays" | "session">): string 
   return card ? `${card.id}:${state.session?.graded ?? 0}` : null
 }
 
-const GRADE_ACTIONS: Record<string, ReviewGrade> = {
-  "flashcards-session.grade-again": "again",
-  "flashcards-session.grade-hard": "hard",
-  "flashcards-session.grade-good": "good",
-  "flashcards-session.grade-easy": "easy",
-}
-
 /**
  * The review and cram study screen. The queue, the scheduling and the undo stack all live in the
- * server-held session; this drives it and owns only what the server has no view on - whether the
+ * server-held session; this drives it and owns only what the server has no view on: whether the
  * answer is showing, the auto-reveal countdown, and the keyboard.
  */
 export function SessionPage({
@@ -115,19 +95,24 @@ export function SessionPage({
   const aheadDays = aheadDaysOf(mode, scope)
   const sessionScope: SessionScope = scope === "all" ? "all" : "due"
 
-  const backToDeck = () => {
-    const exit = exitRef.current
-    if (runRef.current) runRef.current.onExit()
-    else if (exit) exit()
-    else if (deckId) navigate("flashcard-deck", deckId, { replace: true })
-    else navigate("flashcards", { replace: true })
-  }
+  // `failed` is a deck whose session could not start, which a run leaves out instead of ending.
+  const leave = useCallback(
+    (failed = false) => {
+      const controls = runRef.current
+      if (controls) {
+        if (failed) controls.onDeckFailed()
+        else controls.onExit()
+      } else if (exitRef.current) exitRef.current()
+      else if (deckId) navigate("flashcard-deck", deckId, { replace: true })
+      else navigate("flashcards", { replace: true })
+    },
+    [deckId],
+  )
 
   // End on both unmount and shutdown: closing the native window does not unmount React.
   useEffect(() => {
     if (!deckId) {
-      if (exitRef.current) exitRef.current()
-      else navigate("flashcards", { replace: true })
+      leave()
       return
     }
     const start = useSession.getState().start
@@ -137,17 +122,14 @@ export function SessionPage({
       unregister()
       void useSession.getState().end()
     }
-  }, [deckId, sessionMode, sessionScope, aheadDays])
+  }, [deckId, sessionMode, sessionScope, aheadDays, leave])
 
-  // A session the server has lost cannot be resumed, so the reader goes back to the deck - which
+  // A session the server has lost cannot be resumed, so the reader goes back to the deck, which
   // is also where the desktop lands when a session fails to start.
   useEffect(() => {
     if (status !== "gone" || useSession.getState().status !== "gone") return
-    if (runRef.current) runRef.current.onDeckFailed()
-    else if (exitRef.current) exitRef.current()
-    else if (deckId) navigate("flashcard-deck", deckId, { replace: true })
-    else navigate("flashcards", { replace: true })
-  }, [status, deckId])
+    leave(true)
+  }, [status, leave])
 
   // A card on screen holds the keys, so the panel takes focus when its session begins.
   const inPanel = embedded !== undefined
@@ -228,7 +210,7 @@ export function SessionPage({
       })
       if (!ok) return
     }
-    backToDeck()
+    leave()
   }
 
   const editCurrent = () => {
@@ -253,89 +235,7 @@ export function SessionPage({
     setMasks((old) => ({ key: viewKey, on: old.key === viewKey ? !old.on : true }))
   }
 
-  // The listener wants whatever these are on the keypress, not on the render that bound it, so
-  // they ride in a ref rather than making the window listener rebind on every render.
-  const actions = useRef({ close, editCurrent, toggleMasks })
-  actions.current = { close, editCurrent, toggleMasks }
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat) return
-      // A dialog is focus-trapped, but this listener is on the window and still fires - including
-      // behind the app's own "leave session?" confirm, where Space would grade the card it asks about.
-      if (isModalOpen()) return
-      if (isEditableTarget(event.target)) return
-
-      const hit = actionFor(event)
-      const between = runRef.current?.between ?? null
-
-      // S and Enter belong to the screen between decks and are not remappable actions.
-      if (between && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        if (event.key.toLowerCase() === "s" && between.model.next) {
-          event.preventDefault()
-          runRef.current?.onSkip()
-          return
-        }
-        if (event.key === "Enter" && !between.model.next) {
-          event.preventDefault()
-          runRef.current?.onExit()
-          return
-        }
-      }
-      if (!hit) return
-
-      const state = useSession.getState()
-
-      // Works on the completion screen too: undo there pulls the last card back rather than
-      // being a no-op.
-      if (hit.actionId === "flashcards-session.undo") {
-        event.preventDefault()
-        if (!between) void state.undo()
-        return
-      }
-
-      if (hit.actionId === "flashcards-session.close") {
-        event.preventDefault()
-        void actions.current.close()
-        return
-      }
-
-      if (hit.actionId === "flashcards-session.reveal") {
-        event.preventDefault()
-        if (between) {
-          if (between.model.next) runRef.current?.onContinue()
-          return
-        }
-        if (state.session?.current && !state.revealed) state.reveal()
-        else void state.grade("good")
-        return
-      }
-
-      if (hit.actionId === "flashcards-session.edit") {
-        event.preventDefault()
-        actions.current.editCurrent()
-        return
-      }
-
-      if (hit.actionId === "flashcards-session.show-masks") {
-        event.preventDefault()
-        actions.current.toggleMasks()
-        return
-      }
-
-      const grade = GRADE_ACTIONS[hit.actionId]
-      if (grade) {
-        event.preventDefault()
-        void state.grade(grade)
-      }
-    }
-
-    // In a panel the keys belong to the session, so typing in the page or a folded peek never grades a card.
-    const target: HTMLElement | Window | null = inPanel ? root.current : window
-    if (!target) return
-    target.addEventListener("keydown", onKeyDown as EventListener)
-    return () => target.removeEventListener("keydown", onKeyDown as EventListener)
-  }, [actionFor, inPanel])
+  useSessionKeys({ root, inPanel, run, actionFor, actions: { close, editCurrent, toggleMasks } })
 
   // Fills the module canvas rather than taking over the whole window: an overlay pinned to the
   // window would sit its own bar on top of the OS titlebar's drag region, which swallows the
@@ -360,16 +260,10 @@ export function SessionPage({
       )}
 
       {active && card && session && (
-        <div className="flex min-h-0 flex-1 flex-col items-center px-6">
-          {/* Each look pins its prompt so revealing never moves it, and the column scrolls once the card runs
-              long so the grade row stays visible. An occlusion card pins to the top so its image never moves. */}
-          <div
-            data-card-column
-            className={cn(
-              "scroll-thin flex min-h-0 w-full max-w-[720px] flex-1 flex-col overflow-y-auto",
-              occlusion ? "justify-start pt-6 pb-3" : "pb-6",
-            )}
-          >
+        <StudyFrame
+          occlusion={occlusion !== null}
+          revealed={revealed}
+          card={
             <CardSurface
               // Only an occlusion card holds view state (zoom, masks) that must start fresh each showing.
               key={occlusion ? (viewKey ?? undefined) : undefined}
@@ -383,38 +277,26 @@ export function SessionPage({
               onFlag={toggleFlag}
               onUndo={() => void useSession.getState().undo()}
             />
-          </div>
-
-          <div className="flex w-full max-w-[720px] shrink-0 flex-col gap-3 pb-8">
-            <Swap
-              second={revealed}
-              className="h-11"
-              first={
-                <RevealBar
-                  label={t("Flashcards", "StudyShowAnswerPrefix")}
-                  keyLabel={t("Flashcards", "StudyKeySpace")}
-                  onClick={() => useSession.getState().reveal()}
-                />
-              }
-              next={
-                <GradeRow
-                  intervals={session.intervals}
-                  disabled={busy}
-                  onGrade={(grade) => void useSession.getState().grade(grade)}
-                />
-              }
-            />
-            <Swap
-              second={revealed}
-              className="min-h-5"
-              first={<PreRevealHint showMasks={canShowMasks(card)} />}
-              next={<PostRevealHint />}
-            />
-          </div>
-        </div>
+          }
+          bar={[
+            <RevealBar
+              key="reveal"
+              label={t("Flashcards", "StudyShowAnswerPrefix")}
+              keyLabel={t("Flashcards", "StudyKeySpace")}
+              onClick={() => useSession.getState().reveal()}
+            />,
+            <GradeRow
+              key="grade"
+              intervals={session.intervals}
+              disabled={busy}
+              onGrade={(grade) => void useSession.getState().grade(grade)}
+            />,
+          ]}
+          hints={[<PreRevealHint key="pre" showMasks={canShowMasks(card)} />, <PostRevealHint key="post" />]}
+        />
       )}
 
-      {(session || run?.between) && !active && run?.between && (
+      {!active && run?.between && (
         <div className="flex min-h-0 flex-1 flex-col items-center px-6">
           <BetweenDecks {...run.between} />
           <BetweenFooter model={run.between.model} onContinue={run.onContinue} onBack={run.onExit} />
@@ -425,7 +307,7 @@ export function SessionPage({
         <EndPanel
           caughtUp={isAllCaughtUp(session)}
           completed={session.progress.completed}
-          onBackToDeck={backToDeck}
+          onBackToDeck={() => leave()}
         />
       )}
     </div>

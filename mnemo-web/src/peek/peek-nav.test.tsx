@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { SidePeek } from "./SidePeek"
-import { PEEK_BACK_LIMIT, dockedTooNarrow, escapeClosesPeek, usePeekStore } from "./store"
+import { PEEK_BACK_LIMIT, dockedTooNarrow, usePeekStore } from "./store"
 
 vi.mock("@/notes/api", () => ({
   useNotesQuery: () => ({
@@ -250,11 +250,5 @@ describe("a narrow window", () => {
     mount(1200, "docked")
     expect(panel().dataset.peek).toBe("docked")
     expect(container.querySelector("[aria-label='PeekFloat']")).not.toBeNull()
-  })
-
-  it("closes on Escape the way a floating card does", () => {
-    mount(900, "docked")
-    expect(escapeClosesPeek(false, true)).toBe(true)
-    expect(escapeClosesPeek(false)).toBe(false)
   })
 })

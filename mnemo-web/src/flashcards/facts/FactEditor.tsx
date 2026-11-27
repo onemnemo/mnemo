@@ -3,10 +3,8 @@ import { Dialog } from "radix-ui"
 
 import { describeError } from "@/api/error-copy"
 import { onDirtyCheck } from "@/app/shutdown"
-import type { IconName } from "@/components/icon/icon-registry"
 import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { useT } from "@/i18n/useT"
-import type { CardTypeDto } from "@/api/types"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
@@ -24,9 +22,8 @@ import { useDiscardGuard } from "../useDiscardGuard"
 import { saveFact, useCardTypesQuery, useFactForCardQuery, useRefreshAfterFactWrite } from "./api"
 import { CardCount } from "./components/CardCount"
 import { FactEditorHeader } from "./components/FactEditorHeader"
-import { FieldEditor, type FieldWaiting } from "./components/FieldEditor"
+import { FieldEditor } from "./components/FieldEditor"
 import {
-  asFactLike,
   cardLoss,
   canSaveFact,
   draftFromFact,
@@ -41,32 +38,12 @@ import {
   type FactDraft,
   type OcclusionStash,
 } from "./fact-draft"
-import { CLOZE_GENERATOR, OCCLUSION_GENERATOR, dormant, fieldsUsed } from "./generation"
+import { optionalFieldIds, typeIcon, waitingFields, type FieldWaiting } from "./fact-fields"
+import { CLOZE_GENERATOR, OCCLUSION_GENERATOR } from "./generation"
 import { OCCLUSION_IMAGE_FIELD, OCCLUSION_MASKS_FIELD, parseOcclusion, serializeOcclusion } from "./occlusion"
 
 /** Id of the type a new piece of material starts on when nothing else says otherwise. */
 const DEFAULT_TYPE_ID = "basic"
-
-/** The fields no always-firing card reads, so a card can be saved without them. */
-function optionalFieldIds(type: CardTypeDto): Set<string> {
-  if (type.generator === OCCLUSION_GENERATOR) return new Set()
-  const source = type.generateFrom || type.sortFieldId
-  if (type.generator === CLOZE_GENERATOR) return new Set(type.fields.filter((field) => field.id !== source).map((field) => field.id))
-  const read = new Set(
-    type.layouts
-      .filter((layout) => !layout.requires)
-      .flatMap((layout) => [...fieldsUsed(layout.front), ...fieldsUsed(layout.back)])
-      .map((name) => name.trim().toLowerCase()),
-  )
-  return new Set(type.fields.filter((field) => !read.has(field.name.trim().toLowerCase())).map((field) => field.id))
-}
-
-/** The glyph a type wears in the header menu, from what it makes rather than what it is called. */
-function typeIcon(type: CardTypeDto): IconName {
-  if (type.generator === OCCLUSION_GENERATOR) return "image"
-  if (type.generator === CLOZE_GENERATOR) return "braces"
-  return type.layouts.length > 1 ? "arrow-left-right" : "rectangle-horizontal"
-}
 
 export function FactEditor({ target, onClose }: { target: CardEditorTarget; onClose: () => void }) {
   const t = useT()
@@ -337,15 +314,9 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
 
   const occlusion = type?.generator === OCCLUSION_GENERATOR ? type : null
   const optional = type ? optionalFieldIds(type) : new Set<string>()
-  const waiting = new Map<string, FieldWaiting>()
-  if (type) {
-    for (const entry of dormant(type, asFactLike(draft))) {
-      if (!entry.layout.requires) continue
-      const previous = waiting.get(entry.layout.requires)
-      const tip = fc("FactWaitingFormat", { 0: entry.requiredFieldName, 1: entry.layout.name })
-      waiting.set(entry.layout.requires, { count: (previous?.count ?? 0) + 1, tip: previous ? `${previous.tip}, ${tip}` : tip })
-    }
-  }
+  const waiting = type
+    ? waitingFields(type, draft, (field, layout) => fc("FactWaitingFormat", { 0: field, 1: layout }))
+    : new Map<string, FieldWaiting>()
 
   return (
     <Dialog.Root open onOpenChange={(next) => { if (!next) void requestClose() }}>

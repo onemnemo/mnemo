@@ -91,7 +91,7 @@ describe("the caught-up box", () => {
     render({ due: caughtUp, ahead })
 
     expect(container.textContent).toContain("CaughtUpTitle")
-    expect(container.textContent).toContain("14 CaughtUpTomorrowMany")
+    expect(container.textContent).toContain("14 CaughtUpTomorrow")
     expect(container.querySelectorAll("button")).toHaveLength(1)
     expect(trigger().textContent).toContain("StudyAheadMenu")
     expect(trigger().disabled).toBe(false)
@@ -99,7 +99,7 @@ describe("the caught-up box", () => {
 
   it("falls back to the week when nothing is due tomorrow, and to a plain line when nothing is", () => {
     render({ due: caughtUp, ahead: { ...ahead, tomorrow: 0 } })
-    expect(container.textContent).toContain("58 CaughtUpWeekMany")
+    expect(container.textContent).toContain("58 CaughtUpWeek")
 
     render({ due: caughtUp, ahead: NO_AHEAD })
     expect(container.textContent).toContain("CaughtUpNothingAhead")

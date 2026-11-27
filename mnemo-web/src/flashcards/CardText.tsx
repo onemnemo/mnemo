@@ -5,6 +5,7 @@ import "katex/dist/katex.min.css"
 import { useT } from "@/i18n/useT"
 
 import { parseCardText, type CardInline } from "./card-format"
+import { CLOZE_MASK } from "./study"
 
 /**
  * Card text as the card's owner wrote it: the format bar's markers rendered, and the maths
@@ -96,11 +97,8 @@ function renderInline(nodes: CardInline[], blank?: ReactNode): ReactNode[] {
   })
 }
 
-/** A cloze front masks each deletion as this marker. */
-const MASK = "[…]"
-
 function withBlanks(value: string, blank: ReactNode): ReactNode {
-  const parts = value.split(MASK)
+  const parts = value.split(CLOZE_MASK)
   if (parts.length === 1) return value
   return parts.map((part, i) => (
     <Fragment key={i}>

@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/api/client"
 import type { CardDto, StudySessionDto } from "@/api/types"
+import { useKeybindStore } from "@/keybinds/store"
 
 import { useCardEditor } from "../editor/store"
 import { loadImages } from "../occlusion/image-test-helpers"
@@ -112,6 +113,18 @@ let root: Root
 
 beforeEach(() => {
   vi.clearAllMocks()
+  useKeybindStore.getState().setKeybinds([
+    {
+      actionId: "flashcards-session.show-masks",
+      namespace: "flashcards-session",
+      scope: "Local",
+      enabled: true,
+      allowedDuringTextCapture: false,
+      toggleOnRepeat: false,
+      bindings: [{ kind: "Chord", chord: "M" }],
+      isOverridden: false,
+    },
+  ])
   mocks.modalOpen.value = false
   host = document.createElement("div")
   document.body.append(host)

@@ -4,6 +4,8 @@ import type { ReviewGrade, StudyIntervalsDto } from "@/api/types"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
+import { REVIEW_GRADES } from "../grades"
+
 /**
  * The four grades, each showing the interval it buys so grading is not a guess.
  *
@@ -11,12 +13,7 @@ import { cn } from "@/lib/utils"
  * with it. Good is the default because it is the answer most reviews get, so it has a quiet fill
  * and a stronger ink. Hard and Easy stay plain, so the row reads as one obvious choice.
  */
-const GRADES: { grade: ReviewGrade; key: string; tone: "again" | "good" | "plain" }[] = [
-  { grade: "again", key: "GradeAgain", tone: "again" },
-  { grade: "hard", key: "GradeHard", tone: "plain" },
-  { grade: "good", key: "GradeGood", tone: "good" },
-  { grade: "easy", key: "GradeEasy", tone: "plain" },
-]
+const TONES: Record<ReviewGrade, "again" | "good" | "plain"> = { again: "again", hard: "plain", good: "good", easy: "plain" }
 
 export function GradeRow({
   intervals,
@@ -31,7 +28,8 @@ export function GradeRow({
 
   return (
     <div className="grid w-full grid-cols-4 gap-2">
-      {GRADES.map(({ grade, key, tone }) => {
+      {REVIEW_GRADES.map(({ grade, key }) => {
+        const tone = TONES[grade]
         const good = tone === "good"
         return (
           <button

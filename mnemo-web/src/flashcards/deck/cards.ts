@@ -1,6 +1,7 @@
 import type { CardType, CardViewDto } from "@/api/types"
 
 import { plainCardText } from "../card-format"
+import { CLOZE_MASK } from "../study"
 
 /** Cards per page. Offset paging, matching the desktop's fixed page size. */
 export const PAGE_SIZE = 50
@@ -29,7 +30,7 @@ export function oneLine(text: string): string {
  * width.
  */
 export function frontPreview(front: string): string {
-  return oneLine(plainCardText(front.replace(CLOZE_MARKER, "[…]")))
+  return oneLine(plainCardText(front.replace(CLOZE_MARKER, CLOZE_MASK)))
 }
 
 /** The back of a card as one line, the same way `frontPreview` flattens the front. */

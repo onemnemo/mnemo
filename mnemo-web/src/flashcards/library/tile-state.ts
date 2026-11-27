@@ -1,6 +1,6 @@
 import type { DeckSummaryDto, ForecastDayDto } from "@/api/types"
 
-/** What a deck's tile says about it, shared by the three looks. */
+/** What a deck's tile says about it, shared by the tile and its summary. */
 export type TileStatus = "due" | "new" | "never" | "done" | "empty"
 
 export interface TileState {

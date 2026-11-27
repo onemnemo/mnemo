@@ -1,3 +1,5 @@
+import type { ReactNode } from "react"
+
 import type { CardDto, CardScheduleDto } from "@/api/types"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
@@ -117,7 +119,7 @@ export function MixBar({ counts, className }: { counts: WorkCounts; className?: 
 }
 
 /** Below this the bar warns rather than reports. Matches the desktop's own threshold. */
-export const RETENTION_WARN = 85
+const RETENTION_WARN = 85
 
 /**
  * Scheduled reviews a deck needs before its retention is worth a number.
@@ -133,6 +135,11 @@ export function retentionReading(percent: number, sampleSize: number): number | 
   return sampleSize >= RETENTION_MIN_SAMPLE ? percent : null
 }
 
+const BAR_VARIANTS = {
+  row: { track: "h-1.5 w-14", fill: "bg-ink-3" },
+  header: { track: "h-[5px] w-16", fill: "bg-ink-2" },
+} as const
+
 /**
  * Remembered-percentage as a bar plus its number.
  *
@@ -140,7 +147,17 @@ export function retentionReading(percent: number, sampleSize: number): number | 
  * empty bar over a literal "0%" reads as "you have forgotten everything" rather than "no data
  * yet". The tooltip says what would make the number appear so the dash does not read as broken.
  */
-export function Retention({ percent }: { percent: number | null }) {
+export function Retention({
+  percent,
+  variant = "row",
+  label,
+}: {
+  percent: number | null
+  /** The bar's placement, which sets its size and fill. A deck header has a thinner bar than a row, in a stronger ink. */
+  variant?: keyof typeof BAR_VARIANTS
+  /** Replaces the number beside the bar. */
+  label?: ReactNode
+}) {
   const t = useT()
   if (percent === null)
     return (
@@ -152,53 +169,13 @@ export function Retention({ percent }: { percent: number | null }) {
   const value = Math.min(100, Math.max(0, percent))
   return (
     <span className="flex items-center gap-2">
-      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-canvas-sunken">
+      <span aria-hidden className={cn("overflow-hidden rounded-full bg-canvas-sunken", BAR_VARIANTS[variant].track)}>
         <span
-          className={cn("block h-full rounded-full", value < RETENTION_WARN ? "bg-state-learn" : "bg-ink-3")}
+          className={cn("block h-full rounded-full", value < RETENTION_WARN ? "bg-state-learn" : BAR_VARIANTS[variant].fill)}
           style={{ width: `${value}%` }}
         />
       </span>
-      <span className="w-8 tabular-nums text-[12.5px] text-ink-2">{value}%</span>
-    </span>
-  )
-}
-
-/**
- * The same reading as a dial, for the grid tile where there is no room for a bar
- * and a label side by side.
- */
-export function Ring({ percent, size = 36 }: { percent: number | null; size?: number }) {
-  const t = useT()
-  const stroke = 3
-  const radius = (size - stroke) / 2
-  const circumference = 2 * Math.PI * radius
-  const value = percent === null ? null : Math.min(100, Math.max(0, percent))
-
-  return (
-    <span
-      className="relative inline-flex shrink-0 items-center justify-center"
-      style={{ width: size, height: size }}
-      title={value === null ? t("Flashcards", "RetentionPending", { 0: RETENTION_MIN_SAMPLE }) : undefined}
-    >
-      <svg width={size} height={size} className="-rotate-90" aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} className="stroke-canvas-sunken" />
-        {value === null ? null : (
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            strokeWidth={stroke}
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            strokeDashoffset={circumference * (1 - value / 100)}
-            className="stroke-ink-2"
-          />
-        )}
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-[10px] font-medium tabular-nums text-ink-2">
-        {value === null ? "-" : value}
-      </span>
+      {label ?? <span className="w-8 tabular-nums text-[12.5px] text-ink-2">{value}%</span>}
     </span>
   )
 }

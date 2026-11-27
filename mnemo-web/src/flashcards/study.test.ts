@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { CardDto } from "@/api/types"
 
-import { answerText, maskCloze, progressFillWidth, promptSize, promptText, revealCloze } from "./study"
+import { answerText, maskCloze, promptSize, promptText, revealCloze } from "./study"
 
 describe("promptSize", () => {
   const filler = (n: number) => "x".repeat(n)
@@ -143,23 +143,5 @@ describe("revealCloze", () => {
 
   it("reveals an empty deletion as nothing rather than a stray pair of markers", () => {
     expect(revealCloze("Nothing here: {{c1::}}")).toBe("Nothing here: ")
-  })
-})
-
-describe("progressFillWidth", () => {
-  it("is empty before anything is graded", () => {
-    expect(progressFillWidth(0, 10)).toBe(0)
-  })
-
-  it("fills the whole track at the end", () => {
-    expect(progressFillWidth(10, 10)).toBe(160)
-  })
-
-  it("reads zero rather than dividing by an empty queue", () => {
-    expect(progressFillWidth(0, 0)).toBe(0)
-  })
-
-  it("clamps a queue that grew past its own total", () => {
-    expect(progressFillWidth(12, 10)).toBe(160)
   })
 })

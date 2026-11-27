@@ -11,7 +11,7 @@ describe("aroundCount", () => {
     expect(aroundCount((n) => `davon ${n} neu`)).toEqual(["davon ", " neu"])
   })
 
-  it("gives empty text when a translation has no number in it", () => {
-    expect(aroundCount(() => "new")).toEqual(["new", ""])
+  it("gives the whole text and no after part when a translation has no spot for the number", () => {
+    expect(aroundCount(() => "new")).toEqual(["new", null])
   })
 })

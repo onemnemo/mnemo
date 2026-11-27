@@ -3,18 +3,24 @@ import { useState } from "react"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
+import { AttachmentCarousel } from "../AttachmentCarousel"
 import { CardCorner } from "../CardCorner"
-import { Answer, AnswerField, CardImages, Label, Prompt, YourAnswer } from "./parts"
-import { prefersReducedMotion, useLook, type LookCardProps } from "./look-state"
+import { Answer } from "./Answer"
+import { AnswerField } from "./AnswerField"
+import { Label } from "./Label"
+import { Prompt } from "./Prompt"
+import { SLAB } from "./slab"
+import { prefersReducedMotion, useStudyCard, type StudyCardProps } from "./useStudyCard"
+import { YourAnswer } from "./YourAnswer"
 
 const FRAME = { width: 624, height: 180 } as const
 
 /** One filled slab pinned near the top. The answer opens inside it, in a lighter well in light and under a hairline in dark. */
-export function SlabCard(props: LookCardProps) {
+export function SlabCard(props: StudyCardProps) {
   const { card, revealed, canUndo, test, onReveal, onEdit, onFlag, onUndo } = props
   const t = useT()
   const fc = (key: string) => t("Flashcards", key)
-  const { root, answerRef, narrow, scale, parts, reveal } = useLook(props)
+  const { root, answerRef, narrow, scale, parts, reveal } = useStudyCard(props)
   const [grown, setGrown] = useState<string | null>(null)
   const hasAnswer = parts.answer.length > 0 || parts.backImage
   const open = test !== undefined || (revealed && hasAnswer)
@@ -26,18 +32,19 @@ export function SlabCard(props: LookCardProps) {
       <Answer paragraphs={parts.answer} size={parts.size} />
       {parts.backImage && (
         <div className="mt-5">
-          <CardImages card={card} side="back" frame={FRAME} />
+          <AttachmentCarousel key={`${card.id}-back`} attachments={card.attachments} side="back" frame={FRAME} />
         </div>
       )}
     </>
   )
 
   return (
-    <div ref={root} data-card-look="slab" style={scale} className="sc-look sc-slab flex w-full flex-1 flex-col">
+    <div ref={root} style={scale} className="sc-card flex w-full flex-1 flex-col">
       <div
         onClick={reveal}
         className={cn(
-          "group/card relative rounded-2xl bg-canvas-sunken dark:bg-ink/[0.01] dark:shadow-[0_0_0_1px_var(--line)]",
+          "group/card relative",
+          SLAB.surface,
           !test && "cursor-pointer",
           narrow ? "mt-8 px-7 pt-7 pb-8" : parts.frontImage ? "mt-8 px-12 pt-10 pb-11" : "mt-[108px] px-12 pt-10 pb-11",
         )}
@@ -48,7 +55,7 @@ export function SlabCard(props: LookCardProps) {
           <Prompt text={parts.prompt} size={parts.size} filled={parts.filled} />
           {parts.frontImage && (
             <div className="mt-5">
-              <CardImages card={card} side="front" frame={FRAME} />
+              <AttachmentCarousel key={`${card.id}-front`} attachments={card.attachments} side="front" frame={FRAME} />
             </div>
           )}
         </div>
@@ -68,8 +75,7 @@ export function SlabCard(props: LookCardProps) {
               <div
                 ref={answerRef}
                 className={cn(
-                  "mt-7 rounded-xl bg-surface-float px-[26px] py-[22px]",
-                  "dark:mt-8 dark:rounded-none dark:border-t dark:border-line dark:bg-transparent dark:px-0 dark:pt-7 dark:pb-0",
+                  SLAB.answerPanel,
                   test && !revealed && "focus-within:shadow-[0_0_0_1.5px_var(--solid)] dark:focus-within:border-ink-3 dark:focus-within:shadow-none",
                 )}
               >

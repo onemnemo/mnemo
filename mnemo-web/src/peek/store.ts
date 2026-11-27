@@ -33,8 +33,6 @@ export interface PeekBackEntry {
   readonly title: string
 }
 
-const REMOVED_KEYS = ["mnemo.peek.side", "mnemo.peek.pinned", "mnemo.peek.alpha"] as const
-
 const KEYS = {
   width: "mnemo.peek.width",
   placement: "mnemo.peek.placement",
@@ -73,14 +71,6 @@ function readFlag(key: string): boolean {
   return read(key) === "true"
 }
 
-function dropRemovedKeys(): void {
-  try {
-    for (const key of REMOVED_KEYS) localStorage.removeItem(key)
-  } catch {
-    // Non-fatal: the keys are read by nothing.
-  }
-}
-
 function readPlacement(): PeekPlacement {
   return read(KEYS.placement) === "docked" ? "docked" : "overlay"
 }
@@ -107,8 +97,6 @@ interface PeekState {
   setPlacement: (placement: PeekPlacement) => void
   toggleCollapsed: () => void
 }
-
-dropRemovedKeys()
 
 export const usePeekStore = create<PeekState>((set, get) => ({
   item: null,
@@ -171,20 +159,12 @@ export const usePeekStore = create<PeekState>((set, get) => ({
   },
 }))
 
-function sameItem(a: PeekItem, b: PeekItem): boolean {
+function sameItem(a: Pick<PeekItem, "kind" | "id">, b: Pick<PeekItem, "kind" | "id">): boolean {
   return a.kind === b.kind && a.id === b.id
 }
 
 export function dockedTooNarrow(row: number, width: number): boolean {
   return row > 0 && row - width < PEEK_MIN_PAGE_COLUMN
-}
-
-/** Floating closes on Escape. Docked closes only while focus is inside the peek. */
-export function escapeClosesPeek(focusInside: boolean, floating?: boolean): boolean {
-  const { placement, collapsed } = usePeekStore.getState()
-  if (collapsed) return false
-  const floats = floating ?? placement === "overlay"
-  return floats || focusInside
 }
 
 /** Opens a note in the peek. The entry the tree row and the tab menu both call. */
@@ -209,8 +189,8 @@ export function openDeckInPeek(deckId: string): void {
 /** A dead item is dropped, and the peek goes back when it can instead of closing. */
 export function closePeekForItem(kind: PeekItem["kind"], id: string): void {
   const { item, back } = usePeekStore.getState()
-  if (!item || item.kind !== kind || !("id" in item) || item.id !== id) return
-  const live = back.filter((entry) => !(entry.item.kind === kind && "id" in entry.item && entry.item.id === id))
+  if (!item || !sameItem(item, { kind, id })) return
+  const live = back.filter((entry) => !sameItem(entry.item, { kind, id }))
   const last = live[live.length - 1]
   if (!last) {
     usePeekStore.getState().closePeek()
