@@ -27,22 +27,17 @@ namespace Mnemo.Infrastructure.Modules.Proofing;
 /// </summary>
 public sealed class MacSpellCheckerEngine : IProofingEngine
 {
-    private const string SpellingKind = "spelling";
-    private const string ErrorTone = "error";
     private const string LogCategory = "Proofing";
     private const string WarmWord = "the";
-    private static readonly TimeSpan LanguageCacheLifetime = TimeSpan.FromSeconds(10);
 
-    // The language list is read every few seconds, so a failure is logged once per process.
-    private static int _listFailureLogged;
+    // The language list is read every few seconds, so a failure is logged once per engine.
+    private int _listFailureLogged;
 
     private readonly ILoggerService _logger;
     private readonly INativeSpellChecker _native;
     private readonly object _gate = new();
     private readonly ConcurrentDictionary<string, LanguageState> _states = new(StringComparer.OrdinalIgnoreCase);
-    private IReadOnlyDictionary<string, string> _supported = new Dictionary<string, string>();
-    private long _readAt;
-    private bool _read;
+    private readonly TimedValue<IReadOnlyDictionary<string, string>> _supported = new(new Dictionary<string, string>(), SystemSpelling.LanguageCacheLifetime);
 
     public MacSpellCheckerEngine(ILoggerService logger)
         : this(logger, CreateNative())
@@ -95,7 +90,7 @@ public sealed class MacSpellCheckerEngine : IProofingEngine
         if (!TryResolve(language, out var native) || string.IsNullOrEmpty(issue.Text))
             return [];
 
-        var word = HunspellProofingEngine.Composed(issue.Text);
+        var word = ProofingText.Composed(issue.Text);
         var guesses = await Task.Run(() => Guess(language, native, word), ct).ConfigureAwait(false);
         return [.. MacSpellTags.Suggestions(guesses, word, ProofingService.MaxSuggestions).Select(s => new ProofingFix(s, null))];
     }
@@ -149,21 +144,12 @@ public sealed class MacSpellCheckerEngine : IProofingEngine
                 var word = text[token.Start..token.End];
                 bool misspelled;
                 lock (_gate)
-                    misspelled = _native.IsMisspelled(native, HunspellProofingEngine.Composed(word));
+                    misspelled = _native.IsMisspelled(native, ProofingText.Composed(word));
 
                 if (!misspelled)
                     continue;
 
-                issues.Add(new ProofingIssue(
-                    token.Start,
-                    token.End,
-                    word,
-                    SpellingKind,
-                    ErrorTone,
-                    RuleId: null,
-                    TitleKey: null,
-                    MessageKey: null,
-                    Fixes: []));
+                issues.Add(SystemSpelling.Issue(token, word));
             }
         }
         catch (Exception ex) when (IsNativeFailure(ex))
@@ -203,14 +189,13 @@ public sealed class MacSpellCheckerEngine : IProofingEngine
     {
         lock (_gate)
         {
-            if (_read && Environment.TickCount64 - _readAt < LanguageCacheLifetime.TotalMilliseconds)
-                return _supported;
+            if (_supported.IsFresh)
+                return _supported.Value;
 
-            _read = true;
-            _readAt = Environment.TickCount64;
+            _supported.Stamp();
             try
             {
-                _supported = MacSpellTags.Published(_native.AvailableLanguages());
+                _supported.Value = MacSpellTags.Published(_native.AvailableLanguages());
             }
             catch (Exception ex) when (IsNativeFailure(ex))
             {
@@ -218,7 +203,7 @@ public sealed class MacSpellCheckerEngine : IProofingEngine
                     _logger.Log(LogLevel.Error, LogCategory, "The macOS spell checker languages could not be read.", ex);
             }
 
-            return _supported;
+            return _supported.Value;
         }
     }
 

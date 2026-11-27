@@ -2,9 +2,6 @@ using System.Collections.Generic;
 
 namespace Mnemo.Core.Models.Proofing;
 
-/// <summary>The licence a dictionary is redistributed under, and where to read it.</summary>
-public sealed record ProofingLicense(string Name, string Url);
-
 /// <summary>Where the words for a language come from.</summary>
 public static class ProofingLanguageSource
 {

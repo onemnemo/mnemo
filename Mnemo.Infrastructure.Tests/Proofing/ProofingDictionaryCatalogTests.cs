@@ -26,7 +26,6 @@ public sealed class ProofingDictionaryCatalogTests : IDisposable
 
         Assert.Equal("nb-NO", entry.Id);
         Assert.Equal(ProofingLanguageSource.Imported, entry.Source);
-        Assert.False(entry.Bundled);
         Assert.True(entry.Installed);
         Assert.Equal("Norway", entry.Region);
         Assert.False(string.IsNullOrWhiteSpace(entry.Name));

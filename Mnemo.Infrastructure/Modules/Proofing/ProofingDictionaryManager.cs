@@ -71,6 +71,7 @@ public sealed class ProofingDictionaryManager : IProofingDictionaryManager
             return Refused(ProofingDictionaryError.Exists);
         }
 
+        var replaced = false;
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -91,6 +92,8 @@ public sealed class ProofingDictionaryManager : IProofingDictionaryManager
 
                 if (!Replace(root, id, staged))
                     return Refused(ProofingDictionaryError.Busy);
+
+                replaced = true;
             }
             finally
             {
@@ -99,8 +102,11 @@ public sealed class ProofingDictionaryManager : IProofingDictionaryManager
         }
         finally
         {
+            // Dropped after the reload, and only for a dictionary that changed, so a refused import
+            // leaves the loaded copy alone.
             _catalog.Reload();
-            Evict(id);
+            if (replaced)
+                Evict(id);
             _gate.Release();
         }
 
@@ -110,8 +116,9 @@ public sealed class ProofingDictionaryManager : IProofingDictionaryManager
 
     public async Task<ProofingDictionaryDeleteResult> DeleteAsync(string language, CancellationToken ct)
     {
+        var removed = false;
         await _gate.WaitAsync(ct).ConfigureAwait(false);
-        string id;
+        var id = string.Empty;
         try
         {
             if (_catalog.Find(language) is not { Source: ProofingLanguageSource.Imported } entry
@@ -121,7 +128,6 @@ public sealed class ProofingDictionaryManager : IProofingDictionaryManager
             }
 
             id = entry.Id;
-            Evict(id);
 
             var gone = Path.Combine(root, ProofingDictionaryCatalog.StagingFolderName, Guid.NewGuid().ToString("N"));
             try
@@ -136,14 +142,16 @@ public sealed class ProofingDictionaryManager : IProofingDictionaryManager
             }
 
             TryDelete(gone);
+            removed = true;
         }
         finally
         {
             _catalog.Reload();
+            if (removed)
+                Evict(id);
             _gate.Release();
         }
 
-        Evict(id);
         await _proofing.RemoveLanguageAsync(id, ct).ConfigureAwait(false);
         await _noteLanguages.RemoveLanguageAsync(id, ct).ConfigureAwait(false);
         return new ProofingDictionaryDeleteResult(true);
@@ -207,7 +215,6 @@ public sealed class ProofingDictionaryManager : IProofingDictionaryManager
         {
             if (Directory.Exists(target))
             {
-                Evict(id);
                 aside = Path.Combine(root, ProofingDictionaryCatalog.StagingFolderName, Guid.NewGuid().ToString("N") + "-old");
                 Directory.Move(target, aside);
             }

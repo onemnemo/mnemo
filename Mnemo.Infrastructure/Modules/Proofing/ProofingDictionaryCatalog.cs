@@ -29,11 +29,7 @@ public sealed record ProofingDictionaryEntry(
     string Source,
     string Revision,
     string? AffixPath,
-    string? DictionaryPath)
-{
-    /// <summary>Whether the files ship with the application.</summary>
-    public bool Bundled => string.Equals(Source, ProofingLanguageSource.Bundled, StringComparison.Ordinal);
-}
+    string? DictionaryPath);
 
 /// <summary>
 /// The Hunspell dictionaries this install can read: the ones that ship beside the application,
@@ -240,17 +236,6 @@ public sealed class ProofingDictionaryCatalog
         public string Id { get; init; } = string.Empty;
         public string? Name { get; init; }
         public string? Region { get; init; }
-        public ManifestArchive? Archive { get; init; }
-        public ProofingLicense? License { get; init; }
-        public string? LicenseFile { get; init; }
         public Dictionary<string, string> Files { get; init; } = [];
-    }
-
-    private sealed class ManifestArchive
-    {
-        public string Url { get; init; } = string.Empty;
-        public string Version { get; init; } = string.Empty;
-        public string Sha256 { get; init; } = string.Empty;
-        public long SizeBytes { get; init; }
     }
 }

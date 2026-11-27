@@ -34,10 +34,7 @@ namespace Mnemo.Infrastructure.Modules.Proofing;
 [SupportedOSPlatform("windows")]
 public sealed class WindowsSpellCheckerEngine : IProofingEngine, IDisposable
 {
-    private const string SpellingKind = "spelling";
-    private const string ErrorTone = "error";
     private const string LogCategory = "Proofing";
-    private static readonly TimeSpan LanguageCacheLifetime = TimeSpan.FromSeconds(10);
 
     private readonly ILoggerService _logger;
     private readonly Func<ISpellCheckerFactory?> _createFactory;
@@ -46,9 +43,7 @@ public sealed class WindowsSpellCheckerEngine : IProofingEngine, IDisposable
     private ISpellCheckerFactory? _factory;
     private bool _factoryFailed;
     private bool _disposed;
-    private IReadOnlyDictionary<string, string> _supported = new Dictionary<string, string>();
-    private long _readAt;
-    private bool _read;
+    private readonly TimedValue<IReadOnlyDictionary<string, string>> _supported = new(new Dictionary<string, string>(), SystemSpelling.LanguageCacheLifetime);
 
     public WindowsSpellCheckerEngine(ILoggerService logger)
         : this(logger, SpellCheckerFactoryClass.Create)
@@ -105,7 +100,7 @@ public sealed class WindowsSpellCheckerEngine : IProofingEngine, IDisposable
         if (checker is null || string.IsNullOrEmpty(issue.Text))
             return [];
 
-        var word = HunspellProofingEngine.Composed(issue.Text);
+        var word = ProofingText.Composed(issue.Text);
         var suggestions = await Task.Run(() => SuggestWords(language, checker, word, ct), ct).ConfigureAwait(false);
         return [.. suggestions.Select(s => new ProofingFix(s, null))];
     }
@@ -174,19 +169,10 @@ public sealed class WindowsSpellCheckerEngine : IProofingEngine, IDisposable
                     ct.ThrowIfCancellationRequested();
 
                     var word = text[token.Start..token.End];
-                    if (!IsMisspelled(checker.Com, HunspellProofingEngine.Composed(word)))
+                    if (!IsMisspelled(checker.Com, ProofingText.Composed(word)))
                         continue;
 
-                    issues.Add(new ProofingIssue(
-                        token.Start,
-                        token.End,
-                        word,
-                        SpellingKind,
-                        ErrorTone,
-                        RuleId: null,
-                        TitleKey: null,
-                        MessageKey: null,
-                        Fixes: []));
+                    issues.Add(SystemSpelling.Issue(token, word));
                 }
             }
         }
@@ -325,11 +311,10 @@ public sealed class WindowsSpellCheckerEngine : IProofingEngine, IDisposable
     {
         lock (_factoryGate)
         {
-            if (_disposed || (_read && Environment.TickCount64 - _readAt < LanguageCacheLifetime.TotalMilliseconds))
-                return _supported;
+            if (_disposed || _supported.IsFresh)
+                return _supported.Value;
 
-            _read = true;
-            _readAt = Environment.TickCount64;
+            _supported.Stamp();
             var supported = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             try
             {
@@ -352,11 +337,11 @@ public sealed class WindowsSpellCheckerEngine : IProofingEngine, IDisposable
             catch (COMException ex)
             {
                 _logger.Log(LogLevel.Error, LogCategory, "The Windows spell checker languages could not be read.", ex);
-                return _supported;
+                return _supported.Value;
             }
 
-            _supported = supported;
-            return _supported;
+            _supported.Value = supported;
+            return supported;
         }
     }
 
