@@ -190,7 +190,9 @@ public sealed partial class MindmapStore : IMindmapTrashStore
         ReadHeldIdsAsync("SELECT Id FROM Mindmaps WHERE TrashId IS NOT NULL;", cancellationToken);
 
     public Task<IReadOnlySet<string>> HeldFolderIdsAsync(CancellationToken cancellationToken = default) =>
-        ReadHeldIdsAsync("SELECT Id FROM LibraryFolders WHERE TrashId IS NOT NULL;", cancellationToken);
+        ReadAsync(async connection =>
+            (IReadOnlySet<string>)(await LibraryFolderSql.HeldFolderIdsAsync(connection, null, cancellationToken).ConfigureAwait(false)).Keys.ToHashSet(StringComparer.Ordinal),
+            cancellationToken);
 
     // ---- Folder capture, driven by the library's trash source on its own transaction --------------
 

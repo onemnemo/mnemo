@@ -66,7 +66,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
             var subtree = await ReadSubtreeAsync(conn, tx, itemId, entryId, ct).ConfigureAwait(false);
             await TrashSql.MarkAsync(conn, tx, "LibraryFolders", [.. subtree], entryId, ct).ConfigureAwait(false);
 
-            var held = await ReadHeldFolderIdsAsync(conn, tx, entryId, ct).ConfigureAwait(false);
+            var held = await LibraryFolderSql.FolderIdsHeldByAsync(conn, tx, entryId, ct).ConfigureAwait(false);
             var contained =
                 await NoteCommitStore.HoldNotesInAsync(conn, tx, held, entryId, ct).ConfigureAwait(false)
                 + await FlashcardFolderTrash.HoldDecksAsync(conn, tx, entryId, ct).ConfigureAwait(false)
@@ -242,15 +242,5 @@ public sealed class LibraryFolderTrashSource : ITrashSource
         if (entryId is not null)
             walk.Parameters.AddWithValue("$entry", entryId);
         return [.. await TrashSql.ReadStringsAsync(walk, ct).ConfigureAwait(false)];
-    }
-
-    private static async Task<HashSet<string>> ReadHeldFolderIdsAsync(
-        SqliteConnection conn, SqliteTransaction tx, string entryId, CancellationToken ct)
-    {
-        await using var read = conn.CreateCommand();
-        read.Transaction = tx;
-        read.CommandText = "SELECT Id FROM LibraryFolders WHERE TrashId = $entry;";
-        read.Parameters.AddWithValue("$entry", entryId);
-        return [.. await TrashSql.ReadStringsAsync(read, ct).ConfigureAwait(false)];
     }
 }

@@ -89,66 +89,38 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         // package id is reused where it stands. Only KeepBoth into a folder files a copy under the
         // destination when that folder lies outside it. A replaced note keeps its place.
         var targetFolderId = ImportExportOptionKeys.GetStringOption(context.Options.PayloadOptions, MnemoPayloadOptionKeys.TargetFolderId);
-        var packageFolderIds = new HashSet<string>(snapshot.Folders.Select(f => f.FolderId), StringComparer.Ordinal);
-        var packageNoteIds = new HashSet<string>(snapshot.Notes.Select(n => n.NoteId), StringComparer.Ordinal);
 
         // Same-name joins look only at folders that existed before this import, so two folders of
         // the package that share a name stay two folders.
-        var foldersBefore = existingFolders.Values.ToList();
-        var targetSubtree = targetFolderId is null
-            ? new HashSet<string>(StringComparer.Ordinal)
-            : PackageFolderTree.Subtree(foldersBefore, f => f.FolderId, f => f.ParentId, [targetFolderId]);
+        var plan = PackageFolderTree.PlanImport(
+            snapshot.Folders,
+            f => f.FolderId,
+            f => f.ParentId,
+            f => f.Name,
+            [.. existingFolders.Values.Select(f => new LiveFolder(f.FolderId, f.ParentId, f.Name))],
+            heldFolderIds.Keys.ToHashSet(StringComparer.Ordinal),
+            targetFolderId,
+            policy,
+            () => Guid.NewGuid().ToString());
+        foreach (var (packageId, finalId) in plan.IdMap)
+            folderIdMap[packageId] = finalId;
 
-        foreach (var (folder, isRoot) in PackageFolderTree.ParentFirst(snapshot.Folders, f => f.FolderId, f => f.ParentId))
+        foreach (var row in plan.Rows)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var imported = CloneFolder(folder);
-            if (heldFolderIds.ContainsKey(imported.FolderId))
-            {
-                imported.FolderId = Guid.NewGuid().ToString();
-            }
-            else if (existingFolders.ContainsKey(imported.FolderId))
-            {
-                // The tree is shared with decks and maps, so a folder that is already there stays as it is.
-                if (policy != ImportConflictPolicy.KeepBoth || targetFolderId is null || targetSubtree.Contains(imported.FolderId))
-                {
-                    folderIdMap[folder.FolderId] = imported.FolderId;
-                    continue;
-                }
-
-                imported.FolderId = Guid.NewGuid().ToString();
-            }
-
-            folderIdMap[folder.FolderId] = imported.FolderId;
-            if (isRoot)
-            {
-                if (targetFolderId is not null)
-                    imported.ParentId = targetFolderId;
-                else if (string.IsNullOrWhiteSpace(imported.ParentId)
-                    || packageFolderIds.Contains(imported.ParentId)
-                    || !existingFolders.ContainsKey(imported.ParentId))
-                    imported.ParentId = null;
-            }
-            else if (!string.IsNullOrWhiteSpace(imported.ParentId) && folderIdMap.TryGetValue(imported.ParentId, out var remappedParent))
-            {
-                imported.ParentId = remappedParent;
-            }
-
-            var sameName = PackageFolderTree.FindSameName(
-                foldersBefore, f => f.FolderId, f => f.ParentId, f => f.Name, imported.ParentId, imported.Name);
-            if (sameName is not null)
-            {
-                folderIdMap[folder.FolderId] = sameName;
-                continue;
-            }
+            var imported = CloneFolder(row.Source);
+            imported.FolderId = row.FinalId;
+            imported.ParentId = row.ParentId;
 
             var save = await _folderService.SaveFolderAsync(imported).ConfigureAwait(false);
             if (!save.IsSuccess)
-                result.Warnings.Add(TransferWarning.Of("NoteFolderImportFailed", ("folderName", folder.Name), ("error", save.ErrorMessage ?? string.Empty)));
+                result.Warnings.Add(TransferWarning.Of("NoteFolderImportFailed", ("folderName", row.Source.Name), ("error", save.ErrorMessage ?? string.Empty)));
         }
 
         // Every note's id is settled before any is written, so a note that refers to another note in
         // the package follows it whichever of the two is stored first.
+        var packageFolderIds = new HashSet<string>(snapshot.Folders.Select(f => f.FolderId), StringComparer.Ordinal);
+        var packageNoteIds = new HashSet<string>(snapshot.Notes.Select(n => n.NoteId), StringComparer.Ordinal);
         var planned = new List<(Note Source, Note Imported)>(snapshot.Notes.Count);
         var noteIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var note in snapshot.Notes)

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models.Library;
+using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Library;
 
@@ -161,6 +162,55 @@ public static class LibraryFolderSql
             """;
         cmd.Parameters.AddWithValue("$parent", (object?)parentId ?? DBNull.Value);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Every folder the trash holds, mapped to the entry that holds it.</summary>
+    internal static async Task<Dictionary<string, string>> HeldFolderIdsAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        CancellationToken cancellationToken)
+    {
+        var held = new Dictionary<string, string>(StringComparer.Ordinal);
+        await using var cmd = connection.CreateCommand();
+        if (transaction is not null)
+            cmd.Transaction = transaction;
+        cmd.CommandText = "SELECT Id, TrashId FROM LibraryFolders WHERE TrashId IS NOT NULL;";
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            held[reader.GetString(0)] = reader.GetString(1);
+        return held;
+    }
+
+    /// <summary>The ids of the entries that hold at least one folder.</summary>
+    internal static async Task<HashSet<string>> HeldFolderEntryIdsAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        CancellationToken cancellationToken)
+    {
+        var entries = new HashSet<string>(StringComparer.Ordinal);
+        await using var cmd = connection.CreateCommand();
+        if (transaction is not null)
+            cmd.Transaction = transaction;
+        cmd.CommandText = "SELECT DISTINCT TrashId FROM LibraryFolders WHERE TrashId IS NOT NULL;";
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            entries.Add(reader.GetString(0));
+        return entries;
+    }
+
+    /// <summary>The folders one trash entry holds.</summary>
+    internal static async Task<HashSet<string>> FolderIdsHeldByAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        string entryId,
+        CancellationToken cancellationToken)
+    {
+        await using var cmd = connection.CreateCommand();
+        if (transaction is not null)
+            cmd.Transaction = transaction;
+        cmd.CommandText = "SELECT Id FROM LibraryFolders WHERE TrashId = $entry;";
+        cmd.Parameters.AddWithValue("$entry", entryId);
+        return [.. await TrashSql.ReadStringsAsync(cmd, cancellationToken).ConfigureAwait(false)];
     }
 
     /// <summary>Every folder id mapped to its parent and trash mark, held rows included.</summary>

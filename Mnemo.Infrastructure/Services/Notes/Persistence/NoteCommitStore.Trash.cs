@@ -42,15 +42,9 @@ public sealed partial class NoteCommitStore : INoteTrashStore
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        var held = new Dictionary<string, string>(StringComparer.Ordinal);
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT Id, TrashId FROM LibraryFolders WHERE TrashId IS NOT NULL;";
-        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            held[reader.GetString(0)] = reader.GetString(1);
-        return held;
+        return await LibraryFolderSql.HeldFolderIdsAsync(connection, null, cancellationToken).ConfigureAwait(false);
     }
 
     public Task<TrashSnapshot?> PrepareNoteAsync(string noteId, CancellationToken cancellationToken = default) =>
@@ -166,18 +160,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             return 0;
 
         var held = await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
-        var count = 0;
-        foreach (var noteId in await ListNoteIdsAsync(conn, tx, ct).ConfigureAwait(false))
-        {
-            if (held.ContainsKey(noteId))
-                continue;
-
-            var note = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
-            if (note?.FolderId is not null && folderIds.Contains(note.FolderId))
-                count++;
-        }
-
-        return count;
+        return (await LiveNotesFiledInAsync(conn, tx, folderIds, held, ct).ConfigureAwait(false)).Count;
     }
 
     /// <summary>
@@ -191,6 +174,22 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             return 0;
 
         var held = await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
+        foreach (var noteId in await LiveNotesFiledInAsync(conn, tx, folderIds, held, ct).ConfigureAwait(false))
+            held[noteId] = entryId;
+
+        await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
+        return held.Values.Count(owner => owner == entryId);
+    }
+
+    /// <summary>The ids of the notes no entry holds that are filed in one of the folders.</summary>
+    private static async Task<List<string>> LiveNotesFiledInAsync(
+        SqliteConnection conn,
+        SqliteTransaction? tx,
+        IReadOnlySet<string> folderIds,
+        IReadOnlyDictionary<string, string> held,
+        CancellationToken ct)
+    {
+        var filed = new List<string>();
         foreach (var noteId in await ListNoteIdsAsync(conn, tx, ct).ConfigureAwait(false))
         {
             if (held.ContainsKey(noteId))
@@ -198,11 +197,10 @@ public sealed partial class NoteCommitStore : INoteTrashStore
 
             var note = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
             if (note?.FolderId is not null && folderIds.Contains(note.FolderId))
-                held[noteId] = entryId;
+                filed.Add(noteId);
         }
 
-        await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
-        return held.Values.Count(owner => owner == entryId);
+        return filed;
     }
 
     internal static async Task RestoreNotesAsync(
@@ -333,15 +331,9 @@ public sealed partial class NoteCommitStore : INoteTrashStore
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        var entries = new HashSet<string>(StringComparer.Ordinal);
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT DISTINCT TrashId FROM LibraryFolders WHERE TrashId IS NOT NULL;";
-        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            entries.Add(reader.GetString(0));
-        return entries;
+        return await LibraryFolderSql.HeldFolderEntryIdsAsync(connection, null, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

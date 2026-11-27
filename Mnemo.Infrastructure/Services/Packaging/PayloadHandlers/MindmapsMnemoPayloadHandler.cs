@@ -427,82 +427,44 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         MnemoPayloadImportResult result,
         CancellationToken cancellationToken)
     {
-        var folderIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
         if (folders.Count == 0)
-            return folderIdMap;
+            return new Dictionary<string, string>(StringComparer.Ordinal);
 
         var existingResult = await _mindmaps.GetFoldersAsync(cancellationToken).ConfigureAwait(false);
         var live = existingResult.IsSuccess && existingResult.Value is not null
             ? existingResult.Value.ToList()
             : new List<MindmapFolder>();
-        var existingIds = new HashSet<string>(live.Select(f => f.Id), StringComparer.Ordinal);
-        var before = live.ToList();
-        var targetSubtree = target is null
-            ? new HashSet<string>(StringComparer.Ordinal)
-            : PackageFolderTree.Subtree(before, f => f.Id, f => f.ParentId, [target]);
 
         // A folder the trash is holding refuses the write, and a map filed under it would vanish with
         // it, so the package's folder takes a fresh id instead.
         var heldIds = await _trash.HeldFolderIdsAsync(cancellationToken).ConfigureAwait(false);
 
-        // Parents first, so each row can point at its parent and a nested copy can find the copy of
-        // its parent in the map. A package lists folders in no such order, and can loop if edited.
-        var named = folders.Where(f => !string.IsNullOrWhiteSpace(f.Id)).ToList();
-        var packageIds = new HashSet<string>(named.Select(f => f.Id), StringComparer.Ordinal);
-        foreach (var (folder, isRoot) in PackageFolderTree.ParentFirst(named, f => f.Id, f => f.ParentId))
+        var plan = PackageFolderTree.PlanImport(
+            folders.Where(f => !string.IsNullOrWhiteSpace(f.Id)).ToList(),
+            f => f.Id,
+            f => f.ParentId,
+            f => f.Name,
+            [.. live.Select(f => new LiveFolder(f.Id, f.ParentId, f.Name))],
+            heldIds,
+            target,
+            policy,
+            () => Guid.NewGuid().ToString());
+
+        // Only a backup warns about a folder that lost its parent, including one that then joined a live folder.
+        if (isBackup)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var id = folder.Id;
-            if (heldIds.Contains(id))
-            {
-                id = Guid.NewGuid().ToString();
-            }
-            else if (existingIds.Contains(id))
-            {
-                // The tree is shared with notes and decks, so a folder that is already there stays as it is.
-                // Only KeepBoth into a folder files a copy under it when that folder lies outside it.
-                if (policy != ImportConflictPolicy.KeepBoth || target is null || targetSubtree.Contains(id))
-                {
-                    folderIdMap[folder.Id] = id;
-                    continue;
-                }
-
-                id = Guid.NewGuid().ToString();
-            }
-
-            var parentId = folder.ParentId;
-            if (isRoot && target is not null)
-            {
-                parentId = target;
-            }
-            else if (isRoot)
-            {
-                // A missing parent or a broken loop puts the folder at the root. Only a backup warns.
-                if (!string.IsNullOrWhiteSpace(parentId) && (packageIds.Contains(parentId) || !existingIds.Contains(parentId)))
-                {
-                    if (isBackup)
-                        result.Warnings.Add(TransferWarning.Of("MindmapFolderRestoredAtRoot", ("folderName", folder.Name)));
-                    parentId = null;
-                }
-            }
-            else if (!string.IsNullOrWhiteSpace(parentId) && folderIdMap.TryGetValue(parentId, out var remappedParent))
-            {
-                parentId = remappedParent;
-            }
-
-            var sameName = PackageFolderTree.FindSameName(before, f => f.Id, f => f.ParentId, f => f.Name, parentId, folder.Name);
-            if (sameName is not null)
-            {
-                folderIdMap[folder.Id] = sameName;
-                continue;
-            }
-
-            folderIdMap[folder.Id] = id;
-            existingIds.Add(id);
-            await _mindmaps.SaveFolderAsync(new MindmapFolder(id, folder.Name, parentId, folder.Order), cancellationToken).ConfigureAwait(false);
+            foreach (var folder in plan.RootedAtTop)
+                result.Warnings.Add(TransferWarning.Of("MindmapFolderRestoredAtRoot", ("folderName", folder.Name)));
         }
 
-        return folderIdMap;
+        foreach (var row in plan.Rows)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            await _mindmaps.SaveFolderAsync(new MindmapFolder(row.FinalId, row.Source.Name, row.ParentId, row.Source.Order), cancellationToken).ConfigureAwait(false);
+        }
+
+        return new Dictionary<string, string>(plan.IdMap, StringComparer.Ordinal);
     }
 
     /// <summary>The import's target folder when it is still a live folder, otherwise null.</summary>

@@ -1,3 +1,7 @@
+using Mnemo.Core.Enums;
+using Mnemo.Core.Models;
+using Mnemo.Infrastructure.Services.Library;
+
 namespace Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
 
 /// <summary>
@@ -39,9 +43,9 @@ internal static class PackageFolderTree
     /// True for a profile wide backup, which carries every payload and so the whole folder tree. A
     /// backup of one module, such as a whole deck collection, takes only the folders it needs.
     /// </summary>
-    public static bool KeepsWholeTree(Mnemo.Core.Models.MnemoPackageExportOptions options)
+    public static bool KeepsWholeTree(MnemoPackageExportOptions options)
     {
-        if (!Mnemo.Core.Models.MnemoPackageKinds.IsBackup(options.Kind))
+        if (!MnemoPackageKinds.IsBackup(options.Kind))
             return false;
         if (options.PayloadTypes is not { Count: > 0 } types)
             return true;
@@ -68,7 +72,7 @@ internal static class PackageFolderTree
         {
             var folderParent = string.IsNullOrWhiteSpace(parentOf(folder)) ? null : parentOf(folder);
             if (string.Equals(folderParent, parent, StringComparison.Ordinal)
-                && Library.LibraryTree.SameName(nameOf(folder), name))
+                && LibraryTree.SameName(nameOf(folder), name))
                 return idOf(folder);
         }
 
@@ -103,6 +107,98 @@ internal static class PackageFolderTree
         }
 
         return keep;
+    }
+
+    /// <summary>
+    /// Works out how a package's folders land in the shared tree, without writing anything. Each
+    /// handler maps its own folder type in and writes the rows it gets back.
+    /// <para>
+    /// A folder the trash holds gets a fresh id. A folder whose id is already live stays where it is,
+    /// except that KeepBoth into a destination folder files a copy under it when the live one lies
+    /// outside the destination. A top-level folder of the package goes under the destination, or to the
+    /// top when its parent is not live or closes a loop. A folder that matches a live sibling by name
+    /// joins it instead of being written.
+    /// </para>
+    /// </summary>
+    /// <param name="packageFolders">The package's folders in any order.</param>
+    /// <param name="live">The folders the library has now, by id, parent and name.</param>
+    /// <param name="heldIds">Ids the trash holds, which the library refuses a write under.</param>
+    /// <param name="target">The destination folder, or null for the top.</param>
+    /// <param name="newId">Makes a fresh folder id.</param>
+    public static FolderImportPlan<T> PlanImport<T>(
+        IReadOnlyList<T> packageFolders,
+        Func<T, string> idOf,
+        Func<T, string?> parentOf,
+        Func<T, string> nameOf,
+        IReadOnlyList<LiveFolder> live,
+        IReadOnlySet<string> heldIds,
+        string? target,
+        ImportConflictPolicy policy,
+        Func<string> newId)
+    {
+        var existingIds = new HashSet<string>(live.Select(f => f.Id), StringComparer.Ordinal);
+        var targetSubtree = target is null
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : Subtree(live, f => f.Id, f => f.ParentId, [target]);
+        var packageIds = new HashSet<string>(packageFolders.Select(idOf), StringComparer.Ordinal);
+
+        var idMap = new Dictionary<string, string>(StringComparer.Ordinal);
+        var rows = new List<PlannedFolder<T>>();
+        var rootedAtTop = new List<T>();
+        foreach (var (folder, isRoot) in ParentFirst(packageFolders, idOf, parentOf))
+        {
+            var packageId = idOf(folder);
+            var id = packageId;
+            if (heldIds.Contains(id))
+            {
+                id = newId();
+            }
+            else if (existingIds.Contains(id))
+            {
+                if (policy != ImportConflictPolicy.KeepBoth || target is null || targetSubtree.Contains(id))
+                {
+                    idMap[packageId] = id;
+                    continue;
+                }
+
+                id = newId();
+            }
+
+            var parentId = parentOf(folder);
+            if (isRoot)
+            {
+                if (target is not null)
+                {
+                    parentId = target;
+                }
+                else if (string.IsNullOrWhiteSpace(parentId))
+                {
+                    parentId = null;
+                }
+                else if (packageIds.Contains(parentId) || !existingIds.Contains(parentId))
+                {
+                    parentId = null;
+                    rootedAtTop.Add(folder);
+                }
+            }
+            else if (!string.IsNullOrWhiteSpace(parentId) && idMap.TryGetValue(parentId, out var remappedParent))
+            {
+                parentId = remappedParent;
+            }
+
+            var sameName = FindSameName(live, f => f.Id, f => f.ParentId, f => f.Name, parentId, nameOf(folder));
+            if (sameName is not null)
+            {
+                idMap[packageId] = sameName;
+                continue;
+            }
+
+            idMap[packageId] = id;
+            existingIds.Add(id);
+            rows.Add(new PlannedFolder<T>(folder, id, parentId));
+        }
+
+        return new FolderImportPlan<T>(rows, idMap, rootedAtTop);
     }
 
     /// <summary>
