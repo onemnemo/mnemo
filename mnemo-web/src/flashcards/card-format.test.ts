@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+
 import { describe, expect, it } from "vitest"
 
 import { parseCardText, plainCardText, type CardInline } from "./card-format"
@@ -13,6 +15,7 @@ function inline(nodes: CardInline[]): unknown[] {
   return nodes.map((node) => {
     if (node.kind === "text") return node.value
     if (node.kind === "math") return { math: node.value, display: node.display }
+    if (node.kind === "ruby") return { ruby: node.base, reading: node.reading }
     return { [node.mark]: inline(node.children) }
   })
 }
@@ -98,6 +101,41 @@ describe("parseCardText maths", () => {
 
   it("shows a formula inside a code span as the source it is", () => {
     expect(one("`$x$`")).toEqual([{ code: ["$x$"] }])
+  })
+})
+
+describe("parseCardText ruby", () => {
+  it("reads a reading over its base text", () => {
+    expect(one("[頑固](がんこ)な")).toEqual([{ ruby: "頑固", reading: "がんこ" }, "な"])
+  })
+
+  it("keeps ruby inside a marker and flattens it for a table row", () => {
+    expect(one("**[大空](おおぞら)**")).toEqual([{ bold: [{ ruby: "大空", reading: "おおぞら" }] }])
+    expect(plainCardText("[大空](おおぞら)に")).toBe("大空(おおぞら)に")
+  })
+
+  it("leaves a pair with an ASCII base, or a broken one, as typed", () => {
+    expect(one("a[i](x) [1](2) [漢字](かん(じ) [漢字]")).toEqual(["a[i](x) [1](2) [漢字](かん(じ) [漢字]"])
+  })
+})
+
+describe("parseCardText ruby shared vectors", () => {
+  const pairs = JSON.parse(
+    readFileSync(
+      new URL("../../../Mnemo.Infrastructure.Tests/Flashcards/Fixtures/ruby-pairs.json", import.meta.url),
+      "utf8",
+    ),
+  ) as { text: string; ruby: boolean }[]
+
+  const hasRuby = (source: string) => JSON.stringify(shape(source)).includes('"ruby"')
+
+  it.each(pairs.map((p) => [p.text, p.ruby] as const))("%s", (text, ruby) => {
+    expect(hasRuby(text)).toBe(ruby)
+  })
+
+  it("leaves a Latin-1 base, a link and an overflow image token as typed", () => {
+    expect(one("[Mädchen](girl) [på](on)")).toEqual(["[Mädchen](girl) [på](on)"])
+    expect(one("[日本語](https://example.com)")).toEqual(["[日本語](https://example.com)"])
   })
 })
 

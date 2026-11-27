@@ -80,6 +80,16 @@ function renderInline(nodes: CardInline[], blank?: ReactNode): ReactNode[] {
     // and an element per run would give the browser somewhere new to break lines.
     if (node.kind === "text") return blank === undefined ? node.value : withBlanks(node.value, blank)
     if (node.kind === "math") return <Formula key={i} value={node.value} display={node.display} />
+    if (node.kind === "ruby") {
+      return (
+        <ruby key={i}>
+          {node.base}
+          <rp>(</rp>
+          <rt>{node.reading}</rt>
+          <rp>)</rp>
+        </ruby>
+      )
+    }
 
     const children = renderInline(node.children, blank)
     switch (node.mark) {

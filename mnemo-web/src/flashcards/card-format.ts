@@ -1,7 +1,8 @@
 import { flattenMath, splitMath } from "./math"
 
 // The grammar the card editor's format bar writes, and nothing else: `**bold**`, `*italic*`,
-// `__underline__`, `` `code` ``, `==highlight==`, and a line opening with `- ` as a bullet.
+// `__underline__`, `` `code` ``, `==highlight==`, and a line opening with `- ` as a bullet. A
+// reading over its base text is `[漢字](かんじ)`, which an Anki import writes for furigana.
 //
 // A general markdown parser is the wrong tool for it. CommonMark reads `__x__` as strong rather
 // than underline and has no `==x==` at all, so it would misread the bar's own output on cards
@@ -12,6 +13,7 @@ export type CardMark = "bold" | "italic" | "underline" | "code" | "highlight"
 export type CardInline =
   | { kind: "text"; value: string }
   | { kind: "math"; value: string; display: boolean }
+  | { kind: "ruby"; base: string; reading: string }
   | { kind: "mark"; mark: CardMark; children: CardInline[] }
 
 export type CardBlock =
@@ -55,6 +57,7 @@ type DelimiterToken = {
 type Token =
   | { t: "text"; value: string }
   | { t: "math"; value: string; display: boolean }
+  | { t: "ruby"; base: string; reading: string }
   | DelimiterToken
 
 function unitsOf(source: string): Unit[] {
@@ -82,6 +85,36 @@ function markerAt(units: Unit[], at: number): [string, CardMark] | null {
     if (matched) return [marker, mark]
   }
   return null
+}
+
+// A base is written in Han characters and kana only, by the code point ranges `BaseRanges` lists in
+// AnkiFurigana.cs, and a reading is letters with the marks
+// readings use. Anything else, such as `[Mädchen](girl)`, a footnote, a link or a file path, is text.
+const RUBY_BASE =
+  /^[\u2E80-\u2FDF\u3005-\u3007\u3021-\u3029\u3038-\u303B\u3041-\u3096\u309D-\u309F\u30A1-\u30FA\u30FC-\u30FF\u31F0-\u31FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFF66-\uFF9D\u{20000}-\u{2FA1F}\u{30000}-\u{3134F}]+$/u
+const RUBY_READING = /^[\p{L}\p{M} '\-ー・]+$/u
+
+/**
+ * A `[base](reading)` pair opening at `at`, not preceded by `!`. The C# twin is
+ * `AnkiFurigana.IsRuby`, and `ruby-pairs.json` pins both to the same answers.
+ */
+function rubyAt(units: Unit[], at: number): { base: string; reading: string; length: number } | null {
+  if (units[at]?.char !== "[" || units[at].math || units[at - 1]?.char === "!") return null
+  const read = (from: number, stop: string, banned: string): { text: string; end: number } | null => {
+    let text = ""
+    for (let i = from; i < units.length; i += 1) {
+      const unit = units[i]
+      if (unit.math || unit.char === "\n" || banned.includes(unit.char)) return null
+      if (unit.char === stop) return { text, end: i }
+      text += unit.char
+    }
+    return null
+  }
+  const base = read(at + 1, "]", "[")
+  if (!base || !RUBY_BASE.test(base.text) || units[base.end + 1]?.char !== "(") return null
+  const reading = read(base.end + 2, ")", "(")
+  if (!reading || !RUBY_READING.test(reading.text.trim())) return null
+  return { base: base.text, reading: reading.text.trim(), length: reading.end + 1 - at }
 }
 
 function pushText(tokens: Token[], value: string): void {
@@ -142,6 +175,13 @@ function tokenize(units: Unit[]): Token[] {
       continue
     }
 
+    const ruby = rubyAt(units, at)
+    if (ruby) {
+      tokens.push({ t: "ruby", base: ruby.base, reading: ruby.reading })
+      at += ruby.length
+      continue
+    }
+
     const found = markerAt(units, at)
     if (found) {
       const [marker, mark] = found
@@ -184,6 +224,7 @@ function sourceOf(tokens: Token[]): string {
     .map((token) => {
       if (token.t === "text") return token.value
       if (token.t === "delim") return token.marker
+      if (token.t === "ruby") return `[${token.base}](${token.reading})`
       return token.display ? `$$${token.value}$$` : `$${token.value}$`
     })
     .join("")
@@ -207,6 +248,11 @@ function pairMarks(tokens: Token[]): CardInline[] {
     }
     if (token.t === "math") {
       nodes.push({ kind: "math", value: token.value, display: token.display })
+      at += 1
+      continue
+    }
+    if (token.t === "ruby") {
+      nodes.push({ kind: "ruby", base: token.base, reading: token.reading })
       at += 1
       continue
     }
@@ -277,6 +323,7 @@ function plainInline(nodes: CardInline[]): string {
     .map((node) => {
       if (node.kind === "text") return node.value
       if (node.kind === "math") return flattenMath(node.value)
+      if (node.kind === "ruby") return `${node.base}(${node.reading})`
       return plainInline(node.children)
     })
     .join("")

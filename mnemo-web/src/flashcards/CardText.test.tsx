@@ -89,6 +89,15 @@ describe("CardText formatting", () => {
     expect(container.textContent).not.toContain("*")
   })
 
+  it("draws a reading over its base text as ruby", () => {
+    render("[頑固](がんこ)な人 and a[i](x) and [1](2)")
+
+    const ruby = container.querySelector("ruby")
+    expect(ruby?.querySelector("rt")?.textContent).toBe("がんこ")
+    expect(container.querySelectorAll("ruby")).toHaveLength(1)
+    expect(container.textContent).toContain("a[i](x) and [1](2)")
+  })
+
   it("leaves an unpaired marker on screen as typed", () => {
     render("5 * 3 is 15")
 
