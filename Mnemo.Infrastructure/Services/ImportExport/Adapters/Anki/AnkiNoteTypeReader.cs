@@ -95,6 +95,7 @@ internal static class AnkiNoteTypeReader
 
     private const int NotetypeConfigKindField = 1;
     private const int NotetypeConfigOriginalStockKindField = 9;
+    private const int NotetypeConfigCssField = 3;
     private const int FieldConfigTagField = 10;
     private const int TemplateConfigQuestionField = 1;
     private const int TemplateConfigAnswerField = 2;
@@ -158,6 +159,7 @@ internal static class AnkiNoteTypeReader
                 if (prop.Value.ValueKind != JsonValueKind.Object)
                     continue;
 
+                var css = ReadString(prop.Value, "css");
                 var fieldNames = ReadOrderedNames(prop.Value, "flds");
                 if (fieldNames.Count == 0)
                     continue;
@@ -175,7 +177,7 @@ internal static class AnkiNoteTypeReader
                         {
                             var ord = ReadInt(entry, "ord") ?? position;
                             templates.Add(BuildTemplate(
-                                ord, ReadString(entry, "name"), ReadString(entry, "qfmt"), ReadString(entry, "afmt"), fieldNames));
+                                ord, ReadString(entry, "name"), ReadString(entry, "qfmt"), ReadString(entry, "afmt"), fieldNames, css));
                         }
 
                         position++;
@@ -199,7 +201,7 @@ internal static class AnkiNoteTypeReader
             || !await SqliteCommands.TableExistsAsync(connection, "templates", cancellationToken).ConfigureAwait(false))
             return map;
 
-        var heads = new List<(long Id, string Name, bool IsCloze, AnkiStockKind StockKind)>();
+        var heads = new List<(long Id, string Name, bool IsCloze, AnkiStockKind StockKind, string Css)>();
         await using (var command = connection.CreateCommand())
         {
             command.CommandText = "SELECT id, name, config FROM notetypes";
@@ -210,7 +212,7 @@ internal static class AnkiNoteTypeReader
                     continue;
                 var config = reader.IsDBNull(2) ? [] : (byte[])reader.GetValue(2);
                 var (kind, stockKind) = ReadNotetypeConfig(config);
-                heads.Add((reader.GetInt64(0), reader.IsDBNull(1) ? string.Empty : reader.GetString(1), kind == AnkiClozeModelType, stockKind));
+                heads.Add((reader.GetInt64(0), reader.IsDBNull(1) ? string.Empty : reader.GetString(1), kind == AnkiClozeModelType, stockKind, ReadNotetypeCss(config)));
             }
         }
 
@@ -261,7 +263,7 @@ internal static class AnkiNoteTypeReader
 
             var fieldNames = fields.Values.ToArray();
             var templates = templatesByType.TryGetValue(head.Id, out var raw)
-                ? raw.Select(t => BuildTemplate(t.Key, t.Value.Name, t.Value.Question, t.Value.Answer, fieldNames)).ToArray()
+                ? raw.Select(t => BuildTemplate(t.Key, t.Value.Name, t.Value.Question, t.Value.Answer, fieldNames, head.Css)).ToArray()
                 : [];
             var fieldTags = tagsByType.TryGetValue(head.Id, out var tagged) ? tagged.Values.ToArray() : null;
             map[head.Id] = new AnkiNoteType(head.Id, head.Name, head.IsCloze, head.StockKind, fieldNames, templates, fieldTags);
@@ -294,6 +296,20 @@ internal static class AnkiNoteTypeReader
         }
 
         return (kind, stockKind);
+    }
+
+    private static string ReadNotetypeCss(ReadOnlySpan<byte> config)
+    {
+        var reader = new AnkiProtobufReader(config);
+        while (reader.TryReadFieldHeader(out var field, out var wireType))
+        {
+            if (wireType == AnkiProtobufReader.WireTypeLengthDelimited && field == NotetypeConfigCssField)
+                return reader.TryReadLengthDelimited(out var raw) ? Encoding.UTF8.GetString(raw) : string.Empty;
+            if (!reader.TrySkip(wireType))
+                break;
+        }
+
+        return string.Empty;
     }
 
     private static int? ReadFieldTag(ReadOnlySpan<byte> config)
@@ -339,9 +355,11 @@ internal static class AnkiNoteTypeReader
     private static AnkiStockKind ToStockKind(int? value) =>
         value is { } v && Enum.IsDefined(typeof(AnkiStockKind), v) ? (AnkiStockKind)v : AnkiStockKind.Unknown;
 
-    private static AnkiTemplate BuildTemplate(int ord, string name, string question, string answer, IReadOnlyList<string> fieldNames)
+    private static AnkiTemplate BuildTemplate(
+        int ord, string name, string question, string answer, IReadOnlyList<string> fieldNames, string? css = null)
     {
         var front = FieldPositions(question, fieldNames, hidden: false);
+        front = WithoutAnswersHiddenByCss(front, question, answer, fieldNames, css);
         // A typed answer or a hint on the question holds what is being asked for, so it belongs
         // on the back even when the answer side does not repeat it.
         var back = FieldPositions(answer, fieldNames, hidden: null)
@@ -355,6 +373,26 @@ internal static class AnkiNoteTypeReader
         foreach (var (position, filter) in FuriganaFilters(question, fieldNames, hidden: true))
             backFilters.TryAdd(position, filter);
         return new AnkiTemplate(ord, name, question, answer, front, back, clozeField, frontFilters, backFilters);
+    }
+
+    /// <summary>
+    /// Drops from the question the fields it only places inside elements the note type's CSS hides
+    /// there, when the answer then shows them. Templates such as a language deck's use one layout for
+    /// both faces and hide the answer parts of the front with a face class. A question left with
+    /// nothing to show is kept as it was.
+    /// </summary>
+    private static int[] WithoutAnswersHiddenByCss(
+        int[] front, string question, string answer, IReadOnlyList<string> fieldNames, string? css)
+    {
+        var rules = new AnkiTemplateCss(css);
+        if (!rules.HidesAnything)
+            return front;
+
+        var hiddenOnFront = rules.HiddenFields(question);
+        var hiddenOnBack = rules.HiddenFields(answer);
+        var onAnswer = FieldPositions(answer, fieldNames, hidden: null);
+        var kept = front.Where(i => !hiddenOnFront.Contains(fieldNames[i]) || hiddenOnBack.Contains(fieldNames[i]) || !onAnswer.Contains(i)).ToArray();
+        return kept.Length > 0 ? kept : front;
     }
 
     /// <summary>The furigana filter a template runs each field through, by field position. The first one found for a field wins.</summary>

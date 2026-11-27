@@ -59,7 +59,8 @@ internal sealed record AnkiFixtureNoteType(
     string Name,
     IReadOnlyList<string> FieldNames,
     IReadOnlyList<AnkiFixtureTemplate> Templates,
-    bool IsCloze = false);
+    bool IsCloze = false,
+    string Css = "");
 
 /// <summary>
 /// One answer in a collection's review log, in the columns Anki keeps it in.
@@ -472,6 +473,7 @@ internal static class AnkiPackageFixture
             ["id"] = noteType.Id,
             ["name"] = noteType.Name,
             ["type"] = noteType.IsCloze ? 1 : 0,
+            ["css"] = noteType.Css,
             ["flds"] = fields,
             ["tmpls"] = templates,
         };
