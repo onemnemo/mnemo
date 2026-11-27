@@ -26,7 +26,7 @@
     "ListErrorTitle": "ノートを読み込めませんでした",
     "ListErrorDescription": "ノート一覧の取得中に問題が発生しました。",
     "LoadFailedTitle": "このノートを開けませんでした",
-    "LoadFailedDescription": "ノートを開けませんでした。ノートは無事です。もう一度お試しください。",
+    "LoadFailedDescription": "ノートは変更されていません。もう一度お試しください。",
     "EmptyNoteTitle": "このノートは空です",
     "EmptyNoteDescription": "入力を始めるか、/ を押してブロックを選びます。",
     "QuarantineTitle": "このノートは表示できません",

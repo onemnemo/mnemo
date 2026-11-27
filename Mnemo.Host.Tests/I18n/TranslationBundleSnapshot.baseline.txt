@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 9075e05560dba1de1867ce22fa18541058b0dfb7d78fe198e7e300e59fcb3d92
+sha256 d8568d8101288ac5a7b7ae516f5948dffcd8044ec3f364f4a4f41a547d4520d5
 namespaces 37
-keys 2900
+keys 2890
   App 60
   Common 107
   EmojiPicker 14
@@ -17,16 +17,16 @@ keys 2900
   Inbox 31
   Keybinds 184
   Library 27
-  Mindmap 421
+  Mindmap 419
   Notes 253
-  NotesEditor 241
-  Onboarding 37
+  NotesEditor 240
+  Onboarding 33
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
   Settings 352
-  Sidebar 28
+  Sidebar 26
   StudyGoals 14
   Topbar 21
   TransferWarnings 93
@@ -38,16 +38,16 @@ keys 2900
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 38
+  WidgetLibrary 37
   WidgetRecent 10
   WidgetRetention 4
   WidgetStreak 6
   WidgetToday 13
 
 culture de
-sha256 4c343b040f594a8ba071db6e190d9fd19c293cc1064172bd8bbcc69ed8181f63
+sha256 467119d0182ac13c3329c4b2510ad6a24f894d5412e9c22d991f47f6d0b01e3c
 namespaces 37
-keys 2900
+keys 2890
   App 60
   Common 107
   EmojiPicker 14
@@ -59,16 +59,16 @@ keys 2900
   Inbox 31
   Keybinds 184
   Library 27
-  Mindmap 421
+  Mindmap 419
   Notes 253
-  NotesEditor 241
-  Onboarding 37
+  NotesEditor 240
+  Onboarding 33
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
   Settings 352
-  Sidebar 28
+  Sidebar 26
   StudyGoals 14
   Topbar 21
   TransferWarnings 93
@@ -80,16 +80,16 @@ keys 2900
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 38
+  WidgetLibrary 37
   WidgetRecent 10
   WidgetRetention 4
   WidgetStreak 6
   WidgetToday 13
 
 culture es
-sha256 4a69b832d88be628b616db7e57289ea9dcec88a0d89c94b2a566d28111f5c799
+sha256 ae703b0f5daa9349452f3c4c33f0856e80c9c800b272caadc187c6aeae79df0e
 namespaces 37
-keys 2900
+keys 2890
   App 60
   Common 107
   EmojiPicker 14
@@ -101,16 +101,16 @@ keys 2900
   Inbox 31
   Keybinds 184
   Library 27
-  Mindmap 421
+  Mindmap 419
   Notes 253
-  NotesEditor 241
-  Onboarding 37
+  NotesEditor 240
+  Onboarding 33
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
   Settings 352
-  Sidebar 28
+  Sidebar 26
   StudyGoals 14
   Topbar 21
   TransferWarnings 93
@@ -122,16 +122,16 @@ keys 2900
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 38
+  WidgetLibrary 37
   WidgetRecent 10
   WidgetRetention 4
   WidgetStreak 6
   WidgetToday 13
 
 culture ja
-sha256 fb78c3ff609bd22c4156c82b841fb4bbb11c6c49e4c2508a64ed8edc6933becd
+sha256 6ab7b1f94e5dc23d4a5e984604bcd09e18456e09ff17ee7c3420736c637bfb28
 namespaces 37
-keys 2900
+keys 2890
   App 60
   Common 107
   EmojiPicker 14
@@ -143,16 +143,16 @@ keys 2900
   Inbox 31
   Keybinds 184
   Library 27
-  Mindmap 421
+  Mindmap 419
   Notes 253
-  NotesEditor 241
-  Onboarding 37
+  NotesEditor 240
+  Onboarding 33
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
   Settings 352
-  Sidebar 28
+  Sidebar 26
   StudyGoals 14
   Topbar 21
   TransferWarnings 93
@@ -164,16 +164,16 @@ keys 2900
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 38
+  WidgetLibrary 37
   WidgetRecent 10
   WidgetRetention 4
   WidgetStreak 6
   WidgetToday 13
 
 culture nb
-sha256 5dc2e52bcbef3ef7af66229f66e88946a76dae70705d2200d8f4c45abaf821c4
+sha256 33d3d4e8391f27495ddc60fa36bb5dd656c2151b485dcc6902fa234fabeef416
 namespaces 37
-keys 2900
+keys 2890
   App 60
   Common 107
   EmojiPicker 14
@@ -185,16 +185,16 @@ keys 2900
   Inbox 31
   Keybinds 184
   Library 27
-  Mindmap 421
+  Mindmap 419
   Notes 253
-  NotesEditor 241
-  Onboarding 37
+  NotesEditor 240
+  Onboarding 33
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
   Settings 352
-  Sidebar 28
+  Sidebar 26
   StudyGoals 14
   Topbar 21
   TransferWarnings 93
@@ -206,7 +206,7 @@ keys 2900
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 38
+  WidgetLibrary 37
   WidgetRecent 10
   WidgetRetention 4
   WidgetStreak 6

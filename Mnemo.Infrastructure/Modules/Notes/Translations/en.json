@@ -103,7 +103,7 @@
     "ListErrorTitle": "Couldn't load your notes",
     "ListErrorDescription": "Something went wrong fetching the notes list.",
     "LoadFailedTitle": "Couldn't open this note",
-    "LoadFailedDescription": "The note couldn't open. Your note is safe. Try again.",
+    "LoadFailedDescription": "The note was not changed. Try again.",
     "EmptyNoteTitle": "This note is empty",
     "EmptyNoteDescription": "Start typing, or press / for blocks.",
     "QuarantineTitle": "This note can't be displayed",

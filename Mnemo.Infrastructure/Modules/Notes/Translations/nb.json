@@ -172,7 +172,7 @@
     "ListErrorTitle": "Kunne ikke laste notatene dine",
     "ListErrorDescription": "Noe gikk galt da notatlisten skulle hentes.",
     "LoadFailedTitle": "Kunne ikke åpne dette notatet",
-    "LoadFailedDescription": "Notatet kunne ikke åpnes. Det er trygt. Prøv igjen.",
+    "LoadFailedDescription": "Notatet er ikke endret. Prøv igjen.",
     "EmptyNoteTitle": "Dette notatet er tomt",
     "EmptyNoteDescription": "Begynn å skrive, eller trykk / for blokker.",
     "QuarantineTitle": "Dette notatet kan ikke vises",

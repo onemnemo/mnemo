@@ -28,7 +28,7 @@
     "ListErrorTitle": "Deine Notizen konnten nicht geladen werden",
     "ListErrorDescription": "Beim Laden der Notizenliste ist etwas schiefgelaufen.",
     "LoadFailedTitle": "Diese Notiz konnte nicht geöffnet werden",
-    "LoadFailedDescription": "Die Notiz ließ sich nicht öffnen. Sie ist sicher. Versuche es erneut.",
+    "LoadFailedDescription": "Die Notiz wurde nicht verändert. Versuche es erneut.",
     "EmptyNoteTitle": "Diese Notiz ist leer",
     "EmptyNoteDescription": "Fang an zu tippen oder drücke / für Blöcke.",
     "QuarantineTitle": "Diese Notiz kann nicht angezeigt werden",

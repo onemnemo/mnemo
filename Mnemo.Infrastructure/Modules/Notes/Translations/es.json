@@ -151,7 +151,7 @@
     "ListErrorTitle": "No se pudieron cargar tus notas",
     "ListErrorDescription": "Algo salió mal al obtener la lista de notas.",
     "LoadFailedTitle": "No se pudo abrir esta nota",
-    "LoadFailedDescription": "No se pudo abrir la nota. Está a salvo. Inténtalo de nuevo.",
+    "LoadFailedDescription": "La nota no ha cambiado. Inténtalo de nuevo.",
     "EmptyNoteTitle": "Esta nota está vacía",
     "EmptyNoteDescription": "Empieza a escribir o pulsa / para ver los bloques.",
     "QuarantineTitle": "Esta nota no se puede mostrar",
