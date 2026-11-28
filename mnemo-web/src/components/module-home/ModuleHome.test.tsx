@@ -134,7 +134,8 @@ describe("ModuleHomeHeader", () => {
     expect(document.activeElement).toBe(field)
     await openMenu()
     await act(async () => (document.querySelectorAll("[role='menuitem']")[1] as HTMLElement).click())
-    expect(document.activeElement).toBe(trigger)
+    // The menu returns focus after it unmounts, which slow runners reach after the click settles.
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
     field.remove()
   })
 
