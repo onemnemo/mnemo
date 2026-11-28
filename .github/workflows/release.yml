@@ -106,8 +106,7 @@ jobs:
     # the nightly channel is for. Do not put either in front of people on a stable tag until
     # a nightly of the same commit has been installed and launched on that platform.
     #
-    # fail-fast stays off so an untested platform breaking cannot take the Windows packages,
-    # which are the ones people actually have, down with it.
+    # fail-fast stays off so every platform runs to the end and all failures show in one run.
     strategy:
       fail-fast: false
       matrix:
@@ -467,11 +466,9 @@ jobs:
   # here: the packages, and the releases.{rid}-{channel}.json index that lists them.
   publish-update-feed:
     needs: [meta, build]
-    # A matrix job reports failure if any leg failed, so waiting on `build` normally would
-    # let one platform withhold the packages every other platform built. That is the exact
-    # outcome fail-fast is turned off to avoid, and the artifact scan below already refuses
-    # to publish nothing, so the empty case is covered without the whole job standing down.
-    if: ${{ !cancelled() && needs.meta.result == 'success' }}
+    # A release goes out for every platform or for none. If one platform fails, nothing is
+    # published, and the fix ships as the next tag.
+    if: ${{ !cancelled() && needs.meta.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       PACK_ID: Mnemo.Desktop.V2
@@ -522,9 +519,7 @@ jobs:
           fi
 
           # Whichever legs actually produced packages, rather than a second list of RIDs to
-          # keep in step with the build matrix. The build runs with fail-fast off precisely
-          # so a new platform breaking does not withhold the ones that worked, and hardcoding
-          # the RIDs here would undo that by failing the publish on the missing directory.
+          # keep in step with the build matrix.
           shopt -s nullglob
           dirs=(artifacts/vpk-*)
           if [ ${#dirs[@]} -eq 0 ]; then
