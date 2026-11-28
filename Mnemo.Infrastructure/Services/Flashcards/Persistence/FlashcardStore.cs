@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Mnemo.Infrastructure.Storage;
 using Mnemo.Core.Services;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
 

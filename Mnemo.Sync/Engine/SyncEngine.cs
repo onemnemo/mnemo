@@ -1,0 +1,208 @@
+using Mnemo.Sync;
+using Mnemo.Sync.Assets;
+using Mnemo.Sync.Crypto;
+using Mnemo.Sync.State;
+
+namespace Mnemo.Sync.Engine;
+
+public sealed record SyncOptions(int BulkDeleteMinimum = 50, double BulkDeleteFraction = 0.2, int MaxBlobDownloadsPerRun = 500);
+
+public sealed record SyncRunResult(
+    int Emitted,
+    int Fetched,
+    int Applied,
+    int Merged,
+    int Pending,
+    int Quarantined = 0,
+    int Failed = 0,
+    int BlobsUploaded = 0,
+    int BlobsDownloaded = 0,
+    int BlobsWanted = 0,
+    int BlobsRejected = 0,
+    int BlobsSkipped = 0)
+{
+    /// <summary>The ids this run wrote into the local stores, by kind.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> AppliedIds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+
+    /// <summary>The hint sequence read once the applies were done, for <see cref="SyncHints.Discard"/>. Zero without hints.</summary>
+    public long HintMark { get; init; }
+
+    /// <summary>Time per step of the run, for the sync log.</summary>
+    public SyncTally Profile { get; init; } = new();
+
+    /// <summary>What the run read for local edits.</summary>
+    public SyncScan Scan { get; init; } = SyncScan.Full;
+}
+
+public enum SyncPauseReason
+{
+    /// <summary>One scan found far more deleted entities than any user action produces.</summary>
+    BulkDelete,
+
+    /// <summary>The remote store holds changesets from this device id that this device did not write.</summary>
+    DeviceIdentityConflict,
+
+    /// <summary>The cloud holds a different library than the one this device was linked to.</summary>
+    LibraryChanged,
+
+    /// <summary>The cloud storage has no room left. Sealed changes wait in the outbox.</summary>
+    StorageFull,
+
+    /// <summary>The cloud account refused the device. Signing in again lets the run go on.</summary>
+    SignedOut,
+
+    /// <summary>The cloud refused a sealed change set for its size although it has room. The change set waits in the outbox.</summary>
+    ChangesTooLarge,
+}
+
+/// <summary>The engine stopped on purpose and needs the user to look. Nothing was changed.</summary>
+public sealed class SyncPausedException : Exception
+{
+    public SyncPausedException(SyncPauseReason reason, string message, Exception? inner = null)
+        : base(message, inner)
+    {
+        Reason = reason;
+    }
+
+    public SyncPauseReason Reason { get; }
+
+    /// <summary>The kind a bulk delete was found in.</summary>
+    public string? Kind { get; init; }
+
+    /// <summary>How many items of <see cref="Kind"/> are gone, for a bulk delete.</summary>
+    public int? Count { get; init; }
+
+    /// <summary>How many items of <see cref="Kind"/> there were, for a bulk delete.</summary>
+    public int? Total { get; init; }
+
+    /// <summary>
+    /// The pause a transport failure stands for, or null when it is an ordinary failure to retry.
+    /// A host that opens the library outside the engine uses it the same way.
+    /// </summary>
+    public static SyncPausedException? From(SyncTransportException ex) => ex.Failure switch
+    {
+        SyncTransportFailure.QuotaExceeded => new SyncPausedException(SyncPauseReason.StorageFull, "The cloud storage is full.", ex),
+        SyncTransportFailure.Unauthorized => new SyncPausedException(SyncPauseReason.SignedOut, "The cloud account needs to be signed in again.", ex),
+        SyncTransportFailure.TooLarge => new SyncPausedException(SyncPauseReason.ChangesTooLarge, "The cloud refused a set of changes as too large.", ex),
+        _ => null,
+    };
+}
+
+/// <summary>
+/// Replicates entities between devices through a dumb object store. Each run scans the adapters
+/// for local edits, fetches what other devices wrote, merges concurrent versions and uploads
+/// sealed changesets. Every version carries a version vector, so the engine can tell a newer
+/// version from a concurrent one without any server ordering.
+/// </summary>
+public sealed class SyncEngine
+{
+    private readonly ISyncTransport _transport;
+    private readonly LibrarySession _library;
+    private readonly Dictionary<string, ISyncEntityAdapter> _adapters;
+    private readonly ISyncStateStore _store;
+    private readonly TimeProvider _time;
+    private readonly string _newDeviceId;
+    private readonly SyncOptions _options;
+    private readonly ISyncAssetStore? _assets;
+    private readonly SyncPendingAssets? _pending;
+    private readonly SyncHints? _hints;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    /// <param name="hints">Read once the applies are done, so the caller can tell their echo from a later edit.</param>
+    public SyncEngine(
+        ISyncTransport transport,
+        LibrarySession library,
+        IEnumerable<ISyncEntityAdapter> adapters,
+        ISyncStateStore store,
+        TimeProvider time,
+        string newDeviceId,
+        SyncOptions? options = null,
+        ISyncAssetStore? assets = null,
+        SyncPendingAssets? pending = null,
+        SyncHints? hints = null)
+    {
+        _hints = hints;
+        _transport = transport;
+        _library = library;
+        _adapters = adapters.ToDictionary(a => a.Kind, StringComparer.Ordinal);
+        _store = store;
+        _time = time;
+        _newDeviceId = newDeviceId;
+        _options = options ?? new SyncOptions();
+        _assets = assets;
+        _pending = pending;
+    }
+
+    /// <summary>
+    /// Called once in a run, as soon as it finds something to send, fetch, apply or download. A run
+    /// that only looks and finds nothing never calls it.
+    /// </summary>
+    public Action? Working { get; init; }
+
+    /// <summary>
+    /// Lets a quarantined device be read again, after the user has looked at why it was set aside.
+    /// Its cursor stays where it was, so the next run retries the changeset that failed.
+    /// </summary>
+    public async Task ClearQuarantineAsync(string? deviceId, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var state = await _store.LoadAsync(cancellationToken).ConfigureAwait(false);
+            if (state is null)
+                return;
+            if (deviceId is null)
+                state.Quarantined.Clear();
+            else
+                state.Quarantined.Remove(deviceId);
+            await _store.SaveAsync(state, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// One full run. Safe to call again after any failure, a run resumes where the last one stopped.
+    /// <paramref name="confirmBulkDelete"/> is the user's yes after a run paused on a mass delete.
+    /// <paramref name="scan"/> limits which adapters are read for local edits, everything by default.
+    /// </summary>
+    public async Task<SyncRunResult> SyncOnceAsync(CancellationToken cancellationToken, bool confirmBulkDelete = false, SyncScan? scan = null)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var profile = new SyncTally();
+            var state = await profile.TimeAsync("state.load", () => _store.LoadAsync(cancellationToken)).ConfigureAwait(false)
+                ?? new SyncState { DeviceId = _newDeviceId };
+            if (state.LibraryId.Length > 0 && state.LibraryId != _library.LibraryId)
+            {
+                throw new SyncPausedException(
+                    SyncPauseReason.LibraryChanged,
+                    "The cloud holds a different library than the one this device was linked to.");
+            }
+            state.LibraryId = _library.LibraryId;
+            state.PinnedLibraryVersion = Math.Max(state.PinnedLibraryVersion, _library.HeaderVersion);
+            var run = new SyncRun(_transport, _library, _adapters, _store, _time, _options, state, confirmBulkDelete, _assets, _pending)
+            {
+                Scan = scan ?? SyncScan.Full,
+                Hints = _hints,
+                Profile = profile,
+                Working = Working,
+            };
+            try
+            {
+                return await run.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (SyncTransportException ex) when (SyncPausedException.From(ex) is not null)
+            {
+                throw SyncPausedException.From(ex)!;
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+}

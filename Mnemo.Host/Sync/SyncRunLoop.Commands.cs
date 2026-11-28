@@ -1,4 +1,4 @@
-using Mnemo.Infrastructure.Services.Sync.Engine;
+using Mnemo.Sync.Engine;
 
 namespace Mnemo.Host.Sync;
 

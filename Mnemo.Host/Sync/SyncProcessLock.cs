@@ -32,7 +32,7 @@ internal sealed class SyncProcessLock : IDisposable
         {
             Directory.CreateDirectory(syncDirectory);
             acquired = new SyncProcessLock(new FileStream(
-                Path.Combine(syncDirectory, Mnemo.Infrastructure.Services.Sync.Setup.SyncFiles.LockFileName),
+                Path.Combine(syncDirectory, Mnemo.Sync.Setup.SyncFiles.LockFileName),
                 FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1));
             return SyncLockResult.Acquired;
         }

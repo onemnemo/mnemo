@@ -1,7 +1,8 @@
 using System.Text.Json;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync.Tests;
+using Mnemo.Sync;
 using Mnemo.Infrastructure.Services.ProfileBackup;
 using Mnemo.Infrastructure.Services.Sync.Adapters;
 using Xunit;

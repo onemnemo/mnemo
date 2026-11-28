@@ -1,10 +1,12 @@
 using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync.Tests;
+using Mnemo.Sync;
 using Mnemo.Infrastructure.Services;
 using Mnemo.Infrastructure.Services.Sync.Assets;
-using Mnemo.Infrastructure.Services.Sync.Crypto;
-using Mnemo.Infrastructure.Services.Sync.State;
+using Mnemo.Sync.Assets;
+using Mnemo.Sync.Crypto;
+using Mnemo.Sync.State;
 using Xunit;
 using static Mnemo.Infrastructure.Tests.Sync.BlobSyncTestKit;
 
@@ -298,6 +300,8 @@ public sealed class SyncBlobTests : IDisposable
         public ISyncAssetStore Inner => inner;
 
         public IReadOnlyList<string> FindReferences(string text) => inner.FindReferences(text);
+
+        public long MaxAssetBytes => inner.MaxAssetBytes;
 
         public bool Exists(string name) => inner.Exists(name);
 

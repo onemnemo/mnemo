@@ -1,13 +1,14 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Mnemo.Core.Models.Flashcards;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync.Tests;
+using Mnemo.Sync;
 using Mnemo.Infrastructure.Services.Flashcards;
 using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
-using Mnemo.Infrastructure.Services.Sync.Crypto;
-using Mnemo.Infrastructure.Services.Sync.Engine;
-using Mnemo.Infrastructure.Services.Sync.Merge;
-using Mnemo.Infrastructure.Services.Sync.State;
+using Mnemo.Sync.Crypto;
+using Mnemo.Sync.Engine;
+using Mnemo.Sync.Merge;
+using Mnemo.Sync.State;
 using Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
 namespace Mnemo.Infrastructure.Tests.Sync;

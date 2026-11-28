@@ -1,5 +1,6 @@
 using Mnemo.Core.Models.Trash;
 using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
+using Mnemo.Sync.Tests;
 using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Sync;

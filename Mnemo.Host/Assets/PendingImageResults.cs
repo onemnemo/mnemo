@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Http;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Infrastructure.Services;
 
 namespace Mnemo.Host.Assets;

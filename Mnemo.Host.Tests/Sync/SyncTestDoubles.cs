@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 using Mnemo.Core.Enums;
 using Mnemo.Core.Services;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Host.Events;
 using Mnemo.Host.Sync;
-using Mnemo.Infrastructure.Services.Sync.Transports.GoogleDrive;
+using Mnemo.Sync.Transports.GoogleDrive;
 
 namespace Mnemo.Host.Tests.Sync;
 

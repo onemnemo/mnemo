@@ -8,7 +8,7 @@ using Microsoft.Data.Sqlite;
 using Mnemo.Core.Identity;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Sync.Adapters;

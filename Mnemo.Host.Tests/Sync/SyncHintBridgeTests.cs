@@ -1,10 +1,10 @@
 using System.Reflection;
 using Mnemo.Core.Models.Mindmap;
 using Mnemo.Core.Services;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Host.Sync;
-using Mnemo.Infrastructure.Services.Sync.Engine;
-using Mnemo.Infrastructure.Tests.Sync;
+using Mnemo.Sync.Engine;
+using Mnemo.Sync.Tests;
 
 namespace Mnemo.Host.Tests.Sync;
 

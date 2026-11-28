@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Mnemo.Host.Sync;
-using Mnemo.Infrastructure.Services.Sync.Engine;
+using Mnemo.Sync.Engine;
 
 namespace Mnemo.Host.Tests.Sync;
 

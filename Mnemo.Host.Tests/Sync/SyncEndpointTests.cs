@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Host.Sync;
-using Mnemo.Infrastructure.Tests.Sync;
+using Mnemo.Sync.Tests;
 
 namespace Mnemo.Host.Tests.Sync;
 

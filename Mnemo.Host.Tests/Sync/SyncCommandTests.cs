@@ -1,8 +1,8 @@
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Host.Sync;
-using Mnemo.Infrastructure.Services.Sync.State;
-using Mnemo.Infrastructure.Services.Sync.Transports.GoogleDrive;
-using Mnemo.Infrastructure.Tests.Sync;
+using Mnemo.Sync.State;
+using Mnemo.Sync.Transports.GoogleDrive;
+using Mnemo.Sync.Tests;
 
 namespace Mnemo.Host.Tests.Sync;
 

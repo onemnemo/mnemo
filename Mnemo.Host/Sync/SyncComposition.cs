@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Core.Services;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Host.Events;
 using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
@@ -9,11 +9,11 @@ using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.Sync.Adapters;
 using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
-using Mnemo.Infrastructure.Services.Sync.Assets;
-using Mnemo.Infrastructure.Services.Sync.Engine;
-using Mnemo.Infrastructure.Services.Sync.Setup;
-using Mnemo.Infrastructure.Services.Sync.State;
-using Mnemo.Infrastructure.Services.Sync.Transports.GoogleDrive;
+using Mnemo.Sync.Assets;
+using Mnemo.Sync.Engine;
+using Mnemo.Sync.Setup;
+using Mnemo.Sync.State;
+using Mnemo.Sync.Transports.GoogleDrive;
 
 namespace Mnemo.Host.Sync;
 

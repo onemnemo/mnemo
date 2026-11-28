@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http;
-using Mnemo.Infrastructure.Services.Sync.Engine;
-using Mnemo.Infrastructure.Services.Sync.Setup;
+using Mnemo.Sync.Engine;
+using Mnemo.Sync.Setup;
 
 namespace Mnemo.Host.Sync;
 

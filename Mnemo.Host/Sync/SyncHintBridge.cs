@@ -1,6 +1,6 @@
 using Mnemo.Core.Models.Mindmap;
 using Mnemo.Core.Services;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Infrastructure.Services.Sync.Adapters;
 
 namespace Mnemo.Host.Sync;

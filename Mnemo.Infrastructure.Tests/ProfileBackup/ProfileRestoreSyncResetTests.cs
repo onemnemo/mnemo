@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Mnemo.Infrastructure.Services.ProfileBackup;
-using Mnemo.Infrastructure.Services.Sync.Setup;
+using Mnemo.Sync.Setup;
 using TestProfile = Mnemo.Infrastructure.Tests.ProfileBackup.ProfileBackupServiceTests.TestProfile;
 
 namespace Mnemo.Infrastructure.Tests.ProfileBackup;
