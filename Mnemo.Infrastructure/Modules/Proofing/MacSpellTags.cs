@@ -35,7 +35,9 @@ internal static class MacSpellTags
 
         try
         {
-            var name = CultureInfo.CreateSpecificCulture(native.Trim().Replace('_', '-')).Name;
+            // ICU on macOS and Linux makes up a culture for any well-formed tag, so only known ones count.
+            var known = CultureInfo.GetCultureInfo(native.Trim().Replace('_', '-'), predefinedOnly: true);
+            var name = CultureInfo.CreateSpecificCulture(known.Name).Name;
             return name.Length > 0 ? name : null;
         }
         catch (CultureNotFoundException)
