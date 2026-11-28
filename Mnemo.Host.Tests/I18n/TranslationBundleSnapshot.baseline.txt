@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 6e7bcd87aaa6f4cd160168b9437f40b46d2c9c64852383d04ab30ba1ea546ca8
+sha256 ded7025afde40b997f6cda036b5c05be709f9c5fec1c66489c5d9b08dbd81874
 namespaces 37
-keys 2887
+keys 2883
   App 60
   Common 107
   EmojiPicker 14
@@ -39,15 +39,15 @@ keys 2887
   WidgetGoals 18
   WidgetLeeches 4
   WidgetLibrary 37
-  WidgetRecent 10
+  WidgetRecent 6
   WidgetRetention 4
   WidgetStreak 6
   WidgetToday 13
 
 culture de
-sha256 2262c5db7b9213b1c25c926f2c85928be93d222c1eef6345571c5830db4bfa64
+sha256 6e880bbec1e9d9ac79a8ee33f71d9170c1b944a197fde7ecb68565430bf27a51
 namespaces 37
-keys 2887
+keys 2883
   App 60
   Common 107
   EmojiPicker 14
@@ -81,15 +81,15 @@ keys 2887
   WidgetGoals 18
   WidgetLeeches 4
   WidgetLibrary 37
-  WidgetRecent 10
+  WidgetRecent 6
   WidgetRetention 4
   WidgetStreak 6
   WidgetToday 13
 
 culture es
-sha256 53c1c6038659bac9e64bf389dd65a80b9e241c06eec8fdf0cdb2e418d1472fe1
+sha256 65e4a75ba6a839e129eb4ba0c4c616d67610886d3cc08e065fb9d7d7953037d8
 namespaces 37
-keys 2887
+keys 2883
   App 60
   Common 107
   EmojiPicker 14
@@ -123,15 +123,15 @@ keys 2887
   WidgetGoals 18
   WidgetLeeches 4
   WidgetLibrary 37
-  WidgetRecent 10
+  WidgetRecent 6
   WidgetRetention 4
   WidgetStreak 6
   WidgetToday 13
 
 culture ja
-sha256 41d659bffe7bd1a4508e45a5ebb9a59e67c78ed3bda30db6b29fbae1f2932e9f
+sha256 34643d7cadc04069bf30c029d23afb6c0e199334c7697f530f0e89c05abfb894
 namespaces 37
-keys 2887
+keys 2883
   App 60
   Common 107
   EmojiPicker 14
@@ -165,15 +165,15 @@ keys 2887
   WidgetGoals 18
   WidgetLeeches 4
   WidgetLibrary 37
-  WidgetRecent 10
+  WidgetRecent 6
   WidgetRetention 4
   WidgetStreak 6
   WidgetToday 13
 
 culture nb
-sha256 6516936c5611ef8392d6142d6f9c38101bf6c54de3b6cf698b00e2545fb77a41
+sha256 e1503935c8ee592cbf71fa210b1af2868e2827a0c55042fea7b03adc24e43cac
 namespaces 37
-keys 2887
+keys 2883
   App 60
   Common 107
   EmojiPicker 14
@@ -207,7 +207,7 @@ keys 2887
   WidgetGoals 18
   WidgetLeeches 4
   WidgetLibrary 37
-  WidgetRecent 10
+  WidgetRecent 6
   WidgetRetention 4
   WidgetStreak 6
   WidgetToday 13

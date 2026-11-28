@@ -1399,11 +1399,7 @@
     "Title": "Recent",
     "Description": "Your last notes and decks together, newest first.",
     "StartNote": "New note",
-    "StartNoteHint": "A page to write in",
-    "StartDeckHint": "Cards to study",
     "StartMap": "New mind map",
-    "StartMapHint": "Ideas on a canvas",
-    "StartImportHint": "Markdown or Mnemo files",
     "Untitled": "Untitled",
     "SettingCount": "Items"
   },

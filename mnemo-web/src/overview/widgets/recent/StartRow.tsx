@@ -8,7 +8,7 @@ import { StartButton } from "./StartButton"
 const NS = "WidgetRecent"
 
 export interface StartRowProps {
-  /** Tiles carry a title and a hint. Compact rows carry the title alone. */
+  /** Tiles and compact rows carry a title and an icon. */
   variant: "tiles" | "compact"
   columns: number
   /** Sitting on a panel, so the buttons take a sunken tone to show against it. */
@@ -21,10 +21,10 @@ export function StartRow({ variant, columns, framed = false }: StartRowProps) {
   const { run } = useCommandRunner()
 
   const starts = [
-    { title: t(NS, "StartNote"), hint: t(NS, "StartNoteHint"), icon: "file-text", onSelect: () => run("new-page") },
-    { title: t("Library", "NewDeck"), hint: t(NS, "StartDeckHint"), icon: "square-stack", onSelect: () => run("new-deck") },
-    { title: t(NS, "StartMap"), hint: t(NS, "StartMapHint"), icon: "network", onSelect: () => run("new-map") },
-    { title: t("Sidebar", "Import"), hint: t(NS, "StartImportHint"), icon: "download", onSelect: () => openImport("home") },
+    { title: t(NS, "StartNote"), icon: "file-text", onSelect: () => run("new-page") },
+    { title: t("Library", "NewDeck"), icon: "square-stack", onSelect: () => run("new-deck") },
+    { title: t(NS, "StartMap"), icon: "network", onSelect: () => run("new-map") },
+    { title: t("Sidebar", "Import"), icon: "download", onSelect: () => openImport("home") },
   ]
 
   const buttons = starts.map((start) => <StartButton key={start.icon} {...start} variant={variant} framed={framed} />)

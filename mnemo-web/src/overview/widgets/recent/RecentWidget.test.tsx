@@ -73,39 +73,24 @@ describe("RecentWidget", () => {
   const empty = { state: "empty", rows: [], retry: () => {} }
   const titles = ["StartNote", "NewDeck", "StartMap", "Import"]
 
-  it("draws four tiles with their hints at 4x1", () => {
+  it("draws four tiles with their titles at 4x1", () => {
     const view = show(4, 1, empty)
     const buttons = [...view.querySelectorAll("button")]
-    expect(buttons.map((button) => button.textContent)).toEqual([
-      "StartNoteStartNoteHint",
-      "NewDeckStartDeckHint",
-      "StartMapStartMapHint",
-      "ImportStartImportHint",
-    ])
+    expect(buttons.map((button) => button.textContent)).toEqual(titles)
     expect(view.querySelector<HTMLElement>("div.grid")?.style.gridTemplateColumns).toContain("repeat(4")
     expect(view.textContent).not.toContain("EmptyState")
-  })
-
-  it("names each tile by its title and describes it by its hint", () => {
-    const view = show(4, 1, empty)
-    for (const button of view.querySelectorAll("button")) {
-      const hint = document.getElementById(button.getAttribute("aria-describedby") ?? "")
-      expect(hint?.textContent).toMatch(/Hint$/)
-      expect(button.textContent?.startsWith(hint?.previousElementSibling?.textContent ?? "?")).toBe(true)
-    }
   })
 
   it("draws two columns of tiles on a sunken tone at 2x2", () => {
     const view = show(2, 2, empty)
     expect(view.querySelector<HTMLElement>("div.grid")?.style.gridTemplateColumns).toContain("repeat(2")
-    expect(view.textContent).toContain("StartNoteHint")
     expect(view.querySelector("button")?.className).toContain("bg-canvas-sunken")
   })
 
   it.each([
     [2, 1, 2],
     [1, 2, 1],
-  ])("draws compact rows with no hint at %ix%i", (columns, rows, count) => {
+  ])("draws compact rows at %ix%i", (columns, rows, count) => {
     const view = show(columns, rows, empty)
     expect([...view.querySelectorAll("button")].map((button) => button.textContent)).toEqual(titles)
     expect(view.textContent).not.toContain("Hint")

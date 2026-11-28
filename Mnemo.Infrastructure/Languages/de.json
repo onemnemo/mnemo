@@ -1399,11 +1399,7 @@
     "Title": "Zuletzt verwendet",
     "Description": "Deine letzten Notizen und Stapel zusammen, das Neueste zuerst.",
     "StartNote": "Neue Notiz",
-    "StartNoteHint": "Eine Seite zum Schreiben",
-    "StartDeckHint": "Karten zum Lernen",
     "StartMap": "Neue Mindmap",
-    "StartMapHint": "Ideen auf einer Fläche",
-    "StartImportHint": "Markdown- oder Mnemo-Dateien",
     "Untitled": "Ohne Titel",
     "SettingCount": "Einträge"
   },

@@ -1399,11 +1399,7 @@
     "Title": "Nylig brukt",
     "Description": "De siste notatene og kortstokkene dine samlet, nyeste først.",
     "StartNote": "Nytt notat",
-    "StartNoteHint": "En side å skrive på",
-    "StartDeckHint": "Kort å øve på",
     "StartMap": "Nytt tankekart",
-    "StartMapHint": "Ideer på et lerret",
-    "StartImportHint": "Markdown- eller Mnemo-filer",
     "Untitled": "Uten tittel",
     "SettingCount": "Elementer"
   },

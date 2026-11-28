@@ -1393,11 +1393,7 @@
     "Title": "最近の項目",
     "Description": "最近開いたノートとデッキをまとめて、新しい順に。",
     "StartNote": "新しいノート",
-    "StartNoteHint": "書くためのページ",
-    "StartDeckHint": "学習するカード",
     "StartMap": "新しいマインドマップ",
-    "StartMapHint": "キャンバス上のアイデア",
-    "StartImportHint": "MarkdownまたはMnemoファイル",
     "Untitled": "無題",
     "SettingCount": "表示件数"
   },

@@ -1399,11 +1399,7 @@
     "Title": "Recientes",
     "Description": "Tus últimas notas y mazos juntos, lo más reciente primero.",
     "StartNote": "Nueva nota",
-    "StartNoteHint": "Una página para escribir",
-    "StartDeckHint": "Tarjetas para estudiar",
     "StartMap": "Nuevo mapa mental",
-    "StartMapHint": "Ideas en un lienzo",
-    "StartImportHint": "Archivos Markdown o Mnemo",
     "Untitled": "Sin título",
     "SettingCount": "Elementos"
   },
