@@ -90,7 +90,7 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
         id: "LanguageAndRegion",
         title: "LanguageAndRegion",
         rows: [
-          { kind: "custom", id: "language", title: "Language", description: "LanguageDescription" },
+          { kind: "custom", id: "language", title: "Language" },
         ],
       },
       {
@@ -268,7 +268,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             kind: "dropdown",
             key: "Mindmap.MinimapVisibility",
             title: "ShowMinimap",
-            description: "ShowMinimapDescription",
             defaultValue: "Auto",
             options: ["Auto", "On", "Off"].map((v) => ({ value: v })),
           },
@@ -288,7 +287,7 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
         id: "Theme",
         title: "Theme",
         rows: [
-          { kind: "custom", id: "theme-gallery", title: "AppTheme", description: "AppThemeDescription" },
+          { kind: "custom", id: "theme-gallery", title: "AppTheme" },
           { kind: "custom", id: "accent-picker", title: "AccentColor", description: "AccentColorDescription" },
         ],
       },
