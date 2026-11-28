@@ -582,7 +582,8 @@ describe("OverviewRoute keyboard customize", () => {
 
     expect(useOverviewStore.getState().draft).toHaveLength(2)
     expect(toasts()[0].title).toBe("WidgetRemovedFormat")
-    expect(tiles().includes(document.activeElement as HTMLElement)).toBe(true)
+    // Focus moves on the next animation frame, which slow runners reach after settle().
+    await vi.waitFor(() => expect(tiles().includes(document.activeElement as HTMLElement)).toBe(true))
   })
 
   it("keeps a tile the library just added in the tab order", async () => {
