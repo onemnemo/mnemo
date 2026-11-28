@@ -5,6 +5,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { cn } from "@/lib/utils"
 
 import { FOCUS } from "./interaction"
+import { MODAL_MENU_CLASS } from "./modal-menu"
 
 /** A small (?) that opens a dark tip card with a title, an optional drawing and a sentence. */
 export function InfoTip({
@@ -21,25 +22,34 @@ export function InfoTip({
   className?: string
 }) {
   const [open, setOpen] = useState(false)
+  const [inDialog, setInDialog] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const describedBy = useId()
   const timer = useRef(0)
   const pinned = useRef(false)
   const later = (value: boolean, ms: number) => {
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setOpen(value), ms)
+    timer.current = window.setTimeout(() => show(value), ms)
   }
   useEffect(() => () => window.clearTimeout(timer.current), [])
+  // A tip opened inside a dialog takes the dialog menu tier, or it paints behind the dialog.
+  const show = (value: boolean) => {
+    if (value) setInDialog(Boolean(triggerRef.current?.closest("[role=dialog]")))
+    setOpen(value)
+  }
 
   return (
     <RadixPopover.Root
       open={open}
       onOpenChange={(next) => {
+        if (next) setInDialog(Boolean(triggerRef.current?.closest("[role=dialog]")))
         if (!next) pinned.current = false
         setOpen(next)
       }}
     >
       <RadixPopover.Trigger asChild>
         <button
+          ref={triggerRef}
           type="button"
           aria-label={label}
           aria-describedby={describedBy}
@@ -50,9 +60,9 @@ export function InfoTip({
             event.preventDefault()
             window.clearTimeout(timer.current)
             pinned.current = true
-            setOpen(true)
+            show(true)
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => show(true)}
           onBlur={() => {
             pinned.current = false
             setOpen(false)
@@ -82,8 +92,9 @@ export function InfoTip({
           onPointerEnter={() => later(true, 0)}
           onPointerLeave={() => !pinned.current && later(false, 120)}
           className={cn(
-            // Z_LAYERS.menu, spelled out because Tailwind reads class names from the source.
-            "z-[95] w-[240px] origin-[var(--radix-popper-transform-origin)] rounded-[10px] bg-tip p-3 text-tip-ink outline-none",
+            // Z_LAYERS.menu, or the dialog menu tier inside a dialog. Spelled out for Tailwind.
+            inDialog ? MODAL_MENU_CLASS : "z-[95]",
+            "w-[240px] origin-[var(--radix-popper-transform-origin)] rounded-[10px] bg-tip p-3 text-tip-ink outline-none",
             "shadow-[0_0_0_1px_var(--tip-ring),var(--e-pop)]",
             "data-[state=open]:animate-menu-in data-[state=closed]:pointer-events-none",
           )}
