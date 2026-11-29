@@ -16,6 +16,10 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+### Fixed
+
+- **Flashcards.** The Move to menu opens inside the window and can be searched. Moving a deck or map to a folder uses the same searchable picker.
+
 ## 0.9.0
 
 Mnemo 0.9.0 is the first UI pass with our new designer. Every page, menu and dialog has been redrawn, every page opens as a tab, and notes, decks and maps share one library. Mnemo is licensed under AGPLv3 from this release.
