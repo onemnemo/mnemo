@@ -13,11 +13,9 @@ export interface SegmentedOption<T extends string> {
   label: string
   icon?: IconName
   disabled?: boolean
-  /** A second line in the tooltip, for an option whose label needs spelling out. */
   detail?: string
 }
 
-/** Two to four short exclusive choices, all visible, with a chip that slides to the chosen one. */
 export function Segmented<T extends string>({
   value,
   options,
@@ -29,19 +27,15 @@ export function Segmented<T extends string>({
   value: T
   options: readonly SegmentedOption<T>[]
   onChange: (next: T) => void
-  /** Accessible name for the group, since the visible label usually lives in the row beside it. */
   label: string
-  /** For extensions and the like, which read as filenames rather than words. */
   mono?: boolean
   className?: string
 }) {
-  // With nothing checked the first option is the tab stop.
   const checkedIndex = options.findIndex((option) => option.value === value)
 
   const rail = useRef<HTMLDivElement>(null)
   const [chip, setChip] = useState<{ left: number; width: number } | null>(null)
 
-  // Measured before paint; re-measured when the rail or any option resizes.
   useLayoutEffect(() => {
     const el = rail.current
     if (!el) return
@@ -81,14 +75,12 @@ export function Segmented<T extends string>({
               role="radio"
               aria-checked={on}
               disabled={option.disabled}
-              // Roving tab stop: arrows move between options.
               tabIndex={isTabStop ? 0 : -1}
               onKeyDown={(event) => {
                 const at = rovingIndex(event.key, index, options.length, (i) => Boolean(options[i].disabled))
                 if (at === null) return
                 event.preventDefault()
                 onChange(options[at].value)
-                // Focus follows the selection.
                 rail.current?.querySelectorAll<HTMLElement>('[role="radio"]')[at]?.focus()
               }}
               onClick={() => onChange(option.value)}

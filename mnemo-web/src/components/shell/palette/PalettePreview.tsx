@@ -33,7 +33,7 @@ interface PalettePreviewProps {
 export function PalettePreview({ hit, command, tokens, decks, canPeek, onPeek, onNewTab, onStudy }: PalettePreviewProps) {
   const t = useT()
   const openable = hit !== null && canOpenInTab(hit)
-  // Above the keyed body, so the settle delay survives moving from row to row.
+  // Kept above the keyed body so the settle delay survives moving between rows.
   const note = useNotePreview(hit?.kind === "note" ? hit.entityId : null)
 
   return (

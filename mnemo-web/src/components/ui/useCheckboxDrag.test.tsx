@@ -36,7 +36,7 @@ function Rows({ initial, ids = IDS }: { initial: readonly string[]; ids?: readon
 
 const sorted = () => [...selected].sort()
 
-/** jsdom has no layout, so the row under the pointer is looked up by its y as an index. */
+// jsdom has no layout so the row under the pointer is found by its y index.
 function underPointer() {
   document.elementFromPoint = (_x: number, y: number) => container.querySelectorAll("[data-card-id]")[y] ?? null
 }
@@ -169,7 +169,6 @@ it("leaves a press that never leaves its box to the checkbox's own click", () =>
 })
 
 it("scrolls the list along while the drag sits near its bottom edge", async () => {
-  // A 100px tall scroller over a taller list, with the pointer 5px above its bottom.
   container.style.overflowY = "auto"
   let scrollTop = 0
   Object.defineProperties(container, {

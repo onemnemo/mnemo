@@ -37,7 +37,7 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 
-/** jsdom measures nothing, so each element carries its own answer. */
+// jsdom measures nothing. Each element gets a stubbed rect.
 function box(element: HTMLElement, x: number, y: number, w: number, h: number): void {
   element.getBoundingClientRect = () =>
     ({ x, y, left: x, top: y, right: x + w, bottom: y + h, width: w, height: h, toJSON: () => ({}) }) as DOMRect
@@ -147,7 +147,6 @@ describe("useDragRegions", () => {
     mount()
     expect(mocks.report).toHaveBeenCalledTimes(1)
 
-    // A mutation that moves nothing: same rectangles, so no second message.
     const inert = document.createElement("div")
     box(inert, 0, 100, 10, 10)
     await act(async () => {
@@ -156,7 +155,6 @@ describe("useDragRegions", () => {
     })
     expect(mocks.report).toHaveBeenCalledTimes(1)
 
-    // A mutation that adds a surface republishes the new set.
     const strip = document.createElement("div")
     strip.className = "drag-region"
     box(strip, 0, 48, 400, 40)
@@ -185,7 +183,6 @@ describe("useDragRegions", () => {
     mount()
     expect(mocks.report).toHaveBeenLastCalledWith([{ x: 8, y: 48, w: 240, h: 40 }], [])
 
-    // The row is still at its open position, only the sheet's state says it is gone.
     await act(async () => {
       sheet.setAttribute("inert", "")
       await new Promise((resolve) => setTimeout(resolve, 80))

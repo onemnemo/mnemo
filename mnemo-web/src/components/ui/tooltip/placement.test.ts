@@ -6,7 +6,6 @@ const VIEWPORT = { width: 1000, height: 700 }
 const OPTIONS = { offset: 8, padding: 8 }
 const TIP = { width: 100, height: 30 }
 
-/** A 28px control, positioned by its top-left corner. */
 function control(x: number, y: number) {
   return { x, y, width: 28, height: 28 }
 }

@@ -4,7 +4,6 @@ import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/component
 
 import { OpenInNewTabItem } from "./OpenInNewTabItem"
 
-/** A sidebar control with a menu that offers its page in a new tab. */
 export function NewTabMenu({ route, children }: { route: string; children: ReactNode }) {
   return (
     <ContextMenu>

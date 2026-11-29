@@ -131,7 +131,6 @@ describe("OverlayScrollArea", () => {
     const { viewport, thumb } = mount()
     thumb.setPointerCapture = vi.fn()
     fire(thumb, pointer("pointerdown", { clientY: 50 }))
-    // Range 600 over a 392 track minus a 100 thumb gives 292px of travel.
     fire(thumb, pointer("pointermove", { clientY: 50 + 146 }))
     expect(viewport.scrollTop).toBeCloseTo(300)
     fire(thumb, pointer("pointerup"))

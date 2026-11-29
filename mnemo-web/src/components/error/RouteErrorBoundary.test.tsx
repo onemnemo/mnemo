@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * A route that throws costs the user that route, not the shell. The boundary sits between
- * the chrome and the canvas: the failure stays inside it, the route it was told about is
- * asked to forget what it remembered, and the next navigation gets a fresh mount.
- */
-
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -26,8 +20,6 @@ beforeEach(() => {
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
-  // React reports a caught error on the console as well; the boundary logs it once more
-  // with the route. Neither is the test's concern.
   consoleError = vi.spyOn(console, "error").mockImplementation(() => {})
 })
 
@@ -120,8 +112,7 @@ describe("RouteErrorBoundary", () => {
   })
 
   it("returns to the overview by navigating, or by a reset and a reload when the overview is what failed", () => {
-    // A location double, because jsdom does not implement reload and a same-fragment hash
-    // assignment is the case under test.
+    // jsdom does not implement reload.
     const reload = vi.fn()
     const stub: Record<string, unknown> = { ...window.location, hash: "#/flashcards/deck-1", reload }
     stub.replace = (url: string) => {
@@ -140,8 +131,6 @@ describe("RouteErrorBoundary", () => {
       expect(stub.hash).toBe("#/overview")
       expect(reload).not.toHaveBeenCalled()
 
-      // The overview itself failed: the hash cannot change, so the memory is cleared and the
-      // window reloaded, the way the whole-window crash screen does it.
       mount(
         <RouteErrorBoundary hash="#/overview" routeKey="overview">
           <Throws />

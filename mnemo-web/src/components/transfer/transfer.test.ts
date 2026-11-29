@@ -17,7 +17,6 @@ import {
 } from "./import-queue"
 import { importResultNotice, mergeResults } from "./import-result"
 
-// Renders "ns.Key(param=value)" so assertions do not depend on a locale.
 const t: TranslateFn = (ns, key, params) => {
   const rendered = Object.entries(params ?? {})
     .map(([name, value]) => `${name}=${String(value)}`)

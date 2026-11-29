@@ -1,12 +1,3 @@
-/**
- * The crop math, pinned.
- *
- * Everything a stored crop promises rests on these functions agreeing with each other: the stage
- * drags with `panBy`, the slider zooms with `zoomAt`, the value saved is `toCrop`, and reopening
- * it is `fromCrop`. A drift between any two of them shows up as a picture that moves when nobody
- * touched it, which is exactly the failure a crop is meant to make impossible.
- */
-
 import { describe, expect, it } from "vitest"
 
 import {
@@ -26,13 +17,10 @@ import {
   type View,
 } from "./geometry"
 
-/** A landscape source under a square frame: width overhangs, height binds at zoom 1. */
 const WIDE: Frame = { fw: 200, fh: 200, ratio: 2 }
 
-/** A portrait source under a square frame: height overhangs. */
 const TALL: Frame = { fw: 200, fh: 200, ratio: 0.5 }
 
-/** A source and a frame of the same shape: no overhang at all at zoom 1. */
 const EXACT: Frame = { fw: 300, fh: 150, ratio: 2 }
 
 function near(actual: number, expected: number, tolerance = 1e-9): void {
@@ -73,7 +61,6 @@ describe("scaled", () => {
 
 describe("panBy", () => {
   it("moves the picture with the drag, as a fraction of the overhang", () => {
-    // 200px of overhang on the width, so dragging 20px right moves the pan a tenth back.
     const next = panBy(FIT, 20, 0, WIDE)
     near(next.ox, 0.4)
     expect(next.oy).toBe(0.5)
@@ -226,8 +213,6 @@ describe("view to crop and back", () => {
   for (const frame of frames) {
     for (const view of views) {
       it(`round trips ${JSON.stringify(view)} under ${JSON.stringify(frame)}`, () => {
-        // Only views the stage can actually reach: an axis with no overhang is pinned centre by
-        // panBy and zoomAt, and a crop cannot carry a pan the frame does not have room for.
         const reachable = panBy(view, 0, 0, frame)
         viewNear(fromCrop(toCrop(reachable, frame)), reachable, 1e-9)
       })
@@ -261,7 +246,6 @@ describe("fitCropToContainer", () => {
   const natural = { width: 400, height: 200 }
 
   it("covers a container narrower than the crop window", () => {
-    // A square window out of a 2:1 source, into a 3:1 container: the width binds.
     const crop: ImageCrop = { x: 0.25, y: 0, w: 0.5, h: 1, aspect: 1 }
     expect(fitCropToContainer(crop, { width: 300, height: 100 }, natural)).toEqual({
       width: 600,
@@ -292,7 +276,6 @@ describe("fitCropToContainer", () => {
   })
 
   it("falls back to plain cover for an uncropped source", () => {
-    // Which is what object-fit: cover with a centred position would have produced.
     expect(fitCropToContainer(wholeCrop(2), { width: 100, height: 100 }, natural)).toEqual({
       width: 200,
       height: 100,
@@ -312,8 +295,6 @@ describe("fitCropToContainer", () => {
   })
 
   it("takes the window's real shape from the natural size, not from the stored aspect", () => {
-    // A stored aspect that disagrees with the pixels (a source swapped for a differently shaped
-    // file) must not stretch the picture, so the natural size wins.
     const crop: ImageCrop = { x: 0, y: 0, w: 1, h: 1, aspect: 1 }
     const layout = fitCropToContainer(crop, { width: 100, height: 100 }, natural)
     near(layout.width / layout.height, 2)
@@ -372,8 +353,6 @@ describe("fitCropToContainer", () => {
         expect(windowW).toBeGreaterThanOrEqual(container.width - 1e-9)
         expect(windowH).toBeGreaterThanOrEqual(container.height - 1e-9)
 
-        // And the window stays centred on the container, which is what stops a wider pane
-        // sliding the subject out of view.
         const windowLeft = layout.left + crop.x * layout.width
         const windowTop = layout.top + crop.y * layout.height
         near(windowLeft + windowW / 2, container.width / 2, 1e-9)

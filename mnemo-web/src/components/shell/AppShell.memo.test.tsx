@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** A shell re-render with the same location keeps the page element, so the page does not render again. */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

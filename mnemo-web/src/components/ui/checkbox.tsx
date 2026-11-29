@@ -4,10 +4,7 @@ import { cn } from "@/lib/utils"
 
 import { FOCUS, PRESS } from "./interaction"
 
-/**
- * A 16px box that fills near-black when on, not accent-coloured.
- * `onToggle` takes no argument because an indeterminate box would report `true` either way.
- */
+// onToggle takes no argument because an indeterminate box would report true either way.
 export function Checkbox({
   checked,
   onToggle,
@@ -25,14 +22,12 @@ export function Checkbox({
       onCheckedChange={onToggle}
       aria-label={label}
       onClick={(event) => event.stopPropagation()}
-      // Keeps a double-click on the box from reaching the row.
       onDoubleClick={(event) => event.stopPropagation()}
       className={cn(
         "grid size-4 shrink-0 place-items-center rounded-[4px]",
         "transition-[background-color,box-shadow,transform] duration-[var(--duration-fast)]",
         FOCUS,
         PRESS,
-        // An inset ring, so the box never changes size.
         checked === false
           ? "shadow-[inset_0_0_0_1.5px_var(--ink-3)] hover:shadow-[inset_0_0_0_1.5px_var(--ink-2)]"
           : "bg-solid text-solid-fg",

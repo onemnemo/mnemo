@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * A render throw in one route stays inside the canvas: the rail is still there, the canvas
- * says what happened, and the route is told to forget what it remembered.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

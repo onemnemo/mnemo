@@ -15,11 +15,6 @@ import { useThemeStore } from "@/stores/theme"
 
 import { useLogo } from "./useLogo"
 
-/**
- * The Mnemo mark or the full lockup, in the logo the user picked. A banded logo is drawn
- * inline with the wordmark in ink; the accent logo is the single-colour art, tinted by
- * the accent.
- */
 export function BrandLogo({
   variant,
   width,
@@ -31,12 +26,11 @@ export function BrandLogo({
   width: number
   height: number
   className?: string
-  /** Draw this logo rather than the chosen one (the picker's own tiles). */
   logo?: LogoId
 }) {
   const chosen = useLogo()
   const dark = useThemeStore((s) => s.theme === "dark")
-  // useId output carries characters a url(#...) reference would need escaped.
+  // useId output has characters that a url(#...) reference would need escaped.
   const gradient = `brand-${useId().replace(/[^\w-]/g, "")}`
   const mark = brandMark(logo ?? chosen)
 

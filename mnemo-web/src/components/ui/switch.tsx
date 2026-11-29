@@ -2,7 +2,6 @@ import { cn } from "@/lib/utils"
 
 import { DISABLED, FOCUS } from "./interaction"
 
-/** An on/off toggle: "this behaviour is on", where a checkbox is "include this". */
 export function Switch({
   checked,
   onChange,

@@ -5,12 +5,6 @@ import { cn } from "@/lib/utils"
 
 import { useWindowActions } from "./useWindowActions"
 
-/**
- * The window buttons for the platform, drawn by us because the window has no OS titlebar.
- *
- * Windows gets square buttons and Linux round ones, both on the right with close in the
- * corner. macOS keeps its buttons on the left, drawn by TrafficLights, so this draws nothing there.
- */
 export function WindowControls() {
   const platform = windowPlatform()
   const actions = useWindowActions()

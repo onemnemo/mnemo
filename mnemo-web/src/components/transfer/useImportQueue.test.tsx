@@ -59,7 +59,6 @@ async function queueOf(count: number): Promise<void> {
 }
 
 async function settleAll(): Promise<void> {
-  // Settling one upload starts the next, so this loops until the pool runs dry.
   while (pending.length > 0) {
     await act(async () => {
       for (const upload of pending.splice(0)) upload.resolve({ uploadId: `id-${upload.name}`, name: upload.name })

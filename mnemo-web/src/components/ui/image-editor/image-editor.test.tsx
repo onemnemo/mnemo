@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The dialog's contract with its callers: one request at a time, an answer on both buttons, and
- * no object url left alive after either.
- *
- * Everything mounts under StrictMode on purpose. The app runs under it, an effect cleanup with a
- * real side effect passes a plain render and breaks the running window, and the url bookkeeping
- * here is exactly the kind of thing that gets written into one.
- */
-
 import { StrictMode, act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -18,7 +9,7 @@ import { editImage, useImageEditorStore, type ImageEditResult } from "./store"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-/** The decode probes the dialog opened, newest last. jsdom loads nothing on its own. */
+// jsdom loads no images. The decode probes are faked.
 const probes: FakeImage[] = []
 
 class FakeImage {
@@ -101,10 +92,10 @@ function presets(): HTMLElement | null {
   return document.querySelector('[role="radiogroup"]')
 }
 
-/** A button in the dialog by its label. Translations resolve to their own key on an empty bundle. */
+// Translations resolve to their own key in the test bundle.
 function button(label: string): HTMLButtonElement {
   const found = [...document.querySelectorAll("button")].find(
-    // Trimmed because a labelled button carries its icon's markup ahead of the words.
+    // Trimmed because a labelled button has its icon's markup ahead of the words.
     (element) => (element.textContent ?? "").trim() === label,
   )
   expect(found, `no button labelled ${label}`).toBeDefined()
@@ -123,7 +114,7 @@ function imageFile(name = "shot.png", size = 1024, type = "image/png"): File {
   return file
 }
 
-/** Picks a file the way the hidden input reports one, since jsdom has no file chooser. */
+/** jsdom has no file chooser. */
 function choose(file: File): void {
   const input = document.querySelector("input[type='file']")
   expect(input, "the picker input is not mounted").not.toBeNull()
@@ -133,7 +124,6 @@ function choose(file: File): void {
   })
 }
 
-/** Answers the newest decode probe, which is the one StrictMode's second effect run opened. */
 function decode(width: number, height: number): void {
   const probe = probes.at(-1)
   expect(probe, "no decode was started").toBeDefined()
@@ -210,9 +200,6 @@ describe("the image editor dialog", () => {
   })
 
   it("leaves the view alone when a nudge has no overhang to move into", () => {
-    // The frame here follows the decoded ratio exactly (no locked aspect, no stored crop), so at
-    // zoom 1 the source covers with nothing left over on either axis: there is nowhere for an
-    // arrow key to pan to, and Reset has nothing to reset.
     open({ title: "Edit", src: "/api/notes/assets/a.png" })
     decode(800, 400)
 

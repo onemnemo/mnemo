@@ -24,12 +24,7 @@ import { SidePeek } from "@/peek/SidePeek"
 import { useSettingValue } from "@/settings/store"
 import { useShellStore } from "@/stores/shell"
 
-/**
- * The application frame: sidebar, title bar with the tabs, and the canvas.
- *
- * The sidebar and the canvas sit flush with a hairline between them. Modules own the
- * canvas and the breadcrumb trail; they touch nothing else in here.
- */
+// Modules own only the canvas and the breadcrumb trail.
 export function AppShell() {
   const hash = useHashRoute()
   const t = useT()
@@ -39,13 +34,12 @@ export function AppShell() {
   const edgeEnabled = useSettingValue("Appearance.EdgeReveal", true)
   const edge = useEdgeReveal({ enabled: edgeEnabled, collapsed })
 
-  // The page element is rebuilt only when the location changes, so a shell re-render lets React skip the page.
+  // Memoised on the hash so a shell re-render lets React skip the page.
   const resolved = useMemo(() => resolveRoute(hash), [hash])
   const hasBar = !isTransientRoute(resolved.key) && !isModuleHome(resolved.key, resolved.params)
   const activeRoute = activeNavRoute(categories, resolved.key)
   const activeItem = navItemForRoute(categories, activeRoute)
 
-  // Until a module publishes its own trail, the module's name is the whole of it.
   const crumbs: Crumb[] =
     published ??
     (activeItem
@@ -70,10 +64,9 @@ export function AppShell() {
       <div className={cn("flex min-w-0 flex-1 flex-col", !edge.active && "border-l border-line-soft")}>
         <TitleBar collapsed={collapsed} onExpand={() => useShellStore.getState().setSidebarCollapsed(false)} />
 
-        {/* The side peek is a sibling of the page column, so it runs under the tab strip. No z-index here: the peek's tier must compare against menus and the palette. */}
+        {/* Sets no z-index. Its layer must be ranked against menus and the palette. */}
         <div className="relative flex min-h-0 flex-1">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {/* Study and test sessions have bars of their own, and the module homes draw a header. */}
             {hasBar ? (
               <div className="shrink-0" style={{ marginRight: `var(${PEEK_BAR_INSET}, 0px)` }}>
                 <PageBar crumbs={crumbs} />
@@ -85,7 +78,7 @@ export function AppShell() {
                   {resolved.element}
                 </RouteErrorBoundary>
               </main>
-              {/* Scoped to the canvas rather than the window, so a toast can only cover a module's own content. */}
+              {/* Scoped to the canvas so toasts stay off the chrome. */}
               <ToastHost />
             </div>
           </div>

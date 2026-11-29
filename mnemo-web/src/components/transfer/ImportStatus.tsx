@@ -20,7 +20,6 @@ export function ConflictRow({
   policy: ConflictPolicy
   onPolicy: (policy: ConflictPolicy) => void
   disabled: boolean
-  /** Shown under the row when the chosen policy deletes something. */
   note?: string | null
 }) {
   const t = useT()

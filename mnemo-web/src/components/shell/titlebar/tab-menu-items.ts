@@ -1,15 +1,7 @@
 import type { IconName } from "@/components/icon/icon-registry"
 import type { TranslateFn } from "@/i18n/types"
 
-/**
- * The tab strip's verbs, described once, with no React and no store behind them
- * so the whole list can be read in a test without a DOM.
- *
- * The list is rebuilt on every render rather than captured on the press that
- * raises the menu. Shift+F10 and the Menu key fire a `contextmenu` with no
- * pointer event before it, so anything remembered from a press would be last
- * time's tab or nothing at all.
- */
+// Rebuilt on each render since Shift+F10 fires contextmenu with no pointer press.
 
 export interface TabMenuItem {
   readonly kind: "item"
@@ -27,12 +19,7 @@ export interface TabMenuSeparator {
 
 export type TabMenuEntry = TabMenuItem | TabMenuSeparator
 
-/**
- * Where the verbs go. Opening in the peek is optional: with no handler the item
- * is left out rather than shown greyed out. Disabled is for a verb that does
- * exist and cannot apply to this tab, such as closing the tabs to the left of
- * the first one.
- */
+// With no openInPeek handler the item is left out rather than greyed out.
 export interface TabMenuHandlers {
   readonly close: () => void
   readonly closeOthers: () => void
@@ -67,7 +54,6 @@ export function tabMenuItems({
       run: on.openInPeek,
     })
   }
-  // Only once there is something above it to divide from.
   if (entries.length > 0) entries.push({ kind: "separator", id: "sep.close" })
 
   entries.push(

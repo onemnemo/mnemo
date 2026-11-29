@@ -20,19 +20,14 @@ import { useTabWarm } from "./useTabWarm"
 import { tabMenuItems } from "./tab-menu-items"
 
 export interface StripTab {
-  /** The tab's key. */
   readonly id: string
   readonly title: string
-  /** The glyph drawn when the page has no emoji of its own. */
   readonly icon: string
   readonly emoji: string | null
-  /** Titles of the notes above this one, topmost first. Empty for a top level note. */
   readonly parents?: readonly string[]
-  /** Set when the tab shows a note, which is what a side peek can open. */
   readonly peekNoteId?: string
 }
 
-/** Titles shared by more than one open tab. Only those rows show their parent. */
 function ambiguousTitles(tabs: readonly StripTab[]): ReadonlySet<string> {
   const seen = new Set<string>()
   const twice = new Set<string>()
@@ -43,12 +38,11 @@ function ambiguousTitles(tabs: readonly StripTab[]): ReadonlySet<string> {
   return twice
 }
 
-/** A tab being dragged, by identity rather than index, so a refetch cannot stale it. */
+// Identity rather than index so a refetch cannot leave it stale.
 interface TabHandle {
   readonly id: string
 }
 
-/** Where a drop would land: the slot index, and where to paint the insertion line. */
 interface TabTarget {
   readonly index: number
   readonly x: number
@@ -58,7 +52,6 @@ const TAB_MIN = 120
 const PLUS_W = 28
 const OVERFLOW_W = 48
 
-/** How many tabs fit in the strip's content width, with room for the overflow button when some do not. */
 function visibleCount(total: number, width: number): number {
   if (width <= 0) return total
   const room = width - PLUS_W
@@ -66,7 +59,6 @@ function visibleCount(total: number, width: number): number {
   return Math.max(1, Math.floor((room - OVERFLOW_W) / TAB_MIN))
 }
 
-/** The tabs that stay in the strip, the active one in the last slot when it came from the overflow. */
 function visibleTabs(tabs: readonly StripTab[], count: number, activeId?: string): readonly StripTab[] {
   if (count >= tabs.length) return tabs
   const head = tabs.slice(0, count)
@@ -75,7 +67,6 @@ function visibleTabs(tabs: readonly StripTab[], count: number, activeId?: string
   return [...head.slice(0, count - 1), active]
 }
 
-/** The tabs in the title bar: 190px each, shrinking to 120px, then the rest wait in an overflow menu. */
 export function TabStrip({
   tabs,
   activeId,
@@ -91,18 +82,14 @@ export function TabStrip({
 }: {
   tabs: readonly StripTab[]
   activeId?: string
-  /** False when closing would leave the same Home tab behind. */
   canClose: boolean
   onSelect: (id: string) => void
   onClose: (id: string) => void
   onCloseScope: (id: string, scope: TabCloseScope) => void
   onReorder: (id: string, toIndex: number) => void
   onAdd: () => void
-  /** The new tab shortcut, drawn as keycaps in the button's tooltip. */
   addChord?: string | null
-  /** Offered only where a side panel exists to show a note in. */
   onOpenInPeek?: (noteId: string) => void
-  /** Called for an inactive tab the pointer has rested on or the keyboard has reached. */
   onWarm?: (id: string) => void
 }) {
   const t = useT()
@@ -122,7 +109,7 @@ export function TabStrip({
   const tabElement = (id: string | undefined) =>
     [...(barRef.current?.querySelectorAll<HTMLElement>("[data-tab-id]") ?? [])].find((el) => el.dataset.tabId === id)
 
-  /** The tab to focus once a close has rendered, as the menu's own return target may be gone. */
+  // Focused once the close renders. The menu's own return target may be gone.
   const focusAfterClose = useRef<string | null>(null)
 
   useEffect(() => {
@@ -132,7 +119,6 @@ export function TabStrip({
     tabElement(id)?.focus()
   }, [tabs])
 
-  // A focused tab that left the strip hands focus to the active tab, or the overflow button.
   useEffect(() => {
     const id = focusedTab.current
     if (id === null || shownKey.split("|").includes(id)) return
@@ -140,7 +126,6 @@ export function TabStrip({
     ;(tabElement(activeId) ?? overflowRef.current)?.focus()
   }, [shownKey, activeId])
 
-  /** A scope closes a whole range of tabs at once; `null` closes just this one. */
   function closeVerb(id: string, scope: TabCloseScope | null): () => void {
     return () => {
       const closing = scope === null ? [id] : tabsToClose(ids, id, scope)
@@ -166,13 +151,12 @@ export function TabStrip({
     plan: (handle, target) => {
       const count = shown.length
       const last = shown[count - 1]
-      // A swapped-in active tab is made real first, so the drop lands among tabs that stay visible.
+      // A swapped-in active tab is settled first so the drop lands among visible tabs.
       const swapped = count < tabs.length && tabs.indexOf(last) >= count
       const order = swapped ? [...tabs.filter((tab) => tab !== last).slice(0, count - 1), last] : tabs
       const from = order.findIndex((tab) => tab.id === handle.id)
       if (from === -1) return null
       const slot = Math.min(target.index, count)
-      // A drop either side of the tab's own slot is where it already is.
       if (slot === from || slot === from + 1) return null
       return {
         id: handle.id,
@@ -185,11 +169,10 @@ export function TabStrip({
       onReorder(plan.id, plan.index)
     },
     sameTarget: (a, b) => a?.index === b?.index,
-    // The close button owns its own press; dragging from it would be a misfire.
+    // The close button owns its own press. Dragging from it would be a misfire.
     ignorePressWithin: "button",
   })
 
-  /** Roving focus: the arrows move across the visible tabs and switch to the one they land on. */
   function handleTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>, index: number): void {
     if (shown.length === 0) return
     if (event.key === "Enter" || event.key === " ") {
@@ -197,7 +180,7 @@ export function TabStrip({
       onSelect(shown[index].id)
       return
     }
-    // The key labelled delete on a Mac sends Backspace.
+    // The Delete key on a Mac sends Backspace.
     if (event.key === "Delete" || (isMac && event.key === "Backspace")) {
       if (!canClose) return
       event.preventDefault()
@@ -272,7 +255,7 @@ export function TabStrip({
                   if (event.currentTarget.isConnected) focusedTab.current = null
                 }}
                 onPointerDown={(event) => {
-                  // Middle click closes, and preventDefault stops the platform scroll widget.
+                  // preventDefault stops the platform scroll widget on a middle press.
                   if (event.button === 1) {
                     event.preventDefault()
                     if (canClose) closeVerb(tab.id, null)()
@@ -292,7 +275,6 @@ export function TabStrip({
               >
                 <TabGlyph tab={tab} />
                 <span className="min-w-0 flex-1 truncate">{tab.title}</span>
-                {/* The active tab keeps its button in the row. The others lay it over the title's end. */}
                 {canClose ? (
                   <span
                     className={cn(

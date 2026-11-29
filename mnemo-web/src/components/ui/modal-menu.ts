@@ -1,4 +1,2 @@
-// The tier a menu takes when it is opened from inside a modal. Kept out of the component
-// files so both stay fast-refreshable, and spelled out because Tailwind reads class names
-// from the source. lib/z-layers.test.ts fails if this and Z_LAYERS.modalMenu drift apart.
+// Spelled out since Tailwind reads class names from source. lib/z-layers.test.ts pins it to Z_LAYERS.modalMenu.
 export const MODAL_MENU_CLASS = "z-[150]"

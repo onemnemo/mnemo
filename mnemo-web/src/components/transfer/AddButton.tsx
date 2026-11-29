@@ -6,7 +6,6 @@ import { useT } from "@/i18n/useT"
 const ADD_BUTTON =
   "inline-flex h-[34px] items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-text-secondary transition-colors hover:bg-frame-hover hover:text-text-primary disabled:pointer-events-none disabled:opacity-45 data-[state=open]:bg-frame-active"
 
-/** Footer Add button. It opens a files or folder menu when folders are on and is a plain file button otherwise. */
 export function AddButton({
   disabled,
   folders,

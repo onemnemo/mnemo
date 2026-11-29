@@ -16,17 +16,6 @@ interface Section {
   entries: readonly EmojiEntry[]
 }
 
-/**
- * The picker body: a search box, a clear button, and every category stacked in one
- * scroller under its own heading.
- *
- * Stacked rather than tabbed so the whole vocabulary is one scroll away. Searching
- * collapses it to a single results section, since a heading per category would
- * imply the results are grouped when they are ranked.
- *
- * Everything it knows about emoji comes from the index it loads at runtime, so
- * updating the emoji packages changes what this renders without touching it.
- */
 export function EmojiPicker({
   value,
   context = "",
@@ -34,7 +23,6 @@ export function EmojiPicker({
   onClear,
 }: {
   value: string | null
-  /** What the icon is for, usually a name. Only reorders the sections. */
   context?: string
   onSelect: (char: string) => void
   onClear: () => void
@@ -65,7 +53,6 @@ export function EmojiPicker({
       return entries.length > 0 ? [{ id: "results", label: tr("Results"), entries }] : []
     }
 
-    // Recent only earns a heading once there is something under it.
     const available: EmojiCategoryId[] = recent.length > 0 ? [RECENT_CATEGORY] : []
     for (const [id, entries] of index.byCategory) {
       if (id !== RECENT_CATEGORY && entries.length > 0) available.push(id)
@@ -78,8 +65,7 @@ export function EmojiPicker({
         entries: id === RECENT_CATEGORY ? resolve(index, recent) : (index.byCategory.get(id) ?? []),
       }))
       .filter((section) => section.entries.length > 0)
-    // tr is rebuilt whenever the language bundle changes, which is the only time
-    // the labels need recomputing, so it is safe to leave out of the deps.
+    // tr only changes with the language bundle and is safe to omit from the deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, query, recent, context, t])
 
@@ -103,8 +89,6 @@ export function EmojiPicker({
           />
         </div>
 
-        {/* An icon is optional, so "none" has to be one click rather than
-            something you go hunting for. */}
         <button
           type="button"
           onClick={onClear}
@@ -130,18 +114,11 @@ export function EmojiPicker({
   )
 }
 
-/** A 32px cell plus the 2px grid gap, which is what one row of eight costs. */
+/** Height of one row in px. */
 const ROW_HEIGHT = 34
 
-/**
- * One heading and its grid, where the grid is only built once it is near the
- * viewport.
- *
- * Every category stacked is around two thousand buttons, and building them all up
- * front cost more than a popover is allowed to. The placeholder reserves the exact
- * height the grid will take, so nothing shifts when it arrives and the scrollbar
- * tells the truth before it does.
- */
+// Grids build near the viewport only. Two thousand buttons up front is too slow.
+// The placeholder keeps the scrollbar accurate.
 function Section({
   section,
   value,
@@ -162,7 +139,7 @@ function Section({
       ([entry]) => {
         if (entry?.isIntersecting) setShown(true)
       },
-      // Well ahead of the scroll, so a fast flick does not land on a placeholder.
+      // Well ahead of the scroll so a fast flick does not reach a placeholder.
       { root: element.closest("[data-emoji-scroll]"), rootMargin: "400px" },
     )
 
@@ -184,9 +161,7 @@ function Section({
               title={entry.name}
               aria-label={entry.name}
               onClick={() => onPick(entry.char)}
-              // Full-width rather than a fixed 32px: eight fixed cells plus the
-              // scrollbar overflow the popover by a hair, and the resulting
-              // horizontal scrollbar is worse than a pixel of cell width.
+              // Full width because eight fixed cells and the scrollbar overflow the popover.
               className={cn(
                 "flex h-8 w-full items-center justify-center rounded-md text-[17px] leading-none transition-colors",
                 entry.char === value ? "bg-frame-active" : "hover:bg-frame-hover",
@@ -203,7 +178,6 @@ function Section({
   )
 }
 
-/** Recent is stored as bare characters, so it has to be looked back up to render. */
 function resolve(index: EmojiIndex, chars: readonly string[]): readonly EmojiEntry[] {
   return chars.map((char) => index.byChar.get(char)).filter((entry): entry is EmojiEntry => entry !== undefined)
 }

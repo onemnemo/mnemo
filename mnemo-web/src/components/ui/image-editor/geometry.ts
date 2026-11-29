@@ -1,31 +1,12 @@
-/**
- * The crop math, shared by the editor's stage and by every surface that draws a stored crop.
- *
- * Two rules carry the rest of it. Zoom is measured against cover fit rather than against the
- * source, so 1 always means exactly filling the frame, which is what lets pan and zoom survive
- * a change of frame shape untouched. Pan is a fraction of the available overhang, so clamping
- * is a plain 0 to 1 and no representable state shows empty ground inside the frame.
- *
- * Nothing here touches pixels. A crop is five numbers over an untouched source, so reopening an
- * edit a week later still crops the original instead of cropping a crop.
- */
-
-/** Which part of the source is showing, in fractions of the natural size rather than in pixels. */
 export interface ImageCrop {
-  /** Top left of the window. */
   x: number
   y: number
-  /** Its size. */
   w: number
   h: number
-  /**
-   * The frame's width over its height. Derivable from the natural size, carried anyway so a
-   * consumer can reserve the right box before the file has decoded.
-   */
+  /** Kept so a consumer can reserve the box before the file has decoded. */
   aspect: number
 }
 
-/** Frame size and source shape, which is everything the geometry reads. */
 export interface Frame {
   fw: number
   fh: number
@@ -33,9 +14,8 @@ export interface Frame {
   ratio: number
 }
 
-/** Where the source sits under the frame. */
 export interface View {
-  /** 1 is cover fit, not 100 percent of the source. */
+  /** 1 is cover fit. */
   zoom: number
   /** Fractions of the overhang, 0.5 being centred. */
   ox: number
@@ -47,7 +27,7 @@ export interface Size {
   height: number
 }
 
-/** An image's box inside a container, in container pixels. */
+/** In container pixels. */
 export interface CropLayout {
   width: number
   height: number
@@ -57,38 +37,24 @@ export interface CropLayout {
 
 export const FIT: View = { zoom: 1, ox: 0.5, oy: 0.5 }
 
-/**
- * Enough to lift a figure out of a screenshot, not enough to blow a thumbnail up into porridge.
- * Past this the honest answer is a better source.
- */
+/** Past this a better source is needed. */
 export const ZOOM_MAX = 4
 
-/** Keeps a degenerate crop from dividing by zero; smaller than any window anyone can drag. */
+/** Keeps a degenerate crop from dividing by zero. */
 export const MIN_FRACTION = 1e-6
 
 export function clamp(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, value))
 }
 
-/**
- * The scaled source, in frame pixels.
- *
- * Whichever edge would leave a gap is the one that binds, which is the whole of cover fit.
- * Doing it here rather than in CSS is what lets the same numbers drive the drag, the clamp and
- * the crop that comes out.
- */
+// Kept here so the drag and the crop use the same numbers.
 export function scaled({ fw, fh, ratio }: Frame, zoom: number): { sw: number; sh: number } {
   const frameAspect = fw / fh
   const base = ratio > frameAspect ? { w: fh * ratio, h: fh } : { w: fw, h: fw / ratio }
   return { sw: base.w * zoom, sh: base.h * zoom }
 }
 
-/**
- * A drag, in pixels, applied to the fractional pan.
- *
- * An axis with no overhang would divide by zero, so it pins to centre instead, which is also
- * the only correct answer for it.
- */
+// An axis with no overhang is pinned to centre.
 export function panBy(view: View, dx: number, dy: number, frame: Frame): View {
   const { sw, sh } = scaled(frame, view.zoom)
   const overhangX = sw - frame.fw
@@ -100,14 +66,7 @@ export function panBy(view: View, dx: number, dy: number, frame: Frame): View {
   }
 }
 
-/**
- * Zoom that holds one point still.
- *
- * `cx` and `cy` are pixels from the frame's top left. Find the source point under there now,
- * then solve for the pan that keeps it under there afterwards. The slider and the keyboard have
- * no cursor, so they pass the frame centre and reuse this rather than growing a second path
- * that disagrees about where the picture went.
- */
+// cx and cy are frame pixels from the top left. The slider and keyboard pass the frame centre so they share this path with the wheel.
 export function zoomAt(view: View, next: number, cx: number, cy: number, frame: Frame): View {
   const before = scaled(frame, view.zoom)
   const ux = (view.ox * (before.sw - frame.fw) + cx) / before.sw
@@ -125,7 +84,6 @@ export function zoomAt(view: View, next: number, cx: number, cy: number, frame: 
   }
 }
 
-/** The view, as the value a caller stores. */
 export function toCrop(view: View, frame: Frame): ImageCrop {
   const { sw, sh } = scaled(frame, view.zoom)
   const w = clamp(frame.fw / sw, 0, 1)
@@ -139,13 +97,7 @@ export function toCrop(view: View, frame: Frame): ImageCrop {
   }
 }
 
-/**
- * And back again, for reopening.
- *
- * No frame needed: at zoom 1 the window covers exactly, so one of `w` and `h` is necessarily 1
- * and the larger of the two is the reciprocal of the zoom. A stored crop therefore restores the
- * exact frame someone left before the dialog has measured anything.
- */
+// No frame is needed. A stored crop restores the view before anything is measured.
 export function fromCrop(crop: ImageCrop): View {
   return {
     zoom: clamp(1 / Math.max(crop.w, crop.h), 1, ZOOM_MAX),
@@ -154,33 +106,16 @@ export function fromCrop(crop: ImageCrop): View {
   }
 }
 
-/** The whole picture, uncropped, for a source that has just arrived. */
 export function wholeCrop(ratio: number): ImageCrop {
   return { x: 0, y: 0, w: 1, h: 1, aspect: ratio }
 }
 
-/**
- * Whether a crop keeps the entire source, so a caller can store null instead of a no-op crop.
- *
- * Exact equality is safe here: `toCrop(FIT, frame)` for a frame whose shape matches the source
- * produces `{ x: 0, y: 0, w: 1, h: 1 }` bit for bit, with no rounding anywhere on that path.
- */
+// Exact equality is safe because toCrop of FIT yields exactly 1 when the shapes match.
 export function isWholeCrop(crop: ImageCrop): boolean {
   return crop.w === 1 && crop.h === 1
 }
 
-/**
- * A stored crop placed in a container whose shape it was not cut for.
- *
- * The cover band is the case: its height is fixed and its width follows the pane, so the crop
- * window has to cover a box that changes aspect under it. The window is scaled to cover and
- * anchored on its own centre, so widening the pane reveals more of the sides rather than sliding
- * the subject out of view.
- *
- * The window's shape is taken from the natural size rather than from `crop.aspect`, because the
- * source is scaled uniformly here. `crop.aspect` describes the frame the crop was cut for, and
- * using it would stretch the picture whenever the two disagree.
- */
+// Its shape comes from the natural size since crop.aspect would stretch the picture when they disagree.
 export function fitCropToContainer(crop: ImageCrop, container: Size, natural: Size): CropLayout {
   const cw = Math.max(0, container.width)
   const ch = Math.max(0, container.height)

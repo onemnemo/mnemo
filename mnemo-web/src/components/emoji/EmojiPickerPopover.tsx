@@ -4,28 +4,12 @@ import type { ReactNode, RefObject } from "react"
 
 import { EmojiPicker } from "./EmojiPicker"
 
-/**
- * Anything the popover can be positioned against. A rect is all the positioner
- * reads; `contextElement` is what tells it which scroll containers to follow, and
- * without it a popover over a scrolling document is stranded by the first scroll.
- */
 export interface EmojiPickerAnchor {
   getBoundingClientRect: () => DOMRect
   readonly contextElement?: Element
 }
 
-/**
- * The shared emoji picker in a popover around a trigger the caller supplies.
- *
- * {@link EmojiPickerButton} is the same picker for the common case, where the icon
- * itself is the control. This is for the callers that already own their trigger, or
- * that raise the picker from somewhere else entirely (a menu item, a block's hover
- * chrome), which needs the open state to be theirs rather than private.
- *
- * A caller whose trigger is not a React element at all passes `anchor` instead of
- * `children`: the popover then positions against that rect and there is no trigger
- * for the layer to hand focus back to, so such a caller also owns `onCloseAutoFocus`.
- */
+// Pass anchor instead of children with no React trigger and also pass onCloseAutoFocus.
 export function EmojiPickerPopover({
   value,
   context,
@@ -38,18 +22,13 @@ export function EmojiPickerPopover({
   onCloseAutoFocus,
 }: {
   value: string | null
-  /** What the icon is for, usually a name. Only reorders the picker's sections. */
   context?: string
-  /** Names the popover for assistive tech; the trigger carries its own label. */
   label: string
-  /** Null clears the icon. */
   onChange: (next: string | null) => void
   children?: ReactNode
-  /** Position against this instead of a trigger element, for a control React does not own. */
   anchor?: RefObject<EmojiPickerAnchor>
   open?: boolean
   onOpenChange?: (open: boolean) => void
-  /** Where focus goes on close. Required alongside `anchor`, or it lands on the body. */
   onCloseAutoFocus?: (event: Event) => void
 }) {
   const [openState, setOpenState] = useState(false)

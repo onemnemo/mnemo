@@ -1,11 +1,8 @@
 import { cn } from "@/lib/utils"
 
-// Menu styling, shared by the click-triggered flyout (./menu) and the right-click
-// variant (./context-menu) so the two are indistinguishable on screen. Kept out of
-// the component files so both stay fast-refreshable.
+// Kept out of the component files so both stay fast-refreshable.
 
-// The z tier is Z_LAYERS.menu, spelled out because Tailwind reads class names from the
-// source. peek/z-layers.test.ts fails if the two drift apart.
+// Spelled out since Tailwind reads class names from source. peek/z-layers.test.ts pins it to Z_LAYERS.menu.
 export const CONTENT_CLASS =
   "z-[95] min-w-[200px] origin-[var(--radix-popper-transform-origin)] max-h-[var(--radix-popper-available-height)] overflow-y-auto rounded-pop bg-surface-float p-1 text-[13.5px] text-ink shadow-pop outline-none " +
   "data-[state=open]:animate-menu-in data-[state=closed]:pointer-events-none data-[state=closed]:animate-[fade-in_var(--duration-instant)_ease-in_reverse_forwards]"

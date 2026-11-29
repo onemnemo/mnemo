@@ -10,7 +10,6 @@ import { fileNoteText, formatFileSize, MAX_QUEUED, type QueuedImport } from "./i
 const QUEUE_FULL = { one: "TransferQueueFullOne", many: "TransferQueueFullMany" }
 const DROP_TO_ADD = { one: "TransferDropToAddOne", many: "TransferDropToAddMany" }
 
-/** The import tab's body. Shows the drop area until a file is queued, then the queue. */
 export function ImportPanel<Q extends QueuedImport>({
   queue,
   describe,
@@ -31,13 +30,11 @@ export function ImportPanel<Q extends QueuedImport>({
   warning?: (file: Q) => string | null
   refused: readonly string[]
   overflow: boolean
-  /** A picked or dropped folder held nothing to import. */
   empty?: boolean
   locked: boolean
-  /** Number of items dragged over the window. 0 when the platform does not say. null when nothing is dragged. */
+  /** 0 when the platform does not say how many. */
   dropCount?: number | null
   reading?: boolean
-  /** Changes the drop area text for dialogs that take a folder. */
   folders?: boolean
   onBrowse: () => void
   onRemove: (key: string) => void
@@ -152,7 +149,7 @@ function Queue<Q extends QueuedImport>({
   const list = useRef<HTMLUListElement>(null)
   const [moreBelow, setMoreBelow] = useState(false)
 
-  // Scripted rather than a scroll-driven animation, which WebKit lacks.
+  // Scripted because WebKit lacks scroll-driven animation.
   const measure = () => {
     const element = list.current
     if (element) setMoreBelow(element.scrollHeight - element.scrollTop - element.clientHeight > 4)

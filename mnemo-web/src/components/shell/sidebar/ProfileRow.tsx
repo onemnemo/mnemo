@@ -5,10 +5,6 @@ import { ProfileMark } from "@/profile/ProfileMark"
 import { useProfileIdentity } from "@/profile/useProfileIdentity"
 import { openSettings } from "@/settings/dialog-store"
 
-/**
- * The single home for identity: the mark and name from settings, with the way into settings at the
- * row's end. Onboarding shows up here immediately.
- */
 export function ProfileRow() {
   const t = useT()
   const label = t("Topbar", "ProfileTooltip")

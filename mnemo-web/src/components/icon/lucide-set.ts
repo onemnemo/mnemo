@@ -1,12 +1,5 @@
-// The lucide glyphs this build ships.
-//
-// Explicit, not `import { icons } from "lucide-react"`. That barrel references all ~1500
-// components, which no bundler can shake: it measured at +510 kB raw (+131 kB gzipped)
-// over the whole app for icons nothing rendered. Naming them costs one line each and
-// keeps the shipped set honest.
-//
-// To use a new lucide glyph: add it here, kebab-cased under the name lucide documents it
-// by, and it becomes available as <AppIcon name="that-name" />. Nothing else changes.
+// Named one by one because the lucide barrel adds about 131 kB gzipped.
+// Add a glyph here in kebab-case under its lucide name.
 
 import {
   AlignCenter,
@@ -154,7 +147,6 @@ import {
 } from "lucide-react"
 
 export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
-  // Sidebar. Icon set B: what you do in a module, rather than what it contains.
   house: House,
   "notebook-text": NotebookText,
   "square-stack": SquareStack,
@@ -163,14 +155,12 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   settings: Settings,
   "settings-2": Settings2,
 
-  // Frame chrome
   "panel-left": PanelLeft,
   "chevrons-right": ChevronsRight,
   search: Search,
   bell: Bell,
   ellipsis: Ellipsis,
 
-  // Direction
   "chevron-up": ChevronUp,
   "chevron-down": ChevronDown,
   "chevron-left": ChevronLeft,
@@ -181,10 +171,7 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   "arrow-right": ArrowRight,
   "arrow-left-right": ArrowLeftRight,
 
-  // Actions
   plus: Plus,
-  // The other half of a zoom control. There is no project glyph for it, and a hyphen in a button is
-  // not an icon.
   minus: Minus,
   x: X,
   "zoom-in": ZoomIn,
@@ -206,10 +193,8 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   "copy-plus": CopyPlus,
   "list-filter": ListFilter,
   "external-link": ExternalLink,
-  // The browse table's quick-look action, beside the pencil that opens the full editor.
   eye: Eye,
 
-  // The mindmap's toolbar. Drawing-tool glyphs, and the project has no art of its own for them.
   "mouse-pointer-2": MousePointer2,
   hand: Hand,
   lasso: Lasso,
@@ -219,11 +204,9 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   "maximize-2": Maximize2,
   map: MapGlyph,
   square: Square,
-  // The mask editor's ellipse and polygon tools, beside the square.
   circle: Circle,
   pentagon: Pentagon,
   frame: Frame,
-  // The radial ring's sectors.
   shapes: Shapes,
   image: Image,
   link: Link,
@@ -235,72 +218,57 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   "wand-sparkles": WandSparkles,
   pin: Pin,
 
-  // The card editor's formatting bar.
   bold: Bold,
   italic: Italic,
   underline: Underline,
   code: Code,
   highlighter: Highlighter,
   sigma: Sigma,
-  // The notes editor's symbol palette row.
   omega: Omega,
-  // The library's two ways of showing the same decks.
   list: List,
   "layout-grid": LayoutGrid,
 
-  // The dimensions a card list filters on.
   tag: Tag,
   type: Type,
   "repeat-2": Repeat2,
 
-  // Content
   file: File,
   "file-text": FileText,
-  // "Export as PDF", which is page setup and a print preview rather than a file transfer.
   printer: Printer,
-  // The add-an-image slot in the card editor's attachment strip.
   "image-plus": ImagePlus,
   folder: Folder,
   "folder-open": FolderOpen,
-  // The cloze marker on a card row: a deletion is written {{c1::like this}}.
+  // Marks a cloze deletion written as {{c1::text}}.
   braces: Braces,
   layers: Layers,
   sparkles: Sparkles,
 
-  // The overview's widgets, and the categories the library groups them under.
   play: Play,
   clock: Clock,
   flame: Flame,
   "calendar-days": CalendarDays,
   "calendar-clock": CalendarClock,
-  // A place in the new queue, in the reschedule dialog's mode switch.
   "list-ordered": ListOrdered,
   target: Target,
   "trending-up": TrendingUp,
   "trending-down": TrendingDown,
   store: Store,
 
-  // The settings rail, one page each.
   user: User,
   "hard-drive": HardDrive,
   keyboard: Keyboard,
   download: Download,
-  // The sidebar: the inbox, what it archives, and the Study row.
   inbox: Inbox,
   archive: Archive,
   "graduation-cap": GraduationCap,
-  // The theme picker's "match system" card.
   monitor: Monitor,
 
-  // The image block's own chrome: where a figure sits, and reframing it. Paragraph alignment
-  // rather than the object-alignment art in common/, which is the mindmap's arrangement tools.
+  // Paragraph alignment. The mindmap uses object alignment art.
   "align-left": AlignLeft,
   "align-center": AlignCenter,
   "align-right": AlignRight,
   crop: Crop,
 
-  // The code and table blocks' own chrome. No project art exists for any of
-  // them, and each one names a display option rather than a Mnemo concept.
   "wrap-text": WrapText,
   hash: Hash,
   captions: Captions,
@@ -308,7 +276,6 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   "rows-3": Rows3,
   "columns-3": Columns3,
 
-  // Status
   info: Info,
   "circle-alert": CircleAlert,
   "circle-check": CircleCheck,
@@ -316,7 +283,6 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   "triangle-alert": TriangleAlert,
   "loader-circle": LoaderCircle,
 
-  // Names the project art once drew, now served by lucide.
   "eye-off": EyeOff,
   flag: Flag,
   globe: Globe,

@@ -7,7 +7,6 @@ export interface ExportFormatOption {
   extension: string
 }
 
-/** The export tab's body. Several formats show as a radio list and a single format as a static row. */
 export function ExportFormatList({
   groupLabel,
   contents,
@@ -22,7 +21,6 @@ export function ExportFormatList({
   formats: readonly ExportFormatOption[]
   selected: string | null
   busy: boolean
-  /** Shown when the host offers no format for this scope. */
   unavailable: string
   onSelect: (formatId: string) => void
 }) {

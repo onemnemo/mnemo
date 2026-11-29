@@ -32,7 +32,7 @@ function isModal(el: Element): boolean {
   return el.hasAttribute("data-open-order") || ((role === "dialog" || role === "alertdialog") && !el.closest(POPPER))
 }
 
-// Menus and popovers hold the sheet; a full dialog takes over, so the sheet gets out of its way.
+// A full dialog takes over so the sheet gets out of its way.
 function modalOpen(): boolean {
   return openSurfaces().some(isModal)
 }
@@ -47,7 +47,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("pointerdown", () => (lastKey = ""), true)
 }
 
-// Focus holds only when the user moved it there; focus a closing menu hands back does not.
+// Focus counts only when the user moved it. A closing menu hands focus back.
 function keyboardFocus(target: EventTarget): boolean {
   if (lastKey !== "Tab" && !lastKey.startsWith("Arrow")) return false
   try {
@@ -58,7 +58,7 @@ function keyboardFocus(target: EventTarget): boolean {
 }
 
 export interface EdgeRevealSheetProps {
-  /** Present while the sheet is out, so an editor knows Escape is the sheet's to take. */
+  /** Lets an editor leave Escape to the sheet while it is out. */
   "data-edge-shown"?: ""
   onPointerEnter: () => void
   onPointerLeave: () => void
@@ -68,11 +68,6 @@ export interface EdgeRevealSheetProps {
   onBlurCapture: (event: FocusEvent<HTMLElement>) => void
 }
 
-/**
- * The hidden sidebar's edge reveal: resting on the left strip slides the sidebar in as a sheet,
- * and leaving it slides it away. Opening waits a beat and closing waits a little longer, and
- * neither happens while something inside the sheet is in use.
- */
 export function useEdgeReveal({ enabled, collapsed }: { enabled: boolean; collapsed: boolean }) {
   const active = enabled && collapsed
   const [shown, setShown] = useState(false)

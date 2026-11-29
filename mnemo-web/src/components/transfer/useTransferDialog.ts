@@ -5,21 +5,20 @@ import type { ConflictPolicy } from "@/api/types"
 import { useT } from "@/i18n/useT"
 import { toast } from "@/stores/toast"
 
-/** The duplicate-name choice. `onEdit` goes to the import queue so a replace is asked for again after any edit. */
+// onEdit resets a Replace to Keep Both so it is asked again after an edit.
 export function useConflictChoice() {
   const [conflict, setConflict] = useState<ConflictPolicy>("KeepBoth")
   const onEdit = useCallback(() => setConflict((policy) => (policy === "Replace" ? "KeepBoth" : policy)), [])
   return { conflict, setConflict, onEdit }
 }
 
-/** Forgets the choice once nothing collides, because it was made for an earlier queue. */
+// The choice was made for an earlier queue so it is forgotten once nothing collides.
 export function useResetConflict(collisions: number, setConflict: (policy: ConflictPolicy) => void) {
   useEffect(() => {
     if (collisions === 0) setConflict("KeepBoth")
   }, [collisions, setConflict])
 }
 
-/** The export format picked in the dialog. Defaults to the first one offered and corrects a pick that is no longer offered. */
 export function useExportFormat(available: readonly { formatId: string }[]) {
   const [format, setFormat] = useState<string | null>(null)
   useEffect(() => {
@@ -31,19 +30,17 @@ export function useExportFormat(available: readonly { formatId: string }[]) {
   return [format, setFormat] as const
 }
 
-/** Warns when the format list fails to load, so the dialog does not refuse every file without a reason. */
 export function useFormatsErrorToast(query: { isError: boolean; error: unknown }) {
   const t = useT()
   useEffect(() => {
     if (query.isError) {
       toast.warning(t("Common", "ImportFailedTitle"), { description: describeError(t, query.error) })
     }
-    // Keyed on the failure alone so a new `t` does not repeat the toast.
+    // Keyed on the failure alone so a new t does not repeat the toast.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query.isError])
 }
 
-/** "1 note" or "3 notes", with the noun taken from the module's translations. */
 export function useItemPhrase(module: "Notes" | "Flashcards" | "Mindmap") {
   const t = useT()
   return (count: number) => {

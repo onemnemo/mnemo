@@ -11,16 +11,9 @@ import { useLogo } from "./useLogo"
 
 interface HostIcon {
   key: string | null
-  /** Null when there is no native window to give an icon to. */
   format: IconFormat | null
 }
 
-/**
- * Keeps the window, taskbar and Dock icon on the chosen logo. The host keeps the last
- * render and applies it at the next start before the window shows; this only sends a
- * new one when the host's copy is for a different choice. The default logo needs no
- * render: the host falls back to the icon it ships with.
- */
 export function useBrandIconSync(): void {
   const logo = useLogo()
   const accent = resolveAccent(useSettingValue(ACCENT_SETTING_KEY, DEFAULT_ACCENT))
@@ -28,8 +21,7 @@ export function useBrandIconSync(): void {
   useEffect(() => requestSync(logo, accent), [logo, accent])
 }
 
-// Module state, not refs: syncs must run one at a time across remounts (StrictMode
-// mounts twice), or two requests can land at the host in the wrong order.
+// Use module state. StrictMode mounts twice and syncs must not run in parallel.
 let queue: Promise<void> = Promise.resolve()
 let wanted: { logo: LogoId; accent: string } | null = null
 let known: HostIcon | null = null
@@ -48,12 +40,10 @@ async function runLatest(): Promise<void> {
     if (!known.format || wanted) return
     known = { ...known, key: await sync(known, known.format, target.logo, target.accent) }
   } catch {
-    // The icon is cosmetic. Forget what the host holds so the next change asks again.
     known = null
   }
 }
 
-/** Returns the key the host holds afterwards. */
 async function sync(state: HostIcon, format: IconFormat, logo: LogoId, accent: string): Promise<string | null> {
   if (logo === DEFAULT_LOGO) {
     if (state.key !== null) await apiSend("/app/brand-icon", { method: "DELETE" })
@@ -77,7 +67,6 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
-/** Test seam: forget module state between cases. */
 export function resetBrandIconSync(): void {
   queue = Promise.resolve()
   wanted = null

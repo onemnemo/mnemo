@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** The page bar draws the trail and gives a mounted page somewhere to put its meta and actions. */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

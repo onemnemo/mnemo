@@ -2,7 +2,7 @@ import { MAX_QUEUED, type PickedFile } from "./import-queue"
 
 type Root = FileSystemEntry | File
 
-/** Read during the drop event, because the browser only hands out entries while it is live. */
+/** Read during the drop event since the browser hands out entries only while it is live. */
 export function dropRoots(data: DataTransfer): Root[] {
   const roots: Root[] = []
   for (const item of Array.from(data.items)) {
@@ -50,7 +50,6 @@ export function pickedFolder(files: readonly File[], accepts: (name: string) => 
   return found
 }
 
-/** Entries come in batches until one comes back empty. */
 async function readAll(folder: FileSystemDirectoryEntry): Promise<FileSystemEntry[]> {
   const reader = folder.createReader()
   const all: FileSystemEntry[] = []

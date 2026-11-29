@@ -1,5 +1,4 @@
-// Shape data for the lucide glyphs that project names are aliased to, so DOM-built chrome can get
-// them as markup without rendering a React component. Add a line here with every new alias target.
+// Add a line here for every new alias target.
 import { __iconNode as n_arrow_down } from "lucide-react/dist/esm/icons/arrow-down.mjs"
 import { __iconNode as n_arrow_up } from "lucide-react/dist/esm/icons/arrow-up.mjs"
 import { __iconNode as n_baseline } from "lucide-react/dist/esm/icons/baseline.mjs"

@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils"
 import { FOCUS } from "./interaction"
 import { MODAL_MENU_CLASS } from "./modal-menu"
 
-/** A small (?) that opens a dark tip card with a title, an optional drawing and a sentence. */
 export function InfoTip({
   label,
   title,
@@ -32,7 +31,7 @@ export function InfoTip({
     timer.current = window.setTimeout(() => show(value), ms)
   }
   useEffect(() => () => window.clearTimeout(timer.current), [])
-  // A tip opened inside a dialog takes the dialog menu tier, or it paints behind the dialog.
+  // A tip opened in a dialog takes the dialog menu tier. Otherwise it paints behind the dialog.
   const show = (value: boolean) => {
     if (value) setInDialog(Boolean(triggerRef.current?.closest("[role=dialog]")))
     setOpen(value)
@@ -56,7 +55,7 @@ export function InfoTip({
           onPointerEnter={(event) => event.pointerType !== "touch" && later(true, 180)}
           onPointerLeave={(event) => event.pointerType !== "touch" && !pinned.current && later(false, 120)}
           onClick={(event) => {
-            // Opens and stays open, rather than the Radix toggle shutting a tip hover already opened.
+            // Opens and stays open so the Radix toggle does not shut a tip hover already opened.
             event.preventDefault()
             window.clearTimeout(timer.current)
             pinned.current = true
@@ -92,7 +91,7 @@ export function InfoTip({
           onPointerEnter={() => later(true, 0)}
           onPointerLeave={() => !pinned.current && later(false, 120)}
           className={cn(
-            // Z_LAYERS.menu, or the dialog menu tier inside a dialog. Spelled out for Tailwind.
+            // Spelled out in full so Tailwind can read the class names.
             inDialog ? MODAL_MENU_CLASS : "z-[95]",
             "w-[240px] origin-[var(--radix-popper-transform-origin)] rounded-[10px] bg-tip p-3 text-tip-ink outline-none",
             "shadow-[0_0_0_1px_var(--tip-ring),var(--e-pop)]",

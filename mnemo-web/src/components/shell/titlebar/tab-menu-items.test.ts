@@ -1,10 +1,3 @@
-/**
- * The tab menu's list, checked without a DOM: what it offers, in what order, and
- * which rows it greys out where the verb has nothing to act on. The labels are
- * looked up against the real bundle too, because translate.ts answers a miss with
- * the bare key and a menu row reading `CloseOtherTabs` would ship unnoticed.
- */
-
 import { describe, expect, it, vi } from "vitest"
 
 import { mergedEnglishBundle, resolves } from "@/i18n/test-bundle"
@@ -41,7 +34,6 @@ function item(entries: readonly TabMenuEntry[], id: string) {
 
 describe("the note tab menu", () => {
   it("offers the close verbs, and nothing above them, on a build with no peek", () => {
-    // No separator either: it would sit at the top with nothing to divide.
     expect(ids(build(1, 3))).toEqual(["close", "close-others", "close-left", "close-right"])
   })
 

@@ -11,7 +11,7 @@ export interface ModuleHomeMenuItem {
   label: string
   icon?: IconName
   disabled?: boolean
-  /** True when choosing it opens a dialog or field that takes the caret itself. */
+  /** Set when the item opens a dialog or field that takes the caret itself. */
   opensDialog?: boolean
   onSelect: () => void
 }
@@ -20,13 +20,10 @@ export interface ModuleHomePrimary {
   label: string
   disabled?: boolean
   onSelect?: () => void
-  /** Items of a dropdown. When set, the button opens this menu instead of calling `onSelect`. */
   menu?: ReactNode
-  /** Whether the chosen item opens a dialog, so focus is not handed back to the button. */
   menuOpensDialog?: OpensDialog
 }
 
-/** The head of a module home: title, then the secondary buttons, the New button and the overflow menu. */
 export function ModuleHomeHeader({
   title,
   secondary,
@@ -36,11 +33,9 @@ export function ModuleHomeHeader({
   primary,
 }: {
   title: string
-  /** Buttons used every day, drawn before the New button. */
   secondary?: ReactNode
   menuLabel: string
   menuItems?: readonly ModuleHomeMenuItem[]
-  /** The totals, one short line each, shown quietly under a separator at the bottom of the overflow menu. */
   menuFooter?: readonly string[] | null
   primary: ModuleHomePrimary
 }) {

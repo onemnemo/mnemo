@@ -8,11 +8,7 @@ import { cn } from "@/lib/utils"
 import { closeFocusHandler, type OpensDialog } from "./menu-focus"
 import { CONTENT_CLASS, HINT_CLASS, ICON_CLASS, ITEM_CLASS, LABEL_CLASS, SEPARATOR_CLASS, itemClass } from "./menu-styles"
 
-// The app's flyout menu, styled once. Mirrors the desktop MenuFlyout: an icon
-// column, an optional right-aligned gesture hint, danger and section-header
-// variants, and nested submenus.
-
-/** Not modal, for the reasons ./context-menu states; pass `modal` to override. */
+/** Not modal by default. Pass `modal` to override. */
 export function Menu({ modal = false, ...props }: ComponentProps<typeof DropdownMenu.Root>) {
   return <DropdownMenu.Root modal={modal} {...props} />
 }
@@ -33,16 +29,13 @@ export function MenuContent({
 }: {
   children: ReactNode
   align?: "start" | "center" | "end"
-  /** Which edge of the trigger the menu opens from. */
   side?: "top" | "right" | "bottom" | "left"
   className?: string
-  /** Set on a menu whose items put a caret on screen, a dialog or an inline editor. */
+  /** Set when items open a dialog or an inline editor that needs the caret. */
   opensDialog?: OpensDialog
-  /** Portals into this element instead of the body, for a menu that must stay inside an overlay above its tier. */
   container?: HTMLElement | null
-  /** Replaces the default hand-back of focus to the trigger, for a menu that returns it elsewhere. */
   onCloseAutoFocus?: (event: Event) => void
-  /** Keys typed in the menu, including its open submenus, which portal out but still bubble here. */
+  /** Submenus portal out but their keys still bubble here. */
   onKeyDown?: KeyboardEventHandler<HTMLDivElement>
 }) {
   return (
@@ -65,19 +58,13 @@ export interface MenuItemProps {
   children: ReactNode
   onSelect?: () => void
   icon?: IconName
-  /** Takes the icon column when the row's mark is not a glyph. */
   leading?: ReactNode
-  /** Right-aligned shortcut or count, as the desktop menus show. */
   hint?: string
   danger?: boolean
-  /** Draws the item as the suggested action (the deck menu pre-highlights one). */
   emphasis?: boolean
   disabled?: boolean
-  /** A muted second line under the label. */
   description?: string
-  /** Announced to assistive tech as the key that runs this row. */
   keyShortcuts?: string
-  /** A hover hint drawn by the tooltip host, beside the menu so it never covers a row. */
   tooltip?: string
 }
 
@@ -98,7 +85,6 @@ export function MenuItem({ children, onSelect, icon, leading, hint, danger, emph
   )
 }
 
-/** A submenu whose trigger row looks and reads like a normal item. */
 export function MenuSubMenu({
   children,
   label,
@@ -134,11 +120,6 @@ export function MenuSubMenu({
   )
 }
 
-/**
- * A group of mutually exclusive choices, e.g. a width. The check sits in the same
- * icon column a normal item's glyph uses, so a radio group and a plain list of
- * items keep one text baseline instead of stepping in and out.
- */
 export function MenuRadioGroup({
   value,
   onValueChange,
@@ -161,7 +142,6 @@ export function MenuRadioItem({ value, icon, children }: { value: string; icon?:
       <AppIcon name="common/check" size={13} className="text-ink-2" />
     </DropdownMenu.ItemIndicator>
   )
-  // With an icon the glyph takes the left column and the check moves to the right edge.
   return (
     <DropdownMenu.RadioItem value={value} className={itemClass()}>
       {icon ? (
@@ -178,16 +158,6 @@ export function MenuRadioItem({ value, icon, children }: { value: string; icon?:
   )
 }
 
-/**
- * A row that reports a state as well as running a verb.
- *
- * The tick sits after the label, not before it. The column in front belongs to
- * the row's own glyph, which says what the row is *about*, and a colour swatch
- * that vanished the moment its colour was the chosen one would be hiding the
- * answer at the only moment it matters. Trailing also puts the tick in the same
- * place a submenu puts its chevron, so a menu mixing toggles, submenus and plain
- * verbs keeps one left edge and one right edge instead of four.
- */
 export function MenuCheckItem({
   checked,
   onSelect,
@@ -201,16 +171,11 @@ export function MenuCheckItem({
 }: {
   checked: boolean
   onSelect?: () => void
-  /**
-   * False on a row that is one tick among several: Radix closes the menu after
-   * every select, so switching two things on would otherwise cost two trips.
-   */
+  /** Set false on a row that is one tick among several. Radix closes the menu after every select. */
   closeOnSelect?: boolean
   icon?: IconName
-  /** Drawn in the icon column instead of a glyph, e.g. a colour swatch. */
   leading?: ReactNode
   hint?: string
-  /** A second line under the label, for a state the label cannot spell out. */
   description?: string
   disabled?: boolean
   children: ReactNode
@@ -230,8 +195,6 @@ export function MenuCheckItem({
         leading={leading}
         hint={hint}
         description={description}
-        // The slot is reserved whether or not it is ticked, so a row does not
-        // shift sideways as it is toggled.
         trailing={
           <span
             className={cn("grid size-[14px] shrink-0 place-items-center", description && "mt-[3px]")}
@@ -258,10 +221,8 @@ export function MenuItemBody({
 }: {
   children: ReactNode
   icon?: IconName
-  /** Takes the icon column when the row's mark is not a glyph. */
   leading?: ReactNode
   hint?: string
-  /** A second line under the label. The row aligns to the top once it has one. */
   description?: string
   trailing?: ReactNode
 }) {
@@ -286,7 +247,6 @@ export function MenuSeparator() {
   return <DropdownMenu.Separator className={SEPARATOR_CLASS} />
 }
 
-/** A non-interactive grouping caption, e.g. "Practice". */
 export function MenuSectionLabel({ children }: { children: ReactNode }) {
   return (
     <DropdownMenu.Label className={LABEL_CLASS}>

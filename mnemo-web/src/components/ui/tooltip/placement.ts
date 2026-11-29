@@ -1,10 +1,3 @@
-/**
- * Where a tooltip sits next to the thing it describes.
- *
- * Pure geometry, kept apart from the host so the rules that actually go wrong (an edge
- * flip, a bar centred under the last button on the right) are testable without a DOM.
- */
-
 export type TooltipSide = "top" | "bottom" | "left" | "right"
 
 export interface Size {
@@ -18,16 +11,13 @@ export interface Rect extends Size {
 }
 
 export interface PlaceOptions {
-  /** Gap between the anchor and the tooltip. */
   readonly offset: number
-  /** Closest the tooltip may come to a viewport edge. */
   readonly padding: number
 }
 
 export interface Placement {
   readonly x: number
   readonly y: number
-  /** The side actually used, which is the requested one unless it had to flip. */
   readonly side: TooltipSide
 }
 
@@ -42,7 +32,6 @@ function isVertical(side: TooltipSide): boolean {
   return side === "top" || side === "bottom"
 }
 
-/** The coordinate along the side's own axis: the top for a vertical side, the left for a horizontal one. */
 function mainAxis(anchor: Rect, tip: Size, side: TooltipSide, offset: number): number {
   switch (side) {
     case "top":
@@ -64,18 +53,11 @@ function fits(anchor: Rect, tip: Size, viewport: Size, side: TooltipSide, option
 }
 
 function clamp(value: number, min: number, max: number): number {
-  // max first: on a viewport too small for the tooltip the low edge is the one to keep.
+  // Max applies first so a viewport too small for the tooltip uses the low edge.
   return Math.max(min, Math.min(value, max))
 }
 
-/**
- * Places the tooltip on the requested side, flipping to the opposite one when it does not
- * fit and staying on screen either way.
- *
- * Being on screen beats being on the requested side, and both beat sitting clear of the
- * anchor: a hint clamped over the corner of its own button is still readable, one that
- * ran off the window is not.
- */
+// Staying on screen takes priority over the requested side and both take priority over clearing the anchor.
 export function placeTooltip(
   anchor: Rect,
   tip: Size,

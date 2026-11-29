@@ -9,11 +9,7 @@ import { TitleCrumb } from "./TitleCrumb"
 
 const ELLIPSIS = "…"
 
-/**
- * Deep trails collapse in the middle rather than shrinking every segment to
- * illegibility. The root and the last two survive, because those are the ones
- * people navigate by.
- */
+// The root and the last two crumbs survive since people navigate by them.
 function collapse(crumbs: Crumb[]): Array<Crumb | null> {
   if (crumbs.length <= 4) return crumbs
   return [crumbs[0], null, ...crumbs.slice(-2)]
@@ -45,8 +41,6 @@ export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
         const content = (
           <>
             {crumb.icon && <AppIcon name={crumb.icon} size={16} className="shrink-0 text-ink-icon" />}
-            {/* The deepest crumb is the one worth keeping legible, so the
-                ancestors give way first. */}
             <span className={cn("truncate", !last && "min-w-[2.5rem]")}>{crumb.label}</span>
           </>
         )

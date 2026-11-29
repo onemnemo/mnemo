@@ -3,7 +3,6 @@ import { Slot } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 
-/** A tag as a small rounded label tinted from its hue. `asChild` draws it on the element you pass, such as a button. */
 export function TagPill({
   hue,
   asChild,

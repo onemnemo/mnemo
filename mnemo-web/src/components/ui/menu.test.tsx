@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Radix closes a menu after every select, which is wrong for a row that is one
- * tick among several: switching two languages on would cost two trips through
- * the menu. The wrapper has to hand the select event through, or `preventDefault`
- * is unreachable from a caller. Checked here because the symptom is a menu
- * that vanishes rather than anything that throws.
- */
-
 import { act, StrictMode, useState } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -33,7 +25,6 @@ afterEach(() => {
   container.remove()
 })
 
-/** Owns the open state the way a real menu's host does, so a close really unmounts. */
 function Harness({ closeOnSelect, description }: { closeOnSelect?: boolean; description?: string }) {
   const [open, setOpen] = useState(true)
   return (

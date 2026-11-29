@@ -69,10 +69,9 @@ interface Section {
   rows: Row[]
 }
 
-/** The global search, and with the `>` token the command list. */
 export function CommandPalette() {
   const open = usePaletteStore((s) => s.open)
-  // A separate body, so opening the palette is what loads the lists.
+  // Opening the palette mounts the body. The body loads the lists.
   return open ? <PaletteBody /> : null
 }
 
@@ -108,12 +107,11 @@ function PaletteBody() {
 
   useEffect(() => {
     warmSearch()
-    // After paint, or the browser hands focus back to what had it.
+    // Deferred until after paint since the browser hands focus back to what had it.
     const handle = window.setTimeout(() => inputRef.current?.focus(), 0)
     return () => window.clearTimeout(handle)
   }, [])
 
-  // The shortcut can ask for commands while the palette is open.
   useEffect(() => {
     setView((current) => {
       if ((storeMode === "commands") === (current.kind !== "search")) return current
@@ -184,7 +182,6 @@ function PaletteBody() {
   const keys = useMemo(() => flat.map((row) => row.key), [flat])
   const at = activeIndex(keys, activeKey)
   const active = at >= 0 ? flat[at] : undefined
-  // Typing activates the first row, which is then kept by key as Host rows land above it.
   const autoActive = Boolean(trimmed) || Boolean(scope)
 
   useEffect(() => {
@@ -287,7 +284,6 @@ function PaletteBody() {
       }
       return
     }
-    // Keys inside a menu or on a chip are theirs. Only the field drives the list.
     if (event.target !== inputRef.current) return
 
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {

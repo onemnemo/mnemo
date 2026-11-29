@@ -3,14 +3,13 @@ import type { ReactNode, RefObject } from "react"
 
 import { cn } from "@/lib/utils"
 
-/** How long the thumb stays after the last scroll or pointer movement. */
 export const OVERLAY_SCROLLBAR_IDLE_MS = 800
 
 const FADE_PX = 24
 const MIN_THUMB_PX = 28
 
 let registered = false
-// Registered so the fade lengths do not inherit into every row of a long list.
+// Not inherited so the fade lengths do not reach every row of a long list.
 function registerFadeProperties() {
   if (registered) return
   registered = true
@@ -18,12 +17,11 @@ function registerFadeProperties() {
     try {
       CSS.registerProperty({ name, syntax: "<length>", inherits: false, initialValue: "0px" })
     } catch {
-      // Already registered, or not supported.
+      // Already registered or unsupported.
     }
   }
 }
 
-/** A scroll area with a thin overlay scrollbar and edge fades. */
 export function OverlayScrollArea({
   children,
   className,
@@ -34,7 +32,6 @@ export function OverlayScrollArea({
   children: ReactNode
   className?: string
   viewportClassName?: string
-  /** The scrolling element, for callers that scroll it or measure against it. */
   viewportRef?: RefObject<HTMLDivElement | null>
   fade?: number
 }) {

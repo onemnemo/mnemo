@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from "react"
 
 import type { PickedFile } from "./import-queue"
 
-/** Hidden file inputs for the drop area and the Add menu. They sit outside the panel because Add is in the footer. */
+// They sit outside the panel because the Add button sits in the footer.
 export function useImportPicker({
   extensions,
   onAdd,
@@ -10,7 +10,6 @@ export function useImportPicker({
 }: {
   extensions: string[]
   onAdd: (files: PickedFile[]) => void
-  /** Omit for a module that cannot take a folder. Add is then a plain file button. */
   onPickFolder?: (files: File[]) => void
 }): { inputs: ReactNode; browse: () => void; browseFolder: () => void } {
   const input = useRef<HTMLInputElement>(null)

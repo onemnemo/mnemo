@@ -3,7 +3,6 @@ import { tPlural } from "@/i18n/plural"
 import type { TranslateFn } from "@/i18n/types"
 import { transferWarningText } from "@/lib/transfer-warnings"
 
-/** The host's cap on upload ids per import request. */
 export const IMPORT_CHUNK = 50
 
 export const MAX_QUEUED = 1000
@@ -17,7 +16,6 @@ export function fileNoteText(t: TranslateFn, note: FileNote): string {
 export interface QueuedImport {
   key: string
   name: string
-  /** As "Vault/Biology". Absent for a loose file. */
   path?: string
   sizeBytes: number
   status: "uploading" | "ready" | "rejected"
@@ -65,7 +63,6 @@ export function packageCollisions(queue: readonly QueuedImport[], payloadType: s
   return queue.reduce((sum, file) => sum + (readablePayload(file, payloadType)?.alreadyHere ?? 0), 0)
 }
 
-/** What a replace deletes that the packages do not bring back. */
 export function replaceDiscards(queue: readonly QueuedImport[], payloadType: string): number {
   return queue.reduce((sum, file) => sum + (readablePayload(file, payloadType)?.replaceWouldDiscard ?? 0), 0)
 }
@@ -74,7 +71,6 @@ export function packageCollidingKeys(queue: readonly QueuedImport[], payloadType
   return new Set(queue.filter((file) => (readablePayload(file, payloadType)?.alreadyHere ?? 0) > 0).map((file) => file.key))
 }
 
-/** A package from a newer build, which the host refuses to read. */
 export function packageTooNew(file: QueuedImport, payloadType: string): boolean {
   return file.evidence?.payloads.some((entry) => entry.payloadType === payloadType && !entry.canRead) === true
 }
@@ -110,7 +106,6 @@ export const REPLACE_BUTTON_CLASS = "bg-danger text-canvas hover:bg-danger hover
 
 const IMPORTING = { one: "TransferImportingOne", many: "TransferImportingMany" }
 
-/** The primary button's label while an import runs. */
 export function importingLabel(t: TranslateFn, progress: { done: number; total: number }): string {
   return tPlural(t, "Common", IMPORTING, progress.total, { done: progress.done })
 }

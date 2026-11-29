@@ -1,5 +1,4 @@
-// Project icon names that draw the same idea as a lucide glyph. They render the lucide glyph, so the
-// whole set shares one weight, and the old art behind each name is no longer shipped.
+// Aliased names render their lucide glyph so the whole set shares one stroke weight.
 export const LUCIDE_ALIASES: Readonly<Record<string, string>> = {
   "common/arrow-down": "arrow-down",
   "common/arrow-up": "arrow-up",

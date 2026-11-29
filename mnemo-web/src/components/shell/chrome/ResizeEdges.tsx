@@ -2,16 +2,7 @@ import { useEffect, useState, type PointerEvent } from "react"
 
 import { beginWindowResize, onMaximizeChange, type WindowEdge } from "@/lib/window"
 
-/**
- * The border the OS is no longer drawing.
- *
- * A chromeless window has no frame to grab, so these are invisible strips laid
- * over the window edges purely to start a native resize. They sit above the
- * content, which is why they are as thin as they can be while still being
- * catchable, and why the corners are listed after the sides: the later element
- * wins the overlap, and a corner that behaves like an edge is the thing people
- * notice.
- */
+// The corners come after the sides so they win the overlap.
 
 const THICKNESS = 4
 const CORNER = 12
@@ -30,7 +21,6 @@ const EDGES: Array<{ edge: WindowEdge; cursor: string; style: React.CSSPropertie
 const LEFT_EDGES: ReadonlySet<WindowEdge> = new Set(["left", "bottom-left"])
 
 interface ResizeEdgesProps {
-  /** Pointer entry on the left edge counts as entry on the sidebar reveal strip beneath it. */
   revealProps?: { onPointerEnter: (event: PointerEvent) => void; onPointerLeave: () => void; onPointerDown: () => void }
 }
 

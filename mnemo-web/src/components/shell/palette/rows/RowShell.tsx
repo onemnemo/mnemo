@@ -17,10 +17,8 @@ interface ShellProps {
   onPick: (index: number, how: OpenHow) => void
   leading: ReactNode
   trailing?: ReactNode
-  /** Right-click items for the row, as the menu content. */
   menu?: ReactNode
   onMenuOpenChange?: (open: boolean) => void
-  /** Called as the menu closes, to put focus back where the list is driven from. */
   onMenuClosed?: () => void
   children: ReactNode
 }

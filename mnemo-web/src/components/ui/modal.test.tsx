@@ -59,8 +59,6 @@ describe("Modal focus", () => {
         </StrictMode>,
       ),
     )
-    // The close button is a control, so the surface is only the fallback once it is gone
-    // from the tab order; what matters is that focus is inside the dialog at all.
     const dialog = document.querySelector('[role="dialog"]')
     expect(dialog?.contains(document.activeElement)).toBe(true)
   })
@@ -84,13 +82,6 @@ describe("Modal stacking", () => {
   })
 })
 
-/**
- * Keyboard containment, which a hand-built dialog does not get for free.
- *
- * A dialog Tab can walk out of leaves the reader typing into the page behind a
- * scrim they cannot see past, and one that drops focus on close leaves the next
- * key press going nowhere.
- */
 describe("Modal focus", () => {
   function press(key: string, shiftKey = false) {
     act(() => {
@@ -168,8 +159,6 @@ describe("Modal escape", () => {
     expect(closed).toBe(1)
   })
 
-  // A menu opened from inside portals to the body, so a dialog that answers the press first
-  // closes out from under the menu and swallows the press that was meant for it.
   it("leaves the press to a menu opened from inside it", () => {
     let closed = 0
     act(() =>
@@ -319,7 +308,7 @@ describe("Modal suspended", () => {
     })
   }
 
-  it("hides, ignores Escape and takes no clicks while another surface owns the window, then comes back", () => {
+  it("hides, ignores Escape and clicks while suspended, then comes back", () => {
     let closed = 0
     function Host({ suspended }: { suspended: boolean }) {
       return (
@@ -345,7 +334,7 @@ describe("Modal suspended", () => {
     expect(closed).toBe(1)
   })
 
-  it("puts focus back on the control that had it once the other surface has let go", async () => {
+  it("restores focus to the control that had it after suspension", async () => {
     function Host({ suspended }: { suspended: boolean }) {
       return (
         <Modal open onClose={() => {}} title="Export" closeLabel="Close" suspended={suspended}>

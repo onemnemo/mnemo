@@ -6,13 +6,7 @@ import { cn } from "@/lib/utils"
 import { Z_LAYERS } from "@/lib/z-layers"
 import { type Toast, type ToastType, useToastStore } from "@/stores/toast"
 
-/**
- * How each kind of toast announces itself.
- *
- * Info gets a mark rather than an icon. It keeps the text column aligned with
- * the toasts that do have something to say, without inventing a meaning for a
- * message that only means "noted".
- */
+// Info gets a dot so its text lines up with toasts that have an icon.
 const GLYPH: Record<ToastType, { icon: string | null; className: string; spin?: boolean }> = {
   info: { icon: null, className: "" },
   success: { icon: "check", className: "text-ink" },
@@ -41,9 +35,6 @@ function ToastRow({ toast, paused }: { toast: Toast; paused: boolean }) {
   const [leaving, setLeaving] = useState(false)
 
   const sticky = toast.durationMs <= 0
-  // The line is only drawn when the toast is holding something you can still
-  // act on, because that is the only case where running out of time costs you
-  // anything. It runs regardless, because it is also the clock.
   const showsDrain = !sticky && (toast.primary != null || toast.secondary != null)
 
   useEffect(() => {
@@ -55,9 +46,7 @@ function ToastRow({ toast, paused }: { toast: Toast; paused: boolean }) {
     })
     if (!animation) return
 
-    // The animation is the clock, not a decoration alongside one. A separate
-    // timer would keep running while this is paused, and the toast would vanish
-    // with the line still half full.
+    // The animation is the clock since a separate timer would keep running while paused.
     animation.finished.then(() => dismiss(toast.id)).catch(() => {})
     return () => animation.cancel()
   }, [toast.id, toast.durationMs, toast.revision, sticky, dismiss])
@@ -81,9 +70,7 @@ function ToastRow({ toast, paused }: { toast: Toast; paused: boolean }) {
   }
 
   return (
-    // grid-rows 1fr to 0fr is what makes the stack settle instead of jump: the
-    // dismissed row collapses its own height, and the gap collapses with it
-    // because the gap is padding on the collapsing element.
+    // The gap is padding on this row so it collapses with the row instead of jumping.
     <div
       className="grid w-full max-w-[460px] transition-[grid-template-rows,opacity] ease-out"
       style={{
@@ -137,8 +124,7 @@ function ToastRow({ toast, paused }: { toast: Toast; paused: boolean }) {
               className={cn(
                 "grid size-7 place-items-center rounded-lg text-ink-3 transition-[opacity,color,background-color]",
                 "hover:bg-frame-hover hover:text-ink",
-                // A toast that expires on its own does not need a permanent
-                // close button; one that never expires does.
+                // Only sticky toasts keep a visible close button.
                 sticky ? "opacity-100" : "opacity-0 focus-visible:opacity-100 group-hover/toast:opacity-100",
               )}
             >
@@ -160,13 +146,7 @@ function ToastRow({ toast, paused }: { toast: Toast; paused: boolean }) {
   )
 }
 
-/**
- * The stack lives inside the canvas region, not the window.
- *
- * That is the whole reason it never has to negotiate with the sidebar or the
- * title bar: it is scoped to the one area a module owns, so it can only ever
- * cover a module's own content, and only for a few seconds.
- */
+// The stack lives in the canvas region so it never negotiates with the sidebar or title bar.
 export function ToastHost() {
   const t = useT()
   const toasts = useToastStore((s) => s.toasts)
@@ -176,8 +156,7 @@ export function ToastHost() {
 
   return (
     <div
-      // pointer-events-none on the container, auto on each toast: the empty
-      // column above the stack must not swallow clicks meant for the canvas.
+      // The empty column above the stack must not swallow canvas clicks.
       role="region"
       aria-label={t("App", "NotificationsLabel")}
       onPointerEnter={() => setHeld(true)}

@@ -4,7 +4,7 @@ import { pickedFolder, walkDrop } from "./folder-walk"
 
 const accepts = (name: string) => name.endsWith(".md")
 
-/** Hands out children two at a time, like a real reader. */
+// Hands out children two at a time like a real reader.
 function folder(name: string, children: FileSystemEntry[]): FileSystemDirectoryEntry {
   return {
     name,

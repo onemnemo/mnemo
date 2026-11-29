@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** Study and test sessions carry bars of their own, so the shell's page bar stays out of them. */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

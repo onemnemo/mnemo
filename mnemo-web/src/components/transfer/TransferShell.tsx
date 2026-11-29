@@ -13,10 +13,6 @@ export type TransferDirection = "import" | "export"
 
 const SHORTCUT_HINT = isMac ? "⌘ ⏎" : "Ctrl ⏎"
 
-/**
- * The frame shared by the notes, mind map and deck transfer dialogs. The body keeps one height in
- * both tabs. The dialog never resizes and the queue scrolls inside it.
- */
 export function TransferShell({
   direction,
   both,
@@ -32,10 +28,8 @@ export function TransferShell({
   children,
 }: {
   direction: TransferDirection
-  /** Shows direction tabs in the header instead of a title. */
   both: boolean
   onDirection: (direction: TransferDirection) => void
-  /** Shown under the title when the dialog has one direction. */
   subtitle?: string
   busy: boolean
   confirmLabel: string
@@ -51,7 +45,7 @@ export function TransferShell({
   const title = common(direction === "import" ? "TransferImportTab" : "TransferExportTab")
   const panelId = useId()
 
-  // Listens on the document because the dialog is not focused when it opens from a menu item.
+  // Listens on the document since the dialog is not focused when opened from a menu.
   const confirmRef = useRef(onConfirm)
   confirmRef.current = onConfirm
   useEffect(() => {
@@ -172,7 +166,6 @@ function DirectionTab({
   selected: boolean
   disabled: boolean
   onSelect: () => void
-  /** Switches to the other tab, for the arrow keys. */
   onOther: () => void
   children: string
 }) {

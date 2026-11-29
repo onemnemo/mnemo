@@ -5,10 +5,8 @@ import { cn } from "@/lib/utils"
 
 import { DISABLED, FOCUS, PRESS } from "./interaction"
 
-/** `solid` is near-black in light and near-white in dark; the accent is not used for emphasis. */
 export type ButtonVariant = "solid" | "outline" | "quiet" | "ghost" | "danger"
 
-/** Dense toolbars, everyday controls, page-level actions. */
 export type ButtonSize = "sm" | "md" | "lg"
 
 const VARIANTS: Record<ButtonVariant, string> = {
@@ -16,7 +14,6 @@ const VARIANTS: Record<ButtonVariant, string> = {
   outline: "text-ink shadow-[0_0_0_1px_var(--line)] hover:bg-frame-hover active:bg-frame-active",
   quiet: "bg-frame-hover text-ink-2 hover:bg-frame-active hover:text-ink",
   ghost: "text-ink-2 hover:bg-frame-hover hover:text-ink active:bg-frame-active",
-  // Findable, not loud: no filled red.
   danger: "text-danger hover:bg-danger-wash active:bg-danger-wash",
 }
 
@@ -29,17 +26,10 @@ const SIZES: Record<ButtonSize, string> = {
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant
   size?: ButtonSize
-  /** Leading glyph. Sized by the caller; 14px suits both heights. */
   icon?: ReactNode
   trailing?: ReactNode
-  /** Busy: spinner in the icon slot (or over the label), same width, clicks ignored, aria-busy set. */
   loading?: boolean
-  /**
-   * Render as the single child element instead of a button: menu and popover triggers, and a
-   * button-shaped link. The child composes its own content, so `icon` and `trailing` are ignored.
-   */
   asChild?: boolean
-  /** React 19 passes ref as an ordinary prop, so there is no forwardRef wrapper. */
   ref?: Ref<HTMLButtonElement>
 }
 
@@ -62,7 +52,7 @@ export function Button({
       type={asChild ? undefined : "button"}
       data-slot="button"
       aria-busy={loading || undefined}
-      // Stays focusable while busy but ignores clicks.
+      // Not disabled because focus must stay on the button.
       onClick={loading ? (event) => event.preventDefault() : onClick}
       className={cn(
         "relative inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap",
@@ -79,7 +69,7 @@ export function Button({
       )}
       {...props}
     >
-      {/* Slot needs exactly one element child, so the icon slots are skipped. */}
+      {/* Slot needs exactly one element child. */}
       {asChild ? (
         children
       ) : (

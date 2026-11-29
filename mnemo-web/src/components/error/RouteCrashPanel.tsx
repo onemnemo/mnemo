@@ -10,19 +10,11 @@ interface RouteCrashPanelProps {
   error: Error
 }
 
-/**
- * What the canvas shows when one route fails to render. Scoped to the content area on
- * purpose: the sidebar and the titlebar are standing, so the way out is a click on
- * another page, and this only says so. The whole-window crash screen is for the case
- * where the chrome itself is what failed.
- */
 export function RouteCrashPanel({ error }: RouteCrashPanelProps) {
   const t = useT()
   const [showDetails, setShowDetails] = useState(false)
 
-  // The boundary lets go of the error when the hash changes. When the overview itself is the
-  // route that failed the hash is already the overview's, so assigning it again navigates
-  // nowhere and fires nothing; that case takes the whole-window path, a reset and a reload.
+  // On the overview the hash cannot change. It resets and reloads instead.
   const returnToOverview = () => {
     const overview = `#/${DEFAULT_ROUTE}`
     if (window.location.hash === overview) {

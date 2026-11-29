@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Checks that queued dialogs use the shared portal and stacking order. Actual painting requires
- * browser verification.
- */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"

@@ -8,11 +8,9 @@ import { DISABLED, FOCUS, PRESS } from "./interaction"
 interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label"> {
   icon: string
   iconSize?: number
-  /** Accessible label; also the tooltip. */
   label: string
 }
 
-/** Quiet square icon button (sidebar collapse and the like): rests at ink-3, lifts to a chip on hover. */
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
   { icon, iconSize = 16, label, className, ...props },
   ref,

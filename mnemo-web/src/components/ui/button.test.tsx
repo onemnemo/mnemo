@@ -38,8 +38,6 @@ describe("Button", () => {
   })
 
   it("renders as its child element, keeping the button's own classes", () => {
-    // The icon slots are deliberately dropped here: Slot needs exactly one element child, and
-    // handing it [undefined, child, undefined] throws even when both are absent.
     act(() => {
       root.render(
         <StrictMode>

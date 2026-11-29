@@ -1,16 +1,9 @@
-/**
- * What a list says when it has no rows to show.
- *
- * One component for all three answers, because they are not the same answer and
- * a surface that renders "nothing here" while a request is still in flight, or
- * after one failed, tells the reader their data is gone.
- */
+// Showing nothing during a request or after a failure says the data is gone.
 export function ListState({
   message,
   action,
 }: {
   message: string
-  /** Offered by the failed state, so the reader has something to do about it. */
   action?: { label: string; onClick: () => void }
 }) {
   return (

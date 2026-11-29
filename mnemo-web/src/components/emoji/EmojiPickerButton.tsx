@@ -6,20 +6,6 @@ import { cn } from "@/lib/utils"
 
 import { EmojiPickerPopover } from "./EmojiPickerPopover"
 
-/**
- * The icon as a button: shows what is set, opens the picker to change it.
- *
- * The icon is the affordance for changing it, with no separate control, and the
- * empty state is just as clickable as a set one.
- *
- * The popover itself is {@link EmojiPickerPopover}, which owns that wrapper for
- * every caller; this adds only the trigger. The open state is still held here
- * because the button paints itself as pressed while the picker is up.
- *
- * The emoji is stored and rendered as its own Unicode value, so what sits here is
- * text the OS draws with its emoji font, not an image the app has to ship or a
- * span of markup it has to sanitise on the way back out.
- */
 export function EmojiPickerButton({
   value,
   context,
@@ -31,13 +17,11 @@ export function EmojiPickerButton({
   className,
 }: {
   value: string | null
-  /** What the icon is for, usually a name. Only reorders the picker's sections. */
   context?: string
-  /** Null clears the icon back to the fallback mark. */
   onChange: (char: string | null) => void
   fallback: IconName
   label: string
-  /** Box size in px. The glyph scales with it. */
+  /** Box size in px. */
   size?: number
   glyphSize?: number
   className?: string

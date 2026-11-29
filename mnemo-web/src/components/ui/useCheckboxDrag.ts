@@ -2,24 +2,21 @@ import { useCallback, useEffect, useRef } from "react"
 
 import { restoreTextSelection, suppressTextSelection } from "@/lib/dnd/drag-select"
 
-/** How close to the scroller's top or bottom edge, in px, a drag starts scrolling it. */
+/** Edge band in px. */
 const EDGE = 48
-/** Scroll speed at the very edge, in px per frame. It eases off toward the inner side. */
+/** Px per frame at the very edge. */
 const MAX_SPEED = 18
 
 interface Drag {
-  /** The state the rows in range take, the opposite of the first box's state. */
   value: boolean
-  /** The row the drag began on, by id so a list that reorders mid-drag keeps its start. */
+  /** Keyed by id so a list that reorders mid-drag keeps its start. */
   startId: string
-  /** The pointer that owns the drag. Any other pointer is ignored. */
   pointerId: number
   lastIndex: number
-  /** The x the drag started at, so sideways drift still reads the same rows. */
+  /** Start x so sideways drift still reads the same rows. */
   x: number
   y: number
   moved: boolean
-  /** The selection before the press. Rows backed out of and Escape return to it. */
   before: ReadonlySet<string>
   scroller: HTMLElement | null
   frame: number
@@ -33,17 +30,13 @@ function scrollerOf(element: Element | null): HTMLElement | null {
   return null
 }
 
-/**
- * Swallows the click after a release so it cannot toggle the box under the pointer.
- * Called at the release so a click that never comes cannot eat the next one.
- */
+// Called at release so a click that never comes cannot eat the next one.
 function swallowNextClick(): void {
   const swallow = (event: MouseEvent) => event.stopPropagation()
   window.addEventListener("click", swallow, { capture: true, once: true })
   setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0)
 }
 
-/** Swallows the click of a held press once it is released. A cancelled press has no click. */
 function swallowClickOnRelease(): void {
   const end = (event: PointerEvent) => {
     window.removeEventListener("pointerup", end)
@@ -54,11 +47,6 @@ function swallowClickOnRelease(): void {
   window.addEventListener("pointercancel", end)
 }
 
-/**
- * The checkbox column as a selection gutter. A drag from a box sets the rows it passes to the
- * state that box switches to. Escape restores the selection. Shift-click sets a range from
- * the last box pressed. A press that stays in its box is an ordinary click.
- */
 export function useCheckboxDrag(
   ids: readonly string[],
   selected: ReadonlySet<string>,
@@ -72,7 +60,6 @@ export function useCheckboxDrag(
 
   const stop = useRef<(cancel: boolean) => void>(() => {})
 
-  /** The selection with rows between start and index set and every other row as it began. */
   const apply = useCallback((current: Drag, index: number) => {
     const { ids: list, replace: write } = latest.current
     const start = list.indexOf(current.startId)
@@ -115,7 +102,7 @@ export function useCheckboxDrag(
     const step = above > 0 ? -above : below > 0 ? below : 0
     if (step === 0) return
     scroller.scrollTop += Math.max(-MAX_SPEED, Math.min(MAX_SPEED, (step / EDGE) * MAX_SPEED))
-    // The rows moved under a still pointer, so read the row under it again.
+    // Rows move under a still pointer so the row under it is read again.
     track(Math.max(box.top + 1, Math.min(box.bottom - 1, current.y)))
   }, [track])
 
@@ -149,7 +136,7 @@ export function useCheckboxDrag(
     cancelAnimationFrame(current.frame)
     if (cancel) {
       latest.current.replace(current.before)
-      // Escape comes while the pointer is still down. The click comes with the release.
+      // Escape comes while the pointer is still down so the click arrives with the release.
       swallowClickOnRelease()
     } else if (current.moved) swallowNextClick()
   }
@@ -165,7 +152,7 @@ export function useCheckboxDrag(
       const index = id ? list.indexOf(id) : -1
       if (!id || index === -1) return
       const value = !current.has(id)
-      // A press that never saw its release must not wedge the next.
+      // A press that never saw its release must not block the next one.
       if (drag.current) {
         if (event.pointerId !== drag.current.pointerId) return
         stop.current(false)
@@ -173,8 +160,7 @@ export function useCheckboxDrag(
 
       const from = anchor.current === null ? -1 : list.indexOf(anchor.current)
       if (event.shiftKey && from !== -1) {
-        // A range from the last box pressed, set the way this box switches. The box's own
-        // click is swallowed so it does not toggle back.
+        // The click is swallowed so it does not toggle the box back.
         event.preventDefault()
         const next = new Set(current)
         for (let i = Math.min(from, index); i <= Math.max(from, index); i++) {
@@ -183,7 +169,7 @@ export function useCheckboxDrag(
         }
         write(next)
         anchor.current = id
-        // The click arrives with the release, however long the press is held.
+        // The click arrives with the release however long the press is held.
         swallowClickOnRelease()
         return
       }

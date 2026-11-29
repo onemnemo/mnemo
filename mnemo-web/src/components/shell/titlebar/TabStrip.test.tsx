@@ -1,19 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Keyboard reachability for the tab strip, and the right-click menu that hangs
- * off each tab. Before this, a tab's whole switch surface was a `<div onClick>`
- * with no `tabIndex` and no `onKeyDown`, so a keyboard user could reach the
- * close button on a tab but never the tab itself: Tab skipped straight over it.
- * Checked here rather than left to a visual read, since a missing tab stop
- * leaves nothing on screen to notice.
- *
- * The harness re-renders on every select and owns the tab list, the way the real
- * workspace does by feeding `activeId` and the derived tabs back from its own
- * state, so the roving tabindex and the focus a close leaves behind are checked
- * across an actual update and not just at a single fixed render.
- */
-
 import { act, StrictMode, useState } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -61,7 +47,6 @@ afterEach(() => {
   container.remove()
 })
 
-/** A minimal stand-in for the workspace: owns `activeId` and the strip, feeds both straight back in. */
 function Harness({ initial, start = tabs, canClose }: { initial: string; start?: readonly StripTab[]; canClose?: boolean }) {
   const [activeId, setActiveId] = useState(initial)
   const [list, setList] = useState<readonly StripTab[]>(start)
@@ -107,10 +92,7 @@ function keydown(el: HTMLElement, key: string): void {
   })
 }
 
-/**
- * A menu settles over two turns: it mounts on one and hands focus back from a
- * timeout on the next, and the focus the strip moves has to survive that.
- */
+// The menu returns focus from a timeout.
 async function settle(): Promise<void> {
   await act(async () => {})
   await act(async () => {
@@ -118,7 +100,6 @@ async function settle(): Promise<void> {
   })
 }
 
-/** The press a right-click makes, and the one Shift+F10 makes without any press at all. */
 function openContextMenu(el: HTMLElement): void {
   act(() => {
     el.focus()
@@ -158,9 +139,6 @@ describe("TabStrip keyboard reachability", () => {
     mount("a")
     keydown(tabElements()[0], "ArrowRight")
     expect(selected).toEqual(["b"])
-    // Roving tabindex: the newly active tab is now the only Tab stop, and it
-    // is also where DOM focus actually landed, not just where it logically
-    // should be.
     expect(tabElements()[1].tabIndex).toBe(0)
     expect(document.activeElement?.getAttribute("data-tab-id")).toBe("b")
 
@@ -169,7 +147,7 @@ describe("TabStrip keyboard reachability", () => {
     expect(tabElements()[0].tabIndex).toBe(0)
 
     keydown(tabElements()[0], "ArrowLeft")
-    expect(selected).toEqual(["b", "a", "c"]); // wraps past the first tab to the last
+    expect(selected).toEqual(["b", "a", "c"]);
     expect(tabElements()[2].tabIndex).toBe(0)
   })
 
@@ -233,7 +211,6 @@ describe("TabStrip keyboard reachability", () => {
 
     expect(closed).toEqual(["b"])
     expect(press.defaultPrevented).toBe(true)
-    // A middle press is a close, never the start of a reorder or a switch.
     expect(selected).toEqual([])
   })
 
@@ -261,7 +238,6 @@ describe("TabStrip keyboard reachability", () => {
       closeButtons[1].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
     })
     expect(closed).toEqual(["b"])
-    // The close click stops its own propagation, so it never also selects.
     expect(selected).toEqual([])
   })
 })
@@ -316,8 +292,6 @@ describe("TabStrip context menu", () => {
     await settle()
 
     expect(closed).toEqual(["b"])
-    // Radix hands focus back to the trigger, and the trigger is the tab that was
-    // just unmounted, so without a move of its own the keyboard lands on nothing.
     expect(document.activeElement?.getAttribute("data-tab-id")).toBe("c")
   })
 

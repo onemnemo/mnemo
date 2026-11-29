@@ -19,7 +19,6 @@ import { useShellStore } from "@/stores/shell"
 import { useThemeStore } from "@/stores/theme"
 
 export interface CommandRunner {
-  /** `arg` is the choice, for the commands that ask for one. */
   run: (id: CommandId, arg?: string) => void
   due: number
   choices: (source: "decks" | "theme") => Choice[]
@@ -46,7 +45,6 @@ export function useCommandRunner(): CommandRunner {
   const theme = useThemeStore((s) => s.preference)
 
   return useMemo<CommandRunner>(() => {
-    // New things go in the folder of the page being looked at, else the root.
     const here = () => folderOfRoute(activeRoute(useTabs.getState()), library.items)
 
     const ask = (title: string, defaultValue: string, placeholder: string) =>

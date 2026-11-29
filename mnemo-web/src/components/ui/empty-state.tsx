@@ -4,10 +4,6 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import type { IconName } from "@/components/icon/icon-registry"
 import { cn } from "@/lib/utils"
 
-/**
- * The centered "nothing here yet" panel, ported from the desktop EmptyState:
- * a boxed icon or a drawing, a title, a line of guidance and an optional single action.
- */
 export function EmptyState({
   icon,
   art,
@@ -17,7 +13,6 @@ export function EmptyState({
   className,
 }: {
   icon?: IconName
-  /** A drawing in place of the boxed icon. */
   art?: ReactNode
   title: string
   description?: string

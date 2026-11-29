@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** The window buttons are drawn per platform and still drive the real window actions. */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

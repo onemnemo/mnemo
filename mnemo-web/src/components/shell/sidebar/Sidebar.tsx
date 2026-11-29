@@ -31,7 +31,6 @@ import { useTrashCountQuery } from "@/trash/api"
 type Mode = "home" | "notes" | "decks" | "maps"
 
 interface ModeEntry extends SidebarMode<Mode> {
-  /** Every route that belongs to the mode, the first one being where the mode opens. */
   routes: readonly string[]
   filter: LibraryFilter
   section: string
@@ -53,25 +52,19 @@ const MODES: readonly ModeEntry[] = [
 
 const modeEntry = (mode: Mode): ModeEntry => MODES.find((entry) => entry.value === mode) ?? MODES[0]
 
-/** The mode a route belongs to. Settings and the rest belong to none, so the mode stays as it was. */
+// Routes outside every mode leave the chosen mode in place.
 const modeOfRoute = (route: string): Mode | null => MODES.find((entry) => entry.routes.includes(route))?.value ?? null
 
 interface SidebarProps {
   activeRoute: string
   collapsed: boolean
   onToggle: () => void
-  /** Collapsed, but drawn as a floating sheet that can slide in over the page. */
   floating?: boolean
-  /** Floating only: slid into view. */
   shown?: boolean
   sheetProps?: EdgeRevealSheetProps
   sheetRef?: React.Ref<HTMLElement>
 }
 
-/**
- * The one sidebar: find a thing (search), switch what the list shows (modes), and browse the
- * library tree. A mode opens that module's page and filters the tree; Home shows it whole.
- */
 export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, shown = false, sheetProps, sheetRef }: SidebarProps) {
   const t = useT()
   const sb = (key: string) => t("Sidebar", key)

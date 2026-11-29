@@ -2,7 +2,6 @@ import type { HTMLAttributes, ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 
-/** A label or toolbar with its content, 14px apart. */
 export function ModuleHomeSection({
   children,
   className,

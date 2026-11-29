@@ -1,8 +1,3 @@
-/**
- * A trend line with a dot on its latest point. Values are percentages, plotted against a fixed
- * 0..100 range rather than against their own spread, so two sparklines drawn side by side mean
- * the same thing and a run of near-identical scores stays flat instead of looking dramatic.
- */
 export function Sparkline({
   values,
   width = 240,
@@ -18,7 +13,6 @@ export function Sparkline({
 }) {
   if (values.length < 2) return null
 
-  // Inset so neither the stroke nor the end dot is clipped by the viewBox.
   const pad = 4
   const innerWidth = Math.max(1, width - pad * 2)
   const innerHeight = Math.max(1, height - pad * 2)

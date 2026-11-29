@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** Hover and focus warm-up on the strip's tabs. Timers are faked so the 80 ms wait is exact. */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

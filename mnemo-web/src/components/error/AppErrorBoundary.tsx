@@ -10,10 +10,6 @@ interface AppErrorBoundaryState {
   error: Error | null
 }
 
-/**
- * Catches render and lifecycle errors below the app root and shows recovery actions. Recovery
- * reloads the document to reset failed component state.
- */
 export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorBoundaryState> {
   state: AppErrorBoundaryState = { error: null }
 

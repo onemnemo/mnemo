@@ -2,27 +2,16 @@ import { cn } from "@/lib/utils"
 
 import { formatChordParts } from "@/keybinds/chord"
 
-/** The hairline around a cap that is not filled, for the places that draw a literal glyph as a cap of their own. */
 export const KEYCAP_HAIRLINE = "shadow-[0_0_0_1px_var(--line-soft)]"
 
-/**
- * A shortcut drawn as the keys you press.
- *
- * One cap per key rather than one pill for the whole chord. A shortcut is a physical
- * instruction and reads as a sequence: three small boxes say "hold these, then press
- * that" in a way "Ctrl Shift H" set in a single border does not.
- */
 export function Keycap({
   chord,
   muted,
   flat,
   className,
 }: {
-  /** A canonical chord ("Primary+Shift+H"), or null when the action has none. */
   chord: string | null
-  /** Unbound or inactive: the caps lose their fill and keep only a hairline. */
   muted?: boolean
-  /** A soft filled chip with no ring, for a settings list. */
   flat?: boolean
   className?: string
 }) {

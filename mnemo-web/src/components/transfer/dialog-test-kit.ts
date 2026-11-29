@@ -16,7 +16,7 @@ export async function chooseFiles(...names: string[]): Promise<void> {
   await flush()
 }
 
-/** Found by position: its spinner and shortcut hint add text. */
+// Found by position since the spinner and shortcut hint add text.
 export function confirmButton(): HTMLButtonElement {
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
   const cancel = buttons.findIndex((button) => button.textContent?.trim() === "Cancel")

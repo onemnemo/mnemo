@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Checks crash handling, diagnostics, and recovery actions. React error output is suppressed for
- * the expected crashes.
- */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -28,8 +23,7 @@ beforeEach(() => {
 
   localStorage.clear()
 
-  // Use a location double because jsdom does not implement reload. History replacement is tested
-  // against the real Location in router.test.ts.
+  // jsdom does not implement reload.
   reload = vi.fn()
   const stub: Record<string, unknown> = {
     ...window.location,
@@ -108,8 +102,6 @@ describe("AppErrorBoundary", () => {
 
   it("makes the shown stack selectable under the app's selection-ownership rule", () => {
     const style = document.createElement("style")
-    // Mirrors the app-wide rule in index.css: everything defaults to unselectable, and
-    // data-selectable opts an element (and its descendants) back in.
     style.textContent = `
       * { user-select: none; }
       [data-selectable], [data-selectable] * { user-select: text; }
@@ -127,7 +119,6 @@ describe("AppErrorBoundary", () => {
       expect(pre?.hasAttribute("data-selectable")).toBe(true)
       expect(getComputedStyle(pre!).userSelect).toBe("text")
 
-      // A neighboring element verifies that selection comes from the explicit opt-in.
       const title = container.querySelector("h1")
       expect(getComputedStyle(title!).userSelect).toBe("none")
     } finally {

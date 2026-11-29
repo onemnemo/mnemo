@@ -8,7 +8,6 @@ export const NOTE_DEBOUNCE_MS = 150
 
 export type NotePreview = { status: "loading" | "error" | "empty" } | { status: "ready"; text: string }
 
-// Starts at null, so a row has to rest for the whole delay before its note is fetched.
 function useSettled<T>(value: T, ms: number): T | null {
   const [settled, setSettled] = useState<T | null>(null)
   useEffect(() => {
@@ -18,10 +17,9 @@ function useSettled<T>(value: T, ms: number): T | null {
   return settled
 }
 
-/** The first lines of a note, fetched once the highlight rests on it. */
 export function useNotePreview(noteId: string | null): NotePreview {
   const settled = useSettled(noteId, NOTE_DEBOUNCE_MS)
-  // The editor's cache entry for the note. Autosave patches it, so an entry that exists is current and is never refetched here.
+  // Autosave patches the editor's cache entry so an existing entry is current.
   const query = useQuery({
     ...noteQueryOptions(settled ?? undefined),
     staleTime: Infinity,

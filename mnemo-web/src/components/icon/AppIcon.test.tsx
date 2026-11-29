@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The contract AppIcon exists to keep: a caller names an icon and gets a correctly sized,
- * currentColor-tinted glyph, without knowing or caring whether it came from lucide or
- * from the project's own SVG tree.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"

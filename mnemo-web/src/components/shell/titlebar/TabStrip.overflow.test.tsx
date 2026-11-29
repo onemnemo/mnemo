@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
 
-/**
- * The tab overflow and nested note tooltips. jsdom lays nothing out, so the test supplies the
- * strip width and fires the resize itself.
- */
+// jsdom lays nothing out. The test supplies the strip width.
 
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -25,7 +22,6 @@ const tabs: readonly StripTab[] = [
   { id: "e", title: "Enzymes", icon: "file-text", emoji: null },
 ]
 
-// Room for n tabs and the plus, plus the overflow button when some must wait.
 const WIDE = 800
 const NARROW = 28 + 48 + 240
 const MID = 28 + 48 + 480
@@ -186,7 +182,6 @@ function pointer(type: string, x: number): Event {
   return event
 }
 
-/** Drags a tab to the left edge of the tab at `before`, or past the last tab when it is null. */
 function dragTo(id: string, before: string | null): void {
   const els = [...container.querySelectorAll<HTMLElement>("[data-tab-id]")]
   els.forEach((el, i) =>

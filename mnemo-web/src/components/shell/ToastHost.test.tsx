@@ -16,7 +16,7 @@ vi.mock("@/i18n/useT", () => ({
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-// jsdom lacks the animation methods used by ToastRow cleanup.
+// jsdom lacks the animation methods the toast drain uses.
 const fakeAnimation = { finished: Promise.resolve(), cancel() {}, pause() {}, play() {} } as unknown as Animation
 Element.prototype.animate = (() => fakeAnimation) as unknown as typeof Element.prototype.animate
 Element.prototype.getAnimations = (() => [fakeAnimation]) as unknown as typeof Element.prototype.getAnimations

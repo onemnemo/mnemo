@@ -21,7 +21,6 @@ interface TitleBarProps {
   onExpand: () => void
 }
 
-/** The window's title bar and its drag surface, where the open pages live. */
 export function TitleBar({ collapsed, onExpand }: TitleBarProps) {
   const t = useT()
   const { items, activeKey } = useTabItems()
@@ -60,8 +59,6 @@ export function TitleBar({ collapsed, onExpand }: TitleBarProps) {
     >
       {collapsed ? <TrafficLights /> : null}
 
-      {/* Quieter and tighter than the frame buttons on the right: these stand in for the
-          sidebar that is folded away, so they read as part of the sidebar. */}
       {collapsed && (
         <div className="mr-1 flex items-center gap-0.5">
           <FrameButton

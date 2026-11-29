@@ -9,7 +9,6 @@ export interface ImportResultLike {
   errors: TransferWarningDto[]
 }
 
-/** Null when there are no results. */
 export function mergeResults<R extends ImportResultLike>(results: readonly R[]): R | null {
   if (results.length === 0) return null
   return results.reduce((sum, next) => {
@@ -29,7 +28,7 @@ export interface ImportNotice {
   description: string
 }
 
-/** Counts warnings as well as errors, so a payload that could not be read still shows. */
+/** Warnings count as well as errors so a payload that could not be read still shows. */
 export function importResultNotice(
   t: TranslateFn,
   result: ImportResultLike,

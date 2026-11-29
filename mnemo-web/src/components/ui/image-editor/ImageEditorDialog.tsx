@@ -11,20 +11,9 @@ import { FIT, ZOOM_MAX, fromCrop, toCrop, zoomAt, type Frame, type View } from "
 import { ACCEPTED_IMAGE_TYPES, firstImageFile, imageFileProblem } from "./source"
 import { ownSourceUrl, type ImageEditRequest, type ImageEditResult } from "./store"
 
-/**
- * One dialog for every image the app takes in.
- *
- * Bringing a picture and framing it are the same flow rather than two, which is what stops "add a
- * cover" and "reposition a cover" drifting apart the first time one of them learns about paste.
- *
- * It never uploads and never bakes pixels. The answer is the file the user brought plus where the
- * window sat over it; persisting either is the caller's job.
- */
-
 interface AspectPreset {
   id: string
   labelKey: string
-  /** null follows the source, which is what "Original" means. */
   ratio: number | null
 }
 
@@ -35,7 +24,6 @@ const ASPECT_PRESETS: readonly AspectPreset[] = [
   { id: "sixteen-nine", labelKey: "ImageEditorAspect169", ratio: 16 / 9 },
 ]
 
-/** Two aspects this close apart are the same preset; they differ only by float noise. */
 const ASPECT_EPSILON = 1e-6
 
 export function ImageEditorDialog({
@@ -50,7 +38,6 @@ export function ImageEditorDialog({
 
   const [src, setSrc] = useState<string | undefined>(request.src)
   const [file, setFile] = useState<File | null>(null)
-  /** null until the source has decoded, since the stage cannot be framed before then. */
   const [ratio, setRatio] = useState<number | null>(null)
   const [aspect, setAspect] = useState<number | null>(request.aspect ?? request.crop?.aspect ?? null)
   const [view, setView] = useState<View>(request.crop ? fromCrop(request.crop) : FIT)
@@ -60,8 +47,7 @@ export function ImageEditorDialog({
   const picker = useRef<HTMLInputElement>(null)
   const body = useRef<HTMLDivElement>(null)
 
-  // Locked only by a shape that could actually frame a picture; NaN or zero from a bad caller
-  // falls through to the preset row instead of wedging the dialog on an unusable aspect.
+  // A bad aspect from a caller falls through to the preset row so the dialog never wedges.
   const locked = typeof request.aspect === "number" && Number.isFinite(request.aspect) && request.aspect > 0
 
   useEffect(() => {
@@ -75,15 +61,12 @@ export function ImageEditorDialog({
       if (!live) return
       const width = probe.naturalWidth
       const height = probe.naturalHeight
-      // A source that decoded to a degenerate size cannot frame anything; treated the same as a
-      // source that failed to decode at all.
       if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
         setProblem("ImageEditorLoadFailed")
         return
       }
       const decoded = width / height
       setRatio(decoded)
-      // A frame nobody pinned follows the picture it was handed.
       setAspect((current) => current ?? decoded)
       setProblem(null)
     }
@@ -96,20 +79,11 @@ export function ImageEditorDialog({
     }
   }, [src])
 
-  // Focus lands inside the dialog on open so the paste below has something to fire on. Without it
-  // the event targets the body and the editor underneath claims it, inserting a stray block.
+  // Focus moves in on open or the editor underneath claims the paste and inserts a stray block.
   useEffect(() => {
     body.current?.focus()
   }, [])
 
-  /**
-   * Attaches whatever came in, from the picker, a drop or a paste.
-   *
-   * All three arrive as files, so they land in one place rather than in three near identical
-   * handlers that drift apart. The view goes back to fit, since a new picture wearing the old
-   * crop is a crop of somewhere nobody chose. An aspect already chosen stays chosen: swapping the
-   * file is not a reason to forget a shape picked before the swap.
-   */
   const take = useCallback((files: FileList | null | undefined) => {
     const picked = firstImageFile(files)
     if (!picked) return
@@ -125,10 +99,7 @@ export function ImageEditorDialog({
     setView(FIT)
   }, [])
 
-  // No text input lives anywhere in this dialog, so a file paste landing anywhere in the document
-  // while it is open is meant for this frame; claiming it unconditionally cannot steal a paste
-  // from a field that does not exist. Capture phase, so it runs before the notes editor's own
-  // paste handler ever sees the event.
+  // Capture phase so this runs before the notes editor paste handler. The dialog has no text input to steal from.
   useEffect(() => {
     const onDocumentPaste = (event: globalThis.ClipboardEvent) => {
       const files = event.clipboardData?.files
@@ -143,16 +114,7 @@ export function ImageEditorDialog({
     }
   }, [take])
 
-  /**
-   * A frame in ratio units rather than in pixels.
-   *
-   * Every formula in the geometry is homogeneous, dividing frame quantities only by each other,
-   * so this produces the same crop the stage's real pixel size would. The answer therefore does
-   * not depend on how wide the dialog happened to be.
-   *
-   * Null whenever the ratio or the aspect is not a finite positive number, so `ready` below can
-   * never fire off of a NaN or non positive frame.
-   */
+  // Frame is in ratio units so the crop matches any dialog width. Null for a bad ratio or aspect so ready never fires on a bad frame.
   const frame: Frame | null = useMemo(() => {
     if (ratio == null || aspect == null) return null
     if (!Number.isFinite(ratio) || ratio <= 0) return null
@@ -163,8 +125,6 @@ export function ImageEditorDialog({
   const ready = src != null && frame != null
   const dirty = view.zoom !== 1 || view.ox !== 0.5 || view.oy !== 0.5
 
-  // Empty when a stored aspect matches no preset, so the row shows none selected rather than
-  // highlighting a shape the frame is not.
   const activePreset =
     ASPECT_PRESETS.find(
       (preset) => aspect != null && Math.abs((preset.ratio ?? ratio ?? 0) - aspect) < ASPECT_EPSILON,
@@ -177,8 +137,7 @@ export function ImageEditorDialog({
     onSettle({ file, crop: toCrop(view, frame) })
   }
 
-  // Counted rather than a boolean: moving between the stage and the footer fires leave then enter,
-  // and a boolean flickers the overlay off at every internal boundary.
+  // A count rather than a boolean because leave then enter fires between stage and footer. A boolean would flicker.
   const surface = {
     onDragEnter: (event: DragEvent<HTMLDivElement>) => {
       event.preventDefault()
@@ -195,8 +154,7 @@ export function ImageEditorDialog({
       setOver(0)
       take(event.dataTransfer.files)
     },
-    // On the dialog's own subtree rather than on the document, so the editor's clipboard plugin
-    // cannot claim a paste meant for this frame.
+    // On this subtree so the editor's clipboard plugin cannot claim the paste.
     onPaste: (event: ClipboardEvent<HTMLDivElement>) => {
       const files = event.clipboardData.files
       if (files.length === 0) return
@@ -288,8 +246,6 @@ export function ImageEditorDialog({
                   step={0.01}
                   onChange={(event) => {
                     const next = Number(event.target.value)
-                    // The slider has no cursor, so it anchors on the frame centre. Same zoomAt as
-                    // the wheel, or the two disagree about where the picture went.
                     setView((current) => zoomAt(current, next, frame.fw / 2, frame.fh / 2, frame))
                   }}
                   className="slider h-1.5 w-full cursor-pointer appearance-none rounded-full"

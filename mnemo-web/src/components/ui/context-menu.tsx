@@ -10,21 +10,7 @@ import { MenuItemBody } from "./menu"
 import { closeFocusHandler, type OpensDialog } from "./menu-focus"
 import { CONTENT_CLASS, ICON_CLASS, ITEM_CLASS, LABEL_CLASS, SEPARATOR_CLASS, itemClass } from "./menu-styles"
 
-// The right-click twin of ./menu. Shares its styling so a context menu and a
-// flyout are indistinguishable, which is what the desktop does - the card row's
-// actions live on right-click there, with no per-row button.
-
-/**
- * Not modal, unlike radix's default.
- *
- * A modal menu locks the page while it is open, and the lock is three document-wide
- * operations on every open: `pointer-events: none` on the body, which is inherited and so
- * invalidates style for every element under it, a scroll lock that rewrites the body's own
- * box, and an aria-hidden walk over everything the menu is not. The cost of all three grows
- * with the document, and the document here is a note. A menu is not a dialog: it dismisses
- * on the first press outside and manages its own focus, so it needs none of that, and real
- * dialogs have `./modal` for it. Pass `modal` to override.
- */
+// Not modal because a modal menu locks the whole document each time it opens.
 export function ContextMenu({ modal = false, ...props }: ComponentProps<typeof RadixContextMenu.Root>) {
   return <RadixContextMenu.Root modal={modal} {...props} />
 }
@@ -38,14 +24,10 @@ export function ContextMenuContent({
   contentRef,
   className,
 }: {
-  /** The menu's own element, for a caller that has to move focus inside it. */
   contentRef?: Ref<HTMLDivElement>
   children: ReactNode
-  /** Runs as the menu closes and may take focus itself with `preventDefault`. */
   onCloseAutoFocus?: (event: Event) => void
-  /** Set on a menu whose items put a caret on screen, a dialog or an inline editor. */
   opensDialog?: OpensDialog
-  /** A tier class for a menu opened inside a dialog, see ./modal-menu. */
   className?: string
 }) {
   return (
@@ -71,7 +53,6 @@ export function ContextMenuItem({
   icon?: IconName
   hint?: string
   danger?: boolean
-  /** Draws the item as the suggested action (the deck menu pre-highlights one). */
   emphasis?: boolean
   disabled?: boolean
 }) {
@@ -84,10 +65,6 @@ export function ContextMenuItem({
   )
 }
 
-/**
- * The right-click twin of `MenuCheckItem`, tick in the same trailing slot for the same reason: a
- * menu mixing toggles, submenus and plain verbs keeps one left edge and one right edge.
- */
 export function ContextMenuCheckItem({
   checked,
   onSelect,
@@ -113,8 +90,6 @@ export function ContextMenuCheckItem({
       <MenuItemBody
         icon={icon}
         hint={hint}
-        // The slot is reserved whether or not it is ticked, so a row does not
-        // shift sideways as it is toggled.
         trailing={
           <span className="grid size-[14px] shrink-0 place-items-center">
             <RadixContextMenu.ItemIndicator>
@@ -168,7 +143,6 @@ export function ContextMenuSeparator() {
   return <RadixContextMenu.Separator className={SEPARATOR_CLASS} />
 }
 
-/** A non-interactive grouping caption, e.g. "PRACTICE / NO SCHEDULE". */
 export function ContextMenuSectionLabel({ children }: { children: ReactNode }) {
   return (
     <RadixContextMenu.Label className={LABEL_CLASS}>

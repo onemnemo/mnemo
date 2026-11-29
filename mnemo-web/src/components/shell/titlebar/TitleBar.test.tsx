@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The title bar around the tabs: what stands in for the folded sidebar, how back and forward
- * follow the active tab's history, and that the tabs act on the store.
- */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

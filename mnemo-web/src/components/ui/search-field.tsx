@@ -1,7 +1,6 @@
 import { AppIcon } from "@/components/icon/AppIcon"
 import { cn } from "@/lib/utils"
 
-/** The search pill. Callers set its width and height through `className`. */
 export function SearchField({
   value,
   onChange,
@@ -19,7 +18,6 @@ export function SearchField({
   /** Also the accessible name. */
   placeholder: string
   onEnter?: () => void
-  /** Escape clears a filled field, and blurs it once it is empty. */
   clearOnEscape?: boolean
   autoFocus?: boolean
   spellCheck?: boolean

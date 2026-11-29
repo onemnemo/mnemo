@@ -10,15 +10,7 @@ import {
 
 import type { TabMenuEntry } from "./tab-menu-items"
 
-/**
- * Right-click a tab and get its verbs.
- *
- * The trigger is `asChild` so the tab itself raises the menu: anything Radix
- * rendered of its own would sit between the tablist and its tabs and break both
- * the row and the ARIA structure. Radix composes onto the handlers the tab
- * already carries, so the press that starts a drag and the press that opens
- * this both still arrive.
- */
+// Radix must render no element of its own since that would break the tablist.
 export function TabContextMenu({
   entries,
   children,

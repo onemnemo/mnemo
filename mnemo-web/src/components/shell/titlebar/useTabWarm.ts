@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef } from "react"
 
-/** How long the pointer rests on a tab before the page behind it is warmed. */
 export const WARM_HOVER_MS = 80
 
-/** Warms a tab after the pointer or the keyboard has rested on it for a moment. */
 export function useTabWarm(warm: ((id: string) => void) | undefined) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 

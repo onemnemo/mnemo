@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils"
 
 import { useWindowActions } from "./useWindowActions"
 
-/** The macOS lights at the window's left edge. Draws nothing on other platforms. */
 export function TrafficLights({ className }: { className?: string }) {
   const platform = windowPlatform()
   const actions = useWindowActions()

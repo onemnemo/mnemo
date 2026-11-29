@@ -12,7 +12,6 @@ export function DialogHost() {
   const settle = useDialogStore((s) => s.settle)
   const [value, setValue] = useState("")
 
-  // Reseed the input when a new request surfaces.
   useEffect(() => {
     if (request?.kind === "input") setValue(request.defaultValue)
   }, [request])

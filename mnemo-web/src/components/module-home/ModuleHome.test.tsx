@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** The header and toolbar every module home shares: what is drawn, and in what order. */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -134,7 +132,7 @@ describe("ModuleHomeHeader", () => {
     expect(document.activeElement).toBe(field)
     await openMenu()
     await act(async () => (document.querySelectorAll("[role='menuitem']")[1] as HTMLElement).click())
-    // The menu returns focus after it unmounts, which slow runners reach after the click settles.
+    // Slow runners return focus after the click settles.
     await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
     field.remove()
   })

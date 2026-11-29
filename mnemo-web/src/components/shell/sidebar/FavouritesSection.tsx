@@ -14,15 +14,12 @@ import { useNotesQuery, useUpdateNoteMetadata } from "@/notes/api"
 import { metadataUpdateOf } from "@/notes/note-metadata"
 import type { NoteSummaryDto } from "@/api/types"
 
-/** How many favourites show before the list folds behind a "show more" row. */
 const SHOWN = 4
 
-/** Favourite pages, newest edit first. Pages are the only favourite kind for now. */
 function favouritePages(notes: readonly NoteSummaryDto[]): NoteSummaryDto[] {
   return notes.filter((note) => note.isFavorite).sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
 }
 
-/** The pinned list above the library tree. It draws nothing until there is a favourite. */
 export function FavouritesSection() {
   const t = useT()
   const nt = (key: string, params?: Record<string, string | number>) => t("Notes", key, params)

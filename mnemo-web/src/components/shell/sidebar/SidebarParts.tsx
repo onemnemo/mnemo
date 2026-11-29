@@ -8,7 +8,6 @@ import { Keycap } from "@/components/ui/keycap"
 import { rovingIndex } from "@/lib/roving"
 import { cn } from "@/lib/utils"
 
-/** The find box at the top: it looks like a field and behaves like a button that opens the palette. */
 export function SidebarSearch({
   onOpen,
   label,
@@ -40,15 +39,10 @@ export interface SidebarMode<T extends string> {
   value: T
   label: string
   icon: string
-  /** The page the mode opens, for the gestures that open it in a tab of its own. */
   route?: string
 }
 
-/**
- * Which list the sidebar shows. The chosen mode grows to show its label and the others collapse to
- * their icon, so four modes fit in 232px without truncation. A radio group: one tab stop, moved with
- * the arrows, Home and End, and choosing a mode is moving to it.
- */
+// Only the chosen mode shows its label so four fit in 232px.
 export function SidebarModes<T extends string>({
   value,
   modes,
@@ -118,7 +112,6 @@ export function SidebarSection({ label, children }: { label: string; children: R
   )
 }
 
-/** One 30px row of the sidebar that is not part of the tree: Study, Trash, Import. */
 export function SidebarRow({
   label,
   icon,
@@ -131,7 +124,6 @@ export function SidebarRow({
   icon: string
   count?: number | string
   current?: boolean
-  /** The page the row opens, when it can open in a tab of its own. */
   route?: string
   onSelect: () => void
 }) {

@@ -34,7 +34,6 @@ interface HitRowProps {
   id: string
   index: number
   active: boolean
-  /** Shows the hit's tags as pills in place of its folder, for the tag scope. */
   showTags?: boolean
   onMenuOpenChange?: (open: boolean) => void
   onMenuClosed?: () => void

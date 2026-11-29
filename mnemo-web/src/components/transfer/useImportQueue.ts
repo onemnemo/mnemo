@@ -21,14 +21,11 @@ export interface ImportQueueOptions<U, Q extends QueuedImport> {
 
 export interface ImportOutcome<R> {
   results: R[]
-  /** Null when every chunk went through. */
   error: unknown
-  /** Ready rows no request imported. */
   unsent: number
   closed: boolean
 }
 
-/** The queue the transfer dialogs share. Uploads a few files at a time, imports in chunks. */
 export function useImportQueue<U, Q extends QueuedImport>(options: ImportQueueOptions<U, Q>) {
   const [queue, setQueueState] = useState<Q[]>([])
   const [refused, setRefused] = useState<string[]>([])
@@ -36,15 +33,15 @@ export function useImportQueue<U, Q extends QueuedImport>(options: ImportQueueOp
   const [empty, setEmpty] = useState(false)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
 
-  // The ref is the source of truth: upload callbacks and the unmount cleanup outlive any render.
+  // The ref is the source of truth since upload callbacks outlive any render.
   const queueRef = useRef<Q[]>([])
   const latest = useRef(options)
   latest.current = options
-  // Uploads are never aborted, so a removed row's staged bytes still get an id to discard.
+  // Uploads are never aborted so a removed row's bytes still get an id to discard.
   const running = useRef(new Set<string>())
   const waiting = useRef<{ key: string; file: File }[]>([])
   const alive = useRef(true)
-  // Rows inside a running import request. The host consumes them, so closing must not discard them.
+  // Rows in a running request are consumed by the host so closing must not discard them.
   const sending = useRef(new Set<string>())
 
   const setQueue = (next: (current: Q[]) => Q[]) => {
@@ -77,7 +74,7 @@ export function useImportQueue<U, Q extends QueuedImport>(options: ImportQueueOp
   }
 
   useEffect(() => {
-    // Set on the way in as well, so a StrictMode remount does not discard every later upload.
+    // Set on the way in as well so a StrictMode remount does not discard every later upload.
     alive.current = true
     return () => {
       alive.current = false
@@ -90,7 +87,7 @@ export function useImportQueue<U, Q extends QueuedImport>(options: ImportQueueOp
 
   const add = (picked: readonly PickedFile[]) => {
     if (!alive.current) return
-    // Only a folder walk can hand over nothing, and its notice stands alone.
+    // Only a folder walk hands over nothing so its notice stands alone.
     setEmpty(picked.length === 0)
     if (picked.length === 0) return
     const seen = new Set(queueRef.current.map((row) => dedupeKey(row.path ?? "", row.name, row.sizeBytes)))
@@ -142,7 +139,7 @@ export function useImportQueue<U, Q extends QueuedImport>(options: ImportQueueOp
         try {
           results.push(await run(chunk))
         } catch (error) {
-          // A 400 is refused before the host opens a file, so those uploads are still staged.
+          // A 400 is refused before the host opens a file so those uploads stay staged.
           if (!(error instanceof ApiError && error.status === 400)) drop(new Set(chunk.map((row) => row.key)))
           return { results, error, unsent: ready.length - sent, closed: !alive.current }
         }
@@ -160,7 +157,7 @@ export function useImportQueue<U, Q extends QueuedImport>(options: ImportQueueOp
   return { queue, refused, overflow, empty, progress, add, remove, importReady }
 }
 
-// Returns true when anything imported. Says nothing once the dialog has closed.
+// Says nothing once the dialog has closed.
 export function announceImport<R extends ImportResultLike>(
   t: TranslateFn,
   outcome: ImportOutcome<R>,

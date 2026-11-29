@@ -9,10 +9,7 @@ interface CrashScreenProps {
   error: Error
 }
 
-/**
- * Offers reload and overview recovery. Overview recovery clears the remembered route to avoid
- * reopening a route that crashes on mount.
- */
+// Clearing the remembered route stops a route that crashes on mount from reopening.
 export function CrashScreen({ error }: CrashScreenProps) {
   const t = useT()
   const [showDetails, setShowDetails] = useState(false)
