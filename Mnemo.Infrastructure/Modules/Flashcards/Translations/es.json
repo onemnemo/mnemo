@@ -89,7 +89,7 @@
     "ExportFormatUnavailableTitle": "Exportación no disponible",
     "ExportFormatUnavailableMessage": "Este formato de exportación no está disponible ahora.",
     "Export": "Exportar",
-    "ImportHere": "Importar mazos aquí",
+    "ImportHere": "Importar aquí",
     "ExportFormatMnemo": "Mnemo (.mnemo)",
     "ExportFormatAnki": "Anki (.apkg)",
     "ExportFormatCsv": "CSV (.csv)",

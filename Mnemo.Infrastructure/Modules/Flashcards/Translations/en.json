@@ -89,7 +89,7 @@
     "ExportFormatUnavailableTitle": "Export unavailable",
     "ExportFormatUnavailableMessage": "This export format is not available right now.",
     "Export": "Export",
-    "ImportHere": "Import decks here",
+    "ImportHere": "Import here",
     "ExportFormatMnemo": "Mnemo (.mnemo)",
     "ExportFormatAnki": "Anki (.apkg)",
     "ExportFormatCsv": "CSV (.csv)",

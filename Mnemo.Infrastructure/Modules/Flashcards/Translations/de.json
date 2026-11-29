@@ -89,7 +89,7 @@
     "ExportFormatUnavailableTitle": "Export nicht verfügbar",
     "ExportFormatUnavailableMessage": "Dieses Exportformat ist derzeit nicht verfügbar.",
     "Export": "Exportieren",
-    "ImportHere": "Stapel hierher importieren",
+    "ImportHere": "Hier importieren",
     "ExportFormatMnemo": "Mnemo (.mnemo)",
     "ExportFormatAnki": "Anki (.apkg)",
     "ExportFormatCsv": "CSV (.csv)",

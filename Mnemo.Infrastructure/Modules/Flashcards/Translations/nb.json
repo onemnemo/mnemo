@@ -89,7 +89,7 @@
     "ExportFormatUnavailableTitle": "Eksport ikke tilgjengelig",
     "ExportFormatUnavailableMessage": "Dette eksportformatet er ikke tilgjengelig akkurat nå.",
     "Export": "Eksporter",
-    "ImportHere": "Importer kortstokker hit",
+    "ImportHere": "Importer hit",
     "ExportFormatMnemo": "Mnemo (.mnemo)",
     "ExportFormatAnki": "Anki (.apkg)",
     "ExportFormatCsv": "CSV (.csv)",
