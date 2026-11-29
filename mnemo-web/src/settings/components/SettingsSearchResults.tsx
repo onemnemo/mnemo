@@ -51,11 +51,6 @@ export function SettingsSearchResults({
               <AppIcon name={category.icon} size={16} strokeWidth={1.5} className="shrink-0 text-ink-3" />
               <span className="min-w-0 flex-1">
                 <span className="block font-[550] text-ink">{t("Settings", category.title)}</span>
-                {category.subtitle ? (
-                  <span className="mt-0.5 block text-[13px] leading-snug text-ink-3">
-                    {t("Settings", category.subtitle)}
-                  </span>
-                ) : null}
               </span>
               <AppIcon name="chevron-right" size={14} strokeWidth={1.8} className="shrink-0 text-ink-3" />
             </button>

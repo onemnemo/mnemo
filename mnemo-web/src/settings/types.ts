@@ -204,8 +204,6 @@ export interface SettingsCategory {
   /** AppIcon name for the rail. Every category has one: a list where some rows have a mark and
       others do not reads as an oversight rather than as a distinction. */
   icon: string
-  /** Key in the Settings i18n namespace. */
-  subtitle?: string
   /**
    * Extra literal search terms for the page itself. People look for the setting, not the
    * page it lives on, so these are the words someone would type when the page's own name

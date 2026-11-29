@@ -16,6 +16,10 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+### Changed
+
+- **Settings.** Pages no longer show a line under their title. Settings whose description only repeated their name now show the name alone.
+
 ### Fixed
 
 - **Flashcards.** The Move to menu opens inside the window and can be searched. Moving a deck or map to a folder uses the same searchable picker.

@@ -1,6 +1,6 @@
 /**
  * The spelling page and its two dialogs translate through a local `st(key)`
- * bound to the Settings namespace, and the settings schema names two more keys
+ * bound to the Settings namespace, and the settings schema names one more key
  * for the nav entry itself. None of those are connected to whether the key
  * exists, and a settings page rendering a raw key where a label should be is the
  * most visible way this surface can look broken.
@@ -27,7 +27,7 @@ function keysIn(source: string): string[] {
 }
 
 /**
- * The title and subtitle the nav row, the page heading and the search index read.
+ * The title the nav row, the page heading and the search index read.
  *
  * The schema is the only place they are named: the settings chrome draws the
  * heading, not the page. Line endings are normalised first, because the checkout
@@ -36,7 +36,7 @@ function keysIn(source: string): string[] {
  */
 function schemaKeys(source: string): string[] {
   const category = /\{\s*id: "Proofing",[\s\S]*?\},\s*\n\n/.exec(source.replace(/\r\n/g, "\n"))?.[0] ?? ""
-  return [...category.matchAll(/(?:title|subtitle): "([A-Za-z0-9_.]+)"/g)].map((match) => match[1])
+  return [...category.matchAll(/title: "([A-Za-z0-9_.]+)"/g)].map((match) => match[1])
 }
 
 const KEYS = [...new Set([...SOURCES.flatMap((source) => keysIn(source.text)), ...schemaKeys(SCHEMA)])]
@@ -51,7 +51,6 @@ describe("Proofing settings translations", () => {
   it("finds every key the page can render", () => {
     expect(KEYS.length).toBeGreaterThanOrEqual(20)
     expect(KEYS).toContain("ProofingCategoryTitle")
-    expect(KEYS).toContain("ProofingSubtitle")
   })
 
   it.each(KEYS)("resolves Settings/%s", (key) => {

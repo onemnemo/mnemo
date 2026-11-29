@@ -84,7 +84,6 @@ export function SettingsDialog() {
   }
 
   const title = selected ? t("Settings", selected.title) : ""
-  const description = selected?.subtitle ? t("Settings", selected.subtitle) : undefined
   const Page = selected?.page ? CATEGORY_PAGES[selected.page] : null
 
   return (
@@ -138,9 +137,9 @@ export function SettingsDialog() {
           ) : selected ? (
             <>
               {selected.section === "modules" ? (
-                <ModuleHead icon={selected.icon} title={title} description={description} />
+                <ModuleHead icon={selected.icon} title={title} />
               ) : null}
-              <SettingsPageShell title={selected.section === "modules" ? undefined : title} description={selected.section === "modules" ? undefined : description}>
+              <SettingsPageShell title={selected.section === "modules" ? undefined : title}>
                 {Page ? (
                   <Page />
                 ) : (

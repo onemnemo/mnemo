@@ -47,7 +47,6 @@ const BUNDLE = {
   Common: { Close: "Close", Error: "Something went wrong" },
   Settings: {
     ProofingEnable: "Spell check",
-    ProofingEnableDescription: "Check spelling as you write.",
     ProofingLanguagesTitle: "Languages",
     ProofingLanguagesNone: "None",
     ProofingLanguagesChange: "Change",

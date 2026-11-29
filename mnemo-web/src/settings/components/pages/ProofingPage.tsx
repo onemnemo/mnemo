@@ -52,7 +52,7 @@ export function ProofingPage() {
   return (
     <SettingsPageShell>
       <Section>
-        <SettingRowShell title={st("ProofingEnable")} description={st("ProofingEnableDescription")}>
+        <SettingRowShell title={st("ProofingEnable")}>
           <Switch
             checked={enabled}
             label={st("ProofingEnable")}

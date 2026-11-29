@@ -73,9 +73,8 @@ export function searchCategories(
   if (!needle) return []
 
   return visibleCategories(context).filter((category) => {
-    const subtitle = category.subtitle ? t(SETTINGS_NS, category.subtitle) : ""
     const keywords = category.keywords?.join("\n") ?? ""
-    const haystack = `${t(SETTINGS_NS, category.title)}\n${subtitle}\n${keywords}`
+    const haystack = `${t(SETTINGS_NS, category.title)}\n${keywords}`
     return haystack.toLocaleLowerCase().includes(needle)
   })
 }

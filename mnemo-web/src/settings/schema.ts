@@ -14,7 +14,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     id: "Profile",
     icon: "user",
     title: "Profile",
-    subtitle: "AccountSubtitle",
     section: "you",
     groups: [
       {
@@ -48,7 +47,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     id: "General",
     icon: "settings-2",
     title: "General",
-    subtitle: "GeneralSubtitle",
     section: "app",
     groups: [
       {
@@ -59,7 +57,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             kind: "toggle",
             key: "App.LaunchAtStartup",
             title: "LaunchAtStartup",
-            description: "LaunchAtStartupDescription",
             defaultValue: false,
           },
           // Grouped with startup rather than given a group of its own: this and the
@@ -68,7 +65,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             kind: "toggle",
             key: "App.ConfirmExit",
             title: "ConfirmExit",
-            description: "ConfirmExitDescription",
             defaultValue: true,
           },
           {
@@ -121,7 +117,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     id: "Editor",
     icon: "notebook-text",
     title: "Editor",
-    subtitle: "EditorSubtitle",
     section: "modules",
     groups: [
       {
@@ -139,7 +134,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             kind: "dropdown",
             key: "Editor.Width",
             title: "EditorWidth",
-            description: "EditorWidthDescription",
             localizedValues: true,
             defaultValue: "Wide",
             options: [
@@ -170,7 +164,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             kind: "dropdown",
             key: "Markdown.BlockSpacing",
             title: "BlockSpacing",
-            description: "BlockSpacingDescription",
             localizedValues: true,
             defaultValue: "Normal",
             options: [{ label: "Normal" }, { label: "Compact" }, { label: "Relaxed" }],
@@ -179,7 +172,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             kind: "dropdown",
             key: "Markdown.LineHeight",
             title: "LineSpacing",
-            description: "LineSpacingDescription",
             defaultValue: "1.5",
             options: ["1.0", "1.2", "1.4", "1.45", "1.5", "1.6", "1.8", "2.0"].map((v) => ({ value: v })),
           },
@@ -187,7 +179,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             kind: "dropdown",
             key: "Markdown.LetterSpacing",
             title: "LetterSpacing",
-            description: "LetterSpacingDescription",
             defaultValue: "0.3",
             options: ["0", "0.2", "0.3", "0.4", "0.5", "0.8", "1.0", "1.5"].map((v) => ({ value: v })),
           },
@@ -195,7 +186,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             kind: "dropdown",
             key: "Markdown.FontSize",
             title: "BaseFontSize",
-            description: "BaseFontSizeDescription",
             defaultValue: "16px",
             options: ["12px", "13px", "14px", "15px", "16px", "17px", "18px"].map((v) => ({ value: v })),
           },
@@ -203,7 +193,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             kind: "dropdown",
             key: "Markdown.CodeFontSize",
             title: "CodeFontSize",
-            description: "CodeFontSizeDescription",
             defaultValue: "16px",
             options: ["12px", "13px", "14px", "15px", "16px"].map((v) => ({ value: v })),
           },
@@ -211,7 +200,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             kind: "dropdown",
             key: "Markdown.MathFontSize",
             title: "MathFontSize",
-            description: "MathFontSizeDescription",
             defaultValue: "16px",
             options: ["14px", "16px", "18px", "20px"].map((v) => ({ value: v })),
           },
@@ -219,7 +207,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             kind: "toggle",
             key: "Markdown.RenderMath",
             title: "RenderLatexMath",
-            description: "RenderLatexMathDescription",
             defaultValue: true,
           },
         ],
@@ -231,7 +218,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     id: "Flashcards",
     icon: "square-stack",
     title: "Flashcards",
-    subtitle: "FlashcardsSubtitle",
     keywords: ["review", "presets", "scheduling", "retention", "limits", "learning steps"],
     section: "modules",
     groups: [
@@ -257,7 +243,7 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     id: "Mindmap",
     icon: "network",
     title: "Mindmap",
-    subtitle: "MindmapSubtitle",
+    keywords: ["canvas", "grid", "minimap"],
     section: "modules",
     groups: [
       {
@@ -280,7 +266,7 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     id: "Appearance",
     icon: "palette",
     title: "Appearance",
-    subtitle: "AppearanceSubtitle",
+    keywords: ["theme", "motion", "animation", "accent", "logo"],
     section: "app",
     groups: [
       {
@@ -298,7 +284,7 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
           // Custom rather than a plain toggle because there are three states to
           // represent, not two: on, off, and following the operating system because the
           // user has not chosen. A toggle cannot show the third.
-          { kind: "custom", id: "reduce-motion", title: "ReduceMotion", description: "ReduceMotionDescription" },
+          { kind: "custom", id: "reduce-motion", title: "ReduceMotion" },
           {
             kind: "toggle",
             key: "Appearance.EdgeReveal",
@@ -322,7 +308,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     id: "Keyboard",
     icon: "keyboard",
     title: "KeyboardCategoryTitle",
-    subtitle: "KeyboardSubtitle",
     // The page is called Keyboard; nobody looking for one goes hunting for that word.
     keywords: ["shortcut", "shortcuts", "keybind", "keybinds", "hotkey", "hotkeys", "quick actions"],
     section: "app",
@@ -336,7 +321,7 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     id: "Notifications",
     icon: "bell",
     title: "Notifications",
-    subtitle: "NotificationsSubtitle",
+    keywords: ["pop-up", "toast", "inbox"],
     section: "app",
     groups: [
       {
@@ -359,7 +344,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     id: "Updates",
     icon: "download",
     title: "UpdatesCategoryTitle",
-    subtitle: "UpdatesSubtitle",
     keywords: ["version", "channel", "beta", "release", "upgrade"],
     section: "app",
     groups: [
@@ -387,7 +371,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             kind: "action",
             id: "release-notes",
             title: "ReleaseNotes",
-            description: "ReleaseNotesDescription",
             buttonLabel: "View",
             action: "open-release-notes",
           },
@@ -400,7 +383,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     id: "Proofing",
     icon: "common/spell-check",
     title: "ProofingCategoryTitle",
-    subtitle: "ProofingSubtitle",
     // Nobody hunting for the red underlines looks for the word "proofing".
     keywords: ["spelling", "spell check", "dictionary", "autocorrect", "language", "typo"],
     section: "app",
@@ -414,7 +396,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     id: "Storage",
     icon: "hard-drive",
     title: "StorageCategoryTitle",
-    subtitle: "StorageSubtitle",
     keywords: ["backup", "restore", "export", "data", "folder", "portable"],
     section: "advanced",
     page: "storage",
@@ -425,7 +406,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     id: "About",
     icon: "info",
     title: "About",
-    subtitle: "AboutSubtitle",
     keywords: ["licence", "license", "credits", "open source", "repository", "github", "version"],
     section: "advanced",
     groups: [
@@ -477,7 +457,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             kind: "action",
             id: "report-problem",
             title: "ReportProblem",
-            description: "ReportProblemDescription",
             buttonLabel: "ReportProblemButton",
             href: NEW_ISSUE_URL,
           },
