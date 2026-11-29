@@ -28,54 +28,16 @@ import {
 } from './model'
 import { NO_TINT, tableTints, tintFill, type Tint } from './tints'
 
-/**
- * The table's verbs.
- *
- * Kept apart from the chrome that raises them because there are three ways in
- * (the row handle, the column handle, and right-clicking a cell) and they must
- * name the same things in the same order: a menu whose wording depends on which
- * grip you happened to grab is three features that look like one.
- *
- * Three things deliberately not copied from the surface this is modelled on:
- *
- *   The row menu has no search field. A filter box above six rows costs a
- *   keystroke and saves none; the menu keeps type-ahead, which is the same idea
- *   with no box.
- *
- *   Deleting the last row is refused rather than allowed. A table with nothing in
- *   it has no grip left to add anything back with, so the block would be a dead
- *   rectangle you can only remove, and removing the block is the block menu's job.
- *
- *   The colour rows keep their swatches. A colour menu with no colour in it is
- *   nine words that all mean "some blue".
- */
-
 export interface TableMenuProps {
   node: PMNode
   apply: (next: PMNode) => void
-  /** Called when a verb invalidates whatever was selected, e.g. a delete. */
   clearSelection: () => void
 }
 
-/**
- * A hairline across an empty square: the mark that means no fill.
- *
- * Written as a gradient rather than a border trick because the square is 14px and
- * the diagonal has to land on its corners exactly. Inline rather than in the
- * stylesheet: the menu is portalled out of the editor, so the note's own sheet
- * does not reach it.
- */
+// Inline because the menu is portalled outside the note stylesheet.
 const NO_FILL_MARK =
   'linear-gradient(to top right, transparent calc(50% - 0.5px), var(--ink-3) calc(50% - 0.5px), var(--ink-3) calc(50% + 0.5px), transparent calc(50% + 0.5px))'
 
-/**
- * The square in a colour row.
- *
- * The default gets the struck-through square rather than an empty one. Empty,
- * beside eight filled squares, reads as a ninth colour whose paint failed to
- * load, and the row that takes a colour off is the one that most needs to be
- * recognisable at a glance.
- */
 function Swatch({ id }: { id: string }) {
   const fill = tintFill(id)
   return (
@@ -86,7 +48,6 @@ function Swatch({ id }: { id: string }) {
   )
 }
 
-/** The fill the rectangle's top left cell has, which is what the ticks report. */
 function fillOf(node: PMNode, rect: Rect): string {
   const box = normalizeRect(rect)
   const cell = rowCells(tableRows(node)[box.r0] ?? node)[box.c0]
@@ -109,8 +70,6 @@ function ColorSubMenu({ node, apply, rect }: TableMenuProps & { rect: Rect }) {
   )
   return (
     <MenuSubMenu label={t('NotesEditor', 'TableColor')} icon="palette">
-      {/* Taking the colour off is a different kind of thing from putting one on,
-          and listed among the hues it reads as a ninth of them. */}
       {tableTints.filter((tint) => tint.id === NO_TINT).map(row)}
       <MenuSeparator />
       {tableTints.filter((tint) => tint.id !== NO_TINT).map(row)}
@@ -118,15 +77,6 @@ function ColorSubMenu({ node, apply, rect }: TableMenuProps & { rect: Rect }) {
   )
 }
 
-/**
- * The settings reached from a cell: this cell's own row and column as headers,
- * and the one setting that is genuinely the whole table's.
- *
- * The header toggles name the cell's row and column, not "the first row", so the
- * cell menu says the same thing the row and column grips do: a header is whichever
- * row or column you pointed at. `at` defaults to the top left so the section is
- * still total when it is raised without a cell under it.
- */
 export function TableSettingsItems({
   node,
   apply,
@@ -164,10 +114,6 @@ export function TableSettingsItems({
   )
 }
 
-/**
- * The row and column menus: six verbs with one axis swapped, written once so the
- * two can never drift apart.
- */
 export function AxisMenuItems({
   node,
   apply,
@@ -230,7 +176,6 @@ export function AxisMenuItems({
   )
 }
 
-/** The menu a right-click on the cells raises, about whatever is selected. */
 export function CellMenuItems({
   node,
   apply,
@@ -293,8 +238,6 @@ export function CellMenuItems({
         {cols === 1 ? nt('TableDeleteColumn') : nt('TableDeleteColumns', { 0: cols })}
       </MenuItem>
       <MenuSeparator />
-      {/* The header toggles name this cell's own row and column, the top left of
-          the selection if it spans several. */}
       <TableSettingsItems
         node={node}
         apply={apply}

@@ -1,12 +1,6 @@
 // @vitest-environment jsdom
 
-/**
- * The split's own contract: the gate renders nothing until the store holds a target, and once it
- * does, the dialog's lazily-loaded content actually mounts. `PdfPreview` is stubbed out here - it
- * is the whole reason this overlay is split off on its own, since it statically pulls in all of
- * pdfjs-dist, and a unit test proving the gate's wiring has no need to pay for that. The real
- * import is exercised in the browser measurement instead.
- */
+// PdfPreview is stubbed since importing it pulls in pdfjs-dist.
 
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -36,9 +30,7 @@ vi.mock("@/stores/toast", () => ({
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-// Transforming the dialog's chunk for the first time can outrun the default test timeout on a
-// busy machine running the whole suite at once, so that cost is paid here, once, on its own
-// generous budget, rather than inside whichever test happens to run first.
+// The first chunk load can exceed the default test timeout. This test sets its own budget.
 beforeAll(async () => {
   await import("./NotePdfExport")
 }, 30000)
@@ -64,8 +56,6 @@ function mount(node: ReactNode): void {
 }
 
 async function settle(): Promise<void> {
-  // The dialog is a lazy import behind the gate's own Suspense boundary, so the first flush
-  // after opening has to wait on that chunk rather than assume a synchronous render tree.
   await act(async () => {
     await import("./NotePdfExport")
   })

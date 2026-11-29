@@ -31,7 +31,6 @@ function harness(uploads: Record<string, string | Error>) {
     schema.nodes.paragraph.create(null, schema.nodes.line.create(null, schema.text('hello'))),
   ]);
   let state = EditorState.create({ schema, doc });
-  // Caret inside the paragraph's line, the way a paste really arrives.
   state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 3)));
 
   const dispatched: Transaction[] = [];
@@ -137,13 +136,6 @@ describe('imageClipboardPlugin', () => {
   });
 });
 
-/**
- * The line that says where a dragged file will land.
- *
- * The document is two blocks, laid out by hand because jsdom lays nothing out,
- * and the view answers coordinates from a position the test sets. What is under
- * test is the boundary the line is drawn at and the drags it is drawn for.
- */
 describe('the file drop indicator', () => {
   function box(left: number, top: number, right: number, bottom: number): DOMRect {
     return {
@@ -230,13 +222,11 @@ describe('the file drop indicator', () => {
 
   it('draws the line under the block the drop would land after', () => {
     const harnessed = dragHarness();
-    // Inside the first paragraph's line, where a drop over the first block lands.
     harnessed.answerFrom(3);
     dragOver(harnessed, harnessed.dom.children[0]);
 
     const line = drawn();
     expect(line).not.toBeNull();
-    // The first block's bottom, centred on the boundary, across the note column.
     expect(line!.style.top).toBe('39px');
     expect(line!.style.left).toBe('100px');
     expect(line!.style.width).toBe('400px');
@@ -251,7 +241,6 @@ describe('the file drop indicator', () => {
     dragOver(harnessed, harnessed.dom.children[1]);
 
     expect(drawn()!.style.top).toBe('89px');
-    // One element, repositioned: a drag is dozens of these.
     expect(document.querySelectorAll('.notes-drop-line')).toHaveLength(1);
   });
 

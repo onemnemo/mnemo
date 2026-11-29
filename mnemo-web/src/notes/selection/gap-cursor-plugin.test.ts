@@ -53,7 +53,6 @@ const table = () =>
     ],
   });
 
-/** Put the caret at `offset` in the line of the `index`-th top-level block. */
 function caret(editor: EditorView, index: number, offset = 0): void {
   let start = -1;
   editor.state.doc.forEach((_node, pos, at) => {
@@ -62,7 +61,6 @@ function caret(editor: EditorView, index: number, offset = 0): void {
   editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, start + 2 + offset)));
 }
 
-/** Put the caret at the end of the `index`-th block's line. */
 function caretAtEnd(editor: EditorView, index: number): void {
   caret(editor, index, editor.state.doc.child(index).child(0).content.size);
 }
@@ -71,7 +69,6 @@ function press(editor: EditorView, key: string): void {
   editor.dom.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 }
 
-/** What the plugin does with typed text, which reaches ProseMirror as text input. */
 function type(editor: EditorView, body: string): boolean {
   const { from, to } = editor.state.selection;
   return (
@@ -88,10 +85,7 @@ function topTypes(editor: EditorView): string[] {
 }
 
 beforeAll(() => {
-  // jsdom does no layout, and the vertical arrows ask ProseMirror whether the
-  // caret is on the last visual line of its block, which it answers by
-  // measuring. Zero-sized boxes read as "yes", which is what a one-line
-  // fixture would say anyway.
+  // jsdom has no layout. Zero-sized boxes make the caret read as being on the last line.
   const zeroRect = (): DOMRect =>
     ({
       x: 0, y: 0, width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0,
@@ -122,7 +116,7 @@ describe('reaching the boundary above a note that starts with an equation', () =
     expect(editor.state.selection.head).toBe(0);
   });
 
-  it('draws the caret, since nothing in the document sits where it points', () => {
+  it('draws the caret as a widget', () => {
     const editor = open([equation(), text('below')]);
     caret(editor, 1);
     expect(editor.dom.querySelector('.notes-gap-caret')).toBeNull();
@@ -141,9 +135,6 @@ describe('reaching the boundary above a note that starts with an equation', () =
   });
 
   it('answers a typed character in beforeinput, before the engine edits the DOM', () => {
-    // The gap's DOM selection sits between two block elements. Left to the
-    // engine, the typed text lands there and is read back as a change that
-    // spans the block after it, which the parser folds into the new paragraph.
     const editor = open([equation(), text('below')]);
     caret(editor, 1);
     press(editor, 'ArrowUp');
@@ -266,7 +257,7 @@ describe('removing a block the caret cannot enter', () => {
     const editor = open([table(), text('below')]);
     caret(editor, 1);
     press(editor, 'Backspace');
-    // The grip's own unit: a table is named by the cells inside it.
+    // A table is selected through the cells inside it.
     expect(getBlockSelection(editor.state).selected.size).toBe(4);
     expect(topTypes(editor)).toEqual(['table', 'paragraph']);
 

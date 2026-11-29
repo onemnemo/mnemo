@@ -20,8 +20,6 @@ import {
 const { schema, registry } = createEditorSchema();
 const strong = schema.marks.strong.create();
 
-// --- doc builders -----------------------------------------------------------
-
 function line(text?: string, marks?: readonly Mark[]): PMNode {
   return schema.nodes.line.create(null, text ? schema.text(text, marks) : null);
 }
@@ -65,9 +63,6 @@ function doc(...blocks: PMNode[]): PMNode {
   return schema.nodes.doc.create(null, blocks);
 }
 
-// --- harness ----------------------------------------------------------------
-
-/** Absolute position of `offset` inside the line of the `blockIndex`-th top block. */
 function caretAt(document: PMNode, blockIndex: number, offset: number): number {
   let start = -1;
   document.forEach((_node, off, index) => {
@@ -82,7 +77,6 @@ interface RunOptions {
   readonly to?: number;
 }
 
-/** Applies `command` to a state built from `document`, returning the new state. */
 function run(document: PMNode, command: Command, opts: RunOptions): { state: EditorState; handled: boolean } {
   const selection = TextSelection.create(document, opts.from, opts.to ?? opts.from);
   const state = EditorState.create({
@@ -98,14 +92,12 @@ function run(document: PMNode, command: Command, opts: RunOptions): { state: Edi
   return { state: next, handled };
 }
 
-/** Every top-level block as its type name and its text. */
 function shapeOf(document: PMNode): string[] {
   const out: string[] = [];
   document.forEach((node) => out.push(`${node.type.name}:${node.textContent}`));
   return out;
 }
 
-/** Whether every text run in a block's line carries `markName`. */
 function allBold(block: PMNode): boolean {
   const lineNode = block.firstChild;
   if (!lineNode || lineNode.content.size === 0) return false;
@@ -116,8 +108,6 @@ function allBold(block: PMNode): boolean {
   return all;
 }
 
-// --- Enter / split ----------------------------------------------------------
-
 describe('splitBlock (Enter)', () => {
   it('splits a paragraph at the caret, current keeps its text, new block gets the rest', () => {
     const { state } = run(doc(para('hello')), splitBlock, { from: caretAt(doc(para('hello')), 0, 2) });
@@ -126,7 +116,6 @@ describe('splitBlock (Enter)', () => {
     expect(state.doc.child(0).textContent).toBe('he');
     expect(state.doc.child(1).type.name).toBe('paragraph');
     expect(state.doc.child(1).textContent).toBe('llo');
-    // Caret lands at the start of the new block's line content.
     expect(state.selection.from).toBe(caretAt(state.doc, 1, 0));
   });
 
@@ -144,15 +133,12 @@ describe('splitBlock (Enter)', () => {
     expect(state.doc.childCount).toBe(2);
     expect(state.doc.child(0).type.name).toBe('paragraph');
     expect(state.doc.child(0).textContent).toBe('');
-    // The heading is untouched below, and the caret stays with it.
     expect(state.doc.child(1).type.name).toBe('heading');
     expect(state.doc.child(1).textContent).toBe('Title');
     expect(state.selection.from).toBe(caretAt(state.doc, 1, 0));
   });
 
   it('at the logical start of a list item pushes an empty item of the same type', () => {
-    // A paragraph here would end the run: any other block resets the count, so
-    // the list would read 1, blank, 1, 2 with the item the caret is in first.
     const document = doc(numbered('one'), numbered('two'), numbered('three'));
     const { state } = run(document, splitBlock, { from: caretAt(document, 1, 0) });
     expect(shapeOf(state.doc)).toEqual([
@@ -196,7 +182,6 @@ describe('splitBlock (Enter)', () => {
     expect(state.doc.childCount).toBe(1);
     const block = state.doc.child(0);
     expect(block.type.name).toBe('paragraph');
-    // Identity survives the type change.
     expect(block.attrs.id).toBe('g1');
     expect(block.attrs.sid).toBe('ab12c');
   });
@@ -209,7 +194,6 @@ describe('splitBlock (Enter)', () => {
     expect(state.doc.child(0).textContent).toBe('mi');
     expect(state.doc.child(1).type.name).toBe('bulletItem');
     expect(state.doc.child(1).textContent).toBe('lk');
-    // The fresh sibling carries no identity, the server mints it on commit.
     expect(state.doc.child(1).attrs.sid).toBe('');
   });
 
@@ -242,8 +226,6 @@ describe('splitBlock (Enter)', () => {
   });
 
   it('at the end of a soft-wrapped line takes the break with it', () => {
-    // The break at the split point is the one being turned into a block
-    // boundary; kept, it renders as a blank line the user never typed.
     const document = doc(para('one\ntwo'));
     const { state } = run(document, splitBlock, { from: caretAt(document, 0, 3) });
     expect(state.doc.child(0).textContent).toBe('one');
@@ -272,8 +254,6 @@ describe('splitBlock (Enter)', () => {
   });
 });
 
-// --- Enter over a range -----------------------------------------------------
-
 describe('splitBlock (Enter) over a selection', () => {
   it('deletes a range spanning two blocks and splits at the join', () => {
     const document = doc(para('abcd'), para('efgh'));
@@ -298,8 +278,6 @@ describe('splitBlock (Enter) over a selection', () => {
   });
 
   it('keeps a fully selected list item a list item', () => {
-    // "Empty list item leaves the list" reads a block the user has emptied,
-    // which a selected range is not.
     const document = doc(bullet('hello'));
     const { state } = run(document, splitBlock, {
       from: caretAt(document, 0, 0),
@@ -355,8 +333,6 @@ describe('insertSoftBreak (Shift-Enter, Mod-Enter)', () => {
     const bindings = structureKeyBindings();
     expect(bindings['Shift-Enter']).toBe(insertSoftBreak);
     expect(bindings.Enter).toBe(splitBlock);
-    // Ctrl/Cmd+Enter is the to-do toggle first and the soft break after it, so
-    // the chord is a chain rather than the command itself.
     const document = doc(para('ab'));
     const { state, handled } = run(document, bindings['Mod-Enter'], {
       from: caretAt(document, 0, 1),
@@ -375,7 +351,7 @@ describe('insertSoftBreak (Shift-Enter, Mod-Enter)', () => {
     expect(state.doc.child(0).textContent).toBe('quote\ntext');
   });
 
-  it('declines a node selection rather than replacing the node', () => {
+  it('declines a node selection', () => {
     const document = doc(para('ab'), divider());
     const state = EditorState.create({
       schema,
@@ -391,9 +367,6 @@ describe('insertSoftBreak (Shift-Enter, Mod-Enter)', () => {
   });
 
   it('keeps a table whole when the range reaches into one of its cells', () => {
-    // The generic replace behind `insertText` fits the two open ends together
-    // under the schema alone, and `line block*` lets it lift the cells out into
-    // the paragraph above, leaving no table and a document that still checks.
     const document = doc(para('hello'), table(tableRow(cell('a1'), cell('b1'))), para('after'));
     const { state } = run(document, insertSoftBreak, {
       from: caretAt(document, 0, 2),
@@ -401,13 +374,11 @@ describe('insertSoftBreak (Shift-Enter, Mod-Enter)', () => {
     });
     expect(shapeOf(state.doc)).toEqual(['paragraph:he\n', 'table:1b1', 'paragraph:after']);
     const row = state.doc.child(1).child(1);
-    expect(row.childCount).toBe(3); // the row's own line, then both cells
+    expect(row.childCount).toBe(3);
     state.doc.check();
   });
 
   it('joins nothing across a source line and a cell, which cannot be joined at all', () => {
-    // Left to the generic replace this dies with a TransformError: a codeLine
-    // and a line have no fit, so the keystroke takes the note with it.
     const document = doc(code('x = 1'), table(tableRow(cell('a1'), cell('b1'))));
     const { state } = run(document, insertSoftBreak, {
       from: caretAt(document, 0, 1),
@@ -437,8 +408,6 @@ describe('insertSoftBreak (Shift-Enter, Mod-Enter)', () => {
     expect(applied.doc.child(0).textContent).toBe('a\nb');
   });
 });
-
-// --- Backspace --------------------------------------------------------------
 
 describe('backspaceStructural (Backspace at column 0)', () => {
   it('does nothing when the caret is not at the line start', () => {
@@ -486,7 +455,6 @@ describe('backspaceStructural (Backspace at column 0)', () => {
     const { state } = run(document, backspaceStructural, { from: caretAt(document, 1, 0) });
     expect(state.doc.childCount).toBe(1);
     expect(state.doc.child(0).textContent).toBe('foobar');
-    // Caret at the join, the previous block's old end.
     expect(state.selection.from).toBe(caretAt(state.doc, 0, 3));
   });
 
@@ -508,14 +476,14 @@ describe('backspaceStructural (Backspace at column 0)', () => {
     expect(state.doc.child(0).textContent).toBe('only');
   });
 
-  it('swallows the key rather than merge text into a divider, which has no line to hold it', () => {
+  it('swallows the key instead of merging into a divider', () => {
     const document = doc(divider(), para('hello'));
     const { state, handled } = run(document, backspaceStructural, { from: caretAt(document, 1, 0) });
     expect(handled).toBe(true);
     expect(state.doc.eq(document)).toBe(true);
   });
 
-  it('swallows the key rather than merge text into a table, whose own line is hidden scenery', () => {
+  it('swallows the key instead of merging into a table', () => {
     const t = table(tableRow(cell('a'), cell('b')));
     const document = doc(t, para('hello'));
     const { state, handled } = run(document, backspaceStructural, { from: caretAt(document, 1, 0) });
@@ -523,16 +491,14 @@ describe('backspaceStructural (Backspace at column 0)', () => {
     expect(state.doc.eq(document)).toBe(true);
   });
 
-  it('swallows the key rather than strand the caret deleting an empty block after a divider', () => {
+  it('swallows the key instead of deleting an empty block after a divider', () => {
     const document = doc(divider(), para(''));
     const { state, handled } = run(document, backspaceStructural, { from: caretAt(document, 1, 0) });
     expect(handled).toBe(true);
-    // Nothing moved: the empty paragraph was not deleted, because doing so
-    // would have left the caret with nowhere visible to land.
     expect(state.doc.eq(document)).toBe(true);
   });
 
-  it('swallows the key rather than strand the caret deleting an empty block after a table', () => {
+  it('swallows the key instead of deleting an empty block after a table', () => {
     const t = table(tableRow(cell('a')));
     const document = doc(t, para(''));
     const { state, handled } = run(document, backspaceStructural, { from: caretAt(document, 1, 0) });
@@ -540,8 +506,6 @@ describe('backspaceStructural (Backspace at column 0)', () => {
     expect(state.doc.eq(document)).toBe(true);
   });
 });
-
-// --- Delete -------------------------------------------------------------
 
 describe('deleteForwardStructural (Delete at the end of a line)', () => {
   it('does nothing when the caret is not at the line end', () => {
@@ -565,7 +529,6 @@ describe('deleteForwardStructural (Delete at the end of a line)', () => {
     expect(state.doc.childCount).toBe(1);
     expect(state.doc.child(0).type.name).toBe('paragraph');
     expect(state.doc.child(0).textContent).toBe('foobar');
-    // Caret stays at the join point, where it already was.
     expect(state.selection.from).toBe(caretAt(state.doc, 0, 3));
   });
 
@@ -598,27 +561,24 @@ describe('deleteForwardStructural (Delete at the end of a line)', () => {
     expect(state.selection.from).toBe(caretAt(state.doc, 0, 3));
   });
 
-  it('swallows rather than nest a following non-Text block into this one', () => {
+  it('swallows instead of nesting a following non-Text block', () => {
     const document = doc(para('ab'), heading(1, 'Head'));
     const { state, handled } = run(document, deleteForwardStructural, { from: caretAt(document, 0, 2) });
     expect(handled).toBe(true);
-    // Unchanged: still two top-level blocks, the heading never became a
-    // child of the paragraph. This is the bug ProseMirror's own `Delete`
-    // binding produced (joinForward re-parents instead of merging).
     expect(state.doc.eq(document)).toBe(true);
     expect(state.doc.childCount).toBe(2);
     expect(state.doc.child(1).type.name).toBe('heading');
     expect(state.doc.child(1).textContent).toBe('Head');
   });
 
-  it('swallows rather than absorb a following divider', () => {
+  it('swallows instead of absorbing a following divider', () => {
     const document = doc(para('ab'), divider());
     const { state, handled } = run(document, deleteForwardStructural, { from: caretAt(document, 0, 2) });
     expect(handled).toBe(true);
     expect(state.doc.eq(document)).toBe(true);
   });
 
-  it('swallows rather than absorb a following table', () => {
+  it('swallows instead of absorbing a following table', () => {
     const t = table(tableRow(cell('a'), cell('b')));
     const document = doc(para('ab'), t);
     const { state, handled } = run(document, deleteForwardStructural, { from: caretAt(document, 0, 2) });
@@ -626,11 +586,9 @@ describe('deleteForwardStructural (Delete at the end of a line)', () => {
     expect(state.doc.eq(document)).toBe(true);
   });
 
-  it('is a safe no-op at the end of a table cell, never joining across the row', () => {
+  it('does nothing at the end of a table cell', () => {
     const t = table(tableRow(cell('abc'), cell('def')));
     const document = doc(t);
-    // Position at the end of the first cell's line content: past the doc, the
-    // table's own line, the row's own line, and into the cell's line.
     const tableLine = schema.nodes.line.create().nodeSize;
     const from = 1 + tableLine + 1 + tableLine + 2 + 'abc'.length;
     const { state, handled } = run(document, deleteForwardStructural, { from });
@@ -638,8 +596,6 @@ describe('deleteForwardStructural (Delete at the end of a line)', () => {
     expect(state.doc.eq(document)).toBe(true);
   });
 });
-
-// --- convertBlockType -------------------------------------------------------
 
 describe('convertBlockType', () => {
   it('preserves id, sid, order and meta across a type change', () => {
@@ -665,8 +621,6 @@ describe('convertBlockType', () => {
     expect(block.attrs.sid).toBe('cc11d');
   });
 });
-
-// --- image backspace ladder ---------------------------------------------------
 
 function image(attrs?: Record<string, unknown>, caption?: string): PMNode {
   return schema.nodes.image.create({ path: '', ...(attrs ?? {}) }, line(caption));
@@ -697,7 +651,6 @@ describe('backspace at an image caption start', () => {
     expect(handled).toBe(true);
     expect(state.doc.childCount).toBe(1);
     expect(state.doc.child(0).textContent).toBe('above');
-    // Caret at the end of the previous block's line, like the empty-Text delete.
     expect(state.selection.from).toBe(caretAt(state.doc, 0, 'above'.length));
   });
 
@@ -710,9 +663,6 @@ describe('backspace at an image caption start', () => {
   });
 });
 
-// --- arrows across an image caption -------------------------------------------
-
-/** Position just before the first block at any depth whose line text is `text`. */
 function blockPosOf(document: PMNode, text: string): number {
   let found: number | null = null;
   document.descendants((node, pos) => {
@@ -739,7 +689,6 @@ describe('arrows across an image caption', () => {
     const bindings = structureKeyBindings();
     expect(bindings.ArrowLeft).toBe(arrowLeftIntoCaption);
     expect(bindings.ArrowUp).toBeUndefined();
-    // ArrowRight carries the end-of-note escape as well, the caption step first.
     const d = doc(para('above'), image({ path: 'a.png' }));
     const { state, handled } = run(d, bindings.ArrowRight, { from: caretAt(d, 0, 'above'.length) });
     expect(handled).toBe(true);
@@ -762,8 +711,6 @@ describe('arrows across an image caption', () => {
     const d = doc(para('above'), image({ path: 'a.png' }));
     const { state, handled } = run(d, arrowRightIntoCaption, { from: caretAt(d, 0, 'above'.length) });
     expect(handled).toBe(true);
-    // Inside the caption line of the picture, not on the block: this is the position the
-    // browser refuses to find while the empty line is clipped.
     expect(state.selection.from).toBe(caretAt(state.doc, 1, 0));
     expect(state.selection.$from.parent.type.name).toBe('line');
     expect(state.selection.$from.node(1).type.name).toBe('image');

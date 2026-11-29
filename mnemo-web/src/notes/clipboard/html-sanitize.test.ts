@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { sanitizeExternalHtml } from './html-sanitize';
 
-/** Sanitise and return the cleaned fragment, failing the test if it was rejected. */
 function clean(html: string): DocumentFragment {
   const outcome = sanitizeExternalHtml(html);
   if ('tooLarge' in outcome) throw new Error('sanitize unexpectedly reported too large');
@@ -61,8 +60,6 @@ describe('sanitizeExternalHtml scrubbing', () => {
   });
 
   it('neutralises a javascript: href obfuscated with a tab', () => {
-    // &#9; decodes to a literal tab inside the attribute; the browser would strip
-    // it and resolve the scheme back to javascript:.
     const fragment = clean('<a href="java&#9;script:alert(1)">x</a>');
     expect(fragment.querySelector('a')!.hasAttribute('href')).toBe(false);
   });
@@ -106,8 +103,6 @@ describe('sanitizeExternalHtml caps', () => {
   });
 
   it('rejects an attribute bomb on a single element', () => {
-    // One element, but its attributes alone blow the node budget, so the O(n)
-    // scrub and the parser's per-attribute work stay bounded.
     const attrs = Array.from({ length: 21_000 }, (_unused, i) => `a${i}`).join(' ');
     expect(sanitizeExternalHtml(`<div ${attrs}></div>`)).toEqual({ tooLarge: true });
   });

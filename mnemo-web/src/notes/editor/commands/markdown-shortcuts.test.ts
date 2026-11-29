@@ -12,8 +12,6 @@ import { lineIsCaretTarget } from '../blocks/shared';
 const { schema, registry } = createEditorSchema();
 const strong = schema.marks.strong.create();
 
-// --- doc builders -----------------------------------------------------------
-
 function line(...content: PMNode[]): PMNode {
   return schema.nodes.line.create(null, content.length > 0 ? content : null);
 }
@@ -27,9 +25,6 @@ function doc(...blocks: PMNode[]): PMNode {
   return schema.nodes.doc.create(null, blocks);
 }
 
-// --- harness ----------------------------------------------------------------
-
-/** Absolute position of `offset` inside the line of the `blockIndex`-th top block. */
 function caretAt(document: PMNode, blockIndex: number, offset: number): number {
   let start = -1;
   document.forEach((_node, off, index) => {
@@ -38,11 +33,6 @@ function caretAt(document: PMNode, blockIndex: number, offset: number): number {
   return start + 2 + offset;
 }
 
-/**
- * Simulates typing `char` at `caret`, driving the input-trigger plugin the way a
- * view would. Returns the resulting state and whether the plugin handled (and so
- * suppressed) the character.
- */
 function type(document: PMNode, caret: number, char: string): { state: EditorState; handled: boolean } {
   const plugin = inputTriggerPlugin(registry);
   const initial = EditorState.create({
@@ -68,7 +58,6 @@ function type(document: PMNode, caret: number, char: string): { state: EditorSta
   return { state: view.state, handled: Boolean(handled) };
 }
 
-/** The `blockIndex`-th top-level block of a document. */
 function blockAt(document: PMNode, blockIndex: number): PMNode {
   let found: PMNode | null = null;
   document.forEach((node, _off, index) => {
@@ -77,7 +66,6 @@ function blockAt(document: PMNode, blockIndex: number): PMNode {
   return found!;
 }
 
-/** Whether every text run in a block's line carries `strong`. */
 function allBold(block: PMNode): boolean {
   const first = block.firstChild;
   if (!first || first.content.size === 0) return false;
@@ -87,8 +75,6 @@ function allBold(block: PMNode): boolean {
   });
   return all;
 }
-
-// --- whole-line shortcuts ---------------------------------------------------
 
 describe('markdown whole-line shortcuts', () => {
   it('converts "# " to an empty heading level 1', () => {
@@ -153,8 +139,6 @@ describe('markdown whole-line shortcuts', () => {
   it('lands the caret in a Text block below the divider, which holds no caret itself', () => {
     const d = doc(para('---'));
     const { state } = type(d, caretAt(d, 0, 3), ' ');
-    // A divider draws as a bare rule with no content hole, so a caret left in
-    // its line is invisible and everything typed next is saved into it unseen.
     expect(state.doc.childCount).toBe(2);
     expect(blockAt(state.doc, 1).type.name).toBe('paragraph');
     expect(state.selection.from).toBe(caretAt(state.doc, 1, 0));
@@ -187,13 +171,10 @@ describe('markdown whole-line shortcuts', () => {
   it('does not fire when text follows the caret (whole line is not the marker)', () => {
     const d = doc(para('#hello'));
     const { state } = type(d, caretAt(d, 0, 1), ' ');
-    // Unconverted: still a paragraph, and the typed space is ordinary text.
     expect(blockAt(state.doc, 0).type.name).toBe('paragraph');
     expect(blockAt(state.doc, 0).textContent).toBe('# hello');
   });
 });
-
-// --- leading list markers ---------------------------------------------------
 
 describe('markdown leading list markers', () => {
   it('converts "- ", "* ", "+ " to an empty bullet item', () => {
@@ -254,8 +235,6 @@ describe('markdown leading list markers', () => {
   });
 });
 
-// --- identity, filtering, and non-triggers ----------------------------------
-
 describe('markdown shortcut boundaries', () => {
   it('preserves id/sid/order/meta across the conversion', () => {
     const d = doc(para('#', { id: 'gid', sid: 'ab12', order: 7, meta: { k: 1 } }));
@@ -270,7 +249,6 @@ describe('markdown shortcut boundaries', () => {
   it('bolds text typed into a heading made by "# " (invariant runs on the applied tr)', () => {
     const d = doc(para('#'));
     const { state } = type(d, caretAt(d, 0, 1), ' ');
-    // Now type a character into the fresh heading; the pipeline forces bold.
     const caret = caretAt(state.doc, 0, 0);
     const typed = state.apply(state.tr.insertText('x', caret));
     const h = blockAt(typed.doc, 0);

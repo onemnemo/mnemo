@@ -1,13 +1,7 @@
-/**
- * Marks the lanes of the two-column layout holding the caret, so CSS can draw them as dashed
- * slots. Hover draws the same slots from CSS alone. Decorations only.
- */
-
 import type { Node as PMNode } from 'prosemirror-model';
 import { Plugin, type EditorState } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 
-/** Position before the innermost layout holding `pos`, or null outside one. */
 export function layoutAround(doc: PMNode, pos: number): number | null {
   const $pos = doc.resolve(pos);
   for (let depth = $pos.depth; depth > 0; depth--) {

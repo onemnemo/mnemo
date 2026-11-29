@@ -47,23 +47,16 @@ describe('editorPlugins wiring', () => {
     const { registry, inline } = editorSchema();
     const plugins = editorPlugins(registry, inline);
     expect(plugins).toHaveLength(43);
-    // Input guards run before handlers that could claim the same event.
     expect(plugins[0].props.handleDOMEvents?.keydown).toBeTypeOf('function');
     expect(plugins[1].props.handleDOMEvents?.mousedown).toBeTypeOf('function');
     expect(plugins[2].props.handleDOMEvents?.dragstart).toBeTypeOf('function');
     expect(plugins[3].props.handlePaste).toBeTypeOf('function');
     expect(plugins[4].props.handleDOMEvents?.copy).toBeTypeOf('function');
-    // The two caret-anchored menus, the slash menu and the symbol palette.
     expect(plugins[5].props.handleKeyDown).toBeTypeOf('function');
     expect(plugins[6].props.handleKeyDown).toBeTypeOf('function');
     expect(plugins[10].props.handleTextInput).toBeTypeOf('function');
     expect(plugins[11].props.handleTextInput).toBeTypeOf('function');
-    // Last of the handleTextInput chain, after the trigger plugins (indices 9-12).
     expect(plugins[13].props.handleTextInput).toBeTypeOf('function');
-    // The tail is two chrome layers that take no part in that precedence, the
-    // toolbar and the link interaction. Behind them the history boundary is
-    // still the last plugin that appends, so repairs join the transaction they
-    // normalize.
     expect(plugins.at(-1)?.spec.view).toBeTypeOf('function');
     expect(plugins.at(-2)?.spec.view).toBeTypeOf('function');
     expect(plugins.at(-3)?.spec.appendTransaction).toBeTypeOf('function');
@@ -80,9 +73,6 @@ describe('editorPlugins wiring', () => {
     );
     const next = result.state.apply(result.state.tr.insert(result.state.doc.content.size, bare));
 
-    // Without this the block would be committed with an empty sid, be assigned
-    // one by the server, and be assigned a *different* one on the next save, 
-    // forever, since a commit answers with a version and nothing else.
     const created = next.doc.child(next.doc.childCount - 1);
     expect(String(created.attrs.sid)).not.toBe('');
     expect(String(created.attrs.id)).not.toBe('');
@@ -92,7 +82,6 @@ describe('editorPlugins wiring', () => {
     const result = buildNoteEditState([block('Heading2', [span('hi')])]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    // End of the heading's "hi": block at 0, content opens at 2, two chars in.
     const next = result.state.apply(result.state.tr.insertText('!', 4));
     const heading = next.doc.firstChild!;
     expect(heading.textContent).toBe('hi!');
@@ -110,9 +99,6 @@ describe('editorPlugins wiring', () => {
     ]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    // Several plugins expose decorations (block selection, find highlights, list
-    // numbers). Block selection and find paint nothing on a plain document, so
-    // the first non-empty set is the list numbers.
     const state = result.state;
     const decorated = state.plugins
       .filter((p) => p.props && (p.props as { decorations?: unknown }).decorations)
@@ -127,8 +113,7 @@ describe('editorPlugins wiring', () => {
     const result = buildNoteEditState([block('Text', [span('#')])]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    // Drive the trigger the way a view would: caret after "#", type a space.
-    const caret = 3; // block at 0, content opens at 2, one char in
+    const caret = 3;
     const withCaret = result.state.apply(
       result.state.tr.setSelection(TextSelection.create(result.state.doc, caret)),
     );
@@ -138,8 +123,6 @@ describe('editorPlugins wiring', () => {
         view.state = view.state.apply(tr);
       },
     };
-    // Offered to the whole stack in precedence order, since more than one
-    // plugin reads text input and the ordering decides which one answers.
     const handled = withCaret.plugins.some(
       (plugin) =>
         (

@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Exercises replacement consent through the overlay that owns the import call.
- */
-
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -39,7 +35,6 @@ const api = vi.hoisted(() => {
   }
 })
 
-// Keep query keys real while replacing the hook that needs a provider.
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
@@ -273,9 +268,6 @@ describe("the note transfer overlay's folder export", () => {
 })
 
 describe("the note transfer overlay's post-import warnings", () => {
-  // Only a .mnemo package's import adapter ever attaches a post-import warning; a plain
-  // markdown import never exercises this path. The result is shaped the way that adapter
-  // reports one, regardless of which file the queue happens to hold.
   it("folds a warning into the completion toast and flips it to a warning tone", async () => {
     openImportDialog()
     await chooseFiles("Notebook.md")

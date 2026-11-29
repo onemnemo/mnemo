@@ -1,14 +1,3 @@
-/**
- * Registry validation rejections.
- *
- * One test per rule in validate.ts, each asserting the specific issue code
- * rather than just "it threw", a code is what a module author greps for, and
- * a rule that fires under the wrong circumstances is as much a bug as one
- * that never fires. Also covers aggregation (three problems, one error) and
- * the two coverage flags, which are validate.ts concerns rather than
- * build.ts's, so they live here rather than in registry.test.ts.
- */
-
 import { describe, expect, it } from 'vitest';
 import { buildBlockRegistry } from './build';
 import { validateRegistry } from './validate';
@@ -55,8 +44,6 @@ describe('node and wire-type rules', () => {
 
 describe('common-attr shadowing', () => {
   it('flags shadowed-common-attr when a module redeclares sid', () => {
-    // sid is merged in from commonBlockAttrs; a module restating it is either
-    // shadowing that default or expecting an override that will never happen.
     const a = makeTestBlockModule({
       nodeName: 'a',
       wireTypes: ['Text'],
@@ -94,9 +81,6 @@ describe('content-expression resolution', () => {
   });
 
   it('does not flag a content expression that references a declared group rather than a node', () => {
-    // heading and paragraph both write 'line block*', where 'block' is a
-    // group the modules declare themselves, not a node named "block" - the
-    // obvious false-positive risk for this check.
     const issues = validateRegistry({ blocks: [headingModule, paragraphModule] }, { baseNodes });
     expect(issues.some((i) => i.code === 'unresolved-content-reference')).toBe(false);
   });
@@ -134,11 +118,6 @@ describe('input trigger rules', () => {
   });
 
   it('flags unanchored-input-trigger for an escaped-$ pattern like the display-math trigger', () => {
-    // The bug this guards against: `/\$\$/`.source is "\$\$", which
-    // `endsWith('$')` naively reports as anchored even though neither `$` is
-    // the end-of-input anchor - both are escaped, literal dollar signs. The
-    // fix strips escapes before checking, so this pattern strips down to the
-    // empty string and correctly comes back unanchored.
     const a = makeTestBlockModule({
       nodeName: 'a',
       wireTypes: ['Equation'],
@@ -148,18 +127,12 @@ describe('input trigger rules', () => {
     expect(issues.some((i) => i.code === 'unanchored-input-trigger')).toBe(true);
   });
 
-  it('accepts a genuinely anchored pattern whose source happens to end a group just before the $', () => {
-    // The symmetric risk to the case above: an escape-stripping fix must not
-    // over-correct and start rejecting patterns that really are anchored just
-    // because a syntax character (here the group's closing paren) sits next
-    // to the anchor.
+  it('accepts an anchored pattern that ends in a group', () => {
     const a = makeTestBlockModule({
       nodeName: 'a',
       wireTypes: ['Text'],
       inputTriggers: [{ id: 't1', match: /(?:foo|bar)$/, handler: () => null }],
     });
-    // Not buildOrThrowIssues: this module is valid, so buildBlockRegistry
-    // succeeds and there is no RegistryValidationError to unwrap.
     const issues = validateRegistry({ blocks: [a] });
     expect(issues.some((i) => i.code === 'unanchored-input-trigger')).toBe(false);
   });
@@ -243,9 +216,6 @@ describe('inline atom rules', () => {
   });
 
   it('flags node-name-collision when a block module and an inline module share a nodeName', () => {
-    // Block and inline nodes share one PM schema namespace, so this is not
-    // merely confusing - it is the same failure shape as duplicate-node-name,
-    // just crossing the block/inline boundary instead of staying within it.
     const block = makeTestBlockModule({ nodeName: 'shared', wireTypes: ['Text'] });
     const inline = makeTestInlineModule({ nodeName: 'shared', spanKind: 'equation' });
     const issues = buildOrThrowIssues({ blocks: [block], inlines: [inline] });
@@ -284,7 +254,6 @@ describe('mark rules', () => {
       mark: testMarkSpec(),
       styleKey: 'linkUrl',
       toAttrs: (value) => (value === null ? null : { href: value as string }),
-      // fromAttrs intentionally omitted
     };
     const issues = buildOrThrowIssues({ blocks: [], marks: [m1] });
     expect(issues.some((i) => i.code === 'asymmetric-mark-attrs')).toBe(true);
@@ -294,12 +263,12 @@ describe('mark rules', () => {
 describe('aggregation', () => {
   it('reports every problem in one error rather than stopping at the first', () => {
     const dup1 = makeTestBlockModule({ nodeName: 'dup', wireTypes: ['Text'] });
-    const dup2 = makeTestBlockModule({ nodeName: 'dup', wireTypes: ['Quote'] }); // duplicate-node-name
-    const noWire = makeTestBlockModule({ nodeName: 'no-wire', wireTypes: [] }); // no-wire-types
+    const dup2 = makeTestBlockModule({ nodeName: 'dup', wireTypes: ['Quote'] });
+    const noWire = makeTestBlockModule({ nodeName: 'no-wire', wireTypes: [] });
     const badTrigger = makeTestBlockModule({
       nodeName: 'bad-trigger',
       wireTypes: ['Divider'],
-      inputTriggers: [{ id: 'bt', match: /x$/g, handler: () => null }], // stateful-input-trigger
+      inputTriggers: [{ id: 'bt', match: /x$/g, handler: () => null }],
     });
 
     const issues = buildOrThrowIssues({ blocks: [dup1, dup2, noWire, badTrigger] });

@@ -1,20 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Proofing against a note that mounts in chunks.
- *
- * The editor handle's `state` getter finishes the load before it answers, which
- * appends every outstanding block in one transaction. So anything that
- * enumerates blocks through the handle collapses the chunked mount on the frame
- * the note opens, which is the freeze chunking exists to avoid. Proofing reads
- * `view.state` for exactly that reason, and this is the regression guard for
- * it: after the scheduler has run, the view still holds the first chunk alone.
- *
- * The second case is the other half of the same hazard. Once something does
- * drain the load, three thousand blocks arrive in a single transaction, and the
- * request count on that frame has to stay bounded.
- */
-
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -74,8 +59,6 @@ function mountLargeNote() {
     chunkThreshold: 10,
     firstChunkSize: FIRST_CHUNK,
     chunkSize: 20,
-    // Never runs, so the background load stays exactly where it started and any
-    // drain visible below can only have come from proofing.
     schedule: () => undefined,
   });
 
@@ -132,8 +115,6 @@ describe('proofing over a chunked mount', () => {
       if (docChanged) scheduler.noteEdit();
     });
 
-    // Reading the handle is what a careless consumer does, and it appends every
-    // remaining block in one transaction.
     expect(mounted.handle.state.doc.childCount).toBe(60);
     expect(mounted.view.state.doc.childCount).toBe(60);
 
@@ -149,8 +130,6 @@ describe('proofing over a chunked mount', () => {
   });
 
   it('gives the hook no way to reach the handle in the first place', () => {
-    // Read from disk rather than imported: the point is what the file may not
-    // contain, which no amount of exercising it can show.
     const source = readFileSync(path.join(process.cwd(), 'src/notes/proofing/useProofing.ts'), 'utf8');
     expect(source).toMatch(/view: EditorView \| null/);
     expect(source).not.toMatch(/EditorHandle|handle\.state|session\.state/);

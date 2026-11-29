@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { createCommandQueue } from './queue';
 
-/** A promise plus the handles to settle it, so a test can hold a command open. */
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
@@ -18,8 +17,6 @@ describe('command queue', () => {
     const queue = createCommandQueue();
     const order: number[] = [];
 
-    // Deliberately slowest-first: if the queue awaited nothing, these would
-    // finish in reverse.
     const delays = [30, 20, 10, 0];
     await Promise.all(
       delays.map((delay, index) =>
@@ -115,8 +112,6 @@ describe('command queue', () => {
     const gate = deferred<void>();
     const drained = queue.drain();
 
-    // Enqueued after `drain` was called, and never settled. If drain waited for
-    // it, this test would time out rather than fail.
     queue.run(() => gate.promise);
 
     await expect(drained).resolves.toBeUndefined();

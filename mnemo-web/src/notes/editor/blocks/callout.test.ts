@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * What a callout writes and what it reads back.
- *
- * The glyph is drawn by the block's view, but the serialized shape is older than
- * that view and is shared with every note already on disk and with anything
- * copied out of an earlier build, so it stays the bare aside with the glyph in
- * an attribute. These are the two directions that has to keep working.
- */
-
 import { describe, expect, it } from 'vitest';
 import { DOMParser as PMDOMParser, DOMSerializer } from 'prosemirror-model';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -42,8 +33,6 @@ describe('callout DOM round trip', () => {
     expect(aside).not.toBeNull();
     expect(aside!.getAttribute('data-callout-emoji')).toBe('💡');
     expect(aside!.getAttribute('data-callout-tone')).toBe('note');
-    // The button is the live view's business; a copy that carried it would paste
-    // the glyph in as text.
     expect(container.querySelector('button')).toBeNull();
     expect(container.querySelector('.notes-callout-glyph')).toBeNull();
     expect(aside!.textContent).toBe('remember');
@@ -78,8 +67,6 @@ describe('callout DOM round trip', () => {
     const withEmoji = parsed.child(0);
     expect(withEmoji.type.name).toBe('callout');
     expect(withEmoji.attrs.emoji).toBe('📌');
-    // A missing tone reads as the default rather than as an empty one, which
-    // would tint the callout with nothing.
     expect(withEmoji.attrs.tone).toBe('note');
     expect(withEmoji.textContent).toBe('pinned');
 

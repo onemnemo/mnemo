@@ -1,25 +1,6 @@
 /**
- * Proofing underlines, as decorations over the document.
- *
- * The plugin does two things and refuses a third. It maps what it holds through
- * every transaction, and it installs answers delivered on a meta. It never
- * enqueues a check, never reads the network and never touches the document.
- * That refusal is the load-bearing part: a chunked mount appends up to a
- * thousand blocks in a single transaction, and a plugin that scheduled work
- * from `apply` would fire a request storm on the frame a large note opens.
- * Scheduling lives in the view hook, which can pace itself.
- *
- * Each issue lives in its own decoration's spec rather than in a second list
- * beside the set. One structure means one map per transaction: an ordinary
- * keystroke pays for the decoration set alone, and every untouched issue comes
- * through as the same object it was, which is also what lets the menu find the
- * issue it was opened for after the document has moved under it.
- *
- * A note is capped. Nothing stops a checker from flagging every word (a writer
- * whose language has no bundled dictionary resolves to English and does exactly
- * that), and tens of thousands of decorations would then put the cost of that
- * note on every keystroke for as long as it is open. Past the cap the marks
- * already placed stay, nothing more is added, and the surface says so.
+ * The plugin never schedules a check since a chunked mount appends many blocks in one transaction.
+ * Past MAX_ISSUES_PER_NOTE existing marks stay and the note reports itself paused.
  */
 
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
@@ -28,14 +9,11 @@ import { isHistoryRestore } from '../editor/history';
 import type { ProofingFix, ProofingTone } from './types';
 
 /**
- * The most marks one note may hold.
- *
- * Far above any real note's mistake count, and far below the point where
- * mapping the set costs a visible fraction of a keystroke.
+ * The most marks one note may hold. It sits far above a real note's mistake count and below
+ * the point where mapping costs a visible part of a keystroke.
  */
 export const MAX_ISSUES_PER_NOTE = 2000;
 
-/** What the answer said about one flagged range, plus the context a fix needs. */
 export interface ProofingIssue {
   readonly segmentId: string;
   readonly text: string;
@@ -45,13 +23,12 @@ export interface ProofingIssue {
   readonly titleKey?: string;
   readonly messageKey?: string;
   readonly fixes?: readonly ProofingFix[];
-  /** The whole segment's text, so a suggestion can be asked for in context. */
+  /** The whole segment text so a suggestion can be asked for in context. */
   readonly segmentText: string;
   readonly segmentStart: number;
   readonly segmentEnd: number;
 }
 
-/** An issue and where it currently sits. */
 export interface LocatedIssue {
   readonly from: number;
   readonly to: number;
@@ -64,31 +41,23 @@ interface MarkSpec {
 }
 
 export interface ProofingPluginState {
-  /** One decoration per issue, which is what the view draws. */
   readonly marks: DecorationSet;
   readonly count: number;
-  /** The cap was reached: no more marks are added and the note says so. */
   readonly paused: boolean;
   /** Segments whose marks the last transaction took out because history changed the word under them. */
   readonly droppedSegmentIds: readonly string[];
 }
 
 export type ProofingMeta =
-  /**
-   * Replaces every issue belonging to `segmentIds` with `issues`, and drops
-   * every mark whose segment is not in `liveSegmentIds` any more.
-   */
   | {
       readonly type: 'answers';
       readonly segmentIds: readonly string[];
       readonly issues: readonly LocatedIssue[];
       readonly liveSegmentIds: readonly string[];
     }
-  /** Drops the marks of segments that have stopped existing. */
   | { readonly type: 'prune'; readonly liveSegmentIds: readonly string[] }
-  /** Drops every mark on a word, for an added or ignored word. */
   | { readonly type: 'dropWord'; readonly word: string }
-  /** Drops one issue's mark, matched by identity, as its fix is written. */
+  /** Matched by identity as its fix is written. */
   | { readonly type: 'resolve'; readonly issue: ProofingIssue }
   | { readonly type: 'clear' };
 
@@ -122,11 +91,7 @@ function markFor(located: LocatedIssue): Decoration {
   );
 }
 
-/**
- * Whether any step took content out, which is the only way mapping can drop a
- * mark. An insertion cannot, so ordinary typing never pays for the recount
- * below.
- */
+/** Only removed content makes mapping drop a mark so typing never pays for the recount. */
 function removedContent(tr: Transaction): boolean {
   return tr.mapping.maps.some((map) => {
     let removed = false;
@@ -138,14 +103,7 @@ function removedContent(tr: Transaction): boolean {
 }
 
 /**
- * The set without the marks whose segment has stopped existing.
- *
- * A mark maps forward on its own and has no idea its owner is gone, and only a
- * later answer naming that segment would have taken it back. Nothing ever
- * names a segment that is no longer checkable, so a range delete across two
- * blocks, an inline code span over a whole line or a paragraph turned into a
- * block equation would each strand an underline over text that is not the
- * flagged word, for as long as the note stayed open.
+ * Marks map forward on their own and no later answer names a vanished segment so orphans must be removed explicitly.
  */
 function withoutOrphans(set: DecorationSet, live: ReadonlySet<string>): DecorationSet {
   const orphans = set.find(undefined, undefined, (spec: Partial<MarkSpec>) =>
@@ -154,7 +112,6 @@ function withoutOrphans(set: DecorationSet, live: ReadonlySet<string>): Decorati
   return orphans.length > 0 ? set.remove(orphans) : set;
 }
 
-/** The marks actually in the set, which is what the cap is really about. */
 function countIn(set: DecorationSet): number {
   let total = 0;
   for (const decoration of set.find()) if (specOf(decoration)) total += 1;
@@ -171,7 +128,6 @@ function locate(decoration: Decoration): LocatedIssue | null {
   return spec ? { from: decoration.from, to: decoration.to, issue: spec.issue } : null;
 }
 
-/** Every issue currently marked, in document order. */
 export function proofingIssues(state: EditorState): LocatedIssue[] {
   const out: LocatedIssue[] = [];
   for (const decoration of getProofingState(state).marks.find()) {
@@ -181,13 +137,7 @@ export function proofingIssues(state: EditorState): LocatedIssue[] {
   return out;
 }
 
-/**
- * The marked issue covering `pos`, if there is one.
- *
- * A range that strictly contains the position wins over one that merely ends or
- * starts there, so a caret between two marked words resolves to the word it is
- * inside rather than to whichever answer happened to arrive first.
- */
+/** A range that strictly contains pos is chosen over one that only touches it. */
 export function issueAt(state: EditorState, pos: number): LocatedIssue | null {
   let boundary: LocatedIssue | null = null;
   for (const decoration of getProofingState(state).marks.find(pos, pos)) {
@@ -200,14 +150,7 @@ export function issueAt(state: EditorState, pos: number): LocatedIssue | null {
 }
 
 /**
- * The live copy of an issue: the same flagged word, at whatever position the
- * document has moved it to.
- *
- * Matched by object identity, which survives every remap because the payload
- * rides in the decoration's spec and mapping never rebuilds it. A suggestion is
- * applied against this, never against the range the menu was opened with, so an
- * edit that landed while the menu was open cannot make the replacement
- * overwrite the wrong text.
+ * Matched by identity since mapping never rebuilds the spec. A suggestion applies to this range so an edit made while the menu was open cannot overwrite other text.
  */
 export function currentIssue(state: EditorState, issue: ProofingIssue): LocatedIssue | null {
   for (const decoration of getProofingState(state).marks.find()) {
@@ -217,12 +160,7 @@ export function currentIssue(state: EditorState, issue: ProofingIssue): LocatedI
 }
 
 /**
- * Who wants to hear that the plugin's state moved.
- *
- * Kept off plugin state, which is rebuilt every transaction, and keyed by view
- * so a second editor never sees the first one's subscribers. The scheduler
- * listens here rather than wrapping `dispatch`, so nothing has to sit in the
- * path a keystroke takes.
+ * Keyed by view so one editor never sees another's. The scheduler listens here rather than wrapping dispatch to keep the keystroke path clear.
  */
 type ProofingListener = (state: ProofingPluginState, docChanged: boolean) => void;
 
@@ -248,22 +186,18 @@ export function proofingPlugin(): Plugin<ProofingPluginState> {
         let marks = old.marks;
         let mappedCount = old.count;
         let mappedPaused = old.paused;
-        // Drops carry over into appended transactions. The listener sees only the last state.
+        // Drops pass on to appended transactions. The listener sees only the last state.
         let dropped: readonly string[] = tr.getMeta('appendedTransaction') ? old.droppedSegmentIds : [];
         if (tr.docChanged) {
           marks = old.marks.map(tr.mapping, tr.doc);
 
-          // Mapping silently drops a mark whose range the edit collapsed, and
-          // nothing tells the set's holder that it did. Without recounting, a
-          // note that filled up and was then emptied would still report itself
-          // full, keep saying so, and never be checked again.
+          // Mapping drops a mark whose range collapsed without telling the holder. Recount so an emptied note does not stay paused.
           if (removedContent(tr)) {
             mappedCount = countIn(marks);
             mappedPaused = mappedPaused && mappedCount >= MAX_ISSUES_PER_NOTE;
           }
 
-          // Mapping would carry a mark onto the word that replaced its own and underline
-          // the corrected text after a redo.
+          // Mapping would put a mark on the replacement word after a redo.
           if (isHistoryRestore(tr)) {
             const stale = marks
               .find()
@@ -315,9 +249,7 @@ export function proofingPlugin(): Plugin<ProofingPluginState> {
           next = withoutOrphans(next, new Set(meta.liveSegmentIds));
         }
 
-        // Read back rather than adjusted: a prune and a replacement can both
-        // take marks out in the same pass, and a running total that drifts is
-        // what leaves an empty note claiming to be full.
+        // Read back not adjusted because a running total can drift and leave an empty note full.
         let count = countIn(next);
         paused = paused && count >= MAX_ISSUES_PER_NOTE;
 

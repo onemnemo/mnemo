@@ -1,20 +1,4 @@
-/**
- * The find plugin: match highlights and the open flag, all view-only.
- *
- * Nothing this plugin does touches the document. Its state holds a
- * `DecorationSet` and a few flags, and it only ever produces transactions that
- * carry a meta, never a document step. The authority bumps the revision and
- * marks the note dirty strictly on `tr.docChanged`, so a highlight, an open, a
- * navigation between matches, none of them dirty the note, move `Ver`, or wake
- * autosave. View-only is a property of never changing the document, not a flag
- * that has to suppress a change, which is why there is no such flag here.
- *
- * The search itself does not run in this plugin. Re-projecting the document is
- * O(document) and must never happen on the typing frame; the React layer runs it
- * off a debounce and feeds fresh matches in through a meta. On a document change
- * this plugin only maps its decorations forward, which is cheap, and raises a
- * `stale` flag so the React layer knows to re-search.
- */
+// Never changes the document so the authority sees no revision bump.
 
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
@@ -24,10 +8,8 @@ import type { FindMatch } from './search';
 export interface FindPluginState {
   readonly open: boolean;
   readonly matches: readonly FindMatch[];
-  /** Index of the highlighted match, or -1 when there is none. */
   readonly activeIndex: number;
   readonly decorations: DecorationSet;
-  /** The document changed since `matches` was computed; a re-search is owed. */
   readonly stale: boolean;
 }
 
@@ -55,7 +37,6 @@ export function getFindState(state: EditorState): FindPluginState {
   return findKey.getState(state) ?? EMPTY;
 }
 
-/** Dispatches a find meta on a bare, non-document transaction. */
 export function dispatchFind(view: EditorView, meta: FindMeta): void {
   view.dispatch(view.state.tr.setMeta(findKey, meta));
 }
@@ -73,8 +54,7 @@ function decorationsFor(
       if (match.to > match.from) decos.push(Decoration.node(match.from, match.to, { class: className }));
       return;
     }
-    // An inline decoration needs a real span; a range collapsed by an edit is
-    // dropped rather than passed to ProseMirror as an empty decoration.
+    // Inline decorations need a non-empty range.
     if (match.to > match.from) decos.push(Decoration.inline(match.from, match.to, { class: className }));
   });
   return DecorationSet.create(doc, decos);
@@ -89,11 +69,6 @@ function mapMatches(matches: readonly FindMatch[], tr: Transaction): FindMatch[]
   }));
 }
 
-/**
- * The listeners the React overlay uses to observe plugin state. Kept off plugin
- * state (which is recomputed every transaction) and keyed by view so a second
- * editor never sees the first one's subscribers.
- */
 const listeners = new WeakMap<EditorView, Set<(state: FindPluginState) => void>>();
 
 export function subscribeFind(view: EditorView, listener: (state: FindPluginState) => void): () => void {

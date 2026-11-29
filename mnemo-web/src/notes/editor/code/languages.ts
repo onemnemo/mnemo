@@ -1,13 +1,4 @@
-/**
- * The language list the code block's picker offers.
- *
- * Deliberately longer than the set of grammars the highlighter actually knows.
- * Choosing Kotlin and getting C-like colouring plus the right label on the block
- * is a better answer than not being able to say the snippet is Kotlin at all.
- *
- * Values are stable tokens, not display strings: they are what a note stores, so
- * renaming a label must never rewrite saved blocks.
- */
+// Values are stored in notes so renaming a label must never change a value.
 
 export interface CodeLanguage {
   readonly value: string;
@@ -58,13 +49,6 @@ export const codeLanguages: readonly CodeLanguage[] = Object.freeze([
 
 const byValue = new Map(codeLanguages.map((language) => [language.value, language]));
 
-/**
- * The label for a stored value, falling back to the value itself.
- *
- * A note written by a future build (or imported from elsewhere) can name a
- * language this list has never heard of. Showing that raw token keeps the block
- * honest about what it holds; claiming it is plain text would not.
- */
 export function codeLanguageLabel(value: string): string {
   return byValue.get(value)?.label ?? (value.length > 0 ? value : 'Plain text');
 }

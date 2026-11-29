@@ -1,5 +1,3 @@
-/** Shared builders and probes for the numbered-list start tests. */
-
 import { expect } from 'vitest';
 import { TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
 import type { Node as PMNode, Slice } from 'prosemirror-model';
@@ -27,7 +25,6 @@ export function text(value: string): Block {
   return block('Text', [span(value)]);
 }
 
-/** What `# Steps\n\n8. eight\n9. nine\n10. ten` imports as on the host and through paste. */
 export function eightNineTen(): Block[] {
   return [numbered('eight', 8), numbered('nine'), numbered('ten')];
 }
@@ -38,14 +35,12 @@ export function mount(blocks: Block[]): ReturnType<typeof buildNoteEditState> & 
   return built;
 }
 
-/** The label every numbered item shows, in document order. */
 export function labels(state: EditorState): string[] {
   return listNumberDecorations(state.doc).map(
     (d) => (d as unknown as { type: { attrs: Record<string, string> } }).type.attrs['data-list-number'],
   );
 }
 
-/** The text of every block that stores a start, with the start. */
 export function starts(state: EditorState): Record<string, number> {
   const found: Record<string, number> = {};
   state.doc.descendants((node) => {
@@ -93,7 +88,6 @@ export function move(state: EditorState, from: string, to: number): EditorState 
   return state.apply(moveBlockTransaction(state, indexOf(state, from), to)!);
 }
 
-/** Undo puts back exactly what was there, and redo exactly what the edit made. */
 export function expectUndoRedo(before: EditorState, after: EditorState): void {
   const undone = run(after, undo);
   expect(undone.doc.eq(before.doc)).toBe(true);

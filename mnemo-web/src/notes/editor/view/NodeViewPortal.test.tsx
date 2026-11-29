@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The portal bridge, at two layers: the registry store on its own (no React),
- * and the full render lifecycle through `<NodeViewPortals>`. The lifecycle
- * assertions are the point here, a registered React child renders
- * into its container, an update swaps it, and destroy unmounts it and leaves no
- * entry behind, across churn.
- */
-
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

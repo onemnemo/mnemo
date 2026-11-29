@@ -2,10 +2,9 @@ import { useEffect, useState, type RefObject } from 'react';
 
 import type { ProofingSuggestion } from './types';
 
-/** The most suggestions the menu lists. */
 const MAX_SUGGESTIONS = 5;
 
-/** What is known about one issue's fixes. `settled` is set once the checker has answered. */
+/** `settled` is set once the checker has answered. */
 interface Suggestions<T> {
   readonly for: T;
   readonly list: readonly ProofingSuggestion[];
@@ -19,11 +18,11 @@ export interface SpellingSource<T> {
 
 export interface SpellingRowsState<T> {
   readonly suggestions: Suggestions<T> | null;
-  /** Add and Ignore wait for the answer, so a menu opened before it lands is not chosen from by mistake. */
+  /** Add and Ignore wait for the answer so nothing is chosen from a stale menu. */
   readonly choosable: boolean;
 }
 
-/** Fixes for the marked word a menu is open on. A new `openKey` per open reruns it. */
+/** A new openKey per open reruns it. */
 export function useSpellingSuggestions<T>(
   issue: T | null,
   source: SpellingSource<T> | null,
@@ -32,7 +31,7 @@ export function useSpellingSuggestions<T>(
   openKey: unknown,
 ): SpellingRowsState<T> {
   const [answer, setAnswer] = useState<Suggestions<T> | null>(null);
-  // An answer for another word is not this word's, so it counts as none.
+  // An answer for another word is not this word's so it counts as none.
   const suggestions = answer && issue && answer.for === issue ? answer : null;
 
   useEffect(() => {

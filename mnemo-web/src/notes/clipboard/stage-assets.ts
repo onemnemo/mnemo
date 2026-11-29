@@ -1,12 +1,4 @@
-/**
- * Restaging pasted images. The re-upload refreshes grace time so a sweep cannot take the file.
- *
- * Only references this app can actually fetch are staged. A pasted `![](http://…)`,
- * a data URI or a broken path is left exactly as written, to resolve or degrade to a
- * placeholder the way it would have anyway. Staging is best effort per image: an
- * upload that fails leaves the original reference, matching the desktop; only a user
- * cancel abandons the whole paste, before anything is inserted.
- */
+// Only a user cancel abandons the paste because a failed upload keeps the original reference.
 
 import { Fragment } from 'prosemirror-model';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -14,20 +6,12 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorServices } from '../editor/registry/types';
 import { loadNoteAssetBlob, noteAssetRequestPath } from '../assets/api';
 
-/**
- * The reference-loading and uploading the clipboard needs, injected rather than
- * imported so the paste path is testable without a network.
- */
 export interface PasteAssetSupport {
-  /** True for a reference whose bytes this app can fetch and therefore restage. */
   canStage(path: string): boolean;
-  /** Fetches a stored reference's raw bytes. */
   loadBytes(path: string, signal: AbortSignal): Promise<Blob>;
-  /** Uploads bytes as a new managed asset and resolves to its stored reference. */
   upload(file: File): Promise<string>;
 }
 
-/** The real support, built over the editor's services and the note asset API. */
 export function defaultPasteAssetSupport(services: EditorServices): PasteAssetSupport {
   return {
     canStage: (path) => noteAssetRequestPath(path) !== null,
@@ -36,12 +20,6 @@ export function defaultPasteAssetSupport(services: EditorServices): PasteAssetSu
   };
 }
 
-/**
- * The distinct, restageable image references in a fragment, in first-seen order.
- *
- * Returns nothing without support: a plugin built for a context that cannot upload
- * (a test, a read-only mount) simply pastes references unchanged rather than failing.
- */
 export function collectStageablePaths(
   content: Fragment,
   support: PasteAssetSupport | undefined,
@@ -65,13 +43,7 @@ const MIME_EXTENSIONS: Readonly<Record<string, string>> = {
   'image/bmp': '.bmp',
 };
 
-/**
- * A filename whose extension matches the fetched bytes.
- *
- * The upload endpoint reads the stored extension from the filename and rejects an
- * image whose bytes do not match it, so the content type of what we fetched is the
- * authority; the reference's own extension is only the fallback.
- */
+// The upload endpoint rejects a mismatched extension. The fetched content type is used instead.
 function uploadFileName(path: string, blobType: string): string {
   const fromMime = MIME_EXTENSIONS[blobType];
   if (fromMime) return `image${fromMime}`;
@@ -88,12 +60,7 @@ function aborted(): DOMException {
   return new DOMException('Paste cancelled', 'AbortError');
 }
 
-/**
- * Sequential, so progress advances one image at a time and a cancel is seen between
- * uploads rather than only at the end. A single image failing to load or upload is
- * swallowed, its path simply absent from the map so the caller keeps the original;
- * an abort rejects the whole batch so nothing is inserted.
- */
+// An abort rejects the whole batch.
 export async function stageImageAssets(
   paths: readonly string[],
   support: PasteAssetSupport,
@@ -113,14 +80,12 @@ export async function stageImageAssets(
       if (newId) staged.set(path, newId);
     } catch (err) {
       if (isAbort(err)) throw err;
-      // A single image that will not stage keeps its original reference.
     }
     onStaged?.(++done);
   }
   return staged;
 }
 
-/** Rebuilds a fragment with every staged image's `path` swapped for its new id. */
 export function remapImagePaths(content: Fragment, staged: Map<string, string>): Fragment {
   if (staged.size === 0) return content;
   return mapFragment(content, staged);

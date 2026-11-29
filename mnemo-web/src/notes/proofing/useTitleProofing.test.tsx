@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The title is the one line of prose on the page the editor's scheduler never sees. It is
- * asked about as a segment of its own, once per saved title, and only while the body is
- * being checked; the words flagged come back with the text they were found in.
- */
-
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -215,7 +209,6 @@ describe('useTitleProofing', () => {
       queryClient.setQueryData(PROOFING_PERSONAL_KEY, {
         words: [{ word: 'Mnemo', language: null, addedAt: '2026-01-01T00:00:00Z' }],
       });
-      // The query notifies its observers on a timer, not on the write.
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 

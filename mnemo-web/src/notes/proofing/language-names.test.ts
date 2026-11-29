@@ -1,11 +1,3 @@
-/**
- * How a language reads in the app's UI language.
- *
- * The names come from the runtime, so the rule that decides whether a region is
- * worth showing runs on what the reader sees: two entries that share a name in
- * one UI language need not share one in the next.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { createLanguageNamer, labelOf } from './language-names';

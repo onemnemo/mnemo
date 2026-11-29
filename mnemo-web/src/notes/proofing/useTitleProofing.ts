@@ -1,5 +1,3 @@
-/** Checks the saved title as one segment of its own, once per title and per word-list change. */
-
 import { useEffect, useMemo, useState } from 'react';
 
 import { isDictionaryLoading, type ProofingClient } from './client';
@@ -13,27 +11,22 @@ import {
 import { fixesOf, suggestWithFixes, type ProofingActions } from './proofing-actions';
 import type { ProofingIssue } from './types';
 
-/** The one segment id the title is checked under. */
 export const TITLE_SEGMENT_ID = 'title:0';
 
 export interface UseTitleProofingOptions {
   readonly noteId: string;
   readonly title: string;
-  /** The body's marks are live, so the title follows. */
+  /** The body marks are live so the title follows. */
   readonly active: boolean;
-  /** The ready languages the note is checked in, in order. */
   readonly languages: readonly string[];
-  /** Called once a word is added or ignored, so the body can drop it too. */
+  /** Called once a word is added or ignored so the body can drop it too. */
   readonly onWordResolved?: (word: string) => void;
-  /** Injected by tests. */
   readonly client?: ProofingClient;
 }
 
-/** What the title's menu can do about a flagged word. */
 export type TitleProofingActions = Omit<ProofingActions<ProofingIssue>, 'apply'>;
 
 export interface TitleProofing {
-  /** The text the issues' offsets are into. */
   readonly text: string;
   readonly issues: readonly ProofingIssue[];
   readonly actions: TitleProofingActions;
@@ -81,7 +74,7 @@ export function useTitleProofing(options: UseTitleProofingOptions): TitleProofin
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        // A 503 means the dictionary is still loading and the next language poll asks again.
+        // A 503 means the dictionary is still loading so the next language poll asks again.
         if (!isDictionaryLoading(error)) setAnswer({ text: '', issues: NO_ISSUES });
       });
     return () => controller.abort();
@@ -115,7 +108,7 @@ export function useTitleProofing(options: UseTitleProofingOptions): TitleProofin
           },
           issue,
         ),
-      // Unscoped, because a note can be checked in several languages.
+      // Unscoped because a note can be checked in several languages.
       addToDictionary: async (issue) => {
         await addWord({ word: issue.text, language: null });
         resolved(issue.text);

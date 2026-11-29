@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The symbol palette under the full editing plugin stack, typed into a real
- * mounted view one character at a time so the input triggers, the script
- * shortcuts and the slash menu all see the same keystrokes a user's would.
- * Placement is not asserted: jsdom measures everything as zero, and that is
- * `floating/position.test.ts`'s job.
- */
-
 import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Selection } from 'prosemirror-state';
@@ -25,9 +17,7 @@ const FRACTION_SLASH = String.fromCharCode(0x2044);
 const views: EditorView[] = [];
 
 beforeAll(() => {
-  // jsdom does no layout and ships neither of these; PM's mousedown path asks
-  // the document what is under the pointer, and the menu scrolls its current
-  // row into view. Both are absent rather than broken.
+  // jsdom has no elementFromPoint or scrollIntoView so both are stubbed.
   (document as Document & { elementFromPoint: () => Element | null }).elementFromPoint = () => null;
   Element.prototype.scrollIntoView = function scrollIntoView(): void {
     // no layout to scroll
@@ -54,7 +44,6 @@ function mount(blocks: Block[] = [block('Text', [span('')])]): EditorView {
   return view;
 }
 
-/** Types `text` one character at a time, the way the triggers really see it. */
 function type(view: EditorView, text: string): void {
   for (const character of text) {
     const { from, to } = view.state.selection;
@@ -75,7 +64,6 @@ function backspace(view: EditorView): void {
   view.dispatch(view.state.tr.delete(from - 1, from));
 }
 
-/** The palettes on the page: the slash menu's root and the symbol palette's share a class. */
 function menus(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('.notes-slash-menu')];
 }
@@ -159,12 +147,11 @@ describe('the query', () => {
     expect(selectedKey()).toBe('alpha');
   });
 
-  it('hides the list on a name nothing matches, and Enter is the editor\'s again', () => {
+  it('hides the list on a name nothing matches', () => {
     const view = mount();
     type(view, '\\alpx');
     expect(openMenu()).toBeNull();
     press(view, 'Enter');
-    // The structural keymap split the block; nothing was picked.
     expect(view.state.doc.childCount).toBe(2);
     expect(lineText(view)).toBe('\\alpx');
   });
@@ -224,13 +211,12 @@ describe('a pick', () => {
     expect(view.state.selection.from).toBe(2 + 'angle α'.length);
   });
 
-  it('is one undo step that gives the typed name back, and the undo does not rearm the palette', () => {
+  it('is one undo step that restores the typed name', () => {
     const view = mount();
     type(view, '\\alpha');
     press(view, 'Enter');
     undo(view.state, view.dispatch);
     expect(lineText(view)).toBe('\\alpha');
-    // The name is back as the user's past, not as a query: Enter splits the block, picks nothing.
     expect(openMenu()).toBeNull();
     press(view, 'Enter');
     expect(view.state.doc.childCount).toBe(2);
@@ -247,7 +233,7 @@ describe('a pick', () => {
     expect(lineText(view)).toBe('see \\alpha');
   });
 
-  it('does not open for a lone backslash pasted, which is the size of a keystroke', () => {
+  it('does not open for a lone backslash pasted', () => {
     const view = mount([block('Text', [span('see ')])]);
     const { from } = view.state.selection;
     view.dispatch(view.state.tr.insertText('\\', from, from).setMeta('paste', true).setMeta('uiEvent', 'paste'));

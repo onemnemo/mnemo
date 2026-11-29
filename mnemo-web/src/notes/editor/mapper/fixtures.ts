@@ -1,20 +1,9 @@
-/**
- * Structural fixtures for the round-trip proof.
- *
- * Shaped after the real corpus rather than after the type list: the counts and
- * quirks that appear here, a code block storing its source twice, an image
- * whose caption equals its alt text, two-column blocks with user-resized
- * ratios, meta keys nothing in the editor reads, are the things real notes
- * actually contain. A fixture set built from the schema instead would prove
- * only that the schema agrees with itself.
- */
-
 import type { Block, BlockPayload, BlockType, InlineSpan, TextStyle } from '../../model/types';
 import { defaultTextStyle } from '../../model/types';
 
 let sidCounter = 0;
 
-/** Deterministic, so a failing fixture is reproducible from its name alone. */
+// Deterministic so a failing fixture is reproducible from its name alone.
 function nextSid(): string {
   sidCounter += 1;
   return `s${String(sidCounter).padStart(4, '0')}`;
@@ -150,16 +139,12 @@ export function structuralFixtures(): readonly Fixture[] {
           emoji: '📌',
           tone: 'custom-tone',
         }),
-        // Any glyph the picker offers is storable, not only the two the slash menu
-        // inserts, and a multi-codepoint one is the case a naive char-at-a-time
-        // read of the markdown head would split.
         block('Callout', [span('picked after the fact')], {
           kind: 'callout',
           emoji: '🧑‍🚀',
           tone: 'note',
         }),
-        // Written before the payload existed, so it carries the wire format's
-        // "no payload" sentinel and must still open.
+        // No payload is the wire format sentinel and it must still open.
         block('Callout', [span('a legacy callout')]),
       ],
     },
@@ -202,7 +187,6 @@ export function structuralFixtures(): readonly Fixture[] {
           align: 'left',
           crop: null,
         }),
-        // The shape the web app's own uploads store: a managed asset id.
         block('Image', [span('uploaded')], {
           kind: 'image',
           path: '9f2c1de4a0b34b9c8f6d7e5a4c3b2a10.png',
@@ -214,9 +198,7 @@ export function structuralFixtures(): readonly Fixture[] {
       ],
     },
     {
-      // Every image saved before crops existed is the second block here, and it
-      // has to keep serializing without the field at all, which is what makes the
-      // bytes of an untouched note identical to the ones it was stored as.
+      // An image saved before crops existed has no crop field and must serialize without one.
       name: 'image with a crop, beside one from before crops existed',
       blocks: [
         block('Image', [span('the interesting corner')], {
@@ -235,8 +217,6 @@ export function structuralFixtures(): readonly Fixture[] {
           align: 'left',
           crop: null,
         }),
-        // A window pinned to the source's far corner, which is where an off-by-one
-        // in the offset math shows up rather than in a centred one.
         block('Image', [span('')], {
           kind: 'image',
           path: 'e1c0ffee00004b9c8f6d7e5a4c3b2a10.png',
@@ -248,11 +228,6 @@ export function structuralFixtures(): readonly Fixture[] {
       ],
     },
     {
-      // Regression: a styled caption with an empty `alt` used to survive the
-      // first save and be flattened to plain text by the second, because `alt`
-      // is derived from the caption and was also being trusted as its source.
-      // Found by a seeded property fixture; pinned here so the coverage does not
-      // depend on that seed staying the same.
       name: 'image with a styled caption and no alt yet',
       blocks: [
         block(
@@ -366,7 +341,6 @@ export function structuralFixtures(): readonly Fixture[] {
   ];
 }
 
-/** A document large enough that a per-block cost shows up as a real number. */
 export function scaleFixture(blockCount: number): Fixture {
   resetFixtureIds();
   const blocks: Block[] = [];

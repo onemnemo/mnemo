@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The save shortcut, at the level that matters: a key press reaches the save,
- * and the host's own "save page" command never does.
- *
- * These run off macOS, so Primary is Ctrl. The mac half of that mapping belongs
- * to `matchesEvent`, which owns it for every shortcut in the app and is tested
- * there rather than re-tested per binding.
- */
-
 import { StrictMode, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -45,7 +36,6 @@ function unmount(): void {
   act(() => root.unmount());
 }
 
-/** Dispatches a key press on window and hands back the event, so its fate can be read. */
 function press(init: KeyboardEventInit & { code: string }): KeyboardEvent {
   const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
   act(() => {
@@ -83,8 +73,6 @@ describe('the save shortcut', () => {
 
   it('leaves every other chord alone', () => {
     mount();
-    // Plain S is typing. Ctrl+Shift+S and Ctrl+Alt+S are other people's chords,
-    // and a save that answers to a superset of its own binding steals them.
     for (const init of [
       { code: 'KeyS', key: 's' },
       { code: 'KeyS', key: 'S', ctrlKey: true, shiftKey: true },
@@ -106,9 +94,6 @@ describe('the save shortcut', () => {
 
   it('stands down when the keybind catalog already handled the press', () => {
     mount();
-    // What the shared matcher does when a catalog entry matches: it prevents the
-    // default and runs the registered handler itself. Saving again here would be
-    // a second write for one key press.
     const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...ctrlS });
     event.preventDefault();
     act(() => {
@@ -134,8 +119,6 @@ describe('the save shortcut', () => {
   });
 
   it('always calls the save it was last given, not the one it mounted with', () => {
-    // The surface passes a fresh closure whenever it re-renders. A listener that
-    // captured the first one would keep writing through a session that is gone.
     const first = vi.fn();
     const second = vi.fn();
     mount(first);

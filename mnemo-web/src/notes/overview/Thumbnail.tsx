@@ -5,7 +5,6 @@ import { coverCss } from '../workspace/covers';
 import { customCoverRequestPath } from '../workspace/cover-upload';
 import type { OverviewRow } from './overview-model';
 
-/** The page's cover when it has one, with the icon it is known by over it. */
 export function Thumbnail({ row }: { row: OverviewRow }) {
   const url = useAssetObjectUrl(customCoverRequestPath(row.cover));
   const css = coverCss(row.cover);

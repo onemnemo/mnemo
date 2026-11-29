@@ -13,9 +13,6 @@ import {
   type NoteLanguageState,
 } from './note-language-menu';
 
-
-// Names as the host sent them, so the labels under test do not depend on the runtime's locale data.
-
 function language(id: string, name: string, region: string): ProofingLanguage {
   return {
     id,

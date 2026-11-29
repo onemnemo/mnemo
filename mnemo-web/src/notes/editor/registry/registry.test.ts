@@ -1,19 +1,3 @@
-/**
- * Registry assembly and contract tests.
- *
- * Covers: the Heading1-4 fan-in (the headline criterion, four wire types
- * must resolve to one schema node and one PM node must carry any of them
- * without losing its wire identity or its sid), the shapes `buildBlockRegistry`
- * bakes (invariant order, slash/command ownership, node-spec insertion order,
- * frozen output, common-attr merging, inline-atom assembly), the hot-path
- * guarantee that a keystroke never reads a module property, the `this`-binding
- * of every contribution declared as a method, and the `contract.ts` helpers a
- * real module's own tests lean on.
- *
- * Validation *rejections* live in registry.validate.test.ts, this file is
- * about what a valid module list produces, not about catching an invalid one.
- */
-
 import { Schema } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
@@ -64,9 +48,7 @@ describe('heading: four wire types, one schema node', () => {
     }
   });
 
-  it('carries sid unchanged through that same round trip', () => {
-    // A dropped sid here re-mints an id the user has already seen in chat
-    // history, so this is checked per level rather than once for "heading".
+  it('keeps sid unchanged through that round trip', () => {
     for (const type of headingWireTypes) {
       const block = makeBlock(type, `sid-${type}`);
       const node = headingModule.serialize.toNode(block, schema, testSerializeContext());
@@ -81,8 +63,6 @@ describe('common attrs are merged into every block node spec', () => {
     const registry = buildBlockRegistry({ blocks: [headingModule] }, { baseNodes });
     const attrs = registry.nodeSpecs.heading?.attrs;
     expect(attrs).toBeDefined();
-    // heading only declares `level` itself; id/sid/order/meta come entirely
-    // from the merge in buildBlockRegistry, not from the module.
     expect(Object.keys(attrs!).sort()).toEqual(['id', 'level', 'meta', 'order', 'sid']);
   });
 });
@@ -127,9 +107,6 @@ describe('assembly', () => {
   const registry = buildBlockRegistry({ blocks: [moduleA, moduleB, moduleC] }, { baseNodes });
 
   it('sorts invariants by order, breaking ties on registration order', () => {
-    // a1 and c1 share order 5; a1 must win the tie because moduleA registers
-    // before moduleC. If this ever comes back ['b1', 'c1', 'a1'] the sort
-    // stopped being stable.
     expect(registry.invariants.map((i) => i.id)).toEqual(['b1', 'a1', 'c1']);
   });
 
@@ -151,9 +128,6 @@ describe('assembly', () => {
   });
 
   it('tags inputTriggers and invariants entries with their owning nodeName', () => {
-    // slash and command entries have always carried nodeName; inputTriggers
-    // and invariants entries need the same provenance, since a keystroke
-    // handler that misbehaves is otherwise untraceable to its module.
     const registryWithTrigger = buildBlockRegistry(
       {
         blocks: [
@@ -186,9 +160,6 @@ describe('hot path: estimator and realized-view lookups never touch the module',
     const schema = new Schema({ nodes: registry.nodeSpecs, marks: registry.markSpecs });
     const node = schema.nodes.paragraph.create({ sid: 'x' }, schema.nodes.line.create());
 
-    // Everything above reads the module (repeatedly) to assemble the
-    // registry. That is expected and paid once; only what happens after this
-    // point is the hot path the comment in build.ts promises is free.
     getCount = 0;
 
     const estimator = registry.estimators.get('paragraph');
@@ -207,9 +178,6 @@ describe('hot path: estimator and realized-view lookups never touch the module',
 
 describe('estimateHeight binding', () => {
   it('binds `this` at build time, so a method reading its own module still works through the hot-path map', () => {
-    // heading's estimateHeight reads `this.nodeName`. If buildBlockRegistry
-    // handed out `module.estimateHeight` unbound, `this` would be undefined
-    // at the call below and this would throw instead of returning a number.
     const registry = buildBlockRegistry({ blocks: [headingModule] }, { baseNodes });
     const schema = new Schema({ nodes: registry.nodeSpecs, marks: registry.markSpecs });
     const node = schema.nodes.heading.create(
@@ -223,19 +191,6 @@ describe('estimateHeight binding', () => {
 });
 
 describe('this-binding for method-style contributions', () => {
-  // build.ts binds slash.insert, input-trigger handlers and invariant applies
-  // to their own contribution objects, because spreading a contribution into
-  // an entry object otherwise rebinds `this` to the copy.
-  //
-  // Each test asserts `this` *identity*, not a property read off it. That
-  // distinction matters: the spread copies every data property onto the entry,
-  // so a method reading `this.label` returns the right value whether or not it
-  // was bound, and a test written that way passes against the unfixed code.
-  // Only comparing `this` to the original object can tell the two apart, 
-  // confirmed by reverting the bind and watching these fail.
-  //
-  // no-this-alias is off here for the same reason: capturing `this` is the
-  // assertion, not an artefact of avoiding an arrow function.
   /* oxlint-disable typescript/no-this-alias */
 
   it('binds slash.insert to its own SlashContribution object', () => {
@@ -394,10 +349,6 @@ describe('contract helpers', () => {
     });
 
     it('reports estimate-threw (not estimate-dom-free) when estimateHeight throws an ordinary error', () => {
-      // An estimator can be buggy without ever touching the DOM - a typo'd
-      // property read, a null deref. Misreporting that as estimate-dom-free
-      // would send whoever reads the violation looking for a DOM touch that
-      // was never there instead of the actual defect.
       const buggy: AnyBlockModule = makeTestBlockModule({
         nodeName: 'buggy-estimate',
         wireTypes: ['Text'],
@@ -421,10 +372,6 @@ describe('contract helpers', () => {
       globals.window = sentinelWin;
 
       try {
-        // Note: no `expect()` calls while inside the trapped region below -
-        // vitest's own assertion machinery introspects its argument (e.g. to
-        // format a failure message) and that introspection itself trips the
-        // trap, throwing before the assertion can even run.
         let trapped = false;
         withoutDom(() => {
           try {

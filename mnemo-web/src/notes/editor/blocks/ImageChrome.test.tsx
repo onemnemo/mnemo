@@ -1,11 +1,6 @@
 // @vitest-environment jsdom
 
-/**
- * The pill on a picture: three alignments and everything else behind a kebab.
- *
- * No bundle is loaded in a test, so every label and every tooltip renders as its own translation
- * key. That is what the assertions read, so a wrong key fails here rather than shipping.
- */
+// No bundle loads in tests. Labels therefore render as their translation keys.
 
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

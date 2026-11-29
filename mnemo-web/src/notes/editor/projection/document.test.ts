@@ -64,7 +64,6 @@ describe('walkBlocks', () => {
       blockOf({ type: 'Quote', spans: [text('beta')] }),
     ]);
     for (const entry of walkBlocks(doc, registry)) {
-      // The real check: PM itself agrees the node lives there.
       expect(doc.nodeAt(entry.pos)).toBe(entry.node);
     }
   });
@@ -116,8 +115,6 @@ describe('projectDocument', () => {
   });
 
   it('projects a container and its children as separate lines', () => {
-    // A container's own text must not include its children's, or find would
-    // report two locations for one string.
     const doc = docOf([
       blockOf({
         type: 'TwoColumn',
@@ -133,8 +130,6 @@ describe('projectDocument', () => {
   });
 
   it('agrees with the block projections about where every segment starts', () => {
-    // The invariant the whole file exists for: a segment's document offset must
-    // index the document text at exactly that segment's own text.
     const doc = docOf([
       blockOf({ spans: [text('alpha')] }),
       blockOf({ type: 'Code', spans: [text('let x = 1')], payload: { kind: 'code', language: 'ts', source: 'let x = 1' } }),
@@ -161,8 +156,6 @@ describe('projectDocument', () => {
   });
 
   it('projects a note with no blocks as its one seeded empty block', () => {
-    // An empty document is not representable, the schema requires `block+`, 
-    // so the mapper seeds one, and the projection sees a single blank line.
     const projection = projectDocument(docOf([]), registry);
     expect(projection.blocks).toHaveLength(1);
     expect(projection.text).toBe('\n');
@@ -200,7 +193,6 @@ describe('documentPositionOf', () => {
     const projection = projectDocument(doc, registry);
     const endOfFirst = documentPositionOf(projection, 5);
     expect(endOfFirst).not.toBeNull();
-    // Still inside the first block, not at the start of the second.
     expect(doc.resolve(endOfFirst as number).parent.textContent).toBe('alpha');
   });
 

@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
 
-/**
- * What the selection layer paints. jsdom measures nothing, so every rect the
- * component reads is stubbed and the bands are asserted from the geometry that
- * comes out the other side.
- */
+/** jsdom measures nothing. Every rect the component reads is stubbed. */
 
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -78,11 +74,6 @@ interface PaintedBand {
   readonly width: number;
 }
 
-/**
- * Paints `selected` over `doc`, with every top-level row 400 wide and 40 tall,
- * and returns the bands that reached the DOM. `stub` measures anything deeper
- * than a top-level row that the case needs.
- */
 function paint(
   doc: PMNode,
   selected: readonly string[],
@@ -143,11 +134,7 @@ describe('the painted selection', () => {
 describe('the painted selection over a table', () => {
   const doc = (): PMNode => docOf(para('before', 'p1'), tableOf(cell('a', 'c1'), cell('b', 'c2')));
 
-  /**
-   * A lone covered cell is a shape only the table's own commands change, so
-   * Backspace removes nothing. Lighting the table up would promise otherwise.
-   */
-  it('paints nothing when the selection covers nothing the delete plan would take', () => {
+  it('paints nothing when delete would remove nothing', () => {
     expect(coveredBlockRanges(doc(), registry, new Set(['c2']))).toEqual([]);
     expect(paint(doc(), ['c2']).length).toBe(0);
   });
@@ -160,7 +147,7 @@ describe('the painted selection over a table', () => {
 });
 
 describe('the painted selection beside a table', () => {
-  it('follows the drawn frame and not the box that reaches out over the table handles', () => {
+  it('follows the table frame, not its handle gutters', () => {
     const doc = docOf(para('before', 'p1'), tableOf(cell('a', 'c1'), cell('b', 'c2')));
     paint(doc, ['p1', 'c1', 'c2'], (current) => {
       const table = current.dom.children[1];
@@ -171,7 +158,6 @@ describe('the painted selection beside a table', () => {
       table.append(frame);
     });
     const bands = [...document.querySelectorAll<HTMLElement>('.notes-selection-band')];
-    // One wash: the block above and the table joined, ending where the frame ends and not where the box does.
     expect(bands).toHaveLength(1);
     expect(Number.parseFloat(bands[0].style.top)).toBe(-2);
     expect(Number.parseFloat(bands[0].style.top) + Number.parseFloat(bands[0].style.height)).toBe(82);
@@ -182,7 +168,6 @@ describe('the painted selection over a two-column row', () => {
   const doc = (): PMNode =>
     docOf(twoColumnOf(column('colA', para('left', 'sA')), column('colB', para('right', 'sB'))));
 
-  /** Measures the left lane at half the row's width. */
   function stubLeftLane(current: EditorView): void {
     const el = current.nodeDOM(posOf(current.state.doc, 'sA'));
     if (el instanceof HTMLElement) el.getBoundingClientRect = () => box(100, 0, 300, 40);
@@ -191,7 +176,6 @@ describe('the painted selection over a two-column row', () => {
   it('bands only the selected lane, not the row', () => {
     const bands = paint(doc(), ['sA'], stubLeftLane);
     expect(bands.length).toBe(1);
-    // The row is 400 wide; a band claiming the neighbouring lane would be too.
     expect(bands[0].width).toBeLessThan(300);
   });
 

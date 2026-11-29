@@ -44,8 +44,6 @@ describe('find plugin is view-only', () => {
     const stepped = searched.apply(searched.tr.setMeta(findKey, { type: 'setActive', activeIndex: 1 }));
     const closed = stepped.apply(stepped.tr.setMeta(findKey, { type: 'close' }));
 
-    // The document node is identical throughout: no step, so the authority reads
-    // docChanged false and never bumps the revision, dirties, or moves Ver.
     for (const next of [open, searched, stepped, closed]) {
       expect(next.doc).toBe(state.doc);
     }
@@ -76,12 +74,9 @@ describe('find plugin is view-only', () => {
     const searched = state.apply(state.tr.setMeta(findKey, { type: 'setSearch', matches, activeIndex: 0 }));
     const before = getFindState(searched).matches[1].from;
 
-    // Insert text ahead of the matches, inside the block's own text: an ordinary
-    // edit, no find meta.
     const edited = searched.apply(searched.tr.insertText('XX', matches[0].from));
     const after = getFindState(edited);
     expect(after.stale).toBe(true);
-    // The second match shifted by the two inserted characters.
     expect(after.matches[1].from).toBe(before + 2);
     expect(after.decorations.find().length).toBe(2);
   });

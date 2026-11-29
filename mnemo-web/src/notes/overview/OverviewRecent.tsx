@@ -5,7 +5,6 @@ import { useT } from '@/i18n/useT';
 import type { OverviewRow } from './overview-model';
 import { RecentTile } from './RecentTile';
 
-/** The newest few pages, wherever they are filed. */
 export function OverviewRecent({ rows, now }: { rows: readonly OverviewRow[]; now: number }) {
   const t = useT();
 

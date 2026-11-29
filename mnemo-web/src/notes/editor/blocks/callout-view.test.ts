@@ -1,16 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The callout's glyph: that it is a control, and that being one costs the
- * document nothing.
- *
- * The first half reads the view on its own, the way the checklist's box is read.
- * The second mounts a real editor with the block views installed, because the
- * thing a NodeView can break is not its own markup but the caret: a control
- * drawn inside an editable block is exactly how a selection ends up somewhere
- * there is nothing to type into.
- */
-
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { selectAll } from 'prosemirror-commands';
@@ -38,7 +27,6 @@ function callout(emoji: string, text = 'remember'): PMNode {
 const host: BlockShellHost = { mode: 'realized', requestMode() {}, destroy() {} };
 const services: EditorServices = resolveServices();
 
-/** A view double carrying a real state, the same shape the checklist's box is read through. */
 function mountView(emoji: string, editable = true) {
   const doc = schema.nodes.doc.create(null, [callout(emoji)]);
   let state = EditorState.create({ schema, doc });
@@ -84,7 +72,6 @@ describe('callout NodeView', () => {
     expect(glyph.textContent).toBe('💡');
     expect(glyph.getAttribute('contenteditable')).toBe('false');
     expect(glyph.tabIndex).toBe(-1);
-    // The editable content lives in the body, never inside the button.
     expect(realized.contentDOM).toBe(realized.dom.querySelector('.notes-callout-body'));
     expect(glyph.contains(realized.contentDOM!)).toBe(false);
   });
@@ -103,11 +90,9 @@ describe('callout NodeView', () => {
   it('writes a changed glyph in place rather than rebuilding', () => {
     const { realized, glyph } = mountView('💡');
     expect(realized.update!(callout('🚀'))).toBe(true);
-    // The same element, or a picker anchored to it would be left floating.
     expect(realized.dom.querySelector('.notes-callout-glyph')).toBe(glyph);
     expect(glyph.textContent).toBe('🚀');
     expect(glyph.hidden).toBe(false);
-    // Clearing it puts the callout back to a plain tinted aside.
     expect(realized.update!(callout(''))).toBe(true);
     expect(glyph.hidden).toBe(true);
   });
@@ -159,8 +144,6 @@ describe('callout NodeView', () => {
     const { glyph } = mountView('💡');
     const mousedown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
     glyph.dispatchEvent(mousedown);
-    // The browser places the caret on mousedown, so a control inside an editable
-    // block has to swallow it or the selection lands in the glyph.
     expect(mousedown.defaultPrevented).toBe(true);
   });
 
@@ -168,8 +151,6 @@ describe('callout NodeView', () => {
     const { glyph } = mountView('💡', false);
     const mousedown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
     glyph.dispatchEvent(mousedown);
-    // No caret to keep out of the glyph there, and swallowing the press is what
-    // would stop a reader starting a text selection on it.
     expect(mousedown.defaultPrevented).toBe(false);
   });
 
@@ -180,8 +161,6 @@ describe('callout NodeView', () => {
     expect(calloutIconRequest()).toBeNull();
   });
 });
-
-// --- the caret, against a real editor ---------------------------------------
 
 type Blocks = Parameters<typeof buildNoteEditState>[0];
 
@@ -194,7 +173,6 @@ const note: Blocks = [
 interface Mounted {
   view: EditorView;
   glyph: HTMLElement;
-  /** Position just before the callout, the second top-level block. */
   calloutPos: number;
 }
 
@@ -212,13 +190,11 @@ function mountEditor(blocks: Blocks = note): Mounted {
   return { view, glyph, calloutPos: view.state.doc.child(0).nodeSize };
 }
 
-/** Put the caret `offset` characters into the callout's own line. */
 function caret(view: EditorView, calloutPos: number, offset: number): void {
   const pos = calloutPos + 2 + offset;
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
 }
 
-/** Every top-level block as its type name and its text. */
 function shape(view: EditorView): string[] {
   const out: string[] = [];
   view.state.doc.forEach((node) => out.push(`${node.type.name}:${node.textContent}`));
@@ -270,8 +246,6 @@ describe('the callout caret', () => {
     const { view, calloutPos } = mountEditor();
     caret(view, calloutPos, 0);
     expect(backspaceStructural(view.state, view.dispatch)).toBe(true);
-    // The first press takes the block's type, glyph and all; the second is the
-    // ordinary merge into the block above.
     expect(shape(view)).toEqual(['paragraph:before', 'paragraph:remember', 'paragraph:after']);
     expect(view.dom.querySelector('.notes-callout-glyph')).toBeNull();
     expect(backspaceStructural(view.state, view.dispatch)).toBe(true);

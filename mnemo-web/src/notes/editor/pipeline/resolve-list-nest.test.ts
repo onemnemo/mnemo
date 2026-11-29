@@ -10,7 +10,6 @@ import {
   type ResolveListNestInput,
 } from './resolve-list-nest';
 
-/** Five 100px blocks from y=0, the column at x=40, each item's text starting at x=64. */
 const ROWS: BlockRow[] = [0, 1, 2, 3, 4].map((index) => ({ index, top: index * 100, bottom: index * 100 + 100 }));
 const TEXT_LEFT = 64;
 const LIST_ROWS: ListRow[] = ROWS.map((row) => ({

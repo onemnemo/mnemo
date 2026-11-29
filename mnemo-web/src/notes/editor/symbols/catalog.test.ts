@@ -1,12 +1,5 @@
 // @vitest-environment node
 
-/**
- * The catalog is data, and the properties the palette relies on are pinned
- * here rather than trusted: a duplicated name would make a recent ambiguous,
- * a name with a space could never be typed as a token, and a group without a
- * heading key would draw a raw key over its rows.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { SYMBOL_CATALOG, SYMBOL_GROUP_LABEL_KEY, type SymbolGroup } from './catalog';
@@ -36,7 +29,7 @@ describe('the symbol catalog', () => {
     expect(SYMBOL_GROUP_LABEL_KEY.recent).toBe('SymbolGroupRecent');
   });
 
-  it('is the size a palette can scan, not a Unicode table', () => {
+  it('holds a size a palette can scan', () => {
     expect(SYMBOL_CATALOG.length).toBeGreaterThanOrEqual(200);
     expect(SYMBOL_CATALOG.length).toBeLessThanOrEqual(250);
   });
@@ -76,7 +69,7 @@ describe('the symbol catalog', () => {
     expect(byName('vartheta')?.char).toBe(String.fromCharCode(0x03d1));
   });
 
-  it('carries the two dashes the house style never types', () => {
+  it('has the en dash and the em dash', () => {
     expect(byName('endash')?.char).toBe(String.fromCharCode(0x2013));
     expect(byName('emdash')?.char).toBe(String.fromCharCode(0x2014));
   });
@@ -87,7 +80,7 @@ describe('the symbol catalog', () => {
     expect(byName('1/2')?.group).toBe('fractions');
   });
 
-  it('offers no raised or lowered digit, which is a mark and not a character', () => {
+  it('offers no raised or lowered digit', () => {
     for (const entry of SYMBOL_CATALOG) {
       expect(entry.name, entry.name).not.toMatch(/^[\^_]/u);
     }

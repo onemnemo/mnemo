@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The staging overlay is a takeover with a cancel in it. It sits under the toasts and the
- * dialog queue, so a confirm raised while a paste is being staged is reachable, and over
- * the modal band, so the app reads as busy under it.
- */
-
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The keymap, at two layers: the binding map derived from the catalog (pure), and
- * a real chord firing through a mounted view. The integration case is the real
- * proof, a shortcut is not just listed, it toggles the mark when the
- * key is pressed in a live editor.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -40,7 +33,6 @@ function textDoc(text: string): PMNode {
   return result.doc;
 }
 
-/** Selection over the whole inline content of the single block. */
 function wholeContent(doc: PMNode): TextSelection {
   let from = -1;
   let to = -1;
@@ -79,15 +71,10 @@ describe('editorKeyBindings', () => {
         'Mod-u',
         'Mod-z',
         'Mod-y',
-        // The to-do toggle, which the structural keymap claims first and falls
-        // back from to the soft break.
         'Mod-Enter',
-        // Redo's alias, bound but never shown as its name.
         'Mod-Shift-z',
       ].sort(),
     );
-    // The binding is the very command the catalog names, same reference, so the
-    // chord and the button can never run different behaviours.
     expect(bindings['Mod-b']).toBe((COMMANDS_BY_ID.get('editor.bold') as DirectCommand).run);
   });
 

@@ -1,9 +1,4 @@
-/**
- * `placeToolbar`'s decision logic, exercised with fabricated rects rather than
- * real DOM measurement, `coordsAtPos`/`getBoundingClientRect` return zeros
- * under jsdom, so this is the only way to prove the above/below and
- * horizontal-clamp decisions independent of environment.
- */
+// Rects are fabricated because jsdom returns zeros from DOM measurement.
 import { describe, expect, it } from 'vitest';
 import {
   MENU_HEIGHT_ESTIMATE,
@@ -33,7 +28,6 @@ describe('above/below', () => {
     const anchor = rectAt(MIN_ABOVE_SPACE - 1, 400);
     const placement = placeToolbar(anchor, SIZE, VIEWPORT);
     expect(placement.showAbove).toBe(false);
-    // 4 below, not the 8 used above: the desktop's two anchor offsets.
     expect(placement.top).toBe(anchor.bottom + 4);
   });
 
@@ -45,8 +39,6 @@ describe('above/below', () => {
 
 describe('vertical clamping', () => {
   it('keeps a below-placed toolbar inside a short viewport', () => {
-    // Below the flip threshold, so it is placed below, and the line sits low
-    // enough in a short viewport that the preferred top overflows the bottom.
     const short = { width: 1000, height: 90 };
     const placement = placeToolbar(rectAt(MIN_ABOVE_SPACE - 8, 400), SIZE, short);
     expect(placement.showAbove).toBe(false);
@@ -54,8 +46,6 @@ describe('vertical clamping', () => {
   });
 
   it('never places the toolbar above the top edge', () => {
-    // Taller than the room the above/below flip assumed, so the preferred top
-    // is negative and only the clamp keeps it reachable.
     const tall = { width: 200, height: 200 };
     const placement = placeToolbar(rectAt(60, 400), tall, VIEWPORT);
     expect(placement.showAbove).toBe(true);
@@ -71,7 +61,6 @@ describe('vertical clamping', () => {
 describe('horizontal clamping', () => {
   it('centers on the selection when there is room on both sides', () => {
     const placement = placeToolbar(rectAt(200, 400, 20), SIZE, VIEWPORT);
-    // anchor center is 410; toolbar centered there sits at 410 - 100 = 310.
     expect(placement.left).toBe(310);
   });
 
@@ -93,11 +82,6 @@ describe('horizontal clamping', () => {
   });
 });
 
-/**
- * The menu differs from the toolbar on both axes on purpose: it is a list read
- * downward from the caret, so it is left-aligned and sits below unless below
- * genuinely cannot hold it.
- */
 describe('placeMenu', () => {
   const MENU = { width: 300, height: 340 };
 
@@ -110,7 +94,6 @@ describe('placeMenu', () => {
   });
 
   it('goes above only when below is short AND above has more room', () => {
-    // Below is short in both, and only the second has more room above.
     const shallow = { width: 1000, height: 300 };
     expect(placeMenu(rectAt(20, 400), MENU, shallow).showAbove).toBe(false);
     expect(placeMenu(rectAt(240, 400), MENU, shallow).showAbove).toBe(true);
@@ -119,10 +102,8 @@ describe('placeMenu', () => {
   it('caps its height to the room on the side it took, rather than covering the line', () => {
     const shallow = { width: 1000, height: 300 };
     const placement = placeMenu(rectAt(20, 400), MENU, shallow);
-    // Anchor bottom is 40, so 300 - 40 - 4 gutter - 4 margin.
     expect(placement.maxHeight).toBe(252);
     expect(placement.top).toBe(44);
-    // The cap is what keeps it clear of the line it is anchored to.
     expect(placement.top + placement.maxHeight).toBeLessThanOrEqual(shallow.height - 4);
   });
 
@@ -135,13 +116,10 @@ describe('placeMenu', () => {
   });
 
   it('never grows past the palette height, however much room the side has', () => {
-    // A tall window with the caret near the top: below has 750px of room, and
-    // the menu must still be a palette rather than a column down the page.
     const tall = { width: 1000, height: 800 };
     const full = { width: 300, height: 700 };
     const placement = placeMenu(rectAt(40, 400), full, tall);
     expect(placement.maxHeight).toBe(MENU_MAX_HEIGHT);
-    // And the top follows the capped height, not the height it asked for.
     expect(placement.top).toBe(64);
   });
 
@@ -161,14 +139,9 @@ describe('placeMenu', () => {
   });
 });
 
-/**
- * The colour palette, placed against the toolbar rather than against the text.
- * `left` is an offset from the toolbar's own left edge, so 0 means "as drawn".
- */
 describe('the palette hanging off the toolbar', () => {
   const PALETTE = { width: 240, height: 130 };
 
-  /** A toolbar rect: 40 tall, the two rows the buttons can wrap to. */
   function toolbarAt(top: number, left: number, width = 300): Rect {
     return { top, bottom: top + 40, left, right: left + width };
   }
@@ -183,7 +156,6 @@ describe('the palette hanging off the toolbar', () => {
   });
 
   it('stays below when neither side can hold it and below has more room', () => {
-    // A window too short for the palette on either side of a centred toolbar.
     const shallow = { width: 1000, height: 200 };
     const placement = placePopover(toolbarAt(60, 400), PALETTE, shallow);
     expect(placement.showAbove).toBe(false);
@@ -194,8 +166,6 @@ describe('the palette hanging off the toolbar', () => {
   });
 
   it('pulls the popover left when it would run off the right edge', () => {
-    // The toolbar is clamped to the edge, and the palette is wider than the
-    // room left of it, so the offset has to be negative.
     const placement = placePopover(toolbarAt(200, 860), PALETTE, VIEWPORT);
     expect(placement.left).toBe(VIEWPORT.width - PALETTE.width - 4 - 860);
     expect(placement.left).toBeLessThan(0);

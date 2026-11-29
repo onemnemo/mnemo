@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Checks manual saving and exit flushes through the real note session and autosave scheduler.
- */
-
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { EditorView } from 'prosemirror-view';
@@ -36,7 +32,6 @@ function noteBlocks(text: string): Block[] {
   ];
 }
 
-/** Everything the test needs to reach into the running session. */
 interface Probe {
   view: EditorView | null;
   saveState: string;
@@ -44,10 +39,8 @@ interface Probe {
 
 const probe: Probe = { view: null, saveState: 'loading' };
 
-/** Built once per test, so the component body stays free of conditional work. */
 let built: Extract<NoteEditState, { ok: true }>;
 
-/** What NoteSurface composes, with the chrome left off. */
 function Editor({ noteId, persist }: { noteId: string; persist: (snapshot: NoteSnapshot) => Promise<CommitOutcome> }) {
   const { ref, saveState, view, save } = useNoteSession({
     noteId,
@@ -56,8 +49,6 @@ function Editor({ noteId, persist }: { noteId: string; persist: (snapshot: NoteS
     state: built.state,
     registry: built.registry,
     persist,
-    // Long enough that nothing can fire on its own, so a write in these tests is
-    // only ever one the test asked for.
     autosave: { debounceMs: 60_000, maxWaitMs: 60_000 },
   });
   useSaveShortcut(save);
@@ -71,7 +62,6 @@ let container: HTMLElement;
 let root: Root;
 let mounted: boolean;
 let commits: NoteSnapshot[];
-/** Held open by a test that wants to watch a save in flight. */
 let gate: { promise: Promise<void>; open: () => void } | null;
 let outcome: (snapshot: NoteSnapshot) => CommitOutcome;
 
@@ -90,8 +80,6 @@ function openGate(): void {
 }
 
 function render(noteId = 'note-1'): void {
-  // Not StrictMode: these tests count writes, and the deliberate double mount
-  // would double the mount-time behaviour they are counting.
   act(() => root.render(<Editor noteId={noteId} persist={persist} />));
   mounted = true;
 }
@@ -102,7 +90,6 @@ function unmount(): void {
   act(() => root.unmount());
 }
 
-/** One keystroke, through the view the way the editor dispatches. */
 function type(text: string): void {
   const view = probe.view;
   if (!view) throw new Error('no view');
@@ -119,7 +106,6 @@ function pressCtrlS(): void {
   });
 }
 
-/** Lets every already-resolved promise in the save chain run out. */
 async function settle(): Promise<void> {
   await act(async () => {
     for (let i = 0; i < 20; i += 1) await Promise.resolve();
@@ -140,10 +126,8 @@ beforeEach(() => {
   outcome = (snapshot) => ({ status: 'applied', ver: snapshot.ver + 1 });
   probe.view = null;
   probe.saveState = 'loading';
-  // Autosave off is the state this whole feature exists for.
   useSettingsStore.setState({ values: { 'Editor.AutoSave': false }, loaded: true });
   useToastStore.setState({ toasts: [] });
-  // Use stand-in translations to check key selection and parameter substitution.
   useI18nStore.setState({
     bundle: {
       Notes: {
@@ -167,7 +151,7 @@ afterEach(() => {
 });
 
 describe('saving a note by hand', () => {
-  it('writes what was typed, which nothing else was going to do', async () => {
+  it('writes what was typed', async () => {
     render();
     type('x');
     expect(commits).toHaveLength(0);
@@ -210,7 +194,6 @@ describe('saving a note by hand', () => {
     pressCtrlS();
     await settle();
 
-    // The first press takes the document; the rest find nothing left unsaved.
     expect(commits).toHaveLength(1);
   });
 
@@ -223,7 +206,6 @@ describe('saving a note by hand', () => {
     expect(commits).toHaveLength(1);
     expect(probe.saveState).toBe('saving');
 
-    // Typed during the round trip, so the write in flight does not cover it.
     type('y');
     pressCtrlS();
     await settle();
@@ -233,7 +215,6 @@ describe('saving a note by hand', () => {
     gate = null;
     await settle();
 
-    // The keystroke the first write never saw is written once the first settles.
     expect(commits).toHaveLength(2);
     expect(commits[1].doc.textContent).toBe('yxhello');
     expect(probe.saveState).toBe('saved');
@@ -245,12 +226,10 @@ describe('saving a note by hand', () => {
     await settle();
 
     expect(commits).toHaveLength(0);
-    // Not "Saved": nothing was saved, and saying otherwise about an untouched
-    // note is the flash this chrome is built to avoid.
     expect(probe.saveState).toBe('loaded');
   });
 
-  it('saves anyway when autosave is on, because the keystroke is a habit not a mode', async () => {
+  it('saves anyway when autosave is on', async () => {
     useSettingsStore.setState({ values: { 'Editor.AutoSave': true }, loaded: true });
     render();
     type('x');
@@ -293,7 +272,6 @@ describe('leaving a note with unsaved work', () => {
     await settle();
     expect(commits).toHaveLength(1);
 
-    // Typed while the first write is in the air, so its snapshot cannot carry it.
     type('y');
     unmount();
 
@@ -301,7 +279,6 @@ describe('leaving a note with unsaved work', () => {
     gate = null;
     await settle();
 
-    // The final write must include edits made while the earlier write was pending.
     expect(commits).toHaveLength(2);
     expect(commits[0].doc.textContent).toBe('xhello');
     expect(commits[1].doc.textContent).toBe('yxhello');
@@ -318,7 +295,6 @@ describe('closing the window with a note open', () => {
     await settle();
     expect(commits).toHaveLength(1);
 
-    // The note remains editable while the window shutdown handshake runs.
     type('y');
     gate?.open();
     gate = null;
@@ -328,11 +304,10 @@ describe('closing the window with a note open', () => {
 
     expect(commits).toHaveLength(2);
     expect(commits[1].doc.textContent).toBe('yxhello');
-    // Persist the pending edit before the handshake permits the window to close.
     expect(useToastStore.getState().toasts).toHaveLength(0);
   });
 
-  it('reports the note as incomplete when typing outruns the second write too', async () => {
+  it('reports the note as incomplete when more typing arrives during the second write', async () => {
     const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
     vi.stubGlobal('fetch', fetchMock);
     onTestFinished(() => {
@@ -376,7 +351,6 @@ describe('a note whose last write did not land', () => {
     const toasts = useToastStore.getState().toasts;
     expect(toasts).toHaveLength(1);
     expect(toasts[0]).toMatchObject({ type: 'warning', durationMs: 0 });
-    // Identify the affected note and keep the warning until dismissed.
     expect(toasts[0].title).toBe('lost no title');
   });
 

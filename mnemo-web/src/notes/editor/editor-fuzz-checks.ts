@@ -1,16 +1,3 @@
-/**
- * What the editor fuzzer asserts after every operation.
- *
- * Each check answers one question a user would notice the answer to: does the
- * document still satisfy its own schema, does every block still have the short
- * id the AI addresses it by, would saving and reopening the note give back what
- * is on screen, and is the caret somewhere that exists.
- *
- * A failure carries a grouping key as well as a message, so a hundred seeds
- * tripping over one root cause report as one class rather than as a hundred
- * findings.
- */
-
 import type { Node as PMNode } from 'prosemirror-model';
 import { Selection, type EditorState } from 'prosemirror-state';
 import type { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
@@ -24,21 +11,14 @@ import { tableHeaderDecorations } from './table/header-decorations';
 import { columnSplitterDecorations } from './pipeline/column-splitter';
 
 export interface Failure {
-  /** Which invariant broke. */
   readonly check: string;
-  /** Stable grouping key; identical root causes share one. */
   readonly klass: string;
   readonly detail: string;
 }
 
-/** Strips the numbers out of a message so two instances of one bug group together. */
 function normalize(text: string): string {
   return text.replace(/\d+/g, 'N').slice(0, 160);
 }
-
-// ---------------------------------------------------------------------------
-// Schema
-// ---------------------------------------------------------------------------
 
 function checkDoc(doc: PMNode): Failure[] {
   try {
@@ -49,10 +29,6 @@ function checkDoc(doc: PMNode): Failure[] {
   }
   return [];
 }
-
-// ---------------------------------------------------------------------------
-// Short ids
-// ---------------------------------------------------------------------------
 
 function checkSids(doc: PMNode, registry: BlockRegistry): Failure[] {
   const failures: Failure[] = [];
@@ -87,20 +63,7 @@ function checkSids(doc: PMNode, registry: BlockRegistry): Failure[] {
   return failures;
 }
 
-// ---------------------------------------------------------------------------
-// Structure
-// ---------------------------------------------------------------------------
-
-/**
- * Nodes that are scenery for one owner and mean nothing anywhere else.
- *
- * The schema cannot state this on its own: every block's content is
- * `line block*`, so a column cell is a legal child of a paragraph as far as
- * ProseMirror is concerned, and `doc.check()` passes over one. The product
- * never authors that shape, and a cell outside its two column is not
- * selectable (`selectableEntries` excludes containers) and not addressable by
- * the chrome, so its contents are stranded.
- */
+// The schema allows a column cell anywhere so this check catches stranded cells.
 const REQUIRED_PARENTS: Readonly<Record<string, readonly string[]>> = {
   columnGroup: ['twoColumn'],
   tableRow: ['table'],
@@ -125,10 +88,6 @@ function checkStructure(doc: PMNode): Failure[] {
   walk(doc, 'doc', -1);
   return failures;
 }
-
-// ---------------------------------------------------------------------------
-// Selection
-// ---------------------------------------------------------------------------
 
 function checkSelection(state: EditorState): Failure[] {
   const selection = state.selection;
@@ -157,11 +116,7 @@ function checkSelection(state: EditorState): Failure[] {
   return [];
 }
 
-// ---------------------------------------------------------------------------
-// The save-and-reopen round trip
-// ---------------------------------------------------------------------------
-
-/** An array index is not part of the identity of a difference; two seeds hitting it should group. */
+// Array indexes are dropped so the same difference from two seeds groups together.
 function normalizePath(path: string): string {
   return path.replace(/\[\d+\]/g, '[]');
 }
@@ -181,8 +136,6 @@ function diffJson(a: unknown, b: unknown, path: string, out: string[]): void {
   const bObject = typeof b === 'object' && b !== null && !Array.isArray(b);
   if (aObject && bObject) {
     const record = a as Record<string, unknown>;
-    // The node type goes into the path, so a difference reads as the block it
-    // is in rather than as an index nothing can be looked up by.
     const type = record.type;
     const base =
       typeof type === 'string' && (b as Record<string, unknown>).type === type
@@ -197,28 +150,13 @@ function diffJson(a: unknown, b: unknown, path: string, out: string[]): void {
   out.push(`${path}: ${JSON.stringify(a) ?? 'undefined'} became ${JSON.stringify(b) ?? 'undefined'}`);
 }
 
-/**
- * Attributes the save path recomputes from the node rather than storing.
- *
- * An image's `alt` is written from its caption line on the way out, and a
- * table's flag arrays are padded and trimmed to the real row and column counts.
- * The document held in the editor therefore keeps whatever these said when the
- * note was loaded, and the document that comes back from a save carries the
- * recomputed values. Nothing reads the stale copy (the image view takes its alt
- * from the line, and every table reader goes through `headerRowsOf` and its
- * neighbours), so a difference confined to these is normalization, not loss.
- * They are reported separately rather than ignored.
- */
+// A difference in these is normalization and not loss. It is reported separately.
 const DERIVED_ATTRS: Readonly<Record<string, readonly string[]>> = {
   image: ['alt'],
   table: ['headerRows', 'headerColumns', 'columnWidths'],
 };
 
-/**
- * Written from document position by the mapper on every save, at every level, so
- * a block created in the editor carries the default until the round trip stamps
- * its index. Nothing in the editor reads it back.
- */
+// Written from document position on every save and read back by nothing.
 const DERIVED_EVERYWHERE: readonly string[] = ['order'];
 
 function stripDerived(value: unknown): unknown {
@@ -237,18 +175,13 @@ function stripDerived(value: unknown): unknown {
   return out;
 }
 
-/** The first few places two documents disagree, for a failure message. */
 export function describeDifference(before: unknown, after: unknown): string {
   const differences: string[] = [];
   diffJson(before, after, 'doc', differences);
   return differences.join(' | ');
 }
 
-/**
- * Saves the document the way the app saves it and loads it back the way the app
- * loads it. Anything that differs is content the user would lose by closing the
- * note.
- */
+// Any difference here is content lost on close.
 export function checkRoundTrip(doc: PMNode, mapper: DocumentMapper): Failure[] {
   let reloaded: PMNode;
   try {
@@ -303,11 +236,6 @@ export function checkRoundTrip(doc: PMNode, mapper: DocumentMapper): Failure[] {
   ];
 }
 
-// ---------------------------------------------------------------------------
-// Reserved heights
-// ---------------------------------------------------------------------------
-
-/** Every top-level block carries the height its module estimates for it now, read off the element. */
 export function checkReservedHeights(view: EditorView, registry: BlockRegistry): Failure[] {
   const estimate = heightEstimator(registry, NOTE_CONTENT_WIDTH);
   const failures: Failure[] = [];
@@ -328,10 +256,6 @@ export function checkReservedHeights(view: EditorView, registry: BlockRegistry):
   return failures;
 }
 
-// ---------------------------------------------------------------------------
-// Range-local decoration sets
-// ---------------------------------------------------------------------------
-
 function describeDecorations(decos: readonly Decoration[]): string[] {
   return decos
     .map((deco) => {
@@ -347,7 +271,6 @@ const rangeLocalSets: readonly (readonly [string, (doc: PMNode) => Decoration[]]
   ['notes-column-splitter', columnSplitterDecorations],
 ];
 
-/** The sets mapped and rebuilt per change equal a rebuild of the whole document. */
 export function checkRangeLocalDecorations(state: EditorState): Failure[] {
   const failures: Failure[] = [];
   for (const [key, rebuild] of rangeLocalSets) {
@@ -363,10 +286,6 @@ export function checkRangeLocalDecorations(state: EditorState): Failure[] {
   return failures;
 }
 
-// ---------------------------------------------------------------------------
-// The whole suite
-// ---------------------------------------------------------------------------
-
 export function runChecks(
   state: EditorState,
   registry: BlockRegistry,
@@ -374,8 +293,7 @@ export function runChecks(
 ): Failure[] {
   const doc = state.doc;
   const schema = checkDoc(doc);
-  // Everything downstream reads a document PM has already rejected, so their
-  // messages would be noise about a failure already reported.
+  // Later checks assume a valid schema. Stop here.
   if (schema.length > 0) return schema;
   return [
     ...checkStructure(doc),

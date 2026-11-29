@@ -15,8 +15,6 @@ import {
 
 const { schema, registry } = createEditorSchema();
 
-// --- builders ---------------------------------------------------------------
-
 function line(text?: string): PMNode {
   return schema.nodes.line.create(null, text ? schema.text(text) : null);
 }
@@ -39,8 +37,7 @@ function tableRow(...cells: PMNode[]): PMNode {
   return schema.nodes.tableRow.create(null, [line(), ...cells]);
 }
 function table(...rows: PMNode[]): PMNode {
-  // Sized to the real column count: an unsquared table is repaired by its own
-  // invariant, which would rewrite the node under the assertions here.
+  // Sized to the real column count or the table invariant rewrites it.
   return schema.nodes.table.create({ columnWidths: [160, 160] }, [line(), ...rows]);
 }
 function columnCell(...blocks: PMNode[]): PMNode {
@@ -53,9 +50,6 @@ function doc(...blocks: PMNode[]): PMNode {
   return schema.nodes.doc.create(null, blocks);
 }
 
-// --- harness ----------------------------------------------------------------
-
-/** Position of `offset` inside the line of the first block, at any depth, reading `text`. */
 function posIn(document: PMNode, text: string, offset: number): number {
   let at: number | null = null;
   document.descendants((node, pos) => {
@@ -80,7 +74,6 @@ function stateWith(document: PMNode, from: number, to: number): EditorState {
   });
 }
 
-/** Runs the owned delete, applying the transaction the way a dispatch would. */
 function deleteRange(document: PMNode, from: number, to: number): EditorState {
   const state = stateWith(document, from, to);
   let next = state;
@@ -90,7 +83,6 @@ function deleteRange(document: PMNode, from: number, to: number): EditorState {
   return next;
 }
 
-/** Types `text` over the range, through the plugin's own text input handler. */
 function typeOver(document: PMNode, from: number, to: number, text: string): EditorState {
   const plugin = crossBlockRangePlugin();
   const view = {
@@ -111,7 +103,6 @@ function typeOver(document: PMNode, from: number, to: number, text: string): Edi
   return view.state;
 }
 
-/** Offers a key to the plugin the way prosemirror-view does, without a DOM event. */
 function press(state: EditorState, key: string): { handled: boolean; state: EditorState } {
   const plugin = crossBlockRangePlugin();
   let next = state;
@@ -130,7 +121,6 @@ function press(state: EditorState, key: string): { handled: boolean; state: Edit
   return { handled: Boolean(handled), state: next };
 }
 
-/** Every node name whose parent is not the container it belongs to. */
 function strandedParts(document: PMNode): string[] {
   const owner: Record<string, string> = {
     columnGroup: 'twoColumn',
@@ -146,7 +136,6 @@ function strandedParts(document: PMNode): string[] {
   return out;
 }
 
-/** Every table cell's text, in document order. */
 function cellTexts(document: PMNode): string[] {
   const out: string[] = [];
   document.descendants((node) => {
@@ -162,13 +151,10 @@ function shape(document: PMNode): string {
   return parts.join(' | ');
 }
 
-// --- a range that runs down a nested list -----------------------------------
-
 function bullet(text: string, ...children: PMNode[]): PMNode {
   return schema.nodes.bulletItem.create(null, [line(text), ...children]);
 }
 
-/** The block children of the first bullet whose line reads `text`. */
 function childrenOfBullet(document: PMNode, text: string): PMNode[] {
   let found: PMNode | null = null;
   document.descendants((node) => {
@@ -187,7 +173,7 @@ function childrenOfBullet(document: PMNode, text: string): PMNode[] {
 describe('a range that runs from a list item down into its nested items', () => {
   const nested = () => doc(bullet('top', bullet('fff', bullet('q', bullet('ff', bullet('f'))))));
 
-  it('joins into one item rather than leaving an empty husk per level', () => {
+  it('joins into one item with no empty items left', () => {
     const d = nested();
     const next = deleteRange(d, posIn(d, 'fff', 0), posIn(d, 'f', 1));
     const rest = childrenOfBullet(next.doc, 'top');
@@ -203,8 +189,6 @@ describe('a range that runs from a list item down into its nested items', () => 
     const next = deleteRange(d, posIn(d, 'fff', 1), posIn(d, 'ff', 1));
     const rest = childrenOfBullet(next.doc, 'top');
     expect(rest.map((node) => lineText(node))).toEqual(['ff']);
-    // The deepest item's own child survives under the head, however the join
-    // rebuilt the levels between; nothing the range did not cover is lost.
     const texts: string[] = [];
     next.doc.descendants((node) => {
       if (node.type.name === 'bulletItem') texts.push(lineText(node));
@@ -221,8 +205,6 @@ describe('a range that runs from a list item down into its nested items', () => 
   });
 });
 
-// --- a range that reaches into a container ----------------------------------
-
 describe('a range that runs from a block into a table', () => {
   const withTable = (head: PMNode): PMNode =>
     doc(head, table(tableRow(cell('a'), cell('b')), tableRow(cell('c'), cell('d'))), para('after'));
@@ -234,14 +216,12 @@ describe('a range that runs from a block into a table', () => {
     expect(strandedParts(next.doc)).toEqual([]);
     expect(next.doc.childCount).toBe(3);
     expect(lineText(next.doc.child(0))).toBe('bef');
-    // The table keeps every cell; the range takes the reached cell's own content
-    // and nothing else of the grid.
     expect(cellTexts(next.doc)).toEqual(['', 'b', 'c', 'd']);
     expect(next.selection.from).toBe(posIn(next.doc, 'bef', 3));
     next.doc.check();
   });
 
-  it('does the same from a heading, which the generic replace turned into a row holder', () => {
+  it('does the same from a heading', () => {
     const document = withTable(heading('a heading'));
     const next = deleteRange(document, posIn(document, 'a heading', 2), posIn(document, 'a', 1));
 
@@ -252,7 +232,7 @@ describe('a range that runs from a block into a table', () => {
     next.doc.check();
   });
 
-  it('does the same from a code block, which the generic replace could not even fit', () => {
+  it('does the same from a code block', () => {
     const document = withTable(code('const x = 1;'));
     const next = deleteRange(document, posIn(document, 'const x = 1;', 5), posIn(document, 'a', 1));
 
@@ -291,7 +271,6 @@ describe('a range that runs from a block into a table', () => {
 
     expect(strandedParts(next.doc)).toEqual([]);
     expect(next.doc.child(1).type.name).toBe('table');
-    // The cells the range covers lose their content and keep their places.
     expect(cellTexts(next.doc)).toEqual(['a', '', '', '']);
     expect(lineText(next.doc.child(2))).toBe('ter');
     expect(next.selection.$from.node(next.selection.$from.depth - 1).type.name).toBe('tableCell');
@@ -341,7 +320,7 @@ describe('a range that runs from a block into a two column', () => {
     const next = deleteRange(document, posIn(document, 'one', 1), posIn(document, 'two', 1));
 
     const left = next.doc.child(0).child(1);
-    expect(left.childCount).toBe(2); // its line, then the one merged block
+    expect(left.childCount).toBe(2);
     expect(lineText(left.child(1))).toBe('owo');
     next.doc.check();
   });
@@ -366,8 +345,6 @@ describe('a range that runs from a block into a two column', () => {
     next.doc.check();
   });
 });
-
-// --- typing over the same range ---------------------------------------------
 
 describe('typing over a range that reaches into a container', () => {
   it('leaves the column cell where it belongs and lands the character in the head', () => {
@@ -397,8 +374,6 @@ describe('typing over a range that reaches into a container', () => {
     next.doc.check();
   });
 });
-
-// --- the ranges that were already right --------------------------------------
 
 describe('a range between two ordinary blocks', () => {
   it('leaves one block holding both surviving halves', () => {

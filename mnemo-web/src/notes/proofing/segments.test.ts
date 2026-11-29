@@ -1,12 +1,3 @@
-/**
- * What leaves the app, and what does not.
- *
- * The skip rules are the half of proofing that has no visible failure: a
- * dictionary handed `\frac` or `npm instal` answers with issues that are all
- * correct and all useless, and the note fills with red under source the user
- * never wrote as prose.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import {

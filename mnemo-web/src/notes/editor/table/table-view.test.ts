@@ -1,15 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The table's view: that the cells stay ProseMirror's, and that the layout is
- * written where ProseMirror is not watching.
- *
- * The second half is the one that bites. A style set on an element ProseMirror
- * manages reads back to its observer as a foreign mutation and gets the NodeView
- * torn down and rebuilt, so where the column widths are written is a correctness
- * property and not a tidiness one.
- */
-
 import { describe, expect, it } from 'vitest';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -45,8 +35,7 @@ function mount(attrs: Record<string, unknown> = {}, editable = true) {
     getPos: () => 0,
     attrs: doc.firstChild!.attrs,
     host,
-    // No portal registry: a harness with no React tree beside it must still get a
-    // working table, minus the chrome.
+    // No portal registry is set. The table renders without its chrome.
     services: resolveServices(),
   };
   return { realized: tableView(args), doc };
@@ -63,7 +52,6 @@ describe('table NodeView', () => {
     const { realized } = mount({ columnWidths: [200, 160, 140] });
     const frame = realized.dom.querySelector<HTMLElement>('.notes-table-frame')!;
     expect(frame.style.getPropertyValue('--notes-table-cols')).toBe('200px 160px 140px');
-    // The frame is the wrapper, never inside the grid ProseMirror manages.
     expect(realized.contentDOM!.contains(frame)).toBe(false);
   });
 
@@ -74,10 +62,6 @@ describe('table NodeView', () => {
     expect(frame.style.width).toBe('100%');
     expect(realized.dom.hasAttribute('data-full-width')).toBe(true);
   });
-
-  // Which rows and columns are headers is painted by a decoration plugin, not by
-  // this view (see header-decorations.test.ts), so the view writes no header
-  // attribute of its own.
 
   it('renders with no portal registry, minus the chrome', () => {
     const { realized } = mount();
@@ -93,7 +77,7 @@ describe('table NodeView', () => {
     expect(realized.ignoreMutation!({ type: 'selection', target: frame } as never)).toBe(false);
   });
 
-  it('follows the widths through an update rather than rebuilding', () => {
+  it('follows the widths through an update', () => {
     const { realized, doc } = mount({ columnWidths: [180, 180, 180] });
     const table = doc.firstChild!;
     const wider = table.type.create({ ...table.attrs, columnWidths: [300, 180, 180] }, table.content);

@@ -11,7 +11,6 @@ export function HeaderFieldRow({
   onRemove,
 }: {
   field: HeaderField
-  /** Positions the other rows already use. */
   taken: HeaderPosition[]
   labels: Record<"text" | "placeholder" | "position" | "remove" | "left" | "center" | "right", string>
   onChange: (patch: Partial<HeaderField>) => void

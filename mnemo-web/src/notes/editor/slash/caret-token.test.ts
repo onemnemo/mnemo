@@ -1,10 +1,5 @@
 // @vitest-environment node
 
-/**
- * The caret-anchored token reader, over a headless state built from the real
- * schema so an inline atom and a source line are the genuine article.
- */
-
 import { describe, expect, it } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -59,10 +54,6 @@ describe('where a token may begin', () => {
     expect(readToken(typed('{\\beta'), BACKSLASH)?.query).toBe('beta');
   });
 
-  /**
-   * An atom contributes no text, so the reader stands one placeholder in for
-   * it and the token after it measures correctly against the caret.
-   */
   it('after an inline atom', () => {
     const state = stateAt(paragraph(text('E = '), equation('mc^2'), text('\\alpha')), 11);
     expect(readToken(state, BACKSLASH)).toEqual({ from: 7, to: 13, query: 'alpha' });
@@ -83,7 +74,6 @@ describe('where a token may begin', () => {
 describe('where a token ends', () => {
   it('a slash query runs on across spaces', () => {
     expect(readToken(typed('/heading 3'), SLASH, 2)?.query).toBe('heading 3');
-    // Found from the caret as well, which is how a trigger is located before it is armed.
     expect(readToken(typed('/heading 3'), SLASH)).toEqual({ from: 2, to: 12, query: 'heading 3' });
   });
 
@@ -135,11 +125,11 @@ describe('reading from an armed position', () => {
 });
 
 describe('refusals', () => {
-  it('a range selection is the user selecting text, not typing a command', () => {
+  it('a range selection is refused', () => {
     expect(readToken(stateAt(paragraph(text('/quo')), 0, 4), SLASH)).toBeNull();
   });
 
-  it('a source line, where both characters are ordinary content', () => {
+  it('a source line', () => {
     expect(readToken(stateAt(codeBlock('/usr'), 4), SLASH)).toBeNull();
     expect(readToken(stateAt(codeBlock('\\n'), 2), BACKSLASH)).toBeNull();
   });

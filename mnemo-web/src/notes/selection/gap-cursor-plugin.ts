@@ -1,22 +1,3 @@
-/**
- * Reaching the boundaries the caret cannot get to: the keys, the click and the
- * paint.
- *
- * Two behaviours, one subject. An arrow key that would otherwise die at the edge
- * of a divider or an equation lands on the gap beside it, where the caret is
- * drawn and typing makes the paragraph the gap stood for. And Backspace or
- * Delete aimed at a neighbour with no line to merge into puts that block in the
- * block selection instead of being swallowed, so a second press removes it:
- * until now the keyboard could make a divider, a table or a two-column and never
- * take it away again. An empty line below such a block, or below an image, is the
- * exception: Backspace removes that line first.
- *
- * The plugin sits below the block selection and above the structural keymap. A
- * live block selection therefore still owns Backspace and Delete, which is what
- * makes the second press a delete, while every caret case arrives here before
- * the structural ladder swallows it.
- */
-
 import { chainCommands } from 'prosemirror-commands';
 import { keydownHandler } from 'prosemirror-keymap';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -47,32 +28,13 @@ interface Neighbour {
   readonly pos: number;
 }
 
-/**
- * Whether the caret's own block is one whose Backspace or Delete reaches its
- * neighbour at all, which decides whether this plugin has anything to claim.
- *
- * The two ladders in the structural keymap differ here and are mirrored rather
- * than approximated. Backspace at column 0 de-formats every block that is not
- * already Text, so only a paragraph ever gets as far as the block above; a
- * second press, on the paragraph the de-format left, then does. Delete stops
- * short only for the three shapes that never join a neighbour in either
- * direction.
- */
+/** Backspace reaches the block above only from a paragraph because other blocks de-format first. */
 function reachesNeighbour(block: PMNode, dir: 1 | -1): boolean {
   const name = block.type.name;
   if (dir < 0) return name === 'paragraph';
   return !containerBlockNames.has(name) && name !== 'tableCell' && name !== 'image';
 }
 
-/**
- * The neighbour a Backspace or a Delete runs into, when it has no line to merge
- * into.
- *
- * That is a divider or an equation, which hold no caret anywhere, and a table or
- * a two-column, whose own line is scenery and whose content is a level down.
- * Those are exactly the neighbours the structural ladder swallows the key for,
- * which is what left them impossible to remove from the keyboard.
- */
 function linelessNeighbour(state: EditorState, dir: 1 | -1): Neighbour | null {
   const sel = state.selection;
 
@@ -93,38 +55,24 @@ function linelessNeighbour(state: EditorState, dir: 1 | -1): Neighbour | null {
   return target && !lineIsCaretTarget(target.node.type) ? target : null;
 }
 
-/**
- * Marks the neighbouring block, which is what makes the next Backspace or Delete
- * remove it: the block-selection plugin above this one claims both keys once its
- * set is not empty.
- *
- * Marked through the grip's own rule, so the unit is what a click on that
- * block's handle would select: itself for a divider, every cell's contents for a
- * table or a two-column, which is what the delete then removes whole.
- */
 function selectNeighbour(registry: BlockRegistry, dir: 1 | -1): Command {
   return (state, dispatch, view) => {
     const target = linelessNeighbour(state, dir);
     if (!target) return false;
     const current = getBlockSelection(state);
     const next = applyGrip(state.doc, registry, current, target.pos, target.node, 'select');
-    // Nothing in it carries a sid yet (identity is minted on the next append),
-    // so there is nothing to mark and the key belongs to whoever is below.
     if (next.selected.size === 0) return false;
     if (dispatch && view) setBlockSelection(view, next);
     return true;
   };
 }
 
-/** Sent from the editor root when the caret leaves the top of the note for the title. */
 export const LEAVE_TOP_EVENT = 'notes-leave-top';
 
-/** A block the caret steps over going up: no line of its own, or an image's caption. */
 function skippedGoingUp(block: PMNode): boolean {
   return block.type.name === 'image' || !lineIsCaretTarget(block.type);
 }
 
-/** The end of the nearest line above `pos` that is not skipped, no earlier than `floor`. */
 function lineEndAbove(doc: PMNode, pos: number, floor: number): Selection | null {
   let $pos = doc.resolve(pos);
   for (;;) {
@@ -136,11 +84,6 @@ function lineEndAbove(doc: PMNode, pos: number, floor: number): Selection | null
   }
 }
 
-/**
- * Backspace in an empty line below an image or a lineless block removes the line.
- * The caret goes to the end of the nearest line above, or to the title.
- * In a table cell or a column with nothing above, a gap stays where the line was.
- */
 const removeEmptyLineBelow: Command = (state, dispatch, view) => {
   const sel = state.selection;
   if (!(sel instanceof TextSelection) || !sel.empty) return false;
@@ -168,30 +111,17 @@ const removeEmptyLineBelow: Command = (state, dispatch, view) => {
   return true;
 };
 
-/** The paragraph a gap stands for, carrying `text` if the key brought any. */
 function fillGap(state: EditorState, at: number, text: string): Transaction {
   const { paragraph, line } = state.schema.nodes;
   const content = text.length > 0 ? state.schema.text(text) : null;
   const tr = state.tr.insert(at, paragraph.create(null, line.create(null, content)));
-  // The block opens at `at`, its line one further in, and the line's content one
-  // after that.
+  // The content starts two positions past the block's opening.
   tr.setSelection(TextSelection.create(tr.doc, at + 2 + text.length));
   return tr;
 }
 
 type Axis = 'horiz' | 'vert';
 
-/**
- * An arrow key, for the two selections that have a gap in their future.
- *
- * From text: only at the edge of the line, and only when a gap lies that way.
- * Everything else is declined, so the image-caption arrows, the end-of-note
- * escape and the browser's own motion keep the keys they already own.
- *
- * From a gap: always claimed. The next gap if there is one, otherwise the
- * nearest real line, because a gap cursor is not a position any other handler
- * knows how to move away from.
- */
 function gapArrow(axis: Axis, dir: 1 | -1): Command {
   const towards = axis === 'vert' ? (dir > 0 ? 'down' : 'up') : dir > 0 ? 'right' : 'left';
   return (state, dispatch, view) => {
@@ -205,8 +135,6 @@ function gapArrow(axis: Axis, dir: 1 | -1): Command {
     }
 
     if (!view || !(sel instanceof TextSelection) || !sel.empty || sel.$head.depth === 0) return false;
-    // The document is asked first and the layout second: most presses have no
-    // gap in their direction, and the edge test measures the DOM.
     const $gap = findGapFrom(gapSearchStart(sel.$head, dir), dir, false);
     if (!$gap || !view.endOfTextblock(towards)) return false;
     if (dispatch) dispatch(state.tr.setSelection(new GapCursor($gap)).scrollIntoView());
@@ -214,7 +142,6 @@ function gapArrow(axis: Axis, dir: 1 | -1): Command {
   };
 }
 
-/** Enter at a gap: the paragraph appears and the caret goes into it. */
 const enterAtGap: Command = (state, dispatch) => {
   const sel = state.selection;
   if (!(sel instanceof GapCursor)) return false;
@@ -222,7 +149,6 @@ const enterAtGap: Command = (state, dispatch) => {
   return true;
 };
 
-/** The caret. A widget, because nothing in the document sits where it points. */
 function drawGapCaret(): HTMLElement {
   const caret = document.createElement('div');
   caret.className = 'notes-gap-caret';
@@ -254,8 +180,6 @@ export function gapCursorPlugin(registry: BlockRegistry): Plugin {
       handleTextInput(view: EditorView, from: number, to: number, text: string) {
         const sel = view.state.selection;
         if (!(sel instanceof GapCursor)) return false;
-        // Only the selection this module reasoned about: an input rule or a
-        // composition can offer a range of its own.
         if (from !== sel.head || to !== sel.head) return false;
         view.dispatch(fillGap(view.state, sel.head, text).scrollIntoView());
         return true;
@@ -275,20 +199,12 @@ export function gapCursorPlugin(registry: BlockRegistry): Plugin {
           const sel = view.state.selection;
           if (!(sel instanceof GapCursor)) return false;
           const input = event as InputEvent;
-          // Plain typing is answered here, before the engine touches the DOM.
-          // The gap's DOM selection sits between two block elements, and text
-          // the browser drops there is read back as a change spanning the block
-          // after it, which the parser then folds into the new paragraph as a
-          // child. Making the paragraph first leaves it nothing to fold.
+          // Typed text is answered before the DOM changes since the parser would fold it into the next block.
           if (input.inputType === 'insertText' && typeof input.data === 'string') {
             event.preventDefault();
             view.dispatch(fillGap(view.state, sel.head, input.data).scrollIntoView());
             return true;
           }
-          // A composition needs a line to happen in before it starts. Without
-          // one the browser moves the DOM selection itself and the composed
-          // text is lost, so the paragraph is made first and the composition
-          // continues into it.
           if (input.inputType !== 'insertCompositionText') return false;
           view.dispatch(fillGap(view.state, sel.head, ''));
           return false;

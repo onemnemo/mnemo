@@ -8,7 +8,6 @@ import { buildNoteEditState } from '../../edit/build-edit-state';
 import { block, span } from '../mapper/fixtures';
 import { isHistoryRestore } from './history';
 
-/** The input event a browser fires for its own Edit menu or context menu undo and redo. */
 function historyInput(view: EditorView, inputType: 'historyUndo' | 'historyRedo'): Event {
   const event = Object.assign(new Event('beforeinput', { bubbles: true, cancelable: true }), { inputType });
   view.dom.dispatchEvent(event);

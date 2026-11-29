@@ -1,11 +1,4 @@
-/**
- * The index of the last heading whose top is at or above `threshold`, or 0 when
- * none is, so the first heading stands for the stretch before it.
- *
- * Top-level block tops only grow in document order, which lets a binary search
- * answer in a handful of layout reads rather than one per heading. A `topOf`
- * that throws counts as below.
- */
+/** Block tops grow in document order so a binary search finds the index. */
 export function currentHeadingIndex(
   count: number,
   topOf: (index: number) => number,

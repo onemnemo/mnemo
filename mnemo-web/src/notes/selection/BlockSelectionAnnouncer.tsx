@@ -5,16 +5,6 @@ import { useT } from '@/i18n/useT';
 
 import { subscribeBlockSelection } from './block-selection-plugin';
 
-/**
- * Speaks the block selection.
- *
- * One live region for every way the selection changes - marquee, grip click,
- * Ctrl+A, delete, Escape - so the keyboard commands announce without the
- * ProseMirror plugin needing to reach into the DOM. It reads the count off the
- * plugin state, so it says "n blocks selected" when a selection grows or shrinks
- * and "Selection cleared" once, when it goes back to empty; a change that leaves
- * the count the same is silent.
- */
 export function BlockSelectionAnnouncer({ view }: { view: EditorView }) {
   const t = useT();
   const [message, setMessage] = useState('');
@@ -22,8 +12,7 @@ export function BlockSelectionAnnouncer({ view }: { view: EditorView }) {
 
   useEffect(() => {
     const announce = (text: string) =>
-      // Re-set even to the same text so a repeat still speaks; a trailing space
-      // is a fresh string the screen reader treats as a new announcement.
+      // A trailing space makes a repeated message speak again.
       setMessage((prev) => (prev === text ? `${text} ` : text));
 
     return subscribeBlockSelection(view, (state) => {

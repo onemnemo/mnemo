@@ -1,24 +1,4 @@
-/**
- * The three node types a table is made of.
- *
- * A table is the only block with a second axis, and the schema is where that
- * fact is made structural rather than conventional: `line tableRow+` and
- * `line tableCell+` mean no transaction can produce a table with no rows or a
- * row with no cells, so nothing downstream has to check.
- *
- * Rows own their cells rather than the table owning a flat map keyed by
- * "row:col". Reordering a row is then a splice instead of a rekey, and a row can
- * never be missing a cell for a column that exists.
- *
- * The cell holds its text in its own line, unlike a column cell, which holds
- * blocks. That is the honest shape for what a cell is: a table cell is a run of
- * prose with marks, not a place to nest a heading and a list. Block children are
- * still permitted so imported data round-trips, and the commands simply never
- * make one.
- *
- * Column widths belong to the table, never to a cell: a column has one width by
- * definition, and storing it per cell makes rows that disagree representable.
- */
+/** Rows own their cells so reordering a row is a splice. */
 
 import type { Node as PMNode } from 'prosemirror-model';
 import type { AnyBlockModule, InvariantContribution, MdContext } from '../registry/types';
@@ -30,22 +10,12 @@ import { insertTable } from './slash-insert';
 import { columnWidths, headerColumnsOf, headerRowsOf, squareUp, TABLE_COL_W } from '../table/model';
 import { tableView } from '../table/table-view';
 
-/** Roughly one line of prose plus the cell's padding. */
 const ROW_HEIGHT = 34;
 
-/**
- * Pads short rows and trims long ones.
- *
- * Nothing in the command set can leave a table ragged, so this is not a rule the
- * editor has to keep, it is a repair for what arrives: a paste, an older note, an
- * agent edit applied halfway. Every overlay in the view indexes cells by column,
- * and a row one cell short puts the resize handle for column three over the text
- * of column two.
- */
+/** Views index cells by column so a ragged table must be repaired. */
 const tableRectangular: InvariantContribution = {
   id: 'table.rectangular',
-  // Early, alongside the other repair that moves content, so the cosmetic passes
-  // downstream see a settled shape.
+  // Runs early so later passes see a settled shape.
   order: 12,
   apply(ctx) {
     const { tr } = ctx;
@@ -56,9 +26,7 @@ const tableRectangular: InvariantContribution = {
       if (from > to) continue;
       ctx.state.doc.nodesBetween(from, to, (node, pos) => {
         if (node.type.name !== 'table') return true;
-        // Squared up as the table stands, not as the edit left it: the
-        // containment rule ahead of this one can take a stranded node out from
-        // inside a cell, which changes both the shape and the size.
+        // Read as the table stands since the containment rule may have removed a node from a cell.
         const at = tr.mapping.map(pos);
         const live = tr.doc.nodeAt(at);
         if (!live || live.type.name !== 'table') return false;
@@ -67,8 +35,7 @@ const tableRectangular: InvariantContribution = {
           tr.replaceWith(at, at + live.nodeSize, repaired);
           touched = true;
         }
-        // A table inside a table is not a shape the commands make, and descending
-        // into one would repair it against the outer table's own mapping.
+        // Commands do not make nested tables and descending would repair one with the outer mapping.
         return false;
       });
     }
@@ -76,15 +43,7 @@ const tableRectangular: InvariantContribution = {
   },
 };
 
-/**
- * A pipe table.
- *
- * The format has one header row and nothing else, so a table with no header row
- * still gets the delimiter under its first row: the alternative is markdown that
- * no reader parses as a table at all, which loses the structure rather than a
- * display flag. Fills, widths and the header column have no representation and do
- * not survive the trip.
- */
+/** Markdown allows one header row so the delimiter always goes under the first row. Fills and widths are not written. */
 function tableMarkdown(node: PMNode, ctx: MdContext): string {
   const rows = blockChildrenOf(node);
   if (rows.length === 0) return '';
@@ -97,8 +56,7 @@ function tableMarkdown(node: PMNode, ctx: MdContext): string {
       const cell = cells[index];
       if (!cell) return '';
       const line = cell.firstChild;
-      // A pipe would end the cell and a newline would end the table. One the inline writer
-      // already escaped, at a line start, sits behind an odd run of backslashes and is left alone.
+      // An odd run of backslashes before a pipe means it is already escaped.
       return hardBreaksToTags(line ? ctx.serializeInline(line) : '')
         .replace(/(\\*)\|/g, (match, run: string) => (run.length % 2 === 1 ? match : `${run}\\|`))
         .trim();
@@ -123,12 +81,8 @@ export function tableBlock(deps: BlockDeps): AnyBlockModule {
       content: 'line tableRow+',
       attrs: {
         columnWidths: { default: [] as number[] },
-        /** Per row: which rows read as labels (sunken surface, medium weight). Any
-         *  row can be one, so this is a flag per row rather than a single toggle. */
         headerRows: { default: [] as boolean[] },
-        /** The same, per column, which is how a comparison table is usually built. */
         headerColumns: { default: [] as boolean[] },
-        /** Off, the table is capped at its own widths; on, it spans the pane. */
         fullWidth: { default: false },
       },
       nodeOptions: {
@@ -144,10 +98,7 @@ export function tableBlock(deps: BlockDeps): AnyBlockModule {
       }),
       wireFrom: (node) => ({
         type: 'Table' as BlockType,
-        // Read through the reconcilers rather than off the attrs: the stored
-        // widths and header flags and the table's actual shape are separate facts
-        // that can disagree, and what gets written back has to be the one the view
-        // was drawn from, padded and trimmed to the real row and column counts.
+        // Read through the reconcilers since stored widths and flags can disagree with the real shape.
         payload: {
           kind: 'table' as const,
           columnWidths: columnWidths(node),
@@ -158,8 +109,7 @@ export function tableBlock(deps: BlockDeps): AnyBlockModule {
       }),
       toMarkdown: tableMarkdown,
       realizedView: tableView,
-      // The taller of the guess and the measure is not available here, so this is
-      // the guess: one line per row. A cell that wraps corrects it on realization.
+      // A wrapping cell corrects the estimate on realization.
       estimate: (node) => blockChildrenOf(node).length * ROW_HEIGHT + metrics.blockPaddingY * 2,
       invariants: [tableRectangular],
       slash: [
@@ -189,8 +139,7 @@ export function tableRowBlock(deps: BlockDeps): AnyBlockModule {
       },
       attrsFrom: () => ({}),
       wireFrom: () => ({ type: 'TableRow' as BlockType, payload: { kind: 'empty' as const } }),
-      // The table writes the whole grid, so a row asked on its own writes nothing
-      // rather than a stray pipe line in the middle of a document.
+      // The table writes the whole grid. A row alone writes nothing.
       toMarkdown: () => '',
       invariants: [containmentInvariant('tableRow')],
     },
@@ -225,7 +174,7 @@ export function tableCellBlock(deps: BlockDeps): AnyBlockModule {
         type: 'TableCell' as BlockType,
         payload: { kind: 'tableCell' as const, fill: String(node.attrs.fill ?? '') },
       }),
-      // Likewise the table's job; a cell asked on its own is just its text.
+      // The table writes the grid. A cell alone is just its text.
       toMarkdown: (_node, _ctx, inline) => inline,
       invariants: [containmentInvariant('tableCell')],
       estimate: (node) =>

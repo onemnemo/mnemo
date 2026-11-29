@@ -1,44 +1,3 @@
-/**
- * The image block's renderer: an empty block is a card that opens the file picker, a filled
- * one shows its bytes with a resize pill and the React chrome, and the caption line stays
- * editable ProseMirror content below the media.
- *
- * ## The media is view-owned, the caption is not
- *
- * Everything above the caption, the placeholder card, the `<img>`, the resize pill, the chrome
- * mount, is DOM this view draws and mutates outside transactions (a resize drag previews by
- * writing the img's width style). `ignoreMutation` claims all of it; only the caption, the node's
- * mandatory line handed to ProseMirror as `contentDOM`, is editor content. This is the same split
- * the checklist view draws around its checkbox.
- *
- * ## The caption is always there, and not always showing
- *
- * The line is mandatory in the schema, so an empty caption is clipped rather than removed: zero
- * height, no ink, still measurable and still somewhere the caret can be arrowed into. What
- * reveals it is text, the menu asking for it, or the caret arriving, and the last of those comes
- * from a decoration because a selection change alone never reaches a NodeView.
- *
- * ## A press on the picture is a press on the block
- *
- * Clicking the image selects the block the way the gutter grip does, and holding and moving
- * raises the gutter's own drag through the bridge. The press is not stopped: the right-click
- * menu snapshots the selection at the React root, and it has to see the selection this made. It
- * is also handed the block it landed on, because the coordinate under an opaque picture is not
- * one the editor can resolve a position from.
- *
- * ## The `path` attr is a reference, the URL comes from the services
- *
- * `assetUrl` maps managed uploads, desktop-era absolute paths and legacy `attachment:`
- * references alike to a URL the img loads lazily. No URL, or a 404, gives a missing-image
- * card with a relink. Any other failure gets a card without one. A failed reference is
- * never rewritten: the file might reappear.
- *
- * ## One undo step per gesture
- *
- * Choosing a file, releasing a resize drag, and picking an alignment each commit a single
- * `setNodeMarkup` wrapped as its own undo step, the desktop's Begin/Commit bracket.
- */
-
 import { createElement } from 'react';
 import type { Node as PMNode } from 'prosemirror-model';
 import { TextSelection } from 'prosemirror-state';
@@ -71,7 +30,6 @@ const ROOT = 'notes-image';
 
 const ACCEPTED_TYPES = 'image/png,image/jpeg,image/gif,image/webp,image/bmp';
 
-/** A width as the share of its column, or as pixels where the column cannot be measured. */
 function percent(width: number, column: number): string {
   if (column <= 0) return `${String(Math.round(width))}px`;
   return editorText('ImageSizeFormat').replace('{0}', String(Math.round((width / column) * 100)));
@@ -81,22 +39,11 @@ function cropOf(node: PMNode): ImageCrop | null {
   return readCrop(node.attrs.crop);
 }
 
-/** Whether the media has to be rebuilt, which only a different window calls for. */
 function sameCrop(a: ImageCrop | null, b: ImageCrop | null): boolean {
   if (a === null || b === null) return a === b;
   return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.aspect === b.aspect;
 }
 
-/**
- * The stored window drawn without measuring anything.
- *
- * The frame reserves the shape from `aspect`, and scaling the source to 100/w by
- * 100/h percent of it distorts by exactly nothing, because the window always
- * matches the frame it was cut for. No natural size, no load event, no reflow when
- * the bytes land. This is the React renderer's math in the vanilla DOM this view
- * owns; the two are deliberately separate because a NodeView cannot mount a
- * component for something this small.
- */
 function applyCropLayout(img: HTMLImageElement, crop: ImageCrop): void {
   img.style.width = `${String(100 / crop.w)}%`;
   img.style.height = `${String(100 / crop.h)}%`;
@@ -104,7 +51,6 @@ function applyCropLayout(img: HTMLImageElement, crop: ImageCrop): void {
   img.style.top = `${String((-crop.y * 100) / crop.h)}%`;
 }
 
-/** The filename a human can recognize inside any of the reference shapes. */
 function displayNameOf(path: string): string {
   if (path.startsWith('attachment:')) {
     const name = path.split(':')[2];
@@ -131,7 +77,6 @@ function svgIcon(paths: readonly string[], viewBox: string): SVGSVGElement {
   return svg;
 }
 
-/** A picture-in-a-frame glyph for the placeholder and missing cards. */
 function imageIcon(): SVGSVGElement {
   return svgIcon(
     [
@@ -143,12 +88,10 @@ function imageIcon(): SVGSVGElement {
   );
 }
 
-/** The glyph a card swaps to while a file is dragged over it. */
 function dropIcon(): SVGSVGElement {
   return svgIcon(['M9 2.5v8.5', 'M5.5 7.75 9 11.25l3.5-3.5', 'M3 14.5h12'], '0 0 18 18');
 }
 
-/** The check the width readout shows while it sits on a snap. */
 function tickIcon(): SVGSVGElement {
   return svgIcon(['M3.5 9.5 7.25 13 14.5 5'], '0 0 18 18');
 }
@@ -156,10 +99,7 @@ function tickIcon(): SVGSVGElement {
 export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>): RealizedBlockView {
   const { view, services } = args;
 
-  // The block's own box hugs its picture, so the media row and the caption are both as wide as
-  // the picture and one alignment on the figure moves the pair. Only the media row is taken away
-  // from the editor; a figure marked uneditable takes the caption with it and the caret has
-  // nowhere to land.
+  // Only the media row is marked uneditable because an uneditable figure takes the caption too.
   const dom = document.createElement('figure');
   dom.className = ROOT;
 
@@ -170,16 +110,11 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
 
   const caption = document.createElement('div');
   caption.className = `${ROOT}-caption`;
-  // The hint rides a data attribute so the CSS can draw it only while the line is empty;
-  // read-only notes get no hint, an empty caption there is simply absent.
   if (view.editable) caption.dataset.placeholder = editorText('ImageCaptionPlaceholder');
   dom.appendChild(caption);
 
-  // What the media area shows right now. `path` and `crop` are the doc's say, and the
-  // two together decide the media DOM's shape; the rest is runtime.
   let shownPath = imagePathOf(args.node);
   let shownCrop = cropOf(args.node);
-  /** The elements a width write and a resize drag address, while an image is up. */
   let frameEl: HTMLElement | null = null;
   let readoutEl: HTMLElement | null = null;
   let readoutText: HTMLElement | null = null;
@@ -191,22 +126,16 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
   let fault: AssetFault | null = null;
   let destroyed = false;
   let stopResize: (() => void) | null = null;
-  /** Drops a fault answer for a path that has since changed. */
+  /** Drops a fault answer that arrives after the path changed. */
   let loadToken = 0;
-  /** The React pill, mounted once and moved onto whichever frame is live. */
   let chrome: PortalNodeView | null = null;
-  /**
-   * Whether the menu has asked for the caption line. Presentation, not content, so it is
-   * deliberately not stored: a reloaded note starts with its empty captions out of the way.
-   */
+  /** Presentation only and not stored so a reloaded note starts with empty captions hidden. */
   let captionOpen = false;
-  /** Whether the caret was last seen in this block, so leaving it can put an empty line away. */
   let captionHadCaret = false;
-  /** The sid the caption switch is currently lent out under, and how to take it back. */
   let captionSid = '';
   let releaseCaption: (() => void) | null = null;
 
-  /** The node as it is now, at the live position, not the one captured at build. */
+  /** Uses the live position because the node captured at build goes stale. */
   function liveNode(): { pos: number; node: PMNode } | null {
     const pos = args.getPos();
     if (pos === undefined) return null;
@@ -222,27 +151,17 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     );
   }
 
-  /** Whether the editor's selection sits inside this block, which is inside its caption line. */
   function caretInside(pos: number, node: PMNode): boolean {
     const selection = view.state.selection;
     return selection.from > pos && selection.to < pos + node.nodeSize;
   }
 
-  /**
-   * Read off the live node rather than the last one `update()` saw: the menu asks at a moment of
-   * its own choosing, and an edit reaches the document before it reaches this view.
-   */
+  /** An edit reaches the document before this view. The live node is therefore read. */
   function captionVisible(): boolean {
     return captionOpen || lineText(liveNode()?.node ?? currentNode).length > 0;
   }
 
-  /**
-   * Puts the caption line on or off the page.
-   *
-   * Text always wins: a caption with something in it is content, and presentation state may not
-   * hide content. An empty line the caret has left goes away again, so turning it on and clicking
-   * elsewhere is not a way to leave an empty row behind.
-   */
+  /** A caption with text always shows since content is never hidden. */
   function syncCaption(pos: number, node: PMNode): void {
     const caret = caretInside(pos, node);
     const hasText = lineText(node).length > 0;
@@ -252,7 +171,6 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     syncCaptionAdd();
   }
 
-  /** The chip only asks for a caption, so once one is showing it is out of the tab order. */
   function syncCaptionAdd(): void {
     if (!captionAddEl) return;
     const shown = dom.getAttribute('data-caption') === 'shown';
@@ -267,14 +185,12 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
   function focusCaption(): void {
     const live = liveNode();
     if (!live) return;
-    // Nearest forward text position: the caption's line starts one position further in, and
-    // resolving the block's own position would not be a place a caret can be.
+    // The caption line starts one position in. The block position is not a valid caret position.
     const selection = TextSelection.near(view.state.doc.resolve(live.pos + 1), 1);
     view.dispatch(view.state.tr.setSelection(selection));
     view.focus();
   }
 
-  /** Empties the caption line, as one undo step, so turning the row off is a thing that happens. */
   function clearCaption(): void {
     const live = liveNode();
     if (!live) return;
@@ -286,14 +202,11 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
 
   function toggleCaption(): void {
     if (captionVisible()) {
-      // The row reports what is on screen, so turning it off has to take the text with it, the
-      // way the code block's caption does. One undo step puts it back.
       captionOpen = false;
       clearCaption();
     } else {
       captionOpen = true;
-      // Turning a caption on and then having to find it is the failure here. A frame later, so
-      // the menu that asked has finished closing and handing focus back.
+      // Focus moves a frame later so the menu has closed and handed focus back first.
       requestAnimationFrame(focusCaption);
     }
     const live = liveNode();
@@ -320,8 +233,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       (assetId) => {
         uploading = false;
         if (destroyed) return;
-        // The commit re-renders through update(); a dead position drops the upload,
-        // and the sweep collects the file once nothing can redo it into a document.
+        // A position that is gone drops the upload and the sweep collects the file.
         commitAttrs({ path: assetId });
         renderMedia();
       },
@@ -357,16 +269,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     return el;
   }
 
-  /**
-   * A card takes a dropped picture into this block. Left to the editor's own drop handling, the
-   * drop would put a new block beside the card and leave the card empty, which is the one thing
-   * a reader dropping a picture onto an empty image block did not mean. Only a drag carrying
-   * files is claimed; text dragged across the card stays the editor's business.
-   *
-   * Counted rather than a boolean, the way the image editor dialog does it: the icon and the
-   * label are children, and moving between them fires leave then enter, which a boolean would
-   * flicker on.
-   */
+  /** A counter rather than a flag since enter and leave fire across child elements. */
   function attachDropTarget(el: HTMLElement, label: string): void {
     if (!view.editable) return;
     const text = el.querySelector(`.${ROOT}-card-label`);
@@ -398,30 +301,19 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       clear();
       const files = imageFiles(event.dataTransfer);
       if (files.length === 0) return;
-      // Claimed here, and stopped, so the editor's own drop handler does not also insert
-      // these as new blocks.
+      // Stopped so the editor's own drop handler does not also insert them as blocks.
       event.preventDefault();
       event.stopPropagation();
-      // A card that is already importing keeps what it has; the drop is swallowed rather than
-      // handed on, or the picture would land as a stray block under an upload in flight.
+      // The drop is swallowed so the picture does not become a stray block.
       if (uploading) return;
       const [first, ...rest] = files;
       upload(first);
-      // The rest become blocks of their own, below this one, through the same path a drop on
-      // the page takes.
       const live = liveNode();
       if (rest.length > 0 && live) uploadAndInsert(view, services, rest, live.pos + live.node.nodeSize);
     });
   }
 
-  /**
-   * The pill on the picture, as React.
-   *
-   * Anchored menus are the reason this is a component rather than more imperative DOM beside the
-   * rest of the view: a flyout that has to flip near the window edge is not something to hand
-   * roll. Absent wherever the editor is mounted without the portal layer or without a registry,
-   * which is a test harness and a preview, and costs those surfaces the chrome and not the block.
-   */
+  /** Rendered with React so anchored menus can flip near the window edge. */
   function renderChrome(node: PMNode): void {
     const registry = services.registry;
     if (!view.editable || !services.portals || !registry || frameEl === null) return;
@@ -437,8 +329,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     });
     if (chrome) chrome.update(element);
     else chrome = mountPortalNodeView(services.portals, element, { className: `${ROOT}-chrome` });
-    // The frame is rebuilt whenever the window or the reference changes, so the mount is moved
-    // back onto the live one rather than recreated; React keeps rendering into the same container.
+    // The frame is rebuilt on a window or reference change. The mount therefore moves onto it.
     if (chrome.dom.parentNode !== frameEl) frameEl.appendChild(chrome.dom);
   }
 
@@ -493,7 +384,6 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     return pill;
   }
 
-  /** The percentage a screen reader hears, read off the column as it is when the pill is reached. */
   function describePills(): void {
     const target = widthTarget(currentNode);
     if (!target || !frameEl) return;
@@ -507,27 +397,17 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
   }
 
   /**
-   * A primary press on the picture selects the block, and may go on to drag it.
-   *
-   * A secondary press changes nothing at all. Asking a picture what it can do is not the same as
-   * choosing it, and a right-click that reassigned the selection would throw away a multi-block
-   * one the reader had just made. The menu still knows which picture it was raised on: every
-   * press records itself below, and the menu reads that rather than the selection.
-   *
-   * Deliberately not stopped: the menu's snapshot is taken from a pointerdown at the React root,
-   * which has to see this press to read it. The press is not consumed either, the shared drag
-   * arms at five pixels of travel, so a release short of that is simply the click that selected.
+   * A secondary press changes nothing so a right-click keeps a multi-block selection.
+   * The press is not stopped because the menu snapshot needs to see it.
    */
   function onMediaPointerDown(event: PointerEvent): void {
     if (!view.editable) return;
     const live = liveNode();
     if (!live) return;
 
-    // Whatever the button: the menu's snapshot reads and clears this, so the press that opens
-    // one names the block it was on rather than leaving it to a coordinate the media swallows.
+    // Recorded for any button so the menu opens on the block it was pressed on.
     recordImagePress({ pos: live.pos, sid: String(live.node.attrs.sid ?? '') });
 
-    // Nothing selects, focuses or drags off a secondary button; the menu takes it from here.
     if (event.button !== 0) return;
 
     const registry = services.registry;
@@ -540,14 +420,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     pressBlockDrag(view, event, live.pos);
   }
 
-  /**
-   * What a width is written to, which is not always the image.
-   *
-   * Under a crop the img is an oversized inner layer whose size is dictated by the
-   * window, so writing a width to it would move the crop rather than resize the
-   * picture. The frame is the box the reader sees, and it is the one that carries
-   * the stored width.
-   */
+  /** Under a crop the img is sized by the window. A width there would move the crop. */
   function widthTarget(node: PMNode): HTMLElement | null {
     if (imgEl === null) return null;
     return cropOf(node) !== null ? frameEl : imgEl;
@@ -560,8 +433,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
 
     const startWidth = target.getBoundingClientRect().width;
     const startX = event.clientX;
-    // The column the figure sits in, never the figure: the figure is as wide as the picture, so a
-    // ceiling read off it would be the width the drag started at and the picture could not grow.
+    // The figure is only as wide as the picture so the column is needed as the drag limit.
     const column = imageColumnWidth(dom);
     const centred = imageAlignOf(currentNode) === 'center';
 
@@ -569,8 +441,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       resizeImageWidth({ startWidth, dx: clientX - startX, side, centred, column, free });
 
     const show = (width: number, snapped: boolean): void => {
-      // Preview only: the model is left alone until release, so nothing re-renders
-      // and the drag stays smooth.
+      // The model is left alone until release so the drag stays smooth.
       target.style.width = `${width}px`;
       if (readoutText) readoutText.textContent = percent(width, column);
       readoutEl?.classList.toggle('is-snapped', snapped);
@@ -584,7 +455,6 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       stopResize = null;
       media.classList.remove('is-resizing');
     };
-    // A cancelled pointer commits nothing; the preview goes back to the stored width.
     const stopDrag = trackDrag({
       move: onMove,
       grabbing: true,
@@ -596,11 +466,9 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
         finishResize();
         const finalWidth = widthAt(up.clientX, up.shiftKey).width;
         if (Math.abs(finalWidth - startWidth) < 1) {
-          // a click that never moved
           applyDimensions(currentNode);
           return;
         }
-        // One committed step from the pre-drag width to the released one.
         commitAttrs({ width: finalWidth });
       },
     });
@@ -623,8 +491,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
 
     if (crop !== null && frameEl !== null) {
       frameEl.style.aspectRatio = String(crop.aspect);
-      // A cropped image that was never resized takes the column, the same width the
-      // PDF export gives it, since a ratio alone cannot produce a height.
+      // A ratio alone cannot give a height so an unresized crop takes the column as the PDF export does.
       frameEl.style.width = stored ?? '100%';
       applyCropLayout(img, crop);
     } else if (stored !== null) {
@@ -636,14 +503,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     img.alt = lineText(node);
   }
 
-  /**
-   * Whether the figure spans the column or hugs the picture.
-   *
-   * The figure is shrink to fit, and a fraction of a shrink-to-fit box is nothing. The states with
-   * no picture to hug (the placeholder, the upload in flight, the missing reference, the bytes on
-   * their way) and a cropped frame that was never resized are all sized as a fraction of the row,
-   * so those take the column instead. Nothing to align there either: the media fills the row.
-   */
+  /** A fraction of a shrink-to-fit box is nothing so states with no picture take the column. */
   function syncColumnSpan(node: PMNode): void {
     const columnWide =
       frameEl === null ||
@@ -659,8 +519,6 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     imgEl = null;
     drawMedia();
     syncColumnSpan(currentNode);
-    // A placeholder, a missing card and a load in flight have nothing to hang a pill on, and a
-    // mount left registered would go on rendering into a container no longer in the document.
     if (frameEl === null) {
       chrome?.destroy();
       chrome = null;
@@ -697,18 +555,14 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       return;
     }
 
-    // The chrome anchors to the image's own edges, so both ride a frame that hugs it
-    // rather than the full-width media row.
     const frame = document.createElement('div');
     frame.className = `${ROOT}-frame`;
-    // The clipping box only exists under a crop; without one the frame is the same
-    // shrink-to-fit wrapper it has always been and the image draws exactly as before.
     if (cropOf(currentNode) !== null) frame.classList.add('is-cropped');
     const img = document.createElement('img');
     img.setAttribute('loading', 'lazy');
     img.setAttribute('decoding', 'async');
     img.draggable = false;
-    // A replaced img can still settle later, so only the live one reports.
+    // A replaced img can still settle later so only the live one reports.
     const token = loadToken;
     img.addEventListener('load', () => {
       if (img !== imgEl) return;
@@ -721,9 +575,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     img.src = url;
     if (view.editable) {
       img.addEventListener('pointerdown', onMediaPointerDown);
-      // ProseMirror places a caret from mousedown and the browser starts a native image drag from
-      // it. Neither is wanted on a picture that answers the press itself, and the focus this
-      // cancels is taken back explicitly by the pointerdown above.
+      // Mousedown would place a caret and start a native drag so it is cancelled here.
       img.addEventListener('mousedown', (event) => {
         event.preventDefault();
       });
@@ -752,17 +604,10 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     });
   }
 
-  // `currentNode` tracks the latest node update() saw, so chrome handlers built once keep
-  // reading live attrs instead of the mount-time snapshot.
+  // Handlers built once read this so they see live attrs and not the mount-time snapshot.
   let currentNode = args.node;
 
-  /**
-   * The menu on the right-click path is built outside this view, so the caption switch is lent out
-   * under the block's sid for as long as this view is up.
-   *
-   * Re-keyed rather than registered once: a block inserted by an edit is given its sid by the
-   * identity pass, so the first node this view sees may not carry one yet.
-   */
+  /** Re-keyed on a sid change since the identity pass can give a block its sid after the view is built. */
   function syncCaptionReveal(node: PMNode): void {
     const sid = String(node.attrs.sid ?? '');
     if (sid === captionSid) return;
@@ -801,8 +646,8 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
         uploadFailed = false;
         showPath(path);
       } else if (!sameCrop(crop, shownCrop)) {
-        // The crop decides the media's shape, so it is rebuilt.
-        // The URL is unchanged, so nothing is refetched.
+        // The crop decides the media's shape. It is therefore rebuilt.
+        // The URL is unchanged. Nothing is refetched.
         shownCrop = crop;
         renderMedia();
       } else {
@@ -812,15 +657,13 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       return true;
     },
     stopEvent(event) {
-      // The grips and the caption chip take their own keys and presses.
       return event.target instanceof Element && event.target.closest(`.${ROOT}-resize, .${ROOT}-caption-add`) !== null;
     },
     ignoreMutation(mutation) {
-      // The caret must keep working in the caption, and edits there must reach the editor.
+      // Caption edits must reach the editor.
       if (mutation.type === 'selection') return false;
       if (caption.contains(mutation.target)) return false;
-      // Everything else in the figure, the media, its chrome, this view's own attribute
-      // writes, is view-owned; without this the resize preview tears the view down mid-drag.
+      // Otherwise the resize preview would tear the view down mid-drag.
       return true;
     },
     destroy() {

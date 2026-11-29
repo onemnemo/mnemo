@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 
 import { parseFraction, renderFraction } from './fractions';
 
-/** U+2044, spelled by code point so it cannot be mistaken for a plain slash. */
 const FRACTION_SLASH = String.fromCharCode(0x2044);
 
 describe('parseFraction', () => {

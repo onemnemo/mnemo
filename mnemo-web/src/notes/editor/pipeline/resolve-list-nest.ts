@@ -1,15 +1,3 @@
-/**
- * Where a list item dragged to the right of another item's text would nest: the item
- * before the gap the pointer picks becomes its parent, and the drop line steps in one
- * indent to say so. Null leaves the drop to the ordinary reorder.
- *
- * Only a list item nests, and only under a list item on the page. The gap is the one the
- * reorder would pick, but it is read before that resolver's no-op suppression, since
- * nesting an item under the one just above it is a real move from the slot it already has.
- *
- * Pure: it takes the rows the caller has measured and returns numbers.
- */
-
 import type { Point } from '@/lib/dnd/usePointerDrag';
 
 import {
@@ -20,43 +8,34 @@ import {
   type ResolveReorderInput,
 } from './resolve-block-reorder';
 
-/** How far one level of nesting steps the line in, matching the list's own indent. */
 export const NEST_INDENT = 24;
 
-/** How far past the start of an item's text the pointer must be before the drop nests. */
+/** Pixels past the start of the item text before a drop nests. */
 export const NEST_THRESHOLD = 16;
 
-/** A top-level list item on screen. */
 export interface ListRow {
   index: number;
   pos: number;
   sid: string;
-  /** Where the item's own text starts, past its marker. */
   textLeft: number;
 }
 
 export interface ListNestTarget {
   kind: 'list-nest';
-  /** Position and identity of the item the dragged one lands under. */
   pos: number;
   sid: string;
-  /** The gap the dragged item sits at in the page's order, for comparing targets. */
   insertIndex: number;
   line: Box;
 }
 
 export interface ResolveListNestInput {
-  /** The same measurement the reorder resolver reads, so both agree on the gap. */
   reorder: ResolveReorderInput;
   listRows: readonly ListRow[];
   pointer: Point;
   source: {
     isListItem: boolean;
-    /** Top-level index of the dragged block, or null for a nested one. */
     index: number | null;
-    /** Position of the item holding a nested source, so it is not nested into its own parent. */
     parentPos: number | null;
-    /** More than one block travelling: a run does not nest. */
     isRun: boolean;
   };
 }

@@ -19,7 +19,6 @@ export function currentMarks(state: EditorState): readonly Mark[] {
   return state.storedMarks ?? selection.$cursor.marks();
 }
 
-/** Escape ends a script the user explicitly armed without clearing other formatting. */
 export const clearStoredScripts: Command = (state, dispatch) => {
   const selection = state.selection;
   if (!(selection instanceof TextSelection) || !selection.$cursor || !state.storedMarks) return false;

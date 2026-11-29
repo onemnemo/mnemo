@@ -49,7 +49,6 @@ const NOTE_FORMAT_CAPTIONS: Record<string, string> = {
   "notes.mnemo": "TransferFormatCaptionMnemo",
 }
 
-/** Mounted once in the notes workspace; renders only while the store holds a target. */
 export function NoteTransferOverlay() {
   const target = useNoteTransfer((state) => state.target)
   const close = useNoteTransfer((state) => state.close)
@@ -106,7 +105,6 @@ function NoteTransfer({ target, onClose }: { target: NoteTransferTarget; onClose
   const locked = busy || walking || !formatsReady
   const accepts = (name: string) => isImportable(name, formatList)
 
-  // Confirm waits for the walk. The hint only shows when it takes long enough to notice.
   const addWalked = (walk: Promise<PickedFile[]>) => {
     setWalking(true)
     const hint = window.setTimeout(() => setReading(true), 300)
@@ -145,13 +143,13 @@ function NoteTransfer({ target, onClose }: { target: NoteTransferTarget; onClose
         folderPaths: paths.length > 0 ? Object.fromEntries(paths) : undefined,
       })
     })
-    // An import can create folders and notes, so the whole key is stale.
+    // An import creates folders and notes so the whole key goes stale.
     await client.invalidateQueries({ queryKey: notesKey })
     invalidateLibrary(client)
     setBusy(false)
     if (!announceImport(t, outcome, (result) => itemPhrase(result.importedNotes))) return
     onClose()
-    // The batch may go in parts. Only one note across all of them opens.
+    // A batch may arrive in parts so only one note across them opens.
     const total = outcome.results.reduce((sum, result) => sum + result.importedNotes, 0)
     const opened = outcome.results.flatMap((result) => (result.openNoteId ? [result.openNoteId] : []))
     if (total === 1 && opened.length === 1) navigate("notes", opened[0])
@@ -173,8 +171,7 @@ function NoteTransfer({ target, onClose }: { target: NoteTransferTarget; onClose
         title: common("ExportCompleteTitle"),
         downloaded: common("TransferExportFinished"),
       })
-      // A dismissed chooser leaves the dialog where it was, with the format still picked. Closing
-      // it would read as "done" for a file that does not exist.
+      // A dismissed chooser must leave the dialog open or it would read as done for a missing file.
       if (!told) return
 
       onClose()

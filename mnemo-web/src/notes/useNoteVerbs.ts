@@ -25,18 +25,11 @@ interface NoteVerbsArgs {
   id: string;
   title: string;
   favourite: boolean;
-  /** The summary when the caller already holds it, so a favourite toggle skips the cache read. */
   note?: NoteSummaryDto;
-  /** Runs before the delete request, so a page can leave the note first. */
   beforeDelete?: () => void;
-  /** Runs when the delete request failed and the note is still there. */
   deleteFailed?: () => void;
 }
 
-/**
- * The note verbs the page menu and the tree's right-click menu share: label, icon and action
- * for each, so the two menus cannot drift. Each menu renders them with its own item component.
- */
 export function useNoteVerbs({ id, title, favourite, note, beforeDelete, deleteFailed }: NoteVerbsArgs): NoteVerbs {
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);

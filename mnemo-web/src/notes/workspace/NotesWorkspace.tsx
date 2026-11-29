@@ -19,7 +19,6 @@ import { notesTrailCrumbs } from './trail';
 
 const NO_NOTES: readonly NoteSummaryDto[] = [];
 
-/** The notes workspace: the editor, or the pages overview when no note is open. */
 export function NotesWorkspace({ noteId }: { noteId?: string }) {
   const t = useT();
   const nt = (key: string) => t('Notes', key);
@@ -29,8 +28,6 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
 
   const notes = notesQuery.data ?? NO_NOTES;
 
-  // The note's place in the tree is published to the shared topbar breadcrumb,
-  // the same slot every module fills, rather than a bar of its own over the editor.
   const rootLabel = nt('Title');
   const untitled = nt('Untitled');
   const trail = useMemo(
@@ -39,13 +36,10 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
   );
   usePublishTrail(trail);
 
-  // Shares the cache entry the pane reads, so this costs no extra request. Only
-  // a 404 counts as gone: a read that failed for any other reason keeps the
-  // pane's retry, rather than treating a dropped connection as a deletion.
+  // Only a 404 counts as gone so other errors keep the pane's retry.
   const openNote = useNoteQuery(noteId);
   const noteGone = Boolean(noteId) && openNote.error?.status === 404;
 
-  // A note that is gone sends this tab to the notes page, and the dead route leaves every tab's history.
   useEffect(() => {
     if (noteGone) navigate('notes', { replace: true });
   }, [noteGone]);
@@ -54,11 +48,7 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
 
   const focusSearch = useCallback(() => usePaletteStore.getState().setOpen(true), []);
 
-  // The workspace shortcuts, guarded the way the global keybind matcher guards its own: a
-  // chord another handler has already answered, a dialog holding the keyboard, or a caret in
-  // text is not this handler's to act on. The print chord is the exception to the first, it
-  // arrives prevented by the guard that keeps the engine from opening its print dialog, and
-  // that refusal leaves it unclaimed rather than answered.
+  // A native key refusal such as print is handled even when another handler answered.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.repeat) return;

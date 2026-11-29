@@ -29,7 +29,7 @@ function mountImage(
     editable?: boolean;
     url?: EditorServices['assetUrl'];
     fault?: EditorServices['assetFault'];
-    /** Present in the app, absent in a harness with no React tree to portal into. */
+    /** Test harnesses have no React tree to portal into. */
     portals?: PortalRegistry;
     caption?: string;
     upload?: EditorServices['uploadAsset'];
@@ -84,18 +84,12 @@ async function flush(): Promise<void> {
   await Promise.resolve();
 }
 
-/** A macrotask later, for the paths that chain more than two promises before they dispatch. */
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 const png = (name: string): File => new File([new Uint8Array([1])], name, { type: 'image/png' });
 
-/**
- * A drag event carrying `files`. jsdom has no DragEvent or DataTransfer, and a real transfer
- * cannot be given files outside a live drag, so only what the handlers read is faked: the
- * `types` a dragover can see and the `files` a drop can.
- */
 function dragEvent(type: string, files: readonly File[] | null): Event {
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(event, 'dataTransfer', {
@@ -104,7 +98,6 @@ function dragEvent(type: string, files: readonly File[] | null): Event {
   return event;
 }
 
-/** Uploads that answer in order, each with its own asset id, and remember what they were given. */
 function recordingUploads(): { upload: EditorServices['uploadAsset']; given: File[] } {
   const given: File[] = [];
   return {
@@ -132,23 +125,17 @@ describe('image NodeView', () => {
     const { realized } = mountImage({ path: '' });
     const media = realized.dom.querySelector('.notes-image-media')!;
     const caption = realized.dom.querySelector('.notes-image-caption')!;
-    // Both children of the figure, the caption second: the figure is the box that hugs the
-    // picture, so the caption is at the picture's width and moves with it. No box between.
     expect(Array.from(realized.dom.children)).toEqual([media, caption]);
     expect(realized.contentDOM).toBe(caption);
-    // Only the row is taken away from the editor; a figure marked uneditable takes the caption
-    // with it and the caret has nowhere to land.
     expect(realized.dom.getAttribute('contenteditable')).toBeNull();
     expect(media.getAttribute('contenteditable')).toBe('false');
   });
 
   it('takes the column while there is nothing to hug, and hugs the picture once there is', async () => {
     const { realized } = mountImage({ path: 'aaaa.png' });
-    // Bytes in flight: the skeleton is a fraction of the row, so the figure has to be the row.
     expect(realized.dom.classList.contains('is-column')).toBe(true);
     realized.dom.querySelector('img')!.dispatchEvent(new Event('load'));
     expect(realized.dom.classList.contains('is-column')).toBe(false);
-    // And back to the column when the media loses its frame.
     expect(realized.update!(image({ path: '' }))).toBe(true);
     await flush();
     expect(realized.dom.classList.contains('is-column')).toBe(true);
@@ -158,9 +145,7 @@ describe('image NodeView', () => {
     const crop = { x: 0, y: 0, w: 0.5, h: 0.5, aspect: 1 };
     const { realized } = mountImage({ path: 'aaaa.png', crop });
     realized.dom.querySelector('img')!.dispatchEvent(new Event('load'));
-    // The frame is drawn at 100% here, which needs a column to be a fraction of.
     expect(realized.dom.classList.contains('is-column')).toBe(true);
-    // A stored width makes the frame a definite size, so the figure hugs it again.
     expect(realized.update!(image({ path: 'aaaa.png', crop, width: 300 }))).toBe(true);
     expect(realized.dom.classList.contains('is-column')).toBe(false);
   });
@@ -174,7 +159,6 @@ describe('image NodeView', () => {
     expect(realized.dom.querySelector('.notes-image-frame')!.classList.contains('is-loading')).toBe(true);
     expect(img.style.width).toBe('320px');
     expect(realized.dom.getAttribute('data-align')).toBe('center');
-    // The editable chrome hangs off the frame once the bytes are up.
     expect(realized.dom.querySelector('.notes-image-resize')).not.toBeNull();
   });
 
@@ -182,8 +166,6 @@ describe('image NodeView', () => {
     const { realized } = mountImage({ path: 'attachment:cafe01:diagram.png' }, { url: () => null });
     const card = realized.dom.querySelector('.notes-image-card-missing')!;
     expect(card).not.toBeNull();
-    // The human-recognizable filename out of the legacy reference, and the stored
-    // reference itself stays untouched in the document.
     expect(card.querySelector('.notes-image-card-detail')!.textContent).toBe('diagram.png');
     expect(realized.dom.getAttribute('data-image')).toBe('attachment:cafe01:diagram.png');
   });
@@ -221,12 +203,10 @@ describe('image NodeView', () => {
     await flush();
     expect(loadCalls).toEqual(['aaaa.png']);
 
-    // Same path, new width: no refetch, the img is restyled in place.
     expect(realized.update!(image({ path: 'aaaa.png', width: 480 }))).toBe(true);
     expect(loadCalls).toEqual(['aaaa.png']);
     expect(realized.dom.querySelector('img')!.style.width).toBe('480px');
 
-    // New path: a fresh fetch.
     expect(realized.update!(image({ path: 'bbbb.png' }))).toBe(true);
     await flush();
     expect(loadCalls).toEqual(['aaaa.png', 'bbbb.png']);
@@ -246,15 +226,12 @@ describe('image NodeView', () => {
     const mount = realized.dom.querySelector('.notes-image-chrome');
     expect(mount?.parentElement).toBe(realized.dom.querySelector('.notes-image-frame'));
 
-    // A new window rebuilds the frame; the same mount has to end up on the new one rather than
-    // being left behind on the old one or registered a second time.
     expect(realized.update!(image({ path: 'aaaa.png', crop: { x: 0, y: 0, w: 0.5, h: 1, aspect: 0.5 } }))).toBe(true);
     expect(portals.size).toBe(1);
     expect(realized.dom.querySelector('.notes-image-chrome')?.parentElement).toBe(
       realized.dom.querySelector('.notes-image-frame'),
     );
 
-    // And a block whose media goes back to a card has nothing to hang the pill on.
     expect(realized.update!(image({ path: '' }))).toBe(true);
     await flush();
     expect(portals.size).toBe(0);
@@ -271,7 +248,6 @@ describe('image NodeView', () => {
   });
 
   it('selects the block on a press on the picture and takes focus back', async () => {
-    // A sid, because the selection is a set of them and a block without one is not selectable.
     const { realized, dispatched, focusCount } = mountImage({ path: 'aaaa.png', sid: 's1' });
     await flush();
     const img = realized.dom.querySelector('img')!;
@@ -283,14 +259,12 @@ describe('image NodeView', () => {
   it('leaves the selection alone on a secondary press, and still names the block it landed on', async () => {
     const { realized, dispatched, focusCount } = mountImage({ path: 'aaaa.png', sid: 's1' });
     await flush();
-    // The slot is module state, so anything a previous test armed would answer for this one.
+    // The slot is module state. A previous test could leave it armed.
     takeImagePress();
     const img = realized.dom.querySelector('img')!;
     img.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 2 }));
-    // Asking what a picture can do is not choosing it: nothing is selected and nothing is focused.
     expect(dispatched).toHaveLength(0);
     expect(focusCount()).toBe(0);
-    // The menu reads the press instead, so it still knows which picture was pressed.
     expect(takeImagePress()?.sid).toBe('s1');
   });
 
@@ -318,7 +292,6 @@ describe('image NodeView', () => {
     const uploads = recordingUploads();
     const { realized, currentState } = mountImage({ path: '' }, { upload: uploads.upload });
     const card = realized.dom.querySelector('.notes-image-card-placeholder')!;
-    // The editor listens above the figure; a drop the card took must never reach it.
     let reachedEditor = false;
     realized.dom.addEventListener('drop', () => {
       reachedEditor = true;
@@ -374,7 +347,6 @@ describe('image NodeView', () => {
     expect(enter.defaultPrevented).toBe(true);
     expect(card.classList.contains('is-drop-target')).toBe(true);
 
-    // Into a child and back out again: one leave against two enters keeps the mark.
     card.dispatchEvent(dragEvent('dragenter', []));
     card.dispatchEvent(dragEvent('dragleave', []));
     expect(card.classList.contains('is-drop-target')).toBe(true);
@@ -449,7 +421,6 @@ describe('image NodeView', () => {
     const { realized, dispatched, currentState } = mountImage({ path: 'aaaa.png' });
     await flush();
     const pill = realized.dom.querySelector('.notes-image-resize')!;
-    // jsdom draws nothing, so the drag starts from width 0 and the clamp floor applies.
     pill.dispatchEvent(new MouseEvent('pointerdown', { clientX: 100, bubbles: true }));
     window.dispatchEvent(new MouseEvent('pointermove', { clientX: 180 }));
     window.dispatchEvent(new MouseEvent('pointermove', { clientX: 260 }));
@@ -465,8 +436,6 @@ describe('image NodeView', () => {
     column.getBoundingClientRect = () => new DOMRect(0, 0, 600, 400);
     column.appendChild(realized.dom);
     document.body.appendChild(column);
-    // The figure is only as wide as its picture now, so a ceiling read off it would be the width
-    // the drag started from and the picture could never be grown.
     realized.dom.getBoundingClientRect = () => new DOMRect(0, 0, 240, 100);
 
     const pill = realized.dom.querySelector('.notes-image-resize')!;
@@ -522,7 +491,6 @@ describe('image NodeView', () => {
     expect(pills).toHaveLength(2);
     expect(pills[0].getAttribute('role')).toBe('slider');
     const img = realized.dom.querySelector('img')!;
-    // jsdom measures nothing, so the step reads the committed width through the frame.
     img.getBoundingClientRect = () => new DOMRect(0, 0, 300, 100);
     pills[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(currentState().doc.firstChild!.attrs.width).toBe(315);
@@ -632,16 +600,13 @@ describe('image NodeView', () => {
   });
 
   it('draws a crop as a shaped frame with the source offset behind it', async () => {
-    // A window a quarter wide and an eighth tall, offset a quarter across and half down.
     const crop = { x: 0.25, y: 0.5, w: 0.25, h: 0.125, aspect: 2 };
     const { realized } = mountImage({ path: 'aaaa.png', crop });
     await flush();
 
     const frame = realized.dom.querySelector('.notes-image-frame') as HTMLElement;
     expect(frame.classList.contains('is-cropped')).toBe(true);
-    // The CSSOM normalizes a bare ratio to its two-part form.
     expect(frame.style.aspectRatio).toBe('2 / 1');
-    // Never resized, so the frame takes the column, matching the PDF export.
     expect(frame.style.width).toBe('100%');
 
     const img = realized.dom.querySelector('img')!;
@@ -656,7 +621,6 @@ describe('image NodeView', () => {
     await flush();
     const frame = cropped.realized.dom.querySelector('.notes-image-frame') as HTMLElement;
     expect(frame.style.width).toBe('300px');
-    // The inner layer's size belongs to the window; a px width there would move the crop.
     expect(cropped.realized.dom.querySelector('img')!.style.width).toBe('200%');
 
     const plain = mountImage({ path: 'aaaa.png', width: 300 });
@@ -675,7 +639,6 @@ describe('image NodeView', () => {
     const img = realized.dom.querySelector('img')!;
 
     const pill = realized.dom.querySelector('.notes-image-resize')!;
-    // jsdom draws nothing, so the drag starts from width 0 and the clamp floor applies.
     pill.dispatchEvent(new MouseEvent('pointerdown', { clientX: 100, bubbles: true }));
     window.dispatchEvent(new MouseEvent('pointermove', { clientX: 340 }));
     window.dispatchEvent(new MouseEvent('pointerup', { clientX: 340 }));
@@ -697,7 +660,6 @@ describe('image NodeView', () => {
     expect(realized.dom.querySelector('.notes-image-frame')!.classList.contains('is-cropped')).toBe(true);
     expect(realized.dom.querySelector('img')!.style.width).toBe('200%');
 
-    // Same window again: nothing is rebuilt, so the element identity survives.
     const before = realized.dom.querySelector('img');
     expect(realized.update!(image({ path: 'aaaa.png', crop: { ...crop }, width: 200 }))).toBe(true);
     expect(realized.dom.querySelector('img')).toBe(before);

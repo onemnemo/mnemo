@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Arrowing into a caption that is not on the page.
- *
- * The caption line is mandatory and clipped rather than removed, so the caret can reach a line
- * with no height and no ink. Nothing about a selection move reaches a NodeView on its own, which
- * is why the caret is a decoration; this pins both halves, the decoration itself and the class
- * arriving on the figure the view drew.
- */
-
 import { describe, expect, it } from 'vitest';
 import { EditorView } from 'prosemirror-view';
 import { TextSelection } from 'prosemirror-state';
@@ -34,7 +25,6 @@ function note(caption: string) {
   return built;
 }
 
-/** Position just before the image block, which is the second child. */
 function imagePos(doc: { child: (index: number) => { nodeSize: number } }): number {
   return doc.child(0).nodeSize;
 }
@@ -71,9 +61,6 @@ describe('the plugin state', () => {
     const before = captionCaretDecorationSet(inCaption);
     expect(before).toBeDefined();
 
-    // Typing inside the caption changes the document on every keystroke, but the caret stays in
-    // the same picture's caption, at the same node position: the walk that rebuilds the set has
-    // nothing new to find and should not run again.
     const typed = inCaption.apply(inCaption.tr.insertText('!', inCaption.selection.from));
     const after = captionCaretDecorationSet(typed);
     expect(after).toBe(before);
@@ -109,12 +96,10 @@ describe('a caption the caret has arrived in', () => {
     const figure = view.nodeDOM(at);
     if (!(figure instanceof HTMLElement)) throw new Error('the image did not render');
 
-    // An empty caption nobody asked for is out of the way, but still in the document.
     expect(figure.getAttribute('data-caption')).toBe('hidden');
     expect(figure.classList.contains(CAPTION_CARET_CLASS)).toBe(false);
     expect(figure.querySelector('.notes-image-caption')).not.toBeNull();
 
-    // What arrowing down produces: the caret one position into the block, which is the line.
     view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at + 1), 1)));
     expect(figure.classList.contains(CAPTION_CARET_CLASS)).toBe(true);
     expect(figure.getAttribute('data-caption')).toBe('hidden');

@@ -24,20 +24,17 @@ const STEPS: Readonly<Record<string, PickerStep>> = {
   ArrowDown: "down",
 }
 
-/** Room a sticky group label takes at the top of the scroll area. */
+/** Space kept for the sticky group label at the top of the scroll area. */
 const LABEL_ROOM = 30
 
 const FADE = "24px"
 
 export interface SymbolPickerProps {
   anchor: Rect
-  /** Where the popover is mounted, so the opener can remove it in one step. */
   container: HTMLElement
   recents: readonly string[]
   onPick: (entry: SymbolEntry, keepOpen: boolean) => void
-  /** Escape closes and gives the caret back. */
   onCancel: () => void
-  /** A press or focus outside closes it and leaves focus where it went. */
   onDismiss: () => void
 }
 
@@ -55,13 +52,6 @@ function virtualAnchor(anchor: Rect) {
   return { current: { getBoundingClientRect: () => ({ ...rect, toJSON: () => rect }) as DOMRect } }
 }
 
-/**
- * The browsing path to a symbol: a small popover over the note with a search
- * field, a row of group buttons that scroll one list, and a footer naming the
- * character under the pointer or the cursor with the name that types it.
- * Focus stays in the search field, so typing always searches and the arrow keys
- * walk the grid.
- */
 export function SymbolPicker({ anchor, container, recents, onPick, onCancel, onDismiss }: SymbolPickerProps) {
   const t = useT()
   const nt = (key: string, params?: Record<string, string | number>) => t("NotesEditor", key, params)
@@ -161,7 +151,6 @@ export function SymbolPicker({ anchor, container, recents, onPick, onCancel, onD
       if (shown) onPick(shown, event.shiftKey)
       return
     }
-    // A key typed while a button has focus belongs to the search.
     if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && event.target !== input.current) input.current?.focus()
   }
 

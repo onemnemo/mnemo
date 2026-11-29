@@ -20,11 +20,6 @@ function hintCount(state: EditorState): number {
   return set ? set.find().length : 0;
 }
 
-/**
- * Focus and blur through the plugin's own DOM handlers, the entry point the view
- * uses, since whether the editor has focus is not something the state can be
- * asked and the hint now depends on it.
- */
 function setFocus(state: EditorState, focused: boolean): EditorState {
   const view = {
     state,
@@ -38,7 +33,6 @@ function setFocus(state: EditorState, focused: boolean): EditorState {
   return view.state;
 }
 
-/** Hints drawn with the caret collapsed at the end of a focused document. */
 function hintsAtEnd(doc: PMNode): number {
   let state = EditorState.create({ schema, doc, plugins: [plugin] });
   state = state.apply(state.tr.setSelection(Selection.atEnd(state.doc)));
@@ -61,8 +55,6 @@ describe('slashHintPlugin', () => {
   });
 
   it('draws nothing while the editor has no focus', () => {
-    // A prompt for the next keystroke, on a block nobody is typing into: the
-    // caret stays where it was when the reader clicked into the sidebar.
     let state = EditorState.create({ schema, doc: docOf(paragraph()), plugins: [plugin] });
     state = state.apply(state.tr.setSelection(Selection.atEnd(state.doc)));
     expect(hintCount(state)).toBe(0);
@@ -75,7 +67,6 @@ describe('slashHintPlugin', () => {
   });
 
   it('only hints the empty block the caret is in', () => {
-    // Caret lands in the second empty paragraph: exactly one hint, on that block.
     expect(hintsAtEnd(docOf(paragraph(), paragraph()))).toBe(1);
   });
 });

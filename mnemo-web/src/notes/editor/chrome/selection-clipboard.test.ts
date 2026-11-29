@@ -1,16 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The menu's clipboard verbs, and above all what paste is allowed to do.
- *
- * Two things are pinned about it. The row is drawn only where a clipboard read
- * is answered without asking the reader, which is a property of the engine and
- * not of the machine a test runs on, so the platform is set here rather than
- * read. And the content reaches the document as a paste event on the editor's
- * own node, so the pipeline behind Ctrl+V is the one that places it; a second
- * insertion path here would drift from it.
- */
-
 import { EditorState, Plugin, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -20,7 +9,7 @@ import { blockSelectionKey } from '../../selection/block-selection-plugin';
 import { block, span } from '../mapper/fixtures';
 import { canPasteFromMenu, hasClipboardSelection, runPasteVerb } from './selection-clipboard';
 
-/** jsdom carries neither, and the engines this ships on carry both. */
+// jsdom has no DataTransfer or ClipboardEvent so these classes stand in.
 class FakeTransfer {
   private readonly store = new Map<string, string>();
   readonly files: File[] = [];
@@ -54,7 +43,6 @@ function mount(): EditorState {
   return built.state;
 }
 
-/** A text range over the first block's word. */
 function ranged(state: EditorState): EditorState {
   const tr = state.tr;
   return state.apply(tr.setSelection(TextSelection.create(tr.doc, 1, 4)));
@@ -75,7 +63,6 @@ function setPlatform(platform: string): void {
   Object.defineProperty(navigator, 'platform', { value: platform, configurable: true });
 }
 
-/** What `navigator.clipboard.read()` answers with, one item carrying every type. */
 function setClipboard(entries: readonly (readonly [string, string])[] | null): void {
   const value =
     entries === null
@@ -104,14 +91,12 @@ function setRefusedClipboard(): void {
   });
 }
 
-/** A window that answers a clipboard read itself, which is what the shipped ones do. */
 function permissive(): void {
   setPlatform('Win32');
   Reflect.set(globalThis, 'DataTransfer', FakeTransfer);
   Reflect.set(globalThis, 'ClipboardEvent', FakeClipboardEvent);
 }
 
-/** The editor as it really is, so a paste lands through the whole pipeline. */
 function fullView(): EditorView {
   const host = document.createElement('div');
   document.body.appendChild(host);
@@ -121,7 +106,6 @@ function fullView(): EditorView {
   return view;
 }
 
-/** A view whose only plugin records the paste event, so the transfer can be read off it. */
 function probeView(): { view: EditorView; seen: FakeTransfer[] } {
   const seen: FakeTransfer[] = [];
   const probe = new Plugin({
@@ -189,7 +173,7 @@ describe('canPasteFromMenu', () => {
 });
 
 describe('runPasteVerb', () => {
-  it('carries every usable type the clipboard answered with', async () => {
+  it('pastes every usable type the clipboard answered with', async () => {
     permissive();
     setClipboard([
       ['text/plain', 'plain words'],

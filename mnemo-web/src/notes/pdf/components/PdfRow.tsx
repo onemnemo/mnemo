@@ -1,6 +1,5 @@
 import type { ReactNode } from "react"
 
-/** Label on the left, the control on the right, as everywhere else in Settings. */
 export function PdfRow({
   label,
   hint,

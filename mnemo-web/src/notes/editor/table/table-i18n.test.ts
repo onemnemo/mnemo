@@ -1,11 +1,3 @@
-/**
- * The table's strings, pinned against the real bundle.
- *
- * `translate` returns a miss as the bare key, so a typo here does not fail a
- * build, it ships a menu row labelled `TableClearContents`. The C# bundle tests
- * already guard that every other language carries every key English does, so
- * pinning English pins all five.
- */
 import { describe, expect, it } from 'vitest';
 
 import { mergedEnglishBundle, resolves } from '@/i18n/test-bundle';

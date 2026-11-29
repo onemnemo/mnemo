@@ -11,17 +11,6 @@ import type { BlockRegistry } from '../editor/registry/build';
 import { documentHeadings, type HeadingEntry } from '../editor/projection/headings';
 import { currentHeadingIndex } from './current-heading';
 
-/**
- * The floating index: a pill in the corner of the editor that opens the note's
- * heading outline and shows how far down the reader is.
- *
- * The outline is the shared heading projection, so a click scrolls to a position
- * the editor agrees is that block. The reading percent is a plain scroll
- * fraction, and the current section is the last heading at or above the top of
- * the viewport, approximate on purpose: exact tracking is not worth reflowing a
- * large document on every scroll frame. It is found by binary search and read
- * at most once per frame, since every probe is a layout read.
- */
 export function IndexChip({
   view,
   registry,
@@ -71,8 +60,6 @@ export function IndexChip({
     });
   }, [scrollRef, currentHeading, readOutline]);
 
-  // Track scroll: refresh the percent and the current section, and light the chip
-  // up briefly so it is legible while the reader is moving.
   useEffect(() => {
     const container = scrollRef.current;
     if (!container) return;
@@ -95,7 +82,6 @@ export function IndexChip({
     };
   }, [scrollRef, updateProgress]);
 
-  // Close the popover on an outside click or Escape.
   useEffect(() => {
     if (!open) return;
     const onDown = (event: MouseEvent) => {
@@ -133,8 +119,7 @@ export function IndexChip({
       const delta = element.getBoundingClientRect().top - container.getBoundingClientRect().top;
       container.scrollTop += delta - 24;
     } catch {
-      // A virtualized-out block has no node; leave the scroll where it is rather
-      // than jumping to a guessed offset.
+      // A virtualized-out block has no node. Leave the scroll where it is.
     }
   };
 

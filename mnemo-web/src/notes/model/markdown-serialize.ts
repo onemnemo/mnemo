@@ -1,36 +1,14 @@
-/**
- * `InlineSpan[]` -> inline markdown, the inverse of `parseInlineMarkdown`.
- *
- * A faithful port of Mnemo.Infrastructure's `InlineMarkdownSerializer` so a note
- * copied here reads back the same as one copied on the desktop: the two apps
- * share the wire span model, so serializing over `InlineSpan` rather than over
- * ProseMirror marks keeps the clipboard dialect identical on both sides.
- *
- * Only the styles markdown can express survive the trip: bold, italic,
- * strikethrough, code and links. Underline, highlight, sub/sup and colours have
- * no markdown form and are dropped here exactly as the desktop drops them, which
- * is why this is the *fallback* representation and the exact same-app path
- * carries the ProseMirror slice instead.
- */
+// Ported from the desktop InlineMarkdownSerializer so both apps copy the same markdown.
 
 import { HARD_BREAK } from './hard-break';
 import { isTextSpan, type InlineSpan, type TextSpan } from './types';
 
-/** Matches an already-formed image run so escaping leaves embedded images intact. */
 const embeddedImage = /!\[[^\]]*\]\([^)]+\)(?:\{align=(?:left|center|right)\})?/gi;
 
-/** Characters that would otherwise be read as markdown control syntax in literal text. */
 const markdownSpecials = new Set(['\\', '*', '_', '~', '`', '[', ']', '<']);
 
-/**
- * Characters that open a block when they start a line: a heading, a bullet, a quote, a
- * table row, an HTML block, a setext underline or a math fence. Escaped only at a line
- * start, where a reader that folds a hard break onto the next line would otherwise hand
- * them to a document parser as the start of a new block.
- */
 const lineStartSpecials = new Set(['#', '-', '+', '>', '|', '<', '=', '$']);
 
-/** An ordered list marker at a line start; the dot or bracket is what gets escaped. */
 const orderedMarker = /^\d{1,9}[.)]/;
 
 export function serializeInlineMarkdown(spans: readonly InlineSpan[]): string {
@@ -42,8 +20,7 @@ export function serializeInlineMarkdown(spans: readonly InlineSpan[]): string {
 function serializeSpan(span: InlineSpan): string {
   switch (span.kind) {
     case 'equation':
-      // An empty chip is a placeholder with nothing to say, and the `$$` it would write
-      // is a fence to every reader, which swallows the rest of the document into one equation.
+      // An empty equation writes nothing since $$ would fence the rest of the document.
       return span.latex.length === 0 ? '' : `$${span.latex}$`;
     case 'fraction':
       return `\\${span.numerator}/${span.denominator}`;
@@ -58,7 +35,7 @@ function serializeTextSpan(span: TextSpan): string {
   const style = span.style;
   if (style.code) return serializeCodeSpan(span.text);
 
-  // A break at either edge goes outside the styling so it cannot leave an empty or unclosed run.
+  // A break at either edge sits outside the styling so no run is left unclosed.
   const [, lead, core, trail] = /^([\r\n]*)([\s\S]*?)([\r\n]*)$/.exec(span.text) ?? [];
   if (!core) return escapePreservingEmbeddedImages(span.text);
 
@@ -71,13 +48,7 @@ function serializeTextSpan(span: TextSpan): string {
   return escapePreservingEmbeddedImages(lead) + out + escapePreservingEmbeddedImages(trail);
 }
 
-/**
- * A code span is fenced by one more backtick than its longest internal run, with
- * a space of padding when it contains any backtick at all, so the delimiters can
- * never collide with the content. A newline cannot ride inside the span, where a
- * backslash is literal and CommonMark reads a line ending as a space, so the span
- * is closed, the hard break written, and the span reopened on the next line.
- */
+// A newline closes the code span with a hard break and reopens it on the next line.
 function serializeCodeSpan(text: string): string {
   if (text.includes('\n') || text.includes('\r')) {
     return text
@@ -110,11 +81,6 @@ function escapeLinkDestination(url: string): string {
   return url.replaceAll('\\', '\\\\').replaceAll(')', '\\)');
 }
 
-/**
- * Backslash-escapes markdown control characters. A newline becomes a hard break, so a
- * reader that splits on physical lines still knows it was inside the block, and what
- * follows the break is escaped as a line start, so the folded line cannot open a block.
- */
 export function escapeMarkdownText(text: string): string {
   if (text.length === 0) return text;
   const normalized = text.replace(/\r\n?/g, '\n');
@@ -128,7 +94,7 @@ export function escapeMarkdownText(text: string): string {
       continue;
     }
     if (lineStart) {
-      // Blanks do not end the line start: a reader trims them before it looks for a marker.
+      // Blanks keep the line start since a reader trims them before it looks for a marker.
       if (ch === ' ' || ch === '\t') {
         out += ch;
         continue;
@@ -150,11 +116,6 @@ export function escapeMarkdownText(text: string): string {
   return out;
 }
 
-/**
- * Escapes literal text but leaves any `![alt](path)` run it contains untouched,
- * so an image already written in markdown is not mangled by escaping its
- * brackets and parentheses.
- */
 function escapePreservingEmbeddedImages(text: string): string {
   if (text.length === 0) return text;
 

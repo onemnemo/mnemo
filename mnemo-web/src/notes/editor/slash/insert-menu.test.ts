@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The insert menu under the full editing plugin stack: it opens on a block, its
- * own search field narrows the same rows the slash menu has, and a pick puts the
- * block under the one it was opened on with the caret in it.
- */
-
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';

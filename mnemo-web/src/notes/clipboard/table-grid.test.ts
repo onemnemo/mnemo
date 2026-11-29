@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The cell clipboard: serializing a rectangle to the grid formats a spreadsheet
- * reads, parsing those formats back, and the end to end paste that spreads a grid
- * across cells (growing the table), builds a table from a pasted HTML table, and
- * leaves ordinary tab text alone outside a table.
- */
 
 import { describe, expect, it } from 'vitest';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
@@ -18,8 +12,6 @@ import { handleInternalPaste, richGrid } from './paste';
 import { gridToHtml, gridToTsv, isMultiCell, linesToHtml, parseClipboardGrid } from './table-grid';
 
 const { schema, registry } = createEditorSchema();
-
-// --- builders ---------------------------------------------------------------
 
 function line(text?: string): PMNode {
   return schema.nodes.line.create(null, text ? schema.text(text) : null);
@@ -44,7 +36,6 @@ function transfer(types: Record<string, string>): DataTransfer {
   return { getData: (type: string) => types[type] ?? '' } as unknown as DataTransfer;
 }
 
-/** A minimal view whose state is reapplied on dispatch, enough for the paste path. */
 function fakeView(document: PMNode, from: number): EditorView {
   const holder = {
     state: EditorState.create({
@@ -77,8 +68,6 @@ function firstTable(document: PMNode): PMNode | null {
 function textGrid(t: PMNode): string[][] {
   return tableRows(t).map((row) => rowCells(row).map((c) => c.textContent));
 }
-
-// --- serialization ----------------------------------------------------------
 
 describe('grid serialization', () => {
   it('writes tab separated text, flattening a cell break to a space', () => {
@@ -120,8 +109,6 @@ describe('parseClipboardGrid', () => {
   });
 
   it('is nothing when the fragment carries prose around the table', () => {
-    // The tab separated text of such a fragment is the article's own tabs, so it
-    // is no grid either and the whole clipboard belongs to the HTML path.
     const parsed = parseClipboardGrid(
       transfer({
         'text/html': '<p>Intro.</p><table><tr><td>a</td><td>b</td></tr></table>',
@@ -152,8 +139,6 @@ describe('parseClipboardGrid', () => {
   });
 });
 
-// --- paste ------------------------------------------------------------------
-
 describe('pasting a grid', () => {
   it('spreads a tab separated grid across cells from the caret', () => {
     const t = table(tableRow(cell(), cell()), tableRow(cell(), cell()));
@@ -168,7 +153,6 @@ describe('pasting a grid', () => {
       ['X', 'Y'],
       ['Z', 'W'],
     ]);
-    // Untouched blocks around the table survive.
     expect(view.state.doc.child(0).textContent).toBe('before');
   });
 
@@ -212,7 +196,6 @@ describe('pasting a grid', () => {
 
     handleInternalPaste(view, transfer({ 'text/plain': 'a\tb\tc' }), registry);
 
-    // No table was conjured from plain tab text; it stayed in the paragraph.
     expect(firstTable(view.state.doc)).toBeNull();
     expect(view.state.doc.textContent).toContain('a');
   });
@@ -235,7 +218,6 @@ describe('pasting a grid', () => {
     const text = view.state.doc.textContent;
     expect(text).toContain('Intro paragraph.');
     expect(text).toContain('Closing paragraph.');
-    // The table came through the HTML path as a table, not as loose cell text.
     expect(textGrid(firstTable(view.state.doc)!)).toEqual([['a', 'b']]);
   });
 
@@ -256,13 +238,10 @@ describe('pasting a grid', () => {
     expect(handled).toBe(true);
     const types: string[] = [];
     view.state.doc.forEach((node) => types.push(node.type.name));
-    // A heading in a cell is the page's structure, not a cell's text.
     expect(types).toContain('heading');
     expect(view.state.doc.textContent).toContain('First body paragraph.');
   });
 });
-
-// --- marks in cells ---------------------------------------------------------
 
 describe('copying cells and pasting them back', () => {
   const bold = schema.marks.strong;
@@ -275,8 +254,7 @@ describe('copying cells and pasting them back', () => {
     );
   }
 
-  /** What a copy of `rect` of `source` puts on the clipboard. */
-  function copied(source: PMNode, rect: { r0: number; c0: number; r1: number; c1: number }): DataTransfer {
+    function copied(source: PMNode, rect: { r0: number; c0: number; r1: number; c1: number }): DataTransfer {
     const box = normalizeRect(rect);
     return transfer({
       'text/plain': gridToTsv(readRectText(source, box)),
@@ -348,7 +326,6 @@ describe('copying cells and pasting them back', () => {
     const target = table(tableRow(cell('a'), cell('b')), tableRow(cell('c'), cell('d')));
     const view = fakeView(doc(target), cellCaretPos(target, 0, 0, 1, 'start')!);
 
-    // A column copies as a grid of one cell per row, tab separated text has no tabs, so it comes as HTML.
     handleInternalPaste(view, data, registry);
 
     expect(textGrid(firstTable(view.state.doc)!)).toEqual([
@@ -432,7 +409,6 @@ describe('what a marked HTML paste lets through', () => {
 
     handleInternalPaste(view, transfer({ 'text/plain': `1${tab}2` }), registry);
 
-    // Not spread over cells: the paste took the ordinary text path, tab and all.
     const cells = firstTable(view.state.doc) ? textGrid(firstTable(view.state.doc)!).flat() : [];
     expect(cells).not.toContain('1');
     expect(cells).not.toContain('2');

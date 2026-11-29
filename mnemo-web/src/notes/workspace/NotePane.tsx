@@ -12,16 +12,6 @@ import { buildNoteEditState } from '../edit/build-edit-state';
 import { NoteSurface } from './NoteSurface';
 import { useEditorMeasure } from './useEditorMeasure';
 
-/**
- * The editor half of the workspace: fetch one note and keep its four states
- * distinguishable, loading, failed, invalid (quarantine) and empty, each on its
- * own surface, with the editor for a rendered note. A note written before the
- * block editor existed keeps its plain content rather than reading as empty.
- *
- * Perceived loading is a stable skeleton bar, not a spinner that resolves into a
- * different layout, and every placeholder shares the loaded document's measure so
- * the column never jumps width as it resolves.
- */
 export function NotePane({ noteId }: { noteId: string }) {
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);
@@ -34,17 +24,12 @@ export function NotePane({ noteId }: { noteId: string }) {
   const latest = useRef(note);
   latest.current = note;
 
-  // Keyed on identity and a deliberate reload, reading current bytes through a
-  // ref, so a refetch after autosave never rebuilds the document under the caret.
+  // Current bytes come through a ref so a refetch after autosave does not rebuild the document under the caret.
   const loaded = useMemo(() => {
     const current = latest.current;
     if (!current) return null;
     const blocks = parseBlocks(current.blocks ?? []);
     const services = createNoteAssetServices(current.id);
-    // A note with no blocks but plain legacy content is shown read-only. Anything
-    // else, a brand-new note included, opens the editor: `buildNoteEditState`
-    // seeds a single empty block, so the never-fully-empty invariant holds and the
-    // caret has somewhere to land instead of the note being stuck on an empty card.
     const legacyOnly = blocks.length === 0 && current.content.trim().length > 0;
     return {
       blocks,
@@ -88,10 +73,7 @@ export function NotePane({ noteId }: { noteId: string }) {
 
   const title = note.title.trim() || nt('Untitled');
 
-  // Legacy: no blocks, but plain content written before the block editor. Shown
-  // read-only rather than opened as an editable blank that autosave would write
-  // over. A note with no blocks and no legacy content is not shown here; it opens
-  // the editor below, seeded with one empty block.
+  // Read-only so autosave cannot write over legacy content.
   if (!loaded || loaded.legacyOnly) {
     return (
       <div className="flex h-full min-h-0 flex-col">
@@ -103,8 +85,7 @@ export function NotePane({ noteId }: { noteId: string }) {
     );
   }
 
-  // Invalid: the schema cannot represent this note. Held intact, never opened as
-  // an editable blank that autosave would write over the real content.
+  // Held intact so autosave cannot write over a note the schema cannot represent.
   if (loaded.edit && !loaded.edit.ok) {
     return (
       <div className="flex h-full min-h-0 flex-col">
@@ -127,8 +108,7 @@ export function NotePane({ noteId }: { noteId: string }) {
 
   return loaded.edit?.ok ? (
     <NoteSurface
-      // The nonce is in the key so a reload is a full remount: the session owns
-      // its document, and there is no way to hand it a different one.
+      // The nonce in the key makes a reload a full remount because the session owns its document.
       key={`${note.id}:${String(reloadNonce)}`}
       noteId={note.id}
       sid={note.sid}

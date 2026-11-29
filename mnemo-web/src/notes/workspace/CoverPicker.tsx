@@ -21,36 +21,17 @@ import {
 } from './cover-upload';
 import { moveSwatchFocus } from './cover-swatch-keys';
 
-/**
- * The band aspect assumed when the banner cannot be measured, such as opening the editor
- * before any cover has ever been set. Matches the design prototype's own cover ratio.
- */
 const COVER_BAND_ASPECT_FALLBACK = 30 / 7;
 
-/** A patch to the two fields a cover choice ever touches together. */
 export interface CoverChange {
   cover: string | null;
   coverCrop: string | null;
 }
 
-/** The crop to store for a confirmed edit, null instead of a no-op crop over the whole source. */
 function storedCrop(crop: ImageCrop): string | null {
   return isWholeCrop(crop) ? null : serializeCoverCrop(crop);
 }
 
-/**
- * A popover of cover swatches, an upload for an image of the user's own, a reposition
- * for one already set, and a clear option once one is set. Open state is optionally
- * controlled, so the note's actions menu can raise the same picker the inline
- * affordance uses rather than growing a second one of its own.
- *
- * Upload and reposition both hand off to the shared image editor dialog rather than a
- * native file input: the same crop frame both add a cover and adjust one already set,
- * so the two flows cannot drift the way two separate pickers eventually would. The
- * popover closes before the dialog opens (the ticket below still guards a stale result
- * against whatever the popover was reopened to choose in the meantime), so the two
- * floating layers are never on screen together.
- */
 export function CoverPicker({
   token,
   coverCrop,
@@ -62,7 +43,7 @@ export function CoverPicker({
 }: {
   token: string | null;
   coverCrop: string | null;
-  /** The banner's live width over its fixed height, read fresh each time the editor opens. */
+  /** Read fresh on each call because the banner width changes with the layout. */
   measureBandAspect: () => number;
   onChange: (next: CoverChange) => void;
   children: ReactNode;
@@ -81,23 +62,14 @@ export function CoverPicker({
   const [problem, setProblem] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  // A rejection belongs to the session that showed it, but the picker itself closes
-  // before the editor dialog even opens, so a failure that lands in the background
-  // arrives while this is already closed and would otherwise show as nothing at all.
-  // The latch is only the secondary record, kept for whoever reopens the popover;
-  // `fail` below fires the toast that is the actual user-visible signal. Only a
-  // closing counts as the session ending, so the latch clears on the way out rather
-  // than on the way back in; keyed on open rather than on the toggle, because the
-  // note's actions menu drives that prop from the outside.
+  // The latch clears on close and is keyed on `open` because the menu drives that prop.
   const wasOpen = useRef(open);
   useEffect(() => {
     if (wasOpen.current && !open) setProblem(null);
     wasOpen.current = open;
   }, [open]);
 
-  // Every deliberate choice and every editor session takes the next ticket, so a result
-  // that lands after the user moved on can tell it is no longer the current one. A guard
-  // rather than a disabled picker: a slow upload should not freeze the swatches behind it.
+  // Each session takes a ticket so a stale result is detected as no longer current.
   const ticket = useRef(0);
   const claim = () => {
     ticket.current += 1;
@@ -111,17 +83,11 @@ export function CoverPicker({
     setOpen(false);
   };
 
-  /** The frame aspect to open the editor with: the live band, guarded against an unmeasurable one. */
   const currentAspect = () => {
     const measured = measureBandAspect();
     return Number.isFinite(measured) && measured > 0 ? measured : COVER_BAND_ASPECT_FALLBACK;
   };
 
-  /**
-   * A cover upload or metadata write that failed after the popover already closed. The toast
-   * fires immediately, because without one the action reads as a click that did nothing; the
-   * latch is kept only so reopening the popover still explains why.
-   */
   const fail = () => {
     setProblem('CoverUploadFailed');
     toast.warning(nt('CoverUploadFailed'));
@@ -158,9 +124,7 @@ export function CoverPicker({
     const mine = claim();
     setProblem(null);
 
-    // The dialog has nothing to show until these bytes arrive, so the fetch is its own busy
-    // leg: without it, closing the popover and the dialog opening leave a gap with no signal
-    // in between, which reads as a click that did nothing.
+    // The fetch counts as busy because closing the popover would otherwise leave no signal.
     setUploading(true);
     let src: string;
     try {

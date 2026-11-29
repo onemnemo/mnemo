@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { boxLine, CHROME_HEIGHT, chromeRowGeometry, chromeRowTop, rowTopForLine, splitterBarY, SPLITTER_BAR_REACH } from './chrome-row';
 
 describe('rowTopForLine', () => {
-  // The row is 28px tall and its buttons are centred in it, so the row's centre is the line's.
   it.each([
     ['a paragraph line', { top: 100, height: 26.4 }, 99.2],
     ['a heading one line', { top: 100, height: 34 }, 103],
@@ -43,7 +42,6 @@ describe('chromeRowTop with a line', () => {
 });
 
 describe('splitterBarY', () => {
-  // A 200px column group whose splitter starts at y 0. The bar is 56px at most, so 28px either side of its centre.
   const splitter = { splitterTop: 0, splitterHeight: 200 };
 
   it('leaves the bar at the middle when the row is far from it', () => {
@@ -77,7 +75,6 @@ describe('splitterBarY', () => {
   });
 
   it('shrinks the bar to the free part of the gap when the group is short', () => {
-    // 60px group, row over 14 to 42: 10px above and 14px below once 4px of air is kept, so below wins.
     expect(splitterBarY({ splitterTop: 0, splitterHeight: 60, rowTop: 14, rowBottom: 42 })).toEqual({ y: 53, height: 14 });
   });
 

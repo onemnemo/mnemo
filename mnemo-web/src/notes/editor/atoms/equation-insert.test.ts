@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Inserting an inline equation, end to end through a mounted view: the atom the
- * command creates opens its own source editor, prefilled with the text it was
- * made from. Driven through a real `EditorView` rather than the NodeView
- * harness, because the whole point of the seam is that a command with no view
- * reaches the view that is built while its transaction is applied.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { EditorState, TextSelection, type Plugin } from 'prosemirror-state';
 import { createDocumentMapper } from '../mapper/document';
@@ -29,7 +21,6 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-/** A one-paragraph note holding `text`, mounted with its whole line selected. */
 function mountWithSelection(text: string, plugins: Plugin[] = [equationOpenOnInsert()]): MountedEditor {
   const block: Block = {
     id: 'id-1',
@@ -77,17 +68,15 @@ describe('inserting an inline equation', () => {
   it('opens the source editor on the atom it just created', async () => {
     const m = mountWithSelection('E=mc^2');
     insertEquation()(m.view.state, m.view.dispatch);
-    // The open is deferred so the view can finish applying the transaction.
     await Promise.resolve();
     expect(sourceField()?.value).toBe('E=mc^2');
   });
 
-  it('still opens under the whole plugin stack, whose plugins append transactions of their own', async () => {
+  it('still opens under the full plugin stack', async () => {
     const m = mountWithSelection('E=mc^2', editorPlugins(registry, inline));
     insertEquation()(m.view.state, m.view.dispatch);
     await Promise.resolve();
     expect(sourceField()?.value).toBe('E=mc^2');
-    // Consumed on open: a redraw of the same atom opens nothing more.
     sourceField()?.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
     );
@@ -115,7 +104,6 @@ describe('inserting an inline equation', () => {
       new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
     );
     expect(sourceField()).toBeNull();
-    // Any later transaction rebuilds views without reopening the card.
     m.view.dispatch(m.view.state.tr.insertText('!', m.view.state.doc.content.size - 2));
     await Promise.resolve();
     expect(sourceField()).toBeNull();

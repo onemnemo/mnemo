@@ -87,8 +87,6 @@ describe('documentWordCount', () => {
   });
 
   it('equals the token count of the canonical text projection', () => {
-    // The metadata line and the search index cannot disagree about how long a
-    // note is, because they count the same string.
     const doc = docOf([
       blockOf({ type: 'Heading2', spans: [text('A heading here')] }),
       blockOf({ type: 'Quote', spans: [text('a quoted line')] }),

@@ -1,22 +1,8 @@
-/**
- * A cropped picture, as pixels.
- *
- * Inside the note a crop is four fractions over an untouched source. The clipboard and the file
- * system have never heard of one, so this is the boundary where it becomes an image: the window is
- * drawn onto a canvas at the size it samples, and what comes out is what the note shows rather
- * than the original somebody cropped away from.
- */
-
 import type { ImageCrop } from '@/components/ui/image-editor/geometry';
 import { exportFileName } from '@/api/export-file';
 import { KeyedError } from '@/i18n/keyed-error';
 
-/**
- * How far the longest side may run.
- *
- * Past a few thousand pixels a side, canvas allocation starts failing outright on some machines,
- * and a screenshot pasted at full resolution reaches that on its own.
- */
+// Some machines fail canvas allocation past a few thousand pixels.
 export const MAX_BAKED_EDGE = 2048;
 
 function load(url: string): Promise<HTMLImageElement> {
@@ -32,12 +18,7 @@ function load(url: string): Promise<HTMLImageElement> {
   });
 }
 
-/**
- * The window of `url` named by `crop`, as a PNG blob. A null crop bakes the whole picture.
- *
- * `url` has to be same origin (the asset service hands out API URLs), or the canvas is tainted
- * and `toBlob` throws rather than returning bytes.
- */
+// `url` must be same origin or the canvas is tainted and toBlob throws.
 export async function bakeImage(url: string, crop: ImageCrop | null): Promise<Blob> {
   const image = await load(url);
   const naturalWidth = image.naturalWidth || image.width;
@@ -79,31 +60,17 @@ export async function bakeImage(url: string, crop: ImageCrop | null): Promise<Bl
   });
 }
 
-/**
- * Puts a baked picture on the clipboard.
- *
- * The item is built from the pending blob with nothing awaited first, because WebKit only accepts
- * the write while the click that asked for it is still live. Call it straight from the handler.
- */
+// Nothing is awaited before the write since WebKit only accepts it during the click.
 export function copyBakedImage(pending: Promise<Blob>): Promise<void> {
   if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
     return Promise.reject(new KeyedError('NotesEditor', 'ImageCopyFailed'));
   }
-  // The write rejects with the same error, so the pending blob must not also surface as unhandled.
+  // Stops the pending blob reporting as unhandled when the write rejects.
   pending.catch(() => {});
   return navigator.clipboard.write([new ClipboardItem({ 'image/png': pending })]);
 }
 
-/**
- * A file name a person recognizes: the caption, reduced to what a file system will take.
- *
- * Built on exportFileName's own sanitizing, with the one thing a caption needs beyond it: the
- * whitespace collapse, and a length cap so a paragraph-long caption still fits a file system's
- * name limit. The cap runs on the stem, before .png is appended, and is followed by a second
- * strip of a trailing dot, because the cap can cut mid-string and land on one that
- * exportFileName's own strip (which only reaches the ends of the untruncated caption) never saw.
- * Skipping that second strip is what used to produce a bare dot before the extension.
- */
+// The cap can leave a trailing dot that must be stripped.
 export function bakedImageFileName(caption: string, fallback: string): string {
   const collapsed = caption.replace(/\s+/g, ' ').trim();
   const stem = exportFileName(collapsed, fallback, '')

@@ -1,21 +1,3 @@
-/**
- * A whole note, checked once.
- *
- * Six hundred blocks with deterministic text, so the numbers below are facts
- * about the scheduler rather than about the machine: how many requests a full
- * pass costs, how big each one is, and what a single keystroke costs once the
- * pass is done. The last of those is the one that decides whether the feature
- * is usable in a long note, and it is the one an innocent-looking change to
- * the cache key silently breaks.
- *
- * The second case counts document walks rather than milliseconds. Placing an
- * answer by walking from the start of the document for every flagged word,
- * projecting every block passed, costs O(issues x blocks) on a note where most
- * words are flagged and freezes for over a second on one tick. A count is the
- * honest measurement here: it is the same number on every machine and it says
- * exactly which shape the code has.
- */
-
 import { EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -106,8 +88,6 @@ describe('a full pass over a six hundred block note', () => {
     for (const request of requests) expect(request.paragraphs).toHaveLength(BATCH);
     expect(new Set(requests.flatMap((request) => request.paragraphs.map((p) => p.id))).size).toBe(BLOCKS);
 
-    // One character typed into one paragraph. Everything else is unchanged and
-    // already answered, so nothing else may be asked about again.
     const before = requests.length;
     state = state.apply(state.tr.insertText('x', 4));
     scheduler.noteEdit();
@@ -122,7 +102,6 @@ describe('a full pass over a six hundred block note', () => {
   });
 });
 
-/** Counts the projection calls every block module makes, until it is restored. */
 function countProjection() {
   const counts = { plainText: 0, positionOf: 0 };
   const restores: (() => void)[] = [];
@@ -188,8 +167,6 @@ describe('what placing an answer costs', () => {
       };
     };
 
-    // Every word of every block flagged, which is what an English dictionary
-    // does to a note written in a language nothing installed covers.
     const client = {
       check(request: ProofingCheckRequest): Promise<ProofingCheckResponse> {
         return Promise.resolve({
@@ -208,7 +185,6 @@ describe('what placing an answer costs', () => {
       },
     } as unknown as ProofingClient;
 
-    // Warm the segmentation, which is the one walk this is allowed to pay.
     expect(checkableSegments(state.doc, registry)).toHaveLength(blocks);
 
     const meter = countProjection();
@@ -233,16 +209,11 @@ describe('what placing an answer costs', () => {
     expect(getProofingState(state).paused).toBe(false);
     expect(placed).toBe(blocks * 5);
 
-    // The proof of correct output: every mark covers the word it was reported
-    // for, so this is not a pass that placed nothing and won on cost.
     for (const located of proofingIssues(state)) {
       expect(state.doc.textBetween(located.from, located.to)).toBe(located.issue.text);
     }
 
-    // Zero, not "fewer": a walk from the document start is what the old shape
-    // did, and one call would mean it had come back.
     expect(meter.counts.plainText).toBe(0);
-    // Two crossings per issue, the range's own ends, and nothing per block.
     expect(meter.counts.positionOf).toBe(placed * 2);
 
     scheduler.destroy();

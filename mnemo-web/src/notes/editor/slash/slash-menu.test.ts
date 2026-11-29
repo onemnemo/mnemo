@@ -1,11 +1,6 @@
 // @vitest-environment jsdom
 
-/**
- * The slash menu plugin, driven through a real mounted `EditorView` so the
- * trigger is read out of an actual document and a pick runs the registry's own
- * insert against it. Placement is not asserted here: jsdom measures everything
- * as zero, so that is `floating/position.test.ts`'s job.
- */
+// jsdom measures everything as zero so placement is tested in floating/position.test.ts.
 
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
@@ -22,22 +17,12 @@ import { slashMenuPlugin } from './slash-menu';
 const { schema, registry } = createEditorSchema();
 const mapper = createDocumentMapper(schema, registry);
 
-/**
- * Stands in for the bundle by splitting a key into words, so `Heading3` reads
- * "Heading 3" the way the shipped string does. Matching runs against the
- * resolved label, so a key jammed into one word would make queries like
- * "heading 3" miss for a reason the shipped app does not have. Rows are still
- * asserted by their key, through `data-row`, so a translation edit cannot
- * break a test about behaviour.
- */
 function translate(key: string): string {
   return key.replace(/([a-z])([A-Z0-9])/g, '$1 $2');
 }
 
 beforeAll(() => {
-  // jsdom does no layout and ships neither of these; PM's mousedown path asks
-  // the document what is under the pointer, and the menu scrolls its current
-  // row into view. Both are absent rather than broken.
+  // jsdom has no layout. These two are stubbed.
   (document as Document & { elementFromPoint: () => Element | null }).elementFromPoint = () => null;
   Element.prototype.scrollIntoView = function scrollIntoView(): void {
     // no layout to scroll
@@ -83,7 +68,6 @@ function selectedLabel(): string | undefined {
   return menuEl().querySelector<HTMLElement>('.notes-slash-menu-row.is-selected')?.dataset.row;
 }
 
-/** Types `text` one character at a time, the way the trigger really sees it. */
 function type(view: EditorView, text: string): void {
   for (const character of text) {
     const { from, to } = view.state.selection;
@@ -99,12 +83,10 @@ function press(view: EditorView, key: string): boolean {
   return view.someProp('handleKeyDown', (f) => f(view, event)) === true;
 }
 
-/** Caret at the first offset inside the first block's line. */
 function caretAtStart(view: EditorView): void {
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
 }
 
-/** Caret at the end of the first block's line. */
 function caretAtEnd(view: EditorView): void {
   const line = view.state.doc.child(0).firstChild;
   const end = 2 + (line ? line.content.size : 0);
@@ -183,11 +165,6 @@ describe('when the menu opens', () => {
     expect(isOpen()).toBe(false);
   });
 
-  /**
-   * A path, a route or a date starts with a slash and is ordinary content. The
-   * menu belongs to the keystroke that typed the slash, not to the shape of the
-   * line the caret happens to be in.
-   */
   it('stays closed when the caret is put in a line that already starts with a slash', () => {
     const view = mount([block('Text', [span('/etc/hosts is the file')])]);
     caretAtStart(view);
@@ -221,10 +198,6 @@ describe('when the menu opens', () => {
     expect(isOpen()).toBe(false);
   });
 
-  /**
-   * An inline atom holds a position but no text. A pick replaces only its own
-   * token, so an equation earlier in the line is no reason to refuse.
-   */
   it('opens when the slash is typed after an inline equation', () => {
     const view = mount([
       block('Text', [span(''), { kind: 'equation', latex: 'x^2', style: styled({}) }, span(' ')]),
@@ -278,7 +251,6 @@ describe('the rows', () => {
   });
 
   it('draws an icon in every tile', () => {
-    // The tile reads project art only, so a bare lucide name draws an empty square.
     openMenu();
     const bare = rows()
       .filter((row) => row.querySelector('.notes-slash-menu-row-tile svg') === null)
@@ -299,7 +271,7 @@ describe('the rows', () => {
     expect(rowLabels()).toEqual(['Quote']);
   });
 
-  it('goes away when nothing matches, rather than standing over the line empty', () => {
+  it('closes when nothing matches', () => {
     openMenu('zzz');
     expect(menuEl().hasAttribute('data-hidden')).toBe(true);
   });
@@ -363,8 +335,6 @@ describe('keyboard', () => {
   });
 
   it('keeps the chosen row through a transaction that leaves the query alone', () => {
-    // A late plugin dispatch, the spell checker's marks among them, must not snap the
-    // highlight back, or Enter right after an arrow inserts the top row.
     const view = openMenu();
     press(view, 'ArrowDown');
     press(view, 'ArrowDown');
@@ -388,8 +358,6 @@ describe('keyboard', () => {
     expect(press(view, 'Escape')).toBe(false);
   });
 
-  /** There is no way to put the caret in such a line and use those keys if the
-   * menu claims them, which is what a line beginning with a path costs. */
   it('hands them back on a line it did not raise', () => {
     const view = mount([block('Text', [span('/usr/local/bin')]), block('Text', [span('next')])]);
     caretAtStart(view);
@@ -410,7 +378,6 @@ describe('keyboard', () => {
     expect(lineText(firstBlock(view))).toBe('/quote');
   });
 
-  /** A dismissal is of one trigger, not of the block it was typed in. */
   it('a slash typed afresh raises it again after a dismissal', () => {
     const view = openMenu('quo');
     press(view, 'Escape');
@@ -420,8 +387,6 @@ describe('keyboard', () => {
   });
 
   it('hands Enter and the caret keys back once the query matches nothing', () => {
-    // A path, a date or a route: the line stopped being a command, so the keys
-    // it was borrowing belong to the editor again and Enter splits the block.
     const view = openMenu('usr');
     expect(isOpen()).toBe(false);
     expect(press(view, 'Enter')).toBe(false);
@@ -465,10 +430,6 @@ describe('picking a row', () => {
     expect(firstBlock(view).attrs.level).toBe(3);
   });
 
-  /**
-   * A sid is the name the AI has already been given and quotes back. A
-   * conversion is the same block changing shape, so it has to keep it.
-   */
   it('keeps the block identity across the conversion', () => {
     const original = block('Text', [span('')], { kind: 'empty' }, { sid: 'abc12', order: 7 });
     const view = openMenu('quo', [original]);
@@ -487,7 +448,7 @@ describe('picking a row', () => {
     expect(lineText(firstBlock(view))).toBe('/quo');
   });
 
-  it('a mouse press on a row picks that row, not the highlighted one', () => {
+  it('a mouse press on a row picks that row', () => {
     const view = openMenu('');
     const quote = rows().find((row) => row.dataset.row === 'Quote');
     quote?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
@@ -495,10 +456,6 @@ describe('picking a row', () => {
   });
 });
 
-/**
- * The query typed after a sentence is a command about that sentence's block.
- * A pick replaces exactly the token, so the sentence stays where it was.
- */
 describe('picking a row from a query typed mid-line', () => {
   function openMidLine(query: string, text = 'some text '): EditorView {
     const view = mount([block('Text', [span(text)])]);
@@ -533,13 +490,12 @@ describe('picking a row from a query typed mid-line', () => {
     expect(firstBlock(view).firstChild?.firstChild?.type.name).toBe('equationSpan');
   });
 
-  it('puts a block with nowhere to type after the text rather than over it', () => {
+  it('puts a block with nowhere to type after the text', () => {
     const view = openMidLine('divider');
     press(view, 'Enter');
     expect(firstBlock(view).type.name).toBe('paragraph');
     expect(lineText(firstBlock(view))).toBe('some text ');
     expect(view.state.doc.child(1).type.name).toBe('divider');
-    // And a place to carry on typing below it, as an empty-line pick gets.
     expect(view.state.doc.child(2).type.name).toBe('paragraph');
     expect(view.state.selection.$from.node(view.state.selection.$from.depth - 1).type.name).toBe(
       'paragraph',
@@ -566,11 +522,6 @@ describe('picking a row from a query typed mid-line', () => {
   });
 });
 
-/**
- * The rows whose block draws itself from its payload and has no line to type
- * in. Picking one has to leave the caret somewhere real, because the position
- * inside such a block's line renders no DOM at all.
- */
 describe('picking a row for a block with nowhere to type', () => {
   function pick(label: string, blocks?: Block[]): EditorView {
     const view = mount(blocks ?? [block('Text', [span('')])]);
@@ -637,12 +588,6 @@ describe('picking a row for a block with nowhere to type', () => {
   });
 });
 
-/**
- * DOM focus never leaves the editor while the menu is up, which is what lets
- * the query go on being typed. That makes the editor the only element a screen
- * reader is watching, so it is the editor that has to point at the list and at
- * the row the arrows are on.
- */
 describe('what the menu tells a screen reader', () => {
   function openMenu(query = ''): EditorView {
     const view = mount([block('Text', [span('')])]);
@@ -665,7 +610,6 @@ describe('what the menu tells a screen reader', () => {
   it('the list names itself', () => {
     openMenu();
     expect(listEl().getAttribute('role')).toBe('listbox');
-    // The fixture's translate splits a key into words, as the real bundle does.
     expect(listEl().getAttribute('aria-label')).toBe('Slash Menu Label');
   });
 
@@ -689,7 +633,6 @@ describe('what the menu tells a screen reader', () => {
     expect(activeRow(view)?.dataset.row).toBe('Quote');
   });
 
-  /** Announcing an open list with nothing in it is worse than announcing none. */
   it('says nothing is open when the query matches none', () => {
     const view = openMenu('zzz');
     expect(view.dom.hasAttribute('aria-activedescendant')).toBe(false);
@@ -726,8 +669,6 @@ describe('teardown', () => {
     expect(document.querySelector('.notes-slash-menu')).toBeNull();
   });
 
-  /** The editor outlives its menu on a remount; it must not be left pointing
-   * at a list that is no longer in the document. */
   it('destroy leaves nothing pointing at the menu', () => {
     const view = mount([block('Text', [span('')])]);
     caretAtStart(view);
@@ -747,12 +688,6 @@ describe('dismissal from outside the document', () => {
     return view;
   }
 
-  /**
-   * A press on the note tree, a tab or the topbar dispatches no transaction, so
-   * nothing about it reaches a plugin that only watches the document. Without a
-   * listener of its own the palette sat over the app until the user came back
-   * and pressed Escape.
-   */
   it('closes on a press anywhere outside the editor and the menu', () => {
     const view = openMenu();
     expect(isOpen()).toBe(true);
@@ -762,9 +697,6 @@ describe('dismissal from outside the document', () => {
     elsewhere.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     expect(isOpen()).toBe(false);
 
-    // Recorded in the document, not merely hidden: the slash is still at the
-    // start of the line, so a menu closed any other way would come straight
-    // back on the next transaction.
     type(view, 'h');
     expect(isOpen()).toBe(false);
   });
@@ -783,12 +715,7 @@ describe('dismissal from outside the document', () => {
 });
 
 describe('following the note as it scrolls', () => {
-  /**
-   * jsdom lays nothing out, so the scroller is described rather than built: an
-   * ancestor reporting an overflow and more content than box is what the
-   * container lookup wants, and its rect is what decides whether the caret is
-   * still in the note. The caret itself measures at the origin.
-   */
+  // jsdom does no layout so the scroller size and rect are stubbed.
   function mountInScroller(rect: { top: number; bottom: number; left: number; right: number }): void {
     const result = mapper.toDoc([block('Text', [span('')])]);
     if (!result.ok) throw new Error(`quarantined: ${result.reason.message}`);
@@ -834,11 +761,6 @@ describe('following the note as it scrolls', () => {
 });
 
 describe('the pointer and the highlight', () => {
-  /**
-   * Hover used to paint a second row with the same background the keyboard's
-   * row has, so two rows read as chosen and Enter took the one the pointer was
-   * not over.
-   */
   it('moving onto a row makes it the chosen one', () => {
     const view = mount([block('Text', [span('')])]);
     caretAtStart(view);
@@ -849,7 +771,6 @@ describe('the pointer and the highlight', () => {
     expect(selectedLabel()).toBe('Heading2');
     expect(menuEl().querySelectorAll('.is-selected')).toHaveLength(1);
 
-    // And Enter takes the row the pointer moved the highlight to.
     press(view, 'Enter');
     expect(firstBlock(view).type.name).toBe('heading');
     expect(firstBlock(view).attrs.level).toBe(2);

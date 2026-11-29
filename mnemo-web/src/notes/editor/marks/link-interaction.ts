@@ -1,25 +1,3 @@
-/**
- * What a click on a link inside an editable note does.
- *
- * Two jobs, and the first is not optional. The shipped window is chromeless, so
- * a link that navigates replaces the whole application with a web page and
- * leaves no way back. The browser declines to follow a link inside a
- * `contenteditable` on a plain click, but a modifier press is not a plain click
- * and the host registers no navigation handler of its own, so the guard is
- * here: every anchor activation inside the editable root has its default taken
- * away, whatever put it there. The read-only viewer in the side panel has had
- * the same guard from the day it was written.
- *
- * The second job is the affordance that was missing behind it. Hovering or a
- * plain click raises the link card; a Ctrl or Cmd click is read as "just open
- * it" and goes straight to the operating system's browser. Both go through
- * {@link openExternally}, never `window.open`.
- *
- * Only anchors carrying the link mark are answered. Page rows and page
- * references are anchors too, and each routes its own click; asking the
- * document which mark is at the position keeps this from guessing from the DOM.
- */
-
 import { Plugin, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { openExternally } from '@/lib/external';
@@ -40,14 +18,7 @@ function rectOf(element: HTMLElement): Rect {
   return { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
 }
 
-/**
- * The link-mark anchor under an event target, with the href the document holds
- * for it.
- *
- * One inside the anchor's first character, because the link mark excludes its
- * own boundaries: the position in front of the run reports no mark at all, and
- * a page row or a page reference reports something that is not a link.
- */
+// Reads the first character inside the anchor since the mark does not cover its own boundary.
 function linkUnder(view: EditorView, target: EventTarget | null): { href: string; dom: HTMLElement } | null {
   if (!(target instanceof Element)) return null;
   const dom = target.closest('a[href]');
@@ -64,31 +35,24 @@ function openSafely(href: string): void {
   if (isSafeUrl(href) && canOpenExternally(href)) openExternally(href);
 }
 
-/** True for the press that means "follow this link now" rather than "put the caret here". */
 function isDirectOpen(event: MouseEvent): boolean {
   return event.ctrlKey || event.metaKey;
 }
 
+// The window is chromeless so every anchor activation loses its default.
+// Only link-mark anchors are answered because page rows route their own clicks.
 export function linkInteractionPlugin(): Plugin {
   return new Plugin({
     view(view) {
       let openHref: string | null = null;
       let anchorDom: HTMLElement | null = null;
-      /**
-       * The caret has been inside this link at least once since the chip
-       * opened, which is what lets a later move out of it close the chip.
-       *
-       * Armed at the open when the selection already agrees, and otherwise on
-       * the first update that does. A click is answered before ProseMirror has
-       * necessarily settled its own selection, and arming unconditionally would
-       * close the chip on the beat it appeared.
-       */
+      // Not armed unconditionally since a click can be answered before ProseMirror settles the selection.
       let caretSeen = false;
       let scroller: HTMLElement | null = null;
       let hoverOpenTimer: ReturnType<typeof setTimeout> | null = null;
       let hoverCloseTimer: ReturnType<typeof setTimeout> | null = null;
 
-      /** Selects the whole run of the link the card is open on, so an edit or a removal takes all of it. */
+      /** Selects the whole link run so an edit or removal takes all of it. */
       function selectLinkRun(): boolean {
         if (!anchorDom) return false;
         try {
@@ -193,8 +157,7 @@ export function linkInteractionPlugin(): Plugin {
           return;
         }
         const anchor = rectOf(anchorDom);
-        // The link itself has left the note's scroll box, so the card has
-        // nothing on screen left to point at.
+        // The link has left the note's scroll box so the card has nothing to point at.
         if (!anchorInContainer(anchor, scroller)) {
           close();
           return;
@@ -209,9 +172,7 @@ export function linkInteractionPlugin(): Plugin {
         caretSeen = currentLinkHref(view.state) === href;
         scroller = scrollContainerOf(view.dom);
         chip.show(href, rectOf(dom));
-        // Capture on all three, for the same reason the proofing card uses it:
-        // the note scrolls in an ancestor of the editable root, and a press or
-        // an Escape elsewhere has already chosen where it is going.
+        // Capture phase so a press or Escape elsewhere is seen before anything else.
         document.addEventListener('pointerdown', onOutsidePointer, true);
         document.addEventListener('keydown', onEscape, true);
         window.addEventListener('scroll', onViewportChange, true);
@@ -241,13 +202,7 @@ export function linkInteractionPlugin(): Plugin {
         scheduleHoverClose();
       }
 
-      /**
-       * The guard, and the only place an anchor inside the editor is allowed to
-       * mean anything. Registered in the capture phase so it decides before the
-       * page row's own handler, but without stopping the event: that handler is
-       * what routes a page card, and only the browser's default navigation is
-       * being taken away here.
-       */
+      /** Does not stop the event since a page row's own handler routes page cards. */
       function onActivate(event: MouseEvent): void {
         cancelHoverOpen();
         const target = event.target;
@@ -273,8 +228,7 @@ export function linkInteractionPlugin(): Plugin {
       }
 
       view.dom.addEventListener('click', onActivate, true);
-      // The middle button, which Chromium reads as "open in a new tab" on an
-      // anchor. There are no tabs here, and no window to lose the app into.
+      // The middle button opens a new tab in Chromium. The app has no tabs.
       view.dom.addEventListener('auxclick', onActivate, true);
       view.dom.addEventListener('pointerover', onPointerOver, true);
       view.dom.addEventListener('pointerout', onPointerOut, true);

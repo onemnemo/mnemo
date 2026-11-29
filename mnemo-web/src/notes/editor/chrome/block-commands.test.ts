@@ -46,7 +46,6 @@ function sids(state: EditorState): string[] {
   return out;
 }
 
-/** Location of the top-level block at child `index`. */
 function topLocation(state: EditorState, registry: BlockRegistry, index: number): BlockLocation {
   let pos = 0;
   for (let i = 0; i < index; i++) pos += state.doc.child(i).nodeSize;
@@ -68,7 +67,6 @@ describe('locateBlock', () => {
   it('finds the block again by sid when the position went stale', () => {
     const { state, registry } = three();
     const second = topLocation(state, registry, 1);
-    // A deliberately wrong position with the right sid still resolves.
     const relocated = locateBlock(state, registry, 0, String(second.node.attrs.sid));
     expect(relocated?.pos).toBe(second.pos);
     expect(relocated?.node.textContent).toBe('two');
@@ -108,8 +106,6 @@ describe('duplicateBlock', () => {
     const next = state.apply(duplicateBlock(state, loc));
     expect(order(next)).toEqual(['one', 'one', 'two', 'three']);
     const [first, copy] = sids(next);
-    // The identity plugin fills the cleared sid, so the copy is a new block, not a
-    // second one wearing the original's id.
     expect(copy).not.toBe('');
     expect(copy).not.toBe(first);
   });
@@ -129,8 +125,6 @@ describe('duplicateBlock', () => {
 
     const next = state.apply(duplicateBlock(state, locateBlock(state, registry, 0, 'tc')!));
 
-    // No identity plugin here, so the copy carries empty sids the plugin would mint;
-    // the point is that every nested block was cleared, not left wearing the original's.
     const copySids: unknown[] = [];
     next.doc.child(1).descendants((node) => {
       if ('sid' in node.attrs) copySids.push(node.attrs.sid);
@@ -138,7 +132,6 @@ describe('duplicateBlock', () => {
     expect(copySids.length).toBeGreaterThan(1);
     expect(copySids.every((sid) => sid === '')).toBe(true);
 
-    // The original is untouched.
     const originalSids: unknown[] = [];
     next.doc.child(0).descendants((node) => {
       if ('sid' in node.attrs) originalSids.push(node.attrs.sid);
@@ -192,8 +185,7 @@ describe('nested blocks inside a column', () => {
   const column = (sid: string, ...blocks: PMNode[]) =>
     schema.nodes.columnGroup.create({ sid, id: sid }, [line(), ...blocks]);
 
-  /** [p1] [twoColumn: [a, b] | [c]] - the left cell holds a sibling run. */
-  function state(): EditorState {
+    function state(): EditorState {
     const twoColumn = schema.nodes.twoColumn.create({ sid: 'tc', id: 'tc' }, [
       line(),
       column('colL', para('a', 'sA'), para('b', 'sB')),
@@ -204,7 +196,6 @@ describe('nested blocks inside a column', () => {
   }
 
   function locate(current: EditorState, sid: string): BlockLocation {
-    // Position 0 is deliberately wrong for nested blocks; the sid path finds them.
     const loc = locateBlock(current, registry, -1, sid);
     if (!loc) throw new Error(`no block with sid ${sid}`);
     return loc;
@@ -235,7 +226,6 @@ describe('nested blocks inside a column', () => {
     expect(cellTexts(next)).toEqual(['b', 'a', 'c']);
     expect(moveBlockUp(current, locate(current, 'sA'))).toBeNull();
     expect(moveBlockDown(current, locate(current, 'sB'))).toBeNull();
-    // The neighbouring cell is not part of this run.
     expect(moveBlockUp(current, locate(current, 'sC'))).toBeNull();
   });
 
@@ -250,10 +240,6 @@ describe('nested blocks inside a column', () => {
   it('deletes a cell child, even the last one in its cell', () => {
     const current = state();
     const one = current.apply(deleteBlock(current, locate(current, 'sC'))!);
-    // Without the invariant pipeline (no plugins here) the cell is left empty;
-    // in the editor the column-repair invariant reseeds it in the same step -
-    // pinned by block-selection-plugin.test.ts. What this pins: the command
-    // does not refuse.
     expect(cellTexts(one)).toEqual(['a', 'b']);
   });
 
@@ -276,7 +262,6 @@ describe('nested blocks inside a column', () => {
     const current = state();
     const next = current.apply(insertBlockBelow(current, locate(current, 'sA'))!);
     expect(cellTexts(next)).toEqual(['a', '', 'b', 'c']);
-    // Nothing landed at the top level.
     expect(next.doc.childCount).toBe(2);
   });
 
@@ -295,7 +280,6 @@ describe('insertBlockBelow', () => {
     const next = state.apply(insertBlockBelow(state, topLocation(state, registry, 0))!);
     expect(order(next)).toEqual(['one', '', 'two', 'three']);
     expect(types(next)[1]).toBe('paragraph');
-    // The caret is inside the new block, not left behind in the old one.
     const inserted = next.doc.child(1);
     let insertedPos = 0;
     next.doc.forEach((_node, offset, index) => {

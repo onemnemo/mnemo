@@ -13,7 +13,6 @@ import { blockIcon, blockLabel, blockMenuItems, blockPreview, type BlockMenuEntr
 
 type Blocks = Parameters<typeof buildNoteEditState>[0];
 
-/** Keys, not prose: a label assertion should fail on the wrong key, not the wrong wording. */
 const t: TranslateFn = (_ns, key, params) =>
   params ? `${key}(${Object.values(params).join(',')})` : key;
 
@@ -31,14 +30,12 @@ function three(): { state: EditorState; registry: BlockRegistry } {
   ]);
 }
 
-/** Position and sid of the top-level block at `index`. */
 function at(state: EditorState, index: number): { pos: number; sid: string } {
   let pos = 0;
   for (let i = 0; i < index; i++) pos += state.doc.child(i).nodeSize;
   return { pos, sid: String(state.doc.child(index).attrs.sid ?? '') };
 }
 
-/** The same state with `sids` marked as a live block selection. */
 function withSelection(state: EditorState, sids: string[]): EditorState {
   return state.apply(
     state.tr.setMeta(blockSelectionKey, {
@@ -152,7 +149,6 @@ describe('blockMenuItems', () => {
     const selected = withSelection(base.state, [at(base.state, 0).sid, at(base.state, 1).sid]);
     const row = verb(items(selected, base.registry, 0), 'delete');
     expect(row.label).toBe('DeleteBlocksFormat(2)');
-    // The selection announcer speaks the clear, so this verb stays quiet.
     expect(row.announce).toBeNull();
   });
 
@@ -168,7 +164,6 @@ describe('blockMenuItems', () => {
     const base = three();
     const selected = withSelection(base.state, [at(base.state, 1).sid]);
     const row = verb(items(selected, base.registry, 1), 'delete');
-    // One selected block reads as a plain Delete, but still runs the selection path.
     expect(row.label).toBe('Delete');
     expect(row.announce).toBeNull();
   });
@@ -212,7 +207,6 @@ describe('blockMenuItems: nesting', () => {
     ]);
   }
 
-  /** Position and sid of the first nested child of the top-level block at `index`. */
   function childAt(state: EditorState, index: number): { pos: number; sid: string } {
     const top = at(state, index);
     const node = state.doc.child(index);
@@ -224,10 +218,8 @@ describe('blockMenuItems: nesting', () => {
   it('offers indent and outdent on a list item, enabled by what is around it', () => {
     const { state, registry } = nestedList();
     const top = items(state, registry, 0);
-    // The first item has nothing above it and nothing to come out of.
     expect(verb(top, 'indent').disabled).toBe(true);
     expect(verb(top, 'outdent').disabled).toBe(true);
-    // The item below can go under the first; it is not nested.
     const second = items(state, registry, 1);
     expect(verb(second, 'indent').disabled).toBe(false);
     expect(verb(second, 'outdent').disabled).toBe(true);

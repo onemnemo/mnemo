@@ -6,13 +6,11 @@ import type { IconName } from '@/components/icon/icon-registry';
 interface DragGhostProps {
   icon: IconName;
   label: string;
-  /** Shown as a badge when more than one thing is carried. */
   count?: number;
-  /** The drag moves the ghost with a transform, so it is parked at the origin until then. */
+  /** The drag moves the ghost with a transform so it starts parked at the origin. */
   ref?: Ref<HTMLDivElement>;
 }
 
-/** The pill that follows the pointer while a block, row or column is carried. */
 export function DragGhost({ icon, label, count = 1, ref }: DragGhostProps) {
   return (
     <div

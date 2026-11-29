@@ -1,28 +1,5 @@
 // @vitest-environment node
 
-/**
- * That rebuilding part of the highlight set gives the same set as rebuilding all
- * of it.
- *
- * The plugin used to answer every change by building a fresh `DecorationSet`
- * over the whole document, which is obviously correct and, on a code-heavy note,
- * obviously too slow: the set is the size of the note and gets rebuilt per
- * keystroke. It now maps what it has and rebuilds only the blocks a change
- * touched, and the only thing worth asserting about that is the thing it could
- * silently get wrong: that the answer did not change.
- *
- * So the oracle is the old implementation. Every edit here is applied to a real
- * `EditorState` carrying the real plugin, and the set the plugin arrives at is
- * compared against `codeHighlightDecorations` over the resulting document, which
- * is the whole-document build the plugin no longer performs. Same decorations,
- * same positions, same specs, or the incremental path is wrong.
- *
- * The edits are drawn from a seeded generator rather than listed, because the
- * failures this guards against live in sequences, an edit that moves a block
- * followed by one that rewrites it, not in single steps. Seeds are fixed, so a
- * failure is reproducible from the test name.
- */
-
 import { describe, expect, it } from 'vitest';
 import { EditorState, Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import { DecorationSet, type Decoration } from 'prosemirror-view';
@@ -36,7 +13,6 @@ const { schema } = createEditorSchema();
 
 const languages = ['typescript', 'sql', 'python', 'csharp', 'json', 'text'] as const;
 
-/** Snippets picked to move token boundaries, not just to lengthen a line. */
 const insertions = [
   'const ',
   'select ',
@@ -68,13 +44,6 @@ function docWith(blocks: PMNode[]): PMNode {
   return schema.nodes.doc.create(null, blocks);
 }
 
-/**
- * A two-column block with a code block down one side.
- *
- * Code is not only ever a top-level block, and the rebuild widens to top-level
- * blocks, so a nested one has to come out of a partial rebuild the same as a
- * bare one does.
- */
 function twoColumnWithCode(source: string, language: string): PMNode {
   const column = (child: PMNode): PMNode =>
     schema.nodes.columnGroup.create(null, [schema.nodes.line.create(null), child]);
@@ -85,24 +54,17 @@ function twoColumnWithCode(source: string, language: string): PMNode {
   ]);
 }
 
-/** The class an inline decoration carries. `type` is internal, hence the cast. */
 const classOf = (deco: Decoration): string =>
   (deco as unknown as { type: { attrs: { class: string } } }).type.attrs.class;
 
-/**
- * A decoration set as a comparable value: what is decorated, where, and with
- * what. Sorted, because set equality is not about the order a set was built in.
- */
 function normalize(decos: readonly Decoration[]): string[] {
   return decos.map((deco) => `${String(deco.from)}-${String(deco.to)}:${classOf(deco)}`).sort();
 }
 
-/** What the whole-document build says, which is what the incremental one must match. */
 function fromScratch(doc: PMNode): string[] {
   return normalize(codeHighlightDecorations(doc));
 }
 
-/** Deterministic, so a seed names a sequence and a failure repeats. */
 function rngFor(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -135,7 +97,6 @@ function nodesNamed(doc: PMNode, name: string): Located[] {
   return found;
 }
 
-/** Every top-level block with its absolute bounds. */
 function topLevel(doc: PMNode): { from: number; to: number; node: PMNode }[] {
   const out: { from: number; to: number; node: PMNode }[] = [];
   let offset = 0;
@@ -149,11 +110,6 @@ function topLevel(doc: PMNode): { from: number; to: number; node: PMNode }[] {
 
 type Build = (state: EditorState, rng: () => number) => Transaction | null;
 
-/**
- * The edit kinds, each returning null when the document has nothing to apply it
- * to, so a sequence that deleted every code block simply skips the ones that
- * need one.
- */
 const edits: Readonly<Record<string, Build>> = {
   typeInsideCode(state, rng) {
     const blocks = nodesNamed(state.doc, 'codeBlock');
@@ -195,8 +151,6 @@ const edits: Readonly<Record<string, Build>> = {
 
   deleteCodeBlock(state, rng) {
     const blocks = topLevel(state.doc).filter((each) => each.node.type.name === 'codeBlock');
-    // The schema wants at least one block, and a document of one block has
-    // nothing interesting left to say about ranges anyway.
     if (blocks.length === 0 || state.doc.childCount < 2) return null;
     const block = pick(blocks, rng);
     return state.tr.delete(block.from, block.to);
@@ -222,16 +176,12 @@ const edits: Readonly<Record<string, Build>> = {
       }
     }
     if (boundaries.length === 0) return null;
-    // The transaction a backspace at the head of a code block makes: the
-    // boundary between two blocks goes, and the surviving block holds text that
-    // was never tokenized as one string before.
     return state.tr.join(pick(boundaries, rng), 2);
   },
 };
 
 const editNames = Object.keys(edits);
 
-/** The document every sequence starts from: prose, code, and two adjacent code blocks. */
 function startingDoc(): PMNode {
   return docWith([
     paragraph('a note about some code'),
@@ -251,8 +201,6 @@ function stateWith(plugin: Plugin<DecorationSet>): EditorState {
 
 describe('the incremental highlight set', () => {
   it('starts from a document whose code is both top level and nested', () => {
-    // Otherwise the sequences below would prove nothing about nesting, which is
-    // the case the top-level widening has to reach through.
     const doc = startingDoc();
     const last = topLevel(doc)[doc.childCount - 1];
     expect(last.node.type.name).toBe('twoColumn');
@@ -285,20 +233,12 @@ describe('the incremental highlight set', () => {
       }
     }
 
-    // Coverage, asserted rather than assumed: a sequence that happened to skip
-    // an edit kind would still pass every assertion above and prove nothing
-    // about that kind.
     for (const name of editNames) {
       expect(applied.get(name) ?? 0, `${name} never ran`).toBeGreaterThan(0);
     }
   });
 
   it('re-tokenizes a code block that a join gave new text', () => {
-    // The case a range-local rebuild is most likely to miss: joining two blocks
-    // deletes the boundary and reports an empty range where it used to be, so a
-    // rebuild that asked only for blocks the range overlaps would rebuild
-    // nothing, and the surviving block would keep colours computed for text it
-    // no longer holds.
     const plugin = codeHighlightPlugin();
     let state = EditorState.create({
       schema,
@@ -312,8 +252,6 @@ describe('the incremental highlight set', () => {
     expect(state.doc.childCount).toBe(1);
     expect(state.doc.child(0).textContent).toBe('/* hidden*/ const x = 1;');
     expect(normalize(plugin.getState(state)?.find() ?? [])).toEqual(fromScratch(state.doc));
-    // And the answer really is different from what the two blocks had, so the
-    // assertion above is not satisfied by simply carrying the old set forward.
     expect(fromScratch(state.doc)).not.toEqual(
       normalize(codeHighlightDecorations(docWith([codeBlock('/* hidden'), codeBlock('*/ const x = 1;')]))),
     );
@@ -326,7 +264,6 @@ describe('the incremental highlight set', () => {
     const before = plugin.getState(state)?.find(firstBlock) ?? [];
     expect(before.length).toBeGreaterThan(0);
 
-    // Prose typed into the first block, which moves every code block after it.
     state = state.apply(state.tr.insertText('xyz', 2));
 
     const after = plugin.getState(state)?.find(firstBlock + 3) ?? [];
@@ -336,25 +273,10 @@ describe('the incremental highlight set', () => {
 });
 
 interface BrokenOptions {
-  /**
-   * Whether a changed range is grown to the whole blocks it covers before
-   * anything is rebuilt. Off is the obvious reading of "rebuild what changed",
-   * and it rebuilds a fragment of a code block rather than the block.
-   */
   readonly widen: boolean;
-  /** Whether what a rebuilt span replaces is taken out first. Off leaves duplicates. */
   readonly dropStale: boolean;
 }
 
-/**
- * A configurable incremental plugin, for showing that the comparison above can
- * fail.
- *
- * With both switches on it is the real plugin's shape, which is the control: the
- * comparison has to pass for it, or a divergence would say nothing about the
- * switch that was flipped. Turning either off is a mistake this design invites,
- * and each has to be caught.
- */
 function brokenHighlightPlugin(options: BrokenOptions): Plugin<DecorationSet> {
   const key = new PluginKey<DecorationSet>('test-broken-highlight');
 
@@ -390,9 +312,6 @@ function brokenHighlightPlugin(options: BrokenOptions): Plugin<DecorationSet> {
           }
           next = next.add(
             newState.doc,
-            // Filtering the whole-document build to the span is the same set the
-            // real plugin computes for it, so only the span rule and the removal
-            // differ from the real thing.
             codeHighlightDecorations(newState.doc).filter(
               (deco) => deco.from >= span.from && deco.to <= span.to,
             ),
@@ -404,13 +323,6 @@ function brokenHighlightPlugin(options: BrokenOptions): Plugin<DecorationSet> {
   });
 }
 
-/**
- * One keystroke, typed into the middle of a token rather than beside one.
- *
- * `42` becomes `492`, so the decoration that has to come out of this reaches
- * past the single position the transaction reports as changed. That is the
- * ordinary case, and it is the one both mistakes below get wrong.
- */
 function typeInsideAToken(plugin: Plugin<DecorationSet>): EditorState {
   const state = stateWith(plugin);
   const block = nodesNamed(state.doc, 'codeBlock')[0];
@@ -428,18 +340,12 @@ describe('the comparison itself', () => {
   });
 
   it('fails against one that rebuilds the changed range instead of the blocks it covers', () => {
-    // It takes out the number's decoration, which overlaps the range, and adds
-    // back only what fits inside the range, which is nothing. The number loses
-    // its colour and stays uncoloured until something rebuilds the block.
     const plugin = brokenHighlightPlugin({ widen: false, dropStale: true });
     const state = typeInsideAToken(plugin);
     expect(normalize(plugin.getState(state)?.find() ?? [])).not.toEqual(fromScratch(state.doc));
   });
 
   it('fails against one that adds a rebuilt span without dropping what it replaces', () => {
-    // The mistake with no visible symptom: decorations end up present twice,
-    // over the same characters and with the same class, so the note looks right
-    // while the set grows every time the block is edited.
     const plugin = brokenHighlightPlugin({ widen: true, dropStale: false });
     const state = typeInsideAToken(plugin);
     expect(normalize(plugin.getState(state)?.find() ?? [])).not.toEqual(fromScratch(state.doc));

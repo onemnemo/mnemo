@@ -8,7 +8,6 @@ import { listLabel, listNumberDecorations, numberedListPlugin } from './list-num
 
 const { schema } = createEditorSchema();
 
-// --- builders ---------------------------------------------------------------
 
 function line(text?: string): PMNode {
   return schema.nodes.line.create(null, text ? schema.text(text) : null);
@@ -32,14 +31,12 @@ function doc(...blocks: PMNode[]): PMNode {
   return schema.nodes.doc.create(null, blocks);
 }
 
-/** The numbers the decoration assigns, in document order. */
 function numbers(document: PMNode): string[] {
   return listNumberDecorations(document).map(
     (d) => (d as unknown as { type: { attrs: Record<string, string> } }).type.attrs['data-list-number'],
   );
 }
 
-// --- runs and resets --------------------------------------------------------
 
 describe('numbered-list numbering', () => {
   it('counts a consecutive run 1, 2, 3', () => {
@@ -55,7 +52,6 @@ describe('numbered-list numbering', () => {
   });
 
   it('starts a run at 1 when its first item stores no start', () => {
-    // Two separate runs; neither remembers a prior index.
     expect(numbers(doc(num(), para(), num(), num()))).toEqual(['1', '1', '2']);
   });
 
@@ -70,7 +66,6 @@ describe('numbered-list numbering', () => {
   });
 });
 
-// --- two-column flattening --------------------------------------------------
 
 describe('numbered-list numbering across two columns', () => {
   it('flattens left column then right with no reset at the boundary', () => {
@@ -84,26 +79,21 @@ describe('numbered-list numbering across two columns', () => {
       twoColumn(column(num('l')), column(num('r'))),
       num('after'),
     );
-    // The container never resets, so the sequence is continuous through it.
     expect(numbers(d)).toEqual(['1', '2', '3', '4']);
   });
 
   it('resets inside a column but stays continuous across the column boundary', () => {
     const d = doc(twoColumn(column(num('l1'), para('gap'), num('l2')), column(num('r1'))));
-    // left: 1, (paragraph resets), 1; right continues that second run: 2.
     expect(numbers(d)).toEqual(['1', '1', '2']);
   });
 
   it('stays transparent through a nested two-column as well', () => {
     const nested = twoColumn(column(num('deep')), column(num('deeper')));
     const d = doc(num('a'), twoColumn(column(nested), column(num('r'))));
-    // A container is transparent at any depth: top 'a' -> 1, the inner cells
-    // continue with 2 and 3, and the outer right cell carries on with 4.
     expect(numbers(d)).toEqual(['1', '2', '3', '4']);
   });
 });
 
-// --- plugin -----------------------------------------------------------------
 
 describe('numberedListPlugin', () => {
   it('exposes a decoration set and recomputes it on document change', () => {
@@ -111,8 +101,7 @@ describe('numberedListPlugin', () => {
     let state = EditorState.create({ schema, doc: doc(num('a'), num('b')), plugins: [plugin] });
     expect(plugin.getState(state)!.decorations.find()).toHaveLength(2);
 
-    // Insert a paragraph between the two items; the second item must renumber to 1.
-    const between = doc(num('a')).firstChild!.nodeSize; // end of the first item
+    const between = doc(num('a')).firstChild!.nodeSize;
     state = state.apply(state.tr.insert(between, para('x')));
     const after = numbers(state.doc);
     expect(after).toEqual(['1', '1']);
@@ -131,7 +120,6 @@ describe('numberedListPlugin', () => {
   });
 });
 
-// --- nesting ----------------------------------------------------------------
 
 function numWith(text: string, ...children: PMNode[]): PMNode {
   return schema.nodes.numberedItem.create(null, [line(text), ...children]);
@@ -146,7 +134,7 @@ describe('numbered-list numbering in nested lists', () => {
     expect(numbers(d)).toEqual(['1', 'a', 'b', '2']);
   });
 
-  it('labels by depth: decimal, letters, roman, then decimal again', () => {
+  it('labels a run by depth, repeating every three levels', () => {
     const d = doc(numWith('1', numWith('a', numWith('i', num('deep')))));
     expect(numbers(d)).toEqual(['1', 'a', 'i', '1']);
   });
@@ -172,7 +160,6 @@ describe('numbered-list numbering in nested lists', () => {
   });
 });
 
-// --- stored starts ------------------------------------------------------------
 
 function numFrom(start: unknown, text?: string, key = 'listStart'): PMNode {
   return schema.nodes.numberedItem.create({ meta: { [key]: start } }, line(text));
@@ -213,7 +200,7 @@ describe('numbered-list numbering from a stored start', () => {
     expect(numbers(doc(nested, num('two')))).toEqual(['1', 'c', 'd', '2']);
   });
 
-  it('carries a start through a two-column the run flows into', () => {
+  it('keeps a start through a two-column the run flows into', () => {
     const d = doc(numFrom(4, 'top'), twoColumn(column(num('l')), column(num('r'))));
     expect(numbers(d)).toEqual(['4', '5', '6']);
   });

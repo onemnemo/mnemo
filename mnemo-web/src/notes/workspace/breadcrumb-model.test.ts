@@ -55,7 +55,6 @@ describe('buildBreadcrumb', () => {
     const folders = [folder({ id: 'a', parentId: 'b' }), folder({ id: 'b', parentId: 'a' })];
     const current = note({ id: 'n', folderId: 'a' });
     const chain = buildBreadcrumb({ note: current, folders, notes: [current], untitled: 'U' });
-    // Two folders at most, then the note, and it terminates.
     expect(chain.at(-1)?.id).toBe('n');
     expect(chain.length).toBeLessThanOrEqual(3);
   });

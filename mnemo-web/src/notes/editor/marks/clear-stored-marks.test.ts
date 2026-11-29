@@ -1,10 +1,3 @@
-/**
- * `clearStoredMarks`, the sticky-typing escape. The one behaviour an
- * inherited-format editor cannot express: at a caret inside formatted text, arm
- * the next character to carry *no* marks. Tested for the empty-array vs null
- * distinction that makes "none" mean none, not "inherit".
- */
-
 import { describe, expect, it, vi } from 'vitest';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { createDocumentMapper } from '../mapper/document';
@@ -34,7 +27,6 @@ function stateOf(block: Block): EditorState {
   return EditorState.create({ doc: result.doc, schema });
 }
 
-/** Caret inside the first text run. */
 function caretInRun(state: EditorState): EditorState {
   let pos = -1;
   state.doc.descendants((node, at) => {
@@ -54,20 +46,17 @@ describe('clearStoredMarks', () => {
   it('arms an explicit empty mark set inside formatted text', () => {
     const tr = dispatched(caretInRun(stateOf(textBlock('abcd', { bold: true }))));
     expect(tr).not.toBeNull();
-    // Empty array, "none", not null, which would inherit the surrounding bold.
     expect(tr!.storedMarks).toEqual([]);
     expect(schema.marks.strong.isInSet(tr!.storedMarks!)).toBeFalsy();
   });
 
   it('overrides marks the caret would otherwise inherit', () => {
-    // Position matters: null here would let the next character pick bold back up.
     const tr = dispatched(caretInRun(stateOf(textBlock('abcd', { bold: true, italic: true }))));
     expect(tr!.storedMarks).not.toBeNull();
     expect(tr!.storedMarks).toHaveLength(0);
   });
 
   it('refuses when there is nothing to escape', () => {
-    // Plain caret with no inherited marks: the key should fall through.
     expect(clearStoredMarks(caretInRun(stateOf(textBlock('abcd'))), vi.fn())).toBe(false);
   });
 

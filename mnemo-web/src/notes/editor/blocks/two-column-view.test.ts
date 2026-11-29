@@ -37,7 +37,7 @@ const services: EditorServices = {
 function viewFor(node: PMNode) {
   const args: RealizedBlockViewArgs<Record<string, unknown>> = {
     node,
-    view: {} as EditorView, // never touched: the view renders and updates from the node alone
+    view: {} as EditorView, // Unused since the view renders from the node alone
     getPos: () => 0,
     attrs: node.attrs,
     host,
@@ -52,7 +52,6 @@ describe('two-column NodeView', () => {
     expect(v.dom.hasAttribute('data-two-column')).toBe(true);
     expect(v.dom.getAttribute('data-split')).toBe('0.5725');
     expect(v.dom.style.getPropertyValue('--notes-split')).toBe('0.5725');
-    // The cells render into the element itself, exactly where toDOM put them.
     expect(v.contentDOM).toBe(v.dom);
   });
 
@@ -80,8 +79,6 @@ describe('two-column NodeView', () => {
     const attrOnChild = { type: 'attributes', target: document.createElement('div') } as unknown as MutationRecord;
     const childList = { type: 'childList', target: v.dom } as unknown as MutationRecord;
     const selection = { type: 'selection', target: v.dom } as const;
-    // The drag preview writes --notes-split on the container; that mutation is
-    // ours and must not trigger a defensive redraw that kills the drag.
     expect(v.ignoreMutation!(attrOnSelf)).toBe(true);
     expect(v.ignoreMutation!(attrOnChild)).toBe(false);
     expect(v.ignoreMutation!(childList)).toBe(false);

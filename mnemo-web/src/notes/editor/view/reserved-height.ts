@@ -1,34 +1,14 @@
-/**
- * Reserves a height on every top-level block, the `contain-intrinsic-size` that
- * lets the engine skip laying out an off-screen `content-visibility: auto` block
- * without collapsing it. The number is each module's DOM-free estimate; `auto`
- * lets the engine replace it with the real size once the block has rendered.
- *
- * It lives on the node view rather than in a node decoration because ProseMirror
- * maps top-level node decorations as one flat list, so one per block would make
- * every keystroke cost the square of the note's length. The element is only
- * written while it is detached or inside ProseMirror's own update, where its
- * mutation observer is paused; a write anywhere else reads as an external edit.
- */
+// Only written while detached or inside a ProseMirror update so the mutation observer is paused.
 
 import { DOMSerializer, type DOMOutputSpec, type Node as PMNode } from 'prosemirror-model';
 import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import type { BlockRegistry } from '../registry/build';
 import type { EstimateContext } from '../registry/types';
 
-/**
- * The width the estimators measure against, matching the note column the page
- * lays out (`max-w-[760px]` less its horizontal padding). A constant on purpose:
- * measuring would touch the DOM and re-estimate everything on resize, to refine a
- * guess the engine drops once the block has rendered.
- */
+// Fixed so resizes never touch the DOM.
 export const NOTE_CONTENT_WIDTH = 680;
 
-/**
- * `renderSpec` as ProseMirror calls it for a plain node. The untyped last argument
- * makes it refuse a spec that splices an array out of the node's own attrs, the
- * guard against attribute content turning into markup.
- */
+// Passing attrs stops array attrs being spliced into markup.
 const renderNodeSpec = DOMSerializer.renderSpec as (
   doc: Document,
   structure: DOMOutputSpec,
@@ -36,7 +16,6 @@ const renderNodeSpec = DOMSerializer.renderSpec as (
   blockArraysIn: Record<string, unknown>,
 ) => { dom: Node; contentDOM?: HTMLElement };
 
-/** A recursive estimator over the registry; a container's height is its children's. */
 export function heightEstimator(registry: BlockRegistry, availableWidth: number): (node: PMNode) => number {
   const context: EstimateContext = {
     availableWidth,
@@ -50,13 +29,7 @@ export function heightEstimator(registry: BlockRegistry, availableWidth: number)
   return estimate;
 }
 
-/**
- * Writes `height` unless it is what the element already carries, and returns what
- * the element now carries. Zero removes the property, leaving the stylesheet's
- * fallback, since reserving nothing would collapse the block.
- *
- * The plain length goes first so an engine that rejects `auto <length>` keeps it.
- */
+// The plain length is written first so an engine that rejects the auto form keeps it.
 export function writeReservedHeight(dom: HTMLElement, height: number, written: number): number {
   if (height === written) return written;
   if (height > 0) {
@@ -68,7 +41,6 @@ export function writeReservedHeight(dom: HTMLElement, height: number, written: n
   return height;
 }
 
-/** The node types some other node names in its content expression. */
 function namedInContent(registry: BlockRegistry): Set<string> {
   const named = new Set<string>();
   for (const spec of Object.values(registry.nodeSpecs)) {
@@ -80,24 +52,13 @@ function namedInContent(registry: BlockRegistry): Set<string> {
 }
 
 export interface ReservedHeight {
-  /** Re-estimates for a node the view was just updated to. */
   update(node: PMNode): void;
 }
 
 export interface HeightReserver {
-  /** Whether blocks of this type are sized at all. */
   sizes(nodeName: string): boolean;
-  /**
-   * Starts sizing `dom` for `node`, or returns null when the node is nested. A
-   * view never changes parent, so the answer holds for its lifetime.
-   */
+  // A view never changes parent so the answer holds for its lifetime.
   track(view: EditorView, node: PMNode, dom: HTMLElement): ReservedHeight | null;
-  /**
-   * Thin views for the sized types that render through `toDOM` and can stand at
-   * the top level. A type another node names in its content expression (a column
-   * lane, a table row or cell) only ever appears nested, so it keeps ProseMirror's
-   * own rendering.
-   */
   proseViews(skip: ReadonlySet<string>): Record<string, NodeViewConstructor>;
 }
 
@@ -106,8 +67,7 @@ export function createHeightReserver(
   availableWidth: number = NOTE_CONTENT_WIDTH,
 ): HeightReserver {
   const estimate = heightEstimator(registry, availableWidth);
-  // Keyed by document so a stale set is never consulted. `doc.resolve` would be the
-  // obvious test, but it scans the children linearly and runs once per block on open.
+  // Keyed by document so a stale set is never used. doc.resolve scans the children linearly.
   const topLevelByDoc = new WeakMap<PMNode, Set<PMNode>>();
 
   function isTopLevel(view: EditorView, node: PMNode): boolean {
@@ -146,7 +106,7 @@ export function createHeightReserver(
       const nodeView: NodeView = {
         dom,
         contentDOM: rendered.contentDOM ?? null,
-        // The rule ProseMirror applies to a plain `toDOM` node: anything but new content rebuilds.
+        // Keep only same-markup updates, as ProseMirror does.
         update(next) {
           if (!next.sameMarkup(current)) return false;
           current = next;

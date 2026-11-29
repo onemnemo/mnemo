@@ -1,12 +1,5 @@
 // @vitest-environment node
 
-/**
- * Timing is the whole of this module, so the clock is driven by hand rather than
- * waited on: `tick(n)` advances a virtual now and fires whatever came due. That
- * turns "someone who never pauses still gets saved" into an assertion instead of
- * a five-second test.
- */
-
 import { describe, expect, it } from 'vitest';
 import { EditorState } from 'prosemirror-state';
 
@@ -36,7 +29,6 @@ function stateOf(text: string): EditorState {
   return EditorState.create({ doc: result.doc, schema });
 }
 
-/** A clock whose time only moves when a test moves it. */
 function testClock() {
   let now = 1_000;
   let seq = 0;
@@ -64,7 +56,6 @@ function testClock() {
   return { clock, tick, pending: () => due.size };
 }
 
-/** Lets every pending promise callback run before the assertion. */
 function settle(): Promise<void> {
   return new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
@@ -80,7 +71,6 @@ function harness() {
   });
   const { clock, tick, pending } = testClock();
 
-  /** The revision each commit carried, in order. */
   const commits: number[] = [];
   let answer: (ver: number) => CommitOutcome = (ver) => ({ status: 'applied', ver: ver + 1 });
   let gate: { promise: Promise<void>; open: () => void } | null = null;
@@ -98,11 +88,9 @@ function harness() {
     pending,
     commits,
     persist,
-    /** What every subsequent commit answers. */
     answers(next: (ver: number) => CommitOutcome) {
       answer = next;
     },
-    /** Holds commits open until {@link open}. */
     hold() {
       let open!: () => void;
       const promise = new Promise<void>((resolve) => {
@@ -117,7 +105,6 @@ function harness() {
     type(text: string) {
       authority.dispatchLocal(handle.state.tr.insertText(text, 1));
     },
-    /** A dispatch that changes no content, a selection move, in effect. */
     noop() {
       authority.dispatchLocal(handle.state.tr);
     },
@@ -156,8 +143,6 @@ describe('when it writes', () => {
     h.type('b');
     h.tick(700);
     await settle();
-    // 1400ms after the first keystroke and still nothing, because the second
-    // one moved the deadline.
     expect(h.commits).toEqual([]);
 
     h.tick(100);
@@ -165,11 +150,7 @@ describe('when it writes', () => {
     expect(h.commits).toEqual([2]);
   });
 
-  it('writes anyway for someone who never pauses', async () => {
-    // An edit every 700ms never leaves an 800ms gap, so the quiet period alone
-    // would never fire, as the control below shows. The ceiling on the oldest
-    // unsaved change is the whole reason this is a case autosave handles rather
-    // than one it loses.
+  it('writes during continuous typing', async () => {
     async function typeSteadily(maxWaitMs: number): Promise<number> {
       const h = harness();
       autosaveOn(h, { maxWaitMs });
@@ -182,7 +163,6 @@ describe('when it writes', () => {
     }
 
     expect(await typeSteadily(5_000)).toBeGreaterThan(0);
-    // Same keystrokes, ceiling out of reach: nothing is ever written.
     expect(await typeSteadily(100_000)).toBe(0);
   });
 
@@ -212,8 +192,6 @@ describe('when it writes', () => {
     await settle();
     expect(h.commits).toEqual([1]);
 
-    // Typed while the first commit is still in the air. It was never part of
-    // that snapshot, so it must not be counted as saved by its answer.
     h.type('b');
     h.open();
     await settle();
@@ -272,8 +250,6 @@ describe('when it is switched mid-session', () => {
     h.tick(400);
     expect(h.pending()).toBe(1);
 
-    // No keystroke after the flip: the armed timer itself has to find the
-    // setting off, since nothing else will run before it comes due.
     on = false;
     h.tick(100_000);
     await settle();
@@ -351,14 +327,13 @@ describe('when a write fails', () => {
     await settle();
     expect(h.commits).toHaveLength(2);
 
-    // Retrying a broken connection forever tells the user nothing new.
     h.tick(100_000);
     await settle();
     expect(h.commits).toHaveLength(2);
     expect(h.authority.snapshot().saveState).toBe('save_failed');
   });
 
-  it('tries again when the document changes, which is the only new evidence there is', async () => {
+  it('tries again when the document changes', async () => {
     const h = harness();
     h.answers(() => ({ status: 'failed', error: new Error('offline') }));
     autosaveOn(h, { retryDelaysMs: [] });
@@ -387,16 +362,13 @@ describe('when a write conflicts', () => {
     expect(h.commits).toHaveLength(1);
     expect(h.authority.snapshot().saveState).toBe('version_conflict');
 
-    // The authority has adopted version 12, so a retry would *succeed*, and
-    // overwrite whatever the other writer stored with a document that never saw
-    // it. Not retrying is the point.
     h.type('b');
     h.tick(100_000);
     await settle();
     expect(h.commits).toHaveLength(1);
   });
 
-  it('refuses a flush too, because urgency does not make it safe', async () => {
+  it('refuses a flush too', async () => {
     const h = harness();
     h.answers(() => ({ status: 'conflict', ver: 12 }));
     const autosave = autosaveOn(h);
@@ -405,7 +377,6 @@ describe('when a write conflicts', () => {
     await settle();
 
     h.type('b');
-    // Report conflicts explicitly; skipped means there was no write to make.
     expect(await autosave.flush()).toEqual({ status: 'conflict', ver: 12 });
     expect(h.commits).toHaveLength(1);
   });
@@ -442,8 +413,6 @@ describe('flush', () => {
     h.open();
     await flushed;
 
-    // Two commits, not one: the first could only ever persist the revision it
-    // snapshotted, and 'b' arrived after that.
     expect(h.commits).toEqual([1, 2]);
     expect(h.authority.snapshot().dirty).toBe(false);
   });

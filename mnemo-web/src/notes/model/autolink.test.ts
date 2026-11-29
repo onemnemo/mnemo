@@ -117,25 +117,14 @@ describe('applyAutoLink', () => {
     expect(urls).toEqual(['https://a.com', 'https://b.com']);
   });
 
-  it('two url-like matches separated only by an excluded bracket char both link, adjacent but not overlapping', () => {
-    // The url character class excludes `<>[]`, so a bracket splits what would
-    // otherwise be one greedy match into two adjacent (touching, not
-    // overlapping) candidates. Genuine index-overlap between two matches from
-    // a single left-to-right regex pass cannot occur -- the overlap-skip in
-    // applyAutoLink is defensive dead code under the current pattern -- so
-    // this is the closest reachable exercise of that filtering path.
+  it('links two urls split by a bracket', () => {
     const spans: InlineSpan[] = [plainSpan('https://a.com]https://b.com')];
     const result = applyAutoLink(spans);
     const urls = result.filter(isTextSpan).filter((s) => s.style.linkUrl != null).map((s) => s.text);
     expect(urls).toEqual(['https://a.com', 'https://b.com']);
   });
 
-  it('an atom in the middle of an otherwise-matching range blocks linking entirely', () => {
-    // The url char class doesn't exclude the caret-space atom placeholder, so
-    // a URL glued directly to a trailing atom (no separator) produces one
-    // candidate range spanning both. canApplyLink then finds a non-text span
-    // inside that range and rejects the whole candidate -- an atom can't be
-    // partially linked, so it blocks its neighbor too.
+  it('an atom inside the range blocks linking', () => {
     const spans: InlineSpan[] = [
       plainSpan('see https://a.com'),
       { kind: 'equation', latex: 'e', style: defaultTextStyle },
@@ -144,16 +133,14 @@ describe('applyAutoLink', () => {
     expect(result).toEqual(spans);
   });
 
-  it('does not link a url glued to a non-ASCII letter with no separator (matches .NET word-boundary behavior)', () => {
-    // .NET's `\b` is Unicode-aware, so "Åhttps://x.com" is not a boundary
-    // there either -- the port must not link more than the original did.
+  it('does not link a url glued to a non-ASCII letter', () => {
     const spans: InlineSpan[] = [plainSpan('Åhttps://x.com')];
     const result = applyAutoLink(spans);
     expect(result.every((s) => s.kind === 'text' && s.style.linkUrl == null)).toBe(true);
     expect(flattenDisplay(result)).toBe('Åhttps://x.com');
   });
 
-  it('still links a url preceded by an ASCII space, unaffected by the boundary fix', () => {
+  it('links a url after an ASCII space', () => {
     const spans: InlineSpan[] = [plainSpan('see https://x.com')];
     const result = applyAutoLink(spans);
     const linked = result.find((s) => isTextSpan(s) && s.style.linkUrl != null);

@@ -34,7 +34,6 @@ const equation = (latex: string): InlineSpan => ({ kind: 'equation', latex, styl
 
 const INSENSITIVE: FindOptions = { caseSensitive: false, wholeWord: false };
 
-/** Build an editable state (history + find plugins wired) from blocks. */
 function editStateOf(blocks: readonly Block[]): { state: EditorState; registry: ReturnType<typeof build>['registry'] } {
   const built = build(blocks);
   return { state: built.state, registry: built.registry };
@@ -81,8 +80,6 @@ describe('buildReplaceOne', () => {
   it('refuses a match whose exact text is no longer where it was', () => {
     const { state, registry } = editStateOf([blockOf({ spans: [text('foo bar')] })]);
     const match = searchDocument(projectDocument(state.doc, registry), 'bar', INSENSITIVE, state.doc)[0];
-    // The document moves out from under the match: its range no longer holds
-    // "bar", so the replace must refuse rather than overwrite the wrong span.
     const moved = state.apply(state.tr.insertText('XX', 1));
     expect(buildReplaceOne(moved, match, 'baz')).toBeNull();
   });
@@ -144,8 +141,6 @@ describe('buildReplaceAll', () => {
   });
 
   it('applies overlapping-position-safe replacements when the replacement is longer', () => {
-    // Descending application: a longer replacement earlier in the block must not
-    // shift the offsets of a later match in the same block.
     const { state, registry } = editStateOf([blockOf({ spans: [text('x x x')] })]);
     const after = state.apply(buildReplaceAll(state, registry, 'x', INSENSITIVE, 'yyy')!.tr);
     expect(docText(after, registry)).toBe('yyy yyy yyy\n');
@@ -157,14 +152,10 @@ describe('buildReplaceAll', () => {
   });
 
   it('replaces only real text and counts only what it wrote, never an inline atom', () => {
-    // The inline equation projects its LaTeX "x" into the text, but there is no
-    // editable range inside a rendered atom: replace must touch only the prose
-    // "x" and the reported count must not include the atom.
     const { state, registry } = editStateOf([blockOf({ spans: [text('x '), equation('x')] })]);
     const result = buildReplaceAll(state, registry, 'x', INSENSITIVE, 'y');
     expect(result?.count).toBe(1);
     const after = state.apply(result!.tr);
-    // The prose became "y "; the equation atom still carries LaTeX "x".
     expect(after.doc.textBetween(0, after.doc.content.size, '\n')).toContain('y');
     let atomLatex: string | null = null;
     after.doc.descendants((node) => {

@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The banner's crop layout only ever finishes once three independent things have all
- * answered: the asset bytes (an object URL), the banner's own measured width, and the
- * picture's decoded natural size. This drives each by hand rather than through a real
- * asset fetch, since nothing in this tree yet fakes that pipeline end to end.
- */
-
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -58,7 +51,6 @@ function img(): HTMLImageElement | null {
   return container.querySelector('img');
 }
 
-/** Fires the image's load event with a decoded natural size, the way a real one would. */
 function decode(width: number, height: number): void {
   const element = img();
   expect(element).not.toBeNull();
@@ -107,7 +99,6 @@ describe('CoverBanner', () => {
 
   it('positions the picture by the stored crop once the width and the decode both answer', () => {
     assetUrl.current = 'blob:pic';
-    // The right half of a 2000x1000 source, framed for a 900-wide, 140-tall band.
     mount('asset:abcd.png', '{"x":0.5,"y":0,"w":0.5,"h":1,"aspect":6.4286}');
     resizeTo(900);
     decode(2000, 1000);

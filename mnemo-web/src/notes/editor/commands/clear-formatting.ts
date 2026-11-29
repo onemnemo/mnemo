@@ -1,9 +1,3 @@
-/**
- * Clear formatting: strips every mark from the selected text except the link, which is part of
- * what the words say rather than how they look. At a caret it ends the formats the next
- * character would inherit.
- */
-
 import { TextSelection, type Command } from 'prosemirror-state';
 import type { Mark, MarkType } from 'prosemirror-model';
 import { asOwnUndoStep } from '../history';

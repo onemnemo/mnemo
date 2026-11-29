@@ -40,14 +40,11 @@ describe('columnSplitterDecorations', () => {
     const decos = columnSplitterDecorations(document);
 
     expect(decos).toHaveLength(1);
-    // The widget sits exactly on the seam: everything before it resolves inside
-    // the left cell, everything after inside the right.
     const at = decos[0].from;
     const $at = document.resolve(at);
-    expect($at.nodeBefore?.type.name).toBe('columnGroup'); // left cell closes here
-    expect($at.nodeAfter?.type.name).toBe('columnGroup'); // right cell opens here
-    // And that is the arithmetic the plugin uses.
-    const tcPos = 0 + document.child(0).nodeSize; // after 'before'
+    expect($at.nodeBefore?.type.name).toBe('columnGroup');
+    expect($at.nodeAfter?.type.name).toBe('columnGroup');
+    const tcPos = 0 + document.child(0).nodeSize;
     const expected = tcPos + 1 + tc.child(0).nodeSize + tc.child(1).nodeSize;
     expect(at).toBe(expected);
   });

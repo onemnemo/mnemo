@@ -40,7 +40,6 @@ function wireTable(): Block {
   );
 }
 
-/** One block of every type that can sit on the page, each with text that names it. */
 function everyType(): Block[] {
   return [
     block('Text', [span('text')]),
@@ -79,7 +78,6 @@ function topLevel(state: EditorState): Located[] {
   return out;
 }
 
-/** The first block with this text at any depth, skipping lines and containers. */
 function find(state: EditorState, text: string): Located {
   let found: Located | null = null;
   state.doc.descendants((node, pos) => {
@@ -95,7 +93,6 @@ function find(state: EditorState, text: string): Located {
 
 const containers = new Set(['twoColumn', 'columnGroup', 'line', 'tableRow']);
 
-/** Every non-container block as `sid:type:own line text`, sorted. A loss or a duplicate shows in the diff. */
 function leaves(state: EditorState): string[] {
   const out: string[] = [];
   state.doc.descendants((node) => {
@@ -150,7 +147,6 @@ describe('splitBlockIntoColumnsTransaction', () => {
         }
       }
     }
-    // Twelve sources are also targets and the table is only a source, so 12 * 11 + 12 pairs, two sides each.
     expect(wrapped).toBe((12 * 11 + 12) * 2);
   }, 60_000);
 
@@ -256,7 +252,6 @@ describe('splitBlockIntoColumnsTransaction from a nested source', () => {
     next.doc.check();
     const before = leaves(state);
     const after = leaves(next);
-    // The emptied lane gets one blank paragraph, and nothing else changes.
     expect(after.filter((x) => !before.includes(x))).toHaveLength(1);
     expect(before.filter((x) => !after.includes(x))).toEqual([]);
     expect(applyHistory(next, undo).doc.eq(state.doc)).toBe(true);

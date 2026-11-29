@@ -27,18 +27,7 @@ import type { EditorServices } from '../registry/types';
 import { imageAlignOf } from './image-attrs';
 import { captionRevealFor } from './image-caption-reveal';
 
-/**
- * The controls on a picture: where it sits, and everything else behind a kebab.
- *
- * The rule is the note pane's own, a reading surface first. Nothing is on the picture until the
- * pointer is, and what appears is the one decision made constantly, where the figure sits, with
- * the rest a click away. Alignment is on the picture rather than only in the menu because it is
- * decided while looking at it, and a decision three levels into a menu is one people stop making.
- *
- * Mounted into the frame through the NodeView portal bridge, the way the code block's toolbar and
- * the table's handles are: the menu is an anchored, collision-aware surface, and hand-rolling that
- * flip is how a menu ends up half off the screen.
- */
+/** Mounted through the NodeView portal bridge so the anchored menu can flip near the window edge. */
 
 const PILL_BUTTON =
   'grid size-7 place-items-center rounded-md text-ink-3 transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink aria-expanded:bg-frame-hover aria-expanded:text-ink';
@@ -55,7 +44,6 @@ export interface ImageChromeProps {
   services: EditorServices;
   /** The image block as the view last saw it. */
   node: PMNode;
-  /** Its live position, or undefined once ProseMirror has lost the node. */
   getPos: () => number | undefined;
   onAlign: (align: string) => void;
 }
@@ -68,8 +56,7 @@ export function ImageChrome({ view, registry, services, node, getPos, onAlign }:
   const sid = String(node.attrs.sid ?? '');
   const pos = getPos();
 
-  // Built only while the menu is up: the size rows measure the column, and a layout read on every
-  // render of every picture in the note is not something a hover should cost.
+  // Built only while open since the size rows measure the column and that read would cost every picture.
   const location = open && pos !== undefined ? locateBlock(view.state, registry, pos, sid) : null;
   const entries =
     open && location
@@ -86,9 +73,6 @@ export function ImageChrome({ view, registry, services, node, getPos, onAlign }:
 
   const target = location ? { pos: location.pos, sid } : null;
 
-  // A picture the document cannot resolve has nothing to offer, so the kebab never opens on an
-  // empty panel. Resolved here, on the click, rather than joining the per-render checks above:
-  // this runs once per open attempt, not once per hover of every picture in the note.
   const handleMenuOpenChange = (next: boolean) => {
     if (!next) {
       setOpen(false);
@@ -138,12 +122,9 @@ export function ImageChrome({ view, registry, services, node, getPos, onAlign }:
       suppressContentEditableWarning
       className={cn(
         'flex items-center gap-0.5 rounded-lg p-0.5',
-        // Canvas at 85 percent rather than a dark scrim: the pill has to read on a white scan and
-        // on a black micrograph alike.
         'bg-canvas/85 shadow-pop backdrop-blur-sm',
       )}
-      // A press on chrome is not a place to type: this keeps the caret where it was and stops
-      // ProseMirror reading the press as a click into the block's own DOM.
+      // Keeps the caret where it was and stops ProseMirror reading the press as a click.
       onMouseDown={(event) => {
         event.preventDefault();
       }}
@@ -152,8 +133,7 @@ export function ImageChrome({ view, registry, services, node, getPos, onAlign }:
         <button
           key={button.id}
           type="button"
-          // Not a tab stop, like the gutter's own buttons: the pointer already reaches these, and
-          // a stray Tab landing in invisible chrome is a detour a reader cannot see they are in.
+          // Not a tab stop because the pointer already reaches these.
           tabIndex={-1}
           aria-label={t('NotesEditor', button.key)}
           title={t('NotesEditor', button.key)}
@@ -175,7 +155,7 @@ export function ImageChrome({ view, registry, services, node, getPos, onAlign }:
             <AppIcon name="ellipsis" size={15} />
           </button>
         </MenuTrigger>
-        {/* The trigger is not a tab stop, so focus goes to the caption rather than back to it. */}
+        {/* Not a tab stop so focus goes to the caption rather than back to the trigger. */}
         <MenuContent align="end" opensDialog>
           {entries.map((entry) => {
             switch (entry.kind) {
@@ -191,8 +171,7 @@ export function ImageChrome({ view, registry, services, node, getPos, onAlign }:
               case 'action':
                 return renderChoice(entry);
             }
-            // A new entry kind with no case above would render as undefined, which React rejects
-            // with an error naming this component rather than the row.
+            // A new entry kind with no case above fails here.
             const unhandled: never = entry;
             throw new Error(`[notes] no renderer for image menu entry ${JSON.stringify(unhandled)}`);
           })}

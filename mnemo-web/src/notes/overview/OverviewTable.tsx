@@ -17,7 +17,6 @@ const HEADERS: readonly { key: string; icon: IconName }[] = [
   { key: 'OverviewColEdited', icon: 'clock' },
 ];
 
-/** Every page as a row. Only the rows near the viewport are drawn, plus the one holding focus. */
 export function OverviewTable({
   rows,
   now,
@@ -36,7 +35,7 @@ export function OverviewTable({
     listRef,
     stride: OVERVIEW_ROW_STRIDE,
   });
-  // The row that takes Tab, and the row holding focus now, which stays drawn when it scrolls out of the window.
+  // The focused row stays drawn when it scrolls out of the window.
   const [tab, setTab] = useState(0);
   const [held, setHeld] = useState<number | null>(null);
   const pending = useRef<number | null>(null);
@@ -47,7 +46,7 @@ export function OverviewTable({
   const row = (index: number) => (
     <PageRow key={rows[index].id} row={rows[index]} index={index} tab={index === tabIndex} now={now} colours={colours} />
   );
-  // One keyed list, so the row holding focus is the same element whether it is drawn in the window or pinned beside it.
+  // One keyed list keeps the focused row the same element when it is pinned.
   const children = [];
   if (pinned !== null && pinned < start) children.push(gap('top', pinned), row(pinned), gap('gap', start - pinned - 1));
   else children.push(gap('top', start));

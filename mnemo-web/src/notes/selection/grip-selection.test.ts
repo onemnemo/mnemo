@@ -22,7 +22,6 @@ function mixedDoc(): PMNode {
   return schema.nodes.doc.create(null, [para('one', 's1'), twoColumn, para('three', 's3')]);
 }
 
-/** A table above a paragraph: two leaves in one top-level block, as a row has. */
 function tableDoc(): PMNode {
   const cell = (text: string, sid: string) => schema.nodes.tableCell.create({ sid, id: sid }, line(text));
   const row = schema.nodes.tableRow.create(null, [line(), cell('a', 'c1'), cell('b', 'c2')]);
@@ -54,8 +53,6 @@ describe('applyGrip', () => {
     const doc = mixedDoc();
     const p1 = doc.child(0);
     const current = { selected: new Set(['s1', 's3']), anchorSid: 's3' };
-    // Clicking into your own selection must not collapse it: the menu the click
-    // opens acts on the whole set.
     expect(applyGrip(doc, registry, current, 0, p1, 'select')).toBe(current);
   });
 
@@ -90,8 +87,6 @@ describe('applyGrip', () => {
     const doc = mixedDoc();
     const p3 = doc.child(2);
     const p3Pos = doc.child(0).nodeSize + doc.child(1).nodeSize;
-    // Anchor on the first paragraph, shift-click the last: the run covers the
-    // column's leaves in between.
     const ranged = applyGrip(doc, registry, selectSingle('s1'), p3Pos, p3, 'range');
     expect(ranged.selected).toEqual(new Set(['s1', 'sA', 'sB', 's3']));
   });
@@ -107,19 +102,12 @@ describe('applyGrip', () => {
   it('range-add unions the run onto the current selection', () => {
     const doc = mixedDoc();
     const p1 = doc.child(0);
-    // Start with the last paragraph selected but the anchor still on it, then
-    // range-add from that anchor back to the first paragraph.
     const start = selectSingle('s3');
     const added = applyGrip(doc, registry, start, 0, p1, 'range-add');
     expect(added.selected).toEqual(new Set(['s1', 'sA', 'sB', 's3']));
   });
 });
 
-/**
- * A block above the anchor is still the whole block. Covering only the leaf the
- * run happens to end on leaves one column or one table cell selected, and the
- * Backspace that follows takes half a row away.
- */
 describe('applyGrip extending onto a multi leaf block above the anchor', () => {
   it('takes both cells of a two-column row, as extending downward does', () => {
     const doc = mixedDoc();

@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The equation view's editing wiring: activation opens the source editor, and a
- * resolution turns into the right transaction. Driven by a real EditorState and
- * a dispatch spy rather than a mounted view, but the state
- * arithmetic (resolve the live position, change only the latex, place the caret)
- * is all exercisable here.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -21,13 +13,10 @@ import { equationView } from './equation-view';
 const { schema, registry } = createEditorSchema();
 const mapper = createDocumentMapper(schema, registry);
 
-// Each harness attaches its atom and editor to the body; without this, one
-// test's leftover editor is what the next test's body-scoped query would find.
 afterEach(() => {
   document.body.replaceChildren();
 });
 
-/** A one-block note: the text `a` followed by an inline equation. */
 function docWith(latex: string): PMNode {
   const block: Block = {
     id: 'id-1',
@@ -66,7 +55,6 @@ interface Harness {
   atomPos: number;
   realized: RealizedBlockView;
   focus: ReturnType<typeof vi.fn>;
-  /** The equation node, read from the live state at `atomPos`. */
   liveLatex(): string;
 }
 
@@ -149,7 +137,6 @@ describe('committing an edit', () => {
     commit(input, 'y^2');
     expect(h.dispatched).toHaveLength(1);
     expect(h.liveLatex()).toBe('y^2');
-    // The change is a setNodeMarkup, not a replace: the atom keeps its identity.
     expect(h.dispatched[0].docChanged).toBe(true);
   });
 
@@ -170,7 +157,6 @@ describe('committing an edit', () => {
   it('does nothing, and does not throw, when the atom is gone by commit time', () => {
     const h = harnessOf('x');
     const input = openEditor(h.realized);
-    // The atom is deleted underneath the open editor (a remote edit, an undo).
     h.view.dispatch(h.view.state.tr.delete(h.atomPos, h.atomPos + 1));
     const before = h.dispatched.length;
     input.value = 'y';
@@ -179,17 +165,11 @@ describe('committing an edit', () => {
         new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
       ),
     ).not.toThrow();
-    // The delete was the only new dispatch; the commit resolved to nothing.
     expect(h.dispatched.length).toBe(before);
   });
 });
 
 describe('an equation with no source', () => {
-  /**
-   * The regression: KaTeX typesets an empty source to an empty span, so the
-   * atom was zero pixels wide, holding a caret position with nothing to aim a
-   * pointer at and no way back into it.
-   */
   it('draws a labelled placeholder rather than nothing', () => {
     const h = harnessOf('');
     expect(h.realized.dom.classList.contains('notes-equation-empty')).toBe(true);
@@ -212,7 +192,6 @@ describe('an equation with no source', () => {
     commit(input, '   ');
     expect(h.view.state.doc.nodeAt(h.atomPos)?.type.name).not.toBe('equationSpan');
     expect(h.view.state.selection.from).toBe(h.atomPos);
-    // One step, so a single undo brings back what the insert replaced.
     expect(h.dispatched).toHaveLength(1);
   });
 
@@ -268,7 +247,7 @@ describe('a note being read', () => {
 });
 
 describe('arrow escape', () => {
-  it('commits and lands the caret after the atom on ArrowRight at the end', () => {
+  it('commits and puts the caret after the atom on ArrowRight at the end', () => {
     const h = harnessOf('x');
     const input = openEditor(h.realized);
     input.value = 'z';
@@ -277,11 +256,10 @@ describe('arrow escape', () => {
       new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
     );
     expect(h.liveLatex()).toBe('z');
-    // The atom is one position wide, so "after" is its pos + 1.
     expect(h.view.state.selection.from).toBe(h.atomPos + 1);
   });
 
-  it('lands the caret before the atom on ArrowLeft at the start', () => {
+  it('puts the caret before the atom on ArrowLeft at the start', () => {
     const h = harnessOf('x');
     const input = openEditor(h.realized);
     input.setSelectionRange(0, 0);
@@ -298,7 +276,6 @@ describe('teardown', () => {
     openEditor(h.realized);
     h.realized.destroy?.();
     expect(h.realized.dom.parentElement?.querySelector('.notes-equation-editor-source')).toBeFalsy();
-    // A click after destroy opens nothing.
     h.realized.dom.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(h.realized.dom.parentElement?.querySelector('.notes-equation-editor-source')).toBeFalsy();
   });

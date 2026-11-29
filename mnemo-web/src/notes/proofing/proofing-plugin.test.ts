@@ -1,7 +1,3 @@
-/**
- * The plugin's whole contract: map, replace one segment's worth, cap what one
- * note may hold, and never do anything else.
- */
 
 import { EditorState, Plugin } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
@@ -38,7 +34,6 @@ function send(state: EditorState, meta: ProofingMeta): EditorState {
   return state.apply(state.tr.setMeta(proofingKey, meta));
 }
 
-/** An answer meta carrying the document's real segment set, as the scheduler builds it. */
 function answers(state: EditorState, segmentIds: string[], issues: LocatedIssue[]): ProofingMeta {
   return { type: 'answers', segmentIds, issues, liveSegmentIds: liveSegmentIds(state.doc) };
 }
@@ -69,7 +64,6 @@ describe('the proofing plugin', () => {
 
     expect(proofingIssues(state).map((located) => located.issue.text)).toEqual(['teh', 'recieve']);
 
-    // A fresh answer for `a` alone drops `a`'s old issue and keeps `b`'s.
     state = send(state, answers(state, ['a:0'], []));
     expect(proofingIssues(state).map((located) => located.issue.text)).toEqual(['recieve']);
     expect(getProofingState(state).count).toBe(1);
@@ -97,8 +91,6 @@ describe('the proofing plugin', () => {
     state = state.apply(state.tr.insertText('x', 3));
     const after = proofingIssues(state).map((located) => located.issue);
 
-    // Identity, not equality. A keystroke that rebuilt every issue would put
-    // the cost of the note's whole mark count on every character typed into it.
     expect(after).toHaveLength(before.length);
     for (let i = 0; i < after.length; i += 1) expect(after[i]).toBe(before[i]);
   });
@@ -108,8 +100,6 @@ describe('the proofing plugin', () => {
     const located = issueFor(state, 'a', 'sat');
     state = send(state, answers(state, ['a:0'], [located]));
 
-    // Split the line between "cat" and "sat", the case that would leave a
-    // decoration reaching across two blocks.
     state = state.apply(state.tr.split(located.from - 1, 2));
 
     for (const [from, to] of decorationRanges(state)) {
@@ -148,7 +138,6 @@ describe('the proofing plugin', () => {
     state = send(state, answers(state, ['a:0', 'b:0'], [repaired, sameSegment, sameWord]));
     const repair = () => state.tr.replaceWith(repaired.from, repaired.to, schema.text('the'));
 
-    // A replacement over the whole range maps the mark onto the new word.
     expect(proofingIssues(state.apply(repair()))).toHaveLength(3);
 
     state = state.apply(withProofingMeta(repair(), { type: 'resolve', issue: repaired.issue }));
@@ -188,7 +177,6 @@ describe('the proofing plugin', () => {
       );
       expect(proofingIssues(state)).toHaveLength(0);
 
-      // The undo brings the word back, and the scheduler draws its mark again.
       state = run(state, undo);
       state = send(state, answers(state, ['a:0'], [issueFor(state, 'a', 'teh')]));
       expect(proofingIssues(state)).toHaveLength(1);
@@ -199,7 +187,6 @@ describe('the proofing plugin', () => {
       expect(getProofingState(state).count).toBe(0);
       expect(getProofingState(state).droppedSegmentIds).toEqual([located.issue.segmentId]);
 
-      // The next transaction is not a history one, so nothing is reported twice.
       state = state.apply(state.tr.insertText('s', state.doc.content.size - 2));
       expect(getProofingState(state).droppedSegmentIds).toEqual([]);
     });
@@ -261,7 +248,6 @@ describe('the proofing plugin', () => {
   it('stops adding marks past the cap and reports the note as paused', () => {
     const state = saturated();
 
-    // 2,400 flagged words offered; the note holds only what it said it would.
     expect(getProofingState(state).paused).toBe(true);
     expect(getProofingState(state).count).toBeLessThanOrEqual(MAX_ISSUES_PER_NOTE);
     expect(proofingIssues(state)).toHaveLength(getProofingState(state).count);
@@ -273,9 +259,6 @@ describe('the proofing plugin', () => {
 
     state = state.apply(state.tr.delete(0, state.doc.content.size));
 
-    // The mapped set is empty, so the count and the pause have to follow it.
-    // A latch here leaves an empty note claiming to be full, saying so under
-    // the word count, and never checked again for the rest of the session.
     expect(proofingIssues(state)).toHaveLength(0);
     expect(getProofingState(state).count).toBe(0);
     expect(getProofingState(state).paused).toBe(false);
@@ -285,7 +268,6 @@ describe('the proofing plugin', () => {
     let state = saturated();
     const before = getProofingState(state).count;
 
-    // Half the note, which takes well over a hundred marks with it.
     state = state.apply(state.tr.delete(0, Math.floor(state.doc.content.size / 2)));
 
     const after = getProofingState(state).count;
@@ -295,7 +277,6 @@ describe('the proofing plugin', () => {
   });
 });
 
-/** A note offered far more marks than one note may hold. */
 function saturated(): EditorState {
   const words = Array.from({ length: 40 }, (_unused, i) => `w${String(i).padStart(3, '0')}`);
   let state = EditorState.create({

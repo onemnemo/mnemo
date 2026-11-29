@@ -1,11 +1,6 @@
 // @vitest-environment jsdom
 
-/**
- * The title is painted with the CSS Custom Highlight API and answers its own right-click,
- * because it holds no markup a mark could live in. jsdom has neither the API nor layout,
- * so both are stood in for here: a highlight registry, and a client rect that reads one
- * ten-pixel column per character.
- */
+/** jsdom lacks the CSS Custom Highlight API and layout so each character is ten pixels wide. */
 
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

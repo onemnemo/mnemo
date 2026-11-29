@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Checks library load failures, initial note selection, and the search chord.
- */
-
 import { StrictMode, act } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -19,13 +15,10 @@ import { usePaletteStore } from '@/stores/palette';
 
 import { NotesWorkspace } from './NotesWorkspace';
 
-// The export overlay pulls in pdf.js, which reaches for canvas APIs jsdom does
-// not have, at import time. It renders nothing until it is opened and has no
-// part in reading the library, so it is stood down for these tests.
+// The export overlay imports pdf.js. jsdom lacks the canvas APIs it needs.
 vi.mock('../pdf/NotePdfExportOverlay', () => ({ NotePdfExportOverlay: () => null }));
 
-// The workspace resolves its primary modifier once at import, so the host the suite
-// runs on would otherwise decide which chord the case below presses.
+// The primary modifier is read at import so the host platform would pick the chord.
 vi.mock('@/keybinds/chord', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/keybinds/chord')>()),
   isMac: false,
@@ -38,9 +31,7 @@ let root: Root;
 let mounted: boolean;
 let client: QueryClient;
 let fetchCalls: number;
-/** What the next `/notes` and `/note-folders` read does. */
 let reads: 'fail' | 'succeed';
-/** What a successful `/notes` read answers with. */
 let library: NoteSummaryDto[];
 
 const realFetch = globalThis.fetch;
@@ -54,12 +45,6 @@ function render(): void {
   mounted = true;
 }
 
-/**
- * Lets the queries settle and React paint what they settled to.
- *
- * Turns of the real event loop rather than a microtask drain: the query client
- * schedules through timers, so a promise flush alone leaves the tree loading.
- */
 async function settle(): Promise<void> {
   for (let i = 0; i < 10; i += 1) {
     await act(async () => {
@@ -89,13 +74,9 @@ beforeEach(() => {
   window.location.hash = '';
 
   client = new QueryClient({
-    // A retrying query never reaches the error state inside a test, and the
-    // branch under test is the one after the retries have run out.
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
 
-  // Both reads answer with an empty list by default, which is the case that has
-  // to stay distinguishable from a read that did not answer at all.
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
     fetchCalls += 1;
     if (reads === 'fail') throw new Error('offline');
@@ -148,7 +129,6 @@ describe('the print chord', () => {
     usePaletteStore.setState({ open: false });
 
     try {
-      // Dispatch inside the tree to exercise window capture before the workspace listener.
       const press = new KeyboardEvent('keydown', {
         key: 'p',
         code: 'KeyP',
@@ -194,9 +174,6 @@ describe('the print chord', () => {
       return event;
     };
 
-    // Typing into a field is the field's, a dialog owns the keyboard while it is
-    // up, a handler that already answered has claimed the chord, and Ctrl+Shift+N
-    // is a chord of its own rather than this one.
     expect(press(field).defaultPrevented).toBe(false);
     document.body.appendChild(dialog);
     expect(press(container).defaultPrevented).toBe(false);
@@ -213,7 +190,6 @@ describe('the print chord', () => {
     });
     expect(press(container, { shiftKey: true }).defaultPrevented).toBe(false);
 
-    // The plain chord, from outside any field, is still this handler's.
     expect(press(container).defaultPrevented).toBe(true);
     field.remove();
     await settle();

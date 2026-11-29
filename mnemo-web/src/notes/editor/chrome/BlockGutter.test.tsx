@@ -1,16 +1,6 @@
 // @vitest-environment jsdom
 
-/**
- * The gutter chrome: where its row lands, and what keeps it on screen.
- *
- * jsdom lays nothing out, so every rect it reports is zero and no mounted check
- * can say anything about pixels. The placement is therefore pinned as a pure
- * function, which is where the arithmetic lives, and the mounted half covers
- * what a layout-free DOM can still prove: which block the row is offered on,
- * that every block gets the same row, and that it survives the two things that
- * used to take it away, the block changing under it and the pointer leaving
- * while its menu is open.
- */
+// jsdom reports zero rects so placement is tested as a pure function.
 
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -30,20 +20,12 @@ import { calloutIconRequest, closeCalloutIcon } from './callout-icon-request';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/**
- * The document column pads itself by this much, and the chrome is drawn in that
- * padding. Restated here rather than imported: the point of the test is that the
- * row respects a margin of a known size, and a shared constant would move both
- * sides of the assertion at once.
- */
 const MARGIN = 56;
 
 describe('chromeRowGeometry', () => {
   it('sits the row in the margin, clear of the text and inside the pane', () => {
     const row = chromeRowGeometry({ blockLeft: 100, rootLeft: 100 });
     expect(row.left + row.width).toBeLessThan(100);
-    // Past this it would be drawn outside the pane, over the split divider or
-    // over the window edge, depending on which side of the split this pane is.
     expect(row.left).toBeGreaterThanOrEqual(100 - MARGIN);
     expect(row.overContent).toBe(false);
   });
@@ -57,8 +39,6 @@ describe('chromeRowGeometry', () => {
   });
 
   it('reaches into the document column beside a block in a later cell', () => {
-    // A block in the right-hand cell has no margin of its own, so its row is
-    // drawn over the gap and the left cell's padding.
     expect(chromeRowGeometry({ blockLeft: 400, rootLeft: 100 }).overContent).toBe(true);
   });
 
@@ -71,7 +51,6 @@ describe('chromeRowGeometry', () => {
 });
 
 describe('chromeRowTop', () => {
-  /** A note scrolling between a topbar at 48 and the window's bottom at 800. */
   const note = { rowHeight: 28, clipTop: 48, clipBottom: 800 };
 
   it('sits on the block while the block is inside the note', () => {
@@ -79,8 +58,6 @@ describe('chromeRowTop', () => {
   });
 
   it('holds the row inside the note while a tall block runs off the top', () => {
-    // The block still fills the visible area, so its row has to stay reachable
-    // rather than travel up over the topbar with the block's own edge.
     expect(chromeRowTop({ ...note, blockTop: -400, blockBottom: 600 })).toBe(48);
   });
 
@@ -103,7 +80,6 @@ type Blocks = Parameters<typeof buildNoteEditState>[0];
 interface Mounted {
   view: EditorView;
   registry: BlockRegistry;
-  /** The chrome's own tree, which is where the row is rendered. */
   chrome: HTMLElement;
 }
 
@@ -115,9 +91,6 @@ function mount(blocks: Blocks): Mounted {
   if (!built.ok) throw new Error('fixture did not build');
   const host = document.createElement('div');
   document.body.appendChild(host);
-  // With the block views the editor really mounts: a block that draws its own
-  // chrome keeps its element across an attr write, which is the difference the
-  // chrome has to survive.
   const view = new EditorView(host, {
     state: built.state,
     nodeViews: toNodeViews(built.registry, resolveServices()),
@@ -152,11 +125,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/**
- * Put the pointer on a block. Every rect jsdom reports is zero, so the editor's
- * own box is the single point (0, 0) and that is the only coordinate inside the
- * hover band; the element under the pointer is the event's target either way.
- */
 function hoverAt(target: Element, x: number, y: number): void {
   act(() => {
     target.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
@@ -167,7 +135,6 @@ function hover(target: Element): void {
   hoverAt(target, 0, 0);
 }
 
-/** Take the pointer off the document entirely and let the hover-clear run. */
 function leave(): void {
   act(() => {
     document.body.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 500, clientY: 500 }));
@@ -175,7 +142,6 @@ function leave(): void {
   });
 }
 
-/** A scroll is the everyday reason the chrome re-derives itself. */
 function remeasure(): void {
   act(() => {
     window.dispatchEvent(new Event('scroll'));
@@ -188,14 +154,12 @@ function click(target: Element): void {
   });
 }
 
-/** The chrome's buttons, in the order they are drawn. */
 function buttons(): string[] {
   const chrome = mounted?.chrome;
   if (!chrome) return [];
   return [...chrome.querySelectorAll('button')].map((el) => el.getAttribute('aria-label') ?? '');
 }
 
-/** The top-level block element at `index`, which is what the pointer lands on. */
 function blockElement(index: number): HTMLElement {
   const el = mounted?.view.dom.children[index];
   if (!(el instanceof HTMLElement)) throw new Error('no block element');
@@ -222,11 +186,7 @@ const columnNote: Blocks = [
   }),
 ];
 
-/**
- * The measured layout of an even two-column split, restated as rects because
- * jsdom produces none: a 665px content column at 549, cells 324.5 wide, and the
- * 40px splitter between the left cell's text and the right cell's.
- */
+// jsdom produces no layout so the measured split is restated as rects here.
 const ROOT_LEFT = 549;
 const COLUMN_WIDTH = 665;
 const CELL_WIDTH = 324.5;
@@ -268,24 +228,19 @@ function layOutColumns(view: EditorView): FakeColumns {
   return { splitter, leftBlock, rightBlock };
 }
 
-/** Where the row is drawn, which is the one thing that says which block it is on. */
 function rowBox(): Record<string, string> {
   const el = mounted?.chrome.querySelector('[data-block-gutter]');
   if (!(el instanceof HTMLElement)) throw new Error('no chrome row');
   return { left: el.style.left, top: el.style.top, width: el.style.width, height: el.style.height };
 }
 
-/** The row beside the right cell's block, over the gap. A 24px block has no line, so the row centres on it. */
 const RIGHT_ROW = { left: '857.5px', top: '98px', width: '46px', height: '28px' };
-/** The first cell reaches the page's own margin. */
 const LEFT_ROW = { left: '493px', top: '-2px', width: '46px', height: '28px' };
 
 describe('BlockGutter', () => {
   it('offers a callout the same row as any other block', () => {
     mount(calloutNote);
     hover(blockElement(0));
-    // The glyph is pressed in the document, so the callout earns no button of
-    // its own here and the two the reader aims for never move.
     expect(buttons()).toEqual(['InsertBlockBelow', 'BlockActionsFormat']);
     hover(blockElement(1));
     expect(buttons()).toEqual(['InsertBlockBelow', 'BlockActionsFormat']);
@@ -329,9 +284,6 @@ describe('BlockGutter', () => {
     act(() => {
       setCalloutEmoji(view, registry, { pos: 0, sid: String(view.state.doc.child(0).attrs.sid) }, '🚀');
     });
-    // The callout's own view writes the glyph in place, so the element the
-    // chrome is following survives the write. A block rebuilt instead is what
-    // used to end with the row vanishing under the pointer.
     expect(before.isConnected).toBe(true);
 
     remeasure();
@@ -346,7 +298,7 @@ describe('BlockGutter', () => {
   });
 
   it('lets go of the block when the pointer leaves after a grip drag', () => {
-    // The drop resolver probes the page, which jsdom does not lay out.
+    // The drop resolver probes the page and jsdom does not lay it out.
     Object.defineProperty(document, 'elementFromPoint', { value: () => null, configurable: true });
     onTestFinished(() => {
       delete (document as { elementFromPoint?: unknown }).elementFromPoint;
@@ -363,8 +315,6 @@ describe('BlockGutter', () => {
         target.dispatchEvent(event);
       });
     };
-    // On the row, then pressed and dragged: the row unmounts under the pointer, so
-    // no leave ever reaches it.
     pointer('pointerover', 0, grip);
     pointer('pointerdown', 0, grip);
     pointer('pointermove', 40, window);
@@ -531,19 +481,11 @@ describe('BlockGutter', () => {
       [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.startsWith(label))
         ?.textContent ?? '';
     expect(text('MoveUp')).toContain(formatChord('Primary+Shift+Up'));
-    // The last block has nothing below it, so that row is disabled and carries no chord.
     expect(text('MoveDown')).toBe('MoveDown');
     expect(text('Duplicate')).toContain(formatChord('Primary+D'));
     expect(text('Delete')).toContain(formatChord('Delete'));
   });
 
-  /**
-   * A verb puts the caret back in the document itself. The grip refocus that
-   * follows a dismissal used to run anyway, one frame later, so every verb
-   * ended with the reader focused on a control that is not in the tab order
-   * and that reopens the menu on Space, and the next thing they typed went
-   * nowhere.
-   */
   it('leaves the caret in the document after a verb rather than on the grip', () => {
     const { view } = mount(calloutNote);
     hover(blockElement(1));
@@ -565,7 +507,6 @@ describe('BlockGutter', () => {
     expect(view.hasFocus()).toBe(true);
   });
 
-  /** Escape and a press outside are still the reader handing the grip back. */
   it('puts the focus back on the grip when the menu is dismissed instead', () => {
     mount(calloutNote);
     hover(blockElement(1));
@@ -580,7 +521,6 @@ describe('BlockGutter', () => {
     expect(document.activeElement).toBe(grip);
   });
 
-  /** One verb must not answer for the close after it. */
   it('still hands the grip back on a dismissal that follows a verb', () => {
     mount(calloutNote);
     hover(blockElement(1));
@@ -622,8 +562,6 @@ describe('BlockGutter', () => {
     });
 
     expect(calloutIconRequest()).toEqual({ pos: 0, sid: String(view.state.doc.child(0).attrs.sid) });
-    // The grip normally takes the focus back when its menu closes, which would
-    // dismiss the picker the row just asked for.
     expect(document.activeElement).not.toBe(grip);
   });
 
@@ -633,7 +571,6 @@ describe('BlockGutter', () => {
     hoverAt(columns.rightBlock, 930, 110);
     expect(rowBox()).toEqual(RIGHT_ROW);
     expect(buttons()).toEqual(['InsertBlockBelow', 'BlockActionsFormat']);
-    // No backing and no stacking: the row is the one every block gets.
     const el = mounted?.chrome.querySelector('[data-block-gutter]');
     expect(el?.className).not.toMatch(/bg-canvas|shadow|flex-col/);
   });
@@ -686,9 +623,6 @@ describe('BlockGutter', () => {
     const { view } = mount(columnNote);
     const columns = layOutColumns(view);
     hoverAt(columns.rightBlock, 930, 110);
-    // Far below the block, so nothing but the splitter rule can hold the row:
-    // the splitter is drawn by the view, and resolving it answered with the
-    // *left* cell's first block, which threw the row to the other side.
     hoverAt(columns.splitter, 881, 400);
     expect(rowBox()).toEqual(RIGHT_ROW);
   });
@@ -709,8 +643,6 @@ describe('BlockGutter', () => {
     const { view } = mount(columnNote);
     const columns = layOutColumns(view);
     hoverAt(columns.rightBlock, 930, 110);
-    // Beside the row, on the left cell's text: the row is being reached for, so
-    // it must not move to whatever the pointer passes over on the way.
     hoverAt(columns.leftBlock, 870, 112);
     expect(rowBox()).toEqual(RIGHT_ROW);
   });
@@ -733,7 +665,6 @@ describe('BlockGutter', () => {
     remeasure();
     expect(buttons()).toEqual([]);
 
-    // Left holding the dead block the chrome would never offer itself again.
     hover(blockElement(0));
     expect(buttons()).toEqual(['InsertBlockBelow', 'BlockActionsFormat']);
   });

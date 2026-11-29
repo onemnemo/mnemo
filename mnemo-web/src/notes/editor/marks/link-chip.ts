@@ -1,22 +1,3 @@
-/**
- * The small card under a link that says where it goes and offers its common
- * actions.
- *
- * A link in an editable note is unreachable without one. The browser refuses to
- * follow a link inside a `contenteditable`, which is the protection the whole
- * editor relies on, so clicking one places the caret and does nothing else, and
- * nothing on screen even says what the address is. The same note read in the
- * side panel opens its links, which is exactly backwards from what a reader
- * expects.
- *
- * Body-level and viewport-positioned, the idiom the link flyout and the
- * proofing card already use here: mounted outside ProseMirror's content so its
- * own DOM is never read back as document corruption.
- *
- * It never takes focus. A click on a link is a click into the text, so the caret
- * stays where the press put it.
- */
-
 import { getIconMarkup } from '@/components/icon/icon-registry';
 import { useI18nStore } from '@/i18n/store';
 import { createTranslate } from '@/i18n/translate';
@@ -30,11 +11,7 @@ function peekLabel(): string {
   return createTranslate(useI18nStore.getState().bundle)('App', 'PeekOpenInSidePeek');
 }
 
-/**
- * The schemes the host will actually launch. `isSafeUrl` is a wider gate: it
- * lets `mailto` and `tel` through as safe to render, and there is nothing to
- * hand those to, so Open says so rather than doing nothing when pressed.
- */
+// isSafeUrl also allows mailto and tel which the host cannot open.
 const OPENABLE_SCHEME = /^https?:/i;
 
 export function canOpenExternally(href: string): boolean {
@@ -52,13 +29,10 @@ export interface LinkChipActions {
 }
 
 export interface LinkChipHandle {
-  /** Draws the card for `href`, under `anchor`. Replaces one already showing. */
   show(href: string, anchor: Rect): void;
   hide(): void;
   isOpen(): boolean;
-  /** Whether `node` is part of the card, so an outside-press handler can ignore it. */
   contains(node: Node): boolean;
-  /** Re-places the card against a fresh anchor, for a scroll that kept it in view. */
   reposition(anchor: Rect): void;
   destroy(): void;
 }
@@ -75,6 +49,7 @@ function actionButton(icon: string, label: string, run: () => void): HTMLButtonE
   return button;
 }
 
+// Sits at body level outside ProseMirror content and never takes focus.
 export function createLinkChip(actions: LinkChipActions): LinkChipHandle {
   let dom: HTMLElement | null = null;
   let copiedTimer: ReturnType<typeof setTimeout> | null = null;
@@ -107,14 +82,13 @@ export function createLinkChip(actions: LinkChipActions): LinkChipHandle {
   function build(href: string): HTMLElement {
     const card = document.createElement('div');
     card.className = `${ROOT} animate-pop-in`;
-    // Never let ProseMirror treat this card's own DOM as document content.
+    // Keeps ProseMirror from treating the card as document content.
     card.setAttribute('contenteditable', 'false');
     card.setAttribute('role', 'group');
     card.setAttribute('aria-label', editorText('LinkActionsLabel'));
     card.addEventListener('pointerenter', () => actions.hoverChanged(true));
     card.addEventListener('pointerleave', () => actions.hoverChanged(false));
-    // The card is a place to point at, not to type in; a press on it must not
-    // take the caret out of the text the link is in.
+    // Keeps the caret in the text when the card is pressed.
     card.addEventListener('mousedown', (event) => {
       event.preventDefault();
     });

@@ -55,7 +55,6 @@ function topLevelElements(view: MountedEditor['view']): HTMLElement[] {
   return out;
 }
 
-/** The end of the first line whose text is `text`. */
 function textEndOf(view: MountedEditor['view'], text: string): number {
   let at = -1;
   view.state.doc.descendants((node, pos) => {
@@ -70,7 +69,6 @@ function reserved(dom: HTMLElement): string {
   return dom.style.getPropertyValue('contain-intrinsic-size');
 }
 
-/** Records which module estimated, so a rebuild's real cost is observable. */
 function countingRegistry(calls: string[]): (registry: BlockRegistry) => BlockRegistry {
   return (registry) => {
     const estimators = new Map<string, HeightEstimator>(
@@ -86,7 +84,6 @@ function countingRegistry(calls: string[]): (registry: BlockRegistry) => BlockRe
   };
 }
 
-/** Every block type in a shape real notes hold, plus a wrapping paragraph and a table. */
 function everyBlockType(): Block[] {
   const blocks: Block[] = structuralFixtures().flatMap((fixture) => [...fixture.blocks]);
   blocks.push(block('Text', [span('word '.repeat(160))]));
@@ -100,10 +97,6 @@ function everyBlockType(): Block[] {
   return blocks;
 }
 
-/**
- * The heights the decoration-based reservation produced for `everyBlockType`. A
- * different number moves the scrollbar of every note that holds that block.
- */
 const DECORATION_ERA_HEIGHTS = [
   34, 34, 52, 44, 38, 35, 34, 34, 34, 34, 34, 34, 136, 34, 34, 26, 34, 34, 34, 34, 34, 34, 68, 240, 349, 481,
   243, 268, 204, 712, 164, 34, 64, 32, 68, 102, 34, 34, 34, 34, 34, 34, 34, 34, 268, 118,

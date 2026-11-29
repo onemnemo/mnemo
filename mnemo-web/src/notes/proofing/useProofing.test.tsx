@@ -1,19 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The two booleans the note surface reads off proofing, and the gap between
- * them.
- *
- * `active` is "our marks are live". `suppressed` is "nothing should be checking
- * this at all", which is a different claim and has to be, because the surface
- * hands both to the browser's own checker: a note the reader asked to leave
- * alone must not be answered by underlines from the profile dictionary.
- *
- * The state between the two is the one worth pinning. While a dictionary is
- * still being read, neither is true: ours has nothing to say yet, and the
- * browser's covers the gap.
- */
-
 import { StrictMode, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -33,10 +19,6 @@ const NOTE = 'note-1';
 let container: HTMLElement;
 let root: Root;
 
-/**
- * The view is null on purpose: the two booleans are computed before anything is
- * wired to a document, so this asks about them without mounting an editor.
- */
 function Probe() {
   const proofing = useProofing({ view: null, registry, noteId: NOTE });
   return (
@@ -71,8 +53,6 @@ function read(): { active: string | null; suppressed: string | null } {
 }
 
 beforeEach(() => {
-  // Never settles, so an unseeded query stays unanswered rather than racing the
-  // assertions with a failure the retry would then chase.
   vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)));
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -89,9 +69,6 @@ afterEach(() => {
 
 describe('what the note surface reads off proofing', () => {
   it('suppresses nothing before the status arrives', () => {
-    // An unanswered note looks exactly like one with nothing switched on, and
-    // guessing would leave the opening seconds of every note unchecked by
-    // anything at all.
     render();
     expect(read()).toEqual({ active: 'false', suppressed: 'false' });
   });
@@ -111,8 +88,6 @@ describe('what the note surface reads off proofing', () => {
   });
 
   it('suppresses nothing while the only dictionary is still being read', () => {
-    // es-ES is installed and loading, so the set is not empty and the note was
-    // not opted out: ours cannot mark yet and the browser's has to cover it.
     render(proofingStatusOf(['es-ES']));
     expect(read()).toEqual({ active: 'false', suppressed: 'false' });
   });

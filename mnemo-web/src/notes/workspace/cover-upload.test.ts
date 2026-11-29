@@ -10,8 +10,6 @@ import {
   uploadCover,
 } from './cover-upload';
 
-// Only the upload call is faked; the resolver stays real, because the delegation into it
-// is the part that has a trap in it.
 vi.mock('../assets/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../assets/api')>()),
   uploadNoteAsset: vi.fn(() => Promise.resolve({ assetId: 'new.png', displayName: 'new.png' })),
@@ -31,9 +29,7 @@ describe('custom cover tokens', () => {
     expect(isCustomCover(undefined)).toBe(false);
   });
 
-  it('strips the prefix before delegating, which the resolver requires', () => {
-    // The resolver refuses anything with a colon, so a whole token handed over would
-    // resolve to nothing at all. This is the reason the stripping happens first.
+  it('strips the prefix before delegating', () => {
     expect(noteAssetRequestPath('asset:abcd.png')).toBeNull();
     expect(customCoverRequestPath('asset:abcd.png')).toBe('/api/notes/assets/abcd.png');
   });
@@ -90,8 +86,6 @@ describe('cover crop grammar', () => {
     expect(parseCoverCrop(JSON.stringify({ x: -0.1, y: 0, w: 1, h: 1, aspect: 1 }))).toBeNull();
     expect(parseCoverCrop(JSON.stringify({ x: 0, y: 0, w: 1.2, h: 1, aspect: 1 }))).toBeNull();
     expect(parseCoverCrop(JSON.stringify({ x: 0, y: 0, w: 1, h: -0.01, aspect: 1 }))).toBeNull();
-    // A zero-size window is degenerate rather than merely small, and an origin plus a size that
-    // together overshoot the source is out of range even though neither number is by itself.
     expect(parseCoverCrop(JSON.stringify({ x: 0, y: 0, w: 0, h: 1, aspect: 1 }))).toBeNull();
     expect(parseCoverCrop(JSON.stringify({ x: 0.5, y: 0, w: 0.6, h: 1, aspect: 1 }))).toBeNull();
   });

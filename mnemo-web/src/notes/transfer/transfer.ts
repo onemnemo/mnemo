@@ -1,19 +1,12 @@
 import type { NoteFolderDto, NoteSummaryDto, NoteTransferUploadDto, TransferFormatDto } from "@/api/types"
 import type { QueuedImport } from "@/components/transfer/import-queue"
 
-// Pure rules behind the note transfer dialog: what a file is allowed to be, which formats an export
-// can offer, and how the queue reads. Kept clear of React so the parts that are easy to get subtly
-// wrong, the queue's counts and the format filter, can be reasoned about on their own.
-
-/** The `.mnemo` format id, the only one that can carry more than one note plus its folders. */
 export const PACKAGE_FORMAT = "notes.mnemo"
 
-/** The markdown format id, which exports one note at a time. */
 export const MARKDOWN_FORMAT = "notes.markdown"
 
 export interface QueuedFile extends QueuedImport {
   formatName?: string
-  /** Notes the file will yield, or null if a preview could not read it. */
   noteCount?: number | null
 }
 
@@ -32,11 +25,7 @@ export function queuedFromUpload(key: string, upload: NoteTransferUploadDto): Qu
   }
 }
 
-/**
- * Export formats for a selection of a given size. A single note can go out as any of them; a wider
- * selection, or any folder even with one note in it, is offered only as a package, because markdown
- * is one note with no id and has no way to carry a folder.
- */
+/** Only the package format holds several notes or a folder because markdown cannot hold a folder. */
 export function exportFormats(
   formats: readonly TransferFormatDto[],
   noteCount: number,
@@ -48,10 +37,7 @@ export function exportFormats(
     : exportable.filter((format) => format.formatId === PACKAGE_FORMAT)
 }
 
-/**
- * Notes the queue will import, or null unless EVERY file in it can say. One file that cannot makes
- * the whole total unknowable, and a partial sum is worse than no figure.
- */
+/** Null unless every file reports a count since a partial sum is misleading. */
 export function readyNoteCount(queue: readonly QueuedFile[]): number | null {
   const ready = queue.filter((file) => file.status === "ready")
   if (ready.length === 0 || ready.some((file) => typeof file.noteCount !== "number")) return null
@@ -64,10 +50,7 @@ function markdownTitle(fileName: string): string {
   return stem.trim() ? stem : "Imported Note"
 }
 
-/**
- * Markdown files whose title is taken where they land, earlier files included.
- * The host compares ignoring case, so both sides are upper-cased.
- */
+/** The host compares titles ignoring case so both sides are upper-cased. */
 export function markdownCollisions(
   queue: readonly QueuedFile[],
   notes: readonly NoteSummaryDto[],

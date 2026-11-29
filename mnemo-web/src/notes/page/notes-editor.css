@@ -1,31 +1,3 @@
-/*
- * Baseline read-only typography for a rendered note.
- *
- * This is the baseline render the read path asks for, not the full editor experience
- * substrate, hover/focus chrome, the focus state machine, and the
- * reduced-motion / high-contrast / zoom passes are the polish layer and land
- * on top of this. What lives here is only what a note needs to read correctly:
- * block spacing, heading scale, list markers, code and quote framing. The
- * inline marks the browser does not style on its own (inline code, highlight,
- * colour swatches) and the inline atoms live in the editor's own mark
- * stylesheet, scoped to a class this document carries beside its own.
- *
- * Everything resolves through the shared design tokens, so a note re-themes with
- * the rest of the app and nothing here hardcodes a colour. Selectors target the
- * DOM the mapper's `toDOM` produces: every block wraps its inline content in a
- * `[data-line]`, lists are flat `<li>` siblings (no `<ul>`/`<ol>`), and atoms
- * that need an asset or another note's title (images, page cards) render as a
- * recognizable placeholder until their image and page-nav work resolves
- * the real content.
- */
-
-/* ProseMirror appends its editable root as a child of the mount element, so the
- * `.ProseMirror` node sits one level inside `.notes-doc`; block-level rules go
- * through it, and everything else uses descendant selectors that reach either. */
-/* The reading measure's own type scale, set here rather than from the app's UI
- * tokens: prose wants a looser line and a tighter heading ramp than a settings
- * row or a table does, and the two drifting apart is what made this read as a
- * data view rather than a document. */
 .notes-doc {
   --inline-code-fill: var(--frame-hover);
   --inline-code-ink: var(--ink-2);
@@ -38,75 +10,33 @@
 .notes-doc .ProseMirror {
   outline: none;
 }
-/* Only the read-only mount hides the caret; an editable view keeps it. PM sets
- * contenteditable=false on the root when the view is not editable. */
+/* ProseMirror sets contenteditable false on read-only roots. */
 .notes-doc .ProseMirror[contenteditable="false"] {
   caret-color: transparent;
 }
-/* A gap cursor draws its own caret. PM's stock rule that hides the browser one is not loaded. */
+/* The stock ProseMirror caret rule is not loaded so this one hides the caret. */
 .notes-doc .ProseMirror.ProseMirror-hideselection {
   caret-color: transparent;
 }
-/* Room under the last block, and the reason it is padding on the editable root
- * rather than on the pane around it: a press down here has to reach the view, so
- * that the rule appending a block can claim it. On the pane it looked the same
- * and the press landed on nothing. Read-only mounts get no such space, since
- * there is nothing to append and it would only be a gap at the end. */
+/* Padding sits on the editable root so a press below the last block reaches the view. */
 .notes-doc .ProseMirror[contenteditable="true"] {
   padding-bottom: 10rem;
 }
 
-/* Block rhythm. A single owner of vertical spacing between top-level blocks.
- * Paragraphs sit close together and the headings below buy their own space, so
- * a run of prose reads as one column rather than as a stack of rows.
- *
- * The whole selector is wrapped in `:where` so it carries no specificity: this
- * is the default every block starts from, and a block with its own opinion (a
- * heading's lead, a quote's breathing room) has to be able to say so. Without
- * that, a two-class selector setting the `margin` shorthand quietly beat every
- * single-class rule below and the document had one flat 6px rhythm, headings
- * included. */
+/* The :where wrapper keeps the specificity low so block rules can override the margin. */
 :where(.notes-doc .ProseMirror) > * {
   margin: 0 0 8px;
 }
 
-/* Off-screen blocks stay in the DOM and are skipped by the engine rather than
- * removed by us. That is the whole rendering strategy for a large note: no
- * virtualizer, no shell/realize lifecycle, just a document the engine is allowed
- * not to lay out.
- *
- * The reserved height below is only the fallback for a block with no estimate;
- * each block's node view writes its own estimate inline, and `auto` lets the
- * engine replace either one with the real size once the block has been laid
- * out. An engine that supports neither declaration renders everything, which is
- * correct and merely slower.
- *
- * Two consequences worth knowing before adding block chrome. Paint containment
- * clips anything drawn outside the block's own box, so a hover handle in a
- * left-hand gutter has to live inside the block. And a selection makes a block
- * relevant again, so selecting the whole document lays all of it out.
- *
- * WebKit compatibility fallback. The skipping is opted into only on Chromium
- * (WebView2), the one engine verified to paint a revealed block correctly. WebKit
- * (WebKitGTK on Linux, WKWebView on macOS, both WebCore) can leave a
- * `content-visibility: auto` subtree with stale layout during dynamic editing, so
- * typed text stays in the DOM but unpainted until the block is focused, covered
- * by a selection, or its reserved-size estimate changes (the 83rd character of a
- * paragraph, where the estimate first grows a line). Tracked, not proven the same
- * defect: mnemo#34, related upstream WebKit#321501. The engine is stamped on
- * <html> by lib/engine.ts from a value Mnemo.Host injects. The `:where()` wrapper
- * adds no specificity, so every `content-visibility: visible` override below
- * still wins exactly as it did when this rule was unconditional. */
+/* Chromium only since WebKit leaves typed text unpainted in skipped blocks (mnemo#34 and WebKit#321501). Paint containment clips gutter chrome placed outside the block. */
 :where(:root[data-engine="chromium"]) .notes-doc .ProseMirror > * {
   content-visibility: auto;
   contain-intrinsic-size: 34px;
   contain-intrinsic-size: auto 34px;
 }
-/* The explicit full-DOM escape: everything laid out, nothing skipped. */
 .notes-doc[data-render="full"] .ProseMirror > * {
   content-visibility: visible;
 }
-/* Printing has no viewport to be outside of, and a skipped block prints blank. */
 @media print {
   .notes-doc .ProseMirror > * {
     content-visibility: visible;
@@ -116,18 +46,12 @@
   margin-bottom: 0;
 }
 
-/* The mandatory line under every block. Reserves height so a blank block still
- * takes up a line rather than collapsing to nothing. */
 .notes-doc [data-line] {
   min-height: 1.5em;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
-/* Placeholder on the focused empty paragraph. Floated with zero height so it
- * neither takes layout space nor pushes the caret, and non-interactive so a
- * click lands in the line behind it. Cleared by the first typed character, since
- * the line is then no longer empty and the decoration drops. */
 .notes-doc [data-line].notes-empty-hint::before {
   content: attr(data-placeholder);
   float: left;
@@ -136,8 +60,6 @@
   color: var(--text-faded);
 }
 
-/* A stored script mark is otherwise invisible until the next character lands.
- * The zero-width widget stays beside the caret without moving the text. */
 .notes-doc .notes-script-hint {
   display: inline-block;
   position: relative;
@@ -159,10 +81,6 @@
   white-space: nowrap;
 }
 
-/* Headings. Sized against the body rather than the app's UI scale, and each one
- * takes its space above rather than below, so a heading belongs to the text it
- * introduces instead of floating between two blocks. The tighter tracking is
- * what keeps a large heading from reading as stretched. */
 .notes-doc h1 {
   font-size: 1.75rem;
   font-weight: 700;
@@ -199,16 +117,11 @@
 .notes-doc h4:first-child {
   margin-top: 0;
 }
-/* A heading's text carries a real bold mark on every run, which is how the wire
- * format stores it. The UA styles <strong> as `bolder`, a weight relative to the
- * parent, so that mark pushed a 600 heading to 900 and left two headings of the
- * same level looking like different sizes depending on whether the note had been
- * through the bold pass. The heading's weight is the heading's alone. */
+/* Inherit so the UA bolder does not push a 600 heading to 900. */
 .notes-doc :is(h1, h2, h3, h4) :is(strong, b) {
   font-weight: inherit;
 }
 
-/* Quote. Upright, set back by a bar, and a step quieter than the body. */
 .notes-doc blockquote {
   border-left: 3px solid var(--ink-4);
   padding: 2px 0 2px 16px;
@@ -216,10 +129,6 @@
   color: var(--ink-2);
 }
 
-/* Callout. A tinted aside with a leading glyph, for the line the author wants
- * read even by someone skimming. Unlike the quote it keeps the body's own
- * colour and weight: the tint is doing the work, so styling the text as well
- * would make it read as an aside rather than as emphasis. */
 .notes-doc aside[data-callout] {
   display: flex;
   gap: 12px;
@@ -233,10 +142,6 @@
 .notes-doc aside[data-callout][data-callout-tone="warn"] {
   background: var(--callout-warn);
 }
-/* The glyph is a real button drawn by the callout NodeView, not a pseudo-element:
- * pressing it raises the emoji picker over the glyph itself, and a marker drawn
- * in CSS can take neither a press nor a name. It sits at the top rather than
- * stretching, so the hover ground is one line tall beside a wrapped callout. */
 .notes-doc .notes-callout-glyph {
   flex: 0 0 auto;
   align-self: flex-start;
@@ -252,22 +157,13 @@
   color: inherit;
   user-select: none;
 }
-/* Only an editable note can answer the glyph, so only an editable note offers
- * it. A read-only mount renders the same view with its handlers gated off, and
- * a hand cursor over a control that does nothing is a promise it cannot keep.
- *
- * Every one of these editable gates is wrapped in `:where`, so it costs no
- * specificity and the rule keeps the weight it had. Spelled out, the gate would
- * outrank the state rules beside it and a busy card would lose its own cursor. */
+/* Read-only mounts gate their handlers so only editable notes show the pointer. */
 .notes-doc :where(.ProseMirror[contenteditable="true"]) .notes-callout-glyph {
   cursor: pointer;
 }
 .notes-doc :where(.ProseMirror[contenteditable="true"]) .notes-callout-glyph:hover {
   background: var(--frame-hover);
 }
-/* No glyph means no column: without this the text sits indented past an empty
- * gap, which reads as a broken image rather than as a deliberate plain callout.
- * The block menu's own row is then the way back to a glyph. */
 .notes-doc .notes-callout-glyph[hidden] {
   display: none;
 }
@@ -276,17 +172,7 @@
   min-width: 0;
 }
 
-/* Code block.
- *
- * Source, framed and monospaced; horizontal overflow scrolls inside the block
- * rather than widening the page. The frame is the reading surface and everything
- * on it (the toolbar, the fold, the numbers) is chrome that appears when reached
- * for, so the rules below are mostly about what is *not* drawn until it is
- * wanted.
- *
- * The type block is stated once, in a custom property, because the gutter and the
- * source have to share a line box exactly: a tenth of a pixel of drift per line
- * puts the twentieth number beside the wrong row. */
+/* One line height property so the gutter and source share a line box exactly. */
 .notes-doc .notes-code {
   --notes-code-line-height: 1.65;
   margin: 8px 0;
@@ -304,8 +190,7 @@
   overflow-x: auto;
   overflow-y: hidden;
 }
-/* A fold is a max-height on the scroller, sized from the type block rather than
- * from a measurement, so it holds before the block has ever been laid out. */
+/* Computed from the type block so it works before layout. */
 .notes-doc .notes-code-frame[data-folded] .notes-code-scroll {
   max-height: calc(24 * var(--notes-code-line-height) * 0.8125rem + 14px);
 }
@@ -330,8 +215,7 @@
   overflow-wrap: break-word;
 }
 
-/* Line numbers. Right-aligned and tabular so the column is a straight edge, and
- * unselectable so copying the block copies code and not a list of integers. */
+/* Unselectable so copying gives code only. */
 .notes-doc .notes-code-gutter {
   flex-shrink: 0;
   padding: 0 0 14px 14px;
@@ -346,9 +230,6 @@
   padding-left: 12px;
 }
 
-/* The header row. The language reads at rest, and the copy and options buttons
- * and the language chevron wait for the pointer or the keyboard: a code block is
- * something you read far more often than you configure. */
 .notes-doc .notes-code-chrome,
 .notes-doc .notes-code-static-header {
   display: flex;
@@ -390,8 +271,6 @@
   color: var(--ink-2);
 }
 
-/* The fold's label sits on a gradient rather than a bar, so the code it covers
- * fades out instead of being cut off mid-line. */
 .notes-doc .notes-code-fold {
   position: absolute;
   inset-inline: 1px;
@@ -435,8 +314,6 @@
   color: var(--ink);
 }
 
-/* Same rank as a figure's caption, because it is the same thing: the line that
- * says what you are looking at. */
 .notes-doc .notes-code-caption {
   margin-top: 6px;
   padding-inline: 4px;
@@ -456,9 +333,6 @@
   opacity: 0.7;
 }
 
-/* Syntax colour, painted by the highlight plugin's decorations. Plain runs get no
- * class at all, so the block's own ink is the default and only the parts worth
- * picking out cost a span. */
 .notes-doc .notes-tok-key {
   color: var(--code-key);
 }
@@ -478,36 +352,12 @@
   color: var(--code-punc);
 }
 
-/* Table.
- *
- * Rows lay out as `display: contents`, so the cells are the grid's own items and
- * a row is as tall as its tallest cell with nothing measuring anything. The
- * column track list arrives as one custom property the NodeView writes to the
- * frame, which is why no cell here carries a width: a column has one width by
- * definition, and two places to store it is two places to disagree.
- *
- * The padded scroller with the matching negative margin is what lets the handles
- * hang in the page margin without the scroll box cropping them, while the table
- * itself still lines up with the prose. */
-/* Extra room below for the add-row rail, which hangs about 19px under the grid.
- * With the old even margin the rail sat on top of the block after the table; the
- * bottom is the table's own affordance zone, so the space belongs to it. */
+/* Cells hold no width since the NodeView sets the column tracks on the frame. */
+/* The add-row rail hangs about 19px under the grid. */
 .notes-doc .notes-table {
   margin: 12px 0 28px;
 }
-/* Opted out of the skipping every other block gets.
- *
- * `content-visibility: auto` carries paint containment, which clips a block's
- * descendants to the block's own box. Every other block draws inside itself so
- * nothing notices; this one deliberately hangs its handles and its rails in the
- * page margin, and the containment cut all of them off. The chrome was laid out
- * in the right place and simply never painted, which is a failure no measurement
- * of position or opacity can see.
- *
- * The cost is that a table is always laid out rather than skipped when off
- * screen. That is the right trade at the sizes a note holds: a table is a handful
- * of rows, where the blocks this optimization exists for are the thousands of
- * paragraphs around it. */
+/* Paint containment would clip the handles and rails in the page margin. */
 .notes-doc .ProseMirror > .notes-table {
   content-visibility: visible;
 }
@@ -527,7 +377,6 @@
   overflow: hidden;
   border-radius: var(--radius-md);
 }
-/* The outer frame is a rounded inset ring, so the cells inside stay square. */
 .notes-doc .notes-table-grid::after {
   content: "";
   position: absolute;
@@ -536,8 +385,7 @@
   box-shadow: inset 0 0 0 1px var(--line-color);
   pointer-events: none;
 }
-/* The table's and each row's mandatory line hold nothing; they exist so the
- * mapper has one answer for where a block's text lives. */
+/* These lines hold no content and exist so the mapper finds text in one place. */
 .notes-doc .notes-table-grid > [data-line],
 .notes-doc [data-table-row] > [data-line] {
   display: none;
@@ -545,8 +393,6 @@
 .notes-doc [data-table-row] {
   display: contents;
 }
-/* A notch below the prose it sits among: a table is read across as well as down,
- * so its rows are denser than a paragraph's lines. */
 .notes-doc [data-table-cell] {
   min-width: 0;
   padding: 7px 10px;
@@ -561,11 +407,7 @@
   min-height: 1.5em;
 }
 
-/* A header is structure, so it takes the neutral sunken surface rather than one
- * of the eight hues. The class is a decoration the header plugin puts on every
- * cell a header row or column covers, since which rows and columns are headers is
- * a set that changes per table and CSS cannot select one. Declared before the
- * fills, so a cell someone coloured on purpose still wins inside a header. */
+/* Declared before the fills so an explicit cell fill overrides it. */
 .notes-doc [data-table-cell].notes-cell-head {
   background: color-mix(in oklch, var(--frame) 50%, var(--cell-head));
   font-weight: 600;
@@ -596,15 +438,7 @@
   background: oklch(var(--cell-l) var(--cell-c) 345);
 }
 
-/* The chrome layer. It covers the table, so it passes pointer events through and
- * each control takes them back for itself.
- *
- * Deliberately *not* a blanket `> *` rule. That beat the utility class the resize
- * strips use to stand down, so a nine pixel band at every column boundary
- * swallowed presses meant for the text underneath it: clicking near a cell edge
- * started a column resize instead of placing the caret. A control that is not
- * being offered must not be in the way, so each one says when it is live and the
- * default is out of the way. */
+/* Each control turns events back on only when live so presses reach the text. */
 .notes-doc .notes-table-chrome {
   position: absolute;
   inset: 0;
@@ -616,7 +450,6 @@
   z-index: 1;
   pointer-events: none;
 }
-/* The caret cell and a range are drawn as an accent outline, with the range over a soft wash. */
 .notes-doc .notes-table-band {
   position: absolute;
   border-radius: 3px;
@@ -627,7 +460,6 @@
   border-radius: 999px;
   background: var(--accent);
 }
-/* The drop line starts with a small ring so it still reads at the edge of a short table. */
 .notes-doc .notes-table-drop::before {
   content: "";
   position: absolute;
@@ -645,30 +477,17 @@
   left: -2.5px;
   top: -3px;
 }
-/* The row or column being carried, at 40% of its strength. */
 .notes-doc .notes-table-source {
   position: absolute;
   background: color-mix(in oklab, var(--canvas) 60%, transparent);
   pointer-events: none;
 }
-/* Chrome that appears on approach.
- *
- * One rule for every piece of it, so the handles, the rails and the resize strips
- * cannot drift apart. The asymmetry is which state the element is in rather than a
- * value a component passes down: leaving keeps the longer duration declared here,
- * and arriving overrides it, which is also why reducing motion reaches all of it.
- *
- * The handle slots also transition their position, because one handle per axis
- * travels to the row you are in. That transition is suppressed while the handle is
- * away, so re-entering the table at a different row fades it in where it belongs
- * instead of sliding it across from wherever it was last seen. */
+/* Handle slots animate position only while shown so re-entering fades in without sliding. */
 .notes-doc :is(.notes-table-handle-slot, .notes-table-rail) {
   position: absolute;
   opacity: 0;
   pointer-events: none;
-  /* The whole list lives here rather than being split across the two elements'
-     own rules: `transition` is a shorthand, so a second one further down the file
-     would silently drop the fade instead of adding to it. */
+  /* One shared list since a second transition shorthand would replace the fade. */
   transition:
     opacity var(--duration-conceal) var(--ease-out),
     background-color var(--duration-fast) ease-out,
@@ -698,7 +517,6 @@
 .notes-doc .notes-table-handle:active {
   cursor: grabbing;
 }
-/* One 12 by 24 pill with three dots per axis. It travels with the pointer because its slot does. */
 .notes-doc .notes-table-handle > span {
   display: grid;
   place-items: center;
@@ -752,8 +570,7 @@
   color: var(--ink-2);
 }
 
-/* Only the boundaries of the column being reached for are in the way; the rest
- * are drawn but inert, so the text under them stays clickable. */
+/* Inert boundaries keep the text under them clickable. */
 .notes-doc .notes-table-resize {
   position: absolute;
   z-index: 2;
@@ -766,7 +583,6 @@
   pointer-events: auto;
   cursor: col-resize;
 }
-/* The boundary under the pointer is a 2px accent rule to drag. */
 .notes-doc .notes-table-resize > span {
   width: 2px;
   height: 100%;
@@ -780,20 +596,13 @@
   opacity: 1;
 }
 
-/* Divider. A section break, so it gets more room than a paragraph gap. */
 .notes-doc hr {
   border: none;
   border-top: 1px solid var(--line);
   margin: 16px 0;
 }
 
-/* List items are siblings, so the marker is drawn on the item itself, and a
- * nested list is the item's own block children, so it sits inside the item's
- * padding and indents one level per ancestor with no rule of its own. The
- * numbered sequence is column-aware, insert-stable, run-resetting and labelled
- * by depth, none of which a CSS counter can express, so the number is computed
- * by the list-number decoration plugin and read here off the `data-list-number`
- * it paints. */
+/* The list-number plugin computes numbers and this file reads them from data-list-number. */
 .notes-doc li {
   list-style: none;
   padding-left: 1.5em;
@@ -802,8 +611,7 @@
 .notes-doc .ProseMirror > li {
   margin-bottom: 6px;
 }
-/* A drawn dot rather than the bullet glyph. The glyph's size and baseline vary
- * with the font, which is what made the marker sit heavy against the text. */
+/* Drawn since the bullet glyph size and baseline vary with the font. */
 .notes-doc li[data-bullet]::before {
   content: "";
   position: absolute;
@@ -815,10 +623,7 @@
   border-radius: 999px;
   background: var(--ink-3);
 }
-/* Nested bullets alternate dot, ring, square by depth, the way every outliner
- * does, so a reader tells levels apart without counting the indent. The
- * selectors count list-item ancestors and the cycle repeats past three; the
- * longer selector wins on specificity, so the order here does not matter. */
+/* Selectors count list-item ancestors so the longer one wins on specificity. */
 .notes-doc li li[data-bullet]::before,
 .notes-doc li li li li li[data-bullet]::before {
   background: transparent;
@@ -839,17 +644,13 @@
 .notes-doc li[data-numbered]::before {
   content: attr(data-list-number) ".";
   position: absolute;
-  /* Anchored by its right edge, so a wide label (a third-level "viii.") grows
-   * into the empty space on its left rather than over the item's text. */
+  /* Anchored by its right edge so a wide label grows leftward. */
   right: calc(100% - 1.2em);
   white-space: nowrap;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
-/* Checklist. The box is a real button rendered by the checklist NodeView, not
- * a pseudo-element: a marker drawn in CSS cannot take a click. The ring is an
- * inset shadow so the box keeps its 17px whether or not it is checked, and the
- * tick is a stroke that draws in when the item is done. */
+/* The ring is an inset shadow so the box stays 17px when checked. */
 .notes-doc li[data-checklist] {
   display: flex;
   align-items: flex-start;
@@ -862,7 +663,7 @@
   place-items: center;
   width: 17px;
   height: 17px;
-  /* Optically centers the box against the first text row's 1.65 line box. */
+  /* Centres the box against the first text row. */
   margin-top: 5px;
   padding: 0;
   border: none;
@@ -902,7 +703,6 @@
   flex: 1;
   min-width: 0;
 }
-/* The strike is a coloured line that fades in a beat after the text dims. */
 .notes-doc li[data-checklist] [data-line] {
   text-decoration: line-through transparent;
   transition:
@@ -920,16 +720,8 @@
   }
 }
 
-/* Two-column layout. Recursive; each cell is a lane. The container's own line
- * and each cell's line are structural only, they hold no user content, so both
- * are hidden; without this each cell shows a phantom empty first row and the
- * cell's real content reads as starting on row two. The caret guard plugin is
- * the other half: hidden lines must also be unreachable by arrow keys.
- * --notes-split is the left lane's share, derived for display on the container;
- * the right lane takes the rest. A block with no variable falls back to an even
- * split. */
+/* --notes-split is the left lane share and an unset value gives an even split. */
 .notes-doc [data-two-column] {
-  /* The lane between the cells, the one place the gap is set. */
   --notes-column-gap: 40px;
   display: flex;
   gap: 0;
@@ -945,11 +737,10 @@
   flex-basis: 0;
   min-width: 0;
 }
-/* The row's paint containment would clip the readout above the splitter. */
+/* Paint containment would clip the readout above the splitter. */
 .notes-doc [data-two-column] {
   overflow-clip-margin: 32px;
 }
-/* The cell padding puts a soft frame 8px outside the text, firmer while the split is dragged. */
 .notes-doc [data-two-column] > [data-column] {
   padding: 6px 8px;
   border-radius: var(--radius-lg);
@@ -963,7 +754,7 @@
 .notes-doc [data-two-column][data-resizing] > [data-column] {
   box-shadow: inset 0 0 0 1px var(--line);
 }
-/* A hint wider than its lane ends in an ellipsis. Absolute, because the zero-height float would clip it. */
+/* Absolute because the zero-height float would clip it. */
 .notes-doc [data-column] [data-line].notes-empty-hint {
   position: relative;
 }
@@ -984,13 +775,10 @@
     content: none;
   }
 }
-/* A general sibling, not adjacent: the splitter widget sits between the two cells,
- * so the right cell is no longer next to the left one. */
 .notes-doc [data-column] ~ [data-column] {
   flex-grow: calc(1 - var(--notes-split, 0.5));
 }
 
-/* The splitter lane between the cells, a hit box as wide as the gap and a 3px bar. */
 .notes-doc .notes-column-splitter {
   flex: 0 0 var(--notes-column-gap);
   align-self: stretch;
@@ -1067,16 +855,7 @@
   display: block;
 }
 
-/* Image. The media row is view-owned DOM (placeholder card, bytes, the resize pill and the
- * React chrome's mount); the caption below it stays editable content, showing only when it
- * has text, has been asked for, or holds the caret. Width rides an inline style the resize
- * drag previews and its release persists.
- *
- * The figure is itself the shrink-to-fit box, so the block hugs its picture and alignment is the
- * figure's own margin. The block's edges are then the picture's edges, which is what the selection
- * outline and the gutter's handles are drawn from, and the caption comes along for nothing: it is
- * inside the box the picture sized. The row carries no `justify-content` of its own: two rules
- * placing the same picture eventually place it in two different spots. */
+/* Shrink to fit so the figure edges match the picture. */
 .notes-doc figure[data-image] {
   width: fit-content;
   max-width: 100%;
@@ -1088,17 +867,11 @@
 .notes-doc figure[data-image][data-align="right"] {
   margin-inline-start: auto;
 }
-/* The states with no picture to hug (the cards, the loading frame) and a cropped frame that was
- * never resized size themselves as a fraction of the row, and a fraction of a shrink-to-fit box
- * is nothing. The view marks those, and the figure takes the column for them. */
+/* Cards and loading frames size against the row so the figure takes the full column. */
 .notes-doc figure[data-image].is-column {
   width: 100%;
 }
-/* A figure holding the column cannot place the picture by its own margins, since it is already
- * as wide as the row, so in that one mode the row places it. The two never disagree: a hugging
- * figure is exactly its frame's width, which leaves the row nothing to distribute. Without this
- * a resize drag on a cropped picture that was never sized before jumps it to the left edge for
- * the length of the drag, because the preview narrows the frame while the figure still spans. */
+/* The row aligns the picture since a full-column figure cannot align it by margin. */
 .notes-doc figure[data-image][data-align="center"].is-column .notes-image-media {
   justify-content: center;
 }
@@ -1119,10 +892,7 @@
   max-width: 100%;
   border-radius: var(--radius-md, 8px);
 }
-/* Under a crop the frame becomes the clipping box: it carries the shape, the
- * rounding and the stored width, and the image inside it is an oversized layer the
- * view positions from the stored window. The layer has to be free of the 100% cap,
- * or the clamp shrinks it back to the frame and the crop draws the whole picture. */
+/* The layer needs no 100% cap or the crop would show the whole picture. */
 .notes-doc .notes-image-frame.is-cropped {
   overflow: hidden;
   border-radius: var(--radius-md, 8px);
@@ -1149,7 +919,6 @@
     box-shadow var(--duration-fast) ease,
     color var(--duration-fast) ease;
 }
-/* The row opens a file picker, which a read-only mount has nothing to do with. */
 .notes-doc :where(.ProseMirror[contenteditable="true"]) .notes-image-card[role="button"] {
   cursor: pointer;
 }
@@ -1157,7 +926,6 @@
   background: var(--frame-active);
   color: var(--ink-2);
 }
-/* A picture being dragged over the row: the row is what takes it, so it says so. */
 .notes-doc .notes-image-card.is-drop-target,
 .notes-doc :where(.ProseMirror[contenteditable="true"]) .notes-image-card.is-drop-target[role="button"]:hover {
   background: var(--accent-wash);
@@ -1215,7 +983,6 @@
 .notes-doc .notes-image-frame.is-loading > :not(img) {
   display: none;
 }
-/* Thin ink bars, the accent while dragging. */
 .notes-doc .notes-image-resize {
   position: absolute;
   top: 50%;
@@ -1267,7 +1034,6 @@
   pointer-events: auto;
   transition-duration: var(--duration-reveal);
 }
-/* The width inside the top edge while dragging, with a tick on a preset. */
 .notes-doc .notes-image-readout {
   position: absolute;
   top: 8px;
@@ -1301,7 +1067,7 @@
 .notes-doc .notes-image-media.is-resizing .notes-image-readout {
   display: inline-flex;
 }
-/* Where there is no caption yet, the hover offers one on the picture itself, so the page does not shift. */
+/* Hover shows the add button so the page does not shift. */
 .notes-doc .notes-image-caption-add {
   position: absolute;
   bottom: 8px;
@@ -1333,10 +1099,6 @@
   opacity: 0;
   pointer-events: none;
 }
-/* The chrome mount is the positioned layer; the pill inside it is React's, drawn with the
- * app's own utilities. Nothing is on the picture until the pointer is, and an open menu keeps
- * its trigger there: a menu whose trigger vanished from under the pointer is one you cannot
- * get back to. */
 .notes-doc .notes-image-chrome {
   position: absolute;
   top: 8px;
@@ -1353,10 +1115,7 @@
 .notes-doc .notes-image-media.is-resizing .notes-image-chrome {
   opacity: 0;
 }
-/* Zero width, then filled back out. A shrink-to-fit box is as wide as its widest child, so a
- * caption that measured itself would stretch the figure past the picture and pull the alignment
- * along with every word typed into it. At zero it adds nothing to that measurement, and the
- * `min-width` hands it back exactly the width the picture settled on. */
+/* Zero width with 100% min-width so a caption cannot stretch the figure past the picture. */
 .notes-doc .notes-image-caption {
   position: relative;
   width: 0;
@@ -1369,9 +1128,7 @@
 .notes-doc figure[data-image][data-align="right"] .notes-image-caption {
   text-align: end;
 }
-/* An empty caption nobody has asked for is clipped rather than removed: the line is mandatory
- * in the schema, and `display: none` would leave ProseMirror unable to measure it or put a
- * caret in it, which is how a figure ends up with a line you can arrow into and never see. */
+/* Clipped rather than hidden since display none would stop ProseMirror placing a caret. */
 .notes-doc figure[data-image][data-caption="hidden"] .notes-image-caption {
   max-height: 0;
   overflow: hidden;
@@ -1385,14 +1142,12 @@
   pointer-events: auto;
 }
 .notes-doc .notes-image-caption [data-line] {
-  /* Padding, not margin, so the hint stays on the caret's line. */
+  /* Padding not margin keeps the hint on the caret line. */
   padding-top: 6px;
   font-size: var(--font-size-body-small);
   color: var(--text-tertiary);
 }
-/* The caption hint, drawn only while the line holds nothing but its trailing break. It spans the
- * caption rather than sitting at its start, so it takes the caption's alignment the way the typed
- * text does. */
+/* The hint spans the caption so it follows the caption alignment. */
 .notes-doc .notes-image-caption[data-placeholder]:has(> [data-line] > br:only-child)::before {
   content: attr(data-placeholder);
   position: absolute;
@@ -1403,19 +1158,7 @@
   pointer-events: none;
 }
 
-/* Page reference: a link to another note at the rank of a bullet, not of a
- * figure. A mark, the title, nothing else. The title belongs to the referenced
- * note and is resolved at render, so the row has three states and each looks
- * like what it is.
- *
- * The hover ground bleeds the same 8px past the measure as a selection band, so
- * hovering a page and selecting one describe the same shape.
- *
- * Qualified by `[data-page-state]`, which every row carries, only to outrank the
- * inline-link rule in the mark stylesheet. That rule matches any `a[href]` at
- * the same specificity, so without this the row would take the link blue and a
- * second underline at a different offset. A page reference is not a web link
- * and must not read as one. */
+/* The page state attribute raises specificity above the inline link rule so the row does not take the link colour. */
 .notes-doc a.notes-page-row[data-page-state] {
   display: flex;
   align-items: center;
@@ -1444,8 +1187,6 @@
   width: 17px;
   height: 17px;
 }
-/* An emoji is drawn by the font, not by the icon set, so it wants its own size
- * and none of the icon colour. */
 .notes-page-row-mark[data-emoji] {
   font-size: 15px;
   line-height: 1;
@@ -1456,10 +1197,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  /* The only thing left saying "this goes somewhere", now that the subtitle and
-   * the chevron are gone. At full --ink-3 it measured the same weight as a
-   * divider, which is furniture meant to be ignored, so it sits a step under
-   * that at rest and resolves on hover. */
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--ink-3) 40%, transparent);
   text-underline-offset: 3px;
@@ -1467,8 +1204,6 @@
 .notes-doc a.notes-page-row:hover .notes-page-row-title {
   text-decoration-color: var(--ink-3);
 }
-/* Gone, not merely untitled: still legible, but it stops looking like something
- * that leads anywhere. */
 .notes-doc a.notes-page-row[data-page-state="missing"] {
   cursor: default;
 }
@@ -1476,9 +1211,7 @@
   color: var(--ink-3);
   text-decoration: none;
 }
-/* The library has not answered yet. A bar holds the line's height rather than a
- * word the next frame would contradict, and the underline goes with the word:
- * it would otherwise draw across the bar with no text above it. */
+/* The underline is dropped so it does not draw across the bar. */
 .notes-doc a.notes-page-row[data-page-state="resolving"] .notes-page-row-title {
   text-decoration: none;
 }
@@ -1493,11 +1226,7 @@
   vertical-align: middle;
 }
 
-/* ProseMirror puts a separator image after an inline node whose DOM is not
- * editable, an equation ending a line among them, to work around a Chromium
- * selection bug. The app's reset makes every image a block, which would break
- * the line the equation ends; ProseMirror's own stylesheet is not loaded, so
- * the protection it ships lives here instead. */
+/* The app reset would make the separator image a block and break the line. */
 .notes-doc img.ProseMirror-separator {
   display: inline;
   vertical-align: baseline;
@@ -1505,10 +1234,6 @@
   margin: 0;
 }
 
-/* Block equation. It hugs its rendered width and sits in the middle of the
- * column, or against the left edge when the Block equations setting says so,
- * stamped on the document as `data-equation-align`. Long formulas scroll inside
- * the block instead of widening the column and giving the whole note a scrollbar. */
 .notes-equation-block {
   width: fit-content;
   max-width: 100%;
@@ -1523,8 +1248,6 @@
 .notes-doc[data-equation-align="left"] .notes-equation-block {
   margin-inline: 0;
 }
-/* Pressing it opens the source, which only an editable note can save; the
- * read-only mount renders the same block and takes no press. */
 :where(.notes-doc .ProseMirror[contenteditable="true"]) .notes-equation-block {
   cursor: pointer;
 }
@@ -1535,27 +1258,18 @@
   margin: 0;
   text-align: left;
 }
-/* KaTeX centres the inner element, not the outer one; without this the
- * formula still sat mid-column no matter what the display rule said. */
 .notes-equation-block .katex-display > .katex {
   text-align: left;
 }
-/* The block is a tab stop, because activating it is the only way to edit it,
- * and the ring is the only thing saying a press would open the source. */
 .notes-equation-block:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-/* An equation with no source yet: says what it is and that it can be filled in,
- * because an empty block is otherwise indistinguishable from a missing one. */
 .notes-equation-block-empty {
   color: var(--text-faded);
   font-style: italic;
 }
 
-/* The equation flyout: a monospace source field with a Done button, floating
- * under the equation. Body-level and viewport-positioned like the toolbar and
- * the slash menu, on the floating surface with the popover elevation. */
 .notes-equation-flyout {
   position: fixed;
   z-index: 40;
@@ -1606,8 +1320,6 @@
   background: var(--solid-hover);
 }
 
-/* The link address field. It takes the formatting toolbar's place when the Link button is pressed,
- * and hangs under the caret or the link when the chord or the link card opens it. */
 .notes-link-flyout {
   position: fixed;
   z-index: 41;
@@ -1724,7 +1436,6 @@
   font-size: 12px;
 }
 
-/* The card under a link: where it goes, then copy, edit and remove. */
 .notes-link-chip {
   position: fixed;
   z-index: 40;
@@ -1788,8 +1499,6 @@
 .notes-link-chip-action:hover:not(:disabled) {
   background: var(--frame-hover);
 }
-/* An address the host cannot launch, a mailto or a tel: the row stays so the
- * card keeps its shape, and says plainly that this one is not for pressing. */
 .notes-link-chip-destination:disabled {
   color: var(--ink-3);
   cursor: default;
@@ -1806,21 +1515,12 @@
   height: 14px;
 }
 
-/* ── the inline formatting toolbar ─────────────────────────────────────
- *
- * One 36px row on the floating tone, 8px corners. It is appended to
- * `document.body` rather than nested in the note, so these rules are not
- * scoped under `.notes-doc`: a toolbar inside the document would inherit the
- * note's typography, and paint containment on each block would clip it.
- * Positioned by the plugin in viewport coordinates. */
+/* Appended to document.body so these rules are not scoped under .notes-doc. */
 .notes-formatting-toolbar {
   position: fixed;
   z-index: 40;
   display: flex;
   align-items: center;
-  /* A window narrower than the toolbar wants gets a second line rather than a
-   * row running off the edge. Placement can only clamp the left side, so
-   * without this the last buttons end up somewhere nobody can press. */
   flex-wrap: wrap;
   max-width: calc(100vw - 8px);
   gap: 1px;
@@ -1834,7 +1534,6 @@
 .notes-formatting-toolbar[data-hidden] {
   display: none;
 }
-/* The link field is drawn over the toolbar's place, so the row keeps its box and steps out of sight. */
 .notes-formatting-toolbar[data-link-open] {
   visibility: hidden;
 }
@@ -1887,17 +1586,13 @@
   background: var(--frame-hover);
   color: var(--ink);
 }
-/* A command the catalog refuses reads as unavailable rather than vanishing,
- * so the toolbar's shape does not shift as the selection moves. */
+/* Disabled rather than hidden so the toolbar does not shift as the selection moves. */
 .notes-formatting-toolbar-btn:disabled,
 .notes-formatting-toolbar-color:disabled,
 .notes-formatting-toolbar-block:disabled {
   opacity: 0.35;
   pointer-events: none;
 }
-/* The toolbar is a single tab stop with the arrows moving inside it, so the
- * ring is the only thing saying which control a press would run.
- * `:focus-visible` rather than `:focus`, so a pointer never draws it. */
 .notes-formatting-toolbar-btn:focus-visible,
 .notes-formatting-toolbar-color:focus-visible,
 .notes-formatting-toolbar-block:focus-visible,
@@ -1916,7 +1611,6 @@
   height: 16px;
 }
 
-/* The block's type as a quiet menu button: icon, name, chevron. */
 .notes-formatting-toolbar-block {
   grid-auto-flow: column;
   gap: 6px;
@@ -1942,7 +1636,6 @@
   text-overflow: ellipsis;
 }
 
-/* The colour button draws the colour in force as a bar under its glyph. */
 .notes-formatting-toolbar-color-glyph {
   position: relative;
 }
@@ -1958,9 +1651,7 @@
   transform: translateX(-50%);
 }
 
-/* The panels hang below their own button, inside the toolbar's stacking
- * context so they move with it. The plugin adjusts `left` and may flip a
- * panel above, leaving the 6px of air the same on whichever side it takes. */
+/* The plugin may flip a panel above its button. */
 .notes-formatting-toolbar-swatch-popover,
 .notes-formatting-toolbar-turn-popover {
   position: absolute;
@@ -2018,8 +1709,6 @@
   border-color: var(--solid);
   background: var(--frame-active);
 }
-/* A background cell draws its colour as an inner tile with a faint outline, so
- * even a pale fill reads as a distinct shape on the canvas. */
 .notes-formatting-toolbar-swatch-cell-filled::before {
   content: "";
   width: 20px;
@@ -2028,8 +1717,6 @@
   border-radius: 5px;
   background: var(--swatch-cell-color);
 }
-/* A text cell is the letter itself in the colour it would apply, the
- * clearing cell has no colour set and falls back to the default foreground. */
 .notes-formatting-toolbar-swatch-cell-glyph {
   color: var(--swatch-cell-color, var(--ink));
 }
@@ -2039,7 +1726,6 @@
   color: var(--ink-3);
 }
 
-/* The turn-into list: the block types, the current one ticked. */
 .notes-formatting-toolbar-turn-popover {
   display: flex;
   flex-direction: column;
@@ -2083,11 +1769,7 @@
   visibility: visible;
 }
 
-/* The slash menu, the insert menu and the backslash list. Body-level and
- * viewport-positioned for the same reasons as the toolbar: it must not inherit
- * the note's typography and must not be clipped by a block's paint
- * containment. The search field, when there is one, stays put above a list
- * that scrolls. */
+/* Body-level so block containment does not clip the menu. */
 .notes-slash-menu {
   position: fixed;
   z-index: 40;
@@ -2147,7 +1829,6 @@
   overflow-y: auto;
 }
 
-/* The section heading over the first row of each group. */
 .notes-slash-menu-group {
   padding: 10px 8px 4px;
   font-size: 11.5px;
@@ -2172,9 +1853,7 @@
   user-select: none;
   transition: background-color var(--duration-instant);
 }
-/* No hover rule of its own: moving the pointer onto a row makes it the chosen
- * row, so the one highlight follows the pointer as well as the arrow keys, and
- * two rows can never read as chosen at the same time. */
+/* No hover rule since hover moves the selected row. */
 .notes-slash-menu-row.is-selected {
   background: var(--frame-hover);
   color: var(--ink);
@@ -2196,8 +1875,6 @@
   width: 15px;
   height: 15px;
 }
-/* A symbol row leads with the character itself in the math face, so what the
- * row shows is what the pick puts in the line. */
 .notes-slash-menu-row-glyph {
   width: 24px;
   height: 24px;
@@ -2218,7 +1895,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The markdown shortcut of a block, or the LaTeX name of a symbol. */
 .notes-slash-menu-row-aside {
   flex: 0 0 auto;
   font-family: var(--font-mono);
@@ -2236,29 +1912,12 @@
   display: none;
 }
 
-/* The note's floating layers, all body-level and viewport-positioned, in the
- * order they stack. Two groups: what a selection *is* (bands, marquee) sits
- * over the prose and under everything you can press, and the chrome that acts
- * on it (toolbar, slash menu, equation flyout at 40, find bar at 41) sits over
- * both. A drag ghost and its drop line ride above all of it, since during a
- * drag nothing else is being read.
- *
- *   20  selection bands      30  the pane's own actions row
- *   21  marquee              40  editor chrome        998/999  drop line, ghost
- */
-
-/* The marquee rubber-band, in the faintest of the three selection strengths so
- * the bands it is drawing read louder than the tool drawing them. */
 .notes-marquee {
   border: 1px solid var(--sel-lasso-line);
   background: var(--sel-lasso);
   border-radius: 4px;
 }
 
-/* One wash over a run of selected blocks, rounded only at its two ends. The layer that
- * positions these is SelectionBands.tsx; the block itself is only marked, never filled,
- * because a fill on the block sits *under* the surface a code block or a callout carries
- * and a selected one would then look unselected. */
 .notes-selection-band {
   background: var(--sel-block);
 }
@@ -2271,10 +1930,6 @@
   border-bottom-right-radius: 6px;
 }
 
-/* Dragging a block. The source stays put at 40% while it is carried. The drop line is a 2px
- * accent rule that starts with a 7px ring, so it still reads at the start of a short line. A
- * vertical one, for the two-column split, has no ring. A lane about to receive the block washes
- * in accent. */
 .notes-doc .notes-drag-source {
   opacity: 0.4;
 }
@@ -2302,13 +1957,7 @@
   outline-offset: -1.5px;
 }
 
-/* The caret at a boundary the engine cannot draw one at. A divider or an
- * equation renders no editable content, so the position beside it has no DOM the
- * browser could put a caret in; the selection is a widget instead. It is a child
- * of the editable root like any block, so it has to opt out of the block rhythm
- * and of the off-screen skipping both, or appearing would reserve a block's
- * worth of height and push the document down. Shown only while the editor holds
- * focus, like the caret it stands in for. */
+/* Opts out of content-visibility skipping so the caret stays drawn beside a divider. */
 .notes-doc .notes-gap-caret {
   display: none;
   position: relative;
@@ -2336,17 +1985,12 @@
   }
 }
 
-/* A gutter marquee keeps the block cursor while crossing selectable prose. */
 .notes-doc [data-block-marquee],
 .notes-doc [data-block-marquee] * {
   cursor: default;
 }
 
-/* Where a dropped file will land. Drawn on the body, like the block reorder's own
- * line, because the top-level blocks carry paint containment and would clip a
- * line drawn into the gap between two of them. Its geometry is set by the plugin
- * that shows it; everything that does not change per drag is here. The tier is
- * the reorder line's, above every note surface and outside the shell's scale. */
+/* Drawn on the body since block paint containment would clip it. */
 .notes-drop-line {
   position: fixed;
   z-index: 998;
@@ -2355,11 +1999,6 @@
   background: var(--accent);
 }
 
-/* Find and replace match highlights. Painted as decorations, so they never
- * enter the document; the current match reads brighter than the rest. Their
- * own token pair (below in tokens.css), never --sel-*: that family means a
- * chosen selection, this means a search hit, and the two must never be
- * mistaken for one another when both are on screen at once. */
 .notes-find-match {
   background-color: var(--find-match);
   border-radius: 2px;
@@ -2369,8 +2008,6 @@
   box-shadow: 0 0 0 1px var(--find-match-current-line);
 }
 
-/* The find/replace bar. Same surface as the slash menu: canvas plus the
- * popover elevation, pinned to the top-right of the editor viewport. */
 .notes-find-replace {
   position: fixed;
   z-index: 41;
@@ -2527,7 +2164,6 @@
   opacity: 0.5;
 }
 
-/* A drag in flight keeps one cursor whatever is under the pointer. */
 html.notes-grabbing,
 html.notes-grabbing * {
   cursor: grabbing !important;

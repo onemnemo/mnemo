@@ -1,12 +1,3 @@
-/**
- * The header plugin decorates exactly the cells a header row or column covers.
- *
- * Membership is the whole contract: a cell is a header cell if its row is a
- * header, or its column is, or both, and nothing else is touched. Read off the
- * decorated positions rather than any painted style, since the paint is the
- * stylesheet's job and this proves which cells it will reach.
- */
-
 import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 
@@ -16,7 +7,6 @@ import { tableHeaderDecorations } from './header-decorations';
 
 const { schema } = createEditorSchema();
 
-/** A 2x3 table wrapped in a doc, so decoration positions are real document positions. */
 function docWithTable(mut: (table: PMNode) => PMNode = (t) => t): { doc: PMNode; tablePos: number } {
   const cell = (text: string) =>
     schema.nodes.tableCell.create(null, schema.nodes.line.create(null, schema.text(text)));
@@ -35,7 +25,6 @@ function docWithTable(mut: (table: PMNode) => PMNode = (t) => t): { doc: PMNode;
   return { doc, tablePos: doc.firstChild!.nodeSize };
 }
 
-/** The {row, col} of every cell the plugin decorated, sorted for a stable compare. */
 function headerCells(doc: PMNode, tablePos: number): { row: number; col: number }[] {
   const table = doc.nodeAt(tablePos)!;
   return tableHeaderDecorations(doc)
@@ -75,7 +64,6 @@ describe('table header decorations', () => {
       { row: 0, col: 2 },
       { row: 1, col: 0 },
     ]);
-    // The corner cell (0,0) is in both, but it is decorated once, not twice.
     expect(tableHeaderDecorations(doc)).toHaveLength(4);
   });
 });

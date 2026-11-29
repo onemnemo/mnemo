@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The realized-view → NodeView adapter, tested against a synthetic registry so
- * the contract is exercised directly: the args the factory is handed, and the
- * NodeView shape handed back. The wiring through a real assembled registry is
- * covered where the mount renders an atom; here it is the adapter itself.
- */
-
 import { describe, expect, it, vi } from 'vitest';
 import type { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -15,7 +8,6 @@ import type { RealizedBlockView, RealizedBlockViewArgs } from '../registry/types
 import { resolveServices, toNodeViews } from './nodeviews';
 import { buildNoteEditState } from '../../edit/build-edit-state';
 
-/** A registry that carries only what the adapter reads: the realized views map. */
 function registryWith(views: Record<string, RealizedViewFactory>): BlockRegistry {
   return { realizedViews: new Map(Object.entries(views)) } as unknown as BlockRegistry;
 }
@@ -35,7 +27,6 @@ describe('resolveServices', () => {
   it('keeps the resolvers that were supplied', async () => {
     const services = resolveServices({ resolveNoteTitle: () => 'Title' });
     expect(services.resolveNoteTitle('id')).toBe('Title');
-    // The unsupplied one still falls back rather than being dropped.
     expect(services.assetUrl('p')).toBeNull();
   });
 });
@@ -67,7 +58,6 @@ describe('toNodeViews', () => {
     expect(seen!.getPos()).toBe(5);
     expect(seen!.host.mode).toBe('realized');
     expect(seen!.services).toMatchObject(services);
-    // The registry rides along with the services, for a view whose body acts on its own block.
     expect(seen!.services.registry).toBe(registry);
   });
 
@@ -137,7 +127,6 @@ describe('toNodeViews', () => {
 });
 
 describe('toNodeViews with reserved heights', () => {
-  /** A sized realized view `w`, estimated from its node's `h` attr, sitting at the top of `doc`. */
   const nodeOfHeight = (h: number) => ({ attrs: { h }, type: { name: 'w' } }) as unknown as PMNode;
 
   function sized(update?: (node: PMNode) => boolean) {
@@ -172,8 +161,6 @@ describe('toNodeViews with reserved heights', () => {
   });
 
   it('restyles the composing block on the edit the composition itself makes', () => {
-    // An IME's last edit arrives while the view is still composing, and the end of
-    // the composition brings no new node, so that edit is the only chance to update.
     const { nodeView, view, height } = sized(() => true);
     view.composing = true;
     nodeView.update!(nodeOfHeight(90), [], null as never);

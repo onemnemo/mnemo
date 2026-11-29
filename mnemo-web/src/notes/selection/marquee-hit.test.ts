@@ -48,7 +48,6 @@ describe('rectsIntersect', () => {
 });
 
 describe('row binary searches', () => {
-  // Five 100px rows from y=0.
   const tops = [0, 100, 200, 300, 400];
   const bottoms = [100, 200, 300, 400, 500];
   const topOf = (i: number) => tops[i];
@@ -70,7 +69,6 @@ describe('row binary searches', () => {
   });
 
   it('the [first, last] range is exactly the rows a vertical span covers', () => {
-    // A band from 150 to 350 covers rows 1..3.
     expect(firstRowTouching(5, bottomOf, 150)).toBe(1);
     expect(lastRowTouching(5, topOf, 350)).toBe(3);
   });
@@ -92,7 +90,6 @@ describe('marqueeRows', () => {
     expect(rows[0].cellChildren).toBeNull();
     const cells = rows[1].cellChildren;
     expect(cells?.map((cell) => cell.sids)).toEqual([['sA'], ['sB'], ['sC']]);
-    // Each cell child's position resolves back to that block.
     for (const cell of cells ?? []) {
       const node = doc.nodeAt(cell.pos);
       expect(String(node?.attrs.sid)).toBe(cell.sids[0]);
@@ -104,7 +101,7 @@ describe('marqueeRows', () => {
     expect(marqueeRows(doc, registry)).toBe(marqueeRows(doc, registry));
   });
 
-  it('opens up a two-column nested inside a cell instead of treating it as one unit', () => {
+  it('splits a two-column nested in a cell into its leaves', () => {
     const inner = schema.nodes.twoColumn.create({ sid: 'tcInner', id: 'tcInner' }, [
       line(),
       column('innerL', para('p', 'sP'), para('q', 'sQ')),
@@ -117,14 +114,11 @@ describe('marqueeRows', () => {
     ]);
     const doc = schema.nodes.doc.create(null, [outer]);
     const rows = marqueeRows(doc, registry);
-    // Each leaf of the inner row is its own hit unit; the inner row never
-    // appears as one child covering all three.
     expect(rows[0].cellChildren?.map((cell) => cell.sids)).toEqual([['sP'], ['sQ'], ['sR'], ['sS']]);
   });
 });
 
 describe('marqueeRows against a per-range filter', () => {
-  /** Each range answered by filtering the whole selectable list. */
   function expectedSids(doc: PMNode, from: number, to: number): string[] {
     return selectableEntries(doc, registry)
       .filter((entry) => entry.pos >= from && entry.pos < to)

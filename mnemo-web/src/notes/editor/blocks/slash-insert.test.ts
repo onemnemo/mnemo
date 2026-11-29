@@ -24,11 +24,6 @@ function services(createChild: () => Promise<string>): EditorServices {
   };
 }
 
-/**
- * One paragraph holding `text`, the state a slash row is picked in. The menu
- * has already taken the typed query out by then, so an empty line is the
- * common case and a line with text is a query typed after a sentence.
- */
 function picked(text = '', caret = 2 + text.length) {
   const doc = schema.nodes.doc.create(null, [
     schema.nodes.paragraph.create(
@@ -72,7 +67,6 @@ describe('the page slash row', () => {
     const page = picker.state.doc.firstChild!;
     expect(page.type.name).toBe('page');
     expect(page.attrs.referenceNoteId).toBe('created-note');
-    // The caret needs somewhere to go after a block it cannot sit in.
     expect(page.textContent).toBe('');
     expect(picker.state.doc.childCount).toBe(2);
   });
@@ -108,8 +102,6 @@ describe('the page slash row', () => {
     const stale = picker.state;
     const currentState = vi.fn(() => picker.state);
 
-    // Something else lands while the create is in flight: another block above the
-    // one the row was picked in, which moves every position below it.
     const context: SlashInsertContext = {
       services: services(async () => {
         picker.dispatch(
@@ -123,21 +115,11 @@ describe('the page slash row', () => {
     await insertPageBlock(stale, picker.dispatch, context);
 
     expect(currentState).toHaveBeenCalled();
-    // The card replaced the block the row was picked in, which is now second.
     expect(picker.state.doc.child(0).type.name).toBe('paragraph');
     expect(picker.state.doc.child(1).type.name).toBe('page');
   });
 });
 
-// --- the table-cell guard shared by every conversion row --------------------
-
-/**
- * A one-cell table with the caret at the start of that cell's own line, the
- * shape `blockContext` resolves straight to the `tableCell` node itself
- * (its content is `"line block*"` like any other block, so there is nothing
- * about the caret's position that marks it as being inside a table rather
- * than inside an ordinary block).
- */
 function pickedInCell(query = '/quote') {
   const cell = schema.nodes.tableCell.create(
     null,
@@ -172,10 +154,6 @@ function pickedInCell(query = '/quote') {
   };
 }
 
-/**
- * What a row finds in the line is content, never the query, so a line that
- * holds anything is the user's sentence and has to survive the pick.
- */
 describe('a row picked on a line that holds content', () => {
   it('convertHere changes the type around the content and keeps the caret', () => {
     const picker = picked('some text', 6);
@@ -212,7 +190,6 @@ describe('a row picked on a line that holds content', () => {
     expect(doc.child(0).type.name).toBe('paragraph');
     expect(doc.child(0).textContent).toBe('some text');
     expect(doc.child(1).type.name).toBe('divider');
-    // The new block carries no identity of its own; it is minted one on commit.
     expect(doc.child(1).attrs.sid).toBe(schema.nodes.divider.create().attrs.sid);
     expect(doc.child(2).type.name).toBe('paragraph');
     expect(picker.state.selection.from).toBe(doc.child(0).nodeSize + doc.child(1).nodeSize + 2);
@@ -258,7 +235,7 @@ describe('a row picked on a line that holds content', () => {
 });
 
 describe('the table-cell guard shared by every conversion row', () => {
-  it('convertHere leaves the cell untouched: the row cannot hold anything else in its place', () => {
+  it('convertHere leaves the cell untouched', () => {
     const picker = pickedInCell('/quote');
     convertHere('quote')(picker.state, picker.dispatch);
     expect(picker.dispatched).toHaveLength(0);
@@ -282,8 +259,6 @@ describe('the table-cell guard shared by every conversion row', () => {
 
     await insertPageBlock(picker.state, picker.dispatch, context);
 
-    // The whole point of the guard: refusing only inside `insertAtomicBlock`
-    // would still leave this call made and a real note behind.
     expect(create).not.toHaveBeenCalled();
     expect(picker.dispatched).toHaveLength(0);
   });
@@ -303,11 +278,6 @@ describe('the table-cell guard shared by every conversion row', () => {
   });
 });
 
-/**
- * A two-column whose left cell holds one block, with the caret in the cell's own
- * structural line. The caret guard keeps a selection out of that line, but a
- * range anchored there reaches a row with `$from` still inside it.
- */
 function pickedInColumnLine() {
   const cell = (text: string) =>
     schema.nodes.columnGroup.create(null, [

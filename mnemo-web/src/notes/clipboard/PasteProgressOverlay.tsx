@@ -5,15 +5,7 @@ import { useT } from '@/i18n/useT';
 import { Z_LAYERS } from '@/lib/z-layers';
 import { pasteProgressSnapshot, subscribePasteProgress } from './paste-progress';
 
-/**
- * The paste staging overlay: a small centred card shown while pasted images are
- * being restaged, with a way to cancel.
- *
- * It is portalled to the document body, never into the editor's DOM, so
- * ProseMirror's MutationObserver never sees it and never rebuilds a NodeView
- * because of it. It reads the shared progress store the paste path writes, so it
- * needs no props and can sit anywhere in the surface that has the i18n bundle.
- */
+// Portalled to the body so ProseMirror's MutationObserver never sees it.
 export function PasteProgressOverlay() {
   const t = useT();
   const snapshot = useSyncExternalStore(
@@ -37,9 +29,7 @@ export function PasteProgressOverlay() {
 
   if (!snapshot.active) return null;
 
-  // The clipboard paste keys (editor.clipboard.*) live under the Keybinds namespace
-  // alongside the rest of the editor's shortcut labels, not under Notes, see
-  // Mnemo.Infrastructure/Modules/Notes/Translations/en.json.
+  // The paste keys live under the Keybinds namespace.
   const nt = (key: string, params?: Record<string, string | number>) => t('Keybinds', key, params);
   const label =
     snapshot.total > 1

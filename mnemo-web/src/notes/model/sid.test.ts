@@ -8,7 +8,6 @@ import {
   sidAlphabet,
 } from './sid';
 
-/** A deterministic byte stream, so a mint test asserts a value rather than a shape. */
 function bytes(...values: number[]) {
   let i = 0;
   return (out: Uint8Array) => {
@@ -21,8 +20,6 @@ function bytes(...values: number[]) {
 
 describe('the frozen sid contract', () => {
   it('has the alphabet and lengths the C# side minted real ids with', () => {
-    // These are backfilled into user data and quoted in chat history. A change
-    // here is a data migration, not a refactor.
     expect(sidAlphabet).toBe('23456789abcdefghjkmnpqrstvwxyz');
     expect(blockSidLength).toBe(5);
     expect(noteSidLength).toBe(6);
@@ -73,26 +70,20 @@ describe('mintSid', () => {
     expect(mintSid(new Set(), 5, bytes(0, 1, 2, 3, 4))).toBe('23456');
   });
 
-  it('discards a byte that would bias the alphabet rather than folding it in', () => {
-    // 240 is the first byte at or above the unbiased ceiling. Folding it in
-    // with `%` would emit '2' and quietly make the first 16 characters likelier.
+  it('discards a byte that would bias the alphabet', () => {
     expect(mintSid(new Set(), 2, bytes(240, 250, 5, 6))).toBe('78');
   });
 
   it('never returns an id already taken', () => {
-    // The first two draws are taken, so it must reject both and keep going.
     const sid = mintSid(new Set(['23456', '34567']), 5, bytes(0, 1, 2, 3, 4, 1, 2, 3, 4, 5, 2, 3, 4, 5, 6));
     expect(sid).toBe('45678');
   });
 
   it('throws rather than spinning forever when the space is exhausted', () => {
-    // A single-character alphabet position can only ever produce one id.
     expect(() => mintSid(new Set(['2']), 1, bytes(0))).toThrow(/could not mint a unique/);
   });
 
   it('produces every alphabet character over enough draws', () => {
-    // Guards the modulo path: a wrong ceiling silently shrinks the id space,
-    // which no single-value assertion would catch.
     const seen = new Set<string>();
     for (let i = 0; i < 4000; i += 1) {
       for (const char of mintSid(new Set())) seen.add(char);

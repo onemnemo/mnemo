@@ -26,13 +26,11 @@ function decorationsOf(state: EditorState): DecorationSet | null {
   return plugin.props.decorations!.call(plugin, state) as DecorationSet | null;
 }
 
-/** The decorated lanes, as the type name of the node each decoration covers. */
 function marked(state: EditorState): string[] {
   const set = decorationsOf(state);
   return set ? set.find().map((d) => state.doc.nodeAt(d.from)!.type.name) : [];
 }
 
-/** The first position inside the first empty paragraph line found after `from`. */
 function caretInEmptyLine(doc: PMNode, from = 0): number {
   let at = -1;
   doc.nodesBetween(from, doc.content.size, (node, pos) => {

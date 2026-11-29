@@ -1,14 +1,3 @@
-/**
- * The find/replace bar, mounted as a sibling of the editor like the block
- * gutter. It matches the desktop's overlay: a rounded card pinned to the top
- * right of the editor viewport, a find row, a banded match-count and navigation
- * row, and a replace section that expands on demand.
- *
- * The bar owns no search logic. Every action delegates to `useNoteFind`, which
- * keeps the highlights and the document authority in agreement; this file is
- * only chrome and keyboard wiring.
- */
-
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { EditorView } from 'prosemirror-view';
 import { AppIcon } from '@/components/icon/AppIcon';
@@ -19,7 +8,6 @@ import { useNoteFind } from './useNoteFind';
 
 const PANEL_WIDTH = 332;
 
-/** Pins the panel to the top-right of the scrollable editor viewport. */
 function useAnchor(view: EditorView): { top: number; left: number } {
   const [anchor, setAnchor] = useState({ top: 72, left: 0 });
 
@@ -64,8 +52,6 @@ export function FindReplaceOverlay({ view, registry }: { view: EditorView; regis
   const anchor = useAnchor(view);
   const findInputRef = useRef<HTMLInputElement>(null);
 
-  // Focus and select the query when the bar opens, so a second Ctrl+F or an
-  // open with a seeded selection lands ready to type over.
   useEffect(() => {
     if (find.open) {
       const input = findInputRef.current;
@@ -93,7 +79,6 @@ export function FindReplaceOverlay({ view, registry }: { view: EditorView; regis
       event.preventDefault();
       find.close();
     } else if ((event.ctrlKey || event.metaKey) && (event.key === 'f' || event.key === 'F')) {
-      // Keep our own find; do not let the browser's native bar open.
       event.preventDefault();
       findInputRef.current?.select();
     }

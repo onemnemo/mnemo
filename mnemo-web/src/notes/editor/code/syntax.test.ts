@@ -1,13 +1,3 @@
-/**
- * The tokenizer's contract: the order the grammar is applied in, and the fact
- * that it never loses a character.
- *
- * The second half is the one that matters. Tokens are turned into decorations by
- * offset, so a lexer that drops or duplicates a byte does not produce slightly
- * wrong colour, it produces colour on the wrong text from that point to the end
- * of the block.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { codeLanguageLabel, codeLanguages } from './languages';
@@ -45,8 +35,6 @@ describe('tokenize', () => {
   });
 
   it('colours to the end of the block when an opener is never closed', () => {
-    // Code in a note is very often a fragment, and half a highlighted comment
-    // reads as a bug in the highlighter.
     expect(kinds('/* still going', 'javascript')).toEqual([['/* still going', 'com']]);
   });
 
@@ -65,8 +53,6 @@ describe('tokenize', () => {
   });
 
   it('falls back to the C-like grammar for a language with no entry of its own', () => {
-    // Honest for roughly two thirds of the list, and wrong only about which
-    // words are keywords.
     expect(kinds('if (x) { }', 'kotlin')).toContainEqual(['if', 'key']);
   });
 

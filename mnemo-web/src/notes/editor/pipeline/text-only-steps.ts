@@ -1,9 +1,3 @@
-/**
- * Whether a set of transactions only edited text inside single lines, the case
- * typing produces. Such an edit cannot add, remove, move or retype a block, so
- * anything derived from the block structure can be mapped instead of rebuilt.
- */
-
 import type { Transaction } from 'prosemirror-state';
 import { AddMarkStep, RemoveMarkStep, ReplaceStep, type Step } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';

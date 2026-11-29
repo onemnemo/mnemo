@@ -8,12 +8,6 @@ import { hasCover } from './covers';
 const CHROME_BUTTON =
   'flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] text-ink-3 hover:bg-frame-hover hover:text-ink';
 
-/**
- * The header affordances, between the page icon and the title: the icon and the
- * cover are both set, changed and cleared from here, in one row that reads the
- * same whether or not either is present. Revealed on pane hover, so a note being
- * read carries no permanent chrome.
- */
 export function AddHeaderChrome({
   cover,
   coverCrop,
@@ -27,7 +21,7 @@ export function AddHeaderChrome({
   hasIcon: boolean;
   onCover: (next: CoverChange) => void;
   onIcon: (next: string | null) => void;
-  /** The banner's live width over its fixed height, read fresh each time the editor opens. */
+  /** Read fresh on each call because the banner width changes with the layout. */
   measureBandAspect: () => number;
 }) {
   const t = useT();

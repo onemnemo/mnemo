@@ -7,7 +7,6 @@ import { parseExternalHtml } from './parse-html';
 
 const { schema } = createEditorSchema();
 
-/** Every node type name in a slice, so a parse is easy to assert against. */
 function typeNames(nodes: Iterable<PMNode>): string[] {
   const out: string[] = [];
   for (const node of nodes) out.push(node.type.name);
@@ -56,8 +55,7 @@ describe('parseExternalHtml', () => {
     expect(parsed.slice.content.textBetween(0, parsed.slice.content.size, '\n')).toBe('ab');
   });
 
-  it('does not corrupt tag syntax by stripping a control character used as markup whitespace', () => {
-    // \f and \r may separate an attribute from its tag name, so they must survive until parsed.
+  it('keeps control characters that separate tag syntax', () => {
     const parsed = parseExternalHtml('<a\fhref="https://ok.test">link</a>', schema);
     if (parsed === null || parsed === 'too-large') throw new Error('expected a slice');
     expect(parsed.slice.content.textBetween(0, parsed.slice.content.size, '\n')).toBe('link');

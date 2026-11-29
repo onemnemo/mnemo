@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The React hook, under StrictMode, whose deliberate mount/unmount/mount
- * double-invoke is exactly the teardown stress this exercises. If the
- * cleanup did not fully release the view, StrictMode would leave two editors in
- * the DOM; these assert one. Note switch and unmount are checked the same way.
- */
-
 import { StrictMode, act, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -45,7 +38,6 @@ function Editor({ noteKey, state }: { noteKey: string; state: EditorState }): Re
   return <div ref={ref} />;
 }
 
-/** Drives the open note from parent state, the way a real note switch would. */
 function Host({ initial }: { initial: { key: string; state: EditorState } }): ReactNode {
   const [note] = useState(initial);
   return <Editor noteKey={note.key} state={note.state} />;
@@ -62,7 +54,7 @@ beforeEach(() => {
   disposed = false;
 });
 
-/** Unmount once, whether the test did it or the teardown does, roots warn on a double unmount. */
+// React warns on a double unmount so unmount runs once.
 function dispose(): void {
   if (disposed) return;
   disposed = true;

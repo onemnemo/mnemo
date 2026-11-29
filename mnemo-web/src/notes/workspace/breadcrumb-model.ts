@@ -3,39 +3,21 @@ import type { NoteFolderDto, NoteSummaryDto } from '@/api/types';
 import { storedAncestors } from '@/library/tree/note-hierarchy';
 import { folderChain } from '@/library/tree-model';
 
-/**
- * The note's place in the tree, as a chain of crumbs, and how that chain
- * collapses when it is too deep to show whole.
- *
- * The chain is the folder path from the root down to the note's folder, then
- * the note's own parent-page chain, then the note itself, matching the desktop.
- * Building it is a pure walk of the folder and note lists, cycle-safe because
- * persisted data can already contain a loop; the collapse is a separate pure
- * step so the "which crumbs survive an overflow" rule can be tested on its own,
- * without measuring any pixels.
- */
-
-/** Per-crumb character cap; longer titles are cut with an ellipsis and a tooltip. */
 export const MAX_SEGMENT_CHARS = 28;
 
-/** Crumbs shown before the chain collapses to first + ellipsis + parent + current. */
 export const MAX_VISIBLE_ITEMS = 4;
 
 export interface BreadcrumbSegment {
   kind: 'folder' | 'note';
   id: string;
-  /** The full title, for the tooltip. */
   title: string;
-  /** The title as shown, truncated to {@link MAX_SEGMENT_CHARS}. */
   label: string;
   truncated: boolean;
-  /** The note being edited: the last crumb, never a link. */
   current: boolean;
 }
 
 export interface EllipsisPiece {
   kind: 'ellipsis';
-  /** The crumbs folded away, in order, for the overflow menu. */
   hidden: BreadcrumbSegment[];
 }
 
@@ -54,7 +36,6 @@ export interface BuildBreadcrumbOptions {
   note: NoteSummaryDto;
   folders: readonly NoteFolderDto[];
   notes: readonly NoteSummaryDto[];
-  /** Title for a note with none, so a blank crumb never renders empty. */
   untitled: string;
 }
 
@@ -66,18 +47,11 @@ export function buildBreadcrumb({ note, folders, notes, untitled }: BuildBreadcr
     segment('folder', folder.id, folder.name.trim() || untitled, false),
   );
 
-  // Parent-page path, topmost first, not including the current note.
   const noteChain = storedAncestors(note, notesById).map((parent) => segment('note', parent.id, titleOf(parent), false));
 
   return [...folderSegments, ...noteChain, segment('note', note.id, titleOf(note), true)];
 }
 
-/**
- * Folds a chain too deep to show. At or under the cap every crumb shows; past
- * it, only the first crumb, an ellipsis holding the middle, the immediate parent
- * and the current note survive, so the ends a reader needs stay put and the
- * bar's width stops growing with the note's depth.
- */
 export function collapseBreadcrumb(
   segments: readonly BreadcrumbSegment[],
   maxVisible: number = MAX_VISIBLE_ITEMS,

@@ -1,17 +1,4 @@
-/**
- * The clipboard plugin: copy, cut and paste for the block editor.
- *
- * It sits just after the image-clipboard plugin so an image-file paste is still
- * claimed first. Copy reads `state.doc`, writes the OS clipboard and dispatches
- * no transaction, so it never dirties the note. Cut writes the same payload and
- * then deletes through the selection-aware delete (one undo step) for a block
- * selection, or ProseMirror's own `deleteSelection` for a text range. Paste
- * recovers a slice copied inside the app and drops it at the selection; anything
- * else (an external or plain-text paste) falls through to the editor's default.
- *
- * A composition in flight is left alone: hijacking its clipboard event would cut
- * a half-formed character.
- */
+// Sits after the image-clipboard plugin because that plugin claims image files first.
 
 import { Plugin } from 'prosemirror-state';
 import { deleteSelection } from 'prosemirror-commands';
@@ -30,11 +17,7 @@ import { storePasteProgress, type PasteProgressReporter } from './paste-progress
 import type { PasteAssetSupport } from './stage-assets';
 import { writeSliceToClipboard } from './write-clipboard';
 
-/**
- * `support` restages pasted images; omitted where a context cannot upload (a test,
- * a read-only mount), which just pastes references unchanged. `progress` drives the
- * staging overlay, defaulting to the shared store the mounted overlay reads.
- */
+// Omit support where uploads are impossible. Tests and read-only mounts are examples.
 export function clipboardPlugin(
   registry: BlockRegistry,
   inline: InlineMapper,
@@ -50,8 +33,7 @@ export function clipboardPlugin(
 
     const nonce = stashSlice(copy.slice, copy.mode);
     const content = copy.slice.content;
-    // Block copies render Mnemo markdown per block; a text range is copied as its
-    // own plain text so a mid-paragraph selection keeps no block prefix.
+    // A text range copies plain text so no block prefix is added.
     const plainText =
       copy.mode === 'blocks'
         ? markdown.fragment(content)
@@ -86,8 +68,7 @@ export function clipboardPlugin(
             }
             return true;
           }
-          // One undo step: this plugin claims the cut, so the history boundary
-          // downstream never sees it to fence the delete on its own.
+          // One undo step. This plugin claims the cut so the history boundary never sees it.
           deleteSelection(view.state, (tr) => view.dispatch(asOwnUndoStep(tr)));
           return true;
         },

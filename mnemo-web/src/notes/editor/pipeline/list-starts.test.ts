@@ -107,7 +107,6 @@ describe('a list that starts past one', () => {
   });
 
   it('renumbers from the start when an item is joined into the one above', () => {
-    // The first Backspace turns the item into text, the second joins it.
     let state = run(caretIn(mount(eightNineTen()).state, 'nine', 0), backspaceStructural);
     state = run(state, backspaceStructural);
     expect(labels(state)).toEqual(['8', '9']);
@@ -211,7 +210,6 @@ describe('a list that starts past one', () => {
 });
 
 describe('two runs meeting', () => {
-  /** A list imported at 8, a paragraph, then a list typed in the editor. */
   function importedThenTyped(): Block[] {
     return [...eightNineTen(), text('gap'), numbered('one'), numbered('two'), numbered('three')];
   }
@@ -237,7 +235,6 @@ describe('two runs meeting', () => {
 
   it('keeps the typed list at 1 and the imported rest at 9 when the imported head is dragged into the typed list', () => {
     const before = mount(importedThenTyped()).state;
-    // Into the middle of the typed list, and onto its top.
     for (const [to, typed] of [
       [5, ['1', '2', '3', '4']],
       [3, ['1', '2', '3', '4']],
@@ -277,7 +274,6 @@ describe('typing in a long numbered note', () => {
 });
 
 describe('a run next to a nested run', () => {
-  /** 8. eight with a sub-list of x and y, then 9. nine and 10. ten. */
   function eightWithSubList() {
     return [numbered('eight', 8, [numbered('x'), numbered('y')]), numbered('nine'), numbered('ten')];
   }

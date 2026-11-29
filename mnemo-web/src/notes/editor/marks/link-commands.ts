@@ -1,20 +1,3 @@
-/**
- * Applying, reading and removing the link mark.
- *
- * Deliberately outside `toggleFormat`'s policy table: a link needs a URL from
- * the user before there is anything to set, so it is parameterised by the
- * string a popover collects rather than fired straight off a shortcut, and a
- * collapsed caret never arms it for the next character typed the way the
- * sticky-format toggle does, typing after a link should not keep extending
- * it.
- *
- * `href` is asked of {@link isSafeUrl} on the way in, the same gate the mark's
- * own `getAttrs`/`toDOM` enforce. Checking here too is not redundant: a
- * command that skipped it could still build a mark the schema would then
- * refuse to render, an href that silently vanishes the moment the document
- * round trips through the DOM.
- */
-
 import { TextSelection, type Command, type EditorState } from 'prosemirror-state';
 import type { Mark, Node as PMNode } from 'prosemirror-model';
 import { asOwnUndoStep } from '../history';
@@ -26,18 +9,11 @@ function linkOf(marks: readonly Mark[]): Mark | undefined {
   return marks.find((m) => m.type.name === 'link');
 }
 
-/** Same mark type and the same href: two links only merge into one extent when both agree. */
+/** Two links merge into one extent only when both agree. */
 function sameLink(a: Mark, b: Mark | undefined): boolean {
   return !!b && a.type === b.type && String(a.attrs.href) === String(b.attrs.href);
 }
 
-/**
- * The full run of text carrying `mark`, grown outward from `pos` one inline
- * node at a time. `nodeBefore`/`nodeAfter` already cut a text node at the
- * position and hand back only the adjacent slice with its marks intact, so
- * this needs no index or offset bookkeeping of its own, just repeated
- * resolves at the edge it is currently holding.
- */
 function linkExtent(state: EditorState, pos: number, mark: Mark): { from: number; to: number } {
   let from = pos;
   let to = pos;
@@ -62,7 +38,6 @@ export interface LinkEditContext {
   readonly hasLink: boolean;
 }
 
-/** The complete link run at a document position, independent of the live selection. */
 export function linkContextAt(state: EditorState, pos: number): LinkEditContext | null {
   const mark = linkOf(state.doc.resolve(pos).marks());
   if (!mark) return null;
@@ -75,7 +50,6 @@ export function linkContextAt(state: EditorState, pos: number): LinkEditContext 
   };
 }
 
-/** The address and visible text the link form should seed from the live selection. */
 export function currentLinkContext(state: EditorState): LinkEditContext | null {
   const type = state.schema.marks.link;
   const selection = state.selection;
@@ -106,13 +80,7 @@ export function currentLinkContext(state: EditorState): LinkEditContext | null {
   };
 }
 
-/**
- * The href in force across the selection: the stored/inherited mark at a
- * collapsed caret, or the uniform href across a range, null when there is
- * none or it is mixed. What a link control reads to show as "on" and to
- * pre-fill an edit, the same pairing `isFormatActive`/`activeSwatchToken`
- * keep for the toggled marks, so a button can never disagree with a click.
- */
+// It matches what a click does the same way isFormatActive does for toggled marks.
 export function currentLinkHref(state: EditorState): string | null {
   if (!state.schema.marks.link) return null;
   const sel = state.selection;
@@ -146,35 +114,19 @@ export function isLinkActive(state: EditorState): boolean {
   return currentLinkHref(state) !== null;
 }
 
-/**
- * Whether the current selection can carry a link. A caret in ordinary prose
- * can insert one, while a caret in source content cannot.
- */
+// A caret in source content cannot hold a link.
 export function canEditLink(state: EditorState): boolean {
   return currentLinkContext(state) !== null;
 }
 
-/**
- * Whether typed text can be a link target: no spaces, a scheme the schema allows, and something
- * that reads as an address rather than a bare word.
- */
 export function isLinkableAddress(raw: string): boolean {
   const value = raw.trim();
   if (value.length === 0 || /\s/.test(value)) return false;
   return isSafeUrl(normalizeLinkTarget(value)) && /[.@:/#]/.test(value);
 }
 
-/**
- * Sets the link mark to `href`. A
- * collapsed caret inserts a fresh link or edits the complete link it is in.
- * A selection spanning blocks can change its destination without flattening
- * those blocks into one display string.
- *
- * The link mark excludes itself by the schema's default (no `excludes` was
- * given, and a mark type with none excludes its own type), so `addMark` alone
- * evicts the old href and installs the new one; no separate `removeMark` is
- * needed to retarget an existing link.
- */
+// The href is checked with isSafeUrl on the way in so no command builds a mark the schema refuses.
+// The mark excludes its own type by default so addMark alone replaces an existing href.
 export function applyLink(href: string): Command {
   return (state, dispatch) => {
     const type = state.schema.marks.link;
@@ -219,12 +171,6 @@ export function applyLink(href: string): Command {
   };
 }
 
-/**
- * Removes the link mark from a non-empty selection, or from the whole link a
- * collapsed caret sits inside, growing to the mark's full extent so a click
- * partway through a link removes all of it, not just the half after the
- * caret.
- */
 export function removeLink(): Command {
   return (state, dispatch) => {
     const type = state.schema.marks.link;
@@ -271,7 +217,6 @@ export function removeLink(): Command {
   };
 }
 
-/** Re-exported so a caller that already has a document position can reuse it. */
 export function linkAt(doc: PMNode, pos: number): string | null {
   const mark = linkOf(doc.resolve(pos).marks());
   return typeof mark?.attrs.href === 'string' ? mark.attrs.href : null;

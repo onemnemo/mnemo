@@ -1,11 +1,5 @@
 // @vitest-environment node
 
-/**
- * The to-do toggle: the keyboard's only way to a checkbox, so what it declines
- * matters as much as what it does. Ctrl/Cmd+Enter is the soft break everywhere
- * else, and the chord only reaches the break because this command hands it back.
- */
-
 import { describe, expect, it } from 'vitest';
 import { EditorState, TextSelection, type Command } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';

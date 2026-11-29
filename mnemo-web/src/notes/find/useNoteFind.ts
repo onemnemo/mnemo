@@ -1,25 +1,4 @@
-/**
- * The find/replace controller: the React side of the find plugin.
- *
- * The plugin owns the highlights, the open flag and the live match list. This
- * hook owns the query, the options and the replacement, runs the search, and
- * drives navigation and replace. The two talk through metas and a subscription,
- * never by sharing mutable state.
- *
- * The search is debounced and only ever runs here, never inside a transaction.
- * A note edit maps the existing highlights forward on the typing frame (cheap)
- * and raises a stale flag; this hook re-projects and re-searches once the edit
- * settles. That is the "no synchronous full-document rescan per keystroke"
- * contract: the O(document) projection is off the typing frame, and a keystroke
- * in the find box reuses the cached projection and only re-scans the flattened
- * text.
- *
- * A revisioned worker index (search on a background thread, results tagged with
- * a document revision) is the eventual target and is deliberately
- * deferred. The synchronous path here is correct and does not rescan per
- * keystroke; the worker is a performance move for very large notes, earned by a
- * measurement rather than assumed.
- */
+// Search runs only here and never inside a transaction.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EditorView } from 'prosemirror-view';
@@ -57,7 +36,6 @@ export interface NoteFind {
   close(): void;
 }
 
-/** A single-line, non-empty editor selection worth seeding the query with. */
 function selectionSeed(view: EditorView): string | null {
   const { selection } = view.state;
   if (selection.empty) return null;
@@ -76,8 +54,7 @@ export function useNoteFind(view: EditorView | null, registry: BlockRegistry): N
   const [count, setCount] = useState(0);
   const [activeIndex, setActiveIndex] = useState(-1);
 
-  // Refs mirror the reactive values so the imperative callbacks below read the
-  // current search state without being rebuilt on every keystroke.
+  // Refs let the callbacks read current state without rebuilding on each keystroke.
   const queryRef = useRef(query);
   const optionsRef = useRef<FindOptions>({ caseSensitive, wholeWord });
   const replaceTextRef = useRef(replaceText);
@@ -96,12 +73,6 @@ export function useNoteFind(view: EditorView | null, registry: BlockRegistry): N
     }
   }, []);
 
-  /**
-   * Runs the search now against the live document and feeds the plugin.
-   *
-   * `preserve` keeps the highlighted match near where it was, by short id and
-   * offset, so an edit or a replace does not throw the reader back to the top.
-   */
   const searchNow = useCallback(
     (preserve?: { readonly sid: string; readonly start: number; readonly index: number }) => {
       if (!view) return;
@@ -132,23 +103,16 @@ export function useNoteFind(view: EditorView | null, registry: BlockRegistry): N
     [clearDebounce, searchNow],
   );
 
-  // Mirror plugin state into React, and re-search when an edit left it stale.
   useEffect(() => {
     if (!view) return;
     const onChange = (state: FindPluginState) => {
       const wasOpen = openRef.current;
-      // Record the open state synchronously, before the search below. searchNow
-      // dispatches a setSearch meta, which ProseMirror applies synchronously and
-      // notifies right back into this handler; without updating the ref first,
-      // that re-entrant call would still see the old `false` and search again,
-      // recursing without bound. React's render-time write happens too late.
+      // Set the open ref before searchNow. searchNow re-enters this handler synchronously.
       openRef.current = state.open;
       setOpen(state.open);
       setCount(state.matches.length);
       setActiveIndex(state.activeIndex);
 
-      // Opened from the editor (Ctrl+F): seed the query from a selection the
-      // first time, then search whatever query is present.
       if (state.open && !wasOpen) {
         if (queryRef.current.length === 0) {
           const seed = selectionSeed(view);
@@ -219,7 +183,6 @@ export function useNoteFind(view: EditorView | null, registry: BlockRegistry): N
       const current = state.activeIndex;
       const index = current < 0 ? (direction > 0 ? 0 : total - 1) : (current + direction + total) % total;
       dispatchFind(view, { type: 'setActive', activeIndex: index });
-      // `setActive` re-styles the highlight; scroll the freshly active match in.
       const match: FindMatch | undefined = getFindState(view.state).matches[index];
       if (match) scrollToMatch(view, match);
     },
@@ -236,13 +199,11 @@ export function useNoteFind(view: EditorView | null, registry: BlockRegistry): N
     if (!match) return;
     const tr = buildReplaceOne(view.state, match, replaceTextRef.current);
     if (!tr) {
-      // The match no longer describes the document; refresh rather than write.
       searchNow();
       return;
     }
     const keepAt = state.activeIndex;
     view.dispatch(tr);
-    // The replaced match is gone; the next one shifts into its index.
     searchNow({ sid: match.sid, start: match.localRange.start, index: keepAt });
   }, [view, searchNow]);
 

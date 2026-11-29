@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The editable mount, end to end, now inside the full note surface: a note's
- * stored blocks become an editable ProseMirror view with the editing stack live
- * on it, and the heading and word count mount around that one view without
- * tearing it down. Driving the real view (not a bare `state.apply`) is the
- * point: it is the only check the plugins survive being wired into a mounted
- * `EditorView`.
- */
-
 import { StrictMode, act } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -95,18 +86,11 @@ function autosave(on: boolean): void {
   useSettingsStore.setState({ values: { 'Editor.AutoSave': on }, loaded: true });
 }
 
-/** The save chrome, or null when it has decided to stay quiet. */
 function saveState(): HTMLElement | null {
   return container.querySelector('[data-testid="save-state"]');
 }
 
-/**
- * One real edit, through the keymap on the mounted view.
- *
- * Enter rather than a character: text insertion in a browser arrives as a DOM
- * mutation the view reads back, which jsdom does not produce, while a bound key
- * runs the command and dispatches for real.
- */
+/** jsdom does not produce browser text insertion so Enter stands in for typing. */
 function edit(): void {
   act(() => {
     proseMirror().dispatchEvent(
@@ -135,13 +119,11 @@ function proseMirror(): HTMLElement {
   return container.querySelector('.ProseMirror') as HTMLElement;
 }
 
-/** Which way the document column padded itself, which is the whole cover layout branch. */
 function headerPadding(): string {
   const column = container.querySelector('div.px-14') as HTMLElement;
   return column.classList.contains('pt-0') ? 'pt-0' : 'pt-10';
 }
 
-/** A button anywhere on the page by its label, which is the i18n key on an empty bundle. */
 function button(label: string): HTMLButtonElement | null {
   const found = [...document.querySelectorAll('button')].find((el) => (el.textContent ?? '').trim() === label);
   return (found as HTMLButtonElement | undefined) ?? null;
@@ -154,7 +136,7 @@ function click(target: Element | null): void {
   });
 }
 
-/** jsdom lays nothing out, so clientWidth is always 0 unless a test says otherwise. */
+/** jsdom lays nothing out so clientWidth is always 0 unless a test sets it. */
 function withClientWidth(width: number, body: () => void): void {
   const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => width });
@@ -181,8 +163,6 @@ describe('NoteSurface', () => {
 
   it('renders the note title as the document heading around the editor', () => {
     render(surface(block('Text', [span('body text')])));
-    // Title shows in the document heading; the breadcrumb now lives in the shared
-    // topbar, and the exact word-count figure is covered by word-count.test.ts.
     expect(container.textContent).toContain('Note one');
     expect(container.textContent).toContain('body text');
   });
@@ -198,8 +178,6 @@ describe('NoteSurface', () => {
   });
 
   it('takes the same branch for an uploaded cover as for a preset', () => {
-    // A cover token is opaque: layout that only recognises the presets lays an uploaded
-    // cover out as if the note had none, and the header lands on top of the banner.
     render(surfaceOf({ cover: 'asset:abcd.png' }, [block('Text', [span('x')])]));
     expect(headerPadding()).toBe('pt-0');
   });
@@ -228,8 +206,6 @@ describe('the save chrome', () => {
   });
 
   it('defaults to autosave on, so an unconfigured install is not narrated at', () => {
-    // No stored value: the schema default is on, and reading a missing setting as
-    // off would put the chrome on screen for everyone who never opened settings.
     render(surface(block('Text', [span('x')])));
     edit();
     expect(saveState()).toBeNull();
@@ -242,15 +218,11 @@ describe('the save chrome', () => {
     const first = saveState();
     edit();
     edit();
-    // The same element, still saying the same thing: the state does not churn
-    // under typing, so there is nothing to flicker.
     expect(saveState()).toBe(first);
     expect(saveState()?.dataset.saveState).toBe('dirty');
   });
 
   it('speaks up as soon as autosave is switched off under a note already edited', () => {
-    // The change sitting unsaved when the switch flips is exactly the one at
-    // risk, so the chrome has to report on it rather than wait for the next edit.
     autosave(true);
     render(surface(block('Text', [span('x')])));
     edit();
@@ -276,7 +248,6 @@ describe('the save chrome', () => {
     edit();
     const meta = saveState()?.parentElement;
     expect(meta?.textContent).toContain('EditedFormat');
-    // The meta slot comes first, so a label changing length moves only its own left edge.
     expect(meta?.nextElementSibling?.querySelector('button[aria-label="NoteActions"]')).not.toBeNull();
   });
 });
@@ -318,9 +289,6 @@ describe('who owns the underlines', () => {
   });
 
   it('stands the browser down on a note nobody wants checked', () => {
-    // The case the second checker would otherwise answer: ours is not marking,
-    // so without this the reader who asked for no checking gets underlines from
-    // the profile dictionary instead.
     renderWithStatus(proofingStatusOf(['en-US'], { note: { mode: 'off', languages: [], effective: [] } }));
     expect(spellCheck()).toBe('false');
   });
@@ -332,9 +300,6 @@ describe('the cover editor aspect', () => {
   });
 
   it('frames a first-ever cover against the scroller itself, not the 30/7 fallback', () => {
-    // No cover has ever been set, so CoverBanner has never rendered and never measured a
-    // width: the picker used to see that as "unmeasurable" and open the editor at a fixed
-    // ratio instead of the pane's own real band.
     withClientWidth(860, () => {
       render(surface(block('Text', [span('x')])));
       click(button('AddCover'));

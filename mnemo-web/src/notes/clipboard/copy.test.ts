@@ -57,7 +57,6 @@ describe('buildCopySlice', () => {
   });
 
   it('stamps the numbers shown on numbered items inside a copied column row', () => {
-    // Columns continue the run around them, so the row's items show 9 and 10.
     const doc = docOf(numbered('eight', 'n8', 8), twoColumn('tc', cell('cl', numbered('nine', 'n9')), cell('cr', numbered('ten', 'n10'))));
     const copy = buildCopySlice(selecting(doc, ['n9', 'n10']), registry);
     expect(copy?.slice.content.child(0).type.name).toBe('twoColumn');

@@ -1,14 +1,5 @@
-/**
- * What a proofing language is called, in the reader's own language.
- *
- * The names come from `Intl.DisplayNames` in the app's UI language, so a
- * dictionary a person adds from a file is named the same way as a bundled one.
- * The host's English name is the fallback when the runtime has no entry.
- */
-
 import type { ProofingLanguage } from './types';
 
-/** Names a language and its region. `labelOf` and the menus read through this. */
 export interface LanguageNamer {
   name(language: ProofingLanguage): string;
   region(language: ProofingLanguage): string;
@@ -49,15 +40,7 @@ export function createLanguageNamer(locale: string): LanguageNamer {
   };
 }
 
-/**
- * A language's name, with the region appended only when that is what tells two
- * entries apart.
- *
- * Every call site passes the whole catalogue, so one language reads the same in
- * the page, the dialog and the note menu. Told apart on the translated names,
- * since two languages that share a name in one UI language need not share one
- * in the next.
- */
+// Compares translated names so every call site gets the same label.
 export function labelOf(
   language: ProofingLanguage,
   pool: readonly ProofingLanguage[],

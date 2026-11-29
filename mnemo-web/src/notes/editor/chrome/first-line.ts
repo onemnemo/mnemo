@@ -1,8 +1,5 @@
-/** The first line of a block as drawn, so the gutter row can be centred on it. */
-
 import { boxLine, type FirstLine } from './chrome-row';
 
-/** The first text node under `el` that holds something to draw, or null for an empty line. */
 function firstText(el: Element): Text | null {
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -11,7 +8,6 @@ function firstText(el: Element): Text | null {
   return null;
 }
 
-/** One line element's first line: its first drawn character, or the element's own top for an empty one. */
 function lineOf(line: Element): FirstLine {
   const text = firstText(line);
   if (text) {
@@ -26,7 +22,7 @@ function lineOf(line: Element): FirstLine {
   return { top: rect.top, height: Number.isFinite(lineHeight) ? Math.min(lineHeight, rect.height || lineHeight) : rect.height };
 }
 
-/** The first line element that takes up room. A table's own and each row's hold nothing and are not drawn. */
+/** A table's own line and each row hold nothing so they are skipped. */
 function drawnLine(scope: Element): Element | null {
   for (const line of scope.querySelectorAll('[data-line]')) if (line.getBoundingClientRect().height > 0) return line;
   return null;
@@ -49,7 +45,7 @@ export function firstLineBox(dom: HTMLElement): FirstLine {
     if (drawn) return boxLine(drawn.getBoundingClientRect());
   }
   if (dom.matches('figure[data-image]')) {
-    // The caption below the picture is a line of its own, but the picture is the block's first.
+    // The caption is a line of its own. The picture comes first.
     const media = dom.querySelector('.notes-image-media');
     return boxLine((media ?? dom).getBoundingClientRect());
   }
@@ -58,10 +54,10 @@ export function firstLineBox(dom: HTMLElement): FirstLine {
   return line ? lineOf(line) : boxLine(rect);
 }
 
-/** A table draws its own row handle beside its frame, which a row at the page margin stays clear of. */
+/** The table row handle sits beside its frame. A row at the page margin must stay clear of it. */
 const TABLE_HANDLE_RESERVE = 12;
 
-/** Extra room the row leaves beside a block. None in a later column, where the row is already over the gap. */
+/** None in a later column where the row is already over the gap. */
 export function rowReserve(dom: HTMLElement): number {
   if (!dom.matches('.notes-table')) return 0;
   let previous = dom.parentElement?.closest('[data-column]')?.previousElementSibling ?? null;

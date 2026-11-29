@@ -1,20 +1,3 @@
-/**
- * The operation vocabulary the editor fuzzer draws from, and how each one is
- * applied to a live `EditorView`.
- *
- * Every operation goes in through the same door a person does. Keys are
- * dispatched as `KeyboardEvent`s through `handleKeyDown`, so the plugin
- * precedence in `editorPlugins` is what decides the outcome, and typed text goes
- * through `handleTextInput` first so the markdown triggers fire exactly when a
- * real keystroke would fire them. Only what a browser would do natively (caret
- * motion, which jsdom has no layout to compute) is emulated, and only after
- * every plugin has declined the key.
- *
- * An operation record carries everything needed to replay it: no operation
- * consults the RNG at apply time, so a recorded sequence is deterministic apart
- * from the identifiers the editor mints, which are random by design.
- */
-
 import { Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state';
 import { toggleMark } from 'prosemirror-commands';
 import type { EditorView } from 'prosemirror-view';
@@ -30,21 +13,14 @@ export interface FuzzContext {
 }
 
 export type FuzzOp =
-  /** A run of characters, typed one at a time. */
   | { readonly kind: 'type'; readonly text: string }
   | { readonly kind: 'key'; readonly key: string; readonly shift?: boolean; readonly mod?: boolean }
-  /** A block-level markdown marker typed at the start of the caret's line. */
   | { readonly kind: 'markdown'; readonly marker: string }
-  /** A catalog command, through its chord where it has one. */
   | { readonly kind: 'format'; readonly commandId: string }
   | { readonly kind: 'link'; readonly href: string }
-  /** Caret to a fraction of the document, the stand-in for a click. */
   | { readonly kind: 'caret'; readonly at: number }
-  /** A text range between two fractions of the document. */
   | { readonly kind: 'range'; readonly from: number; readonly to: number }
-  /** Whole blocks marked, by index into the selectable sids. */
   | { readonly kind: 'blockSelect'; readonly indices: readonly number[] }
-  /** A slash-menu row run against the caret's block. */
   | { readonly kind: 'slash'; readonly nodeName: string; readonly label: string };
 
 export function describeOp(op: FuzzOp): string {
@@ -70,10 +46,6 @@ export function describeOp(op: FuzzOp): string {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Generation
-// ---------------------------------------------------------------------------
-
 const LETTERS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const PUNCTUATION = '.,;:!?-_()[]{}"\'`*#>+=/\\|~^$%&@';
 const EMOJI = ['\u{1F600}', '\u{1F469}‍\u{1F469}‍\u{1F467}‍\u{1F466}', '❤️'];
@@ -82,14 +54,7 @@ const MARKERS: readonly string[] = ['# ', '## ', '### ', '#### ', '- ', '* ', '1
 
 const ARROWS: readonly string[] = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 
-/**
- * Rows the harness never picks.
- *
- * `page` creates its note through an injected service before it writes
- * anything, so it is the one row whose effect lands on a later microtask; a
- * check run right after the operation would read a document the row has not
- * finished writing. It is called out in the report rather than fuzzed here.
- */
+// `page` writes after a microtask so a check would read stale state.
 const UNFUZZED_SLASH_NODES = new Set(['page']);
 
 function typeRun(rng: Rng): FuzzOp {
@@ -105,7 +70,7 @@ function typeRun(rng: Rng): FuzzOp {
   return { kind: 'type', text };
 }
 
-/** The catalog commands the fuzzer runs; the swatches take a token and are driven as direct runs. */
+// Swatches take a token so only direct commands are listed here.
 const FORMAT_IDS: readonly string[] = EDITOR_COMMANDS.filter(
   (command) => command.kind === 'direct' && command.group !== 'history',
 ).map((command) => command.id);
@@ -176,10 +141,6 @@ export function generateOp(rng: Rng, ctx: FuzzContext): FuzzOp {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Application
-// ---------------------------------------------------------------------------
-
 function press(view: EditorView, key: string, mod: boolean, shift: boolean): boolean {
   const event = new KeyboardEvent('keydown', {
     key,
@@ -191,15 +152,9 @@ function press(view: EditorView, key: string, mod: boolean, shift: boolean): boo
   return view.someProp('handleKeyDown', (f) => f(view, event)) === true;
 }
 
-/**
- * One character in, the way ProseMirror's own input reader does it: every
- * plugin gets `handleTextInput` first, and the insert is only performed for the
- * character no plugin claimed.
- */
+// Every plugin gets handleTextInput first and the insert only runs when none claimed it.
 function textInput(view: EditorView, text: string): void {
   const { from, to } = view.state.selection;
-  // The same fallback ProseMirror hands its own handlers, so a plugin that
-  // wants the default transaction gets the one it would get in the browser.
   const fallback = (): Transaction => view.state.tr.insertText(text, from, to);
   const handled = view.someProp('handleTextInput', (f) => f(view, from, to, text, fallback)) ?? false;
   if (handled) return;
@@ -210,7 +165,6 @@ function clampPos(view: EditorView, pos: number): number {
   return Math.max(0, Math.min(view.state.doc.content.size, pos));
 }
 
-/** The caret motion a browser performs natively, once every plugin has declined the arrow. */
 function moveHorizontally(view: EditorView, dir: 1 | -1, extend: boolean): void {
   const { state } = view;
   const sel = state.selection;
@@ -224,7 +178,7 @@ function moveHorizontally(view: EditorView, dir: 1 | -1, extend: boolean): void 
   view.dispatch(state.tr.setSelection(next).scrollIntoView());
 }
 
-/** Up and down, approximated as a step past the current textblock; jsdom computes no lines. */
+// jsdom computes no lines so up and down step past the current textblock.
 function moveVertically(view: EditorView, dir: 1 | -1, extend: boolean): void {
   const { state } = view;
   const sel = state.selection;
@@ -245,7 +199,6 @@ interface Chord {
   readonly shift: boolean;
 }
 
-/** `Mod-Shift-s` and friends, in the form the harness dispatches. */
 export function parseChord(shortcut: string): Chord {
   const parts = shortcut.split('-');
   const key = parts[parts.length - 1];
@@ -269,8 +222,7 @@ function applyFormat(ctx: FuzzContext, commandId: string): void {
     return;
   }
   const direct: DirectCommand = command;
-  // Through the chord where one exists, so plugin precedence decides; the rest
-  // are toolbar-only commands with no key to press.
+  // Use the chord where one exists so plugin precedence decides.
   if (direct.shortcut !== undefined) {
     const chord = parseChord(direct.shortcut);
     if (press(ctx.view, chord.key, chord.mod, chord.shift)) return;
@@ -281,8 +233,7 @@ function applyFormat(ctx: FuzzContext, commandId: string): void {
 
 function applyKey(ctx: FuzzContext, key: string, mod: boolean, shift: boolean): void {
   if (press(ctx.view, key, mod, shift)) return;
-  // Nothing claimed it. Only the caret motions have a native behaviour to
-  // stand in for; Tab moves focus in a browser and Escape does nothing.
+  // Nothing claimed the key. Only caret motions are emulated here.
   if (key === 'ArrowLeft') moveHorizontally(ctx.view, -1, shift);
   else if (key === 'ArrowRight') moveHorizontally(ctx.view, 1, shift);
   else if (key === 'ArrowUp') moveVertically(ctx.view, -1, shift);

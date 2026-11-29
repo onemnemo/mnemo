@@ -1,12 +1,3 @@
-/**
- * The internal block registry.
- *
- * Adding a block type is one module plus one line in the list the schema layer assembles.
- * That is a promise about this editor's internals, not a plugin API: a new wire
- * type still needs backend persistence, export, import and migration handling
- * on the C# side, and a contract test proves it has them.
- */
-
 export { buildBlockRegistry, defineBlockModule } from './build';
 export type {
   BlockRegistry,

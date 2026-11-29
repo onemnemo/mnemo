@@ -53,100 +53,41 @@ import { Announcer } from './Announcer';
 import { useAnnouncer } from './useAnnouncer';
 import { COLUMN_SPLITTER, useSplitterBars } from './useSplitterBars';
 
-/**
- * The gutter chrome for one note's blocks: a drag handle and an add-below button
- * that follow the hovered (or caret) block, plus the block action menu the handle
- * opens.
- *
- * It is one floating layer, not a widget per block. Two reasons: the top-level
- * blocks carry `content-visibility` paint containment, so anything drawn in a
- * left gutter that lived inside a block would be clipped at the block's edge;
- * and a single repositioned handle is O(1) where per-block widgets would be
- * O(blocks) against the tens-of-thousands target.
- *
- * The row is positioned rather than portalled, so it stays a child of the note's
- * pane. Only the drag ghost and the drop line go to the body, which is what lets
- * them draw over the sidebar. The marquee reads the row as page rather than
- * chrome (see `data-block-gutter` below), so the strip beside a hovered block is
- * still somewhere a block selection can start.
- *
- * The unit the handle points at is the *deepest* hovered block, not the
- * top-level one: inside a two-column row every cell child gets the handle
- * beside itself, which is what the desktop does (each EditableBlock in a column
- * carries its own grip) and what Notion does. Hovering the row's own scenery -
- * its padding, the splitter lane - offers the row itself. The menu's verbs and
- * the grip's selection act on that same unit; a drag on a nested block extracts
- * it to a top-level gap (see {@link useBlockDrag}).
- *
- * Hover is a *row*, not an element. The pointer anywhere in the band that spans
- * the document plus the margin the chrome is drawn in claims the block at that
- * height, so reaching for the buttons never means threading the pointer back
- * through the text first, and the vertical gaps between blocks hold the last
- * block rather than blanking the chrome. That is what the layer being floating
- * costs us: a per-block widget would get all of this from `:hover` on its own
- * box, but paint containment forbids one.
- *
- * The drag itself is {@link useBlockDrag}; this owns only the chrome and the menu.
- */
+// One floating layer rather than a widget per block because content-visibility containment clips anything drawn in a block's left gutter.
 
-/** Where in the text column a lane hover probes for the block on that row. */
 const PROBE_INSET = 8;
 
-/** How far past the row's own box the corridor that protects it reaches. */
 const CORRIDOR_MARGIN = 4;
 
-/**
- * Every button in the chrome row reads the same; only the grip adds a cursor. Quiet at rest, a
- * wash behind only the one under the pointer, and a deeper one while its menu is open.
- */
 const CHROME_BUTTON =
   'grid h-6 w-[22px] place-items-center rounded-[5px] text-ink-4 transition-colors hover:bg-frame-hover hover:text-ink-2 aria-expanded:bg-frame-active aria-expanded:text-ink-2 active:bg-frame-active';
 
 interface ActiveBlock {
-  /** Position just before the block node, any depth. */
   pos: number;
   node: PMNode;
-  /** 1 for a top-level block; deeper for a cell child. */
   depth: number;
-  /** The top-level ancestor's document-child index, for the reorder. */
   topIndex: number;
-  /** The block's own DOM element, kept so a scroll re-reads one rect rather than a search. */
   dom: HTMLElement;
   rect: DOMRect;
-  /** The document's own left edge, for deciding whether the chrome has margin to sit in. */
   rootLeft: number;
-  /** The block's first line as drawn, which is what the row is centred on. */
   line: FirstLine;
-  /**
-   * Whether block children live inside this block's DOM. False for a leaf,
-   * which lets hover skip re-resolving while the pointer crosses the leaf's
-   * own inline elements; a block that can retarget to a nested child cannot.
-   */
+  /** Hover must re-resolve when the pointer moves onto a child block. */
   hasNestedBlocks: boolean;
-  /** The document the position was read from; a pos is only valid against its own doc. */
+  /** A pos is only valid against the document it was read from. */
   doc: PMNode;
 }
 
-/** The direct child element of the editor root that an event target sits inside. O(depth), no search. */
 function topLevelElement(root: HTMLElement, target: EventTarget | null): HTMLElement | null {
   let el: Node | null = target instanceof Node ? target : null;
   while (el && el.parentNode !== root) el = el.parentNode;
   return el instanceof HTMLElement && el.parentNode === root ? el : null;
 }
 
-/**
- * The document position of an element, through ProseMirror's own DOM->pos map.
- *
- * `posAtDOM` throws (or answers -1) for DOM a NodeView draws outside its
- * contentDOM - the column splitter, a checklist's box - so those fall back to
- * the top-level child the element sits inside, which always maps.
- */
 function posOfElement(view: EditorView, el: Element): number | null {
   try {
     const pos = view.posAtDOM(el, 0);
     if (pos >= 0) return pos;
   } catch {
-    // fall through to the top-level fallback
   }
   const top = topLevelElement(view.dom, el);
   if (!top || top === el) return null;
@@ -158,10 +99,9 @@ function posOfElement(view: EditorView, el: Element): number | null {
   }
 }
 
-/** The first line is measured when the row is placed, not on every hover and caret move. */
+/** The first line is measured when the row is placed. It is not measured on every hover and caret move. */
 const UNMEASURED_LINE: FirstLine = { top: 0, height: 0 };
 
-/** The active-block record for the deepest block containing a document position. */
 function blockFromPos(view: EditorView, registry: BlockRegistry, pos: number): ActiveBlock | null {
   const located = deepestBlockAt(view.state.doc, registry, pos);
   if (!located) return null;
@@ -182,24 +122,14 @@ function blockFromPos(view: EditorView, registry: BlockRegistry, pos: number): A
   };
 }
 
-/**
- * The block a record names, against the live document. A position is only
- * meaningful against the document it was read from, and a block with no view of
- * its own has its element rebuilt outright when an attr changes, so once the
- * document has moved on the block is re-found by the one thing that survives, its
- * sid. Null when it is gone.
- */
+/** A stale record is re-found by its sid since a position only holds against its own document. */
 function liveBlock(view: EditorView, registry: BlockRegistry, block: ActiveBlock): ActiveBlock | null {
   if (block.doc === view.state.doc) return block;
   const found = locateBlock(view.state, registry, block.pos, String(block.node.attrs.sid ?? ''));
   return found ? blockFromPos(view, registry, found.pos) : null;
 }
 
-/**
- * The drag's record of a block: its top-level index when it has one, its position, identity and name.
- *
- * Pressed on a block inside a marked run of top-level siblings, the whole run is what is picked up.
- */
+/** A block inside a marked run of top-level siblings picks up the whole run. */
 function handleFor(
   view: EditorView,
   registry: BlockRegistry,
@@ -233,7 +163,6 @@ function handleFor(
   };
 }
 
-/** Where the row beside a block is drawn, from the measurements the record already holds. */
 function rowOf(active: ActiveBlock): ChromeRow {
   return chromeRowGeometry({
     blockLeft: active.rect.left,
@@ -242,17 +171,7 @@ function rowOf(active: ActiveBlock): ChromeRow {
   });
 }
 
-/**
- * The strip a pointer crosses on its way from a block to its own row.
- *
- * Only ever claimed when the row is drawn over content: those pixels belong to
- * another block, and resolving them moves the row away from the pointer that is
- * reaching for it. A row in the page margin has nothing under it to resolve to,
- * and the lane probe there answers by height on purpose, so the corridor stays
- * out of that case entirely. It reaches no further than the row, the gap it
- * keeps off the block, and a few pixels above and below, so a pointer that
- * leaves resolves normally on its next move.
- */
+/** Applies only when the row is drawn over content since those pixels belong to another block. */
 function inChromeCorridor(active: ActiveBlock, x: number, y: number): boolean {
   const row = rowOf(active);
   if (!row.overContent) return false;
@@ -261,7 +180,6 @@ function inChromeCorridor(active: ActiveBlock, x: number, y: number): boolean {
   return y >= top - CORRIDOR_MARGIN && y <= top + row.height + CORRIDOR_MARGIN;
 }
 
-/** The active-block record for the deepest block whose DOM contains `el`. */
 function blockFromElement(view: EditorView, registry: BlockRegistry, el: Element): ActiveBlock | null {
   const pos = posOfElement(view, el);
   if (pos === null) return null;
@@ -275,7 +193,6 @@ export function BlockGutter({
 }: {
   view: EditorView;
   registry: BlockRegistry;
-  /** The note's scroller, which is as far as the row may travel. */
   scrollRef: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
@@ -299,26 +216,13 @@ export function BlockGutter({
     [view, announce, t],
   );
 
-  // The menu is open on the block, so the chrome stays on it: the menu is
-  // portalled outside the hover band and takes focus out of the editor, which
-  // hover and caret would otherwise read as the block having been left.
+  // The menu takes focus. Hover and caret would otherwise read that as leaving.
   const pinned = menuOpen;
 
   const gripRef = useRef<HTMLButtonElement | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
-  /**
-   * Whether a row in the open menu has run something.
-   *
-   * Closing a menu hands focus back to the control that opened it, which is
-   * what a keyboard user wants after Escape or a press outside. It is wrong
-   * after a verb: the verb has already put the caret back in the document, and
-   * the restore takes it straight out again onto a grip that is not in the tab
-   * order and that reopens the menu on Space. Cleared on every open, so one
-   * verb never covers the close after it.
-   */
+  /** Closing the menu restores focus to the grip. That would undo a verb that already moved the caret. */
   const itemRanRef = useRef(false);
-  // The blocks hover and the caret point at, and the element hover last resolved,
-  // so a pointer moving within one element does no work.
   const activeRef = useRef<ActiveBlock | null>(null);
   const hoveredRef = useRef<ActiveBlock | null>(null);
   const hoveredElRef = useRef<Element | null>(null);
@@ -327,8 +231,7 @@ export function BlockGutter({
   const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** A column splitter is being dragged. The gutter stays hidden as the lanes reflow under it. */
   const onSplitterRef = useRef(false);
-  // A row that unmounts under the pointer (a grip drag starting) never gets its
-  // pointer leave, so its going is what clears the flag.
+  // A row unmounting under the pointer gets no pointer leave so its going clears the flag.
   const setOverlay = useCallback((el: HTMLDivElement | null) => {
     overlayRef.current = el;
     if (!el) overChromeRef.current = false;
@@ -341,11 +244,7 @@ export function BlockGutter({
       setActive(null);
       return;
     }
-    // While a layer of ours is open the handle stays on its block; otherwise hover
-    // wins over the caret. Re-read the chosen block's rect so a scroll keeps the
-    // handle pinned to it, but keep pos/node without another lookup unless the
-    // document changed under the snapshot (a menu command, a drop, an attr
-    // write, an invariant repair).
+    // Hover takes priority over the caret unless a menu pins the handle to its block.
     let chosen = pinned ? activeRef.current : (hoveredRef.current ?? caretRef.current);
     if (chosen && chosen.doc !== view.state.doc) {
       chosen = liveBlock(view, registry, chosen);
@@ -371,7 +270,6 @@ export function BlockGutter({
     setClip(bounds ? { top: bounds.top, bottom: bounds.bottom } : null);
   }, [dragging, pinned, view, registry, scrollRef]);
 
-  // Track the hovered block, the caret block, and hover over the chrome itself.
   useEffect(() => {
     if (dragging) return;
     const root = view.dom;
@@ -395,13 +293,8 @@ export function BlockGutter({
         refresh();
       }
       if (splitter) return;
-      // The chrome is drawn over the lane (and, beside a nested block, over the
-      // neighbouring cell): a pointer on it stays on the block it belongs to
-      // rather than retargeting to whatever it happens to cover.
       if (event.target instanceof Node && overlayRef.current?.contains(event.target)) return;
-      // And the pixels between a block and a row drawn over the neighbouring
-      // cell are that neighbour's, so crossing them has to keep the block whose
-      // row is being reached for rather than answer with what is underneath.
+      // The corridor between a block and its row keeps the block being reached for. It is drawn over a neighbouring cell.
       const current = activeRef.current;
       if (current && inChromeCorridor(current, event.clientX, event.clientY)) return;
       const bounds = root.getBoundingClientRect();
@@ -416,30 +309,18 @@ export function BlockGutter({
         scheduleClear();
         return;
       }
-      // In the margin the row is what is hovered, so the block is read off the
-      // start of the text column at the pointer's height.
+      // In the margin the row is hovered so the block is read at the start of the text column.
       const el =
         event.clientX >= bounds.left
           ? event.target instanceof Element
             ? event.target
             : null
           : document.elementFromPoint(bounds.left + PROBE_INSET, event.clientY);
-      // The gaps between blocks, and any floating chrome the probe lands on,
-      // resolve to nothing; the row keeps whichever block it had. So does the
-      // splitter between two cells: it is drawn by the view rather than by the
-      // document, so it maps to no position of its own and resolving it falls
-      // back to the row that contains it, whose first block is in the *other*
-      // cell. Held here, before the cache, so it neither resolves nor becomes
-      // the element a later move is compared against.
+      // Gaps and the splitter resolve to no position so the row keeps its block.
       if (!el || el === root || !root.contains(el) || el.closest(COLUMN_SPLITTER)) return;
-      // A move within the same element is the common case and does nothing.
       if (el === hoveredElRef.current) return;
       hoveredElRef.current = el;
-      // Crossing between a leaf block's own inline elements (a bold span, a
-      // link) cannot change the target, so it skips the DOM->pos resolution -
-      // which walks preceding siblings and is O(document) for a late block.
-      // A block holding nested blocks has to re-resolve: the pointer may have
-      // moved onto a child that is its own target.
+      // A block with nested blocks must re-resolve since the pointer may be on a child.
       const hovered = hoveredRef.current;
       if (
         hovered &&
@@ -451,8 +332,6 @@ export function BlockGutter({
         return;
       }
       hoveredRef.current = blockFromElement(view, registry, el);
-      // Landing on the same block again (parent line to child and back) needs no
-      // state churn; the rect is refreshed by the scroll listener when it moves.
       if (hovered && hoveredRef.current && hovered.pos === hoveredRef.current.pos && hovered.doc === hoveredRef.current.doc) {
         return;
       }
@@ -463,8 +342,7 @@ export function BlockGutter({
       if (hoveredRef.current === null) refresh();
     };
 
-    // On the document, not the editor: the band reaches past the editor's own
-    // box, and a pointer that leaves it has to be seen leaving.
+    // Listens on the document because the hover band reaches past the editor box.
     document.addEventListener('pointermove', onPointerMove);
     root.addEventListener('keyup', onCaret);
     root.addEventListener('mouseup', onCaret);
@@ -480,13 +358,11 @@ export function BlockGutter({
     };
   }, [view, registry, dragging, pinned, refresh]);
 
-  // Pin the ghost to the cursor the frame it appears, so it never paints at 0,0.
+  // The ghost is pinned to the cursor in the frame it appears. It never paints at 0,0.
   useLayoutEffect(() => {
     if (dragging) drag.placeGhost();
   });
 
-  // The source stays on the page at 40% while it is carried, and a lane about to receive the
-  // block washes in accent. Both are decorations, taken off when the drag ends.
   const dragged = drag.handle;
   const laneAt = dragging && drag.target?.kind === 'cell' ? drag.target.cellPos : null;
   useLayoutEffect(() => {
@@ -510,7 +386,6 @@ export function BlockGutter({
     if (!dragging) return;
     return holdGrabbingCursor();
   }, [dragging]);
-  // Picking up a block outside the marked ones leaves nothing marked behind.
   useLayoutEffect(() => {
     if (!dragged) return;
     const selected = getBlockSelection(view.state).selected;
@@ -524,14 +399,10 @@ export function BlockGutter({
     return () => setDragMarks(view, null);
   }, [dragged, view]);
 
-  // A drop moves the document under the row. Once the drag is over the block is
-  // re-found, so the row and the next press follow it to where it landed rather
-  // than staying at the slot it left.
   useEffect(() => {
     if (!dragging) refresh();
   }, [dragging, refresh]);
 
-  // A scroll or resize moves the block under a shown handle; re-measure it.
   useEffect(() => {
     const onGeometry = () => refresh();
     window.addEventListener('scroll', onGeometry, true);
@@ -552,8 +423,7 @@ export function BlockGutter({
       if (!tr) return;
       view.dispatch(tr);
       view.focus();
-      // The snapshot's positions died with the old document; re-derive so the
-      // next click or drag on the still-shown handle acts on the right block.
+      // Positions from the old document are stale so the record is re-derived.
       refresh();
       announce(message);
     },
@@ -576,10 +446,7 @@ export function BlockGutter({
       const current = activeRef.current;
       if (!current) return;
       const target = { pos: current.pos, sid: String(current.node.attrs.sid ?? '') };
-      // Set before the verb runs, and taken back only if it declines. The verb
-      // ends by putting the caret in the document, and that focus change is
-      // itself what dismisses the menu, so the close handler reads this while
-      // the call below is still on the stack.
+      // The verb moves focus and that dismisses the menu. The close handler reads this flag.
       itemRanRef.current = true;
       if (!runBlockVerb(view, registry, target, verb)) {
         itemRanRef.current = false;
@@ -596,8 +463,7 @@ export function BlockGutter({
       const current = activeRef.current;
       if (!current) return;
       const target = { pos: current.pos, sid: String(current.node.attrs.sid ?? '') };
-      // Same order and the same reason as a verb: an action that raises its own
-      // surface has taken the focus before this call returns.
+      // An action that opens its own window takes focus before this returns.
       itemRanRef.current = true;
       if (!runBlockAction(view, registry, target, action)) itemRanRef.current = false;
     },
@@ -610,13 +476,7 @@ export function BlockGutter({
     runBlockRequest({ pos: current.pos, sid: String(current.node.attrs.sid ?? '') }, entry);
   }, []);
 
-  /**
-   * What a block's own body reaches to start this drag.
-   *
-   * Stable across renders, reading everything it needs from a ref, so the registration is made
-   * once per view rather than replaced on every hover. It resolves the handle here because the
-   * registry and the translator that names a block live here; a NodeView knows only its position.
-   */
+  /** It reads its inputs from a ref so the registration is made once per view. */
   const latest = useRef({ view, registry, t, press: drag.press });
   useEffect(() => {
     latest.current = { view, registry, t, press: drag.press };
@@ -635,7 +495,7 @@ export function BlockGutter({
     ? { label: blockLabel(handleBlock.node, t), sid: String(handleBlock.node.attrs.sid ?? '') }
     : null;
 
-  // Sibling context for the menu's disabled states; commands re-locate fresh.
+  // Sibling context for the menu's disabled states. Commands re-locate the block.
   const menuLocation =
     handleBlock && menuOpen
       ? locateBlock(view.state, registry, handleBlock.pos, String(handleBlock.node.attrs.sid ?? ''))
@@ -646,9 +506,6 @@ export function BlockGutter({
       ? blockMenuItems({ state: view.state, registry, node: handleBlock.node, location: menuLocation, t })
       : [];
 
-  // The same two buttons side by side beside every block, centred on its first line, whatever
-  // the block is. A block with its own affordance carries it in the document rather than in
-  // this row.
   const row = handleBlock ? rowOf(handleBlock) : null;
   const rowTop =
     handleBlock && row
@@ -664,34 +521,17 @@ export function BlockGutter({
         : rowTopForLine(handleBlock.line, row.height)
       : null;
 
-  // The row can sit over a splitter's lane. The bar moves up or down clear of it, never sideways.
   const rowBlockDom = row && rowTop !== null && !dragging ? handleBlock?.dom : undefined;
   const rowLeft = row?.left ?? 0;
   const rowWidth = row?.width ?? 0;
   const rowHeight = row?.height ?? 0;
   useSplitterBars({ rowBlockDom, rowTop, rowLeft, rowWidth, rowHeight });
 
-  /**
-   * Fades in, and then moves without animating.
-   *
-   * Two deliberate halves. The row arriving is a new thing on screen, and a thing
-   * that appears instantly reads as a flicker, so it fades. The row moving from one
-   * block to the next is the *same* control pointing somewhere else, and animating
-   * that would put a widget gliding down the page after the pointer for the whole
-   * length of a document, which is the kind of motion that makes an editor feel
-   * busy rather than smooth. Repositioning instantly reads as "it was already
-   * there", which is what a quiet gutter should read as.
-   *
-   * The animation runs on mount only, and moving between blocks does not remount,
-   * so the two halves need no coordination.
-   */
+  /** It moves between blocks without animating so the same control does not glide down the page. */
   const overlay = handleBlock && handle && row && rowTop !== null && !dragging ? (
     <div
       ref={setOverlay}
-      // The row floats over the page margin, and the marquee starts there. The
-      // two buttons answer their own presses; this marks the space around them
-      // as still belonging to the page, so hovering a block never turns the
-      // strip beside it into somewhere a marquee cannot begin.
+      // The strip beside the buttons is marked as page. A marquee can start there.
       data-block-gutter
       className="animate-fade-in fixed z-40 flex items-center gap-0.5 rounded"
       style={{ left: row.left, top: rowTop, width: row.width, height: row.height }}
@@ -702,17 +542,7 @@ export function BlockGutter({
         overChromeRef.current = false;
       }}
     >
-      {/*
-       * Neither button is a tab stop. This row follows the caret as much as
-       * the pointer, so it is already mounted, at the caret's own block, the
-       * moment a reader is simply typing; a stray Tab with nowhere else
-       * assigned to it in the editor would otherwise land here first, an
-       * invisible detour into editing chrome the reader never asked to reach
-       * and cannot tell they are in, before the editor's own selection lets
-       * go of anything. The same reason the checklist box and callout glyph
-       * opt out: the pointer already reaches these two, and the grip still
-       * takes real keyboard focus back on its own terms when its menu closes.
-       */}
+      {/* Neither button is a tab stop. The grip still takes focus back when its menu closes. */}
       <button
         type="button"
         tabIndex={-1}
@@ -731,35 +561,24 @@ export function BlockGutter({
         aria-expanded={menuOpen}
         className={cn(CHROME_BUTTON, 'cursor-grab active:cursor-grabbing')}
         onPointerDown={(event) => {
-          // The row's record can predate an edit made while the pointer stayed on
-          // the block, and the drag holds it to its position, so it is re-found.
+          // The record can predate an edit. The block is re-found before the drag starts.
           const fresh = liveBlock(view, registry, handleBlock);
           if (fresh) drag.press(event, handleFor(view, registry, fresh, t));
         }}
         onClick={(event) => {
-          // Swallow the click that tails a drag; a real click acts.
           if (drag.suppressClick(handle.sid)) {
             event.preventDefault();
             return;
           }
-          // The desktop's grip modifier map: plain selects the block, Ctrl/Cmd
-          // toggles it, Shift ranges from the anchor, Ctrl+Shift adds the range.
-          // The plain click also opens the block menu the port's grip owns -
-          // select-and-menu together are Notion's reading of the same gesture.
-          // The snapshot's pos is re-verified against the live document first: a
-          // stale position turned into a [pos, pos+size) range would select - and
-          // a following Delete would remove - whatever block sits there now.
+          // The position is re-verified against the live document so a stale one cannot select another block.
           const intent = gripIntent(event);
           const loc = locateBlock(view.state, registry, handleBlock.pos, handle.sid);
           if (!loc) return;
           const current = getBlockSelection(view.state);
           const next = applyGrip(view.state.doc, registry, current, loc.pos, loc.node, intent);
-          // The selection announcer speaks the new count; the grip stays quiet
-          // so the two live regions never double up.
+          // The grip stays quiet so the two live regions never double up.
           if (next !== current) setBlockSelection(view, next);
           if (intent === 'select') {
-            // The grip is where the menu really opens, so it is where the last
-            // open's answer is forgotten; radix is only told when to close.
             itemRanRef.current = false;
             setMenuOpen((open) => !open);
             return;
@@ -778,15 +597,11 @@ export function BlockGutter({
             return;
           }
           refresh();
-          // A row that ran has already decided where the caret goes, and a row
-          // that raised a layer has handed it the focus; taking it back here
-          // would undo the first and dismiss the second in the frame it opens.
+          // A row that ran or opened a layer already moved focus so it is not taken back here.
           if (itemRanRef.current || calloutIconRequest() !== null) return;
           requestAnimationFrame(() => gripRef.current?.focus());
         }}
       >
-        {/* An inert anchor the menu positions against, so the grip owns its own
-            pointer gesture (drag vs click) instead of radix opening on press. */}
         <MenuTrigger asChild>
           <span aria-hidden className="pointer-events-none absolute bottom-0 right-0 h-0 w-0" />
         </MenuTrigger>

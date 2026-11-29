@@ -45,7 +45,6 @@ function snapshotOf(overrides: Partial<NoteSnapshot> = {}): NoteSnapshot {
   };
 }
 
-/** A transport recording what it was sent, answering `Applied` at ver+1. */
 function recordingTransport() {
   const sent: { noteId: string; body: CommitNoteContentDto }[] = [];
   const commit = vi.fn(
@@ -78,7 +77,6 @@ describe('the commit body', () => {
     const blocks = sent[0].body.blocks as { spans: { text: string }[]; sid: string }[];
     expect(blocks).toHaveLength(2);
     expect(blocks.map((block) => block.spans[0].text)).toEqual(['first', 'second']);
-    // The identity that crosses the AI boundary has to survive the round trip.
     expect(blocks.map((block) => block.sid)).toEqual(['s0000', 's0001']);
   });
 });
@@ -93,9 +91,6 @@ describe('request ids', () => {
   });
 
   it('differs across sessions at the same revision', () => {
-    // The failure this prevents: revisions restart at 0 on every open, so two
-    // sessions would otherwise agree on an id for two unrelated first edits and
-    // the server would answer AlreadyApplied to a write it had never seen.
     expect(requestIdOf('session-a', 1)).not.toBe(requestIdOf('session-b', 1));
   });
 
@@ -122,8 +117,6 @@ describe('outcomes', () => {
   });
 
   it('reads AlreadyApplied as applied, not as a conflict', () => {
-    // A retry whose first response was lost did land. Calling it a conflict
-    // would turn a dropped acknowledgement into something a person has to fix.
     expect(toCommitOutcome({ outcome: 'AlreadyApplied', ver: 8 })).toEqual({
       status: 'applied',
       ver: 8,

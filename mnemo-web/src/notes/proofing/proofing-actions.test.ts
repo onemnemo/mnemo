@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** What choosing a fix does to the document, and what the word actions do to the marks. */
-
 import { EditorView } from 'prosemirror-view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -47,7 +45,6 @@ function harness(...spans: InlineSpan[]) {
   document.body.appendChild(mount);
   const view = new EditorView(mount, { state: built.state });
   const calls: Calls = { personal: [], ignores: [], resolved: [], resolvedSegments: [], suggests: [] };
-  // A contenteditable is not reliably focusable under jsdom, so the hand-back is spied.
   const focus = vi.spyOn(view, 'focus').mockImplementation(() => undefined);
   const actions = createProofingActions({
     view,
@@ -77,7 +74,6 @@ function harness(...spans: InlineSpan[]) {
   };
 }
 
-/** The marks on the text node holding `word`, walked because an atom has a position but no text. */
 function marksOn(view: EditorView, word: string): string[] {
   let names: string[] | null = null;
   view.state.doc.descendants((node) => {

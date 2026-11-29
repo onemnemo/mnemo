@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Opening the cover picker from the note's own menu.
- */
-
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -15,7 +11,6 @@ import { PaneActions } from './PaneActions';
 
 vi.mock('@/i18n/useT', () => ({ useT: () => (_ns: string, key: string) => key }));
 vi.mock('@/app/router', () => ({ navigate: vi.fn() }));
-// Nothing here should reach the host: this is about the menu's shape alone.
 vi.mock('@/api/client', () => ({
   apiFetch: () => Promise.reject(new Error('no requests from this test')),
   apiSend: () => Promise.reject(new Error('no requests from this test')),
@@ -76,7 +71,6 @@ afterEach(() => {
   container.remove();
 });
 
-/** The menu's own rows and separators, in the order they are drawn. */
 function openMenu(note: NoteSummaryDto = NOTE): Element[] {
   act(() =>
     root.render(

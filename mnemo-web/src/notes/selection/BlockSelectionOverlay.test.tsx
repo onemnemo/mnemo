@@ -65,8 +65,6 @@ function open(blocks: Blocks): void {
   scroll.getBoundingClientRect = () => box(0, 0, 600, 400);
   Object.defineProperties(scroll, {
     clientHeight: { configurable: true, value: 400 },
-    // Ten narrower than the border box, the reserved scrollbar gutter the real
-    // scroller carries, so the page's right margin ends at 590 and not at 600.
     clientWidth: { configurable: true, value: 590 },
     scrollHeight: { configurable: true, value: 1200 },
   });
@@ -118,7 +116,6 @@ function selected(): ReadonlySet<string> {
   return getBlockSelection(view.state).selected;
 }
 
-/** Answer every coordinate lookup with `pos`, and collect the points asked for. */
 function answerCoordsWith(pos: number): { left: number; top: number }[] {
   const asked: { left: number; top: number }[] = [];
   view.posAtCoords = (coords) => {
@@ -128,12 +125,6 @@ function answerCoordsWith(pos: number): { left: number; top: number }[] {
   return asked;
 }
 
-/**
- * One two-column row, laid out by hand. The row fills the document column the
- * way a top-level block does, 100 to 500, and its two lanes split it either side
- * of the splitter: 100-295 and 305-500. Enough geometry to tell a band that
- * reached one lane from a band that only ever reached the column's own edge.
- */
 function openTwoColumn(): { left: Blocks[number]; right: Blocks[number] } {
   const left = block('Text', [span('left')]);
   const right = block('Text', [span('right')]);
@@ -145,8 +136,6 @@ function openTwoColumn(): { left: Blocks[number]; right: Blocks[number] } {
       ],
     }),
   ]);
-  // The fixture's first transaction runs the editor's invariant normalization;
-  // settle it before the view-only gesture whose state it deliberately clears.
   view.dispatch(view.state.tr);
   view.dom.firstElementChild!.getBoundingClientRect = () => box(100, 0, 500, 80);
   const children = marqueeRows(view.state.doc, registry)[0].cellChildren ?? [];
@@ -167,8 +156,7 @@ function openTwoColumn(): { left: Blocks[number]; right: Blocks[number] } {
 }
 
 beforeEach(() => {
-  // jsdom has no hit testing at all, and the view's coordinate lookup reaches
-  // for it directly; a miss is the honest answer for a document never laid out.
+  // jsdom has no hit testing. The coordinate lookup returns a miss.
   (document as Document & { elementFromPoint?: () => Element | null }).elementFromPoint = () => null;
   nextFrame = 0;
   frames = new Map();
@@ -267,8 +255,6 @@ describe('block marquee pointer ownership', () => {
       pointer(scroll, 'pointerdown', from, 10);
       pointer(window, 'pointermove', still, 90);
 
-      // The box is live and painted, but it has not touched a block yet: the
-      // marquee selects what it overlaps on both axes, not every row it passes.
       expect(document.querySelector('.notes-marquee')).not.toBeNull();
       expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(true);
       expect(selected().size).toBe(0);
@@ -311,8 +297,6 @@ describe('block marquee pointer ownership', () => {
 
     pointer(scroll, 'pointerdown', 50, 10);
     pointer(window, 'pointerup', 50, 10);
-    // The probe crosses into the blocks, so a listener that leaked past the
-    // click would show up as a selection.
     pointer(window, 'pointermove', 150, 90);
 
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false);
@@ -322,18 +306,13 @@ describe('block marquee pointer ownership', () => {
 
   it('places the caret on the pressed row when a margin press never moves', () => {
     open([block('Text', [span('first')]), block('Text', [span('second')])]);
-    // The second block's first text position. jsdom lays nothing out, so the
-    // view's own hit testing has no geometry to read and the answer is stubbed;
-    // what the test is about is the point it gets asked and what is done with
-    // the reply.
+    // jsdom lays nothing out. The hit test is stubbed.
     const secondLine = view.state.doc.child(0).nodeSize + 2;
     const asked = answerCoordsWith(secondLine);
 
     pointer(scroll, 'pointerdown', 50, 60);
     pointer(window, 'pointerup', 50, 60);
 
-    // Pulled inside the document column, because the press itself happened in
-    // the margin where nothing resolves.
     expect(asked).toEqual([{ left: 108, top: 60 }]);
     expect(view.state.selection.empty).toBe(true);
     expect(view.state.selection.from).toBe(secondLine);
@@ -367,8 +346,6 @@ describe('block marquee pointer ownership', () => {
 
     expect(down.defaultPrevented).toBe(true);
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(true);
-    // Passing the margin gates makes this press a page press: it deselects
-    // before any marquee movement, the same as one from the scroller.
     expect(selected().size).toBe(0);
     pointer(window, 'pointerup', 50, 10);
   });
@@ -376,17 +353,12 @@ describe('block marquee pointer ownership', () => {
   it('leaves the pane chrome floating over the margin to its own presses', () => {
     const blocks = [block('Text', [span('first')]), block('Text', [span('second')])];
     open(blocks);
-    // The save row: a pane sibling of the scroller, anchored in the right
-    // margin, whose label is a span rather than a control. Scrolled far enough
-    // that the document's rows reach up behind it, it sits inside every bound
-    // the marquee tests, and only the surface rule keeps the gesture off it.
     const chromeRow = document.createElement('div');
     const saveLabel = document.createElement('span');
     chromeRow.appendChild(saveLabel);
     pane.appendChild(chromeRow);
 
     const down = pointer(saveLabel, 'pointerdown', 550, 10);
-    // Into the blocks, so a wrongly claimed press would select something.
     pointer(window, 'pointermove', 450, 90);
 
     expect(down.defaultPrevented).toBe(false);
@@ -416,8 +388,6 @@ describe('block marquee pointer ownership', () => {
   it('takes an inset row only once the band reaches it', () => {
     const blocks = [block('Text', [span('first')]), block('Text', [span('second')])];
     open(blocks);
-    // A row inset from the column: the band covers its height early but only
-    // meets it on the horizontal axis once the pointer crosses x=160.
     view.dom.children[1].getBoundingClientRect = () => box(160, 50, 460, 90);
 
     pointer(scroll, 'pointerdown', 50, 10);
@@ -549,8 +519,6 @@ describe('block marquee pointer ownership', () => {
       pointer(window, 'pointerup', 150, 90);
       expect(selected().size).toBe(2);
 
-      // The handle row follows the hovered block, so it can float where no
-      // marquee can start; a press it swallows there must not deselect.
       const chromeRow = document.createElement('div');
       chromeRow.setAttribute('data-block-gutter', '');
       pane.appendChild(chromeRow);

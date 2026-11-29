@@ -27,12 +27,10 @@ import {
 
 afterEach(() => clearStashedSlice());
 
-/** The markdown a block copy puts on the clipboard as plain text. */
 function plainText(built: ReturnType<typeof mount>, content: Parameters<ReturnType<typeof createMarkdownSerializer>['fragment']>[0]): string {
   return createMarkdownSerializer(built.registry, editorSchema().inline, { emptyParagraph: 'blank', splitRunsAtStarts: true }).fragment(content);
 }
 
-/** The start of each list a CommonMark reader finds at the top of `md`. */
 function listStarts(md: string): (number | null | undefined)[] {
   return unified()
     .use(remarkParse)

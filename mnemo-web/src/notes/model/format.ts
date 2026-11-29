@@ -1,18 +1,7 @@
-/**
- * Inline formatting: TextStyle mark operations and the span-list algorithms
- * that apply them over a caret range. This is the pure layer editor commands
- * and the formatting toolbar sit on top of, no DOM, no selection objects.
- */
-
 import { caretLength, flattenDisplay, normalizeSpans, plainSpan, spanCaretLength } from './spans';
 import { defaultTextStyle, isTextSpan, type InlineSpan, type TextStyle } from './types';
 
-/**
- * Mirrors Mnemo.Core's InlineFormatKind enum member-for-member:
- * bold, italic, underline, strike=Strikethrough, highlight,
- * bg=BackgroundColor, fg=ForegroundColor, code, sub=Subscript,
- * sup=Superscript, link, equation.
- */
+// Mirrors Mnemo.Core InlineFormatKind member for member.
 export type InlineFormat =
   | 'bold'
   | 'italic'
@@ -40,7 +29,6 @@ export function hasFormat(style: TextStyle, kind: InlineFormat): boolean {
     case 'sub': return style.subscript;
     case 'sup': return style.superscript;
     case 'link': return style.linkUrl != null;
-    // Equation is a span kind, never a style flag.
     case 'equation': return false;
   }
 }
@@ -56,8 +44,6 @@ export function setFormat(style: TextStyle, kind: InlineFormat, color?: string |
     case 'highlight': return { ...style, highlight: true };
     case 'bg': return { ...style, backgroundColor: c };
     case 'fg': return { ...style, foregroundColor: c };
-    // Setting a link always clears the "don't autolink this" flag, so a
-    // manually-applied link behaves like any other link on the next pass.
     case 'link': return { ...style, linkUrl: c, suppressAutoLink: false };
     case 'sub': return { ...style, subscript: true, superscript: false };
     case 'sup': return { ...style, superscript: true, subscript: false };
@@ -76,8 +62,7 @@ export function clearFormat(style: TextStyle, kind: InlineFormat): TextStyle {
     case 'bg': return { ...style, backgroundColor: null };
     case 'fg': return { ...style, foregroundColor: null };
     case 'link':
-      // Clearing a link also blocks autolink from immediately reattaching
-      // the same URL on the very next detection pass.
+      // Sets suppressAutoLink so autolink does not re-add the URL.
       return style.linkUrl != null ? { ...style, linkUrl: null, suppressAutoLink: true } : style;
     case 'sub': return { ...style, subscript: false };
     case 'sup': return { ...style, superscript: false };
@@ -97,32 +82,19 @@ export function toggleFormat(style: TextStyle, kind: InlineFormat, color?: strin
     case 'bg': return { ...style, backgroundColor: style.backgroundColor === c ? null : c };
     case 'fg': return { ...style, foregroundColor: style.foregroundColor === c ? null : c };
     case 'link':
-      // Toggle only ever clears an existing link; turning one "on" always
-      // goes through setFormat with an explicit URL (link dialog, paste,
-      // applyFormat), never through toggle.
+      // Toggle only clears a link since setting one needs a URL.
       return style.linkUrl != null ? { ...style, linkUrl: null, suppressAutoLink: true } : style;
-    // The cleared side only zeroes out when the flag being toggled is turning
-    // ON; toggling one OFF leaves the other exactly as it was. (Both can be
-    // true going in, clearFormat, the fixture, or hand-built styles can all
-    // produce that state, so "was the other one already off" is not a safe
-    // shortcut here.)
     case 'sub': return { ...style, subscript: !style.subscript, superscript: style.subscript ? style.superscript : false };
     case 'sup': return { ...style, superscript: !style.superscript, subscript: style.superscript ? style.subscript : false };
     case 'equation': return style;
   }
 }
 
-/** Same span kind, replaced style. */
 export function withStyle(span: InlineSpan, style: TextStyle): InlineSpan {
   return { ...span, style };
 }
 
-/**
- * Extracts the spans covering [start, end), clamped to the document. An atom
- * has no interior caret positions, so it is never partially covered: any
- * overlap with a clamped range means the range fully contains it (all caret
- * offsets are integers, and an atom is exactly one caret unit wide).
- */
+// An atom is one caret unit so any overlap counts as full coverage.
 export function sliceSpans(spans: readonly InlineSpan[], start: number, end: number): InlineSpan[] {
   if (spans.length === 0 || start >= end) return [];
 
@@ -141,8 +113,6 @@ export function sliceSpans(spans: readonly InlineSpan[], start: number, end: num
       if (isTextSpan(span)) {
         result.push(plainSpan(span.text.slice(segStart - offset, segEnd - offset), span.style));
       } else {
-        // Coverage of an atom is all-or-nothing by construction, so any
-        // overlap here is full coverage, push it through whole.
         result.push(span);
       }
     }
@@ -152,13 +122,6 @@ export function sliceSpans(spans: readonly InlineSpan[], start: number, end: num
   return normalizeSpans(result);
 }
 
-/**
- * Carves text spans at the start/end boundaries wherever they fall strictly
- * inside a span, without clipping the document to [start, end), every span
- * outside the range still comes back untouched. Atoms always pass through
- * whole; this is purely about creating clean style-application edges inside
- * text runs.
- */
 export function splitAt(spans: readonly InlineSpan[], start: number, end: number): InlineSpan[] {
   const result: InlineSpan[] = [];
   let offset = 0;
@@ -194,11 +157,6 @@ export function splitAt(spans: readonly InlineSpan[], start: number, end: number
   return result;
 }
 
-/**
- * True only if every span overlapping [start, end) already carries the mark.
- * `bg`/`fg` compare the color string exactly, so "everyone has *some*
- * background" does not count as having *this* background.
- */
 export function rangeHasFormat(
   spans: readonly InlineSpan[],
   start: number,
@@ -240,12 +198,6 @@ export function replaceRange(
   return normalizeSpans([...head, ...insertion, ...tail]);
 }
 
-/**
- * Unconditionally overwrites the subscript/superscript flags on every span
- * overlapping [start, end), no toggle, no all/any check. Used to make newly
- * typed characters obey a sticky sub/sup typing mode regardless of what was
- * selected beforehand.
- */
 export function forceSubSup(
   spans: readonly InlineSpan[],
   start: number,
@@ -270,10 +222,6 @@ export function forceSubSup(
   return normalizeSpans(result);
 }
 
-/**
- * Strips one layer of `$$...$$` or `$...$` wrapping from text being
- * converted into an equation's canonical latex source.
- */
 export function normalizeEquationLatex(input: string): string {
   const trimmed = input.trim();
   if (trimmed.length === 0) return '';
@@ -294,37 +242,14 @@ function applyEquation(
 ): InlineSpan[] {
   const selected = sliceSpans(spans, start, end);
   if (selected.length === 1 && selected[0].kind === 'equation') {
-    // Selecting exactly one existing equation atom unwraps it back to plain,
-    // editable latex text. The unwrapped text always gets the default style,
-    // not the equation's, a formatting mark on an atom does not carry over
-    // to its source text.
     return replaceRange(spans, start, end, [plainSpan(selected[0].latex)]);
   }
 
-  // Build the new equation's source from the selection's *display* text (real
-  // latex/fraction characters), not the caret-space projection: the caret
-  // projection renders every atom in the selection as its placeholder
-  // character, which would splice that placeholder straight into the new
-  // span's latex. Deliberate divergence from Mnemo.Core's InlineSpanFormatApplier.ApplyEquation,
-  // which uses the caret-space flatten here.
+  // Uses display text so atom placeholders stay out of the latex. Differs from Mnemo.Core.
   const source = latex ?? normalizeEquationLatex(flattenDisplay(selected));
   return replaceRange(spans, start, end, [{ kind: 'equation', latex: source, style: defaultTextStyle }]);
 }
 
-/**
- * The umbrella entry point: toggles a mark over [start, end).
- *
- * The toggle rule is all-on-clears / any-off-sets: if every span overlapping
- * the range already has the mark, the whole range is cleared; otherwise the
- * whole range is set. This is a pure function of current coverage, not of
- * which span the selection was "anchored" from, a selection that starts
- * inside a bold run and ends outside it still turns fully bold, not fully
- * plain, because not every overlapping span has bold yet.
- *
- * `link` is the one exception: it is driven entirely by whether a URL was
- * passed, never by the all/any rule, since "apply this link" and "remove any
- * link" are both meaningful regardless of the current mix.
- */
 export function applyFormat(
   spans: readonly InlineSpan[],
   start: number,
@@ -362,12 +287,6 @@ export function applyFormat(
   return normalizeSpans(result);
 }
 
-/**
- * Rewrites `spans` for a single old-text -> new-text edit, found by diffing
- * the common prefix/suffix and treating the middle as one delete-then-insert.
- * Every existing style boundary is preserved; only the run(s) touched by the
- * edit change shape.
- */
 export function applyTextEdit(spans: readonly InlineSpan[], oldText: string, newText: string): InlineSpan[] {
   if (spans.length === 0) return [plainSpan(newText)];
   if (oldText === newText) return [...spans];
@@ -396,20 +315,13 @@ export function applyTextEdit(spans: readonly InlineSpan[], oldText: string, new
     const runEnd = offset + spanCaretLength(span);
 
     if (runEnd <= deleteStart || offset >= deleteEnd) {
-      // Span untouched by the delete range. A pure insertion (nothing
-      // deleted) still needs to land somewhere, exactly once.
       if (deleteStart === deleteEnd && inserted.length > 0 && !placed) {
         if (runEnd === deleteStart) {
           result.push(span);
           result.push(plainSpan(inserted, span.style));
           placed = true;
         } else if (offset === deleteEnd) {
-          // Deliberate divergence from native browser behavior (which always
-          // inherits from the left): an insertion at document offset 0
-          // inherits style from the span to its RIGHT, since there is no
-          // left span to inherit from. This branch only fires at a true
-          // start-of-document insertion, anywhere else, `runEnd ===
-          // deleteStart` above already claimed the insertion from the left.
+          // At document start the insertion takes the style of the span to its right.
           result.push(plainSpan(inserted, span.style));
           result.push(span);
           placed = true;
@@ -431,8 +343,6 @@ export function applyTextEdit(spans: readonly InlineSpan[], oldText: string, new
         result.push(plainSpan(span.text.slice(deleteEnd - offset), span.style));
       }
     } else {
-      // An atom fully consumed by the delete range is dropped; only the
-      // inserted text (if any) survives, carrying the atom's style.
       if (!placed) {
         placed = true;
         if (inserted.length > 0) result.push(plainSpan(inserted, span.style));

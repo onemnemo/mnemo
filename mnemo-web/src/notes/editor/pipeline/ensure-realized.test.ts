@@ -16,7 +16,6 @@ function stateOf(blocks: Blocks) {
   return built.state;
 }
 
-/** A three-block document, enough to resolve first / middle / last. */
 function three() {
   return stateOf([
     block('Text', [span('alpha')]),
@@ -30,7 +29,6 @@ describe('topLevelBlockAt', () => {
     const state = three();
     const view = { state } as unknown as EditorViewType;
 
-    // A position within the second block resolves to index 1.
     const secondStart = state.doc.child(0).nodeSize;
     const inSecond = topLevelBlockAt(view, secondStart + 2);
     expect(inSecond?.index).toBe(1);
@@ -53,7 +51,6 @@ describe('topLevelBlockAt', () => {
   });
 
   it('returns null for an empty document', () => {
-    // A single empty paragraph is the minimum; force a truly empty doc via a slice.
     const state = three();
     const emptyDoc = state.doc.type.create(null, []);
     const view = { state: { doc: emptyDoc } } as unknown as EditorViewType;
@@ -61,11 +58,6 @@ describe('topLevelBlockAt', () => {
   });
 });
 
-/**
- * A document with a container nested two levels deep: a two-column row whose
- * left cell holds another two-column row. Exercises the guard branch from a
- * position that resolves inside a container, not only at the top level.
- */
 function nestedContainerBlocks(): Blocks {
   return [
     block('Heading1', [span('intro')]),
@@ -111,19 +103,6 @@ function nestedContainerBlocks(): Blocks {
   ];
 }
 
-/**
- * `topLevelBlockAt` against the loop it replaced.
- *
- * Before the fix, `pos` came from summing every earlier sibling's `nodeSize`
- * from the document start on every call. The guarded version reuses
- * `$pos.before(1)`, work `doc.resolve` already did, except past the last
- * child, where depth 0 has nothing for `before(1)` to name and it answers
- * with the clamped position rather than the last block's start. This sweeps
- * every position on two documents so that boundary stays proven rather than
- * merely asserted, with the old loop kept independent of the function under
- * test so the sweep checks the fast path against the slow one, not against
- * itself.
- */
 describe('topLevelBlockAt against the pre-fix loop', () => {
   function oldTopLevelBlockAt(doc: PMNode, pos: number): { pos: number; index: number } | null {
     if (doc.childCount === 0) return null;
@@ -179,10 +158,8 @@ describe('ensureRealized', () => {
       const realized = ensureRealized(view, secondStart + 1);
       expect(realized).not.toBeNull();
       expect(realized?.index).toBe(1);
-      // The element is the block's own DOM node, a direct child of the editor root.
       expect(realized?.dom.parentElement).toBe(view.dom);
       expect(realized?.dom).toBe(view.dom.children[1]);
-      // A rect is produced (geometry is zero in jsdom, but the call must not throw).
       expect(typeof realized?.rect.top).toBe('number');
     } finally {
       view.destroy();

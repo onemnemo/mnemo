@@ -32,10 +32,6 @@ import { ProofingIgnoresDialog } from './ProofingIgnoresDialog';
 import { CoverPicker } from './CoverPicker';
 import { EDITOR_WIDTH_KEY, useEditorMeasure, useEditorWidthOptions } from './useEditorMeasure';
 
-/**
- * The note's own actions for the page bar: the favourite star and the page menu.
- * The menu ends with a quiet footer saying when the note was edited and how long it is.
- */
 export function PaneActions({
   note,
   wordCount,
@@ -44,9 +40,8 @@ export function PaneActions({
 }: {
   note: NoteSummaryDto;
   wordCount: number;
-  /** Called as the menu opens, so the footer's figures can be refreshed first. */
   onMenuOpen?: () => void;
-  /** The cover banner's live width over its fixed height, read fresh each time its editor opens. */
+  /** Read fresh on each call because the banner width changes with the layout. */
   measureBandAspect: () => number;
 }) {
   const t = useT();
@@ -59,22 +54,14 @@ export function PaneActions({
   const widthOptions = useEditorWidthOptions();
   const { value: width } = useEditorMeasure();
 
-  // Which picker the menu raised, if any, and which one it is about to.
-  //
-  // Radix tears its menu layer down and returns focus as the menu closes, and a
-  // popover opened during that teardown is dismissed along with it. So a menu
-  // item only records the intent, and the picker opens on the frame after the
-  // menu has actually gone, leaving one layer on screen at a time.
-  // The intent is state, not a ref: an effect that consumed a ref would be spent
-  // by the first of StrictMode's two passes and the picker would never open.
+  // Radix dismisses a popover opened while its menu tears down so a picker opens after the menu closes.
+  // The intent is state so StrictMode's first effect pass cannot spend it.
   const [menuOpen, setMenuOpen] = useState(false);
   const [picker, setPicker] = useState<'icon' | 'cover' | null>(null);
   const [pending, setPending] = useState<'icon' | 'cover' | 'ignores' | null>(null);
   const [ignores, setIgnores] = useState(false);
 
-  // A timer rather than an animation frame: frames are throttled or suspended
-  // entirely while the window is not compositing, and a control that needs the
-  // window painting to open at all is a control that sometimes does not open.
+  // A timer rather than an animation frame because frames stop while the window is not compositing.
   useEffect(() => {
     if (menuOpen || !pending) return;
     const timer = setTimeout(() => {
@@ -109,8 +96,6 @@ export function PaneActions({
     title,
     favourite: note.isFavorite,
     note,
-    // Leave the note before the request so the page never shows it going missing. The tab
-    // goes back to the page it came from, or to the notes page when there was none.
     beforeDelete: () => tabs.forgetRoute(`notes/${note.id}`),
     deleteFailed: () => navigate('notes', note.id),
   });
@@ -162,8 +147,6 @@ export function PaneActions({
             {verbs.duplicate.label}
           </MenuItem>
           <MenuSeparator />
-          {/* The same Editor Width the settings page writes, reachable from the
-              document it changes: it is a per-read preference, not a setup step. */}
           <MenuSubMenu label={t('Settings', 'EditorWidth')} icon="notes/width">
             <MenuRadioGroup value={width} onValueChange={(next) => void setSetting(EDITOR_WIDTH_KEY, next)}>
               {widthOptions.map((option) => (
@@ -178,10 +161,7 @@ export function PaneActions({
           <MenuItem icon={verbs.export.icon} onSelect={verbs.export.run}>
             {verbs.export.label}
           </MenuItem>
-          {/* Its own row rather than a format inside the export dialog: a PDF is a layout
-              decision, and the dialog behind this one is a page-setup panel with a preview,
-              not the three-field form the other formats share. A printer, not a download
-              arrow, for the same reason. */}
+          {/* A separate row because PDF is a page layout choice rather than an export format. */}
           <MenuItem icon="printer" onSelect={() => openPdf({ noteId: note.id, title })}>
             {nt('ToolbarExportPdf')}
           </MenuItem>
@@ -197,8 +177,6 @@ export function PaneActions({
         </MenuContent>
       </Menu>
 
-      {/* Anchored to the same corner the menu came from, with a zero-size trigger:
-          the pickers belong to the menu items, not to a control of their own. */}
       <EmojiPickerPopover
         value={note.emoji}
         label={nt('AddIcon')}
@@ -208,8 +186,7 @@ export function PaneActions({
       >
         <span aria-hidden className="block size-0" />
       </EmojiPickerPopover>
-      {/* Outside the menu, like the pickers: a menu takes its own contents down when it
-          closes, and the row that opens this one closes it. */}
+      {/* Outside the menu because the menu unmounts its contents on close. */}
       {ignores && <ProofingIgnoresDialog noteId={note.id} onClose={() => setIgnores(false)} />}
       <CoverPicker
         token={note.cover}

@@ -1,13 +1,3 @@
-/**
- * The table's shape operations.
- *
- * Everything here is really one assertion said nine ways: after any operation the
- * table is still a rectangle, and the widths still describe the columns that
- * exist. A ragged table is not a rendering bug, it is a table whose resize handle
- * for column three sits over the text of column two, and every overlay in the
- * view indexes by column.
- */
-
 import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 
@@ -47,7 +37,6 @@ import {
 
 const { schema } = createEditorSchema();
 
-/** A table whose cells say where they are, so a move can be read off the text. */
 function tableOf(text: string[][]): PMNode {
   const rows = text.map((row) =>
     schema.nodes.tableRow.create(null, [
@@ -69,7 +58,6 @@ function tableOf(text: string[][]): PMNode {
 const grid = (table: PMNode): string[][] =>
   tableRows(table).map((row) => rowCells(row).map((cell) => cell.textContent));
 
-/** The invariant every operation has to leave standing. */
 function expectRectangular(table: PMNode): void {
   const cols = columnCount(table);
   for (const row of tableRows(table)) expect(rowCells(row).length).toBe(cols);
@@ -127,7 +115,7 @@ describe('duplicate', () => {
     ]);
   });
 
-  it('gives the copy no identity, so it is a new block and not the same one twice', () => {
+  it('gives the copy no identity', () => {
     const withIds = schema.nodes.table.create({ columnWidths: [TABLE_COL_W] }, [
       schema.nodes.line.create(),
       schema.nodes.tableRow.create({ id: 'r1', sid: 'aaa' }, [
@@ -166,8 +154,6 @@ describe('remove', () => {
   });
 
   it('refuses the last row and the last column', () => {
-    // An empty grid has no grip left to add anything back with, so the block
-    // would become a dead rectangle you can only remove.
     const one = tableOf([['only']]);
     expect(removeRow(one, 0)).toBe(one);
     expect(removeCol(one, 0)).toBe(one);
@@ -189,7 +175,7 @@ describe('trim', () => {
 });
 
 describe('move', () => {
-  it('lands a row in the gap the indicator pointed at', () => {
+  it('moves a row to the gap it is dropped on', () => {
     const table = tableOf([['a'], ['b'], ['c']]);
     expect(grid(moveRow(table, 0, 2))).toEqual([['b'], ['a'], ['c']]);
     expect(grid(moveRow(table, 2, 0))).toEqual([['c'], ['a'], ['b']]);
@@ -204,7 +190,7 @@ describe('move', () => {
     expect(columnWidths(table)).toEqual([TABLE_COL_W, TABLE_COL_W, 300]);
   });
 
-  it('knows that dropping either side of yourself changes nothing', () => {
+  it('does not move when dropped beside itself', () => {
     expect(movesAnything(1, 1)).toBe(false);
     expect(movesAnything(1, 2)).toBe(false);
     expect(movesAnything(1, 3)).toBe(true);
@@ -215,7 +201,6 @@ describe('move', () => {
 
 describe('cells', () => {
   it('clears the text of a rectangle and keeps the fill', () => {
-    // The colour is a property of the row you built, not of the words in it.
     const filled = fillRect(sample(), { r0: 0, c0: 0, r1: 1, c1: 1 }, 'amber');
     const cleared = clearRect(filled, { r0: 0, c0: 0, r1: 0, c1: 1 });
     expect(grid(cleared)).toEqual([
@@ -250,8 +235,6 @@ describe('widths', () => {
   });
 
   it('reconciles a stored list that disagrees with the rows', () => {
-    // The attr and the row shape are two facts that can disagree after a paste or
-    // a half-applied edit, and every reader wants one answer.
     const table = sample().type.create({ ...sample().attrs, columnWidths: [300] }, sample().content);
     expect(columnWidths(table)).toEqual([300, TABLE_COL_W, TABLE_COL_W]);
   });
@@ -279,7 +262,6 @@ describe('squareUp', () => {
 describe('positions', () => {
   it('round-trips a cell through the caret position', () => {
     const table = sample();
-    // Placed in a document so the offsets are the ones a real caret would take.
     const doc = schema.nodes.doc.create(null, [
       schema.nodes.paragraph.create(null, schema.nodes.line.create(null, schema.text('before'))),
       table,
@@ -300,13 +282,7 @@ describe('positions', () => {
   });
 });
 
-/**
- * The header flags are indexed by row and by column, exactly like the widths, so
- * every shape operation has to keep them lined up with the rows and columns they
- * name. Any single row or column can be a header, independent of the rest.
- */
 describe('header flags', () => {
-  /** Force a stored header array onto a table, to stand in for a paste or an older note. */
   const withStored = (table: PMNode, attrs: Record<string, unknown>): PMNode =>
     table.type.create({ ...table.attrs, ...attrs }, table.content);
 
@@ -365,9 +341,6 @@ describe('header flags', () => {
   });
 
   it('reads a mismatched stored array back into shape without a repair pass', () => {
-    // Squaring up deliberately leaves the flags alone: the reconcilers pad and
-    // trim on read, so a stored array of any length is already safe and a table
-    // that only disagrees about them is not something to rewrite on load.
     const messy = withStored(sample(), { headerRows: [true], headerColumns: [true, true, true, true] });
     expect(squareUp(messy)).toBeNull();
     expect(headerRowsOf(messy)).toEqual([true, false]);

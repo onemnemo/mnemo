@@ -1,16 +1,5 @@
-/**
- * The block keys: Escape marks the caret's block, Shift+Up and Shift+Down grow or shrink a
- * marked run, Ctrl+Shift+Up and Down move it, Ctrl+D duplicates it.
- *
- * Every chord is a row in the Host's `editor` namespace and is read live, so a rebind
- * takes effect on the next press. A catalog that has not loaded, or a Host that predates a
- * row, falls back to the default below. Delete and Enter on a marked run are the block
- * selection plugin's own and are not rebindable.
- *
- * Shift+Up and Shift+Down answer only while blocks are marked, so text selection keeps
- * its native arrows. Move and duplicate also work from a caret or a text range, on the block
- * or the run of sibling blocks it covers.
- */
+// Shift+Up and Shift+Down act only while blocks are marked so text selection keeps its arrows.
+// Delete and Enter on a marked run belong to the block selection plugin.
 
 import { Plugin, TextSelection, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -39,7 +28,7 @@ export const BLOCK_KEY_DEFAULTS = {
 
 export type BlockKeyAction = keyof typeof BLOCK_KEY_DEFAULTS;
 
-/** Which block action a press is, or null. A row the catalog lacks answers to its default chord. */
+/** A row the catalog lacks answers to its default chord. */
 export function blockKeyAction(event: KeyboardEvent): BlockKeyAction | null {
   return liveChordAction(event, BLOCK_KEY_DEFAULTS);
 }
@@ -54,7 +43,6 @@ export interface Run {
   readonly last: BlockLocation;
 }
 
-/** The block a caret or a range sits in, or the run of sibling blocks a range covers. */
 function caretRun(state: EditorState, registry: BlockRegistry): Run | null {
   const sel = state.selection;
   if (!(sel instanceof TextSelection)) return null;
@@ -65,12 +53,10 @@ function caretRun(state: EditorState, registry: BlockRegistry): Run | null {
   return first.parentPos === last.parentPos ? { first, last } : null;
 }
 
-/** What a block key did, for the gutter to say aloud. */
 type BlockKeyNotice = 'movedUp' | 'movedDown' | 'duplicated';
 
 const announcers = new WeakMap<EditorView, (notice: BlockKeyNotice) => void>();
 
-/** Lets the gutter's announcer speak for the keys on `view`. Returns the way to withdraw it. */
 export function registerBlockKeyAnnouncer(view: EditorView, speak: (notice: BlockKeyNotice) => void): () => void {
   announcers.set(view, speak);
   return () => {
@@ -83,7 +69,6 @@ function overlayOwnsEscape(): boolean {
   return document.querySelector('[data-edge-shown], [data-peek]') !== null;
 }
 
-/** A two-column row stands for its cells: when every one is marked, the row is the unit. */
 function liftWhole(
   state: EditorState,
   registry: BlockRegistry,
@@ -101,7 +86,6 @@ function liftWhole(
   return unit;
 }
 
-/** The registered blocks directly under `parent`, with their positions. */
 function blockSiblings(parent: PMNode, parentPos: number, registry: BlockRegistry): { pos: number; node: PMNode }[] {
   const siblings: { pos: number; node: PMNode }[] = [];
   let offset = parentPos + 1;
@@ -112,12 +96,10 @@ function blockSiblings(parent: PMNode, parentPos: number, registry: BlockRegistr
   return siblings;
 }
 
-/** The end of the range `lo` to `hi` that the selection grows from, the one farther from the anchor. */
 function rangeHead(anchor: number, lo: number, hi: number): number {
   return anchor === lo && anchor === hi ? anchor : hi - anchor >= anchor - lo ? hi : lo;
 }
 
-/** The marked blocks as one run of adjacent siblings, or null when they are not one. */
 export function markedRun(state: EditorState, registry: BlockRegistry, selected: ReadonlySet<string>): Run | null {
   const units = new Map<number, BlockLocation>();
   for (const entry of selectableEntries(state.doc, registry)) {
@@ -157,7 +139,6 @@ function selectCaretBlock(view: EditorView, registry: BlockRegistry): boolean {
   return true;
 }
 
-/** Grows or shrinks the marked run by whole sibling blocks, a list item standing for the children it holds. */
 function extendRun(view: EditorView, registry: BlockRegistry, step: 1 | -1): boolean | null {
   const { state } = view;
   const current = getBlockSelection(state);
@@ -212,7 +193,6 @@ function extendSelection(view: EditorView, registry: BlockRegistry, step: 1 | -1
   return true;
 }
 
-/** The run a move or a duplicate acts on, and whether it came from marked blocks. */
 function targetRun(state: EditorState, registry: BlockRegistry): { run: Run | null; marked: boolean } | null {
   const selected = getBlockSelection(state).selected;
   if (selected.size > 0) return { run: markedRun(state, registry, selected), marked: true };
@@ -251,7 +231,6 @@ function duplicateRun(view: EditorView, registry: BlockRegistry): boolean {
   announcers.get(view)?.('duplicated');
   if (!target.marked) return true;
 
-  // The copies take the mark, so the next press stacks another and Delete removes the copy.
   const doc = view.state.doc;
   const copiesAt = last.pos + last.node.nodeSize;
   const copiesEnd = copiesAt + (copiesAt - first.pos);
@@ -267,12 +246,7 @@ function duplicateRun(view: EditorView, registry: BlockRegistry): boolean {
   return true;
 }
 
-/**
- * The block keys as one plugin.
- *
- * Mounted below find, script mode and the text-range collapse, because Escape on a bare
- * caret is the last thing it can mean: each of those answers its own Escape first.
- */
+// Ordered below find and the text range collapse since they answer Escape first.
 export function blockKeysPlugin(registry: BlockRegistry): Plugin {
   return new Plugin({
     props: {

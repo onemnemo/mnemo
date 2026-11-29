@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Where the note's own menu puts its rows.
- *
- * The width and the language are both properties of the document being read,
- * so they share one band between separators. Nothing on screen says that except
- * the order, which is why it is pinned here rather than left to a visual read.
- */
-
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -23,7 +15,6 @@ import { PaneActions } from './PaneActions';
 
 vi.mock('@/i18n/useT', () => ({ useT: () => (_ns: string, key: string) => (key.endsWith('_other') ? `${key}!` : key) }));
 vi.mock('@/app/router', () => ({ navigate: vi.fn() }));
-// Nothing here should reach the host: this is about the menu's shape alone.
 vi.mock('@/api/client', () => ({
   apiFetch: () => Promise.reject(new Error('no requests from this test')),
   apiSend: () => Promise.reject(new Error('no requests from this test')),
@@ -82,7 +73,6 @@ afterEach(() => {
   container.remove();
 });
 
-/** The menu's own rows and separators, in the order they are drawn. */
 function openMenu(note: NoteSummaryDto = NOTE, onMenuOpen?: () => void): Element[] {
   act(() =>
     root.render(
@@ -146,7 +136,7 @@ it('returns to the note when the delete fails', async () => {
   expect(navigate).toHaveBeenLastCalledWith('notes', NOTE.id);
 });
 
-it('ends the menu with when the note was edited and how long it is', () => {
+it('shows the edit time and word count in the menu footer', () => {
   openMenu();
   const footer = document.querySelector("[data-testid='note-menu-footer']");
   expect(footer?.textContent).toContain('EditedFormat');

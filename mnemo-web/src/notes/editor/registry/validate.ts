@@ -1,17 +1,3 @@
-/**
- * Registry validation.
- *
- * Everything here runs once, at editor construction, and reports every problem
- * it finds rather than throwing on the first, a module list with three
- * mistakes should take one fix cycle, not three.
- *
- * The checks are the ones that fail late and confusingly if left to ProseMirror
- * or, worse, to runtime: a wire type owned by two modules silently routes to
- * whichever module the mapper happens to index second, and a content expression
- * naming a node nobody registered throws from deep inside `new Schema` with no
- * mention of which module wrote it.
- */
-
 import type { NodeSpec } from 'prosemirror-model';
 import type { AnyBlockModule, AnyMarkModule, InlineModule } from './types';
 import { commonBlockAttrNames } from './types';
@@ -20,7 +6,6 @@ import { allBlockTypes, defaultTextStyle, type BlockType } from '../../model/typ
 export interface RegistryIssue {
   readonly code: string;
   readonly message: string;
-  /** The `nodeName` or `markName` at fault, when the issue belongs to one. */
   readonly module?: string;
 }
 
@@ -35,7 +20,6 @@ export class RegistryValidationError extends Error {
   }
 }
 
-/** Everything registered, in one bag so the list can grow without a signature churn. */
 export interface RegistryInput {
   readonly blocks: readonly AnyBlockModule[];
   readonly marks?: readonly AnyMarkModule[];
@@ -43,25 +27,11 @@ export interface RegistryInput {
 }
 
 export interface ValidateOptions {
-  /**
-   * Node names the registry knows about but no module owns, the base schema's
-   * `doc`, `text` and `line`. Content expressions may reference them, and a
-   * module may not claim one.
-   */
   readonly baseNodes?: Readonly<Record<string, NodeSpec>>;
-  /**
-   * Require every `BlockType` to be owned by some module.
-   *
-   * Off by default because the registry ships before the modules do: it
-   * assembles whatever exists, and this turns on once all 17 wire types
-   * have a home.
-   */
   readonly requireCompleteWireCoverage?: boolean;
-  /** Same, for the 12 `TextStyle` fields against the mark modules. */
   readonly requireCompleteStyleCoverage?: boolean;
 }
 
-/** Identifiers in a PM content expression, minus the digits in `{2,3}` counts. */
 function referencedNames(expression: string): string[] {
   const tokens = expression.match(/[\w-]+/g) ?? [];
   return tokens.filter((t) => !/^\d+$/.test(t));
@@ -71,18 +41,10 @@ function groupsOf(spec: NodeSpec): string[] {
   return typeof spec.group === 'string' ? spec.group.split(/\s+/).filter(Boolean) : [];
 }
 
-/**
- * Whether a pattern is anchored to the end of the input.
- *
- * Escapes are stripped first: `/\$\$/`, the display-math trigger, ends in a
- * `$` character while being completely unanchored, so a plain `endsWith('$')`
- * accepts exactly the pattern this check exists to reject.
- */
 function isEndAnchored(pattern: RegExp): boolean {
   return pattern.source.replace(/\\./g, '').endsWith('$');
 }
 
-/** Collects duplicate values, so the message can name every offender at once. */
 function findDuplicates<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
   const seen = new Map<string, T[]>();
   for (const item of items) {
@@ -115,7 +77,6 @@ export function validateRegistry(
     });
   }
 
-  // Block and inline node names share one schema namespace.
   const inlineVsBlock = findDuplicates(
     [...modules.map((m) => m.nodeName), ...inlines.map((i) => i.nodeName)],
     (n) => n,
@@ -145,9 +106,6 @@ export function validateRegistry(
         message: `Module "${module.nodeName}" claims no wire types, so nothing can ever map to it. An inline atom belongs in the inline registry, not here.`,
       });
     }
-    // The common attrs are merged in at assembly. A module redeclaring one is
-    // either shadowing it with a different default or expecting an override
-    // that will not happen; both are worth failing on.
     for (const name of commonBlockAttrNames) {
       if (module.node.attrs && Object.hasOwn(module.node.attrs, name)) {
         issues.push({
@@ -159,9 +117,6 @@ export function validateRegistry(
     }
   }
 
-  // Wire ownership is the check that matters most: a type claimed twice routes
-  // to whichever module indexed last, and the loser's blocks silently change
-  // shape on the next save.
   const wireOwners = new Map<BlockType, string[]>();
   for (const module of modules) {
     for (const wire of module.wireTypes) {
@@ -189,9 +144,7 @@ export function validateRegistry(
     }
   }
 
-  // A content expression naming an unregistered node throws from inside
-  // `new Schema` without saying which module wrote it. Catch it here, where the
-  // module is still in hand.
+  // new Schema throws on an unknown name without naming the module so it is caught here.
   const knownNames = new Set<string>([
     ...Object.keys(baseNodes),
     ...modules.map((m) => m.nodeName),
@@ -226,8 +179,6 @@ export function validateRegistry(
 
   for (const module of modules) {
     for (const trigger of module.inputTriggers ?? []) {
-      // A `g`/`y` regex carries `lastIndex` between calls, so a module-level
-      // pattern starts its next match wherever the previous one stopped.
       if (trigger.match.global || trigger.match.sticky) {
         issues.push({
           code: 'stateful-input-trigger',

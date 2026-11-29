@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The staging overlay renders into the document body (never the editor DOM),
- * mirrors the shared progress store, and cancels through the callback the store
- * carries, by button and by Escape.
- */
-
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,7 +37,6 @@ describe('PasteProgressOverlay', () => {
     act(() => storePasteProgress.begin(3, () => {}));
     const status = card();
     expect(status).not.toBeNull();
-    // Portalled to the body, outside the component's own container.
     expect(container.contains(status)).toBe(false);
 
     act(() => storePasteProgress.end());

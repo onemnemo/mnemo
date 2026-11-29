@@ -13,7 +13,6 @@ import { blockIdentityPlugin, type BlockIdentityDeps } from './block-identity';
 const { schema, registry } = createEditorSchema();
 const mapper = createDocumentMapper(schema, registry);
 
-/** Predictable identifiers, so an assertion can name the one it expects. */
 function countingDeps(): BlockIdentityDeps {
   let sids = 0;
   let ids = 0;
@@ -46,14 +45,12 @@ function stateOf(texts: readonly string[], deps = countingDeps()): EditorState {
   });
 }
 
-/** Every top-level block's identifiers, in document order. */
 function identities(doc: PMNode): { sid: string; id: string }[] {
   const out: { sid: string; id: string }[] = [];
   doc.forEach((node) => out.push({ sid: String(node.attrs.sid), id: String(node.attrs.id) }));
   return out;
 }
 
-/** Inserts a bare paragraph, what a split or an invariant leaves behind. */
 function insertBareBlock(state: EditorState, at: number): EditorState {
   const bare = schema.nodes.paragraph.create(null, schema.nodes.line.create());
   return state.apply(state.tr.insert(at, bare));
@@ -90,8 +87,6 @@ describe('minting', () => {
   });
 
   it('mints a whole run of new blocks with distinct ids, leaving the rest alone', () => {
-    // A paste-shaped change: many bare blocks appended in one transaction. Each
-    // must get its own non-empty sid and id, and the existing block is untouched.
     const state = stateOf(['keep']);
     const bare = () => schema.nodes.paragraph.create(null, schema.nodes.line.create());
     let tr = state.tr;
@@ -100,7 +95,7 @@ describe('minting', () => {
     const next = state.apply(tr);
 
     const all = identities(next.doc);
-    expect(all[0]).toEqual({ sid: 's0000', id: 'id-0' }); // the original, untouched
+    expect(all[0]).toEqual({ sid: 's0000', id: 'id-0' });
     const minted = all.slice(1);
     expect(minted).toHaveLength(6);
     for (const each of minted) {
@@ -108,16 +103,13 @@ describe('minting', () => {
       expect(each.id).not.toBe('');
     }
     const sids = minted.map((each) => each.sid);
-    expect(new Set(sids).size).toBe(sids.length); // all distinct
+    expect(new Set(sids).size).toBe(sids.length);
   });
 
   it('hands the mint every sid the document already holds', () => {
-    // Uniqueness is checked rather than assumed: the mint is told what is taken
-    // instead of being trusted to be collision-free on its own.
     let seen: ReadonlySet<string> | null = null;
     const deps: BlockIdentityDeps = {
       mintBlockSid: (taken) => {
-        // Copied: the plugin keeps adding to this set as it mints.
         seen = new Set(taken);
         return 'fresh';
       },
@@ -148,8 +140,6 @@ describe('the caller\'s selection', () => {
 
     const next = state.apply(tr);
 
-    // The rewrite only changes attrs, so the caret belongs exactly where the
-    // command put it; mapping it through the rewrite would land it in 'world'.
     expect(next.selection.from).toBe(placed);
     expect(next.selection.$head.parent.textContent).toBe('');
   });
@@ -173,8 +163,6 @@ describe('when it stays out of the way', () => {
       ],
     });
     watched.apply(watched.tr.insertText('!', 2));
-    // The document-wide sid walk is the expensive part, and typing must not
-    // reach it at all.
     expect(appended).toBe(0);
   });
 
@@ -187,8 +175,6 @@ describe('when it stays out of the way', () => {
   it('settles in one round rather than appending forever', () => {
     const state = stateOf(['hello']);
     const next = insertBareBlock(state, state.doc.content.size);
-    // Applying an ordinary edit on top must not find anything left to do, if
-    // it did, the append loop would never terminate in the real editor.
     const after = next.apply(next.tr.insertText('x', 2));
     expect(identities(after.doc)).toEqual([
       { sid: 's0000', id: 'id-0' },
@@ -197,9 +183,7 @@ describe('when it stays out of the way', () => {
   });
 });
 
-// --- repeated identifiers ---------------------------------------------------
 
-/** A document built straight from the schema, so a sid can be repeated on purpose. */
 function docWith(...blocks: { sid: string; id: string; text?: string }[]): PMNode {
   return schema.nodes.doc.create(
     null,
@@ -220,7 +204,6 @@ function stateOfDoc(document: PMNode, deps = countingDeps()): EditorState {
   });
 }
 
-/** Every sid in the document, nested blocks included, in document order. */
 function allSids(doc: PMNode): string[] {
   const out: string[] = [];
   doc.descendants((node) => {
@@ -251,7 +234,6 @@ describe('two blocks answering to one name', () => {
     );
     const next = insertBareBlock(state, state.doc.content.size);
 
-    // The sid is the name the AI has quoted; only the storage id collided here.
     expect(identities(next.doc)[1]).toEqual({ sid: 'bbbbb', id: 'uuid-1' });
   });
 
@@ -263,7 +245,6 @@ describe('two blocks answering to one name', () => {
         { sid: 'ccccc', id: 'three', text: 'third' },
       ),
     );
-    // The edit lands on the last block, three blocks away from the pair.
     const next = insertBareBlock(state, state.doc.content.size);
     expect(identities(next.doc)[1].sid).toBe('mint1');
   });
@@ -293,8 +274,6 @@ describe('two blocks answering to one name', () => {
       return true;
     });
     const cellNode = state.doc.nodeAt(cellPos)!;
-    // A table cannot stand where a cell belongs, so the fitting splits the
-    // two-column around it and both halves come away with the same attrs.
     const next = state.apply(
       state.tr.replaceWith(cellPos, cellPos + cellNode.nodeSize, createTable(schema)),
     );
@@ -311,8 +290,6 @@ describe('two blocks answering to one name', () => {
   });
 
   it('is left alone by a keystroke that only edits text', () => {
-    // The document-wide walk is what finds a repeat, and typing must not pay
-    // for it: a pair already on disk waits for the next structural edit.
     const state = stateOfDoc(
       docWith({ sid: 'aaaaa', id: 'one', text: 'first' }, { sid: 'aaaaa', id: 'two', text: 'second' }),
     );

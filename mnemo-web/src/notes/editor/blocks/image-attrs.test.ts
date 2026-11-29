@@ -36,14 +36,11 @@ describe('isPresetImageWidth', () => {
   });
 
   it('reads the same pixels differently in a different column', () => {
-    // Which is why a preset is stored as pixels but chosen as a fraction of what is there now.
     expect(isPresetImageWidth(300, 400, 0.75)).toBe(true);
     expect(isPresetImageWidth(300, 400, 0.5)).toBe(false);
   });
 
   it('ticks the 25 percent row after its clamped commit, in a column narrower than 320px', () => {
-    // A quarter of 250px is 62.5, below the resize floor, so 25 percent commits MIN_IMAGE_WIDTH
-    // rather than a quarter of the column. Comparing the raw fraction would never match here.
     const columnWidth = 250;
     const committed = presetImageWidth(columnWidth, 0.25);
     expect(committed).toBe(MIN_IMAGE_WIDTH);

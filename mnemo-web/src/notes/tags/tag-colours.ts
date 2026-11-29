@@ -4,7 +4,6 @@ export const TAG_COLOURS_KEY = 'Notes.TagColours';
 
 export type TagColours = Readonly<Record<string, number>>;
 
-/** The hues offered in the colour row, with the key of each one's name in the Notes namespace. */
 export const TAG_SWATCHES = [
   { hue: 25, nameKey: 'TagColourRed' },
   { hue: 70, nameKey: 'TagColourAmber' },
@@ -15,7 +14,7 @@ export const TAG_SWATCHES = [
   { hue: 350, nameKey: 'TagColourPink' },
 ] as const;
 
-/** Picked hue per tag, keyed by lowercase label. Stored as one JSON string setting so it is part of the profile. */
+/** Stored as one JSON string setting so the colours are part of the profile. */
 export function parseTagColours(raw: string): TagColours {
   try {
     const parsed: unknown = JSON.parse(raw || '{}');
@@ -39,7 +38,7 @@ function current(): Map<string, number> {
   return new Map(Object.entries(parseTagColours(getSettingValue(TAG_COLOURS_KEY, ''))));
 }
 
-/** The picked hue for a tag, or undefined. Own keys only, so a tag called "constructor" is an ordinary name. */
+/** Own keys only so a tag named constructor is an ordinary name. */
 export function pickedHue(label: string, colours: TagColours): number | undefined {
   const key = label.toLowerCase();
   return Object.hasOwn(colours, key) ? colours[key] : undefined;
@@ -52,7 +51,6 @@ export function setTagColour(tag: string, hue: number | null) {
   write(colours);
 }
 
-/** A stable hue from the label unless one was picked. */
 export function hueOfTag(label: string, colours: TagColours): number {
   const picked = pickedHue(label, colours);
   if (picked !== undefined) return picked;

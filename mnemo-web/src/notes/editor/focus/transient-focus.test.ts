@@ -34,7 +34,6 @@ describe('openTransientFocus', () => {
     view.dispatch(view.state.tr.setSelection(original));
 
     const scope = openTransientFocus(view);
-    // Something else (the transient UI's own filtering, say) moves the caret.
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 20)));
 
     scope.restore();
@@ -67,7 +66,7 @@ describe('openTransientFocus', () => {
     scope.release();
 
     expect(view.state.selection.from).toBe(afterAction.from);
-    expect(view.dispatch).toHaveBeenCalledTimes(1); // only the caller's own dispatch above
+    expect(view.dispatch).toHaveBeenCalledTimes(1);
     expect(view.focus).not.toHaveBeenCalled();
   });
 
@@ -80,8 +79,6 @@ describe('openTransientFocus', () => {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 15)));
     scope.restore();
 
-    // restore() did nothing: the dispatch above is the only one, and focus()
-    // (which only restore() calls) never ran.
     expect(view.dispatch).toHaveBeenCalledTimes(1);
     expect(view.focus).not.toHaveBeenCalled();
     expect(original).toBeDefined();
@@ -113,16 +110,13 @@ describe('openTransientFocus', () => {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 20)));
     const scope = openTransientFocus(view);
 
-    // Collapse the document out from under the snapshot: the captured position
-    // (20) is now well past the end of a doc this short.
     view.dispatch(view.state.tr.delete(0, view.state.doc.content.size));
     const beforeRestore = view.state.selection.from;
 
     scope.restore();
 
-    // No exception, no dispatch beyond the collapse above, focus still runs.
     expect(view.state.selection.from).toBe(beforeRestore);
-    expect(view.dispatch).toHaveBeenCalledTimes(2); // the two dispatches above only
+    expect(view.dispatch).toHaveBeenCalledTimes(2);
     expect(view.focus).toHaveBeenCalledOnce();
   });
 });

@@ -28,7 +28,6 @@ describe('editor schema', () => {
       const wire = `Heading${String(level)}` as BlockType;
       expect(registry.byWireType.get(wire)?.nodeName).toBe('heading');
     }
-    // One node, four types, the property that lets a level change keep the sid.
     const nodes = new Set(
       (['Heading1', 'Heading2', 'Heading3', 'Heading4'] as BlockType[]).map(
         (t) => registry.byWireType.get(t)?.nodeName,
@@ -66,8 +65,6 @@ describe('editor schema', () => {
   });
 
   it('lets a column group hold another two-column block', () => {
-    // Recursion is a property of the wire format, so the schema has to keep it
-    // or deeper imported data cannot round-trip.
     const columnGroup = schema.nodes.columnGroup;
     expect(columnGroup.contentMatch.matchType(schema.nodes.line)).toBeTruthy();
     const afterLine = columnGroup.contentMatch.matchType(schema.nodes.line);
@@ -75,10 +72,6 @@ describe('editor schema', () => {
   });
 
   it('serializes a mark set identically whatever order it was applied in', () => {
-    // The canonicalization pass we did not have to write: `addToSet` inserts by
-    // declaration rank, so applying bold-then-italic and italic-then-bold
-    // produce the same array. Asserted through behaviour rather than through
-    // `MarkType.rank`, which is an undocumented internal.
     const strong = schema.marks.strong.create();
     const em = schema.marks.em.create();
     const link = schema.marks.link.create({ href: 'https://example.com' });
@@ -90,19 +83,14 @@ describe('editor schema', () => {
     expect(forward.map((m) => m.type.name)).toEqual(['strong', 'em', 'link']);
   });
 
-  it('lets a span carry both sub and sup, because the wire format does', () => {
-    // Tempting to exclude these. But C# clears the
-    // pair in its command layer, not its serializer, so both-true is
-    // representable, and the frozen cross-language span fixture contains it,
-    // since its generator rolls the two flags independently. `excludes` here
-    // would silently drop `sub` on load.
+  it('allows a span with both sub and sup', () => {
     const sub = schema.marks.sub.create();
     const sup = schema.marks.sup.create();
     const set = sup.addToSet(sub.addToSet([]));
     expect(set.map((m) => m.type.name).sort()).toEqual(['sub', 'sup']);
   });
 
-  it('does not exclude code from other marks, because the wire format does not', () => {
+  it('does not exclude code from other marks', () => {
     const code = schema.marks.codeMark.create();
     const strong = schema.marks.strong.create();
     const set = code.addToSet(strong.addToSet([]));
@@ -110,7 +98,6 @@ describe('editor schema', () => {
   });
 
   it('lets an inline atom carry marks', () => {
-    // `marks: "_"` governs permitted content; a node always may carry its own.
     const atom = schema.nodes.equationSpan.create({ latex: 'x^2' });
     const bolded = atom.mark([schema.marks.strong.create()]);
     expect(bolded.marks.map((m) => m.type.name)).toEqual(['strong']);

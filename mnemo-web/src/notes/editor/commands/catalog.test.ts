@@ -1,10 +1,3 @@
-/**
- * The command catalog, its shape, and that its availability/active readouts
- * agree with the commands they describe. Every readout is exercised against a
- * real editor state built through the mapper, the same document shape the app
- * produces, so the catalog cannot claim a button state the toggle would contradict.
- */
-
 import { describe, expect, it, vi } from 'vitest';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import { createDocumentMapper } from '../mapper/document';
@@ -109,8 +102,6 @@ describe('EDITOR_COMMANDS shape', () => {
   });
 
   it('references only icons that actually ship', () => {
-    // A typo in an icon name would render nothing; assert each resolves to a
-    // real ported SVG rather than trusting the string.
     for (const command of EDITOR_COMMANDS) {
       if (command.icon) expect(hasIcon(command.icon), command.icon).toBe(true);
     }

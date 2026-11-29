@@ -18,7 +18,6 @@ const image = (path: string) => schema.nodes.image.create({ path }, line('captio
 const para = (text: string) => schema.nodes.paragraph.create(null, line(text));
 const fragOf = (...nodes: PMNode[]) => Fragment.fromArray(nodes);
 
-/** A support that resolves everything, capturing the files it is asked to upload. */
 function fakeSupport(overrides: Partial<PasteAssetSupport> = {}): PasteAssetSupport & { uploaded: File[] } {
   const uploaded: File[] = [];
   return {
@@ -67,8 +66,6 @@ describe('stageImageAssets', () => {
   });
 
   it('keeps the surviving images when one upload fails, dropping only the failure', async () => {
-    // The PNG upload fails; the GIF succeeds. Distinct mime types give distinct
-    // upload filenames, so the failing one can be singled out.
     const support = fakeSupport({
       loadBytes: (path) =>
         Promise.resolve(new Blob([new Uint8Array([1])], { type: path === 'a.png' ? 'image/png' : 'image/gif' })),
@@ -120,8 +117,8 @@ describe('remapImagePaths', () => {
     const mapped = remapImagePaths(content, new Map([['a.png', 'new-a.png']]));
 
     expect(mapped.child(0).attrs.path).toBe('new-a.png');
-    expect(mapped.child(0).firstChild?.textContent).toBe('caption'); // caption preserved
-    expect(mapped.child(2).attrs.path).toBe('b.png'); // unmapped image unchanged
+    expect(mapped.child(0).firstChild?.textContent).toBe('caption');
+    expect(mapped.child(2).attrs.path).toBe('b.png');
   });
 
   it('returns the same fragment for an empty map', () => {

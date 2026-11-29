@@ -9,7 +9,6 @@ import { TagPicker } from './TagPicker';
 import { hueOfTag, useTagColours } from './tag-colours';
 import { normalizeTag, sameTag } from './tag-model';
 
-/** Page tags under the title as coloured pills, with a picker to add and a menu on each. */
 export function NoteTags({
   tags,
   onAdd,

@@ -1,13 +1,3 @@
-/**
- * Reads and writes the durable block JSON shared with the .NET side.
- *
- * Notes saved by earlier versions are still on disk, so parsing accepts several
- * historical shapes, `inlineRuns`, a bare `content` string, typed data living
- * in `meta`, and always emits the current canonical one. Parsing must never
- * throw on a real saved note: an unreadable field degrades to its default and
- * the rest of the block survives.
- */
-
 import { readCrop } from './image-crop';
 import { normalizeSpans, plainSpan } from './spans';
 import {
@@ -22,7 +12,7 @@ import {
 
 type Json = Record<string, unknown>;
 
-/** The .NET converter matches property names case-insensitively; saved files rely on it. */
+// The .NET converter matches names case-insensitively and saved files rely on it.
 function prop(obj: Json, name: string): unknown {
   if (name in obj) return obj[name];
   const lowered = name.toLowerCase();
@@ -44,24 +34,16 @@ function bool(value: unknown): boolean {
   return value === true;
 }
 
-/** A numeric array, dropping anything in it that is not a finite number. */
 function numbers(value: unknown): number[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is number => typeof item === 'number' && Number.isFinite(item));
 }
 
-/** A boolean array; any non-`true` entry reads as false, so the shape is total. */
 function bools(value: unknown): boolean[] {
   if (!Array.isArray(value)) return [];
   return value.map((item) => item === true);
 }
 
-/**
- * The header arrays a table stored, reading the legacy pair when the arrays are
- * absent. Older tables carried a single `headerRow` / `headerCol` boolean that
- * meant "the first one is a header", so a true legacy flag becomes a header in
- * position 0 and everything downstream sees only the array form.
- */
 function tableHeaders(value: Json): { headerRows: boolean[]; headerColumns: boolean[] } {
   const rows = prop(value, 'headerRows');
   const cols = prop(value, 'headerColumns');
@@ -75,47 +57,21 @@ function isJson(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/**
- * A type token this build does not know is carried through, not coerced to `Text`.
- *
- * Coercing made the block invisible: the mapper's unknown-type quarantine could
- * never fire from real saved bytes, so a note written by a newer version opened
- * as a page of paragraphs and the first autosave wrote that back over the
- * original. Carrying the token means the mapper refuses the document and the
- * note is left exactly as it was found.
- */
+// Unknown types are kept so the mapper can refuse the note rather than save over it.
 function parseBlockType(value: unknown): BlockType {
   if (typeof value === 'string' && value.length > 0) {
     const match = allBlockTypes.find((t) => t.toLowerCase() === value.toLowerCase());
     return match ?? (value as BlockType);
   }
-  // Older files stored the enum's ordinal.
+  // Older files stored the enum ordinal.
   if (typeof value === 'number' && allBlockTypes[value] !== undefined) return allBlockTypes[value];
   return 'Text';
 }
 
-/**
- * Themed colors that earlier builds wrote *instead of* a highlight flag.
- *
- * A build before `Highlight` existed persisted a highlight as nothing but one
- * of these background colors, so reading them literally turns a highlight into
- * a background swatch. That matters more here than it would in C#: the port
- * models background as a design *token* (`"swatch5"`), so a raw hex fed through
- * as if it were a token is not merely the wrong shade, it is not a token at all.
- */
+// Older builds wrote these backgrounds instead of the highlight flag.
 const legacyHighlightColors = new Set(['#ffd7aa', '#5b3717', '#ffff00']);
 
-/**
- * Applied when reading a stored *note*, not inside the span parser.
- *
- * C# promotes inside `ReadTextStyle`, which amounts to the same thing for a
- * saved note. It cannot go there here because `parseSpans` is also what the
- * cross-language differential uses to rebuild in-memory span state from its
- * frozen fixture, and that fixture's palette contains `#FFD7AA` as an ordinary
- * background color. Promoting in the parser rewrites the differential's inputs
- * and it starts disagreeing with C# about operations that have nothing to do
- * with legacy data, which is exactly how this was caught.
- */
+// The differential fixture uses the span parser, so this runs here instead.
 function promoteLegacyHighlight(spans: InlineSpan[]): InlineSpan[] {
   return spans.map((span) => {
     const bg = span.style.backgroundColor;
@@ -153,14 +109,13 @@ function parseSpan(value: Json): InlineSpan {
     return {
       kind: 'fraction',
       numerator: num(prop(value, 'numerator')),
-      // A zero or negative denominator is unrenderable; clamp rather than reject the block.
+      // A zero or negative denominator is clamped to 1.
       denominator: denominator > 0 ? denominator : 1,
       style,
     };
   }
 
-  // Some early files wrote equation spans without a `kind`, identifiable only
-  // by carrying `latex` and no `text`.
+  // Some early files omit kind for equations.
   const looksLikeEquation =
     kind === 'equation' ||
     (kind !== 'text' && prop(value, 'latex') !== undefined && prop(value, 'text') === undefined);
@@ -171,7 +126,6 @@ function parseSpan(value: Json): InlineSpan {
   return { kind: 'text', text: str(prop(value, 'text')), style };
 }
 
-/** Exported for the C#/TS inline-span differential test, which reuses this parser rather than a second one. */
 export function parseSpans(value: unknown): InlineSpan[] {
   if (!Array.isArray(value)) return [];
   return value.filter(isJson).map(parseSpan);
@@ -189,8 +143,7 @@ function parsePayload(value: unknown): BlockPayload {
         alt: str(prop(value, 'alt')),
         width: num(prop(value, 'width')),
         align: str(prop(value, 'align'), 'left'),
-        // Last, because the serializer spreads this object and the C# writer emits
-        // crop after align. The two have to produce the same bytes for one block.
+        // Kept last so serialized bytes match the C# writer.
         crop: readCrop(prop(value, 'crop')),
       };
     case 'code':
@@ -225,43 +178,29 @@ function parsePayload(value: unknown): BlockPayload {
     case 'tablecell':
       return { kind: 'tableCell', fill: str(prop(value, 'fill')) };
     default: {
-      // Carried through for the same reason as an unknown block type. Reading it
-      // as `empty` let the editor open the block and save that emptiness back
-      // over a payload it simply could not decode; keeping the kind makes the
-      // normalizer report a mismatch and hold the note instead.
+      // Unknown payload kinds are kept so the note is not overwritten.
       const kind = str(prop(value, 'kind'));
       return kind === '' ? { kind: 'empty' } : unknownPayload(kind);
     }
   }
 }
 
-/**
- * A stand-in for a payload kind this build has no reader for. It carries only the
- * kind: the fields belong to a shape nothing here can describe, and the note is
- * held rather than edited, so there is nothing that would put them back.
- */
 function unknownPayload(kind: string): BlockPayload {
   return { kind } as BlockPayload;
 }
 
-/**
- * Mirrors `NormalizeSplitRatio`. Applied **only** on the legacy meta path, a
- * ratio stored in the payload is read verbatim on both sides, so normalizing it
- * here would rewrite ratios the user set deliberately.
- */
+// Applied only on the legacy meta path.
 function normalizeSplitRatio(raw: number): number {
   if (!Number.isFinite(raw) || raw <= 0 || raw >= 1) return 0.5;
   return Math.min(0.9, Math.max(0.1, raw));
 }
 
-/** Before payloads existed, typed data lived in `meta` alongside a plain `content` string. */
 function payloadFromLegacyMeta(type: BlockType, meta: Json, legacyContent: string | null): BlockPayload {
   switch (type) {
     case 'Equation':
       return { kind: 'equation', latex: str(prop(meta, 'equationLatex')) };
     case 'Code':
-      // The display fields are left absent rather than defaulted: they postdate
-      // this shape entirely, so a note this old has no opinion to record.
+      // Display fields stay absent since this shape never stored them.
       return { kind: 'code', language: str(prop(meta, 'language')), source: legacyContent ?? '' };
     case 'Image':
       return {
@@ -270,7 +209,6 @@ function payloadFromLegacyMeta(type: BlockType, meta: Json, legacyContent: strin
         alt: str(prop(meta, 'imageAlt')),
         width: num(prop(meta, 'imageWidth')),
         align: str(prop(meta, 'imageAlign'), 'left'),
-        // Nothing stored this way has one: the meta shape predates the field entirely.
         crop: null,
       };
     case 'Checklist':
@@ -297,10 +235,7 @@ export function parseBlock(value: unknown): Block {
   const payload =
     payloadValue !== undefined ? parsePayload(payloadValue) : payloadFromLegacyMeta(type, meta, legacyContent);
 
-  // A present `spans` array is authoritative even when empty, C#'s reader
-  // returns one blank span for it and never consults the legacy fields. Falling
-  // back on an empty array would resurrect `content` on a block whose text the
-  // user had deliberately cleared.
+  // A present spans array is used even when empty so a cleared block stays empty.
   const spansValue = prop(raw, 'spans');
   let spans = parseSpans(spansValue);
   if (spans.length === 0 && !Array.isArray(spansValue)) {
@@ -309,29 +244,22 @@ export function parseBlock(value: unknown): Block {
     else if (legacyContent !== null) spans = [plainSpan(legacyContent)];
   }
 
-  // A code block that only ever had its text in the payload still needs spans
-  // to be editable.
+  // Code blocks need spans to be editable.
   if (type === 'Code' && payload.kind === 'code' && payload.source.length > 0) {
-    // Blank means the block's *displayed* text is blank, which is how C# asks
-    // the question. Testing only text spans would call a block holding one
-    // empty-latex equation non-blank and skip a backfill the other side does.
+    // Blank means the displayed text is blank as in C#.
     const displayed = spans
       .map((s) => (s.kind === 'text' ? s.text : s.kind === 'equation' ? s.latex : 'x'))
       .join('');
     if (displayed.trim().length === 0) spans = [plainSpan(payload.source)];
   }
 
-  // Equation and page blocks render entirely from their payload; carrying stale
-  // spans would put an editable caret inside content nothing reads.
   if (type === 'Equation' || type === 'Page') spans = [plainSpan('')];
 
   const children = prop(raw, 'children');
 
   return {
     id: str(prop(raw, 'id')) || crypto.randomUUID(),
-    // Deliberately not minted here the way `id` is: sids must be unique within
-    // the note, which only the server can check. Empty is the correct way to
-    // tell it this block is new.
+    // Not minted here since only the server can check uniqueness within the note.
     sid: str(prop(raw, 'sid')),
     type,
     spans: normalizeSpans(promoteLegacyHighlight(spans)),
@@ -364,30 +292,11 @@ function serializeStyle(style: TextStyle): Json {
   return out;
 }
 
-/**
- * The object-replacement and interlinear-annotation characters.
- *
- * These are an artifact of Avalonia's flat-string editing model, where inline
- * atoms had to occupy a character position so caret arithmetic worked. The port
- * has no equivalent: ProseMirror positions *are* the logical space, so nothing
- * here ever needs a placeholder character.
- *
- * That makes their appearance in persisted text a certain bug, either a paste
- * carrying them in from the old editor, or a mapper writing an atom as text.
- * Both silently corrupt the note, and both are invisible in the UI, so this
- * fails loudly in development rather than saving the damage.
- */
 const sentinelChars = /[￼￹￺￻]/;
 
 function assertNoSentinels(text: string): void {
   if (import.meta.env.DEV && sentinelChars.test(text)) {
-    // Loud, but not fatal. This could justifiably throw, on the reasoning
-    // that these characters can only come from a flattened atom. They can also
-    // come from an ordinary paste, U+FFFC is what Word,
-    // PDF viewers and browsers put in the clipboard for an embedded object, and
-    // this runs on the *writer*, so throwing would leave the user holding a note
-    // they cannot save, over content they legitimately pasted. Sanitizing
-    // belongs at the paste boundary; this stays a tripwire.
+    // Logs rather than throws since a paste can hold U+FFFC and throwing would block the save.
     console.error(
       'persisting a text span containing an inline placeholder character ' +
         '(U+FFFC/U+FFF9-FFFB). Expected from a paste; if it came from the mapper, ' +
@@ -414,16 +323,7 @@ function serializeSpan(span: InlineSpan): Json {
   }
 }
 
-/**
- * Meta keys that are now typed payload fields, per block type.
- *
- * Legacy notes stored these in the passthrough bag. Parsing promotes them into
- * the payload, so writing them back out as well would store the same value
- * twice, and once the user edits the block, the two copies disagree and the
- * stale one is the more convincing. `BlockJsonConverter` drops them on write for
- * the same reason; this is the parity fix that keeps the two writers producing
- * the same bytes for the same block.
- */
+// Writing these keys too would store each value twice.
 const shadowMetaKeys: Partial<Record<BlockType, readonly string[]>> = {
   TwoColumn: ['columnSplitRatio'],
   Page: ['reference_note_id'],
@@ -438,19 +338,7 @@ function serializeMeta(block: Block): Json {
   return meta;
 }
 
-/**
- * Rescues a legacy value out of `meta` before the key is stripped.
- *
- * Stripping without this loses data outright: a block whose payload never got
- * built from its meta, because it was constructed in code rather than parsed,
- * would have the meta key removed and nothing written in its place. The C#
- * writer does the same backfill immediately before the same strip, and the two
- * have to agree or the note changes depending on which side saved it.
- *
- * Image is deliberately absent. The C# writer strips its four meta keys without
- * a backfill, and that is safe on both sides because the *reader* always builds
- * an image payload from them, so a parsed block never reaches here empty.
- */
+// Image is not backfilled since the reader builds its payload from meta.
 function backfillPayload(block: Block): BlockPayload {
   if (block.payload.kind !== 'empty') return block.payload;
   if (block.type === 'TwoColumn') {
@@ -465,19 +353,7 @@ function backfillPayload(block: Block): BlockPayload {
   return block.payload;
 }
 
-/**
- * A payload's fields, minus the ones whose null means absence.
- *
- * Spreading the payload verbatim would put `"crop": null` on every image ever saved,
- * which is bytes no earlier version wrote and the C# writer does not produce either.
- * Same reason the code block's display fields are written only when set.
- *
- * Below roughly 1e-4 a crop number's JSON text can differ from what `BlockJsonConverter`
- * writes: .NET's writer falls to scientific notation for a small enough double and
- * `JSON.stringify` never does. That has no consumer, the Host re-serializes every commit, so
- * the bytes on disk are always the C# writer's, and `readCrop`'s floor matches it on both sides
- * regardless of which one wrote the number.
- */
+// Earlier versions never wrote a null crop so it is dropped.
 function serializePayload(payload: BlockPayload): Json {
   const out: Json = { ...payload };
   if (payload.kind === 'image' && payload.crop === null) delete out.crop;
@@ -493,12 +369,8 @@ export function serializeBlock(block: Block): Json {
     meta: serializeMeta(block),
     order: block.order,
   };
-  // Written only once assigned, matching BlockJsonConverter: a note that has
-  // not been through the sid migration must not gain empty sid fields.
+  // Written only once assigned so an unmigrated note gains no empty sid.
   if (block.sid !== '') out.sid = block.sid;
-  // Only when non-empty, matching the C# writer's `Count > 0`. An empty array
-  // is a shape that side never emits and drops on the next read, so writing one
-  // would make the two serializers disagree on a document neither can represent.
   if (block.children !== null && block.children.length > 0) {
     out.children = block.children.map(serializeBlock);
   }

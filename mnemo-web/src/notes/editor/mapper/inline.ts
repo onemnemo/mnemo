@@ -1,18 +1,3 @@
-/**
- * `InlineSpan[]` <-> ProseMirror inline content.
- *
- * One converter handles text spans and inline atoms alike, because both carry a
- * `TextStyle` and both must express it the same way. Splitting style handling
- * between the block mapper and each atom module is how a bold word and a bold
- * equation drift apart.
- *
- * Style is applied through `Mark.addToSet` rather than by building the array
- * directly. `addToSet` inserts by `type.rank`, which is schema declaration
- * order, so the serialized mark array is identical regardless of the order the
- * fields happen to be read in. That is what makes the round trip byte-stable
- * without a separate canonicalization pass.
- */
-
 import { Mark, type Node as PMNode } from 'prosemirror-model';
 import type { AnyMarkModule, BlockSchema, InlineModule } from '../registry/types';
 import { plainSpan } from '../../model/spans';
@@ -23,27 +8,18 @@ import {
   type TextStyle,
 } from '../../model/types';
 
-/** Writable view of `TextStyle` for assembly; the result is handed out frozen in shape only. */
 type MutableStyle = Record<string, unknown>;
 
 export interface InlineMapper {
-  /**
-   * Inline children for a `line` node. Empty spans produce empty content.
-   *
-   * `withMarks: false` is for a `codeLine`, whose `marks: ""` forbids them
-   * structurally, the spans still convert, they just arrive unstyled. Atoms
-   * are converted either way; dropping them is data loss, dropping their marks
-   * is the documented restriction.
-   */
   toInline(
     spans: readonly InlineSpan[],
     schema: BlockSchema,
     options?: { readonly withMarks?: boolean },
   ): PMNode[];
-  /** Reads a `line` (or `codeLine`) node's content back into spans. */
   fromInline(line: PMNode): InlineSpan[];
 }
 
+// Mark.addToSet orders marks by schema rank which keeps output stable.
 export function createInlineMapper(
   markModules: readonly AnyMarkModule[],
   inlineModules: readonly InlineModule[],
@@ -56,8 +32,7 @@ export function createInlineMapper(
     let set = Mark.none;
     for (const module of markModules) {
       const value = style[module.styleKey];
-      // A module with `toAttrs` owns the whole question of whether the value
-      // means "no mark"; a flag module means it exactly when the value is true.
+      // A module with toAttrs decides when there is no mark.
       const attrs = module.toAttrs ? module.toAttrs(value) : value === true ? {} : null;
       if (attrs === null) continue;
       const type = schema.marks[module.markName];
@@ -70,9 +45,7 @@ export function createInlineMapper(
     const style: MutableStyle = { ...defaultTextStyle };
     for (const mark of marks) {
       const module = marksByName.get(mark.type.name);
-      // An unknown mark cannot be represented on the wire at all. Skipping is
-      // the only option, and the registry's coverage check is what keeps this
-      // branch unreachable in practice.
+      // An unknown mark cannot be written to the wire.
       if (!module) continue;
       style[module.styleKey] = module.fromAttrs
         ? module.fromAttrs(mark.attrs as Record<string, unknown>)
@@ -88,10 +61,7 @@ export function createInlineMapper(
       for (const span of spans) {
         const marks = withMarks ? marksFor(span.style, schema) : Mark.none;
         if (span.kind === 'text') {
-          // PM's `TextNode` constructor throws on empty text, which is exactly
-          // the guarantee we want, but Mnemo promises every block has at least
-          // one span, so an empty one is normal input, not an error. Dropping it
-          // here is correct: the inverse re-synthesizes it.
+          // Empty text is skipped since PM rejects empty text nodes.
           if (span.text.length === 0) continue;
           out.push(schema.text(span.text, marks));
           continue;
@@ -117,8 +87,7 @@ export function createInlineMapper(
         const span = module.serialize.fromNode(child) as InlineSpan;
         spans.push({ ...span, style });
       });
-      // The one canonical empty-block shape: a single empty, default-styled
-      // text span. PM allows a genuinely empty line; the wire format does not.
+      // The wire format needs one empty, default-styled span per line.
       return spans.length > 0 ? spans : [plainSpan('')];
     },
   };

@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The cover picker's two entry points share this one component, so the races it can
- * lose are checked here rather than at either call site. The upload and reposition
- * flows both hand off to the shared image editor dialog, which this file stands in
- * for with a controllable promise: it never renders the real dialog, only resolves
- * what a confirmed (or cancelled) edit hands back.
- */
-
 import { act, StrictMode, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,9 +18,6 @@ vi.mock('@/stores/toast', () => ({
 
 type EditorResult = { file: File | null; crop: ImageCrop } | null;
 
-// Both async legs the picker hands off to (the editor dialog, then the network upload) are
-// held open so a test decides when each lands, which is the only way to interleave a choice
-// with either one still in flight.
 const editor = vi.hoisted(() => {
   const waiting: ((result: EditorResult) => void)[] = [];
   const requests: unknown[] = [];
@@ -109,7 +98,6 @@ function fakeFile(name = 'pic.png', size = 1024): File {
   return file;
 }
 
-/** The picker with a plain trigger, the shape the header affordance row uses. */
 function picker(
   onChange: (next: { cover: string | null; coverCrop: string | null }) => void,
   token: string | null = null,
@@ -141,20 +129,16 @@ function swatch(token: string): HTMLButtonElement | null {
   return document.querySelector<HTMLButtonElement>(`[role=radio][aria-label='${name}']`);
 }
 
-/** A button in the open popover by its label, which is the i18n key on an empty bundle. */
 function button(label: string): HTMLButtonElement | null {
-  // Trimmed because a labelled button carries its icon's markup ahead of the words.
   const found = [...document.querySelectorAll('button')].find((el) => (el.textContent ?? '').trim() === label);
   return (found as HTMLButtonElement | undefined) ?? null;
 }
 
-/** The rejection line under the upload button, or null when none is showing. */
 function problemText(): string | null {
   const message = document.querySelector('p.text-danger');
   return message ? (message.textContent ?? '') : null;
 }
 
-/** Settles the editor dialog's promise with a chosen result, flushing the microtask after it. */
 async function confirmEditor(result: EditorResult): Promise<void> {
   await act(async () => {
     editor.finish(result);
@@ -162,10 +146,6 @@ async function confirmEditor(result: EditorResult): Promise<void> {
   });
 }
 
-/**
- * Flushes the microtask reposition spends fetching the current cover's bytes before it ever
- * calls the editor, so `editor.finish` below has a request waiting to settle.
- */
 async function flushFetch(): Promise<void> {
   await act(async () => {
     await Promise.resolve();
@@ -227,15 +207,12 @@ describe('CoverPicker upload', () => {
   });
 
   it('keeps a preset chosen while an upload was in flight', async () => {
-    // The probe this reproduces: confirm a crop, let the network upload start, and watch a
-    // stale result overwrite the swatch the note already saved seconds later.
     const onChange = vi.fn();
     mount(picker(onChange));
     openPicker();
 
     click(button('UploadCover'));
     await confirmEditor({ file: fakeFile('big.png', 20 * 1024 * 1024), crop: fakeCrop() });
-    // The network upload is now in flight; the picker reopens for a different choice.
     openPicker();
     click(swatch('ocean'));
     await settleUpload('late.png');
@@ -258,8 +235,6 @@ describe('CoverPicker upload', () => {
   });
 
   it('leaves the picker usable after a superseded upload', async () => {
-    // A guard, not a frozen picker: the spinner has to come off the upload button even
-    // when the result it belonged to was thrown away.
     mount(picker(vi.fn()));
     openPicker();
 
@@ -273,7 +248,7 @@ describe('CoverPicker upload', () => {
     expect(button('UploadCover')?.disabled).toBe(false);
   });
 
-  it('reports a failed upload with a toast the moment it fails, and clears the latch on the next opening', async () => {
+  it('reports a failed upload with a toast and clears the latch on reopen', async () => {
     mount(picker(vi.fn()));
     openPicker();
 
@@ -284,8 +259,6 @@ describe('CoverPicker upload', () => {
       await Promise.resolve();
     });
 
-    // The popover is already closed at this point, so the toast is the only thing that
-    // told the user anything happened at all.
     expect(toast.warning).toHaveBeenCalledWith('CoverUploadFailed');
 
     openPicker();
@@ -295,10 +268,7 @@ describe('CoverPicker upload', () => {
     expect(problemText()).toBeNull();
   });
 
-  it('shows a background failure with a toast and clears the latch once closed, for the menu entry point too', async () => {
-    // PaneActions drives `open` from the outside, so a fix that only ran on the picker's
-    // own toggle would leave that entry point showing the stale line, or clear it the
-    // moment it reopens to show the very failure it is meant to reveal.
+  it('shows a background failure with a toast, also from the menu entry point', async () => {
     function Controlled() {
       const [open, setOpen] = useState(false);
       return (
@@ -323,7 +293,6 @@ describe('CoverPicker upload', () => {
       await Promise.resolve();
     });
 
-    // Fired while the popover is still closed from this entry point too.
     expect(toast.warning).toHaveBeenCalledWith('CoverUploadFailed');
 
     click(raise());
@@ -509,7 +478,6 @@ describe('CoverPicker rows', () => {
     click(button('UploadCover'));
     await confirmEditor({ file: fakeFile(), crop: fakeCrop() });
 
-    // The popover closed for the editor, so reopen it to see the busy state.
     openPicker();
     expect(button('RemoveCover')?.disabled).toBe(true);
     expect(button('UploadCover')?.disabled).toBe(true);

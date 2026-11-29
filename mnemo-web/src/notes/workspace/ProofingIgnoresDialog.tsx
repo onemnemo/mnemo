@@ -9,14 +9,6 @@ import { toast } from '@/stores/toast';
 
 const NO_WORDS: readonly string[] = [];
 
-/**
- * The words this note accepts that the dictionary does not.
- *
- * "Ignore in this note" is one click on a card that closes behind it, so this
- * list is where an accidental one is seen and taken back. It is a per-note
- * list, so it hangs off the note's own menu rather than off settings, where
- * there is no note to be looking at.
- */
 export function ProofingIgnoresDialog({ noteId, onClose }: { noteId: string; onClose: () => void }) {
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);

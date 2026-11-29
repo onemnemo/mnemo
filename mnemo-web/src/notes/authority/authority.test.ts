@@ -74,14 +74,10 @@ describe('versions', () => {
     await typeInto(authority, 'a');
     await typeInto(authority, 'b');
 
-    // Two edits, two revisions, and the persisted version untouched: nothing
-    // has been written, so the base for the next commit has not moved.
     expect(authority.snapshot()).toMatchObject({ ver: 7, rev: 2, dirty: true, saveState: 'dirty' });
   });
 
   it('counts one revision for a change that plugins appended to', async () => {
-    // An invariant that normalizes what an edit did. Its transaction is part of
-    // the same logical change converging, not a second change.
     const invariant = new Plugin({
       appendTransaction(transactions, _old, next) {
         if (!transactions.some((each) => each.docChanged)) return null;
@@ -99,10 +95,6 @@ describe('versions', () => {
   });
 
   it('counts a change that only an appended transaction made', async () => {
-    // The dispatched transaction changes nothing itself; the invariant reacting
-    // to it does. Judging by the dispatched transaction alone would miss this
-    // and leave a modified document reported as clean, which is the way a save
-    // never happens at all.
     const invariant = new Plugin({
       appendTransaction(transactions, _old, next) {
         if (!transactions.some((each) => each.getMeta('normalize') === true)) return null;
@@ -138,9 +130,6 @@ describe('snapshots', () => {
     const before = authority.snapshot();
     await typeInto(authority, 'z');
 
-    // The earlier snapshot still describes the document it was taken from. A
-    // caller holding it across an await commits the right doc under the right
-    // version, rather than a new doc under an old version.
     expect(docText(before)).toBe('hello');
     expect(before.rev).toBe(0);
     expect(docText(authority.snapshot())).toBe('zhello');
@@ -169,7 +158,6 @@ describe('serialization', () => {
     await Promise.all([slow, fast]);
 
     expect(order).toEqual(['slow:start', 'slow:end', 'fast']);
-    // '2' was inserted after '1' landed, so it reads the document '1' produced.
     expect(docText(authority.snapshot())).toBe('21hello');
     expect(authority.snapshot().rev).toBe(2);
   });
@@ -188,15 +176,6 @@ describe('serialization', () => {
   });
 });
 
-/**
- * An authority plus a synchronous read of its live state.
- *
- * The authority exposes only snapshots, deliberately, a doc and a version have
- * to be read together, and `run` is the only way in for a command. A test of the
- * *synchronous* path cannot use `run` to build its transactions, because that
- * would resolve a microtask later, so it holds the handle it built the authority
- * with. That is exactly what the mount does with the live view handle.
- */
 function localAuthority(): { authority: NoteAuthority; handle: EditorHandle } {
   const handle = createHeadlessHandle(stateOf(['hello']));
   const authority = createNoteAuthority({
@@ -214,7 +193,6 @@ describe('local dispatch', () => {
     const { authority, handle } = localAuthority();
     const result = authority.dispatchLocal(handle.state.tr.insertText('x', 1));
     expect(result).toEqual({ rev: 1, changed: true });
-    // The point of the whole method: readable *now*, not after a microtask.
     expect(docText(authority.snapshot())).toBe('xhello');
   });
 
@@ -238,7 +216,7 @@ describe('local dispatch', () => {
     expect(seen).toEqual([1]);
   });
 
-  it('lands ahead of work already queued, because it never queues', async () => {
+  it('applies ahead of work already queued', async () => {
     const { authority, handle } = localAuthority();
     const gate = deferred<void>();
     const order: string[] = [];
@@ -255,9 +233,6 @@ describe('local dispatch', () => {
     gate.resolve();
     await queued;
 
-    // Not a fairness bug, it is the contract. A keystroke cannot wait behind a
-    // network round trip, and the queued command reads the live document when it
-    // resumes, so it composes with what the user typed rather than clobbering it.
     expect(order).toEqual(['local', 'queued']);
     expect(docText(authority.snapshot())).toBe('qLhello');
     expect(authority.snapshot().rev).toBe(2);
@@ -294,8 +269,6 @@ describe('saving', () => {
 
     const result = await authority.save(applied(8));
 
-    // Three local revisions, one commit: the store assigns the version, and it
-    // moved by one because one write happened.
     expect(result).toEqual({ status: 'saved', ver: 8, stillDirty: false });
     expect(authority.snapshot()).toMatchObject({ ver: 8, rev: 3, dirty: false, saveState: 'saved' });
   });
@@ -327,8 +300,6 @@ describe('saving', () => {
       return { status: 'applied', ver: 8 };
     });
 
-    // Waited on the write actually starting rather than on a fixed number of
-    // microtasks, which would make this test a hostage to scheduling details.
     await entered.promise;
     expect(authority.snapshot().saveState).toBe('saving');
 
@@ -347,8 +318,6 @@ describe('saving', () => {
       return { status: 'applied', ver: 8 };
     });
 
-    // The whole point of releasing the queue across the round trip: typing must
-    // not wait for the server.
     await typeInto(authority, 'b');
     expect(docText(authority.snapshot())).toBe('bahello');
 
@@ -367,9 +336,6 @@ describe('saving', () => {
     });
 
     await typeInto(authority, 'b');
-    // Reporting `dirty` here would tell a subscriber no write is happening,
-    // while one is. The edit is still recorded, `rev` moved, and the save's
-    // completion is what decides where this lands.
     expect(authority.snapshot()).toMatchObject({ saveState: 'saving', rev: 2, dirty: true });
 
     gate.resolve();
@@ -389,8 +355,6 @@ describe('saving', () => {
     await typeInto(authority, 'b');
     gate.resolve();
 
-    // The acknowledgement is for revision 1; revision 2 exists and was never
-    // persisted, so clearing the dirty flag here would lose it.
     expect(await saving).toEqual({ status: 'saved', ver: 8, stillDirty: true });
     expect(authority.snapshot()).toMatchObject({ ver: 8, rev: 2, dirty: true, saveState: 'dirty' });
   });
@@ -421,9 +385,6 @@ describe('saving', () => {
     const result = await authority.save(async () => ({ status: 'conflict', ver: 12 }));
 
     expect(result).toEqual({ status: 'conflict', ver: 12 });
-    // The version reported by the store is adopted so a rebase has something to
-    // work from, but the document and its dirty state are left exactly as they
-    // were, resolving is the caller's call.
     expect(authority.snapshot()).toMatchObject({ ver: 12, dirty: true, saveState: 'version_conflict' });
     expect(docText(authority.snapshot())).toBe('ahello');
   });
@@ -435,9 +396,6 @@ describe('saving', () => {
 
     await typeInto(authority, 'b');
 
-    // Not "dirty". Autosave has stopped on purpose, writing again would
-    // overwrite the other writer, so a state meaning "this will be saved
-    // shortly" would be a promise nothing intends to keep.
     expect(authority.snapshot()).toMatchObject({ saveState: 'version_conflict', dirty: true });
   });
 
@@ -522,9 +480,6 @@ describe('subscribers', () => {
   });
 
   it('does not call a listener that was unsubscribed earlier in the same notification', async () => {
-    // A component teardown cascade can remove a sibling's listener from inside
-    // one of these. That listener has said it is gone, so calling it anyway
-    // would hand a snapshot to something already torn down.
     const authority = authorityOf();
     const seen: string[] = [];
     let offSecond = (): void => undefined;
@@ -557,8 +512,6 @@ describe('destroy', () => {
     const tr = stateOf(['hello']).tr.insertText('a', 1);
     authority.destroy();
 
-    // All three reject rather than throwing synchronously, so a caller has one
-    // error path. An edit that vanished without a word would be worse than either.
     await expect(authority.dispatch(tr)).rejects.toThrow('destroyed');
     await expect(authority.run(() => undefined)).rejects.toThrow('destroyed');
     await expect(authority.save(async () => ({ status: 'applied', ver: 8 }))).rejects.toThrow('destroyed');

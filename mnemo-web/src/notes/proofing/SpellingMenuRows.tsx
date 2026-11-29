@@ -3,7 +3,6 @@ import { useT } from '@/i18n/useT';
 
 import type { SpellingRowsState } from './useSpellingSuggestions';
 
-/** Up to five suggestions, Add to dictionary and Ignore in this note, then a separator. */
 export function SpellingMenuRows<T>({
   state,
   onChoose,

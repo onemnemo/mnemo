@@ -1,9 +1,3 @@
-/**
- * The right-click menu translates through `t('NotesEditor', key)`, and nothing
- * connects the key to whether it exists. This pins every proofing key the menu
- * and the paused toast ask for against the real bundle.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import { mergedEnglishBundle, readRepoText, resolves } from '@/i18n/test-bundle';

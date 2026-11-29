@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The picker host: what it opens on, what it opens over, and when it refuses.
- *
- * The picker itself is covered where it lives; what matters here is that a
- * request raised from anywhere in the editor resolves to a live callout, that a
- * request naming a block that has gone opens nothing, and that a clear reaches
- * the document, which is the one path back to a glyph-less callout.
- */
-
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { EditorView } from 'prosemirror-view';
@@ -56,17 +47,13 @@ function mount(blocks: Blocks = note): EditorView {
   return editor;
 }
 
-/** The block at `index`, as the request names it. */
 function target(editor: EditorView, index: number): { pos: number; sid: string } {
   let pos = 0;
   for (let i = 0; i < index; i++) pos += editor.state.doc.child(i).nodeSize;
   return { pos, sid: String(editor.state.doc.child(index).attrs.sid ?? '') };
 }
 
-/** Raise the picker and let the tick it waits for pass. */
 function raise(request: { pos: number; sid: string }): void {
-  // Two passes: the effect that arms the tick only runs once the store's change
-  // has been rendered.
   act(() => openCalloutIcon(request));
   act(() => {
     vi.advanceTimersByTime(1);
@@ -107,7 +94,6 @@ describe('CalloutIconPicker', () => {
     });
     raise(gone);
     expect(dialog()).toBeNull();
-    // Left standing, the request would reopen the picker on the next render.
     expect(calloutIconRequest()).toBeNull();
   });
 
@@ -131,7 +117,6 @@ describe('CalloutIconPicker', () => {
     expect(editor.state.doc.child(0).textContent).toBe('remember');
     const glyph = editor.dom.querySelector('.notes-callout-glyph');
     expect(glyph instanceof HTMLElement && glyph.hidden).toBe(true);
-    // The picker is done with, so the next press raises a fresh one.
     expect(calloutIconRequest()).toBeNull();
   });
 

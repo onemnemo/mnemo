@@ -8,7 +8,6 @@ import { useNotesQuery } from '@/notes/api';
 import { hasTag } from './tag-model';
 import { pickedHue, setTagColour, TAG_SWATCHES, useTagColours } from './tag-colours';
 
-/** The menu behind a page tag. It lives inside a Menu root, so arrow keys, typeahead and Escape come with it. */
 export function TagMenu({
   tag,
   onRename,

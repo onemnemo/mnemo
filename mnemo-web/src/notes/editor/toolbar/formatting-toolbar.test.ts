@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The formatting toolbar plugin. `coordsAtPos`-based positioning is not asserted here:
- * jsdom has no real layout engine, so real pixel output is `position.test.ts`'s
- * job. This covers what a headless `EditorView` can actually prove: the plugin
- * shows/hides with the selection, its buttons run the same commands the
- * catalog describes and agree with the same active/enabled readouts, the
- * swatch popover applies and clears tokens, and teardown leaves nothing behind.
- */
-
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -25,17 +16,10 @@ const { schema, registry } = createEditorSchema();
 const mapper = createDocumentMapper(schema, registry);
 
 beforeAll(() => {
-  // A mousedown on the editor reaches ProseMirror's own handler, which asks
-  // the document what is under the pointer. jsdom does no layout and so ships
-  // no `elementFromPoint` at all; null is the "nothing there" answer PM
-  // already handles, and the alternative is an unhandled TypeError from a
-  // dependency during a test that is not about hit-testing.
+  // jsdom has no `elementFromPoint`, and ProseMirror reads it on mousedown. Null means nothing is there.
   (document as Document & { elementFromPoint: () => Element | null }).elementFromPoint = () => null;
 });
 
-// Real timers would make every hide assertion a race against the close
-// debounce; `settle()` is how a test says "the selection has now been empty
-// long enough", which is the thing being asserted anyway.
 beforeEach(() => {
   vi.useFakeTimers();
 });
@@ -66,8 +50,6 @@ function mount(
   const state = EditorState.create({
     doc: result.doc,
     schema,
-    // Labels are asserted as keys, not as whatever the shipped bundle says, so
-    // a translation edit cannot break a test about behaviour.
     plugins: [formattingToolbarPlugin({ translate: (key) => `t:${key}`, commands, blockType })],
   });
   return new EditorView(container(), { state });
@@ -81,16 +63,10 @@ function codeBlock(text: string): Block {
   return block('Code', [span(text)], { kind: 'code', language: 'text', source: text });
 }
 
-/** Bold is held by an invariant here, so the command refuses it. */
 function headingBlock(text: string): Block {
   return block('Heading2', [span(text)]);
 }
 
-/** Selects every inline node in the doc, walked, not assumed at [0, size]: a
- * document position 0 is not necessarily inside inline content once a block
- * wraps its text in a container, and `TextSelection.create` silently warns
- * and falls back rather than throwing, which masks the mistake instead of
- * catching it. */
 function selectAll(view: EditorView): void {
   let from = -1;
   let to = -1;
@@ -116,13 +92,10 @@ function button(commandId: string): HTMLButtonElement {
   return el;
 }
 
-/** Position 2 is the first offset inside the line, the block and line each cost one. */
 function collapseCaret(view: EditorView): void {
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
 }
 
-/** The one gesture PM itself does not report: it keeps its selection when
- * focus leaves, so without this the bubble would hang over the page. */
 function pressOutside(): void {
   const outside = document.createElement('div');
   document.body.appendChild(outside);
@@ -147,7 +120,6 @@ function colorButton(): HTMLButtonElement {
   return toolbarEl().querySelector('.notes-formatting-toolbar-color') as HTMLButtonElement;
 }
 
-/** `row` matters because both rows offer a `none` cell and overlapping tokens. */
 function cell(row: 'text' | 'background', token: string): HTMLButtonElement {
   const rows = popoverEl().querySelectorAll('.notes-formatting-toolbar-swatch-row');
   const scope = row === 'text' ? rows[0] : rows[1];
@@ -156,13 +128,11 @@ function cell(row: 'text' | 'background', token: string): HTMLButtonElement {
   return el;
 }
 
-/** A chord the editor sees, the route the toolbar's entry key really arrives by. */
 function pressInDocument(view: EditorView, key: string, init: KeyboardEventInit = {}): boolean {
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
   return view.someProp('handleKeyDown', (f) => f(view, event)) === true;
 }
 
-/** A press on whatever currently holds focus, which is how the toolbar hears one. */
 function pressFocused(key: string): KeyboardEvent {
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
   (document.activeElement ?? document.body).dispatchEvent(event);
@@ -202,11 +172,6 @@ describe('show/hide follows the selection', () => {
   });
 });
 
-/**
- * The desktop gives an emptied selection 80ms to come back before closing.
- * A selection reads empty for a frame in the middle of interactions the user
- * experiences as continuous, and closing on the first empty report blinks.
- */
 describe('the close debounce', () => {
   it('stays up for a moment after the selection empties', () => {
     const view = mount([textBlock('hello')]);
@@ -234,11 +199,6 @@ describe('the close debounce', () => {
   });
 });
 
-/**
- * Nothing is shown while a selection is still being dragged out. The desktop
- * skips its whole check while `IsPointerSelecting`; here the press hides the
- * bubble outright, so it cannot sit over the text the pointer is crossing.
- */
 describe('pointer-gesture suppression', () => {
   it('hides while a press inside the editor is unreleased', () => {
     const view = mount([textBlock('hello world')]);
@@ -316,8 +276,6 @@ describe('a press outside the editor dismisses the toolbar', () => {
     selectAll(view);
     pressInEditor(view);
     releasePointer();
-    // Dismissed would mean staying hidden until the next deliberate selection
-    // change; this comes straight back with the selection still standing.
     expect(toolbarEl().hasAttribute('data-hidden')).toBe(false);
   });
 });
@@ -401,13 +359,6 @@ describe('the inline code button', () => {
   });
 });
 
-/**
- * The link button opens a flyout rather than running a fixed command, so its
- * wiring gets its own section: the button's readouts (enabled/active) come
- * from `link-commands.ts` rather than the catalog, and its click opens UI
- * instead of dispatching straight off. `link-commands.test.ts` covers the
- * mark logic itself; this covers only that the toolbar reaches it correctly.
- */
 describe('the link button', () => {
   function flyout(): HTMLElement {
     const el = document.querySelector('.notes-link-flyout');
@@ -654,9 +605,6 @@ describe('the link button', () => {
 
   it('the Mod-Shift-l chord opens the flyout for a caret already inside a link', () => {
     const view = mount([textBlock('hello', { linkUrl: 'https://example.com' })]);
-    // Two characters in, not the run's own left edge: the link mark is
-    // `inclusive: false`, so a caret at the boundary itself reads as
-    // outside it, same as any other non-inclusive mark.
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 4)));
     settle();
     expect(pressInDocument(view, 'l', { ctrlKey: true, shiftKey: true })).toBe(true);
@@ -761,15 +709,10 @@ describe('the colour swatch popover', () => {
   });
 });
 
-/**
- * That the palette is placed against the toolbar's real position, rather than
- * always hanging below and to the left of it. The arithmetic belongs to
- * `position.test.ts`; what is asserted here is that the measurement reaches it.
- */
 describe('keeping the palette on screen', () => {
   const VIEWPORT = { width: 1000, height: 800 };
 
-  /** jsdom lays nothing out, so the numbers the placement reads are supplied. */
+  /** jsdom lays nothing out. The placement numbers are supplied. */
   function putToolbarAt(top: number, left: number): void {
     const rect = { top, bottom: top + 40, left, right: left + 300 };
     toolbarEl().getBoundingClientRect = () => rect as DOMRect;
@@ -817,8 +760,6 @@ describe('keeping the palette on screen', () => {
     selectAll(view);
     putToolbarAt(200, 860);
     colorButton().click();
-    // 1000 wide, less the 240 palette and the 4px margin, less the toolbar's
-    // own left: the palette starts left of the toolbar it hangs from.
     expect(popoverEl().style.left).toBe('-104px');
   });
 
@@ -842,10 +783,6 @@ describe('keeping the palette on screen', () => {
   });
 });
 
-/**
- * The desktop toolbar is `Focusable="False"`, so none of this is parity: it is
- * the toolbar becoming reachable by something other than a pointer.
- */
 describe('reaching the toolbar from the keyboard', () => {
   it('the entry chord moves focus onto the first control', () => {
     const view = mount([textBlock('hello')]);
@@ -896,16 +833,9 @@ describe('moving around inside the toolbar', () => {
     const view = mount([textBlock('hello')]);
     enter(view);
     pressFocused('End');
-    // Nothing to clear in plain text, so the arrows stop one short of it.
     expect(focusedCommand()).toBe('editor.superscript');
   });
 
-  /**
-   * A heading holds bold through an invariant, so the command refuses and the
-   * arrows step over it rather than landing where a press would do nothing.
-   * Italic is untouched there, which is what makes this a step over one control
-   * rather than a toolbar with nothing left in it.
-   */
   it('steps over a command the catalog refuses', () => {
     const view = mount([headingBlock('a title')]);
     enter(view);
@@ -918,7 +848,6 @@ describe('moving around inside the toolbar', () => {
     expect(focusedCommand()).toBe('editor.underline');
   });
 
-  /** The way in must never be a control that would refuse the press. */
   it('the tab stop is never left on a refused control', () => {
     const view = mount([headingBlock('a title')]);
     selectAll(view);
@@ -927,12 +856,6 @@ describe('moving around inside the toolbar', () => {
     expect(stops[0].disabled).toBe(false);
   });
 
-  /**
-   * The tab stop is placed when the toolbar is built, before any selection has
-   * said which controls are available. A catalog that refuses the first command
-   * puts it on a disabled control, which is what separates settling it once from
-   * settling it on every readout.
-   */
   it('moves the tab stop off the first control when that one is refused', () => {
     const refusesBold = EDITOR_COMMANDS.map((command) =>
       command.id === 'editor.bold' && command.kind === 'direct' ? { ...command, run: () => false } : command,
@@ -975,10 +898,6 @@ describe('Escape hands the caret back', () => {
     expect(document.activeElement).toBe(view.dom);
   });
 
-  /**
-   * Not just a refocus: the selection is put back to what it was when the
-   * toolbar took focus, which is the whole reason a scope is captured.
-   */
   it('restores the selection the toolbar was opened over', () => {
     const view = mount([textBlock('hello world')]);
     selectAll(view);
@@ -1050,7 +969,6 @@ describe('the palette from the keyboard', () => {
     expect(focusedCommand()).toBe('color');
   });
 
-  /** A click already left the caret in the document on purpose. */
   it('a mouse press on the colour button does not pull focus out of the text', () => {
     const view = mount([textBlock('hello')]);
     selectAll(view);
@@ -1072,10 +990,6 @@ describe('focus never strands itself', () => {
     expect(toolbarHasFocus()).toBe(false);
   });
 
-  /**
-   * At mousedown the press has not taken focus yet, so a toolbar that refocused
-   * the editor here would land the caret behind whatever was just clicked.
-   */
   it('an outside press is not answered by grabbing focus back', () => {
     const view = mount([textBlock('hello')]);
     selectAll(view);
@@ -1101,7 +1015,6 @@ describe('what the toolbar tells a screen reader', () => {
     expect(button('editor.italic').getAttribute('aria-pressed')).toBe('false');
   });
 
-  /** An insert is never "on", and the catalog already says so by omitting `isActive`. */
   it('an insert claims no pressed state at all', () => {
     mount([textBlock('hello')]);
     expect(button('editor.equation').hasAttribute('aria-pressed')).toBe(false);
@@ -1122,7 +1035,6 @@ describe('what the toolbar tells a screen reader', () => {
     expect(colorButton().getAttribute('aria-expanded')).toBe('false');
   });
 
-  /** Named by the heading already on screen, so the two cannot drift apart. */
   it('each swatch row is named by its own heading', () => {
     mount([textBlock('hello')]);
     const rows = popoverEl().querySelectorAll('.notes-formatting-toolbar-swatch-row');
@@ -1142,20 +1054,10 @@ describe('what the toolbar tells a screen reader', () => {
 });
 
 describe('a selection scrolled out of the note', () => {
-  /**
-   * The bubble is placed by a clamp, which keeps an anchor that has left the
-   * window inside it rather than dropping it: without a cull it slid up and
-   * parked against the top of the window, over the app's own chrome, pointing
-   * at a line nobody could see.
-   *
-   * jsdom lays nothing out, so the scroller is described rather than built and
-   * the selection measures at the origin. A box that straddles the origin means
-   * "still in the note"; one below it means "scrolled away".
-   */
+  // jsdom lays nothing out so the scroller is described and the selection measures at the origin.
   const IN_VIEW = { top: -50, bottom: 50, left: -50, right: 50 };
   const SCROLLED_AWAY = { top: 400, bottom: 900, left: 0, right: 600 };
 
-  /** Reads its rect through a box the test can move under it, as a scroll does. */
   function mountInScroller(box: { top: number; bottom: number; left: number; right: number }): EditorView {
     const result = mapper.toDoc([textBlock('hello')]);
     if (!result.ok) throw new Error(`quarantined: ${result.reason.message}`);

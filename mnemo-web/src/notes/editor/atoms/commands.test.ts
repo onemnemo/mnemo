@@ -1,9 +1,3 @@
-/**
- * `insertEquation`, the one creation behaviour the later menu/keymap surfaces
- * share. Tested against real states: it inserts an inline atom where the content
- * model allows one, and refuses where it does not.
- */
-
 import { describe, expect, it, vi } from 'vitest';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -35,12 +29,10 @@ function codeState(source: string): EditorState {
   return stateOf(blockOf('Code', [], { kind: 'code', language: 'text', source }));
 }
 
-/** Caret at `pos`. */
 function withCaret(state: EditorState, pos: number): EditorState {
   return state.apply(state.tr.setSelection(TextSelection.create(state.doc, pos)));
 }
 
-/** The whole of the first block's line selected, which is what a toolbar press acts on. */
 function selectingAll(state: EditorState): EditorState {
   let line = -1;
   state.doc.descendants((node, pos) => {
@@ -87,8 +79,6 @@ describe('insertEquation', () => {
 
   it('replaces a non-empty selection', () => {
     const base = paragraphState('ab');
-    // Select the text `ab` itself, inline content lives inside a `line` node,
-    // so its range is found rather than assumed.
     let from = -1;
     let to = -1;
     base.doc.descendants((node, pos) => {
@@ -104,16 +94,9 @@ describe('insertEquation', () => {
     insertEquation('q')(state, dispatch);
     const doc = dispatch.mock.calls[0][0].doc;
     expect(firstEquation(doc)?.attrs.latex).toBe('q');
-    // The selected `ab` is gone, replaced by the atom.
     expect(doc.textContent).toBe('');
   });
 
-  /**
-   * The regression the seeded source exists for: the toolbar only appears over
-   * a selection, so an insert that ignored it deleted whatever the user had
-   * highlighted and put an atom with no source in its place, which typesets to
-   * nothing. The text went in and nothing came out.
-   */
   it('takes its source from the selected text', () => {
     const state = selectingAll(paragraphState('E=mc^2'));
     const dispatch = vi.fn<(tr: Transaction) => void>();
@@ -128,7 +111,7 @@ describe('insertEquation', () => {
     expect(firstEquation(dispatch.mock.calls[0][0].doc)?.attrs.latex).toBe('a^2');
   });
 
-  it('folds an atom inside the selection in as its source rather than dropping it', () => {
+  it('takes an atom in the selection as its source', () => {
     const block = blockOf(
       'Text',
       [
@@ -155,13 +138,6 @@ describe('insertEquation', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  /**
-   * The case above resolves to the code *block*, which never admitted an atom.
-   * These put the selection in the source line itself, which does admit one so
-   * that wire data carrying an equation survives a round trip. Creating one
-   * there is still refused, and a range is covered separately because that is
-   * what a toolbar press acts on and it replaces the code it spans.
-   */
   function inCodeLine(state: EditorState, from: number, to = from): EditorState {
     let pos = -1;
     state.doc.descendants((node, at) => {

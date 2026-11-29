@@ -1,66 +1,31 @@
-/**
- * The DOM of a caret-anchored menu: a floating palette of rows, its group
- * headings and its selection, and nothing else. It knows what to draw and
- * which row is current; when to open, what the query is and what a pick does
- * all belong to the plugin that owns the rows.
- *
- * Each row is an icon, a name and, on the right, a quiet aside: the markdown
- * shortcut for a block row, the LaTeX name for a symbol row. The icon is
- * a project icon for a block row and a glyph for a symbol row; both draw the
- * same way otherwise, which is what lets the slash menu, the insert menu and
- * the symbol palette share one view and one stylesheet.
- */
-
 import type { IconName } from '@/components/icon/icon-registry';
 import { getIconMarkup } from '@/components/icon/icon-registry';
 
 const ROOT = 'notes-slash-menu';
 
-/** Distinguishes one editor's rows from another's on the same page. */
 let instanceCount = 0;
 
 export type MenuTile = { readonly icon: IconName } | { readonly glyph: string };
 
 export interface MenuRow {
-  /** Stable name of the row, written to `data-row` so a test finds it without its text. */
   readonly key: string;
-  /** i18n key of the section heading the row files under. */
   readonly group: string;
   readonly tile: MenuTile;
-  /** Resolved once, so the language is read at build and matching agrees with it. */
   readonly label: string;
-  /** Quiet text on the right of the row; empty draws nothing. */
   readonly aside?: string;
-  /** Part of the label to draw in full ink, the matched part of a query. */
   readonly match?: string;
 }
 
 export interface MenuViewOptions {
-  /** `symbols` is the narrow list the backslash opens. */
   readonly variant?: 'blocks' | 'symbols';
-  /** Puts a search field above the list, for a menu whose query has no text to live in. */
   readonly search?: { readonly label: string };
 }
 
 export interface MenuView {
   readonly root: HTMLElement;
-  /**
-   * The list's own id. DOM focus stays in the editor while the menu is open, so
-   * the editor is what has to point at this list for a screen reader to follow
-   * along; it cannot be found by walking up from the focused element, because
-   * the menu is a sibling of the editor rather than inside it.
-   */
   readonly listId: string;
-  /** The search field, when the menu was made with one. */
   readonly input: HTMLInputElement | null;
-  /** The id of the row at `index`, or null when there is no such row. */
   rowId(index: number): string | null;
-  /**
-   * Redraws the rows and selects `index`. A row click reports its own index,
-   * and so does a row the pointer moves onto: the highlight belongs to whoever
-   * touched the list last, so hover and the arrow keys can never mark two rows
-   * as chosen at once.
-   */
   render(
     rows: readonly MenuRow[],
     index: number,
@@ -78,25 +43,16 @@ function element(tag: string, className: string, text?: string): HTMLElement {
   return el;
 }
 
-/**
- * @param translate resolves the group headings and the list's name
- * @param listLabel i18n key naming the list for a screen reader
- */
 export function createMenuView(
   translate: (key: string) => string,
   listLabel: string,
   options: MenuViewOptions = {},
 ): MenuView {
-  // `scroll-thin` is the app's own scrollbar. The menu is the one place in the
-  // note that scrolls without it otherwise, and a system scrollbar down the side
-  // of a floating palette is the loudest thing in it. The menu-in replays on
-  // every open by itself: the menu is hidden with `display: none` between them,
-  // and an element coming back from that starts its animations again.
+  // Replays on each open because the menu is hidden with display none between opens.
   const root = element('div', `${ROOT} animate-menu-in`);
   root.setAttribute('data-hidden', '');
   root.dataset.variant = options.variant ?? 'blocks';
-  // The editor keeps DOM focus and, with it, the caret the query is typed at.
-  // A search field is the one thing in here that has to take the press.
+  // The editor keeps DOM focus so only the search field may take the press.
   root.addEventListener('mousedown', (event) => {
     if (event.target !== input) event.preventDefault();
   });
@@ -135,9 +91,7 @@ export function createMenuView(
       el.setAttribute('aria-selected', String(current));
     });
     const selected = rowElements[index];
-    // Keeps the current row in view when the arrow keys walk past the fold.
-    // `scrollIntoView` is not available in jsdom, so this is guarded rather
-    // than assumed present.
+    // jsdom has no scrollIntoView so the call is guarded.
     if (selected && typeof selected.scrollIntoView === 'function') {
       selected.scrollIntoView({ block: 'nearest' });
     }
@@ -164,8 +118,6 @@ export function createMenuView(
     list.replaceChildren();
     let lastGroup: string | null = null;
     rowElements = rows.map((row, i) => {
-      // A heading over the first row of each new section, drawn as its own
-      // element so a hovered or selected row cannot pick it up.
       if (row.group !== lastGroup) {
         lastGroup = row.group;
         if (row.group.length > 0) list.appendChild(element('div', `${ROOT}-group`, translate(row.group)));

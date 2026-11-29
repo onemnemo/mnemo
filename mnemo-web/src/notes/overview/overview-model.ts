@@ -5,11 +5,9 @@ export type OverviewSort = 'edited' | 'name';
 
 export const OVERVIEW_SORTS: readonly OverviewSort[] = ['edited', 'name'];
 
-/** One page as the overview draws it, with the derived fields worked out once per list. */
 export interface OverviewRow {
   id: string;
   title: string;
-  /** The title in lower case, so a keystroke in the search box is one `includes` per page. */
   haystack: string;
   icon: string | null;
   cover: string | null;
@@ -22,7 +20,7 @@ export interface OverviewRow {
 
 const MAX_DEPTH = 64;
 
-/** A subpage lives with its root page, so the folder shown is the root ancestor's. */
+// A subpage shows the folder of its root page.
 export function buildOverviewRows(
   notes: readonly NoteSummaryDto[],
   folders: readonly LibraryFolder[],
@@ -59,7 +57,6 @@ export function buildOverviewRows(
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
-/** Pages whose title holds the search text, in the chosen order. Edited is newest first. */
 export function filterAndSort(rows: readonly OverviewRow[], search: string, sort: OverviewSort): OverviewRow[] {
   const needle = search.trim().toLocaleLowerCase();
   const kept = needle ? rows.filter((row) => row.haystack.includes(needle)) : rows.slice();
@@ -67,7 +64,6 @@ export function filterAndSort(rows: readonly OverviewRow[], search: string, sort
   return kept.sort((a, b) => b.modifiedMs - a.modifiedMs || collator.compare(a.title, b.title));
 }
 
-/** The newest few pages, picked in one pass so a long list is not sorted twice. */
 export function recentRows(rows: readonly OverviewRow[], count: number): OverviewRow[] {
   const top: OverviewRow[] = [];
   for (const row of rows) {

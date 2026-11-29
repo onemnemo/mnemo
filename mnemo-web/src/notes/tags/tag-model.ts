@@ -5,7 +5,6 @@ export interface TagCount {
   count: number;
 }
 
-/** Every tag across the pages with how many pages carry it, most used first. Case-insensitive, keeping the first spelling seen. */
 export function tagCounts(notes: readonly Pick<NoteSummaryDto, 'tags'>[]): TagCount[] {
   const counts = new Map<string, TagCount>();
   for (const note of notes) {
@@ -18,12 +17,10 @@ export function tagCounts(notes: readonly Pick<NoteSummaryDto, 'tags'>[]): TagCo
   return [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
-/** A typed tag as it is stored: trimmed, without a leading #. */
 export function normalizeTag(raw: string): string {
   return raw.trim().replace(/^#/, '');
 }
 
-/** Whether two tags are the same label, ignoring case. */
 export function sameTag(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();
 }

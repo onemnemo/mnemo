@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The mount lifecycle: one view per note, and teardown that actually releases
- * it. These are the leak gates, exercised at the framework-free layer
- * `mountEditor` owns, the React hook adds nothing to the lifecycle it needs its
- * own coverage for beyond StrictMode wiring.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorState } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -87,7 +80,6 @@ describe('mountEditor lifecycle', () => {
 
   it('a note switch leaves exactly one live editor, not two', () => {
     const el = container();
-    // Switching notes is destroy-then-remount into the same mount element.
     const first = mountEditor({ mount: el, state: stateOf([textNote('one')]), registry });
     first.destroy();
     mountEditor({ mount: el, state: stateOf([textNote('two')]), registry });
@@ -107,7 +99,6 @@ describe('mountEditor lifecycle', () => {
   it('renders a registered realized view through the adapter', () => {
     const el = container();
     mountEditor({ mount: el, state: stateOf([equationNote('a^2')]), registry });
-    // The equation NodeView produced by the adapter, not PM's default toDOM.
     expect(el.querySelector('.notes-equation')).not.toBeNull();
   });
 
@@ -120,15 +111,12 @@ describe('mountEditor lifecycle', () => {
 
 describe('native spellcheck', () => {
   it('leaves an editable note to inherit the container settings', () => {
-    // Stating it here would override the `spellcheck` and `lang` the document
-    // container carries from the user's settings, which change without a remount.
     const el = container();
     mountEditor({ mount: el, state: stateOf([textNote('teh')]), registry, editable: true });
     expect(el.querySelector('.ProseMirror')!.getAttribute('spellcheck')).toBeNull();
   });
 
   it('turns the checker off for a read-only note', () => {
-    // A reader cannot act on a squiggle, so a read-only note must not draw one.
     const el = container();
     mountEditor({ mount: el, state: stateOf([textNote('teh')]), registry, editable: false });
     expect(el.querySelector('.ProseMirror')!.getAttribute('spellcheck')).toBe('false');
@@ -136,14 +124,12 @@ describe('native spellcheck', () => {
 });
 
 describe('chunked mount for large notes', () => {
-  /** Fixture-built state, with the full plugin stack (history included). */
   function editState(count: number) {
     const built = buildNoteEditState(scaleFixture(count).blocks);
     if (!built.ok) throw new Error('fixture failed to build');
     return built;
   }
 
-  /** A schedule stub that queues runners instead of firing them, so a test can step. */
   function stepQueue() {
     const queued: (() => void)[] = [];
     return {
@@ -191,15 +177,15 @@ describe('chunked mount for large notes', () => {
     expect(mounted.view.state.doc.childCount).toBe(3);
     expect(q.pending).toBe(1);
 
-    q.runNext(); // [3, 7)
+    q.runNext();
     expect(mounted.view.state.doc.childCount).toBe(7);
     expect(q.pending).toBe(1);
 
-    q.runNext(); // [7, 11)
+    q.runNext();
     expect(mounted.view.state.doc.childCount).toBe(11);
     expect(q.pending).toBe(1);
 
-    q.runNext(); // [11, 12)
+    q.runNext();
     expect(mounted.view.state.doc.childCount).toBe(12);
     expect(q.pending).toBe(0);
   });
@@ -220,7 +206,6 @@ describe('chunked mount for large notes', () => {
     while (q.pending > 0) q.runNext();
 
     expect(mounted.view.state.doc.childCount).toBe(12);
-    // Dry run (no dispatch): true would mean there is something to undo.
     expect(undo(mounted.view.state)).toBe(false);
   });
 
@@ -239,7 +224,6 @@ describe('chunked mount for large notes', () => {
     });
     expect(mounted.view.state.doc.childCount).toBe(3);
 
-    // The ordinary edit path (PM's own default dispatch, nothing session-specific).
     mounted.view.dispatch(mounted.view.state.tr.insertText('!', 2));
     expect(mounted.view.state.doc.textBetween(0, mounted.view.state.doc.child(0).nodeSize)).toContain('!');
 
@@ -250,10 +234,6 @@ describe('chunked mount for large notes', () => {
   });
 
   it('never lets the handle report a document that is still only half loaded', () => {
-    // The whole reason this matters: the authority's `snapshot()` reads
-    // `handle.state.doc`, and autosave PUTs that as the entire note. A read
-    // taken mid-load would commit the blocks that had arrived and delete every
-    // block that had not, which is the one failure this editor must never have.
     const el = container();
     const built = editState(10);
     const q = stepQueue();
@@ -291,9 +271,6 @@ describe('chunked mount for large notes', () => {
   });
 
   it('accepts an edit built against the loaded prefix, having never been read through the handle', () => {
-    // How a file drop arrives: the transaction is built from `view.state`, and
-    // a drop is preceded by no focus, press or keystroke to have finished the
-    // load, so it is a transaction over a document that is still growing.
     const el = container();
     const built = editState(10);
     const q = stepQueue();
@@ -310,20 +287,15 @@ describe('chunked mount for large notes', () => {
 
     const applied = mounted.handle.apply(mounted.view.state.tr.insertText('!', 2));
 
-    // The edit landed, and the note is whole by the time the apply returns.
     expect(applied.state.doc.childCount).toBe(10);
     expect(mounted.handle.state.doc.childCount).toBe(10);
     expect(mounted.handle.state.doc.child(0).textContent).toContain('!');
 
-    // A step scheduled before the apply drained finds nothing left to append.
     while (q.pending > 0) q.runNext();
     expect(mounted.view.state.doc.childCount).toBe(10);
   });
 
   it('still reads the whole document out of the handle after a teardown mid-load', () => {
-    // Closing a note destroys the view at once and lets the final save commit
-    // what the handle still answers with, so a truncated document here is the
-    // note truncated in the store.
     const el = container();
     const built = editState(10);
     const q = stepQueue();
@@ -341,9 +313,6 @@ describe('chunked mount for large notes', () => {
     mounted.destroy();
 
     expect(mounted.handle.state.doc.childCount).toBe(10);
-    // Into the state the handle answers with, and not into the view: a
-    // teardown that rendered the rest would pay the freeze chunking avoids,
-    // for an editor already on its way out.
     expect(mounted.view.state.doc.childCount).toBe(3);
   });
 
@@ -363,12 +332,8 @@ describe('chunked mount for large notes', () => {
     expect(mounted.view.state.doc.childCount).toBe(3);
 
     mounted.view.dom.dispatchEvent(new Event('focus'));
-    // The view itself is whole now, so ProseMirror's own dispatch cannot build
-    // a transaction against a prefix.
     expect(mounted.view.state.doc.childCount).toBe(10);
 
-    // A tick scheduled before the drain may still be queued; it must find
-    // nothing left to do rather than append a second copy of anything.
     while (q.pending > 0) q.runNext();
     expect(mounted.view.state.doc.childCount).toBe(10);
   });
@@ -390,7 +355,6 @@ describe('chunked mount for large notes', () => {
     expect(q.pending).toBe(1);
     mounted.destroy();
     expect(() => q.runNext()).not.toThrow();
-    // The step ran, saw the mount was gone, and never scheduled the next one.
     expect(q.pending).toBe(0);
   });
 });

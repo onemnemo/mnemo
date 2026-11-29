@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The atom NodeViews render through the real assembled schema, so these tests
- * cover the composition wiring (`withAtomViews`) as well as the views.
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
@@ -17,14 +12,6 @@ const { schema, registry } = createEditorSchema();
 
 beforeEach(clearMathCache);
 
-/**
- * The realized view for a node, from the registry the app actually builds.
- *
- * The rendering is what these cover, but a state and a position go in as well:
- * the equation view reads both when it is built, to answer whether it is the
- * atom an insert just asked to open. A fuller args, with a dispatch to record,
- * is assembled where the editing wiring is under test.
- */
 function viewOf(node: PMNode): RealizedBlockView {
   const factory = registry.realizedViews.get(node.type.name);
   if (!factory) throw new Error(`no realized view for ${node.type.name}`);
@@ -46,12 +33,8 @@ describe('the equation view', () => {
   it('renders KaTeX inline for valid LaTeX', () => {
     const view = viewOf(equation('x^2'));
     expect(view.dom.querySelector('.katex')).not.toBeNull();
-    // The visual HTML layer specifically, not just any KaTeX wrapper, a
-    // mathml-only render would produce no on-screen equation.
     expect(view.dom.querySelector('.katex-html')).not.toBeNull();
     expect(view.dom.classList.contains(fallbackClass)).toBe(false);
-    // An inline atom must not render in display mode, which centers the math on
-    // its own line inside a `.katex-display` wrapper.
     expect(view.dom.querySelector('.katex-display')).toBeNull();
   });
 
@@ -70,20 +53,13 @@ describe('the equation view', () => {
     const node = equation('\\frac{');
     expect(() => viewOf(node)).not.toThrow();
     const view = viewOf(node);
-    // KaTeX's own error handling drew something in place; the catch fallback did
-    // not fire. This is what `throwOnError: false` buys, an error span, not a
-    // thrown exception the view has to mop up.
     expect(view.dom.innerHTML.length).toBeGreaterThan(0);
     expect(view.dom.classList.contains(fallbackClass)).toBe(false);
-    // Lossless: the view is display-only, so the source attribute is untouched.
     expect(node.attrs.latex).toBe('\\frac{');
     expect(view.dom.getAttribute('aria-label')).toBe('\\frac{');
   });
 
   it('falls back to plain source when KaTeX throws outright', () => {
-    // throwOnError:false handles ParseErrors; this stands in for the structural
-    // throws it does not catch (deep recursion, internal assertions). katex.ts
-    // imports the same module object, so the spy reaches the call it makes.
     const spy = vi.spyOn(katex, 'renderToString').mockImplementation(() => {
       throw new Error('boom');
     });
@@ -103,7 +79,6 @@ describe('the equation view', () => {
     const view = viewOf(equation('bad'));
     expect(view.dom.classList.contains(fallbackClass)).toBe(true);
     spy.mockRestore();
-    // Same host, now editing to something that renders, the marker must go.
     view.update?.(equation('x'));
     expect(view.dom.classList.contains(fallbackClass)).toBe(false);
     expect(view.dom.querySelector('.katex')).not.toBeNull();
@@ -161,7 +136,6 @@ describe('the fraction view', () => {
     try {
       const view = viewOf(fraction(1, 2));
       expect(view.dom.classList.contains(fallbackClass)).toBe(true);
-      // The reader sees the fraction as written, never the internal \frac{}{}.
       expect(view.dom.textContent).toBe('1/2');
     } finally {
       spy.mockRestore();

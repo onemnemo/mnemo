@@ -5,10 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHROME_HEIGHT, rowTopForLine } from './chrome-row';
 import { firstLineBox, rowReserve } from './first-line';
 
-/**
- * jsdom lays nothing out, so the boxes are written on the markup: `data-r="top,height"` is an
- * element's own rect and `data-t="top,height"` is the rect of the text it holds directly.
- */
+// jsdom lays nothing out so rects come from the markup.
 function pair(value: string | null): { top: number; height: number } {
   const [top = 0, height = 0] = (value ?? '').split(',').map(Number);
   return { top, height };
@@ -44,7 +41,6 @@ function block(html: string): HTMLElement {
   return el;
 }
 
-/** Each block type, the markup it draws, and the line the row has to centre on. */
 const TYPES: [string, string, { top: number; height: number }][] = [
   [
     'heading one, on its text and not the taller line box',

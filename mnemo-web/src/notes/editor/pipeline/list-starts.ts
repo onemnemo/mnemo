@@ -1,11 +1,3 @@
-/**
- * Keeps exactly one start per numbered run, on its first item.
- *
- * Items are matched across an edit by block id, which the identity plugin has
- * given every block by now. An item counts as moved when the edit deleted it
- * where it stood, as a drag does. See `startFor` for how a run's start is picked.
- */
-
 import { Plugin, PluginKey, type Transaction } from 'prosemirror-state';
 import { Mapping } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -17,12 +9,9 @@ import { onlyEditsText } from './text-only-steps';
 const listStartKey = new PluginKey('notes-list-starts');
 
 interface OldRun {
-  /** The number the run showed first. */
   readonly start: number;
-  /** Whether its first item stored that start. */
   readonly stored: boolean;
   readonly ids: string[];
-  /** Where its first item stood. */
   readonly pos: number;
 }
 
@@ -66,26 +55,12 @@ function newRuns(doc: PMNode): Item[][] {
 
 interface Edit {
   readonly before: ReadonlyMap<string, Was>;
-  /** Whether an item is still numbered where it stood. */
   readonly stayed: (was: Was) => boolean;
   readonly gone: (id: string) => boolean;
-  /** The run whose first item the edit removed from this position. */
   readonly replacedAt: ReadonlyMap<number, OldRun>;
 }
 
-/**
- * The start `run` should open with: a number, null for none, or undefined to
- * leave its first item's own. In order:
- *
- *  - a first item that stayed keeps its start, so the earlier run wins a merge;
- *  - a block new to the document that brings a start keeps it (a paste);
- *  - the start of an old first item further down moves up, when it stayed or
- *    moved within its own run;
- *  - a first item whose old run lost every item above it from this run
- *    continues that run;
- *  - a new block put where a removed first item stood takes over its start;
- *  - a moved first item keeps its own, and anything else has none.
- */
+// Undefined keeps the first item's own start. A first item that stayed keeps it on a merge.
 function startFor(run: readonly Item[], edit: Edit): number | null | undefined {
   const first = run[0];
   const head = edit.before.get(first.id);

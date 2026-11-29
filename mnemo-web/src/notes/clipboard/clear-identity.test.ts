@@ -17,7 +17,6 @@ const twoColumn = (sid: string, left: PMNode, right: PMNode) =>
 
 const closed = (...nodes: PMNode[]) => new Slice(Fragment.fromArray(nodes), 0, 0);
 
-/** Every block node's sid in document order, so a cleared slice is easy to assert. */
 function blockIdentifiers(slice: Slice): { id: string; sid: string }[] {
   const out: { id: string; sid: string }[] = [];
   slice.content.descendants((node) => {
@@ -38,7 +37,6 @@ describe('withFreshIdentity', () => {
   it('blanks identity on blocks nested inside a two-column row', () => {
     const row = twoColumn('tc', cell('cl', para('a', 'sA')), cell('cr', para('b', 'sB')));
     const cleared = withFreshIdentity(closed(row), registry);
-    // The row, both cells and both inner paragraphs are all identified blocks.
     expect(blockIdentifiers(cleared)).toEqual([
       { id: '', sid: '' },
       { id: '', sid: '' },

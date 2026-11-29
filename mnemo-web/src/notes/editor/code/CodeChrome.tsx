@@ -8,38 +8,22 @@ import { useT } from '@/i18n/useT'
 
 import { codeLanguages, codeLanguageLabel } from './languages'
 
-/**
- * The code block's header row: the language, always readable, and a copy button
- * and the options menu that appear when the pointer or focus is on the block.
- *
- * The rule is the note pane's own, a reading surface first. The language is a
- * quiet label at rest and becomes a menu button once the block is reached for.
- * Hover and focus both reveal the rest, so the keyboard route into the toolbar
- * is not a route into an invisible one.
- *
- * Mounted into the block through the NodeView portal bridge, which is why this
- * is a component and not more imperative DOM beside the rest of the view: the
- * language list and the options menu are anchored, collision-aware surfaces, and
- * hand-rolling that flip is how a menu ends up half off the screen.
- */
+// Mounted through the NodeView portal bridge.
 
 const BUTTON =
   'inline-flex h-6 items-center gap-1.5 rounded-[5px] px-2 text-[12px] font-medium text-ink-3 transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink-2 aria-expanded:bg-frame-active aria-expanded:text-ink-2'
 
-/** How long the tick stands in for the copy glyph. */
 const COPIED_MS = 1600
 
 export interface CodeChromeProps {
   language: string
   wrap: boolean
   numbers: boolean
-  /** Whether the caption row is currently showing, not whether it has text. */
   caption: boolean
   onLanguage: (value: string) => void
   onWrap: () => void
   onNumbers: () => void
   onCaption: () => void
-  /** Resolves false when the clipboard refused, which is the only failure worth drawing. */
   onCopy: () => Promise<boolean>
 }
 
@@ -71,7 +55,6 @@ export function CodeChrome(props: CodeChromeProps) {
           aria-label={copied ? nt('CodeCopiedLabel') : nt('CodeCopy')}
           title={copied ? nt('CodeCopiedLabel') : nt('CodeCopy')}
           className={cn(BUTTON, copied && 'text-ok-ink hover:text-ok-ink')}
-          // Keeps the caret where it was: a press on chrome is not a place to type.
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => void props.onCopy().then((ok) => ok && setCopied(true))}
         >
@@ -117,15 +100,7 @@ export function CodeChrome(props: CodeChromeProps) {
   )
 }
 
-/**
- * The language list.
- *
- * Forty languages is past the point where scanning works, which is the only
- * reason this list gets a filter and the block menus do not. It is a purpose
- * built picker rather than a shared Select because the app has no other list
- * this long, and inventing a general control to serve one caller is how a design
- * system acquires a component nobody agreed to.
- */
+/** Filtered because forty languages is too many to scan. Not a shared Select since no other list in the app is this long. */
 function LanguagePicker({ value, onChange }: { value: string; onChange: (next: string) => void }) {
   const t = useT()
   const [open, setOpen] = useState(false)
@@ -136,7 +111,6 @@ function LanguagePicker({ value, onChange }: { value: string; onChange: (next: s
   const matches = useMemo(() => {
     const needle = query.trim().toLowerCase()
     if (needle.length === 0) return codeLanguages
-    // Prefix before substring, so typing "r" offers R and Ruby before Perl.
     const prefix = codeLanguages.filter((l) => l.label.toLowerCase().startsWith(needle))
     const rest = codeLanguages.filter(
       (l) => !l.label.toLowerCase().startsWith(needle) && l.label.toLowerCase().includes(needle),
@@ -150,8 +124,6 @@ function LanguagePicker({ value, onChange }: { value: string; onChange: (next: s
     setActive(0)
   }, [open])
 
-  // Follow the highlight rather than leaving it below the fold; the list is
-  // taller than its box for every query short enough to match a lot.
   useEffect(() => {
     listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [active, query])

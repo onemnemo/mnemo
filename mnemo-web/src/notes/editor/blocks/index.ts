@@ -1,11 +1,4 @@
-/**
- * The block module list.
- *
- * Adding a block type is one module file plus one line here. Order matters only
- * where ProseMirror has to fill a content expression it cannot otherwise
- * satisfy, which is why `paragraph` is first: it is the block every generic
- * `block+` position falls back to.
- */
+// Order matters only where ProseMirror fills a content expression. Paragraph therefore comes first.
 
 import type { AnyBlockModule } from '../registry/types';
 import type { BlockDeps } from './shared';
@@ -18,7 +11,6 @@ import { columnGroupBlock, twoColumnBlock } from './columns';
 import { calloutBlock } from './callout';
 import { tableBlock, tableCellBlock, tableRowBlock } from './table';
 
-/** Eighteen modules covering all twenty-one wire types; `heading` owns four. */
 export function createBlockModules(deps: BlockDeps): readonly AnyBlockModule[] {
   return [
     paragraphBlock(deps),
@@ -32,11 +24,9 @@ export function createBlockModules(deps: BlockDeps): readonly AnyBlockModule[] {
     dividerBlock(deps),
     twoColumnBlock(deps),
     columnGroupBlock(deps),
-    // After the columns so the slash menu reads in the desktop's insert order:
-    // Divider, TwoColumn, Image, Equation.
+    // Follows the columns so the slash menu matches the desktop insert order.
     imageBlock(deps),
-    // After the image, where the desktop's insert order would put it if it had
-    // one: the media group, not the prose group.
+    // Follows the image. It sits in the media group rather than the prose group.
     tableBlock(deps),
     tableRowBlock(deps),
     tableCellBlock(deps),

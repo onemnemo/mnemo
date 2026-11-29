@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** The export dialog's tabs, header fields and when the header is remembered. */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -135,7 +133,6 @@ describe("header fields", () => {
     expect(groups).toHaveLength(2)
     const state = (group: HTMLElement) =>
       [...group.querySelectorAll<HTMLButtonElement>("button")].map((b) => `${b.getAttribute("aria-checked")}:${b.disabled}`)
-    // Left, centre, right. The first row owns left, the second took centre.
     expect(state(groups[0])).toEqual(["true:false", "false:true", "false:false"])
     expect(state(groups[1])).toEqual(["false:true", "true:false", "false:false"])
   })

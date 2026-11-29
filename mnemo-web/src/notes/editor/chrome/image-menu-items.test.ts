@@ -1,13 +1,6 @@
 // @vitest-environment jsdom
 
-/**
- * The rows a picture offers, and what they read off it.
- *
- * jsdom lays nothing out, so the column the size rows are fractions of is written onto the block's
- * element rather than measured. That is the point of the assertion: which pixel width a preset
- * commits, and which preset a stored width already counts as, are arithmetic over one measurement,
- * and both surfaces get them from here.
- */
+// jsdom lays nothing out so the column width is written onto the element.
 
 import { describe, expect, it, vi } from 'vitest';
 import type { EditorState } from 'prosemirror-state';
@@ -24,7 +17,6 @@ import { locateBlock } from './block-commands';
 import type { BlockMenuAction, BlockMenuChoice, BlockMenuEntry, BlockMenuVerb } from './block-menu-items';
 import { imageMenuItems } from './image-menu-items';
 
-/** Keys, not prose: a label assertion should fail on the wrong key, not the wrong wording. */
 const t: TranslateFn = (_ns, key, params) =>
   params ? `${key}(${Object.values(params).join(',')})` : key;
 
@@ -43,13 +35,6 @@ interface Mounted {
   element: HTMLElement;
 }
 
-/**
- * One image block in a note, plus a fake view over it whose `nodeDOM` answers with a figure of
- * `figureWidth`, holding a frame of `frameWidth`, inside a column of `columnWidth`.
- *
- * The figure hugs its picture, so it is narrower than the column on purpose: a preset measured off
- * the figure would be a fraction of the picture the block already is rather than of the column.
- */
 function mount(
   attrs: { path?: string; width?: number; align?: string; crop?: null } = {},
   layout: { columnWidth?: number; frameWidth?: number; figureWidth?: number } = {},
@@ -135,7 +120,6 @@ function verb(entries: readonly BlockMenuEntry[], id: string): BlockMenuVerb {
   return found;
 }
 
-/** The same state with `sids` marked as a live block selection, the way block-menu-items tests it. */
 function withSelection(state: EditorState, sids: string[]): EditorState {
   return state.apply(
     state.tr.setMeta(blockSelectionKey, {
@@ -189,18 +173,15 @@ describe('imageMenuItems', () => {
   });
 
   it('ticks the size preset a stored width is already at, against the measured column', () => {
-    // Half of a 600px column, give or take the two percent a hand-dragged width lands within.
     const half = mount({ width: 300 }, { columnWidth: 600 });
     expect(checkedIds(submenu(items(half), 'image.size'))).toEqual(['image.size.half']);
 
     const nearlyHalf = mount({ width: 306 }, { columnWidth: 600 });
     expect(checkedIds(submenu(items(nearlyHalf), 'image.size'))).toEqual(['image.size.half']);
 
-    // The same pixels in a narrower column are three quarters of it, and nothing else.
     const narrower = mount({ width: 300 }, { columnWidth: 400 });
     expect(checkedIds(submenu(items(narrower), 'image.size'))).toEqual(['image.size.three-quarters']);
 
-    // A block that was never resized is at no preset at all.
     expect(checkedIds(submenu(items(mount({}, { columnWidth: 600 })), 'image.size'))).toEqual([]);
   });
 
@@ -216,8 +197,6 @@ describe('imageMenuItems', () => {
   });
 
   it('measures the column and not the figure, which is only as wide as its picture', () => {
-    // A 240px picture in a 600px column: the figure hugs it, so half is 300 and not 120, and the
-    // stored 240 reads as no preset at all rather than as a full width.
     const mounted = mount({ width: 240 }, { columnWidth: 600, figureWidth: 240, frameWidth: 240 });
     expect(checkedIds(submenu(items(mounted), 'image.size'))).toEqual([]);
 
@@ -227,7 +206,6 @@ describe('imageMenuItems', () => {
     action(submenu(items(mounted), 'image.size'), 'image.size.half').run(mounted.view, loc);
     expect(mounted.state.doc.child(1).attrs.width).toBe(300);
 
-    // And a full width grows the picture to the column rather than leaving it where it was.
     action(submenu(items(mounted), 'image.size'), 'image.size.full').run(mounted.view, loc);
     expect(mounted.state.doc.child(1).attrs.width).toBe(600);
   });
@@ -263,7 +241,6 @@ describe('imageMenuItems', () => {
     expect(action(entries, 'image.crop').disabled).toBe(true);
     expect(action(entries, 'image.copy').disabled).toBe(true);
     expect(action(entries, 'image.download').disabled).toBe(true);
-    // Replacing is exactly what an empty block is for.
     expect(action(entries, 'image.replace').disabled).toBeUndefined();
   });
 
@@ -309,12 +286,8 @@ describe('imageMenuItems delete inside a selection', () => {
     if (!loc) throw new Error('no location');
     const row = verb(items(mounted), 'delete');
     expect(row.label).toBe('DeleteBlocksFormat(2)');
-    // The selection announcer speaks the clear that follows, so this stays quiet rather than
-    // doubling the live region.
     expect(row.announce).toBeNull();
 
-    // The whole selection is gone, not just the picture that was right-clicked: a delete that
-    // fell back to the single-block builder would have left the other selected block standing.
     const tr = row.build(mounted.state, loc);
     if (!tr) throw new Error('no transaction');
     const applied = mounted.state.apply(tr);
@@ -340,7 +313,6 @@ describe('imageMenuItems crop', () => {
     vi.resetModules();
     const { imageMenuItems: build } = await import('./image-menu-items');
 
-    // A crop of the left half, from a picture drawn 320px wide inside a 600px column.
     editImage.mockResolvedValue({ file: null, crop: { x: 0, y: 0, w: 0.5, h: 1, aspect: 0.5 } });
     const mounted = mount({}, { columnWidth: 600, frameWidth: 320 });
     const at = imageAt(mounted);
@@ -360,10 +332,8 @@ describe('imageMenuItems crop', () => {
 
     const attrs = mounted.state.doc.child(1).attrs;
     expect(attrs.crop).toEqual({ x: 0, y: 0, w: 0.5, h: 1, aspect: 0.5 });
-    // Without this the block would jump to the full column the moment it was cropped.
     expect(attrs.width).toBe(320);
 
-    // Confirming the same window again is not an edit.
     const before = mounted.dispatched;
     const again = build({
       view: mounted.view,
@@ -419,8 +389,7 @@ describe('imageMenuItems replace and reframe failure paths', () => {
     vi.doMock('@/components/ui/image-editor/store', () => ({ editImage }));
     vi.resetModules();
     const { imageMenuItems: build } = await import('./image-menu-items');
-    // resetModules gives image-menu-items.ts its own copy of the toast store, distinct from the
-    // one this file imported before the reset, so the spy has to land on that same fresh copy.
+    // resetModules gives image-menu-items.ts a fresh toast store. The spy must target that copy.
     const { toast: freshToast } = await import('@/stores/toast');
 
     const file = new File(['x'], 'new.png', { type: 'image/png' });
@@ -443,8 +412,6 @@ describe('imageMenuItems replace and reframe failure paths', () => {
     });
 
     const warn = vi.spyOn(freshToast, 'warning').mockImplementation(() => '');
-    // Awaiting run() directly is what makes the pre-fix behaviour visible here: with no catch in
-    // the action, this same await used to reject with the upload's own error instead of resolving.
     await action(entries as readonly BlockMenuChoice[], 'image.replace').run(mounted.view, loc);
 
     expect(warn).toHaveBeenCalledWith('ImageImportFailed');
@@ -483,7 +450,6 @@ describe('imageMenuItems replace and reframe failure paths', () => {
     await action(entries as readonly BlockMenuChoice[], 'image.crop').run(mounted.view, loc);
 
     expect(warn).toHaveBeenCalledWith('ImageEditorLoadFailed');
-    // The dialog never opened: there was no source to show it.
     expect(editImage).not.toHaveBeenCalled();
     expect(mounted.dispatched).toBe(0);
 
@@ -531,14 +497,12 @@ describe('imageMenuItems replace and reframe failure paths', () => {
 });
 
 describe('imageMenuItems replace', () => {
-  it('commits the new path and window together, in one transaction, with no trace of the old crop', async () => {
+  it('commits the new path and crop in one transaction', async () => {
     const editImage = vi.fn();
     vi.doMock('@/components/ui/image-editor/store', () => ({ editImage }));
     vi.resetModules();
     const { imageMenuItems: build } = await import('./image-menu-items');
 
-    // Drawn 400px wide inside a 600px column, and already cropped from before the replace: a
-    // correct replace has to discard this rather than carry it onto the new picture.
     const mounted = mount({}, { columnWidth: 600, frameWidth: 400 });
     const at = imageAt(mounted);
     const oldCrop = { x: 0.1, y: 0.1, w: 0.5, h: 0.5, aspect: 1 };
@@ -567,14 +531,11 @@ describe('imageMenuItems replace', () => {
     const before = mounted.dispatched;
     await action(entries as readonly BlockMenuChoice[], 'image.replace').run(mounted.view, loc);
 
-    // One dispatch: the path and the crop it replaces land together, so no intermediate state
-    // ever draws the new picture behind the old picture's window.
     expect(mounted.dispatched).toBe(before + 1);
 
     const attrs = mounted.state.doc.child(1).attrs;
     expect(attrs.path).toBe('asset-1');
     expect(attrs.crop).toEqual({ x: 0, y: 0, w: 0.5, h: 1, aspect: 0.5 });
-    // No stored width yet, so the picture's own drawn width becomes its width, same as a crop.
     expect(attrs.width).toBe(400);
 
     vi.doUnmock('@/components/ui/image-editor/store');

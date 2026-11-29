@@ -1,17 +1,8 @@
-/**
- * Seeded randomness for the editor operation fuzzer.
- *
- * mulberry32, so one seed reproduces one run exactly. Nothing in the shipped
- * editor imports this; it exists for the harness beside it.
- */
-
 export interface Rng {
-  /** A float in [0, 1). */
   next(): number;
-  /** An integer in [0, maxExclusive). */
   int(maxExclusive: number): number;
   pick<T>(items: readonly T[]): T;
-  /** Picks by relative weight; entries with a weight of zero are never drawn. */
+  /** Entries with a weight of zero are never drawn. */
   weighted<T>(entries: readonly (readonly [T, number])[]): T;
   chance(probability: number): boolean;
 }

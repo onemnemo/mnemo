@@ -1,12 +1,3 @@
-/**
- * The table as a block type: what the schema refuses, what the wire keeps, what
- * markdown gets, and what the repair pass puts back.
- *
- * The wire half matters most. A table is three block types deep, so a field
- * dropped on the way out is not one cell's worth of loss, it is the shape of
- * everything under it.
- */
-
 import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 
@@ -45,8 +36,6 @@ function wireTable(text: string[][], fills: Record<string, string> = {}): Block 
     payload: {
       kind: 'table',
       columnWidths: text[0].map((_unused, index) => 120 + index * 20),
-      // First row a header, no header columns: the flags round-trip as their
-      // arrays, one entry per row and per column.
       headerRows: text.map((_row, index) => index === 0),
       headerColumns: text[0].map(() => false),
       fullWidth: false,
@@ -69,8 +58,6 @@ function wireTable(text: string[][], fills: Record<string, string> = {}): Block 
 
 const sample = (): Block[] => [
   block('Heading2', 'Doses'),
-  // A save writes document position as the order at every level, which the
-  // fixture states outright so the comparison below is exact.
   { ...wireTable(
     [
       ['Drug', 'Class'],
@@ -101,8 +88,6 @@ describe('the table wire round trip', () => {
   });
 
   it('reports the widths the view was drawn from, not a stale attr', () => {
-    // The stored list and the row shape are two facts that can disagree, and what
-    // gets written back has to be the one the columns actually had.
     const wire = wireTable([['a', 'b', 'c']]);
     if (wire.payload.kind === 'table') wire.payload.columnWidths = [200];
     const result = mapper.toDoc([wire]);
@@ -121,8 +106,6 @@ describe('the schema', () => {
 
 describe('loading damaged data', () => {
   it('seeds a row rather than quarantining the whole note', () => {
-    // Nothing on either side of the wire indexes a table positionally, so an
-    // empty one is not a crash; making the document unreadable over it would be.
     const empty = block('Table', '', {
       payload: { kind: 'table', columnWidths: [], headerRows: [], headerColumns: [], fullWidth: false },
       children: [],
@@ -141,8 +124,6 @@ describe('loading damaged data', () => {
     expect(state.ok).toBe(true);
     if (!state.ok) return;
 
-    // The repair runs on change, so provoke one: an empty transaction still
-    // reports no changed ranges, so touch the first cell's text.
     const before = state.state.doc.firstChild!;
     const at = 1 + (before.firstChild?.nodeSize ?? 2) + 1 + 2 + 2;
     const next = state.state.apply(state.state.tr.insertText('!', at));
@@ -168,8 +149,6 @@ describe('markdown', () => {
   });
 
   it('escapes a pipe once, whether the cell starts with it or a backslash sits before it', () => {
-    // The inline writer escapes a pipe at a line start already, and a literal backslash
-    // ahead of a pipe is escaped on its own; the cell writer must not double either.
     const result = mapper.toDoc([wireTable([['|first', 'a\\|b']])]);
     if (!result.ok) return;
     expect(markdown.document(result.doc)).toContain('| \\|first | a\\\\\\|b |');
@@ -202,8 +181,6 @@ describe('markdown', () => {
 });
 
 describe('the slash row', () => {
-  // The menu takes the typed query out before the row runs, so the block the
-  // row is handed is empty.
   it('replaces the block in place and lands the caret in the first cell', () => {
     const state = buildNoteEditState([block('Text', '')]);
     expect(state.ok).toBe(true);
@@ -217,14 +194,9 @@ describe('the slash row', () => {
 
     const table = next.doc.firstChild!;
     expect(table.type.name).toBe('table');
-    // The block keeps its identity: a sid is the name the AI has already quoted
-    // back, and a delete-and-reinsert would mint a new one for what the user
-    // experiences as one block changing shape.
     expect(table.attrs.id).toBe(before.attrs.id);
     expect(tableRows(table)).toHaveLength(3);
     expect(rowCells(tableRows(table)[0])).toHaveLength(3);
-    // Two boundaries and two lines in from the block start, which is the first
-    // cell's own line.
     expect(next.selection.from).toBe(cellCaretPos(table, 0, 0, 0));
   });
 

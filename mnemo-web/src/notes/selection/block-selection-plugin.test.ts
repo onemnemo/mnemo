@@ -84,7 +84,6 @@ describe('buildDeleteSelected', () => {
     const texts: string[] = [];
     next.doc.forEach((node) => texts.push(node.textContent));
     expect(texts).toEqual(['two']);
-    // The edit dropped the selection.
     expect(getBlockSelection(next).selected.size).toBe(0);
   });
 
@@ -112,28 +111,24 @@ describe('buildDeleteSelected', () => {
       }),
       block('Text', [span('below')]),
     ]);
-    const order = orderedSids(state.doc, registry); // [left, right, below]
+    const order = orderedSids(state.doc, registry);
     const next = state.apply(buildDeleteSelected(state, registry, new Set([order[0]]))!);
 
-    // The two-column row survives and the emptied left cell was reseeded with an
-    // empty paragraph by the column-repair invariant, run inside the same apply.
     const twoColumn = next.doc.child(0);
     expect(twoColumn.type.name).toBe('twoColumn');
-    const leftCell = twoColumn.child(1); // line, then the two columnGroups
+    const leftCell = twoColumn.child(1);
     expect(leftCell.type.name).toBe('columnGroup');
     const leftChildren = blockChildrenOf(leftCell);
     expect(leftChildren.length).toBe(1);
     expect(leftChildren[0].type.name).toBe('paragraph');
     expect(leftChildren[0].textContent).toBe('');
 
-    // The right cell and the trailing paragraph are untouched.
     const belowText = next.doc.child(next.doc.childCount - 1).textContent;
     expect(belowText).toBe('below');
   });
 });
 
 describe('buildDeleteSelected outermost coverage', () => {
-  // Hand-built docs so nesting the flat wire fixtures cannot express is exact.
   const { schema, registry, inline } = createEditorSchema();
   const line = (text?: string) => schema.nodes.line.create(null, text ? schema.text(text) : null);
   const para = (text: string, sid: string, ...children: PMNode[]) =>
@@ -148,8 +143,6 @@ describe('buildDeleteSelected outermost coverage', () => {
   };
 
   it('deletes a selected block whole even when it contains another selected block (no crash)', () => {
-    // A paragraph nesting a paragraph: the flat-range delete would resolve a
-    // stale outer position after removing the inner one and throw.
     const state = mountDoc([para('P', 'sP', para('C', 'sC')), para('Q', 'sQ')]);
     const next = state.apply(buildDeleteSelected(state, registry, new Set(['sP', 'sC']))!);
     expect(texts(next)).toEqual(['Q']);
@@ -164,7 +157,6 @@ describe('buildDeleteSelected outermost coverage', () => {
   it('deleting only a nested child leaves the parent', () => {
     const state = mountDoc([para('P', 'sP', para('C', 'sC')), para('Q', 'sQ')]);
     const next = state.apply(buildDeleteSelected(state, registry, new Set(['sC']))!);
-    // Parent P survives with its own text and no block child.
     expect(next.doc.child(0).textContent).toBe('P');
     expect(blockChildrenOf(next.doc.child(0)).length).toBe(0);
     expect(next.doc.childCount).toBe(2);
@@ -176,7 +168,6 @@ describe('buildDeleteSelected outermost coverage', () => {
       para('below', 'sBelow'),
     ]);
     const next = state.apply(buildDeleteSelected(state, registry, new Set(['sA', 'sB']))!);
-    // The whole row is gone, not left as an empty two-column scaffold.
     expect(next.doc.childCount).toBe(1);
     expect(next.doc.child(0).type.name).toBe('paragraph');
     expect(next.doc.child(0).textContent).toBe('below');

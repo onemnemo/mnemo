@@ -114,8 +114,6 @@ describe('wire round-trip', () => {
     expect(cropped.payload).toMatchObject({ crop });
     expect(parseBlock(serializeBlock(cropped)).payload).toEqual(cropped.payload);
 
-    // The byte parity rule: an image saved before crops existed keeps the exact
-    // payload it was stored with, with no null field appended.
     const plain = parseBlock({
       id: 'i2', type: 'Image', order: 0,
       payload: { kind: 'image', path: 'a.png', alt: '', width: 0, align: 'left' },
@@ -127,8 +125,6 @@ describe('wire round-trip', () => {
   });
 
   it('writes the exact crop bytes and key order BlockJsonConverter writes', () => {
-    // Matches BlockJsonImageTests.RoundTrip_Image_CarriesTheCropWindow byte for byte, key order
-    // included: a reorder on either side would still pass a structural equality check.
     const cropped = parseBlock({
       id: 'img2', type: 'Image', order: 0,
       payload: {
@@ -143,8 +139,6 @@ describe('wire round-trip', () => {
   });
 
   it('reads a crop that is not five usable numbers as no crop', () => {
-    // Partial, out of range, degenerate and mistyped alike: the window means
-    // nothing apart, so half of one is worse than none.
     const unusable: unknown[] = [
       undefined,
       null,
@@ -154,8 +148,6 @@ describe('wire round-trip', () => {
       { x: 1.5, y: 0.1, w: 0.5, h: 0.5, aspect: 1 },
       { x: 0.1, y: 0.1, w: 0, h: 0.5, aspect: 1 },
       { x: 0.1, y: 0.1, w: 0.5, h: 0.5, aspect: 'wide' },
-      // Below the 1e-6 floor but still positive: too small for the Typst ratio math to
-      // compile through, so it reads as no crop the same way an outright zero does.
       { x: 0.1, y: 0.1, w: 1e-7, h: 0.5, aspect: 1 },
       { x: 0.1, y: 0.1, w: 0.5, h: 1e-7, aspect: 1 },
       { x: 0.1, y: 0.1, w: 0.5, h: 0.5, aspect: 1e-7 },
@@ -220,8 +212,6 @@ describe('legacy shapes still on disk', () => {
   });
 
   it('lifts a legacy table header boolean into the first row or column', () => {
-    // Older notes stored a single headerRow / headerCol; a true one becomes a
-    // header in position 0 so the table reads the same after the format change.
     const block = parseBlock({
       id: 'x', type: 'Table', order: 0,
       payload: { kind: 'table', columnWidths: [180], headerRow: true, headerCol: false, fullWidth: false },
@@ -249,8 +239,6 @@ describe('legacy shapes still on disk', () => {
 });
 
 describe('block type ordinals are pinned', () => {
-  // Numeric block types use declaration order on the wire. Append new types to preserve saved
-  // values.
   const blockTypesByOrdinal: readonly BlockType[] = [
     'Text',
     'Heading1',
@@ -292,9 +280,6 @@ describe('malformed input degrades instead of throwing', () => {
     expect(parseBlock(null).type).toBe('Text');
   });
 
-  // Both of these used to read as the nearest known shape, which is what made a
-  // note written by a newer version openable as plain paragraphs and then saved
-  // back that way. The token survives parsing so the mapper can refuse the note.
   it('keeps an unknown block type rather than reading it as text', () => {
     expect(parseBlock({ id: 'x', type: 'Hologram' }).type).toBe('Hologram');
   });

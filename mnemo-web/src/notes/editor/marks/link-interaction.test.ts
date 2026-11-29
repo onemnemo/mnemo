@@ -1,12 +1,6 @@
 // @vitest-environment jsdom
 
-/**
- * What a click on a link inside an editable note does, driven through a real
- * mounted view so the mark is read out of an actual document.
- *
- * Placement is not asserted: jsdom measures everything as zero, which is
- * `floating/position.test.ts`'s job.
- */
+// Placement is not checked here since jsdom measures everything as zero.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
@@ -84,7 +78,6 @@ function chipButton(label: string): HTMLButtonElement {
   return el;
 }
 
-/** The caret inside the link run, which a real click on it would have placed. */
 function caretInLink(view: EditorView): void {
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 8)));
 }
@@ -96,11 +89,6 @@ function clickLink(view: EditorView, init: MouseEventInit = {}): MouseEvent {
 }
 
 describe('the navigation guard', () => {
-  /**
-   * The window is chromeless. A link that navigates replaces the application
-   * with a web page and leaves no way back, and a modifier press is not the
-   * plain click the browser declines to follow inside a contenteditable.
-   */
   it('takes the default off every anchor activation inside the editor', () => {
     const view = mount(linkNote('https://example.com/docs'));
     expect(clickLink(view).defaultPrevented).toBe(true);
@@ -175,7 +163,6 @@ describe('a modifier click', () => {
     expect(opened).toEqual(['https://example.com/docs']);
   });
 
-  /** The host launches http and https only, so there is nothing to hand these to. */
   it('opens nothing for an address the host cannot launch', () => {
     const view = mount(linkNote('mailto:someone@example.com'));
     clickLink(view, { ctrlKey: true });
@@ -310,12 +297,6 @@ describe('dismissal', () => {
 });
 
 describe('inside the whole editable stack', () => {
-  /**
-   * The full plugin list, because two of the things under test are seams
-   * between plugins: the flyout the Edit row opens belongs to the formatting
-   * toolbar, and a page card is an anchor drawn by a node view rather than a
-   * link mark.
-   */
   function mountReal(blocks: Block[]): EditorView {
     const built = buildNoteEditState(blocks);
     if (!built.ok) throw new Error('fixture did not build');
@@ -323,8 +304,6 @@ describe('inside the whole editable stack', () => {
     document.body.appendChild(host);
     return new EditorView(host, {
       state: built.state,
-      // A resolver, so a page card reaches its ready state and draws the href
-      // that makes it look exactly like a link to a DOM-only test.
       nodeViews: toNodeViews(
         built.registry,
         resolveServices({ resolveNoteTitle: () => 'Another note' }),
@@ -343,16 +322,10 @@ describe('inside the whole editable stack', () => {
     expect(
       view.state.doc.textBetween(view.state.selection.from, view.state.selection.to),
     ).toBe('the docs');
-    // One layer at a time: the chip has handed over rather than stacked.
     expect(chip()).toBeNull();
     view.destroy();
   });
 
-  /**
-   * A page card renders an anchor too, and routes its own click. Reading the
-   * mark out of the document rather than guessing from the DOM is what keeps
-   * the chip off it.
-   */
   it('raises no chip on a page card, which is not a link mark', () => {
     const view = mountReal([block('Page', [span('')], { kind: 'page', referenceNoteId: 'n1' })]);
     const card = view.dom.querySelector('a[href]');

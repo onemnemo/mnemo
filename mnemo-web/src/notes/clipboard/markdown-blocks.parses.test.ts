@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// Every markdown parse the reader asks for, counted, so a joined paragraph's cost stays one parse.
 const parses = vi.hoisted(() => ({ count: 0 }));
 vi.mock('../model/markdown', async (original) => {
   const actual = await original<Record<string, unknown>>();
@@ -23,7 +22,6 @@ describe('parseMarkdownToBlocks: parse count', () => {
     parses.count = 0;
     const blocks = parseMarkdownToBlocks('# T\n\none\ntwo\nthree');
     expect(blocks.map((b) => b.type)).toEqual(['Heading1', 'Text']);
-    // The heading and the paragraph, nothing more.
     expect(parses.count).toBe(2);
   });
 

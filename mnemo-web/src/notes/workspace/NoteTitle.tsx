@@ -18,22 +18,7 @@ import type { ProofingIssue, ProofingTone } from '../proofing/types';
 import type { TitleProofing } from '../proofing/useTitleProofing';
 import { useSpellingSuggestions } from '../proofing/useSpellingSuggestions';
 
-/**
- * The note's title, edited in place at the top of the page.
- *
- * The heading is the field: it keeps the exact type the static heading had,
- * holds plain text only, and commits on blur or Enter, with Escape putting the
- * saved title back. Enter also hands the caret to the document, so naming a new
- * note and writing its first line is one run of typing. Clearing the field puts
- * the saved title back rather than renaming the note to nothing; the
- * placeholder only ever shows while the field is being cleared.
- *
- * The text is written into the element outside React's render: a re-render
- * while the field has focus (the save landing, the tree updating) must not
- * replace the node the caret sits in.
- *
- * Flagged words are painted as highlights and open the spelling menu.
- */
+/** The text is written outside React's render so a re-render never moves the caret. */
 export function NoteTitle({
   title,
   placeholder,
@@ -46,11 +31,8 @@ export function NoteTitle({
   title: string;
   placeholder: string;
   onCommit: (title: string) => void;
-  /** Called after Enter commits, to move the caret into the document. */
   onEnter?: () => void;
-  /** The heading itself, for a caller that moves the caret into it. */
   elementRef?: RefObject<HTMLHeadingElement | null>;
-  /** The title's check, or null when the note is not being checked. */
   proofing?: TitleProofing | null;
   className?: string;
 }) {
@@ -75,7 +57,6 @@ export function NoteTitle({
   const contentRef = useRef<HTMLDivElement>(null);
   const spelling = useSpellingSuggestions(target, proofing?.actions ?? null, contentRef, byKeyboard, open);
 
-  // Flagged words, only while the field holds the checked text and the highlight API exists.
   const liveIssues = useCallback((): readonly ProofingIssue[] => {
     const current = proofingRef.current;
     const el = ref.current;
@@ -121,11 +102,10 @@ export function NoteTitle({
     byKeyboard.current = fromKeyboard !== null;
     const found = fromKeyboard ?? issueAtPoint(event.clientX, event.clientY);
     setOpen(found ? { issue: found } : null);
-    // Radix opens unless the event is answered, so a press off a flagged word stays shut.
+    // Radix opens unless the event is answered so a press off a flagged word stays shut.
     if (found === null) event.preventDefault();
   };
 
-  // A long press opens the menu for the word under it, and a press off a word disables the trigger for its length.
   const onPointerDown = (event: ReactPointerEvent) => {
     if (event.pointerType === 'mouse') return;
     pressed.current = issueAtPoint(event.clientX, event.clientY);
@@ -164,8 +144,6 @@ export function NoteTitle({
     const el = ref.current;
     if (!el) return;
     const next = (el.textContent ?? '').trim();
-    // Clearing the field is not a rename, the same rule the rename dialog keeps:
-    // the saved title comes back rather than an empty one going out.
     if (next === '') {
       el.textContent = title;
       paint();
@@ -174,7 +152,7 @@ export function NoteTitle({
     if (next !== title.trim()) onCommit(next);
   };
 
-  // Insert through the browser so the swap is one undo step, then save it like any other edit.
+  // Insert through the browser so the swap is one undo step and saves like any edit.
   const replaceWord = (issue: ProofingIssue, replacement: string) => {
     const el = ref.current;
     if (!el || liveIssues().length === 0) return;
@@ -195,7 +173,6 @@ export function NoteTitle({
   };
 
   const resolveWord = (work: Promise<void>) => {
-    // The word stays marked when the write fails, which is the honest report.
     work.catch(() => undefined);
   };
 
@@ -229,7 +206,7 @@ export function NoteTitle({
   const field = (
     <h1
       ref={ref}
-      // Plain text only, so a rich paste cannot land markup in a field the app reads as text.
+      // Plain text only so a rich paste cannot put markup in a field the app reads as text.
       contentEditable="plaintext-only"
       suppressContentEditableWarning
       spellCheck={false}
@@ -245,7 +222,7 @@ export function NoteTitle({
     />
   );
 
-  // The wrapper stays in place when proofing turns on or off, so the focused field is never remounted.
+  // The wrapper keeps the focused field from being remounted when proofing turns on or off.
   return (
     <ContextMenu onOpenChange={onOpenChange}>
       <ContextMenuTrigger

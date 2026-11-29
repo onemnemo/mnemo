@@ -2,7 +2,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 const SKELETON_ROWS = 8;
 
-/** Placeholder rows in the table's own height, drawn while the pages load. */
 export function SkeletonRows({ label }: { label: string }) {
   return (
     <div

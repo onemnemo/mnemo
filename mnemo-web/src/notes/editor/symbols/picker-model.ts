@@ -1,8 +1,3 @@
-/**
- * What the symbol picker shows and how the arrow keys walk it. Pure, so the
- * grid's geometry is tested without a DOM.
- */
-
 import { SYMBOL_CATALOG, SYMBOL_GROUP_LABEL_KEY, type SymbolEntry, type SymbolGroup } from './catalog';
 import { searchSymbols, symbolByName } from './search';
 
@@ -12,12 +7,10 @@ export type PickerSectionKey = SymbolGroup | 'recent' | 'results';
 
 export interface PickerSection {
   readonly key: PickerSectionKey;
-  /** i18n key of the heading in the `NotesEditor` namespace. */
   readonly labelKey: string;
   readonly items: readonly SymbolEntry[];
 }
 
-/** The tab for each group, in the order they are drawn. Heading keys are long, so two tabs have short ones. */
 export const PICKER_TABS: readonly { readonly key: SymbolGroup | 'recent'; readonly labelKey: string }[] = [
   { key: 'recent', labelKey: SYMBOL_GROUP_LABEL_KEY.recent },
   { key: 'greek', labelKey: SYMBOL_GROUP_LABEL_KEY.greek },
@@ -29,7 +22,6 @@ export const PICKER_TABS: readonly { readonly key: SymbolGroup | 'recent'; reado
   { key: 'typography', labelKey: SYMBOL_GROUP_LABEL_KEY.typography },
 ];
 
-/** One section per group while browsing, a single ranked section while a query is typed. */
 export function pickerSections(query: string, recents: readonly string[]): readonly PickerSection[] {
   if (query.trim().length > 0) {
     const items = searchSymbols(query).map((hit) => hit.entry);
@@ -43,7 +35,6 @@ export function pickerSections(query: string, recents: readonly string[]): reado
   })).filter((section) => section.items.length > 0);
 }
 
-/** Where a flat cell index sits: its section and its place inside it. */
 function locate(sections: readonly PickerSection[], flat: number): { section: number; index: number } {
   let rest = flat;
   for (let section = 0; section < sections.length; section += 1) {
@@ -62,11 +53,6 @@ function firstOf(sections: readonly PickerSection[], section: number): number {
 
 export type PickerStep = 'left' | 'right' | 'up' | 'down';
 
-/**
- * The cell an arrow key lands on. Up and down move by a row of the section the
- * cell is in and, past its edge, carry the column into the next or previous
- * section, so the key follows the picture and not the flat order.
- */
 export function stepCell(sections: readonly PickerSection[], flat: number, step: PickerStep): number {
   const total = sections.reduce((sum, section) => sum + section.items.length, 0);
   if (total === 0) return -1;

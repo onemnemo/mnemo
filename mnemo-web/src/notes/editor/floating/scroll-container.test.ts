@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
 
-/**
- * The box a floating layer measures itself against. jsdom lays nothing out, so
- * both the scroller and its rect are described rather than built; what is under
- * test is the decision, not the measurement.
- */
+// jsdom has no layout so sizes and rects are described.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { anchorInContainer, scrollContainerOf } from './scroll-container';
@@ -63,7 +59,7 @@ describe('finding the scroller', () => {
     expect(scrollContainerOf(leaf)).toBeNull();
   });
 
-  it('takes the nearest of two scrollers, since that is the one that clips', () => {
+  it('takes the nearest of two scrollers', () => {
     const outer = scroller('auto', 2000, 400);
     const inner = scroller('scroll', 900, 200);
     const leaf = document.createElement('div');
@@ -79,7 +75,7 @@ describe('whether the anchor is still worth pointing at', () => {
     expect(anchorInContainer({ top: 200, bottom: 220, left: 40, right: 90 }, container())).toBe(true);
   });
 
-  it('says yes while the anchor is only half out, which is where it still reads', () => {
+  it('says yes while the anchor is half out', () => {
     expect(anchorInContainer({ top: 90, bottom: 110, left: 40, right: 90 }, container())).toBe(true);
   });
 
@@ -95,7 +91,6 @@ describe('whether the anchor is still worth pointing at', () => {
     expect(anchorInContainer({ top: 200, bottom: 220, left: 900, right: 950 }, container())).toBe(false);
   });
 
-  /** The note fills the window, so there is nothing for it to scroll out of. */
   it('says yes when nothing above the editor scrolls', () => {
     expect(anchorInContainer({ top: -400, bottom: -380, left: 0, right: 10 }, null)).toBe(true);
   });

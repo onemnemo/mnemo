@@ -7,10 +7,9 @@ import { labelOf } from './language-names';
 import type { ProofingLanguage } from './types';
 import { useLanguageNamer } from './useLanguageNamer';
 
-/** Languages already announced, by id and revision, so a poll or a second surface says nothing twice. */
+/** Languages already announced by id and revision so each is announced once. */
 const announced = new Set<string>();
 
-/** Broken languages in `inUse` that have not been announced yet. Marks them announced. */
 export function takeNewlyBroken(
   languages: readonly ProofingLanguage[],
   inUse: readonly string[],
@@ -26,7 +25,6 @@ export function takeNewlyBroken(
   return fresh;
 }
 
-/** One warning the first time a language in use cannot be read. */
 export function useBrokenLanguageToast(
   languages: readonly ProofingLanguage[] | undefined,
   inUse: readonly string[],
@@ -41,7 +39,7 @@ export function useBrokenLanguageToast(
   }, [languages, inUse, t, namer]);
 }
 
-/** Forgets what was announced. For tests. */
+/** For tests. */
 export function resetBrokenLanguageToasts(): void {
   announced.clear();
 }

@@ -1,21 +1,3 @@
-/**
- * The characters the `\` palette offers, keyed by their LaTeX names.
- *
- * LaTeX because it is self-documenting and the vocabulary students already
- * have, and because the same name works inside an equation atom, so one
- * habit serves both. Names are not translated; the English aliases are the
- * everyday words a name is looked up by and feed search only, the way the
- * emoji picker's keywords do.
- *
- * Only characters with no mark equivalent belong here. Superscript and
- * subscript are marks, written with `^` and `_`, and a palette entry for a
- * raised digit would be a second, worse way to do the same thing.
- *
- * The two dashes and the no-break space are spelled as escapes: the
- * repository's own text never carries a dash, this being the one place a
- * user's document may, and an invisible character is no use as a literal.
- */
-
 export type SymbolGroup =
   | 'greek'
   | 'operators'
@@ -26,15 +8,12 @@ export type SymbolGroup =
   | 'typography';
 
 export interface SymbolEntry {
-  /** The LaTeX name after the backslash, what the palette is searched by and recents are stored under. */
   readonly name: string;
   readonly char: string;
   readonly group: SymbolGroup;
-  /** Everyday words the name is looked up by. */
   readonly aliases: readonly string[];
 }
 
-/** Section heading keys in the `NotesEditor` namespace, in the order the groups are drawn. */
 export const SYMBOL_GROUP_LABEL_KEY: Readonly<Record<SymbolGroup | 'recent', string>> = {
   recent: 'SymbolGroupRecent',
   greek: 'SymbolGroupGreek',

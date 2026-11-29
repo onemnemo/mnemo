@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Which checker owns the underlines.
- *
- * Browser underlines have no correction surface after the native context menu
- * is suppressed, so Mnemo's proofing decorations are the only checker shown.
- */
-
 import { StrictMode, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

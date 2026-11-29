@@ -1,17 +1,4 @@
-/**
- * Drops unsafe link marks from a slice about to be pasted.
- *
- * The link mark's render already refuses an unsafe href, so this is not what
- * stops the javascript: link from executing; it stops it from being stored. A
- * copied slice reaches the document by two routes that skip the HTML parser's
- * own href check, the in-memory buffer and the JSON payload a crafted clipboard
- * can carry, so an unsafe href could otherwise persist in the note (inert, but
- * dead weight and a trap for any future renderer that does not go through the
- * mark's toDOM). Stripping it here keeps saved content clean at the source.
- *
- * Only the link mark carries a URL; the other marks are booleans or swatch
- * tokens with nothing to abuse, so the walk touches nothing else.
- */
+// A pasted slice skips the HTML parser's href check so an unsafe href is removed before it is stored.
 
 import { Fragment, type Mark, type Node as PMNode, Slice } from 'prosemirror-model';
 

@@ -1,14 +1,4 @@
-/**
- * LOCAL GATE, inert unless pointed at a database, so it never runs in CI.
- *
- * Runs the production mapper over a read-only copy of the real profile
- * database. Set MNEMO_CORPUS_DB to the copy's path; without it every case skips.
- *
- * Worth keeping even though it cannot run unattended: it is the only check that
- * exercises shapes nobody thought to write a fixture for. It is also not
- * sufficient on its own, real notes are already canonical, so a mapper bug that
- * only bites non-canonical data passes here. Both kinds of test have to exist.
- */
+// Inert unless MNEMO_CORPUS_DB points at a read-only copy of a profile database.
 
 import { describe, expect, it } from 'vitest';
 import { Node as PMNode } from 'prosemirror-model';
@@ -19,9 +9,7 @@ import type { Block } from '../../model/types';
 
 const dbPath = process.env.MNEMO_CORPUS_DB;
 
-// Imported only when the gate is actually running. `node:sqlite` prints an
-// experimental warning on load, and this file is otherwise inert, no reason to
-// put that on every unrelated test run forever.
+// Loaded only when the gate runs because node:sqlite warns on load.
 const sqlite = dbPath ? await import('node:sqlite') : null;
 
 function canonical(value: unknown): string {
@@ -57,8 +45,7 @@ interface CorpusNote {
 
 function loadCorpus(path: string): CorpusNote[] {
   if (!sqlite) return [];
-  // Read-only: this points at a copy of a real profile, and the gate must never
-  // be the reason the user's database changes.
+  // Read-only so the gate never changes the database.
   const db = new sqlite.DatabaseSync(path, { readOnly: true });
   const rows = db.prepare("SELECT Key, Value FROM Storage WHERE Key LIKE 'note_%'").all() as {
     Key: string;
@@ -115,10 +102,8 @@ describe.skipIf(!dbPath)('real corpus round trip', () => {
     expect(churned).toEqual([]);
   });
 
-  it('preserves the first cycle against the stored bytes where the store is already canonical', () => {
-    // Not every note is expected to match its stored bytes, legacy shapes are
-    // normalized on the way in, which is the point of the normalization pass.
-    // What this reports is how many needed it, so a surprise is visible.
+  it('matches the stored bytes for canonical notes', () => {
+    // Legacy shapes are normalized on the way in so not every note matches its bytes.
     let identical = 0;
     for (const note of notes) {
       if (wireBytes(cycle(note.blocks)) === wireBytes(note.blocks)) identical += 1;

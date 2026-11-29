@@ -15,8 +15,6 @@ import {
 
 const { schema } = createEditorSchema();
 
-// --- doc builders -----------------------------------------------------------
-
 function line(text?: string): PMNode {
   return schema.nodes.line.create(null, text ? schema.text(text) : null);
 }
@@ -36,7 +34,6 @@ function doc(...blocks: PMNode[]): PMNode {
   return schema.nodes.doc.create(null, blocks);
 }
 
-/** The document as an indented outline, one block per line, so a structure reads at a glance. */
 function outline(node: PMNode, depth = 0): string[] {
   const out: string[] = [];
   node.forEach((child) => {
@@ -48,7 +45,6 @@ function outline(node: PMNode, depth = 0): string[] {
   return out;
 }
 
-/** Position just before the block reached by `path`, child indexes among blocks only. */
 function blockPos(document: PMNode, path: readonly number[]): number {
   let parent = document;
   let contentStart = 0;
@@ -76,7 +72,6 @@ function blockPos(document: PMNode, path: readonly number[]): number {
   return pos;
 }
 
-/** Absolute position `offset` into the line of the block at `path`. */
 function caretAt(document: PMNode, path: readonly number[], offset: number): number {
   return blockPos(document, path) + 2 + offset;
 }
@@ -97,8 +92,6 @@ function run(document: PMNode, command: Command, from: number, to = from): { sta
 function stateOf(document: PMNode): EditorState {
   return EditorState.create({ schema, doc: document });
 }
-
-// --- indent -----------------------------------------------------------------
 
 describe('indentTransaction', () => {
   it('nests an item under the item above it, sub-list and all', () => {
@@ -176,8 +169,6 @@ describe('indentListItem (Tab)', () => {
     expect(handled).toBe(false);
   });
 });
-
-// --- outdent ----------------------------------------------------------------
 
 describe('outdentTransaction', () => {
   it('lifts a child out after its parent', () => {
@@ -271,8 +262,6 @@ describe('bindings', () => {
   });
 
   it('answers Tab in prose as well, so focus never leaves the editor', () => {
-    // Unbound, the browser walks to the next tab stop inside the note (a to-do
-    // box, a card link) and the keystrokes after it go there instead.
     const d = doc(para('plain'));
     const { state, handled } = run(d, listNestingKeyBindings().Tab, caretAt(d, [0], 0));
     expect(handled).toBe(true);

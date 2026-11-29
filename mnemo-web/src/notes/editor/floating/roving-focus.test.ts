@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The roving tabindex, exercised over plain buttons rather than through either
- * surface that uses it. What is being proved here is the group arithmetic, and
- * a real toolbar would drag the command catalog and a live document in with it.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRovingFocus, type RovingFocus } from './roving-focus';
 
@@ -13,7 +7,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-/** `n` buttons in the document, since jsdom will not focus a detached element. */
+// Buttons join the document because jsdom will not focus a detached element.
 function buttons(n: number): HTMLButtonElement[] {
   const host = document.createElement('div');
   document.body.appendChild(host);
@@ -34,7 +28,6 @@ function focusedIndex(): string | undefined {
   return (document.activeElement as HTMLElement | null)?.dataset.index;
 }
 
-/** The single control carrying the group's tab stop, by its index attribute. */
 function tabStop(row: readonly HTMLButtonElement[]): string | undefined {
   const stops = row.filter((el) => el.tabIndex === 0);
   if (stops.length !== 1) throw new Error(`expected one tab stop, found ${String(stops.length)}`);
@@ -57,11 +50,6 @@ describe('one tab stop', () => {
     expect(tabStop(row)).toBe('1');
   });
 
-  /**
-   * Availability moves with the caret, so a group that captured its controls
-   * would offer a disabled one as the way in. Re-reading is the whole reason
-   * the rows arrive as a callback.
-   */
   it('moves off a control that has just been disabled', () => {
     const row = buttons(3);
     const group = createRovingFocus(() => [row]);
@@ -101,7 +89,6 @@ describe('moving along a row', () => {
     expect(focusedIndex()).toBe('0');
   });
 
-  /** A ring this short reads as stuck rather than bounded when the ends refuse. */
   it('wraps at both ends', () => {
     const row = buttons(3);
     const group = createRovingFocus(() => [row]);
@@ -166,8 +153,6 @@ describe('moving between rows', () => {
     expect(focusedIndex()).toBe('6');
   });
 
-  /** The palette's two rows are not the same length, and the shorter one must
-   * still be reachable from anywhere in the longer one. */
   it('clamps the column to a shorter row', () => {
     const { group } = grid();
     group.focus();
@@ -184,7 +169,7 @@ describe('moving between rows', () => {
     expect(focusedIndex()).toBe('4');
   });
 
-  it('a single row has nowhere vertical to go, and says so', () => {
+  it('a single row has no vertical move', () => {
     const row = buttons(3);
     const group = createRovingFocus(() => [row]);
     group.focus();

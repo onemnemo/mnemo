@@ -1,11 +1,3 @@
-/**
- * Matches a key press against editor actions' chords as the keybind store holds them right now.
- *
- * The note editor binds most chords statically from the command catalog. An action matched here
- * follows a rebind at once, and falls back to the manifest default while the store has no row for
- * it, which is how it behaves before the catalog loads or against a Host that does not serve it.
- */
-
 import { matchesEvent, parseChord, type ParsedChord } from '@/keybinds/chord';
 import { localMatcher, type LocalActionMatcher } from '@/keybinds/local';
 import { useKeybindStore } from '@/keybinds/store';
@@ -34,7 +26,7 @@ function liveMatcher(keybinds: readonly Keybind[]): LocalActionMatcher {
   return matcher;
 }
 
-/** Which of `actionDefaults` a press is, or null. An action the catalog has no row for answers to its default chord. */
+/** An action with no row in the store answers to its default chord. */
 export function liveChordAction<A extends string>(
   event: KeyboardEvent,
   actionDefaults: Readonly<Record<A, string>>,

@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Checks exit-save warnings and host reporting. Neither reporting failure may interrupt caller
- * cleanup.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useI18nStore } from '@/i18n/store';
@@ -30,7 +25,6 @@ function stubFetch(): ReturnType<typeof vi.fn> {
   return fetchMock;
 }
 
-/** What the host was sent, parsed. */
 function sentBody(fetchMock: ReturnType<typeof vi.fn>): unknown {
   const init = fetchMock.mock.calls[0][1] as RequestInit;
   return JSON.parse(init.body as string);
@@ -88,7 +82,6 @@ describe('an exit inside the host grace period', () => {
     resetShutdownForTests();
   });
 
-  /** Runs one window close with a second write that never answers; returns when the host heard of it. */
   async function closeWithStalledRetry(holdLands: boolean): Promise<number> {
     vi.useFakeTimers();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -133,7 +126,6 @@ describe('a host report that never answers', () => {
     resetShutdownForTests();
   });
 
-  /** A fetch that hangs on the lost-save report and answers everything else. */
   function stallReport(): { readyAt: () => number } {
     const start = Date.now();
     let readyAt = -1;
@@ -238,13 +230,11 @@ describe('reporting a note whose last write did not land', () => {
     });
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0][0]).toBe('/api/app/save-lost');
-    // An identifier and two names, never the note's own text.
     expect(sentBody(fetchMock)).toEqual({ noteId: 'note-1', verdict: 'failed', trigger: 'close' });
   });
 
   it('falls back to the untitled name when the note has no title of its own', async () => {
     stubFetch();
-    // Untitled notes have an empty title, not a missing title.
     mocks.title.mockReturnValue('');
 
     await reportLostSave('note-1', { status: 'conflict', ver: 4 }, 'close');
@@ -296,8 +286,6 @@ describe('reporting a note whose last write did not land', () => {
       vi.fn(() => Promise.reject(new Error('no host'))),
     );
 
-    // A shutdown participant awaits this, so a rejection here would turn a lost
-    // note into a failed exit step.
     await expect(reportLostSave('note-1', { status: 'failed', error: null }, 'shutdown')).resolves.toBeUndefined();
     expect(useToastStore.getState().toasts).toHaveLength(1);
   });
@@ -309,7 +297,6 @@ describe('reporting a note whose last write did not land', () => {
     });
 
     await expect(reportLostSave('note-1', { status: 'failed', error: null }, 'close')).resolves.toBeUndefined();
-    // Reporting failure must not prevent asset-session cleanup.
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 });

@@ -7,7 +7,6 @@ import { serializeInlineMarkdown } from './markdown-serialize';
 import { flattenDisplay } from './spans';
 import { defaultTextStyle, type InlineSpan, type TextStyle } from './types';
 
-/** A span list flattened to `text|flags` rows, so a test reads as one line per span. */
 function rows(spans: readonly InlineSpan[]): string[] {
   return spans.map((span) => {
     if (span.kind === 'equation') return `eq:${span.latex}`;
@@ -22,15 +21,11 @@ function flags(style: TextStyle): string {
   if (style.italic) on.push('i');
   if (style.strikethrough) on.push('s');
   if (style.code) on.push('code');
-  // Compared against null, not truthiness: a link set to the empty string is a
-  // different (and wrong) state from no link at all, and truthiness hides it.
   if (style.linkUrl !== null) on.push(`link=${style.linkUrl}`);
   return on.length > 0 ? `|${on.join(',')}` : '';
 }
 
 describe('empty input', () => {
-  // A block with no spans has nowhere to put the caret, so every one of these
-  // has to produce a span rather than an empty list.
   it.each([
     ['empty string', ''],
     ['whitespace', '   '],
@@ -73,8 +68,6 @@ describe('emphasis', () => {
   });
 
   it('treats a single tilde as strikethrough, unlike the C# parser', () => {
-    // GFM allows one tilde; Markdig requires two and leaves this as plain text.
-    // Pinned so the divergence is a decision on record, not a surprise later.
     expect(rows(parseInlineMarkdown('~one~'))).toEqual(['one|s']);
   });
 
@@ -123,8 +116,6 @@ describe('links', () => {
   });
 
   it('leaves a destination that is not a bare www host alone', () => {
-    // Matches the C# NormalizeUrl, which only ever adds a scheme to `www.`.
-    // Relative and custom-scheme destinations have to survive untouched.
     expect(rows(parseInlineMarkdown('[docs](mnemo.app)'))).toEqual(['docs|link=mnemo.app']);
   });
 
@@ -135,9 +126,6 @@ describe('links', () => {
   });
 
   it('drops a link with an empty destination', () => {
-    // A styled span that renders as a link and navigates nowhere is worse than
-    // plain text. Asserted on the span itself, since an empty-string linkUrl
-    // and a null one both render as "no visible href" in a flattened row.
     const spans = parseInlineMarkdown('[text]()');
     expect(spans).toEqual([{ kind: 'text', text: 'text', style: defaultTextStyle }]);
     expect((spans[0] as { style: TextStyle }).style.linkUrl).toBeNull();
@@ -158,7 +146,6 @@ describe('math', () => {
   });
 
   it('gives an equation no style even inside bold', () => {
-    // Matches the C# span model, where EquationSpan carries no style at all.
     const spans = parseInlineMarkdown('**$x^2$**');
     expect(spans).toHaveLength(1);
     expect(spans[0]).toEqual({ kind: 'equation', latex: 'x^2', style: defaultTextStyle });
@@ -205,8 +192,6 @@ describe('block flattening', () => {
   });
 
   it('flattens a heading to its text, losing the level', () => {
-    // The block type comes from the op, never from the markdown, so `#` here is
-    // formatting the model cannot express and should not be able to smuggle in.
     expect(rows(parseInlineMarkdown('# Title'))).toEqual(['Title']);
   });
 
@@ -232,7 +217,6 @@ describe('html', () => {
     expect(rows(parseInlineMarkdown('a <span> b'))).toEqual(['a  b']);
   });
 
-  // The host parser reads the same vectors.
   const lineBreakVectors = JSON.parse(
     readFileSync(new URL('../../../../Mnemo.Infrastructure.Tests/Notes/inline-line-breaks.json', import.meta.url), 'utf8'),
   ) as { name: string; markdown: string; rows: string[]; written?: string }[];
@@ -242,7 +226,7 @@ describe('html', () => {
   });
 
   it.each(lineBreakVectors.filter((vector) => vector.written !== undefined))(
-    'writes a break at the edge of styled text outside the styling: $name',
+    'writes an edge break outside the styling: $name',
     ({ markdown, written }) => {
       const spans = parseInlineMarkdown(markdown);
       expect(serializeInlineMarkdown(spans)).toBe(written);
@@ -261,8 +245,6 @@ describe('html', () => {
 
 describe('normalization', () => {
   it('merges adjacent runs that ended up with the same style', () => {
-    // A rejected fraction token is pushed as its own span between two text
-    // spans; all three share a style, so normalization must collapse them.
     expect(rows(parseInlineMarkdown(String.raw`x\1/0y`))).toEqual([String.raw`x\1/0y`]);
   });
 

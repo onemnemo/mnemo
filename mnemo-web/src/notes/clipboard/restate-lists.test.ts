@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { restateLists } from './restate-lists';
 
-/** Parses HTML the way the sanitiser does, minus the scrubbing this is not about. */
 function fragmentOf(html: string): DocumentFragment {
   const template = document.createElement('template');
   template.innerHTML = html;
@@ -16,7 +15,6 @@ function restated(html: string): DocumentFragment {
   return fragment;
 }
 
-/** The marker each top-level element carries, so a shape is easy to assert against. */
 function markers(parent: ParentNode): string[] {
   return Array.from(parent.children).map((element) => {
     if (element.hasAttribute('data-bullet')) return 'bullet';

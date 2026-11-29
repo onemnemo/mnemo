@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The symbol picker over a real editor: how it opens, what a pick leaves in
- * the note, and where the caret goes afterwards.
- */
-
 import { act } from 'react';
 import { EditorView } from 'prosemirror-view';
 import { TextSelection } from 'prosemirror-state';

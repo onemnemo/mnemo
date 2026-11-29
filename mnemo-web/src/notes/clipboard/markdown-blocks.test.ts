@@ -5,14 +5,12 @@ import { MAX_BLOCKS, MAX_TABLE_COLUMNS, parseMarkdownToBlocks } from './markdown
 import { flattenDisplay } from '../model/spans';
 import { isTextSpan, type Block } from '../model/types';
 
-/** The one block a single-line input parses to. */
 function one(markdown: string): Block {
   const blocks = parseMarkdownToBlocks(markdown);
   expect(blocks).toHaveLength(1);
   return blocks[0];
 }
 
-/** The flattened text of a block's inline content. */
 const textOf = (block: Block) => flattenDisplay(block.spans);
 
 describe('parseMarkdownToBlocks: nothing', () => {
@@ -167,8 +165,6 @@ describe('parseMarkdownToBlocks: atomic blocks', () => {
   it('reads an opener with no closer as text rather than as a fence to the end', () => {
     const blocks = parseMarkdownToBlocks('before\n$$\nafter\n# Title');
     expect(blocks.map((b) => b.type)).toEqual(['Text', 'Text', 'Text', 'Heading1']);
-    // The opener itself reads as an empty inline equation, which is what two dollars are to the
-    // inline parser; what matters is that the lines after it are still their own blocks.
     expect(textOf(blocks[2])).toBe('after');
   });
 
@@ -179,9 +175,6 @@ describe('parseMarkdownToBlocks: atomic blocks', () => {
   });
 
   it('reads a lone image, unescaping the alt and stripping angle brackets', () => {
-    // A backslash in the alt is unescaped and `<target>` brackets are stripped,
-    // both matching the desktop reader. An alt containing a literal `]` is not
-    // representable through the shared regex, on either side, so it is not tested.
     const img = one('![a\\\\b](<img/x.png>)');
     expect(img.type).toBe('Image');
     expect(img.payload).toEqual({
@@ -300,8 +293,7 @@ describe('parseMarkdownToBlocks: inline markdown inside blocks', () => {
     expect(fraction).toMatchObject({ kind: 'fraction', numerator: 1, denominator: 2 });
   });
 
-  it('preserves leading indentation is left to the inline parser, keeping the raw line', () => {
-    // The plain-text fallback passes the untrimmed line, matching the desktop.
+  it('keeps the raw line, indentation included', () => {
     const block = one('    trailing thought');
     expect(block.type).toBe('Text');
     expect(textOf(block)).toContain('trailing thought');
@@ -309,19 +301,14 @@ describe('parseMarkdownToBlocks: inline markdown inside blocks', () => {
 });
 
 describe('parseMarkdownToBlocks: block-count cap', () => {
-  // Generous timeout: parsing MAX_BLOCKS-plus lines is real synchronous work that runs well
-  // inside vitest's 5000ms default alone, but not always under a full-suite run sharing the
-  // machine with other heavy tests.
   it('folds the tail of a pathologically long paste into one verbatim block', { timeout: 20000 }, () => {
     const overflow = 50;
     const lineCount = MAX_BLOCKS + overflow;
     const blocks = parseMarkdownToBlocks(Array.from({ length: lineCount }, () => 'x').join('\n'));
 
-    // The cap holds: the first MAX_BLOCKS lines are their own blocks, the rest is one.
     expect(blocks).toHaveLength(MAX_BLOCKS + 1);
     const tail = blocks[blocks.length - 1];
     expect(tail.type).toBe('Text');
-    // No characters are dropped: the tail block carries every remaining line.
     expect(flattenDisplay(tail.spans)).toBe(Array.from({ length: overflow }, () => 'x').join('\n'));
   });
 
@@ -350,7 +337,6 @@ describe('parseMarkdownToBlocks: whole documents', () => {
 });
 
 describe('parseMarkdownToBlocks: nested lists', () => {
-  /** The parsed blocks as an indented outline of type and text. */
   function outline(blocks: readonly Block[], depth = 0): string[] {
     const out: string[] = [];
     for (const block of blocks) {
@@ -372,8 +358,6 @@ describe('parseMarkdownToBlocks: nested lists', () => {
   });
 
   it('nests any list kind under any other, at whatever indent the writer chose', () => {
-    // A tab reads as four columns: deeper than "done" at three, so it goes under
-    // it, and no deeper than "star" at six, so it lands beside that one.
     const blocks = parseMarkdownToBlocks('1. one\n   - [x] done\n      * star\n\t1. tabbed');
     expect(outline(blocks)).toEqual([
       'NumberedList:one',
@@ -399,7 +383,6 @@ describe('parseMarkdownToBlocks: nested lists', () => {
     expect(blocks.map((b) => b.children)).toEqual([null, null]);
   });
 
-  // The same budget as the cap test above: thousands of inline parses share the machine with the suite.
   it('counts nested items toward the block cap', { timeout: 20000 }, () => {
     const lines: string[] = [];
     for (let i = 0; i < MAX_BLOCKS + 5; i++) lines.push(i % 2 === 0 ? '- a' : '  - b');
@@ -415,7 +398,6 @@ describe('parseMarkdownToBlocks: nested lists', () => {
     expect(total).toBe(MAX_BLOCKS + 1);
   });
 
-  /** Every block in the tree, nested ones included. */
   const total = (list: readonly Block[]): number =>
     list.reduce((sum, b) => sum + 1 + (b.children ? total(b.children) : 0), 0);
 
@@ -427,7 +409,6 @@ describe('parseMarkdownToBlocks: nested lists', () => {
     expect(blocks.map((b) => b.type)).toEqual(['Table', 'Text']);
     const rows = blocks[0].children ?? [];
     expect((blocks[0].payload as { headerRows: boolean[] }).headerRows).toHaveLength(rows.length);
-    // The rows not taken, from the first one, are the text block, every character kept.
     expect(textOf(blocks[1])).toBe(body.slice(rows.length - 1).join('\n'));
   });
 
@@ -448,7 +429,6 @@ describe('parseMarkdownToBlocks: nested lists', () => {
     const table = blocks[0];
     expect((table.payload as { columnWidths: number[] }).columnWidths).toHaveLength(MAX_TABLE_COLUMNS);
     for (const row of table.children ?? []) expect(row.children).toHaveLength(MAX_TABLE_COLUMNS);
-    // The cells past the cap join the last column rather than being dropped.
     const last = table.children?.[1]?.children?.[MAX_TABLE_COLUMNS - 1];
     expect(textOf(last as Block)).toBe(wide.slice(MAX_TABLE_COLUMNS - 1).join(' | '));
   });

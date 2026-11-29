@@ -1,14 +1,3 @@
-/**
- * The two-column layouts on screen, measured for the column drop resolver.
- *
- * Only layouts inside a run of top-level blocks are read, the blocks the reorder
- * has already found near the viewport, so the cost follows what is on screen
- * rather than the size of the note. A layout nested in a cell is measured as a
- * row of its own at the next depth. Every rect comes from the node's own
- * element through `nodeDOM`, which is the layout the CSS produced, splitter
- * widget and all.
- */
-
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 
@@ -16,7 +5,6 @@ import { lineOf } from '../blocks/shared';
 import type { BlockRow } from './resolve-block-reorder';
 import type { ColumnRow, Lane } from './resolve-column-drop';
 
-/** Every layout inside the top-level blocks `firstIndex` through `lastIndex`, outermost first. */
 export function measureColumnRows(view: EditorView, firstIndex: number, lastIndex: number): ColumnRow[] {
   const doc = view.state.doc;
   const out: ColumnRow[] = [];

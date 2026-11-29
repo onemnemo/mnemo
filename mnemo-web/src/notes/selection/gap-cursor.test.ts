@@ -28,7 +28,6 @@ const twoColumn = (left: PMNode, right: PMNode) =>
   schema.nodes.twoColumn.create(null, [line(), left, right]);
 const doc = (...blocks: PMNode[]) => schema.nodes.doc.create(null, blocks);
 
-/** Every position in `document` a gap cursor is valid at. */
 function gapsIn(document: PMNode): number[] {
   const found: number[] = [];
   for (let pos = 0; pos <= document.content.size; pos++) {
@@ -37,7 +36,6 @@ function gapsIn(document: PMNode): number[] {
   return found;
 }
 
-/** The caret at `offset` in the line of the `index`-th top-level block. */
 function caretIn(document: PMNode, index: number, offset = 0): number {
   let start = -1;
   document.forEach((_node, pos, at) => {
@@ -49,7 +47,6 @@ function caretIn(document: PMNode, index: number, offset = 0): number {
 describe('holdsAnyCaret', () => {
   it('is true for a block whose own line takes the caret', () => {
     expect(holdsAnyCaret(para('text'))).toBe(true);
-    // The caption is a real line, so an image is not one of these blocks.
     expect(holdsAnyCaret(image())).toBe(true);
   });
 
@@ -92,7 +89,6 @@ describe('gapCursorValid', () => {
 
   it('offers one inside a column cell that starts with a divider', () => {
     const document = doc(twoColumn(column(divider(), para('a')), column(para('b'))));
-    // Past the row's own line and the cell's, which is where the cell's blocks begin.
     const at = 1 + line().nodeSize + 1 + line().nodeSize;
     expect(gapsIn(document)).toEqual([at]);
   });
@@ -100,8 +96,6 @@ describe('gapCursorValid', () => {
   it('offers one after a nested divider, where the sub-list ends', () => {
     const item = schema.nodes.bulletItem.create(null, [line('item'), divider()]);
     const document = doc(item);
-    // Not above the divider, where the item's own line already ends, but below
-    // it, where the item runs out and nothing else takes the caret.
     expect(gapsIn(document)).toEqual([1 + line('item').nodeSize + divider().nodeSize]);
   });
 });

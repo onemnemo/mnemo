@@ -7,29 +7,8 @@ import { useMeasuredWidth } from '@/lib/useMeasuredWidth';
 import { coverCss } from './covers';
 import { customCoverRequestPath, isCustomCover, parseCoverCrop } from './cover-upload';
 
-/** The banner's fixed height in pixels; only its width follows the pane. */
 export const COVER_BANNER_HEIGHT = 140;
 
-/**
- * The page cover: a full-bleed banner over the document, or nothing. It carries
- * no controls of its own; changing and removing a cover live in the affordance
- * row under it, beside the icon control, so there is one place to look for the
- * header's controls whether or not a cover is set.
- *
- * The bytes load before either branch is chosen, because switching a note between
- * a preset and an uploaded cover would otherwise change how many hooks this runs.
- * A custom cover with a stored crop draws through `fitCropToContainer`, measuring
- * its own width so the frame can widen or narrow (the pane resizing, the sidebar
- * opening) without the crop sliding the subject out of view; one still uncropped,
- * unmeasured, or carrying a crop this build cannot parse falls back to plain cover
- * fit.
- *
- * A parsed crop with the natural size not in yet is a layout that has not been
- * computed, not a decision that it is uncropped: painting it plain would show the
- * whole picture for a frame and then snap to the crop the moment the size answers.
- * That image stays invisible until both answers are in, rather than choosing
- * a class ahead of the layout that decides which one is right.
- */
 export function CoverBanner({
   token,
   crop,
@@ -37,7 +16,6 @@ export function CoverBanner({
 }: {
   token: string | null;
   crop: string | null;
-  /** The banner's own measured width in pixels, for a caller framing a new crop against the same band. */
   onBandWidth?: (width: number) => void;
 }) {
   const url = useAssetObjectUrl(customCoverRequestPath(token));
@@ -48,8 +26,6 @@ export function CoverBanner({
     onBandWidth?.(width);
   }, [width, onBandWidth]);
 
-  // A new source invalidates whatever size the last one reported; the fallback framing
-  // covers the gap until the new image's own load event answers.
   useEffect(() => {
     setNatural(null);
   }, [url]);
@@ -64,8 +40,7 @@ export function CoverBanner({
       ? fitCropToContainer(parsed, { width, height: COVER_BANNER_HEIGHT }, natural)
       : null;
   const cropped = layout !== null && layout.width > 0 && layout.height > 0;
-  // A stored crop with no layout yet is a snap waiting to happen (the natural size or the
-  // band's own width has not answered), not a picture that is genuinely uncropped.
+  // A stored crop with no layout yet is pending.
   const layoutPending = parsed !== null && layout === null;
 
   return (

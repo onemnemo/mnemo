@@ -1,16 +1,5 @@
 /**
- * The proofing status, shared by the editor and the settings page.
- *
- * The active set is the host's answer, not a setting the client reads back: it
- * is resolved from the stored preference, the older spellcheck setting and what
- * is actually installed, and only the host can see all three. So every surface
- * reads `status.active`, and a write goes through the generic settings PUT
- * followed by an invalidation of this key.
- *
- * A note may override the set, so the status is asked per note and cached under
- * a key that carries the note id. The invalidation is deliberately the shared
- * prefix: the settings page and every open note hold their own entry, and a
- * change to the global set moves all of them.
+ * The host resolves the active set so every caller reads `status.active`. Writes invalidate the shared key prefix.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,7 +11,7 @@ export const PROOFING_STATUS_KEY = ['proofing', 'status'] as const;
 export const PROOFING_PERSONAL_KEY = ['proofing', 'personal'] as const;
 export const PROOFING_IGNORES_KEY = ['proofing', 'ignores'] as const;
 
-/** The app's one client. Tests build their own rather than reaching for this. */
+/** Tests build their own client rather than reaching for this one. */
 export const proofingClient: ProofingClient = createProofingClient();
 
 const NO_LANGUAGES: readonly string[] = [];
@@ -31,9 +20,7 @@ export function useProofingStatus(noteId?: string) {
   return useQuery({
     queryKey: [...PROOFING_STATUS_KEY, noteId ?? 'global'],
     queryFn: ({ signal }) => proofingClient.status(noteId ?? null, signal),
-    // A dictionary that is still loading becomes ready without anything the
-    // user does, so the editor needs to hear about it without a reload. One
-    // nobody has asked for reports ready, so this stops on its own.
+    // Polls while a dictionary is loading so it is picked up without a reload.
     refetchInterval: (query) => (isLoadingEffective(query.state.data) ? 2000 : false),
   });
 }
@@ -47,16 +34,13 @@ export function useProofingPersonalWords(enabled = true) {
 }
 
 /**
- * What this note is meant to be checked in: its own list when it overrides the
- * defaults, and the global active set otherwise. Unfiltered, so a language that
- * is installed but still being read is still in it.
+ * Its own list is used if it overrides the defaults otherwise the global active set. Languages still loading are included.
  */
 export function effectiveLanguages(status: ProofingStatus | undefined): readonly string[] {
   if (!status) return NO_LANGUAGES;
   return status.note?.effective ?? status.active;
 }
 
-/** True while a language the note is checked in is still being read. */
 export function isLoadingEffective(status: ProofingStatus | undefined): boolean {
   if (!status) return false;
   const loading = new Set(
@@ -65,12 +49,7 @@ export function isLoadingEffective(status: ProofingStatus | undefined): boolean 
   return effectiveLanguages(status).some((id) => loading.has(id));
 }
 
-/**
- * The ready languages with the revision of each, as one string.
- *
- * It moves when a dictionary is replaced under the same id, which the id list
- * alone would not show.
- */
+/** A replaced dictionary changes its revision. */
 export function readyLanguageKey(status: ProofingStatus | undefined): string {
   if (!status) return '';
   const revisions = new Map(status.languages.map((language) => [language.id, language.revision]));
@@ -80,11 +59,7 @@ export function readyLanguageKey(status: ProofingStatus | undefined): string {
 }
 
 /**
- * The languages the editor can check in right now, in order.
- *
- * Says nothing about whether the user wants checking: that is the stored
- * `Proofing.Enabled` toggle, which the editor reads live so turning it off
- * takes effect on the keystroke rather than on the next status fetch.
+ * The on/off toggle is not included because the editor reads it live.
  */
 export function readyLanguages(status: ProofingStatus | undefined): readonly string[] {
   if (!status) return NO_LANGUAGES;
@@ -95,11 +70,7 @@ export function readyLanguages(status: ProofingStatus | undefined): readonly str
 }
 
 /**
- * The words one note accepts that the dictionary does not.
- *
- * Kept per note rather than folded into the status, because it is read by the
- * one surface that manages them and by the editor that has to un-mark a word the
- * moment it is ignored, and neither wants the whole catalogue with it.
+ * Kept apart from the status so the editor and the settings page each read only what they need.
  */
 export function useProofingNoteIgnores(noteId: string | undefined) {
   return useQuery({
@@ -118,13 +89,7 @@ export function useInvalidateProofing(): () => void {
 }
 
 /**
- * What a caller wants to hear about one write, by the variables it was made with.
- *
- * These ride on the mutation itself rather than on the `mutate` call. A hook's
- * observer follows only its latest call, so options handed to `mutate` are
- * dropped the moment a second write starts, and a list where two rows can be
- * acted on in quick succession would lose the first row's receipt. The mutation
- * keeps its own options and fires them for every write it made.
+ * Set on the mutation so a second write started before the first ends does not drop them.
  */
 export interface WriteCallbacks<TData, TVariables> {
   readonly onSuccess?: (data: TData, variables: TVariables) => void;
@@ -133,19 +98,7 @@ export interface WriteCallbacks<TData, TVariables> {
 }
 
 /**
- * The writes to the personal word list.
- *
- * Every host reply carries the whole list as it now stands, so success
- * reconciles PROOFING_PERSONAL_KEY straight from the answer with no follow-up
- * fetch. It deliberately never touches PROOFING_STATUS_KEY: the editor and the
- * language picker read that, and a personal word is not a language change. A
- * failure rereads the word list alone to settle the cache back to the host's
- * truth.
- *
- * Silent, because the caller says what went wrong. The host refuses a word the
- * checker could never ask about and a list that is full by name, and the app's
- * blanket "that change could not be saved" on top of that answer is the less
- * useful of the two.
+ * A host reply holds the whole list so success sets the cache from it. Errors are silent since the caller reports them. The status is not touched.
  */
 function usePersonalWordWrite<V>(
   run: (vars: V) => Promise<PersonalWords>,
@@ -167,13 +120,7 @@ function usePersonalWordWrite<V>(
   });
 }
 
-/**
- * The lists a word write touches, and nothing else.
- *
- * The editor's menu writes straight through the client rather than through the
- * mutations below, so this is what settles the caches afterwards. It leaves the
- * status alone on purpose: a word is not a language change.
- */
+/** The status is left alone since a word is not a language change. */
 export function useInvalidateProofingWords(noteId?: string): () => void {
   const client = useQueryClient();
   return () => {
@@ -203,10 +150,7 @@ export function useRemovePersonalWord(on?: WriteCallbacks<PersonalWords, RemoveP
 }
 
 /**
- * A scope change, as the two calls the host actually offers: add at the new
- * scope, then drop the old. The order is load-bearing. A failure between them
- * leaves the word under both scopes rather than under neither, and the write's
- * own onError reread then settles the list.
+ * The order matters since a failure between the two leaves the word in both scopes never in neither.
  */
 export function useRescopePersonalWord(on?: WriteCallbacks<PersonalWords, RescopePersonalWordVars>) {
   return usePersonalWordWrite<RescopePersonalWordVars>(async ({ word, from, to }) => {
@@ -215,10 +159,6 @@ export function useRescopePersonalWord(on?: WriteCallbacks<PersonalWords, Rescop
   }, on);
 }
 
-/**
- * The writes to one note's ignore list, reconciled from the reply the way the
- * personal list is.
- */
 function useNoteIgnoreWrite(
   noteId: string,
   run: (word: string) => Promise<NoteIgnores>,

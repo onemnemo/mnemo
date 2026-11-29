@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The block keys, driven through a mounted view with the real editable plugin stack so the
- * order they sit in is part of what is proved: Escape reaches them only when nothing above
- * wants it, and Shift+Up keeps its native meaning until blocks are marked.
- */
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -423,7 +417,6 @@ function allSids(view: EditorView): string[] {
   return out;
 }
 
-/** The text of each block in a column cell of the first two-column row. */
 function cellTexts(view: EditorView, cell: number, layout = 1): string[] {
   const row = view.state.doc.child(layout);
   const cells: PMNode[] = [];

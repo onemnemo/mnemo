@@ -35,13 +35,12 @@ function stateWith(document: PMNode): EditorState {
   return EditorState.create({ schema, doc: document, plugins: [containerCaretGuard()] });
 }
 
-/** Position inside the structural line of the first node matching `typeName`. */
 function ownLinePos(document: PMNode, typeName: string): number {
   let found = -1;
   document.descendants((node, pos) => {
     if (found >= 0) return false;
     if (node.type.name === typeName) {
-      found = pos + 2; // into the block, into its line
+      found = pos + 2;
       return false;
     }
     return true;
@@ -49,7 +48,6 @@ function ownLinePos(document: PMNode, typeName: string): number {
   return found;
 }
 
-/** The line node holding the selection head. */
 function headLine(state: EditorState): PMNode {
   return state.selection.$head.parent;
 }
@@ -61,7 +59,7 @@ describe('container caret guard', () => {
     const state = stateWith(splitDoc());
     const tcLine = state.doc.resolve(ownLinePos(state.doc, 'twoColumn'));
     const cellLine = state.doc.resolve(ownLinePos(state.doc, 'columnGroup'));
-    const proseLine = state.doc.resolve(2); // inside "above"
+    const proseLine = state.doc.resolve(2);
     expect(inCaretlessLine(tcLine)).toBe(true);
     expect(inCaretlessLine(cellLine)).toBe(true);
     expect(inCaretlessLine(proseLine)).toBe(false);
@@ -80,7 +78,6 @@ describe('container caret guard', () => {
 
   it('moves a backward-travelling caret out of a cell line to the block above the split', () => {
     const base = stateWith(splitDoc());
-    // Start below the split so the jump into the cell line reads as backward.
     const endPos = base.doc.content.size - 3;
     const seated = base.apply(base.tr.setSelection(TextSelection.create(base.doc, endPos)));
     const cellPos = ownLinePos(seated.doc, 'columnGroup');
@@ -89,10 +86,8 @@ describe('container caret guard', () => {
   });
 
   it('turns around at the document edge rather than losing the caret', () => {
-    // The split is the first block: backward from its line has nowhere to go.
     const state = stateWith(doc(twoColumn(column(para('L')), column(para('R'))), para('below')));
     const pos = ownLinePos(state.doc, 'twoColumn');
-    // Seat the caret after the split first, so the guard reads the move as backward.
     const seated = state.apply(
       state.tr.setSelection(TextSelection.create(state.doc, state.doc.content.size - 3)),
     );
@@ -115,8 +110,6 @@ describe('container caret guard', () => {
     const state = stateWith(nested);
     const pos = ownLinePos(state.doc, 'twoColumn');
     const next = state.apply(state.tr.setSelection(TextSelection.create(state.doc, pos)));
-    // Forward through outer line, outer-left cell line, inner line, inner cell
-    // line, all hidden, landing on the first real text.
     expect(headLine(next).textContent).toBe('inner L');
     expect(inCaretlessLine(next.selection.$head)).toBe(false);
   });
@@ -155,8 +148,6 @@ describe('a range whose anchor is the end sitting in a caret-less line', () => {
   it('relocates the anchor, not only the head', () => {
     const state = stateWith(splitDoc());
     const cellLine = ownLinePos(state.doc, 'columnGroup');
-    // Anchor in the cell's hidden line, head in the block inside that cell: the
-    // shape a click on the lane's padding and a drag into its text produces.
     const next = state.apply(
       state.tr.setSelection(
         TextSelection.between(state.doc.resolve(cellLine), state.doc.resolve(cellLine + 3)),

@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The inverted drag: what a block's own body reaches for, and how long it stays reachable.
- *
- * The registration is the part that breaks quietly. StrictMode runs the registering effect's
- * cleanup and then the effect again, so a cleanup that deletes unconditionally leaves the app
- * with a picture nobody can drag and a test suite that never notices.
- */
-
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { EditorView } from 'prosemirror-view';
@@ -40,12 +32,10 @@ function move(x: number, y: number) {
   });
 }
 
-/** What the drag ghost says, or null while no drag is up. */
 function ghost(): string | null {
   return document.body.querySelector('.rounded-pop')?.textContent ?? null;
 }
 
-/** The gutter, mounted under StrictMode, over a note whose second block is a heading. */
 function mount() {
   const built = buildNoteEditState([
     block('Text', [span('one')]),
@@ -73,8 +63,7 @@ function mount() {
 }
 
 beforeEach(() => {
-  // jsdom has no hit testing; the drag probes for an anchor block with it and treats a miss as
-  // "nothing on screen there", which is the honest answer in a document that was never laid out.
+  // jsdom has no hit testing so the drag finds no anchor block.
   (document as Document & { elementFromPoint?: () => Element | null }).elementFromPoint = () => null;
 });
 
@@ -101,12 +90,10 @@ describe('block drag bridge', () => {
 
   it('resolves the block at the position and drags it under its own name', () => {
     const mounted = mount();
-    // The second block, so a wrong resolution would name the first one instead.
     const pos = mounted.view.state.doc.child(0).nodeSize;
     act(() => {
       pressBlockDrag(mounted.view, press(0, 0), pos);
     });
-    // Under the five pixel threshold the press is still only a press.
     move(3, 3);
     expect(ghost()).toBeNull();
 
@@ -129,7 +116,6 @@ describe('block drag bridge', () => {
     const remove = registerBlockDragPress(mounted.view, first);
     const second = () => undefined;
     registerBlockDragPress(mounted.view, second);
-    // The first registration is stale by now; withdrawing it must not take the live one down.
     remove();
     expect(pressBlockDrag(mounted.view, press(0, 0), 0)).toBe(true);
   });

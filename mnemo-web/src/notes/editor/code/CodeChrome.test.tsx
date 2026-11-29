@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** A caption turned on from the options menu keeps the caret when the menu restores focus late. */
-
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,7 +49,7 @@ function openMenu(): void {
 const item = (label: string) =>
   [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find((e) => e.textContent?.includes(label))!;
 
-/** WebKit runs the frame first and the menu's focus restore after it. */
+// WebKit runs the frame before the menu's focus restore.
 async function runFramesThenTimers(): Promise<void> {
   await act(async () => {
     frames.splice(0).forEach((frame) => frame(0));

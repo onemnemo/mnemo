@@ -73,8 +73,6 @@ describe('ranking', () => {
   });
 
   it('ties keep catalog order', () => {
-    // `cdot` by exact alias, `dots` by name prefix, then every row an alias
-    // word merely begins with, in the order the catalog lists them.
     const hits = names('dot');
     expect(hits.slice(0, 2)).toEqual(['cdot', 'dots']);
     const rest = hits.slice(2).map((name) => SYMBOL_CATALOG.findIndex((entry) => entry.name === name));

@@ -1,26 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * That the chrome can be reached.
- *
- * The handles and the rails are drawn *outside* the table's own box, so which
- * element the pointer is tracked on is a correctness property and not a detail:
- * tracked on the frame, `pointerleave` fires in the few pixels between the last
- * cell and the handle, and the handle fades and goes click-through before you
- * arrive. It shipped that way once. A pointer event dispatched on the padded box
- * does not reach a listener on the frame, so these tests fail if the listeners
- * move back.
- *
- * jsdom lays nothing out, so the cells' sizes are stubbed. That is enough: the
- * geometry itself is pinned separately as a pure function, and what is being
- * proved here is which element answers.
- *
- * The assertions read `data-shown` rather than a computed opacity. That attribute
- * *is* the state ("this chrome is being reached for"); the fade is the
- * stylesheet's, and asserting on paint jsdom never performs would only pin the
- * test to the implementation that happened to set an inline style.
- */
-
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { EditorView } from 'prosemirror-view';
@@ -38,7 +17,7 @@ import { cellAtPos, cellCaretPos, tableRows } from './model';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** The stubbed cell size, so the measured grid is not all zeros. */
+// jsdom has no layout so the cell size is stubbed.
 const CELL_W = 160;
 const CELL_H = 40;
 
@@ -135,7 +114,7 @@ function scrollBox(): HTMLElement {
   return element;
 }
 
-/** The two handle slots, column first, as the view appends them. */
+// The view appends the column handle first.
 function slots(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>('.notes-table-handle-slot'));
 }
@@ -144,7 +123,6 @@ function rails(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>('.notes-table-rail'));
 }
 
-/** A pointer move over the *padded box*, which is where the chrome hangs. */
 function movePointer(x: number, y: number): void {
   act(() => {
     scrollBox().dispatchEvent(
@@ -176,8 +154,6 @@ describe('the table chrome', () => {
   });
 
   it('offers the row handle while the pointer is out in the left margin', () => {
-    // The gesture the shipped bug broke: the handle is at x = -17, so reaching it
-    // means leaving the table's own box.
     movePointer(-11, 20);
     const [, row] = slots();
     expect(row.hasAttribute('data-shown')).toBe(true);
@@ -194,7 +170,6 @@ describe('the table chrome', () => {
     movePointer(40, bottom - 5);
     const railBefore = rails().find((rail) => rail.style.height === '14px')!;
     expect(railBefore.hasAttribute('data-shown')).toBe(true);
-    // Past the table's own edge, in the padding the rail is drawn in.
     movePointer(40, bottom + 10);
     expect(rails().find((rail) => rail.style.height === '14px')!.hasAttribute('data-shown')).toBe(true);
   });
@@ -218,39 +193,20 @@ describe('the table chrome', () => {
     expect(document.querySelectorAll('.notes-table-resize')).toHaveLength(2);
   });
 
-  /**
-   * The strips lie across the table on top of the cells, so one that is not being
-   * reached for has to be out of the way of the text under it. It shipped in the
-   * way: the strips said so with a utility class, and the chrome layer's own rules
-   * sit at a higher specificity, so every column boundary swallowed presses meant
-   * for the caret.
-   *
-   * Only the state is testable here. Whether the stylesheet then honours it is a
-   * question about paint, and jsdom does not paint; that half is checked by
-   * hit-testing the running app.
-   */
   it('marks a resize strip live only when its boundary is being reached for', () => {
     const strips = () => Array.from(document.querySelectorAll<HTMLElement>('.notes-table-resize'));
-    // Pointer in the first column: its own two boundaries answer, and only those.
     movePointer(40, 20);
     expect(strips().map((strip) => strip.hasAttribute('data-live'))).toEqual([true, false]);
 
-    // Pointer in the second column.
     movePointer(CELL_W + 40, 20);
     expect(strips().map((strip) => strip.hasAttribute('data-live'))).toEqual([true, true]);
 
-    // Pointer off the table entirely: nothing is in the way.
     act(() => {
       scrollBox().dispatchEvent(new PointerEvent('pointerleave', { bubbles: false, pointerId: 1, isPrimary: true }));
     });
     expect(strips().map((strip) => strip.hasAttribute('data-live'))).toEqual([false, false]);
   });
 
-  /**
-   * The menu is not modal, so the table under it still sees the pointer on its way
-   * to an item. The handle carries the menu, and a handle that went on following
-   * the pointer took the menu with it and pointed its items at the wrong column.
-   */
   it('holds the handle on its column while the handle menu is open', () => {
     movePointer(40, -11);
     const handle = slots()[0].querySelector<HTMLElement>('.notes-table-handle')!;
@@ -289,20 +245,7 @@ describe('the table chrome', () => {
   });
 });
 
-/**
- * Every key the table owns, dispatched where the browser dispatches it.
- *
- * The caret lives in ProseMirror's contentEditable root, so a keystroke fires
- * there and the table's frame, being a descendant, never sees it. Bound to the
- * frame, the whole table keymap was dead in the running editor and ProseMirror's
- * fallback walked the cells in document order, so the up arrow moved one cell
- * left and the down arrow one cell right.
- *
- * These dispatch on `view.dom` on purpose. Dispatching on the frame is what made
- * the original tests pass against code that did not work.
- */
 describe('the table keymap', () => {
-  /** Where the caret is, as a cell index, or null if it left the table. */
   function caretCellIndex(): { row: number; col: number } | null {
     const { view } = harness!;
     const table = view.state.doc.firstChild!;
@@ -317,7 +260,6 @@ describe('the table keymap', () => {
     });
   }
 
-  /** The cell the black outline is drawn over, from the band's own geometry. */
   function outlinedCell(): { row: number; col: number } | null {
     const band = document.querySelector<HTMLElement>('.notes-table-band');
     if (!band) return null;
@@ -327,7 +269,6 @@ describe('the table keymap', () => {
     };
   }
 
-  /** A keystroke as the browser delivers it: on the element holding the caret. */
   function press(key: string, init: KeyboardEventInit = {}): boolean {
     const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, ...init });
     act(() => {
@@ -348,9 +289,8 @@ describe('the table keymap', () => {
     expect(caretCellIndex()).toEqual({ row: 0, col: 1 });
   });
 
-  it('leaves a shift arrow inside the cell text to ProseMirror, which extends the selection there', () => {
+  it('leaves a shift arrow inside the cell text to ProseMirror', () => {
     putCaret(0, 1);
-    // The caret is at the start of "0:1", so a shift right is still inside the text.
     expect(press('ArrowRight', { shiftKey: true })).toBe(false);
     expect(caretCellIndex()).toEqual({ row: 0, col: 1 });
   });
@@ -362,7 +302,6 @@ describe('the table keymap', () => {
     const band = document.querySelector<HTMLElement>('.notes-table-band')!;
     expect(band.style.width).toBe(`${2 * CELL_W}px`);
     expect(band.style.height).toBe(`${2 * CELL_H}px`);
-    // The caret stays where the range began.
     expect(caretCellIndex()).toEqual({ row: 0, col: 0 });
   });
 
@@ -384,18 +323,11 @@ describe('the table keymap', () => {
 
   it('gets the caret out past the last cell, where the note ends with the table', () => {
     putCaret(1, 1, 'end');
-    // Nothing follows the table, so there is no caret position for the browser
-    // to move to; the structural keymap makes the block instead.
     expect(press('ArrowRight')).toBe(true);
     expect(harness!.view.state.doc.childCount).toBe(2);
     expect(harness!.view.state.doc.child(1).type.name).toBe('paragraph');
   });
 
-  /**
-   * The sideways pair shipped unhandled, so ProseMirror moved the caret across the
-   * cell boundary on its own and the black cell stayed where it was. Both halves
-   * are asserted: where the caret went, and where the outline went.
-   */
   it('moves the caret and the outline along the row on the right arrow', () => {
     putCaret(0, 0, 'end');
     expect(press('ArrowRight')).toBe(true);
@@ -410,12 +342,7 @@ describe('the table keymap', () => {
     expect(outlinedCell()).toEqual({ row: 0, col: 0 });
   });
 
-  /**
-   * Entering from the right has to land on the right. Landing at the start would
-   * mean the next left arrow left the table, skipping the text it was walking
-   * towards.
-   */
-  it('lands on the far side of the cell it entered', () => {
+  it('places the caret on the far side of the cell it entered', () => {
     putCaret(1, 1);
     press('ArrowLeft');
     const { view } = harness!;
@@ -431,16 +358,8 @@ describe('the table keymap', () => {
     expect(caretCellIndex()).toEqual({ row: 0, col: 1 });
   });
 
-  /**
-   * Every table in the note is asked about every keystroke, because the only gate
-   * a document-level listener can apply is "the event came from an editor holding
-   * this table". A row left selected therefore went on owning Backspace after the
-   * caret had moved to another block: pressing it there wiped the row instead of
-   * deleting a character, and Escape was swallowed the same way.
-   */
   it('gives up its keys, and its paint, once the caret is in another block', () => {
     const { view } = harness!;
-    // A row selected the way the grip selects one, then the caret moved out.
     const rowHandle = slots()[1].querySelector<HTMLElement>('.notes-table-handle')!;
     act(() => {
       rowHandle.dispatchEvent(
@@ -459,11 +378,7 @@ describe('the table keymap', () => {
     expect(outlinedCell()).toBeNull();
   });
 
-  /**
-   * The other half of that: a run selected from cold still has to answer, so
-   * pressing the grip puts the document's caret in the run as well as painting it.
-   */
-  it('clears the selected row on Backspace when the grip is the only thing that selected it', () => {
+  it('clears the selected row on Backspace', () => {
     const { view } = harness!;
     act(() => {
       view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 0)));
@@ -477,11 +392,9 @@ describe('the table keymap', () => {
     });
     expect(press('Backspace')).toBe(true);
     expect(view.state.doc.textBetween(0, view.state.doc.content.size, ' ')).not.toContain('0:0');
-    // The row below it is untouched.
     expect(view.state.doc.textBetween(0, view.state.doc.content.size, ' ')).toContain('1:0');
   });
 
-  /** Selects a row through its grip, the way a user reaches the row menu. */
   function selectRowViaGrip(): void {
     const rowHandle = slots()[1].querySelector<HTMLElement>('.notes-table-handle')!;
     act(() => {
@@ -492,12 +405,6 @@ describe('the table keymap', () => {
     });
   }
 
-  /**
-   * The menu-breaking regression, pinned. The table's menus are portalled to the
-   * body, so a press on a menu item is not inside the editor root. Dropping the
-   * selection on such a press swapped the cell menu to its table-settings fallback
-   * between pointerdown and click, and every item released on the wrong row.
-   */
   it('keeps its selection when a press lands outside the editor, the way a menu does', () => {
     selectRowViaGrip();
     expect(outlinedCell()).not.toBeNull();
@@ -548,15 +455,7 @@ describe('the table keymap', () => {
   });
 });
 
-/**
- * The context-menu key is the only route a keyboard has to any of the cell or
- * table verbs, and it cannot share the right-click's listener: a press bubbles up
- * from a cell, while the key targets whatever holds focus, which is the editor's
- * root and therefore an *ancestor* of the table. The two tests below are the two
- * halves of getting that discrimination right.
- */
 describe('the context-menu key', () => {
-  /** Puts the caret in a cell the way a keyboard would, then presses the key. */
   function pressMenuKey(row: number, col: number, target?: Element): void {
     const { view } = harness!;
     const table = view.state.doc.firstChild!;
@@ -566,17 +465,15 @@ describe('the context-menu key', () => {
     });
     act(() => {
       (target ?? view.dom).dispatchEvent(
-        // No useful coordinates: that is what this key sends.
         new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 0, clientY: 0 }),
       );
     });
   }
 
-  it('selects the caretic cell and anchors the menu under it', () => {
+  it('selects the cell with the caret and anchors the menu under it', () => {
     pressMenuKey(1, 1);
     const band = document.querySelector<HTMLElement>('.notes-table-band');
     expect(band).not.toBeNull();
-    // The cell the caret is in, not the coordinates on the event.
     expect(band!.style.left).toBe(`${CELL_W}px`);
     expect(band!.style.top).toBe(`${CELL_H}px`);
   });
@@ -621,9 +518,6 @@ describe('the context-menu key', () => {
   });
 
   it('ignores the key when it belongs to something outside this table', () => {
-    // An element that neither contains the table nor sits inside it. A press in
-    // another block while the caret happens to be in a cell must not answer about
-    // the table.
     const elsewhere = document.createElement('div');
     document.body.appendChild(elsewhere);
     pressMenuKey(0, 0, elsewhere);
@@ -631,25 +525,14 @@ describe('the context-menu key', () => {
     elsewhere.remove();
   });
 });
-/**
- * A drag from one cell into another is the table's own gesture, and while it
- * runs nothing else may sweep a text range under it.
- *
- * The guard is the shared body class rather than an inline `userSelect`, because
- * WebKitGTK's CSSOM drops the unprefixed property written from script and the
- * drag would run unguarded on Linux only. These tests care that the class goes
- * up when the drag crosses a cell boundary and comes back down however the drag
- * ends, since a guard left standing disables selection for the whole session.
- */
+
+// The guard is a body class because WebKitGTK drops an inline userSelect set from script.
 describe('the cell range drag', () => {
   function cells(): HTMLElement[] {
     return Array.from(document.querySelectorAll<HTMLElement>('[data-table-cell]'));
   }
 
-  /**
-   * Press in one cell and drag into another. jsdom ships no `elementFromPoint`,
-   * which is how the drag asks what it is over, so the answer is installed here.
-   */
+  // jsdom has no elementFromPoint so the test installs one.
   function dragBetween(from: HTMLElement, to: HTMLElement): void {
     Object.defineProperty(document, 'elementFromPoint', {
       configurable: true,
@@ -707,14 +590,6 @@ describe('the cell range drag', () => {
   });
 });
 
-/**
- * Putting a drag down again.
- *
- * All three drags preview on the table itself and hand the pre-drag shape back
- * before committing the released one, so the two endings that are not a release
- * have to run that rollback too: without it the table keeps the preview, and the
- * gesture's own listeners outlive it.
- */
 describe('abandoning a table drag', () => {
   function table() {
     return harness!.view.state.doc.firstChild!;
@@ -747,7 +622,6 @@ describe('abandoning a table drag', () => {
     });
   }
 
-  /** Escape as the browser delivers it: on the element holding the caret. */
   function escape(): void {
     act(() => {
       harness!.view.dom.dispatchEvent(
@@ -774,14 +648,11 @@ describe('abandoning a table drag', () => {
   ] as const)('takes the rail row back off the table on %s', (_ending, end) => {
     expect(rowCount()).toBe(2);
     press(rowRail(), 40, 2 * CELL_H);
-    // The press adds the first row; the drag only says how many more.
     expect(rowCount()).toBe(3);
 
     end();
 
     expect(rowCount()).toBe(2);
-    // The listeners went with it: a move reaching the abandoned drag would start
-    // previewing rows again.
     dragTo(40, 2 * CELL_H + 200);
     expect(rowCount()).toBe(2);
   });
@@ -804,7 +675,6 @@ describe('abandoning a table drag', () => {
     movePointer(-11, 20);
     const handle = document.querySelectorAll<HTMLElement>('.notes-table-handle')[1];
     press(handle, -11, 20);
-    // Past the last row's own gap, which is the first drop that would move it.
     dragTo(-11, 2 * CELL_H + 10);
     expect(document.querySelector('.notes-table-drop')).not.toBeNull();
     const before = tableRows(table()).map((row) => row.textContent);
@@ -816,12 +686,6 @@ describe('abandoning a table drag', () => {
   });
 });
 
-/**
- * The handle opens its menu on the release of a click, never on the press.
- *
- * A press that turns into a drag must not open it, and neither may a press held
- * still for longer than a click.
- */
 describe('the handle press', () => {
   const HOLD_PAST_CLICK = 400;
   let clock = 0;
@@ -942,7 +806,6 @@ describe('the handle press', () => {
   });
 });
 
-/** What a row or column drag shows while it runs. */
 describe('the handle drag state', () => {
   function press(target: Element, x: number, y: number): void {
     act(() => {
@@ -1070,7 +933,6 @@ describe('the handle drag state', () => {
   });
 });
 
-/** Copy, cut and paste with a row, a column or a range of cells held. */
 describe('the clipboard with cells held', () => {
   interface Written {
     readonly text: string;
@@ -1081,8 +943,7 @@ describe('the clipboard with cells held', () => {
 
   beforeEach(() => {
     written = null;
-    // jsdom has no copy command, so the one the table runs is answered here with
-    // the same event a browser dispatches.
+    // jsdom has no copy command so this stub dispatches the copy event a browser would.
     (document as { execCommand?: unknown }).execCommand = vi.fn(() => {
       const store: Record<string, string> = {};
       const event = new Event('copy', { bubbles: true, cancelable: true });
@@ -1221,7 +1082,6 @@ describe('the clipboard with cells held', () => {
 
   it('puts the caret in the first held cell before a paste, so the paste lands there', () => {
     grip(1);
-    // The grip leaves the caret in the row; move it away to prove the paste key brings it back.
     const { view } = harness!;
     act(() => {
       view.dispatch(
@@ -1247,7 +1107,6 @@ describe('the clipboard with cells held', () => {
     const data = { files: [], types: ['text/plain'], getData: (type: string) => (type === 'text/plain' ? 'a\tb\nc\td' : '') };
     const event = new Event('paste', { bubbles: true, cancelable: true });
     Object.assign(event, { clipboardData: data });
-    // A browser targets a paste at the element the caret is in, which is inside a cell.
     act(() => {
       view.dom.querySelector('[data-table-cell]')!.dispatchEvent(event);
     });
@@ -1258,7 +1117,7 @@ describe('the clipboard with cells held', () => {
 });
 
 describe('undo after a handle drag', () => {
-  it('takes the move back with one Ctrl+Z even though the press took focus out of the editor', () => {
+  it('takes the move back with one Ctrl+Z', () => {
     const { view } = harness!;
     const order = (): string[] => tableRows(view.state.doc.firstChild!).map((row) => row.textContent);
     const before = order();

@@ -44,7 +44,6 @@ function renderChip(headingCount: number) {
     },
   } as unknown as EditorView;
   const scroller = document.createElement('div');
-  // Read far down the note, where a top-down scan would measure every heading.
   scroller.getBoundingClientRect = () => ({ top: 1e9 }) as DOMRect;
   const scrollRef = createRef<HTMLElement>() as { current: HTMLElement | null };
   scrollRef.current = scroller;

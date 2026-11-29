@@ -1,27 +1,7 @@
 // @vitest-environment jsdom
 
-/**
- * A randomized, user-like operation fuzzer over the real editor.
- *
- * The state under test is the one the app opens a note with, built through
- * `buildNoteEditState` and mounted through `mountEditor`, so every appended
- * transaction, node view, keymap and history grouping takes part. Operations go
- * in as keys and text input rather than as commands, so the plugin precedence in
- * `editorPlugins` is what decides each outcome.
- *
- * After every operation the document must still satisfy its schema, every block
- * must still carry a unique well formed short id, the selection must resolve,
- * and saving and reopening the note must give back exactly what is on screen.
- *
- * LOCAL GATE, inert unless FUZZ_SEEDS is set, so it never runs in CI or in the
- * ordinary suite (a full sweep is half a minute). Run it with:
- *
- *   FUZZ_SEEDS=200 npx vitest run src/notes/editor/editor-fuzz.local.test.ts
- *
- * Environment overrides: `FUZZ_OPS`, `FUZZ_FIRST_SEED`,
- * `FUZZ_SKIP` (comma separated failure classes), `FUZZ_REPORT` (a path to write
- * the machine readable findings to).
- */
+// Inert unless FUZZ_SEEDS is set. Run with FUZZ_SEEDS=200 npx vitest run src/notes/editor/editor-fuzz.local.test.ts
+// Also reads the env vars FUZZ_OPS FUZZ_FIRST_SEED FUZZ_SKIP and FUZZ_REPORT.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,7 +19,6 @@ import { makeRng, type Rng } from './editor-fuzz-random';
 import { applyOp, describeOp, generateOp, type FuzzContext, type FuzzOp } from './editor-fuzz-ops';
 import { checkRangeLocalDecorations, checkReservedHeights, describeDifference, runChecks, type Failure } from './editor-fuzz-checks';
 
-/** A difference message reduced to the shape of the difference, for grouping. */
 function normalizeDifference(difference: string): string {
   return difference
     .split(' | ')[0]
@@ -47,10 +26,6 @@ function normalizeDifference(difference: string): string {
     .replace(/\[\d+\]/g, '[]')
     .slice(0, 80);
 }
-
-// ---------------------------------------------------------------------------
-// Configuration
-// ---------------------------------------------------------------------------
 
 function envNumber(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -67,28 +42,17 @@ const SKIPPED = (process.env.FUZZ_SKIP ?? '')
   .map((entry) => entry.trim())
   .filter((entry) => entry !== '');
 
-/** A skip entry matches by prefix, so one entry covers a family of messages. */
+// A skip entry matches by prefix so one entry covers a family of messages.
 function isSkipped(klass: string): boolean {
   return SKIPPED.some((entry) => klass.startsWith(entry));
 }
 const REPORT_PATH = process.env.FUZZ_REPORT ?? '';
 
-/**
- * Checks that describe a difference rather than a defect.
- *
- * They are recorded and printed, but they do not end a sequence: stopping on
- * one would hide everything the rest of that seed would have found.
- */
+// Reported as notes and never end a sequence.
 const NON_BLOCKING = new Set(['roundTripDerived']);
 
-/** How often an operation that changed the document is followed by an undo probe. */
 const UNDO_PROBE_RATE = 0.25;
-/** Replays a shrink pass is allowed before it settles for what it has. */
 const SHRINK_BUDGET = 500;
-
-// ---------------------------------------------------------------------------
-// Starting documents
-// ---------------------------------------------------------------------------
 
 function span(text: string, style: Partial<typeof defaultTextStyle> = {}): InlineSpan {
   return { kind: 'text', text, style: { ...defaultTextStyle, ...style } };
@@ -115,7 +79,7 @@ function makeBlock(
   };
 }
 
-/** Real sids, minted the way the model mints them; the mapper fixtures use ids the alphabet rejects. */
+// Mapper fixture ids are not valid sids so real sids are minted here.
 function withSids(blocks: readonly Block[], taken: Set<string> = new Set()): Block[] {
   return blocks.map((block) => {
     const sid = mintSid(taken, blockSidLength);
@@ -211,10 +175,6 @@ function startFor(seed: number): { name: string; blocks: Block[] } {
   return { name: entry.name, blocks: withSids(entry.build()) };
 }
 
-// ---------------------------------------------------------------------------
-// The mount
-// ---------------------------------------------------------------------------
-
 const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 const services: Partial<EditorServices> = {
@@ -227,17 +187,10 @@ interface Harness {
   readonly view: EditorView;
   readonly registry: BlockRegistry;
   readonly mapper: DocumentMapper;
-  /** Doc-changing transactions plugins appended to the last dispatch. */
   appendedDocChanges: number;
-  /**
-   * Every document this session has ever stood at, one entry per dispatch.
-   *
-   * Per dispatch rather than per operation because history groups on its own
-   * clock: a run of typed characters is several transactions, and an undo may
-   * legitimately land between two of them.
-   */
+  /** History groups on its own clock so an undo may fall between two typed characters. */
   readonly seen: Set<string>;
-  /** Turned off while the harness is probing, so a probe cannot vouch for itself. */
+  /** Turned off while the harness is probing so a probe cannot vouch for itself. */
   recording: boolean;
   destroy(): void;
 }
@@ -263,8 +216,7 @@ function mountHarness(blocks: readonly Block[]): Harness {
     },
   };
 
-  // Set after construction so the plugin view hooks that run during the mount
-  // are not counted as an operation's repairs.
+  // Set after mount so the mount's own repairs are not counted.
   mounted.view.setProps({
     dispatchTransaction(tr) {
       const applied = mounted.view.state.applyTransaction(tr);
@@ -281,19 +233,13 @@ function mountHarness(blocks: readonly Block[]): Harness {
   return harness;
 }
 
-// ---------------------------------------------------------------------------
-// One sequence
-// ---------------------------------------------------------------------------
-
 interface Finding {
   readonly seed: number;
   readonly start: string;
   readonly failure: Failure;
   readonly index: number;
   readonly ops: readonly FuzzOp[];
-  /** The document as it stood immediately before the failing operation. */
   readonly docBefore: unknown;
-  /** And immediately after it. */
   readonly docAfter: unknown;
 }
 
@@ -308,16 +254,13 @@ interface RunOutcome {
   readonly ops: FuzzOp[];
   readonly finding: Finding | null;
   readonly smells: Smell[];
-  /** Non-blocking observations, one entry per class, with the first example. */
   readonly notes: Map<string, string>;
 }
 
 interface RunOptions {
   readonly seed: number;
-  /** Replayed when given, generated from the seed when null. */
   readonly ops: readonly FuzzOp[] | null;
   readonly opCount: number;
-  /** Only failures in this check family are looked for; the rest are skipped for speed. */
   readonly onlyCheck?: string;
   readonly probeUndo: boolean;
 }
@@ -326,7 +269,6 @@ function docJson(state: EditorState): string {
   return JSON.stringify(state.doc.toJSON());
 }
 
-/** One undo press through the keymap, exactly as the shortcut delivers it. */
 function pressUndo(view: EditorView): void {
   const event = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true });
   view.someProp('handleKeyDown', (f) => f(view, event));
@@ -466,21 +408,12 @@ function runSequence(options: RunOptions): RunOutcome {
   return { ops: recorded, finding: null, smells, notes };
 }
 
-// ---------------------------------------------------------------------------
-// Shrinking
-// ---------------------------------------------------------------------------
-
 function reproduces(seed: number, ops: readonly FuzzOp[], klass: string, check: string): boolean {
   const outcome = runSequence({ seed, ops, opCount: ops.length, onlyCheck: check, probeUndo: check === 'undo' });
   return outcome.finding?.failure.klass === klass;
 }
 
-/**
- * The shortest sequence that still fails the same way.
- *
- * Operations are dropped one at a time, back to front, and each drop is kept
- * only while the same failure class survives it.
- */
+// Operations are dropped back to front while the failure holds.
 function shrink(finding: Finding): FuzzOp[] {
   let current = finding.ops.slice(0, finding.index + 1);
   const klass = finding.failure.klass;
@@ -502,14 +435,8 @@ function shrink(finding: Finding): FuzzOp[] {
   return current;
 }
 
-// ---------------------------------------------------------------------------
-// The run
-// ---------------------------------------------------------------------------
-
 beforeAll(() => {
-  // jsdom does no layout and ships none of these; ProseMirror's pointer path
-  // asks the document what is under the cursor, menus scroll a row in, and
-  // every `scrollIntoView()` on a transaction measures the caret with a Range.
+  // jsdom has no layout. These layout methods are stubbed.
   (document as Document & { elementFromPoint: () => Element | null }).elementFromPoint = () => null;
   Element.prototype.scrollIntoView = function scrollIntoView(): void {
     // no layout to scroll
@@ -546,8 +473,7 @@ interface Report {
   notes: { klass: string; seeds: number; example: string }[];
 }
 
-// Skipped, not filtered out: a skipped test is visible in the run summary, so
-// nobody mistakes a suite that never ran for one that passed.
+// Skipped rather than filtered so an unrun suite shows in the summary.
 const gate = process.env.FUZZ_SEEDS ? describe : describe.skip;
 
 gate('editor operation fuzzer', () => {

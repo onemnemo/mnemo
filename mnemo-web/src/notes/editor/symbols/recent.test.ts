@@ -21,7 +21,7 @@ describe('readRecentSymbols', () => {
     expect(readRecentSymbols()).toEqual([]);
   });
 
-  it('ignores unparsable content rather than throwing into the palette', () => {
+  it('ignores unparsable content', () => {
     localStorage.setItem(STORAGE_KEY, '{oh no');
     expect(readRecentSymbols()).toEqual([]);
   });
@@ -46,7 +46,7 @@ describe('rememberSymbol', () => {
     expect(readRecentSymbols()).toEqual(['pi', 'alpha']);
   });
 
-  it('moves a repeat pick to the front rather than listing it twice', () => {
+  it('moves a repeat pick to the front', () => {
     rememberSymbol('alpha');
     rememberSymbol('pi');
     expect(rememberSymbol('alpha')).toEqual(['alpha', 'pi']);

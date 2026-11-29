@@ -152,7 +152,6 @@ describe('resolveBlockSplit', () => {
     expect(at(230, 120, [row()], { ...source, holdsLayout: true })).toBeNull();
   });
 
-  // Row left is 200 and the left band runs to 270. A nested block's grip sits inside that band.
   describe.each([
     ['top-level block', 176],
     ['list child', 224],

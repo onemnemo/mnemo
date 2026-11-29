@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Block identity across a split, an undo and a redo.
- *
- * A sid is the one identifier the AI has already quoted back in chat, so the
- * block that was there has to keep its sid, and a redo must hand the block the
- * split created the same sid it was minted the first time.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';

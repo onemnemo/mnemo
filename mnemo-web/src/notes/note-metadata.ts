@@ -1,11 +1,6 @@
 import type { NoteSummaryDto, UpdateNoteMetadataDto } from '@/api/types';
 
-/**
- * A note metadata update with one or more fields changed and the rest carried
- * through. The metadata endpoint is a full replace, not a patch, so sending back
- * only the field that changed would blank every other one; this keeps the whole
- * summary intact around the edit. Tags are left out so the host keeps the stored ones.
- */
+// The endpoint replaces the whole record so a partial body would blank the rest.
 export function metadataUpdateOf(
   note: NoteSummaryDto,
   patch: Partial<
@@ -23,8 +18,7 @@ export function metadataUpdateOf(
     parentNoteId: next.parentNoteId,
     order: next.order,
     isFavorite: next.isFavorite,
-    // A note stored before these fields existed has them undefined; send the
-    // empty forms so the metadata replace is well formed either way.
+    // Older notes lack these fields so they are sent as null.
     emoji: next.emoji ?? null,
     cover: next.cover ?? null,
     coverCrop: next.coverCrop ?? null,

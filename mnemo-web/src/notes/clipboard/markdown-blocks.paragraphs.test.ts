@@ -8,7 +8,6 @@ import { isTextSpan, type Block } from '../model/types';
 const textOf = (block: Block) => flattenDisplay(block.spans);
 const read = (text: string) => parseMarkdownToBlocks(text).map((b) => `${b.type}:${textOf(b)}`);
 
-/** The fastest of two parses, so one stall on a loaded machine does not count. */
 function parseMs(text: string): number {
   let best = Number.POSITIVE_INFINITY;
   for (let run = 0; run < 2; run++) {
@@ -19,13 +18,6 @@ function parseMs(text: string): number {
   return best;
 }
 
-/**
- * Asserts the parse grows linearly: four times the input stays well under the sixteen times
- * a quadratic parse would take. A ratio holds on a slow or loaded machine where a fixed bound does
- * not; the floor keeps a quarter that runs in a few milliseconds from turning noise into a ratio,
- * so each input is sized for a quarter well above it. The absolute cap catches a slowdown that
- * keeps the ratio.
- */
 function expectLinear(input: (size: number) => string, size: number): void {
   const quarter = parseMs(input(size / 4));
   const whole = parseMs(input(size));
@@ -122,7 +114,6 @@ describe('parseMarkdownToBlocks: each block reads by its own shape', () => {
       `# T\n\n${Array.from({ length: size }, (_, n) => `line ${String(n)} of a long `).join('\n')}`;
     expectLinear(input, 32000);
     const blocks = parseMarkdownToBlocks(input(32000));
-    // A paragraph takes at most a thousand lines, so this one arrives in thirty two.
     expect(blocks.map((b) => b.type)).toEqual(['Heading1', ...Array<string>(32).fill('Text')]);
     expect(textOf(blocks[1]).startsWith('line 0 of a long line 1 of')).toBe(true);
     expect(textOf(blocks[2]).startsWith('line 1000 of a long')).toBe(true);
@@ -194,7 +185,6 @@ describe('parseMarkdownToBlocks: a markdown document', () => {
       'NumberedList:a',
       'NumberedList:b',
     ]);
-    // Under a bullet with no numbered list around it, a year is still the item's text.
     expect(read('# T\n\n- a\n1999. b')).toEqual(['Heading1:T', 'BulletList:a 1999. b']);
   });
 

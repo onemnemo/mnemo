@@ -88,8 +88,6 @@ describe('bakedImageFileName', () => {
   });
 
   it('does not leave a bare dot before the extension when the cap lands on one', () => {
-    // The 60-char cap falls exactly on the dot in the middle of this caption, which is not a
-    // leading or trailing dot and so is never touched by the ends-only strip on its own.
     const caption = `${'a'.repeat(59)}.${'b'.repeat(10)}`;
     const named = bakedImageFileName(caption, 'Image');
     expect(named).toBe(`${'a'.repeat(59)}.png`);

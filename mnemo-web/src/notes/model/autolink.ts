@@ -1,31 +1,8 @@
-/**
- * Detects URL-like substrings in plain text and applies the `link` mark to
- * them. Runs after every text edit, so it has to be conservative: it skips
- * code spans, spans the user explicitly unlinked (suppressAutoLink), and
- * ranges already linked to a different href, so it never fights the user's
- * own formatting choices.
- */
-
 import { applyFormat } from './format';
 import { flattenForCaret, normalizeSpans, spanCaretLength } from './spans';
 import { isTextSpan, type InlineSpan } from './types';
 
-// .NET's `\b` is Unicode-aware ([\p{L}\p{Mn}\p{Nd}\p{Pc}]), but JS `\w`/`\b`
-// stay ASCII-only even under the `u` flag, so a plain `\b` here would link
-// more than the C# original does (e.g. a URL glued to a non-ASCII letter
-// with no separator).
-//
-// A `(?<![\p{L}...}])` lookbehind looks like the fix, but it is not. Under the
-// `u` flag JS tests Unicode properties against full code points, so a
-// lookbehind combines an adjacent UTF-16 surrogate pair into one astral
-// character before testing it. .NET's regex engine tests each UTF-16
-// character in isolation, so a lone surrogate half is category Cs and a URL
-// glued to an astral letter still gets linked there.
-//
-// findUrlCandidates below tests the single preceding code unit as its own
-// one-character string (`flat[i - 1]`), which can never pair with anything, 
-// that reproduces .NET's per-code-unit judgment exactly, whereas a
-// full-string lookbehind cannot.
+// Boundaries test one UTF-16 unit at a time to match .NET. A lookbehind would pair surrogates differently.
 const urlBodyPattern = /(?:https?|mailto):[^\s<>[\]]+|www\.[^\s<>[\]]+/iy;
 const liveLinkBodyPattern =
   /(?:https?|mailto|tel):[^\s<>[\]]+|www\.[^\s<>[\]]+|[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+/iy;
@@ -41,14 +18,7 @@ export interface AutoLinkMatch {
   readonly href: string;
 }
 
-/**
- * Scans left to right for url-like runs, retrying one UTF-16 code unit at a
- * time when the boundary check fails at a given start. That one-at-a-time
- * retry (rather than matching greedily and discarding a rejected match) is
- * what keeps this equivalent to an in-pattern `\b`/lookbehind: a rejected
- * candidate must not consume any characters, or a second, legitimately
- * boundary-satisfying URL immediately after it would be silently skipped.
- */
+// A rejected start consumes no characters so a URL right after it still matches.
 function findCandidates(flat: string, pattern: RegExp): { start: number; raw: string }[] {
   const results: { start: number; raw: string }[] = [];
   let i = 0;
@@ -78,7 +48,6 @@ export function normalizeUrl(raw: string): string {
   return wwwPrefix.test(trimmed) ? `https://${trimmed}` : trimmed;
 }
 
-/** Normalizes a destination entered directly into the editor's link controls. */
 export function normalizeLinkTarget(raw: string): string {
   if (raw.trim().length === 0) return raw;
   const trimmed = raw.trim();
@@ -92,7 +61,6 @@ function trimTrailingJunk(text: string): string {
   return len === text.length ? text : text.slice(0, len);
 }
 
-/** URL-like ranges in `text`, with display offsets and a launchable href. */
 export function findAutoLinks(text: string): AutoLinkMatch[] {
   const matches: AutoLinkMatch[] = [];
   for (const { start, raw } of findCandidates(text, liveLinkBodyPattern)) {
@@ -103,7 +71,6 @@ export function findAutoLinks(text: string): AutoLinkMatch[] {
   return matches;
 }
 
-/** A single pasted or selected link target, with surrounding whitespace ignored. */
 export function linkTargetFromText(text: string): string | null {
   const value = text.trim();
   if (value.length === 0) return null;
@@ -114,7 +81,6 @@ export function linkTargetFromText(text: string): string | null {
     : null;
 }
 
-/** True if [start, end) is already covered, edge to edge, by the same href. */
 function fullyLinkedWithUrl(spans: readonly InlineSpan[], start: number, end: number, url: string): boolean {
   let any = false;
   let pos = 0;
@@ -133,7 +99,6 @@ function fullyLinkedWithUrl(spans: readonly InlineSpan[], start: number, end: nu
 }
 
 function canApplyLink(spans: readonly InlineSpan[], start: number, end: number, normalizedUrl: string): boolean {
-  // Already linked to this exact href, edge to edge: nothing to do.
   if (fullyLinkedWithUrl(spans, start, end, normalizedUrl)) return false;
 
   let pos = 0;
@@ -172,7 +137,6 @@ export function applyAutoLink(spans: readonly InlineSpan[]): InlineSpan[] {
 
   if (matches.length === 0) return normalizeSpans(spans);
 
-  // Overlapping matches cannot both apply, earliest match wins.
   matches.sort((a, b) => a.start - b.start);
   const filtered: typeof matches = [];
   let lastEnd = -1;
@@ -182,9 +146,6 @@ export function applyAutoLink(spans: readonly InlineSpan[]): InlineSpan[] {
     lastEnd = match.end;
   }
 
-  // Applying in reverse keeps earlier offsets meaningful, though it does not
-  // strictly matter here, applyFormat restyles in place and never shifts
-  // caret positions.
   let result = normalizeSpans(spans);
   for (let i = filtered.length - 1; i >= 0; i--) {
     const { start, end, url } = filtered[i];

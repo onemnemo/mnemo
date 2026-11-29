@@ -1,7 +1,6 @@
 const CLASS = 'notes-grabbing';
 let holders = 0;
 
-/** Shows the grabbing cursor everywhere, over text included, until the returned function is called. */
 export function holdGrabbingCursor(): () => void {
   holders += 1;
   document.documentElement.classList.add(CLASS);

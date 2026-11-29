@@ -27,7 +27,7 @@ async function preview(
   })
 
   if (!response.ok) {
-    // Success is a PDF but failures answer as JSON, so an error body still carries a message.
+    // Failures answer as JSON so the error body carries a message.
     const body = (await response.json().catch(() => null)) as { error?: string; message?: string } | null
     throw new ApiError(
       body?.message ?? body?.error ?? response.statusText ?? `Request failed with status ${response.status}`,
@@ -39,12 +39,6 @@ async function preview(
   return response
 }
 
-/**
- * Fetches a preview PDF for the note under the current options. Returns the raw bytes for pdf.js to
- * render in the browser; a bearer blob rather than a plain URL because the route lives behind the
- * token. The caller's signal cancels a preview it has already superseded, which the server honors by
- * killing the in-flight Typst compile.
- */
 export async function fetchNotePdfPreview(
   noteId: string,
   options: PdfOptions,
@@ -55,16 +49,7 @@ export async function fetchNotePdfPreview(
   return response.arrayBuffer()
 }
 
-/**
- * Renders the note and saves it wherever the user says, answering with the path it wrote so the
- * toast can name the file and offer to show it.
- *
- * Two routes behind one call, because the render happens on the server and the destination is
- * settled before it starts: `save` writes the PDF straight there, and `export` is only for a
- * browser tab with no window to choose with, which has to take the bytes itself.
- *
- * @param settled A destination the footer's Browse already chose, so Save does not ask twice.
- */
+// Export returns the bytes for a tab with no chooser.
 export function saveNotePdf(
   noteId: string,
   options: PdfOptions,
@@ -85,12 +70,10 @@ export function saveNotePdf(
   )
 }
 
-/** The header last used when exporting this note. A note never exported comes back empty. */
 export function fetchNotePdfHeader(noteId: string, signal?: AbortSignal): Promise<PdfHeaderBody> {
   return apiFetch<PdfHeaderBody>(`/notes/${encodeURIComponent(noteId)}/pdf/header`, { signal })
 }
 
-/** Remembers the header for this note, so the next export of it starts from here. */
 export function saveNotePdfHeader(noteId: string, header: PdfHeaderBody): Promise<PdfHeaderBody> {
   return apiFetch<PdfHeaderBody>(`/notes/${encodeURIComponent(noteId)}/pdf/header`, {
     method: "PUT",

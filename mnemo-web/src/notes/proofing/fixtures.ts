@@ -1,12 +1,3 @@
-/**
- * Documents to check against, built through the real mapper, and the status
- * shapes the host answers with.
- *
- * Through the mapper rather than by hand-assembling nodes, because the shapes
- * that matter here (an atom folded into prose, a caption, a cell) are exactly
- * the ones a hand-built fixture gets subtly wrong.
- */
-
 import type { Node as PMNode } from 'prosemirror-model';
 import { createDocumentMapper } from '../editor/mapper/document';
 import type { LocatedIssue, ProofingIssue } from './proofing-plugin';
@@ -84,7 +75,6 @@ export function docOf(blocks: readonly Block[]): PMNode {
   return result.doc;
 }
 
-/** A row of cells, as the three block types a table really is. */
 export function tableOf(rows: readonly (readonly string[])[], sidPrefix: string): Block {
   return blockOf({
     type: 'Table',
@@ -115,7 +105,6 @@ export function tableOf(rows: readonly (readonly string[])[], sidPrefix: string)
   });
 }
 
-/** A bundled catalogue entry. */
 export function proofingLanguage(id: string, state: ProofingLanguageState): ProofingLanguage {
   return {
     id,
@@ -128,10 +117,6 @@ export function proofingLanguage(id: string, state: ProofingLanguageState): Proo
   };
 }
 
-/**
- * A status over the two bundled dictionaries, one read and one still reading,
- * which is the state the client has to keep working in.
- */
 export function proofingStatusOf(
   active: readonly string[],
   over: Partial<ProofingStatus> = {},
@@ -148,12 +133,10 @@ export function proofingStatusOf(
   };
 }
 
-/** Every segment id the document currently has, as an answer meta carries them. */
 export function liveSegmentIds(doc: PMNode): string[] {
   return checkableSegments(doc, registry).map((segment) => segment.id);
 }
 
-/** The answer a stubbed check would give for one word, already located. */
 export function locatedIssueFor(
   doc: PMNode,
   sid: string,

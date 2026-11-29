@@ -8,7 +8,7 @@ describe('mark rendering', () => {
   const { schema } = createEditorSchema();
 
   it.each(['sub', 'sup'] as const)(
-    'renders underline and strike inside %s so their lines follow the script baseline',
+    'renders underline and strike inside %s',
     (script) => {
       const scriptSet = schema.marks[script].create().addToSet([]);
       const strikeSet = schema.marks.strike.create().addToSet(scriptSet);

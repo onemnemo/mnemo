@@ -1,13 +1,3 @@
-/**
- * Regressions found by an adversarial review of the mapper.
- *
- * Every case here is a shape the wire format represents and an earlier version
- * of this code silently destroyed. They are all cycle-1 losses that are stable
- * afterwards, the class the three-cycle round-trip harness structurally cannot
- * see, because it baselines on cycle 1's output. That is why they live in their
- * own file with explicit before/after expectations rather than as fixtures.
- */
-
 import { describe, expect, it } from 'vitest';
 import { Node as PMNode } from 'prosemirror-model';
 import { createEditorSchema } from '../schema';
@@ -52,9 +42,6 @@ const text = (t: string, style: Partial<typeof defaultTextStyle> = {}): InlineSp
 
 describe('mark coverage', () => {
   it('keeps subscript and superscript when a span has both', () => {
-    // C# clears the pair in its command layer, not its serializer, so the wire
-    // format represents both, and the frozen span fixture contains 228 such
-    // styles. A `MarkSpec.excludes` here evicted `sub` on load.
     const out = cycle([blockOf({ spans: [text('x', { subscript: true, superscript: true })] })]);
     const style = out[0].spans[0].style;
     expect(style.subscript).toBe(true);
@@ -70,8 +57,6 @@ describe('mark coverage', () => {
 
 describe('source blocks', () => {
   it('keeps an inline equation inside a code block', () => {
-    // A code line forbids marks, which is deliberate. Dropping whole spans is
-    // not: `WriteSpans` preserves atoms regardless of block type.
     const blocks = [
       blockOf({
         type: 'Code',
@@ -101,8 +86,6 @@ describe('source blocks', () => {
 
 describe('numeric payload fields', () => {
   it('preserves a two-column split ratio of 0', () => {
-    // `Number(x) || 0.5` rewrote it, because 0 is falsy. C# passes a stored 0
-    // through untouched; it only normalizes on the legacy meta path.
     const cell = blockOf({ type: 'ColumnGroup', id: 'c', sid: 'bbbbb' });
     const out = cycle([
       blockOf({
@@ -134,7 +117,6 @@ describe('image crop through the mapper', () => {
 
 describe('wire reader and writer parity with BlockJsonConverter', () => {
   it('backfills a two-column payload from meta before stripping the shadow key', () => {
-    // The C# writer backfills then strips. Stripping alone destroys the ratio.
     const block = parseBlock({
       id: 'x',
       type: 'TwoColumn',
@@ -172,8 +154,6 @@ describe('wire reader and writer parity with BlockJsonConverter', () => {
   });
 
   it('treats a present but empty spans array as authoritative', () => {
-    // C#'s reader returns one blank span and never consults `content`. Falling
-    // back would resurrect text the user had deliberately cleared.
     const block = parseBlock({ id: 'x', type: 'Text', spans: [], content: 'hello', order: 0 });
     expect(block.spans.map((s) => (s.kind === 'text' ? s.text : ''))).toEqual(['']);
   });
@@ -190,8 +170,6 @@ describe('wire reader and writer parity with BlockJsonConverter', () => {
   });
 
   it('does not promote inside the raw span parser the differential reuses', () => {
-    // The frozen cross-language fixture uses `#FFD7AA` as an ordinary palette
-    // color. Promoting here rewrote its inputs and broke three of its cases.
     const spans = parseSpans([
       { kind: 'text', text: 'hi', style: { backgroundColor: '#FFD7AA' } },
     ]);
@@ -202,9 +180,6 @@ describe('wire reader and writer parity with BlockJsonConverter', () => {
 
 describe('payload and type agreement', () => {
   it('reports a payload whose kind does not match its block type', () => {
-    // The wire format lets these disagree, C# never cross-validates them, but
-    // the schema decomposes a payload into type-specific attrs, so a wrong-kind
-    // payload has nowhere to live and would vanish on the first save.
     const result = mapper.toDoc([
       blockOf({ type: 'Text', payload: { kind: 'checklist', checked: true } }),
     ]);
@@ -222,9 +197,6 @@ describe('payload and type agreement', () => {
 });
 
 describe('a note with no blocks', () => {
-  // `Note.Blocks` is nullable and a newly created note leaves it null, so this
-  // is the state every note passes through, not a corruption case. The schema
-  // requires `block+`, so without seeding, creating a note would quarantine it.
   it('opens as one empty text block rather than quarantining', () => {
     const result = mapper.toDoc([]);
     expect(result.ok).toBe(true);
@@ -235,8 +207,6 @@ describe('a note with no blocks', () => {
   });
 
   it('gives the seeded block a real id and a well-formed sid', () => {
-    // A block with no sid cannot be addressed by the model at all, and the
-    // first save would persist that hole.
     const result = mapper.toDoc([]);
     if (!result.ok) throw new Error('seeded document was quarantined');
     const [block] = mapper.fromDoc(result.doc);
@@ -247,8 +217,6 @@ describe('a note with no blocks', () => {
 
 describe('robustness', () => {
   it('does not quarantine a whole note because a leaf block carries children', () => {
-    // Nothing creates this shape, but one stray child made an entire readable
-    // note fail to open.
     for (const type of ['Divider', 'Image', 'Equation', 'Page', 'Callout'] as const) {
       const result = mapper.toDoc([
         blockOf({ type, children: [blockOf({ id: 'kid', sid: 'ddddd' })] }),
@@ -258,9 +226,6 @@ describe('robustness', () => {
   });
 
   it('does not hand out the live document node as a block meta bag', () => {
-    // PM nodes are shared and persistent, so aliasing lets a consumer mutating
-    // a returned block mutate the document, and the default meta object is
-    // shared by every node that omits one.
     const meta = { keep: 1 };
     const out = cycle([blockOf({ meta })]);
     expect(out[0].meta).toEqual(meta);

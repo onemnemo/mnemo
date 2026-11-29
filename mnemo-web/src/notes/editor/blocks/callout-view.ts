@@ -1,20 +1,4 @@
-/**
- * The callout's NodeView: a real, pressable glyph in front of the callout's text.
- *
- * Not a CSS pseudo-element fed from the `data-callout-emoji` attr: a pseudo-element
- * receives no events of its own and can carry no name, so changing a glyph would need a
- * separate button in the block gutter pointing at something the reader cannot press. Here
- * the glyph is the control: press it and the emoji picker opens on it.
- *
- * The button lives outside `contentDOM`, carries `contenteditable="false"`, and
- * `ignoreMutation` owns every mutation inside it, so the caret has nowhere to
- * fall and the attribute sync on a glyph change cannot read as an external edit.
- * `update` writes the glyph in place, which is what keeps the picker anchored to
- * the same element across a pick.
- *
- * The node's `toDOM` and `parseDOM` are deliberately untouched: what a copy
- * writes and what a paste reads stay the shape every older build produced.
- */
+// The glyph sits outside contentDOM and ignoreMutation owns its mutations. toDOM and parseDOM stay unchanged so copy and paste keep the older shape.
 
 import type { Node as PMNode } from 'prosemirror-model';
 import type { RealizedBlockView, RealizedBlockViewArgs } from '../registry/types';
@@ -26,7 +10,6 @@ import {
 } from '../chrome/callout-icon-request';
 import { editorText } from '../editor-text';
 
-/** Matches the node's own default, so a callout that arrives without one still tints. */
 const defaultTone = 'note';
 
 export function calloutView(
@@ -42,8 +25,7 @@ export function calloutView(
   glyph.className = 'notes-callout-glyph';
   glyph.setAttribute('contenteditable', 'false');
   glyph.setAttribute('aria-label', editorText('CalloutIcon'));
-  // The editable surface is the tab stop; the glyph is a pointer affordance, and
-  // keyboard users reach the same verb through the block menu.
+  // The editable body is the tab stop.
   glyph.tabIndex = -1;
 
   const body = document.createElement('div');
@@ -55,13 +37,10 @@ export function calloutView(
     dom.setAttribute('data-callout-tone', String(node.attrs.tone ?? defaultTone) || defaultTone);
     dom.setAttribute('data-callout-emoji', emoji);
     glyph.textContent = emoji;
-    // A cleared glyph draws no glyph column at all, the way it always has. The
-    // block menu's row is what puts one back.
     glyph.hidden = emoji.length === 0;
   };
   sync(args.node);
 
-  /** The block as it is now, at the live position, not the one captured at build. */
   const target = (): { pos: number; sid: string } | null => {
     const pos = args.getPos();
     if (pos === undefined) return null;
@@ -70,30 +49,21 @@ export function calloutView(
     return { pos, sid: String(node.attrs.sid ?? '') };
   };
 
-  // What the picker was up for when the press started. Read here, in the target
-  // phase, because the picker's own document listener dismisses it during the
-  // same gesture: without the earlier reading the click would reopen the picker
-  // it had just closed.
+  // Read before the picker's document listener closes it in the same gesture or the click would reopen it.
   let openAtPress: CalloutIconRequest | null = null;
   const onPointerDown = (): void => {
     openAtPress = calloutIconRequest();
   };
-  // A press inside the editor places the caret before the click lands, so the
-  // glyph swallows the default the same way the checklist's box does. There is
-  // no caret to protect in a read-only note, where the same guard would only
-  // stop a press on the glyph starting a text selection.
+  // Keeps the caret from moving before the click fires. Read-only notes skip it so a press can start a text selection.
   const onMouseDown = (event: MouseEvent): void => {
     event.preventDefault();
   };
   const onClick = (event: MouseEvent): void => {
     event.preventDefault();
-    // The read-only mount renders the same views; it must not offer an edit the
-    // autosave cannot persist.
+    // Read-only mounts must not offer an edit the autosave cannot persist.
     if (!view.editable) return;
     const at = target();
     if (!at) return;
-    // A second press on the glyph that already holds the picker puts it away; a
-    // press on another callout's glyph moves the picker to that one.
     if (openAtPress?.sid === at.sid) {
       closeCalloutIcon();
       return;
@@ -114,8 +84,6 @@ export function calloutView(
     },
     ignoreMutation(mutation) {
       if (mutation.type === 'selection') return false;
-      // The sync writes attributes on the aside; everything inside the button is
-      // this view's chrome. Content mutations reach the editor.
       return (
         (mutation.type === 'attributes' && mutation.target === dom) ||
         glyph.contains(mutation.target)

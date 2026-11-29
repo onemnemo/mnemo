@@ -21,7 +21,6 @@ function mount(blocks: Blocks): EditorState {
   return built.state;
 }
 
-/** The first text span of each top-level block, in document order. */
 function order(state: EditorState): string[] {
   const out: string[] = [];
   state.doc.forEach((node) => out.push(node.textContent));
@@ -61,7 +60,6 @@ describe('moveBlockTransaction', () => {
     const state = threeBlocks();
     const before = sids(state);
     const next = state.apply(moveBlockTransaction(state, 0, 2)!);
-    // The block that was first is now last, still under its original sid.
     expect(sids(next)).toEqual([before[1], before[2], before[0]]);
   });
 
@@ -86,7 +84,6 @@ describe('moveBlockTransaction', () => {
   });
 });
 
-/** [one] [twoColumn: left(a, b) | right(c)] - a nested run beside a lone cell child. */
 function columnDoc(): EditorState {
   return mount([
     block('Text', [span('one')]),
@@ -103,7 +100,6 @@ function columnDoc(): EditorState {
   ]);
 }
 
-/** Position and sid of the first paragraph whose text is `text`, at any depth. */
 function findParagraph(state: EditorState, text: string): { pos: number; sid: string } {
   let found: { pos: number; sid: string } | null = null;
   state.doc.descendants((node, pos) => {
@@ -134,7 +130,6 @@ describe('extractBlockTransaction', () => {
     const target = findParagraph(state, 'c');
     const next = state.apply(extractBlockTransaction(state, target.pos, target.sid, 2)!);
     expect(order(next)).toEqual(['one', 'ab', 'c']);
-    // The right cell was emptied and repaired with a placeholder paragraph.
     const rightCell = next.doc.child(1).child(2);
     expect(rightCell.type.name).toBe('columnGroup');
     const children: string[] = [];
@@ -165,7 +160,6 @@ describe('extractBlockTransaction', () => {
   });
 });
 
-/** Position and sid of the left (0) or right (1) cell of the first two-column, at any depth. */
 function findCell(state: EditorState, side: 0 | 1): { pos: number; sid: string } {
   let found: { pos: number; sid: string } | null = null;
   state.doc.descendants((node, pos) => {
@@ -180,7 +174,6 @@ function findCell(state: EditorState, side: 0 | 1): { pos: number; sid: string }
   return found;
 }
 
-/** The texts of each cell's block children in the first two-column, left then right. */
 function cellTexts(state: EditorState): string[][] {
   let found: string[][] | null = null;
   state.doc.descendants((node) => {

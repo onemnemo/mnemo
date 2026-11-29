@@ -25,7 +25,6 @@ const services: EditorServices = {
   uploadAsset: () => Promise.reject(new Error('none')),
 };
 
-/** A view double carrying a real state, so the toggle builds a real transaction. */
 function mountItem(checked: boolean, editable = true) {
   const doc = schema.nodes.doc.create(null, [item(checked)]);
   let state = EditorState.create({ schema, doc });
@@ -75,14 +74,11 @@ describe('checklist NodeView', () => {
     expect(box.getAttribute('role')).toBe('checkbox');
     expect(box.getAttribute('aria-checked')).toBe('true');
     expect(box.getAttribute('contenteditable')).toBe('false');
-    // The editable content lives in the body, never inside the button.
     expect(realized.contentDOM).toBe(realized.dom.querySelector('.notes-checklist-body'));
     expect(box.contains(realized.contentDOM!)).toBe(false);
   });
 
   it('keeps the box out of Tab order, since the caret has a command for it', () => {
-    // Tab inside the editor never moves focus now, so a tab stop between the
-    // blocks would be one the caret cannot reach and cannot leave.
     const { realized } = mountItem(false);
     const box = realized.dom.querySelector('.notes-checkbox')!;
     expect((box as HTMLElement).tabIndex).toBe(-1);
@@ -93,7 +89,6 @@ describe('checklist NodeView', () => {
     clickBox(realized);
     expect(dispatched).toHaveLength(1);
     expect(currentState().doc.firstChild!.attrs.checked).toBe(true);
-    // A second click toggles back rather than latching.
     clickBox(realized);
     expect(currentState().doc.firstChild!.attrs.checked).toBe(false);
   });
@@ -120,8 +115,6 @@ describe('checklist NodeView', () => {
   it('swallows the press only where there is a caret to keep out of the item', () => {
     const editable = pressBox(mountItem(false).realized);
     expect(editable.defaultPrevented).toBe(true);
-    // Read-only, the same guard is what stops a press on the box beginning a
-    // text selection through the item beside it.
     const readOnly = pressBox(mountItem(false, false).realized);
     expect(readOnly.defaultPrevented).toBe(false);
   });

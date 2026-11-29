@@ -1,15 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The code block's view: that the source stays ProseMirror's and everything else
- * stays the view's.
- *
- * The failure this is written against is the one a NodeView with chrome inside an
- * editable block always has: the caret. The `<pre>` is handed over as
- * `contentDOM` and nothing else may be, the gutter and the caption must be out of
- * the caret's reach, and a write to either must not read back as an edit.
- */
-
 import { describe, expect, it } from 'vitest';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -51,14 +41,11 @@ function mount(
     getPos: () => 0,
     attrs: doc.firstChild!.attrs,
     host,
-    // No portal registry: the interactive toolbar is React, and a harness with no
-    // React tree beside it must still get a working block.
     services: resolveServices(),
   };
   const realized = codeBlockView(args);
   return {
     realized,
-    /** Re-runs the view against the live document, the way ProseMirror would. */
     refresh(): PMNode {
       const next = state.doc.firstChild!;
       realized.update!(next);
@@ -88,7 +75,6 @@ describe('code block NodeView', () => {
     const gutter = realized.dom.querySelector('.notes-code-gutter')!;
     expect(gutter.getAttribute('contenteditable')).toBe('false');
     expect(gutter.getAttribute('aria-hidden')).toBe('true');
-    // The gutter lives outside contentDOM, so it is not document text.
     expect(realized.contentDOM!.contains(gutter)).toBe(false);
     expect([...gutter.children].map((row) => row.textContent)).toEqual(['1', '2', '3']);
   });
@@ -113,7 +99,6 @@ describe('code block NodeView', () => {
   it('labels the fold with the show all text and a chevron', () => {
     const { realized } = mount(lines(CODE_FOLD_AT + 6));
     const fold = realized.dom.querySelector('.notes-code-fold') as HTMLButtonElement;
-    // The test has no translation bundle, so the label is the bare key.
     expect(fold.textContent).toBe('CodeShowAll');
     expect(fold.querySelector('svg')).not.toBeNull();
   });
@@ -139,7 +124,6 @@ describe('code block NodeView', () => {
     field.value = 'figure two';
     field.dispatchEvent(new Event('input', { bubbles: true }));
     expect(attrsNow().caption).toBe('figure two');
-    // The commit re-renders through update(), which must not fight the field.
     refresh();
     expect(field.value).toBe('figure two');
   });
@@ -168,7 +152,6 @@ describe('code block NodeView', () => {
     const theirs = { type: 'childList', target: source } as never;
     expect(realized.ignoreMutation!(own)).toBe(true);
     expect(realized.ignoreMutation!(theirs)).toBe(false);
-    // A selection change is always ProseMirror's to read.
     expect(realized.ignoreMutation!({ type: 'selection', target: gutter } as never)).toBe(false);
   });
 

@@ -45,9 +45,6 @@ describe('headless handle', () => {
     const handle = createHeadlessHandle(stateOf([invariant]));
     const applied = handle.apply(handle.state.tr.insertText('x', 1));
 
-    // Both, in order. The authority counts logical changes off this list, so a
-    // handle that reported only what it was given would hide every change an
-    // invariant made on its own.
     expect(applied.transactions).toHaveLength(2);
     expect(applied.state.doc.textContent).toBe('!xhello');
     expect(applied.state).toBe(handle.state);
@@ -72,8 +69,6 @@ describe('headless handle', () => {
     const tr = handle.state.tr.insertText('x', 1);
     handle.destroy();
 
-    // A view torn down while something still holds its handle must fail loudly.
-    // Applying into a detached state would succeed and be silently discarded.
     expect(() => handle.apply(tr)).toThrow('destroyed');
     expect(handle.state.doc.textContent).toBe('hello');
   });

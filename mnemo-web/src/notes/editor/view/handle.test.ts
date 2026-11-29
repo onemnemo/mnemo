@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The live handle over a real view. The one behaviour worth proving is the one
- * `view.dispatch` would get wrong: `apply` has to return every transaction the
- * apply produced, including the ones invariant plugins append, or the version
- * counter downstream miscounts a single logical edit.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { EditorState, Plugin, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -39,7 +32,6 @@ function docOf(text: string): PMNode {
   return result.doc;
 }
 
-/** Appends one transaction whenever an edit carried the `echo` meta. */
 const echoPlugin = new Plugin({
   appendTransaction(trs, _old, newState) {
     if (!trs.some((tr) => tr.getMeta('echo'))) return null;
@@ -63,7 +55,6 @@ describe('createViewHandle', () => {
     const tr = view.state.tr.insertText('Z', view.state.selection.from).setMeta('echo', true);
     const applied = handle.apply(tr);
 
-    // The insert plus the plugin's appended echo, two, not one.
     expect(applied.transactions).toHaveLength(2);
     expect(applied.state.doc.textContent).toContain('Z');
     expect(applied.state.doc.textContent).toContain('!');

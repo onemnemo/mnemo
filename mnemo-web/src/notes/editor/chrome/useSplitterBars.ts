@@ -2,14 +2,11 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { splitterBarY } from './chrome-row';
 
-/** A row's cell, and the divider drawn between two of them. */
 const COLUMN_GROUP = '[data-two-column]';
 export const COLUMN_SPLITTER = '.notes-column-splitter';
-/** The custom property that holds the bar's centre, from the splitter's top, while the row is over it. */
 const SPLITTER_BAR_Y = '--notes-splitter-bar-y';
 const SPLITTER_BAR_HEIGHT = '--notes-splitter-bar-h';
 
-/** Puts a splitter's bar back at the middle, once a drag that holds it where it is has ended. */
 function releaseBar(splitter: HTMLElement, afterDrag: boolean): void {
   const clear = () => {
     splitter.style.removeProperty(SPLITTER_BAR_Y);
@@ -29,7 +26,6 @@ function releaseBar(splitter: HTMLElement, afterDrag: boolean): void {
 }
 
 interface SplitterBarsOptions {
-  /** The block the row sits beside, or undefined while no row is drawn. */
   rowBlockDom: HTMLElement | undefined;
   rowTop: number | null;
   rowLeft: number;
@@ -37,11 +33,10 @@ interface SplitterBarsOptions {
   rowHeight: number;
 }
 
-/** Moves the bar of any splitter the chrome row sits over up or down clear of the row, and puts it back after. */
 export function useSplitterBars({ rowBlockDom, rowTop, rowLeft, rowWidth, rowHeight }: SplitterBarsOptions): void {
   const movedBars = useRef(new Map<HTMLElement, { key: string; y: number; height: number | null }>());
   useLayoutEffect(() => {
-    // Everything is read before anything is written, and a bar already where it should be is left alone.
+    // Reads everything before writing and leaves a bar in place when it is already there.
     const next = new Map<HTMLElement, { key: string; y: number; height: number | null }>();
     if (rowBlockDom && rowTop !== null) {
       let group = rowBlockDom.parentElement?.closest(COLUMN_GROUP) ?? null;
@@ -63,7 +58,7 @@ export function useSplitterBars({ rowBlockDom, rowTop, rowLeft, rowWidth, rowHei
       }
     }
     const moved = movedBars.current;
-    // A bar being dragged stays where it was pressed, and goes back when the drag ends.
+    // A bar being dragged stays put and is released when the drag ends.
     for (const splitter of moved.keys()) if (!next.has(splitter)) releaseBar(splitter, splitter.classList.contains('is-dragging'));
     for (const [splitter, bar] of next) {
       if (moved.get(splitter)?.key === bar.key) continue;

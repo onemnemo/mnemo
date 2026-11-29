@@ -1,18 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The Language submenu against a stubbed client and a seeded status.
- *
- * Two things here are worth the setup. The write does not touch the cache, so
- * every row has to invalidate after it or the checker keeps running over the
- * note in the languages it was already using. And the rows stay open, so a
- * second tick has to compose on the first rather than on a status that has not
- * heard about it yet, which is what the gated writes below are for.
- *
- * The menu owns its open state here, the way the pane does, so a row that
- * should leave the menu standing can be told apart from one that closes it.
- */
-
 import { act, StrictMode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -30,7 +17,6 @@ import type {
 import { NoteLanguageMenu } from './NoteLanguageMenu';
 
 vi.mock('@/i18n/useT', () => ({ useT: () => (_ns: string, key: string) => key }));
-// Nothing here should reach the host: the status is seeded and the write is stubbed.
 vi.mock('@/api/client', () => ({
   apiFetch: () => Promise.reject(new Error('no requests from this test')),
   apiSend: () => Promise.reject(new Error('no requests from this test')),
@@ -63,7 +49,6 @@ function statusWith(note: NoteProofing, active: readonly string[] = ['en-US']): 
 }
 
 const DEFAULTS = statusWith({ mode: 'default', languages: [], effective: ['en-US'] });
-/** What the host answers a write with, near enough for the menu to read back. */
 function echo(choice: NoteProofingChoice): NoteProofing {
   if (choice.mode === 'custom') {
     const languages = choice.languages ?? [];
@@ -88,8 +73,6 @@ beforeEach(() => {
     defaultOptions: { queries: { staleTime: Infinity, retry: false, gcTime: Infinity } },
   });
   invalidations = [];
-  // Recorded rather than run: what matters is that the write asks for the
-  // refetch, and a real one would only chase a host this test does not have.
   vi.spyOn(queryClient, 'invalidateQueries').mockImplementation((filters) => {
     invalidations.push(filters);
     return Promise.resolve();
@@ -116,7 +99,6 @@ function Harness() {
   );
 }
 
-/** Renders the submenu inside an open menu and walks into it, as a pointer would. */
 function open(status?: ProofingStatus): void {
   if (status) queryClient.setQueryData([...PROOFING_STATUS_KEY, NOTE_ID], status);
   act(() =>
@@ -145,7 +127,6 @@ function rows(): HTMLElement[] {
   ];
 }
 
-/** A row's label and its second line, run together, without the layout's whitespace. */
 function text(element: Element): string {
   return (element.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
@@ -156,12 +137,10 @@ function row(label: string): HTMLElement {
   return found!;
 }
 
-/** Drains the write chain, which runs several promise hops deep. */
 async function settle(): Promise<void> {
   for (let hop = 0; hop < 20; hop += 1) await Promise.resolve();
 }
 
-/** Clicks a row and lets the write settle, so the invalidation after it has run. */
 async function choose(label: string): Promise<void> {
   const target = row(label);
   await act(async () => {
@@ -170,7 +149,6 @@ async function choose(label: string): Promise<void> {
   });
 }
 
-/** Holds every write open, so what is sent while one is outstanding can be seen. */
 function gateWrites(): Array<() => void> {
   const waiting: Array<() => void> = [];
   setNoteLanguages.mockImplementation(
@@ -355,7 +333,7 @@ describe('what the rows write', () => {
     expect(invalidations).toContainEqual({ queryKey: PROOFING_STATUS_KEY });
   });
 
-  it('leaves the note as it was when the write is refused, and goes back for the truth', async () => {
+  it('keeps the stored choice when a write is refused', async () => {
     open(TWO);
     invalidations.length = 0;
     setNoteLanguages.mockRejectedValueOnce(new Error('refused'));
@@ -378,8 +356,6 @@ describe('two ticks before either has come back', () => {
     await choose('Spanish');
     expect(bodyOf(0)).toEqual({ mode: 'custom', languages: ['en-US'] });
 
-    // Nothing has come back and nothing has refetched, so the status still says
-    // this note follows the defaults. The second tick must not read it.
     await choose('English');
     await act(async () => {
       waiting[0]();

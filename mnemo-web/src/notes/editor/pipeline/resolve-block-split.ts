@@ -1,9 +1,3 @@
-/**
- * Where a block drag wraps two blocks into a new two-column: the left or right edge band of
- * a top-level block. Null leaves the drop to the page. A split needs a sideways move, because
- * a nested block's grip sits inside the band.
- */
-
 import type { Node as PMNode } from 'prosemirror-model';
 
 import type { Point } from '@/lib/dnd/usePointerDrag';
@@ -15,12 +9,11 @@ export const SPLIT_BAND_SHARE = 0.1;
 export const SPLIT_BAND_MIN = 52;
 export const SPLIT_BAND_MAX = 96;
 export const SPLIT_LINE_WIDTH = 2;
-/** Horizontal travel from the press before the bands engage. */
+/** A split needs a sideways move because a nested grip sits inside the band. */
 export const SPLIT_MIN_TRAVEL = 24;
 
 export type SplitSide = 'left' | 'right';
 
-/** One measured top-level block, in viewport coordinates, with what the document knows of it. */
 export interface SplitRow {
   pos: number;
   end: number;
@@ -33,12 +26,10 @@ export interface SplitRow {
   holdsLayout: boolean;
 }
 
-/** The dragged block, wherever it sits. */
 export interface SplitSource {
   pos: number;
   end: number;
   type: string;
-  /** Inside a table. Only the table moves its own content. */
   inTable: boolean;
   holdsLayout: boolean;
 }
@@ -54,7 +45,6 @@ export interface SplitTarget {
 export interface ResolveSplitInput {
   rows: readonly SplitRow[];
   pointer: Point;
-  /** Where the press began. Its x measures the sideways travel. */
   pressX: number;
   source: SplitSource;
 }
@@ -65,7 +55,6 @@ export function splitBandWidth(width: number): number {
 
 const NEVER_SOURCE: ReadonlySet<string> = new Set(['twoColumn', 'columnGroup', 'tableRow', 'tableCell', 'divider']);
 
-/** Layouts would nest, dividers hold no content and table parts belong to their table. */
 export function canBeSplitSource(type: string): boolean {
   return !NEVER_SOURCE.has(type);
 }
@@ -74,7 +63,6 @@ function canBeSplitTarget(type: string): boolean {
   return !containerBlockNames.has(type) && type !== 'divider';
 }
 
-/** Whether the block is or holds a layout. A table never holds one. */
 export function holdsTwoColumn(node: PMNode): boolean {
   if (node.type.name === 'twoColumn') return true;
   if (node.type.name === 'table') return false;
@@ -85,7 +73,6 @@ export function holdsTwoColumn(node: PMNode): boolean {
   return found;
 }
 
-/** Pairs a measured rect with the block it belongs to. `pos` is the position before `node`. */
 export function splitRowOf(
   node: PMNode,
   pos: number,
@@ -101,7 +88,6 @@ export function splitRowOf(
   };
 }
 
-/** Whether `pos` sits somewhere inside a table. */
 export function insideTable(doc: PMNode, pos: number): boolean {
   const $pos = doc.resolve(pos);
   for (let depth = $pos.depth; depth > 0; depth--) if ($pos.node(depth).type.name === 'table') return true;

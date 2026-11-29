@@ -1,5 +1,3 @@
-// Alt+Enter with the caret in a marked word opens the editor's right-click menu.
-
 import type { EditorView } from 'prosemirror-view';
 import { issueAtSelection } from './proofing-actions';
 
@@ -11,7 +9,6 @@ function composing(view: EditorView, event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229 || view.composing;
 }
 
-/** Wires the chord to a view and hands back the way to unwire it. */
 export function installMenuTrigger(view: EditorView): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.defaultPrevented || !isOpenChord(event) || composing(view, event)) return;
@@ -25,7 +22,7 @@ export function installMenuTrigger(view: EditorView): () => void {
     const rect = mark instanceof HTMLElement ? mark.getBoundingClientRect() : view.coordsAtPos(located.from);
 
     event.preventDefault();
-    // The same event Shift+F10 raises, so the menu opens through its one path.
+    // Same event as Shift+F10 so the menu opens through one path.
     view.dom.dispatchEvent(
       new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: rect.left, clientY: rect.bottom }),
     );

@@ -1,16 +1,5 @@
 // @vitest-environment node
 
-/**
- * The rule the schema cannot state: a column cell only inside a two-column, a
- * row only inside a table, a cell only inside a row.
- *
- * Every document here passes `doc.check()` and round-trips over the wire, which
- * is the point: nothing but this invariant notices them. The gestures that
- * produce one are ordinary, a range that starts in a block and ends inside a
- * container, and ProseMirror's generic replace re-parents whatever the container
- * still held rather than dropping it.
- */
-
 import { describe, expect, it } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -52,7 +41,6 @@ function stateWith(document: PMNode): EditorState {
   return EditorState.create({ schema, doc: document, plugins: [invariantPipeline(registry)] });
 }
 
-/** The position of the `index`-th node of `name`. */
 function posOf(document: PMNode, name: string, index = 0): number {
   let seen = -1;
   let found = -1;
@@ -67,12 +55,10 @@ function posOf(document: PMNode, name: string, index = 0): number {
   return found;
 }
 
-/** The caret position at the start of that node's own line. */
 function inLineOf(document: PMNode, name: string, index = 0): number {
   return posOf(document, name, index) + 2;
 }
 
-/** Every node whose parent is not the one this rule allows. */
 function stranded(document: PMNode): string[] {
   const allowed: Record<string, string> = {
     columnGroup: 'twoColumn',
@@ -90,7 +76,6 @@ function stranded(document: PMNode): string[] {
   return out;
 }
 
-/** The names of a node's block children, its line skipped. */
 function shapeOf(node: PMNode): string[] {
   const out: string[] = [];
   node.forEach((child, _offset, index) => {
@@ -105,7 +90,6 @@ describe('a range that ends inside a container', () => {
     const state = stateWith(
       doc(para('above'), twoColumn(column(para('left')), column(para('right'))), para('below')),
     );
-    // Click in the first block, shift-click inside the left cell, type over it.
     const from = inLineOf(state.doc, 'paragraph', 0) + 2;
     const into = inLineOf(state.doc, 'paragraph', 1) + 2;
     const next = state.apply(state.tr.insertText('x', from, into));
@@ -123,8 +107,6 @@ describe('a range that ends inside a container', () => {
     const next = state.apply(state.tr.insertText('x', from, into));
 
     expect(stranded(next.doc)).toEqual([]);
-    // A row's line is scenery and goes with it; a cell's line is the user's
-    // text, so what survives comes back as ordinary blocks.
     expect(next.doc.textContent).toContain('d');
   });
 });
@@ -156,7 +138,6 @@ describe('a structural node already left outside the block that owns it', () => 
   });
 
   it('keeps the document a legal shape when the strand was all it held', () => {
-    // The doc's content is `block+`, so removing its only child is not an option.
     const state = stateWith(doc(column(para('only'))));
     const inner = posOf(state.doc, 'paragraph');
     const next = state.apply(state.tr.delete(inner, inner + state.doc.nodeAt(inner)!.nodeSize));
@@ -167,8 +148,6 @@ describe('a structural node already left outside the block that owns it', () => 
   });
 
   it('hands an emptied cell to the never-empty repair rather than leaving a bare lane', () => {
-    // The lane's only child is a stranded row with nothing in it, so unwrapping
-    // takes the lane down to its line, which the repair after this refills.
     const state = stateWith(doc(para('above'), twoColumn(column(row(cell())), column(para('R')))));
     const next = state.apply(state.tr.insertText('!', inLineOf(state.doc, 'tableCell')));
 
@@ -195,14 +174,10 @@ describe('a structural node already left outside the block that owns it', () => 
     const twice = once.apply(once.tr.insertText('?', 2));
 
     expect(stranded(twice.doc)).toEqual([]);
-    // The second edit found nothing left to repair, so the block is the shape
-    // the first pass left, plus the character it typed.
     expect(shapeOf(twice.doc.child(0))).toEqual(shapeOf(once.doc.child(0)));
   });
 
   it('leaves nesting it has no rule about alone', () => {
-    // A list item holding further items is a shape the product makes on purpose,
-    // and this rule is about three node types, not about depth.
     const item = (text: string, ...children: PMNode[]) =>
       schema.nodes.bulletItem.create(null, [line(text), ...children]);
     const nest = item('outer', item('inner', item('deepest')));

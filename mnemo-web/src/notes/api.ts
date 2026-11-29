@@ -14,11 +14,8 @@ import type {
 import { invalidateLibrary } from "@/library/keys"
 import type { TrashActionDto } from "@/trash/types"
 
-// Query keys for the notes tree. Mutations invalidate the whole tree rather than
-// patching caches by hand: a move changes ordering, folder membership and the
-// breadcrumb of everything below it at once, so a partial update goes stale.
+// A move changes the order and breadcrumbs below it. Mutations therefore invalidate the whole tree.
 export const notesKey = ["notes"] as const
-/** How long a mounting reader trusts a list that was just fetched, so the sidebar and a page do not each ask. */
 const LIST_STALE_MS = 5_000
 export const noteListKey = [...notesKey, "list"] as const
 export const noteFoldersKey = [...notesKey, "folders"] as const
@@ -32,7 +29,6 @@ function json(body: unknown): RequestInit {
   }
 }
 
-/** The note list read, shared by the hook and by reads from outside React. */
 function noteListQueryOptions(options: { enabled?: boolean; staleTime?: number } = {}) {
   return queryOptions<NoteSummaryDto[], ApiError>({
     queryKey: noteListKey,
@@ -42,16 +38,6 @@ function noteListQueryOptions(options: { enabled?: boolean; staleTime?: number }
   })
 }
 
-/**
- * Every note without its body, newest-modified first.
- *
- * `enabled` is for the surfaces that only sometimes need the list: a mindmap resolves note
- * references against it, and a map with no note nodes should not be paying for the whole corpus.
- *
- * `staleTime` is for the surfaces that read the list rather than own it: with it set, a
- * mount reuses whatever the tree has kept warm instead of fetching the corpus again, and a
- * mutation's invalidation still refetches. A cold cache asks once either way.
- */
 export function useNotesQuery(enabled = true, options: { staleTime?: number } = {}) {
   return useQuery(noteListQueryOptions({ enabled, staleTime: options.staleTime }))
 }
@@ -63,17 +49,13 @@ export function useNoteFoldersQuery() {
   })
 }
 
-/**
- * One note including its stored blocks. Kept under its own key rather than derived
- * from the list, because the list deliberately carries no bodies.
- */
+// Kept under its own key because the list has no bodies.
 export function noteQueryOptions(id: string | undefined) {
   return queryOptions<NoteDto, ApiError>({
     queryKey: noteKey(id ?? ""),
     queryFn: () => apiFetch<NoteDto>(`/notes/${id!}`),
     enabled: Boolean(id),
-    // A note that is gone will not come back on a retry - surface the failed
-    // state at once rather than sitting on the loading skeleton through a backoff.
+    // A missing note does not come back on retry so the error shows at once.
     retry: (_count, error) => error.status !== 404,
   })
 }
@@ -93,7 +75,6 @@ function useNotesMutation<TArgs, TResult = unknown>(mutationFn: (args: TArgs) =>
   })
 }
 
-/** One note's summary from the cached list, fetched when the list is not held. */
 export async function readNoteSummary(id: string): Promise<NoteSummaryDto | undefined> {
   const list = await queryClient.fetchQuery(noteListQueryOptions())
   return list.find((note) => note.id === id)
@@ -103,18 +84,7 @@ export function useCreateNote() {
   return useNotesMutation((body: CreateNoteDto) => apiFetch<NoteDto>("/notes", json(body)))
 }
 
-/**
- * The note list read from outside React, for the page cards in the block editor.
- *
- * A page card resolves the note it points at every time ProseMirror builds its view, and a
- * NodeView is not a component: it cannot hold a hook. These read the same cache entry
- * `useNotesQuery` fills, so a card costs no request of its own and follows every rename the
- * tree has already refetched.
- *
- * `noteListLoaded` is separate on purpose. A title that comes back undefined means one of two
- * very different things, the note is gone or the list has not arrived, and only the first is
- * something to tell the user about.
- */
+// A node view cannot hold a hook. These read the cache that useNotesQuery fills.
 export function noteListLoaded(): boolean {
   return queryClient.getQueryData<NoteSummaryDto[]>(noteListKey) !== undefined
 }
@@ -127,7 +97,7 @@ export function readCachedNoteEmoji(id: string): string | undefined {
   return queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === id)?.emoji ?? undefined
 }
 
-/** Fires on every write to the note list, so a card built before the fetch landed can redraw. */
+// Fires on every list write so a card built before the fetch can redraw.
 export function subscribeToNoteList(listener: () => void): () => void {
   return queryClient.getQueryCache().subscribe((event) => {
     const key = event.query.queryKey
@@ -135,13 +105,7 @@ export function subscribeToNoteList(listener: () => void): () => void {
   })
 }
 
-/**
- * Creates the nested note a new page block points at, filed where its parent is.
- *
- * Not a hook: the slash menu awaits this before it commits the block, so a card is never
- * written pointing at a note that does not exist. Deliberately untitled, like every other
- * new note in the app; the card renders that as "Untitled" rather than as missing.
- */
+// Not a hook so the slash menu can await it before writing the block.
 export async function createChildNote(parentNoteId: string): Promise<string> {
   const parent = queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === parentNoteId)
   const created = await apiFetch<NoteDto>(
@@ -153,55 +117,32 @@ export async function createChildNote(parentNoteId: string): Promise<string> {
   return created.id
 }
 
-/**
- * Retitles, files, reorders or favourites a note. A full replace of its metadata,
- * so send the whole summary back, not just the field that changed. Note content is
- * not writable here and is never touched by this call.
- */
+// The endpoint replaces all metadata. Send the whole summary.
 export function useUpdateNoteMetadata() {
   return useNotesMutation(({ id, ...body }: UpdateNoteMetadataDto & { id: string }) =>
     apiSend(`/notes/${id}/metadata`, { ...json(body), method: "PUT" }),
   )
 }
 
-/**
- * Adds and removes tags on one note. The host applies the change to the tags it has stored, so it
- * is safe to call from a snapshot that is a moment old, unlike the full metadata replace.
- */
+// The host applies tag changes to stored tags. A slightly old snapshot is safe.
 export function useEditNoteTags() {
   return useNotesMutation(({ id, ...body }: { id: string; add?: string[]; remove?: string[] }) =>
     apiSend(`/notes/${id}/tags`, json(body)),
   )
 }
 
-/** Renames one tag where it sits in the note's list, merging into an existing tag of that name. */
 export function useRenameNoteTag() {
   return useNotesMutation(({ id, ...body }: { id: string; from: string; to: string }) =>
     apiSend(`/notes/${id}/tags/rename`, json(body)),
   )
 }
 
-/**
- * Writes a note's body. The only call that does.
- *
- * Send the `ver` the editor loaded as `baseVer`. A 409 means someone else committed first
- * and the response carries the version actually stored, reload and rebase rather than
- * retrying, which would only conflict again. Keep `requestId` stable while retrying one
- * edit so a lost response resolves as `AlreadyApplied` instead of a spurious conflict.
- */
+// A 409 returns the stored version to rebase on. Keep requestId stable across retries so a lost response is not a conflict.
 export function useCommitNoteContent() {
   return useNotesMutation(({ id, ...body }: CommitNoteContentDto & { id: string }) => commitNoteContent(id, body))
 }
 
-/**
- * The commit call itself, outside React.
- *
- * Autosave runs from the document authority rather than from a component, so it
- * needs the request without a hook around it. A stale write comes back as 409
- * carrying the version actually stored, which is an answer and not an error,
- * hence `apiFetchExpecting`, so that version survives to the caller instead of
- * being flattened into a thrown message.
- */
+// A 409 is an answer. apiFetchExpecting returns it instead of throwing.
 export function commitNoteContent(id: string, body: CommitNoteContentDto): Promise<NoteCommitResultDto> {
   return apiFetchExpecting<NoteCommitResultDto>(`/notes/${id}/content`, [409], {
     ...json(body),
@@ -211,22 +152,11 @@ export function commitNoteContent(id: string, body: CommitNoteContentDto): Promi
 
 const savingNotes = new Set<string>()
 
-/** Whether a content save for the note is on its way to the host. */
 export function isNoteSaving(id: string): boolean {
   return savingNotes.has(id)
 }
 
-/**
- * The commit autosave uses, with the cached note patched to match what landed.
- *
- * Deliberately not an invalidation. Autosave writes every few seconds, and a
- * refetch per write would re-download and re-parse the whole body, on a note
- * built for tens of thousands of blocks, repeatedly, for bytes this client
- * already has. Patching in what was just sent leaves the cache holding the
- * truth at no cost, which matters because reopening the note reads it: without
- * this, a second visit would build the editor from the version that predates
- * everything typed in the first one.
- */
+// Reopening the note reads this cache. It must hold the latest text.
 export function useNoteContentCommitter() {
   const client = useQueryClient()
   return async (id: string, body: CommitNoteContentDto): Promise<NoteCommitResultDto> => {
@@ -246,15 +176,7 @@ export function useNoteContentCommitter() {
   }
 }
 
-/**
- * Copies a note: its body, its icon, cover and tags, filed beside the original.
- *
- * Assembled client side from the three calls the API already has, because there
- * is no server-side copy. The order matters: the body is committed against the
- * version the create returned, so the copy is never left as an empty note that
- * autosave could then write over. The copy is deliberately not a favourite and
- * takes a fresh title, so it never reads as the original in the tree.
- */
+// The body is committed before the metadata so autosave never sees an empty copy.
 export function useDuplicateNote() {
   return useNotesMutation(async ({ id, title }: { id: string; title: string }) => {
     const source = await apiFetch<NoteDto>(`/notes/${id}`)
@@ -287,7 +209,6 @@ export function useDuplicateNote() {
   })
 }
 
-/** Moves one note to the trash. Child pages and links to it survive and render as missing. */
 export function useDeleteNote() {
   return useNotesMutation((id: string) => apiFetch<TrashActionDto>(`/notes/${id}`, { method: "DELETE" }))
 }

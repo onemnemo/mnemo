@@ -1,9 +1,4 @@
-/**
- * LOCAL GATE, skipped unless MNEMO_CORPUS_DB names a copy of a real profile database.
- *
- * Wraps blocks into two-column layouts in every note. Checks that no block is lost or
- * duplicated, that the document stays valid and that one undo restores the note.
- */
+// Skipped unless MNEMO_CORPUS_DB names a copy of a profile database.
 
 import { describe, expect, it } from 'vitest';
 import type { EditorState } from 'prosemirror-state';
@@ -17,7 +12,6 @@ import { splitBlockIntoColumnsTransaction } from './block-move';
 const dbPath = process.env.MNEMO_CORPUS_DB;
 const sqlite = dbPath ? await import('node:sqlite') : null;
 
-/** Most splits tried per note, so a very large note does not dominate the run. */
 const PER_NOTE = 40;
 
 function loadNotes(path: string): { key: string; blocks: Block[] }[] {
@@ -44,7 +38,6 @@ function leaves(state: EditorState): string[] {
   const out: string[] = [];
   state.doc.descendants((node) => {
     if (node.attrs.sid === undefined || containers.has(node.type.name)) return;
-    // Stored text uses CRLF. The editor rewrites it to LF on its first transaction.
     const text = (node.firstChild?.textContent ?? '').replace(CRLF, '\n');
     out.push(`${String(node.attrs.sid)}:${node.type.name}:${text}`);
   });
@@ -85,7 +78,6 @@ describe.skipIf(!dbPath)('real corpus two-column split', () => {
         const after = leaves(next);
         const lost = before.filter((x) => !after.includes(x));
         const extra = after.filter((x) => !before.includes(x));
-        // The lane the block leaves gets one blank paragraph. Nothing else may be added.
         if (lost.length > 0 || extra.length > 1 || after.length < before.length) failures.push(`${note.key} ${source.sid} lost=${JSON.stringify(lost)} extra=${JSON.stringify(extra)} ${String(before.length)}->${String(after.length)}`);
         let restored = next;
         undo(next, (undoTr) => {

@@ -1,28 +1,6 @@
-/**
- * The legacy normalization pass, run **before** anything reaches ProseMirror.
- *
- * Notes on disk were written by several earlier versions, and PM's `fromJSON`
- * is unforgiving by design: a shape the schema does not describe throws, and a
- * throw here means a note the user cannot open. So every shape correction
- * happens on the plain model, where it is testable without a schema and where a
- * failure is a value we can inspect rather than an exception.
- *
- * This pass is deliberately conservative. It fixes shapes that are
- * *unambiguously* repairable and reports everything else as invalid rather than
- * guessing, a note that reaches quarantine keeps its original bytes and can be
- * exported, whereas a note that was silently "repaired" into the wrong shape has
- * lost data with no record that it happened.
- */
-
 import type { Block, BlockPayload, BlockType } from '../../model/types';
 import { plainSpan } from '../../model/spans';
 
-/**
- * The one payload kind each block type may carry, beyond `empty`.
- *
- * Exhaustive by construction: adding another `BlockType` without deciding its
- * payload is a compile error rather than a silently unchecked type.
- */
 const payloadKindFor = {
   Text: 'empty',
   Heading1: 'empty',
@@ -48,7 +26,6 @@ const payloadKindFor = {
 } satisfies Record<BlockType, BlockPayload['kind']>;
 
 export interface NormalizeIssue {
-  /** Path to the offending block, as indices from the document root. */
   readonly path: readonly number[];
   readonly blockId: string;
   readonly code:
@@ -61,10 +38,10 @@ export interface NormalizeIssue {
 
 export interface NormalizeResult {
   readonly blocks: readonly Block[];
-  /** Non-empty means the document cannot be mapped and must be quarantined. */
   readonly issues: readonly NormalizeIssue[];
 }
 
+// It fixes only unambiguous shapes. Anything else is reported so the note is quarantined.
 export function normalizeBlocks(blocks: readonly Block[]): NormalizeResult {
   const issues: NormalizeIssue[] = [];
   const normalized = blocks.map((block, index) => normalizeBlock(block, [index], issues));
@@ -80,15 +57,8 @@ function normalizeBlock(
     normalizeBlock(child, [...path, index], issues),
   );
 
-  // The C# reader and writer never cross-validate `Type` against `Payload.kind`,
-  // so the wire format permits them to disagree. The PM schema cannot: each
-  // module decomposes the payload into its own typed attrs, and a payload of the
-  // wrong kind has nowhere to live, so it would be silently dropped on the first
-  // save. Reporting it is the difference between a note the user can export and
-  // repair, and one that quietly comes back with a field missing.
-  //
-  // `empty` is not a mismatch. It is the wire format's "no payload" sentinel and
-  // legacy blocks of every type carry it.
+  // The schema cannot hold a payload that disagrees with its type. It is reported instead.
+  // empty is the no-payload value so it is never a mismatch.
   const expected = payloadKindFor[block.type];
   if (block.payload.kind !== 'empty' && block.payload.kind !== expected) {
     issues.push({
@@ -100,11 +70,7 @@ function normalizeBlock(
   }
 
   if (block.type === 'TwoColumn') {
-    // Three C# readers index `Children[0]` and `Children[1]` positionally, so a
-    // TwoColumn with any other arity is not a layout variant to be rendered
-    // leniently, it is a shape that crashes the other side of the wire. The
-    // schema refuses to build it, and inventing or discarding a cell to make it
-    // fit would be exactly the silent data change quarantine exists to prevent.
+    // C# readers index Children[0] and Children[1] directly.
     const cells = children ?? [];
     if (cells.length !== 2) {
       issues.push({
@@ -129,24 +95,12 @@ function normalizeBlock(
 
   return {
     ...block,
-    // Mnemo guarantees at least one span per block; PM allows a genuinely empty
-    // line. This is the two-line case that reconciles them, and it is the one
-    // canonical empty shape, a sole empty, default-styled text span.
     spans: block.spans.length > 0 ? block.spans : [plainSpan('')],
     children: seedTableChildren(block.type, children) ?? children ?? null,
   };
 }
 
-/**
- * A table with no rows, or a row with no cells, is seeded rather than reported.
- *
- * Unlike a two-column's arity, nothing on either side of the wire indexes a table
- * positionally, so an empty one is not a shape that crashes anything. The schema
- * still refuses to build it (`line tableRow+`), and quarantining the whole note
- * over one table that lost its rows would take a document the user can still read
- * and make it unreadable. An empty row is the smallest honest thing to put back,
- * and it is visibly empty, so nothing is silently invented.
- */
+// Nothing on either side of the wire indexes a table by position.
 function seedTableChildren(type: BlockType, children: Block[] | undefined): Block[] | null {
   if (type === 'Table' && (children === undefined || children.length === 0)) {
     return [emptyWireBlock('TableRow', [emptyWireBlock('TableCell')])];
@@ -157,14 +111,7 @@ function seedTableChildren(type: BlockType, children: Block[] | undefined): Bloc
   return null;
 }
 
-/**
- * A repair block, with no sid.
- *
- * Deliberately unminted: the server owns sid assignment, and a repair inventing
- * one locally is how two blocks end up permanently ambiguous to every tool that
- * addresses them. It gets a real sid on the first commit, like any other block
- * created in the editor.
- */
+// The server assigns sids so a local one would be ambiguous.
 function emptyWireBlock(type: BlockType, children?: Block[]): Block {
   return {
     id: crypto.randomUUID(),

@@ -9,42 +9,11 @@ import { coveredBlockRanges } from './delete-selected';
 import { firstRowTouching, lastRowTouching, marqueeRows } from './marquee-hit';
 import { selectionBands, type Band, type Rect } from './selection-bands';
 
-/**
- * What a block selection looks like: a floating layer of bands over the blocks
- * it covers.
- *
- * Painted *over* the prose rather than behind it. A code block, a callout and a
- * figure each carry their own opaque surface, so a tint underneath them selects
- * three blocks and shows one; the fill is faint enough that the text it covers
- * keeps its own colour. That is also why it is a layer and not the block's own
- * background: a band has to reach into the leading between two blocks and past
- * the measure on both sides, and the blocks carry `content-visibility` paint
- * containment, which clips anything drawn outside their own box.
- *
- * The cost of a layer is measuring, so it measures as little as it can: a
- * binary search over the top-level rows finds the ones the viewport covers, and
- * only those are read. A selection of ten thousand blocks paints the same
- * handful of bands as a selection of three, and scrolling re-reads that same
- * handful. The blocks off screen need no band, because there is nothing there
- * to see; one row of margin on each side keeps the band that spans the fold
- * dividing its gap correctly.
- *
- * A row is painted whole only when the selection covers all of it. Anything
- * less is painted from the delete plan, so the highlight and the key can never
- * disagree: a table with one cell in the selection changes nothing on Backspace
- * and so lights up nothing, where claiming the row would promise to remove a
- * table that is about to survive. The plan is a walk of the document, so it is
- * built only when a partly covered row turns up, which an ordinary selection of
- * whole rows never produces.
- */
-
-/** One measured block: its rect, and which top-level row it belongs to. */
 interface Entry {
   readonly rect: Rect;
   readonly row: number;
 }
 
-/** A table's box reaches over its handle gutters, so its band follows the drawn frame vertically. */
 function toRect(el: Element): Rect {
   const r = el.getBoundingClientRect();
   const frame = el.matches('.notes-table') ? el.querySelector('.notes-table-frame') : null;
@@ -53,10 +22,6 @@ function toRect(el: Element): Rect {
   return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
 }
 
-/**
- * The bands to paint for the current selection, in viewport space, or an empty
- * array when nothing selected is on screen.
- */
 function measureBands(
   view: EditorView,
   registry: BlockRegistry,
@@ -89,8 +54,7 @@ function measureBands(
       continue;
     }
     if (!row.sids.some((sid) => selected.has(sid))) continue;
-    // Partly covered: one band per block the delete plan would take, which is
-    // the selected lane of a two-column row, and nothing at all inside a table.
+    // A partly covered row follows the delete plan so the highlight matches Backspace.
     const end = rows[index + 1]?.pos ?? view.state.doc.content.size;
     for (const range of coveredWithin(row.pos, end)) {
       const el = view.nodeDOM(range.from);
@@ -104,7 +68,6 @@ function measureBands(
   );
 }
 
-/** Whether two runs of bands would paint the same, so an unchanged one can keep its render. */
 function sameBands(a: readonly Band[], b: readonly Band[]): boolean {
   return (
     a.length === b.length &&
@@ -141,8 +104,6 @@ export function SelectionBands({
       frame.current = null;
       setClip(container.getBoundingClientRect());
       const next = measureBands(view, registry, container);
-      // The same geometry on every scroll frame of an unmoved selection is the
-      // common case; re-rendering it would repaint the layer for nothing.
       setBands((prev) => (sameBands(prev, next) ? prev : next));
     };
 
@@ -151,14 +112,9 @@ export function SelectionBands({
     };
 
     paint();
-    // A selection change paints at once rather than waiting for a frame: the
-    // change already arrives at most once per drag frame, and a hop through the
-    // scheduler would leave the marquee drawing a band the selection under it
-    // has not caught up with. Only geometry changes, which arrive in bursts,
-    // need the throttle.
+    // Selection changes paint at once. Only geometry changes are throttled because they arrive in bursts.
     const stop = subscribeBlockSelection(view, paint);
-    // Capture: the note scrolls in an ancestor of the editor, and a nested
-    // scroller (a code block, a wide table) moves the blocks too.
+    // Capture phase so nested scrollers such as code blocks and wide tables also repaint.
     window.addEventListener('scroll', schedule, true);
     window.addEventListener('resize', schedule);
     return () => {

@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The way back out of "Ignore in this note".
- *
- * That action is one click on a card that closes behind it, so an accidental
- * click needs a list to be seen in and taken back from. Both halves are pinned
- * here: the list, and a removal that offers the undo rather than asking the
- * reader to remember the word.
- */
-
 import { StrictMode, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -91,7 +82,6 @@ afterEach(() => {
   container.remove();
 });
 
-/** Seeds the cache from the fake's current words, so no fetch is needed to render. */
 function render(): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData([...PROOFING_IGNORES_KEY, NOTE_ID], mocks.list());
@@ -112,7 +102,6 @@ async function flush() {
   });
 }
 
-/** The words on screen: each row is a word beside the button that lifts it. */
 function rows(): (string | undefined)[] {
   return [...document.body.querySelectorAll<HTMLElement>('[role="dialog"] p')]
     .filter((node) => node.nextElementSibling instanceof HTMLButtonElement)
@@ -126,7 +115,7 @@ describe('the words a note ignores', () => {
     expect(rows()).toEqual(['glycolysis', 'myocyte']);
   });
 
-  it('says so when nothing is ignored, rather than showing an empty box', () => {
+  it('says so when nothing is ignored', () => {
     render();
     expect(document.body.textContent).toContain('Nothing is ignored here yet.');
   });

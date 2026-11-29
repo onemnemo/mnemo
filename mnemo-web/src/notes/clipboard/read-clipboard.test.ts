@@ -12,7 +12,6 @@ const { schema } = createEditorSchema();
 const para = (text: string) =>
   schema.nodes.paragraph.create({ sid: 's1', id: 's1' }, schema.nodes.line.create(null, schema.text(text)));
 
-/** A stashed slice plus the JSON payload a copy writes to the private MIME. */
 function copied(): { nonce: string; payload: string } {
   const slice = new Slice(Fragment.fromArray([para('one')]), 0, 0);
   const nonce = stashSlice(slice, 'blocks');
@@ -68,8 +67,6 @@ describe('readInternalSlice', () => {
   });
 
   it('declines an over-large private-MIME payload before parsing it', () => {
-    // A hostile page could set a huge private MIME; the length cap must reject it
-    // ahead of JSON.parse rather than build an unbounded tree.
     const huge = `{"v":1,"nonce":"x","mode":"blocks","slice":{}}${' '.repeat(4_000_001)}`;
     expect(readInternalSlice(clipboard({ [MNEMO_CLIPBOARD_MIME]: huge }))).toBeNull();
   });

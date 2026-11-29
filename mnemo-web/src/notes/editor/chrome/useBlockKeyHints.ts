@@ -11,17 +11,12 @@ const VERB_ACTIONS: Readonly<Record<string, BlockKeyAction>> = {
   duplicate: 'editor.block.duplicate',
 };
 
-/**
- * The chord to show beside a block menu row, by verb id, or undefined for a row with none.
- *
- * A disabled row carries none, which the caller decides. Reads the live catalog so a rebind shows at once, and falls back to the default for a row
- * the catalog does not have, the same fallback the keys themselves use.
- */
+/** Reads the live catalog so a rebind shows at once. */
 export function useBlockKeyHints(): (verbId: string, marked: boolean) => string | undefined {
   const byAction = useKeybindStore((state) => state.byAction);
   return useCallback(
     (verbId: string, marked: boolean) => {
-      // Delete removes only marked blocks, so the chord is no promise otherwise.
+      // Delete removes only marked blocks. Its chord shows only when some are marked.
       if (verbId === 'delete') return marked ? formatChord('Delete') : undefined;
       const action = VERB_ACTIONS[verbId];
       if (!action) return undefined;

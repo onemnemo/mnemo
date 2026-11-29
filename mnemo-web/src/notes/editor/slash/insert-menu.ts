@@ -1,11 +1,3 @@
-/**
- * The insert menu: the block list opened from the gutter's plus, with a search
- * field of its own because focus is not in the text. It offers the slash menu's
- * rows and runs the same row code, so a block never exists behind one door and
- * not the other. A pick puts the block under the one the menu was opened on and
- * the caret in it.
- */
-
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { openTransientFocus } from '../focus';
@@ -26,14 +18,12 @@ export interface InsertHost {
 }
 
 export interface InsertMenuOptions {
-  /** Replaces the host the slash menu registered, for a test. */
   readonly host?: InsertHost;
 }
 
 const hosts = new WeakMap<EditorView, InsertHost>();
 const openMenus = new WeakMap<EditorView, () => void>();
 
-/** Lets the slash menu plugin hand its rows and services to the insert menu of the same view. */
 export function registerInsertHost(view: EditorView, host: InsertHost): () => void {
   hosts.set(view, host);
   return () => {
@@ -42,10 +32,6 @@ export function registerInsertHost(view: EditorView, host: InsertHost): () => vo
   };
 }
 
-/**
- * Opens the insert menu under `anchor`, for the block at `blockPos`. Returns
- * false when the editor has no slash menu to borrow rows from.
- */
 export function openInsertMenu(
   view: EditorView,
   anchor: Rect,
@@ -110,14 +96,12 @@ export function openInsertMenu(
     if (openMenus.get(view) === dismiss) openMenus.delete(view);
   }
 
-  /** Abandoned from inside, so the caret goes back to where it was. */
   function cancel(): void {
     if (closed) return;
     close();
     scope.restore();
   }
 
-  /** Taken away from outside, so focus stays wherever the press put it. */
   function dismiss(): void {
     if (closed) return;
     close();

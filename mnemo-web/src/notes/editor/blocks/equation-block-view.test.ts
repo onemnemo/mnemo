@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The block equation's renderer and its editing wiring.
- *
- * Driven by a real `EditorState` and a dispatch spy rather than a mounted view,
- * the same harness shape the inline atom's editing test uses: what is under test
- * is what the view draws and which transaction it produces, and neither needs a
- * layout engine.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -27,8 +18,6 @@ const mapper = createDocumentMapper(schema, registry);
 const PLACEHOLDER = 'Click to add an equation';
 
 beforeEach(() => {
-  // The real path reads the live bundle, so seed one: a test that accepted the
-  // key back would pass just as well against a view that never translated.
   useI18nStore.setState({
     bundle: { NotesEditor: { EquationPlaceholder: PLACEHOLDER, Equation: 'Equation' } },
   });
@@ -73,7 +62,6 @@ interface Harness {
   realized: RealizedBlockView;
   focus: ReturnType<typeof vi.fn>;
   liveLatex(): string;
-  /** The node as it is now, for driving `update` the way ProseMirror would. */
   liveNode(): PMNode;
 }
 
@@ -197,11 +185,6 @@ describe('redrawing', () => {
     expect(h.realized.dom.querySelector('.katex')).toBe(before);
   });
 
-  /**
-   * The fallback class marks a render that gave up and drew the source as
-   * plain text. Clearing the source clears the failure with it, or the
-   * placeholder inherits the styling of an error that no longer exists.
-   */
   it('clears a previous render failure when the source is cleared', () => {
     const h = harnessOf('x');
     h.realized.dom.classList.add(fallbackClass);
@@ -266,8 +249,6 @@ describe('opening the source editor', () => {
 
   it('is a tab stop only where the stop leads somewhere', () => {
     expect(harnessOf('x').realized.dom.tabIndex).toBe(0);
-    // A read-only mount opens no editor, so landing on it is a detour into
-    // nothing rather than the one keyboard route to the source.
     expect(harnessOf('x', { editable: false }).realized.dom.tabIndex).toBe(-1);
   });
 });

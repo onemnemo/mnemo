@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { formatCodeFenceInfo, parseCodeFenceInfo } from './code-fence-info';
 
-/** Shares its table with `CodeFenceInfoTests.cs`. */
 const VECTORS: readonly { language: string; caption: string; info: string }[] = [
   { language: 'ts', caption: '', info: 'ts' },
   { language: '', caption: '', info: '' },

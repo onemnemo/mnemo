@@ -13,7 +13,6 @@ import {
   type ResolveColumnDropInput,
 } from './resolve-column-drop';
 
-/** The left lane holds two 50px blocks; the right lane one 200px block filling the row. */
 const LEFT: Lane = {
   cellPos: 10,
   cellSid: 'left',
@@ -35,10 +34,8 @@ const RIGHT: Lane = {
   rows: [{ index: 0, top: 100, bottom: 300 }],
 };
 
-/** One layout on the page, y 100 to 300, x 0 to 600, with a 16px splitter between the lanes. */
 const ROW: ColumnRow = { pos: 8, depth: 0, top: 100, bottom: 300, left: 0, width: 600, lanes: [LEFT, RIGHT] };
 
-/** A block on the page, well away from the layout. */
 const PAGE_SOURCE: DragSource = { pos: 400, end: 410, cellPos: null, cellIndex: null };
 
 function input(overrides: Partial<ResolveColumnDropInput> = {}): ResolveColumnDropInput {
@@ -117,7 +114,6 @@ describe('resolveColumnDrop sticky middle', () => {
 });
 
 describe('resolveColumnDrop nesting', () => {
-  /** A layout inside the right lane, y 150 to 250, its own lanes splitting the right lane's width. */
   const NESTED: ColumnRow = {
     pos: 44,
     depth: 1,

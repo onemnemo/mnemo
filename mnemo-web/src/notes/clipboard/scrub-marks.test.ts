@@ -28,7 +28,6 @@ describe('dropUnsafeLinks', () => {
   it('strips a javascript: link mark', () => {
     const scrubbed = dropUnsafeLinks(closed('javascript:alert(1)'));
     expect(marksOf(scrubbed).some((m) => m.type.name === 'link')).toBe(false);
-    // The text itself is untouched.
     expect(scrubbed.content.child(0).textContent).toBe('x');
   });
 

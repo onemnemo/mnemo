@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The placement rules, asserted per paste source rather than per rule: a block
- * selection, a table cell and a source line have to mean the same thing whether
- * the clipboard came from our own copy, from a web page, or from plain text.
- */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -67,7 +62,6 @@ function firePaste(view: EditorView, data: DataTransfer): boolean {
   return Boolean((handler as (this: Plugin, v: EditorView, e: ClipboardEvent) => boolean).call(plugin, view, event));
 }
 
-/** Copies whatever the block selection holds, the way Ctrl+C does. */
 function fireCopy(view: EditorView): DataTransfer {
   const data = clipboardOf({});
   const event = { clipboardData: data, preventDefault: () => {} } as unknown as ClipboardEvent;
@@ -85,7 +79,6 @@ function selectBlocks(view: EditorView, sids: readonly string[]): void {
   );
 }
 
-/** The collapsed caret a block selection leaves behind, at the end of the note. */
 function caretAtEnd(view: EditorView): void {
   view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
 }
@@ -110,7 +103,6 @@ const textsOf = (view: EditorView): string[] => {
   return out;
 };
 
-/** Block children (past the mandatory line) nested inside any table cell. */
 function nestedBlocksInCells(view: EditorView): string[] {
   const out: string[] = [];
   view.state.doc.descendants((node) => {
@@ -205,7 +197,6 @@ describe('a paste over a range that runs into a table', () => {
     document.body.innerHTML = '';
   });
 
-  /** From after the first character of the paragraph to after the first cell's text. */
   function selectIntoFirstCell(view: EditorView): void {
     let cellPos = -1;
     view.state.doc.descendants((node, pos) => {
@@ -215,7 +206,7 @@ describe('a paste over a range that runs into a table', () => {
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3, cellPos + 2 + 1)));
   }
 
-  it('keeps the table whole and lands the text at the head of the range', () => {
+  it('keeps the table whole and puts the text at the head of the range', () => {
     const view = mount(
       docOf(para('one', 's1'), table(tableRow(tableCell('x', 'c1'), tableCell('y', 'c2'))), para('three', 's3')),
     );
@@ -238,7 +229,7 @@ describe('a plain text paste that carries a pipe table', () => {
     document.body.innerHTML = '';
   });
 
-  it('lands as a table block with the prose around it', () => {
+  it('becomes a table block with the prose around it', () => {
     const view = mount(docOf(para('', 's1')));
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
     const text = ['Above the table.', '', '| A | B |', '| --- | --- |', '| 1 | 2 |', '', 'Below the table.'].join('\n');
@@ -269,7 +260,6 @@ describe('a paste into the middle of a code block', () => {
   const SOURCE = 'const a = 1;\nconst b = 2;';
   const HEAD = 'const a = 1;';
 
-  /** Copies the paragraph by its grip, then puts the caret between the two source lines. */
   function copyParagraphThenCaretMidCode(view: EditorView): DataTransfer {
     selectBlocks(view, ['p1']);
     const data = fireCopy(view);

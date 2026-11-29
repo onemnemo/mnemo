@@ -21,7 +21,6 @@ const line = (text?: string) => schema.nodes.line.create(null, text ? schema.tex
 const para = (text: string, sid: string) => schema.nodes.paragraph.create({ sid, id: sid }, line(text));
 const column = (...blocks: PMNode[]) => schema.nodes.columnGroup.create({ sid: 'col', id: 'col' }, [line(), ...blocks]);
 
-/** [p1] [twoColumn: [pA] | [pB]] [p3] - a leaf, a container with two leaves, a leaf. */
 function mixedDoc(): PMNode {
   const twoColumn = schema.nodes.twoColumn.create({ sid: 'tc', id: 'tc' }, [
     line(),
@@ -94,7 +93,7 @@ describe('sidsWithin', () => {
   it('is both cell leaves for a two-column row', () => {
     const doc = mixedDoc();
     const tc = doc.child(1);
-    const tcPos = doc.child(0).nodeSize; // right after the first paragraph
+    const tcPos = doc.child(0).nodeSize;
     expect(sidsWithin(doc, registry, tcPos, tc)).toEqual(['sA', 'sB']);
   });
 });

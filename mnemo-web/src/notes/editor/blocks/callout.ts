@@ -1,26 +1,10 @@
-/**
- * The callout: a tinted aside with a leading glyph.
- *
- * Structurally a quote, one line of inline content, not a container. The design
- * draws a single paragraph inside the frame and offers no affordance for adding
- * a second block to it, and a container would need the `ColumnGroup` nesting
- * scheme to be worth the cost. The factory's default `line block*` content is
- * kept anyway, so a note that somehow arrives with a child renders instead of
- * quarantining the whole document.
- *
- * The glyph is a button drawn by {@link calloutView}, which is what lets it be
- * pressed to change it. `toDOM` still emits the bare aside with the glyph in an
- * attr: the live DOM is the view's business, the serialized shape is the
- * contract with every note already written and with the clipboard.
- */
-
 import type { AnyBlockModule } from '../registry/types';
 import type { BlockType } from '../../model/types';
 import { calloutView } from './callout-view';
 import { defineBlock, type BlockDeps } from './shared';
 import { convertHere } from './slash-insert';
 
-/** Matches `CalloutPayload`'s C# default, so a callout with no glyph is expressible. */
+// Matches the C# default so a callout with no glyph is expressible.
 const defaultTone = 'note';
 const noteEmoji = '💡';
 const warnEmoji = '⚠️';
@@ -56,9 +40,6 @@ export function calloutBlock(deps: BlockDeps): AnyBlockModule {
           0,
         ],
       },
-      // One framed aside, like the quote it is structurally: Enter wraps inside
-      // it and a blank line is the way out, so a second line cannot end up
-      // outside the frame.
       softWrapEnter: true,
       attrsFrom: (block) => ({
         emoji: block.payload.kind === 'callout' ? block.payload.emoji : noteEmoji,
@@ -72,21 +53,15 @@ export function calloutBlock(deps: BlockDeps): AnyBlockModule {
           tone: String(node.attrs.tone ?? defaultTone) || defaultTone,
         },
       }),
-      // A real pressable glyph in front of the text; the attr alone is a marker
-      // a press goes straight through.
       realizedView: calloutView,
-      // `> [!tone glyph]`, the shape the C# converter reads back. Continuation
-      // lines carry their own `> ` because without it a multi-line callout
-      // re-imports as a callout followed by loose paragraphs.
+      // Continuation lines need their own `> ` or a multi-line callout re-imports as loose paragraphs.
       toMarkdown: (node, _ctx, inline) => {
         const tone = String(node.attrs.tone ?? defaultTone).trim() || defaultTone;
         const emoji = String(node.attrs.emoji ?? '').trim();
         const head = `> [!${tone}${emoji.length > 0 ? ` ${emoji}` : ''}]`;
         return inline.length > 0 ? `${head} ${inline.replace(/\n/g, '\n> ')}\n` : `${head}\n`;
       },
-      // Two rows on one node, the way heading gives four. The design shows no
-      // way to change a callout's tone after the fact, so the tone is chosen at
-      // insert time or not at all.
+      // Two rows on one node. A tone can only be chosen at insert time.
       slash: [
         {
           label: 'Callout',

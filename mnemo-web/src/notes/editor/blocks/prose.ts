@@ -1,11 +1,4 @@
-/**
- * The plain prose blocks: paragraph, quote, and the four heading levels.
- *
- * `heading` is the one module that owns more than one wire type. Heading1 through
- * Heading4 are four `BlockType` values but one PM node with a `level` attr, which is what
- * lets a level change be an `setNodeMarkup` rather than a delete-and-reinsert
- * that would take the block's `sid` with it.
- */
+// Heading1 to Heading4 share one node so a level change keeps the block's sid.
 
 import type { Node as PMNode } from 'prosemirror-model';
 import type { AnyBlockModule, MdContext } from '../registry/types';
@@ -19,12 +12,7 @@ const emptyPayload = () => ({ type: 'Text' as BlockType, payload: { kind: 'empty
 
 const EMPTY_PARAGRAPH = '&nbsp;';
 
-/**
- * A blank line only separates blocks, so an empty paragraph is written as `&nbsp;`,
- * which CommonMark readers also render as an empty paragraph, and a paragraph that
- * literally reads `&nbsp;` is escaped so it does not come back empty. Plain text for
- * people leaves the empty line blank instead.
- */
+/** A blank line would end the block so an empty paragraph is written as `&nbsp;`. */
 function paragraphMarkdown(inline: string, ctx: MdContext): string {
   const trimmed = inline.trim();
   if (trimmed === '') return ctx.emptyParagraph === 'blank' ? inline : EMPTY_PARAGRAPH;
@@ -40,9 +28,7 @@ export function paragraphBlock(deps: BlockDeps): AnyBlockModule {
       attrsFrom: () => ({}),
       wireFrom: emptyPayload,
       toMarkdown: (_node, ctx, inline) => `${paragraphMarkdown(inline, ctx)}\n`,
-      // The markdown block shortcuts all launch from a paragraph, so the whole
-      // set rides the paragraph module's triggers, which is what the input
-      // plugin's per-block filter keys on.
+      // Markdown shortcuts all start from a paragraph so they are registered here.
       inputTriggers: markdownShortcutTriggers(),
       slash: [
         {
@@ -63,26 +49,20 @@ export function quoteBlock(deps: BlockDeps): AnyBlockModule {
     {
       nodeName: 'quote',
       wireTypes: ['Quote'],
-      // Flat, not a wrapping blockquote. A quote is a block type on the wire,
-      // not a container, and modelling it as a wrapper would let the user build
-      // nesting the storage format cannot express.
+      // Flat and not a wrapping blockquote because the wire format cannot express nested quotes.
       nodeOptions: { parseDOM: [{ tag: 'blockquote' }], toDOM: () => ['blockquote', 0] },
-      // Enter wraps inside the quote and a blank line leaves it, the desktop's
-      // QuoteEnterBehavior.
+      // Matches the desktop QuoteEnterBehavior.
       softWrapEnter: true,
       attrsFrom: () => ({}),
       wireFrom: () => ({ type: 'Quote' as BlockType, payload: { kind: 'empty' as const } }),
-      // Every line carries its own marker, as the callout's do, or the tail would
-      // re-import as loose paragraphs after the quote.
+      // Each line needs its own marker. Otherwise the tail re-imports as paragraphs.
       toMarkdown: (_node, _ctx, inline) => `> ${inline.replace(/\n/g, '\n> ')}\n`,
       slash: [
         {
           label: 'Quote',
           description: 'QuoteDescription',
           icon: 'notes/quote',
-          // The desktop advertises `"` here, which nothing in either app has
-          // ever accepted. The hint exists to teach the shortcut, so it says
-          // the one that works.
+          // The desktop's quote marker is never accepted here.
           hint: '>',
           group: 'text',
           insert: convertHere('quote'),
@@ -99,26 +79,10 @@ function headingTypeOf(node: PMNode): BlockType {
   return headingTypes[Number(node.attrs.level) - 1] ?? 'Heading1';
 }
 
-/**
- * A heading's text is always bold, a real `strong` mark on every run, not a
- * font-weight the theme paints, because it has to survive a copy out of the
- * heading and round-trip through the wire the same way the desktop editor's
- * `EnsureHeadingBold` did. The desktop re-applied it in every setter that could
- * touch a heading's spans; here it is one range-local reaction to whatever a
- * transaction changed.
- *
- * Force-add only. Stripping bold when a block *leaves* a heading is the
- * conversion command's job, not this rule's: a plain paragraph may legitimately
- * be bold, so nothing reacting to the paragraph alone could know the bold was a
- * heading's and should go. `addMark` adds only where the mark is missing, so a
- * heading already fully bold produces no step and the pipeline treats the pass
- * as a no-op.
- */
+/** Removing bold when a block leaves a heading is the conversion command's job. */
 const forceHeadingBold: InvariantContribution = {
   id: 'heading.forceBold',
-  // After the structural invariants (which move content between containers), so
-  // this marks the text in its final place rather than a position that a later
-  // unwrap would shift out from under it.
+  // Runs after the structural invariants so the mark lands on final positions.
   order: 20,
   apply(ctx) {
     const strong = ctx.state.schema.marks.strong;
@@ -133,10 +97,7 @@ const forceHeadingBold: InvariantContribution = {
         if (node.type.name !== 'heading') return true;
         const line = lineOf(node);
         if (!line || line.content.size === 0) return false;
-        // The heading opens at `pos`, its line one position in, the line's
-        // content one more, so inline text begins at `pos + 2`. Map through the
-        // accumulating transaction in case an earlier invariant already shifted
-        // the document under us.
+        // Mapped through the transaction since an earlier invariant may have moved the document.
         const start = tr.mapping.map(pos + 2);
         const end = tr.mapping.map(pos + 2 + line.content.size);
         if (end > start) {
@@ -156,10 +117,7 @@ export function headingBlock(deps: BlockDeps): AnyBlockModule {
       nodeName: 'heading',
       wireTypes: headingTypes,
       attrs: { level: { default: 1 } },
-      // The other half of the forced-bold rule below: the invariant puts the
-      // mark back, this stops a toggle command from taking it off in the first
-      // place. The desktop refuses the same way, in both the shortcut and the
-      // apply path.
+      // Stops a toggle command removing bold. The invariant would only put it back.
       forcedMarks: ['strong'],
       nodeOptions: {
         defining: true,
@@ -184,8 +142,6 @@ export function headingBlock(deps: BlockDeps): AnyBlockModule {
         );
       },
       invariants: [forceHeadingBold],
-      // Four rows on one node: the level is an attr, which is what makes a
-      // level change a markup edit rather than a new block with a new sid.
       slash: [1, 2, 3, 4].map((level) => ({
         label: `Heading${String(level)}`,
         description: `Heading${String(level)}Description`,

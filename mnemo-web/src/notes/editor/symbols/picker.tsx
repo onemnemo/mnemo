@@ -1,12 +1,3 @@
-/**
- * Opens the symbol picker over an editor and puts what is picked into the
- * note. A pick goes in the way the backslash list's does, as its own undo step
- * and into the recents, so the two doors leave the same trace.
- *
- * Shift with Enter or a click inserts and keeps the picker open for a run of
- * characters. Escape gives the caret back, and so does a pick that closes it.
- */
-
 import { createRoot } from "react-dom/client"
 import { Plugin, PluginKey } from "prosemirror-state"
 import type { EditorView } from "prosemirror-view"
@@ -32,11 +23,9 @@ const open = new WeakMap<EditorView, (defer?: boolean) => void>()
 
 export interface SymbolPickerOptions {
   readonly anchor?: Rect
-  /** Builds the edit the first pick is added to, such as a new block, so cancelling leaves the note alone. */
   readonly prepare?: SymbolPickerRequest["prepare"]
 }
 
-/** Opens the picker at the caret, or at `anchor`. Returns false where a symbol has no place. */
 export function openSymbolPicker(view: EditorView, options: SymbolPickerOptions = {}): boolean {
   if (!options.prepare && !canTypeAt(view.state)) return false
   open.get(view)?.()
@@ -51,13 +40,12 @@ export function openSymbolPicker(view: EditorView, options: SymbolPickerOptions 
   const close = (defer = false) => {
     if (closed) return
     closed = true
-    // Gone at once. Unmounting is deferred when the editor is tearing down, because that can happen mid-render.
+    // Unmount is deferred during teardown because it can run mid render.
     container.remove()
     if (defer) queueMicrotask(() => root.unmount())
     else root.unmount()
     if (open.get(view) === dismiss) open.delete(view)
   }
-  /** Taken away from outside, so focus stays wherever the press put it. */
   function dismiss(defer = false) {
     if (closed) return
     close(defer)
@@ -106,10 +94,6 @@ interface PickerState {
 
 export const symbolPickerKey = new PluginKey<PickerState>("mnemo-symbol-picker")
 
-/**
- * Opens the picker from its chord and from a slash row that asked for it. The
- * request travels as transaction meta, so the row needs no handle on the view.
- */
 export function symbolPickerPlugin(): Plugin<PickerState> {
   return new Plugin<PickerState>({
     key: symbolPickerKey,

@@ -1,7 +1,4 @@
-/** A code block caption in markdown, written as `caption="..."` at the end of the fence info. The host's `CodeFenceInfo` uses the same form. */
-
 export interface CodeFenceInfo {
-  /** The text before the caption, usually the language. */
   readonly head: string;
   readonly caption: string;
 }

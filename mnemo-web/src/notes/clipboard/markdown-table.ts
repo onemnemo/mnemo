@@ -1,15 +1,8 @@
-/**
- * GFM pipe tables for the paste reader: a header row, a delimiter row with as many
- * cells, then body rows while lines keep holding a pipe and do not open another block.
- * The outer pipes are optional.
- */
 
 import { endsPipeTable } from './markdown-lines';
 
-/** One delimiter cell: dashes, with the colons that mark alignment, which are dropped. */
 const DELIMITER_CELL = /^:?-+:?$/;
 
-/** Whether the line holds a pipe no backslash escapes. */
 function hasCellPipe(line: string): boolean {
   for (let k = 0; k < line.length; k++) {
     if (line[k] === '\\') k++;
@@ -18,10 +11,6 @@ function hasCellPipe(line: string): boolean {
   return false;
 }
 
-/**
- * The cells of one pipe table row. A backslash escapes the character after it, so only
- * an unescaped pipe ends a cell; the escapes stay for the inline parser.
- */
 export function splitPipeRow(row: string): string[] {
   const body = row.trim();
   const cells: string[] = [];
@@ -46,11 +35,7 @@ export function splitPipeRow(row: string): string[] {
   return cells.map(unescapeCodePipes);
 }
 
-/**
- * A cell's escaped pipes inside code spans made literal. GFM unescapes `\|` in the whole
- * cell before inline parsing; outside code the inline parser does that itself, but a
- * code span keeps its backslashes, so a copied `c|d` would read back as `c\|d`.
- */
+/** Escaped pipes become literal inside code spans. Those spans keep their backslashes. */
 export function unescapeCodePipes(cell: string): string {
   let out = '';
   let k = 0;
@@ -83,7 +68,6 @@ export function unescapeCodePipes(cell: string): string {
   return out;
 }
 
-/** Where a run of exactly `length` backticks starts at or after `from`, or -1. */
 function closingRun(text: string, length: number, from: number): number {
   let k = from;
   while (k < text.length) {
@@ -99,10 +83,6 @@ function closingRun(text: string, length: number, from: number): number {
   return -1;
 }
 
-/**
- * The table opening at `index`, or null: the header row needs a pipe and the delimiter
- * row as many cells as it has, so prose that merely holds a pipe stays prose.
- */
 export function readPipeTable(
   lines: readonly string[],
   index: number,

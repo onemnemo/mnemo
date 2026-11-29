@@ -12,7 +12,6 @@ const { schema, registry, inline } = createEditorSchema();
 const blockSchema = asBlockSchema(schema);
 const md = createMarkdownSerializer(registry, inline);
 
-/** Read back as a markdown document, the way the host reads an exported file. */
 const readBack = (markdown: string) => parseMarkdownToBlocks(`# Doc\n\n${markdown}`).slice(1);
 
 const style = (over: Partial<typeof defaultTextStyle> = {}) => ({ ...defaultTextStyle, ...over });
@@ -61,9 +60,6 @@ describe('serializeInlineMarkdown', () => {
   });
 
   it('writes a newline inside a span as a CommonMark hard break', () => {
-    // A trailing backslash rather than a bare newline, so a reader that splits on
-    // physical lines can tell a soft break from the next block. A literal backslash
-    // before the break escapes to two, which keeps the run odd and the break readable.
     expect(serializeInlineMarkdown([text('one\ntwo')])).toBe('one\\\ntwo');
     expect(serializeInlineMarkdown([text('end\\\nnext')])).toBe('end\\\\\\\nnext');
     expect(serializeInlineMarkdown([text('b\nold', { bold: true })])).toBe('**b\\\nold**');
@@ -101,17 +97,12 @@ describe('createMarkdownSerializer', () => {
     expect(md.document(doc(block('callout', { emoji: '💡', tone: 'note' }, text('heads up'))))).toBe(
       '> [!note 💡] heads up',
     );
-    // The glyph is whatever the picker wrote, not one of the two the slash menu
-    // inserts, so a multi-codepoint sequence has to survive the head intact.
     expect(md.document(doc(block('callout', { emoji: '🧑‍🚀', tone: 'note' }, text('picked'))))).toBe(
       '> [!note 🧑‍🚀] picked',
     );
-    // A glyph-less callout still names its tone, otherwise it reads back as a quote.
     expect(md.document(doc(block('callout', { emoji: '', tone: 'warn' }, text('careful'))))).toBe(
       '> [!warn] careful',
     );
-    // Every line carries its own marker; without it the tail re-imports as
-    // separate paragraphs sitting outside the callout.
     expect(md.document(doc(block('callout', { emoji: '💡', tone: 'note' }, text('one\ntwo'))))).toBe(
       '> [!note 💡] one\\\n> two',
     );
@@ -155,7 +146,7 @@ describe('createMarkdownSerializer', () => {
     expect(readBack(out)[0].meta).toEqual({ listStart: 0 });
   });
 
-  it('puts a blank line above a run that starts past one, so a reader does not fold it into the line above', () => {
+  it('puts a blank line above a run that starts past one', () => {
     const bullet = schema.nodes.bulletItem.create({ sid: 'b', id: 'b' }, [
       line(text('a')),
       block('numberedItem', { meta: { listStart: 3 } }, text('x')),
@@ -368,10 +359,6 @@ describe('soft breaks', () => {
   });
 
   it('leave a caption its markers, since the reference is not a line of text', () => {
-    // The caption is written as the host writes it: plain text with only the backslash and
-    // the closing bracket escaped, so a caption that starts with a dash or a number reads back
-    // as typed rather than with a stray backslash. (A bracket in a caption is its own case:
-    // neither reader's reference grammar admits one yet.)
     const out = md.document(doc(block('image', { path: 'p.png' }, text('- 1. a\\c *x*'))));
     expect(out).toBe('![- 1. a\\\\c *x*](p.png)');
     const [only] = readBack(out);
@@ -380,8 +367,6 @@ describe('soft breaks', () => {
   });
 
   it('keep a continuation line that looks like a block inside its block', () => {
-    // The folded text is handed to a document parser, so a line-leading marker is escaped
-    // or it would end the paragraph and start a list, a heading, a quote or a rule.
     const texts = ['Hello\n- item', 'Hello\n# Title', 'Hello\n> quoted', 'Hello\n1. first', 'Hello\n---', 'Hello\n<div>', 'Hello\n$$'];
     const d = doc(...texts.map((t) => block('paragraph', {}, text(t))));
 
@@ -395,8 +380,6 @@ describe('soft breaks', () => {
   });
 
   it('keep a marker behind leading blanks inside its block', () => {
-    // A reader trims a line before it looks for a marker, so the escape lands on the first
-    // non-blank character, on a folded line and on the first line of a block alike.
     const texts = ['Hello\n - item', 'Hello\n   # Title', 'Hello\n ---', 'Hello\n\t> quoted', ' - item', '  1) first'];
     const d = doc(...texts.map((t) => block('paragraph', {}, text(t))));
 
@@ -410,7 +393,6 @@ describe('soft breaks', () => {
   });
 
   it('keep a ten digit number and a dot a text block, as the writer leaves it unescaped', () => {
-    // CommonMark bounds an ordered marker at nine digits; the readers agree with the writer.
     const out = md.document(doc(block('paragraph', {}, text('1234567890. first'))));
     expect(out).toBe('1234567890. first');
     const [only] = readBack(out);
@@ -436,8 +418,6 @@ describe('soft breaks', () => {
   });
 
   it('survive as the last thing in the document', () => {
-    // The document writer trims the block terminator and nothing else, so the last block's
-    // marker keeps its newline and reads back as a break rather than a literal backslash.
     const d = doc(block('paragraph', {}, text('tail\n')));
     expect(md.document(d)).toBe('tail\\\n');
     expect(readBack(md.document(d)).map(textOf)).toEqual(['tail\n']);
@@ -452,8 +432,6 @@ describe('soft breaks', () => {
   });
 
   it('survive inside inline code as a break between two spans', () => {
-    // A backslash is literal inside backticks, so the span is closed around the break; the
-    // newline itself comes back unstyled, which is the one thing markdown cannot say.
     const out = md.document(doc(block('paragraph', {}, text('a\nb', { code: true }))));
     expect(out).toBe('`a`\\\n`b`');
 

@@ -43,7 +43,6 @@ describe('stripControlChars', () => {
   });
 });
 
-/** Offers `text` to the guard the way prosemirror-view does, without a DOM event. */
 function typeText(document: PMNode, at: number, text: string): { handled: boolean; state: EditorState } {
   const plugin = controlCharTextInputGuard();
   const state = EditorState.create({ schema, doc: document, plugins: [plugin] });
@@ -82,7 +81,6 @@ describe('controlCharTextInputGuard', () => {
   it('keeps tab and newline out of what it strips', () => {
     const document = doc(para(''));
     const { handled } = typeText(document, caretAt(0), '\t\n');
-    // Nothing to strip, so the default handler inserts the tab and newline.
     expect(handled).toBe(false);
   });
 
@@ -128,21 +126,16 @@ describe('controlCharGuard', () => {
   it('does not loop: the appended fix-up transaction is not itself reprocessed', () => {
     const document = doc(para('ab'));
     const state = EditorState.create({ schema, doc: document, plugins: [controlCharGuard()] });
-    // A guard that retriggered on its own output would never settle.
     const next = state.apply(state.tr.insertText('x\u0001', caretAt(2)));
     expect(next.doc.textContent).toBe('abx');
   });
 
   it('keeps the caret right after what was typed, not thrown to the end of the run', () => {
-    // A stray character earlier in the same node must not move the caret.
     const document = doc(para('X\u0001abcdefgh'));
     const initial = EditorState.create({ schema, doc: document, plugins: [controlCharGuard()] });
-    // Caret at the insertion point, as a real keystroke finds it.
     const state = initial.apply(initial.tr.setSelection(TextSelection.create(initial.doc, caretAt(5))));
-    // Type 'Z' between "abc" and "defgh", counting the stray character.
     const next = state.apply(state.tr.insertText('Z', caretAt(5)));
     expect(next.doc.textContent).toBe('XabcZdefgh');
-    // The caret sits immediately after the 'Z', wherever the repair moved it.
     const head = (next.selection as TextSelection).head;
     expect(next.doc.textBetween(head - 1, head)).toBe('Z');
   });
@@ -150,11 +143,9 @@ describe('controlCharGuard', () => {
   it('maps a range selection through the repair instead of collapsing it', () => {
     const document = doc(para('abc\u0001defgh'));
     const state = EditorState.create({ schema, doc: document, plugins: [controlCharGuard()] });
-    // Select "def", ahead of no stray character yet.
     const selected = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 6, 9)));
     expect(selected.doc.textBetween(6, 9)).toBe('def');
 
-    // The repair deletes a character ahead of the selection, which must map, not collapse.
     const end = Selection.atEnd(selected.doc).from;
     const next = selected.apply(selected.tr.insertText('Z', end));
     expect(next.selection.empty).toBe(false);
@@ -162,7 +153,6 @@ describe('controlCharGuard', () => {
   });
 
   it('leaves marks on the rest of the run untouched by the repair', () => {
-    // Only the stray position is deleted, so the marked text around it is not rebuilt.
     const marked = schema.text('bo\u0001ld', [schema.marks.strong.create()]);
     const document = doc(schema.nodes.paragraph.create(null, schema.nodes.line.create(null, marked)));
     const state = EditorState.create({ schema, doc: document, plugins: [controlCharGuard()] });
@@ -177,7 +167,6 @@ describe('controlCharGuard', () => {
   });
 
   it('does not throw the caret on the first keystroke in a note that already holds a stored control character', () => {
-    // A stray character already stored, as in a note loaded from disk.
     const document = doc(para('ab\u0001cdefgh'));
     const initial = EditorState.create({ schema, doc: document, plugins: [controlCharGuard()] });
     const state = initial.apply(initial.tr.setSelection(TextSelection.create(initial.doc, caretAt(7))));
@@ -187,7 +176,6 @@ describe('controlCharGuard', () => {
   });
 
   it('does not delete a real character twice when one transaction touches the same text node in two places', () => {
-    // Two ranges over one node must not delete the same position twice.
     const document = doc(para('abcdefghijklmnop'));
     const state = EditorState.create({ schema, doc: document, plugins: [controlCharGuard()] });
     let tr = state.tr.insertText('\u0001', caretAt(3));
@@ -197,7 +185,6 @@ describe('controlCharGuard', () => {
   });
 
   it('does not double-delete when two ranges in one transaction both touch the same control character', () => {
-    // The same dedupe with two stray characters in one node.
     const document = doc(para('a\u0001bcdefghi\u0001jk'));
     const state = EditorState.create({ schema, doc: document, plugins: [controlCharGuard()] });
     let tr = state.tr.insertText('Y', caretAt(3));
@@ -207,12 +194,10 @@ describe('controlCharGuard', () => {
   });
 
   it('cleans a control character in each of two different text nodes touched by one transaction', () => {
-    // Two text nodes, each cleaned without disturbing the other's positions.
     const plain = schema.text('ab\u0001c', []);
     const marked = schema.text('de\u0001f', [schema.marks.strong.create()]);
     const document = doc(schema.nodes.paragraph.create(null, schema.nodes.line.create(null, [plain, marked])));
     const state = EditorState.create({ schema, doc: document, plugins: [controlCharGuard()] });
-    // Positions inside "abXcdeXf": plain node is abs 2-6, marked node 6-10.
     let tr = state.tr.insertText('Y', 4);
     tr = tr.insertText('Z', tr.mapping.map(8));
     const next = state.apply(tr);

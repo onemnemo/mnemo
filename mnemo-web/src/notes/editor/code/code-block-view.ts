@@ -1,27 +1,4 @@
-/**
- * The code block's renderer.
- *
- * The source itself stays ProseMirror's: the `<pre>` handed over as `contentDOM`
- * holds the block's `codeLine`, so the caret, undo, find and the clipboard all
- * work here exactly as they do in a paragraph, and the colour goes on as
- * decorations from the highlight plugin rather than as a second copy of the text
- * painted underneath a transparent one.
- *
- * Everything around it is view-owned and claimed by `ignoreMutation`: the line
- * number gutter, the fold, the caption field, and the container the React chrome
- * mounts into. None of them are document content, and a write to any of them
- * must not read back to ProseMirror as an edit.
- *
- * ## One undo step per gesture
- *
- * Language, wrap and line numbers each commit a single `setNodeMarkup` wrapped as
- * its own undo step. The caption is the exception: it is typed, so it commits
- * plainly and the history's own grouping delay coalesces a run of keystrokes into
- * one undo, exactly as it does for typing in the document. Holding the text in
- * the field and committing it later was the other option and it is worse: an
- * uncommitted field is text the autosave cannot see, and the note can be closed
- * on the same keystroke that ended it.
- */
+// The `<pre>` holds the codeLine so caret, undo and clipboard work as in a paragraph.
 
 import type { Node as PMNode } from 'prosemirror-model';
 import { createElement } from 'react';
@@ -35,11 +12,6 @@ import { editorText } from '../editor-text';
 
 const ROOT = 'notes-code';
 
-/**
- * Longer than this and the block is folded until asked. Twenty-four lines is
- * about a screen of a note; past it the code stops being a quotation and starts
- * being a file you scrolled into by accident.
- */
 export const CODE_FOLD_AT = 24;
 
 function lineCount(node: PMNode): number {
@@ -106,16 +78,12 @@ export function codeBlockView(
   captionRow.appendChild(captionField);
 
   let currentNode = args.node;
-  /** View-local: how much of a long block is showing is not a property of the note. */
+  /** View-local since how much of a long block shows is not note data. */
   let expanded = false;
-  /**
-   * Whether the caption row is on screen. A caption with text is always on;
-   * turning one on from the menu shows an empty field, and clicking away from an
-   * empty field takes it back off, so an accidental toggle leaves no trace.
-   */
+  /** A caption with text always shows and an empty field is removed on blur. */
   let captionOpen = String(args.node.attrs.caption ?? '').length > 0;
   let chrome: PortalNodeView | null = null;
-  /** Lines the gutter is currently drawn for, so typing does not rebuild it. */
+  /** Lines the gutter is drawn for so typing does not rebuild it. */
   let gutterLines = -1;
 
   function liveNode(): { pos: number; node: PMNode } | null {
@@ -139,8 +107,7 @@ export function codeBlockView(
     const live = liveNode();
     if (!live) return;
     if (String(live.node.attrs.caption ?? '') === captionField.value) return;
-    // Not its own undo step: a caption is typed, and grouping with the keystrokes
-    // around it is what makes one undo take back one edit rather than one letter.
+    // Not its own undo step so typing groups into one undo.
     view.dispatch(
       view.state.tr.setNodeMarkup(live.pos, undefined, {
         ...live.node.attrs,
@@ -151,12 +118,9 @@ export function codeBlockView(
 
   captionField.addEventListener('input', commitCaption);
   captionField.addEventListener('blur', () => {
-    // An empty field that has been left is a caption nobody wanted.
     if (captionField.value.trim().length > 0 || !captionOpen) return;
     captionOpen = false;
-    // Against the live node, not the last one rendered: the commit that emptied
-    // the field may not have come back through `update` yet, and the stale node
-    // still says there is a caption to show.
+    // Uses the live node since the stale node may still hold the old caption.
     render(liveNode()?.node ?? currentNode);
   });
   captionField.addEventListener('keydown', (event) => {
@@ -190,13 +154,11 @@ export function codeBlockView(
     captionOpen = !captionOpen;
     if (!captionOpen && captionField.value.length > 0) commitAttrs({ caption: '' });
     render(currentNode);
-    // Turning a caption on and then having to find it is the failure here.
     if (captionOpen) requestAnimationFrame(() => captionField.focus());
   }
 
   function renderChrome(node: PMNode): void {
     if (!view.editable || !services.portals) {
-      // Nothing to press, but the language is still worth reading.
       staticHeader.textContent = codeLanguageLabel(String(node.attrs.language ?? ''));
       if (staticHeader.parentNode !== frame) frame.insertBefore(staticHeader, scroll);
       return;
@@ -231,8 +193,6 @@ export function codeBlockView(
     const lines = lineCount(node);
     if (lines === gutterLines) return;
     gutterLines = lines;
-    // Reserve the width the highest number needs, so the source does not shift
-    // sideways as the block crosses ten, a hundred, a thousand lines.
     gutter.style.minWidth = `${String(lines).length + 1}ch`;
     const rows = document.createDocumentFragment();
     for (let i = 1; i <= lines; i++) {
@@ -268,8 +228,7 @@ export function codeBlockView(
     const caption = String(node.attrs.caption ?? '');
     if (caption.length > 0) captionOpen = true;
     if (captionOpen) {
-      // Only when they disagree: writing the value back on every render would
-      // reset the cursor to the end while the field is being typed in.
+      // Written only when it differs since a write resets the caret while typing.
       if (captionField.value !== caption && document.activeElement !== captionField) {
         captionField.value = caption;
       }
@@ -293,11 +252,8 @@ export function codeBlockView(
       return true;
     },
     ignoreMutation(mutation) {
-      // The caret and every edit to the source belong to ProseMirror.
       if (mutation.type === 'selection') return false;
       if (source.contains(mutation.target)) return false;
-      // The gutter, the fold, the caption and the chrome mount are this view's,
-      // and rebuilding any of them must not tear the NodeView down.
       return true;
     },
     stopEvent(event) {

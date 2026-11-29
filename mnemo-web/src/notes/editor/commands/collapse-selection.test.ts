@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Escape on a marked run of text, and the escalation it sits at the bottom of.
- * The command itself is two lines; what is worth pinning is that it is reached
- * only when nothing above it wants the key, which is a property of where the
- * keymap is mounted rather than of the command.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -76,7 +69,6 @@ describe('what claims Escape first', () => {
     dispatchFind(view, { type: 'open' });
     expect(press(view, 'Escape')).toBe(true);
     expect(getFindState(view.state).open).toBe(false);
-    // Still marked: the press was find's, and the next one is the run's.
     expect(view.state.selection.empty).toBe(false);
     expect(press(view, 'Escape')).toBe(true);
     expect(view.state.selection.empty).toBe(true);

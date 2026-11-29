@@ -1,12 +1,3 @@
-/**
- * The pacing rules, with the clock and the network both held still.
- *
- * Every one of these is a failure that only shows up on a real note: a request
- * per block on the frame a chunked mount lands, a check for every keystroke, an
- * answer about text the user has already replaced, or a note switch that paints
- * one note's mistakes onto another.
- */
-
 import { EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,14 +44,12 @@ function fakeView(initial: EditorState) {
     edit: (change: (tr: Transaction) => Transaction) => {
       apply(change(state.tr));
     },
-    /** Called after every document change, the way the proofing hook listens. */
     onChange: (listener: (state: EditorState) => void) => {
       changed = listener;
     },
   };
 }
 
-/** A queue of deferred work the test drains by hand. */
 function manualSchedule() {
   const queue: (() => void)[] = [];
   const schedule: ProofingSchedule = (run) => {
@@ -82,7 +71,6 @@ function manualSchedule() {
 
 type CheckHandler = (request: ProofingCheckRequest) => Promise<ProofingCheckResponse>;
 
-/** Flags the first word of every paragraph it is asked about. */
 const flagFirstWord: CheckHandler = (request) =>
   Promise.resolve({
     languages: request.languages,
@@ -105,7 +93,6 @@ const flagFirstWord: CheckHandler = (request) =>
     }),
   });
 
-/** Flags exactly the words in `set`, wherever they appear. */
 function flagWords(set: ReadonlySet<string>): CheckHandler {
   return (request) =>
     Promise.resolve({
@@ -125,7 +112,6 @@ function flagWords(set: ReadonlySet<string>): CheckHandler {
     });
 }
 
-/** Flags every word, the way an English dictionary reads a German note. */
 const flagEveryWord: CheckHandler = (request) =>
   Promise.resolve({
     languages: request.languages,
@@ -217,7 +203,6 @@ describe('the proofing scheduler', () => {
     await flush();
     expect(requests).toHaveLength(1);
 
-    // Four keystrokes inside 400 ms are one check, not four.
     for (let i = 0; i < 4; i += 1) {
       host.edit((tr) => tr.insertText('x', 3));
       scheduler.noteEdit();
@@ -236,8 +221,6 @@ describe('the proofing scheduler', () => {
   it('drops an answer about text the user has already replaced', async () => {
     const host = fakeView(stateOf(['alpha teh']));
     const clock = manualSchedule();
-    // A holder rather than a bare `let`, so the assignment inside the promise
-    // executor is visible to the reader below it.
     const gate: { release?: () => void } = {};
     const { client, requests } = stubClient(
       (request) =>
@@ -260,7 +243,6 @@ describe('the proofing scheduler', () => {
     expect(requests).toHaveLength(1);
 
     host.edit((tr) => tr.insertText('rewritten ', 3));
-    // Without this the case could pass because the edit never reached the text.
     expect(host.current().doc.textContent).toContain('rewritten');
     gate.release?.();
     await flush();
@@ -294,10 +276,6 @@ describe('the proofing scheduler', () => {
   });
 
   it('files a mismatched answer rather than asking the same question again', async () => {
-    // The failure this covers is not a dropped answer, it is a loop: a dropped
-    // answer that leaves its batch unanswered puts the same batch back at the
-    // head of the queue, and the host keeps answering the same way, so the
-    // note spends the rest of the session re-asking about one batch.
     const host = fakeView(stateOf(['alpha teh', 'beta recieve', 'gamma seperate']));
     const clock = manualSchedule();
     const { client, requests } = stubClient((request) =>
@@ -315,8 +293,6 @@ describe('the proofing scheduler', () => {
     });
 
     scheduler.start();
-    // Bounded, because a scheduler that never settles would otherwise hang the
-    // run rather than fail it.
     for (let attempt = 0; attempt < 50 && clock.pending() > 0; attempt += 1) {
       clock.run();
       await flush();
@@ -376,8 +352,6 @@ describe('the proofing scheduler', () => {
       schedule: clock.schedule,
     };
 
-    // What StrictMode does: mount, tear down, mount again, all before the first
-    // idle callback gets to run.
     const first = createProofingScheduler(options);
     first.start();
     first.destroy();
@@ -420,7 +394,6 @@ describe('the proofing scheduler', () => {
     await flush();
     expect(requests).toHaveLength(2);
 
-    // No third attempt on its own: the next edit is what wakes it again.
     await vi.advanceTimersByTimeAsync(10_000);
     await flush();
     expect(requests).toHaveLength(2);
@@ -435,8 +408,6 @@ describe('the proofing scheduler', () => {
   it('does not re-ask about a segment the answer left out', async () => {
     const host = fakeView(stateOf(['alpha teh', 'beta recieve']));
     const clock = manualSchedule();
-    // Answers about the first paragraph only, which is what a host that drops
-    // an empty result looks like from here.
     const { client, requests } = stubClient((request) =>
       flagFirstWord(request).then((answer) => ({ ...answer, paragraphs: answer.paragraphs.slice(0, 1) })),
     );
@@ -464,7 +435,6 @@ describe('the proofing scheduler', () => {
     const host = fakeView(stateOf(Array.from({ length: 120 }, (_unused, i) => `block ${String(i)} teh`)));
     const clock = manualSchedule();
     const rejected = Object.assign(new Error('too large'), { status: 413 });
-    // The middle batch is refused every time it is asked.
     const { client, requests } = stubClient((request) =>
       request.paragraphs[0].id === 's50:0' ? Promise.reject(rejected) : flagFirstWord(request),
     );
@@ -485,8 +455,6 @@ describe('the proofing scheduler', () => {
       await flush();
     }
 
-    // Three batches, the middle one asked twice: one retry, then it is retired
-    // so the last twenty blocks still get checked.
     expect(requests.map((request) => request.paragraphs[0].id)).toEqual([
       's0:0',
       's50:0',
@@ -498,9 +466,6 @@ describe('the proofing scheduler', () => {
   });
 
   it('stops asking once the note holds as many marks as it may', async () => {
-    // Forty flagged words in each of a hundred blocks: four thousand offered
-    // against a cap of two thousand, which is the shape of a note written in a
-    // language no installed dictionary covers.
     const words = Array.from({ length: 40 }, (_unused, i) => `w${String(i).padStart(3, '0')}`).join(' ');
     const host = fakeView(stateOf(Array.from({ length: 100 }, () => words)));
     const clock = manualSchedule();
@@ -523,8 +488,6 @@ describe('the proofing scheduler', () => {
     }
 
     expect(getProofingState(host.current()).paused).toBe(true);
-    // Ten batches were available; it stopped as soon as there was nowhere left
-    // to put an answer rather than asking for the rest of the note.
     expect(requests.length).toBeLessThan(10);
     expect(proofingIssues(host.current()).length).toBeLessThanOrEqual(MAX_ISSUES_PER_NOTE);
     scheduler.destroy();
@@ -577,17 +540,12 @@ describe('the proofing scheduler', () => {
     await flush();
     expect(proofingIssues(host.current())).toHaveLength(1);
 
-    // The fix: "teh" -> "the". Its content goes, so its mark goes with it, and
-    // the re-check finds the segment clean.
     host.edit((tr) => tr.replaceWith(2, 5, schema.text('the')));
     scheduler.noteEdit();
     await vi.advanceTimersByTimeAsync(400);
     await flush();
     expect(proofingIssues(host.current())).toHaveLength(0);
 
-    // Undo brings the misspelling back. The word was flagged the first time, and
-    // it is still a mistake, so the mark has to come back with it rather than the
-    // note deciding it has already answered for this text and staying quiet.
     host.edit((tr) => tr.replaceWith(2, 5, schema.text('teh')));
     scheduler.noteEdit();
     await vi.advanceTimersByTimeAsync(400);
@@ -615,7 +573,6 @@ describe('the proofing scheduler', () => {
     await flush();
     const [located] = proofingIssues(host.current());
 
-    // Accepted from the menu: the mark goes in the same write as the fix.
     host.edit((tr) =>
       withProofingMeta(tr.replaceWith(2, 5, schema.text('the')), { type: 'resolve', issue: located.issue }),
     );
@@ -652,7 +609,6 @@ describe('the proofing scheduler', () => {
         client,
         schedule: clock.schedule,
       });
-      // What useProofing does on every document change.
       host.onChange((state) => scheduler.noteEdit(getProofingState(state).droppedSegmentIds));
       const settle = async () => {
         await vi.advanceTimersByTimeAsync(400);
@@ -689,7 +645,6 @@ describe('the proofing scheduler', () => {
       await settle();
       expect(words()).toEqual(['teh']);
 
-      // Straight after the redo, before any pass has run.
       step(redo);
       expect(host.current().doc.textContent).toBe('the cat');
       expect(words()).toEqual([]);
@@ -754,8 +709,6 @@ describe('the proofing scheduler', () => {
     clock.run();
     await flush();
 
-    // Correct, then undo. Two texts have been asked about: "teh cat" and
-    // "the cat", so two requests, no more.
     host.edit((tr) => tr.replaceWith(2, 5, schema.text('the')));
     scheduler.noteEdit();
     await vi.advanceTimersByTimeAsync(400);
@@ -791,16 +744,12 @@ describe('the proofing scheduler', () => {
     await flush();
     expect(proofingIssues(host.current()).map((located) => located.issue.text)).toEqual(['Ordbanken']);
 
-    // The word has been added to the dictionary, so the host would no longer
-    // flag it. Nothing in the document changed, which is exactly the case the
-    // remembered answers would otherwise hold the old underline through.
     flagged.delete('Ordbanken');
     scheduler.forgetWords(['ordbanken']);
     clock.run();
     await flush();
 
     expect(proofingIssues(host.current())).toHaveLength(0);
-    // The paragraph that never named the word was not asked about again.
     expect(requests).toHaveLength(2);
     expect(requests[1].paragraphs.map((paragraph) => paragraph.text)).toEqual(['Ordbanken is open']);
     scheduler.destroy();
@@ -823,8 +772,6 @@ describe('the proofing scheduler', () => {
     scheduler.start();
     clock.run();
     await flush();
-    // The answer schedules one more tick to look for anything left; drain it, so
-    // what is pending afterwards is what these calls asked for.
     clock.run();
     await flush();
     expect(clock.pending()).toBe(0);

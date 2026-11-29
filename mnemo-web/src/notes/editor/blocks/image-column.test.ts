@@ -1,19 +1,10 @@
 // @vitest-environment jsdom
 
-/**
- * The one measurement a size preset and a resize ceiling are both fractions of.
- *
- * jsdom lays nothing out, so every rect here is written rather than measured. The assertion is
- * about which element is asked: the figure hugs its picture, so measuring the figure would make
- * every answer a fraction of the picture the block already is.
- */
-
 import { describe, expect, it } from 'vitest';
 import type { EditorView } from 'prosemirror-view';
 
 import { imageColumnWidth, imageColumnWidthAt } from './image-column';
 
-/** A hugging figure of `figureWidth` inside a column of `columnWidth`, laid out by hand. */
 function mount(columnWidth: number, figureWidth = 240): { column: HTMLElement; figure: HTMLElement } {
   const column = document.createElement('div');
   column.getBoundingClientRect = () => new DOMRect(0, 0, columnWidth, 400);

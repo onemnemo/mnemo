@@ -1,11 +1,3 @@
-/**
- * The read-state builder: a note's blocks become a mountable `EditorState`, or a
- * quarantine reason, and never an exception. The 10k case is the size gate in
- * test form, a deterministic large fixture loads into a *complete, checked*
- * state, which is what "renders read-only and deterministic" has to mean before
- * any pixel is on screen.
- */
-
 import { describe, expect, it } from 'vitest';
 import { buildNoteReadState } from './build-state';
 import { block, scaleFixture, span } from '../editor/mapper/fixtures';
@@ -22,13 +14,11 @@ describe('buildNoteReadState', () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    // No throw is the contract; check() again so the assertion states it.
     expect(() => result.state.doc.check()).not.toThrow();
     expect(result.state.doc.childCount).toBe(3);
   });
 
   it('seeds an empty note rather than quarantining it', () => {
-    // Blocks:null / [] is ordinary (a new or bodyless note), not corruption.
     const result = buildNoteReadState([]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -36,9 +26,6 @@ describe('buildNoteReadState', () => {
   });
 
   it('quarantines content the schema cannot represent, with a reason', () => {
-    // A Code block carrying a checklist payload is a type/payload disagreement:
-    // the wire format allows it, the schema decomposes payload per type, so it
-    // is quarantined holding its bytes rather than silently coerced.
     const mismatched: Block = block('Code', [span('x')], { kind: 'checklist', checked: true });
     const result = buildNoteReadState([mismatched]);
 
@@ -62,8 +49,6 @@ describe('buildNoteReadState', () => {
       expect(result.ok).toBe(true);
       if (!result.ok) return;
       expect(result.state.doc.childCount).toBe(10_000);
-      // "Complete" = every top-level block landed; "checked" = the whole
-      // document satisfies its content expressions, not just the pieces.
       expect(() => result.state.doc.check()).not.toThrow();
     });
 

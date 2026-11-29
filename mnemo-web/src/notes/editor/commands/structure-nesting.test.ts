@@ -1,8 +1,4 @@
 // @vitest-environment node
-/**
- * The structural keys on a nested list: what Enter, Backspace and Delete do when
- * the caret's block holds a sub-list or sits inside one.
- */
 import { describe, expect, it } from 'vitest';
 import { EditorState, TextSelection, type Command } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -78,8 +74,6 @@ function run(document: PMNode, command: Command, from: number): { state: EditorS
   return { state: next, handled };
 }
 
-// --- Enter ------------------------------------------------------------------
-
 describe('Enter on a nested list', () => {
   it('lifts an empty nested item out one level, keeping its type', () => {
     const d = doc(bullet('a', [bullet('b'), bullet('')]));
@@ -114,8 +108,6 @@ describe('Enter on a nested list', () => {
   });
 });
 
-// --- Backspace --------------------------------------------------------------
-
 describe('Backspace at the start of a nested block', () => {
   it('de-formats a nested item to Text in place, keeping it nested', () => {
     const d = doc(bullet('a', [bullet('b', [bullet('c')])]));
@@ -133,8 +125,6 @@ describe('Backspace at the start of a nested block', () => {
   it('merges a later paragraph into the last line of the sibling above and hands it the children', () => {
     const d = doc(bullet('a', [bullet('b', [bullet('b1')]), para('c', [bullet('c1')])]));
     const { state } = run(d, backspaceStructural, caretAt(d, [0, 1], 0));
-    // "b1" is the line directly above "c", so that is where the text goes, and
-    // "c1" stays indented under the line it now belongs to.
     expect(outline(state.doc)).toEqual([
       'bulletItem:a',
       '  bulletItem:b',
@@ -170,8 +160,6 @@ describe('Backspace at the start of a nested block', () => {
   });
 });
 
-// --- Delete -----------------------------------------------------------------
-
 describe('Delete at the end of a line in a nested list', () => {
   it('on a parent absorbs the first child paragraph and promotes its children', () => {
     const d = doc(bullet('a', [para('b', [bullet('b1')]), bullet('c')]));
@@ -193,8 +181,6 @@ describe('Delete at the end of a line in a nested list', () => {
     expect(state.doc.eq(d)).toBe(true);
   });
 });
-
-// --- the line above a nested list --------------------------------------------
 
 describe('Backspace below a nested list', () => {
   it('merges into the last item of the list above, the line the eye sees, and moves the caret there', () => {

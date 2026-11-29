@@ -1,20 +1,3 @@
-/**
- * Every offset an answer can carry, resolved back into the document it came
- * from.
- *
- * This is the test the whole feature rests on. The projection folds an inline
- * atom's LaTeX in as characters while the atom occupies one caret position, so
- * a segment offset and a document position are not related by addition, and a
- * mark placed as though they were underlines the wrong characters and its
- * "replace this" deletes the equation next to it.
- *
- * The document below holds every inline and block shape that can move the two
- * coordinate spaces apart at once: an equation atom, a fraction atom, an inline
- * code span, a link, a nested list child, a table cell and an image caption.
- * Every word in every segment is stubbed as an issue, and every one of them has
- * to land on a range whose real document text is that word.
- */
-
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -73,7 +56,6 @@ function mixedDocument() {
   ]);
 }
 
-/** Every word of a segment, as the server would report it back. */
 function wordsOf(value: string): { start: number; end: number; text: string }[] {
   const out: { start: number; end: number; text: string }[] = [];
   for (const match of value.matchAll(/\p{L}[\p{L}'-]*/gu)) {
@@ -99,8 +81,6 @@ describe('resolving an answer against the document it was asked about', () => {
       }
     }
 
-    // A projection change that silently emptied the segment list would make
-    // every assertion above pass without checking anything.
     expect(checked).toBeGreaterThan(20);
     expect(segments.map((segment) => segment.sid)).toEqual(
       expect.arrayContaining(['head', 'prose', 'outer', 'inner', 'tbl-c00', 'tbl-c11', 'img']),
@@ -124,8 +104,6 @@ describe('resolving an answer against the document it was asked about', () => {
     expect(segment).toBeDefined();
     if (!segment) return;
 
-    // The same offsets, a different word: the answer describes text that has
-    // been edited away, and applying it would underline whatever moved in.
     expect(resolveRange(doc, segment, 0, 8, 'Reaction')).not.toBeNull();
     expect(resolveRange(doc, segment, 0, 8, 'Reacshun')).toBeNull();
   });

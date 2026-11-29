@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { selectionBands, type Rect } from './selection-bands';
 
-/** A block of `height` starting at `top`, spanning the measure. */
 function block(top: number, height: number): Rect {
   return { top, bottom: top + height, left: 100, right: 500 };
 }
@@ -21,7 +20,6 @@ describe('selectionBands', () => {
   });
 
   it('joins two neighbours into one wash across the space between them', () => {
-    // 30px of leading between them: one band, with the outer ends padded.
     const bands = selectionBands([block(100, 20), block(150, 20)], joined);
     expect(bands).toHaveLength(1);
     expect(bands[0].top).toBe(98);
@@ -54,7 +52,6 @@ describe('selectionBands', () => {
   });
 
   it('keeps both padded edges where the selection skips a block', () => {
-    // Two runs, not one: the unselected block between them must show through.
     const [first, second] = selectionBands([block(0, 20), block(200, 20)], separate);
     expect(first.top + first.height).toBe(22);
     expect(second.top).toBe(198);
@@ -62,7 +59,6 @@ describe('selectionBands', () => {
   });
 
   it('pads both of two blocks that sit side by side', () => {
-    // A two-column row: there is no vertical space between the cells to divide.
     const left: Rect = { top: 100, bottom: 140, left: 100, right: 290 };
     const right: Rect = { top: 100, bottom: 160, left: 310, right: 500 };
     const [a, b] = selectionBands([left, right], joined);
@@ -73,8 +69,6 @@ describe('selectionBands', () => {
   });
 
   it('never returns a negative height', () => {
-    // Overlapping rects (a nested row's own box against its child) must not
-    // invert into a band drawn upwards.
     const bands = selectionBands([block(0, 100), block(10, 10)], joined);
     for (const band of bands) expect(band.height).toBeGreaterThanOrEqual(0);
   });

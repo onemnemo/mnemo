@@ -1,9 +1,4 @@
 // @vitest-environment node
-/**
- * The pure grid transforms behind cell copy and paste: reading a rectangle out,
- * writing a grid in (growing the table to fit), and building a table from a grid.
- */
-
 import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 
@@ -25,7 +20,6 @@ function table(...rows: PMNode[]): PMNode {
   return schema.nodes.table.create({ columnWidths: [] }, [line(), ...rows]);
 }
 
-/** The text of every cell, row by row. */
 function textGrid(t: PMNode): string[][] {
   return tableRows(t).map((row) => rowCells(row).map((c) => c.textContent));
 }

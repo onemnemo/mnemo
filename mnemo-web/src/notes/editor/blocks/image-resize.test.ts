@@ -11,7 +11,6 @@ describe('resizeImageWidth', () => {
   });
 
   it('follows the pointer on the free side of a right-aligned picture', () => {
-    // The free edge of a right-aligned picture is its left one, so the left grip pulling left grows it.
     expect(resizeImageWidth({ ...base, dx: -50, side: 'left', free: true }).width).toBe(350);
   });
 

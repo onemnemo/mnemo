@@ -59,7 +59,6 @@ function fire(view: EditorView, kind: 'copy' | 'cut'): { data: DataTransfer & { 
   return { data, prevented, handled };
 }
 
-/** Mounts with the identity plugin too, so a paste mints fresh sids like the real editor. */
 function mountFull(doc: PMNode): EditorView {
   const el = document.createElement('div');
   document.body.appendChild(el);
@@ -80,7 +79,6 @@ function firePaste(view: EditorView, data: DataTransfer): boolean {
   return Boolean((handler as (this: Plugin, v: EditorView, e: ClipboardEvent) => boolean).call(plugin, view, event));
 }
 
-/** Every top-level paragraph reading `text`, paired with its sid. */
 function paragraphsReading(view: EditorView, text: string): { sid: string; id: string }[] {
   const out: { sid: string; id: string }[] = [];
   view.state.doc.forEach((node) => {
@@ -91,7 +89,6 @@ function paragraphsReading(view: EditorView, text: string): { sid: string; id: s
   return out;
 }
 
-/** Every link mark's href in the document, in order. */
 function hrefsIn(view: EditorView): string[] {
   const out: string[] = [];
   view.state.doc.descendants((node) => {
@@ -122,7 +119,6 @@ describe('clipboardPlugin copy/cut', () => {
     const html = data.getData('text/html');
     expect(html).toContain(MNEMO_NONCE_ATTR);
     expect(data.getData('text/plain')).toBe('one');
-    // The private MIME carries the exact slice as JSON, keyed by the same nonce.
     const nonce = nonceOf(html);
     expect(nonce).toBeTruthy();
     const payload = JSON.parse(data.getData(MNEMO_CLIPBOARD_MIME));
@@ -179,7 +175,6 @@ describe('clipboardPlugin paste', () => {
   it('pastes a copied block back with a fresh, minted identity', () => {
     const view = mountFull(docOf(para('one', 's1'), para('two', 's2')));
 
-    // Copy the first block, then drop the caret at the end and paste.
     view.dispatch(
       view.state.tr.setMeta(blockSelectionKey, {
         type: 'set',
@@ -192,11 +187,10 @@ describe('clipboardPlugin paste', () => {
     expect(firePaste(view, data)).toBe(true);
 
     const ones = paragraphsReading(view, 'one');
-    expect(ones).toHaveLength(2); // the original and the pasted copy
+    expect(ones).toHaveLength(2);
     const original = ones.find((b) => b.sid === 's1');
     const pasted = ones.find((b) => b.sid !== 's1');
     expect(original).toBeTruthy();
-    // The copy was reidentified: the identity plugin minted a fresh, non-empty sid.
     expect(pasted?.sid).toBeTruthy();
     expect(pasted?.sid).not.toBe('s1');
     expect(pasted?.id).toBeTruthy();
@@ -206,7 +200,6 @@ describe('clipboardPlugin paste', () => {
   it('replaces an active block selection with the pasted run instead of inserting beside it', () => {
     const view = mountFull(docOf(para('one', 's1'), para('two', 's2'), para('three', 's3')));
 
-    // Copy block one.
     view.dispatch(
       view.state.tr.setMeta(blockSelectionKey, {
         type: 'set',
@@ -215,7 +208,6 @@ describe('clipboardPlugin paste', () => {
     );
     const { data } = fire(view, 'copy');
 
-    // Select block two, then paste over it: "two" is replaced, not appended beside.
     view.dispatch(
       view.state.tr.setMeta(blockSelectionKey, {
         type: 'set',
@@ -238,8 +230,6 @@ describe('clipboardPlugin paste', () => {
       }),
     );
     const { data } = fire(view, 'copy');
-    // Simulate a copy that outlived its run: the nonce is on the clipboard, the
-    // stashed slice is gone, so paste must reconstruct from the HTML.
     clearStashedSlice();
     view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
 
@@ -318,7 +308,6 @@ describe('clipboardPlugin external paste', () => {
     const text = view.state.doc.textContent;
     expect(text).toContain('pasted');
     expect(text).not.toContain('alert');
-    // No image node made it in from the remote <img>.
     let images = 0;
     view.state.doc.descendants((node) => {
       if (node.type.name === 'image') images += 1;
@@ -343,9 +332,6 @@ describe('clipboardPlugin external paste', () => {
     const view = mountFull(docOf(para('', 's1')));
     view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
 
-    // A markdown editor puts the literal syntax on both surfaces: the HTML just
-    // wraps it in a <p>. The markdown reading wins, so it becomes real blocks
-    // rather than a paragraph of verbatim "# Heading - one - two".
     const clip = fakeClipboard();
     clip.setData('text/plain', '# Heading\n- one\n- two');
     clip.setData('text/html', '<p># Heading\n- one\n- two</p>');
@@ -360,8 +346,6 @@ describe('clipboardPlugin external paste', () => {
     const view = mountFull(docOf(para('', 's1')));
     view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
 
-    // A web page: the plain text is just the rendered words, no markdown syntax,
-    // so the real <h1> is respected rather than the plain text winning.
     const clip = fakeClipboard();
     clip.setData('text/plain', 'Real Heading');
     clip.setData('text/html', '<h1>Real Heading</h1>');
@@ -375,8 +359,6 @@ describe('clipboardPlugin external paste', () => {
     const view = mountFull(docOf(para('', 's1')));
     view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
 
-    // A numbered step on a docs page: the rendered text carries the literal "1. ",
-    // which is no reason to throw away the page's heading and its link.
     const clip = fakeClipboard();
     clip.setData('text/plain', 'Setup\n1. Install the CLI first.');
     clip.setData('text/html', '<h1>Setup</h1><p>1. Install the <a href="https://cli.test">CLI</a> first.</p>');
@@ -408,9 +390,6 @@ describe('clipboardPlugin external paste', () => {
     const view = mountFull(docOf(para('Shopping', 's1')));
     view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
 
-    // Pasted at the end of a sentence, a list belongs below it as items of its
-    // own. The generic replace would fold the first item into the sentence and
-    // nest the rest under the paragraph as its block children.
     const clip = fakeClipboard();
     clip.setData('text/plain', 'milk\neggs');
     clip.setData('text/html', '<ul><li>milk</li><li>eggs<ul><li>brown</li></ul></li></ul>');
@@ -460,7 +439,6 @@ describe('clipboardPlugin plain-text markdown paste', () => {
     document.body.innerHTML = '';
   });
 
-  /** A clipboard carrying only plain text, the OS paste with no HTML or private MIME. */
   function plainText(text: string): DataTransfer {
     const data = fakeClipboard();
     data.setData('text/plain', text);
@@ -560,7 +538,6 @@ describe('clipboardPlugin plain-text markdown paste', () => {
     const view = mountFull(docOf(codeBlock));
     view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
 
-    // A fence pasted into code must stay text, never open a nested code block.
     expect(firePaste(view, plainText('```md'))).toBe(true);
     expect(blockTypes(view)).toEqual(['codeBlock']);
     expect(view.state.doc.child(0).textContent).toContain('```md');
@@ -604,7 +581,6 @@ describe('clipboardPlugin plain-text markdown paste', () => {
     const view = mountFull(docOf(para('', 's1')));
     view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
 
-    // A lone '\r' must become a newline, not be stripped.
     expect(firePaste(view, plainText('one\rtwo'))).toBe(true);
     expect(blockTypes(view)).toEqual(['paragraph', 'paragraph']);
     expect(view.state.doc.child(0).textContent).toBe('one');
@@ -652,7 +628,6 @@ describe('clipboardPlugin paste hardening', () => {
     document.body.innerHTML = '';
   });
 
-  /** The JSON a hostile page would put under the private MIME, with a link mark href. */
   function craftedPayload(href: string): string {
     const mark = schema.marks.link.create({ href });
     const block = schema.nodes.paragraph.create(
@@ -672,7 +647,6 @@ describe('clipboardPlugin paste hardening', () => {
     hostile.setData(MNEMO_CLIPBOARD_MIME, craftedPayload('javascript:alert(document.cookie)'));
 
     expect(firePaste(view, hostile)).toBe(true);
-    // The text lands, but no link mark (and certainly no javascript: href) with it.
     expect(view.state.doc.textContent).toContain('click me');
     expect(hrefsIn(view)).toEqual([]);
   });
@@ -688,13 +662,11 @@ describe('clipboardPlugin paste hardening', () => {
     expect(hrefsIn(view)).toEqual(['https://ok.test']);
   });
 
-  it('does not throw on a malformed private-MIME payload; it degrades to the sanitised HTML', () => {
+  it('does not throw on a malformed private-MIME payload', () => {
     const view = mountFull(docOf(para('start', 's1')));
     view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
 
     const hostile = fakeClipboard();
-    // A well-formed envelope whose slice references a node type that does not
-    // exist: Slice.fromJSON throws, and handlePaste must not.
     hostile.setData(
       MNEMO_CLIPBOARD_MIME,
       JSON.stringify({ v: 1, nonce: 'attacker', mode: 'blocks', slice: { openStart: 0, openEnd: 0, content: [{ type: 'nope' }] } }),
@@ -710,9 +682,6 @@ describe('clipboardPlugin paste hardening', () => {
     view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
 
     const hostile = fakeClipboard();
-    // Deserializes fine, but throws only when placed (replaceSelection descends
-    // 99 non-existent open levels): the placement guard must catch it and fall
-    // through to the sanitised HTML rather than let handlePaste throw.
     hostile.setData(
       MNEMO_CLIPBOARD_MIME,
       JSON.stringify({ v: 1, nonce: 'attacker', mode: 'text', slice: { openStart: 99, openEnd: 99, content: [{ type: 'text', text: 'a' }] } }),
@@ -733,7 +702,6 @@ describe('clipboardPlugin paste image staging', () => {
     document.body.innerHTML = '';
   });
 
-  /** A support that restages any non-remote reference, capturing what it uploads. */
   function stagingSupport(overrides: Partial<PasteAssetSupport> = {}): PasteAssetSupport {
     return {
       canStage: (path) => !path.startsWith('http'),
@@ -790,7 +758,6 @@ describe('clipboardPlugin paste image staging', () => {
     view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
 
     expect(firePasteOn(view, staging, markdownImage('![cap](old.png)'))).toBe(true);
-    // The image is not in yet: staging is asynchronous, so it claims first.
     expect(imagePaths(view)).toEqual([]);
 
     await flush();
@@ -816,8 +783,6 @@ describe('clipboardPlugin paste image staging', () => {
       advance: () => {},
       end: () => {},
     };
-    // The first upload cancels the paste; the batch aborts before the second image
-    // and the run is never inserted.
     const support = stagingSupport({
       upload: (file) => {
         cancel();
@@ -830,12 +795,10 @@ describe('clipboardPlugin paste image staging', () => {
     expect(firePasteOn(view, staging, markdownImage('![a](one.png)\n![b](two.png)'))).toBe(true);
     await flush();
     expect(imagePaths(view)).toEqual([]);
-    expect(view.state.doc.childCount).toBe(1); // the original empty paragraph only
+    expect(view.state.doc.childCount).toBe(1);
   });
 
   it('leaves a remote image reference unstaged and synchronous', () => {
-    // A reference the app cannot fetch is not restaged, so the paste stays on the
-    // synchronous path and the reference is inserted verbatim.
     const { view, plugin: staging } = mountStaging(docOf(para('', 's1')), stagingSupport());
     view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
 
@@ -847,7 +810,6 @@ describe('clipboardPlugin paste image staging', () => {
     const imageBlock = schema.nodes.image.create({ path: 'orig.png', sid: 'i1', id: 'i1' }, line('cap'));
     const { view, plugin: staging } = mountStaging(docOf(imageBlock, para('after', 's2')), stagingSupport());
 
-    // Select the image block and copy it through this plugin, then paste at the end.
     view.dispatch(
       view.state.tr.setMeta(blockSelectionKey, {
         type: 'set',
@@ -867,8 +829,8 @@ describe('clipboardPlugin paste image staging', () => {
     await flush();
 
     const paths = imagePaths(view);
-    expect(paths).toContain('orig.png'); // the original stays put
-    expect(paths).toContain('staged-image.png'); // the paste got its own fresh copy
+    expect(paths).toContain('orig.png');
+    expect(paths).toContain('staged-image.png');
     expect(paths).toHaveLength(2);
   });
 });

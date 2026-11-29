@@ -8,8 +8,6 @@ import { codeKeyBindings, indentCodeLine, outdentCodeLine } from './code-keymap'
 
 const { schema } = createEditorSchema();
 
-// --- builders ---------------------------------------------------------------
-
 function line(text?: string): PMNode {
   return schema.nodes.line.create(null, text ? schema.text(text) : null);
 }
@@ -26,9 +24,6 @@ function doc(...blocks: PMNode[]): PMNode {
   return schema.nodes.doc.create(null, blocks);
 }
 
-// --- harness ----------------------------------------------------------------
-
-/** Absolute position of `offset` inside the line of the `blockIndex`-th top block. */
 function caretAt(document: PMNode, blockIndex: number, offset: number): number {
   let start = -1;
   document.forEach((_node, at, index) => {
@@ -54,8 +49,6 @@ function run(
   });
   return { state: next, handled };
 }
-
-// --- Tab --------------------------------------------------------------------
 
 describe('Tab inside source', () => {
   it('is what the source keymap binds Tab and Shift-Tab to', () => {
@@ -106,8 +99,6 @@ describe('Tab inside source', () => {
     expect(run(document, outdentCodeLine, across.from, across.to).handled).toBe(false);
   });
 });
-
-// --- Shift+Tab ---------------------------------------------------------------
 
 describe('Shift+Tab inside source', () => {
   it('takes one level off the front of the caret line, wherever the caret sits', () => {

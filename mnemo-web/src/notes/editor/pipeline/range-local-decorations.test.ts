@@ -1,11 +1,5 @@
 // @vitest-environment node
 
-/**
- * The table header and column splitter sets are mapped through each change and
- * rebuilt only where it landed. After every step they must equal what a rebuild
- * of the whole document gives.
- */
-
 import { describe, expect, it } from 'vitest';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { Fragment, Slice, type Node as PMNode } from 'prosemirror-model';
@@ -54,7 +48,6 @@ function expectInStep(state: EditorState): void {
   expect(describeSet(splitterPlugin.getState(state)!.find())).toEqual(describeSet(columnSplitterDecorations(state.doc)));
 }
 
-/** Every position inside a line, where typing lands. */
 function textPositions(doc: PMNode): number[] {
   const out: number[] = [];
   doc.descendants((node, pos) => {
@@ -99,14 +92,12 @@ describe('range-local table header and splitter decorations', () => {
     };
 
     step((tr) => tr.insertText('typed above ', 2));
-    // Inside a table cell, inside a column lane, inside a nested split.
     for (const pos of textPositions(state.doc).slice(2, 12)) step((tr) => tr.insertText('x', pos));
 
     const tablePos = firstOf(state.doc, 'table');
     const tableAt = () => state.doc.nodeAt(tablePos)!;
     step((tr) => tr.replaceWith(tablePos, tablePos + tableAt().nodeSize, toggleRowHeader(tableAt(), 1)));
     step((tr) => tr.replaceWith(tablePos, tablePos + tableAt().nodeSize, toggleColumnHeader(tableAt(), 0)));
-    // Attribute steps map no range at all.
     step((tr) => tr.setNodeAttribute(tablePos, 'headerRows', [false, true]));
     const splitPos = firstOf(state.doc, 'twoColumn');
     const splitAt = () => state.doc.nodeAt(splitPos)!;
@@ -114,7 +105,6 @@ describe('range-local table header and splitter decorations', () => {
     step((tr) => tr.setNodeAttribute(splitPos, 'sid', 'r9999'));
     step((tr) => tr.setNodeMarkup(splitPos, undefined, { ...splitAt().attrs, splitRatio: 0.6 }));
 
-    // Delete a split, insert new ones, delete a table, paste a table into a lane.
     step((tr) => tr.delete(splitPos, splitPos + splitAt().nodeSize));
     step((tr) => tr.insert(0, split([para('new')], [table(true)])));
     step((tr) => tr.insert(state.doc.content.size, [table(true), split([para('l')], [para('r')])]));
@@ -122,24 +112,20 @@ describe('range-local table header and splitter decorations', () => {
     step((tr) => tr.delete(someTable, someTable + state.doc.nodeAt(someTable)!.nodeSize));
     const laneText = textPositions(state.doc)[4];
     step((tr) => tr.insert(state.doc.resolve(laneText).after(), table(true)));
-    // A range spanning several top-level blocks.
     const starts = topLevelStarts(state.doc);
     step((tr) => tr.delete(starts[1], starts[3]));
 
-    // Wrapping a table in a callout is a ReplaceAroundStep, and undo lifts it back out.
     const wrapAt = firstOf(state.doc, 'table');
     const wrapEnd = wrapAt + state.doc.nodeAt(wrapAt)!.nodeSize;
     const callout = schema.nodes.callout.create({ sid: sid() }, line());
     step((tr) => tr.step(new ReplaceAroundStep(wrapAt, wrapEnd, wrapAt, wrapEnd, new Slice(Fragment.from(callout), 0, 0), 1 + line().nodeSize, true)));
     expect(state.doc.nodeAt(wrapAt)!.type.name).toBe('callout');
 
-    // Backspace across the seam of two adjacent tables, which the schema cannot join.
     step((tr) => tr.insert(0, [table(true), table()]));
     const secondTable = state.doc.child(0).nodeSize;
     step((tr) => tr.delete(secondTable - 3, secondTable + 3));
     state.doc.check();
 
-    // A split with no short id yet, then an edit above it.
     step((tr) => tr.insert(0, split([para('n')], [para('o')], '')));
     step((tr) => tr.insert(0, para('first')));
     step((tr) => tr.insertText('typed ', 2));

@@ -22,7 +22,7 @@ describe('isSafeUrl', () => {
     }
   });
 
-  it('rejects javascript: obfuscated with control characters the URL parser strips', () => {
+  it('rejects javascript obfuscated with control characters', () => {
     expect(isSafeUrl('java' + '\t' + 'script:alert(1)')).toBe(false);
     expect(isSafeUrl('java' + '\n' + 'script:alert(1)')).toBe(false);
     expect(isSafeUrl('java' + '\r' + 'script:alert(1)')).toBe(false);

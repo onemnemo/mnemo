@@ -12,8 +12,6 @@ import { splitBlock } from './structure';
 const { schema, registry } = createEditorSchema();
 const escape = escapeLastBlock(splitBlock);
 
-// --- builders ---------------------------------------------------------------
-
 function line(text?: string): PMNode {
   return schema.nodes.line.create(null, text ? schema.text(text) : null);
 }
@@ -48,9 +46,6 @@ function doc(...blocks: PMNode[]): PMNode {
   return schema.nodes.doc.create(null, blocks);
 }
 
-// --- harness ----------------------------------------------------------------
-
-/** Position at the end of the line of the first block, at any depth, reading `text`. */
 function caretAtEndOf(document: PMNode, text: string): number {
   let pos: number | null = null;
   document.descendants((node, at) => {
@@ -79,8 +74,6 @@ function run(document: PMNode, from: number, to = from): { state: EditorState; h
   });
   return { state: next, handled };
 }
-
-// --- the blocks a note can end in -------------------------------------------
 
 describe('escaping the block a note ends with', () => {
   it('adds a Text block after a trailing code block and puts the caret in it', () => {
@@ -125,8 +118,6 @@ describe('escaping the block a note ends with', () => {
     state.doc.check();
   });
 });
-
-// --- and the ones it declines ------------------------------------------------
 
 describe('the end-of-note escape declines', () => {
   it('at the end of a paragraph, where Enter already makes the block below', () => {

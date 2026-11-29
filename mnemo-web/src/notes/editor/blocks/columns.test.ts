@@ -11,8 +11,6 @@ import { insertTwoColumn } from './slash-insert';
 
 const { schema, registry } = createEditorSchema();
 
-// --- builders ---------------------------------------------------------------
-
 function line(text?: string): PMNode {
   return schema.nodes.line.create(null, text ? schema.text(text) : null);
 }
@@ -42,7 +40,6 @@ function stateWith(document: PMNode): EditorState {
   return EditorState.create({ schema, doc: document, plugins: [invariantPipeline(registry)] });
 }
 
-/** The two column-group nodes of the first (and only) two-column block. */
 function columnsOf(document: PMNode): PMNode[] {
   const tc = document.firstChild!;
   const cols: PMNode[] = [];
@@ -52,7 +49,6 @@ function columnsOf(document: PMNode): PMNode[] {
   return cols;
 }
 
-/** Absolute position range of the first block child inside the left column. */
 function leftBlockRange(document: PMNode): { from: number; to: number } {
   let range: { from: number; to: number } | null = null;
   document.descendants((node, pos) => {
@@ -60,7 +56,6 @@ function leftBlockRange(document: PMNode): { from: number; to: number } {
     if (node.type.name === 'columnGroup') {
       const first = blockChildrenOf(node)[0];
       if (first) {
-        // columnGroup opens at pos, its line at pos+1, the first block after it.
         const blockPos = pos + 1 + node.firstChild!.nodeSize;
         range = { from: blockPos, to: blockPos + first.nodeSize };
       }
@@ -71,13 +66,10 @@ function leftBlockRange(document: PMNode): { from: number; to: number } {
   return range!;
 }
 
-// --- the invariant ----------------------------------------------------------
-
 describe('column-never-empty invariant', () => {
   it('re-seeds an empty Text block when a cell loses its last block child', () => {
     const state = stateWith(twoColumnDoc());
     const { from, to } = leftBlockRange(state.doc);
-    // Delete the left cell's only block; the invariant must refill the cell.
     const next = state.apply(state.tr.delete(from, to));
 
     const [left, right] = columnsOf(next.doc);
@@ -85,7 +77,6 @@ describe('column-never-empty invariant', () => {
     expect(leftChildren).toHaveLength(1);
     expect(leftChildren[0].type.name).toBe('paragraph');
     expect(leftChildren[0].textContent).toBe('');
-    // The untouched right cell is left exactly as it was.
     expect(blockChildrenOf(right)).toHaveLength(1);
     expect(blockChildrenOf(right)[0].textContent).toBe('b');
   });
@@ -93,7 +84,6 @@ describe('column-never-empty invariant', () => {
   it('does not touch a cell that still has a block after the edit', () => {
     const state = stateWith(twoColumnDoc());
     const { from } = leftBlockRange(state.doc);
-    // Type into the left cell's block rather than emptying it.
     const next = state.apply(state.tr.insertText('x', from + 2));
     const [left] = columnsOf(next.doc);
     expect(blockChildrenOf(left)).toHaveLength(1);
@@ -118,8 +108,6 @@ describe('column-never-empty invariant', () => {
 function twoColumnDoc(): PMNode {
   return doc(twoColumn(column(para('a')), column(para('b'))));
 }
-
-// --- split ratio for display ------------------------------------------------
 
 describe('split ratio for display', () => {
   it('keeps a resized ratio as the left lane share', () => {
@@ -157,20 +145,11 @@ describe('two-column rendering', () => {
 
   it('normalizes the rendered ratio without touching the stored value', () => {
     const attrs = renderAttrs(0);
-    // Layout centres an unusable ratio,
     expect(attrs.style).toBe('--notes-split:0.5');
-    // while the raw attribute is preserved for round-trip.
     expect(attrs['data-split']).toBe('0');
   });
 });
 
-// --- slash-menu creation ----------------------------------------------------
-
-/**
- * Runs the two-column slash insert with the caret at the start of the one
- * block. The menu has already taken the typed query out of the line by the
- * time a row runs, so the block is handed over empty.
- */
 function insertFrom(document: PMNode): EditorState {
   const base = stateWith(document);
   const placed = base.apply(base.tr.setSelection(TextSelection.create(base.doc, 2)));
@@ -186,7 +165,6 @@ describe('two-column slash creation', () => {
     const next = insertFrom(doc(para('')));
     const tc = next.doc.firstChild!;
     expect(tc.type.name).toBe('twoColumn');
-    // Two cells, each an empty paragraph.
     for (const side of [1, 2]) {
       const cell = tc.child(side);
       expect(cell.type.name).toBe('columnGroup');
@@ -201,7 +179,7 @@ describe('two-column slash creation', () => {
   it('keeps the block identity and marks the split as menu-made', () => {
     const next = insertFrom(doc(para('', 'keepme')));
     const tc = next.doc.firstChild!;
-    expect(tc.attrs.sid).toBe('keepme'); // converted in place, not re-minted
+    expect(tc.attrs.sid).toBe('keepme');
     expect((tc.attrs.meta as Record<string, unknown>).nativeTwoColumn).toBe(true);
   });
 
@@ -209,15 +187,13 @@ describe('two-column slash creation', () => {
     const next = insertFrom(doc(para('')));
     const tc = next.doc.firstChild!;
     const leftBlock = blockChildrenOf(tc.child(1))[0];
-    // The caret sits in that left-cell paragraph's line.
     expect(next.selection.$from.parent).toBe(lineOf(leftBlock));
     expect(next.selection.$from.parentOffset).toBe(0);
   });
 
-  it('refuses to nest: no split is made from inside a cell', () => {
+  it('refuses to nest, making no split from inside a cell', () => {
     const document = doc(twoColumn(column(para('L')), column(para('R'))));
     const base = stateWith(document);
-    // Caret at the start of the left cell's block.
     let leftPos = -1;
     base.doc.descendants((node, pos) => {
       if (leftPos >= 0) return false;
@@ -229,13 +205,12 @@ describe('two-column slash creation', () => {
     insertTwoColumn(placed, () => {
       dispatched = true;
     });
-    expect(dispatched).toBe(false); // no-op inside an existing split
+    expect(dispatched).toBe(false);
   });
 
-  it('refuses inside a table cell: a split cannot take the cell\'s place in its row', () => {
+  it('refuses inside a table cell', () => {
     const document = doc(table(tableRow(tableCell('a'), tableCell('b'))));
     const base = stateWith(document);
-    // Caret at the start of the left cell's own line.
     let cellPos = -1;
     base.doc.descendants((node, pos) => {
       if (cellPos >= 0) return false;

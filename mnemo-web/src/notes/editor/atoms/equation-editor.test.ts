@@ -7,7 +7,6 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-/** Mounts an editor with spy callbacks; the card attaches itself to the body. */
 function mount(initialLatex: string, overrides: Partial<EquationEditorOptions> = {}) {
   const onChange = vi.fn();
   const onCommit = vi.fn();
@@ -38,8 +37,6 @@ describe('the equation source editor', () => {
   it('opens on the current source, mounted as a floating card on the body', () => {
     const { handle } = mount('x^2');
     expect(handle.input.value).toBe('x^2');
-    // Body-level: mounted beside the equation it would sit inside the
-    // editor's content, which strips foreign DOM on the next redraw.
     expect(handle.dom.parentNode).toBe(document.body);
   });
 
@@ -48,7 +45,6 @@ describe('the equation source editor', () => {
     handle.input.value = 'a + b';
     handle.input.dispatchEvent(new Event('input'));
     expect(onChange).toHaveBeenCalledExactlyOnceWith('a + b');
-    // The source of truth is untouched by the preview hook.
     expect(handle.input.value).toBe('a + b');
   });
 
@@ -137,13 +133,11 @@ describe('the equation source editor', () => {
     const right = press(handle.input, 'ArrowRight');
     expect(right.defaultPrevented).toBe(false);
     expect(onArrowEscape).not.toHaveBeenCalled();
-    // Still open, a non-boundary arrow is not a resolution.
     expect(handle.dom.parentNode).not.toBeNull();
   });
 
   it('does not escape right from a non-collapsed selection at the end', () => {
     const { handle, onArrowEscape } = mount('abc');
-    // Whole text selected: the right edge is at the end but the caret is not collapsed.
     handle.input.setSelectionRange(0, 3);
     press(handle.input, 'ArrowRight');
     expect(onArrowEscape).not.toHaveBeenCalled();
@@ -151,7 +145,6 @@ describe('the equation source editor', () => {
 
   it('does not escape left from a selection anchored at the start', () => {
     const { handle, onArrowEscape } = mount('abc');
-    // Left edge is at 0, but the selection extends, not a collapsed caret.
     handle.input.setSelectionRange(0, 2);
     const event = press(handle.input, 'ArrowLeft');
     expect(event.defaultPrevented).toBe(false);

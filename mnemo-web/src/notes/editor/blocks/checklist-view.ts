@@ -1,23 +1,9 @@
-/**
- * The checklist item's NodeView: a real, clickable checkbox in front of the
- * item's editable text.
- *
- * The CSS-only marker this replaces could not take a click, a pseudo-element
- * receives no events of its own, so the box was decoration pretending to be a
- * control. Here the box is a real button (per the desktop's ChecklistBlock,
- * a CheckBox beside the text editor) and toggling dispatches one transaction,
- * one undo step, exactly like every other structural edit.
- *
- * The button lives outside `contentDOM`, so ProseMirror never treats it as
- * text; `ignoreMutation` additionally owns every mutation inside it so the
- * attribute sync on toggle cannot trigger a defensive redraw.
- */
+// ignoreMutation owns every mutation inside the box so the attribute sync does not redraw it.
 
 import type { Node as PMNode } from 'prosemirror-model';
 import type { RealizedBlockView, RealizedBlockViewArgs } from '../registry/types';
 import { asOwnUndoStep } from '../history';
 
-/** The tick, drawn on a 10 unit square. CSS strokes it in when the box is checked. */
 const CHECK_PATH = 'M2 5.2 4.2 7.4 8 2.8';
 
 export function checklistView(
@@ -33,10 +19,7 @@ export function checklistView(
   box.className = 'notes-checkbox';
   box.setAttribute('contenteditable', 'false');
   box.setAttribute('role', 'checkbox');
-  // Out of the tab order, like the callout glyph and the gutter row: a keyboard
-  // path exists elsewhere (the to-do toggle, on Ctrl/Cmd+Enter), and a button
-  // between the blocks is a place Tab strands the caret, with the next
-  // keystrokes going to a control the reader was not looking at.
+  // Keyboard users toggle with Ctrl/Cmd+Enter instead since a tab stop here would strand the caret.
   box.tabIndex = -1;
   box.innerHTML =
     `<svg viewBox="0 0 10 10" fill="none" aria-hidden="true">` +
@@ -55,8 +38,7 @@ export function checklistView(
 
   const onClick = (event: MouseEvent): void => {
     event.preventDefault();
-    // The read-only mount renders the same view; it must not offer an edit
-    // the autosave cannot persist.
+    // Read-only mounts must not offer an edit the autosave cannot persist.
     if (!view.editable) return;
     const pos = args.getPos();
     if (pos === undefined) return;
@@ -68,11 +50,7 @@ export function checklistView(
     });
     view.dispatch(asOwnUndoStep(tr));
   };
-  // pointerdown would fire before the editor moves the selection, but a click
-  // is the committed gesture; preventDefault on mousedown keeps the caret from
-  // jumping into the item on the way. Only where there is a caret to protect:
-  // in a read-only note the same guard means a press on the box cannot begin a
-  // text selection, and there is nothing it is protecting the reader from.
+  // Keeps the caret from jumping into the item. Read-only notes skip it so a press can start a text selection.
   const onMouseDown = (event: MouseEvent): void => {
     event.preventDefault();
   };
@@ -89,8 +67,6 @@ export function checklistView(
     },
     ignoreMutation(mutation) {
       if (mutation.type === 'selection') return false;
-      // The attribute sync writes on the item element; everything inside the
-      // box is this view's chrome. Content mutations reach the editor.
       return (mutation.type === 'attributes' && mutation.target === dom) || box.contains(mutation.target);
     },
     destroy() {

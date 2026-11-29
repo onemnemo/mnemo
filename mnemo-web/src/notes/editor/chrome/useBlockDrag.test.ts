@@ -47,7 +47,6 @@ describe('resolveBlockDrop with a nested block', () => {
     bulletItem.create({ sid: 'parent' }, [line.create(), bulletItem.create({ sid: 'child' }, line.create())]),
     paragraph.create({ sid: 'c' }, line.create()),
   ];
-  // The child's grip sits at x=124, inside the 60 px left band of the 600 px wide rows at x=100.
   const PRESS_X = 124;
 
   function setup() {

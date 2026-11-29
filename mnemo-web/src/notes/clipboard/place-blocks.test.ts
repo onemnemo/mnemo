@@ -23,7 +23,6 @@ const tableCell = (text?: string) => schema.nodes.tableCell.create(null, line(te
 const tableRow = (...cells: PMNode[]) => schema.nodes.tableRow.create(null, [line(), ...cells]);
 const table = (...rows: PMNode[]) => schema.nodes.table.create({ columnWidths: [] }, [line(), ...rows]);
 
-/** Position of the first tableCell's own content start, `text.length` past its line's opening. */
 function firstCellCaret(doc: PMNode): number {
   let cellPos = -1;
   doc.descendants((node, pos) => {
@@ -40,7 +39,6 @@ function stateWith(doc: PMNode, caret: number): EditorState {
   return base.apply(base.tr.setSelection(TextSelection.create(base.doc, caret)));
 }
 
-/** A closed run of paragraphs, the shape a block copy produces. */
 const run = (...texts: string[]) =>
   new Slice(Fragment.fromArray(texts.map((t) => para(t, ''))), 0, 0);
 
@@ -50,7 +48,6 @@ const texts = (state: { doc: PMNode }): string[] => {
   return out;
 };
 
-/** Applies a placement and returns the resulting document's top-level texts. */
 function placed(doc: PMNode, caret: number, slice: Slice): { texts: string[]; doc: PMNode } {
   const state = stateWith(doc, caret);
   const next = state.apply(placeBlockRun(state, slice));
@@ -65,7 +62,6 @@ const typesOf = (doc: PMNode): string[] => {
 
 describe('placeBlockRun', () => {
   it('replaces a blank line rather than leaving it behind', () => {
-    // doc: para(""), caret inside its line (pos 2).
     const { texts: out } = placed(docOf(para('')), 2, run('pasted'));
     expect(out).toEqual(['pasted']);
   });
@@ -103,20 +99,17 @@ describe('placeBlockRun', () => {
   });
 
   it('inserts below when the caret is at the end of a block', () => {
-    // End of "here": block starts at 0, line content starts at 2, "here" is 4 long.
     const { texts: out } = placed(docOf(para('here')), 6, run('one'));
     expect(out).toEqual(['here', 'one']);
   });
 
   it('splits the block when the caret is in the middle', () => {
-    // Caret between "he" and "re": pos 4.
     const { texts: out } = placed(docOf(para('here')), 4, run('mid'));
     expect(out).toEqual(['he', 'mid', 're']);
   });
 
   it('drops a selected range within the line and lands the run in the gap', () => {
     const state = stateWith(docOf(para('abcdef')), 3);
-    // Select "cd" (pos 4..6) and paste.
     const ranged = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 4, 6)));
     const next = ranged.apply(placeBlockRun(ranged, run('X')));
     expect(texts(next)).toEqual(['ab', 'X', 'ef']);
@@ -125,7 +118,6 @@ describe('placeBlockRun', () => {
   it('lands the caret at the end of the last pasted block', () => {
     const state = stateWith(docOf(para('here')), 6);
     const next = state.apply(placeBlockRun(state, run('one', 'two')));
-    // The caret sits in the second pasted block, at the end of "two".
     const $head = next.doc.resolve(next.selection.head);
     expect($head.parent.textContent).toBe('two');
     expect(next.selection.head).toBe($head.end());
@@ -150,22 +142,19 @@ describe('placeBlockRun', () => {
   });
 
   it('replaces a selection spanning a heading without bleeding its style onto the paste', () => {
-    // Select from inside the heading (after "He") into the paragraph (after "bo").
     const state = stateWith(docOf(heading('Head'), para('body')), 4);
     const ranged = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 4, 12)));
     const next = ranged.apply(placeBlockRun(ranged, run('pasted')));
     expect(texts(next)).toEqual(['He', 'pasted', 'dy']);
-    expect(next.doc.child(0).type.name).toBe('heading'); // the head keeps its type...
-    expect(next.doc.child(1).type.name).toBe('paragraph'); // ...but the paste does not inherit it
-    expect(next.doc.child(2).type.name).toBe('paragraph'); // the tail is a Text block
+    expect(next.doc.child(0).type.name).toBe('heading');
+    expect(next.doc.child(1).type.name).toBe('paragraph');
+    expect(next.doc.child(2).type.name).toBe('paragraph');
   });
 
   it('drops an endpoint the spanning selection emptied', () => {
-    // Select all of the heading's text plus part of the paragraph.
     const state = stateWith(docOf(heading('Head'), para('body')), 2);
     const ranged = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 2, 12)));
     const next = ranged.apply(placeBlockRun(ranged, run('pasted')));
-    // The emptied heading is gone rather than left blank above the paste.
     expect(texts(next)).toEqual(['pasted', 'dy']);
     expect(next.doc.child(0).type.name).toBe('paragraph');
   });
@@ -177,11 +166,9 @@ describe('placeBlockRun folds into a table cell', () => {
     const state = stateWith(doc, firstCellCaret(doc));
     const next = state.apply(placeBlockRun(state, run('pasted')));
 
-    // Still one table, one row, one cell: the cell was never replaced or split.
     expect(next.doc.firstChild!.type.name).toBe('table');
     const cellNode = next.doc.firstChild!.child(1).child(1);
     expect(cellNode.type.name).toBe('tableCell');
-    // Just the line: a nested paragraph here is the corruption this guards against.
     expect(cellNode.childCount).toBe(1);
     expect(cellNode.textContent).toBe('pasted');
   });
@@ -296,7 +283,7 @@ describe('replaceSelectedBlocks', () => {
   });
 
   it('reports nothing when the set covers no range, leaving the caller to place at the caret', () => {
-    const state = stateWith(docOf(para('one', 's1')), 4); // caret mid "one"
+    const state = stateWith(docOf(para('one', 's1')), 4);
     expect(replaceSelectedBlocks(state, run('X'), registry, new Set(['ghost']))).toBeNull();
   });
 });

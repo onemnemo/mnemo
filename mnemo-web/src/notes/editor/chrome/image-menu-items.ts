@@ -1,15 +1,4 @@
-/**
- * What an image block offers, described once.
- *
- * The pill's kebab and the right-click menu on a picture are the same list, for the same reason
- * the gutter grip and the generic right-click menu are: two Radix families that cannot share
- * components can still share the rows. Right-clicking a picture answers about the picture, so this
- * replaces the generic block menu there rather than sitting beside it.
- *
- * Everything here re-reads the block at run time. A row is built from a snapshot, the dialogs it
- * opens are awaited, and a note can be edited while one is up, so a committed change is always
- * against the block as it is at the commit rather than as it was at the click.
- */
+// Each row re-reads the block at run time since a dialog is awaited and the note can change meanwhile.
 
 import type { EditorState } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -45,13 +34,9 @@ import type { EditorServices } from '../registry/types';
 import { deleteBlock, locateBlock, type BlockLocation } from './block-commands';
 import type { BlockMenuChoice, BlockMenuEntry } from './block-menu-items';
 
-/**
- * The rows a picture offers. Everything the generic menu can be except a request: nothing an image
- * does raises a layer of its own, so the two surfaces that render this need no case for one.
- */
+/** A picture raises no layer of its own so no request case is needed. */
 export type ImageMenuEntry = Exclude<BlockMenuEntry, { kind: 'request' }>;
 
-/** The three places a picture can sit, and the lucide glyph that says so. */
 const ALIGNMENTS = [
   { id: 'left', key: 'ImageAlignLeftTooltip', icon: 'align-left' },
   { id: 'center', key: 'ImageAlignCenterTooltip', icon: 'align-center' },
@@ -61,35 +46,24 @@ const ALIGNMENTS = [
 export interface ImageMenuOptions {
   readonly view: EditorView;
   readonly registry: BlockRegistry;
-  /** The image block the rows are about. */
   readonly node: PMNode;
-  /** Sibling context for the delete row; the rows re-locate for themselves when they run. */
   readonly location: BlockLocation | null;
   readonly services: EditorServices;
   readonly t: TranslateFn;
-  /** The caption switch, absent where no view of this block is up to lend one. */
   readonly caption: CaptionReveal | null;
 }
 
-/**
- * One attribute write as one undo step, on a fresh attrs object.
- *
- * ProseMirror attrs are shared between every node that was created from them, so a patch written
- * into the existing object would reach documents this edit has nothing to do with, the undo stack
- * among them.
- */
+/** ProseMirror shares attrs between nodes so the patch must not mutate them. */
 function commitAttrs(view: EditorView, pos: number, patch: Record<string, unknown>): void {
   const node = view.state.doc.nodeAt(pos);
   if (!node) return;
   view.dispatch(asOwnUndoStep(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...patch })));
 }
 
-/** The block again, after an await, or null when it is gone. */
 function relocate(view: EditorView, registry: BlockRegistry, loc: BlockLocation): BlockLocation | null {
   return locateBlock(view.state, registry, loc.pos, String(loc.node.attrs.sid ?? ''));
 }
 
-/** The width the picture is actually drawn at, for a crop that has to keep it. */
 function imageFrameWidth(view: EditorView, pos: number): number {
   const dom = view.nodeDOM(pos);
   if (!(dom instanceof HTMLElement)) return 0;
@@ -98,19 +72,11 @@ function imageFrameWidth(view: EditorView, pos: number): number {
   return frame.getBoundingClientRect().width;
 }
 
-/** The crop as it is stored: nothing at all when it keeps the whole picture. */
 function storedCrop(crop: ImageCrop): ImageCrop | null {
   return isWholeCrop(crop) ? null : crop;
 }
 
-/**
- * Applies a new window to the block, and a width along with it when the block has none.
- *
- * A cropped image with no stored width has to be drawn at the full column, because an aspect on
- * its own cannot produce a height and the PDF export makes the same choice. That is right for a
- * note reloaded from disk and wrong as the answer to a crop: the picture would jump to full width
- * the moment its window changed. So the width it is being drawn at right now becomes its width.
- */
+/** Without a stored width a crop would jump to the full column so the drawn width is kept. */
 function commitCrop(
   view: EditorView,
   pos: number,
@@ -144,8 +110,7 @@ export function imageMenuItems({
   const width = imageWidthOf(node);
   const columnWidth = location ? imageColumnWidthAt(view, location.pos) : 0;
 
-  // Mirrors block-menu-items.ts: a picture that is part of a live multi-block selection has its
-  // Delete take the whole selection, not just the block that was right-clicked.
+  // Matches block-menu-items.ts so the whole selection is deleted.
   const selected = getBlockSelection(view.state).selected;
   const leaves = location ? sidsWithin(view.state.doc, registry, location.pos, location.node) : [];
   const inSelection = selected.size > 0 && leaves.some((sid) => selected.has(sid));
@@ -168,15 +133,13 @@ export function imageMenuItems({
       try {
         assetId = await services.uploadAsset(picked.file);
       } catch {
-        // Nothing was committed, so the block still shows its old picture; the toast is the only
-        // sign the replace did not happen.
+        // Nothing was committed so the old picture stays.
         toast.warning(ne('ImageImportFailed'));
         return;
       }
       const current = relocate(target, registry, loc);
       if (!current) return;
-      // Path and window together: two transactions would leave one frame drawing the new picture
-      // through the old picture's window.
+      // Path and window in one transaction so no frame shows the new picture in the old window.
       commitCrop(target, current.pos, storedCrop(picked.crop), { path: assetId });
     },
   };
@@ -190,9 +153,7 @@ export function imageMenuItems({
     run: async (target, loc) => {
       const source = imagePathOf(loc.node);
       if (source.length === 0) return;
-      // The stored window rather than the drawn one, which is what makes a second pass reframe the
-      // original instead of cropping the crop. The aspect is left unlocked so the shape presets
-      // are on offer; a figure is not held to any one shape.
+      // The stored window is used so a second pass reframes the original.
       const url = services.assetUrl(source);
       if (url === null) {
         toast.warning(ne('ImageEditorLoadFailed'));
@@ -207,23 +168,22 @@ export function imageMenuItems({
       if (!picked) return;
 
       const extra: Record<string, unknown> = {};
-      // The dialog takes a dropped or pasted file while it is open, so a reframe can come back
-      // carrying a different picture.
+      // The dialog accepts a dropped or pasted file. A reframe may therefore return a new picture.
       if (picked.file) {
         try {
           extra.path = await services.uploadAsset(picked.file);
         } catch {
-          // Nothing was committed, so the old window on the old picture still stands.
+          // Nothing was committed. The old window stays.
           toast.warning(ne('ImageImportFailed'));
           return;
         }
       }
 
-      // After every await, not before them: the note can be edited while a dialog is up.
+      // Re-read after each await since the note can change while a dialog is open.
       const current = relocate(target, registry, loc);
       if (!current) return;
       const next = storedCrop(picked.crop);
-      // Confirming without moving anything must not dirty the note or spend an undo step.
+      // Confirming without a change neither dirties the note nor adds an undo step.
       if (extra.path === undefined && cropsEqual(readCrop(current.node.attrs.crop), next)) return;
       commitCrop(target, current.pos, next, extra);
     },
@@ -258,7 +218,7 @@ export function imageMenuItems({
     label: ne('ImageSizeFormat', { 0: Math.round(preset.fraction * 100) }),
     checked: isPresetImageWidth(width, columnWidth, preset.fraction),
     run: (target, loc) => {
-      // Measured again at the click: the pane may have been resized while the menu was open.
+      // Measured again at the click. The pane may have been resized while the menu was open.
       const measured = imageColumnWidthAt(target, loc.pos);
       if (measured <= 0) return;
       commitAttrs(target, loc.pos, { width: presetImageWidth(measured, preset.fraction) });
@@ -275,8 +235,7 @@ export function imageMenuItems({
       try {
         await copyBakedImage(bytesOf(loc));
       } catch {
-        // A successful copy says nothing; the paste is its own receipt. A failure has to, because
-        // nothing else would tell you the clipboard is empty.
+        // A failure needs a message or the user would not know the clipboard is empty.
         toast.warning(ne('ImageCopyFailed'));
       }
     },
@@ -322,13 +281,10 @@ export function imageMenuItems({
       ? {
           kind: 'verb',
           id: 'delete',
-          // The count rides on the label so the row names everything it takes, rather than
-          // reading as a single-picture delete next to a selection.
           label: selected.size > 1 ? ne('DeleteBlocksFormat', { 0: selected.size }) : ne('ImageFlyoutDelete'),
           icon: 'common/trash',
           danger: true,
-          // The selection announcer speaks the clear that follows, so this stays quiet rather
-          // than doubling the live region.
+          // The selection announcer speaks the clear so this stays quiet.
           announce: null,
           build: (state: EditorState) => buildDeleteSelected(state, registry, selected),
         }
@@ -338,7 +294,7 @@ export function imageMenuItems({
           label: ne('ImageFlyoutDelete'),
           icon: 'common/trash',
           danger: true,
-          // The document may never be emptied, so the last top-level block keeps its row unavailable.
+          // The document is never emptied so the last top-level block disables this row.
           disabled: (location?.parentPos ?? 0) < 0 && view.state.doc.childCount <= 1,
           announce: ne('BlockDeleted'),
           build: (state: EditorState, loc: BlockLocation) => deleteBlock(state, loc),

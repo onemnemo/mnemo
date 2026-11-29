@@ -1,8 +1,3 @@
-/**
- * Reports an unsuccessful final note save to the user and host log. There is no recovery draft
- * after the session is released.
- */
-
 import { apiSend } from '@/api/client';
 import { shutdownTimeLeftMs } from '@/app/shutdown';
 import { useI18nStore } from '@/i18n/store';
@@ -11,36 +6,22 @@ import { toast } from '@/stores/toast';
 import type { SaveResult } from '../authority/authority';
 import { readCachedNoteTitle } from '../api';
 
-/** Which exit the note was on when its last write answered. */
 export type LostSaveTrigger = 'close' | 'shutdown';
 
-/**
- * Why the write did not land, or did not carry everything. Mirrors the host's own closed set.
- * `incomplete` is a write that landed while typing went on past it, so its last edits are not in it.
- */
 export type LostSaveVerdict = 'failed' | 'conflict' | 'incomplete';
 
-/** The longest an exit waits for the second write, the one chasing typing the first missed. */
 export const EXIT_RETRY_WAIT_MS = 3_000;
 
-/** What a shutdown keeps back from that wait, so the report and the ready answer still land. */
 export const EXIT_REPORT_MARGIN_MS = 500;
 
-/** The longest the host report may take, so a stalled request cannot hold an exit open. */
 export const EXIT_REPORT_WAIT_MS = 2_000;
 
-/** What the report leaves of a shutdown's time, so the ready answer still lands. */
 export const EXIT_READY_MARGIN_MS = 200;
 
-/** The wait for the second write that the running shutdown can still afford. */
 export function exitRetryWaitMs(): number {
   return Math.max(0, Math.min(EXIT_RETRY_WAIT_MS, shutdownTimeLeftMs() - EXIT_REPORT_MARGIN_MS));
 }
 
-/**
- * Maps an exit's last save to a loss verdict, or null when everything was written. Every caller is
- * an exit with no later flush, so a save that is still dirty is an incomplete one.
- */
 export function lostSaveVerdict(result: SaveResult): LostSaveVerdict | null {
   if (result.status === 'failed') return 'failed';
   if (result.status === 'conflict') return 'conflict';
@@ -48,11 +29,6 @@ export function lostSaveVerdict(result: SaveResult): LostSaveVerdict | null {
   return null;
 }
 
-/**
- * An exit's save: one flush, and a second when typing landed while the first was in the air. Not a
- * third, so the exit always ends. The second is bounded; past the bound the first answer stands,
- * still dirty, and is reported as incomplete rather than dropped.
- */
 export async function flushForExit(
   flush: () => Promise<SaveResult>,
   waitMs: () => number = exitRetryWaitMs,
@@ -76,14 +52,10 @@ const DESCRIPTIONS: Readonly<Record<LostSaveVerdict, string>> = {
   incomplete: 'SaveLostIncompleteDescription',
 };
 
-/** Results already reported: a flush joining a close hands back the close's own result. */
+/** Stops a result shared by a flush and the close it joins from being reported twice. */
 const reported = new WeakSet<SaveResult>();
 
-/**
- * Shows a persistent warning, then reports the failure to the host. The warning does not wait on
- * the request; the host log line is the record that outlives a closing window. The request is
- * bounded by what the running shutdown can afford. Neither attempt may throw into caller cleanup.
- */
+/** Neither step may throw into caller cleanup. */
 export async function reportLostSave(
   noteId: string,
   result: SaveResult,
@@ -98,11 +70,10 @@ export async function reportLostSave(
     const title = readCachedNoteTitle(noteId)?.trim() || t('Notes', 'Untitled');
     toast.warning(t('Notes', verdict === 'incomplete' ? 'SaveLostIncompleteTitle' : 'SaveLostTitle', { 0: title }), {
       description: t('Notes', DESCRIPTIONS[verdict]),
-      // Keep the warning visible until dismissed.
       durationMs: 0,
     });
   } catch {
-    // A toast failure must not prevent host reporting or caller cleanup.
+    // A toast failure must not stop the host report.
   }
 
   const abort = new AbortController();
@@ -119,14 +90,13 @@ export async function reportLostSave(
       apiSend('/app/save-lost', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        // Send the identifier only; titles may contain private content.
+        // Only the identifier is sent because titles may hold private content.
         body: JSON.stringify({ noteId, verdict, trigger }),
         signal: abort.signal,
       }),
       expiry,
     ]);
   } catch (error) {
-    // Log refusal by an incompatible host, or a request past its bound, for diagnosis.
     console.error('[notes] could not tell the host about a lost save', error);
   } finally {
     clearTimeout(timer);

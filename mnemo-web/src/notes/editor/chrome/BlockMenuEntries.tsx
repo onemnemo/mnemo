@@ -12,7 +12,6 @@ import type {
 } from './block-menu-items';
 import { useBlockKeyHints } from './useBlockKeyHints';
 
-/** The rows of the block menu, drawn for whichever menu primitive the gutter opens. */
 export function BlockMenuEntries({
   entries,
   view,
@@ -91,9 +90,7 @@ export function BlockMenuEntries({
               case 'action':
                 return renderAction(entry);
             }
-            // A new entry kind with no case above would render as undefined, which
-            // React rejects with an error naming this component rather than the
-            // row. The annotation makes it a build failure instead.
+            // Fails the build for an entry kind with no case above.
             const unhandled: never = entry;
             throw new Error(`[notes] no renderer for block menu entry ${JSON.stringify(unhandled)}`);
           })}

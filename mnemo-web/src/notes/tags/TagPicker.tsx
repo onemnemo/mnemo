@@ -7,7 +7,6 @@ import { useNotesQuery } from '@/notes/api';
 
 import { normalizeTag, sameTag, tagCounts } from './tag-model';
 
-/** The add control for coloured tags: a field over the tags already in use, with how many pages carry each. */
 export function TagPicker({ current, onAdd }: { current: readonly string[]; onAdd: (tag: string) => void }) {
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);

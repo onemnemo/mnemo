@@ -85,7 +85,6 @@ describe('script assistance', () => {
 
     expect(textHasMark(view, '2', 'sup')).toBe(false);
     expect(textHasMark(view, '2', 'strong')).toBe(true);
-    // With nothing armed left to end, Escape reaches the block keys.
     expect(press(view, 'Escape')).toBe(true);
     expect(getBlockSelection(view.state).selected.size).toBe(1);
   });

@@ -18,8 +18,6 @@ const CROP = { x: 0.25, y: 0.5, w: 0.5, h: 0.25, aspect: 2 };
 
 describe('image DOM round trip', () => {
   it('re-parses its own serialized markup, which is the internal clipboard path', () => {
-    // An internal copy serializes through toDOM and pastes through parseDOM; a block
-    // that cannot read its own output is destroyed by copy/paste.
     const container = serializeToContainer();
     expect(container.querySelector('figure[data-image="aaaa.png"]')).not.toBeNull();
 
@@ -83,7 +81,6 @@ describe('image crop attr', () => {
     const cropped = schema.nodes.image.create({ path: 'a.png', crop: CROP }, schema.nodes.line.create(null));
     const plain = schema.nodes.image.create({ path: 'a.png' }, schema.nodes.line.create(null));
 
-    // 600 wide at 2:1 is 300 tall, plus the caption row the guess also allows for.
     expect(estimate(cropped, ctx)).toBe(332);
     expect(estimate(plain, ctx)).toBe(428);
   });

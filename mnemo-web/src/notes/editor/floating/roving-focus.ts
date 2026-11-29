@@ -1,45 +1,20 @@
-/**
- * Roving tabindex for the editor's floating chrome.
- *
- * A toolbar is one tab stop, not one per control: something reaches it once and
- * the arrow keys move inside it. That means exactly one control carries
- * `tabindex="0"` at a time and the rest carry `-1`, which is bookkeeping every
- * such surface needs and none of them should be writing itself.
- *
- * Rows are read through a callback rather than captured, because which controls
- * a surface offers changes with the selection: a captured array goes stale the
- * first time a command disables its button.
- *
- * One shape covers both users. A toolbar is a single row, so its vertical keys
- * find nothing to do; the colour palette is two rows, and its vertical keys walk
- * between them keeping the column.
- */
-
-/** A control a group can hold. Both surfaces draw buttons, and `disabled` is read. */
 type RovingItem = HTMLButtonElement;
 
 export interface RovingFocus {
-  /**
-   * Puts the tab stop back on a reachable control. Called whenever availability
-   * changes, so the group's single entry point is never a disabled button.
-   */
+  /** Called on each availability change so the entry point is never disabled. */
   sync(): void;
-  /** Moves DOM focus into the group. False when nothing in it is reachable. */
   focus(): boolean;
-  /** Sends the entry point back to the start, for the next time the group opens. */
   reset(): void;
-  /** Handles an arrow/Home/End press, returning whether it was consumed. */
   handleKey(event: KeyboardEvent): boolean;
 }
 
+// Rows are read through a callback since the controls change with the selection.
 type Rows = () => readonly (readonly RovingItem[])[];
 
-/** A control the command catalog refuses is skipped, never focused. */
 function isAvailable(item: RovingItem): boolean {
   return !item.disabled;
 }
 
-/** The available index at or nearest to `start`, searching outward. -1 if none. */
 function nearest(line: readonly RovingItem[], start: number): number {
   for (let step = 0; step < line.length; step++) {
     const after = start + step;
@@ -54,7 +29,7 @@ export function createRovingFocus(rows: Rows): RovingFocus {
   let row = 0;
   let col = 0;
 
-  /** Empty rows are dropped so an unpopulated group cannot become a dead stop. */
+  // Empty rows are dropped so an unpopulated group cannot become a dead stop.
   function grid(): readonly (readonly RovingItem[])[] {
     return rows().filter((line) => line.length > 0);
   }
@@ -67,7 +42,6 @@ export function createRovingFocus(rows: Rows): RovingFocus {
     });
   }
 
-  /** Settles the entry point on a reachable control, preferring where it is. */
   function settle(g: readonly (readonly RovingItem[])[]): boolean {
     if (g.length === 0) return false;
     row = Math.min(row, g.length - 1);
@@ -93,8 +67,6 @@ export function createRovingFocus(rows: Rows): RovingFocus {
     return true;
   }
 
-  /** Steps along the current row, wrapping: a short ring of controls reads as
-   * stuck rather than bounded when the ends refuse to carry on. */
   function stepAcross(delta: number): boolean {
     const g = grid();
     const line = g[row] as readonly RovingItem[] | undefined;
@@ -106,7 +78,6 @@ export function createRovingFocus(rows: Rows): RovingFocus {
     return false;
   }
 
-  /** Steps between rows, keeping the column where the next row is long enough. */
   function stepDown(delta: number): boolean {
     const g = grid();
     if (g.length < 2) return false;
@@ -119,7 +90,6 @@ export function createRovingFocus(rows: Rows): RovingFocus {
     return false;
   }
 
-  /** Home and End reach the ends of the current row in one press. */
   function stepToEnd(end: 'first' | 'last'): boolean {
     const g = grid();
     const line = g[row] as readonly RovingItem[] | undefined;
@@ -150,8 +120,7 @@ export function createRovingFocus(rows: Rows): RovingFocus {
     },
 
     handleKey(event): boolean {
-      // A chord belongs to whoever bound it. Only the bare navigation keys move
-      // the tab stop, so Ctrl+Home still means what it means everywhere else.
+      // Modifier chords belong to other bindings so only bare keys move focus.
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
       switch (event.key) {
         case 'ArrowRight':

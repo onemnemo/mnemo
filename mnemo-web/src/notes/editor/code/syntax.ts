@@ -1,20 +1,4 @@
-/**
- * Syntax highlighting, small enough to read.
- *
- * A real highlighter is a parser per language and about a megabyte of them. A
- * note is not an IDE: what a snippet in a revision note has to do is separate
- * the parts you skim (punctuation, comments) from the parts you look up (names,
- * literals). Six colours does that, and a full grammar does not do it noticeably
- * better at eight lines of code.
- *
- * So one lexer, parameterised. Languages without their own entry fall back to
- * the C-like grammar, which is honest for roughly two thirds of the list and
- * wrong only about which words are keywords.
- *
- * No React, no DOM: this returns tokens, and the decoration plugin turns them
- * into marks. That keeps the tokenizer testable as a pure function and lets the
- * same output feed an export path later.
- */
+// The lexer returns tokens only with no React or DOM so it stays a pure function.
 
 export type TokenKind = 'key' | 'str' | 'num' | 'com' | 'fn' | 'punc' | 'plain';
 
@@ -25,11 +9,8 @@ export interface Token {
 
 interface Grammar {
   readonly keywords: readonly string[];
-  /** Line comment openers. */
   readonly line: readonly string[];
-  /** Block comment delimiters. */
   readonly block?: readonly [string, string];
-  /** String delimiters, each closed by itself. */
   readonly strings: readonly string[];
 }
 
@@ -67,8 +48,7 @@ const grammars: Readonly<Record<string, Grammar>> = {
         ' ',
       ),
     line: ['#'],
-    // Triple quotes come first so a docstring is one string rather than three
-    // empty ones: the lexer tries delimiters in the order they are listed.
+    // Triple quotes come first so a docstring is one string. The lexer tries delimiters in listed order.
     strings: ['"""', "'''", '"', "'"],
   },
   rust: {
@@ -160,19 +140,11 @@ const generic: Grammar = {
   strings: ['"', "'"],
 };
 
-/** Whole-language opt-out: plain text has no parts worth colouring. */
 const plainLanguages: ReadonlySet<string> = new Set(['text', 'diff', '']);
 
 const escape = (source: string): string => source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/**
- * One pass, one regex.
- *
- * Order is the whole grammar: comments before strings before numbers before
- * words, because `"// not a comment"` is a string and `#include` is not a
- * number. Anything the regex does not claim is plain text, and punctuation is
- * picked out of that afterwards.
- */
+// The order of the alternatives is the grammar.
 interface Lexer {
   readonly re: RegExp;
   readonly kinds: readonly (TokenKind | 'word')[];
@@ -186,9 +158,7 @@ function lexerFor(grammar: Grammar): Lexer {
   if (cached) return cached;
 
   const parts: { src: string; kind: TokenKind | 'word' }[] = [];
-  // Unterminated openers still colour to the end of the snippet: code in a note
-  // is very often a fragment, and half a highlighted comment reads as a bug in
-  // the highlighter rather than as a truncated quotation.
+  // An unterminated opener colours to the end of the snippet because notes often hold fragments.
   if (grammar.block) {
     parts.push({
       src: `${escape(grammar.block[0])}[\\s\\S]*?(?:${escape(grammar.block[1])}|$)`,
@@ -209,8 +179,7 @@ function lexerFor(grammar: Grammar): Lexer {
   parts.push({ src: '0[xXbo][0-9a-fA-F_]+|\\d[\\d_]*(?:\\.\\d+)?(?:[eE][+-]?\\d+)?', kind: 'num' });
   parts.push({ src: '[A-Za-z_$][\\w$]*', kind: 'word' });
 
-  // One capture group per alternative, so the index of the group that matched is
-  // the kind, with no second pass to work out what fired.
+  // One capture group per alternative so the matched group index gives the kind.
   const made: Lexer = {
     re: new RegExp(parts.map((part) => `(${part.src})`).join('|'), 'g'),
     kinds: parts.map((part) => part.kind),
@@ -219,7 +188,6 @@ function lexerFor(grammar: Grammar): Lexer {
   return made;
 }
 
-/** True when the language has nothing worth colouring, so callers can skip the walk. */
 export function isPlainLanguage(language: string): boolean {
   return plainLanguages.has(language);
 }
@@ -233,8 +201,6 @@ export function tokenize(code: string, language: string): readonly Token[] {
 
   const out: Token[] = [];
   const pushPlain = (text: string): void => {
-    // Punctuation is dimmed rather than left at full ink: brackets and commas
-    // are structure, and structure should not compete with names.
     for (const part of text.split(/([^\w\s]+)/)) {
       if (part) out.push({ text: part, kind: /[^\w\s]/.test(part) ? 'punc' : 'plain' });
     }
@@ -251,13 +217,10 @@ export function tokenize(code: string, language: string): readonly Token[] {
 
     if (kind !== 'word') out.push({ text, kind });
     else if (words.has(text)) out.push({ text, kind: 'key' });
-    // A name with a bracket after it is being called, which is the one thing
-    // worth picking out of an ocean of identifiers.
     else out.push({ text, kind: code[re.lastIndex] === '(' ? 'fn' : 'plain' });
 
     at = re.lastIndex;
-    // A zero-width match would spin forever. Only reachable from a pathological
-    // grammar, but the guard is one line.
+    // Stops a zero-width match from looping forever.
     if (match.index === re.lastIndex) re.lastIndex++;
   }
   if (at < code.length) pushPlain(code.slice(at));

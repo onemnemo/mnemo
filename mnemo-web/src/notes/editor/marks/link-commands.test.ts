@@ -1,12 +1,3 @@
-/**
- * `applyLink`/`removeLink`, and the readouts a link control needs
- * (`currentLinkHref`/`isLinkActive`/`canEditLink`). Tested against real editor
- * states built through the mapper, the same convention `commands.test.ts`
- * uses for the toggled marks, since the wire format stores `linkUrl` per span
- * and the mapper turns it into the `link` mark with no reconciliation of its
- * own.
- */
-
 import { describe, expect, it, vi } from 'vitest';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -47,7 +38,6 @@ function stateOf(...blocks: Block[]): EditorState {
   return EditorState.create({ doc: result.doc, schema });
 }
 
-/** Selects the entire inline content of the single text block. */
 function selectAll(state: EditorState): EditorState {
   let from = -1;
   let to = -1;
@@ -61,7 +51,6 @@ function selectAll(state: EditorState): EditorState {
   return state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
 }
 
-/** Caret `offset` characters into the first inline run. */
 function caretInFirstRun(state: EditorState, offset = 1): EditorState {
   let pos = -1;
   state.doc.descendants((node, at) => {
@@ -85,7 +74,6 @@ function hrefOf(node: PMNode): string | null {
   return typeof mark?.attrs.href === 'string' ? mark.attrs.href : null;
 }
 
-/** Applies a command and returns the resulting document (or null if it declined). */
 function run(state: EditorState, command: ReturnType<typeof applyLink> | ReturnType<typeof removeLink>): PMNode | null {
   const dispatch = vi.fn<(tr: Transaction) => void>();
   const ok = command(state, dispatch);
@@ -141,8 +129,7 @@ describe('applyLink at a collapsed caret', () => {
     );
     const doc = run(state, applyLink('https://new.example'));
     expect(doc).not.toBeNull();
-    // The full run retargets, not just the half after the caret.
-    expect(textNodes(doc!).every((n) => hrefOf(n) === 'https://new.example')).toBe(true);
+      expect(textNodes(doc!).every((n) => hrefOf(n) === 'https://new.example')).toBe(true);
   });
 
   it('grows the retarget across adjacent runs sharing the same link', () => {

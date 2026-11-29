@@ -22,10 +22,6 @@ function pageNode(referenceNoteId: string): PMNode {
   return schema.nodes.page.create({ referenceNoteId }, schema.nodes.line.create());
 }
 
-/**
- * A note library under the test's control, so the three states are reached
- * deliberately rather than by racing a fetch.
- */
 function library(titles: Record<string, string> | null, emoji: Record<string, string> = {}) {
   const listeners = new Set<() => void>();
   let current = titles;
@@ -106,7 +102,6 @@ describe('page block NodeView', () => {
     expect(realized.dom.getAttribute('data-page-state')).toBe('ready');
     expect(realized.dom.getAttribute('href')).toBe('#/notes/note-1');
     expect(titleOf(realized)).toBe('Chapter one');
-    // The mark is the row's own chrome, never editable content.
     expect(realized.contentDOM).toBeUndefined();
     expect(markOf(realized).querySelector('svg')).not.toBeNull();
   });
@@ -146,7 +141,6 @@ describe('page block NodeView', () => {
     const { realized } = mount('note-gone', {});
     expect(realized.dom.getAttribute('data-page-state')).toBe('missing');
     expect(titleOf(realized)).toBe('PageMissingTitle');
-    // Nothing to open: a missing card is not a link.
     expect(realized.dom.hasAttribute('href')).toBe(false);
   });
 

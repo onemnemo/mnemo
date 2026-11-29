@@ -22,7 +22,6 @@ function doc(...blocks: PMNode[]): PMNode {
   return schema.nodes.doc.create(null, blocks);
 }
 
-/** A registry carrying only invariants, all `invariantPipeline` reads. */
 function fakeRegistry(invariants: InvariantEntry[]): BlockRegistry {
   return { invariants } as unknown as BlockRegistry;
 }
@@ -35,7 +34,6 @@ function stateWith(invariants: InvariantEntry[], document: PMNode): EditorState 
   });
 }
 
-/** Whether every inline text node in a block's line carries `markName`. */
 function lineAllMarked(block: PMNode, markName: string): boolean {
   const lineNode = block.firstChild;
   if (!lineNode || lineNode.content.size === 0) return false;
@@ -49,8 +47,6 @@ function lineAllMarked(block: PMNode, markName: string): boolean {
 describe('invariant pipeline engine', () => {
   it('does not react to its own appended transaction (bounded, one pass)', () => {
     let calls = 0;
-    // Non-idempotent on purpose: it inserts a character every time it runs, so
-    // without the self-trigger guard ProseMirror's append loop would never stop.
     const noisy: InvariantEntry = {
       id: 'test.noisy',
       order: 0,
@@ -64,7 +60,6 @@ describe('invariant pipeline engine', () => {
     let state = stateWith([noisy], doc(paragraph('a')));
     state = state.apply(state.tr.insertText('b', 2));
     expect(calls).toBe(1);
-    // Exactly one injected '!', proof the pipeline ran once and then stopped.
     expect(state.doc.firstChild!.textContent.split('!').length - 1).toBe(1);
   });
 
@@ -79,7 +74,6 @@ describe('invariant pipeline engine', () => {
         return null;
       },
     };
-    // Document has no heading, so editing the paragraph must not run it.
     let state = stateWith([headingsOnly], doc(paragraph('a')));
     state = state.apply(state.tr.insertText('b', 2));
     expect(calls).toBe(0);
@@ -96,8 +90,6 @@ describe('invariant pipeline engine', () => {
         return null;
       },
     });
-    // Passed pre-sorted, as the registry hands them over; the engine iterates in
-    // array order and does not re-sort.
     let state = stateWith([mk('first', 0), mk('second', 10)], doc(paragraph('a')));
     state = state.apply(state.tr.insertText('b', 2));
     expect(seen).toEqual(['first', 'second']);
@@ -115,7 +107,6 @@ describe('invariant pipeline engine', () => {
       },
     };
     let state = stateWith([inv], doc(paragraph('a')));
-    // A pure selection change is not a document change.
     state = state.apply(state.tr.setSelection(state.selection));
     expect(calls).toBe(0);
   });
@@ -127,7 +118,6 @@ describe('changedRanges', () => {
     const tr = base.tr.insertText('X', 2);
     const ranges = changedRanges([tr]);
     expect(ranges).toHaveLength(1);
-    // The insert sits inside the paragraph's line; the reported range covers it.
     expect(ranges[0].from).toBeLessThanOrEqual(2);
     expect(ranges[0].to).toBeGreaterThanOrEqual(2);
   });
@@ -152,8 +142,6 @@ describe('heading-forced-bold invariant', () => {
       doc: doc(heading(2, 'hi')),
       plugins: [invariantPipeline(registry)],
     });
-    // Type a character at the end of the heading's text (pos 2 opens the line's
-    // content, "hi" is 2 chars, so the end is pos 4).
     state = state.apply(state.tr.insertText('!', 4));
     const h = state.doc.firstChild!;
     expect(h.textContent).toBe('hi!');
@@ -167,22 +155,19 @@ describe('heading-forced-bold invariant', () => {
       doc: doc(heading(1, 'bold', [strong])),
       plugins: [invariantPipeline(registry)],
     });
-    // A no-op-shaped edit (delete then reinsert same char) keeps the text bold
-    // and must not spin or double-apply.
     const before = state.doc;
     state = state.apply(state.tr.insertText('x', 5).delete(5, 6));
     expect(lineAllMarked(state.doc.firstChild!, 'strong')).toBe(true);
     expect(state.doc.eq(before)).toBe(true);
   });
 
-  it('does not strip bold from a plain paragraph (leaving a heading is the command\'s job)', () => {
+  it('does not strip bold from a plain paragraph', () => {
     const strong = schema.marks.strong.create();
     let state = EditorState.create({
       schema,
       doc: doc(paragraph(undefined)),
       plugins: [invariantPipeline(registry)],
     });
-    // Insert already-bold text into a paragraph; the invariant must leave it be.
     state = state.apply(state.tr.insertText('x', 2).addMark(2, 3, strong));
     const p = state.doc.firstChild!;
     expect(p.type.name).toBe('paragraph');

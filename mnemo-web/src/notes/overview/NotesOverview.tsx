@@ -31,7 +31,6 @@ const RECENT_COUNT = 3;
 const SORT_ICONS: Record<OverviewSort, IconName> = { edited: 'clock', name: 'type' };
 const SORT_KEYS: Record<OverviewSort, string> = { edited: 'OverviewSortEdited', name: 'OverviewSortName' };
 
-/** What `#/notes` shows with no page open. */
 export function NotesOverview() {
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);
@@ -73,7 +72,7 @@ export function NotesOverview() {
     }
   };
 
-  // A failed write is already reported by the app's mutation handler.
+  // A failed write is reported by the app mutation handler.
   const newFolder = () =>
     createFolder.mutate(
       { name: nt('NewFolder'), parentId: null },

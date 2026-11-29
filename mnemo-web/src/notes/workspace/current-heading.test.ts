@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { currentHeadingIndex } from './current-heading';
 
-/** The scan the index chip ran before, kept as the reference answer. */
 function linearIndex(tops: readonly number[], threshold: number): number {
   let current = 0;
   for (let i = 0; i < tops.length; i++) {
@@ -55,9 +54,6 @@ describe('currentHeadingIndex', () => {
   });
 
   it('treats a heading it cannot measure as below', () => {
-    // The scan stopped at the first failure; the search only matches it when no
-    // later heading measures, which holds because a mounted top-level heading
-    // always has DOM to measure.
     const tops = [0, 100, Number.NaN, 300];
     const topOf = (i: number) => {
       if (Number.isNaN(tops[i])) throw new Error('no DOM');

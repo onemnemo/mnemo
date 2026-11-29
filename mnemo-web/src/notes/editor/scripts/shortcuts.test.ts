@@ -79,7 +79,7 @@ describe('typed script shortcuts', () => {
     expect(markedText(view, 'sup')).toBe('n');
   });
 
-  it('leaves identifier-like underscores literal unless braces make the intent explicit', () => {
+  it('leaves identifier underscores literal unless braced', () => {
     const literal = mount();
     type(literal, 'IMG_2024 ');
     expect(literal.state.doc.textContent).toBe('IMG_2024 ');

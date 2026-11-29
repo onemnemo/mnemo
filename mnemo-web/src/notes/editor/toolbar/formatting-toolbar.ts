@@ -1,20 +1,3 @@
-/**
- * The floating inline formatting toolbar, ported from the desktop's
- * `InlineFormattingToolbar`.
- *
- * A ProseMirror plugin rather than a React component: `Plugin.view()` runs on
- * every state change, including the raw `updateState` the chunked mount uses,
- * so there is no dispatch wrapping and no effect ordering to get right.
- *
- * Buttons and their highlights both read the command catalog, so a button
- * cannot disagree with what its own shortcut does.
- *
- * The desktop toolbar is `Focusable="False"`, so nothing here has a keyboard
- * story to port. It gets one anyway: Alt+F10 moves into it, the arrows walk it,
- * and Escape hands the caret back where it was. A control that only a pointer
- * can reach is a control some people do not have.
- */
-
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
@@ -42,56 +25,24 @@ import { liveChordMatches } from '../commands/live-chord';
 import { BLOCK_ICONS, ROOT, buildBlockPopover, buildToolbarDom, type BlockItem, type ToolbarDom } from './toolbar-dom';
 import { editorText } from '../editor-text';
 
-/**
- * The chord that moves focus into the toolbar, as CKEditor and TinyMCE have
- * both spelled it for years. Alt is what keeps it off F10's own browser
- * meaning, and an editor user who knows the convention already knows this.
- */
+// Alt keeps it off the browser's own F10 meaning.
 const FOCUS_CHORD = 'F10';
 
-/**
- * Counts transactions that set the selection deliberately rather than having
- * it remapped underneath them.
- *
- * Comparing two states cannot tell those apart, since typing shifts every
- * position after the caret and a selection nobody touched still fails `.eq()`.
- * Only the transaction knows, via `selectionSet`. A counter rather than a flag
- * because several transactions can land between two `update` calls.
- */
+// Comparing states cannot tell a deliberate selection from a remap so a counter is used.
 const selectionSetCounter = new PluginKey<number>('mnemo-toolbar-selection-set');
 
-/**
- * How long an emptied selection is given to come back before the toolbar goes
- * away. Ports the desktop's 80ms close debounce: a selection can be empty for a
- * frame in the middle of an interaction, and hiding on the first empty report
- * makes the bubble blink.
- */
+// Hiding at once makes the toolbar blink when a selection reads empty for a frame.
 const CLOSE_DELAY_MS = 80;
 
 export interface FormattingToolbarOptions {
   readonly commands?: readonly EditorCommand[];
-  /**
-   * Resolves a `NotesEditor` key to its label. Injected rather than imported
-   * so the plugin stays free of the store, and so a test can assert on stable
-   * keys instead of on whatever the shipped bundle currently says.
-   */
   readonly translate?: (key: string) => string;
-  /** Overridable so a test can prove the delay rather than wait it out. */
   readonly closeDelayMs?: number;
-  /**
-   * Whether the row opens with the block type button. On for the note editor. A mindmap label is
-   * one line of runs with no blocks to turn into one another, so it leaves it off.
-   */
   readonly blockType?: boolean;
 }
 
 type Panel = 'color' | 'block';
 
-/**
- * The selection's screen rect, or null when it cannot be measured: a reshaped
- * document, or an environment with no layout engine. Callers skip
- * repositioning rather than crash, leaving the toolbar where it was.
- */
 function measureAnchor(view: EditorView): Rect | null {
   try {
     const { from, to } = view.state.selection;
@@ -108,11 +59,10 @@ function measureAnchor(view: EditorView): Rect | null {
   }
 }
 
-/** The link chord opens UI, which a catalog `run` must not do, so it is matched here and not bound by the keymap. */
+// Matched here rather than bound by the keymap since the link chord opens UI.
 const LINK_ACTION = 'editor.link';
 const LINK_DEFAULT_CHORD = 'Primary+Shift+L';
 
-/** How many text lines the selection touches, which is how many blocks it covers. */
 function blocksInSelection(state: EditorState): number {
   let count = 0;
   state.doc.nodesBetween(state.selection.from, state.selection.to, (node) => {
@@ -129,7 +79,6 @@ interface BlockReadout {
   readonly enabled: boolean;
 }
 
-/** What the block type button says about the selection: one block's type, or how many blocks. */
 function readBlock(state: EditorState, translate: (key: string) => string): BlockReadout {
   const count = blocksInSelection(state);
   if (count > 1) {
@@ -154,7 +103,6 @@ function readBlock(state: EditorState, translate: (key: string) => string): Bloc
   };
 }
 
-/** The plugin to include in a note's editable `EditorState` plugins. */
 export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}): Plugin {
   const commands = options.commands ?? EDITOR_COMMANDS;
   const commandsById = new Map(commands.map((command) => [command.id, command] as const));
@@ -164,8 +112,6 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
   const translate = options.translate ?? editorText;
   const closeDelayMs = options.closeDelayMs ?? CLOSE_DELAY_MS;
   const withBlockType = options.blockType ?? true;
-  // Keyed by view rather than captured: one plugin instance can be reached from
-  // more than one view, and the toolbar to focus is the one this view owns.
   const focusEntries = new WeakMap<EditorView, () => boolean>();
 
   return new Plugin({
@@ -182,33 +128,18 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
           dom.root.removeAttribute('data-link-open');
         },
       });
-      // Published per view rather than captured here: the chord below and the
-      // link card both have to reach the same field the button opens, and one
-      // plugin instance can be reached from more than one view.
+      // Registered per view. The chord and the link card then reach the field the button opens.
       registerLinkPopover(editorView, linkPopover);
 
       let visible = false;
       let panel: Panel | null = null;
-      // ProseMirror keeps its selection when focus leaves, so without this the
-      // bubble would hang over the page after the user has moved on. Cleared
-      // by the next deliberate selection change.
+      // Set after an outside press since ProseMirror keeps its selection and the bubble would hang over the page.
       let dismissed = false;
-      // True between a press inside the editor and its release: the selection
-      // is being dragged out and every intermediate state is noise.
       let selecting = false;
       let closeTimer: ReturnType<typeof setTimeout> | null = null;
-      // Non-null exactly while the keyboard is driving the toolbar. It holds the
-      // selection to hand back, so Escape returns the caret rather than leaving
-      // it wherever the document happens to have moved it.
       let focusScope: TransientFocusScope | null = null;
-      // The selection is off the note's scroll box, so there is nothing on
-      // screen to point at. Decided in `reposition` and re-applied by `sync`,
-      // which shows the toolbar again without necessarily re-measuring.
       let culled = false;
 
-      // The toolbar is a row, the colour panel a grid of two and the block
-      // list a column. All read their controls live, because which ones are
-      // available moves with the caret.
       const toolbarFocus = createRovingFocus(() => [dom.controls]);
       const paletteFocus = createRovingFocus(() => [
         dom.textCells.map((cell) => cell.el),
@@ -229,13 +160,6 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
         return which === 'color' ? dom.colorButton : dom.blockButton;
       }
 
-      /**
-       * The box the selection has to stay inside to be worth pointing at.
-       *
-       * Resolved on first use and kept, since walking the ancestors reads
-       * computed style and this is asked on every scroll frame. The editable
-       * root does not move between scrollers for the life of one view.
-       */
       let scroller: HTMLElement | null = null;
       let scrollerResolved = false;
       function noteScroller(view: EditorView): HTMLElement | null {
@@ -260,8 +184,6 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
         const trigger = triggerOf(closing);
         element?.setAttribute('data-hidden', '');
         trigger?.setAttribute('aria-expanded', 'false');
-        // Focus cannot stay on a cell that is no longer drawn; it goes back to
-        // the control that opened the panel, never out of the toolbar.
         if (element?.contains(document.activeElement)) trigger?.focus();
         if (closing === 'block') {
           blockMenu?.popover.remove();
@@ -269,11 +191,6 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
         }
       }
 
-      /**
-       * Keeps the open panel on screen, under its own button. Measured only
-       * while it is showing: a hidden panel is `display: none`, and placing
-       * against nothing gives the answer for a panel with no size.
-       */
       function positionPanel(): void {
         if (!panel) return;
         const element = panelElement(panel);
@@ -333,9 +250,6 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
         positionPanel();
         const group = which === 'color' ? paletteFocus : blockFocus;
         group.reset();
-        // Only when the keyboard opened it. A click already left focus in the
-        // document on purpose, and pulling it into the panel would take the
-        // caret away from a user who never asked to leave the text.
         if (holdsFocus()) group.focus();
       }
 
@@ -350,22 +264,19 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
         linkPopover.close();
         toolbarFocus.reset();
         if (focusScope) {
-          // Whatever emptied the selection has already put it where it wants
-          // it, so the scope stands down rather than restoring the old one.
+          // Releases rather than restores since whatever emptied the selection already placed it.
           focusScope.release();
           focusScope = null;
           if (hadFocus) editorView.focus();
         }
       }
 
-      /** Moves the keyboard into the toolbar, capturing what to hand back. */
       function focusToolbar(): boolean {
         if (!visible || !toolbarFocus.focus()) return false;
         focusScope ??= openTransientFocus(editorView);
         return true;
       }
 
-      /** Escape's answer: the caret goes back exactly where it was. */
       function returnFocusToEditor(): void {
         const scope = focusScope;
         focusScope = null;
@@ -374,15 +285,6 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
         else editorView.focus();
       }
 
-      /**
-       * Hides once the selection has been empty for {@link CLOSE_DELAY_MS},
-       * rather than the moment it first reads empty.
-       *
-       * A selection can be momentarily empty in the middle of an interaction
-       * the user experiences as continuous, and hiding on the first such report
-       * makes the bubble blink. Any range arriving before the timer fires
-       * cancels it, so the common case costs nothing.
-       */
       function scheduleHide(): void {
         if (!visible || closeTimer !== null) return;
         closeTimer = setTimeout(() => {
@@ -394,14 +296,7 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
       function reposition(view: EditorView): void {
         const anchor = measureAnchor(view);
         if (anchor) {
-          // Placement clamps a stray anchor back inside the window rather than
-          // dropping it, which is right for a bubble whose text is on screen and
-          // wrong for one whose text is not: the selection scrolls out of the
-          // note and the bubble parks against the window edge over the app's own
-          // chrome, pointing at a line nobody can see. So the cull is decided
-          // here, against the box the note actually scrolls in, before the
-          // placement is asked. Never while the keyboard is in the toolbar,
-          // which hides with `display: none` and would take focus with it.
+          // Never culled while the keyboard is in the toolbar since display none would take focus with it.
           culled = !anchorInContainer(anchor, noteScroller(view)) && !holdsFocus();
           dom.root.toggleAttribute('data-hidden', culled);
           if (!culled) {
@@ -413,9 +308,6 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
             dom.root.classList.toggle(`${ROOT}-below`, !placement.showAbove);
           }
         }
-        // Outside that, because the panel hangs off the toolbar rather than
-        // off the text: it has to be placed again whenever the toolbar moves or
-        // the window changes size under it, and it needs no anchor to do so.
         positionPanel();
       }
 
@@ -469,8 +361,6 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
           markSelected(el, cell.token === activeBackground);
         }
 
-        // The button carries the colour in force as a bar under its "A", the text
-        // colour first and the background when there is no text colour.
         const swatch =
           TEXT_SWATCHES.find((cell) => cell.token === activeForeground && cell.cssVar) ??
           BACKGROUND_SWATCHES.find((cell) => cell.token === activeBackground && cell.cssVar);
@@ -478,21 +368,12 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
         else dom.colorButton.style.removeProperty('--toolbar-color-bar');
         dom.colorButton.disabled = !foreground || !isCommandEnabled(foreground, state);
         updateBlockButton(state);
-        // Last, so the single tab stop lands on a control that is still
-        // available after this pass decided which ones are.
+        // Last so the tab stop ends on a control that is still enabled.
         toolbarFocus.sync();
       }
 
-      /**
-       * The one place visibility is decided. `moved` is false when the document
-       * changed under an unchanged selection: readouts still need recomputing
-       * because the marks changed, but the anchor did not move, and measuring
-       * on every keystroke is exactly the cost this editor avoids.
-       */
       function sync(view: EditorView, moved: boolean): void {
-        // Nothing happens mid-drag. The selection is still being drawn, so
-        // showing now means a bubble that appears after one character and then
-        // chases the pointer across the text being selected.
+        // Nothing shows during a drag since the bubble would follow the pointer.
         if (selecting) return;
         if (dismissed) {
           hide();
@@ -509,10 +390,6 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
         if (moved) reposition(view);
       }
 
-      // Buttons run their command against the live view, using the same
-      // dry-run/dispatch split as every other command surface. The link
-      // button has no command of its own to run. A click turns the toolbar
-      // into the address field in its place.
       for (const button of dom.buttons) {
         if (button.kind === 'link') {
           button.el.addEventListener('click', () => {
@@ -561,27 +438,15 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
         }
       }
 
-      /**
-       * One press dismisses one layer. A press outside an open panel closes
-       * just that panel; only a press with no panel open reaches the toolbar
-       * itself. The link field is its own layer above all of this: a press
-       * inside it is left alone, and a press outside it while it is open
-       * closes only the field, the same one-layer-per-press rule.
-       */
       function onDocumentMouseDown(event: MouseEvent): void {
         const target = event.target as Node | null;
         if (!target) return;
         if (linkPopover.contains(target)) return;
         if (editorView.dom.contains(target)) {
-          // A press in the document is the start of a selection gesture, even
-          // if it turns out to be a plain click. Whatever the toolbar was
-          // pointing at is about to stop being the selection, so it goes away
-          // now and comes back once the gesture finishes.
           selecting = true;
           hide();
           return;
         }
-        // A panel's own button owns its toggle, so its click handler answers.
         if (dom.colorButton.contains(target) || dom.blockButton?.contains(target)) return;
         if (panel) {
           if (panelElement(panel)?.contains(target)) return;
@@ -589,15 +454,9 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
           return;
         }
         if (dom.root.contains(target)) return;
-        // A genuinely external press: it is already claiming focus for
-        // itself, so the field is dismissed without fighting that press's
-        // own destination (`close` restores the selection but does not
-        // refocus the editor).
         if (linkPopover.isOpen()) linkPopover.close();
         dismissed = true;
-        // Stood down before hiding, because at mousedown the press has not
-        // taken focus yet: leaving the scope alive would let `hide` pull focus
-        // into the editor behind whatever the user just clicked.
+        // Released before hiding since hide must not refocus the editor at mousedown.
         focusScope?.release();
         focusScope = null;
         hide();
@@ -611,11 +470,6 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
       }
       document.addEventListener('mouseup', onDocumentMouseUp, true);
 
-      /**
-       * One press stands down one layer, the same rule the mouse follows: with
-       * a panel open Escape closes just the panel, and only then does it
-       * reach the toolbar and give the caret back.
-       */
       function onToolbarKeyDown(event: KeyboardEvent): void {
         if (event.defaultPrevented) return;
         if (event.key === 'Escape') {
@@ -630,7 +484,6 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
       }
       dom.root.addEventListener('keydown', onToolbarKeyDown);
 
-      // A panel opened by a click closes on Escape from the text, keeping the selection.
       function onEditorKeyDown(event: KeyboardEvent): void {
         if (event.key !== 'Escape' || !panel || event.defaultPrevented) return;
         const trigger = triggerOf(panel);
@@ -642,11 +495,6 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
       }
       editorView.dom.addEventListener('keydown', onEditorKeyDown, true);
 
-      /**
-       * Focus left by a route the toolbar does not own, a Tab or a click
-       * somewhere else. The selection is wherever that route put it, so the
-       * scope stands down instead of dragging it back.
-       */
       function onToolbarFocusOut(event: FocusEvent): void {
         const next = event.relatedTarget as Node | null;
         if (next && dom.root.contains(next)) return;
@@ -669,10 +517,7 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
           const selectionChanged = !view.state.selection.eq(prevState.selection);
           const docChanged = !view.state.doc.eq(prevState.doc);
           if (!selectionChanged && !docChanged) return;
-          // Deliberately set, not merely remapped by an edit somewhere before
-          // it. Only the first is the user engaging with the document again,
-          // and only that retires an earlier dismissal: typing must not put
-          // back a bubble the user has already waved away.
+          // Only a deliberate selection clears a dismissal so typing does not bring the bubble back.
           const moved =
             (selectionSetCounter.getState(view.state) ?? 0) >
             (selectionSetCounter.getState(prevState) ?? 0);
@@ -689,8 +534,6 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
           focusEntries.delete(editorView);
           unregisterLinkPopover(editorView);
           linkPopover.destroy();
-          // Never restored: the view is going away, and there is no document
-          // left to put a selection back into.
           focusScope?.release();
           focusScope = null;
           dom.root.remove();
@@ -703,9 +546,6 @@ export function formattingToolbarPlugin(options: FormattingToolbarOptions = {}):
           return focusEntries.get(view)?.() ?? false;
         }
         if (liveChordMatches(event, LINK_ACTION, LINK_DEFAULT_CHORD)) {
-          // A bare caret has `from === to`, and `measureAnchor` handles that
-          // the same as any other selection; the fallback is only for the
-          // environments it already returns null for.
           const anchor = measureAnchor(view) ?? { top: 0, bottom: 0, left: 0, right: 0 };
           return linkPopoverFor(view)?.open(anchor) ?? false;
         }

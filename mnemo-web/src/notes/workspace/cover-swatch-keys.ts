@@ -2,7 +2,6 @@ import type { KeyboardEvent } from 'react';
 
 const SWATCH_STEP: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 };
 
-/** Arrow keys, Home and End move focus between swatches, clamped at the ends. */
 export function moveSwatchFocus(e: KeyboardEvent<HTMLElement>) {
   const all = Array.from(e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role=radio]') ?? []);
   const at = all.indexOf(e.currentTarget);

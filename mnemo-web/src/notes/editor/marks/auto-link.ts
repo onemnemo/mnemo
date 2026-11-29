@@ -1,12 +1,3 @@
-/**
- * Turns a completed URL or email into a link while the user types.
- *
- * Detection runs only when a delimiter finishes the token, never on every
- * character. The URL stays ordinary text until that point, so the
- * non-inclusive link mark cannot split a half-typed address. Paste uses the
- * markdown path and reaches the same URL detector separately.
- */
-
 import { Plugin, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 
@@ -20,7 +11,6 @@ interface LinkRange {
   readonly href: string;
 }
 
-/** The last complete URL before the caret, excluding sentence punctuation. */
 function linkBeforeCaret(state: EditorState): LinkRange | null {
   const selection = state.selection;
   if (!(selection instanceof TextSelection) || !selection.$cursor) return null;
@@ -65,6 +55,7 @@ function finishBeforeEnter(view: EditorView): boolean {
   return false;
 }
 
+// Detection waits for a delimiter because the non-inclusive link mark would split a half-typed address.
 export function autoLinkPlugin(): Plugin {
   return new Plugin({
     props: {

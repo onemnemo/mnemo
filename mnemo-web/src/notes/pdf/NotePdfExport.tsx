@@ -73,14 +73,13 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
   const [view, setView] = useState(0)
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState<SettingsTab>("page")
-  // The preview waits for the note's remembered header, so opening does not compile twice.
+  // Waits for the remembered header so opening does not compile twice.
   const [headerLoaded, setHeaderLoaded] = useState(false)
-  // A header that could not be read starts empty, and is only written when the user entered one.
+  // A header that could not be read starts empty and is written only when entered.
   const headerReadFailed = useRef(false)
   const previewHandle = useRef<PdfPreviewHandle | null>(null)
 
-  // The destination Browse settled, held until Save spends it. Null means Save raises the chooser
-  // itself, which is also what a browser tab against the dev server always does.
+  // Held until Save uses it. Null means Save opens the chooser itself.
   const [chosen, setChosen] = useState<ChosenTarget | null>(null)
   const [lastFolder, setLastFolder] = useState("")
   const [canChoose, setCanChoose] = useState(false)
@@ -92,7 +91,6 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
   const set = <K extends keyof PdfOptions>(key: K, value: PdfOptions[K]) =>
     setOptions((current) => ({ ...current, [key]: value }))
 
-  // The two strings the server prints into the document, in the language the app is running in.
   const documentText = {
     wordedPageNumber: nt("PdfPageNumberWorded"),
     missingSubpageTitle: nt("PdfSubpageUntitled"),
@@ -101,8 +99,7 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
   const fallbackStem = sanitizeFileStem(target.title).trim() || nt("PdfDefaultFileName")
   const fileName = `${stem.trim() || fallbackStem}.pdf`
 
-  // Rebuild the preview on any option change, debounced so a run of quick tweaks compiles once.
-  // Each run aborts the previous fetch, which the server turns into a killed compile.
+  // The server turns an aborted fetch into a killed compile, so each run aborts the last.
   const optionsKey = JSON.stringify(toRequestBody(options, documentText))
   useEffect(() => {
     if (!headerLoaded) return
@@ -125,11 +122,10 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
       clearTimeout(timer)
       controller.abort()
     }
-    // Keyed on the serialized options and the note; nt/toast are stable enough not to drive this.
+    // Keyed on the serialized options and the note since nt and toast are stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [optionsKey, target.noteId, headerLoaded])
 
-  // The header last used for this note. A failed read starts empty rather than blocking the preview.
   useEffect(() => {
     const controller = new AbortController()
     fetchNotePdfHeader(target.noteId, controller.signal)
@@ -159,7 +155,6 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
   const removeField = (id: number) =>
     setOptions((current) => ({ ...current, headerFields: current.headerFields.filter((field) => field.id !== id) }))
 
-  // Fewer pages than a moment ago: widened margins, or images turned off.
   useEffect(() => {
     if (view > pageCount - 1) setView(Math.max(0, pageCount - 1))
   }, [pageCount, view])
@@ -172,8 +167,7 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
         setCanChoose(available)
         setLastFolder(folders[0] ?? "")
       })
-      // A destination nobody can read is one nobody can offer, so the row stays hidden rather than
-      // putting an error where a path should be.
+      // The row hides when the destination cannot be read.
       .catch(() => undefined)
     return () => {
       live = false
@@ -181,15 +175,12 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
   }, [])
 
   const ready = stem.trim().length > 0
-  // What Save will write to: the folder Browse settled on, or the one the chooser will open on.
   const destination = chosen?.status === "chosen" ? folderOf(chosen.path) : lastFolder
 
   const doExport = async () => {
     if (busy || !ready) return
     setBusy(true)
     try {
-      // The host writes the file, so the toast can name where it actually went instead of
-      // asserting that something was saved somewhere.
       const outcome = await saveNotePdf(
         target.noteId,
         options,
@@ -197,12 +188,12 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
         { ...exportSaveOptions(common), fileName },
         chosen,
       )
-      // A dismissed chooser leaves the dialog open on the settings that were about to be used.
+      // A dismissed chooser leaves the dialog open.
       if (!announceExport(outcome, { title: nt("PdfExportCompleteTitle"), downloaded: nt("PdfExportCompleteMessage") })) {
         return
       }
 
-      // Remembered for this note only once the file is written, so Cancel never changes it.
+      // Remember the choice only after the file is written. Cancel then never changes it.
       if (!headerReadFailed.current || options.headerFields.length > 0) {
         await saveNotePdfHeader(target.noteId, headerBody(options)).catch(() => undefined)
       }
@@ -216,16 +207,13 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
     }
   }
 
-  // The same chooser Save raises, only earlier. Holding what it returns is what lets the footer
-  // name a destination before anything is written, and what stops Save asking a second time.
   const browse = async () => {
     if (busy) return
     try {
       const picked = await chooseExportTarget({ ...exportSaveOptions(common), fileName })
       if (picked.status !== "chosen") return
       setChosen(picked)
-      // The chooser settles the name as well as the folder, so the field follows it. Letting them
-      // disagree would put one name in front of the user and another on disk.
+      // The field follows the chooser so both match the file on disk.
       setStem(sanitizeFileStem(stemOf(picked.path)))
     } catch (error) {
       toast.warning(nt("PdfExportFailedTitle"), {
@@ -253,9 +241,7 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
       open
       onClose={() => !busy && onClose()}
       size="xl"
-      // Taller than the app's other dialogs on purpose. The preview shows a whole page, so the
-      // height left over after the header and the footer is what decides how big that page is
-      // drawn, and at the usual ceiling an A4 sheet lands at roughly a third of its real size.
+      // The height left after the header and footer sets the page size.
       maxHeight="min(820px, 92vh)"
       className="h-[min(820px,92vh)]"
       title={nt("PdfExportTitle")}
@@ -269,10 +255,6 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
           }
         },
       }}
-      // The dialog this replaces said "Saves to your Downloads" in grey down here, which is not a
-      // destination: it is the app telling you where it has already decided to put the thing. The
-      // name goes on the line with the button that uses it, where it also stops crowding a rail
-      // that is about page setup.
       footer={
         <>
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -282,8 +264,7 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
                 value={stem}
                 onChange={(event) => {
                   setStem(sanitizeFileStem(event.target.value))
-                  // The held destination carries the name the chooser confirmed. Once that is not
-                  // the name in the field, Save has to ask again rather than write the old one.
+                  // A changed name clears the held destination so Save asks again.
                   setChosen(null)
                 }}
                 aria-label={nt("PdfFileName")}
@@ -291,7 +272,7 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
                 placeholder={fallbackStem}
                 className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-3"
               />
-              {/* Shown, never typed, or the first file anyone makes is `Note.pdf.pdf`. */}
+              {/* Shown and never typed so the file is not named Note.pdf.pdf. */}
               <span className="shrink-0 font-mono text-[12px] text-ink-3">.pdf</span>
             </label>
 
@@ -332,8 +313,6 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
         </>
       }
     >
-      {/* Three tabs keep each group of settings on screen without scrolling. The preview and the
-          footer stay put, so a change in any tab shows as it is made. */}
       <div className="scroll-thin flex min-h-[540px] w-[336px] shrink-0 flex-col overflow-y-auto border-r border-line-soft px-5 pb-5 pt-0.5">
         <Segmented
           className="mb-3 shrink-0 [&_button]:flex-auto [&_button]:px-2"
@@ -357,8 +336,6 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
                 className="min-w-[112px]"
               />
             </PdfRow>
-            {/* Named rather than drawn. Two bare rectangles are the convention, but they are also two
-                buttons with no accessible name directly above a control that spells its options out. */}
             <PdfRow label={nt("PdfOrientation")}>
               <Segmented
                 className="w-[176px]"
@@ -371,8 +348,6 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
                 ]}
               />
             </PdfRow>
-            {/* A scale, so all three stay on screen. A dropdown reading "Normal" hides the fact that
-                it is the middle of one. */}
             <PdfRow label={nt("PdfMargins")} hint={nt("PdfMillimetres", { 0: MARGIN_MM[options.margin] })}>
               <Segmented
                 className="w-[168px]"
@@ -437,9 +412,6 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
               />
             </PdfGroup>
 
-            {/* Position and "off" are the same decision, so they are one control. The old pair, a
-                position dropdown and a separate style dropdown both always present, asked you to
-                choose a numbering format for a document that might not be numbered. */}
             <PdfGroup label={nt("PdfPageNumberPosition")} className="mt-5">
               <div className="py-2">
                 <Segmented
@@ -460,8 +432,6 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
                     label={nt("PdfPageNumberFormat")}
                     value={options.pageNumberStyle}
                     onChange={(value) => set("pageNumberStyle", value as PdfOptions["pageNumberStyle"])}
-                    // Written out with the real numbers of the page being looked at, so the option is
-                    // a sample rather than a name.
                     choices={PAGE_NUMBER_STYLES.map((style) => ({
                       value: style,
                       label: pageNumberSample(style, view + 1, pageCount, documentText.wordedPageNumber),
@@ -474,9 +444,6 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
           </div>
         )}
 
-        {/* Bare labels: a hint on these rows would describe what the preview is already showing.
-            The one below is kept because paper genuinely cannot do the thing that switch is named
-            after, and no preview says so. */}
         {tab === "content" && (
           <div role="group" aria-label={nt("PdfTabContent")} className="[&>*+*]:border-t [&>*+*]:border-line-soft">
             <PdfToggle label={nt("PdfIncludeTitle")} on={options.includeTitle} onChange={(v) => set("includeTitle", v)} />
@@ -498,16 +465,12 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas-sunken">
-        {/* The bar says what the settings did rather than labelling a pane that obviously shows a
-            preview: the count is the whole reason the preview is measured. */}
         <div className="flex h-11 shrink-0 items-center gap-2 px-4">
           <span className="min-w-0 truncate text-[12px] text-ink-3">
             {previewState === "error" ? nt("PdfPreviewError") : preview ? summary : nt("PdfPreviewLoading")}
           </span>
           <div className="flex-1" />
 
-          {/* Only when there is more than one page. A "1 / 1" beside two dead arrows is a control
-              that exists to say it has nothing to do. */}
           {pageCount > 1 && (
             <div className="flex items-center gap-0.5">
               <PdfStep label={nt("PdfPreviousPage")} disabled={view === 0} onClick={() => goTo(view - 1)}>
@@ -526,7 +489,6 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
             </div>
           )}
 
-          {/* The percentage shows only between Fit and 100%. */}
           {zoomState(zoom, scale) === "custom" && (
             <span className="min-w-[36px] text-right text-[12px] tabular-nums text-ink-2">
               {Math.round(scale * 100)}%
@@ -559,8 +521,6 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
             <div
               className={cn(
                 "absolute inset-0 grid place-items-center text-[12.5px] text-ink-3",
-                // Only a veil once there is something to veil; before the first render the pane is
-                // empty anyway and a wash over nothing just greys the message.
                 preview && "bg-canvas-sunken/70",
               )}
             >

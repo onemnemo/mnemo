@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Enter and Backspace driven through the real plugin stack, which is where the
- * history grouping and the invariant pipeline are in play: what a split leaves
- * around a soft break, what a range delete across a heading boundary leaves, and
- * how many presses of undo a split costs.
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -37,14 +30,12 @@ function row(...cells: PMNode[]): PMNode {
   return schema.nodes.tableRow.create(null, [line(), ...cells]);
 }
 function table(...rows: PMNode[]): PMNode {
-  // Sized to the real column count, or the table's own invariant rewrites it.
   return schema.nodes.table.create({ columnWidths: [160, 160] }, [line(), ...rows]);
 }
 function doc(...blocks: PMNode[]): PMNode {
   return schema.nodes.doc.create(null, blocks);
 }
 
-/** Position `offset` into the line of the cell whose text is `text`. */
 function cellCaret(document_: PMNode, text: string, offset: number): number {
   let at: number | null = null;
   document_.descendants((node, pos) => {
@@ -101,8 +92,6 @@ function shape(view: EditorView): string {
 
 describe('Enter next to a soft break', () => {
   it('at the end of the first soft-wrapped line, splits into two clean blocks', () => {
-    // Shift+Enter then Enter is the ordinary way a soft-wrapped block gets
-    // turned back into two blocks.
     const document_ = doc(block('paragraph', 'one\ntwo'));
     const view = mount(document_, caretAt(document_, 0, 3));
     press(view, 'Enter');
@@ -143,16 +132,12 @@ describe('undo after a split', () => {
     typeChar(view, 'b');
     press(view, 'Enter');
     typeChar(view, 'c');
-    // Back over the "c", then back over the split.
     undo(view.state, view.dispatch);
     undo(view.state, view.dispatch);
     expect(shape(view)).toBe('paragraph("ab")');
   });
 
   it('one press takes back a markdown shortcut and leaves the marker typed out', () => {
-    // The space that fired the trigger is part of what undo gives back, or the
-    // line comes back a character short and retyping that character converts it
-    // again, which is what made a literal "# " impossible to type.
     const document_ = doc(block('paragraph'));
     const view = mount(document_, caretAt(document_, 0, 0));
     typeChar(view, '#');
@@ -165,9 +150,6 @@ describe('undo after a split', () => {
 
 describe('Shift+Enter over a range that reaches into a table', () => {
   it('takes the range and keeps the table, as Enter over the same range does', () => {
-    // The break is the one hole the range delete did not own: `insertText` over
-    // a cross-block range is the generic replace, which lifts the cells out into
-    // the paragraph above and leaves a document with no table in it.
     const document_ = doc(block('paragraph', 'hello'), table(row(cell('a1'), cell('b1'))));
     const view = mount(document_, caretAt(document_, 0, 2), cellCaret(document_, 'a1', 1));
     expect(press(view, 'Enter', { shiftKey: true })).toBe(true);

@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The find/replace bar used to hardcode every label in English, with no
- * translation key backing any of it. This mounts the real overlay against
- * the real `useT`/`useI18nStore` (only `useNoteFind` is stubbed, the same
- * way `CardEditorOverlay.test.tsx` stubs its own data hooks) and checks that
- * every visible string, including the toggle whose wording depends on
- * `replaceOpen`, comes from the active bundle rather than a literal.
- */
-
 import { act, StrictMode, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -63,8 +54,6 @@ const BUNDLE = {
   },
 };
 
-// A second, deliberately distinct bundle: proves the strings are read live
-// from the store rather than baked in at import time.
 const OTHER_BUNDLE = {
   NotesEditor: {
     ...BUNDLE.NotesEditor,

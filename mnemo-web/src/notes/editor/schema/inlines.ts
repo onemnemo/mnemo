@@ -1,28 +1,7 @@
-/**
- * The two inline atoms: an equation span and a fraction span.
- *
- * Both are atomic, one caret position no matter how long the LaTeX is, so
- * they cannot be marks, and neither owns a `BlockType`, so they cannot be
- * blocks. They are inline PM *nodes*.
- *
- * `marks: "_"` is the detail that makes bolding an equation work. It governs
- * what marks the node's *content* may carry, and separately PM allows any node
- * to carry marks of its own, so the atom picks up `strong` exactly like a text
- * span does. The Avalonia renderer already honours a styled equation, so this
- * is required parity rather than a nicety.
- *
- * **Style is not handled here.** These modules convert the atom's own data and
- * nothing else; the mapper owns the `TextStyle` <-> mark-array conversion for
- * every inline node, text spans and atoms alike. Doing it in one place is what
- * keeps a styled equation and a styled word from drifting apart, and it is why
- * `fromNode` returns the default style for the caller to replace.
- */
-
 import type { Node as PMNode } from 'prosemirror-model';
 import type { BlockSchema, InlineModule } from '../registry/types';
 import { defaultTextStyle, type EquationSpan, type FractionSpan } from '../../model/types';
 
-/** Shared by both atoms: inline, atomic, styleable, invisible to selection arithmetic. */
 const atomBase = {
   inline: true,
   atom: true,
@@ -53,14 +32,9 @@ export const equationInline: InlineModule = {
       style: { ...defaultTextStyle },
     }),
   },
-  /**
-   * The LaTeX source, not a rendered form. Find searching `\frac` should hit the
-   * equation that contains it, and the AI surface addresses equations by source.
-   */
   projectText: (node: PMNode) => String(node.attrs.latex ?? ''),
 };
 
-/** Zero uses in the corpus. Exists so the span kind cannot be silently dropped. */
 export const fractionInline: InlineModule = {
   nodeName: 'fractionSpan',
   spanKind: 'fraction',
@@ -87,8 +61,7 @@ export const fractionInline: InlineModule = {
       const fraction = span as FractionSpan;
       return schema.nodes.fractionSpan.create({
         numerator: fraction.numerator,
-        // A zero or negative denominator is unrenderable. The parser already
-        // clamps, but a fraction can also reach here from a command.
+        // A zero or negative denominator cannot render so it is clamped here too.
         denominator: fraction.denominator > 0 ? fraction.denominator : 1,
       });
     },

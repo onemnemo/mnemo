@@ -1,38 +1,3 @@
-/**
- * The block equation's renderer: draws the LaTeX, and opens a source editor when
- * activated.
- *
- * This is the first block-level realized view in the port. Until now only the
- * inline atoms had one and every block rendered through its schema `toDOM`,
- * which for this type produced an empty `div`, a block that took up no room and
- * showed nothing. That is why the block was never offered anywhere: nothing
- * discoverable should create an object the user cannot then see or repair.
- *
- * ## No `contentDOM`, on purpose
- *
- * The node still has a line, every block on the wire does, but an equation
- * renders entirely from its `latex` attr and its spans are force-cleared on the
- * way in. Handing ProseMirror a `contentDOM` would put an editable caret inside
- * content nothing ever reads back out. Divider is drawn the same way and for the
- * same reason.
- *
- * The consequence is that the position inside the line has no DOM to sit at, so
- * whatever creates one of these has to leave the caret somewhere else. That is
- * `insertAtomicBlock`'s job, not this file's. Reaching the boundary beside the
- * block afterwards is the gap cursor's, which is what makes a note that starts
- * with one of these something the reader can still type above.
- *
- * ## Editing reuses the inline equation's editor
- *
- * `mountEquationEditor` knows how to edit a LaTeX string and nothing about
- * ProseMirror, so both the inline atom and this block drive it and get the same
- * Enter-commits, Escape-cancels, arrow-navigates-out contract. The desktop's
- * block flyout has no such contract, it writes every keystroke straight through
- * and treats Escape and Enter alike, so there is nothing to cancel back to. The
- * shared contract is the better behaviour and keeps the two equation surfaces
- * from feeling like different features.
- */
-
 import type { Node as PMNode } from 'prosemirror-model';
 import type { RealizedBlockView, RealizedBlockViewArgs } from '../registry/types';
 import { asOwnUndoStep } from '../history';
@@ -45,7 +10,6 @@ import { editorText } from '../editor-text';
 
 const ROOT = 'notes-equation-block';
 
-/** The flyout's commit label, the desktop's "Done ↵". */
 function doneLabel(): string {
   return `${createTranslate(useI18nStore.getState().bundle)('Common', 'Done')} ↵`;
 }
@@ -60,12 +24,9 @@ export function equationBlockView(
   const { view } = args;
   const dom = document.createElement('div');
   dom.className = ROOT;
-  // The node is not an atom in the schema, so without this the caret can be
-  // dropped into the rendered KaTeX, which is display output rather than
-  // content and has no position to map back to.
+  // Keeps the caret out of KaTeX output which has no position to map back to.
   dom.setAttribute('contenteditable', 'false');
-  // Reachable by keyboard, because activating it is the only way to edit it.
-  // A read-only mount has nothing to activate, so it is not a stop there.
+  // A read-only mount has nothing to activate so it is not a tab stop.
   if (view.editable) dom.tabIndex = 0;
 
   let rendered: string | null = null;
@@ -75,11 +36,7 @@ export function equationBlockView(
   function draw(latex: string): void {
     rendered = latex;
     if (latex.length === 0) {
-      // An equation with no source has nothing to typeset, and an empty block
-      // is indistinguishable from a missing one. Say what it is and how to
-      // fill it, which is what the desktop draws here too.
       dom.classList.add(`${ROOT}-empty`);
-      // Emptying the source clears a previous render's failure with it.
       dom.classList.remove(fallbackClass);
       dom.removeAttribute('role');
       dom.textContent = editorText('EquationPlaceholder');
@@ -92,7 +49,6 @@ export function equationBlockView(
 
   draw(latexOf(args.node));
 
-  /** The node as it is now, at the live position, not the one captured at build. */
   function nodeAtPos(): PMNode | null {
     const pos = args.getPos();
     if (pos === undefined) return null;
@@ -105,8 +61,7 @@ export function equationBlockView(
     if (pos === undefined) return;
     const node = view.state.doc.nodeAt(pos);
     if (!node || node.type !== args.node.type) return;
-    // One edit: a single undo takes the equation back to what it said, rather
-    // than unwinding into whatever happened before the editor opened.
+    // Undo restores only this source change and not earlier edits.
     view.dispatch(asOwnUndoStep(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, latex })));
   }
 
@@ -116,14 +71,12 @@ export function equationBlockView(
   }
 
   function openEditor(): void {
-    // A read-only editor renders the same views; without this the note preview
-    // would offer to edit an equation it cannot save.
+    // Read-only mounts must not offer an edit the autosave cannot persist.
     if (!view.editable || editor) return;
     const node = nodeAtPos();
     if (!node) return;
 
-    // Captured before the editor takes DOM focus, so cancelling can put the
-    // selection back even if something else moved it while it was open.
+    // Captured before the editor takes focus so cancel can restore the selection.
     focusScope = openTransientFocus(view);
 
     const original = latexOf(node);
@@ -132,8 +85,6 @@ export function equationBlockView(
       anchor: dom,
       placeholder: editorText('EquationFlyoutPlaceholder'),
       doneLabel: doneLabel(),
-      // The block itself is the preview: every keystroke redraws it, the
-      // desktop's write-through behaviour, without touching the document.
       onChange(latex) {
         draw(latex);
       },
@@ -146,15 +97,10 @@ export function equationBlockView(
       },
       onCancel() {
         editor = null;
-        // The live preview drew every keystroke; cancelling puts the stored
-        // source back on screen.
         draw(latexOf(nodeAtPos() ?? args.node));
         focusScope?.restore();
         focusScope = null;
       },
-      // A block equation has no text either side to arrow out into, so an arrow
-      // at the edge commits and stops, the same as Enter. Only the inline atom
-      // has somewhere to go.
       onArrowEscape(_direction, latex) {
         editor = null;
         commit(latex);
@@ -168,7 +114,7 @@ export function equationBlockView(
 
   function onKeyDown(event: KeyboardEvent): void {
     if (event.key !== 'Enter' && event.key !== ' ') return;
-    // Only the host itself, never a key that bubbled out of the open editor.
+    // Ignores keys that bubble out of the open editor.
     if (event.target !== dom) return;
     event.preventDefault();
     openEditor();
@@ -182,14 +128,11 @@ export function equationBlockView(
     update(node: PMNode): boolean {
       if (node.type !== args.node.type) return false;
       const latex = latexOf(node);
-      // Re-typesetting an unchanged string would throw away and rebuild
-      // identical DOM on every transaction that touched the block.
+      // Unchanged source is not redrawn because a rebuild on every transaction is wasteful.
       if (latex !== rendered) draw(latex);
       return true;
     },
-    // No contentDOM: everything inside is KaTeX output this view drew, and the
-    // live preview redraws it outside a transaction. Selection records still
-    // pass through.
+    // No contentDOM since the live preview redraws the KaTeX outside a transaction.
     ignoreMutation(mutation) {
       return mutation.type !== 'selection';
     },
@@ -197,7 +140,6 @@ export function equationBlockView(
       dom.removeEventListener('click', openEditor);
       dom.removeEventListener('keydown', onKeyDown);
       closeEditor();
-      // The view is going away with it; there is nothing left to restore into.
       focusScope = null;
     },
   };

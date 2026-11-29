@@ -9,14 +9,12 @@ import { toggleFormat } from '../marks/commands';
 import { redo, undo } from './history';
 import { asOwnUndoStep, historyBoundaryPlugin } from './boundaries';
 
-/** The editable state a note opens with, with history wired exactly as it ships. */
 function stateFor(...blocks: Parameters<typeof buildNoteEditState>[0][number][]): EditorState {
   const built = buildNoteEditState(blocks);
   if (!built.ok) throw new Error('fixture did not build');
   return built.state;
 }
 
-/** Runs a command the way a keypress does, returning the state it produced. */
 function run(
   state: EditorState,
   command: (s: EditorState, d?: (tr: Transaction) => void) => boolean,
@@ -29,7 +27,6 @@ function run(
   return next;
 }
 
-/** Types text at the caret, as one transaction, one keystroke's worth. */
 function type(state: EditorState, text: string): EditorState {
   return state.apply(state.tr.insertText(text));
 }
@@ -54,8 +51,6 @@ describe('typing runs', () => {
 
     state = run(state, undo);
 
-    // Five keystrokes, one press to take them all back, the desktop's open
-    // typing batch, expressed as a group rather than as an object.
     expect(textOf(state)).toBe('');
   });
 
@@ -90,8 +85,6 @@ describe('typing runs', () => {
 
     state = run(state, undo);
 
-    // No explicit boundary does this, ProseMirror ends a run at an edit that is
-    // not adjacent to the last one, which is what a block switch always is.
     expect(textOf(state)).toBe('oneX\ntwo');
   });
 });
@@ -116,18 +109,11 @@ describe('discrete edits', () => {
 
     state = run(state, undo);
 
-    // Still two blocks: the first press took back only what was typed after the
-    // split. The desktop got this from pushing the structural operation and
-    // opening a fresh typing batch after it.
     expect(state.doc.childCount).toBe(2);
     expect(textOf(state)).toBe('ab\n');
   });
 
   it('undoes a repaired edit and its repair together', () => {
-    // Splitting a heading leaves the heading holding "ab", which the invariant
-    // pipeline then forces bold in a transaction of its own. If the boundary
-    // closed the group before that repair appended, the repair would become a
-    // second undo step and one press would leave the text bold.
     let state = caretAt(stateFor(block('Heading2', [span('abcd')])), 4);
     state = run(state, splitBlock);
     expect(state.doc.child(0).textContent).toBe('ab');
@@ -160,8 +146,6 @@ describe('discrete edits', () => {
 
     state = run(state, undo);
 
-    // Arming a mark changes no document; making it a boundary would split a
-    // single word into two undo steps.
     expect(textOf(state)).toBe('');
   });
 });
@@ -196,8 +180,6 @@ describe('identity across undo', () => {
     state = run(state, undo);
     state = run(state, redo);
 
-    // A re-minted sid is one the AI may already have named in chat, so a block
-    // that comes back has to come back as itself.
     expect(String(state.doc.child(1).attrs.sid)).toBe(sid);
   });
 });
@@ -223,8 +205,6 @@ describe('the boundary plugin', () => {
 
     state = run(state, undo);
 
-    // The far side of the fence, which is the half a headless apply can show:
-    // 'c' did not join the paste. The near side is a DOM handler, covered below.
     expect(textOf(state)).toBe('abP');
   });
 
@@ -238,8 +218,6 @@ describe('the boundary plugin', () => {
       new Event('paste') as ClipboardEvent,
     );
 
-    // Declined, so ProseMirror still does the paste itself, the handler exists
-    // only to fence the group off first.
     expect(handled).toBe(false);
     expect(dispatched).toHaveLength(1);
     expect(dispatched[0].steps).toHaveLength(0);

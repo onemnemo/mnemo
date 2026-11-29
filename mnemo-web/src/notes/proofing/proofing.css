@@ -1,9 +1,4 @@
-/* The mark under a misspelled word.
-
-   Straight underline, not wavy. Three signals carry one message here, the
-   word's colour, a wash behind it and the underline, and once each tone has
-   its own hue the squiggle is spending legibility on a distinction the colour
-   already makes. */
+/* A straight underline since colour and wash already show the tone. */
 
 .proof-mark {
   border-radius: 2px;
@@ -22,7 +17,7 @@
   text-decoration-color: var(--proof-unknown);
 }
 
-/* The same two tones on the title, which is painted as highlights because it holds no markup. */
+/* The title is painted as highlights because it holds no markup. */
 ::highlight(mnemo-title-proof-error) {
   color: var(--proof-error);
   background-color: var(--proof-error-wash);

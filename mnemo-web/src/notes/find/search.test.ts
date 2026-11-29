@@ -43,7 +43,6 @@ function docOf(blocks: readonly Block[]) {
 
 const INSENSITIVE: FindOptions = { caseSensitive: false, wholeWord: false };
 
-/** Project and search one document, the way the live search does. */
 function sd(doc: PMNode, query: string, options: FindOptions): FindMatch[] {
   return searchDocument(projectDocument(doc, registry), query, options, doc);
 }
@@ -60,8 +59,6 @@ describe('searchDocument', () => {
     for (const match of matches) {
       expect(match.backing).toBe('text');
       expect(match.exactText).toBe('the');
-      // The whole point of the position mapping: the resolved range holds the
-      // matched text in the real document.
       expect(doc.textBetween(match.from, match.to)).toBe('the');
     }
   });
@@ -97,7 +94,6 @@ describe('searchDocument', () => {
 
   it('does not overlap matches', () => {
     const doc = docOf([blockOf({ spans: [text('aaaa')] })]);
-    // Non-overlapping scan: "aa" in "aaaa" is two matches, not three.
     expect(sd(doc, 'aa', INSENSITIVE)).toHaveLength(2);
   });
 
@@ -141,25 +137,18 @@ describe('searchDocument', () => {
       localRange: { start: 4, length: 2 },
       exactText: 'mc',
     });
-    // The range is the equation node itself, so navigation and highlight target
-    // the block rather than a caret position inside rendered math.
     const node = doc.nodeAt(matches[0].from);
     expect(node?.type.name).toBe('equationBlock');
     expect(matches[0].to).toBe(matches[0].from + (node?.nodeSize ?? 0));
   });
 
   it('keeps inline-equation LaTeX in the projection but never surfaces a hit inside the atom', () => {
-    // Consistency requires the LaTeX be part of the canonical text; but there is
-    // no editable document range inside a rendered inline atom, so a hit that
-    // touches it must not be surfaced. This holds whether the query lands inside
-    // the atom, equals the whole atom, or spans prose into it.
     const doc = docOf([blockOf({ spans: [text('energy '), equation('mc^2')] })]);
     const projection = projectDocument(doc, registry);
     expect(projection.text).toContain('mc^2');
-    expect(sd(doc, 'mc', INSENSITIVE)).toEqual([]); // strictly inside the atom
-    expect(sd(doc, 'mc^2', INSENSITIVE)).toEqual([]); // equals the whole atom
-    expect(sd(doc, 'energy mc', INSENSITIVE)).toEqual([]); // prose into the atom
-    // Prose beside the atom is still found normally.
+    expect(sd(doc, 'mc', INSENSITIVE)).toEqual([]);
+    expect(sd(doc, 'mc^2', INSENSITIVE)).toEqual([]);
+    expect(sd(doc, 'energy mc', INSENSITIVE)).toEqual([]);
     expect(sd(doc, 'energy', INSENSITIVE)).toHaveLength(1);
     expect(doc.textBetween(sd(doc, 'energy', INSENSITIVE)[0].from, sd(doc, 'energy', INSENSITIVE)[0].to)).toBe('energy');
   });

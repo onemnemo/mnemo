@@ -1,10 +1,3 @@
-/**
- * `toggleFormat`, the custom toggle behind every mark toolbar/keymap surface.
- * Tested against real editor states built through the mapper, so the decision
- * rule, swatch replace and sub/sup exclusion are exercised on the same document
- * shape the app produces.
- */
-
 import { describe, expect, it, vi } from 'vitest';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { Mark, MarkType, Node as PMNode } from 'prosemirror-model';
@@ -45,7 +38,6 @@ function headingBlock(text: string): Block {
   );
 }
 
-/** Selects the entire inline content of the single text block. */
 function selectAll(state: EditorState): EditorState {
   let from = -1;
   let to = -1;
@@ -59,7 +51,6 @@ function selectAll(state: EditorState): EditorState {
   return state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
 }
 
-/** Caret inside the first inline run, one position in. */
 function caretInFirstRun(state: EditorState): EditorState {
   let pos = -1;
   state.doc.descendants((node, at) => {
@@ -69,7 +60,6 @@ function caretInFirstRun(state: EditorState): EditorState {
   return state.apply(state.tr.setSelection(TextSelection.create(state.doc, pos)));
 }
 
-/** Applies a command and returns the resulting document (or null if it declined). */
 function run(state: EditorState, command: ReturnType<typeof toggleFormat>): PMNode | null {
   const dispatch = vi.fn<(tr: Transaction) => void>();
   const ok = command(state, dispatch);
@@ -77,7 +67,6 @@ function run(state: EditorState, command: ReturnType<typeof toggleFormat>): PMNo
   return dispatch.mock.calls[0]?.[0].doc ?? state.doc;
 }
 
-/** Applies a command and returns the resulting transaction's stored marks. */
 function runStored(state: EditorState, command: ReturnType<typeof toggleFormat>): readonly Mark[] | null {
   const dispatch = vi.fn<(tr: Transaction) => void>();
   const ok = command(state, dispatch);
@@ -116,7 +105,6 @@ describe('flag toggle, the all-have decision rule', () => {
   });
 
   it('SETS a half-formatted range rather than stripping the formatted part', () => {
-    // The divergence from stock `toggleMark`, which would clear here.
     const state = selectAll(stateOf(textBlock([{ text: 'ab', style: { bold: true } }, { text: 'cd' }])));
     const doc = run(state, toggleFormat('bold'));
     expect(textNodes(doc!).every((n) => hasMark(n, schema.marks.strong))).toBe(true);
@@ -160,8 +148,7 @@ describe('sub/sup exclusion, enforced in the command, not the schema', () => {
     expect(nodes.some((n) => hasMark(n, schema.marks.sup))).toBe(false);
   });
 
-  it('the two never both survive a set, the second wins', () => {
-    // Apply sub, then sup, threading the document forward.
+  it('a set keeps only the second of sub and sup', () => {
     const afterSub = run(selectAll(stateOf(textBlock([{ text: 'abcd' }]))), toggleFormat('subscript'))!;
     const stateWithSub = EditorState.create({ doc: afterSub, schema });
     const doc = run(selectAll(stateWithSub), toggleFormat('superscript'))!;
@@ -171,7 +158,6 @@ describe('sub/sup exclusion, enforced in the command, not the schema', () => {
   });
 
   it('clearing subscript leaves a pre-existing superscript alone', () => {
-    // A both-true span exists on the wire; clearing one must not touch the other.
     const state = selectAll(stateOf(textBlock([{ text: 'abcd', style: { subscript: true, superscript: true } }])));
     const doc = run(state, toggleFormat('subscript'));
     const nodes = textNodes(doc!);
@@ -190,7 +176,6 @@ describe('collapsed caret, sticky typing via storedMarks', () => {
   it('a second toggle disarms it', () => {
     const state = caretInFirstRun(stateOf(textBlock([{ text: 'abcd', style: { bold: true } }])));
     const stored = runStored(state, toggleFormat('bold'));
-    // Inherited bold is overridden to off, so the next character is unbold.
     expect(stored).not.toBeNull();
     expect(schema.marks.strong.isInSet(stored!)).toBeFalsy();
   });
@@ -209,9 +194,6 @@ describe('collapsed caret, sticky typing via storedMarks', () => {
   });
 
   it('replaces an inherited swatch token rather than clearing it', () => {
-    // Caret sits in swatch3 text; arming swatch5 must swap the token, the same
-    // token-aware way a range replace does, not read "a swatch is present" and
-    // disarm.
     const state = caretInFirstRun(stateOf(textBlock([{ text: 'abcd', style: { backgroundColor: 'swatch3' } }])));
     const stored = runStored(state, toggleFormat('backgroundColor', 'swatch5'));
     const mark = stored!.find((m) => m.type === schema.marks.bgSwatch);
@@ -266,12 +248,7 @@ describe('availability', () => {
   });
 });
 
-/**
- * A heading's bold is an invariant, so a toggle there would be undone by the
- * pipeline in the same dispatch: no visible change, but an undo step and a
- * save. The desktop returns early on the same case in both its shortcut and its
- * apply path.
- */
+// A heading's bold is forced so a toggle there would be undone in the same dispatch.
 describe('a mark a block forces cannot be toggled off in it', () => {
   it('refuses bold on a heading range', () => {
     expect(toggleFormat('bold')(selectAll(stateOf(headingBlock('title'))), vi.fn())).toBe(false);
@@ -290,18 +267,11 @@ describe('a mark a block forces cannot be toggled off in it', () => {
     const state = stateOf(headingBlock('title'), textBlock([{ text: 'body' }]));
     const doc = run(selectAll(state), toggleFormat('bold'));
     const [heading, body] = textNodes(doc!);
-    // Guards the choice of splitting the selection over refusing it outright:
-    // an implementation that declined whenever a heading was anywhere in range
-    // would leave the paragraph unformatted here.
     expect(hasMark(heading, schema.marks.strong)).toBe(true);
     expect(hasMark(body, schema.marks.strong)).toBe(true);
   });
 
   it('does not let a heading vote on the clear-vs-set decision', () => {
-    // Both runs bold, so a decision taken over the whole selection would clear.
-    // Only the paragraph is writable, and it is already bold, so it clears, and
-    // the heading is untouched either way. The heading having voted would be
-    // visible as the paragraph *keeping* its bold.
     const state = stateOf(headingBlock('title'), textBlock([{ text: 'body', style: { bold: true } }]));
     const doc = run(selectAll(state), toggleFormat('bold'));
     const [heading, body] = textNodes(doc!);
