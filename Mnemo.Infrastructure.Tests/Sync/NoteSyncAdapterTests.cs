@@ -237,4 +237,32 @@ public sealed class NoteSyncAdapterTests
         Assert.Equal(new[] { 0, 1, 2 }, merged.Blocks.Select(b => b.Order));
         Assert.Equal("TWO", merged.Blocks.Single(b => b.Id == "b2").Content);
     }
+
+    [Fact]
+    public void Typing_in_one_paragraph_on_both_devices_merges_into_that_paragraph()
+    {
+        var baseBody = Body(NoteOf("T", Para("b1", "This is a test.")));
+        var local = Body(NoteOf("T", Para("b1", "This is a short test.")));
+        var remote = Body(NoteOf("T", Para("b1", "This is a test. More text.")));
+
+        var merged = NoteSyncAdapter.Read(Merge(baseBody, local, Old, remote, New));
+
+        Assert.Equal("This is a short test. More text.", merged.Blocks!.Single().Content);
+    }
+
+    [Fact]
+    public void A_copy_kept_for_a_clash_is_marked_in_the_block_meta()
+    {
+        var baseBody = Body(NoteOf("T", Para("b1", "Meet at noon.")));
+        var local = Body(NoteOf("T", Para("b1", "Meet at three.")));
+        var remote = Body(NoteOf("T", Para("b1", "Meet at five.")));
+
+        var merged = NoteSyncAdapter.Read(Merge(baseBody, local, Old, remote, New));
+
+        Assert.Equal(2, merged.Blocks!.Count);
+        Assert.Equal("Meet at five.", merged.Blocks[0].Content);
+        Assert.False(merged.Blocks[0].Meta.ContainsKey(NoteSyncAdapter.ConflictMetaKey));
+        Assert.Equal("Meet at three.", merged.Blocks[1].Content);
+        Assert.True(merged.Blocks[1].Meta.ContainsKey(NoteSyncAdapter.ConflictMetaKey));
+    }
 }

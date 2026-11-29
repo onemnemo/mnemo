@@ -198,6 +198,9 @@
     "TransferNounPlural": "notes",
     "ExportNoNotesMessage": "No notes selected to export.",
     "ExportFormatUnavailableMessage": "No export format is available.",
+    "editor.syncConflictLabel": "Edited on two devices at once. This is the other version.",
+    "editor.syncConflictKeep": "Keep both",
+    "editor.syncConflictRemove": "Remove this version",
     "editor.slashHint": "Type ‘/’ for commands"
   },
   "Keybinds": {

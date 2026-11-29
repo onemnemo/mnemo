@@ -124,7 +124,31 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
     {
         var merged = JsonMerge.MergeBlockDocument(
             input.BaseBody, input.LocalBody, input.LocalHlc, input.RemoteBody, input.RemoteHlc);
-        return Project(Read(merged));
+        var node = (JsonObject)JsonNode.Parse(merged)!;
+        MarkConflictCopies(node["blocks"] as JsonArray);
+        return Project(Read(node.ToJsonString()));
+    }
+
+    /// <summary>The block meta key that marks a copy kept because two devices edited the same text.</summary>
+    public const string ConflictMetaKey = "syncConflict";
+
+    // The engine flags a kept copy with a top-level field the block model has no place for, so the
+    // flag moves into the block's meta, where it is stored and reaches the editor.
+    private static void MarkConflictCopies(JsonArray? blocks)
+    {
+        if (blocks is null)
+            return;
+        foreach (var block in blocks.OfType<JsonObject>())
+        {
+            if (block["conflict"] is JsonValue flag && flag.TryGetValue<bool>(out var isCopy) && isCopy)
+            {
+                if (block["meta"] is not JsonObject meta)
+                    block["meta"] = meta = new JsonObject();
+                meta[ConflictMetaKey] = true;
+            }
+            block.Remove("conflict");
+            MarkConflictCopies(block["children"] as JsonArray);
+        }
     }
 
     // The editor renumbers every block's order on each save, so one insert would otherwise clash with

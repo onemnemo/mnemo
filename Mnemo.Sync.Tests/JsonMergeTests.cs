@@ -115,4 +115,131 @@ public sealed class JsonMergeTests
 
         Assert.Equal("1:one,2:two", Texts(merged));
     }
+
+    private static JsonObject Run(string text, bool bold = false) =>
+        new() { ["kind"] = "text", ["text"] = text, ["style"] = new JsonObject { ["bold"] = bold } };
+
+    private static string Note(params (string Id, JsonObject[] Spans)[] blocks) =>
+        new JsonObject
+        {
+            ["title"] = "t",
+            ["blocks"] = new JsonArray(blocks.Select(b => (JsonNode)new JsonObject
+            {
+                ["id"] = b.Id,
+                ["type"] = "Text",
+                ["spans"] = new JsonArray(b.Spans.Select(s => (JsonNode)s.DeepClone()).ToArray()),
+            }).ToArray()),
+        }.ToJsonString();
+
+    private static string Line(string id, string text) => Note((id, new[] { Run(text) }));
+
+    private static string Plain(JsonNode block) =>
+        string.Concat(block["spans"]!.AsArray().Select(s => s!["text"]?.GetValue<string>() ?? "[atom]"));
+
+    private static JsonArray Blocks(string doc) => JsonNode.Parse(doc)!["blocks"]!.AsArray();
+
+    [Fact]
+    public void Edits_to_different_parts_of_one_paragraph_merge_into_one_paragraph()
+    {
+        var b = Line("1", "The cat sat on the mat.");
+
+        var one = JsonMerge.MergeBlockDocument(b, Line("1", "The black cat sat on the mat."), Old, Line("1", "The cat sat on the red mat."), New);
+        var two = JsonMerge.MergeBlockDocument(b, Line("1", "The cat sat on the red mat."), New, Line("1", "The black cat sat on the mat."), Old);
+
+        Assert.Equal(one, two);
+        var blocks = Blocks(one);
+        Assert.Single(blocks);
+        Assert.Equal("The black cat sat on the red mat.", Plain(blocks[0]!));
+    }
+
+    [Fact]
+    public void Text_added_at_the_same_spot_on_both_sides_is_kept_with_the_older_first()
+    {
+        var b = Line("1", "Notes:");
+
+        var one = JsonMerge.MergeBlockDocument(b, Line("1", "Notes: first"), Old, Line("1", "Notes: second"), New);
+        var two = JsonMerge.MergeBlockDocument(b, Line("1", "Notes: second"), New, Line("1", "Notes: first"), Old);
+
+        Assert.Equal(one, two);
+        var blocks = Blocks(one);
+        Assert.Single(blocks);
+        Assert.Equal("Notes: first second", Plain(blocks[0]!));
+    }
+
+    [Fact]
+    public void The_same_words_changed_differently_keep_both_copies()
+    {
+        var b = Line("1", "Meet at noon.");
+
+        var one = JsonMerge.MergeBlockDocument(b, Line("1", "Meet at three."), Old, Line("1", "Meet at five."), New);
+        var two = JsonMerge.MergeBlockDocument(b, Line("1", "Meet at five."), New, Line("1", "Meet at three."), Old);
+
+        Assert.Equal(one, two);
+        var blocks = Blocks(one);
+        Assert.Equal(2, blocks.Count);
+        Assert.Equal("Meet at five.", Plain(blocks[0]!));
+        Assert.Equal("Meet at three.", Plain(blocks[1]!));
+        Assert.True(blocks[1]!["conflict"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Formatting_on_one_side_and_typing_on_the_other_both_apply()
+    {
+        var b = Note(("1", new[] { Run("bold this and type") }));
+        var local = Note(("1", new[] { Run("bold this", bold: true), Run(" and type") }));
+        var remote = Note(("1", new[] { Run("bold this and type here") }));
+
+        var merged = JsonMerge.MergeBlockDocument(b, local, Old, remote, New);
+
+        var spans = Blocks(merged)[0]!["spans"]!.AsArray();
+        Assert.Equal(2, spans.Count);
+        Assert.Equal("bold this", spans[0]!["text"]!.GetValue<string>());
+        Assert.True(spans[0]!["style"]!["bold"]!.GetValue<bool>());
+        Assert.Equal(" and type here", spans[1]!["text"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void A_type_change_on_one_side_and_typing_on_the_other_both_apply()
+    {
+        var b = Line("1", "Title");
+        var local = JsonNode.Parse(b)!;
+        local["blocks"]![0]!["type"] = "Heading1";
+
+        var merged = JsonMerge.MergeBlockDocument(b, local.ToJsonString(), Old, Line("1", "Title here"), New);
+
+        var block = Blocks(merged).Single()!;
+        Assert.Equal("Heading1", block["type"]!.GetValue<string>());
+        Assert.Equal("Title here", Plain(block));
+    }
+
+    [Fact]
+    public void Edits_to_different_nested_items_of_one_list_item_both_survive()
+    {
+        static string Nested(string first, string second) => new JsonObject
+        {
+            ["blocks"] = new JsonArray(new JsonObject
+            {
+                ["id"] = "p",
+                ["spans"] = new JsonArray(Run("parent")),
+                ["children"] = new JsonArray(
+                    new JsonObject { ["id"] = "c1", ["spans"] = new JsonArray(Run(first)) },
+                    new JsonObject { ["id"] = "c2", ["spans"] = new JsonArray(Run(second)) }),
+            }),
+        }.ToJsonString();
+
+        var merged = JsonMerge.MergeBlockDocument(Nested("a", "b"), Nested("A", "b"), Old, Nested("a", "B"), New);
+
+        var children = Blocks(merged).Single()!["children"]!.AsArray();
+        Assert.Equal("A,B", string.Join(",", children.Select(c => Plain(c!))));
+    }
+
+    [Fact]
+    public void A_word_rewritten_on_both_sides_is_not_spliced_from_the_two_versions()
+    {
+        var b = Line("1", "Due at noon today.");
+
+        var merged = JsonMerge.MergeBlockDocument(b, Line("1", "Due at nine today."), Old, Line("1", "Due at none today."), New);
+
+        Assert.Equal(2, Blocks(merged).Count);
+    }
 }
