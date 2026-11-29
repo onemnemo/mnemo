@@ -34,8 +34,11 @@ public enum SyncTrigger
 /// </summary>
 public sealed class SyncPlanner
 {
-    /// <summary>How often other devices' writes are looked for. A look that finds nothing costs one Drive request.</summary>
+    /// <summary>How often other devices' writes are looked for while no window is showing. A look that finds nothing costs one Drive request.</summary>
     public static readonly TimeSpan RemoteInterval = TimeSpan.FromSeconds(30);
+
+    /// <summary>How often other devices' writes are looked for while a window is showing, so an edit made elsewhere shows up within seconds.</summary>
+    public static readonly TimeSpan VisibleRemoteInterval = TimeSpan.FromSeconds(5);
 
     public static readonly TimeSpan FullInterval = TimeSpan.FromMinutes(30);
 

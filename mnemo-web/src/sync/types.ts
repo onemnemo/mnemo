@@ -91,3 +91,6 @@ export interface SyncResolveRequest {
 }
 
 export type SyncNudgeReason = "focus" | "online"
+
+/** Whether the window shows. The host looks for other devices' edits more often while it does. */
+export type SyncVisibility = "visible" | "hidden"

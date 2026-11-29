@@ -39,8 +39,11 @@ internal sealed partial class SyncRunLoop : IAsyncDisposable
     /// <summary>A focus or network nudge this soon after a run ends adds nothing.</summary>
     public static readonly TimeSpan QuickRunGap = TimeSpan.FromSeconds(60);
 
-    /// <summary>Hints that keep coming hold a run back at most this long.</summary>
-    public static readonly TimeSpan ChangeHoldLimit = TimeSpan.FromSeconds(30);
+    /// <summary>Hints that keep coming hold a run back at most this long, so steady typing still reaches other devices.</summary>
+    public static readonly TimeSpan ChangeHoldLimit = TimeSpan.FromSeconds(10);
+
+    /// <summary>A window counts as showing this long after it last said so. The web repeats the report well within it.</summary>
+    public static readonly TimeSpan WindowLease = TimeSpan.FromSeconds(90);
 
     private readonly ISyncRunHost _host;
     private readonly TimeProvider _time;
@@ -52,6 +55,9 @@ internal sealed partial class SyncRunLoop : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly List<ITimer> _timers = new();
     private ITimer? _changeTimer;
+    private ITimer? _remoteTimer;
+    private readonly Dictionary<string, DateTimeOffset> _shownAt = new(StringComparer.Ordinal);
+    private bool _visible;
     private ITimer? _retryTimer;
     private Task? _worker;
     private CancellationTokenSource? _run;
@@ -65,11 +71,14 @@ internal sealed partial class SyncRunLoop : IAsyncDisposable
     private bool _working;
 
     private readonly TimeSpan _remoteInterval;
+    private readonly TimeSpan _visibleRemoteInterval;
 
-    /// <param name="remoteInterval">How often the remote timer fires, <see cref="SyncPlanner.RemoteInterval"/> by default.</param>
-    public SyncRunLoop(ISyncRunHost host, TimeProvider time, ILoggerService logger, SyncBackoff? backoff = null, TimeSpan? remoteInterval = null)
+    /// <param name="remoteInterval">How often the remote timer fires while no window shows, <see cref="SyncPlanner.RemoteInterval"/> by default.</param>
+    /// <param name="visibleRemoteInterval">How often it fires while a window shows, <see cref="SyncPlanner.VisibleRemoteInterval"/> by default.</param>
+    public SyncRunLoop(ISyncRunHost host, TimeProvider time, ILoggerService logger, SyncBackoff? backoff = null, TimeSpan? remoteInterval = null, TimeSpan? visibleRemoteInterval = null)
     {
         _remoteInterval = remoteInterval ?? SyncPlanner.RemoteInterval;
+        _visibleRemoteInterval = visibleRemoteInterval ?? SyncPlanner.VisibleRemoteInterval;
         _host = host;
         _time = time;
         _logger = logger;
@@ -101,7 +110,9 @@ internal sealed partial class SyncRunLoop : IAsyncDisposable
         {
             if (_worker is not null || _stopped)
                 return;
-            _timers.Add(_time.CreateTimer(_ => Trigger(SyncTrigger.RemoteTimer), null, _remoteInterval, _remoteInterval));
+            var remote = RemoteIntervalNow();
+            _remoteTimer = _time.CreateTimer(_ => RemoteDue(), null, remote, remote);
+            _timers.Add(_remoteTimer);
             _timers.Add(_time.CreateTimer(_ => Trigger(SyncTrigger.SlowTimer), null, SyncPlanner.FullInterval, SyncPlanner.FullInterval));
             _changeTimer = _time.CreateTimer(_ => ChangeDue(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
             _retryTimer = _time.CreateTimer(_ => RetryDue(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -160,6 +171,47 @@ internal sealed partial class SyncRunLoop : IAsyncDisposable
         }
         _signal.Release();
     }
+
+    /// <summary>
+    /// A window reports whether it is showing. While any window shows, other devices' edits are looked
+    /// for every few seconds. With every window hidden, closed or silent past <see cref="WindowLease"/>,
+    /// the slower interval saves Drive requests.
+    /// </summary>
+    public void SetVisible(string window, bool visible)
+    {
+        lock (_lock)
+        {
+            if (visible)
+                _shownAt[window] = _time.GetUtcNow();
+            else
+                _shownAt.Remove(window);
+            ApplyInterval();
+        }
+    }
+
+    private void RemoteDue()
+    {
+        lock (_lock)
+            ApplyInterval();
+        Trigger(SyncTrigger.RemoteTimer);
+    }
+
+    private void ApplyInterval()
+    {
+        var expired = _time.GetUtcNow() - WindowLease;
+        foreach (var window in _shownAt.Where(w => w.Value < expired).Select(w => w.Key).ToList())
+            _shownAt.Remove(window);
+        var visible = _shownAt.Count > 0;
+        if (_visible == visible)
+            return;
+        _visible = visible;
+        if (_stopped || _remoteTimer is null)
+            return;
+        var interval = RemoteIntervalNow();
+        _remoteTimer.Change(interval, interval);
+    }
+
+    private TimeSpan RemoteIntervalNow() => _visible ? _visibleRemoteInterval : _remoteInterval;
 
     /// <summary>A store wrote something. The run waits for the writes to settle, but never longer than <see cref="ChangeHoldLimit"/>.</summary>
     public void Changed()
