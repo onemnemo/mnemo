@@ -1,14 +1,6 @@
 #!/usr/bin/env bash
-# Fetches the pinned Typst binary into Mnemo.Host/TypstRuntime/binaries/<rid>/.
-#
-# The Typst binary (~52 MB per RID) is not committed; this restores it from the GitHub
-# release pinned in scripts/typst-manifest.json, verifying the archive checksum. The mitex
-# package under Mnemo.Host/TypstRuntime/typst-packages/ IS committed, so it is not fetched.
-# Run once after cloning; pass --force to re-fetch.
-#
-# CI passes --rid explicitly (one per build-matrix leg); local devs can omit it for the host RID.
-#
-# Usage: scripts/restore-typst.sh [--rid <rid>] [--force]
+# Run as scripts/restore-typst.sh [--rid <rid>] [--force].
+# CI passes --rid. Local devs can omit it to get the host RID.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

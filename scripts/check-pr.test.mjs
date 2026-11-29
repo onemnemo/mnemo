@@ -1,4 +1,4 @@
-// Run from the repository root: node --test scripts/check-pr.test.mjs
+// Run from the repository root with node --test scripts/check-pr.test.mjs
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

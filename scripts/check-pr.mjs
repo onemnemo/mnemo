@@ -1,13 +1,6 @@
-// Checks a pull request against standards/07-git.md and the contribution rules.
-//
 //   node scripts/check-pr.mjs title            PR_TITLE from the environment
 //   node scripts/check-pr.mjs commits <base> <head>
 //   node scripts/check-pr.mjs changelog <base> <head>   PR_LABELS as a JSON array of names
-//
-// The types and scopes are read from the standard itself, so changing the standard is the only
-// way to change what passes. A type outside the list fails. A scope outside the list only warns,
-// because new feature areas appear and a first contribution should not fail on the word in
-// brackets.
 
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
@@ -17,12 +10,10 @@ import { fileURLToPath } from "node:url";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const DASHES = /[\u2013\u2014]/;
-// Tools are told apart by the address they sign with, because their display names (Claude,
-// Devin) are also the names of people.
+// Tools are matched by address because their display names are also people's names.
 const AGENT = /@(\S+\.)?(anthropic\.com|openai\.com|aider\.chat|cursor\.(com|sh))\b|copilot@users\.noreply\.github\.com|\[bot\]/i;
 const GENERATED = /^.*generated (with|by) .*(claude|copilot|chatgpt|codex|cursor|gemini|ai\b).*$/im;
 
-/** Reads the backticked names from the bullet that starts with the given label. */
 function listAfter(standard, label) {
   const start = standard.indexOf(label);
   if (start < 0) throw new Error(`standards/07-git.md has no "${label}" line`);
@@ -41,14 +32,12 @@ export function readRules(standard) {
 
 const SUBJECT = /^([a-z]+)\(([a-z0-9-]+)\): (.+)$/;
 
-/** Things in a subject worth a look that do not fail it. */
 export function subjectNotes(subject, rules) {
   const match = SUBJECT.exec(subject);
   if (!match || rules.scopes.includes(match[2])) return [];
   return [`"${match[2]}" is not one of the scopes in standards/07-git.md. Use an existing one if it fits, or add it there.`];
 }
 
-/** Problems with a commit subject or PR title, as sentences. */
 export function subjectProblems(subject, rules) {
   const match = SUBJECT.exec(subject);
   if (!match) {
@@ -65,14 +54,12 @@ export function subjectProblems(subject, rules) {
   return problems;
 }
 
-/** Problems with a whole commit message beyond its subject. */
 export function messageProblems(message, rules, { bot = false } = {}) {
   const lines = message.replace(/\r\n/g, "\n").split("\n");
   const problems = subjectProblems(lines[0], rules);
-  // A bot body quotes upstream release notes, which are not ours to restyle.
+  // Bot bodies quote upstream release notes that are not ours to restyle.
   if (bot) return problems;
-  // Dashes are only checked in the subject. In the body they are a preference, see
-  // standards/06-comments-and-copy.md.
+  // Dashes in the body are a preference. See standards/06-comments-and-copy.md.
   const body = lines.slice(1).join("\n");
   for (const trailer of body.matchAll(/^co-authored-by:\s*(.+)$/gim)) {
     if (AGENT.test(trailer[1])) {
@@ -83,7 +70,6 @@ export function messageProblems(message, rules, { bot = false } = {}) {
   return problems;
 }
 
-/** Human co-author trailers are allowed but worth a look, since a check cannot tell who added them. */
 export function messageNotes(message) {
   return [...message.matchAll(/^co-authored-by:\s*(.+)$/gim)]
     .filter((m) => !AGENT.test(m[1]))
@@ -93,12 +79,10 @@ export function messageNotes(message) {
 const SOURCE = /^(mnemo-web\/src\/|Mnemo\.[^/]+\/)/;
 const TEST_ONLY = /(\.test\.[cm]?[jt]sx?$|\/__tests__\/|^Mnemo\.[^/]+\.Tests\/)/;
 
-/** Changed paths that ship in the app, leaving out tests. */
 export function shippedPaths(paths) {
   return paths.filter((path) => SOURCE.test(path) && !TEST_ONLY.test(path));
 }
 
-/** The content lines of the "## Unreleased" section, without blanks and group headings. */
 export function unreleasedLines(changelog) {
   const lines = changelog.replace(/\r\n/g, "\n").split("\n");
   const start = lines.indexOf("## Unreleased");
@@ -198,8 +182,7 @@ function run(command, args) {
       console.log("Nothing that ships in the app changed, so no changelog line is needed.");
       return 0;
     }
-    // Against the branch point, not main's tip: a release on main since then empties Unreleased,
-    // and the lines the branch inherited would otherwise count as its own.
+    // Compare against the fork point because a release on main empties Unreleased.
     const forkPoint = git("merge-base", base, head).trim();
     const failures = addsUnreleasedLine(fileAt(forkPoint, "CHANGELOG.md"), fileAt(head, "CHANGELOG.md"))
       ? []

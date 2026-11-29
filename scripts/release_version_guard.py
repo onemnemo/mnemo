@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""Refuses a release tag that does not sort above the releases its channels already carry.
-
-The app never installs a downgrade, so a tag below the newest build on its channel reaches nobody.
+"""
 Usage: git ls-remote --tags --refs origin | release_version_guard.py <tag>
 """
 
@@ -15,11 +13,10 @@ SEMVER = re.compile(
     r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
 )
 
-# Mirrors the case statement in the release workflow and UpdateChannels.ForVersion.
+# Keep in step with the release workflow and UpdateChannels.ForVersion.
 NIGHTLY_LABELS = ("nightly", "alpha", "dev")
 
-# The channels whose existing tags a new tag on each channel has to sort above. Beta does not
-# have to lead nightly, because a beta tag is never published to the nightly feed.
+# Beta does not lead nightly because beta tags never reach the nightly feed.
 MUST_LEAD = {
     "nightly": ("stable", "beta", "nightly"),
     "beta": ("stable", "beta"),
@@ -28,7 +25,6 @@ MUST_LEAD = {
 
 
 def parse(tag):
-    """Return (core, prerelease identifiers) for a v-prefixed semver tag, or None."""
     match = SEMVER.match(tag)
     if not match:
         return None
@@ -47,7 +43,6 @@ def _compare_identifier(a, b):
 
 
 def compare(a, b):
-    """Semver 2.0 precedence of two parsed versions: negative, zero or positive."""
     (a_core, a_pre), (b_core, b_pre) = a, b
     if a_core != b_core:
         return -1 if a_core < b_core else 1
@@ -68,7 +63,6 @@ def channel_of(version):
 
 
 def blocking_tags(tag, existing):
-    """Existing tags on the channels the tag must lead that it does not sort strictly above."""
     version = parse(tag)
     if version is None:
         raise ValueError(f"{tag} is not a v-prefixed semver tag")

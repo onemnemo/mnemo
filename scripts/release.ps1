@@ -1,19 +1,9 @@
 <#
 .SYNOPSIS
-  Prepares a Mnemo release: changelog, version numbers, a signed commit and a signed tag.
-
-.DESCRIPTION
-  Moves everything under "## Unreleased" in CHANGELOG.md to a "## <version>" section, sets the
-  version in Directory.Build.props and the web package files, commits the result with a signed
-  commit, and makes a signed tag on it. Nothing leaves the machine: the push
-  command is printed at the end for you to run.
-
-  A beta or release candidate (0.9.0-beta.1, 0.9.0-rc.1) gets a section of its own. A finished
-  release (0.9.0) also folds the sections of its own betas and release candidates into its
-  section, so the stable notes list everything that changed since the last stable release.
+  Prepares a release with a changelog section, version numbers, a signed commit and a signed tag. Nothing is pushed.
 
 .PARAMETER Version
-  The version without a leading v: X.Y.Z, X.Y.Z-beta.N or X.Y.Z-rc.N.
+  The version without a leading v, as X.Y.Z, X.Y.Z-beta.N or X.Y.Z-rc.N.
 
 .PARAMETER DryRun
   Print the new changelog section and the planned commands, and change nothing.
@@ -55,8 +45,7 @@ function Write-Text([string]$relative, [string]$text) {
   [System.IO.File]::WriteAllText((Join-Path $repoRoot $relative), $text, $utf8)
 }
 
-# Replaces exactly one match, so a file that changed shape fails loudly instead of being
-# half updated.
+# Require exactly one match so a changed file fails instead of half updating.
 function Set-One([string]$text, [string]$pattern, [string]$replacement, [string]$what) {
   $regex = New-Object System.Text.RegularExpressions.Regex($pattern, 'Multiline')
   $count = $regex.Matches($text).Count
@@ -73,8 +62,6 @@ function Get-Trimmed([string[]]$lines) {
   ,@($lines[$start..$end])
 }
 
-# Splits a changelog section into the lines before its first "### " heading and an ordered
-# map of heading to the lines under it.
 function Split-Section([string[]]$lines) {
   $intro = New-Object System.Collections.Generic.List[string]
   $groups = [ordered]@{}
@@ -120,14 +107,12 @@ function Merge-Sections($sections) {
   Get-Trimmed $out.ToArray()
 }
 
-# Preconditions. Every one of these is cheaper to hear about now than after a half release.
 $branch = (Invoke-Git rev-parse --abbrev-ref HEAD | Out-String).Trim()
 $dirty = Invoke-Git status --porcelain
 if ($dirty -and -not $DryRun) { throw 'The working tree has uncommitted changes. Commit or set them aside first.' }
 if (Invoke-Git tag -l $tag) { throw "$tag already exists." }
 
-# Probed by running it, because Windows puts a Store installer stub named python3 on PATH that
-# exists but cannot run anything.
+# Probe by running because a Windows Store python3 stub exists on PATH but cannot run.
 $python = @('py', 'python3', 'python') | Where-Object {
   if (-not (Get-Command $_ -ErrorAction SilentlyContinue)) { return $false }
   & $_ -c 'pass' *> $null
@@ -141,7 +126,6 @@ if ($python) {
   Write-Warning 'Python is not on PATH, so the version order check only runs in the release workflow.'
 }
 
-# The changelog.
 $changelog = Read-Text 'CHANGELOG.md'
 $newline = if ($changelog.Contains("`r`n")) { "`r`n" } else { "`n" }
 $lines = $changelog -split '\r?\n'
@@ -150,7 +134,6 @@ $unreleasedAt = [Array]::IndexOf($lines, '## Unreleased')
 if ($unreleasedAt -lt 0) { throw 'CHANGELOG.md has no "## Unreleased" heading.' }
 if ([Array]::IndexOf($lines, "## $Version") -ge 0) { throw "CHANGELOG.md already has a ""## $Version"" section." }
 
-# Each "## " heading and the line where its section ends.
 $sections = @()
 for ($i = 0; $i -lt $lines.Count; $i++) {
   if ($lines[$i] -match '^## ') {
@@ -171,7 +154,7 @@ if ($isPrerelease) {
   $folded = @($sections | Where-Object { $_.Heading -match "^## $escaped-(beta|rc)\.\d+$" })
   $parts = @(Split-Section $unreleasedBody)
   foreach ($section in $folded) {
-    # An empty section has no body lines, and a reversed range would read its heading instead.
+    # Skip an empty section because a reversed range would read its heading.
     if ($section.End -gt $section.Start + 1) {
       $parts += Split-Section $lines[($section.Start + 1)..($section.End - 1)]
     }
@@ -197,8 +180,7 @@ for ($i = 0; $i -lt $lines.Count; $i++) {
 }
 $newChangelog = $result -join $newline
 
-# The version numbers. A prerelease keeps its suffix in Version, and VersionPrefix stays numeric
-# because AssemblyVersion and FileVersion are built from it.
+# VersionPrefix stays numeric because AssemblyVersion and FileVersion are built from it.
 $props = Read-Text 'Directory.Build.props'
 $props = Set-One $props '<VersionPrefix>[^<]*</VersionPrefix>' "<VersionPrefix>$core</VersionPrefix>" 'VersionPrefix in Directory.Build.props'
 $props = Set-One $props '<Version>[^<]*</Version>' "<Version>$Version</Version>" 'Version in Directory.Build.props'

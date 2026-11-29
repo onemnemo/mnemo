@@ -1,10 +1,4 @@
-// Renders the default (Sunset) app icon files the build ships, with the same renderer the
-// app uses when a user picks another logo, so the shipped icon and a chosen one match.
-//
 //   npm install && node render.mjs   (from scripts/brand-icons)
-//
-// Writes Mnemo.Host/Branding/Default/mnemo.ico (the exe and Windows installer),
-// mnemo-256.png (Linux) and mnemo-1024.png (the macOS icns source in release.yml).
 
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
@@ -16,7 +10,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPO = path.resolve(HERE, '../..')
 const OUT = path.join(REPO, 'Mnemo.Host/Branding/Default')
 
-// The web app's own bundler, so the renderer's TypeScript runs unchanged.
+// Bundles with the web app's rolldown so the renderer TypeScript runs unchanged.
 const require = createRequire(path.join(REPO, 'mnemo-web/package.json'))
 const { build } = await import(pathToFileURL(require.resolve('rolldown')).href)
 const bundle = await build({

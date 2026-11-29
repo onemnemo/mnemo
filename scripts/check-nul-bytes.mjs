@@ -1,14 +1,5 @@
 #!/usr/bin/env node
-// Scans every tracked source file for an embedded NUL byte. A stray NUL is almost always a sign
-// that something went wrong on the way into the repository, a bad encoding conversion or a tool
-// that mangled a save, and it can make a source file behave unpredictably in editors, diffs and
-// some parsers. `git grep -I` cannot find this on its own: it uses the same NUL sniff to decide a
-// file is binary and skips it, so the one tool built to search the tree quietly excuses the file
-// that would fail this check.
-//
-// A handful of files carry a NUL byte on purpose, as a real character inside a string rather than
-// stray bytes, and are listed below with the reason. Anything else that trips the scan is treated
-// as a mistake.
+// git grep -I skips files with a NUL byte. This script therefore reads each file directly.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";

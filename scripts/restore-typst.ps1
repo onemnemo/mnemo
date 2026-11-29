@@ -1,21 +1,6 @@
 <#
-.SYNOPSIS
-  Fetches the pinned Typst binary into Mnemo.Host/TypstRuntime/binaries/<rid>/.
-
-.DESCRIPTION
-  The Typst binary (~52 MB per RID) is not committed; this script restores it from the
-  GitHub release pinned in scripts/typst-manifest.json, verifying the archive checksum.
-  The mitex package under Mnemo.Host/TypstRuntime/typst-packages/ IS committed, so it is
-  not fetched here. Run once after cloning; re-run with -Force to re-fetch.
-
-  CI passes -Rid explicitly (one per build-matrix leg); local devs can omit it to get the
-  host RID.
-
-.PARAMETER Rid
-  Target runtime identifier. Defaults to the host RID. One of the keys in the manifest.
-
-.PARAMETER Force
-  Re-fetch even if the binary is already present.
+Run once after cloning. Re-run with -Force to re-fetch.
+CI passes -Rid explicitly, one per build-matrix leg. Local devs can omit it.
 #>
 [CmdletBinding()]
 param(
@@ -77,7 +62,7 @@ try {
   if ($entry.asset.EndsWith('.zip')) {
     Expand-Archive -Path $archive -DestinationPath $extractDir -Force
   } else {
-    # tar handles .tar.xz on Windows 10+, Linux, and macOS.
+    # tar reads .tar.xz on Windows 10 and later as well as Linux and macOS.
     tar -xf $archive -C $extractDir
     if ($LASTEXITCODE -ne 0) { throw "tar extraction failed for $($entry.asset)." }
   }
@@ -88,9 +73,7 @@ try {
   New-Item -ItemType Directory -Path $destDir -Force | Out-Null
   Copy-Item -Path $found.FullName -Destination $destBinary -Force
 
-  # Copy-Item does not carry the archive's mode bits across, and release.yml runs this
-  # script through pwsh on the unix legs as well, so without this Typst is restored
-  # without its execute bit and PDF export fails at first use rather than at build time.
+  # Copy-Item drops the execute bit so chmod is needed on unix or PDF export fails.
   if (-not [System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([System.Runtime.InteropServices.OSPlatform]::Windows)) {
     chmod +x $destBinary
     if ($LASTEXITCODE -ne 0) { throw "Could not set the execute bit on $destBinary." }

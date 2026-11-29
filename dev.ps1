@@ -1,9 +1,4 @@
-# Launches the two dev processes in the right order.
-#
-# The host must come up first: it writes mnemo-web/.dev/api.json with the API
-# port and this launch's auth token, and Vite reads that port once when its
-# config loads. Starting Vite first would pin it to the default port and leave
-# it proxying without auth until a restart.
+# The host must start first because Vite reads the port it writes once at config load.
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -16,8 +11,7 @@ if (-not (Test-Path (Join-Path $web 'node_modules'))) {
     try { npm install } finally { Pop-Location }
 }
 
-# A leftover file from the previous run would satisfy the wait below instantly,
-# so drop it and let this host write a fresh port and token.
+# Remove a stale handshake file so the wait below does not pass instantly.
 if (Test-Path $handshake) { Remove-Item $handshake -Force }
 
 Write-Host 'Starting Mnemo.Host (--dev)...' -ForegroundColor Cyan
