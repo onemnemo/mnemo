@@ -4,14 +4,6 @@ import type { CardStateFilter } from "@/api/types"
 
 import type { LapsesFilter } from "../deck/filters"
 
-// View state for the collection-wide browser. Session-only, like the deck table's, and
-// deliberately the same shape where the dimension is the same: state, tags, lapses, sort,
-// paging and selection all mean exactly what they mean on one deck's table. Two dimensions
-// are new because there is no single deck to imply them: deckFilter narrows to one deck
-// without leaving the page, and cardTypeFilter is the real, user-defined card type rather
-// than the deck table's classic/cloze split - the fact model has no other place a card's
-// authored type shows up.
-
 interface BrowseViewState {
   search: string
   query: string
@@ -22,7 +14,7 @@ interface BrowseViewState {
   lapsesFilter: LapsesFilter
   sortDescending: boolean
   offset: number
-  /** Ids selected on the current page. Selection never spans pages. */
+  // Selection never spans pages.
   selected: Set<string>
 
   setSearch: (search: string) => void
@@ -35,12 +27,10 @@ interface BrowseViewState {
   clearTagFilter: () => void
   clearDeckFilter: () => void
   clearCardTypeFilter: () => void
-  /** Drops every filter and the search box in one go, for the strip's Clear. */
   clearFilters: () => void
   toggleDueSort: () => void
   setOffset: (offset: number) => void
   toggleCard: (id: string) => void
-  /** Replaces the whole selection, for a drag or a range in the checkbox column. */
   setSelection: (selected: ReadonlySet<string>) => void
   setPageSelection: (ids: readonly string[], selected: boolean) => void
   clearSelection: () => void
@@ -59,8 +49,7 @@ const EMPTY = {
   selected: new Set<string>(),
 }
 
-// Anything that changes which rows are on screen also drops the selection, since
-// the ids it holds are about to stop being visible.
+// Changing the rows on screen also drops the selection.
 const RESET_PAGE = { offset: 0, selected: new Set<string>() }
 
 export const useBrowseView = create<BrowseViewState>((set) => ({

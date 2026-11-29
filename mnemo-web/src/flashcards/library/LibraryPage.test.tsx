@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** The decks home: the shared header with its menu and totals, and the shared toolbar with every control it had. */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -100,7 +98,7 @@ describe("the decks home header", () => {
     ])
   })
 
-  it("opens the same transfer flow from Import as the old button did", async () => {
+  it("opens the transfer flow from Import", async () => {
     await press(container.querySelector("[aria-label='MoreActions']")!)
     await act(async () => {
       const row = [...document.querySelectorAll<HTMLElement>("[role='menuitem']")].find((el) => el.textContent === "Import")!

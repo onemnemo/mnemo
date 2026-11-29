@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Checks that window shutdown records effort for an unfinished test.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -88,7 +84,6 @@ describe("a test in progress while the window is closing", () => {
       await Promise.resolve()
     })
 
-    // Leave the test unfinished to exercise abandonment recording.
     act(() => {
       useTest.getState().reveal()
       useTest.getState().grade("gotIt")
@@ -114,7 +109,6 @@ describe("a test in progress while the window is closing", () => {
       await runShutdown()
     })
 
-    // An unanswered test must not add study activity.
     expect(mocks.recordActivity).not.toHaveBeenCalled()
   })
 })

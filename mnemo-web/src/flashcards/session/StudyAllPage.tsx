@@ -8,7 +8,6 @@ import { SessionPage } from "./SessionPage"
 import { isActive } from "./session"
 import { useSession } from "./store"
 
-/** Study all: every deck with work today, one session per deck in turn, each keeping its own limits. */
 export function StudyAllPage() {
   const decks = useDecksQuery()
   const forecast = useReviewForecastQuery(2)
@@ -20,7 +19,7 @@ export function StudyAllPage() {
   const log = useSession((s) => s.log)
   const activeMs = useSession((s) => s.activeMs)
 
-  // The set is fixed when the run begins, so a refetch mid-run never reorders the decks.
+  // The set is fixed when the run begins. A refetch mid-run never reorders the decks.
   useEffect(() => {
     if (run || !decks.isSuccess) return
     const set = runSet(decks.data)
@@ -55,14 +54,14 @@ export function StudyAllPage() {
     else exit()
   }, [exit])
 
-  // A deck with nothing to study after its limits is passed over without a screen of its own.
+  // A deck with nothing to study is passed over without a screen.
   const emptyHere = finished && mine.startedEmpty
   const hasNext = run ? remaining(run).length > 0 : false
   useEffect(() => {
     if (emptyHere && hasNext) onContinue()
   }, [emptyHere, hasNext, onContinue])
 
-  // The deck's Host session ends as its last card is answered, so time on this screen is not study.
+  // Releasing ends the host session so time on this screen is not study.
   useEffect(() => {
     if (finished) void useSession.getState().release()
   }, [finished])

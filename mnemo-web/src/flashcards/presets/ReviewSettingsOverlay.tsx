@@ -12,14 +12,12 @@ const ReviewSettings = lazy(() =>
   import("./ReviewSettings").then((m) => ({ default: m.ReviewSettings })),
 )
 
-/** Mounted once at the app shell; renders only while the store holds a target. */
 export function ReviewSettingsOverlay() {
   const target = useReviewSettings((state) => state.target)
   const close = useReviewSettings((state) => state.close)
 
   if (!target) return null
-  // Keyed on the deck so reopening from a different deck rebuilds the drafts rather than
-  // leaving the previous deck's selection in place.
+  // Keyed on the deck. Reopening from another deck rebuilds the drafts.
   return (
     <Suspense fallback={<ReviewSettingsShell />}>
       <ReviewSettings key={target.deckId ?? "no-deck"} target={target} onClose={close} />
@@ -27,14 +25,7 @@ export function ReviewSettingsOverlay() {
   )
 }
 
-/**
- * The dialog's own chrome with nothing in it yet, shown while its code is still being fetched, so
- * it appears the instant it is asked for rather than leaving the trigger looking dead. Portalled
- * by hand rather than through Radix: there is no dialog primitive mounted until the real content
- * lands, only this placeholder.
- *
- * Sized like the real dialog, so the chunk landing swaps the contents and not the frame.
- */
+// Portalled by hand. No Radix dialog mounts until the content arrives.
 function ReviewSettingsShell() {
   return createPortal(
     <div className={cn("fixed inset-0 bg-black/50", NESTED_MODAL_CLASS)}>

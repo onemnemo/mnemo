@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Mounts the row over a stubbed API. The pure tests cover what a result means; what is worth
- * pinning here is the wiring around it: that a fit is only offered for a preset that exists, that
- * applying sends the fitted vector rather than the one already running, that the way back to the
- * defaults sends nothing at all, and that closing the dialog stops a fit in progress.
- */
-
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -33,7 +26,6 @@ vi.mock("../api", () => ({
 }))
 
 vi.mock("@/i18n/useT", () => ({
-  // Keys stand in for the copy, with the substituted values appended so a count can be asserted.
   useT: () => (_ns: string, key: string, params?: Record<string, string | number>) =>
     params ? `${key} ${Object.values(params).join(",")}` : key,
 }))
@@ -131,7 +123,6 @@ describe("PresetOptimizer", () => {
     await click("ReviewSettingsOptimizeApply")
 
     expect(mocks.applyPresetWeights).toHaveBeenCalledWith("preset-standard", FITTED)
-    // Every deck on this preset now schedules differently, so the caches over them are stale.
     expect(mocks.refresh).toHaveBeenCalled()
     expect(button("ReviewSettingsOptimizeApply")).toBeUndefined()
   })

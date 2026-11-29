@@ -2,12 +2,11 @@ import type { ResizeDir } from "@/mindmap/interaction/resize"
 
 import type { Box, Size } from "../geometry"
 
-/** How close, in screen pixels, an edge or centre must be to snap. */
+// Snap distance in screen pixels.
 export const SNAP_PX = 6
 
 const EPSILON = 1e-6
 
-/** A line to draw while snapped. A vertical guide sits at `at` along x and runs from `from` to `to` in y. */
 export interface Guide {
   axis: "x" | "y"
   at: number
@@ -25,7 +24,6 @@ function lines(start: number, extent: number): number[] {
   return [start, start + extent / 2, start + extent]
 }
 
-/** The smallest correction that brings any of `own` onto any of `targets` within the threshold. */
 function nearest(own: readonly number[], targets: readonly number[], pixels: number, threshold: number): number | null {
   let best: number | null = null
   let bestPx = threshold + EPSILON
@@ -72,10 +70,7 @@ function guidesFor(box: Box, others: readonly Box[], snappedX: boolean, snappedY
   return guides
 }
 
-/**
- * Corrects a dragged box so its edges or centre land on other boxes', and returns the guides to
- * draw. Boxes are image fractions; `size` is the displayed image in pixels, the unit of the threshold.
- */
+// Size in pixels. This is the unit of the threshold.
 export function snapMove(box: Box, others: readonly Box[], size: Size, threshold = SNAP_PX): SnapMove {
   if (size.w <= 0 || size.h <= 0 || others.length === 0) return { dx: 0, dy: 0, guides: [] }
 
@@ -90,7 +85,6 @@ export interface SnapResize {
   guides: Guide[]
 }
 
-/** Snaps only the edges a resize handle is moving, leaving the opposite edges where they are. */
 export function snapResize(box: Box, dir: ResizeDir, others: readonly Box[], size: Size, threshold = SNAP_PX): SnapResize {
   if (size.w <= 0 || size.h <= 0 || others.length === 0) return { box, guides: [] }
 

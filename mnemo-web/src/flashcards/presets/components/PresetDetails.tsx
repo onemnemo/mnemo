@@ -19,7 +19,6 @@ import {
 } from "../presets"
 import { PresetOptimizer } from "./PresetOptimizer"
 
-/** The editor for the selected preset: daily limits, scheduling, session behaviour. */
 export function PresetDetails({
   draft,
   stepsText,
@@ -118,7 +117,7 @@ export function PresetDetails({
       </Section>
 
       <Section label={fc("ReviewSettingsMemoryLabel")}>
-        {/* Keyed on the preset so a result found for one is never left on screen beside another. */}
+        {/* Keyed on the preset. A fit result never shows beside another preset. */}
         <PresetOptimizer key={draft.serverId ?? draft.key} presetId={draft.serverId} />
       </Section>
 

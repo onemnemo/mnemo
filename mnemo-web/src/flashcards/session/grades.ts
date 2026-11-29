@@ -1,6 +1,6 @@
 import type { ReviewGrade } from "@/api/types"
 
-/** The four answers in the order every screen draws them, with the translation key of each. */
+/** Every screen draws the grades in this order. */
 export const REVIEW_GRADES: readonly { grade: ReviewGrade; key: string }[] = [
   { grade: "again", key: "GradeAgain" },
   { grade: "hard", key: "GradeHard" },

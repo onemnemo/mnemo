@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Mounts the study card over several cards. Layout needs a browser, so these pin what
- * jsdom can see: what the slab renders before and after the reveal, how a cloze fills in place,
- * how Test takes its answer and that reduced motion is honoured.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

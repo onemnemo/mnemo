@@ -1,21 +1,17 @@
-/** How many steps back undo can reach. */
 export const HISTORY_LIMIT = 100
-/** Same-key commits closer together than this fold into one step. */
+// Milliseconds. Same-key commits closer together than this fold into one step.
 export const COALESCE_MS = 500
 
 export interface History<T> {
   past: T[]
   present: T
   future: T[]
-  /** The key and time of the last commit, which a following commit may fold into. */
   last: { key: string; at: number } | null
 }
 
 export interface CommitOptions<T> {
-  /** Commits with the same key in quick succession are one undo step, such as a run of nudges. */
   key?: string
   at?: number
-  /** Whether two states are the same. A commit that changes nothing records nothing. */
   equal?: (a: T, b: T) => boolean
 }
 
@@ -31,7 +27,7 @@ export function canRedo<T>(history: History<T>): boolean {
   return history.future.length > 0
 }
 
-/** Records `next` as the present. A gesture commits once, when it ends, so a drag is one step. */
+// A drag commits once when it ends. It is one undo step.
 export function commit<T>(history: History<T>, next: T, options: CommitOptions<T> = {}): History<T> {
   const { key, at = 0, equal = Object.is } = options
   if (equal(history.present, next)) return history

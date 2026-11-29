@@ -16,12 +16,6 @@ import { DeckRowMenu } from "./DeckRowMenu"
 import { DEPTH_INDENT, RETENTION_CELL } from "./rowLayout"
 import { useDeckMenuEntries } from "./useDeckMenuEntries"
 
-/**
- * One deck in the library list: what it is, what it owes, and the way in.
- *
- * Study lives on the row rather than behind the menu, because studying is the job.
- * It only asks for attention when the pointer is already there.
- */
 export function DeckRow({
   row,
   onOpen,
@@ -35,8 +29,7 @@ export function DeckRow({
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
   const { deck, dueToday } = row
 
-  // Caught up means nothing to do. Never opened does not: that deck has every one
-  // of its cards still waiting, they are simply not scheduled yet.
+  // A deck never opened still has cards waiting. They are not yet scheduled.
   const started = deck.lastStudied !== null
   const idle = dueToday === 0 && started
   const menuEntries = useDeckMenuEntries(deck, idle)
@@ -94,8 +87,7 @@ export function DeckRow({
           </span>
         </span>
 
-        {/* The whole row navigates, so anything clickable inside it has to stop the
-            event, or starting a session also opens the deck behind it. */}
+        {/* The whole row navigates. Clicks here must stop or starting a session also opens the deck. */}
         <span
           className="shrink-0 opacity-0 transition-opacity group-hover/deck:opacity-100 focus-within:opacity-100"
           onPointerDown={(event) => event.stopPropagation()}
@@ -132,11 +124,6 @@ export function DeckRow({
   )
 }
 
-/**
- * Icons are opt-in. A deck without one gets a neutral mark rather than an empty
- * slot, so a list of half-decorated decks still lines up: the missing icon should
- * read as "not set", never as a rendering hole.
- */
 function DeckIcon({ icon }: { icon: string | null }) {
   return (
     <span className="grid size-[18px] shrink-0 place-items-center">

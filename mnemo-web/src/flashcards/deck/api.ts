@@ -15,14 +15,10 @@ import type { TrashActionDto } from "@/trash/types"
 
 import { deckKey, libraryKey } from "../api"
 
-// Re-exported from where it is declared, so the existing importers here keep
-// working. Card mutations still have to invalidate the library themselves, since
-// adding or deleting a card moves the deck's counts on the library page.
+// Re-exported so existing importers keep working.
 export { deckKey }
 
-// The prefix every deck's card key sits under. A move puts cards in a second deck
-// that this hook was never scoped to, so it needs the wider net the collection-wide
-// browser already casts in ../browse/api.ts, not just the deck the mutation started from.
+// A move can change a second deck. It invalidates all of them.
 const everyDeckKey = ["flashcards", "deck"] as const
 
 export interface CardQuery {
@@ -30,7 +26,7 @@ export interface CardQuery {
   state: CardStateFilter
   tag: string | null
   type: CardType | null
-  /** Inclusive bounds on lapses. "Never forgotten" is maxLapses 0, not minLapses 0. */
+  // Never forgotten means maxLapses 0.
   minLapses: number | null
   maxLapses: number | null
   sort: CardSort
@@ -49,7 +45,7 @@ function cardsPath(deckId: string, query: CardQuery): string {
   if (query.state !== "all") params.set("state", query.state)
   if (query.tag) params.set("tag", query.tag)
   if (query.type) params.set("type", query.type)
-  // Zero is a filter, so these test for null rather than for truthiness.
+  // Zero is a real bound. These check for null.
   if (query.minLapses !== null) params.set("minLapses", String(query.minLapses))
   if (query.maxLapses !== null) params.set("maxLapses", String(query.maxLapses))
   if (query.sortDescending) params.set("desc", "true")
@@ -60,7 +56,7 @@ export function deckQueryOptions(deckId: string) {
   return queryOptions<DeckSummaryDto, ApiError>({
     queryKey: [...deckKey(deckId), "summary"],
     queryFn: () => apiFetch<DeckSummaryDto>(`/decks/${deckId}`),
-    // A deck that no longer exists is a navigation signal, not a transient failure.
+    // A missing deck is a navigation signal and not a transient failure.
     retry: (_count, error) => error.status !== 404,
   })
 }
@@ -73,13 +69,10 @@ export function useCardsQuery(deckId: string, query: CardQuery) {
   return useQuery<CardPageDto, ApiError>({
     queryKey: [...deckKey(deckId), "cards", query],
     queryFn: () => apiFetch<CardPageDto>(cardsPath(deckId, query)),
-    // Without this the table blanks to its empty state on every keystroke and page
-    // step; keeping the last page on screen matches the desktop's loading wash.
     placeholderData: (previous) => previous,
   })
 }
 
-/** Distinct tags across the whole deck, for the filter menu. */
 export function useCardTagsQuery(deckId: string) {
   return useQuery<string[], ApiError>({
     queryKey: [...deckKey(deckId), "card-tags"],
@@ -87,11 +80,7 @@ export function useCardTagsQuery(deckId: string) {
   })
 }
 
-/**
- * Every card id in a deck, walked a page at a time. Backs "suspend all cards",
- * which the batch endpoints express as an explicit id list rather than a
- * deck-wide statement.
- */
+// The batch endpoints take an id list.
 export async function fetchAllCardIds(deckId: string): Promise<string[]> {
   const ids: string[] = []
   const limit = 200
@@ -110,15 +99,11 @@ function json(body: unknown): RequestInit {
   }
 }
 
-/**
- * Every card mutation invalidates both this deck and the library: card counts,
- * due counts and retention all appear on the library page too.
- */
 function useCardMutation<TArgs, TResult = unknown>(deckId: string, mutationFn: (args: TArgs) => Promise<TResult>) {
   const client = useQueryClient()
   return useMutation<TResult, ApiError, TArgs>({
     mutationFn,
-    // Not awaited: the save resolves once the write lands, the refetches follow.
+    // Not awaited. The save resolves before the refetches finish.
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: deckKey(deckId) })
       void client.invalidateQueries({ queryKey: libraryKey })
@@ -138,16 +123,12 @@ export function useUpdateCard(deckId: string) {
   )
 }
 
-/** Moves cards to the trash. One entry per card, all of them under one batch, so undo takes them back together. */
+// One batch. Undo restores the cards together.
 export function useDeleteCards(deckId: string) {
   return useCardMutation(deckId, (cardIds: string[]) => apiFetch<TrashActionDto>("/cards/delete", json({ cardIds })))
 }
 
-// Its own hook rather than useCardMutation: a move's target deck is never the
-// deckId this page is scoped to, so it has to invalidate every open deck's cache,
-// the same way a cross-deck selection on the browse page already does. The
-// parameter stays, unused, so the call site reads the same as every sibling
-// hook in this file.
+// Invalidates every open deck. The target deck is not this one.
 export function useMoveCards(_deckId: string) {
   const client = useQueryClient()
   return useMutation<unknown, ApiError, { cardIds: string[]; targetDeckId: string }>({

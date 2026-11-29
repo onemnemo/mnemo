@@ -16,7 +16,6 @@ import { FolderRowContextMenu } from "./FolderRowContextMenu"
 import { FolderRowMenu } from "./FolderRowMenu"
 import { DEPTH_INDENT, RETENTION_CELL } from "./rowLayout"
 
-/** A folder in the library table: its own row, plus its subtree's totals. */
 export function FolderRow({
   row,
   onToggle,
@@ -106,12 +105,11 @@ export function FolderRow({
           {tPlural(t, "Flashcards", { one: "DeckCountOne", many: "DeckCountMany" }, counts.deckCount)}
         </span>
 
-        {/* Only while collapsed: with the children on screen the aggregate is just
-            the same numbers a second time. */}
+        {/* Shown only while collapsed. The children already show these numbers. */}
         {row.expanded ? <span className="w-[100px] shrink-0" /> : <Counts counts={counts} className="shrink-0" />}
         <span className={RETENTION_CELL} />
 
-        {/* The row toggles and drags, so the menu has to keep its own clicks to itself. */}
+        {/* The row toggles and drags. The menu must keep its own clicks. */}
         <div
           className="flex shrink-0 items-center justify-end"
           onPointerDown={(event) => event.stopPropagation()}
@@ -125,11 +123,7 @@ export function FolderRow({
   )
 }
 
-/**
- * The inline name editor. It keeps the draft local so Escape genuinely reverts,
- * the desktop version edits the folder in place and leaves a half-typed name on
- * screen until the next reload.
- */
+// Keeps the draft local. Escape then reverts it.
 function FolderNameInput({
   initial,
   onCommit,

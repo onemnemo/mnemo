@@ -25,7 +25,6 @@ const LAYOUTS: readonly { id: LibraryLayout; icon: IconName; labelKey: string }[
   { id: "grid", icon: "layout-grid", labelKey: "ViewGrid" },
 ]
 
-/** The shared toolbar with the deck sort, the expand or collapse control and the list or grid switch. */
 export function LibraryToolbar({ onToggleAll }: { onToggleAll: () => void }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
@@ -42,7 +41,7 @@ export function LibraryToolbar({ onToggleAll }: { onToggleAll: () => void }) {
       label={fc("AllDecks")}
       search={{ value: search, onChange: setSearch, placeholder: fc("SearchDecks") }}
       filter={
-        // Not in the prototype, and kept: a tree of folders you cannot close in one move is worse than the button is loud.
+        // Kept so a deep tree can be closed in one move.
         layout === "list" ? (
           <button
             type="button"

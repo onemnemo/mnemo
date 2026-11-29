@@ -12,16 +12,12 @@ export function usePresetsQuery(enabled: boolean) {
     queryKey: presetsKey,
     queryFn: () => apiFetch<PresetDto[]>("/presets"),
     enabled,
-    // The dialog is the only reader and it edits what it shows, so a refetch behind an open
-    // dialog would fight the drafts on screen.
+    // Only the dialog reads this. A refetch would fight its drafts.
     staleTime: Infinity,
   })
 }
 
-/**
- * The deck the dialog was opened from, for its current preset. Shares the deck page's cache key
- * so opening this from a deck that is already on screen costs no request.
- */
+// Shares the deck page's cache key. No request is made while that deck is on screen.
 export function useDeckPresetQuery(deckId: string | null) {
   return useQuery<DeckSummaryDto, ApiError>({
     queryKey: [...deckKey(deckId ?? ""), "summary"],
@@ -50,16 +46,11 @@ export function deletePreset(presetId: string): Promise<void> {
   return apiSend(`/presets/${presetId}`, { method: "DELETE" })
 }
 
-/**
- * Fits weights to the review history of every deck on this preset. Stores nothing, so the caller
- * decides whether to keep the result. Runs for seconds on a large collection, which is what the
- * signal is for: closing the dialog aborts the request and the server stops the fit with it.
- */
+// Closing the dialog aborts the request. That stops the server's fit.
 export function optimizePreset(presetId: string, signal?: AbortSignal): Promise<OptimizeWeightsDto> {
   return apiFetch<OptimizeWeightsDto>(`/presets/${presetId}/optimize`, { method: "POST", signal })
 }
 
-/** Puts a preset onto a fitted vector, or back onto the published defaults when given null. */
 export function applyPresetWeights(presetId: string, weights: number[] | null): Promise<PresetDto> {
   return apiFetch<PresetDto>(`/presets/${presetId}/weights`, {
     ...json({ weights }),
@@ -71,13 +62,7 @@ export function assignDeckPreset(deckId: string, presetId: string): Promise<void
   return apiSend(`/decks/${deckId}/preset`, json({ presetId }))
 }
 
-/**
- * Invalidates everything flashcards after a preset write.
- *
- * A preset is shared, so a saved edit changes the daily limits and ordering of every deck bound
- * to it - which deck rows, due counts and any open session queue are all downstream of. Naming
- * the affected caches would mean knowing which decks those are; the root key is honest instead.
- */
+// Naming the affected caches needs every bound deck. Use the root key instead.
 export function useRefreshAfterPresetWrite() {
   const client = useQueryClient()
   return () => client.invalidateQueries({ queryKey: ["flashcards"] })

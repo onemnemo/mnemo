@@ -92,7 +92,6 @@ describe("selection bar", () => {
 
     const { x, y, w, h } = frame()
     const wrapper = bar()!
-    // Masks a and b span 0.1 to 0.6 across; the top edge is at 0.1 down.
     expect(parseFloat(wrapper.style.left)).toBeCloseTo(Math.max(8, x + 0.35 * w), 0)
     expect(parseFloat(wrapper.style.top)).toBeCloseTo(Math.max(8, y + 0.1 * h - 14), 0)
   })
@@ -221,7 +220,6 @@ describe("view dock", () => {
 
   it("opens a menu from the readout and zooms to 100%", () => {
     mountLayout()
-    // A large image, so 100% is a real zoom in rather than below the fit.
     loadImages(document.body, { w: 2400, h: 1632 })
     act(() => {
       readout().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }))

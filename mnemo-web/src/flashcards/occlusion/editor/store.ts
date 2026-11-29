@@ -36,22 +36,17 @@ import {
 export interface EditorEnv {
   random?: () => number
   now?: () => number
-  /** Called with the committed document whenever a change, undo or redo alters it. */
   onChange?: (document: OcclusionDocument) => void
   /** Asks the surrounding UI to start renaming a mask's card. */
   onRename?: (maskId: string) => void
-  /** Called when a new mask is refused because the image already holds the most it can. */
   onFull?: () => void
 }
 
 export interface CommitOptions {
-  /** Commits with one key close together are one undo step. */
   key?: string
-  /** The selection after the commit. Left alone (and pruned) when absent. */
   select?: string[]
 }
 
-/** The editor's state and every change to it, with no React. A gesture `preview`s a draft and `commitDraft`s once. */
 export function createEditorStore(initial: OcclusionDocument, env: EditorEnv = {}) {
   let state = initialState(createHistory(initial))
   const listeners = new Set<() => void>()
@@ -96,7 +91,6 @@ export function createEditorStore(initial: OcclusionDocument, env: EditorEnv = {
     canRedo: () => canRedo(state.history),
     zoomPercent: () => zoomPercent(state),
 
-    /** Replaces the document and forgets the history, as when a different fact is opened. */
     reset(document: OcclusionDocument) {
       remember(document)
       state = { ...state, history: createHistory(document), marks: NO_MARKS, draft: null, selection: [], pending: null }
@@ -138,7 +132,6 @@ export function createEditorStore(initial: OcclusionDocument, env: EditorEnv = {
       set({ selection: stepCard(doc(), state.selection, direction) })
     },
 
-    /** An id no mask, group or earlier mask of this session has used. */
     mint(): string {
       const id = createMinter(doc(), retired, env.random)()
       retired.add(id)
@@ -169,21 +162,18 @@ export function createEditorStore(initial: OcclusionDocument, env: EditorEnv = {
       set({ history, marks, draft: null, selection: pruneSelection(history.present, step?.after ?? state.selection) })
     },
 
-    /** Marks a pointer gesture as in flight, so Escape knows there is something to cancel. */
     beginGesture() {
       set({ gesture: { live: true, epoch: state.gesture.epoch } })
     },
     endGesture() {
       if (state.gesture.live) set({ gesture: { live: false, epoch: state.gesture.epoch } })
     },
-    /** Cancels the gesture in flight: drops its draft, and the gesture sees the new epoch and stops. */
     cancelGesture(): boolean {
       if (!state.gesture.live) return false
       set({ gesture: { live: false, epoch: state.gesture.epoch + 1 }, draft: null })
       return true
     },
 
-    /** Adds a finished shape as the last card and selects it. */
     addShape(shape: NewShape): string | null {
       if (!roomForMasks(state.history.present)) {
         env.onFull?.()
@@ -250,7 +240,6 @@ export function createEditorStore(initial: OcclusionDocument, env: EditorEnv = {
       set({ pending: state.pending.length <= 1 ? null : state.pending.slice(0, -1) })
       return true
     },
-    /** Turns the placed points into a polygon mask. Too few points, or a sliver, leaves them in place. */
     finishPolygon(): boolean {
       const points = state.pending
       if (!points || points.length < 3) return false
@@ -269,7 +258,6 @@ export function createEditorStore(initial: OcclusionDocument, env: EditorEnv = {
     setView(view: View) {
       set({ view })
     },
-    /** Zooms by a factor about a pixel in the pane, or the pane's centre. */
     zoomBy(factor: number, anchor?: { x: number; y: number }) {
       const { box, fitted } = state.metrics
       if (fitted.w <= 0) return
@@ -285,7 +273,6 @@ export function createEditorStore(initial: OcclusionDocument, env: EditorEnv = {
     fit() {
       set({ view: FIT_VIEW })
     },
-    /** Zooms to a readout percentage, keeping the centre of the pane where it is. */
     zoomTo(percent: number) {
       const { natural, fitted } = state.metrics
       if (!natural || fitted.w <= 0) return

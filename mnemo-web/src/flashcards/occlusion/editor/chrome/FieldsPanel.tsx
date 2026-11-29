@@ -30,7 +30,6 @@ export interface FieldsPanelProps {
   chords: ActionChords
   loss: CardLoss
   width: number
-  /** The Cards section only shows when there is room for it. */
   showCards: boolean
   renaming: string | null
   onRenaming: (maskId: string | null) => void
@@ -38,7 +37,6 @@ export interface FieldsPanelProps {
   onTags: (tags: string[]) => void
 }
 
-/** The fact's side panel: the cards, how they are studied, then Front, Back and tags. */
 export function FieldsPanel(props: FieldsPanelProps) {
   const { type, draft, editor, loss } = props
   const t = useT()
@@ -93,7 +91,6 @@ export function FieldsPanel(props: FieldsPanelProps) {
         {back ? <TextSheet field={back} value={draft.values[back.id] ?? ""} onChange={props.onValue} /> : null}
       </section>
 
-      {/* Delete on a tag chip removes a tag, not the selected masks. */}
       <div data-no-editor-keys="">
         <TagEditor tags={draft.tags} onChange={props.onTags} />
       </div>
@@ -113,7 +110,6 @@ export function FieldsPanel(props: FieldsPanelProps) {
   )
 }
 
-/** "Cards" with how many there are, over the list in the panel and in the footer's popover. */
 export function CardsHeading({ count }: { count: number }) {
   const t = useT()
   return (
@@ -123,7 +119,6 @@ export function CardsHeading({ count }: { count: number }) {
   )
 }
 
-/** The small caps heading over a panel section, with an optional trailing piece. */
 export function Heading({ children, after }: { children: string; after?: ReactNode }) {
   return (
     <div className={cn("flex h-8 items-center gap-1.5 px-1", SHEET_LABEL)}>
@@ -133,7 +128,6 @@ export function Heading({ children, after }: { children: string; after?: ReactNo
   )
 }
 
-/** A quiet row: a card is about to be lost, or a mask will not save. */
 function Notice({ children, danger, testId }: { children: ReactNode; danger?: boolean; testId?: string }) {
   return (
     <p

@@ -4,13 +4,11 @@ import type { IconName } from "@/components/icon/icon-registry"
 import { asFactLike, type FactDraft } from "./fact-draft"
 import { CLOZE_GENERATOR, OCCLUSION_GENERATOR, dormant, fieldsUsed } from "./generation"
 
-/** The cards that wait on a field being filled, and the line that names them. */
 export interface FieldWaiting {
   count: number
   tip: string
 }
 
-/** The fields no always-firing card reads, so a card can be saved without them. */
 export function optionalFieldIds(type: CardTypeDto): Set<string> {
   if (type.generator === OCCLUSION_GENERATOR) return new Set()
   const source = type.generateFrom || type.sortFieldId
@@ -24,17 +22,12 @@ export function optionalFieldIds(type: CardTypeDto): Set<string> {
   return new Set(type.fields.filter((field) => !read.has(field.name.trim().toLowerCase())).map((field) => field.id))
 }
 
-/** The glyph a type wears in the header menu, from what it makes rather than what it is called. */
 export function typeIcon(type: CardTypeDto): IconName {
   if (type.generator === OCCLUSION_GENERATOR) return "image"
   if (type.generator === CLOZE_GENERATOR) return "braces"
   return type.layouts.length > 1 ? "arrow-left-right" : "rectangle-horizontal"
 }
 
-/**
- * Per field, how many cards are held back until it has text and a line naming them. `tipFor` words
- * one held back card from the field it waits on and its layout.
- */
 export function waitingFields(
   type: CardTypeDto,
   draft: FactDraft,

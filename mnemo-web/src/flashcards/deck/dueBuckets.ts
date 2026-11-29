@@ -7,7 +7,6 @@ export interface DueBucket {
   count: number
 }
 
-/** The kinds of work a deck has waiting, in the library's order, without the ones at zero. */
 export function dueBuckets(counts: DueCountsDto): DueBucket[] {
   const all: DueBucket[] = [
     { kind: "new", count: counts.new },

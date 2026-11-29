@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Study all runs every deck with work, one host session per deck, in the library's due order. This
- * drives the page against a fake host: each deck holds a few cards, so a run is a handful of grades.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -156,7 +151,6 @@ async function mount(strict = false) {
   await settle()
 }
 
-/** Reveals and grades every card the deck on screen holds. */
 async function finishDeck(cards: number) {
   for (let i = 0; i < cards; i++) {
     await press(" ")
@@ -206,7 +200,7 @@ describe("Study all", () => {
     expect(tracker()).toContain("StudyProgressFormat:3|4")
   })
 
-  it("skips the next deck with S and carries on with the one after", async () => {
+  it("skips the next deck with S and starts the one after", async () => {
     await mount()
     await finishDeck(2)
     expect(bar()).toContain("Mid")

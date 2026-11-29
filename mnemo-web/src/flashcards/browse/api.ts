@@ -6,14 +6,7 @@ import type { TrashActionDto } from "@/trash/types"
 
 import { libraryKey } from "../api"
 
-// The prefix every deck's card key sits under (src/flashcards/deck/api.ts's deckKey is
-// ["flashcards", "deck", deckId]). Invalidating this prefix reaches every open deck's card
-// query regardless of which deck it is scoped to, which is what a cross-deck selection needs.
 const everyDeckKey = ["flashcards", "deck"] as const
-
-// The collection-wide counterpart to src/flashcards/deck/api.ts: same request shape, minus a
-// pinned deck and plus the fact-authored card type. Kept as its own module rather than folded
-// into the deck one because a mutation here has to invalidate every open deck's cache, not one.
 
 export const browseKey = ["flashcards", "browse"] as const
 
@@ -21,11 +14,9 @@ export interface BrowseQuery {
   text: string
   state: CardStateFilter
   tag: string | null
-  /** Narrows to one deck without leaving the page; null spans the whole collection. */
   deckId: string | null
-  /** A fact-authored card type id from GET /api/card-types, not the classic/cloze render shape. */
   cardTypeId: string | null
-  /** Inclusive bounds on lapses. "Never forgotten" is maxLapses 0, not minLapses 0. */
+  // Never forgotten means maxLapses 0.
   minLapses: number | null
   maxLapses: number | null
   sort: CardSort
@@ -45,7 +36,7 @@ function browsePath(query: BrowseQuery): string {
   if (query.tag) params.set("tag", query.tag)
   if (query.deckId) params.set("deckId", query.deckId)
   if (query.cardTypeId) params.set("cardTypeId", query.cardTypeId)
-  // Zero is a filter, so these test for null rather than for truthiness.
+  // Zero is a real bound. These check for null.
   if (query.minLapses !== null) params.set("minLapses", String(query.minLapses))
   if (query.maxLapses !== null) params.set("maxLapses", String(query.maxLapses))
   if (query.sortDescending) params.set("desc", "true")
@@ -56,13 +47,10 @@ export function useBrowseCardsQuery(query: BrowseQuery) {
   return useQuery<CardPageDto, ApiError>({
     queryKey: [...browseKey, "cards", query],
     queryFn: () => apiFetch<CardPageDto>(browsePath(query)),
-    // Without this the table blanks to its empty state on every keystroke and page
-    // step; keeping the last page on screen matches the deck table's loading wash.
     placeholderData: (previous) => previous,
   })
 }
 
-/** Distinct tags across the whole collection, for the filter menu. */
 export function useBrowseTagsQuery() {
   return useQuery<string[], ApiError>({
     queryKey: [...browseKey, "card-tags"],
@@ -78,11 +66,6 @@ function json(body: unknown): RequestInit {
   }
 }
 
-/**
- * Every mutation here invalidates the browse list, every open deck (a selection can span
- * decks, so there is no single deck key to name) and the library, since card counts, due
- * counts and retention all appear there too.
- */
 function useBrowseMutation<TArgs, TResult = unknown>(mutationFn: (args: TArgs) => Promise<TResult>) {
   const client = useQueryClient()
   return useMutation<TResult, ApiError, TArgs>({
@@ -95,7 +78,7 @@ function useBrowseMutation<TArgs, TResult = unknown>(mutationFn: (args: TArgs) =
   })
 }
 
-/** Moves cards to the trash. One entry per card, all of them under one batch, so undo takes them back together. */
+// One batch. Undo restores the cards together.
 export function useBrowseDeleteCards() {
   return useBrowseMutation((cardIds: string[]) => apiFetch<TrashActionDto>("/cards/delete", json({ cardIds })))
 }

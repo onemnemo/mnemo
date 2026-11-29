@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The lazy overlays draw a placeholder shell while their chunk loads, and the shell has to
- * open at the geometry the dialog will have: a bounded frame, a body with a definite height
- * wherever a skeleton fills it, and a footer so the frame is complete.
- */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -21,8 +15,6 @@ import { useReviewSettings } from "./presets/store"
 import { useTransfer } from "./transfer/store"
 import { TransferOverlay } from "./transfer/TransferOverlay"
 
-// The chunks never resolve here: the shell is what is under test, and it is on screen the
-// instant the store opens, before any import settles.
 vi.mock("./cardtypes/CardTypeManager", () => ({ CardTypeManager: () => null }))
 vi.mock("./facts/FactEditor", () => ({ FactEditor: () => null }))
 vi.mock("../notes/pdf/NotePdfExport", () => ({ NotePdfExport: () => null }))
@@ -54,10 +46,8 @@ function classesOf(el: Element): string[] {
   return el.className.split(/\s+/).filter(Boolean)
 }
 
-/** A fixed dialog height that still gives way to a short window. */
 const CAPPED_HEIGHT = /^h-\[min\(\d+px,.*vh.*\)\]$/
 
-/** The frame: the one element sized against the viewport. */
 function shell(): HTMLElement {
   const frame = [...document.body.querySelectorAll<HTMLElement>("div")].find((el) =>
     classesOf(el).some((c) => c.includes("86vh") || CAPPED_HEIGHT.test(c)) || el.style.height !== "",
@@ -66,7 +56,6 @@ function shell(): HTMLElement {
   return frame!
 }
 
-/** A frame with an inline or capped fixed height gives its flex-1 body a definite one. */
 function hasDefiniteHeight(el: Element): boolean {
   const parent = el.parentElement
   const fixedParent = parent instanceof HTMLElement && (parent.style.height !== "" || classesOf(parent).some((c) => CAPPED_HEIGHT.test(c)))
@@ -84,7 +73,6 @@ function expectShellShape(): void {
     expect(frame.style.maxHeight).not.toBe("")
   }
 
-  // Header, body, footer: the frame is the whole dialog's outline, not the top of one.
   expect(frame.children.length).toBeGreaterThanOrEqual(3)
 
   const skeletons = [...frame.querySelectorAll<HTMLElement>('[data-slot="skeleton"]')]
@@ -100,25 +88,23 @@ function expectShellShape(): void {
 }
 
 describe("the lazy overlay shells", () => {
-  it("card types: a bounded frame with a definite body", () => {
+  it("card types shell has a bounded frame and a definite body", () => {
     act(() => useCardTypeManager.getState().show())
     act(() => root.render(<CardTypeOverlay />))
     expectShellShape()
   })
 
-  it("review settings: a bounded frame with a definite body", () => {
+  it("review settings shell has a bounded frame and a definite body", () => {
     act(() => useReviewSettings.getState().open("deck-1", "Geo"))
     act(() => root.render(<ReviewSettingsOverlay />))
     expectShellShape()
   })
 
-  it("fact editor: a bounded frame with a definite body", () => {
-    // The shell waits out a short delay, so the timer runs before the mocked chunk can settle.
+  it("fact editor shell has a bounded frame and a definite body", () => {
     vi.useFakeTimers()
     try {
       act(() => useCardEditor.getState().openAdd("deck-1"))
       act(() => root.render(<FactEditorOverlay />))
-      // The wash is up at once, and only the frame waits out the delay.
       expect(document.body.querySelector("[class~='bg-black/50']"), "no scrim during the delay").not.toBeNull()
       expect(document.body.querySelector('[data-slot="skeleton"]')).toBeNull()
       act(() => {
@@ -130,7 +116,7 @@ describe("the lazy overlay shells", () => {
     }
   })
 
-  it("note pdf export: the frame has the dialog's height and surface", () => {
+  it("note pdf export shell has the dialog's height and background", () => {
     act(() => useNotePdf.getState().open({ noteId: "n1", title: "Note" }))
     act(() => root.render(<NotePdfExportOverlay />))
     expectShellShape()
@@ -139,7 +125,7 @@ describe("the lazy overlay shells", () => {
     expect(document.body.querySelector(".animate-scrim-in.bg-scrim")).not.toBeNull()
   })
 
-  it("transfer: a bounded frame with a definite body", () => {
+  it("transfer shell has a bounded frame and a definite body", () => {
     act(() => useTransfer.getState().open({ direction: "both", scope: null }))
     act(() => root.render(<TransferOverlay />))
     expectShellShape()

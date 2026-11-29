@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** A real contextmenu event on a folder row opens its verbs. */
-
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -25,7 +23,6 @@ const row = (expanded: boolean): FolderRowModel => ({
 
 const t: TranslateFn = (_ns, key) => key
 
-/** No rename is chosen in here, so every close hands focus back the way it normally would. */
 const neverEditor = () => false
 
 let container: HTMLElement
@@ -56,7 +53,6 @@ function handlers(): FolderMenuHandlers {
   return { toggle: vi.fn(), rename: vi.fn(), import: vi.fn(), export: vi.fn(), remove: vi.fn() }
 }
 
-/** Every menu row currently on screen, by its label. */
 function rowLabels(): string[] {
   return [...document.querySelectorAll("[role='menuitem']")].map((el) => el.textContent ?? "")
 }

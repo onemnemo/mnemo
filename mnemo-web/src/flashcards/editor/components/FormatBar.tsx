@@ -5,13 +5,7 @@ import { cn } from "@/lib/utils"
 const BUTTON_CLASS =
   "grid size-7 place-items-center rounded-md text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink"
 
-/**
- * The formatting marks that sit in a field's label row while it has focus, so a card at rest
- * shows no chrome at all.
- *
- * Mousedown is prevented on the whole bar: clicking a button would otherwise blur the textarea,
- * and every transform needs the selection that focus is holding.
- */
+// Mousedown is prevented so a click does not blur the textarea and lose the selection.
 export function FormatBar({
   isCloze,
   className,

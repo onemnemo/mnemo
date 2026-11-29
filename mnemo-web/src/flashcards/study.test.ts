@@ -59,7 +59,6 @@ function card(fields: Partial<CardDto>): CardDto {
   }
 }
 
-// A cloze card as generation writes it: the front already masked, the back already filled in.
 const generated = card({
   type: "cloze",
   front: "The capital of Japan is […]",
@@ -90,7 +89,7 @@ describe("answerText", () => {
     expect(answerText(generated)).toBe("The capital of Japan is Tokyo")
   })
 
-  it("does not repeat the masked prompt, which is what it used to do", () => {
+  it("does not repeat the masked prompt as the answer", () => {
     expect(answerText(generated)).not.toBe(promptText(generated))
   })
 

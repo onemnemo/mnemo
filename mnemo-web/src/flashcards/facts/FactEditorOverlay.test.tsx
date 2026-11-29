@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The editor used to drop typed content on the floor the moment a reader hit Escape, clicked the
- * backdrop, or hit Close, with no warning. This mounts the real overlay and drives the paths Radix
- * funnels every dismiss through (onOpenChange, which Escape and the header close button both
- * resolve to) plus the footer's own Close button, and checks the guard only speaks up once there is
- * something to lose.
- */
-
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -18,9 +10,7 @@ import type { ConfirmOptions } from "@/stores/dialog"
 import { useCardEditor } from "../editor/store"
 import { FactEditorOverlay } from "./FactEditorOverlay"
 
-// Transforming the editor's chunk for the first time can outrun the default test timeout on a
-// busy machine running the whole suite at once, so that cost is paid here, once, on its own
-// generous budget, rather than inside whichever test happens to run first.
+// Loading the editor chunk can exceed the default timeout on a busy machine.
 beforeAll(async () => {
   await import("./FactEditor")
 }, 30000)
@@ -29,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(async (_options: ConfirmOptions) => false),
   saveFact: vi.fn(async () => ({})),
   refresh: vi.fn(),
-  /** What the editor finds on disk. Undefined is add mode, which is what most of this file drives. */
+  /** The stored fact the editor loads. Undefined means add mode. */
   fact: undefined as FactDto | undefined,
 }))
 
@@ -86,7 +76,6 @@ vi.mock("../api", () => ({
   useFoldersQuery: () => ({ data: [] }),
 }))
 
-// Basic stays first: an add form with no type of its own settles onto the head of this list.
 vi.mock("./api", () => ({
   useCardTypesQuery: () => ({
     data: [
@@ -139,12 +128,6 @@ function mount(node: ReactNode): void {
   act(() => root.render(<StrictMode>{node}</StrictMode>))
 }
 
-/**
- * Two steps for the same reason FolderRow's tests need them: the confirm promise resolves on a
- * microtask, and the close it gates runs after that, so a single flush is not enough. The first
- * step also has to wait on the editor's own chunk: it is a lazy import behind the gate's Suspense
- * boundary, not a synchronous part of the render tree.
- */
 async function settle(): Promise<void> {
   await act(async () => {
     await import("./FactEditor")
@@ -251,7 +234,6 @@ describe("FactEditorOverlay discard guard", () => {
     await settle()
 
     expect(mocks.confirm).toHaveBeenCalledTimes(1)
-    // The mocked confirm resolves false (cancel), so the material is not dropped.
     expect(useCardEditor.getState().target).not.toBeNull()
   })
 
@@ -328,7 +310,6 @@ describe("FactEditorOverlay save rule", () => {
   })
 })
 
-/** Edit mode labels its own Save, so the add form's helper does not find it. */
 function editSaveButton(): HTMLButtonElement {
   const button = [...document.querySelectorAll("button")].find((el) => el.textContent === "Save")
   expect(button, "the edit form's Save button is not on screen").not.toBeUndefined()
@@ -349,7 +330,6 @@ describe("FactEditorOverlay card loss guard", () => {
     await settle()
 
     expect(mocks.confirm).toHaveBeenCalledTimes(1)
-    // The confirmation must describe an edit, not a type change.
     expect(mocks.confirm.mock.calls[0][0]).toMatchObject({
       title: "CardEditorCardLossTitle",
       destructive: true,

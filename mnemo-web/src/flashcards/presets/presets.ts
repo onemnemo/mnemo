@@ -1,6 +1,6 @@
 import type { AutoReveal, LeechAction, PresetDto, SavePresetDto } from "@/api/types"
 
-/** The bounds the dialog offers, mirrored from PresetEndpoints so the two agree. */
+// Mirrors PresetEndpoints so the two agree.
 export const MIN_RETENTION_PCT = 80
 export const MAX_RETENTION_PCT = 97
 export const MAX_NEW_PER_DAY = 999
@@ -8,32 +8,25 @@ export const MAX_REVIEWS_PER_DAY = 9999
 export const MAX_LEARNING_STEPS = 5
 export const MAX_LEECH_LAPSES = 999
 
-/** A year, in minutes. Matches the server's cap so an absurd step reads as an error inline. */
+// A year in minutes. Matches the server cap.
 export const MAX_STEP_MINUTES = 525_600
 
-/** The seeded preset's id, which the server refuses to delete. */
+// The seeded preset's id. The server refuses to delete it.
 export const STANDARD_PRESET_ID = "preset-standard"
 
-/**
- * An editable copy of one preset. Every preset gets a draft when the dialog opens and keeps it
- * for as long as the dialog lives, so switching rows in the sidebar and back does not lose an
- * edit - the desktop holds the same per-row drafts and saves each dirty one on Save.
- */
 export interface PresetDraft {
-  /** Local identity. Equal to the server id once persisted; a temporary key until then. */
+  // Equals the server id once persisted.
   key: string
-  /** Null while this preset exists only in the dialog. */
   serverId: string | null
   name: string
   newPerDay: number
   maxReviewsPerDay: number
-  /** A fraction, matching the wire; the slider works in whole percent. */
+  // A fraction as on the wire. The slider uses whole percent.
   desiredRetention: number
   learningSteps: number[]
   shuffleOrder: boolean
   buryRelated: boolean
   autoReveal: AutoReveal
-  /** How many lapses a card is allowed before the action below applies to it. */
   leechThreshold: number
   leechAction: LeechAction
   deckCount: number
@@ -41,7 +34,6 @@ export interface PresetDraft {
   dirty: boolean
 }
 
-/** The Standard defaults, which seed a new preset and back "Restore defaults". */
 const STANDARD_VALUES = {
   newPerDay: 20,
   maxReviewsPerDay: 200,
@@ -74,7 +66,7 @@ export function draftFromPreset(preset: PresetDto): PresetDraft {
   }
 }
 
-/** A brand-new preset, seeded from Standard and dirty from birth so Save picks it up. */
+// Dirty from birth. Save picks it up.
 export function newDraft(key: string, name: string): PresetDraft {
   return {
     key,
@@ -88,7 +80,6 @@ export function newDraft(key: string, name: string): PresetDraft {
   }
 }
 
-/** Resets scheduling values but not the name - "Restore defaults" is not a rename. */
 export function restoreDefaults(draft: PresetDraft): PresetDraft {
   return {
     ...draft,
@@ -113,7 +104,6 @@ export function toSaveDto(draft: PresetDraft): SavePresetDto {
   }
 }
 
-/** "1m 10m" - what the steps box shows for a stored preset. */
 export function formatSteps(steps: number[]): string {
   return steps.map((minutes) => `${minutes}m`).join(" ")
 }
@@ -121,10 +111,7 @@ export function formatSteps(steps: number[]): string {
 const STEP_SEPARATOR = /[\s,·]+/
 const STEP_TOKEN = /^(\d+)m?$/i
 
-/**
- * Parses "1m 10m", "1, 10" or "1m·10m" into positive minute counts. Returns null when the text
- * is not a usable list, which is the whole error condition - the box turns red and Save locks.
- */
+// Null turns the box red and locks Save.
 export function parseSteps(text: string): number[] | null {
   const tokens = text.trim().split(STEP_SEPARATOR).filter(Boolean)
   if (tokens.length < 1 || tokens.length > MAX_LEARNING_STEPS) return null
@@ -134,15 +121,13 @@ export function parseSteps(text: string): number[] | null {
     const match = STEP_TOKEN.exec(token)
     if (!match?.[1]) return null
     const minutes = Number(match[1])
-    // Capped as well as floored: the scheduler adds a step straight to the due date, so a step
-    // of a billion minutes parks the card centuries out without anything reporting an error.
+    // Capped as well as floored. A huge step would park a card centuries out silently.
     if (!Number.isInteger(minutes) || minutes <= 0 || minutes > MAX_STEP_MINUTES) return null
     steps.push(minutes)
   }
   return steps
 }
 
-/** "New preset", then "New preset 2", "New preset 3" - the desktop's dedupe, case-insensitively. */
 export function uniqueName(base: string, taken: readonly string[]): string {
   const lower = new Set(taken.map((name) => name.toLowerCase()))
   if (!lower.has(base.toLowerCase())) return base
@@ -152,10 +137,6 @@ export function uniqueName(base: string, taken: readonly string[]): string {
   return `${base} ${suffix}`
 }
 
-/**
- * Checks for edited presets or a queued change of the deck's preset, including invalid drafts that cannot yet
- * be saved.
- */
 export function isDirty({
   drafts,
   deckId,
@@ -171,10 +152,6 @@ export function isDirty({
   return deckId !== null && assignedKey !== null && assignedKey !== originalPresetId
 }
 
-/**
- * Whether Save should be offered: something was edited, or the deck was pointed at a different
- * preset, and the steps box currently parses.
- */
 export function canSave({
   drafts,
   stepsValid,
@@ -191,17 +168,11 @@ export function canSave({
   return stepsValid && isDirty({ drafts, deckId, assignedKey, originalPresetId })
 }
 
-/** Percent for the slider; the wire keeps the fraction. */
 export function retentionPercent(fraction: number): number {
   return Math.round(fraction * 100)
 }
 
-/**
- * Whether a draft field's new value is actually different.
- *
- * Learning steps arrive as a freshly parsed array on every keystroke, so comparing by reference
- * would call every one of them an edit - including retyping the value that was already there.
- */
+// Steps arrive as a new array each keystroke. Compare by value.
 export function differs(current: unknown, next: unknown): boolean {
   if (Array.isArray(current) && Array.isArray(next)) {
     return current.length !== next.length || current.some((value, i) => value !== next[i])

@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The add form's sheets: what a save will make is told apart from what this sitting already added,
- * a field a card is waiting on says so briefly, and tags are pills on one line.
- */
-
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -143,7 +138,7 @@ describe("the footer counts", () => {
 })
 
 describe("a field a card is waiting on", () => {
-  it("carries a short note until the field has text", async () => {
+  it("shows a short note until the field has text", async () => {
     openAdd()
     await settle()
 
@@ -178,7 +173,7 @@ describe("tags", () => {
     expect(document.querySelector('button[aria-label="Remove biology"]')).toBeNull()
   })
 
-  it("marks a typed tag as an inner edit so Escape clears it before closing the editor", async () => {
+  it("marks a typed tag so Escape clears it before the editor closes", async () => {
     openAdd()
     await settle()
 

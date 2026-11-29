@@ -5,38 +5,29 @@ import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
 export interface CardRowProps {
-  /** The first mask of the card, which is what every handler is told about. */
   id: string
   cardKey: string
   number: number
   label: string
   grouped: boolean
-  /** The label of the card's first member, which is what a rename edits. */
   ownLabel: string
   selected: boolean
-  /** The one row the Tab key reaches. */
   tabStop: boolean
   renaming: boolean
-  /** Fades the row while it is the one being dragged. */
   dragging: boolean
-  /** A line drawn above (or, for the last row, below) when a drag would land here. */
   dropMark: "before" | "after" | null
   onSelect: (id: string, event: MouseEvent) => void
   onHover: (id: string | null) => void
   onStartRename: (id: string) => void
-  /** `viaKey` is false when the field lost focus or went away, so focus is not pulled back. */
+  // False when focus left. Focus must not be pulled back.
   onCommit: (id: string, label: string, viaKey: boolean) => void
   onCancel: () => void
-  /** Commits and moves to the next (or, with Shift, previous) card's label. */
   onTab: (id: string, label: string, backwards: boolean) => void
   onGripPress: (id: string, event: PointerEvent) => void
   onKey: (id: string, event: KeyboardEvent) => void
 }
 
-/**
- * One card of the list. The badge is the drag handle. A grid row rather than a listbox option,
- * because the rename field is interactive content.
- */
+// A grid row because the rename field is interactive.
 export const CardRow = memo(function CardRow(props: CardRowProps) {
   const { id, selected, renaming, onHover } = props
   const t = useT()
@@ -114,7 +105,6 @@ export const CardRow = memo(function CardRow(props: CardRowProps) {
           aria-label={t("Flashcards", "OcclusionMore")}
           onClick={(event) => {
             event.stopPropagation()
-            // The row's own menu, opened here instead of by a right click.
             const box = event.currentTarget.getBoundingClientRect()
             event.currentTarget.dispatchEvent(
               new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: box.left, clientY: box.bottom }),
@@ -146,7 +136,7 @@ function RenameInput({
   const input = useRef<HTMLInputElement>(null)
   const latest = useRef({ value, onCommit })
   latest.current = { value, onCommit }
-  // Enter, Tab and Escape each end the edit and then remove the field, which blurs it; only the first counts.
+  // Enter Tab and Escape each end the edit. Only the first one counts.
   const done = useRef(false)
   const finish = (run: () => void) => {
     if (done.current) return
@@ -158,8 +148,7 @@ function RenameInput({
     const field = input.current
     field?.focus()
     field?.select()
-    // A field removed from under the user, such as a list that closed around it, still keeps what
-    // was typed. A strict-mode rerun leaves the field attached, so it is not mistaken for that.
+    // A field removed while editing still commits what was typed. Strict mode reruns keep it attached.
     return () => {
       if (field && !field.isConnected && !done.current) {
         done.current = true

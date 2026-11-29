@@ -1,9 +1,3 @@
-/**
- * translate.ts renders a miss as the bare key, so a string the optimizer row never got a
- * translation for reads as "ReviewSettingsOptimizeApply" on screen rather than failing anything.
- * The keys are scraped from the source instead of listed here, so a row added later is covered
- * without anyone remembering to come back.
- */
 import { describe, expect, it } from "vitest"
 
 import { mergedEnglishBundle, readRepoText, resolves } from "@/i18n/test-bundle"

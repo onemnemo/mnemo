@@ -19,14 +19,7 @@ import { DeckMenu } from "./DeckMenu"
 import { DueBuckets } from "./DueBuckets"
 import { StudySplitButton } from "./StudySplitButton"
 
-/**
- * Deck name, one strip of facts, and the page's actions.
- *
- * The counts here come from the deck summary and are clipped to the preset's daily
- * budget, so they can read lower than the number of rows the matching filter chip
- * turns up in the table below. That is the desktop's behaviour: this line answers
- * "what will I study today", the filter answers "what is in this deck".
- */
+// Counts are clipped to the daily budget and can read lower than the filtered rows.
 export function DeckHeader({ deck }: { deck: DeckSummaryDto }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
@@ -37,8 +30,7 @@ export function DeckHeader({ deck }: { deck: DeckSummaryDto }) {
   const ahead = useAheadCounts(deck.id)
   const retention = retentionReading(deck.retentionPercent, deck.retentionSampleSize)
 
-  // The header is a full replace, so the fields that are not changing have to be
-  // sent back as they are or the update clears them.
+  // The update replaces every field. Unchanged fields are sent back.
   const setIcon = (icon: string | null) =>
     void updateDeck.mutateAsync({
       id: deck.id,
@@ -52,8 +44,6 @@ export function DeckHeader({ deck }: { deck: DeckSummaryDto }) {
     <header className="mt-2">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          {/* The icon is the affordance for changing it, with no separate control,
-              and the empty state is just as clickable. */}
           <h1 className="flex min-w-0 items-center gap-2 text-[22px] font-semibold tracking-[-0.02em] text-ink">
             <EmojiPickerButton
               value={deck.icon}
@@ -86,7 +76,6 @@ export function DeckHeader({ deck }: { deck: DeckSummaryDto }) {
         </div>
       </div>
 
-      {/* One strip of small facts, each with its own mark and space between them rather than dots. */}
       <div className="mt-2.5 ml-9 flex flex-wrap items-center gap-x-[18px] gap-y-1.5 text-[13px] text-ink-3">
         <Fact icon="layers">
           {fc(pluralKey({ one: "DeckCardCountOne", many: "DeckCardCountMany" }, deck.totalCards), { count: formatCount(deck.totalCards) })}
@@ -103,9 +92,7 @@ export function DeckHeader({ deck }: { deck: DeckSummaryDto }) {
           <Fact icon="circle-check">{fc("DeckCaughtUp")}</Fact>
         )}
 
-        {/* No reviews to measure is not 0% remembered, so a small sample shows nothing at all.
-            lastStudied cannot answer this: it is a lifetime timestamp, while the score is
-            measured over a window that may hold nothing. */}
+        {/* A small sample shows nothing. No reviews is not 0% remembered. */}
         {retention !== null ? <Retention percent={retention} variant="header" label={fc("DeckRetentionFormat", { 0: retention })} /> : null}
 
         <Fact icon="calendar-clock">

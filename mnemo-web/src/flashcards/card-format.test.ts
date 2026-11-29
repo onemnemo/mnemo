@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest"
 
 import { parseCardText, plainCardText, type CardInline } from "./card-format"
 
-/** The blocks flattened to a readable shape, so an expectation reads like the card does. */
 function shape(source: string): unknown {
   return parseCardText(source).map((block) =>
     block.kind === "list" ? { list: block.items.map(inline) } : { text: inline(block.content) },
@@ -53,7 +52,7 @@ describe("parseCardText markers", () => {
     expect(one("****twice****")).toEqual([{ bold: [{ bold: ["twice"] }] }])
   })
 
-  it("keeps two runs of the same marker separate rather than joining them", () => {
+  it("keeps two runs of the same marker separate", () => {
     expect(one("**a** and **b**")).toEqual([{ bold: ["a"] }, " and ", { bold: ["b"] }])
   })
 })
@@ -83,7 +82,7 @@ describe("parseCardText literals", () => {
 })
 
 describe("parseCardText maths", () => {
-  it("keeps a formula whole rather than reading markers into it", () => {
+  it("keeps a formula whole", () => {
     expect(one("$5 * 3$")).toEqual([{ math: "5 * 3", display: false }])
   })
 
@@ -263,7 +262,7 @@ describe("plainCardText maths", () => {
     expect(plainCardText("Define $K_m$ and $V_{max}$ for $x^2 + y^{n+1}$")).toBe("Define Kₘ and Vₘₐₓ for x² + yⁿ⁺¹")
   })
 
-  it("marks a script that has no Unicode form plainly rather than gluing it on", () => {
+  it("marks a script with no Unicode form in plain notation", () => {
     expect(plainCardText("$k_{cat}$ and $e^{i\\pi}$")).toBe("k_(cat) and e^(iπ)")
   })
 

@@ -1,12 +1,6 @@
 import { flattenMath, splitMath } from "./math"
 
-// The grammar the card editor's format bar writes, and nothing else: `**bold**`, `*italic*`,
-// `__underline__`, `` `code` ``, `==highlight==`, and a line opening with `- ` as a bullet. A
-// reading over its base text is `[漢字](かんじ)`, which an Anki import writes for furigana.
-//
-// A general markdown parser is the wrong tool for it. CommonMark reads `__x__` as strong rather
-// than underline and has no `==x==` at all, so it would misread the bar's own output on cards
-// people have already saved. Kept free of React so the parse is testable on its own.
+// Not CommonMark. It reads __x__ as strong and has no ==x== form.
 
 export type CardMark = "bold" | "italic" | "underline" | "code" | "highlight"
 
@@ -20,7 +14,7 @@ export type CardBlock =
   | { kind: "text"; content: CardInline[] }
   | { kind: "list"; items: CardInline[][] }
 
-/** Longest first, so `**` is never read as two italics. */
+/** Longest first so `**` is not read as two italics. */
 const MARKERS: [string, CardMark][] = [
   ["**", "bold"],
   ["__", "underline"],
@@ -29,19 +23,14 @@ const MARKERS: [string, CardMark][] = [
   ["`", "code"],
 ]
 
-// The optional carriage return keeps an imported card's line endings out of the item.
+// The optional carriage return keeps imported line endings out of the item.
 const BULLET = /^[ \t]*- (.*?)\r?$/
 
 const WHITESPACE = /\s/
 
 const WORD = /[\p{L}\p{N}]/u
 
-/**
- * One character of the source, or one whole formula.
- *
- * A formula stands in as a single non-space character so a marker pressed against one counts as
- * flanked by content, which is what makes `**$E=mc^2$**` bold rather than four stray asterisks.
- */
+// A formula counts as one character. `**$E=mc^2$**` is bold.
 type Unit = { char: string; math?: { value: string; display: boolean } }
 
 const MATH_UNIT = "\uE000"
@@ -87,17 +76,12 @@ function markerAt(units: Unit[], at: number): [string, CardMark] | null {
   return null
 }
 
-// A base is written in Han characters and kana only, by the code point ranges `BaseRanges` lists in
-// AnkiFurigana.cs, and a reading is letters with the marks
-// readings use. Anything else, such as `[Mädchen](girl)`, a footnote, a link or a file path, is text.
+// Keep in step with BaseRanges in AnkiFurigana.cs.
 const RUBY_BASE =
   /^[\u2E80-\u2FDF\u3005-\u3007\u3021-\u3029\u3038-\u303B\u3041-\u3096\u309D-\u309F\u30A1-\u30FA\u30FC-\u30FF\u31F0-\u31FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFF66-\uFF9D\u{20000}-\u{2FA1F}\u{30000}-\u{3134F}]+$/u
 const RUBY_READING = /^[\p{L}\p{M} '\-ー・]+$/u
 
-/**
- * A `[base](reading)` pair opening at `at`, not preceded by `!`. The C# twin is
- * `AnkiFurigana.IsRuby`, and `ruby-pairs.json` pins both to the same answers.
- */
+// Must match AnkiFurigana.IsRuby. The ruby-pairs.json fixture checks it.
 function rubyAt(units: Unit[], at: number): { base: string; reading: string; length: number } | null {
   if (units[at]?.char !== "[" || units[at].math || units[at - 1]?.char === "!") return null
   const read = (from: number, stop: string, banned: string): { text: string; end: number } | null => {
@@ -144,13 +128,7 @@ function delimiter(
   }
 }
 
-/**
- * Splits the run into text, formulas and marker delimiters.
- *
- * A delimiter records whether it may open or close rather than being paired here: a marker with
- * a space on the inside is arithmetic or punctuation, not formatting, which is the only thing
- * that keeps `5 * 3 * 2` and `a == b == c` from swallowing their middles.
- */
+// Spaces inside a delimiter stop it opening or closing. 5 * 3 * 2 stays as typed.
 function tokenize(units: Unit[]): Token[] {
   const tokens: Token[] = []
   let at = 0
@@ -164,8 +142,7 @@ function tokenize(units: Unit[]): Token[] {
       const before = units[at - 1]
       const after = units[at + 3]
       const run = delimiter("***", "bold", before, after)
-      // The toolbar can place bold around italic or italic around bold. A closing run reverses
-      // the opening order so both paths produce properly nested delimiters.
+      // The toolbar nests bold and italic either way. A closing run reverses the order.
       const order: [string, CardMark][] = run.closes && !run.opens
         ? [["*", "italic"], ["**", "bold"]]
         : [["**", "bold"], ["*", "italic"]]
@@ -187,9 +164,7 @@ function tokenize(units: Unit[]): Token[] {
       const [marker, mark] = found
       const before = units[at - 1]
       const after = units[at + marker.length]
-      // A marker pressed into a word on its outside is part of the word: `2*3*4` is a
-      // product and `__init__` is a name, and neither was written with the format bar,
-      // which always wraps a selection that has whitespace or punctuation around it.
+      // A marker touching a word on its outside stays as typed. 2*3*4 is left alone.
       tokens.push(delimiter(marker, mark, before, after))
       at += marker.length
       continue
@@ -218,7 +193,6 @@ function findClose(tokens: Token[], from: number, marker: string): number {
   return -1
 }
 
-/** The source these tokens were read from, for a code span, where a marker is part of the quote. */
 function sourceOf(tokens: Token[]): string {
   return tokens
     .map((token) => {
@@ -258,7 +232,6 @@ function pairMarks(tokens: Token[]): CardInline[] {
     }
 
     const close = token.opens ? findClose(tokens, at + 1, token.marker) : -1
-    // An empty pair is two markers the writer left behind, so it stays on screen as typed.
     if (close > at + 1) {
       const inner = tokens.slice(at + 1, close)
       nodes.push({
@@ -279,13 +252,7 @@ function parseInline(source: string): CardInline[] {
   return pairMarks(tokenize(unitsOf(source)))
 }
 
-/**
- * Card text as blocks to render.
- *
- * Text keeps its newlines: the surfaces lay it out with `white-space: pre-wrap`, so a run of
- * plain text has to reach them as one string or every card gains line breaks it never had.
- * Only a bullet run is lifted out into a list of its own.
- */
+// Plain text stays one string because the screens use pre-wrap.
 export function parseCardText(source: string): CardBlock[] {
   const text = source ?? ""
   const lines = text.split("\n")
@@ -298,7 +265,6 @@ export function parseCardText(source: string): CardBlock[] {
   const flush = () => {
     const joined = run.join("\n")
     run = []
-    // Blank lines around a list are what separated it from the text before the list existed.
     if (joined.trim()) blocks.push({ kind: "text", content: parseInline(joined) })
   }
 
@@ -329,11 +295,6 @@ function plainInline(nodes: CardInline[]): string {
     .join("")
 }
 
-/**
- * The card's text with the markers read out and dropped, for a table row that shows one line
- * of it and has no room to render anything. A formula reads out flat the way `flattenMath`
- * flattens it, and a bullet list is its items one per line.
- */
 export function plainCardText(source: string): string {
   return parseCardText(source)
     .map((block) =>

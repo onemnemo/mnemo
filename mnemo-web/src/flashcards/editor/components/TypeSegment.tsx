@@ -2,7 +2,6 @@ import type { CardType } from "@/api/types"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-/** The Classic | Cloze switch in the editor header. */
 export function TypeSegment({ value, onChange }: { value: CardType; onChange: (next: CardType) => void }) {
   const t = useT()
 

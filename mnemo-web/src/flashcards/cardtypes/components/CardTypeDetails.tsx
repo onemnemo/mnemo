@@ -11,7 +11,6 @@ import { CardTypeCards } from "./CardTypeCards"
 import { CardTypeFields } from "./CardTypeFields"
 import { FIELD } from "./field-styles"
 
-/** The pane for the selected card type: what it is called, what it asks for, what it makes. */
 export function CardTypeDetails({
   draft,
   onRename,
@@ -65,8 +64,6 @@ export function CardTypeDetails({
         onAddField={onAddField}
       />
 
-      {/* A generated type decides its own cards from what is written in one field, so there is
-          nothing here to lay out and saying so beats an empty section. */}
       {draft.generator ? (
         <p className="rounded-lg bg-canvas-sunken px-3 py-2.5 text-[12.5px] leading-[17px] text-ink-2">
           {draft.generator === OCCLUSION_GENERATOR

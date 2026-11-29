@@ -4,7 +4,6 @@ import { useT } from "@/i18n/useT"
 import { ActionHint, Hint, HintLine } from "../KeyHints"
 import { RevealBar } from "../RevealBar"
 
-/** The wide bar under the screen, and the keys it answers to. */
 export function BetweenFooter({
   model,
   onContinue,

@@ -3,10 +3,6 @@ import type { ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 
-/**
- * A split `[- value +]` counter, matching the desktop's stepper rather than a spin box: the
- * value is typeable, and the two buttons sit on either side of it instead of stacking.
- */
 export function NumberStepper({
   value,
   min = 0,
@@ -18,19 +14,18 @@ export function NumberStepper({
   min?: number
   max: number
   onChange: (next: number) => void
-  /** Accessible name, since the visible label lives in the row shell. */
+  // Accessible name. The visible label lives in the row shell.
   label: string
 }) {
   const [draft, setDraft] = useState(String(value))
 
-  // Follow the value when it changes elsewhere - a preset switch, or "Restore defaults".
   useEffect(() => setDraft(String(value)), [value])
 
   const clamp = (next: number) => Math.min(max, Math.max(min, next))
 
   const step = (delta: number) => onChange(clamp(value + delta))
 
-  /** Anything unreadable snaps back to the last good value rather than committing a NaN. */
+  // An unreadable value snaps back. NaN is never committed.
   const commit = () => {
     const parsed = Number(draft.trim())
     if (draft.trim() === "" || !Number.isFinite(parsed)) {

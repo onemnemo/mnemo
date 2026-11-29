@@ -2,15 +2,11 @@ import { useEffect, useRef, useState, type RefObject } from "react"
 
 import { isEditableTarget } from "@/keybinds/chord"
 
-/** Controls that act on Space themselves, which keep it even while the pointer rests on the stage. */
+// These keep Space for themselves. That holds even over the stage.
 function takesSpace(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("button, a[href], select, summary, [role=button], [role=checkbox], [role=menuitem], [role=switch], [role=tab]") !== null
 }
 
-/**
- * Whether Space is held while the pointer is over the element, which turns a drag into a pan. A
- * Space typed into a field is the field's and does not count.
- */
 export function useSpaceHeld(element: RefObject<HTMLElement | null>): boolean {
   const [held, setHeld] = useState(false)
   const over = useRef(false)

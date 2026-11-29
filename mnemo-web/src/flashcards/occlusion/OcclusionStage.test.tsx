@@ -68,7 +68,7 @@ describe("OcclusionStage panning", () => {
     pointer("pointermove", 110, 1)
 
     expect(change).toHaveBeenCalledTimes(1)
-    // 10px of pointer travel moves the centre by 10px of the 1186px zoomed image, to the left.
+    // Travel of 10px moves the centre by 10 of the 1186px zoomed width.
     expect(change.mock.calls[0][0].cx).toBeCloseTo(0.5 - 10 / 1186, 5)
   })
 

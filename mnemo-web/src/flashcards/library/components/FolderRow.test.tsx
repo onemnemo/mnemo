@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** Renaming from either menu leaves the inline field mounted on the real row. */
-
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -66,7 +64,6 @@ function mountRow(expanded = true): void {
   mount(<FolderRow row={row(expanded)} onToggle={() => {}} onImport={() => {}} onExport={() => {}} onDelete={() => {}} drag={drag} />)
 }
 
-/** The editor mounts on a microtask, then Radix restores focus from a timeout. Run both in order. */
 async function settle(): Promise<void> {
   await act(async () => {})
   await act(async () => {
@@ -90,15 +87,12 @@ function openEditor(): HTMLInputElement {
   return input!
 }
 
-/** Every menu row currently on screen, by its label. */
 function rowLabels(): string[] {
   return [...document.querySelectorAll("[role='menuitem']")].map((el) => el.textContent?.trim() ?? "")
 }
 
 function openContextMenu(): void {
   act(() => {
-    // The press that raises the menu focuses the row first, and that is the element Radix
-    // hands focus back to on the way out, so the row has to hold it here too.
     rowElement().focus()
     rowElement().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
   })
@@ -120,7 +114,6 @@ function chooseMenuItem(label: string): void {
   })
 }
 
-/** React tracks the value it last wrote, so a bare assignment reads back as no change. */
 function type(input: HTMLInputElement, value: string): void {
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
   act(() => {
@@ -314,9 +307,6 @@ describe("FolderRow menus", () => {
     expect(fromOverflow).toEqual(fromRightClick)
   })
 
-  // Rename is the only verb that keeps focus. Holding it for the whole menu would leave a
-  // keyboard user on the body after Escape or a twirl, with the next Tab back at the top of
-  // the page and the overflow button faded out again.
   it("hands the row back its focus when the right-click menu closes on anything else", async () => {
     mountRow()
 

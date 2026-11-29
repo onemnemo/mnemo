@@ -11,7 +11,6 @@ import { SelectStrip, STRIP_HOVER } from "@/components/ui/select-strip"
 import { useCheckboxDrag } from "@/components/ui/useCheckboxDrag"
 import { BACK_CELL, DECK_CELL, ROW_GRID } from "./rowLayout"
 
-/** The column header, the rows and the count-and-pager footer, for the collection-wide table. */
 export function BrowseTable({
   page,
   decksById,
@@ -19,7 +18,6 @@ export function BrowseTable({
   now,
 }: {
   page: CardPageDto
-  /** Deck names resolved client-side; a card whose deck was just deleted falls back to its id. */
   decksById: Map<string, DeckSummaryDto>
   actions: BrowseRowActions
   now: number
@@ -59,7 +57,6 @@ export function BrowseTable({
         <span className={BACK_CELL}>{fc("ColBack")}</span>
         <span className={DECK_CELL}>{fc("ColDeck")}</span>
         <span>{fc("ColState")}</span>
-        {/* Due is the only sortable column, as on the deck table. */}
         <button type="button" onClick={toggleDueSort} className="flex items-center justify-end gap-1 hover:text-ink">
           {fc("ColDue")}
           <AppIcon name={sortDescending ? "chevron-down" : "chevron-up"} size={10} />

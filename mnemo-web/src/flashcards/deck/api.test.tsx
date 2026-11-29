@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * A move can land cards in a deck this hook was never scoped to, so unlike every other
- * card mutation here it has to invalidate every open deck's cache rather than just the
- * one it was constructed for. Drives the real hook through a QueryClient and checks the
- * query keys that end up invalidated, rather than the request that goes out.
- */
-
 import { act, StrictMode } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createRoot, type Root } from "react-dom/client"
@@ -49,8 +42,7 @@ afterEach(() => {
 })
 
 describe("useMoveCards", () => {
-  it("invalidates every open deck's cache, not just the deck it was constructed for", async () => {
-    // Neither deck below is "deck-a", the id the hook itself was scoped to.
+  it("invalidates every open deck's cache", async () => {
     client.setQueryData([...deckKey("deck-b"), "cards"], { items: [] })
     client.setQueryData([...deckKey("deck-c"), "cards"], { items: [] })
 

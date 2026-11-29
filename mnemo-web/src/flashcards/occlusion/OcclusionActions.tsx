@@ -2,7 +2,6 @@ import { useT } from "@/i18n/useT"
 
 import { CardAction } from "../session/components/CardCorner"
 
-/** The image controls at the head of the card's corner: Show masks (hide all only), Zoom in, Fit while zoomed. */
 export function OcclusionActions({
   canShowMasks,
   showMasks,

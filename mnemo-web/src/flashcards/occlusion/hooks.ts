@@ -4,14 +4,13 @@ import type { Size } from "./geometry"
 import { COMPACT_MAX_HEIGHT } from "./layout"
 
 export interface ImageLoad {
-  /** The image's own pixel size once the shown `<img>` has decoded it. */
+  // Pixel size once the shown img has decoded.
   natural: Size | null
   failed: boolean
   onLoad: (event: SyntheticEvent<HTMLImageElement>) => void
   onError: () => void
 }
 
-/** Tracks the `<img>` the stage renders, so the image is fetched and decoded once and a failure is visible. */
 export function useImageLoad(url: string | null): ImageLoad {
   const [state, setState] = useState<{ url: string | null; natural: Size | null; failed: boolean }>({
     url,
@@ -46,7 +45,6 @@ function sameSize(a: Size, b: Size): boolean {
   return a.w === b.w && a.h === b.h
 }
 
-/** The content box of an element, kept current as it resizes. Zero until it is measured. */
 export function useElementSize(ref: RefObject<HTMLElement | null>): Size {
   const [size, setSize] = useState<Size>({ w: 0, h: 0 })
 
@@ -64,10 +62,6 @@ export function useElementSize(ref: RefObject<HTMLElement | null>): Size {
   return size
 }
 
-/**
- * The room the nearest scrolling card column gives its card, or null when the card is not in one.
- * The column is found by attribute so the card does not need to be handed its parent.
- */
 export function useColumnRoom(card: RefObject<HTMLElement | null>): Size | null {
   const [room, setRoom] = useState<Size | null>(null)
 
@@ -85,15 +79,11 @@ export function useColumnRoom(card: RefObject<HTMLElement | null>): Size | null 
   return room
 }
 
-/** Card height minus the image row's: the padding, the question and the reserved answer block. */
 export function chromeOf(cardHeight: number, rowHeight: number): number {
   return Math.max(0, cardHeight - rowHeight)
 }
 
-/**
- * Pixels the card spends on everything except the row holding the image. The row, not the image
- * box, is subtracted, so an answer sitting beside the image cannot feed back into the box height.
- */
+// Subtracts the row. A side answer must not feed back into the height.
 export function useChrome(card: RefObject<HTMLElement | null>, row: RefObject<HTMLElement | null>): number {
   const [chrome, setChrome] = useState(0)
 
@@ -111,7 +101,6 @@ export function useChrome(card: RefObject<HTMLElement | null>, row: RefObject<HT
   return chrome
 }
 
-/** Whether the window is short enough that the answer goes beside the image. */
 export function useCompactHeight(): boolean {
   const query = `(max-height: ${COMPACT_MAX_HEIGHT}px)`
   const [compact, setCompact] = useState(() => typeof matchMedia === "function" && matchMedia(query).matches)

@@ -14,7 +14,6 @@ const GRADE_FILL: Record<ReviewGrade, string> = {
   easy: "bg-ink",
 }
 
-/** How the deck just studied went: its name and figures, then the split of the answers. */
 export function AnswerCard({
   mark,
   caption,

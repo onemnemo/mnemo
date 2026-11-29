@@ -4,13 +4,6 @@ import { draftFromStored, type DraftAttachment } from "../editor/draft"
 import { OCCLUSION_GENERATOR, generate, type FactLike, type GeneratedCard } from "./generation"
 import { OCCLUSION_IMAGE_FIELD, OCCLUSION_MASKS_FIELD, occlusionFieldTooLong, parseOcclusion } from "./occlusion"
 
-/**
- * Material as the editor holds it: a value and a set of attachments per field of the card type.
- *
- * Attachments are keyed by field rather than by card side, which is what lets one picture follow
- * the field it belongs to onto whichever side of whichever card shows it. The `side` a
- * {@link DraftAttachment} still carries is a placeholder the server rewrites per card.
- */
 export interface FactDraft {
   deckId: string
   typeId: string
@@ -40,21 +33,12 @@ export function draftFromFact(fact: FactDto): FactDraft {
   }
 }
 
-/**
- * The deck an edit should file its material under.
- *
- * Material goes on naming the deck it was written in after a card it made has been moved to another
- * one, so that name can outlive the deck itself and reach the editor pointing at a deck the
- * collection no longer has. The deck the card being edited is filed in is the one to fall back to,
- * which is what the desktop editor has always started from.
- *
- * No decks at all means they have not loaded yet, which is not the same as the named one being gone.
- */
+// Keeps the named deck while no decks are loaded yet.
 export function resolveDraftDeck(deckId: string, deckIds: readonly string[], cardDeckId: string): string {
   return deckIds.length === 0 || deckIds.includes(deckId) ? deckId : cardDeckId
 }
 
-/** The view the generator wants, still holding the attachments this edit has not saved yet. */
+// The generator reads attachments this edit has not saved yet.
 export function asFactLike(draft: FactDraft): FactLike<DraftAttachment> {
   return { values: draft.values, media: draft.media }
 }
@@ -63,23 +47,11 @@ function fieldKey(name: string): string {
   return name.trim().toLowerCase()
 }
 
-/** The image and masks fields of an occlusion type are filled by its editor, never by a carry over. */
+// The occlusion editor fills these fields. Never copy them from another type.
 function isOcclusionOwned(type: CardTypeDto, fieldId: string): boolean {
   return type.generator === OCCLUSION_GENERATOR && (fieldId === OCCLUSION_IMAGE_FIELD || fieldId === OCCLUSION_MASKS_FIELD)
 }
 
-/**
- * Moves a draft onto another card type, carrying what it holds.
- *
- * Field ids belong to the type that declared them, so a draft's values and pictures mean nothing to
- * the type it is changing to and would be stranded under ids the new type has never heard of.
- * Fields sharing a name keep their material; whatever is left falls into the slots still free, in
- * order, which is what lands a Front and a Back in a Text and an Extra. Material the new type has
- * no field for is dropped, since there would be nowhere to show it or edit it back out.
- *
- * An occlusion type is the exception: its masks never carry or fill, and the first picture of any
- * other type lands on its image field. Its picture is dropped when the new type has no image field.
- */
 export function retypeDraft(draft: FactDraft, from: CardTypeDto | undefined, to: CardTypeDto): FactDraft {
   if (!from || from.id === to.id) return { ...draft, typeId: to.id }
 
@@ -96,9 +68,6 @@ export function retypeDraft(draft: FactDraft, from: CardTypeDto | undefined, to:
     moves.push([field.id, target])
   }
 
-  // Whatever a name did not place goes into the slots nothing claimed, both sides read in the order
-  // the type editor shows them, so the carry over is the one someone looking at the two lists would
-  // have drawn themselves.
   const free = targets.filter((field) => !taken.has(field.id))
   for (const field of sources) {
     if (moves.some(([id]) => id === field.id)) continue
@@ -125,19 +94,16 @@ export function retypeDraft(draft: FactDraft, from: CardTypeDto | undefined, to:
   return { ...draft, typeId: to.id, values, media }
 }
 
-/** What an occlusion draft holds that no other type can carry: its picture and its masks. */
 export interface OcclusionStash {
   typeId: string
   masks: string | undefined
   image: DraftAttachment[] | undefined
 }
 
-/** Takes the picture and masks out of a draft before it moves to a type that would drop them. */
 export function stashOcclusion(draft: FactDraft): OcclusionStash {
   return { typeId: draft.typeId, masks: draft.values[OCCLUSION_MASKS_FIELD], image: draft.media[OCCLUSION_IMAGE_FIELD] }
 }
 
-/** Puts a stash back on a draft that has just moved onto the type it came from. */
 export function restoreOcclusion(draft: FactDraft, stash: OcclusionStash): FactDraft {
   const values = { ...draft.values }
   if (stash.masks) values[OCCLUSION_MASKS_FIELD] = stash.masks
@@ -146,10 +112,6 @@ export function restoreOcclusion(draft: FactDraft, stash: OcclusionStash): FactD
   return { ...draft, values, media }
 }
 
-/**
- * The cards an edit would move to the trash: those on disk whose layout no longer produces anything,
- * with their review history. Worth saying before a change of type rather than after.
- */
 export function droppedCards(
   before: { type: CardTypeDto; draft: FactDraft },
   after: { type: CardTypeDto; draft: FactDraft },
@@ -165,15 +127,11 @@ export function droppedCardCount(
   return droppedCards(before, after).length
 }
 
-/** What saving a draft over the stored material does to the cards that already exist. */
 export interface CardLoss {
-  /** The cards that would move to the trash. */
   removed: GeneratedCard<DraftAttachment>[]
-  /** How many of the existing cards the save leaves alone. */
   kept: number
 }
 
-/** Nothing is lost for new material, or when the stored type is no longer on the list. */
 export function cardLoss(
   loaded: FactDto | undefined,
   types: readonly CardTypeDto[],
@@ -191,17 +149,10 @@ function hasSomething(text: string, attachments: DraftAttachment[]): boolean {
   return text.trim().length > 0 || attachments.length > 0
 }
 
-/**
- * Whether a save is worth making.
- *
- * The server refuses material that would make no cards at all, since a fact with no cards is
- * unreachable afterwards. The editor holds out for a bit more than that: a card blank on one side
- * is not a card either, and an ordinary layout fires whether or not anything was typed into it, so
- * without this an empty form would look saveable.
- */
+// The server refuses material with no cards.
 export function canSaveFact(type: CardTypeDto | undefined, draft: FactDraft): boolean {
   if (!type || !draft.deckId) return false
-  // An image with at least one mask makes cards; the labels and the text around them are optional.
+  // The labels and the text around the masks are optional.
   if (type.generator === OCCLUSION_GENERATOR) {
     return !occlusionFieldTooLong(draft.values[OCCLUSION_MASKS_FIELD]) && generate(type, asFactLike(draft)).length > 0
   }
@@ -232,10 +183,6 @@ export function toSaveFact(id: string | null, draft: FactDraft): SaveFactDto {
   }
 }
 
-/**
- * The part of the draft that decides whether closing would lose work. The deck and the card type
- * are deliberately left out: changing either before typing anything is not worth a warning.
- */
 export interface FactDraftSnapshot {
   values: string
   media: string

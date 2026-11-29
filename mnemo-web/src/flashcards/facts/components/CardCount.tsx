@@ -7,10 +7,6 @@ import { displayNames } from "../../cardtypes/builtin-names"
 import { asFactLike, canSaveFact, type FactDraft } from "../fact-draft"
 import { clozeOrdinalFromKey, generate } from "../generation"
 
-/**
- * The cards Add card would save now, counted as it is typed, named in the tooltip. Nothing is
- * counted until the draft can be saved, and then the line is not drawn at all.
- */
 export function CardCount({ type, draft }: { type: CardTypeDto | undefined; draft: FactDraft }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)

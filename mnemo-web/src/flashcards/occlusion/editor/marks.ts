@@ -1,12 +1,11 @@
 import type { History } from "./history"
 
-/** The selection on either side of one undo step, so undo and redo can show what came back. */
+// Lets undo and redo show what came back.
 export interface Step {
   before: string[]
   after: string[]
 }
 
-/** Steps kept in line with a history's past and future. */
 export interface Marks {
   past: Step[]
   future: Step[]
@@ -14,7 +13,7 @@ export interface Marks {
 
 export const NO_MARKS: Marks = { past: [], future: [] }
 
-/** Marks after a commit: a new step is added when the history grew, else the last step is extended. */
+// A new step is added when history grew. Otherwise the last step is extended.
 export function markCommit<T>(marks: Marks, before: History<T>, after: History<T>, selection: { before: string[]; after: string[] }): Marks {
   if (after === before) return marks
   const pushed = after.past.length > 0 && after.past[after.past.length - 1] === before.present

@@ -33,12 +33,7 @@ import { BrowseToolbar } from "./components/BrowseToolbar"
 import { CardPeek } from "./components/CardPeek"
 import { useBrowseView } from "./store"
 
-/**
- * The collection-wide card browser: every deck's cards in one table, filtered and searched the
- * same way one deck's table is. Generalizes deck/DeckPage.tsx; see that file for the shared
- * shape (debounced search, batch actions clearing the selection, the missing-deck redirect has
- * no counterpart here since there is no one deck that can go missing from under the page).
- */
+// Search and batch rules must stay in step with deck/DeckPage.tsx.
 export function BrowsePage() {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
@@ -59,13 +54,11 @@ export function BrowsePage() {
   const openEdit = useCardEditor((s) => s.openEdit)
 
   const [peekId, setPeekId] = useState<string | null>(null)
-  // The cards the reschedule dialog is open for, or null while it is closed.
   const [rescheduling, setRescheduling] = useState<CardViewDto[] | null>(null)
   // The card whose deck picker is open from its context menu, and where the menu was.
   const [choosing, setChoosing] = useState<MoveChoice | null>(null)
   const closePicker = useCallback(() => setChoosing(null), [])
 
-  // Debounced so a fast typist issues one request, not one per keystroke.
   useEffect(() => {
     const timer = setTimeout(commitSearch, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
@@ -113,16 +106,13 @@ export function BrowsePage() {
   const selectedIds = selectedViews.map((item) => item.card.id)
   const peekView = peekId ? (page?.items ?? []).find((item) => item.card.id === peekId) ?? null : null
 
-  // A context menu action on a single unselected row must not disturb an
-  // unrelated multi-selection sitting elsewhere on the page, so the selection
-  // only clears when the ids the action just touched were part of it.
+  // Clears the selection only if a touched id was selected.
   const run = async (ids: string[], action: Promise<unknown>) => {
     await action
     if (ids.some((cardId) => selected.has(cardId))) clearSelection()
   }
 
-  // Beside `run` rather than through it: it clears the selection on the same rule, but the
-  // answer is the undoable batch and `run` has nowhere to put one.
+  // Separate from run because it passes on the undoable batch.
   const removeCards = async (ids: string[]) => {
     const action = await deleteCards.mutateAsync(ids)
     if (ids.some((cardId) => selected.has(cardId))) clearSelection()
@@ -134,8 +124,6 @@ export function BrowsePage() {
     if (view) setRescheduling([view])
   }
 
-  // The toast repeats the dialog's own sentence rather than inventing a second, shorter one
-  // that could drift out of agreement with it.
   const rescheduled = (summary: string) => {
     toast.success(fc("RescheduleDoneTitle"), { description: summary })
     if (rescheduling?.some((view) => selected.has(view.card.id))) clearSelection()

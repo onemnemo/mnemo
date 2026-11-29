@@ -21,10 +21,7 @@ interface SessionKeyActions {
   toggleMasks: () => void
 }
 
-/**
- * The review screen's keyboard. On the page it listens on the window, and in a panel only while
- * focus is inside `root`, so typing elsewhere never grades a card.
- */
+/** In a panel keys listen only inside root. Typing elsewhere never grades a card. */
 export function useSessionKeys({
   root,
   inPanel,
@@ -38,8 +35,7 @@ export function useSessionKeys({
   actionFor: ReturnType<typeof useLocalActions>
   actions: SessionKeyActions
 }) {
-  // The listener wants whatever these are on the keypress, not on the render that bound it, so
-  // they ride in refs rather than making the listener rebind on every render.
+  // Refs let the listener read the latest values without rebinding on every render.
   const runRef = useRef(run)
   runRef.current = run
   const actionsRef = useRef(actions)
@@ -48,8 +44,7 @@ export function useSessionKeys({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat) return
-      // A dialog is focus-trapped, but this listener is on the window and still fires, including
-      // behind the app's own "leave session?" confirm, where Space would grade the card it asks about.
+      // The window listener fires behind an open dialog.
       if (isModalOpen()) return
       if (isEditableTarget(event.target)) return
 
@@ -73,8 +68,6 @@ export function useSessionKeys({
 
       const state = useSession.getState()
 
-      // Works on the completion screen too: undo there pulls the last card back rather than
-      // being a no-op.
       if (hit.actionId === "flashcards-session.undo") {
         event.preventDefault()
         if (!between) void state.undo()

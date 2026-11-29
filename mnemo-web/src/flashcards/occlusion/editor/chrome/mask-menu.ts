@@ -13,13 +13,11 @@ export interface MaskMenuItem {
 }
 
 export interface MaskMenuState {
-  /** How many cards the selection spans. */
   cards: number
-  /** The selection is exactly one group, so Group reads Ungroup. */
+  // Group reads Ungroup when the selection is one group.
   isGroup: boolean
 }
 
-/** The items for a mask or its Cards row. One list, drawn by both menus. */
 export function maskMenuItems(
   t: TranslateFn,
   state: MaskMenuState,

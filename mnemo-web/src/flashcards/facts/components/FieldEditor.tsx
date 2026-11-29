@@ -21,7 +21,6 @@ import {
 } from "../../editor/editor-state"
 import type { FieldWaiting } from "../fact-fields"
 
-/** One field of a card type as a sheet. Attachments hang off the field, not off a card side. */
 export function FieldEditor({
   field,
   value,
@@ -37,15 +36,10 @@ export function FieldEditor({
 }: {
   field: CardTypeFieldDto
   value: string
-  /** Whether this field carries the deletions, which is what puts the cloze button on the bar. */
   isCloze: boolean
-  /** Focus this field whenever the value changes; ignored when not supplied. */
   focusSignal?: number
-  /** The first field of the type, which is written large and given more room. */
   primary: boolean
-  /** Set while a card of the type is held back until this field has text. */
   waiting?: FieldWaiting
-  /** No card needs this field, so the label says so while no card waits on it. */
   optional?: boolean
   attachments: DraftAttachment[]
   onChange: (next: string) => void
@@ -71,8 +65,7 @@ export function FieldEditor({
     const end = Math.max(element.selectionStart, element.selectionEnd)
     const edit = transform(value, start, end)
     onChange(edit.text)
-    // The caret has to be placed after React has written the new value, or it lands in the old
-    // text and the browser moves it to the end.
+    // Runs after React writes the new value. Otherwise the caret goes to the end.
     requestAnimationFrame(() => {
       element.focus()
       const caret = Math.max(0, Math.min(edit.caret, edit.text.length))
@@ -108,7 +101,6 @@ export function FieldEditor({
       }}
       className={cn(
         "group/f grid grid-cols-[minmax(0,1fr)_auto]",
-        // The sheet you are about to drop into says so itself.
         dragging ? "rounded-[10px] bg-accent-wash shadow-[0_0_0_1.5px_var(--accent)]" : SHEET,
       )}
     >
@@ -167,8 +159,6 @@ export function FieldEditor({
         }}
         onPaste={(event) => {
           const files = Array.from(event.clipboardData.files)
-          // Only swallow the paste when it actually carried an image; a mixed clipboard should
-          // still drop its text into the box.
           if (files.some((file) => file.type.startsWith("image/"))) event.preventDefault()
           attach(files)
         }}

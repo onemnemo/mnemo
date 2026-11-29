@@ -10,15 +10,13 @@ const CardTypeManager = lazy(() =>
   import("./CardTypeManager").then((m) => ({ default: m.CardTypeManager })),
 )
 
-/** Mounted once at the app shell; renders only while the manager is open. */
 export function CardTypeOverlay() {
   const open = useCardTypeManager((state) => state.open)
   const initialTypeId = useCardTypeManager((state) => state.initialTypeId)
   const close = useCardTypeManager((state) => state.close)
 
   if (!open) return null
-  // Keyed on the type it opened for, so reopening starts from the stored types again rather than
-  // from edits that were closed away from.
+  // Keyed on the type so reopening starts from stored types and drops closed edits.
   return (
     <Suspense fallback={<CardTypeManagerShell />}>
       <CardTypeManager key={initialTypeId ?? "all"} initialTypeId={initialTypeId} onClose={close} />
@@ -26,15 +24,7 @@ export function CardTypeOverlay() {
   )
 }
 
-/**
- * The manager's own chrome with nothing in it yet, shown while its code is still being fetched, so
- * the dialog appears the instant it is asked for rather than leaving the trigger looking dead.
- * Portalled by hand rather than through Radix: there is no dialog primitive mounted until the real
- * content lands, only this placeholder.
- *
- * Sized to the geometry the manager first paints, so the chunk landing swaps the contents and not
- * the frame. The body needs a definite height: left to size itself it collapses to its padding.
- */
+// The body needs a definite height.
 function CardTypeManagerShell() {
   return createPortal(
     <div className="fixed inset-0 z-50 bg-black/50">

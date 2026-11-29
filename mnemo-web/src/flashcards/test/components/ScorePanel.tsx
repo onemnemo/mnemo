@@ -7,14 +7,7 @@ import { useT } from "@/i18n/useT"
 import { promptText } from "../../study"
 import { deltaMessage, roundPercent, scorePct, tested, type TestTally } from "../test"
 
-/**
- * The end-of-test score. The percentage comes from the tally on screen rather than from the
- * recorded attempt, so it is there the moment the last card is graded; the comparisons - better
- * than last time, the best, the trend - need the write to have landed and appear when it does.
- *
- * The mix comes before the number: "78%" does not say whether you half-knew nine cards or flatly
- * missed two, and the list of what you missed is the thing you actually act on next.
- */
+/** Comparisons with earlier attempts appear once the write has saved. */
 export function ScorePanel({
   deckName,
   tally,
@@ -28,9 +21,7 @@ export function ScorePanel({
   tally: TestTally
   result: TestResultDto | null
   failed: boolean
-  /** The cards graded "missed", in queue order, for the list at the foot of the panel. */
   missed: CardDto[]
-  /** Starts a fresh test over the missed cards; shown only when there are any. */
   onRetake: () => void
   onBackToDeck: () => void
 }) {

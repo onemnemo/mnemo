@@ -1,18 +1,12 @@
 import { useEffect, useRef, useState, type RefObject, type TransitionEvent } from "react"
 
 export interface Exit<T> {
-  /** The latest value, kept while the element fades out after the value went away. */
   shown: T | null
-  /** True from the moment the value goes away until the fade has finished. */
   leaving: boolean
   ref: RefObject<HTMLDivElement | null>
   onTransitionEnd: (event: TransitionEvent) => void
 }
 
-/**
- * Keeps something mounted while its fade-out runs; `leaving` tells the element to fade. Values
- * compare field by field. It unmounts when the transition ends, or after its duration if no end event comes.
- */
 export function useExit<T extends object>(value: T | null): Exit<T> {
   const [kept, setKept] = useState<T | null>(value)
   const ref = useRef<HTMLDivElement>(null)
@@ -23,7 +17,7 @@ export function useExit<T extends object>(value: T | null): Exit<T> {
     if (!leaving) return
     const seconds = parseFloat(ref.current ? getComputedStyle(ref.current).transitionDuration : "0")
     if (!(seconds > 0)) return setKept(null)
-    // A hidden pane or an interrupted transition never reports its end.
+    // A hidden pane or interrupted transition never fires its end event.
     const timer = window.setTimeout(() => setKept(null), seconds * 1000 + 50)
     return () => window.clearTimeout(timer)
   }, [leaving])

@@ -29,8 +29,6 @@ describe("useBrowseView", () => {
 
     useBrowseView.getState().commitSearch()
 
-    // A second commit with nothing new typed must not clobber a page the reader
-    // already turned to.
     expect(useBrowseView.getState().offset).toBe(50)
   })
 

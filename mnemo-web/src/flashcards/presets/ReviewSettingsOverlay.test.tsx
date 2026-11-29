@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Mounts the lazy overlay over a stored preset. The gate tests pin its loading boundary, while
- * the discard tests drive each dismiss gesture through the real dialog and store.
- */
 
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -72,9 +68,6 @@ vi.mock("@/stores/toast", () => ({
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-// Transforming the dialog's chunk for the first time can outrun the default test timeout on a
-// busy machine running the whole suite at once, so that cost is paid here, once, on its own
-// generous budget, rather than inside whichever test happens to run first.
 beforeAll(async () => {
   await import("./ReviewSettings")
 }, 30000)
@@ -102,8 +95,6 @@ function mount(node: ReactNode): void {
 }
 
 async function settle(): Promise<void> {
-  // The dialog is a lazy import behind the gate's own Suspense boundary, so the first flush
-  // after opening has to wait on that chunk rather than assume a synchronous render tree.
   await act(async () => {
     await import("./ReviewSettings")
   })
@@ -233,7 +224,7 @@ describe("ReviewSettingsOverlay discard guard", () => {
 })
 
 describe("a failed load", () => {
-  it("words the failure in the reader's language rather than the host's sentence", async () => {
+  it("shows the failure in the reader's language", async () => {
     mocks.loadError = new ApiError("Something broke on the host.", 500, "internal_error")
 
     open()

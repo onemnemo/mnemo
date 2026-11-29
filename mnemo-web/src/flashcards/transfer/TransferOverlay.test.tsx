@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The split's own contract: the gate renders nothing until the store holds a target, and once it
- * does, the dialog's lazily-loaded content actually mounts. The dialog's own behaviour is not
- * this file's concern - it has its coverage elsewhere (transfer.test.ts, ImportPanel.test.tsx) -
- * this is only the wiring the split adds.
- */
-
 import { act, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -36,9 +29,7 @@ vi.mock("@/stores/toast", () => ({
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-// Transforming the dialog's chunk for the first time can outrun the default test timeout on a
-// busy machine running the whole suite at once, so that cost is paid here, once, on its own
-// generous budget, rather than inside whichever test happens to run first.
+// The first import of the dialog chunk can exceed the default timeout.
 beforeAll(async () => {
   await import("./TransferDialog")
 }, 30000)
@@ -64,8 +55,6 @@ function mount(node: ReactNode): void {
 }
 
 async function settle(): Promise<void> {
-  // The dialog is a lazy import behind the gate's own Suspense boundary, so the first flush
-  // after opening has to wait on that chunk rather than assume a synchronous render tree.
   await act(async () => {
     await import("./TransferDialog")
   })

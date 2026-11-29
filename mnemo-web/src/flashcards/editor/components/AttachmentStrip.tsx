@@ -5,15 +5,7 @@ import { cardAssetUrl, useImageFailure } from "../assets"
 import type { DraftAttachment } from "../draft"
 import { MAX_ATTACHMENTS_PER_SIDE } from "../editor-state"
 
-/**
- * A side's attached images as a compact strip of thumbnails, with an add slot that states how
- * many of the limit are used rather than waiting to reject the file that would go over it.
- *
- * The images sit under their own field: an image belongs to a side, and a separate panel listing
- * every image on the card leaves the reader working out which one is on the back. Removing only
- * drops the draft entry; the stored file is not deleted until the card is saved, so closing the
- * dialog leaves the card exactly as it was.
- */
+// Removing drops only the draft entry. The stored file stays until the card is saved.
 export function AttachmentStrip({
   attachments,
   canAttach,
@@ -83,8 +75,6 @@ function Thumb({
           className="max-h-full max-w-full object-contain"
         />
       ) : (
-        // An attachment imported from outside the managed images directory has no servable id, so
-        // there is nothing to load and the frame stands in for it.
         <AppIcon name="common/image" size={18} className="text-ink-3" />
       )}
       <button

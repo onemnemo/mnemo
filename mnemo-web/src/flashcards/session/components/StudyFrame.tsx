@@ -4,11 +4,6 @@ import { cn } from "@/lib/utils"
 
 import { Swap } from "./Swap"
 
-/**
- * The study screen's frame, shared by review and test: a card column over a bottom bar. An
- * occlusion card pins to the top so its image is sized to what the column leaves, and the column
- * scrolls once a card runs long so the bar stays visible.
- */
 export function StudyFrame({
   occlusion,
   revealed,
@@ -19,9 +14,7 @@ export function StudyFrame({
   occlusion: boolean
   revealed: boolean
   card: ReactNode
-  /** The reveal bar before the answer is up, then the grade row. */
   bar: readonly [before: ReactNode, after: ReactNode]
-  /** The key hints before the answer is up, then after. */
   hints: readonly [before: ReactNode, after: ReactNode]
 }) {
   return (

@@ -50,7 +50,6 @@ export function draftWith(document: OcclusionDocument | null = trio(), image = t
   }
 }
 
-/** The editor's chords as the keybind catalog serves them, so keys reach the editor in tests. */
 export function seedKeybinds(): void {
   const keybinds: Keybind[] = Object.entries(DEFAULT_CHORDS).map(([action, chords]) => ({
     actionId: `flashcards-occlusion.${action}`,
@@ -67,7 +66,6 @@ export function seedKeybinds(): void {
 
 const REPO = path.resolve(import.meta.dirname, "../../../../../..")
 
-/** English as the app serves it: the shared strings plus the two modules this chrome reads. */
 function englishBundle(): Record<string, Record<string, string>> {
   const merged: Record<string, Record<string, string>> = {}
   const files = ["Languages", "Modules/Flashcards/Translations", "Modules/Mindmap/Translations"]
@@ -82,7 +80,7 @@ export function useEnglish(): void {
   useI18nStore.setState({ bundle: englishBundle(), language: "en", ready: true })
 }
 
-/** jsdom runs no layout, so the size every element reports is whatever a test says the window is. */
+/** jsdom runs no layout. Element sizes come from whatever a test sets. */
 export function setViewport(w: number, h: number): void {
   Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => w })
   Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => h })
@@ -98,7 +96,6 @@ export interface Spies {
   onClose: ReturnType<typeof vi.fn>
   onImage: ReturnType<typeof vi.fn>
   onOpenChange: ReturnType<typeof vi.fn>
-  /** The draft as the layout last wrote it back. */
   draft: () => FactDraft
 }
 
@@ -176,7 +173,6 @@ export function unmountLayout(): void {
 
 export const content = () => document.querySelector<HTMLElement>("[data-occlusion-editor]")!
 export const rows = () => [...document.querySelectorAll<HTMLElement>("[data-card-row]")]
-/** Text with the whitespace between inline SVG icons squeezed out. */
 export const text = (element: Element | null | undefined) => (element?.textContent ?? "").replace(/\s*\n\s*/g, "").trim()
 
 export function byLabel(label: string): HTMLElement {

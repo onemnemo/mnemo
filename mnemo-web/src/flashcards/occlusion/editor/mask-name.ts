@@ -3,10 +3,6 @@ import type { TranslateFn } from "@/i18n/types"
 
 import type { CardEntry } from "./cards"
 
-/**
- * The accessible name of a mask: its card number, its own label when it has one, and how many masks
- * its group holds, for example "Mask 4, Rough ER, group of 2".
- */
 export function maskName(t: TranslateFn, card: Pick<CardEntry, "number" | "label" | "ids" | "grouped">): string {
   const join = (name: string, detail: string) => t("Flashcards", "OcclusionMaskDetail", { name, detail })
 

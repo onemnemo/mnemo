@@ -1,20 +1,16 @@
-// Splitting for card text that carries LaTeX: `$…$` inline and `$$…$$` on its own line.
-//
-// Kept apart from CardText.tsx so the deck table, which never renders KaTeX, does not load it.
-//
+// Kept apart from CardText.tsx so the deck table does not load KaTeX.
 // The C# twin is CardMath.cs. Both share the vectors in math-split.json.
 
 import { flattenTex } from "./math-flatten"
 
 export type MathPiece = { kind: "text" | "math"; value: string; display: boolean }
 
-/** Space, tab, and the no-break and thin spaces some languages put before a currency sign. */
+// Some languages put a no-break or thin space before a currency sign.
 const SPACE = " \t\u00a0\u202f\u2009"
 const isSpace = (c: string | undefined) => c !== undefined && SPACE.includes(c)
 const isDigit = (c: string | undefined) => c !== undefined && c >= "0" && c <= "9"
 const TEX_SIGNAL = /[\\^{}]/
 
-/** End of a `$$…$$` block opening at `at`, or -1. Blocks may span lines. */
 function displayEnd(source: string, at: number): number {
   for (let i = at + 3; i < source.length - 1; i += 1) {
     if (source[i] === "\\") i += 1
@@ -23,13 +19,7 @@ function displayEnd(source: string, at: number): number {
   return -1
 }
 
-/**
- * End of a `$…$` formula opening at `at`, or -1. The pair closes at the next unescaped dollar
- * on the line. A body with TeX (`\`, `^`, `{`, `}`) is maths. A tight body (`$x^2$`) is maths
- * unless it starts with a digit and a digit follows, as in `$5-$10`. A body opening with a
- * space (`$ x $`) is maths unless a digit comes before, as in `5 $ and 7 $`. A body of only
- * spaces, or one that only ends in a space, is not maths.
- */
+// Currency-like dollars such as $5-$10 stay text.
 function inlineEnd(source: string, at: number): number {
   let close = -1
   for (let i = at + 1; i < source.length; i += 1) {
@@ -54,7 +44,6 @@ function inlineEnd(source: string, at: number): number {
   return isDigit(body[0]) && isDigit(source[close + 1]) ? -1 : close + 1
 }
 
-/** Alternating literal and maths runs. A backslash dollar is a literal dollar. */
 export function splitMath(source: string): MathPiece[] {
   const pieces: MathPiece[] = []
   let text = ""
@@ -88,7 +77,6 @@ export function splitMath(source: string): MathPiece[] {
   return pieces
 }
 
-/** One formula read out flat. */
 export function flattenMath(value: string): string {
   return flattenTex(value).replace(/[ \t]{2,}/g, " ").trim()
 }

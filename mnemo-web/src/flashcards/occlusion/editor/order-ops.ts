@@ -1,7 +1,6 @@
 import type { OcclusionDocument, OcclusionMask } from "../../facts/occlusion"
 import { cardList } from "./cards"
 
-/** Rebuilds the order of masks from a new sequence of cards, each group moving as one unit. */
 function reorder(document: OcclusionDocument, sequence: readonly (readonly string[])[]): OcclusionDocument {
   const byId = new Map(document.masks.map((mask) => [mask.id, mask]))
   const masks: OcclusionMask[] = []
@@ -26,7 +25,7 @@ function swapping(document: OcclusionDocument, ids: readonly string[], direction
   const sequence = sequenceOf(document)
   const picked = sequence.map((card) => card.some((id) => wanted.has(id)))
   const indexes = sequence.map((_, i) => i)
-  // Walk away from the edge being moved toward, so a selected run slides together and stops at the end.
+  // Walk away from the target edge so a selected run slides together.
   if (direction === 1) indexes.reverse()
 
   for (const i of indexes) {
@@ -38,17 +37,15 @@ function swapping(document: OcclusionDocument, ids: readonly string[], direction
   return reorder(document, sequence)
 }
 
-/** Moves the cards of the given masks one place earlier. A group moves as one card. */
 export function moveEarlier(document: OcclusionDocument, ids: readonly string[]): OcclusionDocument {
   return swapping(document, ids, -1)
 }
 
-/** Moves the cards of the given masks one place later. */
 export function moveLater(document: OcclusionDocument, ids: readonly string[]): OcclusionDocument {
   return swapping(document, ids, 1)
 }
 
-/** Moves the card of a mask to a position in card order (from 0), as a drag in the cards list does. */
+// Index counts from 0.
 export function moveCardTo(document: OcclusionDocument, id: string, index: number): OcclusionDocument {
   const sequence = sequenceOf(document)
   const from = sequence.findIndex((card) => card.includes(id))

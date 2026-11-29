@@ -18,7 +18,6 @@ import { OcclusionToolbar } from "./OcclusionToolbar"
 import { OcclusionViewDock } from "./OcclusionViewDock"
 import type { ActionChords } from "./useActionChords"
 
-/** The image with its masks and everything that floats over it: tools, view controls, selection bar. */
 export function ImageArea({
   editor,
   imageUrl,
@@ -28,7 +27,6 @@ export function ImageArea({
   editor: OcclusionEditor
   imageUrl: string | null
   chords: ActionChords
-  /** A narrow window: the tool bar moves to the left to clear the view controls. */
   compact: boolean
 }) {
   const t = useT()
@@ -38,8 +36,7 @@ export function ImageArea({
 
   const fromKeys = useRef(false)
 
-  // The menu belongs to masks: anywhere else on the image it stays shut. The stage has already
-  // selected the mask under the pointer by the time this runs.
+  // Opens over masks only. The stage selects the mask under the pointer first.
   const guardMenu = (event: MouseEvent<HTMLElement>) => {
     if (fromKeys.current) return
     const rect = event.currentTarget.getBoundingClientRect()
@@ -49,8 +46,7 @@ export function ImageArea({
 
   const isMenuKey = (event: KeyboardEvent) => event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")
 
-  // The menu key and Shift+F10 raise a context menu at a point that means nothing here, so the
-  // menu is opened by hand over the selection instead.
+  // The menu key raises a menu at a point that means nothing here. It opens over the selection instead.
   const openFromKeys = (event: KeyboardEvent<HTMLElement>) => {
     if (!isMenuKey(event) || isEditableTarget(event.target)) return
     event.preventDefault()

@@ -7,7 +7,6 @@ import { Sep, Slot } from "@/mindmap/chrome/bits"
 import type { OcclusionEditor } from "../useOcclusionEditor"
 import type { ActionChords } from "./useActionChords"
 
-/** Zoom, fit and the Show masks switch, in the bottom right corner of the image area. */
 export function OcclusionViewDock({ editor, chords }: { editor: OcclusionEditor; chords: ActionChords }) {
   const t = useT()
   const { store, state, zoomPercent } = editor

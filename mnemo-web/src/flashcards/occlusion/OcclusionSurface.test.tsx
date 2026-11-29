@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
 
-/**
- * Mounts the real review card over an image occlusion payload shaped as the host serves it.
- * Layout needs a browser, so these pin what jsdom can: which masks are drawn in which state,
- * the controls, the accessible names, and that dragging the image is never a reveal.
- */
+// jsdom has no layout. These tests check what jsdom can.
 
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -142,7 +138,7 @@ function render(
   return bound
 }
 
-/** Mask id to state, since polygons draw in their own layer ahead of the boxes. */
+// Polygons draw in their own layer ahead of the boxes.
 const states = () =>
   Object.fromEntries([...host.querySelectorAll<SVGElement | HTMLElement>("[data-mask]")].map((el) => [el.getAttribute("data-mask"), el.getAttribute("data-state")]))
 const button = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
@@ -246,7 +242,6 @@ describe("an image occlusion card in review", () => {
   it("keeps the card on the front when Zoom in is clicked on its icon", () => {
     const handlers = render(occlusionCard())
     const zoom = button("StudyZoomIn")!
-    // A real click lands on the icon's SVG, which is not an HTMLElement.
     const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg")
     zoom.append(icon)
 
@@ -261,7 +256,6 @@ describe("an image occlusion card in review", () => {
     const zoom = button("StudyZoomIn")!
     const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg")
     zoom.append(icon)
-    // Detaches the target in the middle of the click, ahead of the card's own handler.
     zoom.addEventListener("click", () => icon.remove())
 
     act(() => icon.dispatchEvent(new MouseEvent("click", { bubbles: true })))
@@ -424,7 +418,6 @@ describe("an image occlusion card in review", () => {
     expect(style("m4")).toContain("inset 0 0 0 2px var(--paper-ink), 0 0 0 2px var(--paper)")
     expect(style("m4")).toContain("color: var(--paper-fg)")
     expect(style("m4")).toContain("font-weight: 600")
-    // 5% of a zero-height frame is below the floor, so the glyph is the minimum size.
     expect(style("m4")).toContain("font-size: 9px")
     expect(style("m4")).toContain("transition-duration: var(--duration-reveal)")
     expect(style("m1")).toContain("transition-duration: var(--duration-conceal)")

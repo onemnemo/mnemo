@@ -15,10 +15,6 @@ import { useDeckMenuEntries } from "./useDeckMenuEntries"
 const WEEK = 7
 const TALLEST_BAR = 36
 
-/**
- * Today's figure and the next seven days as a small chart. Only today's bar takes a colour. The tile
- * is a plain box with one button stretched over it, so Study and the menu sit beside it, not inside it.
- */
 export function DeckTile({
   deck,
   folderName,
@@ -32,7 +28,7 @@ export function DeckTile({
 }) {
   const t = useT()
   const language = useI18nStore((s) => s.language)
-  // The grid asks for one more day than the tile shows, so the week is cut here.
+  // The grid asks for one more day than the tile shows. The week is cut here.
   const week = forecast?.slice(0, WEEK)
   const state = tileState(deck, week)
   const idle = state.status === "done" || state.status === "empty"

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 const FADE = "[grid-area:1/1] transition-opacity duration-(--duration-fast) ease-out"
 const HIDDEN = "pointer-events-none opacity-0"
 
-/** Two rows stacked in one box, the second shown once `second` is true. Both stay mounted so the swap is a crossfade. */
+/** Both rows stay mounted so the swap can crossfade. */
 export function Swap({
   second,
   first,

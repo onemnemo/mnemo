@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Choosing Image occlusion in the card type select swaps the editor for a large modal
- * layout. This mounts the real editor with the data layer mocked and drives that switch, the empty
- * state, the image upload and the save confirmation, which only speaks up when cards would go.
- */
-
 import { act, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -193,7 +187,7 @@ describe("layout switch", () => {
     expect(editor()).not.toBeNull()
     expect(classicOverlay()).not.toBeNull()
     expect(editor()!.getAttribute("data-state")).toBe("open")
-    // The same header carries over: the deck and the type menus are still there.
+    // The same header stays. The deck and the type menus are still there.
     expect(typeButton().textContent).toContain("Image occlusion")
     expect(document.querySelector('button[aria-label^="Deck"]')).not.toBeNull()
 
@@ -232,7 +226,7 @@ describe("empty occlusion form", () => {
     expect(urls()).toEqual(["blob:asset1"])
     mocks.confirm.mockResolvedValueOnce(true)
 
-    // The header menu holds Replace image; its picker is the one hidden file input.
+    // The header menu holds Replace image. Its picker is the one hidden file input.
     pickFile(new File(["x"], "second.png", { type: "image/png" }))
     await settle()
 
@@ -278,7 +272,7 @@ describe("empty occlusion form", () => {
     expect(document.querySelector('[data-testid="occlusion-drop-zone"]')).toBeNull()
   })
 
-  it("says why a vector image is refused instead of dropping it silently", async () => {
+  it("says why a vector image is refused", async () => {
     openAdd()
     await settle()
     choose("occlusion")
@@ -315,7 +309,6 @@ describe("empty occlusion form", () => {
 
     expect(document.querySelector('[data-testid="occlusion-drop-zone"]')).toBeNull()
     expect(document.querySelector('[role="toolbar"]')).not.toBeNull()
-    // An image alone makes no cards, so saving still waits for a mask.
     expect(buttonNamed("Add card")?.disabled).toBe(true)
   })
 })
@@ -345,7 +338,6 @@ describe("saving an edit that removes cards", () => {
     expect(options.initialFocus).toBe("cancel")
     expect(options.confirmLabel).toBe("Save anyway")
     expect(options.message).not.toMatch(/delet|undone/i)
-    // Cancel was chosen, so nothing was written and the editor stays.
     expect(mocks.saveFact).not.toHaveBeenCalled()
     expect(useCardEditor.getState().target).not.toBeNull()
   })

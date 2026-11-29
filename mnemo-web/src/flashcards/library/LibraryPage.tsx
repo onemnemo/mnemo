@@ -70,8 +70,7 @@ export function LibraryPage() {
     [folders, decks.data, search, sort, collapsed],
   )
 
-  // The grid is flat, so it takes everything the search leaves in scope rather than
-  // the rows: a collapsed folder is a list idea and must not hide a card.
+  // The grid is flat. It takes decks in collapsed folders too.
   const gridDecks = useMemo(
     () => sortDecks(decksInScope(decks.data ?? [], search), sort),
     [decks.data, search, sort],
@@ -108,7 +107,7 @@ export function LibraryPage() {
     if (deck && typeof deck === "object" && "id" in deck) navigate("flashcard-deck", String(deck.id))
   }
 
-  // No prompt: the folder lands named "New folder" and is renamed inline from the row.
+  // No prompt. The folder is renamed inline from its row.
   const onCreateFolder = async () => {
     await createFolder.mutateAsync({ name: t("Library", "NewFolder"), parentId: null })
   }
@@ -124,11 +123,10 @@ export function LibraryPage() {
     scrollRef: surfaceRef,
     folders: shared.folders,
     retarget: deckDropTarget,
-    // Planned from the data in hand: while a move settles there is nothing to plan against.
     plan: (handle: TreeDragHandle, target) => {
       if (applyMove.isPending) return null
       const data = { folders: shared.folders, items: shared.items }
-      // The table sorts decks by due or name, so a deck drop files last rather than reordering siblings.
+      // The table sorts decks. A deck drop therefore files last instead of reordering siblings.
       const planned = handle.kind === "folder" ? planLibraryMove(handle, target, data) : planAppendMove(handle, target, data)
       return planned.folderWrites.length === 0 && planned.itemMoves.length === 0 ? null : planned
     },
@@ -139,7 +137,7 @@ export function LibraryPage() {
       }),
   })
 
-  // Import and export reach everything under the folder, collapsed or not.
+  // Import and export reach everything under the folder. Collapsed or not.
   const importHere = (row: FolderRowModel) => importIntoFolder("deck", row.folder, shared.folders)
   const exportFolder = (row: FolderRowModel) =>
     exportFolderOf("deck", row.folder, shared.folders, shared.items)
@@ -150,8 +148,7 @@ export function LibraryPage() {
       scope: {
         label: fc("TransferScopeAllDecks"),
         deckIds: decksInScope(decks.data ?? [], search).map((deck) => deck.id),
-        // Only an unfiltered library is the whole collection, and only the whole collection is a
-        // backup. A search narrows what goes into the file, so what comes out is an export.
+        // Only an unfiltered library is the whole collection. A search makes it an export.
         wholeCollection: search.trim().length === 0,
       },
     })

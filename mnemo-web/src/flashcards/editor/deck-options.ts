@@ -2,21 +2,13 @@ import type { DeckSummaryDto, FolderDto } from "@/api/types"
 
 export interface DeckOption {
   id: string
-  /** "Folder / Deck", or just the deck name at the library root. */
   pathLabel: string
-  /** The deck's own name, without its folder. */
   name: string
-  /** The folder it sits in, empty at the library root. */
   parent: string
   /** The deck's chosen mark, or null for the neutral fallback. */
   icon: string | null
 }
 
-/**
- * The deck picker's options: root decks first, then grouped by folder name, then by deck name.
- * Only the immediate folder is named even when it is nested, matching the desktop. The label
- * is there to disambiguate same-named decks, not to draw the tree.
- */
 export function deckOptions(decks: DeckSummaryDto[], folders: FolderDto[]): DeckOption[] {
   const folderNames = new Map(folders.map((folder) => [folder.id, folder.name]))
 

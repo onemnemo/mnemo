@@ -1,7 +1,5 @@
-/** The slab's surface and padding, shared by the text card and the occlusion cards. */
 export const SLAB = {
   surface: "rounded-2xl bg-canvas-sunken dark:bg-ink/[0.01] dark:shadow-[0_0_0_1px_var(--line)]",
-  /** Padding of the question and image part, and of the answer part. */
   upper: "px-12 pt-10",
   lower: "px-12 pb-11",
   answerPanel:

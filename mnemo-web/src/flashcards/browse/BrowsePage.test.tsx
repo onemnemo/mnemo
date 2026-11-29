@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The collection-wide browser shares DeckPage's `run` rule: a context menu action on a
- * single unselected row must not disturb an unrelated multi-selection elsewhere on the
- * page. Same drive as deck/DeckPage.test.tsx, against BrowsePage's own wiring and the
- * real useBrowseView store.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -83,7 +76,7 @@ vi.mock("../deck/components/SelectionBar", () => ({
 
 vi.mock("@/app/router", () => ({ navigate: vi.fn() }))
 vi.mock("@/i18n/useT", () => ({ useT: () => (_ns: string, key: string) => key }))
-// Deleting raises the undo toast, which reaches for the query cache this page is mounted without.
+// The undo toast needs a query cache this test does not mount.
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => vi.fn() }))
 
 let container: HTMLDivElement
@@ -119,7 +112,6 @@ function mount(): void {
   act(() => root.render(<StrictMode><BrowsePage /></StrictMode>))
 }
 
-/** Flushes both the mutation's own microtask and the state update `run` makes after it. */
 async function settle(): Promise<void> {
   await act(async () => {})
   await act(async () => {
@@ -141,7 +133,7 @@ describe("BrowsePage selection", () => {
     expect(useBrowseView.getState().selected).toEqual(new Set(["c1"]))
   })
 
-  it("clears the selection once a single row action lands on a selected card", async () => {
+  it("clears the selection after a single row action on a selected card", async () => {
     mount()
     await settle()
     act(() => useBrowseView.setState({ selected: new Set(["c1"]) }))

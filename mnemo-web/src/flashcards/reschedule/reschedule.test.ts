@@ -1,9 +1,3 @@
-/**
- * The rules the reschedule dialog is built from: which modes a selection can take, what the
- * sentence under the controls says, and what goes over the wire. The sentences are rendered
- * through the real English bundle, so a key the sentence reads and nobody added shows up here
- * as a bare key rather than on screen.
- */
 import { describe, expect, it } from "vitest"
 
 import type { CardViewDto, FsrsState } from "@/api/types"
@@ -121,18 +115,14 @@ describe("whenPhrase", () => {
   })
 
   it("counts from the study day the server is on, which before the day starts is still yesterday", () => {
-    // Two in the morning on the fifth with a four o'clock start: the study day is the fourth, so
-    // two days on is the sixth, and one day on is later this same morning.
     const smallHours = new Date(2026, 2, 5, 2, 0)
     expect(whenPhrase(2, fc, "en-GB", smallHours, 4)).toBe("on 6 March")
     expect(whenPhrase(1, fc, "en-GB", smallHours, 4)).toBe("today")
     expect(whenPhrase(3, fc, "en-GB", smallHours, 4)).toBe("on 7 March")
-    // A count that lands on the same day and month next year is not today.
     expect(whenPhrase(366, fc, "en-GB", smallHours, 4)).toBe("on 5 March 2027")
   })
 
   it("counts days rather than naming a date when the day start hour is not known", () => {
-    // One day is the count the small hours get wrong, so it is not "tomorrow" either.
     expect(whenPhrase(1, fc, "en-GB", NOW, null)).toBe("in 1 day")
     expect(whenPhrase(16, fc, "en-GB", NOW, null)).toBe("in 16 days")
   })
@@ -142,7 +132,7 @@ describe("whenPhrase", () => {
   })
 })
 
-describe("consequence: due date", () => {
+describe("consequence of a due date", () => {
   it("names each group of a mixed selection and what happens to it", () => {
     expect(sentence(MIXED, options("due", { days: 1 }))).toBe(
       "2 cards become due tomorrow. " +
@@ -171,7 +161,7 @@ describe("consequence: due date", () => {
   })
 })
 
-describe("consequence: start over", () => {
+describe("consequence of a start over", () => {
   it("says the cards return to new and that the lapses are kept, and names the new cards it skips", () => {
     expect(sentence(MIXED, options("reset"))).toBe(
       "2 cards go back to new. " +
@@ -201,7 +191,7 @@ describe("consequence: start over", () => {
   })
 })
 
-describe("consequence: queue position", () => {
+describe("consequence of queue position", () => {
   it("counts the others ahead or behind and names what is left alone", () => {
     expect(sentence(MIXED, options("position", { place: "start" }))).toBe(
       "2 new cards move to the front, ahead of 197 others. " +

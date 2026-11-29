@@ -31,11 +31,6 @@ const GRADE_ACTIONS: Record<string, TestGrade> = {
   "flashcards-test.grade-got-it": "gotIt",
 }
 
-/**
- * The test screen. Everything it runs on is client-side, since Test scores itself and writes no
- * schedule, so unlike the review screen there is no server session behind it, only a queue it
- * was handed and two records it leaves behind.
- */
 export function TestPage({ deckId }: { deckId?: string }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
@@ -60,9 +55,7 @@ export function TestPage({ deckId }: { deckId?: string }) {
   const card = queue[index] ?? null
   const active = status === "active" && card !== null
 
-  // The card flips, or the queue moves on to the next one, silently otherwise:
-  // nothing else on screen tells a screen reader user either just happened. Reads
-  // `t` directly rather than through `fc`, which is a new function every render.
+  // Reads t directly since fc changes on every render.
   useEffect(() => {
     if (revealed) announce(t("Flashcards", "StudyAnswerRevealedAnnouncement"))
   }, [revealed, announce, t])
@@ -75,7 +68,6 @@ export function TestPage({ deckId }: { deckId?: string }) {
   const backToDeck = () =>
     deckId ? navigate("flashcard-deck", deckId, { replace: true }) : navigate("flashcards", { replace: true })
 
-  // Record unfinished test activity on both unmount and native window shutdown.
   useEffect(() => {
     if (!deckId) {
       navigate("flashcards", { replace: true })
@@ -89,16 +81,13 @@ export function TestPage({ deckId }: { deckId?: string }) {
     }
   }, [deckId])
 
-  // A queue that could not be fetched leaves nothing to run, so the reader goes back to the deck,
-  // which is also where the desktop lands when a test fails to start.
   useEffect(() => {
     if (status !== "gone") return
     if (deckId) navigate("flashcard-deck", deckId, { replace: true })
     else navigate("flashcards", { replace: true })
   }, [status, deckId])
 
-  // The editor has no close event, so a target going back to null is the signal that an edit
-  // finished and the card on screen may no longer say what it said.
+  // The editor has no close event. A null target means an edit finished.
   const editorWasOpen = useRef(false)
   useEffect(() => {
     const open = editorTarget !== null
@@ -112,8 +101,7 @@ export function TestPage({ deckId }: { deckId?: string }) {
 
   const close = async () => {
     const state = useTest.getState()
-    // Only a test in progress is worth stopping for: abandoning it loses the score, where the
-    // score screen has already recorded everything it was going to.
+    // The score screen already recorded everything. Only a test in progress asks.
     if (state.status === "active" && tested(state.tally) > 0) {
       const ok = await dialog.confirm({
         title: fc("TestLeaveTitle"),
@@ -137,34 +125,31 @@ export function TestPage({ deckId }: { deckId?: string }) {
     const target = state.queue[state.index]
     if (!deckId || !target) return
     const value = !target.isFlagged
-    // Shown straight away; the write is slower than the click and nothing echoes it back.
+    // Shown at once since nothing echoes the write back.
     state.setFlagged(value)
     void flagCards.mutateAsync({ cardIds: [target.id], value }).catch(() => state.setFlagged(!value))
   }
 
-  // The listener wants whatever these are on the keypress, not on the render that bound it, so
-  // they ride in a ref rather than making the window listener rebind on every render.
+  // A ref lets the listener read the latest actions without rebinding.
   const actions = useRef({ close, editCurrent })
   actions.current = { close, editCurrent }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat) return
-      // A dialog is focus-trapped, but this listener is on the window and still fires, including
-      // behind the app's own "leave test?" confirm, where Enter would grade the card it asks about.
+      // The window listener fires behind an open dialog.
       if (isModalOpen()) return
 
       const hit = actionFor(event)
 
-      // Checked before the answer box, because Escape leaves the test from anywhere, including
-      // mid-sentence, exactly as it does on the desktop.
+      // Checked before the answer box so Escape leaves the test even mid-sentence.
       if (hit?.actionId === "flashcards-test.close") {
         event.preventDefault()
         void actions.current.close()
         return
       }
 
-      // Everything else belongs to the box while it has focus: the typing, and its own undo.
+      // Other keys belong to the answer box while it has focus.
       if (isEditableTarget(event.target)) return
 
       const state = useTest.getState()
@@ -175,8 +160,7 @@ export function TestPage({ deckId }: { deckId?: string }) {
         return
       }
 
-      // Before the answer is revealed nothing here is bound. The box owns the keyboard, and
-      // grading a card the reader has not answered yet would be nonsense.
+      // Grading and editing wait for the reveal.
       if (!hit || !state.revealed) return
 
       if (hit.actionId === "flashcards-test.edit") {
@@ -199,9 +183,7 @@ export function TestPage({ deckId }: { deckId?: string }) {
   const missed = queue.filter((_, i) => grades[i] === "missed")
   const occlusion = card !== null && occlusionOf(card) !== null
 
-  // Fills the module canvas rather than taking over the whole window: an overlay pinned to the
-  // window would sit its own bar on top of the OS titlebar's drag region, which swallows the
-  // clicks meant for close and settings.
+  // Fills the module canvas. A full window overlay would block the titlebar drag region.
   return (
     <div className="flex h-full min-h-0 flex-col bg-canvas">
       <StudyAnnouncer message={announcement} />
@@ -275,7 +257,6 @@ export function TestPage({ deckId }: { deckId?: string }) {
   )
 }
 
-/** The shortcut legend under the card. Test grades on 1 to 3 and takes Enter for "got it". */
 function HintRow({ revealed }: { revealed: boolean }) {
   const t = useT()
   const fc = (key: string) => t("Flashcards", key)
@@ -290,7 +271,7 @@ function HintRow({ revealed }: { revealed: boolean }) {
           <ActionHint action="flashcards-test.undo">{fc("StudyHintUndo")}</ActionHint>
         </>
       ) : (
-        // The answer box has focus, so only the close key applies before the reveal.
+        // Only the close key applies before the reveal since the answer box has focus.
         <ActionHint action="flashcards-test.close">{fc("StudyHintEnd")}</ActionHint>
       )}
     </HintLine>

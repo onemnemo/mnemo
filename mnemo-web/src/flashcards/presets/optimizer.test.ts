@@ -30,7 +30,7 @@ describe("relativeGain", () => {
     expect(relativeGain(0, 0)).toBe(0)
   })
 
-  it("carries a fit that made the score worse through as a negative, which clears no bar", () => {
+  it("reports a fit that made the score worse as a negative, which clears no bar", () => {
     expect(relativeGain(0.4, 0.5)).toBeLessThan(0)
   })
 })
@@ -70,8 +70,7 @@ describe("readOutcome", () => {
     expect(readOutcome(result({ lossBefore: 0.5, lossAfter: 0.4999 }))).toEqual({ kind: "already-tuned" })
   })
 
-  // Every due date on every deck bound to the preset moves when a vector is applied, so a result
-  // identical to what is running has to read as nothing to do.
+  // Applying a vector moves every due date on the preset. A same-vector result must read as nothing to do.
   it("declines to offer the vector the preset already runs", () => {
     expect(readOutcome(result({ weights: [0.2, 1.3, 2.3] }))).toEqual({ kind: "already-tuned" })
   })

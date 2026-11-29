@@ -1,13 +1,7 @@
 import type { CardAssetDto, CardAttachmentDto, CardAttachmentInputDto, CardSide } from "@/api/types"
 
-/**
- * An attachment as the editor holds it. `id` is set for one the card already has and `assetId`
- * for one uploaded during this edit; an existing attachment the host cannot serve has an id but
- * no assetId, which is exactly what lets it survive a round trip it cannot be rendered for.
- *
- * `key` exists because neither id is guaranteed present, and React still needs a stable one.
- */
 export interface DraftAttachment {
+  // Stable React key because neither id is always present.
   key: string
   id: string | null
   assetId: string | null
@@ -35,12 +29,11 @@ export function draftFromStored(attachment: CardAttachmentDto): DraftAttachment 
 
 let uploadKeys = 0
 
-/** The key is minted here because attaching one picture twice returns the same asset id. */
 export function draftFromUpload(asset: CardAssetDto, side: CardSide): DraftAttachment {
   return {
+    // Minted here because attaching one picture twice returns the same asset id.
     key: `upload-${++uploadKeys}`,
-    // Only the asset id is sent for a new attachment: naming an id the card does not have yet
-    // would make the server look for something to carry over and find nothing.
+    // A new attachment sends no id. The server would look for one to copy and find none.
     id: null,
     assetId: asset.assetId,
     side,
@@ -50,10 +43,6 @@ export function draftFromUpload(asset: CardAssetDto, side: CardSide): DraftAttac
   }
 }
 
-/**
- * The save payload, front attachments before back ones, matching the order the desktop writes
- * and the order the study shell reads them back in.
- */
 export function toAttachmentInputs(attachments: DraftAttachment[]): CardAttachmentInputDto[] {
   const order: CardSide[] = ["front", "back"]
   return order.flatMap((side) =>

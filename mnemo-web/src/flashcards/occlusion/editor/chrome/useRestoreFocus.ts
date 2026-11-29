@@ -2,10 +2,7 @@ import { useEffect, type RefObject } from "react"
 
 import { useDialogStore } from "@/stores/dialog"
 
-/**
- * Puts focus back in the editor after its confirm dialog closes. The dialog restores focus to an
- * element that can be gone by then, which leaves the body focused and every editor key dead.
- */
+// The dialog can restore focus to a removed element. Focus then sits on the body.
 export function useRestoreFocus(root: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     let last: HTMLElement | null = null
@@ -18,7 +15,7 @@ export function useRestoreFocus(root: RefObject<HTMLElement | null>): void {
     let timer = 0
     const unsubscribe = useDialogStore.subscribe((state, previous) => {
       if (state.queue.length > 0 || previous.queue.length === 0) return
-      // Later than the dialog's own focus restore, which runs on a zero delay timer.
+      // Runs after the dialog's own focus restore. That restore is a zero delay timer.
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
         const current = root.current

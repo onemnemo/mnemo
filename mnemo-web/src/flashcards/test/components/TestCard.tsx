@@ -27,11 +27,7 @@ interface TestCardProps {
   onUndo: () => void
 }
 
-/**
- * The test card: the prompt, a box to answer in, and once revealed the answer under what was
- * written. It never reveals on click, because the answer box has the focus and a stray click in it
- * would give the answer away mid-sentence.
- */
+/** Never reveals on click because a stray click in the box would show the answer. */
 export function TestCard({ card, answer, revealed, onAnswerChange, ...rest }: TestCardProps) {
   const occlusion = occlusionOf(card)
   if (occlusion) {
@@ -97,7 +93,6 @@ function OcclusionTestCard({
             />
           )}
         </div>
-        {/* The answer keeps its room while hidden, so the image box measured against the revealed card does not move. */}
         <div aria-hidden={!revealed} className={cn("mt-5", revealed ? "animate-rise" : "invisible")}>
           <Label className="mb-2">{fc("TestCorrectAnswerLabel")}</Label>
           <OcclusionAnswer label={card.back} back={occlusion.back} />

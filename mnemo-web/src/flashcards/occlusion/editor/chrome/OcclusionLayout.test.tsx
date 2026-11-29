@@ -186,7 +186,7 @@ describe("OcclusionLayout with an image", () => {
     expect(document.querySelector('[role="radio"][aria-checked="true"]')!.textContent).toBe("Hide one")
   })
 
-  it("carries the full meaning of each mode in the Study tip", () => {
+  it("has the full meaning of each mode in the Study tip", () => {
     mountLayout()
     const tip = document.querySelector<HTMLElement>('button[aria-label="Study mode"]')!
     const described = document.getElementById(tip.getAttribute("aria-describedby")!)!
@@ -337,7 +337,7 @@ describe("OcclusionLayout in a wide window that is too short for the list", () =
 
 describe("OcclusionLayout against the modal's own box", () => {
   it("is not small in the content of a 1280x800 window", () => {
-    // The modal is the window minus 3rem each way, less its 1px border on every side.
+    // The modal is the window less 3rem each side and its 1px border.
     setViewport(1280 - 48 - 2, 800 - 48 - 2)
     mountLayout()
 

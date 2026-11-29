@@ -8,7 +8,6 @@ import { DeckRow } from "./DeckRow"
 import { FolderRow } from "./FolderRow"
 import { RETENTION_CELL } from "./rowLayout"
 
-/** The library list: one quiet header over the folder and deck rows. */
 export function LibraryTree({
   rows,
   onOpenDeck,
@@ -26,7 +25,6 @@ export function LibraryTree({
   onExportFolder: (row: FolderRowModel) => void
   onDeleteFolder: (row: FolderRowModel) => void
   drag: TreeDrag
-  /** The whole surface is a drop target: anywhere on it that is not a row means the root. */
   surfaceRef: RefObject<HTMLDivElement | null>
 }) {
   const t = useT()
@@ -34,8 +32,6 @@ export function LibraryTree({
 
   return (
     <div ref={surfaceRef}>
-      {/* Only the columns that are numbers get a heading. Naming the name column
-          says nothing the rows do not already say. */}
       <div className="flex h-7 items-center gap-3 pr-2 pl-2.5 text-[11.5px] text-ink-3">
         <span className="flex-1" />
         <span className="flex items-center gap-4">

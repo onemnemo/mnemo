@@ -7,16 +7,12 @@ export function selectAll(document: OcclusionDocument): string[] {
   return drawOrder(document).map((mask) => mask.id)
 }
 
-/** Ids that still exist, in the order given. */
 export function pruneSelection(document: OcclusionDocument, ids: readonly string[]): string[] {
   const alive = new Set(document.masks.map((mask) => mask.id))
   return ids.filter((id) => alive.has(id))
 }
 
-/**
- * The selection after clicking masks. A click on any member takes the whole group. Toggle removes
- * the group when every member is already selected, otherwise adds it.
- */
+// A click on any member takes the whole group.
 export function applySelection(
   document: OcclusionDocument,
   current: readonly string[],
@@ -32,10 +28,7 @@ export function applySelection(
   return allHeld ? current.filter((id) => !picked.includes(id)) : [...new Set([...current, ...picked])]
 }
 
-/**
- * The card before or after the selection, wrapping at the ends. With nothing selected the first
- * card is next and the last is previous.
- */
+// With nothing selected, next is the first card. Previous is the last.
 export function stepCard(document: OcclusionDocument, current: readonly string[], direction: -1 | 1): string[] {
   const cards = cardList(document)
   if (cards.length === 0) return []

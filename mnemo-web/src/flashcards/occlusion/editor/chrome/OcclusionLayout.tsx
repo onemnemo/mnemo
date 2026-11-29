@@ -25,11 +25,8 @@ import { useOcclusionDraft } from "./useOcclusionDraft"
 import { useOcclusionKeys } from "./useOcclusionKeys"
 import { useRestoreFocus } from "./useRestoreFocus"
 
-/** Below this width the tool bar moves left and the Cards list moves to the footer. */
 const SMALL_WIDTH = 1000
-/** Below this height the Cards list moves to the footer, since the panel would leave it no room. */
 const SMALL_HEIGHT = 520
-/** From this width the side panel is 304px rather than 288px. */
 const WIDE_PANEL_FROM = 1100
 
 export interface OcclusionLayoutProps {
@@ -43,20 +40,18 @@ export interface OcclusionLayoutProps {
   saving: boolean
   onValue: (fieldId: string, value: string) => void
   onTags: (tags: string[]) => void
-  /** Sets the one image of the fact, replacing any that is there. */
   onImage: (file: File) => void
   onSave: () => void
   onClose: () => void
 }
 
-/** The image occlusion form: a large modal that fills the window minus a margin. */
 export function OcclusionLayout(props: OcclusionLayoutProps) {
   const { type, draft, loss } = props
   const t = useT()
   const content = useRef<HTMLDivElement>(null)
   useRestoreFocus(content)
 
-  // The save handler of the latest render, for a save that has to wait for a rename to land first.
+  // Latest save. Used by a save that waits for a rename to finish.
   const save = useRef(props.onSave)
   save.current = props.onSave
   const box = useElementSize(content)
@@ -74,8 +69,7 @@ export function OcclusionLayout(props: OcclusionLayoutProps) {
     (value) => props.onValue(OCCLUSION_MASKS_FIELD, value),
     (maskId) => {
       if (!small || listOpenRef.current) return setRenaming(maskId)
-      // The field takes focus as it mounts, which the modal's focus trap pulls straight back unless
-      // the list's popover is already up and has paused it.
+      // The field takes focus on mount. The modal's focus trap pulls it back unless the popover is open.
       setListOpen(true)
       window.clearTimeout(renameTimer.current)
       renameTimer.current = window.setTimeout(() => setRenaming(maskId), 0)
@@ -124,21 +118,19 @@ export function OcclusionLayout(props: OcclusionLayoutProps) {
       aria-describedby={undefined}
       data-occlusion-editor=""
       className="fixed left-1/2 top-1/2 z-50 flex h-[calc(100vh-3rem)] w-[calc(100vw-3rem)] max-w-[1800px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none"
-      // The first focus is the editor itself, not the first control, so the keys work straight away.
       onOpenAutoFocus={(event) => {
         event.preventDefault()
         content.current?.focus()
       }}
       onEscapeKeyDown={(event) => {
-        // An armed tool or a shape in progress goes first, then the selection, and only then the editor.
+        // An armed tool or shape in progress goes first. The selection comes next. The editor is last.
         if (document.activeElement?.closest("[data-inline-editor]")) return event.preventDefault()
         if (!isEditableTarget(event.target) && editor.perform("cancel")) event.preventDefault()
       }}
       onKeyDown={(event) => {
         if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
           event.preventDefault()
-          // A rename in progress commits as this event bubbles, and the draft it writes only exists
-          // after the next render.
+          // A rename in progress commits as the event bubbles. Its draft exists only after the next render.
           if ((event.target as Element).closest("[data-inline-editor]")) window.setTimeout(() => save.current(), 0)
           else props.onSave()
           return
@@ -149,7 +141,7 @@ export function OcclusionLayout(props: OcclusionLayoutProps) {
         if (!props.saving && !image && !isEditableTarget(event.target)) intake.onPaste(event)
       }}
     >
-      {/* A save sends the draft as it was, so nothing can change under it until the answer is back. */}
+      {/* A save sends the draft as it was. Nothing changes under it until the answer is back. */}
       <div className="contents" inert={props.saving}>
         <FactEditorHeader {...props.header} className="h-[52px] shrink-0 pr-3 pl-5">
           {image ? <MoreMenu onReplaceImage={intake.openPicker} /> : null}

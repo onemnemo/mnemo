@@ -6,13 +6,10 @@ import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
 type FooterChipProps = ComponentProps<"button"> & {
-  /** Cards the fact makes. */
   count: number
-  /** Draws a button with a chevron, for a window too small to show the Cards list. */
   expandable: boolean
 }
 
-/** "Saves as N cards", drawn only once there is a card, which opens the Cards list in a window too small to show it beside the image. */
 export function FooterChip({ count, expandable, className, ...rest }: FooterChipProps) {
   const t = useT()
   const text = tPlural(t, "Flashcards", "FactSavesAs", count)

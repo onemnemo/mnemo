@@ -4,7 +4,6 @@ import type { TranslateFn } from "@/i18n/types"
 import type { TileState } from "./tile-state"
 import { weekdayLabel } from "./tile-state"
 
-/** The tile's status as one line of text, for the accessible name. */
 export function tileSummary(state: TileState, t: TranslateFn, language: string): string {
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
   switch (state.status) {

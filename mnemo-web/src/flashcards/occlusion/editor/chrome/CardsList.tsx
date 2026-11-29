@@ -14,27 +14,22 @@ import type { ActionChords } from "./useActionChords"
 
 interface Drop {
   id: string
-  /** Position in card order the card ends up at. */
   index: number
-  /** The gap between rows the line is drawn in. */
   slot: number
 }
 
 export interface CardsListProps {
   editor: OcclusionEditor
   chords: ActionChords
-  /** The mask whose card is being renamed, or null. */
   renaming: string | null
   onRenaming: (maskId: string | null) => void
 }
 
-/** The cards the fact makes, in order: select, rename in place, reorder by dragging, right-click for more. */
 export function CardsList({ editor, chords, renaming, onRenaming }: CardsListProps) {
   const t = useT()
   const { store, cards, document: doc, selection, selectionIsGroup } = editor
   const list = useRef<HTMLDivElement>(null)
   const picked = useRef<EditorAction | null>(null)
-  // The mask whose row takes focus back once a rename has ended on a key.
   const refocus = useRef<string | null>(null)
 
   const ownLabel = useMemo(() => new Map(doc.masks.map((mask) => [mask.id, mask.label ?? ""])), [doc])
@@ -60,8 +55,7 @@ export function CardsList({ editor, chords, renaming, onRenaming }: CardsListPro
     onDrop: (drop) => store.moveCard(drop.id, drop.index),
   })
 
-  // Row handlers stay the same function across renders, so a gesture that redraws the list does
-  // not redraw every row; what changes between renders is read from here.
+  // Stable row handlers stop a drag from redrawing every row.
   const latest = useRef({ cards, renaming, press: drag.press })
   latest.current = { cards, renaming, press: drag.press }
 
@@ -140,7 +134,6 @@ export function CardsList({ editor, chords, renaming, onRenaming }: CardsListPro
 
   const menu = maskMenuItems(t, { cards: cardCountOf(doc, selection), isGroup: selectionIsGroup }, chords.hint)
 
-  // One menu serves every row. It opens over a row only, and acts on that row's card.
   const guardMenu = (event: MouseEvent) => {
     const key = (event.target as Element).closest<HTMLElement>("[data-card-row]")?.dataset.cardRow
     const card = cards.find((entry) => entry.key === key)

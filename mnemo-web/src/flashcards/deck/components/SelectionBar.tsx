@@ -8,13 +8,6 @@ import { useT } from "@/i18n/useT"
 
 import { MoveMenu } from "./MoveMenu"
 
-/**
- * The batch-action bar, shown while any card on the page is selected.
- *
- * Checkboxes with nothing to do were the old table's real bug. The bar appears with
- * the first selection and says what it will act on, so the boxes always lead
- * somewhere.
- */
 export function SelectionBar({
   count,
   allSuspended,

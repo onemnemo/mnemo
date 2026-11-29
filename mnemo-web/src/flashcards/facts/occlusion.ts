@@ -1,24 +1,19 @@
-/** The masks document in an occlusion fact's Masks field. Mirrors Mnemo.Core's FlashcardOcclusion, pinned by a shared fixture. */
+// Must match FlashcardOcclusion in Mnemo.Core. A shared fixture checks it.
 
 export type OcclusionShape = "rect" | "ellipse" | "polygon"
 export type OcclusionMode = "hideAll" | "hideOne"
 
-/** One covered region of an image. Coordinates are fractions of the image, 0 to 1. */
 export interface OcclusionMask {
-  /** Never reused within a fact. The card key of an ungrouped mask is built from it. */
+  // Never reuse an id within a fact. The card key is built from it.
   id: string
   shape: OcclusionShape
   x: number
   y: number
   w: number
   h: number
-  /** Polygon vertices as x, y pairs. */
   points?: [number, number][]
   label?: string
-  /**
-   * An opaque label shared by the masks asked as one card. Set once, when masks are grouped, and
-   * never compared with live mask ids, so deleting or reordering members cannot change the key.
-   */
+  // Never compare with mask ids. Reordering must not change the key.
   group?: string
   order: number
 }
@@ -28,36 +23,28 @@ export interface OcclusionDocument {
   masks: OcclusionMask[]
 }
 
-/** The masks of one card: an ungrouped mask, or every mask sharing a group label. */
 export interface OcclusionUnit {
   key: string
   members: OcclusionMask[]
 }
 
 export interface OcclusionUnitSet {
-  /** The cards the document makes, in the order they are shown. */
   units: OcclusionUnit[]
-  /** Keys a later unit claimed after an earlier one already held them. */
   collisions: string[]
 }
 
-/** The only schema version this build reads or writes. */
 export const OCCLUSION_VERSION = 1
-/** Masks beyond this many in a document are ignored on read. */
 export const OCCLUSION_MAX_MASKS = 300
-/** Polygon vertices beyond this many are ignored on read. */
 export const OCCLUSION_MAX_POINTS = 100
-/** Longest Masks field value a save accepts, in characters. */
 export const OCCLUSION_MAX_FIELD_LENGTH = 200_000
 
-/** Frozen ids of the fields on the built-in image occlusion type. */
+// Stored material refers to these ids. They cannot change.
 export const OCCLUSION_TYPE_ID = "occlusion"
 export const OCCLUSION_IMAGE_FIELD = "image"
 export const OCCLUSION_FRONT_FIELD = "front"
 export const OCCLUSION_BACK_FIELD = "back"
 export const OCCLUSION_MASKS_FIELD = "masks"
 
-/** Whether a Masks field value is longer than the server accepts, so a save would be refused. */
 export function occlusionFieldTooLong(value: string | null | undefined): boolean {
   return (value?.length ?? 0) > OCCLUSION_MAX_FIELD_LENGTH
 }
@@ -66,12 +53,11 @@ const ID_PATTERN = /^[a-z0-9]{1,16}$/
 const CONTROL_CHARS = /\p{Cc}/gu
 const SCALE = 10_000
 
-/** Whether a string can be a mask id or a group label, which become part of a card key. */
 export function isValidOcclusionId(value: string | null | undefined): value is string {
   return typeof value === "string" && ID_PATTERN.test(value)
 }
 
-/** Rounds to four decimals, the precision a stored coordinate keeps. */
+// Four decimals is the precision a stored coordinate keeps.
 export function roundCoordinate(value: number): number {
   return Math.round(value * SCALE) / SCALE
 }
@@ -168,7 +154,7 @@ function readMask(item: unknown, index: number): OcclusionMask | null {
   return mask
 }
 
-/** Reads a Masks field value. Anything unreadable gives fewer masks, never an exception. */
+// Anything unreadable gives fewer masks. It never throws.
 export function parseOcclusion(json: string | null | undefined): OcclusionDocument {
   if (!json || json.trim().length === 0) return { mode: "hideAll", masks: [] }
 
@@ -200,7 +186,7 @@ export function parseOcclusion(json: string | null | undefined): OcclusionDocume
   return { mode, masks }
 }
 
-/** Writes a document in the canonical form {@link parseOcclusion} reads back unchanged. */
+// Round-trips through parseOcclusion unchanged.
 export function serializeOcclusion(document: OcclusionDocument): string {
   return JSON.stringify({
     v: OCCLUSION_VERSION,
@@ -222,7 +208,6 @@ export function serializeOcclusion(document: OcclusionDocument): string {
   })
 }
 
-/** The key a card made from a mask id or a group label is stored under. */
 export function occlusionKey(idOrGroup: string): string {
   return `m${idOrGroup}`
 }
@@ -231,10 +216,7 @@ function compareOrdinal(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
 }
 
-/**
- * The cards a document makes: masks ordered by `order` then id, a group as one unit at its first
- * member. A later unit with a duplicate key is dropped and reported, so keys stay distinct.
- */
+// A later unit with a duplicate key is dropped and reported.
 export function buildOcclusionUnits(document: OcclusionDocument): OcclusionUnitSet {
   const ordered = [...document.masks].sort((a, b) => a.order - b.order || compareOrdinal(a.id, b.id))
 
@@ -263,7 +245,6 @@ export function buildOcclusionUnits(document: OcclusionDocument): OcclusionUnitS
   return { units, collisions }
 }
 
-/** The answer text of a unit: its labels in member order, blanks skipped, joined by commas. */
 export function occlusionLabelOf(unit: OcclusionUnit): string {
   return unit.members
     .map((mask) => mask.label?.trim() ?? "")

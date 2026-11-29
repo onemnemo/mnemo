@@ -5,10 +5,7 @@ import { useT } from "@/i18n/useT"
 
 import { askedMasks, cardNumber, imageName } from "./card"
 
-/**
- * The accessible name of the review image: the card, how many areas it asks and, once revealed,
- * the answer. The name is data, so a screen reader hears the question rather than "image".
- */
+// Screen readers hear the question. They do not hear the word image.
 export function stageLabel(
   t: TranslateFn,
   args: { name: string; number: number; asked: number; answer: string | null },
@@ -19,7 +16,6 @@ export function stageLabel(
   return tPlural(t, "Flashcards", "StudyOcclusionImage", args.asked, params)
 }
 
-/** The accessible name for a card's image, from its question, the masks it asks and whether it is revealed. */
 export function useStageLabel(card: CardDto, occlusion: OcclusionDto, revealed: boolean): string {
   const t = useT()
   return stageLabel(t, {

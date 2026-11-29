@@ -37,7 +37,6 @@ describe("viewFrame", () => {
   })
 
   it("centres on a point and clamps to the image edge", () => {
-    // The small plant cell mask sits near the left edge, so the zoomed image cannot slide right.
     const mask = { x: 0.03, y: 0.4882, w: 0.2, h: 0.0529 }
     const view = zoomOnto(2, centerOfMasks([mask]), box, fitted)
     const frame = viewFrame(view, box, fitted)

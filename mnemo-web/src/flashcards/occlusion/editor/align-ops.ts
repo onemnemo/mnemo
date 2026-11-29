@@ -6,20 +6,16 @@ import { shifted, unionBox } from "./shape"
 
 export type { AlignOp }
 
-/** Align needs two cards. */
 export function canAlign(cardCount: number): boolean {
   return cardCount >= ALIGN_MIN
 }
 
-/** Distribute needs three, because the outer two stay where they are. */
+// The outer two stay put. Distribute therefore needs three.
 export function canDistribute(cardCount: number): boolean {
   return cardCount >= DISTRIBUTE_MIN
 }
 
-/**
- * Aligns or distributes the cards the given masks belong to. A group is one box, so its members
- * keep their layout and move together; a polygon travels with its box.
- */
+// A group is one box. Its members move together.
 export function alignMasks(document: OcclusionDocument, ids: readonly string[], op: AlignOp): OcclusionDocument {
   const wanted = new Set(ids)
   const byId = new Map(document.masks.map((mask) => [mask.id, mask]))

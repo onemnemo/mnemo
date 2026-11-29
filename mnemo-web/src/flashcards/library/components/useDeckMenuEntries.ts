@@ -10,11 +10,6 @@ import { useReviewSettings } from "../../presets/store"
 import { useTransfer } from "../../transfer/store"
 import { deckMenuItems, type DeckMenuEntry } from "./deck-row-menu-items"
 
-/**
- * Binds the deck's verb list to the app: the prompts, the mutations and the
- * routes that the list itself deliberately knows nothing about. One row calls
- * this once and hands the result to both of its menus.
- */
 export function useDeckMenuEntries(deck: DeckSummaryDto, upToDate: boolean): readonly DeckMenuEntry[] {
   const t = useT()
   const undo = useUndoDelete()
@@ -32,8 +27,7 @@ export function useDeckMenuEntries(deck: DeckSummaryDto, upToDate: boolean): rea
     })
     const name = value?.trim()
     if (!name || name === deck.name) return
-    // Carries the icon through: the update replaces the deck header wholesale,
-    // so anything left out is cleared rather than kept.
+    // The update replaces the whole deck. Every field is sent back including the icon.
     await updateDeck.mutateAsync({
       id: deck.id,
       name,

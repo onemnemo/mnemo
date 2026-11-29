@@ -12,7 +12,6 @@ import { useDeckView } from "../store"
 import { CardRow, type CardRowActions } from "./CardRow"
 import { BACK_CELL, ROW_GRID } from "./rowLayout"
 
-/** The column header, the rows and the count-and-pager footer. */
 export function CardTable({
   page,
   deckTotal,
@@ -22,12 +21,10 @@ export function CardTable({
   introDays,
 }: {
   page: CardPageDto
-  /** Cards in the deck, which is not the same as cards the filter matched. */
   deckTotal: number
   canMove: boolean
   actions: CardRowActions
   now: number
-  /** The day each new card is introduced, by card id. */
   introDays: ReadonlyMap<string, number | null>
 }) {
   const t = useT()
@@ -52,8 +49,7 @@ export function CardTable({
   return (
     <div className="mt-3">
       <div className={cn(ROW_GRID, "h-8 border-b border-line-soft text-[11.5px] text-ink-3")}>
-        {/* An indeterminate box resolves to "select all", so decide from the
-            current state rather than the value the control would report next. */}
+        {/* Decide from the current state because an indeterminate box resolves to select all. */}
         <SelectStrip onToggle={() => setPageSelection(pageIds, allState !== true)}>
           <Checkbox
             checked={allState}
@@ -66,7 +62,6 @@ export function CardTable({
         <span>{fc("ColFront")}</span>
         <span className={BACK_CELL}>{fc("ColBack")}</span>
         <span>{fc("ColState")}</span>
-        {/* Due is the only sortable column, as on the desktop. */}
         <button type="button" onClick={toggleDueSort} className="flex items-center justify-end gap-1 hover:text-ink">
           {fc("ColDue")}
           <AppIcon name={sortDescending ? "chevron-down" : "chevron-up"} size={10} />

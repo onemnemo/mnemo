@@ -58,14 +58,12 @@ export function DeckPage({ deckId }: { deckId?: string }) {
   const openAdd = useCardEditor((s) => s.openAdd)
   const openEdit = useCardEditor((s) => s.openEdit)
 
-  // The cards the reschedule dialog is open for, or null while it is closed.
   const [rescheduling, setRescheduling] = useState<CardViewDto[] | null>(null)
 
   useEffect(() => {
     if (deckId) openDeck(deckId)
   }, [deckId, openDeck])
 
-  // Debounced so a fast typist issues one request, not one per keystroke.
   useEffect(() => {
     const timer = setTimeout(commitSearch, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
@@ -96,8 +94,6 @@ export function DeckPage({ deckId }: { deckId?: string }) {
   const flagCards = useFlagCards(id)
   const tagCards = useTagCards(id)
 
-  // A deck that has been deleted (in another window, or by this page's own menu)
-  // sends you back to the library rather than showing an error.
   const missing = !deckId || deck.error?.status === 404
   useEffect(() => {
     if (missing) navigate("flashcards", { replace: true })
@@ -111,7 +107,7 @@ export function DeckPage({ deckId }: { deckId?: string }) {
   )
   const moveOptions = useMemo(() => deckOptions(moveTargets, folders.data ?? []), [moveTargets, folders.data])
 
-  // Rounded up to the minute so memoized rows keep still and a card due now still reads due today.
+  // Rounded up to the minute so memoized rows stay still.
   const now = Math.ceil(Date.now() / 60_000) * 60_000
 
   const selectedViews = useMemo(
@@ -120,16 +116,13 @@ export function DeckPage({ deckId }: { deckId?: string }) {
   )
   const selectedIds = selectedViews.map((item) => item.card.id)
 
-  // A context menu action on a single unselected row must not disturb an
-  // unrelated multi-selection sitting elsewhere on the page, so the selection
-  // only clears when the ids the action just touched were part of it.
+  // Clears the selection only if a touched id was selected.
   const run = async (ids: string[], action: Promise<unknown>) => {
     await action
     if (ids.some((cardId) => selected.has(cardId))) clearSelection()
   }
 
-  // Beside `run` rather than through it: it clears the selection on the same rule, but the
-  // answer is the undoable batch and `run` has nowhere to put one.
+  // Separate from run because it passes on the undoable batch.
   const removeCards = async (ids: string[]) => {
     const action = await deleteCards.mutateAsync(ids)
     if (ids.some((cardId) => selected.has(cardId))) clearSelection()
@@ -141,18 +134,15 @@ export function DeckPage({ deckId }: { deckId?: string }) {
     if (view) setRescheduling([view])
   }
 
-  // The toast repeats the dialog's own sentence rather than inventing a second, shorter one
-  // that could drift out of agreement with it.
   const rescheduled = (summary: string) => {
     toast.success(fc("RescheduleDoneTitle"), { description: summary })
     if (rescheduling?.some((view) => selected.has(view.card.id))) clearSelection()
   }
 
-  // The card whose deck picker is open from its context menu, and where the menu was.
   const [choosing, setChoosing] = useState<MoveChoice | null>(null)
   const closePicker = useCallback(() => setChoosing(null), [])
 
-  // Stable identity so a selection change re-renders only the rows whose box changed.
+  // Stable identity. A selection change then re-renders only the rows whose box changed.
   const handlers: CardRowActions = {
     onEdit: (cardId) => openEdit(id, cardId),
     onFlag: (cardId, value) => void run([cardId], flagCards.mutateAsync({ cardIds: [cardId], value })),
@@ -189,8 +179,6 @@ export function DeckPage({ deckId }: { deckId?: string }) {
   const showNoResults = loaded && !hasRows && filtered
 
   return (
-    // The page owns its scrolling rather than the shell, so the selection bar can
-    // sit against the bottom of the window instead of the bottom of the table.
     <div className="relative flex h-full flex-col">
       <div ref={scrollRef} className="scroll-thin min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1080px] px-8 pt-6 pb-20">

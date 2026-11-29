@@ -38,26 +38,15 @@ const MODE_ICONS: Record<RescheduleMode, SegmentedOption<RescheduleMode>["icon"]
   position: "list-ordered",
 }
 
-/** The stepper's ceiling when the queue size is not known yet. */
 const POSITION_FALLBACK_MAX = 9999
 
-/**
- * Moving cards in time: a due date, a start over, or a place in the new queue. One dialog for
- * the three, because they are three names for one intention; the mode list is filtered by what
- * the selection can take, and the sentence under the controls says what will happen.
- *
- * Mounted per opening rather than kept around with an `open` flag, so every control starts
- * from its default for each new selection.
- */
 export function RescheduleDialog({
   views,
   onClose,
   onApplied,
 }: {
-  /** The selection. The dialog is a function of it. */
   views: CardViewDto[]
   onClose: () => void
-  /** Called once the change has landed, with the sentence that described it. */
   onApplied: (summary: string) => void
 }) {
   const t = useT()
@@ -73,11 +62,9 @@ export function RescheduleDialog({
   const queueAhead = queue.data ? Math.max(0, queue.data.count - split.fresh.length) : null
   const positionMax = queue.data ? Math.max(1, queue.data.count) : POSITION_FALLBACK_MAX
 
-  // The decks and their presets, for the hour the study day starts: the sentence names a
-  // date the way the server will land on it, or counts days while it cannot know.
   const decks = useDecksQuery()
   const presets = usePresetsQuery(true)
-  // One hour for every deck: the app setting, or the Standard preset's until it is set.
+  // The app setting wins over the Standard preset's hour.
   const appHour = useSettingValue("Flashcards.DayStartHour", "")
   const settingsLoaded = useSettingsStore((state) => state.loaded)
   const loadSettings = useSettingsStore((state) => state.load)
@@ -137,7 +124,6 @@ export function RescheduleDialog({
       }
     >
       <div className="min-w-0 flex-1 px-5 pt-1 pb-4">
-        {/* Three names for one intention, so they sit side by side rather than in three places in a menu. */}
         <Segmented
           value={options.mode}
           options={modeOptions}
@@ -150,8 +136,6 @@ export function RescheduleDialog({
             <>
               <Row label={fc("RescheduleMakeDue")}>
                 <div className="flex items-center gap-1.5">
-                  {/* The two everyone means, then the general case. A stepper starting at 0 makes
-                      "tomorrow" a thing you count to. */}
                   <Pill on={options.days === 0} onClick={() => patch({ days: 0 })}>
                     {fc("RescheduleToday")}
                   </Pill>
@@ -222,8 +206,6 @@ export function RescheduleDialog({
           )}
         </div>
 
-        {/* The point of the dialog. Everything above is a control; this is the answer to the
-            question you actually had. */}
         <p
           aria-live="polite"
           className="mt-4 rounded-lg bg-canvas-sunken px-3 py-2.5 text-[12.5px] leading-[1.55] text-ink-2"

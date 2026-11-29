@@ -8,7 +8,6 @@ import type { StudyItem, StudyRoute } from "../study-menu"
 
 export type StudyGo = (...route: StudyRoute) => void
 
-/** One flat list: what is scheduled, then the practice modes, each with the cards it would draw. */
 export function StudyMenu({ items, go }: { items: readonly StudyItem[]; go: StudyGo }) {
   const t = useT()
 

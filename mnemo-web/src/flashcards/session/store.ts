@@ -9,41 +9,25 @@ import { toast } from "@/stores/toast"
 
 import { dropCard, endSession, gradeCard, startSession, undoGrade } from "./api"
 
-/**
- * Drives one live study session. The server owns the queue and answers every call with the whole
- * session, so this holds that payload plus the handful of things the server has no opinion on:
- * whether the answer is showing, and the local overlays described below.
- */
 export interface SessionState {
   status: "idle" | "loading" | "ready" | "gone"
   session: StudySessionDto | null
-  /** True once the answer half is showing. Reset by every card change. */
   revealed: boolean
-  /**
-   * Cards as edited or flagged since the session started, by id. `session.current` is the
-   * snapshot the queue captured at start and never changes under us, so an edit or a flag has to
-   * be layered on here, and it has to stay for the life of the session: a card comes round again
-   * on a learning step or on an undo, and the server hands back the same snapshot each time.
-   */
+  /** Edits are layered over the session.current snapshot from start. */
   overlays: Record<string, CardDto>
-  /** True while a grade or undo is in flight, so a second one cannot start on top of it. */
   busy: boolean
-  /** Every grade that still stands, oldest first, kept for the between decks screens. */
   log: GradeLogEntry[]
-  /** Time spent on cards, each capped so a break does not count as study. */
+  /** Each card is capped so a break does not count as study. */
   activeMs: number
-  /** When the clock last moved, or null before the first card shows. */
   mark: number | null
-  /** The session id `release` has already ended on the Host. */
   releasedId: string | null
   start: (deckId: string, mode: SessionMode, scope: SessionScope, aheadDays?: number | null) => Promise<void>
   reveal: () => void
   grade: (grade: ReviewGrade) => Promise<void>
   undo: () => Promise<void>
-  /** Takes a card an edit removed out of the queue, so the session carries on where it was. False when that failed. */
   drop: (cardId: string) => Promise<boolean>
   end: () => Promise<void>
-  /** Ends the Host session but keeps the finished one on screen, so time after it is not study. */
+  /** Holds the finished session on screen. Time after it is not study. */
   release: () => Promise<void>
   overlayCard: (card: CardDto) => void
   setFlagged: (flagged: boolean) => void
@@ -56,16 +40,10 @@ export interface GradeLogEntry {
 
 const MAX_CARD_MS = 60_000
 
-/**
- * Bumped by every start and end. StrictMode mounts effects twice, so two starts race on mount and
- * the second supersedes the first server-side. A start that no longer matches ends its own session.
- */
+/** StrictMode mounts twice. A second start supersedes the first. */
 let generation = 0
 
-/**
- * The start request still in flight; a start sends nothing until it settles. The host supersedes a
- * deck's live session on every start and may handle two concurrent requests in either order.
- */
+/** The host may answer concurrent starts out of order. A new start waits for this one. */
 let startInFlight: Promise<void> = Promise.resolve()
 
 export const useSession = create<SessionState>((set, get) => ({
@@ -94,7 +72,7 @@ export const useSession = create<SessionState>((set, get) => ({
         set({ status: "ready", session, revealed: false, mark: Date.now() })
       } catch {
         if (mine !== generation) return
-        // The desktop bounces to the deck when a session cannot be started, with no error surface.
+        // The page navigates back to the deck. No error is shown.
         set({ status: "gone", session: null })
       }
     })
@@ -115,8 +93,7 @@ export const useSession = create<SessionState>((set, get) => ({
 
     set({ busy: true })
     try {
-      // The card id is what stops a double-tap from grading the next, unseen card. A 409 comes
-      // back as the session's real state, so it lands here like any other answer.
+      // The card id stops a double tap grading an unseen card. A 409 returns live state.
       const next = await gradeCard(session.sessionId, { cardId: current.id, grade })
       const now = Date.now()
       const since = state.mark === null ? 0 : Math.min(now - state.mark, MAX_CARD_MS)
@@ -129,9 +106,7 @@ export const useSession = create<SessionState>((set, get) => ({
         mark: now,
       })
     } catch (error) {
-      // The card stays revealed. The server commits a grade before it answers, so a failed
-      // request can mean the grade landed anyway; un-revealing the card would tell the reader
-      // nothing happened when it might have, and could let them grade it a second time.
+      // The server may save the grade before an error. The card stays revealed.
       set({ busy: false })
       failed(error, "StudyGradeErrorTitle", () => void get().grade(grade), set)
     }
@@ -186,24 +161,13 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 }))
 
-/**
- * The card the screen shows: the reader's own copy of the current card when they have edited or
- * flagged it during this session, otherwise the snapshot the server sent.
- */
 export function shownCard(state: Pick<SessionState, "overlays" | "session">): CardDto | null {
   const current = state.session?.current
   if (!current) return null
   return state.overlays[current.id] ?? current
 }
 
-/**
- * A session the server no longer has - swept after an idle hour, or lost to a host restart -
- * cannot be resumed, so the screen gives up and the page sends the reader back to the deck.
- *
- * Anything else surfaces as a toast with a retry. Retrying the same grade or undo is always
- * safe even if the first attempt actually committed: gradeCard treats a stale-card 409 as the
- * session's real state rather than an error, so a repeat lands on the current card either way.
- */
+/** A retry is safe because a stale-card 409 returns the live state. */
 function failed(
   error: unknown,
   titleKey: string,

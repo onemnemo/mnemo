@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** The deck menu: a search field that takes focus, filters as you type, and picks from the keyboard. */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

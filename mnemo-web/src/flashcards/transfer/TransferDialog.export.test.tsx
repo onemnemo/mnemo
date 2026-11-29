@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * What the export side of the dialog is allowed to claim. The toast is the only thing that tells
- * anyone whether a file exists, so it has to follow the outcome the save actually reported rather
- * than the fact that the call returned.
- */
-
 import { act, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -75,7 +69,6 @@ function mount(node: ReactNode): void {
   act(() => root.render(node))
 }
 
-/** Found by label because the tabs share the word. */
 function confirmButton(): HTMLButtonElement {
   const buttons = Array.from(document.querySelectorAll("button"))
   const found = buttons.find((button) => button.getAttribute("role") !== "tab" && button.textContent?.includes("TransferExportTab"))
@@ -100,9 +93,6 @@ describe("TransferDialog export reporting", () => {
 
     expect(toast.success).not.toHaveBeenCalled()
     expect(toast.warning).not.toHaveBeenCalled()
-    // What the cancel branch uniquely produces: the dialog is still open on the same choices, with
-    // the button live again. Asserting only the absent toast would pass on a run that never got
-    // as far as the export at all.
     expect(onClose).not.toHaveBeenCalled()
     expect(confirmButton().disabled).toBe(false)
   })

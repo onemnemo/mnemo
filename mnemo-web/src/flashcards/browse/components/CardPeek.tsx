@@ -11,15 +11,6 @@ import { StateTag, cardStateKind } from "../../bits"
 import { dueLabel } from "../../deck/cards"
 import { CardPeekBody } from "./CardPeekBody"
 
-/**
- * A read-only quick look at one card, opened from the browser without leaving the table.
- *
- * Renders the same way study does. CardText handles the body, and the deck table supplies the
- * due and lapse readings. It does nothing more: there is no field to type into here, and an
- * attachment this card cannot serve (imported from outside the managed images directory, or any
- * kind that is not an image) shows as a named, non-interactive pill rather than a broken frame or
- * a crash.
- */
 export function CardPeek({
   view,
   deckName,

@@ -8,14 +8,12 @@ import { useCardEditor, type CardEditorTarget } from "../editor/store"
 
 const FactEditor = lazy(() => import("./FactEditor").then((m) => ({ default: m.FactEditor })))
 
-/** Mounted once at the app shell; renders only while the editor store holds a target. */
 export function FactEditorOverlay() {
   const target = useCardEditor((state) => state.target)
   const close = useCardEditor((state) => state.close)
 
   if (!target) return null
-  // Keyed on the target so moving from one card to another rebuilds the form rather than leaving
-  // the previous card's text in the boxes.
+  // Keyed on the target so moving to another card rebuilds the form.
   return (
     <Suspense fallback={<DelayedShell />}>
       <FactEditor key={targetKey(target)} target={target} onClose={close} />
@@ -27,7 +25,6 @@ function targetKey(target: CardEditorTarget): string {
   return target.kind === "add" ? `add:${target.deckId}` : `edit:${target.cardId}`
 }
 
-// A chunk that lands inside this wait never shows the placeholder frame. The scrim is up at once.
 const SHELL_DELAY_MS = 150
 
 function DelayedShell() {
@@ -39,14 +36,6 @@ function DelayedShell() {
   return <FactEditorShell showFrame={shown} />
 }
 
-/**
- * The editor's own chrome with nothing in it yet, shown when its code is slow to arrive, so
- * the trigger does not look dead.
- * Portalled by hand rather than through Radix: there is no dialog primitive mounted until the real
- * content lands, only this placeholder.
- *
- * Shaped like the editor's common case, so the chunk landing swaps the contents and not the frame.
- */
 function FactEditorShell({ showFrame }: { showFrame: boolean }) {
   return createPortal(
     <div className="fixed inset-0 z-50 bg-black/50">

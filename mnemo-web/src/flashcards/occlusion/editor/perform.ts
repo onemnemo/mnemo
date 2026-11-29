@@ -22,10 +22,7 @@ const NUDGES: Partial<Record<EditorAction, [number, number]>> = {
   "nudge-down-big": [0, NUDGE_BIG_PX],
 }
 
-/**
- * Runs an action. Returns whether it did anything, so a key that means nothing right now (Enter
- * with no polygon, Escape with nothing to cancel) can fall through to the surface around the editor.
- */
+// Returns false so a key with no effect falls through to the page.
 export function perform(store: EditorStore, action: EditorAction): boolean {
   const state = store.getState()
   const selected = state.selection.length > 0
@@ -102,7 +99,6 @@ export function perform(store: EditorStore, action: EditorAction): boolean {
   }
 }
 
-/** Whether Group should read Ungroup: the selection is exactly one group. */
 export function selectionIsGroup(store: EditorStore): boolean {
   const state = store.getState()
   return isExactlyOneGroup(docOf(state), state.selection)

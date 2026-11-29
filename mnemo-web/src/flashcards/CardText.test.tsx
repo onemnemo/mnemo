@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Mounts the real component rather than checking the parse in isolation, because the KaTeX
- * typesetting, its error fallback and the elements each marker turns into all live here rather
- * than in `card-format.ts`.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -58,9 +52,7 @@ describe("CardText maths", () => {
     expect(wrapper?.querySelector(".katex")).not.toBeNull()
   })
 
-  it("shows an unparseable formula as its own typed source, marked, not KaTeX's inline error", () => {
-    // An unterminated \frac is a KaTeX ParseError: throwOnError is on, so this must fall
-    // through to the catch branch rather than emit KaTeX's own red error span.
+  it("shows an unparseable formula as typed source, marked", () => {
     render("broken: $\\frac{1}{$ end")
     expect(container.querySelector(".katex")).toBeNull()
     expect(container.textContent).toContain("$\\frac{1}{$")
@@ -130,7 +122,7 @@ describe("CardText formatting", () => {
     expect(container.textContent).toBe("first\nsecond\nthird")
   })
 
-  it("puts a list outside the paragraph rather than inside it", () => {
+  it("puts a list outside the paragraph", () => {
     render("Because:\n- one\n- two")
 
     expect(container.querySelector("p")?.textContent).toBe("Because:")

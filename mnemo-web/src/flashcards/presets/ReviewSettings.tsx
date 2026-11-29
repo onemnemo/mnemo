@@ -58,15 +58,14 @@ export function ReviewSettings({
   const [renamingKey, setRenamingKey] = useState<string | null>(null)
   const [stepsText, setStepsText] = useState("")
   const [originalPresetId, setOriginalPresetId] = useState<string | null>(null)
-  // The preset the deck will use once Save is pressed. Selecting a row never changes it.
+  // The deck's preset once Save is pressed. Selecting a row never changes it.
   const [assignedKey, setAssignedKey] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   const selected = drafts.find((draft) => draft.key === selectedKey) ?? null
   const stepsInvalid = parseSteps(stepsText) === null
 
-  // Build the drafts once everything the selection depends on has arrived. Waiting for the deck
-  // too - when there is one - avoids opening on Standard and then jumping to the deck's preset.
+  // Waits for the deck's preset. Otherwise it opens on Standard and then jumps.
   const hydrated = useRef(false)
   const presetList = presets.data
   const deckPresetId = target.deckId === null ? null : deck.data?.presetId
@@ -89,9 +88,7 @@ export function ReviewSettings({
     setStepsText(initial ? formatSteps(initial.learningSteps) : "")
   }, [presetList, deckPresetId, target.deckId])
 
-  // Nothing to edit if the presets never arrived. The deck matters just as much when there is
-  // one: hydration waits for its preset, so without it the dialog would sit on the placeholder
-  // forever rather than fail. Keyed on the error alone - fc is a new function every render.
+  // Fails fast or the placeholder stays up forever. Key on the error because fc changes each render.
   const loadError = presets.isError ? presets.error : deck.isError ? deck.error : null
   useEffect(() => {
     if (!loadError) return
@@ -99,7 +96,7 @@ export function ReviewSettings({
     onClose()
   }, [loadError, onClose, t])
 
-  // Read current state through a ref without re-registering on every edit.
+  // Read through a ref so the listener is not re-registered on every edit.
   const latest = useRef({ drafts, deckId: target.deckId, assignedKey, originalPresetId })
   latest.current = { drafts, deckId: target.deckId, assignedKey, originalPresetId }
   useEffect(() => onDirtyCheck(() => hasUnsavedChanges(latest.current)), [])
@@ -109,8 +106,7 @@ export function ReviewSettings({
     setDrafts((current) =>
       current.map((draft) => {
         if (draft.key !== selectedKey) return draft
-        // A control that re-reports the value it already had is not an edit, and marking the
-        // draft dirty for it would offer Save with nothing to save.
+        // A control reporting its current value is not an edit. Otherwise Save would offer nothing.
         const changed = Object.entries(patch).some(([key, value]) =>
           differs(draft[key as keyof PresetDraft], value),
         )
@@ -125,8 +121,6 @@ export function ReviewSettings({
     if (!next) return
     setSelectedKey(key)
     setRenamingKey(null)
-    // The steps box resets to the incoming preset's value, which also clears an error left on
-    // screen by text that never parsed - the desktop discards that text the same way.
     setStepsText(formatSteps(next.learningSteps))
   }
 
@@ -134,7 +128,7 @@ export function ReviewSettings({
     if (saving) return
     setStepsText(next)
     const parsed = parseSteps(next)
-    // Only a readable list reaches the draft; unreadable text stays in the box and locks Save.
+    // Only a readable list reaches the draft. Unreadable text locks Save.
     if (parsed) patchSelected({ learningSteps: parsed })
   }
 
@@ -145,8 +139,7 @@ export function ReviewSettings({
     setDrafts((current) => [...current, draft])
     setSelectedKey(draft.key)
     setStepsText(formatSteps(draft.learningSteps))
-    // Straight into rename, so naming it is the next thing that happens rather than a step to
-    // remember - the desktop opens the box on create too.
+    // Opens rename straight away like the desktop does.
     setRenamingKey(draft.key)
   }
 
@@ -179,7 +172,7 @@ export function ReviewSettings({
       })
     }
 
-    // Never persisted, so there is nothing to confirm and nothing to ask the server.
+    // Never persisted. There is nothing to confirm with the server.
     if (!draft.serverId) {
       dropLocally()
       return
@@ -197,8 +190,7 @@ export function ReviewSettings({
     try {
       await deletePreset(draft.serverId)
     } catch (error) {
-      // The server refuses a preset that decks still use. The row stays, because it is still
-      // real - the count beside it is what explains the refusal.
+      // The server refuses a preset decks still use. The row stays with its count.
       toast.warning(fc("ReviewSettingsDeleteBlockedTitle"), {
         description: describeError(t, error, { preset_in_use: fc("ReviewSettingsDeleteBlockedMessage") }),
       })
@@ -232,17 +224,14 @@ export function ReviewSettings({
     if (!canSave || saving) return
     setSaving(true)
     try {
-      // A newly created preset only gets its real id here, so the deck binding below has to
-      // look the saved id up rather than reuse the local one.
+      // A new preset gets its real id here. The binding must look it up.
       const savedIds = new Map<string, string>()
       for (const draft of drafts.filter((item) => item.dirty)) {
         const saved = draft.serverId
           ? await updatePreset(draft.serverId, toSaveDto(draft))
           : await createPreset(toSaveDto(draft))
         savedIds.set(draft.key, saved.id)
-        // Marked clean as each one lands rather than all at the end. The dialog stays open when
-        // a save fails so the work is not lost, which makes Save the retry - and a retry must
-        // not create the presets that already succeeded a second time.
+        // Marked clean as each saves. A retry never creates a saved preset twice.
         setDrafts((current) =>
           current.map((item) =>
             item.key === draft.key ? { ...item, serverId: saved.id, dirty: false } : item,
@@ -261,14 +250,13 @@ export function ReviewSettings({
 
       onClose()
     } catch (error) {
-      // Left open so the edits survive, the way a failed card save keeps the card.
+      // Left open so the edits survive a failed save.
       toast.warning(fc("ReviewSettingsSaveErrorTitle"), {
         description: describeError(t, error),
       })
     } finally {
       setSaving(false)
-      // Refreshed on both paths: the loop is not a transaction, so a failure part-way through
-      // still leaves earlier presets written and the deck rows downstream of them stale.
+      // Refreshed on both paths. The loop is not a transaction and a partial save leaves rows stale.
       await refresh()
     }
   }
@@ -280,8 +268,7 @@ export function ReviewSettings({
         <Dialog.Content
           aria-describedby={undefined}
           onEscapeKeyDown={(event) => {
-            // Radix listens for Escape on the document, so the rename box cannot stop the event
-            // reaching it. The dialog declines the dismiss and the box still cancels itself.
+            // Radix hears Escape on the document. The dialog declines it while renaming.
             if (document.activeElement?.closest("[data-inline-editor]")) event.preventDefault()
           }}
           style={DIALOG_XL_STYLE}

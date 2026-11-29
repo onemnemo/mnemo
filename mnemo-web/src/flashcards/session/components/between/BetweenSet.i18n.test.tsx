@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** The between decks counts read once each against the real English strings. */
-
 import { readFileSync } from "node:fs"
 import path from "node:path"
 

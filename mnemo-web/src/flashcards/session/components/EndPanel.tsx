@@ -3,11 +3,7 @@ import { Button } from "@/components/ui/button"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 
-/**
- * The two screens a session can end on. "All caught up" is the review-only case where there was
- * nothing scheduled to begin with; everything else - including a cram with an empty scope -
- * finishes on the completion panel with its count.
- */
+/** Caught up is only for review with nothing scheduled. A cram with an empty scope shows the count instead. */
 export function EndPanel({
   caughtUp,
   completed,

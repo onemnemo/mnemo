@@ -62,7 +62,7 @@ function press(row: HTMLElement, key: string) {
 }
 
 describe("the study menu", () => {
-  it("is one flat list with a count on the rows that have one and nothing nested", () => {
+  it("is one flat list with counts and no nested menu", () => {
     mount()
     openMenu()
 
@@ -130,7 +130,7 @@ describe("the study menu", () => {
     expect(rowNamed("StudyAhead7DaysLabel").hasAttribute("data-disabled")).toBe(false)
   })
 
-  it("keeps cram on due cards enabled when the review limit leaves nothing to review", () => {
+  it("keeps cram on due cards enabled with no reviews left", () => {
     mount({ dueCount: 0 })
     openMenu()
 

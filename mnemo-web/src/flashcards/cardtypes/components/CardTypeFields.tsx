@@ -11,10 +11,6 @@ import { FIELD } from "./field-styles"
 
 const OCCLUSION_FIELDS = [OCCLUSION_IMAGE_FIELD, OCCLUSION_FRONT_FIELD, OCCLUSION_BACK_FIELD, OCCLUSION_MASKS_FIELD]
 
-/**
- * The fields a card type asks for, in the order the editor asks for them. The sort field is picked
- * here too, since it is a property of one of these rows rather than of the type as a whole.
- */
 export function CardTypeFields({
   draft,
   onPatchField,
@@ -30,7 +26,7 @@ export function CardTypeFields({
 }) {
   const t = useT()
   const fc = (key: string) => t("Flashcards", key)
-  // The occlusion generator reads these fields by id, so removing one would leave its material making no cards.
+  // The occlusion generator reads these fields by id. They cannot be removed.
   const kept = draft.generator === OCCLUSION_GENERATOR ? OCCLUSION_FIELDS : []
 
   return (

@@ -27,7 +27,7 @@ describe("snapMove", () => {
   })
 
   it("snaps centres", () => {
-    // The moving centre is 0.603 and the other's is 0.6; no edge is near.
+    // The moving centre is 0.603 and the other's is 0.6. No edge is near.
     const result = snapMove({ x: 0.553, y: 0.1, w: 0.1, h: 0.1 }, [other], SIZE)
     expect(result.dx).toBeCloseTo(-0.003, 6)
   })

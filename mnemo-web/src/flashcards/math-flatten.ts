@@ -1,7 +1,3 @@
-// Reads a LaTeX formula out as one line of plain text: Greek letters and operators become
-// their symbols, sub and superscripts drop to the Unicode forms where every character has
-// one, and structure such as a fraction becomes how you would say it.
-
 const SYMBOLS: Record<string, string> = {
   alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", varepsilon: "ε", zeta: "ζ",
   eta: "η", theta: "θ", vartheta: "ϑ", iota: "ι", kappa: "κ", lambda: "λ", mu: "μ", nu: "ν",
@@ -28,7 +24,6 @@ const SUPERSCRIPT: Record<string, string> = {
   "∘": "°",
 }
 
-/** A script as raised or lowered characters when every one has a form, else marked plainly. */
 function script(body: string, map: Record<string, string>, mark: string): string {
   const chars = [...body]
   if (chars.length > 0 && chars.every((c) => c in map)) return chars.map((c) => map[c]).join("")
@@ -43,8 +38,7 @@ const STRUCTURE: Rule[] = [
   [/\\sqrt\s*\{([^{}]*)\}/g, (_, body) => ([...body].length > 1 ? `√(${body})` : `√${body}`)],
 ]
 
-// Run once, after the structure has settled: a fallback like "_(cat)" must not be read again as
-// a script of its own opening bracket.
+// Runs once after the structure settles. A fallback like "_(cat)" must not read as a script again.
 const SCRIPTS: Rule[] = [
   [/_\s*\{([^{}]*)\}|_\s*([^\s{}\\])/g, (_, braced, bare) => script(braced ?? bare, SUBSCRIPT, "_")],
   [/\^\s*\{([^{}]*)\}|\^\s*([^\s{}\\])/g, (_, braced, bare) => script(braced ?? bare, SUPERSCRIPT, "^")],
@@ -53,15 +47,14 @@ const SCRIPTS: Rule[] = [
 export function flattenTex(tex: string): string {
   let out = tex
     .replace(/\\(?:quad|qquad|,|;|:|!)/g, " ")
-    // Whole commands only, so the arrows that share the prefix keep their names.
+    // Whole commands only. The arrows that share the prefix keep their names.
     .replace(/\\(?:left|right)(?![a-zA-Z])/g, "")
     .replace(/\\([a-zA-Z]+)/g, (whole, name: string) => SYMBOLS[name] ?? whole)
-  // Repeated because a fraction can hold a fraction, and one pass only reaches the inner one.
+  // Repeated because a fraction can hold a fraction. One pass only reaches the inner one.
   for (let pass = 0; pass < 3; pass += 1) {
     for (const [re, to] of STRUCTURE) out = out.replace(re, to)
   }
   for (const [re, to] of SCRIPTS) out = out.replace(re, to)
-  // Anything still carrying a backslash is a named thing, ln, log, sin. The word is the
-  // readable part, the backslash never was.
+  // A named function such as ln keeps its word.
   return out.replace(/\\([a-zA-Z]+)/g, "$1").replace(/[{}]/g, "")
 }

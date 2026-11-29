@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Runs the real grade request against a stubbed fetch. The store's tests replace this module
- * wholesale, so nothing else executes the branch that folds the server's stale-card 409 into
- * session state rather than throwing it.
- */
-
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/api/client"

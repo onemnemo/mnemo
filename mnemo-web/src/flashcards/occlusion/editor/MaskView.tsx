@@ -14,24 +14,19 @@ export interface MaskViewProps {
   selected: boolean
   tabbable: boolean
   badge: boolean
-  /** The image's displayed width and height in pixels, for placing the badge. */
+  // Displayed image size in pixels.
   frameW: number
   frameH: number
   showMasks: boolean
-  /** Enter or Space on the focused mask. */
   onActivate: (id: string) => void
   register: (id: string, element: HTMLDivElement | null) => void
 }
 
-/** A badge sits at the left of a wide rectangle and in the middle of anything else. */
 function centersBadge(mask: OcclusionMask, frameW: number, frameH: number): boolean {
   return mask.shape !== "rect" || mask.w * frameW < mask.h * frameH * 1.5
 }
 
-/**
- * One mask as a listbox option. Polygons are painted by the SVG layer under it, so a polygon's
- * option is an invisible box over its bounds that still takes focus and carries the badge.
- */
+// Polygons paint in the SVG layer. Their option is an invisible box that takes focus.
 export const MaskView = memo(function MaskView(props: MaskViewProps) {
   const { mask, number, name, grouped, ring, selected, tabbable, badge, frameW, frameH, showMasks } = props
   const polygon = mask.shape === "polygon"

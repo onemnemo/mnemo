@@ -5,7 +5,6 @@ import type { Box } from "../geometry"
 import { drawOrder } from "./cards"
 import type { Point } from "./shape"
 
-/** A pointer position as a fraction of the image, from pixels in the pane and the image's frame. */
 export function pointToImage(client: { x: number; y: number }, pane: { left: number; top: number }, frame: Box): Point {
   if (frame.w <= 0 || frame.h <= 0) return [0, 0]
   return [(client.x - pane.left - frame.x) / frame.w, (client.y - pane.top - frame.y) / frame.h]
@@ -21,7 +20,6 @@ function insidePolygon(points: readonly Point[], [px, py]: Point): boolean {
   return inside
 }
 
-/** Whether a point (image fractions) is on the mask's shape. */
 export function maskContains(mask: OcclusionMask, point: Point): boolean {
   const [px, py] = point
   if (mask.shape === "polygon" && mask.points) return insidePolygon(mask.points, point)
@@ -35,7 +33,6 @@ export function maskContains(mask: OcclusionMask, point: Point): boolean {
   return dx * dx + dy * dy <= 1
 }
 
-/** The topmost of masks listed in draw order (last is on top) under a point. */
 export function hitOrdered(ordered: readonly OcclusionMask[], point: Point): OcclusionMask | null {
   for (let i = ordered.length - 1; i >= 0; i--) {
     if (maskContains(ordered[i], point)) return ordered[i]
@@ -43,18 +40,16 @@ export function hitOrdered(ordered: readonly OcclusionMask[], point: Point): Occ
   return null
 }
 
-/** The topmost mask under a point. */
 export function hitMask(document: OcclusionDocument, point: Point): OcclusionMask | null {
   return hitOrdered(drawOrder(document), point)
 }
 
-/** A rectangle between two points, in image fractions. */
 export function rectBetween(a: Point, b: Point): Box {
   const rect = between({ x: a[0], y: a[1] }, { x: b[0], y: b[1] })
   return { x: rect.x, y: rect.y, w: rect.width, h: rect.height }
 }
 
-/** Ids of the masks a rubber band touches. Like the mind map's, it catches anything it overlaps. */
+// Anything the band overlaps counts as touched. The mind map does the same.
 export function masksInRect(document: OcclusionDocument, rect: Box): string[] {
   const band = { x: rect.x, y: rect.y, width: rect.w, height: rect.h }
   return document.masks

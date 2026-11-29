@@ -2,7 +2,6 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { IconButton } from "@/components/ui/icon-button"
 import { useT } from "@/i18n/useT"
 
-/** The header's More menu, which holds the actions on the image itself. */
 export function MoreMenu({ onReplaceImage }: { onReplaceImage: () => void }) {
   const t = useT()
 

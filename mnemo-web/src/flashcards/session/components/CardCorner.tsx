@@ -4,10 +4,6 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-/**
- * A review card's top-right actions. Hidden until the pointer is over the card, except that a set
- * flag pins them open so the card's state is visible. `leading` adds controls ahead of the three.
- */
 export function CardCorner({
   isFlagged,
   canUndo,
@@ -25,7 +21,6 @@ export function CardCorner({
   onUndo: () => void
   leading?: ReactNode
   containerRef?: Ref<HTMLDivElement>
-  /** Where the corner sits, as position utilities. Defaults to 12px in from the top right. */
   className?: string
 }) {
   const t = useT()
@@ -75,9 +70,7 @@ export function CardAction({
   label: string
   onClick: () => void
   disabled?: boolean
-  /** Set for a toggle; leaves the button a plain action when undefined. */
   pressed?: boolean
-  /** Draws the button in its on state without making it a toggle. */
   active?: boolean
 }): ReactNode {
   return (

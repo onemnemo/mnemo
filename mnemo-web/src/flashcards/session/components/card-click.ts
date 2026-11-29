@@ -1,9 +1,6 @@
 import type { MouseEvent } from "react"
 
-/**
- * True when a click belongs to the corner actions and so is not a reveal. It reads the event path
- * because the target is often an SVG icon, or detached by a re-render.
- */
+/** Reads the event path because the target can be a detached SVG node. */
 export function isCardActionClick(event: MouseEvent): boolean {
   return event.nativeEvent
     .composedPath()

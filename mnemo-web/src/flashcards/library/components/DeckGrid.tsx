@@ -4,14 +4,12 @@ import { openDeckInPeek } from "@/peek/store"
 
 import { DeckTile } from "./DeckTile"
 
-/** The decks as flat tiles, wherever they live. */
 export function DeckGrid({
   decks,
   folderNames,
   onOpenDeck,
 }: {
   decks: DeckSummaryDto[]
-  /** Folder id to name, for the one line of context a tile has room for. */
   folderNames: ReadonlyMap<string, string>
   onOpenDeck: (id: string) => void
 }) {

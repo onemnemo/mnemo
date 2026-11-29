@@ -3,11 +3,6 @@ import { cn } from "@/lib/utils"
 
 import type { TestGrade } from "../test"
 
-/**
- * The self-check, marked wide and central rather than as a grid: this is a judgement about the
- * one answer just written, not a dial being set. Got it is filled in the correct-green; a miss
- * is outlined in danger so it never reads as the default; close stays plain in between.
- */
 const GRADES: { grade: TestGrade; key: string; hint: string; tone: "missed" | "close" | "got" }[] = [
   { grade: "missed", key: "TestGradeMissed", hint: "1", tone: "missed" },
   { grade: "close", key: "TestGradeClose", hint: "2", tone: "close" },

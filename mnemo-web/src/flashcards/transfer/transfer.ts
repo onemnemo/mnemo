@@ -1,16 +1,12 @@
 import type { TransferFormatDto, TransferUploadDto } from "@/api/types"
 import type { QueuedImport } from "@/components/transfer/import-queue"
 
-// Pure rules behind the transfer dialog: what a file is allowed to be, which formats an export
-// can offer, and how the queue reads. Kept clear of React so the parts that are easy to get
-// subtly wrong - the queue's counts, the format filter - can be reasoned about on their own.
-
-/** The `.mnemo` format id, the only one that can carry more than one deck's worth of structure. */
+/** The only format that holds more than one deck's structure. */
 const PACKAGE_FORMAT = "flashcards.mnemo"
 
 export interface QueuedFile extends QueuedImport {
   formatName?: string
-  /** Null for a format that only knows its card count once it has been imported. */
+  /** Null for a format that only knows its count after import. */
   cardCount?: number | null
 }
 
@@ -29,17 +25,11 @@ export function queuedFromUpload(key: string, upload: TransferUploadDto): Queued
   }
 }
 
-/** What an export of this scope produces: a backup of the collection, or a package of its parts. */
 export function exportKind(wholeCollection: boolean | undefined): string {
   return wholeCollection === true ? "backup" : "export"
 }
 
-/**
- * Export formats for a selection of a given size. A selection of one deck can go out as any of
- * them; anything wider is offered only as a Mnemo package, which is the desktop's rule. CSV and
- * Anki both can hold several decks, so this is caution rather than a limit of the formats. A folder
- * goes out only as a package, the one format that keeps its subfolders.
- */
+/** Wider selections and folders get only the package format. That format keeps subfolders. */
 export function exportFormats(
   formats: readonly TransferFormatDto[],
   deckCount: number,
@@ -51,12 +41,7 @@ export function exportFormats(
     : exportable.filter((format) => format.formatId === PACKAGE_FORMAT)
 }
 
-/**
- * Cards the queue will import, or null unless EVERY file in it can say. One file that cannot
- * makes the whole total unknowable, and a partial sum is worse than no figure: a package beside an
- * Anki file would put "42 cards" on the button and then import 942. The per-row lines stay silent
- * about the files that cannot say, so the total is the only place this could go wrong.
- */
+/** A partial sum would understate the import. One unknown count means no total. */
 export function readyCardCount(queue: readonly QueuedFile[]): number | null {
   const ready = queue.filter((file) => file.status === "ready")
   if (ready.length === 0 || ready.some((file) => typeof file.cardCount !== "number")) return null

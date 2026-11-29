@@ -3,7 +3,7 @@ import type { navigate } from "@/app/router"
 import type { IconName } from "@/components/icon/icon-registry"
 
 export interface AheadCounts {
-  /** Null while the forecast loads, so no number shows instead of 0. */
+  /** Null while the forecast loads. No number shows instead of 0. */
   ahead3: number | null
   ahead7: number | null
 }
@@ -23,18 +23,14 @@ export interface StudyItem {
   id: string
   icon: IconName
   labelKey: string
-  /** The count the item would draw, or null while it is unknown or not shown. */
   count: number | null
   disabled: boolean
-  /** The key that picks the item while the menu is open. */
   shortcut?: string
   tooltipKey?: "StudyMenuAheadTip" | "StudyChipNoScheduleTip"
-  /** Starts a new group of items. */
   separatorBefore?: boolean
   route: StudyRoute
 }
 
-/** The study menu's items in order. The menu draws them and its key handler looks them up. */
 export function studyMenuItems(deckId: string, reviewCount: number, allCount: number, { ahead3, ahead7 }: AheadCounts): StudyItem[] {
   return [
     {

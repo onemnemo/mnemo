@@ -8,12 +8,7 @@ interface DiscardGuardOptions {
   confirmation: ConfirmOptions
 }
 
-/**
- * The single funnel every dismiss path goes through: Escape, a backdrop or outside click, the
- * header close button, and a footer Close or Cancel button all end up here. Edits that have not
- * been saved are confirmed rather than silently dropped, and a second gesture while the question
- * is up is ignored rather than asked twice.
- */
+/** A second gesture while the question is open is ignored. */
 export function useDiscardGuard(options: DiscardGuardOptions): () => Promise<void> {
   const latest = useRef(options)
   latest.current = options

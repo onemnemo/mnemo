@@ -6,7 +6,6 @@ import { Keycap } from "@/components/ui/keycap"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-/** Where an image goes before there is one: dropped, picked or pasted. */
 export function EmptyDropZone({
   onChoose,
   onDragOver,

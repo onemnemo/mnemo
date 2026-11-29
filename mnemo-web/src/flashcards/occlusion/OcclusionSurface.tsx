@@ -22,13 +22,9 @@ import { OcclusionAnswer } from "./OcclusionAnswer"
 import { OcclusionStage } from "./OcclusionStage"
 import { useStageLabel } from "./stage-label"
 
-/** The corner bar sits this far from the card edge, and the question keeps clear of it. */
+// Corner bar inset. The question keeps clear of it.
 const CORNER_INSET = 12
 
-/**
- * A review card for image occlusion. The card's top is pinned and the answer's height reserved while
- * hidden, so the image never moves on reveal. It sizes from the nearest `data-card-column`.
- */
 export function OcclusionSurface({
   card,
   occlusion,
@@ -81,7 +77,7 @@ export function OcclusionSurface({
 
   const label = useStageLabel(card, occlusion, revealed)
 
-  // Built from strings, so a pan that only moves `view` leaves both untouched.
+  // Strings only. A pan that moves only the view leaves the answer untouched.
   const answer = <OcclusionAnswer label={card.back} back={occlusion.back} />
 
   return (

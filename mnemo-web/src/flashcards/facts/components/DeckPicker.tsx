@@ -9,7 +9,6 @@ import type { DeckOption } from "@/flashcards/editor/deck-options"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-/** The deck menu of the editor header. */
 export function DeckPicker({
   value,
   options,

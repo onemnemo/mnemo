@@ -7,12 +7,10 @@ import { ACTION_NAMESPACE, DEFAULT_CHORDS } from "../keys"
 
 const MODULE = path.resolve(import.meta.dirname, "../../../../../../Mnemo.Infrastructure/Modules/Flashcards/FlashcardsBackendModule.cs")
 
-/** The chords the host registers for the editor, by action, read from the manifest source. */
 function registered(): Map<string, string[]> {
   const source = readFileSync(MODULE, "utf8")
   const found = new Map<string, string[]>()
   for (const line of source.matchAll(/Chords\(OcclusionNamespace, "flashcards-occlusion\.([\w-]+)"((?:, "[^"]+")+)\)/g)) {
-    // The host spells Enter both ways, as the test screen's manifest does; the browser only ever sees Enter.
     const chords = [...line[2].matchAll(/"([^"]+)"/g)].map((chord) => chord[1].replace(/\bReturn$/, "Enter"))
     found.set(line[1], [...new Set(chords)])
   }

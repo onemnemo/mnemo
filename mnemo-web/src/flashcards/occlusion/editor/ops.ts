@@ -11,13 +11,12 @@ import type { Size } from "../geometry"
 import { roomForMasks, type Mint } from "./ids"
 import { fitBox, shifted, unionBox, withBox, withPoints, type Point } from "./shape"
 
-/** A document plus the ids the operation produced, so the caller can select them. */
 export interface OpResult {
   document: OcclusionDocument
   ids: string[]
 }
 
-/** The finest step a stored coordinate can take. */
+// Smallest step a stored coordinate can take.
 const QUANTUM = 0.0001
 
 export type NewShape =
@@ -43,10 +42,7 @@ function mapMasks(
   return changed ? { ...document, masks } : document
 }
 
-/**
- * Appends a mask as the last card, clamped to the image. No area, a polygon under three points or
- * a full document comes back unchanged; polygon points past the cap are dropped.
- */
+// Polygon points past the cap are dropped.
 export function addMask(document: OcclusionDocument, spec: NewShape, id: string): OpResult {
   const none = { document, ids: [] }
   if (!roomForMasks(document)) return none
@@ -65,15 +61,11 @@ export function addMask(document: OcclusionDocument, spec: NewShape, id: string)
   return { document: { ...document, masks: [...document.masks, mask] }, ids: [id] }
 }
 
-/** Replaces the box of a mask drawn so far, for the live preview of a drawing drag. */
 export function setBox(document: OcclusionDocument, id: string, box: { x: number; y: number; w: number; h: number }): OcclusionDocument {
   return mapMasks(document, new Set([id]), (mask) => withBox(mask, box))
 }
 
-/**
- * Moves masks by a delta in image fractions. The delta is trimmed so the selection as a whole
- * stays inside the image, which keeps its members' relative positions.
- */
+// Trimmed as a whole so members keep their relative positions.
 export function moveMasks(document: OcclusionDocument, ids: readonly string[], dx: number, dy: number): OcclusionDocument {
   const wanted = new Set(ids)
   const moving = document.masks.filter((mask) => wanted.has(mask.id))
@@ -86,29 +78,24 @@ export function moveMasks(document: OcclusionDocument, ids: readonly string[], d
   return mapMasks(document, wanted, (mask) => shifted(mask, fx, fy))
 }
 
-/** A step that rounds to nothing at the stored precision still moves one quantum, so a nudge never does nothing. */
+// A step that rounds to nothing still moves one quantum. A nudge always moves.
 function quantized(step: number): number {
   return step !== 0 && Math.abs(step) < QUANTUM / 2 ? Math.sign(step) * QUANTUM : step
 }
 
-/** Moves masks by whole screen pixels, converting through the displayed size of the image. */
 export function nudgeMasks(document: OcclusionDocument, ids: readonly string[], dxPx: number, dyPx: number, size: Size): OcclusionDocument {
   if (size.w <= 0 || size.h <= 0) return document
   return moveMasks(document, ids, quantized(dxPx / size.w), quantized(dyPx / size.h))
 }
 
 export interface ResizeOptions {
-  /** The displayed size of the whole image in pixels. */
+  // Displayed image size in pixels.
   size: Size
-  /** Smallest width or height, in pixels. */
+  // Smallest width or height in pixels.
   minPx: number
   lockAspect?: boolean
 }
 
-/**
- * Drags one handle of a rectangle or ellipse by a pixel delta from where the gesture began.
- * Polygons are reshaped by their points instead and come back unchanged.
- */
 export function resizeMask(
   document: OcclusionDocument,
   id: string,
@@ -123,7 +110,7 @@ export function resizeMask(
 
   const origin = { x: mask.x * size.w, y: mask.y * size.h, width: mask.w * size.w, height: mask.h * size.h }
   const grown = resizeBox(origin, dir, dxPx, dyPx, lockAspect, minPx)
-  // The floor applies to the axes the handle moves; a side handle leaves the other axis as it was.
+  // The min size applies only to the axes the handle moves.
   const moves = { x: dir.includes("e") || dir.includes("w"), y: dir.includes("n") || dir.includes("s") }
   const fixed = {
     x: moves.x ? grown.x : origin.x,
@@ -137,7 +124,7 @@ export function resizeMask(
   return mapMasks(document, new Set([id]), (m) => withBox(m, box))
 }
 
-/** Moves one vertex of a polygon. A move that would flatten it to no width or height is refused, as the stored form drops such a mask. */
+// A flattening move is refused. The stored form drops such a mask.
 export function movePoint(document: OcclusionDocument, id: string, index: number, to: Point): OcclusionDocument {
   return mapMasks(document, new Set([id]), (mask) => {
     if (mask.shape !== "polygon" || !mask.points || index < 0 || index >= mask.points.length) return mask
@@ -147,7 +134,6 @@ export function movePoint(document: OcclusionDocument, id: string, index: number
   })
 }
 
-/** Sets or clears a mask's label. */
 export function renameMask(document: OcclusionDocument, id: string, label: string): OcclusionDocument {
   const text = label.trim()
   return mapMasks(document, new Set([id]), (mask) => {
@@ -161,17 +147,14 @@ export function setMode(document: OcclusionDocument, mode: OcclusionMode): Occlu
   return document.mode === mode ? document : { ...document, mode }
 }
 
-/** Removes masks. A group left with one member keeps its label. */
+// A group left with one member keeps its label.
 export function deleteMasks(document: OcclusionDocument, ids: readonly string[]): OcclusionDocument {
   const doomed = new Set(ids)
   const masks = document.masks.filter((mask) => !doomed.has(mask.id))
   return masks.length === document.masks.length ? document : { ...document, masks }
 }
 
-/**
- * Copies masks to the end of the card order with new ids, offset so the copy is visible. A copied
- * group becomes a new group. All copies are made or none when they would pass the mask cap.
- */
+// Copies are all made or none. A partial set could pass the mask cap.
 export function duplicateMasks(document: OcclusionDocument, ids: readonly string[], mint: Mint, offset = 0.02): OpResult {
   const wanted = new Set(ids)
   const sources = [...document.masks].filter((mask) => wanted.has(mask.id)).sort((a, b) => a.order - b.order)
@@ -189,7 +172,7 @@ export function duplicateMasks(document: OcclusionDocument, ids: readonly string
     return { ...shifted({ ...rest, id: mint() }, dx, dy), order: order++ }
   })
 
-  // Members that shared a group share a new one, named for the first copy, so a copied group is one card.
+  // Copied members share one new group. The copy is one card.
   const firstCopy = new Map<string, string>()
   const sizes = new Map<string, number>()
   sources.forEach((source, i) => {
@@ -204,7 +187,6 @@ export function duplicateMasks(document: OcclusionDocument, ids: readonly string
   return { document: { ...document, masks: [...document.masks, ...copies] }, ids: copies.map((mask) => mask.id) }
 }
 
-/** The bounding box of masks that exist, for placing a bar or a rubber band. */
 export function boxOfMasks(document: OcclusionDocument, ids: readonly string[]) {
   const wanted = new Set(ids)
   const found = document.masks.filter((mask) => wanted.has(mask.id))
@@ -224,7 +206,7 @@ function clipped(box: PxBox, size: Size): PxBox {
   return { x: left, y: top, width: Math.min(size.w, box.x + box.width) - left, height: Math.min(size.h, box.y + box.height) - top }
 }
 
-/** Shrinks an aspect-locked box about its fixed corner until it fits, so the lock survives the image edge. */
+// Shrinks about the fixed corner so the aspect lock survives the image edge.
 function scaledInside(origin: PxBox, box: PxBox, dir: ResizeDir, size: Size): PxBox {
   const west = dir.includes("w")
   const north = dir.includes("n")

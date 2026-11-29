@@ -1,6 +1,5 @@
 import { isEditableTarget, matchesEvent, parseChord, type ParsedChord } from "@/keybinds/chord"
 
-/** Everything the keys, menus and bars can ask the editor to do. */
 export type EditorAction =
   | "tool-select"
   | "tool-pan"
@@ -34,7 +33,7 @@ export type EditorAction =
   | "zoom-fit"
   | "toggle-masks"
 
-/** The default chords of each action, in the canonical form the keybind catalog uses. */
+// Canonical form the keybind catalog uses.
 export const DEFAULT_CHORDS: Record<EditorAction, readonly string[]> = {
   "tool-select": ["V"],
   "tool-pan": ["H"],
@@ -69,7 +68,6 @@ export const DEFAULT_CHORDS: Record<EditorAction, readonly string[]> = {
   "toggle-masks": ["M"],
 }
 
-/** The namespace the actions are registered under in the keybind catalog. */
 export const ACTION_NAMESPACE = "flashcards-occlusion"
 
 type Bound = { action: EditorAction; chord: ParsedChord }
@@ -78,15 +76,11 @@ const BOUND: Bound[] = (Object.entries(DEFAULT_CHORDS) as [EditorAction, readonl
   chords.map((chord) => ({ action, chord: parseChord(chord) })),
 )
 
-/** The action a key press is bound to by default, or null. */
 export function actionForKey(event: KeyboardEvent): EditorAction | null {
   return BOUND.find(({ chord }) => matchesEvent(chord, event))?.action ?? null
 }
 
-/**
- * Runs the action a key press means. Keys typed into a field are the field's.
- * Returns whether the press was used, so the caller can leave unused keys to the page.
- */
+// Returns false for unused keys so the page still gets them.
 export function handleKey(event: KeyboardEvent, perform: (action: EditorAction) => boolean): boolean {
   if (event.defaultPrevented) return false
   const action = actionForKey(event)

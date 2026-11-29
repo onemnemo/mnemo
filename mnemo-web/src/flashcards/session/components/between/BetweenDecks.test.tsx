@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** The screen between decks, mid set and after the last deck, renders the figures the run kept. */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

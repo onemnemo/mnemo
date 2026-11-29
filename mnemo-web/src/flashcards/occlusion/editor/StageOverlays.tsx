@@ -4,7 +4,6 @@ import type { Point } from "./shape"
 
 const LINE = "var(--accent-paper)"
 
-/** The thin lines drawn while a drag is snapped to another mask. */
 export function SnapGuides({ guides }: { guides: Guide[] }) {
   return (
     <>
@@ -26,7 +25,6 @@ export function SnapGuides({ guides }: { guides: Guide[] }) {
   )
 }
 
-/** The rubber band of a marquee selection. */
 export function MarqueeBand({ band }: { band: Box }) {
   return (
     <span
@@ -45,7 +43,6 @@ export function MarqueeBand({ band }: { band: Box }) {
   )
 }
 
-/** A polygon being drawn: the points placed, the open path through them and a line to the pointer. */
 export function PendingPolygon({ points, cursor }: { points: Point[]; cursor: Point | null }) {
   const path = (cursor ? [...points, cursor] : points).map(([x, y]) => `${x},${y}`).join(" ")
   return (

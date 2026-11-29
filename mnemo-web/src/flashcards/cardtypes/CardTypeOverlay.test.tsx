@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Mounts the real manager over a stubbed API. What is worth pinning here is the wiring the pure
- * draft tests cannot see: that the stored types reach the pane, that Save is offered only once
- * something has been edited, and that what it sends is the edited type rather than the stored one.
- */
-
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -17,9 +11,7 @@ import type { ConfirmOptions } from "@/stores/dialog"
 import { CardTypeOverlay } from "./CardTypeOverlay"
 import { useCardTypeManager } from "./store"
 
-// Transforming the manager's chunk for the first time can outrun the default test timeout on a
-// busy machine running the whole suite at once, so that cost is paid here, once, on its own
-// generous budget, rather than inside whichever test happens to run first.
+// Loading the manager chunk can exceed the default timeout on a busy machine.
 beforeAll(async () => {
   await import("./CardTypeManager")
 }, 30000)
@@ -75,7 +67,6 @@ const idioms = {
   ...vocabulary,
   id: "idioms",
   name: "Idioms",
-  // The row's Delete is offered only for a type the app does not ship and nothing live is using.
   isBuiltIn: false,
   fields: [
     { id: "phrase", name: "Phrase", hint: null },
@@ -88,7 +79,6 @@ const idioms = {
   ],
 }
 
-// The manager initially selects the first type. Idioms has no material.
 vi.mock("../facts/api", () => ({
   useCardTypesQuery: () =>
     mocks.loadError
@@ -107,7 +97,6 @@ vi.mock("../facts/api", () => ({
   previewCardTypeSave: mocks.previewCardTypeSave,
 }))
 
-// Include parameters in translated output so assertions can inspect names and counts.
 vi.mock("@/i18n/useT", () => ({
   useT: () => (_ns: string, key: string, params?: Record<string, string | number>) =>
     params
@@ -127,8 +116,7 @@ vi.mock("@/stores/toast", () => ({
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-// Radix measures and scrolls its dropdown and captures the pointer, none of which the pinned
-// jsdom implements. Scoped to this file.
+// Radix needs these jsdom stubs.
 Element.prototype.scrollIntoView = () => {}
 Element.prototype.hasPointerCapture = () => false
 Element.prototype.setPointerCapture = () => {}
@@ -140,7 +128,6 @@ let root: Root
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.loadError = null
-  // Clear mock implementations so consent cannot leak between tests.
   mocks.confirm.mockResolvedValue(false)
   mocks.deleteCardType.mockResolvedValue(undefined)
   mocks.previewCardTypeSave.mockResolvedValue({ removedCardCount: 0, affectedFactCount: 0 })
@@ -160,8 +147,6 @@ function mount(node: ReactNode): void {
 }
 
 async function settle(): Promise<void> {
-  // The manager is a lazy import behind the gate's own Suspense boundary, so the first flush
-  // after opening has to wait on that chunk rather than assume a synchronous render tree.
   await act(async () => {
     await import("./CardTypeManager")
   })
@@ -282,10 +267,7 @@ describe("CardTypeOverlay", () => {
     expect(mocks.saveCardType).toHaveBeenCalledTimes(1)
     const sent = mocks.saveCardType.mock.calls[0][0] as { id: string; fields: { id: string; name: string }[] }
     expect(sent.id).toBe("vocab")
-    // The field keeps its id through a rename, which is what lets the server carry the rename into
-    // the templates naming it and leave every piece of material where it is.
     expect(sent.fields[1]).toMatchObject({ id: "meaning", name: "Definition" })
-    // A rename takes no card off the type, so there is nothing to consent to.
     expect(mocks.confirm).not.toHaveBeenCalled()
   })
 
@@ -356,7 +338,6 @@ function removeCardButtons(): HTMLButtonElement[] {
   return [...document.querySelectorAll<HTMLButtonElement>('button[aria-label="CardTypesRemoveCard"]')]
 }
 
-/** Points one card's condition at a field, through the dropdown the row actually renders. */
 function requireField(cardIndex: number, fieldName: string): void {
   const trigger = [...document.querySelectorAll<HTMLElement>('[aria-label="CardTypesRequiresLabel"]')][cardIndex]
   expect(trigger, "no condition dropdown on that card").not.toBeUndefined()
@@ -380,9 +361,6 @@ function selectRow(index: number): void {
   })
 }
 
-/**
- * Layout removal must be confirmed for every affected type before any write begins.
- */
 describe("CardTypeOverlay card removal guard", () => {
   beforeEach(() => {
     mocks.previewCardTypeSave.mockResolvedValue({ removedCardCount: 4, affectedFactCount: 3 })
@@ -398,8 +376,6 @@ describe("CardTypeOverlay card removal guard", () => {
     await settle()
 
     expect(mocks.confirm).toHaveBeenCalledTimes(1)
-    // Stored layout names, and the count of cards the server says the save would take rather than
-    // how much material happens to use the type.
     expect(mocks.previewCardTypeSave).toHaveBeenCalledTimes(1)
     expect(mocks.confirm.mock.calls[0][0]).toMatchObject({
       title: "CardTypesRemoveCardsTitle",
@@ -500,10 +476,6 @@ describe("CardTypeOverlay card removal guard", () => {
   })
 })
 
-/**
- * A card whose condition moves onto a field costs exactly what removing it does, for every piece
- * of material leaving that field empty, and it keeps its layout id so no diff of the draft sees it.
- */
 describe("CardTypeOverlay required field guard", () => {
   beforeEach(() => {
     mocks.previewCardTypeSave.mockResolvedValue({ removedCardCount: 4, affectedFactCount: 3 })
@@ -545,7 +517,7 @@ describe("CardTypeOverlay required field guard", () => {
 })
 
 describe("CardTypeOverlay unlisted card guard", () => {
-  it("asks before an ordinary edit would sweep a card under a missing layout", async () => {
+  it("asks before an ordinary edit that would take cards", async () => {
     mocks.previewCardTypeSave.mockResolvedValue({ removedCardCount: 2, affectedFactCount: 2 })
     open()
     await settle()
@@ -592,11 +564,8 @@ function clickMenuItem(label: string): void {
   act(() => (item as HTMLElement).click())
 }
 
-/**
- * Live and trashed usage share one error code, which the client translates.
- */
 describe("CardTypeOverlay delete refusal", () => {
-  it("says the refusal in the reader's language when the server names the code for it", async () => {
+  it("translates the refusal when the server sends its code", async () => {
     mocks.confirm.mockResolvedValue(true)
     mocks.deleteCardType.mockRejectedValue(
       new ApiError("This card type still holds 2 pieces of material in the trash.", 409, "card_type_in_use"),
@@ -614,7 +583,7 @@ describe("CardTypeOverlay delete refusal", () => {
     expect([...document.querySelectorAll('div[role="option"]')]).toHaveLength(3)
   })
 
-  it("words a failure it has no wording for with the shared generic text", async () => {
+  it("falls back to the generic text for an unknown failure", async () => {
     mocks.confirm.mockResolvedValue(true)
     mocks.deleteCardType.mockRejectedValue(new ApiError("the collection is locked", 423, "collection_locked"))
     open()
@@ -631,7 +600,7 @@ describe("CardTypeOverlay delete refusal", () => {
 })
 
 describe("a failed load", () => {
-  it("words the failure in the reader's language rather than the host's sentence", async () => {
+  it("translates a failed load", async () => {
     mocks.loadError = new ApiError("Something broke on the host.", 500, "internal_error")
 
     open()

@@ -3,14 +3,11 @@ import type { TranslateFn } from "@/i18n/types"
 
 import type { FolderRowModel } from "../tree"
 
-/** The folder row's verbs, shared by its overflow button and its right-click menu. */
-
 export interface FolderMenuItem {
   readonly kind: "item"
   readonly id: string
   readonly label: string
   readonly icon?: IconName
-  /** Draws the item as the suggested action. */
   readonly emphasis?: boolean
   readonly danger?: boolean
   readonly disabled?: boolean

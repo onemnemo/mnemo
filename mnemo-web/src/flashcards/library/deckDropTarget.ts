@@ -1,7 +1,7 @@
 import type { TreeDropTarget, Box, MeasuredRow, TreeDragHandle } from "@/library/tree/geometry"
 import { subtreeBox } from "@/library/tree/geometry"
 
-/** A deck dropped between two rows files last in that folder, so the page lights the folder instead of a line. */
+// A deck dropped between rows files last in its folder. The folder is highlighted.
 export function deckDropTarget(
   target: TreeDropTarget,
   { rows, surface, source }: { rows: readonly MeasuredRow[]; surface: Box; source: TreeDragHandle },

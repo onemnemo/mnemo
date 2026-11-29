@@ -3,23 +3,14 @@ import { formatCount } from "@/i18n/plural"
 import type { TranslateFn } from "@/i18n/types"
 import type { DeckSummaryDto } from "@/api/types"
 
-/**
- * The deck row's verbs, described once.
- *
- * The overflow button and the row's right-click menu are two Radix families that
- * cannot share components, so they share this instead: one list, rendered twice.
- * Every handler is injected, which keeps the list free of React and of the
- * router.
- */
+// Handlers are injected to keep React and router imports out of this list.
 
 export interface DeckMenuItem {
   readonly kind: "item"
   readonly id: string
   readonly label: string
   readonly icon?: IconName
-  /** Right-aligned shortcut or count, as the desktop menus show. */
   readonly hint?: string
-  /** Draws the item as the suggested action. */
   readonly emphasis?: boolean
   readonly danger?: boolean
   readonly disabled?: boolean
@@ -62,10 +53,6 @@ export interface DeckMenuHandlers {
   readonly remove: () => void
 }
 
-/**
- * Study comes first and pre-highlights whichever mode fits the deck's state:
- * Review when cards are waiting, Cram once it is caught up.
- */
 export function deckMenuItems({
   deck,
   upToDate,

@@ -2,21 +2,16 @@ import type { DeckSummaryDto } from "@/api/types"
 import { compareFolders, effectiveParentId } from "@/library/tree-model"
 import type { LibraryFolder } from "@/library/types"
 
-// Pure derivation of the library table: nest the folders, sort and filter the
-// decks, then flatten the result into the row list the tree renders. Keeping it
-// free of React means the ordering and aggregate rules are testable on their own.
-
 export type SortMode = "due" | "name" | "retention" | "cards"
 
 export const SORT_MODES: readonly SortMode[] = ["due", "name", "retention", "cards"]
 
-/** The retention bar's track width, in px; the fill is a fraction of it. */
+// Width in px.
 export const RETENTION_TRACK_WIDTH = 34
 
-/** At or above this percent the retention bar reads as healthy (green, not amber). */
 export const RETENTION_HIGH_THRESHOLD = 70
 
-/** Rough pacing used for the banner's "about N min" estimate. */
+// Cards per minute for the banner estimate.
 const CARDS_PER_MINUTE = 11
 
 export interface FolderCounts {
@@ -40,7 +35,6 @@ export interface DeckRowModel {
   id: string
   depth: number
   deck: DeckSummaryDto
-  /** Total waiting today; zero renders the row as "up to date" instead of counts. */
   dueToday: number
 }
 
@@ -50,7 +44,6 @@ export interface LibraryTotals {
   new: number
   learning: number
   due: number
-  /** Card-count-weighted mean retention over the visible decks. */
   retentionPercent: number
   deckCount: number
   cardCount: number
@@ -65,7 +58,6 @@ interface FolderNode {
   folder: LibraryFolder
   children: FolderNode[]
   counts: FolderCounts
-  /** True when this folder or any descendant holds a deck matching the search. */
   matches: boolean
 }
 
@@ -91,7 +83,6 @@ export function sortDecks(decks: DeckSummaryDto[], mode: SortMode): DeckSummaryD
   }
 }
 
-/** Nests the flat folder list, ordering siblings by their stored order then name. */
 function buildFolderNodes(folders: LibraryFolder[]): FolderNode[] {
   const known = new Set(folders.map((f) => f.id))
   const nodes = new Map<string, FolderNode>(
@@ -118,10 +109,6 @@ function buildFolderNodes(folders: LibraryFolder[]): FolderNode[] {
   return roots
 }
 
-/**
- * Sums each folder's descendant decks. Deliberately ignores the search filter:
- * a folder reports everything it holds even while a search hides most of it.
- */
 function applyCounts(nodes: FolderNode[], decksByFolder: Map<string, DeckSummaryDto[]>): void {
   for (const node of nodes) {
     applyCounts(node.children, decksByFolder)
@@ -156,11 +143,9 @@ export interface BuildLibraryOptions {
   decks: DeckSummaryDto[]
   search: string
   sort: SortMode
-  /** Folder ids the user has collapsed; folders default to expanded. */
   collapsed: ReadonlySet<string>
 }
 
-/** The decks a search leaves in scope, collapsed folders included. */
 export function decksInScope(decks: DeckSummaryDto[], search: string): DeckSummaryDto[] {
   const term = search.trim().toLowerCase()
   return term.length === 0 ? decks : decks.filter((d) => d.name.toLowerCase().includes(term))
@@ -172,7 +157,6 @@ export function buildLibrary({ folders, decks, search, sort, collapsed }: BuildL
   const visible = decksInScope(decks, search)
 
   const known = new Set(folders.map((f) => f.id))
-  // A deck whose folder was deleted out from under it belongs at the root, not nowhere.
   const folderOf = (deck: DeckSummaryDto) => (deck.folderId && known.has(deck.folderId) ? deck.folderId : null)
 
   const groupBy = (list: DeckSummaryDto[]) => {
@@ -201,8 +185,7 @@ export function buildLibrary({ folders, decks, search, sort, collapsed }: BuildL
   const pushDeck = (deck: DeckSummaryDto, depth: number) =>
     rows.push({ kind: "deck", id: deck.id, depth, deck, dueToday: deck.dueCounts.total })
 
-  // Pre-order, and subfolders come before the parent's own decks, matching the
-  // desktop tree regardless of sort mode.
+  // Subfolders come before the parent's own decks. The desktop does the same.
   const pushFolders = (list: FolderNode[], depth: number) => {
     for (const node of list) {
       if (searching && !node.matches) continue
@@ -226,7 +209,7 @@ function totalsOf(decks: DeckSummaryDto[]): LibraryTotals {
   let weightedRetention = 0
   let weight = 0
   for (const deck of decks) {
-    // Empty decks still count once, so a fresh deck cannot swing the mean to zero.
+    // Empty decks still count once. A fresh deck must not pull the mean to zero.
     const cards = Math.max(1, deck.totalCards)
     weightedRetention += deck.retentionPercent * cards
     weight += cards
@@ -242,12 +225,10 @@ function totalsOf(decks: DeckSummaryDto[]): LibraryTotals {
   }
 }
 
-/** Width of the retention bar's filled portion, in px. */
 export function retentionFillWidth(percent: number): number {
   return (RETENTION_TRACK_WIDTH * Math.min(100, Math.max(0, percent))) / 100
 }
 
-/** The banner's "about N min" figure; always at least a minute when anything is due. */
 export function estimatedMinutes(cards: number): number {
   return Math.max(1, Math.round(cards / CARDS_PER_MINUTE))
 }

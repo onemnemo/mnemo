@@ -4,16 +4,9 @@ import type { CardStateFilter, CardType } from "@/api/types"
 
 import type { LapsesFilter } from "./filters"
 
-// View state for one deck's card table. Session-only, like the library's.
-//
-// The state and tag filters are single values rather than lists: the desktop
-// stores one of each, so picking a second state replaces the first instead of
-// narrowing, and the chip strip holds at most two chips.
-
 interface DeckViewState {
-  /** Which deck this state belongs to, so a navigation can reset it. */
   deckId: string | null
-  /** What the search box shows; `query` is the debounced value the request uses. */
+  // The request uses query. Search is the box and updates on each keystroke.
   search: string
   query: string
   stateFilter: CardStateFilter
@@ -22,7 +15,7 @@ interface DeckViewState {
   lapsesFilter: LapsesFilter
   sortDescending: boolean
   offset: number
-  /** Ids selected on the current page. Selection never spans pages. */
+  // Selection never spans pages.
   selected: Set<string>
 
   openDeck: (deckId: string) => void
@@ -34,7 +27,6 @@ interface DeckViewState {
   setLapsesFilter: (lapses: LapsesFilter) => void
   clearStateFilter: () => void
   clearTagFilter: () => void
-  /** Drops every filter and the search box in one go, for the strip's Clear. */
   clearFilters: () => void
   toggleDueSort: () => void
   setOffset: (offset: number) => void
@@ -56,8 +48,7 @@ const EMPTY = {
   selected: new Set<string>(),
 }
 
-// Anything that changes which rows are on screen also drops the selection, since
-// the ids it holds are about to stop being visible.
+// Changing the rows on screen also drops the selection.
 const RESET_PAGE = { offset: 0, selected: new Set<string>() }
 
 export const useDeckView = create<DeckViewState>((set) => ({

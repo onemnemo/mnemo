@@ -8,7 +8,6 @@ import { makeDoc, rect } from "./test-kit"
 
 const METRICS = { box: { w: 1200, h: 800 }, fitted: { w: 1000, h: 500 }, natural: { w: 4000, h: 2000 } }
 
-/** A small seeded generator, so a failing run can be replayed from its seed. */
 function mulberry(seed: number): () => number {
   let a = seed
   return () => {

@@ -9,32 +9,21 @@ import { docOf, zoomPercent, type EditorState } from "./state"
 import { createEditorStore, type EditorEnv, type EditorStore } from "./store"
 
 export interface OcclusionEditor {
-  /** Every change goes through the store's methods; components never write state directly. */
   store: EditorStore
   state: EditorState
-  /** The document to draw: the in-flight draft, else the last committed. */
   document: OcclusionDocument
-  /** Cards in order, each with its number, member ids and joined label. */
   cards: CardEntry[]
   selection: string[]
-  /** Keys two cards would share. Always empty from the editor; a loaded document can carry some. */
+  // A loaded document can hold colliding keys. The editor never adds any.
   collisions: string[]
-  /** The selection is exactly one group, so the bar reads Ungroup. */
   selectionIsGroup: boolean
   canUndo: boolean
   canRedo: boolean
-  /** The zoom readout in percent, or null before the image has loaded. */
   zoomPercent: number | null
-  /** Runs an action; false when it had nothing to do. */
   perform: (action: EditorAction) => boolean
-  /** A keydown handler for the editor's root; returns whether the key was used. */
   onKeyDown: (event: KeyboardEvent) => boolean
 }
 
-/**
- * The editor's controller for the surface around it. Seed it with the parsed Masks field; it calls
- * `env.onChange` with each committed document so the owner can write the field back.
- */
 export function useOcclusionEditor(initial: OcclusionDocument, env: EditorEnv = {}): OcclusionEditor {
   const latest = useRef(env)
   useLayoutEffect(() => {

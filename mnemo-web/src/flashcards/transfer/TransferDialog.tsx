@@ -33,15 +33,13 @@ import { discardUpload, runExport, runImport, uploadTransferFile, useTransferFor
 import type { TransferTarget } from "./store"
 import { exportFormats, exportKind, queuedFromUpload, readyCardCount, type QueuedFile } from "./transfer"
 
-/** Translation keys for each format's name and caption. */
 const FORMAT_KEYS: Record<string, { label: string; caption: string }> = {
   "flashcards.mnemo": { label: "TransferFormatArchive", caption: "TransferFormatCaptionMnemo" },
   "flashcards.csv": { label: "TransferFormatCsv", caption: "TransferFormatCaptionCsv" },
   "flashcards.anki": { label: "TransferFormatAnki", caption: "TransferFormatCaptionAnki" },
 }
 
-// Named TransferDialog rather than Transfer: this file sits beside transfer.ts, and the two names
-// differ only in case, which Windows checkouts cannot tell apart.
+// Named TransferDialog since transfer.ts differs only in case and Windows cannot tell them apart.
 export function TransferDialog({ target, onClose }: { target: TransferTarget; onClose: () => void }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
@@ -49,8 +47,7 @@ export function TransferDialog({ target, onClose }: { target: TransferTarget; on
 
   const client = useQueryClient()
   const formats = useTransferFormatsQuery(true)
-  // The query's own array is stable, but the empty fallback is not - and both feed an effect
-  // dependency below, so the placeholder has to hold still while the fetch is in flight.
+  // An effect depends on it. The empty fallback must stay stable.
   const formatList = useMemo(() => formats.data ?? [], [formats.data])
 
   const [direction, setDirection] = useState<TransferDirection>(target.direction === "export" ? "export" : "import")
@@ -61,15 +58,11 @@ export function TransferDialog({ target, onClose }: { target: TransferTarget; on
   const deckCount = scope?.deckIds.length ?? 0
   const folderIds = scope?.folderIds ?? []
   const hasFolders = folderIds.length > 0
-  // Memoized because it is an effect dependency: rebuilding the array every render would re-run
-  // the default-format effect on every keystroke elsewhere in the dialog.
   const available = useMemo(() => exportFormats(formatList, deckCount, hasFolders), [formatList, deckCount, hasFolders])
 
   const [exportFormat, setExportFormat] = useExportFormat(available)
 
-  // Without the format list every file looks unsupported, so the import side stays shut until it
-  // lands. A failure is said out loud rather than left as a dialog that silently refuses
-  // everything the user drops on it.
+  // Without the format list every file looks unsupported. Import waits for it.
   const formatsReady = formats.isSuccess
   useFormatsErrorToast(formats)
 
@@ -111,7 +104,7 @@ export function TransferDialog({ target, onClose }: { target: TransferTarget; on
     const outcome = await imports.importReady((rows) =>
       runImport({ uploadIds: rows.map((row) => row.uploadId!), conflictPolicy: policy, targetFolderId }),
     )
-    // An import can create folders, decks and cards, so the whole key is stale.
+    // An import can create folders and decks and cards. The whole key is stale.
     await client.invalidateQueries({ queryKey: ["flashcards"] })
     invalidateLibrary(client)
     setBusy(false)
@@ -145,8 +138,7 @@ export function TransferDialog({ target, onClose }: { target: TransferTarget; on
         title: common("ExportCompleteTitle"),
         downloaded: common("TransferExportFinished"),
       })
-      // A dismissed chooser leaves the dialog where it was, with the format still picked. Closing
-      // it would read as "done" for a file that does not exist.
+      // Closing after a dismissed chooser would read as done for a file that does not exist.
       if (!told) return
 
       onClose()
@@ -171,8 +163,7 @@ export function TransferDialog({ target, onClose }: { target: TransferTarget; on
       ? importingLabel(t, imports.progress)
       : replacing
         ? replaceLabel(t, collisions, readyOutside(queue, colliding))
-        : // A plain "Import" when the card count is unknown.
-          cardCount === null
+        : cardCount === null
           ? fc("Import")
           : common("TransferImportButtonFormat", { 0: itemPhrase(cardCount) })
   const discards = replacing && !imports.progress ? replaceDiscards(queue, "flashcards") : 0

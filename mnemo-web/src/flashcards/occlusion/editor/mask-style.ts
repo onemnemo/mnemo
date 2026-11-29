@@ -10,12 +10,10 @@ function ringShadow(ring: Ring): string | null {
   return ring === "selected" ? SELECTED_RING : ring === "hover" ? HOVER_RING : null
 }
 
-/** Fill of a covered mask, or of one seen through when masks are shown. */
 export function maskFill(showMasks: boolean): string {
   return showMasks ? "color-mix(in srgb, var(--mask) 40%, transparent)" : "color-mix(in srgb, var(--mask) 86%, transparent)"
 }
 
-/** The box a rectangle or ellipse is drawn with. */
 export function boxStyle(ellipse: boolean, ring: Ring, showMasks: boolean): CSSProperties {
   const edge = "inset 0 0 0 1px var(--mask-edge)"
   const outer = ringShadow(ring)
@@ -26,7 +24,6 @@ export function boxStyle(ellipse: boolean, ring: Ring, showMasks: boolean): CSSP
   }
 }
 
-/** The fill and edge of a polygon, which is drawn as SVG. */
 export function polygonStyle(showMasks: boolean): CSSProperties {
   return {
     fill: maskFill(showMasks),
@@ -36,7 +33,6 @@ export function polygonStyle(showMasks: boolean): CSSProperties {
   }
 }
 
-/** The ring around a selected or hovered polygon. */
 export function polygonRing(ring: Exclude<Ring, "none">): CSSProperties {
   return {
     fill: "none",

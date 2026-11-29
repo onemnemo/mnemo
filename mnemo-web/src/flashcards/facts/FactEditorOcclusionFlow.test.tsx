@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * What the card editor does around the occlusion layout: what survives a trip to another type, what
- * shows while an edit loads, the discard warning and the confirm for grouped masks. The mocked data
- * layer is the same as in the main occlusion editor test.
- */
-
 import { act, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"

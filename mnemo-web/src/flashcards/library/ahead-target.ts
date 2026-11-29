@@ -10,9 +10,7 @@ export interface AheadChoice {
 }
 
 export interface AheadOptions {
-  /** Cards due tomorrow across every deck. */
   tomorrow: number
-  /** Cards due in the next 7 days across every deck. */
   week: number
   three: readonly AheadChoice[]
   seven: readonly AheadChoice[]
@@ -22,7 +20,6 @@ export const NO_AHEAD: AheadOptions = Object.freeze({ tomorrow: 0, week: 0, thre
 
 const PER_WINDOW = 3
 
-/** Per window, the busiest decks first. */
 export function aheadOptions(
   forecasts: readonly DeckForecastDto[] | undefined,
   decks: readonly DeckSummaryDto[] | undefined,

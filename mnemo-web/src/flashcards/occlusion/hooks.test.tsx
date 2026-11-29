@@ -16,7 +16,7 @@ beforeEach(() => {
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
-  // jsdom has no layout: heights come from data-h so the formula can be pinned.
+  // jsdom has no layout. Heights come from data-h.
   Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
     configurable: true,
     get(this: HTMLElement) {
@@ -49,8 +49,6 @@ describe("chrome", () => {
   })
 
   it("does not change when the answer makes the row taller than the image", () => {
-    // Side by side the card is padding + question + row; a tall answer grows the row and the card
-    // together, so what is left over for the image box must not move.
     act(() => root.render(<Probe key="a" card={410} row={304} />))
     const before = seen
     act(() => root.render(<Probe key="b" card={560} row={454} />))

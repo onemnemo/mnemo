@@ -3,7 +3,6 @@ import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from "@/com
 import type { EditorAction } from "../keys"
 import type { MaskMenuItem } from "./mask-menu"
 
-/** Draws the items inside a context menu. `onPick` runs the chosen action. */
 export function MaskMenuContent({
   items,
   onPick,
@@ -11,7 +10,7 @@ export function MaskMenuContent({
 }: {
   items: readonly MaskMenuItem[]
   onPick: (action: EditorAction) => void
-  /** The action whose result puts a caret on screen, so focus is not handed back to the trigger. */
+  // Set for actions that put a caret on screen. Focus stays off the trigger.
   keepFocusAfter: { current: EditorAction | null }
 }) {
   return (

@@ -1,6 +1,5 @@
 import { cn } from "@/lib/utils"
 
-/** A figure over its label, for the numbers on the right of a card or row. */
 export function Figure({
   testId,
   value,

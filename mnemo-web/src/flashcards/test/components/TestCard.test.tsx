@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Checks multiline prompt and answer wrappers using a local CSS fixture.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -30,8 +26,7 @@ vi.mock("@/components/icon/AppIcon", () => ({
   AppIcon: ({ name }: { name: string }) => <span data-icon={name} />,
 }))
 
-// jsdom does not load built CSS. This fixture checks use of the utility class, not the production
-// stylesheet.
+// jsdom does not load built CSS. This style stands in for the utility class.
 beforeAll(() => {
   document.head.insertAdjacentHTML("beforeend", "<style>.whitespace-pre-wrap { white-space: pre-wrap; }</style>")
 })

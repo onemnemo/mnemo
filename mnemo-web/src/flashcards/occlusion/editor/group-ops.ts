@@ -2,10 +2,7 @@ import { buildOcclusionUnits, type OcclusionDocument, type OcclusionMask } from 
 import { normalizeOrder } from "./cards"
 import type { OpResult } from "./ops"
 
-/**
- * Merges the cards the given masks belong to into one group, labelled by the first card's id or
- * group so the key of whichever came first survives. Fewer than two cards comes back unchanged.
- */
+// The label comes from the first card. Its key survives.
 export function groupMasks(document: OcclusionDocument, ids: readonly string[]): OpResult {
   const wanted = new Set(ids)
   const picked = buildOcclusionUnits(document).units.filter((unit) => unit.members.some((mask) => wanted.has(mask.id)))
@@ -19,7 +16,6 @@ export function groupMasks(document: OcclusionDocument, ids: readonly string[]):
     masks: document.masks.map((mask) => (members.has(mask.id) ? { ...mask, group: label } : mask)),
   }
 
-  // The merged card sits where its first member did, and its members are made contiguous.
   const placed = [...merged.masks].sort((a, b) => a.order - b.order)
   const firstAt = placed.findIndex((mask) => members.has(mask.id))
   const before = placed.slice(0, firstAt).filter((mask) => !members.has(mask.id))
@@ -34,10 +30,7 @@ function takesLabel(document: OcclusionDocument, lowest: OcclusionMask, label: s
   return lowest.id !== label && !document.masks.some((mask) => mask.id === label)
 }
 
-/**
- * Dissolves the groups the given masks belong to. The first member takes the group label as its id
- * when nothing else uses it, so it keeps the card and its history; the others become cards again.
- */
+// The first member takes the label as its id. That keeps the card and its history.
 export function ungroupMasks(document: OcclusionDocument, ids: readonly string[]): OpResult {
   const wanted = new Set(ids)
   const labels = new Set<string>()
@@ -46,7 +39,7 @@ export function ungroupMasks(document: OcclusionDocument, ids: readonly string[]
   }
   if (labels.size === 0) return { document, ids: [] }
 
-  // Settle the card order first, so a group does not scatter to where its later members were stored.
+  // Settle card order first. A group must not scatter.
   const settled = normalizeOrder(document)
   const ungrouped = new Set<string>()
   let masks = settled.masks

@@ -1,11 +1,3 @@
-/**
- * A failed grade or undo used to fail silently: the card snapped back to unrevealed with no
- * message, even though the server commits before it answers, so the grade might have actually
- * landed. This checks the card stays revealed (not falsely presented as untouched) and that a
- * reader gets a retry, which is safe either way because gradeCard folds a stale-card 409 into
- * the session's real state instead of throwing.
- */
-
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/api/client"
@@ -147,11 +139,6 @@ describe("useSession undo failure", () => {
   })
 })
 
-/**
- * The server hands back the snapshot it queued at start on every response, so a card edited or
- * flagged on the study screen has to keep showing the edit whenever it comes round again: on a
- * learning step after Again, or on an undo.
- */
 describe("useSession overlays", () => {
   const edited = { ...card("c1"), front: "NEW", back: "NEW A" }
   const snapshot = session({ current: { ...card("c1"), front: "OLD" }, graded: 1 })

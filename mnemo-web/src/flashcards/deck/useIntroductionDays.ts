@@ -7,7 +7,6 @@ import { introductionDay } from "./cards"
 
 const NO_ITEMS: CardViewDto[] = []
 
-/** The study day each new card on the page is introduced, by card id. A card the queue will not draw is left out. */
 export function useIntroductionDays(deck: DeckSummaryDto | undefined, items: CardViewDto[] = NO_ITEMS): Map<string, number | null> {
   const hasNew = items.some((item) => item.introPosition != null)
   const presets = usePresetsQuery(hasNew)

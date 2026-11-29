@@ -10,20 +10,12 @@ import { cardAssetUrl, useImageFailure } from "@/flashcards/editor/assets"
 
 import { forSide } from "./attachment-side"
 
-/** The frame the card gives its images, in px. The image is contained inside it, never cropped, so a run of cards holds steady. */
 export interface ImageFrame {
   width: number
   height: number
 }
 
-/**
- * The images on one side, one at a time in a fixed frame. A side can carry up to three, and
- * stacking them down the card pushes the text off screen and reads the second as a footnote to
- * the first; taking turns in one frame keeps the card's height whatever it holds. With a single
- * image there is no carousel at all, because dots under a lone figure are a control that does nothing.
- *
- * Mount it keyed on the card id so a new card starts back at the first image.
- */
+/** Mount it keyed on the card id so the carousel starts at the first image. */
 export function AttachmentCarousel({
   attachments,
   side,
@@ -95,7 +87,7 @@ function Frame({
   const shape = "sc-frame rounded-lg bg-[var(--paper)] shadow-[0_0_0_1px_var(--line)]"
 
   if (!url || broken.failed) {
-    // Imported from outside the managed images directory, or the file is gone.
+    // The file may sit outside the managed images folder or be gone.
     return (
       <div
         className={cn("grid place-items-center overflow-hidden", shape)}
@@ -109,7 +101,7 @@ function Frame({
   return (
     <>
       <div
-        // Arrow keys page through the images; the session binds digits and Space, never the arrows.
+        // The session never binds the arrow keys. They stay free for paging.
         tabIndex={many ? 0 : undefined}
         onKeyDown={
           many
@@ -131,7 +123,7 @@ function Frame({
         )}
         style={{ height }}
         onClick={(event) => {
-          // Stops the click from also revealing the answer, which the surface behind this listens for.
+          // Stops the card behind from revealing the answer on this click.
           event.stopPropagation()
           setZoomed(true)
         }}

@@ -14,11 +14,6 @@ import {
   serializeOcclusion,
 } from "./occlusion"
 
-/**
- * The cases the C# side runs against the same fixture, so the two implementations cannot drift
- * apart on parsing, writing or the cards a document makes.
- */
-
 interface ParseCase {
   name: string
   input: unknown

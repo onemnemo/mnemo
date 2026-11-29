@@ -5,7 +5,6 @@ const TONES = {
   solid: { bar: "gap-2.5 bg-solid text-solid-fg hover:bg-solid-hover", key: "bg-solid-fg/15" },
 } as const
 
-/** The full width bar with its key chip. Quiet so the card leads, or solid for the step that leaves the screen. */
 export function RevealBar({
   label,
   keyLabel,

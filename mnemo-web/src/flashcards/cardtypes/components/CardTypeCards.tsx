@@ -8,17 +8,9 @@ import { draftLayoutName } from "../builtin-names"
 import { marker, type CardTypeDraft, type CardTypeLayoutDraft } from "../card-types"
 import { AREA, FIELD, PICK } from "./field-styles"
 
-/**
- * Sentinel for the choice that stands for no condition, since a select cannot carry null. Written
- * so it is visible in the source and cannot be confused with a field id, which is always generated.
- */
+// A select cannot hold null. Generated field ids cannot clash with it.
 const ALWAYS = "__always__"
 
-/**
- * The cards a piece of material makes, one block per card. A card is two templates and, optionally,
- * a field it waits for: a card whose condition names an empty field is not made at all, which is
- * how one card type covers material that is sometimes fuller than at other times.
- */
 export function CardTypeCards({
   draft,
   onPatchLayout,
@@ -53,8 +45,7 @@ export function CardTypeCards({
         </button>
       </div>
 
-      {/* The example is built from a real field rather than translated, so every language shows the
-          same markers and the reader sees one their own type actually has. */}
+      {/* Built from a real field so every language shows the same marker. */}
       <p className="flex flex-wrap items-center gap-1.5 text-[11.5px] leading-[16px] text-ink-3">
         <span>{fc("CardTypesMarkersHint")}</span>
         <code className="rounded bg-canvas-sunken px-1 py-0.5 font-mono text-[11px] text-ink-2">

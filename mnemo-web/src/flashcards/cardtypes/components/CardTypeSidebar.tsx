@@ -11,11 +11,6 @@ import { cn } from "@/lib/utils"
 import { cardTypeName } from "../builtin-names"
 import type { CardTypeDraft } from "../card-types"
 
-/**
- * The list of card types. A row is selected on click and deleted from its context menu, which is
- * offered only for a type nothing would break over: one the app ships with cannot go, and one that
- * still holds material would take that material with it.
- */
 export function CardTypeSidebar({
   drafts,
   selectedKey,
@@ -85,8 +80,7 @@ function CardTypeRow({
           role="option"
           aria-selected={selected}
           tabIndex={0}
-          // On press rather than click, and for the right button too: opening a row's menu selects
-          // it first, or Delete would act on one type while the pane shows another.
+          // Selects on press, including the right button. The row menu acts on the shown type.
           onPointerDown={onSelect}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {

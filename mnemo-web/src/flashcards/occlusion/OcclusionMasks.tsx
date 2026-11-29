@@ -6,7 +6,7 @@ import type { MaskState, PlacedMask } from "./placement"
 const REVEAL = "var(--duration-reveal)"
 const CONCEAL = "var(--duration-conceal)"
 
-/** Fading in uses the quick token and fading back to covered the slower one, so a mask never flickers. */
+// Covering again uses the slower token. A mask never flickers.
 function fade(state: MaskState): string {
   return state === "covered" ? CONCEAL : REVEAL
 }
@@ -59,7 +59,7 @@ function polygonStyle(state: MaskState): CSSProperties {
   return { ...base, fill: "var(--mask)", stroke: "var(--mask-edge)", strokeWidth: 1 }
 }
 
-/** The ring an answered polygon wears; a stroke wider than the paper line drawn over it. */
+// Wider than the paper line drawn over it.
 const ANSWER_RING: CSSProperties = {
   vectorEffect: "non-scaling-stroke",
   fill: "none",
@@ -67,7 +67,7 @@ const ANSWER_RING: CSSProperties = {
   strokeWidth: 6,
 }
 
-/** Every mask of the card, positioned in percent of the image so it follows any zoom. */
+// Percent positions let masks follow any zoom.
 export const OcclusionMasks = memo(function OcclusionMasks({ placed, frameHeight }: { placed: PlacedMask[]; frameHeight: number }) {
   const polygons = placed.filter((item) => item.mask.shape === "polygon" && item.mask.points)
 
@@ -96,7 +96,7 @@ export const OcclusionMasks = memo(function OcclusionMasks({ placed, frameHeight
         }
 
         if (mask.shape === "polygon") {
-          // The outline is the SVG above; only the asked mask needs a box of its own, for the "?".
+          // The SVG above draws the outline. Only the asked mask needs its own box for the ?.
           if (state !== "asked") return null
           return (
             <span

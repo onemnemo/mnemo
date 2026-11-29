@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The M key on the study screen: it uncovers the other masks of a hide all occlusion card, covers
- * them again, and does nothing on any other card.
- */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -39,7 +34,6 @@ vi.mock("./api", () => ({
   fetchCard: mocks.fetchCard,
 }))
 
-// One function for the life of the test: the page re-runs effects when `t` changes identity.
 vi.mock("@/i18n/useT", () => {
   const t = (_ns: string, key: string) => key
   return { useT: () => t }

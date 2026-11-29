@@ -15,13 +15,6 @@ import {
 } from "../../deck/filters"
 import { useBrowseView } from "../store"
 
-/**
- * Search, the state chips, and the dimensions that sit behind a menu, generalized from
- * deck/components/DeckToolbar.tsx for the collection-wide browser. Type is the real,
- * user-defined card type from GET /api/card-types rather than the deck table's classic/cloze
- * split, and Deck is new: it is the one dimension a single deck's own table never needed,
- * since the deck itself already narrowed it.
- */
 export function BrowseToolbar({
   knownTags,
   deckOptions,

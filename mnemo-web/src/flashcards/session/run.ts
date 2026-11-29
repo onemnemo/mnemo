@@ -12,21 +12,17 @@ export interface RunDeck {
   name: string
   icon: string | null
   folderId: string | null
-  /** Cards the library counted as due when the run began. */
   due: number
   lastStudied: string | null
 }
 
 export interface DeckResult {
   deck: RunDeck
-  /** Cards the reader saw at least once. */
   cards: number
-  /** Cards that left the queue, which is what the tracker counts. */
+  /** Cards that left the queue. The tracker counts these. */
   completed: number
-  /** Cards the session had in its queue. */
   planned: number
   seconds: number
-  /** Cards whose first answer was not Again. */
   firstTry: number
   grades: GradeTally
 }
@@ -40,28 +36,24 @@ export interface Totals {
 
 export interface RunProgress {
   order: readonly RunDeck[]
-  /** The deck being studied, as an index into `order`. */
   current: number
   skipped: ReadonlySet<string>
-  /** Decks already finished and handed on, oldest first. */
+  /** Finished decks are listed oldest first. */
   results: readonly DeckResult[]
 }
 
 export interface BetweenProps {
   model: BetweenModel
-  /** Cards due tomorrow, or null while that is still unknown. */
-  tomorrow: number | null
+    tomorrow: number | null
 }
 
-/** What a Study all run hands the page: the tracker over the whole set and, between two decks, what to show. */
 export interface RunControls {
   tracker: { done: number; total: number }
-  /** Set while the deck just finished is on screen and the run is waiting on the reader. */
   between: BetweenProps | null
   onContinue: () => void
   onSkip: () => void
   onExit: () => void
-  /** A deck whose session could not start is left out rather than ending the run. */
+  /** A deck whose session fails to start is left out and the run goes on. */
   onDeckFailed: () => void
 }
 
@@ -70,21 +62,16 @@ export type BarState = "done" | "next" | "pending" | "skipped"
 export interface SetBar {
   deck: RunDeck
   state: BarState
-  /** Cards the bar's height stands for. */
   weight: number
 }
 
 export interface BetweenModel {
-  /** True when no deck is left to study. */
   last: boolean
   finished: DeckResult | null
   next: RunDeck | null
-  /** Every finished deck, the one just done included. */
   results: readonly DeckResult[]
-  /** Decks still to study, the next one first. */
   pending: readonly RunDeck[]
   deckCount: number
-  /** One entry per deck in the set, skipped ones included, in run order. */
   bars: readonly SetBar[]
   cardsLeft: number
   minutesLeft: number
@@ -94,7 +81,6 @@ export interface BetweenModel {
 
 const EMPTY_TALLY: GradeTally = { again: 0, hard: 0, good: 0, easy: 0 }
 
-/** Decks with work today, in the order the library sorts them by due. */
 export function runSet(decks: readonly DeckSummaryDto[]): RunDeck[] {
   const waiting = decks.filter((deck) => deck.dueCounts.total > 0)
   return sortDecks(waiting, "due").map((deck) => ({
@@ -107,17 +93,12 @@ export function runSet(decks: readonly DeckSummaryDto[]): RunDeck[] {
   }))
 }
 
-/**
- * The route that studies everything due today: one deck when only one has work, the run over every
- * deck otherwise, and null when nothing is due.
- */
 export function studyDueRoute(decks: readonly DeckSummaryDto[]): [string, string, string] | null {
   const set = runSet(decks)
   if (set.length === 0) return null
   return [set.length === 1 ? set[0].id : STUDY_ALL, "review", "due"]
 }
 
-/** The route behind a Study button: what is due, else a full review of the deck with the most work. Null with no decks. */
 export function studyNowRoute(decks: readonly DeckSummaryDto[]): [string, string, string] | null {
   const due = studyDueRoute(decks)
   if (due) return due
@@ -129,12 +110,10 @@ export function startRun(order: readonly RunDeck[]): RunProgress {
   return { order, current: 0, skipped: new Set(), results: [] }
 }
 
-/** The decks after the current one that are still to be studied. */
 export function remaining(run: RunProgress): RunDeck[] {
   return run.order.slice(run.current + 1).filter((deck) => !run.skipped.has(deck.id))
 }
 
-/** Hands the finished deck on, when it had anything, and moves to the next deck that is left. */
 export function advance(run: RunProgress, result: DeckResult | null): RunProgress {
   const next = remaining(run)[0]
   return {
@@ -144,7 +123,6 @@ export function advance(run: RunProgress, result: DeckResult | null): RunProgres
   }
 }
 
-/** Leaves the next deck out of the run. */
 export function skipNext(run: RunProgress): RunProgress {
   const next = remaining(run)[0]
   if (!next) return run
@@ -178,7 +156,6 @@ export function resultOf(
   }
 }
 
-/** The result of the deck just studied, or null when its session is not this deck's or never had a card. */
 export function finishedResult(
   deck: RunDeck | null,
   session: Pick<StudySessionDto, "deckId" | "startedEmpty" | "progress"> | null,
@@ -189,7 +166,7 @@ export function finishedResult(
   return resultOf(deck, session, log, activeMs)
 }
 
-/** The tracker over the whole set, counting decks not yet started by what the library said was due. */
+/** Decks not yet started count by the due cards the library reported. */
 export function trackerOf(
   run: RunProgress,
   session: Pick<StudySessionDto, "progress"> | null,
@@ -220,19 +197,17 @@ export function firstTryPercent(firstTry: number, cards: number): number {
   return cards === 0 ? 0 : Math.round((firstTry / cards) * 100)
 }
 
-/** Whole minutes for display, never less than one for anything that took time. */
 export function minutesOf(seconds: number): number {
   return seconds <= 0 ? 0 : Math.max(1, Math.round(seconds / 60))
 }
 
-/** Minutes to get through `cards` at the pace seen so far, or the library's own rate before any. */
+/** Falls back to the library rate before any card has been timed. */
 export function minutesFor(cards: number, secondsPerCard: number): number {
   if (cards <= 0) return 0
   if (secondsPerCard <= 0) return estimatedMinutes(cards)
   return Math.max(1, Math.round((cards * secondsPerCard) / 60))
 }
 
-/** Everything a between decks screen shows, from the run so far and the deck that just finished. */
 export function betweenModel(run: RunProgress, finished: DeckResult | null): BetweenModel {
   const results = finished ? [...run.results, finished] : run.results
   const pending = remaining(run)
@@ -263,7 +238,6 @@ export function betweenModel(run: RunProgress, finished: DeckResult | null): Bet
   }
 }
 
-/** The unit of the minutes format on its own, so a figure and its unit can be styled apart. */
 export function minutesUnit(fc: (key: string, params?: Record<string, string | number>) => string): string {
   return fc("BetweenMinutesFormat", { 0: "" }).trim()
 }

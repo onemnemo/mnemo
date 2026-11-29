@@ -52,7 +52,7 @@ function fresh(): CardTypeDraft {
 }
 
 describe("card type drafts", () => {
-  it("carries a stored type into a draft, hint and all", () => {
+  it("copies a stored type into a draft, hint included", () => {
     const draft = draftFromSummary(summary({}, 7))
 
     expect(draft.serverId).toBe("vocab")
@@ -61,13 +61,12 @@ describe("card type drafts", () => {
     expect(draft.fields.map((field) => field.hint)).toEqual(["", "In your own words"])
   })
 
-  it("starts a new type on something usable rather than empty", () => {
+  it("starts a new type with usable fields and a card", () => {
     const draft = fresh()
 
     expect(problems(draft)).toEqual([])
     expect(draft.layouts[0].front).toBe(marker("Front"))
     expect(draft.sortFieldId).toBe(draft.fields[0].id)
-    // Nothing is saved until Save, so a type that has never been sent has no id yet.
     expect(draft.serverId).toBeNull()
   })
 
@@ -95,12 +94,10 @@ describe("card type drafts", () => {
     expect(moveField(draft, draft.fields[1].id, 1)).toBe(draft)
   })
 
-  it("hands the sort field on when the field holding it is removed", () => {
+  it("moves the sort field when its field is removed", () => {
     const draft = fresh()
     const next = removeField(draft, draft.fields[0].id)
 
-    // A sort field naming a field that is gone is refused by the server, and by the time it is
-    // refused the reader has already lost the field.
     expect(next.sortFieldId).toBe(next.fields[0].id)
     expect(problems(next)).toEqual([])
   })
@@ -113,7 +110,7 @@ describe("card type drafts", () => {
     expect(next.layouts[0].requires).toBeNull()
   })
 
-  it("carries a rename into the templates showing that field", () => {
+  it("updates the templates when a field is renamed", () => {
     const draft = fresh()
     const renamed = patchField(draft, draft.fields[0].id, { name: "Term" })
 
@@ -123,7 +120,6 @@ describe("card type drafts", () => {
 
   it("still finds the markers after the name has been emptied and typed again", () => {
     const draft = fresh()
-    // What typing over a selected name looks like one keystroke at a time.
     const cleared = patchField(draft, draft.fields[0].id, { name: "" })
     const retyped = patchField(cleared, draft.fields[0].id, { name: "Term" })
 
@@ -156,8 +152,6 @@ describe("card type drafts", () => {
     ])
     expect(removedLayouts(stored.type, draft)).toEqual([])
 
-    // A generated type sends no layouts whatever its draft holds, so a stored row that still
-    // carries some is not losing the cards they describe.
     const generated = draftFromSummary(summary({ generator: "cloze", generateFrom: "word", layouts: [] }))
     expect(removedLayouts(stored.type, generated)).toEqual([])
   })
@@ -174,18 +168,15 @@ describe("card type drafts", () => {
     const required = patchLayout(draft, "recognition", { requires: "meaning" })
     expect(requiredFieldChanges(stored.type, required).map((layout) => layout.name)).toEqual(["Recognition"])
 
-    // Moving a condition from one field to another is the same loss on a different field.
     const moved = patchLayout(draft, "recall", { requires: "word" })
     expect(requiredFieldChanges(stored.type, moved).map((layout) => layout.name)).toEqual(["Recall"])
 
-    // Dropping a condition can only make more cards, and a layout the draft no longer lists is
-    // the removal gate's to report.
     expect(requiredFieldChanges(stored.type, patchLayout(draft, "recall", { requires: null }))).toEqual([])
     expect(requiredFieldChanges(stored.type, removeLayout(draft, "recall"))).toEqual([])
     expect(requiredFieldChanges(stored.type, draft)).toEqual([])
   })
 
-  it("asks nothing of a generated type's cards, because it has none to lay out", () => {
+  it("asks nothing of a generated type's cards", () => {
     const cloze = draftFromSummary(
       summary({ id: "cloze", generator: "cloze", generateFrom: "word", layouts: [] }),
     )
@@ -194,7 +185,7 @@ describe("card type drafts", () => {
     expect(toSaveDto(cloze).layouts).toEqual([])
   })
 
-  it("trims what it sends and drops an empty hint rather than storing one", () => {
+  it("trims what it sends and drops an empty hint", () => {
     const draft = patchField(addField(fresh(), "  Example  "), fresh().fields[0].id, {})
     const dto = toSaveDto({ ...draft, name: "  Vocabulary  " })
 
@@ -210,11 +201,9 @@ describe("card type drafts", () => {
     const edited = { ...stored, name: "Words", dirty: true }
     expect(canSave([edited])).toBe(true)
 
-    // One type nobody can save blocks the whole dialog, because Save writes all of them.
     expect(canSave([edited, { ...stored, name: "" }])).toBe(false)
   })
 
-  // Invalid drafts can still contain unsaved work.
   it("calls a set of types dirty as soon as one of them is, sound or not", () => {
     const broken = { ...draftFromSummary(summary()), name: "", dirty: true }
 

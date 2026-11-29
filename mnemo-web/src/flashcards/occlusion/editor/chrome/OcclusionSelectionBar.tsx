@@ -14,14 +14,12 @@ import type { ActionChords } from "./useActionChords"
 import { useExit } from "./useExit"
 
 interface Placement {
-  /** Top centre of the selection in pane pixels. */
   x: number
   y: number
   cards: number
   group: boolean
 }
 
-/** The bar over two or more cards, or over a group: Group or Ungroup, then align and distribute. */
 export function OcclusionSelectionBar({ editor, chords }: { editor: OcclusionEditor; chords: ActionChords }) {
   const t = useT()
   const { store, state, document, selection, selectionIsGroup } = editor
@@ -42,13 +40,13 @@ export function OcclusionSelectionBar({ editor, chords }: { editor: OcclusionEdi
     if (!element) return
     const next = { width: element.offsetWidth, height: element.offsetHeight }
     setSize((old) => (old.width === next.width && old.height === next.height ? old : next))
-    // The label changes the bar's width, and the element mounts with the first selection.
+    // The label changes the bar width and the element mounts with the first selection.
   }, [ref, grouped, mounted])
 
   if (!shown) return null
 
   const { box } = state.metrics
-  // The bottom edge keeps clear of the tool bar along the bottom of the pane.
+  // Keeps clear of the tool bar along the bottom of the pane.
   const at = clampBar({ x: shown.x, y: shown.y }, size, { width: box.w, height: box.h }, { top: 0, left: 0, right: 0, bottom: 72 })
   const action = shown.group ? "ungroup" : "group"
 

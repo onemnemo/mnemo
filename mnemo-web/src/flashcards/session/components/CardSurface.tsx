@@ -9,7 +9,7 @@ export interface CardSurfaceProps {
   card: CardDto
   revealed: boolean
   canUndo: boolean
-  /** View state of an image occlusion card's masks; the page owns it so the M key can reach it. */
+  /** The page owns this so the M key can reach it. */
   showMasks?: boolean
   onToggleMasks?: () => void
   onReveal: () => void
@@ -18,7 +18,6 @@ export interface CardSurfaceProps {
   onUndo: () => void
 }
 
-/** Picks the surface for the card: image occlusion has its own, everything else draws as a slab. */
 export function CardSurface(props: CardSurfaceProps) {
   const occlusion = occlusionOf(props.card)
   if (occlusion) return <OcclusionSurface key={props.card.id} {...props} occlusion={occlusion} />

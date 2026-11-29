@@ -14,14 +14,6 @@ import {
 } from "../filters"
 import { useDeckView } from "../store"
 
-/**
- * Search, the state chips, and the dimensions that sit behind a menu.
- *
- * State lives on chips because it is the filter you use constantly, and a single
- * "Filter" button hides both the options and whether one is on. The dimensions you
- * reach for occasionally keep the menu: they are long lists, and as chips they
- * would drown the strip that matters.
- */
 export function DeckToolbar({ knownTags }: { knownTags: string[] }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
@@ -156,11 +148,6 @@ export function DeckToolbar({ knownTags }: { knownTags: string[] }) {
   )
 }
 
-/**
- * One state in the strip. Pressed rather than removable: the states are exclusive
- * and All is always available, so there is nothing an x could do that picking a
- * different chip does not.
- */
 function StateChip({
   label,
   flag,
@@ -168,7 +155,6 @@ function StateChip({
   onSelect,
 }: {
   label: string
-  /** Flagged is the one state with a mark of its own, and the row shows the same one. */
   flag: boolean
   active: boolean
   onSelect: () => void
@@ -183,14 +169,12 @@ function StateChip({
         active ? "bg-frame-active font-medium text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink",
       )}
     >
-      {/* Filled only while this chip is the active filter, matching the row's own flag. */}
       {flag ? <AppIcon name="common/flag" size={12} className={active ? "fill-current" : undefined} /> : null}
       {label}
     </button>
   )
 }
 
-/** An active filter from the menu, named by its dimension so the chips stay readable. */
 function Token({ label, value, onClear }: { label: string; value: string; onClear: () => void }) {
   return (
     <span className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-frame-active pr-1 pl-2 text-[12.5px]">
@@ -208,7 +192,6 @@ function Token({ label, value, onClear }: { label: string; value: string; onClea
   )
 }
 
-/** The tick sits in a reserved slot so labels stay aligned whether or not the option is the active one. */
 function Checkable({ label, active }: { label: string; active: boolean }) {
   return (
     <span className="flex items-center gap-2.5">

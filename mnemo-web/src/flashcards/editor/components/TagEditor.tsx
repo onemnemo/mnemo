@@ -5,7 +5,6 @@ import { useT } from "@/i18n/useT"
 
 import { addTag } from "../editor-state"
 
-/** The tags as pills on one quiet line, with the field that adds the next one at the end. */
 export function TagEditor({ tags, onChange }: { tags: string[]; onChange: (next: string[]) => void }) {
   const t = useT()
   const [draft, setDraft] = useState("")
@@ -35,25 +34,21 @@ export function TagEditor({ tags, onChange }: { tags: string[]; onChange: (next:
       ))}
 
       <input
-        // Marks a typed tag as an inner edit that owns its own Escape. The dialog reads it to tell
-        // an Escape meant for the tag from one meant for the whole editor.
+        // Marks a typed tag. The dialog then leaves Escape to the tag.
         data-inline-editor={draft ? "" : undefined}
         value={draft}
         placeholder={t("Flashcards", "TagAddPlaceholder")}
         aria-label={t("Flashcards", "TagAddPlaceholder")}
         onChange={(event) => setDraft(event.target.value)}
-        // Blurring commits rather than discards, matching the desktop: clicking away from a
-        // typed tag keeps it.
         onBlur={commit}
         onKeyDown={(event) => {
           const save = event.key === "Enter" && (event.ctrlKey || event.metaKey)
-          // With nothing typed the save shortcut goes on to the dialog.
           if (save && !draft.trim()) return
           if (event.key === "Enter" || event.key === ",") {
             event.stopPropagation()
             event.preventDefault()
             commit()
-            // A typed tag lands first, then the shortcut runs again against the new tags.
+            // Runs after the tag is added. The save sees it.
             if (save) {
               const target = event.currentTarget
               const { ctrlKey, metaKey } = event
@@ -63,7 +58,6 @@ export function TagEditor({ tags, onChange }: { tags: string[]; onChange: (next:
               )
             }
           } else if (event.key === "Escape" && draft) {
-            // Discards rather than commits, unlike blur.
             setDraft("")
           } else if (event.key === "Backspace" && !draft && tags.length > 0) {
             onChange(tags.slice(0, -1))

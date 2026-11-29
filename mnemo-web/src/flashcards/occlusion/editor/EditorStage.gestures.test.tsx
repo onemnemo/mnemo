@@ -54,7 +54,6 @@ describe("moving", () => {
 })
 
 describe("snapping", () => {
-  // Mask a spans 80 to 160px, b starts at 320px. Dragging a so its right edge is 4px short of b's left edge snaps.
   it("snaps to another mask and draws a guide", () => {
     mount()
     fire(pane(), "pointerdown", at(0.15, 0.15))
@@ -62,7 +61,6 @@ describe("snapping", () => {
     const guides = container().querySelectorAll('[data-testid="snap-guide"]')
     expect(guides.length).toBeGreaterThan(0)
     fire(pane(), "pointerup", at(0.4, 0.15))
-    // Left edge of b is at 0.4, so a's right edge lands there: x = 0.3.
     expect(editor.document.masks[0].x).toBeCloseTo(0.3, 3)
     expect(container().querySelectorAll('[data-testid="snap-guide"]')).toHaveLength(0)
   })

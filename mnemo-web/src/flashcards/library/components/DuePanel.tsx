@@ -9,7 +9,6 @@ import { estimatedMinutes } from "@/flashcards/library/tree"
 import { formatCount, tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 
-/** Today's work and the button that starts it, or the study ahead menu once caught up. */
 export function DuePanel({
   due,
   ahead,
@@ -17,7 +16,6 @@ export function DuePanel({
   onAhead,
 }: {
   due: DueCountsDto
-  /** The decks a caught-up library studies ahead in, per window, or null while they load. */
   ahead: AheadOptions | null
   onStudy: () => void
   onAhead: (deckId: string, days: 3 | 7) => void

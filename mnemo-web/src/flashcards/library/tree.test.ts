@@ -5,7 +5,6 @@ import type { LibraryFolder } from "@/library/types"
 
 import { buildLibrary, decksInScope } from "./tree"
 
-// The helpers read only these fields.
 const deck = (id: string, name: string, due = 0, folderId: string | null = null): DeckSummaryDto =>
   ({ id, name, folderId, totalCards: 10, retentionPercent: 90, dueCounts: { new: 0, learning: 0, due, total: due } }) as DeckSummaryDto
 

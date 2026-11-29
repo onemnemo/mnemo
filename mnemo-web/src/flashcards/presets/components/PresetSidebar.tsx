@@ -15,11 +15,6 @@ import { cn } from "@/lib/utils"
 
 import type { PresetDraft } from "../presets"
 
-/**
- * The preset list. A row is selected on click, renamed on double-click or from its context
- * menu, and deleted from that menu only when nothing would break - which is what the desktop
- * offers, down to there being no inline delete button.
- */
 export function PresetSidebar({
   drafts,
   selectedKey,
@@ -36,9 +31,7 @@ export function PresetSidebar({
   drafts: PresetDraft[]
   selectedKey: string | null
   renamingKey: string | null
-  /** The deck's preset, or null when the dialog is not open for a deck. */
   inUseKey: string | null
-  /** Set when the dialog is open for a deck. The selected row then offers to become its preset. */
   useFor: { deckName: string | null; onUse: (key: string) => void } | null
   onSelect: (key: string) => void
   onBeginRename: (key: string) => void
@@ -109,7 +102,6 @@ function PresetRow({
   selected: boolean
   renaming: boolean
   inUse: boolean
-  /** The full "Use for {deck}" wording, or null when the dialog is not open for a deck. */
   useLabel: string | null
   onUse: () => void
   deckCountLabel: string
@@ -122,8 +114,7 @@ function PresetRow({
   const t = useT()
   const fc = (key: string) => t("Flashcards", key)
 
-  // Standard is the seeded preset the server refuses to drop, and a preset a deck still points
-  // at would orphan it - the same two conditions the desktop greys the menu item on.
+  // The server refuses to drop Standard. A preset in use would orphan its deck.
   const canDelete = !draft.isStandard && draft.deckCount === 0
 
   return (
@@ -133,8 +124,7 @@ function PresetRow({
           role="option"
           aria-selected={selected}
           tabIndex={0}
-          // On press rather than click, and so for the right button too: opening a row's context
-          // menu selects that row, or Delete would act on one preset while the pane shows another.
+          // Selects on press for the right button too. The menu acts on the row it opened on.
           onPointerDown={() => !renaming && onSelect()}
           onDoubleClick={() => !renaming && onBeginRename()}
           onKeyDown={(event) => {
@@ -206,10 +196,7 @@ function PresetRow({
   )
 }
 
-/**
- * The inline rename box. Marked as an inline editor so the dialog lets Escape cancel the rename
- * instead of closing everything.
- */
+// Marked as an inline editor. Escape then cancels the rename instead of the dialog.
 function RenameBox({
   initial,
   label,
@@ -222,8 +209,7 @@ function RenameBox({
   onCancel: () => void
 }) {
   const ref = useRef<HTMLInputElement>(null)
-  // Whether this box has already resolved, so the blur that follows Enter or Escape does not
-  // commit a second time.
+  // The blur after Enter or Escape must not commit a second time.
   const settled = useRef(false)
 
   useEffect(() => {

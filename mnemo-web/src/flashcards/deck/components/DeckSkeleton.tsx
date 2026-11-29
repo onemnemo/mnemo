@@ -5,7 +5,6 @@ import { BACK_CELL, ROW_GRID } from "./rowLayout"
 
 const ROWS = 10
 
-/** The header's shape while the deck summary loads: title, facts strip and the actions. */
 export function DeckHeaderSkeleton() {
   return (
     <header className="mt-2 flex items-start justify-between gap-4" aria-hidden>
@@ -25,7 +24,6 @@ export function DeckHeaderSkeleton() {
   )
 }
 
-/** Search and the state chips, as blocks. */
 export function DeckToolbarSkeleton() {
   return (
     <div className="mt-6 flex flex-wrap items-center gap-2" aria-hidden>
@@ -35,7 +33,6 @@ export function DeckToolbarSkeleton() {
   )
 }
 
-/** Rows on the table's own track, so the page does not shift when the cards arrive. */
 export function CardTableSkeleton() {
   return (
     <div className="mt-3" aria-hidden>

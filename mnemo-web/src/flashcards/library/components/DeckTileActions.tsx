@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils"
 import type { DeckMenuEntry } from "./deck-row-menu-items"
 import { DeckRowMenu } from "./DeckRowMenu"
 
-// Out of reach until hovered or focused, and always there on touch.
 const REVEAL =
   "pointer-events-none opacity-0 transition-opacity group-hover/deck:pointer-events-auto group-hover/deck:opacity-100 group-focus-within/deck:pointer-events-auto group-focus-within/deck:opacity-100 group-has-[[aria-expanded=true]]/deck:pointer-events-auto group-has-[[aria-expanded=true]]/deck:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100"
 

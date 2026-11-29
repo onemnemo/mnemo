@@ -1,7 +1,6 @@
-/** Test's own self-check grade, deliberately unrelated to the FSRS review grades. */
+/** Deliberately unrelated to the FSRS review grades. */
 export type TestGrade = "missed" | "close" | "gotIt"
 
-/** How many of each grade the reader has given so far. */
 export interface TestTally {
   gotIt: number
   close: number
@@ -14,31 +13,23 @@ export function tested(tally: TestTally): number {
   return tally.gotIt + tally.close + tally.missed
 }
 
-/** Applies one grade to the tally, or takes it back again with a delta of -1. */
 export function applyTally(tally: TestTally, grade: TestGrade, delta: number): TestTally {
   return { ...tally, [grade]: Math.max(0, tally[grade] + delta) }
 }
 
-/**
- * The live score. A Close counts half. The server derives the score it stores from the same
- * formula, so this is only what the screen shows while the test is still running.
- */
+/** A Close counts half. The server stores the same formula. */
 export function scorePct(tally: TestTally): number {
   const total = tested(tally)
   if (total <= 0) return 0
   return ((tally.gotIt + tally.close * 0.5) / total) * 100
 }
 
-/** Percentages round away from zero, matching how the stored score is formatted. */
+/** Rounds away from zero to match how the stored score is formatted. */
 export function roundPercent(pct: number): number {
   return Math.sign(pct) * Math.round(Math.abs(pct))
 }
 
-/**
- * Picks the "better / worse / same / first time" line. The delta is rounded before it is judged,
- * so a change too small to show as a whole percent reads as the same score rather than as a
- * better one with a +0 in it.
- */
+/** The delta is rounded first so a change too small to show reads as the same. */
 export function deltaMessage(delta: number | null): { key: string; amount: number } {
   if (delta === null) return { key: "TestDeltaFirst", amount: 0 }
   const rounded = roundPercent(delta)

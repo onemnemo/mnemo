@@ -12,10 +12,7 @@ import type {
 
 const formatsKey = ["flashcards", "transfer", "formats"] as const
 
-/**
- * The formats this build can read and write. Fixed for the life of the process - they come from
- * the adapters registered at startup - so it is fetched once and never refetched.
- */
+/** Formats change only with the build. The list is never refetched. */
 export function useTransferFormatsQuery(enabled: boolean) {
   return useQuery<TransferFormatDto[], ApiError>({
     queryKey: formatsKey,
@@ -25,18 +22,14 @@ export function useTransferFormatsQuery(enabled: boolean) {
   })
 }
 
-/** Stages a file server-side and reports what reading it turned up. */
 export function uploadTransferFile(file: File): Promise<TransferUploadDto> {
   const form = new FormData()
   form.append("file", file)
-  // No Content-Type header: the browser has to set the multipart boundary itself.
+  // Leave Content-Type unset so the browser sets the multipart boundary.
   return apiFetch<TransferUploadDto>("/flashcards/transfer/uploads", { method: "POST", body: form })
 }
 
-/**
- * Gives back a staged file the user removed or abandoned. Failures are swallowed: this is
- * housekeeping the server also does on a timer, and it is never the reason to interrupt someone.
- */
+/** Failures are ignored since the server also clears staged files on a timer. */
 export function discardUpload(uploadId: string): Promise<void> {
   return apiSend(`/flashcards/transfer/uploads/${encodeURIComponent(uploadId)}`, { method: "DELETE" }).catch(
     () => {},
@@ -51,7 +44,6 @@ export function runImport(body: TransferImportDto): Promise<TransferImportResult
   })
 }
 
-/** Exports the selected decks, straight to wherever the user says. */
 export function runExport(body: TransferExportDto, save: ExportRequest): Promise<ExportOutcome> {
   return saveServerExport(save, (grant) =>
     exportRequest("/flashcards/transfer/export", {

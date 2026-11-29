@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Mounts the real card surface over a cloze card shaped exactly as generation stores one: a front
- * already masked, and a back already holding the sentence filled in.
- *
- * The pure tests in `study.test.ts` cover which side the answer is read from. What is worth pinning
- * here is that the screen shows it, because the shipped bug was not in the rule but in the half that
- * rendered the masked prompt twice and never the answer.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -34,8 +25,7 @@ vi.mock("../../editor/assets", () => ({
   useImageFailure: () => ({ failed: false, onError: () => {} }),
 }))
 
-// jsdom does not load built CSS. This fixture checks use of the utility class, not the production
-// stylesheet.
+// jsdom does not load built CSS. This style stands in for the utility class.
 beforeAll(() => {
   document.head.insertAdjacentHTML("beforeend", "<style>.whitespace-pre-wrap { white-space: pre-wrap; }</style>")
 })
@@ -224,7 +214,6 @@ describe("CardSurface", () => {
 
     const enlargedImage = document.querySelector<HTMLImageElement>("[data-study-image-zoom]")
     expect(enlargedImage, "the enlarged image did not open").not.toBeNull()
-    // A ceiling only: the picture fits the frame but is never inflated past its own pixels.
     expect(enlargedImage!.classList).toContain("max-h-[min(900px,75vh)]")
     expect(enlargedImage!.classList).toContain("max-w-[min(1200px,75vw)]")
     expect(enlargedImage!.classList).toContain("object-contain")

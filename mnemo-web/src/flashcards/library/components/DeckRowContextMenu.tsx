@@ -12,7 +12,6 @@ import {
 
 import type { DeckMenuEntry } from "./deck-row-menu-items"
 
-/** Renders the deck's verb list with the right-click family. */
 export function renderDeckContextMenu(entries: readonly DeckMenuEntry[]): ReactNode {
   return entries.map((entry) => {
     switch (entry.kind) {
@@ -50,10 +49,6 @@ export function renderDeckContextMenu(entries: readonly DeckMenuEntry[]): ReactN
   })
 }
 
-/**
- * Right-click anywhere on a deck row and get the same verbs its overflow button
- * offers, because both surfaces render one list.
- */
 export function DeckRowContextMenu({
   entries,
   children,

@@ -6,8 +6,6 @@ const IMAGE = { w: 1000, h: 680 }
 
 describe("boxHeight", () => {
   it("reserves the answer and fits a large window", () => {
-    // 800 tall: column 610 after the top bar, grade block and top padding; the chrome is the card
-    // padding, one question line, and the stacked divider, label and back line.
     expect(boxHeight({ column: 610, chrome: 207, compact: false })).toBe(403)
   })
 
@@ -20,7 +18,7 @@ describe("boxHeight", () => {
     expect(boxHeight({ column: 2000, chrome: 106, compact: true })).toBe(1894)
   })
 
-  it("never collapses below the floor; the column scrolls instead", () => {
+  it("never collapses below the floor, so the column scrolls instead", () => {
     expect(boxHeight({ column: 100, chrome: 207, compact: false })).toBe(BOX_HEIGHT_FLOOR)
     expect(boxHeight({ column: 100, chrome: 106, compact: true })).toBe(BOX_HEIGHT_FLOOR)
   })

@@ -10,7 +10,6 @@ const TransferDialog = lazy(() =>
   import("./TransferDialog").then((m) => ({ default: m.TransferDialog })),
 )
 
-/** Mounted once at the app shell; renders only while the store holds a target. */
 export function TransferOverlay() {
   const target = useTransfer((state) => state.target)
   const close = useTransfer((state) => state.close)
@@ -23,15 +22,7 @@ export function TransferOverlay() {
   )
 }
 
-/**
- * The dialog's own chrome with nothing in it yet, shown while its code is still being fetched, so
- * it appears the instant it is asked for rather than leaving the trigger looking dead. Portalled
- * by hand rather than through Radix: there is no dialog primitive mounted until the real content
- * lands, only this placeholder.
- *
- * Shaped like the dialog's common case, so the chunk landing swaps the contents and not the
- * frame. The body needs a definite height: left to size itself it collapses to its padding.
- */
+/** Portalled by hand. The body has a fixed height because an unsized body collapses. */
 function TransferShell() {
   return createPortal(
     <div className="fixed inset-0 z-50 bg-black/50">

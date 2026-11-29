@@ -2,12 +2,7 @@ import { StepSliderControl } from "@/settings/components/controls/StepSliderCont
 
 import { MAX_RETENTION_PCT, MIN_RETENTION_PCT } from "../presets"
 
-/**
- * Desired retention, in whole percent.
- *
- * The shared control in its numeric mode rather than a slider of its own: a second
- * implementation of the same shapes drifts from this one the first time either is retuned.
- */
+// Shares StepSliderControl in numeric mode. The two cannot drift apart.
 export function RetentionSlider({
   percent,
   onChange,
@@ -15,7 +10,7 @@ export function RetentionSlider({
 }: {
   percent: number
   onChange: (next: number) => void
-  /** Accessible name, since the visible label lives in the row shell. */
+  // Accessible name. The visible label lives in the row shell.
   label: string
 }) {
   return (

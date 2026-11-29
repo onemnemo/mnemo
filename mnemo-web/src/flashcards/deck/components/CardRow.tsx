@@ -30,13 +30,6 @@ export interface CardRowActions {
   onDelete: (id: string) => void
 }
 
-/**
- * One card in the deck table.
- *
- * Everything a card can have done to it is on right-click, but right-click is not
- * discoverable and neither is double-click until you have tried it, so the one
- * action worth reaching for gets a button that appears under the pointer.
- */
 export const CardRow = memo(function CardRow({
   view,
   selected,
@@ -91,23 +84,17 @@ export const CardRow = memo(function CardRow({
             />
           </SelectStrip>
 
-          {/* Flagged is a property of the card, so it reads on the row rather than
-              only inside a filter. Always rendered: the slot has to hold its width
-              whether or not this particular card is flagged. */}
           <AppIcon
             name="common/flag"
             size={12}
             className={cn(
               "shrink-0",
-              // A flag reads as flagged when it is filled, not merely tinted; the source SVG
-              // carries fill="none", so the fill has to be forced on from here.
+              // The source SVG has fill none. The fill is forced on here.
               card.isFlagged ? "text-state-due fill-current" : "text-transparent",
             )}
           />
 
           <span className="flex min-w-0 items-center gap-1.5">
-            {/* A type column read "Classic" on almost every row. A marker only where
-                the type differs says the same thing in no space at all. */}
             {marker ? (
               <AppIcon
                 name={marker.icon}

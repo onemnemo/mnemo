@@ -15,20 +15,16 @@ import type { OcclusionEditor } from "./useOcclusionEditor"
 import { useSpaceHeld } from "./useSpaceHeld"
 import { useStageGestures } from "./useStageGestures"
 
-/** Wheel pixels that make one e-fold of zoom, so a pinch and a notched wheel both feel even. */
+// Wheel pixels per e-fold of zoom. Pinch and wheel then feel alike.
 const WHEEL_ZOOM_RATE = 0.0015
 
 export interface EditorStageProps {
   editor: OcclusionEditor
   imageUrl: string | null
-  /** Room kept around the image at fit, in pixels. */
+  // Room around the image at fit in pixels.
   margin?: number
 }
 
-/**
- * The image on paper with its masks, selection, handles and drawing tools. All state lives in the
- * editor controller; this component measures, draws and turns pointer input into store calls.
- */
 export function EditorStage({ editor, imageUrl, margin = 32 }: EditorStageProps) {
   const t = useT()
   const { store, state, document, cards } = editor
@@ -69,7 +65,7 @@ export function EditorStage({ editor, imageUrl, margin = 32 }: EditorStageProps)
     [store],
   )
 
-  // Selection can move without the pointer, such as the bracket keys; focus follows so the roving stop stays with it.
+  // Keys can move the selection without the pointer. Focus follows it.
   useEffect(() => {
     const active = window.document.activeElement
     const target = primary ? elements.current.get(primary) : undefined
@@ -90,7 +86,7 @@ export function EditorStage({ editor, imageUrl, margin = 32 }: EditorStageProps)
       onPointerLeave={() => store.setHovered(null)}
       {...gestures.handlers}
       onPointerDown={(event) => {
-        // The pane is the key target after a click; a mask press focuses its own option instead.
+        // A mask press focuses its own option instead of the pane.
         if (event.target === event.currentTarget || !(event.target as Element).closest("[role=option]")) {
           event.currentTarget.focus({ preventScroll: true })
         }
@@ -193,7 +189,7 @@ function ringOf(id: string, selected: ReadonlySet<string>, hovered: ReadonlySet<
   return hovered.has(id) ? "hover" : "none"
 }
 
-/** Ctrl or Cmd with the wheel zooms about the pointer; a plain wheel pans. Native so it can cancel the scroll. */
+// Attached natively so the scroll can be cancelled.
 function useWheelZoom(pane: RefObject<HTMLElement | null>, store: OcclusionEditor["store"]) {
   useEffect(() => {
     const element = pane.current

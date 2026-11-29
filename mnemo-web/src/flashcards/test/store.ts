@@ -5,28 +5,20 @@ import type { CardDto, TestResultDto } from "@/api/types"
 import { fetchTestQueue, fetchTestRetakeQueue, recordActivity, recordAttempt } from "./api"
 import { applyTally, EMPTY_TALLY, type TestGrade, type TestTally, tested } from "./test"
 
-/**
- * Drives one test. Everything here is the client's: the queue arrives once and the grading, the
- * tally and the single-step undo never leave the browser until the test is over. Only two things
- * are written back - the attempt when it finishes, and the effort when the screen goes away.
- */
 interface TestState {
   status: "idle" | "loading" | "empty" | "active" | "complete" | "gone"
   deckId: string
   deckName: string
-  /** Server-stamped at the queue read; sent back with both writes. */
+  /** Stamped by the server and sent back with both writes. */
   startedAt: string
   queue: CardDto[]
   index: number
-  /** Typed answer per queue position, kept so undo can put back what was written. */
   answers: string[]
-  /** Grade per queue position; null once undone, so the card can be graded again. */
   grades: (TestGrade | null)[]
   tally: TestTally
   revealed: boolean
-  /** Null until the attempt lands, so the score screen paints before the write returns. */
+  /** Null until the write returns. The score paints first. */
   result: TestResultDto | null
-  /** True when the attempt could not be written; the score still shows, without its comparisons. */
   resultFailed: boolean
   start: (deckId: string) => Promise<void>
   setAnswer: (text: string) => void
@@ -39,14 +31,10 @@ interface TestState {
   leave: () => Promise<void>
 }
 
-/**
- * Bumped by every start and leave. StrictMode mounts effects twice, so two queue reads race on
- * mount; whichever no longer matches drops its answer rather than replacing a queue the reader
- * has already started on - which, with a shuffling preset, would be a different order.
- */
+/** StrictMode mounts twice. Two queue reads race and the older is dropped. */
 let generation = 0
 
-/** Guards the two one-way writes, which must not fire twice for the same test. */
+/** Guards the two one-way writes against firing twice for one test. */
 let attemptRecorded = false
 let activityRecorded = false
 
@@ -93,7 +81,7 @@ export const useTest = create<TestState>((set, get) => ({
       })
     } catch {
       if (mine !== generation) return
-      // The desktop bounces back to the deck when a test cannot be started, with no error surface.
+      // The page navigates back to the deck. No error is shown.
       set({ status: "gone" })
     }
   },
@@ -125,11 +113,6 @@ export const useTest = create<TestState>((set, get) => ({
     if (nextIndex >= queue.length) void complete(set, get)
   },
 
-  /**
-   * Steps back one card and takes its grade off the tally, leaving the typed answer in place to
-   * be revealed and graded again. Unavailable once the attempt has been recorded: the score on
-   * screen would then no longer be the score that was stored.
-   */
   undo: () => {
     const { status, index, grades, tally } = get()
     if (status !== "active" || index <= 0) return
@@ -160,12 +143,7 @@ export const useTest = create<TestState>((set, get) => ({
     set({ queue: queue.map((c, i) => (i === index ? { ...c, isFlagged: flagged } : c)) })
   },
 
-  /**
-   * Starts a fresh test over just the cards missed on the run that finished. The queue is fetched
-   * from the server so it carries its own StartedAt and drops anything suspended or deleted since;
-   * the finished test's effort is written first, since chaining a retake from the score screen
-   * never unmounts the first test for leave() to record it.
-   */
+  /** Records the effort first. The score screen never unmounts, so leave never runs. */
   retakeMissed: async (cardIds) => {
     const { deckId, startedAt, tally } = get()
     if (!deckId || cardIds.length === 0) return
@@ -204,11 +182,7 @@ export const useTest = create<TestState>((set, get) => ({
     }
   },
 
-  /**
-   * Records the study this test represents and resets. Called when the screen goes away, which is
-   * the only chance to write it - a browser tab closed mid-test leaves nothing behind, where the
-   * desktop still gets to flush on dispose.
-   */
+  /** A closed browser tab gets no other chance to write the effort. */
   leave: async () => {
     const { deckId, startedAt, tally } = get()
     const cards = tested(tally)
@@ -221,10 +195,6 @@ export const useTest = create<TestState>((set, get) => ({
   },
 }))
 
-/**
- * Ends the test: the score screen goes up straight away and fills in once the attempt is written,
- * so a slow write shows a score without a trend rather than an empty screen.
- */
 async function complete(
   set: (partial: Partial<TestState>) => void,
   get: () => TestState,
@@ -245,8 +215,7 @@ async function complete(
     })
     if (mine === generation) set({ result })
   } catch {
-    // The screen already has the tally it needs for the score itself; only the delta, the best
-    // and the trend are lost, and those degrade to a plain "recorded" line.
+    // The score uses the tally. The delta and best and trend are lost.
     if (mine === generation) set({ resultFailed: true })
   }
 }

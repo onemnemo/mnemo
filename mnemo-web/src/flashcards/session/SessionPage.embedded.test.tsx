@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * A session in a panel answers keys only while focus is in the panel, so typing in the page
- * beside it never grades a card, and it leaves through the panel's own exit rather than the router.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

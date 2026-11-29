@@ -30,12 +30,6 @@ export interface BrowseRowActions {
   onDelete: (id: string) => void
 }
 
-/**
- * One card in the collection-wide browser. Generalizes deck/components/CardRow.tsx with a
- * Deck cell and a peek action. Everything else (the flag rail, the front/back preview, the
- * state tag, due and lapses) reads exactly the way it does on one deck's table, because it is
- * the same card shape and the same reading of it.
- */
 export function BrowseRow({
   view,
   deckName,
@@ -46,7 +40,6 @@ export function BrowseRow({
   now,
 }: {
   view: CardViewDto
-  /** Resolved client-side from the decks list; falls back to the raw id if a deck was just deleted. */
   deckName: string
   selected: boolean
   onToggleSelect: (id: string) => void
@@ -91,9 +84,6 @@ export function BrowseRow({
             />
           </SelectStrip>
 
-          {/* Flagged is a property of the card, so it reads on the row rather than
-              only inside a filter. Always rendered: the slot has to hold its width
-              whether or not this particular card is flagged. */}
           <AppIcon
             name="common/flag"
             size={12}

@@ -6,12 +6,8 @@ import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
 
-/** The save shortcut, spelled the way the host platform does. */
 const SHORTCUT_HINT = isMac ? "⌘⏎" : "Ctrl+⏎"
 
-/**
- * The editor's footer: what a save makes at the left, then in add mode the cards added so far.
- */
 export function EditorFooter({
   isEditMode,
   sessionAdded,
@@ -27,7 +23,6 @@ export function EditorFooter({
   saving: boolean
   onClose: () => void
   onSave: () => void
-  /** Sits at the left edge ahead of the session count, such as the card count. */
   leading?: ReactNode
 }) {
   const t = useT()

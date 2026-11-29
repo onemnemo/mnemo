@@ -56,7 +56,7 @@ describe("roles and names", () => {
     expect(option("b").getAttribute("aria-selected")).toBe("false")
   })
 
-  it("selects on Enter or Space and not merely on focus", () => {
+  it("selects on Enter or Space, not on focus", () => {
     mount()
     act(() => option("c").focus())
     expect(editor.selection).toEqual([])

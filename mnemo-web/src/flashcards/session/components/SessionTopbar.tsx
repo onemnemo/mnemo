@@ -5,13 +5,6 @@ import { cn } from "@/lib/utils"
 
 import { useReviewSettings } from "../../presets/store"
 
-/**
- * The session's own thin bar. Everything it needs to say fits on one line so the card gets the
- * rest of the window: close, the deck, whether this run touches the schedule, and how far in.
- *
- * The new/learning/due breakdown the server tracks is deliberately not here. The design keeps
- * this line to a single progress bar, and the deck page is where that breakdown is read.
- */
 export function SessionTopbar({
   session,
   active,
@@ -23,10 +16,8 @@ export function SessionTopbar({
 }: {
   session: StudySessionDto | null
   active: boolean
-  /** Narrower pieces, for a panel that is not the whole window. */
   compact?: boolean
   onClose: () => void
-  /** Overrides the session's own progress, for a run that counts across several decks. */
   tracker?: { done: number; total: number }
   title?: string
   hideChip?: boolean
@@ -75,8 +66,7 @@ export function SessionTopbar({
         </>
       )}
 
-      {/* Editing the preset mid-session is allowed, but the queue this session is running was
-          already built - the new limits and order apply from the next one, as on the desktop. */}
+      {/* Preset changes apply from the next queue. */}
       <IconBtn
         icon="settings-2"
         label={fc("ReviewSettingsMenu")}

@@ -219,7 +219,7 @@ describe("Cards list rename", () => {
   })
 })
 
-/** A pointer event the way a mouse sends one, which jsdom has no class for. */
+// jsdom has no PointerEvent. A MouseEvent stands in.
 function pointer(type: string, x: number, y: number, target: EventTarget): void {
   const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: type === "pointerup" ? 0 : 1 })
   Object.defineProperty(event, "pointerId", { value: 1 })

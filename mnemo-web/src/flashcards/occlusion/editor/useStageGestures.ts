@@ -22,12 +22,12 @@ type Gesture =
 interface Live {
   gesture: Gesture
   pointerId: number
-  /** The store's cancel count when the gesture began; a different value means Escape cancelled it. */
+  // The epoch when the gesture began. A new value means Escape cancelled it.
   epoch: number
   startX: number
   startY: number
   moved: boolean
-  /** Set once a preview was written, so a draft that vanished means the gesture was cancelled. */
+  // A draft that vanished after a preview means the gesture was cancelled.
   previewed: boolean
 }
 
@@ -42,7 +42,6 @@ export interface StageGestures {
   }
   guides: Guide[]
   band: Box | null
-  /** Where the pointer is while a polygon is being drawn, for the line from the last point. */
   cursor: Point | null
 }
 
@@ -52,10 +51,6 @@ function boxesOf(document: OcclusionDocument, except: readonly string[]): Box[] 
   return document.masks.filter((mask) => !except.includes(mask.id)).map(maskBox)
 }
 
-/**
- * Turns pointer input over the stage into store calls. A drag previews a draft document and
- * commits once when it ends; Escape (which clears the draft) ends the gesture without a commit.
- */
 export function useStageGestures(
   store: EditorStore,
   pane: RefObject<HTMLElement | null>,
@@ -176,7 +171,7 @@ export function useStageGestures(
       store.select([top.id])
     }
     const selection = store.getState().selection
-    // A press on one of several selected masks only narrows the selection if it turns out to be a click.
+    // A press on a selected mask narrows to it only when it is a click.
     const collapseTo = !event.shiftKey && selection.length > 1 && state.selection.includes(top.id) ? top.id : null
     begin(event, { kind: "move", start: point, base: store.getState().history.present, ids: selection, collapseTo })
   }
@@ -241,7 +236,7 @@ export function useStageGestures(
       store.setHovered(state.tool === "select" ? (hit(pointOf(event))?.id ?? null) : null)
       return
     }
-    // A release outside the window that capture missed leaves no pointerup to end the gesture.
+    // A release outside the window can miss capture and leave no pointerup.
     if (event.buttons === 0) {
       store.cancelDraft()
       end()
@@ -256,7 +251,7 @@ export function useStageGestures(
     drag(l, event)
   }
 
-  /** Escape cancelled the gesture; a marquee puts back the selection it started from. */
+  // A marquee puts back the selection it started from.
   const cancelled = (l: Live): boolean => {
     if (store.getState().gesture.epoch === l.epoch) return false
     if (l.gesture.kind === "marquee") store.select(l.gesture.prior)
@@ -289,7 +284,7 @@ export function useStageGestures(
     end()
   }
 
-  // Windows starts autoscroll from mousedown, which a pointerdown default prevention does not stop.
+  // Windows starts autoscroll on mousedown. Preventing pointerdown does not stop it.
   const onMouseDown = (event: MouseEvent<HTMLElement>) => {
     if (event.button === 1) event.preventDefault()
   }

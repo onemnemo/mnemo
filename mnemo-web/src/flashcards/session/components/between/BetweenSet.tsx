@@ -21,12 +21,11 @@ const BAR_FILL: Record<BarState, string> = {
   skipped: "bg-line-soft",
 }
 
-/** One bar per deck, the answers of the deck just finished, then the deck up next or the day's totals. */
 export function BetweenSet({ model, tomorrow }: BetweenProps) {
   const t = useT()
   const language = useI18nStore((s) => s.language)
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
-  // The count form is chosen by the real count and the marker takes the {count} slot.
+  // The plural form uses the real count. The marker takes the count slot.
   const counted = (base: string, count: number) =>
     aroundCount((m) => fc(pluralKeyFor((k) => fc(k), base, count), { count: m }))
 

@@ -5,12 +5,7 @@ import { cn } from "@/lib/utils"
 import { useReviewSettings } from "../../presets/store"
 import type { TestTally } from "../test"
 
-/**
- * The test's own thin bar. The practice chip says nothing here touches the schedule; the running
- * figure is a count of points, not a percentage - two misses out of three is 33% and reads as a
- * disaster on a test that has barely started, where a count only ever climbs. It stays hidden
- * until there is a card to count, so a green zero never greets the first prompt.
- */
+/** The running figure is in points, not a percentage. */
 export function TestTopbar({
   deckId,
   deckName,
@@ -66,8 +61,7 @@ export function TestTopbar({
         </>
       )}
 
-      {/* Only shuffle applies to a test, but the desktop opens the same dialog from here and
-          the preset is shared - editing it from a test still changes the deck's reviews. */}
+      {/* Editing the preset here also changes reviews. */}
       <IconBtn
         icon="settings-2"
         label={fc("ReviewSettingsMenu")}

@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** The row opens its deck, but its Study button and overflow menu keep their own keys and clicks. */
-
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest"
@@ -141,7 +139,7 @@ describe("DeckRow", () => {
     expect(onOpen).toHaveBeenCalledWith("d1")
   })
 
-  it("separates the card count from the last studied time with space, not a dot", () => {
+  it("separates the card count from the last studied time with space", () => {
     expect(rowElement().textContent).not.toContain("·")
   })
 

@@ -15,7 +15,6 @@ import { YourAnswer } from "./YourAnswer"
 
 const FRAME = { width: 624, height: 180 } as const
 
-/** One filled slab pinned near the top. The answer opens inside it, in a lighter well in light and under a hairline in dark. */
 export function SlabCard(props: StudyCardProps) {
   const { card, revealed, canUndo, test, onReveal, onEdit, onFlag, onUndo } = props
   const t = useT()
@@ -24,7 +23,7 @@ export function SlabCard(props: StudyCardProps) {
   const [grown, setGrown] = useState<string | null>(null)
   const hasAnswer = parts.answer.length > 0 || parts.backImage
   const open = test !== undefined || (revealed && hasAnswer)
-  // The well clips while it opens, then lets go so nothing inside is cut off.
+  // The well clips while it opens. It unclips after so nothing is cut off.
   const free = test !== undefined || (open && (grown === card.id || prefersReducedMotion()))
 
   const answer = (
@@ -62,7 +61,7 @@ export function SlabCard(props: StudyCardProps) {
 
         {(test || hasAnswer) && (
           <div
-            // Its own key: two siblings sharing the card id left old fronts mounted as the cards changed.
+            // A sibling with the card id kept old fronts mounted.
             key={`well-${card.id}`}
             className="sc-well"
             data-open={open}

@@ -6,7 +6,6 @@ import { useT } from "@/i18n/useT"
 
 import type { DeckMenuEntry } from "./deck-row-menu-items"
 
-/** Renders the deck's verb list with the flyout family. */
 function renderDeckMenu(entries: readonly DeckMenuEntry[]): ReactNode {
   return entries.map((entry) => {
     switch (entry.kind) {
@@ -38,7 +37,6 @@ function renderDeckMenu(entries: readonly DeckMenuEntry[]): ReactNode {
   })
 }
 
-/** The per-deck flyout, behind the row's overflow button. */
 export function DeckRowMenu({ entries }: { entries: readonly DeckMenuEntry[] }) {
   const t = useT()
   const label = t("Flashcards", "DeckMenu")

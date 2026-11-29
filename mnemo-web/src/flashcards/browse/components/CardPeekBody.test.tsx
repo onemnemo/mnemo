@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The quick look has to read a card the way the review screen does, because it is where a card
- * is checked before it is studied: a marker still showing here would send someone off editing
- * text that is already correct.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -58,7 +52,7 @@ afterEach(() => {
 })
 
 describe("CardPeekBody", () => {
-  it("renders the format bar's markers rather than showing them", () => {
+  it("renders format markers instead of raw text", () => {
     act(() => root.render(<StrictMode><CardPeekBody card={card} /></StrictMode>))
 
     expect(host.querySelector("strong")?.textContent).toBe("ATP")

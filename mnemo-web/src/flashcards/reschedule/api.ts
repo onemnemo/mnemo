@@ -7,8 +7,7 @@ import { deckKey, libraryKey } from "../api"
 import { browseKey } from "../browse/api"
 import type { RescheduleRequest } from "./reschedule"
 
-// The prefix every deck's card key sits under. The dialog serves both the deck page and the
-// cross-deck browser, so a mutation reaches every open deck rather than one it was scoped to.
+// Prefix of every deck's card key. A mutation reaches every open deck.
 const everyDeckKey = ["flashcards", "deck"] as const
 
 function json(body: unknown): RequestInit {
@@ -19,7 +18,6 @@ function json(body: unknown): RequestInit {
   }
 }
 
-/** The route and body a reschedule request maps to. */
 export function rescheduleCall(request: RescheduleRequest): { path: string; body: SetCardsDueDto | ResetCardsDto | RepositionCardsDto } {
   switch (request.mode) {
     case "due":
@@ -37,11 +35,7 @@ export function rescheduleCall(request: RescheduleRequest): { path: string; body
   }
 }
 
-/**
- * Applies one reschedule request. Invalidates the browse list, every open deck and the library:
- * a due date moves the deck's due counts, and a start-over moves its new count, both of which
- * the library page shows.
- */
+// Due dates and start-overs both change the library counts.
 export function useRescheduleCards() {
   const client = useQueryClient()
   return useMutation<unknown, ApiError, RescheduleRequest>({
@@ -57,11 +51,7 @@ export function useRescheduleCards() {
   })
 }
 
-/**
- * How many new cards a deck's queue holds, for the placement sentence. Keyed under the deck so
- * every card mutation on the deck refreshes it. Disabled with no deck, which is what a selection
- * whose new cards span decks passes.
- */
+// Keyed under the deck so every card mutation refreshes it. No deck disables it.
 export function useNewQueueQuery(deckId: string | null) {
   return useQuery<NewQueueDto, ApiError>({
     queryKey: [...deckKey(deckId ?? ""), "new-queue"],

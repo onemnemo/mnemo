@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Right-click is the one gesture the deck row's verbs cannot be reached by in a
- * headless check, so it is checked here: a real contextmenu event on the row,
- * against the same list the overflow button renders.
- *
- * The webview's own menu is suppressed app-wide by installContextMenuGuard, which
- * is deliberately not installed here: this pins the component, not the guard.
- */
-
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -69,7 +60,6 @@ function handlers(): DeckMenuHandlers {
   }
 }
 
-/** Every menu row currently on screen, by its label. */
 function rowLabels(): string[] {
   return [...document.querySelectorAll("[role='menuitem']")].map((el) => el.textContent ?? "")
 }

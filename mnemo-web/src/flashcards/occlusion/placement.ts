@@ -1,6 +1,5 @@
 import type { OcclusionMaskDto } from "@/api/types"
 
-/** How a mask is drawn: covered, the one being asked, the revealed answer, or outlined for Show masks. */
 export type MaskState = "covered" | "asked" | "answer" | "shown"
 
 export interface PlacedMask {
@@ -8,7 +7,6 @@ export interface PlacedMask {
   state: MaskState
 }
 
-/** Which masks are drawn and how: hide one shows only the asked masks, hide all shows every one. */
 export function placeMasks(
   masks: OcclusionMaskDto[],
   askedIds: string[],

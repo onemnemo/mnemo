@@ -19,7 +19,7 @@ export interface OcclusionStageProps {
   side: "front" | "back"
   showMasks: boolean
   imageUrl: string | null
-  /** Load state of the image; masks are only drawn over a decoded image. */
+  // Masks are only drawn over a decoded image.
   image: ImageLoad
   box: Size
   fitted: Size
@@ -27,21 +27,17 @@ export interface OcclusionStageProps {
   onViewChange: (view: View) => void
   label: string
   boxRef?: Ref<HTMLDivElement>
-  /** Added to the clipping box, for a host that dresses it differently. */
   className?: string
 }
 
-/**
- * The image, its masks and the pan and zoom over them. A drag over the image pans it and never
- * counts as a click, so the card around it does not read the gesture as a reveal.
- */
+// A drag pans and never counts as a click. The card must not read it as a reveal.
 export function OcclusionStage(props: OcclusionStageProps) {
   const { box, fitted, view, onViewChange } = props
   const frame = viewFrame(view, box, fitted)
   const gesture = useRef({ active: false, x: 0, y: 0, startX: 0, startY: 0, moved: false, swallow: false })
   const root = useRef<HTMLDivElement | null>(null)
 
-  // The listener is native because React registers wheel as passive, and a zoom has to cancel the scroll.
+  // Native listener because React wheel listeners are passive and cannot cancel scroll.
   const latest = useRef({ view, box, fitted, onViewChange })
   latest.current = { view, box, fitted, onViewChange }
   useEffect(() => {
@@ -49,7 +45,7 @@ export function OcclusionStage(props: OcclusionStageProps) {
     if (!element) return
     const onWheel = (event: WheelEvent) => {
       const { view: current, box: room, fitted: size, onViewChange: change } = latest.current
-      // Plain wheel scrolls the card column until the image is zoomed; a pinch arrives as ctrl+wheel.
+      // Plain wheel scrolls the column until zoomed. A pinch arrives as ctrl+wheel.
       if (current.scale <= 1 && !event.ctrlKey && !event.metaKey) return
       event.preventDefault()
       const rect = element.getBoundingClientRect()
@@ -74,8 +70,7 @@ export function OcclusionStage(props: OcclusionStageProps) {
     g.swallow = false
     g.x = g.startX = event.clientX
     g.y = g.startY = event.clientY
-    // Captured so the click that ends a drag lands here, where it can be swallowed, rather than on
-    // whatever the pointer was released over.
+    // Captured so the click ending a drag reaches here to be swallowed.
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
     } catch {
@@ -86,7 +81,7 @@ export function OcclusionStage(props: OcclusionStageProps) {
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const g = gesture.current
     if (!g.active) return
-    // A release outside the stage that capture did not catch leaves no pointerup to end the gesture.
+    // A release outside the stage can miss capture and leave no pointerup.
     if (event.buttons === 0) {
       endGesture(false)
       return
@@ -98,7 +93,7 @@ export function OcclusionStage(props: OcclusionStageProps) {
     g.y = event.clientY
   }
 
-  // Only a pointerup is followed by a click, so only it can leave one to swallow.
+  // Only a pointerup is followed by a click to swallow.
   const endGesture = (clicks: boolean) => {
     const g = gesture.current
     g.swallow = clicks && g.moved
@@ -122,7 +117,7 @@ export function OcclusionStage(props: OcclusionStageProps) {
     <div
       ref={setRoot}
       role="img"
-      // Children of an img are hidden from assistive tech, so the failure has to be in the name.
+      // Children of an img are hidden from assistive tech. The failure goes in the name.
       aria-label={image.failed ? `${t("Flashcards", "StudyOcclusionImageFailed")} ${props.label}` : props.label}
       data-testid="occlusion-stage"
       onPointerDown={onPointerDown}

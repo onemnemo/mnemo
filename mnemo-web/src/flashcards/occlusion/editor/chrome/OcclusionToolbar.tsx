@@ -35,7 +35,6 @@ const ITEMS: readonly BarItem[] = [
 ]
 const LAYOUT = barLayout(ITEMS, null)
 
-/** The drawing tools on the mind map's bar pieces: a row with the armed tool's chip sliding under it. */
 export function OcclusionToolbar({
   tool,
   onTool,
@@ -45,7 +44,6 @@ export function OcclusionToolbar({
   tool: Tool
   onTool: (tool: Tool) => void
   chords: ActionChords
-  /** Docks bottom left instead of bottom centre, clear of the view controls. */
   compact: boolean
 }) {
   const t = useT()

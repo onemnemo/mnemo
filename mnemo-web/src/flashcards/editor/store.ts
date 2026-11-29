@@ -1,9 +1,6 @@
 import { create } from "zustand"
 
-/**
- * What the editor was opened for. The deck id rides along in edit mode as well as add mode so
- * the caller's deck keys can be invalidated without first waiting for the card to load.
- */
+// The deck id stays in edit mode so its keys can be invalidated before the card loads.
 export type CardEditorTarget =
   | { kind: "add"; deckId: string }
   | { kind: "edit"; deckId: string; cardId: string }
@@ -15,10 +12,7 @@ interface CardEditorState {
   close: () => void
 }
 
-/**
- * Opening the editor is a separate store from the deck view because the study and test screens
- * open the same dialog, and none of them should have to own its state.
- */
+// The study and test screens open the same dialog.
 export const useCardEditor = create<CardEditorState>((set) => ({
   target: null,
   openAdd: (deckId) => set({ target: { kind: "add", deckId } }),

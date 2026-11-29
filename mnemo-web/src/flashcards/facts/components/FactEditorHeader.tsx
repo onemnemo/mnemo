@@ -28,16 +28,13 @@ export interface FactEditorHeaderProps {
   typeId: string
   typeChoices: TypeChoice[]
   onType: (typeId: string) => void
-  /** When set, the type cannot change, and this says why. */
   typeLockedReason?: string
   className?: string
-  /** Controls placed between the type menu and the close button. */
   children?: ReactNode
 }
 
 const QUIET = "h-8 gap-1.5 px-2 text-[13.5px] font-medium text-ink-2 hover:text-ink data-[state=open]:bg-frame-hover data-[state=open]:text-ink"
 
-/** The title, the deck and card type menus and the close button every layout of the editor shares. */
 export function FactEditorHeader(props: FactEditorHeaderProps) {
   const t = useT()
   const fc = (key: string) => t("Flashcards", key)
@@ -53,7 +50,7 @@ export function FactEditorHeader(props: FactEditorHeaderProps) {
       <div className="flex-1" />
 
       <Menu>
-        {/* The disabled trigger takes no pointer events, so the hint sits on a wrapper. */}
+        {/* Disabled triggers take no pointer events. The hint sits on a wrapper. */}
         <Tooltip label={props.typeLockedReason ?? ""}>
           <span className="inline-flex">
             <MenuTrigger asChild disabled={locked}>

@@ -6,13 +6,6 @@ import { cn } from "@/lib/utils"
 
 import { REVIEW_GRADES } from "../grades"
 
-/**
- * The four grades, each showing the interval it buys so grading is not a guess.
- *
- * Again is a mistake rather than a danger, so it is outlined in the danger colour, not filled
- * with it. Good is the default because it is the answer most reviews get, so it has a quiet fill
- * and a stronger ink. Hard and Easy stay plain, so the row reads as one obvious choice.
- */
 const TONES: Record<ReviewGrade, "again" | "good" | "plain"> = { again: "again", hard: "plain", good: "good", easy: "plain" }
 
 export function GradeRow({

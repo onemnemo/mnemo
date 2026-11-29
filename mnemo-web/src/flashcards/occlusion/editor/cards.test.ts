@@ -54,7 +54,7 @@ describe("selection helpers", () => {
     expect(cardOf(cardList(grouped), "zz")).toBeUndefined()
   })
 
-  it("knows when the selection is exactly one group", () => {
+  it("is true only when the selection is exactly one group", () => {
     expect(isExactlyOneGroup(grouped, ["a", "c"])).toBe(true)
     expect(isExactlyOneGroup(grouped, ["a"])).toBe(false)
     expect(isExactlyOneGroup(grouped, ["a", "b", "c"])).toBe(false)
@@ -94,7 +94,7 @@ describe("a group down to one mask", () => {
 })
 
 describe("masks whose card the generator dropped", () => {
-  // Group label x on one mask and a separate mask with id x claim the same key.
+  // A group labelled x and a mask with id x share the key mx.
   const clashing = makeDoc(rect("a", 0, 0, 0.1, 0.1, { group: "x" }), rect("x", 0.2, 0, 0.1, 0.1))
 
   it("are still drawn, selectable and counted", () => {

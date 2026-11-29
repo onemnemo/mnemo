@@ -17,7 +17,7 @@ export const Prompt = memo(function Prompt({
   size: PromptSize
   filled: boolean
   className?: string
-  /** Room kept free on the right, in px, so a long first line stays clear of the corner actions. */
+  /** Room in px kept free on the right for the corner actions. */
   endPad?: number
 }) {
   return (

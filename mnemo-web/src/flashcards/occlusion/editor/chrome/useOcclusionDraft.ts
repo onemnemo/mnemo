@@ -6,10 +6,6 @@ import { toast } from "@/stores/toast"
 import { OCCLUSION_MAX_MASKS, parseOcclusion, serializeOcclusion } from "../../../facts/occlusion"
 import { useOcclusionEditor, type OcclusionEditor } from "../useOcclusionEditor"
 
-/**
- * The editor wired to the draft's Masks field: changes are written back, and a value changed from
- * outside (a hydrated fact, a cleared form) is loaded into the editor.
- */
 export function useOcclusionDraft(
   masks: string,
   onMasks: (value: string) => void,

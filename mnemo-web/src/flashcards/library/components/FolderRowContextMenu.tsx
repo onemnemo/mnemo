@@ -10,7 +10,6 @@ import {
 
 import type { FolderMenuEntry } from "./folder-row-menu-items"
 
-/** Renders the folder's verb list with the right-click family. */
 function renderFolderContextMenu(entries: readonly FolderMenuEntry[]) {
   return entries.map((entry) => {
     switch (entry.kind) {
@@ -33,7 +32,7 @@ function renderFolderContextMenu(entries: readonly FolderMenuEntry[]) {
   })
 }
 
-/** Right-click menu for a folder row. Disabled while the name is edited so the webview keeps its own menu. */
+// Disabled during rename so the webview keeps its own menu.
 export function FolderRowContextMenu({
   entries,
   disabled,

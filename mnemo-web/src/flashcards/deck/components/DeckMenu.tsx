@@ -19,7 +19,6 @@ import { useReviewSettings } from "../../presets/store"
 import { useTransfer } from "../../transfer/store"
 import { fetchAllCardIds, useSuspendCards } from "../api"
 
-/** The deck's own flyout, opened from the ellipsis button beside Study. */
 export function DeckMenu({ deck }: { deck: DeckSummaryDto }) {
   const t = useT()
   const undo = useUndoDelete()
@@ -44,8 +43,7 @@ export function DeckMenu({ deck }: { deck: DeckSummaryDto }) {
     })
     const name = value?.trim()
     if (!name || name === deck.name) return
-    // Carries the icon through: the update replaces the deck header wholesale,
-    // so anything left out is cleared rather than kept.
+    // Sends the icon too. The update clears any field left out.
     await updateDeck.mutateAsync({
       id: deck.id,
       name,
@@ -57,7 +55,6 @@ export function DeckMenu({ deck }: { deck: DeckSummaryDto }) {
 
   const moveToFolder = async (folderId: string | null) => {
     if (folderId === deck.folderId) return
-    // Land at the end of the target folder, the way a newly created deck does.
     const sortOrder =
       Math.max(-1, ...(decks.data ?? []).filter((d) => d.folderId === folderId).map((d) => d.sortOrder)) + 1
     await moveDeck.mutateAsync({ id: deck.id, folderId, sortOrder })
@@ -67,15 +64,12 @@ export function DeckMenu({ deck }: { deck: DeckSummaryDto }) {
     const ids = await fetchAllCardIds(deck.id)
     if (ids.length === 0) return
     await suspendCards.mutateAsync({ cardIds: ids, value: true })
-    // The whole deck just went quiet with nothing else on screen to show for it, unlike
-    // a selection bar action where the checked rows visibly change state right there.
     toast.success(tPlural(t, "Flashcards", { one: "SuspendAllCardsDoneOne", many: "SuspendAllCardsDoneMany" }, ids.length))
   }
 
   const remove = async () => {
     const action = await deleteDeck.mutateAsync(deck.id)
-    // Out of the deck before the toast, so undo is offered from the library rather than from a
-    // page still showing the deck it just deleted.
+    // Navigates first. Undo is then offered from the library.
     navigate("flashcards")
     undo(action)
   }
@@ -112,8 +106,6 @@ export function DeckMenu({ deck }: { deck: DeckSummaryDto }) {
           >
             {fc("ReviewSettingsMenu")}
           </MenuItem>
-          {/* Card types are collection wide rather than this deck's, and so is the review preset
-              beside it. Both are reached from where the work is rather than from a settings page. */}
           <MenuItem icon="layers" onSelect={() => useCardTypeManager.getState().show()}>
             {fc("CardTypesMenu")}
           </MenuItem>

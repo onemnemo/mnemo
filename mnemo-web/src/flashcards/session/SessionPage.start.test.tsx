@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * A study session that is started twice, as StrictMode does on mount, must leave the reader on
- * the session they are holding. The host supersedes a deck's live session on every start and can
- * handle two requests in either order, so a late first start used to delete the live session and
- * the first grade then came back 404 and sent the reader out to the deck.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -92,7 +85,6 @@ interface Pending {
   handle: () => void
 }
 
-/** A host that supersedes the deck's live session on each start, handling requests in the order the test chooses. */
 function fakeHost() {
   const live = new Set<string>()
   const pending: Pending[] = []
@@ -156,7 +148,6 @@ describe("a study session mounted under StrictMode", () => {
       )
     })
 
-    // The most recent request first, the way a busy host can reorder two that were sent together.
     await vi.waitFor(() => expect(server.pending.length).toBeGreaterThan(0))
     while (server.pending.length > 0) {
       const next = server.pending.pop()!

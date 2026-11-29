@@ -8,7 +8,6 @@ import type { TestInput } from "./useStudyCard"
 
 const SUPPORTS_FIELD_SIZING = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content")
 
-/** The answer box: grows with its text, Enter reveals and Shift+Enter breaks the line. */
 export function AnswerField({
   card,
   test,
@@ -50,7 +49,7 @@ export function AnswerField({
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== "Enter" || event.shiftKey) return
-    // Enter confirms a candidate while composing, as in Japanese, and must not reveal.
+    // Enter confirms an IME candidate and must not reveal the answer.
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
     event.preventDefault()
     onReveal()
@@ -58,7 +57,7 @@ export function AnswerField({
 
   return (
     <textarea
-      // Keyed on the card so each one starts with the box focused.
+      // Keyed on the card so autoFocus fires for each new card.
       key={card.id}
       ref={ref}
       autoFocus

@@ -4,10 +4,7 @@ import type { CardAttachmentDto, CardTypeDto, CardTypeFieldDto, CardTypeLayoutDt
 
 import { clozeKey, clozeOrdinalFromKey, clozeOrdinals, dormant, generate, maskCloze, type FactLike } from "./generation"
 
-/**
- * The same cases the server side generation is tested against. The two copies have to agree: this
- * one only says how many cards a save would make, the other one writes them.
- */
+/** Mirrors the server generation tests. This copy only counts the cards a save would make. */
 
 function field(id: string, name: string): CardTypeFieldDto {
   return { id, name, hint: null }
@@ -110,8 +107,7 @@ describe("ordinary layouts", () => {
       fact({ front: "flecainide", back: "class Ic" }, { front: [trace], back: [channel] }),
     )
 
-    // Keying media by field rather than by side is what makes this come out right without anything
-    // in the generator knowing reversal exists.
+    // Media keyed by field makes this work without the generator knowing about reversal.
     expect(cards[0].frontMedia).toEqual([trace])
     expect(cards[0].backMedia).toEqual([channel])
     expect(cards[1].frontMedia).toEqual([channel])
@@ -232,7 +228,7 @@ describe("cloze", () => {
     const trace = image("trace")
     const cards = generate(cloze, fact({ text: "the upstroke is phase {{c1::0}}" }, { text: [trace] }))
 
-    // The figure is what the sentence is read against, so blanking the text must not take it away.
+    // The figure stays on the question side when the text is blanked.
     expect(cards[0].frontMedia).toEqual([trace])
   })
 
@@ -240,22 +236,22 @@ describe("cloze", () => {
     expect(generate(cloze, fact({ text: "nothing is deleted here" }))).toEqual([])
   })
 
-  it("ignores a deletion number too large to be one rather than throwing", () => {
+  it("ignores a deletion number too large to parse", () => {
     expect(clozeOrdinals("{{c99999999999999999999::x}} and {{c2::y}}")).toEqual([2])
   })
 
-  it("lets a deletion wrap a line, since a clause long enough to wrap is still one deletion", () => {
+  it("lets a deletion wrap a line", () => {
     expect(clozeOrdinals("{{c1::first\nsecond}}")).toEqual([1])
   })
 
-  it("masks and reveals a wrapped deletion rather than printing the marker verbatim", () => {
+  it("masks and reveals a wrapped deletion", () => {
     const text = "Found only in {{c1::plant\n}}cells outside the wall"
 
     expect(maskCloze(text, 1, false)).toBe("Found only in […]cells outside the wall")
     expect(maskCloze(text, 1, true)).toBe("Found only in plant\ncells outside the wall")
   })
 
-  it("does not let a deletion cross a blank line, where the marker was left unclosed", () => {
+  it("does not let a deletion cross a blank line", () => {
     expect(clozeOrdinals("{{c1::first\n\nsecond}}")).toEqual([])
   })
 
@@ -303,7 +299,7 @@ describe("occlusion", () => {
     masks: [{ id: "aa", shape: "rect", x: 0.1, y: 0.1, w: 0.2, h: 0.2, label: "One", order: 0 }],
   })
 
-  it("carries only the first image on its card", () => {
+  it("keeps only the first image on its card", () => {
     const first = image("first")
 
     const cards = generate(occlusion, fact({ front: "Q", masks }, { image: [first, image("second")] }))
@@ -326,7 +322,7 @@ describe("occlusion", () => {
     expect(generate(edited, fact({ front: "Q", masks }, { image: [image("diagram")] }))).toHaveLength(1)
   })
 
-  it("makes no cards, rather than throwing, when the material lacks the fields", () => {
+  it("makes no cards when the material lacks the fields", () => {
     expect(generate(occlusion, fact({}))).toEqual([])
     expect(generate(occlusion, fact({ masks: "{broken" }, { image: [image("diagram")] }))).toEqual([])
   })

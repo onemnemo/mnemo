@@ -4,19 +4,6 @@ import type { CardDto, CardScheduleDto } from "@/api/types"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-/**
- * The small readings the flashcard surfaces share: what state a card is in, how
- * well a deck is remembered. Kept out of the components because the deck page and
- * the library render the same facts at different sizes.
- */
-
-/**
- * What the table calls a card's position in the schedule.
- *
- * Suspended outranks the scheduler: a suspended card is not going to come up
- * whatever FSRS thinks its state is. Relearning folds into learning because the
- * difference is the scheduler's business, not the reader's.
- */
 export type CardStateKind = "new" | "learning" | "review" | "suspended"
 
 export function cardStateKind(card: CardDto, schedule: CardScheduleDto): CardStateKind {
@@ -30,7 +17,6 @@ const STATE_STYLE: Record<CardStateKind, { dot: string; text: string; key: strin
   new: { dot: "bg-state-new", text: "text-ink-2", key: "CardStateNew" },
   learning: { dot: "bg-state-learn", text: "text-ink-2", key: "CardStateLearning" },
   review: { dot: "bg-ink-3/50", text: "text-ink-2", key: "CardStateReview" },
-  // Hollow, not filled: nothing is scheduled, so there is no work to colour.
   suspended: { dot: "bg-transparent shadow-[0_0_0_1px_var(--ink-3)]", text: "text-ink-3", key: "CardStateSuspended" },
 }
 
@@ -45,7 +31,6 @@ export function StateTag({ state }: { state: CardStateKind }) {
   )
 }
 
-/** The three kinds of work a deck can have waiting, in the order they are always shown. */
 export interface WorkCounts {
   new: number
   learning: number
@@ -60,13 +45,6 @@ const COUNT_TONE = {
 
 export type CountKind = keyof typeof COUNT_TONE
 
-/**
- * A count that dims to nothing at zero.
- *
- * The old table printed a grey 0 in every empty cell, so a deck with nothing to do
- * looked exactly as busy as one with work waiting: the eye had to read digits
- * instead of scanning.
- */
 export function Count({ value, kind }: { value: number; kind: CountKind }) {
   const t = useT()
   const tone = COUNT_TONE[kind]
@@ -80,7 +58,6 @@ export function Count({ value, kind }: { value: number; kind: CountKind }) {
   )
 }
 
-/** new, learning, due in a fixed rhythm so the columns line up down the list. */
 export function Counts({ counts, className }: { counts: WorkCounts; className?: string }) {
   return (
     <span className={cn("flex items-center gap-4", className)}>
@@ -97,7 +74,6 @@ export function Counts({ counts, className }: { counts: WorkCounts; className?: 
   )
 }
 
-/** The mix of work waiting, as one bar. A deck with nothing waiting draws nothing at all. */
 export function MixBar({ counts, className }: { counts: WorkCounts; className?: string }) {
   const total = counts.new + counts.learning + counts.due
   if (total === 0) return null
@@ -118,19 +94,12 @@ export function MixBar({ counts, className }: { counts: WorkCounts; className?: 
   )
 }
 
-/** Below this the bar warns rather than reports. Matches the desktop's own threshold. */
+// Matches the desktop threshold.
 const RETENTION_WARN = 85
 
-/**
- * Scheduled reviews a deck needs before its retention is worth a number.
- *
- * True retention is a pass rate, so a deck with one passed review reads 100% and can only fall
- * from there. Holding the number back until the sample is real keeps a freshly-started deck from
- * greeting the reader with a triumphant, meaningless 100 that instantly drops.
- */
+// A small sample would read as 100%.
 export const RETENTION_MIN_SAMPLE = 20
 
-/** The retention to show, or null while the sample is still too small to mean anything. */
 export function retentionReading(percent: number, sampleSize: number): number | null {
   return sampleSize >= RETENTION_MIN_SAMPLE ? percent : null
 }
@@ -140,22 +109,13 @@ const BAR_VARIANTS = {
   header: { track: "h-[5px] w-16", fill: "bg-ink-2" },
 } as const
 
-/**
- * Remembered-percentage as a bar plus its number.
- *
- * `null` means there is not yet a meaningful sample, and it has to look different from 0%: an
- * empty bar over a literal "0%" reads as "you have forgotten everything" rather than "no data
- * yet". The tooltip says what would make the number appear so the dash does not read as broken.
- */
 export function Retention({
   percent,
   variant = "row",
   label,
 }: {
   percent: number | null
-  /** The bar's placement, which sets its size and fill. A deck header has a thinner bar than a row, in a stronger ink. */
   variant?: keyof typeof BAR_VARIANTS
-  /** Replaces the number beside the bar. */
   label?: ReactNode
 }) {
   const t = useT()

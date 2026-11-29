@@ -43,7 +43,6 @@ import { optionalFieldIds, typeIcon, waitingFields, type FieldWaiting } from "./
 import { CLOZE_GENERATOR, OCCLUSION_GENERATOR } from "./generation"
 import { OCCLUSION_IMAGE_FIELD, OCCLUSION_MASKS_FIELD, parseOcclusion, serializeOcclusion } from "./occlusion"
 
-/** Id of the type a new piece of material starts on when nothing else says otherwise. */
 const DEFAULT_TYPE_ID = "basic"
 
 export function FactEditor({ target, onClose }: { target: CardEditorTarget; onClose: () => void }) {
@@ -60,19 +59,14 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
   const [draft, setDraft] = useState<FactDraft>(() => emptyDraft(target.deckId, DEFAULT_TYPE_ID))
   const [sessionAdded, setSessionAdded] = useState(0)
   const [saving, setSaving] = useState(false)
-  // Bumped to ask the first field for focus; a counter rather than a boolean so the same request
-  // can be made again for the next piece of material in a run.
+  // A counter so each request can repeat.
   const [focusFirst, setFocusFirst] = useState(0)
-  // An edit form shows nothing until the material and the type list are in, so the classic dialog
-  // never flashes up for a fact that opens in the occlusion editor.
+  // An edit form waits for the material and type list so the wrong layout does not flash.
   const [hydratedOnce, setHydratedOnce] = useState(!isEditMode)
 
-  // Hydrate once the material arrives, guarded to a single run: the query object gets a new
-  // identity on every refetch, and a background refetch must not overwrite what has been typed.
+  // Hydrates once. A background refetch must not overwrite typed text.
   const loaded = fact.data
   const hydrated = useRef<string | null>(null)
-  // The draft this started from. An add form starts empty, an edit form starts at whatever
-  // hydrates in; closing without moving away from that is not losing anything.
   const baseline = useRef(snapshotFactDraft(emptyDraft(target.deckId, DEFAULT_TYPE_ID)))
   useEffect(() => {
     if (!loaded || hydrated.current === loaded.id) return
@@ -83,13 +77,10 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
     baseline.current = snapshotFactDraft(next)
   }, [loaded])
 
-  // Material that cannot be loaded has nothing to edit, and the page behind this dialog is already
-  // the right place to be.
   useEffect(() => {
     if (fact.isError) onClose()
   }, [fact.isError, onClose])
 
-  // Read current state through a ref without re-registering on every edit.
   const latestDraft = useRef(draft)
   latestDraft.current = draft
   useEffect(
@@ -102,8 +93,7 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
   const typeList = useMemo(() => (types.data ?? []).map((summary) => summary.type), [types.data])
   const type = typeList.find((candidate) => candidate.id === draft.typeId)
 
-  // The type list arrives after the first paint, and a collection whose types were renamed or
-  // reordered may not hold the default at all, so the draft settles onto a real one once it can.
+  // The type list loads after the first paint. The draft moves to a real type once it can.
   useEffect(() => {
     if (isEditMode || typeList.length === 0) return
     setDraft((current) =>
@@ -113,50 +103,40 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
     )
   }, [isEditMode, typeList])
 
-  // Bumped whenever the draft is replaced wholesale. An upload started against the previous piece
-  // of material must not land in the next one, which is reachable in add mode: attach an image,
-  // hit the save shortcut, and the response arrives after the form has already been cleared.
+  // Bumped when the draft is replaced. An older upload must not end up in the new draft.
   const draftGeneration = useRef(0)
-  // The picture and masks an occlusion draft left behind when it moved to another type, so moving
-  // back before saving gives them back instead of an empty editor.
   const stash = useRef<OcclusionStash | null>(null)
 
   const setValue = (fieldId: string, value: string) =>
     setDraft((current) => ({ ...current, values: { ...current.values, [fieldId]: value } }))
 
   const attachFiles = async (fieldId: string, files: File[]) => {
-    // Trimmed up front so a batch drop does not upload files it has no room for; the real cap is
-    // enforced in the state updater below, where concurrent drops cannot race past it.
+    // Trimmed up front so no file uploads without room. The cap is enforced again in the updater.
     const room = MAX_ATTACHMENTS_PER_SIDE - (draft.media[fieldId]?.length ?? 0)
-    // Read once for the whole batch. Re-reading per file would let every upload after the first
-    // adopt the new generation and land on the material the save just started.
+    // Read once per batch so later uploads do not adopt a newer generation.
     const generation = draftGeneration.current
     for (const file of files.slice(0, Math.max(0, room))) {
       try {
         const asset = await uploadCardAsset(file)
-        // Stop rather than skip, so the rest of the batch is not uploaded just to be dropped.
         if (generation !== draftGeneration.current) return
         setDraft((current) => {
           const existing: DraftAttachment[] = current.media[fieldId] ?? []
           if (existing.length >= MAX_ATTACHMENTS_PER_SIDE) return current
-          // The side on a draft attachment is a placeholder: a layout decides which side of which
-          // card the field lands on, and the server rewrites it per card.
+          // The side is a placeholder because the server sets it per card.
           const next = [...existing, draftFromUpload(asset, "front")]
           return { ...current, media: { ...current.media, [fieldId]: next } }
         })
       } catch {
-        // A rejected upload (wrong format, too large) drops the file silently, matching the
-        // desktop's own catch-and-carry-on around its picker.
+        // A rejected upload is skipped silently. The desktop does the same.
       }
     }
   }
 
-  // The image occlusion form holds exactly one picture, so a new one replaces whatever is there.
   const uploadingImage = useRef(false)
   const setImage = async (file: File) => {
-    // A second pick while one is in flight would race it and orphan whichever asset lost.
+    // A second pick would race the first upload and orphan one asset.
     if (uploadingImage.current) return
-    // Masks are fractions of the picture, so on a new one they would cover the wrong places.
+    // Masks are fractions of the picture. A new picture clears them.
     const current = latestDraft.current
     const masks = parseOcclusion(current.values[OCCLUSION_MASKS_FIELD] ?? "").masks.length
     const replacing = masks > 0 && (current.media[OCCLUSION_IMAGE_FIELD]?.length ?? 0) > 0
@@ -202,8 +182,7 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
       },
     }))
 
-  // A field id belongs to the type that declared it, so changing type has to move the material onto
-  // the new type's fields rather than leave it pointing at fields nothing will render.
+  // Field ids belong to their type. Changing type moves the material to the new fields.
   const changeType = (typeId: string) => {
     const next = typeList.find((candidate) => candidate.id === typeId)
     if (!next) return
@@ -217,17 +196,14 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
 
   const canSave = canSaveFact(type, draft)
 
-  /**
-   * Compare generated keys from stored material and the draft. This can overcount trashed cards
-   * and miss restored cards whose keys are no longer generated.
-   */
+  // Compares generated keys. This can overcount trashed cards and miss restored ones.
   const loss = useMemo(() => cardLoss(loaded, typeList, type, draft), [loaded, typeList, type, draft])
 
   const confirmCardLoss = async (): Promise<boolean> => {
     if (loss.removed.length === 0) return true
 
     const retyped = draft.typeId !== loaded?.typeId
-    // Masks are named in the message, and Cancel takes the focus: Enter should not move cards.
+    // Cancel has focus so Enter does not remove cards.
     const byMask = type?.generator === OCCLUSION_GENERATOR && !retyped
     return dialog.confirm({
       title: fc(retyped ? "CardTypeChangeTitle" : "CardEditorCardLossTitle"),
@@ -242,10 +218,10 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
   }
 
   const save = async () => {
-    // An upload that lands after the draft is sent would change the form behind the save.
+    // An upload landing after the send would change the form.
     if (!canSave || saving || uploadingImage.current) return
     if (!(await confirmCardLoss())) return
-    // The form goes inert while saving, which drops focus; a failed save hands it back.
+    // The form goes inert while saving and drops focus. A failed save hands it back.
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const sent = latestDraft.current
     setSaving(true)
@@ -253,7 +229,7 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
       await saveFact(toSaveFact(isEditMode ? (loaded?.id ?? null) : null, { ...sent, deckId }))
       refresh()
     } catch (error) {
-      // The dialog deliberately stays open so nothing typed is lost, as on the desktop.
+      // The dialog stays open so nothing typed is lost. The desktop does the same.
       toast.warning(fc("CardEditorSaveErrorTitle"), {
         description: describeError(t, error),
       })
@@ -268,14 +244,11 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
       return
     }
 
-    // Add mode saves and stays open. Deck, card type and tags carry to the next piece of material,
-    // since they are usually the same for a run, while the fields and their images start clean.
     draftGeneration.current += 1
     stash.current = null
     setSessionAdded((count) => count + 1)
     setDraft((current) => ({ ...current, values: {}, media: {} }))
     baseline.current = snapshotFactDraft({ ...sent, values: {}, media: {} })
-    // Focus goes back to the first field so a run can be typed without reaching for the mouse.
     setFocusFirst((signal) => signal + 1)
   }
 
@@ -291,12 +264,12 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
     },
   })
 
-  // A save in flight lands whatever happens next, so closing now would only look like a discard.
+  // A save in flight finishes regardless. Closing now would look like a discard.
   const requestClose = () => (saving ? Promise.resolve() : discardGuard())
 
   const sourceFieldId = type ? (type.generateFrom || type.sortFieldId) : ""
 
-  // Retyping a saved occlusion fact drops its image and masks, and the trash cannot undo that.
+  // Retyping a saved occlusion fact drops its image and masks. The trash cannot restore them.
   const savedOcclusion =
     isEditMode && typeList.find((candidate) => candidate.id === loaded?.typeId)?.generator === OCCLUSION_GENERATOR
 
@@ -353,8 +326,7 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
                 setFocusFirst((signal) => signal + 1)
               }}
               onEscapeKeyDown={(event) => {
-                // Radix catches Escape on the document in capture, so a field cannot stop it.
-                // Declining the dismiss here lets the field's own handler still run.
+                // Radix catches Escape on the document in capture. Preventing the dismiss lets the field's own handler run.
                 if (document.activeElement?.closest("[data-inline-editor]")) event.preventDefault()
               }}
               onKeyDown={(event) => {

@@ -10,14 +10,7 @@ import { toast } from "@/stores/toast"
 import { applyPresetWeights, optimizePreset, usePresetsQuery, useRefreshAfterPresetWrite } from "../api"
 import { readOutcome } from "../optimizer"
 
-/**
- * Fitting the scheduler's memory weights to the collection's own review history.
- *
- * A fit stores nothing on its own: the result is offered, and applying it is a second, separate
- * write. That write lands immediately rather than waiting for Save, the way deleting a preset in
- * this dialog does, because the vector belongs to the preset that was fitted and not to whichever
- * draft happens to be on screen when the dialog closes.
- */
+// A fit stores nothing. Applying is a separate write that happens at once.
 export function PresetOptimizer({ presetId }: { presetId: string | null }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
@@ -28,8 +21,7 @@ export function PresetOptimizer({ presetId }: { presetId: string | null }) {
   const [busy, setBusy] = useState<"none" | "fitting" | "saving">("none")
   const [result, setResult] = useState<OptimizeWeightsDto | null>(null)
 
-  // A fit runs for seconds, so closing the dialog has to take the request with it rather than
-  // leave the server working on an answer nothing will read.
+  // A fit runs for seconds. Closing the dialog aborts it so the server stops.
   const inFlight = useRef<AbortController | null>(null)
   useEffect(() => () => inFlight.current?.abort(), [])
 
@@ -46,7 +38,7 @@ export function PresetOptimizer({ presetId }: { presetId: string | null }) {
     try {
       setResult(await optimizePreset(presetId, controller.signal))
     } catch (error) {
-      // An abort is the dialog closing, and there is nothing left to tell.
+      // An abort means the dialog closed. There is nothing left to report.
       if (!controller.signal.aborted) {
         toast.warning(fc("ReviewSettingsOptimizeErrorTitle"), {
           description: describeError(t, error),
@@ -71,8 +63,7 @@ export function PresetOptimizer({ presetId }: { presetId: string | null }) {
       })
     } finally {
       setBusy("none")
-      // Every deck bound to this preset now schedules on a different vector, so the counts and
-      // due dates downstream of it are stale whichever way the write went.
+      // Each deck on this preset schedules on a new vector. Their counts are stale.
       await refresh()
     }
   }

@@ -4,7 +4,6 @@ import { useT } from "@/i18n/useT"
 
 import type { FolderMenuEntry } from "./folder-row-menu-items"
 
-/** Renders the folder's verb list with the flyout family. */
 function renderFolderMenu(entries: readonly FolderMenuEntry[]) {
   return entries.map((entry) => {
     switch (entry.kind) {
@@ -27,7 +26,6 @@ function renderFolderMenu(entries: readonly FolderMenuEntry[]) {
   })
 }
 
-/** The per-folder flyout behind the row's overflow button. */
 export function FolderRowMenu({
   entries,
   opensEditor,
@@ -45,8 +43,7 @@ export function FolderRowMenu({
           type="button"
           aria-label={label}
           title={label}
-          // aria-expanded holds it open: the flyout takes pointer events off the body and focus
-          // into its portal, so neither hover nor focus-within matches its own row any more.
+          // aria-expanded keeps the row visible while the flyout is open. Hover and focus-within no longer match it.
           className="grid size-7 place-items-center rounded-md text-ink-3 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100 hover:bg-frame-active hover:text-ink"
         >
           <AppIcon name="common/ellipsis" size={15} />

@@ -7,7 +7,7 @@ import { EditorStage } from "./EditorStage"
 import { trio } from "./test-kit"
 import { useOcclusionEditor, type OcclusionEditor } from "./useOcclusionEditor"
 
-/** English for the stage's strings, so tests read real names. */
+// English so tests read real names.
 export const ENGLISH: Record<string, string> = {
   OcclusionStageLabel: "Image masks",
   OcclusionMask: "Mask {number}",
@@ -61,7 +61,6 @@ export const option = (id: string) => host.querySelector<HTMLElement>(`[role="op
 export const badges = () => host.querySelectorAll('[data-testid="mask-badge"]')
 export const handles = () => host.querySelectorAll("[data-handle]")
 
-/** Client pixels of a point given as fractions of the image. */
 export const at = (fx: number, fy: number): [number, number] => [FRAME.x + fx * FRAME.w, FRAME.y + fy * FRAME.h]
 
 export function fire(target: Element, type: string, [x, y]: [number, number], init: MouseEventInit = {}): void {
@@ -71,7 +70,6 @@ export function fire(target: Element, type: string, [x, y]: [number, number], in
   })
 }
 
-/** Presses, drags through the given points and releases. */
 export function drag(points: [number, number][], init: MouseEventInit = {}, target: Element = pane()): void {
   fire(target, "pointerdown", points[0], init)
   for (const point of points.slice(1)) fire(pane(), "pointermove", point, { ...init, buttons: 1 })

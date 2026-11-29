@@ -1,14 +1,13 @@
 import { OCCLUSION_MAX_MASKS, type OcclusionDocument } from "../../facts/occlusion"
 
-/** Mask ids are at least this many random characters. */
+// Random characters per id.
 export const ID_LENGTH = 8
 
 const ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 
-/** Produces a fresh id each call, never one the document or the session has already used. */
 export type Mint = () => string
 
-/** Ids and group labels in use. A new id must avoid both because either becomes part of a card key. */
+// Group labels count too. Either one becomes part of a card key.
 export function takenIds(document: OcclusionDocument): Set<string> {
   const taken = new Set<string>()
   for (const mask of document.masks) {
@@ -25,10 +24,7 @@ function cryptoRandom(): number {
   return Math.random()
 }
 
-/**
- * A minter over a document. `retired` holds ids the session has already seen, so an id of a deleted
- * mask is not handed out again.
- */
+// Retired ids are never handed out again. That holds after their mask is deleted.
 export function createMinter(
   document: OcclusionDocument,
   retired: Iterable<string> = [],
@@ -49,7 +45,6 @@ export function createMinter(
   }
 }
 
-/** Whether another mask still fits under the cap. */
 export function roomForMasks(document: OcclusionDocument, count = 1): boolean {
   return document.masks.length + count <= OCCLUSION_MAX_MASKS
 }

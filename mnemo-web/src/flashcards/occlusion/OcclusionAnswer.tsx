@@ -4,7 +4,6 @@ import { useT } from "@/i18n/useT"
 
 import { CardText } from "../CardText"
 
-/** The asked label and the Back text under the image, set like a text card's answer. */
 export const OcclusionAnswer = memo(function OcclusionAnswer({ label, back }: { label: string; back: string }) {
   const t = useT()
   const text = label.trim()

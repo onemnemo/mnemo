@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The review, cram and test screens rely on this for their only screen reader signal when
- * the answer reveals or the card changes. A screen reader treats an unchanged live region
- * as nothing happening, so the repeat case (the same wording twice in a row, e.g. two cards
- * with an identical progress count) is the one that actually needs proving, not just the
- * happy path of a message changing.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -60,10 +52,6 @@ describe("useStudyAnnouncer", () => {
   })
 
   it("still changes the live region text when the same message repeats", () => {
-    // Two cards in a row can land on the same progress count (a page that starts a new
-    // batch at "Card 1 of 5" twice), and a screen reader only speaks a live region whose
-    // text actually changed, so re-announcing the identical string has to produce a
-    // different string or the second card goes unannounced.
     act(() => announcer!.announce("Card 1 of 5"))
     const first = liveRegion().textContent
 

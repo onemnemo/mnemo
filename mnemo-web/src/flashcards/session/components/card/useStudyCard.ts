@@ -8,7 +8,6 @@ import { forSide } from "@/flashcards/session/components/attachment-side"
 import { isCardActionClick } from "@/flashcards/session/components/card-click"
 import { answerText, promptSize, promptText, type PromptSize } from "@/flashcards/study"
 
-/** The typed answer a Test card carries. Review cards have none. */
 export interface TestInput {
   answer: string
   onAnswerChange: (text: string) => void
@@ -25,10 +24,10 @@ export interface StudyCardProps {
   test?: TestInput
 }
 
-/** Below this the column is a panel and the card makes room. */
+/** Width in px below which the card goes narrow. */
 const NARROW_WIDTH = 600
 
-/** The card root's scale factor: the Markdown font size over the 16px the card is written at. */
+/** Scale is the Markdown font size over the 16px base. */
 export function useCardScale(): CSSProperties {
   const size = useSettingValue("Markdown.FontSize", "16px")
   const px = parseFloat(size)
@@ -42,10 +41,9 @@ function useNarrow(ref: RefObject<HTMLElement | null>): boolean {
 
 interface CardParts {
   size: PromptSize
-  /** What the prompt line says now: for a cloze card in review, the filled sentence once revealed. */
   prompt: string
   filled: boolean
-  /** The answer text, split into paragraphs. For a filled cloze card this is only the extra. */
+  /** For a filled cloze card this is only the extra. */
   answer: string[]
   frontImage: boolean
   backImage: boolean
@@ -80,7 +78,6 @@ export function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
 }
 
-/** Brings a revealed answer into view when it lands below the visible part of the column. */
 function useRevealScroll(ref: RefObject<HTMLElement | null>, revealed: boolean): void {
   useEffect(() => {
     const element = ref.current
@@ -89,7 +86,6 @@ function useRevealScroll(ref: RefObject<HTMLElement | null>, revealed: boolean):
   }, [ref, revealed])
 }
 
-/** The state the card needs: its scale, its parts, whether the column is a panel, and the click that reveals. */
 export function useStudyCard(props: StudyCardProps) {
   const { card, revealed, test, onReveal } = props
   const root = useRef<HTMLDivElement | null>(null)
@@ -99,7 +95,7 @@ export function useStudyCard(props: StudyCardProps) {
   const parts = useCardParts(card, revealed, test !== undefined)
   useRevealScroll(answerRef, revealed)
 
-  // A test card never reveals on click: the box has the focus and a stray click would give the answer away.
+  // Test cards never reveal on click. A stray click would show the answer.
   const reveal = (event: MouseEvent<HTMLElement>) => {
     if (test || isCardActionClick(event)) return
     if (window.getSelection()?.toString()) return
