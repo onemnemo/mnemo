@@ -2,7 +2,7 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Host.Contracts;
 
-/// <summary>One mask as review draws it. Hand-mirrored in <c>mnemo-web/src/api/types.ts</c>.</summary>
+/// <summary>Mirrored by hand in mnemo-web/src/api/types.ts and must change with it.</summary>
 public sealed record OcclusionMaskDto(
     string Id,
     string Shape,
@@ -28,7 +28,7 @@ public sealed record OcclusionMaskDto(
         mask.Order);
 }
 
-/// <summary>What review draws an occlusion card from. Hand-mirrored in <c>mnemo-web/src/api/types.ts</c>.</summary>
+/// <summary>Mirrored by hand in mnemo-web/src/api/types.ts and must change with it.</summary>
 /// <param name="ImageAssetId">Null when the image file is not served.</param>
 public sealed record OcclusionDto(
     string Mode,

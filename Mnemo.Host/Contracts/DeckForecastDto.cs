@@ -2,7 +2,7 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Host.Contracts;
 
-/// <summary>One deck's review forecast, today first. Hand-mirrored in <c>mnemo-web/src/api/types.ts</c>.</summary>
+/// <summary>Mirrored by hand in mnemo-web/src/api/types.ts and must change with it.</summary>
 public sealed record DeckForecastDto(string DeckId, IReadOnlyList<ForecastDayDto> Days)
 {
     public static DeckForecastDto FromModel(string deckId, IReadOnlyList<FlashcardForecastDay> days) =>

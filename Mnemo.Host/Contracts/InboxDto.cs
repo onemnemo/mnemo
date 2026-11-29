@@ -2,10 +2,10 @@ using Mnemo.Core.Models.Inbox;
 
 namespace Mnemo.Host.Contracts;
 
-/// <summary>What the web reports into the inbox. An identical unread row is kept as it is.</summary>
+/// <summary>An identical unread row is kept as it is.</summary>
 public sealed record InboxReportDto(string? Kind, string? Title, string? Detail);
 
-/// <summary>One inbox row. The times are UTC.</summary>
+/// <summary>The times are UTC.</summary>
 public sealed record InboxItemDto(
     string Id,
     string Kind,

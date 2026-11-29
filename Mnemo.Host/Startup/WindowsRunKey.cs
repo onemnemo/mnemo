@@ -3,12 +3,7 @@ using Microsoft.Win32;
 
 namespace Mnemo.Host.Startup;
 
-/// <summary>
-/// The per-user autostart list Windows reads at sign-in.
-/// </summary>
-/// <remarks>
-/// HKCU rather than HKLM: Mnemo installs per user and this key needs no elevation.
-/// </remarks>
+// HKCU since Mnemo installs per user and needs no elevation.
 [SupportedOSPlatform("windows")]
 internal static class WindowsRunKey
 {

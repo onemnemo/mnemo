@@ -5,27 +5,14 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Overview;
 
-/// <summary>What a board read was able to establish.</summary>
-/// <remarks>
-/// Three states rather than a nullable layout, because the two ways of having no board to hand
-/// call for opposite client behaviour. A profile that never saved wants the default board seeded
-/// over it; a read that failed wants an error and nothing written, since the board is very
-/// probably still there and seeding defaults would overwrite it on the next save. Collapsing the
-/// two loses somebody's board.
-/// </remarks>
+// Three states since the two no-board cases need opposite client behaviour.
 public enum OverviewLayoutLoadStatus
 {
-    /// <summary>A board is stored and was read.</summary>
     Loaded,
-
-    /// <summary>Nothing has ever been saved for this profile; the client seeds its default board.</summary>
     NeverSaved,
-
-    /// <summary>The stored board could not be read. The client shows an error and writes nothing.</summary>
     Failed
 }
 
-/// <summary>Outcome of <see cref="OverviewLayoutHandler.LoadAsync"/>.</summary>
 public sealed record OverviewLayoutLoadResult(
     OverviewLayoutLoadStatus Status,
     OverviewLayoutDto? Layout,
@@ -41,20 +28,13 @@ public sealed record OverviewLayoutLoadResult(
         => new(OverviewLayoutLoadStatus.Failed, null, errorMessage);
 }
 
-/// <summary>What a board write was able to do.</summary>
 public enum OverviewLayoutSaveStatus
 {
-    /// <summary>The board was persisted.</summary>
     Saved,
-
-    /// <summary>The body was not a board this server can store; nothing was written.</summary>
     Malformed,
-
-    /// <summary>The board was well formed but storage refused it.</summary>
     Failed
 }
 
-/// <summary>Outcome of <see cref="OverviewLayoutHandler.SaveAsync"/>.</summary>
 public sealed record OverviewLayoutSaveResult(OverviewLayoutSaveStatus Status, string? ErrorMessage)
 {
     public static OverviewLayoutSaveResult Saved() => new(OverviewLayoutSaveStatus.Saved, null);
@@ -66,28 +46,10 @@ public sealed record OverviewLayoutSaveResult(OverviewLayoutSaveStatus Status, s
         => new(OverviewLayoutSaveStatus.Failed, errorMessage);
 }
 
-/// <summary>
-/// Reads and writes the overview board through <see cref="IOverviewLayoutStore"/>, mapping the
-/// store's Result convention onto outcomes a route can turn into status codes.
-/// </summary>
-/// <remarks>
-/// Kept out of the endpoint so it can be tested directly: telling a fresh profile apart from a
-/// failed read is the whole substance of this endpoint, and there is no way in this repo to
-/// exercise a route.
-/// </remarks>
+// Kept out of the endpoint so it can be tested directly.
 public static class OverviewLayoutHandler
 {
-    /// <summary>
-    /// How far down the board a request body may reach, as a row index and as a row span.
-    /// </summary>
-    /// <remarks>
-    /// Placement materializes one array per grid row between the top of the board and the widget,
-    /// so a row that arrives unbounded from JSON is an allocation the caller picks the size of:
-    /// row 50,000,000 asks for fifty million arrays inside a single request and takes the process
-    /// with it. Real boards are a few dozen rows tall at most, so a value past this is either a
-    /// hostile body or a client that derived a row from a pixel offset without clamping, and both
-    /// are better served by a 400 than by the allocation.
-    /// </remarks>
+    // Placement allocates one array per row so an unbounded row would let a caller set the allocation size.
     private const int MaxBoardRow = 1024;
 
     public static async Task<OverviewLayoutLoadResult> LoadAsync(
@@ -98,9 +60,7 @@ public static class OverviewLayoutHandler
         if (!loaded.IsSuccess)
             return OverviewLayoutLoadResult.Failed(loaded.ErrorMessage ?? "The overview layout could not be read.");
 
-        // Success carrying null is the store's way of saying the key was never written. A
-        // non-null layout with no widgets is a different thing entirely, a board the user
-        // deliberately cleared, and it comes back as a real (empty) board.
+        // A non-null layout with no widgets is a board the user cleared.
         return loaded.Value is { } layout
             ? OverviewLayoutLoadResult.Loaded(OverviewLayoutDto.FromModel(layout))
             : OverviewLayoutLoadResult.NeverSaved();
@@ -114,22 +74,14 @@ public static class OverviewLayoutHandler
         if (!TryBuildLayout(body, out var layout, out var reason))
             return OverviewLayoutSaveResult.Malformed(reason);
 
-        // The store stamps the schema version, seeds coordinates for anything still unplaced and
-        // renormalizes Order as part of saving. It mutates the instance it is handed, which is why
-        // this builds a fresh model rather than reusing anything the caller can still see.
+        // The store mutates the instance it is given so this builds a fresh model.
         var saved = await store.SaveAsync(layout, cancellationToken).ConfigureAwait(false);
         return saved.IsSuccess
             ? OverviewLayoutSaveResult.Saved()
             : OverviewLayoutSaveResult.Failed(saved.ErrorMessage ?? "The overview layout could not be saved.");
     }
 
-    /// <summary>
-    /// Turns a request body into a storable board, rejecting what cannot round trip and what the
-    /// placement pass cannot safely be handed. Odd sizes, unknown widget ids and unplaced
-    /// coordinates all survive: a size the widget no longer offers is snapped to its manifest
-    /// when the store reads the board back, and an unknown id is deliberately kept so a removed
-    /// widget renders as a placeholder instead of vanishing from someone's board.
-    /// </summary>
+    // Unknown ids are kept so a removed widget shows as a placeholder.
     private static bool TryBuildLayout(
         OverviewLayoutDto? body,
         [NotNullWhen(true)] out OverviewLayout? layout,
@@ -184,9 +136,7 @@ public static class OverviewLayoutHandler
 
             widgets.Add(new WidgetInstance
             {
-                // An absent or all-zero id is not an identity, and per-instance settings are keyed
-                // by it. Mint one instead of storing a key two widgets could share; the client
-                // refetches after the save and picks up what was actually stored.
+                // A zero id is not an identity so one is minted to keep two widgets from sharing settings.
                 InstanceId = widget.InstanceId == Guid.Empty ? Guid.NewGuid() : widget.InstanceId,
                 WidgetId = widget.WidgetId,
                 Size = new WidgetSize(widget.Size.Columns, widget.Size.Rows),

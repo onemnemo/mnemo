@@ -5,10 +5,7 @@ using Mnemo.Host.Events;
 
 namespace Mnemo.Host.HeadlessShell;
 
-/// <summary>
-/// The host has no native toast surface, so toasts are logged and forwarded to the
-/// SPA over the app-events channel, where the browser's toast host renders them.
-/// </summary>
+/// <summary>The host has no native toast UI. Toasts are forwarded to the SPA over the app-events channel.</summary>
 public sealed class HeadlessToastService : IToastService
 {
     private readonly ILoggerService _logger;
@@ -25,8 +22,7 @@ public sealed class HeadlessToastService : IToastService
     public void SpawnToast(ToastType toastType, TimeSpan duration, string title, string description, ToastActionSpec? actions = null)
     {
         _logger.Info("HeadlessToastService", $"Toast ({toastType}): {title} - {description}");
-        // Actions carry UI callbacks that cannot cross the wire, so the toast is
-        // forwarded without them until server-driven actions get their own round-trip.
+        // Actions hold UI callbacks that cannot cross the wire. The toast is forwarded without them.
         _events.Publish(new AppEvent("toast", ToastEventDto.From(toastType, duration, title, description)));
     }
 

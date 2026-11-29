@@ -10,10 +10,7 @@ using Mnemo.Infrastructure.Services.Flashcards.Trash;
 
 namespace Mnemo.Host.Flashcards;
 
-/// <summary>
-/// Card types and the material that fills them. Cards are made from material rather than authored,
-/// so nothing here writes a card directly: a save hands back the cards the material now has.
-/// </summary>
+/// <summary>Nothing here writes a card directly. A save returns the cards the material currently has.</summary>
 public static class FactEndpoints
 {
     public static void MapFlashcardFacts(this IEndpointRouteBuilder endpoints)
@@ -51,9 +48,7 @@ public static class FactEndpoints
         endpoints.MapPut("/api/card-types/{id}", (string id, SaveCardTypeDto body, IFlashcardFactService facts, ILoggerService logger, CancellationToken cancellationToken) =>
             SaveCardTypeAsync(body, id, facts, logger, cancellationToken));
 
-        // What the save would cost, without making it. The editor asks before it raises a
-        // confirmation, because only the collection knows how much of the material a newly
-        // required field leaves empty.
+        // Reports the cost of a save without making it. Only the collection can count it.
         endpoints.MapPost("/api/card-types/{id}/preflight", async (
             string id, SaveCardTypeDto body, IFlashcardFactService facts, CancellationToken cancellationToken) =>
         {
@@ -113,11 +108,7 @@ public static class FactEndpoints
         }
     }
 
-    /// <summary>
-    /// The card type a request body describes. What is on the stored type and not in the body is
-    /// kept: a client cannot claim to be built in, and a generator change would rewrite how many
-    /// cards every fact using the type makes, so neither is ever read from the request.
-    /// </summary>
+    /// <summary>Built in status and the generator are never read from the request since a generator change would alter how many cards each fact makes.</summary>
     private static FlashcardCardType BuildCardType(SaveCardTypeDto body, string typeId, FlashcardCardType? existing)
     {
         var fields = (body.Fields ?? Array.Empty<CardTypeFieldDto>()).Select(f => f.ToModel()).ToList();
@@ -146,7 +137,6 @@ public static class FactEndpoints
                 : Results.Ok(FactDto.FromModel(fact));
         });
 
-        // Opening the editor from a card someone clicked in the deck table.
         endpoints.MapGet("/api/cards/{id}/fact", async (string id, IFlashcardFactService facts, CancellationToken cancellationToken) =>
         {
             var fact = await facts.GetFactForCardAsync(id, cancellationToken).ConfigureAwait(false);
@@ -170,9 +160,7 @@ public static class FactEndpoints
             ILoggerService logger,
             CancellationToken cancellationToken) => SaveFactAsync(body, id, facts, library, logger, cancellationToken));
 
-        // Deleting material takes every card it makes, wherever those cards were filed, because a
-        // card without its material has nothing left to generate or edit it. All of it comes back
-        // together, so this is one entry rather than one per card.
+        // Deleting material also deletes every card it makes. They restore together as one entry.
         endpoints.MapPost("/api/facts/delete", async (
             FactIdsDto body,
             ITrashService trash,
@@ -205,7 +193,7 @@ public static class FactEndpoints
         {
             foreach (var (fieldId, value) in body.Values)
             {
-                // The masks document of an occlusion fact is data rather than prose and runs longer.
+                // Occlusion masks are data and need a longer limit than prose.
                 var limit = body.TypeId?.Trim() == FlashcardCardType.OcclusionId && fieldId?.Trim() == FlashcardCardType.OcclusionMasksFieldId
                     ? FlashcardOcclusion.MaxFieldLength
                     : FlashcardTextLimits.MaxFieldValueLength;
@@ -248,20 +236,7 @@ public static class FactEndpoints
         }
     }
 
-    /// <summary>
-    /// The deck a save should file its material under, or null when there is no such deck to be had.
-    /// </summary>
-    /// <remarks>
-    /// Checking at all is what keeps a missing deck from surfacing as a raw foreign-key violation
-    /// from the driver, which the global handler would render as an opaque 500.
-    /// <para>
-    /// The deck named in the request is an editor's copy of what the material said when it was
-    /// opened, and material goes on naming the deck it was written in after a card it made has been
-    /// moved elsewhere, so that name can outlive the deck itself. An edit arriving with a name that
-    /// no longer resolves is therefore a stale copy rather than a request to file the material
-    /// somewhere impossible, and the stored material knows better than the copy does.
-    /// </para>
-    /// </remarks>
+    /// <summary>A missing deck would otherwise surface as a 500.</summary>
     private static async Task<string?> ResolveDeckAsync(
         string requestedDeckId,
         FlashcardFact? existing,
@@ -295,11 +270,8 @@ public static class FactEndpoints
     }
 
     /// <summary>
-    /// Maps the editor's per-field attachment lists onto stored attachments. Entries naming an
-    /// attachment the material already has are reused untouched, which is how an attachment the
-    /// host cannot serve survives a round trip through the browser; entries naming an uploaded
-    /// asset become new attachments sized from the file on disk, so a client cannot claim a size
-    /// it did not upload. Anything resolving to neither is dropped rather than failing the save.
+    /// Existing attachments are reused as they are so one the host cannot serve survives a round trip.
+    /// An entry that resolves to neither is dropped and the save still goes through.
     /// </summary>
     private static IReadOnlyDictionary<string, IReadOnlyList<FlashcardAttachment>> ResolveMedia(
         IReadOnlyList<FactMediaInputDto>? media,
@@ -323,8 +295,7 @@ public static class FactEndpoints
             foreach (var input in field.Attachments)
             {
                 var attachment = Resolve(input, carried);
-                // A duplicate id would let one attachment be counted twice against the cap and
-                // would break the reuse lookup on the next save.
+                // A duplicate id would count one attachment twice against the cap.
                 if (attachment is null || !seen.Add(attachment.Id))
                     continue;
                 if (list.Count >= IFlashcardCardService.MaxAttachmentsPerSide)
@@ -352,8 +323,7 @@ public static class FactEndpoints
         var assetId = input.AssetId!;
         return new FlashcardAttachment(
             Id: Guid.NewGuid().ToString("N"),
-            // A layout decides which side its fields land on, so the stored side is a placeholder
-            // the materializer rewrites per card.
+            // The stored side is a placeholder that the materializer rewrites per card.
             Side: FlashcardAttachment.FrontSide,
             FilePath: path,
             DisplayName: string.IsNullOrWhiteSpace(input.DisplayName) ? assetId : input.DisplayName,

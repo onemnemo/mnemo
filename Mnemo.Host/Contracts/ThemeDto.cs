@@ -3,11 +3,7 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Host.Contracts;
 
-/// <summary>
-/// One installed theme, for the appearance gallery. <see cref="Id"/> is the lowercase
-/// form the SPA renders with and sends back (the DB keeps the canonical capitalized
-/// name); <see cref="PreviewColors"/> is the swatch strip shown on the card.
-/// </summary>
+/// <summary>Id is the lowercase form the SPA sends back while the database keeps the capitalized name.</summary>
 public sealed record ThemeDto(
     string Id,
     string Name,

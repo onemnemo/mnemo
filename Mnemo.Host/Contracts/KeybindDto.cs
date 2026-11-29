@@ -4,10 +4,8 @@ using Mnemo.Core.Services.Keybinds;
 namespace Mnemo.Host.Contracts;
 
 /// <summary>
-/// One registered keybind action, merged with user overrides, for the SPA's keymap
-/// layer. The browser owns matching and dispatch, so bindings travel as canonical
-/// chord strings (e.g. <c>Primary+K</c>) it parses and matches against key events.
-/// Disabled actions are still listed so the keybind manager can show an inactive row.
+/// Bindings travel as canonical chord strings that the browser parses.
+/// Disabled actions stay listed so the manager can show an inactive row.
 /// </summary>
 public sealed record KeybindDto(
     string ActionId,
@@ -38,7 +36,6 @@ public sealed record KeybindDto(
         def.IsOverridden);
 }
 
-/// <summary>One alternative binding: a single chord or an ordered sequence of chords.</summary>
 public sealed record KeybindBindingDto(string Kind, string? Chord, IReadOnlyList<string>? Sequence)
 {
     public static KeybindBindingDto FromEntry(KeybindBindingEntry entry) => new(

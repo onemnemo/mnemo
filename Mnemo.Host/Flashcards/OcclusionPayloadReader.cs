@@ -4,7 +4,7 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Flashcards;
 
-/// <summary>Builds the occlusion payload for cards served one at a time. Caches facts, so make one per request.</summary>
+/// <summary>Caches facts. Make one per request.</summary>
 public sealed class OcclusionPayloadReader
 {
     private readonly IFlashcardFactService _facts;
@@ -12,7 +12,6 @@ public sealed class OcclusionPayloadReader
 
     public OcclusionPayloadReader(IFlashcardFactService facts) => _facts = facts;
 
-    /// <summary>The payload for an occlusion card, or null for any other card or one whose fact, image or mask is gone.</summary>
     public async Task<OcclusionDto?> ReadAsync(Flashcard card, CancellationToken cancellationToken)
     {
         if (card.Type != FlashcardType.Occlusion || card.FactId is null || card.LayoutKey is null)
@@ -27,7 +26,6 @@ public sealed class OcclusionPayloadReader
         return fact is null ? null : Build(fact, card.LayoutKey);
     }
 
-    /// <summary>The payload for the card with this key, or null when the fact no longer makes it.</summary>
     public static OcclusionDto? Build(FlashcardFact fact, string layoutKey)
     {
         var image = fact.MediaOn(FlashcardCardType.OcclusionImageFieldId).FirstOrDefault();

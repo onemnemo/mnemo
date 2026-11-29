@@ -7,19 +7,13 @@ using Photino.NET;
 
 namespace Mnemo.Host.Lifecycle;
 
-/// <summary>
-/// Routes Unix termination signals through the window close handshake. Windows uses native window
-/// messages; console termination cannot provide the same save guarantee.
-/// </summary>
+/// <summary>Windows uses window messages because console termination cannot give the same save guarantee.</summary>
 internal static class ExitSignals
 {
     // Retain registrations through host shutdown so late signals cannot interrupt pending writes.
     private static IDisposable[]? _registrations;
 
-    /// <summary>
-    /// Routes SIGINT and SIGTERM into <paramref name="window"/>'s close. A no-op on Windows, and
-    /// a no-op on a second call: this process opens one window.
-    /// </summary>
+    /// <summary>Does nothing on Windows or on a second call since this process opens one window.</summary>
     public static void Attach(PhotinoWindow window, ILoggerService logger)
     {
         if (OperatingSystem.IsWindows() || _registrations is not null)
@@ -34,12 +28,9 @@ internal static class ExitSignals
         ];
     }
 
-    /// <summary>
-    /// Cancels the default signal action and schedules the close callback on another thread.
-    /// </summary>
     internal static void RequestClose(PosixSignalContext context, Action close, ILoggerService logger)
     {
-        // Cancel before returning to the runtime, or it may terminate the process before saving.
+        // Cancel before returning because the runtime may end the process before saving.
         context.Cancel = true;
 
         // Do not block signal delivery while the close handler waits for the window message loop.

@@ -7,24 +7,17 @@ using Mnemo.Infrastructure.Services.Search;
 
 namespace Mnemo.Host.Flashcards;
 
-/// <summary>
-/// The command-palette global search, fanned out across every registered
-/// <see cref="ISearchProvider"/> (notes, flashcards, mind maps) by
-/// <see cref="IGlobalSearchService"/>. <c>kinds</c> narrows the providers by group key, so a caller can ask for
-/// cards and maps apart from page text. One HTTP surface for a search architecture that already
-/// exists; this maps it rather than building a second one.
-/// </summary>
 public static class SearchEndpoints
 {
     private const int DefaultLimitPerGroup = 10;
     private const int MaxLimitPerGroup = 50;
 
-    // A fixed list, so a module that failed to load leaves its group empty instead of failing the whole search.
+    // A fixed list. A module that failed to load leaves its group empty instead of failing the whole search.
     private static readonly HashSet<string> KnownKinds = new(StringComparer.OrdinalIgnoreCase) { "notes", "flashcards", "mindmaps" };
 
     public static void MapSearch(this IEndpointRouteBuilder endpoints)
     {
-        // The palette calls this when it opens, so the first keystroke does not pay for the note text build.
+        // The palette calls this when it opens. The first keystroke does not pay for the note text build.
         endpoints.MapPost("/api/search/warm", (INoteTextIndex index) =>
         {
             index.Warm();

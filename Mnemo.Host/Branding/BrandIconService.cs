@@ -7,21 +7,10 @@ using Photino.NET;
 
 namespace Mnemo.Host.Branding;
 
-/// <summary>
-/// Keeps the icon the user chose for the app, and puts it on the window, the macOS Dock and
-/// the Windows shortcuts. Files live under the data root's <c>brand</c> folder, named after
-/// their key, with <c>current.json</c> recording which one is in force.
-/// </summary>
-/// <remarks>
-/// Works with no window attached: the files are stored and reported, and there is simply
-/// nothing to show them on.
-/// </remarks>
 public sealed class BrandIconService
 {
-    /// <summary>The largest request body the upload route reads, base64 included.</summary>
     public const int MaxBodyBytes = 2 * 1024 * 1024;
 
-    /// <summary>The largest decoded icon file stored.</summary>
     public const int MaxFileBytes = MaxBodyBytes / 4 * 3;
 
     private const string LogCategory = "BrandIcon";
@@ -59,19 +48,11 @@ public sealed class BrandIconService
         _shortcuts = shortcuts;
     }
 
-    /// <summary>
-    /// The file format the attached window takes, one of <see cref="BrandIconFile"/>'s names.
-    /// Null until a window is attached, and always null in a headless host.
-    /// </summary>
+    /// <summary>Null until a window is attached.</summary>
     public string? Format => _format;
 
-    /// <summary>The key of the stored icon in force, or null when the shipped default is.</summary>
     public string? CurrentKey => ReadCurrent()?.Key;
 
-    /// <summary>
-    /// Puts the stored icon on <paramref name="window"/> before it runs, and brings the
-    /// Windows shortcuts back in line, since every update rewrites them.
-    /// </summary>
     public void Attach(PhotinoWindow window)
     {
         _format = BrandIconFile.ForCurrentPlatform();
@@ -83,8 +64,7 @@ public sealed class BrandIconService
             var path = current.Path;
             if (OperatingSystem.IsMacOS())
             {
-                // The Dock icon belongs to NSApplication, which only answers on the main
-                // thread once PhotinoX has started it.
+                // The Dock icon belongs to NSApplication. It answers on the main thread only after PhotinoX starts it.
                 ShowOnDockWhenCreated(window, path);
             }
             else
@@ -101,18 +81,10 @@ public sealed class BrandIconService
     private void ShowOnDockWhenCreated(PhotinoWindow window, string path) =>
         window.RegisterCreatedHandler((_, _) => MacWindow.SetAppIcon(path, _logger));
 
-    /// <summary>Stands in for an attached window where there is none, so the store can be exercised.</summary>
     internal void UseFormat(string format) => _format = format;
 
-    /// <summary>Completes once the most recently queued shortcut update and cleanup have finished.</summary>
     internal Task ShortcutSyncSettled => Volatile.Read(ref _lastShortcutSync);
 
-    /// <summary>
-    /// Validates and stores the icon file for <paramref name="key"/>, then shows it. Returns null
-    /// on success, otherwise an error code: <c>unsupported</c> with no window format,
-    /// <c>invalid_key</c>, <c>invalid_data</c> for missing or non-base64 data,
-    /// <c>too_large</c>, <c>write_failed</c>, or one of <see cref="BrandIconFile.Validate"/>'s.
-    /// </summary>
     public async Task<string?> StoreAsync(string? key, string? data, CancellationToken cancellationToken)
     {
         var format = _format;
@@ -161,11 +133,7 @@ public sealed class BrandIconService
         return null;
     }
 
-    /// <summary>
-    /// Goes back to the shipped icon and removes every stored one. Returns false when the record
-    /// of the stored icon could not be removed, so it stays in force. An icon file the system
-    /// still holds open is left for the next switch or launch to remove.
-    /// </summary>
+    /// <summary>A file the system still holds open is removed at the next switch or launch.</summary>
     public async Task<bool> ClearAsync(CancellationToken cancellationToken)
     {
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -213,7 +181,7 @@ public sealed class BrandIconService
             return null;
         }
 
-        // The record names a file in this folder and nothing else, whatever was written into it.
+        // The record can name only a file in this folder.
         if (stored is null
             || !BrandIconFile.IsValidKey(stored.Key)
             || string.IsNullOrEmpty(stored.File)
@@ -243,7 +211,6 @@ public sealed class BrandIconService
         }
     }
 
-    /// <summary>Shows <paramref name="path"/> on the window, or the shipped icon when it is null.</summary>
     private void ShowOnWindow(string? path)
     {
         var window = _window;
@@ -252,7 +219,7 @@ public sealed class BrandIconService
 
         if (OperatingSystem.IsMacOS())
         {
-            // Never SetIconFile here: the Dock icon is the app's, not the window's.
+            // Never call SetIconFile here. The Dock icon belongs to the app.
             ShowOnDock(window, path);
             return;
         }
@@ -286,7 +253,7 @@ public sealed class BrandIconService
         }
         catch (InvalidOperationException ex)
         {
-            // The window has closed; the stored file still applies at the next launch.
+            // The window has closed. The stored file still applies at the next launch.
             _logger.Info(LogCategory, $"The app icon was stored but not shown, the window is gone: {ex.Message}");
         }
         catch (ArgumentException ex)
@@ -329,15 +296,12 @@ public sealed class BrandIconService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Usually the shell still reading it for a shortcut; the next switch or launch retries.
+            // The shell is usually still reading it for a shortcut. The next switch or launch retries.
             _logger.Info(LogCategory, $"Could not remove {path} yet: {ex.Message}");
         }
     }
 
-    /// <summary>
-    /// Repoints the shortcuts, then removes the icon files nothing uses any more. Old files go
-    /// only after the shortcuts have moved off them, so a shortcut never points at a deleted file.
-    /// </summary>
+    /// <summary>Old icon files are removed only after the shortcuts move off them.</summary>
     private void QueueSettle()
     {
         var shortcuts = _shortcuts;
@@ -347,7 +311,7 @@ public sealed class BrandIconService
             string? icon = null;
             try
             {
-                // Read at run time rather than when queued, so the last switch always wins.
+                // Read at run time so the last switch is the one used.
                 icon = ReadCurrent()?.Path;
                 if (shortcuts is not null)
                 {

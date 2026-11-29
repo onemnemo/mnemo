@@ -8,15 +8,8 @@ using Mnemo.Infrastructure.Services.Statistics;
 
 namespace Mnemo.Host.Flashcards;
 
-/// <summary>
-/// The study session: start, grade, undo, end. Each call returns the session's whole state, so
-/// the screen re-renders from one payload instead of patching what it already had.
-/// </summary>
-/// <remarks>
-/// Review commits every grade as its own transaction the moment it happens, exactly as the
-/// desktop does, so a session that is abandoned - or swept after going idle - loses nothing that
-/// was already graded. Cram writes no schedule at all.
-/// </remarks>
+/// <summary>Each call returns the whole session state so the screen re-renders from one payload.</summary>
+/// <remarks>Review commits each grade in its own transaction so an abandoned session loses no graded card. Cram writes no schedule.</remarks>
 public static class StudySessionEndpoints
 {
     public static void MapFlashcardStudySessions(this IEndpointRouteBuilder endpoints)
@@ -46,13 +39,11 @@ public static class StudySessionEndpoints
         if (!FlashcardWire.TryParseSessionMode(body.Mode, out var mode))
             return Results.BadRequest(new ErrorDto("invalid_mode", $"Unknown study mode '{body.Mode}'."));
 
-        // Test practice holds no FSRS state and runs entirely client-side; the study service
-        // throws for it rather than building a queue, so it is turned away here with a reason.
+        // The study service throws for test practice. It is refused here.
         if (mode == FlashcardSessionMode.Test)
             return Results.BadRequest(new ErrorDto("unsupported_mode", "Test practice does not use a study session."));
 
-        // An absent deck id would otherwise reach the repository as a null parameter and come
-        // back as an opaque 500 from the driver.
+        // An absent deck id would otherwise surface as an opaque 500 from the driver.
         if (string.IsNullOrWhiteSpace(body.DeckId))
             return Results.BadRequest(new ErrorDto("deck_required", "A study session must name a deck."));
 
@@ -60,8 +51,7 @@ public static class StudySessionEndpoints
         if (deck is null)
             return Results.NotFound(new ErrorDto("unknown_deck", $"No deck '{body.DeckId}'."));
 
-        // Review always draws the scheduled queue; the engine ignores scope for it, so it is
-        // pinned here rather than echoed back as though it had applied.
+        // Scope is pinned for Review because the engine ignores it there.
         var scope = mode == FlashcardSessionMode.Review
             ? FlashcardSessionScope.Due
             : FlashcardWire.ParseSessionScope(body.Scope);
@@ -69,11 +59,9 @@ public static class StudySessionEndpoints
         if (body.AheadDays is { } ahead && (mode != FlashcardSessionMode.Review || ahead is < 1 or > 90))
             return Results.BadRequest(new ErrorDto("invalid_ahead", "Ahead takes 1 to 90 days and only applies to a review."));
 
-        // Superseding and registering have to look atomic to another start on this deck, or both
-        // end up live and grade over each other.
+        // Superseding and registering must look atomic to another start on this deck.
         var entry = await registry.StartExclusiveAsync(body.DeckId, async () =>
         {
-            // Re-entering a deck supersedes whatever was left running on it.
             foreach (var superseded in registry.RemoveForDeck(body.DeckId))
                 await EndEntryAsync(superseded, DateTimeOffset.UtcNow, statistics, studyDay, logger).ConfigureAwait(false);
 
@@ -81,9 +69,7 @@ public static class StudySessionEndpoints
                 .StartSessionAsync(new FlashcardSessionRequest(body.DeckId, mode, scope, body.AheadDays), cancellationToken)
                 .ConfigureAwait(false);
 
-            // Auto-reveal is a preset setting the session engine has no reason to carry, but the
-            // screen needs it from the first paint, so it is resolved once here rather than leaving
-            // the client to fetch the preset separately.
+            // The engine does not hold auto-reveal. It is resolved here for the first paint.
             var preset = await presets.GetPresetAsync(deck.Header.PresetId, cancellationToken).ConfigureAwait(false);
             return registry.Add(
                 session, deck.Name, scope, preset?.AutoReveal ?? FlashcardAutoReveal.Off, DateTimeOffset.UtcNow);
@@ -106,20 +92,13 @@ public static class StudySessionEndpoints
         if (entry is null)
             return UnknownSession(sessionId);
 
-        // Reads take the gate too. The state is built by walking the engine's queue, and a grade
-        // mutating that list mid-walk faults the read - so a screen that refetches while the
-        // reader is grading would sporadically get a 500 instead of its state.
+        // Reads take the gate too because a grade during the walk would fault the read.
         return await entry
             .MutateAsync(async () => Results.Ok(await StudySessionDto.FromEntryAsync(entry, facts, cancellationToken).ConfigureAwait(false)), cancellationToken)
             .ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Grades the card the client says it is looking at. The card id is required rather than
-    /// implied by the queue head: over HTTP a double-tapped button or a retried request arrives
-    /// twice, and grading whatever happens to be on top would put a grade - and in Review, a
-    /// written schedule - on a card the reader never saw.
-    /// </summary>
+    /// <summary>The card id is required because grading the queue head would apply a grade to a card the reader never saw.</summary>
     private static async Task<IResult> GradeAsync(
         string sessionId,
         GradeCardDto body,
@@ -141,23 +120,19 @@ public static class StudySessionEndpoints
         {
             var current = entry.Session.Current;
 
-            // Nothing left to grade is not an error: it is what the last card's grade racing an
-            // unmount looks like. The unchanged state goes back and the client sees it is over.
+            // An empty queue is a normal answer when a grade races an unmount.
             if (current is null)
                 return Results.Ok(await StudySessionDto.FromEntryAsync(entry, facts, cancellationToken).ConfigureAwait(false));
 
             if (!string.Equals(current.Card.Id, body.CardId, StringComparison.Ordinal))
             {
-                // The duplicate of an already-applied grade lands here. Answering with the real
-                // state lets the client re-render onto the card that is actually up.
+                // A duplicate of an applied grade arrives here and gets the real state back.
                 return Results.Json(
                     await StudySessionDto.FromEntryAsync(entry, facts, cancellationToken).ConfigureAwait(false),
                     statusCode: StatusCodes.Status409Conflict);
             }
 
-            // Not the request token: the engine commits the review before it advances the queue,
-            // so cancelling in between would persist a grade the session then forgets it made. A
-            // local write is quick enough that seeing it through costs nothing.
+            // Uses no request token because a cancel between commit and advance would keep a forgotten grade.
             await entry.Session.GradeAsync(grade, CancellationToken.None).ConfigureAwait(false);
             entry.RecordGrade();
             return Results.Ok(await StudySessionDto.FromEntryAsync(entry, facts, cancellationToken).ConfigureAwait(false));
@@ -176,12 +151,11 @@ public static class StudySessionEndpoints
 
         return await entry.MutateAsync(async () =>
         {
-            // Uncancellable for the same reason as a grade: undo reverses the stored review and
-            // then restores the queue, and stopping between the two would strand the session.
+            // Uncancellable because stopping between the two steps would strand the session.
             if (await entry.Session.UndoAsync(CancellationToken.None).ConfigureAwait(false))
                 entry.RecordUndo();
             else
-                // The engine's stack is the truth; if it has nothing left, the counter was stale.
+                // The engine's stack is the truth.
                 entry.ClearUndo();
 
             return Results.Ok(await StudySessionDto.FromEntryAsync(entry, facts, cancellationToken).ConfigureAwait(false));
@@ -209,11 +183,7 @@ public static class StudySessionEndpoints
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Ends a session and records the study it represents. Idempotent: ending an already-ended
-    /// session is a quiet 204, because the client sends this on unmount and cannot be sure a
-    /// previous attempt landed.
-    /// </summary>
+    /// <summary>Ending an ended session returns 204 because the client sends this on unmount and cannot know whether an earlier attempt went through.</summary>
     private static async Task<IResult> EndAsync(
         string sessionId,
         StudySessionRegistry registry,
@@ -229,10 +199,7 @@ public static class StudySessionEndpoints
         return Results.NoContent();
     }
 
-    /// <summary>
-    /// Records a removed session after acquiring its gate. Cancellation applies only to the gate
-    /// wait; recording remains uncancellable because the session cannot be retried.
-    /// </summary>
+    /// <summary>Cancellation applies only to the gate wait because a recording cannot be retried.</summary>
     internal static Task EndEntryAsync(
         StudySessionEntry entry,
         DateTimeOffset endedAt,
@@ -244,15 +211,7 @@ public static class StudySessionEndpoints
             () => RecordActivityAsync(entry, endedAt, statistics, studyDay, logger),
             cancellationToken);
 
-    /// <summary>
-    /// Clears out sessions that went idle and records what each one studied before dropping it.
-    /// </summary>
-    /// <remarks>
-    /// The desktop writes this record when its session object is disposed, which covers closing
-    /// the screen and closing the app. A browser tab that is reloaded or closed mid-deck gets no
-    /// such chance, so the sweep reports on its behalf, dated to the last request it made rather
-    /// than to now - otherwise an hour of sitting idle would be counted as an hour of study.
-    /// </remarks>
+    /// <remarks>A closed browser tab gets no chance to record so the sweep records it dated to the last request.</remarks>
     private static async Task SweepAsync(
         StudySessionRegistry registry,
         IStatisticsManager statistics,
@@ -277,15 +236,11 @@ public static class StudySessionEndpoints
             entry.DeckName,
             FlashcardWire.SessionMode(entry.Session.Mode),
             entry.Graded,
-            // Away-from-zero to match the desktop; the default would round a 30-second half
-            // minute the other way.
+            // Rounds away from zero to match the desktop.
             (int)Math.Round((endedAt - entry.StartedAt).TotalMinutes, MidpointRounding.AwayFromZero),
             endedAt);
 
-    /// <summary>
-    /// A session that has gone missing - swept after an idle hour, or lost with a host restart -
-    /// is a 404 so the client can offer to start a fresh one instead of retrying forever.
-    /// </summary>
+    /// <summary>A session that is gone returns 404 so the client can offer to start a fresh one instead of retrying forever.</summary>
     private static IResult UnknownSession(string sessionId) =>
         Results.NotFound(new ErrorDto("unknown_session", $"No study session '{sessionId}'."));
 }

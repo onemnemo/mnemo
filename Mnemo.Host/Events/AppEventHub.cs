@@ -4,10 +4,8 @@ using System.Threading.Channels;
 namespace Mnemo.Host.Events;
 
 /// <summary>
-/// In-process fan-out for <see cref="AppEvent"/>s. Each subscriber gets its own
-/// bounded channel; a slow or stalled client drops its oldest events rather than
-/// back-pressuring the publisher or any other client. Purely in-memory - events
-/// are transient and are not replayed to clients that connect later.
+/// A slow client drops its oldest events rather than back pressuring the publisher or other clients.
+/// Events live in memory only and are not replayed to clients that connect later.
 /// </summary>
 public sealed class AppEventHub : IAppEventPublisher, IAppEventSource
 {
@@ -20,7 +18,7 @@ public sealed class AppEventHub : IAppEventPublisher, IAppEventSource
         var delivered = 0;
         foreach (var channel in _subscribers.Values)
         {
-            // Bounded + DropOldest, so a stuck reader never blocks the publisher.
+            // Bounded with DropOldest. A stuck reader never blocks the publisher.
             if (channel.Writer.TryWrite(evt))
                 delivered++;
         }

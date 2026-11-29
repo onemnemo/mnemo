@@ -7,7 +7,6 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Inbox;
 
-/// <summary>The things that wait for the user, and the verbs the inbox popover offers on them.</summary>
 public static class InboxEndpoints
 {
     private const int MaxTitleLength = 120;

@@ -14,32 +14,18 @@ using Mnemo.Host.Transfer;
 
 namespace Mnemo.Host.Flashcards;
 
-/// <summary>
-/// Flashcard import and export. The work itself is the same <see cref="IImportExportCoordinator"/>
-/// the desktop drives; what changes here is how a file reaches it. The desktop passes the path the
-/// user picked in a file dialog, so a browser has to upload first and download after, and this is
-/// the two-step that bridges that: <c>POST uploads</c> stages a file and reports what is in it,
-/// then <c>POST import</c> commits the staged files the user confirmed.
-/// </summary>
+/// <summary>The desktop passes a picked path. A browser uploads first and the import commits the staged files.</summary>
 public static class TransferEndpoints
 {
     private const string FlashcardsContentType = "flashcards";
     private const string LogCategory = "Flashcards.Transfer";
 
-    // Keeps one synchronous import bounded.
     private const int MaxBatchFiles = 50;
 
-    /// <summary>
-    /// The Mnemo package format - the one whose reported item count is decks where every other
-    /// format's is cards. Both count rules below are really about telling it apart from the rest.
-    /// </summary>
+    /// <summary>Its item count is decks. Other formats count cards.</summary>
     private const string PackageFormatId = "flashcards.mnemo";
 
-    /// <summary>
-    /// Formats whose <em>preview</em> genuinely opens the file and counts cards, rather than
-    /// reporting the manifest's deck count or nothing at all. Anything not listed reports no count
-    /// before importing rather than a number the import would then contradict.
-    /// </summary>
+    /// <summary>Other formats report no count before import.</summary>
     private static readonly HashSet<string> FormatsWithTrustedPreview = new(StringComparer.OrdinalIgnoreCase)
     {
         "flashcards.anki",
@@ -58,8 +44,7 @@ public static class TransferEndpoints
 
     private static void MapUploads(IEndpointRouteBuilder endpoints)
     {
-        // The multipart body is read directly rather than bound as IFormFile so no antiforgery
-        // filter is attached - loopback binding plus the bearer token are the security boundary.
+        // The multipart body is read directly so no antiforgery filter is attached.
         endpoints.MapPost("/api/flashcards/transfer/uploads", async (
             HttpRequest request,
             IImportExportCoordinator transfer,
@@ -68,10 +53,7 @@ public static class TransferEndpoints
             if (!request.HasFormContentType)
                 return Results.BadRequest(new ErrorDto("invalid_upload", "Expected a multipart form upload."));
 
-            // Kestrel caps a request body at 30 MB and form parsing at 128 MB by default, both far
-            // below what a collection-sized Anki package needs. Without raising them the size check
-            // below is dead code: an oversized upload dies in the framework and surfaces as a
-            // generic 500 rather than the message that says what the limit is.
+            // Raised so an oversized upload reaches the size check instead of failing as a 500.
             var sizeLimit = request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>();
             if (sizeLimit is { IsReadOnly: false })
                 sizeLimit.MaxRequestBodySize = TransferLimits.MaxRequestBytes;
@@ -116,16 +98,13 @@ public static class TransferEndpoints
                         new ImportExportRequest
                         {
                             ContentType = FlashcardsContentType,
-                            // Named explicitly rather than left to the coordinator's extension
-                            // guess, which falls back to an arbitrary adapter when nothing matches.
+                            // Named explicitly so the coordinator does not guess an adapter.
                             FormatId = format.FormatId,
                             FilePath = path,
                         },
                         cancellationToken)
                     .ConfigureAwait(false);
 
-                // A file that cannot be read is still reported rather than rejected: the dialog
-                // lists it with the reason attached, which is more use than a bare "upload failed".
                 if (!preview.IsSuccess || preview.Value is null)
                 {
                     return Results.Ok(Described(uploadId, path, file.Length, format, canImport: false, cardCount: null,
@@ -145,17 +124,11 @@ public static class TransferEndpoints
             }
             catch (Exception)
             {
-                // The staged copy is only useful to the import that was going to follow. A client
-                // that aborted mid-upload, or a preview that threw, leaves bytes nobody will ever
-                // ask for - and an aborted upload is routine here, since removing a file from the
-                // dialog queue cancels its request.
                 TransferStagingStore.DeleteUpload(uploadId);
                 throw;
             }
         });
 
-        // Removing a file from the dialog queue, or closing it, gives back the staged bytes now
-        // instead of leaving them for the sweep.
         endpoints.MapDelete("/api/flashcards/transfer/uploads/{uploadId}", (string uploadId) =>
         {
             TransferStagingStore.DeleteUpload(uploadId);
@@ -173,17 +146,14 @@ public static class TransferEndpoints
             ILoggerService logger,
             CancellationToken cancellationToken) =>
         {
-            // Deduplicated first: the same id twice would import once and then report the second
-            // occurrence as a missing file, because importing consumes the staged bytes.
+            // Deduplicated first because importing consumes the staged bytes.
             var uploadIds = (body.UploadIds ?? []).Distinct(StringComparer.Ordinal).ToList();
             if (uploadIds.Count == 0)
                 return Results.BadRequest(new ErrorDto("no_uploads", "No files were selected to import."));
             if (uploadIds.Count > MaxBatchFiles)
                 return Results.BadRequest(new ErrorDto("too_many_files", $"At most {MaxBatchFiles} files can be imported at once."));
 
-            // Rejected rather than allowed to fall back. The option parser answers an unknown
-            // policy with KeepBoth, so a typo would quietly duplicate a library the user asked to
-            // have overwritten - a wrong outcome reported as success.
+            // Reject an unknown policy here since it would otherwise silently become KeepBoth.
             var policy = ImportConflictPolicy.KeepBoth;
             if (!string.IsNullOrWhiteSpace(body.ConflictPolicy) &&
                 !Enum.TryParse(body.ConflictPolicy, ignoreCase: true, out policy))
@@ -192,7 +162,7 @@ public static class TransferEndpoints
                     $"'{body.ConflictPolicy}' is not a conflict policy."));
             }
 
-            // Refused before any staged file is consumed. A deck filed under a missing folder never shows.
+            // Checked before any staged file is consumed so a missing folder never shows.
             var targetFolderId = string.IsNullOrWhiteSpace(body.TargetFolderId) ? null : body.TargetFolderId.Trim();
             if (targetFolderId is not null)
             {
@@ -207,8 +177,6 @@ public static class TransferEndpoints
             var warnings = new List<TransferWarningDto>();
             var errors = new ImportErrors();
 
-            // Every id is accounted for even if the loop leaves early: a staged file whose import
-            // never ran is still nobody's but ours to clean up.
             var pending = new HashSet<string>(uploadIds, StringComparer.Ordinal);
             var cardsBefore = 0;
             var measured = false;
@@ -235,8 +203,7 @@ public static class TransferEndpoints
                         continue;
                     }
 
-                    // Only a package forces the expensive route. Measuring means two whole-library
-                    // scans, and every other adapter already reports a real card count.
+                    // Only a package needs the expensive measure because other formats report a card count.
                     if (!measured && string.Equals(format.FormatId, PackageFormatId, StringComparison.OrdinalIgnoreCase))
                     {
                         cardsBefore = await CountCardsAsync(library, cancellationToken).ConfigureAwait(false);
@@ -256,10 +223,7 @@ public static class TransferEndpoints
                         if (targetFolderId is not null)
                             request.Options[ImportExportOptionKeys.TargetFolderId] = targetFolderId;
 
-                        // Deliberately not the request's token. An import writes decks and cards
-                        // as it goes, so cancelling one part-way leaves the library holding half a
-                        // file with nothing to say so - the same reason grading a study card does
-                        // not take RequestAborted either.
+                        // Uses no request token because a cancelled import would leave a half-imported file.
                         var result = await transfer.ImportAsync(request, CancellationToken.None).ConfigureAwait(false);
                         var value = result.Value;
                         if (!result.IsSuccess || value is null || !value.Success)
@@ -275,22 +239,16 @@ public static class TransferEndpoints
                             importedCards += cards;
                         }
 
-                        // Attributed, because a batch of five packages that all warn about the same
-                        // missing image would otherwise be indistinguishable from one another. The
-                        // file name travels as a parameter rather than being spliced into the text,
-                        // so it still resolves to a real sentence once translated.
                         warnings.AddRange(value.Warnings.Select(warning => TransferWarningDto.FromModel(warning).WithFileName(name)));
                     }
                     catch (Exception ex)
                     {
-                        // An adapter is free to throw - the CSV one has no error handling at all -
-                        // and one bad file must not discard the results of the files around it.
+                        // One bad file must not discard the results of the others.
                         errors.Add("ImportFileFailed", name, $"{ex.GetType().Name}: {ex.Message}");
                     }
                     finally
                     {
-                        // Consumed either way: a file that failed is not going to succeed on a
-                        // retry of the same bytes, and the user re-adds it if they want another go.
+                        // Consumed either way since a retry of the same bytes would fail again.
                         pending.Remove(uploadId);
                         TransferStagingStore.DeleteUpload(uploadId);
                     }
@@ -304,12 +262,11 @@ public static class TransferEndpoints
 
             if (measure)
             {
-                // A package's own count is decks, so what it added has to be observed instead.
+                // A package reports decks so the cards it added are measured instead.
                 var cardsAfter = await CountCardsAsync(library, cancellationToken).ConfigureAwait(false);
                 importedCards = Math.Max(importedCards, cardsAfter - cardsBefore);
             }
 
-            // The notification groups repeats; the app log keeps the full list.
             await InboxSources.ImportFailedAsync(inbox, logger, errors.Log).ConfigureAwait(false);
             TransferWarningLog.Log(logger, LogCategory, warnings);
 
@@ -362,8 +319,7 @@ public static class TransferEndpoints
                     folderName = folders.First(f => f.Id == folderIds[0]).Name;
             }
 
-            // Only the package keeps folders. CSV and Anki read a plain list of deck ids, and would
-            // take anything else as "every deck".
+            // Only the package keeps folders because CSV and Anki would read anything else as every deck.
             object payload = folderIds.Length > 0 && string.Equals(format.FormatId, PackageFormatId, StringComparison.OrdinalIgnoreCase)
                 ? new PackageSelection(deckIds, folderIds)
                 : deckIds;
@@ -399,9 +355,6 @@ public static class TransferEndpoints
 
                 var downloadName = await BuildDownloadNameAsync(library, folderName, deckIds, extension, cancellationToken).ConfigureAwait(false);
 
-                // DeleteOnClose hands the cleanup to the response pipeline: the staged copy lives
-                // exactly as long as it takes to write it to the client, including when the client
-                // disconnects part-way through.
                 var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024,
                     FileOptions.DeleteOnClose | FileOptions.Asynchronous);
                 return Results.File(stream, ContentTypeFor(extension), downloadName);
@@ -412,9 +365,6 @@ public static class TransferEndpoints
             }
             catch (Exception)
             {
-                // Nothing downstream will ever open this file, so nothing else would delete it.
-                // Covers a cancelled export, an adapter that threw part-way through writing, and
-                // a handle that could not be opened once it had.
                 ExportDestination.Discard(path);
                 throw;
             }
@@ -432,7 +382,6 @@ public static class TransferEndpoints
         PackageEvidenceDto? evidence = null) =>
         new(uploadId, Path.GetFileName(path), sizeBytes, format.FormatId, format.DisplayName, canImport, cardCount, warnings, evidence);
 
-    /// <summary>The import format an extension belongs to, or null when nothing claims it.</summary>
     private static ImportExportCapability? ResolveImportFormat(IImportExportCoordinator transfer, string? extension)
     {
         if (string.IsNullOrWhiteSpace(extension))
@@ -449,10 +398,7 @@ public static class TransferEndpoints
         return decks.Sum(deck => deck.TotalCards);
     }
 
-    /// <summary>
-    /// What the browser saves the download as: a folder or a single deck exports under its own name,
-    /// any other selection under a generic one, matching the names the desktop's save dialog suggests.
-    /// </summary>
+    /// <summary>A folder or a single deck uses its own name and any other selection uses a generic one.</summary>
     private static async Task<string> BuildDownloadNameAsync(
         IFlashcardLibraryService library,
         string? folderName,
@@ -470,7 +416,7 @@ public static class TransferEndpoints
 
         name = PortableFileName.ReplaceInvalidCharacters(name);
 
-        // Trimmed again after the dots: a space a trailing dot was hiding would otherwise stay.
+        // Trimmed again so a space that a trailing dot hid is also removed.
         name = name.Trim().Trim('.').Trim();
         return (string.IsNullOrWhiteSpace(name) || ReservedFileNames.IsReserved(name) ? "flashcards" : name) + extension;
     }

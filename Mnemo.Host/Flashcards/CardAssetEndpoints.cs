@@ -9,19 +9,8 @@ using Mnemo.Infrastructure.Services;
 
 namespace Mnemo.Host.Flashcards;
 
-/// <summary>
-/// Upload and serve for card attachment images. <c>POST /api/flashcards/assets</c> stores an
-/// uploaded image in the shared image directory and returns the ids the card editor needs;
-/// <c>GET /api/flashcards/assets/{assetId}</c> streams the bytes back. Both sit under
-/// <c>/api</c>, so the per-launch bearer token guards them, and the page's image cookie
-/// stands in for it on the GET so a plain &lt;img src&gt; can load the bytes.
-/// </summary>
-/// <remarks>
-/// Uploading is deliberately separate from saving the card, the way the desktop copies a picked
-/// image the moment it is attached: the editor can show a real thumbnail before anything is
-/// persisted. An upload that is never saved leaves an orphan file, which is what the desktop
-/// does with a cancelled dialog too.
-/// </remarks>
+/// <summary>The image cookie stands in for the bearer token on the GET.</summary>
+/// <remarks>Uploading is separate from saving the card. An unsaved upload leaves an orphan file.</remarks>
 public static class CardAssetEndpoints
 {
     /// <summary>The file limit plus room for the multipart framing around it.</summary>
@@ -29,12 +18,10 @@ public static class CardAssetEndpoints
 
     public static void MapFlashcardAssets(this IEndpointRouteBuilder endpoints)
     {
-        // The multipart body is read directly rather than bound as IFormFile so no antiforgery
-        // filter is attached - loopback binding plus the bearer token are the security boundary.
+        // Loopback binding and the bearer token are the security boundary because no antiforgery filter runs.
         endpoints.MapPost("/api/flashcards/assets", async (HttpRequest request, SharedImageStore images, CancellationToken cancellationToken) =>
         {
-            // Just above the file limit, so an oversized file still arrives whole and is refused below
-            // with the limit named, rather than Kestrel resetting the connection mid-stream.
+            // Kestrel would otherwise reset the connection, so the limit is set just above the file cap.
             var sizeLimit = request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>();
             if (sizeLimit is { IsReadOnly: false })
                 sizeLimit.MaxRequestBodySize = MaxRequestBytes;
@@ -55,7 +42,7 @@ public static class CardAssetEndpoints
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException)
             {
-                // A cut-off or malformed body, or a read timeout; only the 413 above means too big.
+                // Only the 413 above means too big. A cut-off body or a read timeout is something else.
                 return Results.Json(
                     new ErrorDto("invalid_upload", "The upload did not arrive in full. Try again."),
                     statusCode: ex is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status400BadRequest);
@@ -86,8 +73,7 @@ public static class CardAssetEndpoints
                 return Results.BadRequest(new ErrorDto("unsupported_image", "The file does not contain the image data its name claims."));
             }
 
-            // The display name is the name the user's file had, matching the desktop, so two
-            // images picked from same-named files read alike in the editor.
+            // The display name is the file's own name as on the desktop. Same-named files read alike.
             var displayName = Path.GetFileName(file.FileName);
             if (string.IsNullOrWhiteSpace(displayName))
                 displayName = assetId;

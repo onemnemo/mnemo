@@ -3,14 +3,8 @@ using Mnemo.Core.Models.Widgets;
 namespace Mnemo.Host.Contracts;
 
 /// <summary>
-/// The saved overview board: schema metadata plus every widget on it. Hand-mirrored in
-/// <c>mnemo-web/src/api/types.ts</c>; the C# side is authoritative.
-/// <para>
-/// One shape for both read and write, unlike the note contracts, because a board save is a
-/// full replacement of exactly what a read returns and there is no field a client may read
-/// but not set. <c>SchemaVersion</c> is echoed rather than trusted: the store re-stamps it on
-/// every save, so a client that sends a stale number cannot downgrade the stored row.
-/// </para>
+/// Mirrored by hand in mnemo-web/src/api/types.ts and must change with it.
+/// The store re-stamps SchemaVersion on every save so a stale client value cannot downgrade the row.
 /// </summary>
 public sealed record OverviewLayoutDto(
     int SchemaVersion,
@@ -24,17 +18,8 @@ public sealed record OverviewLayoutDto(
 }
 
 /// <summary>
-/// One widget placed on the board. Hand-mirrored in <c>mnemo-web/src/api/types.ts</c>; the C#
-/// side is authoritative.
-/// <para>
-/// <c>Column</c> and <c>Row</c> of <c>-1</c> mean unassigned, not invalid: the layout engine
-/// drops such a widget into the first free cell and the store persists the coordinates it
-/// lands on. A client seeding a fresh board sends -1 rather than guessing at placement.
-/// </para>
-/// <para>
-/// <c>Settings</c> values are string-encoded and culture-invariant, matching the stored model;
-/// the widget that owns a key is the only thing that knows how to read it back.
-/// </para>
+/// A Column or Row of -1 means unassigned and the layout engine places such a widget in the first free cell.
+/// Settings values are culture invariant strings.
 /// </summary>
 public sealed record WidgetInstanceDto(
     Guid InstanceId,
@@ -55,10 +40,7 @@ public sealed record WidgetInstanceDto(
         model.Settings);
 }
 
-/// <summary>
-/// A widget's column x row span in grid units, not pixels. Hand-mirrored in
-/// <c>mnemo-web/src/api/types.ts</c>; the C# side is authoritative.
-/// </summary>
+/// <summary>A column and row span in grid units. Never pixels.</summary>
 public sealed record WidgetSizeDto(int Columns, int Rows)
 {
     public static WidgetSizeDto FromModel(WidgetSize model) => new(model.Columns, model.Rows);

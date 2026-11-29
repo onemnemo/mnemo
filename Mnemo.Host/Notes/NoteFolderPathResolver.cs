@@ -4,14 +4,11 @@ using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Host.Notes;
 
-/// <summary>
-/// Finds or creates the folders along a picked folder's path. Names match ignoring case.
-/// </summary>
+// Names match ignoring case.
 internal sealed class NoteFolderPathResolver(INoteFolderService folders, string? baseFolderId)
 {
     private List<NoteFolder>? _known;
 
-    /// <summary>Empty segments are skipped, so an empty path is the destination.</summary>
     public async Task<(string? FolderId, string? Error)> ResolveAsync(string? path)
     {
         _known ??= (await folders.GetAllFoldersAsync().ConfigureAwait(false)).ToList();

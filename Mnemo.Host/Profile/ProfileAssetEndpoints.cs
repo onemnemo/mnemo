@@ -6,16 +6,12 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Profile;
 
-/// <summary>
-/// Upload and serve for a user-supplied profile picture. The bundled avatars ship with the
-/// client and need no endpoint; only a picture from the user's own files does.
-/// </summary>
+// Bundled avatars ship with the client so only user pictures need an endpoint.
 public static class ProfileAssetEndpoints
 {
     public static void MapProfileAssets(this IEndpointRouteBuilder endpoints)
     {
-        // The multipart body is read directly rather than bound as IFormFile so no antiforgery
-        // filter is attached - loopback binding plus the bearer token are the security boundary.
+        // No antiforgery filter is attached since the loopback binding and bearer token are the security boundary.
         endpoints.MapPost("/api/profile/avatar", async (HttpRequest request, CancellationToken cancellationToken) =>
         {
             if (!request.HasFormContentType)

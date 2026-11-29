@@ -16,20 +16,7 @@ using Mnemo.Host.Trash;
 
 namespace Mnemo.Host.Notes;
 
-/// <summary>
-/// Note import and export. Same shape as <see cref="TransferEndpoints"/> and the same
-/// <see cref="TransferStagingStore"/> underneath it, driving the note adapters instead of the
-/// flashcard ones: a browser cannot hand the coordinator a file path the way the desktop's file
-/// dialog does, so <c>POST uploads</c> stages a file and reports what is in it, then
-/// <c>POST import</c> commits the staged files the user confirmed, and <c>POST export</c> streams a
-/// generated file back for download.
-/// <para>
-/// The two note formats are not symmetric. A <c>.mnemo</c> package carries any number of notes plus
-/// their folders and images; a <c>.md</c> file is one note with no id, so it exports one note at a
-/// time and collides by title rather than id. The export route enforces that asymmetry so a caller
-/// cannot ask markdown to carry a selection it has no way to represent.
-/// </para>
-/// </summary>
+// Markdown holds one note with no id so the export route refuses a selection in that format.
 public static class NoteTransferEndpoints
 {
     private const string NotesContentType = "notes";
@@ -37,7 +24,6 @@ public static class NoteTransferEndpoints
 
     private const string MarkdownFormatId = "notes.markdown";
 
-    // Keeps one synchronous import bounded.
     private const int MaxBatchFiles = 50;
 
     public static void MapNoteTransfer(this IEndpointRouteBuilder endpoints)
@@ -53,8 +39,7 @@ public static class NoteTransferEndpoints
 
     private static void MapUploads(IEndpointRouteBuilder endpoints)
     {
-        // The multipart body is read directly rather than bound as IFormFile so no antiforgery
-        // filter is attached; loopback binding plus the bearer token are the security boundary.
+        // No antiforgery filter is attached since the loopback binding and bearer token are the security boundary.
         endpoints.MapPost("/api/notes/transfer/uploads", async (
                 HttpRequest request,
                 IImportExportCoordinator transfer,
@@ -63,10 +48,7 @@ public static class NoteTransferEndpoints
                 if (!request.HasFormContentType)
                     return Results.BadRequest(new ErrorDto("invalid_upload", "Expected a multipart form upload."));
 
-                // Kestrel's default 30 MB body / 128 MB form limits sit below what a note package
-                // full of images can reach. Without raising them the size check below is dead code:
-                // an oversized upload dies in the framework as a generic 500 before the friendly
-                // message can fire.
+                // Kestrel's default limits are too small for a note package with images.
                 var sizeLimit = request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>();
                 if (sizeLimit is { IsReadOnly: false })
                     sizeLimit.MaxRequestBodySize = TransferLimits.MaxRequestBytes;
@@ -111,24 +93,21 @@ public static class NoteTransferEndpoints
                             new ImportExportRequest
                             {
                                 ContentType = NotesContentType,
-                                // Named explicitly rather than left to the coordinator's extension
-                                // guess, which falls back to an arbitrary adapter when nothing matches.
+                                // Named so the coordinator does not guess the adapter from the extension.
                                 FormatId = format.FormatId,
                                 FilePath = path,
                             },
                             cancellationToken)
                         .ConfigureAwait(false);
 
-                    // A file that cannot be read is reported rather than rejected: the dialog lists
-                    // it with the reason attached, which is more use than a bare "upload failed".
+                    // Reported rather than rejected so the dialog can list the file with its reason.
                     if (!preview.IsSuccess || preview.Value is null)
                     {
                         return Results.Ok(Described(uploadId, path, file.Length, format, canImport: false, noteCount: null,
                             warnings: [TransferWarningDto.UploadPreviewFailed(preview.ErrorMessage)]));
                     }
 
-                    // Both note previews report a count that means what it says (a package reads its
-                    // manifest, markdown is always one note), so it is surfaced whenever present.
+                    // A package reads its manifest and markdown is always one note so the count is accurate.
                     int? noteCount = preview.Value.DiscoveredCounts.TryGetValue(NotesContentType, out var counted)
                         ? counted
                         : null;
@@ -139,18 +118,14 @@ public static class NoteTransferEndpoints
                 }
                 catch (Exception)
                 {
-                    // The staged copy is only useful to the import that was going to follow. A client
-                    // that aborted mid-upload, or a preview that threw, leaves bytes nobody will ask
-                    // for, and an aborted upload is routine here since removing a file from the dialog
-                    // queue cancels its request.
+                    // Deleted when the preview throws since nothing else would remove it.
                     TransferStagingStore.DeleteUpload(uploadId);
                     throw;
                 }
             })
             .RequireNotesMigrated();
 
-        // Removing a file from the dialog queue, or closing it, gives back the staged bytes now
-        // instead of leaving them for the sweep.
+        // Frees the staged bytes now rather than at the next sweep.
         endpoints.MapDelete("/api/notes/transfer/uploads/{uploadId}", (string uploadId) =>
             {
                 TransferStagingStore.DeleteUpload(uploadId);
@@ -170,17 +145,14 @@ public static class NoteTransferEndpoints
                 ILoggerService logger,
                 CancellationToken cancellationToken) =>
             {
-                // Deduplicated first: the same id twice would import once and then report the second
-                // occurrence as a missing file, because importing consumes the staged bytes.
+                // Deduplicated first since importing consumes the staged bytes.
                 var uploadIds = (body.UploadIds ?? []).Distinct(StringComparer.Ordinal).ToList();
                 if (uploadIds.Count == 0)
                     return Results.BadRequest(new ErrorDto("no_uploads", "No files were selected to import."));
                 if (uploadIds.Count > MaxBatchFiles)
                     return Results.BadRequest(new ErrorDto("too_many_files", $"At most {MaxBatchFiles} files can be imported at once."));
 
-                // Rejected rather than allowed to fall back. The option parser answers an unknown
-                // policy with KeepBoth, so a typo would quietly duplicate content the user asked to
-                // have overwritten, a wrong outcome reported as success.
+                // Rejected rather than defaulted since an unknown policy would otherwise map to KeepBoth.
                 var policy = ImportConflictPolicy.KeepBoth;
                 if (!string.IsNullOrWhiteSpace(body.ConflictPolicy) &&
                     !Enum.TryParse(body.ConflictPolicy, ignoreCase: true, out policy))
@@ -191,9 +163,7 @@ public static class NoteTransferEndpoints
 
                 var targetFolderId = string.IsNullOrWhiteSpace(body.TargetFolderId) ? null : body.TargetFolderId.Trim();
 
-                // Refused before any staged file is consumed, the way the create route refuses a
-                // folder. The markdown adapter files a note into whatever id it is handed, and a
-                // note in a folder that does not exist is one the sidebar can never show.
+                // Checked before any staged file is consumed since a note in a missing folder never shows.
                 if (targetFolderId is not null)
                 {
                     var known = await folders.GetAllFoldersAsync().ConfigureAwait(false);
@@ -202,8 +172,7 @@ public static class NoteTransferEndpoints
                 }
 
                 var paths = new NoteFolderPathResolver(folders, targetFolderId);
-                // The adapters count notes but do not name them. The note a one-file import made is
-                // the id that is new afterwards. A replace leaves no new id.
+                // Adapters do not name notes so a one-file import finds its note by its new id.
                 var notesBefore = uploadIds.Count == 1
                     ? (await noteService.GetAllNoteSummariesAsync().ConfigureAwait(false))
                         .Select(note => note.NoteId)
@@ -214,8 +183,7 @@ public static class NoteTransferEndpoints
                 var warnings = new List<TransferWarningDto>();
                 var errors = new ImportErrors();
 
-                // Every id is accounted for even if the loop leaves early: a staged file whose
-                // import never ran is still nobody's but ours to clean up.
+                // Every id is accounted for even on an early exit. No staged file is left behind.
                 var pending = new HashSet<string>(uploadIds, StringComparer.Ordinal);
 
                 try
@@ -264,10 +232,7 @@ public static class NoteTransferEndpoints
                             if (fileFolderId is not null)
                                 request.Options[ImportExportOptionKeys.TargetFolderId] = fileFolderId;
 
-                            // Deliberately not the request's token. An import writes notes and
-                            // folders as it goes, so cancelling one part-way leaves the corpus
-                            // holding half a file with nothing to say so, the same reason grading a
-                            // study card does not take RequestAborted either.
+                            // Not the request token since a cancel would leave the corpus with part of a file.
                             var result = await transfer.ImportAsync(request, CancellationToken.None).ConfigureAwait(false);
                             var value = result.Value;
                             if (!result.IsSuccess || value is null || !value.Success)
@@ -277,27 +242,21 @@ public static class NoteTransferEndpoints
                             }
 
                             succeeded++;
-                            // Both note adapters count the same unit, so unlike flashcards this needs
-                            // no before/after library scan.
+                            // Both adapters count notes the same way so no before and after scan is needed.
                             if (value.ProcessedCounts.TryGetValue(NotesContentType, out var notes))
                                 importedNotes += notes;
 
-                            // Attributed, because a batch that all warn about the same missing image
-                            // would otherwise be indistinguishable from one another. The file name
-                            // travels as a parameter rather than being spliced into the text, so it
-                            // still resolves to a real sentence once translated.
+                            // Passed as a parameter so the sentence still reads correctly once translated.
                             warnings.AddRange(value.Warnings.Select(warning => TransferWarningDto.FromModel(warning).WithFileName(name)));
                         }
                         catch (Exception ex)
                         {
-                            // An adapter is free to throw, and one bad file must not discard the
-                            // results of the files around it.
+                            // One bad file must not discard the results of the files around it.
                             errors.Add("ImportFileFailed", name, $"{ex.GetType().Name}: {ex.Message}");
                         }
                         finally
                         {
-                            // Consumed either way: a file that failed is not going to succeed on a
-                            // retry of the same bytes, and the user re-adds it to try again.
+                            // Consumed either way since a failed file fails the same way on retry.
                             pending.Remove(uploadId);
                             TransferStagingStore.DeleteUpload(uploadId);
                         }
@@ -309,7 +268,7 @@ public static class NoteTransferEndpoints
                         TransferStagingStore.DeleteUpload(leftover);
                 }
 
-                // The notification groups repeats; the app log keeps the full list.
+                // The notification groups repeats while the app log keeps the full list.
                 await InboxSources.ImportFailedAsync(inbox, logger, errors.Log).ConfigureAwait(false);
                 TransferWarningLog.Log(logger, LogCategory, warnings);
 
@@ -362,8 +321,7 @@ public static class NoteTransferEndpoints
                     return Results.BadRequest(new ErrorDto("markdown_single_note",
                         "Markdown exports one note at a time. Use the package format for a selection."));
 
-                // Markdown needs the note itself (it has no id to resolve later); the package takes
-                // the ids and reads them itself. The single load also names the download.
+                // Markdown needs the note itself since it has no id to resolve later.
                 object payload;
                 string? downloadTitle = null;
                 if (isMarkdown)
@@ -422,9 +380,7 @@ public static class NoteTransferEndpoints
 
                     var downloadName = BuildDownloadName(downloadTitle, extension);
 
-                    // DeleteOnClose hands cleanup to the response pipeline: the staged copy lives
-                    // exactly as long as it takes to write it to the client, including when the
-                    // client disconnects part-way through.
+                    // DeleteOnClose ties cleanup to the response so the staged copy lives until it is sent.
                     var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024,
                         FileOptions.DeleteOnClose | FileOptions.Asynchronous);
                     return Results.File(stream, ContentTypeFor(extension), downloadName);
@@ -435,9 +391,7 @@ public static class NoteTransferEndpoints
                 }
                 catch (Exception)
                 {
-                    // Nothing downstream will ever open this file, so nothing else would delete it.
-                    // Covers a cancelled export, an adapter that threw part-way through writing, and
-                    // a handle that could not be opened once it had.
+                    // Nothing else deletes this file if the export throws.
                     ExportDestination.Discard(path);
                     throw;
                 }
@@ -456,7 +410,6 @@ public static class NoteTransferEndpoints
         PackageEvidenceDto? evidence = null) =>
         new(uploadId, Path.GetFileName(path), sizeBytes, format.FormatId, format.DisplayName, canImport, noteCount, warnings, evidence);
 
-    /// <summary>The import format an extension belongs to, or null when nothing claims it.</summary>
     private static ImportExportCapability? ResolveImportFormat(IImportExportCoordinator transfer, string? extension)
     {
         if (string.IsNullOrWhiteSpace(extension))
@@ -467,17 +420,13 @@ public static class NoteTransferEndpoints
                 c.Extensions.Any(ext => string.Equals(ext, extension, StringComparison.OrdinalIgnoreCase)));
     }
 
-    /// <summary>
-    /// What the browser saves the download as: one note exports under its own title, a selection
-    /// under a generic name, matching the names the desktop's save dialog suggests.
-    /// </summary>
     private static string BuildDownloadName(string? title, string extension)
     {
         var name = string.IsNullOrWhiteSpace(title) ? "notes" : title;
 
         name = PortableFileName.ReplaceInvalidCharacters(name);
 
-        // Trimmed again after the dots: a space a trailing dot was hiding would otherwise stay.
+        // A space that a trailing dot hid is removed by the second trim.
         name = name.Trim().Trim('.').Trim();
         return (string.IsNullOrWhiteSpace(name) || ReservedFileNames.IsReserved(name) ? "notes" : name) + extension;
     }

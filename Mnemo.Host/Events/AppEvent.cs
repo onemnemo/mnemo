@@ -1,8 +1,4 @@
 namespace Mnemo.Host.Events;
 
-/// <summary>
-/// One server-to-client push. <see cref="Type"/> becomes the SSE <c>event:</c>
-/// name the browser dispatches on; <see cref="Data"/> is serialized as the JSON
-/// <c>data:</c> payload.
-/// </summary>
+/// <summary>Type becomes the SSE event name the browser dispatches on.</summary>
 public sealed record AppEvent(string Type, object? Data);

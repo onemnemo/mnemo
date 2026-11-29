@@ -10,38 +10,24 @@ using Mnemo.Infrastructure.Services.Updates;
 
 namespace Mnemo.Host.Updates;
 
-/// <summary>Where the update pipeline currently is. One value, so the SPA renders from a single field.</summary>
-/// <remarks>
-/// Serialized by name. The SPA branches on these strings, and the ordinals are not part of
-/// any contract, so a value inserted in the middle of this list must not silently move
-/// another one. The converter is declared here rather than on the whole host so no other
-/// endpoint's shape changes with it.
-/// </remarks>
+// The SPA branches on these names, so they serialize by name.
 [JsonConverter(typeof(JsonStringEnumConverter<UpdateStage>))]
 public enum UpdateStage
 {
-    /// <summary>Nothing has been checked this session.</summary>
     Idle,
     Checking,
     /// <summary>A check completed and the selected channel had nothing newer.</summary>
     UpToDate,
-    /// <summary>A newer build exists and has not been downloaded.</summary>
     Available,
     Downloading,
-    /// <summary>Downloaded and staged; the next apply restarts into it.</summary>
+    /// <summary>Downloaded and staged. The next apply restarts into it.</summary>
     Ready,
-    /// <summary>The last operation failed. <see cref="UpdateStatus.Error"/> says which.</summary>
     Failed,
 }
 
-/// <param name="Version">The running version.</param>
-/// <param name="Channel">The normalized selected update channel.</param>
-/// <param name="RunningChannel">The channel inferred from the running version, independent of the selected channel.</param>
 /// <param name="SupportsInAppApply">False for portable and unpackaged builds.</param>
-/// <param name="AwaitingChannelCatchUp">The selected channel has not reached the running version.</param>
-/// <param name="ShouldPrompt">Whether the available update warrants a prompt, accounting for snoozed and skipped offers.</param>
-/// <param name="Skipped">Whether the available version is skipped.</param>
-/// <param name="Error">A translated error code, or null unless the stage is Failed.</param>
+/// <param name="ShouldPrompt">Clear for a snoozed or skipped offer.</param>
+/// <param name="Error">A translated error code. Null unless the stage is Failed.</param>
 public sealed record UpdateStatus(
     UpdateStage Stage,
     string Version,
@@ -57,44 +43,18 @@ public sealed record UpdateStatus(
     bool Skipped,
     string? Error);
 
-/// <summary>
-/// The check / download / apply state machine, and the only thing that talks to
-/// <see cref="IUpdateService"/>.
-/// </summary>
-/// <remarks>
-/// <para>
-/// A singleton rather than per-request work because the interesting state is not in the
-/// database: the Velopack update object resolved by a check is what a later download and
-/// apply operate on, and it lives in the service instance. An endpoint that re-checked on
-/// every call would also re-download.
-/// </para>
-/// <para>
-/// Every transition is pushed over the event stream as a whole status rather than a delta.
-/// The SPA then has one shape to render and no ordering to reconstruct, which matters
-/// because download progress arrives faster than a React render.
-/// </para>
-/// </remarks>
-/// <summary>
-/// <see cref="AutomaticChecks"/> is off for a dev run. Its version comes from the build props
-/// and trails every release, so each launch would otherwise offer an update. A manual check
-/// still runs.
-/// </summary>
+/// <summary>Automatic checks are off in a dev run since the build props version trails every release.</summary>
 public sealed record UpdateCheckOptions(bool AutomaticChecks);
 
+/// <summary>A singleton because the update object from a check is what a later download and apply use.</summary>
 public sealed class UpdateCoordinator
 {
-    /// <summary>How long an automatic check waits after the last one. Matches the desktop's gate.</summary>
+    /// <summary>Matches the desktop's gate.</summary>
     public static readonly TimeSpan AutoCheckCooldown = TimeSpan.FromHours(6);
 
-    /// <summary>How long "Later" holds the prompt off, if the app is not relaunched first.</summary>
     public static readonly TimeSpan SnoozeDuration = TimeSpan.FromHours(24);
 
-    /// <summary>
-    /// How many launches "Later" holds it off for. The snooze ends at whichever of this and
-    /// <see cref="SnoozeDuration"/> arrives first: someone who has closed and reopened the
-    /// app twice since dismissing is between tasks, which is a better moment to ask again
-    /// than an arbitrary hour of the following day.
-    /// </summary>
+    /// <summary>The snooze ends at the first of this many launches or SnoozeDuration.</summary>
     public const int SnoozeLaunches = 2;
 
     private readonly IUpdateService _updates;
@@ -102,8 +62,7 @@ public sealed class UpdateCoordinator
     private readonly IAppEventPublisher _events;
     private readonly ILoggerService _logger;
 
-    // One operation at a time. Two concurrent checks would race over the service's
-    // pending-update field, and a download started twice would write the same file twice.
+    // One operation at a time because concurrent checks would race over the pending update.
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     private UpdateStage _stage = UpdateStage.Idle;
@@ -114,13 +73,10 @@ public sealed class UpdateCoordinator
     private bool _shouldPrompt;
     private bool _skipped;
 
-    // Tracks whether the service still holds the resolved download object. Restored offers have
-    // metadata only.
+    // Restored offers hold metadata only. The service may not hold the download.
     private bool _serviceHoldsOffer;
 
-    // The launch bookkeeping runs once per process, not once per page load: the SPA calls
-    // it on mount, and a reload during development would otherwise spend a snooze launch
-    // and eat the post-update toast before anyone saw it.
+    // Runs once per process because a dev reload would otherwise spend a snooze launch and eat the toast.
     private int _launchHandled;
 
     private readonly UpdateCheckOptions _options;
@@ -149,20 +105,7 @@ public sealed class UpdateCoordinator
         return BuildStatus(channel, await ReadLastCheckedAsync().ConfigureAwait(false));
     }
 
-    /// <summary>
-    /// Reads the selected channel, forgetting anything the previous one found.
-    /// </summary>
-    /// <remarks>
-    /// The channel is a plain setting, written through the same endpoint as every other
-    /// dropdown, so nothing tells this class the track changed. Noticing it here means
-    /// every entry point notices it, because all three start by asking for the channel.
-    /// <para>
-    /// An in-flight or already staged download survives the switch. Those bytes are on
-    /// disk and the user asked for them; discarding a finished download because a
-    /// dropdown moved would be a worse surprise than installing the build they were
-    /// already waiting on.
-    /// </para>
-    /// </remarks>
+    // Every entry point reads the channel first because the setting does not notify this class.
     private async Task<string> ReadChannelAsync(CancellationToken cancellationToken)
     {
         var channel = await _updates.GetChannelAsync(cancellationToken).ConfigureAwait(false);
@@ -186,15 +129,7 @@ public sealed class UpdateCoordinator
         return channel;
     }
 
-    /// <summary>
-    /// Decides whether the app may raise a toast about the pending update on its own.
-    /// </summary>
-    /// <remarks>
-    /// Read at the end of a check rather than when the status is built, because the answer
-    /// costs three settings reads and the status is built on every percent of a download.
-    /// Nothing between two checks can turn a "no" back into a "yes": snoozing and skipping
-    /// both write here and set the flags themselves.
-    /// </remarks>
+    /// <summary>Nothing between checks turns a no into a yes because snoozing and skipping set the flags.</summary>
     private async Task RefreshPromptGateAsync()
     {
         if (_available is null)
@@ -212,20 +147,7 @@ public sealed class UpdateCoordinator
         _shouldPrompt = !_skipped && !UpdateGatePolicy.IsSnoozeActive(remindAt, launches);
     }
 
-    /// <summary>
-    /// Restores an offer a previous process found, for a process that has none of its own.
-    /// </summary>
-    /// <remarks>
-    /// Only reached once an automatic check has just declined to run because the cooldown
-    /// has not passed: the answer from the last real check is still the newest one there
-    /// is, and it is on disk because <see cref="CheckAsync"/> writes it there the moment
-    /// one is found. A process that already knows about an offer, including one that is
-    /// mid-download, is left alone. Routed through <see cref="RefreshPromptGateAsync"/>
-    /// rather than a separate check, so a resumed offer honours snooze and skip exactly as
-    /// a freshly found one does.
-    /// A declined offer stays on disk for the next real check to replace; see
-    /// <see cref="UpdateGatePolicy.ShouldResumeOffer"/>.
-    /// </remarks>
+    /// <summary>Snooze and skip still apply to a restored offer.</summary>
     private async Task ResumePendingOfferAsync(string channel)
     {
         if (_available is not null)
@@ -235,7 +157,7 @@ public sealed class UpdateCoordinator
         if (string.IsNullOrEmpty(json))
             return;
 
-        // A corrupt write is treated as no offer at all rather than something worth failing over.
+        // A corrupt write counts as no offer.
         var stored = AppUpdateInfoPersistence.Read(json);
         if (stored is null)
             return;
@@ -245,22 +167,13 @@ public sealed class UpdateCoordinator
             return;
 
         _available = stored.Offer;
-        // A persisted offer does not retain its resolved download object.
         _serviceHoldsOffer = false;
         _error = null;
         _stage = UpdateStage.Available;
         await RefreshPromptGateAsync().ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Once per process: spends a launch of any active snooze, and hands back the version
-    /// this launch was updated into, if it was.
-    /// </summary>
-    /// <remarks>
-    /// Both halves belong to the launch rather than to a check, which is why they are one
-    /// call. The post-update version is cleared as it is read: it exists to be said once,
-    /// and a marker left on disk would say it again at every launch after.
-    /// </remarks>
+    /// <summary>The post-update version is cleared as it is read so it shows once.</summary>
     public async Task<string?> BeginLaunchAsync(CancellationToken cancellationToken = default)
     {
         if (Interlocked.Exchange(ref _launchHandled, 1) == 1)
@@ -280,7 +193,6 @@ public sealed class UpdateCoordinator
         return string.IsNullOrEmpty(updatedTo) ? null : updatedTo;
     }
 
-    /// <summary>Holds the prompt off for a day or two launches, whichever comes first.</summary>
     public async Task<UpdateStatus> SnoozeAsync(CancellationToken cancellationToken = default)
     {
         var channel = await ReadChannelAsync(cancellationToken).ConfigureAwait(false);
@@ -292,14 +204,7 @@ public sealed class UpdateCoordinator
         return BuildStatus(channel, await ReadLastCheckedAsync().ConfigureAwait(false));
     }
 
-    /// <summary>
-    /// Stops the app raising the pending version again on its own.
-    /// </summary>
-    /// <remarks>
-    /// Only the prompt is skipped. The updater keeps offering the same version in Settings,
-    /// because "stop telling me about this" and "never install this" are different requests
-    /// and only the first one was made.
-    /// </remarks>
+    /// <summary>Only the prompt is skipped because the updater still offers the version in Settings.</summary>
     public async Task<UpdateStatus> SkipAvailableVersionAsync(CancellationToken cancellationToken = default)
     {
         var channel = await ReadChannelAsync(cancellationToken).ConfigureAwait(false);
@@ -315,16 +220,7 @@ public sealed class UpdateCoordinator
         return BuildStatus(channel, await ReadLastCheckedAsync().ConfigureAwait(false));
     }
 
-    /// <summary>
-    /// Runs a check, or declines to when <paramref name="automatic"/> and the user has
-    /// either turned automatic checks off or had one recently. A dev run declines every
-    /// automatic check (see <see cref="UpdateCheckOptions"/>).
-    /// </summary>
-    /// <remarks>
-    /// The gate lives here rather than in the caller so both the startup check and any
-    /// future caller obey it. A declined automatic check is not an error: it answers with
-    /// the status as it stands.
-    /// </remarks>
+    /// <summary>A declined check is not an error and returns the current status.</summary>
     public async Task<UpdateStatus> CheckAsync(bool automatic, CancellationToken cancellationToken = default)
     {
         var channel = await ReadChannelAsync(cancellationToken).ConfigureAwait(false);
@@ -345,8 +241,7 @@ public sealed class UpdateCoordinator
             }
         }
 
-        // A download already in flight or staged is the more advanced state; re-checking
-        // would discard the very update the user is waiting on.
+        // Re-checking would discard the staged or in-flight update the user is waiting on.
         if (_stage is UpdateStage.Downloading or UpdateStage.Ready)
             return BuildStatus(channel, lastChecked);
 
@@ -388,14 +283,7 @@ public sealed class UpdateCoordinator
         }
     }
 
-    /// <summary>
-    /// Starts downloading the pending update and returns immediately.
-    /// </summary>
-    /// <remarks>
-    /// Not awaited by the request: a self-contained build is a few hundred megabytes, and
-    /// a response held open for that long is a request the SPA has to nurse through a
-    /// timeout. Progress and the final stage arrive over the event stream instead.
-    /// </remarks>
+    /// <summary>The request does not await the download because a response held that long would time out.</summary>
     public async Task<UpdateStatus> BeginDownloadAsync(CancellationToken cancellationToken = default)
     {
         var channel = await ReadChannelAsync(cancellationToken).ConfigureAwait(false);
@@ -404,8 +292,7 @@ public sealed class UpdateCoordinator
         if (_stage is UpdateStage.Downloading or UpdateStage.Ready || _available is null)
             return BuildStatus(channel, lastChecked);
 
-        // Resolve restored offers before downloading. A manual check bypasses the automatic
-        // cooldown.
+        // A manual check bypasses the automatic cooldown.
         if (!_serviceHoldsOffer)
         {
             await CheckAsync(automatic: false, cancellationToken).ConfigureAwait(false);
@@ -420,8 +307,7 @@ public sealed class UpdateCoordinator
         _error = null;
         SetStage(UpdateStage.Downloading, channel, lastChecked);
 
-        // Detached from the request on purpose, so its cancellation token cannot abort a
-        // download because the caller navigated away.
+        // Detached so the request token cannot abort the download when the caller navigates away.
         _ = Task.Run(() => RunDownloadAsync(update, channel), CancellationToken.None);
         return BuildStatus(channel, lastChecked);
     }
@@ -433,8 +319,7 @@ public sealed class UpdateCoordinator
         {
             var lastChecked = await ReadLastCheckedAsync().ConfigureAwait(false);
 
-            // Reported only when the whole number changes: Velopack raises this per chunk,
-            // and an event per chunk would be thousands of SSE frames for one download.
+            // Publish only when the whole number changes because Velopack reports per chunk.
             var progress = new Progress<int>(percent =>
             {
                 var clamped = Math.Clamp(percent, 0, 100);
@@ -469,13 +354,9 @@ public sealed class UpdateCoordinator
         }
     }
 
-    /// <summary>True when there is a staged update to restart into.</summary>
     public bool CanApply => _stage == UpdateStage.Ready;
 
-    /// <summary>
-    /// Applies the staged update. Persist the version before restart, then restore the previous
-    /// settings if apply fails.
-    /// </summary>
+    /// <summary>The version is persisted before restart and settings are restored if apply fails.</summary>
     public async Task ApplyAsync()
     {
         var offer = _available;
@@ -507,17 +388,13 @@ public sealed class UpdateCoordinator
 
         await RollBackApplyAsync(markerWritten, offerCleared, storedOffer).ConfigureAwait(false);
 
-        // The channel read clears the error on a channel change, so the code the row shows
-        // is set after it rather than before.
+        // The channel read clears the error. Set the error after that read.
         var channel = await ReadChannelAsync(CancellationToken.None).ConfigureAwait(false);
         _error = UpdateErrorCodes.ApplyFailed;
         SetStage(UpdateStage.Failed, channel, await ReadLastCheckedAsync().ConfigureAwait(false));
     }
 
-    /// <summary>
-    /// Restores both pre-apply settings independently. Use the persisted offer to avoid
-    /// resurrecting a skipped update; log storage failures without interrupting the second write.
-    /// </summary>
+    /// <summary>Uses the persisted offer so a skipped update is not revived. A storage failure does not stop the second write.</summary>
     private async Task RollBackApplyAsync(bool markerWritten, bool offerCleared, string? storedOffer)
     {
         if (markerWritten)

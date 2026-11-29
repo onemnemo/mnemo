@@ -8,23 +8,15 @@ using Mnemo.Infrastructure.Services;
 
 namespace Mnemo.Host.Mindmap;
 
-/// <summary>
-/// Upload and serve for the images a map can carry on its canvas.
-/// <para>
-/// Deleting an image element never deletes its file: undo can bring the element back, and the file is
-/// cheap next to losing the picture. Files no map names at all are the sweeper's business.
-/// </para>
-/// </summary>
+// Deleting an image element never deletes its file because undo can restore it.
 public static class MindmapAssetEndpoints
 {
     public static void MapMindmapAssets(this IEndpointRouteBuilder endpoints)
     {
-        // The multipart body is read directly rather than bound as IFormFile so no antiforgery
-        // filter is attached - loopback binding plus the bearer token are the security boundary.
+        // No antiforgery filter is attached since the loopback binding and bearer token are the security boundary.
         endpoints.MapPost("/api/mindmaps/assets", async (HttpRequest request, SharedImageStore images, CancellationToken cancellationToken) =>
         {
-            // Extensions are the ones a browser can render, which is a subset of what the desktop
-            // picker offered: a TIFF on the canvas would upload and then draw as a broken image.
+            // Only browser-renderable types since a TIFF would upload and draw as a broken image.
             if (!request.HasFormContentType)
                 return Results.BadRequest(new ErrorDto("invalid_upload", "Expected a multipart form upload."));
 

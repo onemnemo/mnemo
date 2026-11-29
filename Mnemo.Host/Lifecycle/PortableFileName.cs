@@ -1,11 +1,6 @@
 namespace Mnemo.Host.Lifecycle;
 
-/// <summary>
-/// Replaces the characters a file name cannot hold on some platform. <c>Path.GetInvalidFileNameChars</c>
-/// is only the slash and NUL on macOS and Linux, so an export named after a title would keep
-/// <c>: ? * " &lt; &gt; |</c> there and fail once the file reaches a Windows or FAT volume. The set is
-/// fixed so a name comes out the same on every platform.
-/// </summary>
+// The set is fixed here because GetInvalidFileNameChars only covers slash and NUL on macOS and Linux.
 public static class PortableFileName
 {
     private const string Reserved = "\"*/:<>?\\|";

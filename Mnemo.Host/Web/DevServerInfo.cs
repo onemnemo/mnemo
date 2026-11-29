@@ -2,12 +2,7 @@ using System.Text.Json;
 
 namespace Mnemo.Host.Web;
 
-/// <summary>
-/// In dev mode the page is served by Vite, so the templated-index token channel
-/// does not exist. The host instead writes {port, token} to mnemo-web/.dev/api.json
-/// (gitignored); the Vite proxy reads it per request and injects the Authorization
-/// header server-side, keeping the SPA code identical in both modes.
-/// </summary>
+/// <summary>Dev mode has no templated index token. The Vite proxy reads the port and token from this file.</summary>
 public static class DevServerInfo
 {
     public static string? Write(int apiPort, string bearerToken)
@@ -27,7 +22,6 @@ public static class DevServerInfo
         if (!string.IsNullOrWhiteSpace(overridePath))
             return Path.GetFullPath(overridePath);
 
-        // Dev builds run from <repo>/Mnemo.Host/bin/...; walk up to the repo root.
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null)
         {

@@ -8,15 +8,7 @@ namespace Mnemo.Host.Notes;
 
 public static class NotesReady
 {
-    /// <summary>
-    /// Closes a note endpoint until the sid backfill has finished and validated. Every note route
-    /// carries this, reads included: a half-migrated corpus is one where some blocks can be addressed
-    /// by sid and some cannot, and a caller that reads such a note has no way to tell which it got.
-    /// <para>
-    /// 503 rather than 500 because it is a real state the client can act on (the app is starting, or
-    /// the migration failed and will be retried on the next launch), not a bug in the request.
-    /// </para>
-    /// </summary>
+    // Reads are closed too since a reader cannot tell which blocks have sids in a half-migrated corpus.
     public static RouteHandlerBuilder RequireNotesMigrated(this RouteHandlerBuilder builder) =>
         builder.AddEndpointFilter(async (context, next) =>
         {

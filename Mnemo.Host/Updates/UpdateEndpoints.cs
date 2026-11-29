@@ -8,28 +8,13 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Updates;
 
-/// <summary>
-/// The SPA's view of the updater: what state it is in, and the three things a user can
-/// ask of it.
-/// </summary>
-/// <remarks>
-/// Every route answers with the whole <see cref="UpdateStatus"/> rather than an
-/// acknowledgement, so a client that has just started and one that has been listening
-/// all along end up with the same object. The long-running halves (download, apply) do
-/// not hold their request open; they answer 202 and report through the event stream.
-/// </remarks>
+/// <summary>Every route answers with the whole UpdateStatus and download and apply answer 202.</summary>
 public static class UpdateEndpoints
 {
-    /// <param name="Automatic">
-    /// True for the check the app runs at startup, which is allowed to decline: it obeys
-    /// the auto-check setting and the cooldown. A check the user asked for never declines.
-    /// </param>
+    /// <summary>A startup check may decline. A check the user asked for never declines.</summary>
     public sealed record CheckRequest(bool Automatic);
 
-    /// <param name="UpdatedToVersion">
-    /// Set on the first launch after an update was applied, and only that one. Null every
-    /// other time, including on a second call within the same run.
-    /// </param>
+    /// <summary>Set on the first launch after an update. Null on every other call, even in the same run.</summary>
     public sealed record LaunchNotice(string? UpdatedToVersion);
 
     public static void MapUpdates(this IEndpointRouteBuilder endpoints)
@@ -37,16 +22,14 @@ public static class UpdateEndpoints
         endpoints.MapGet("/api/updates/state", async (UpdateCoordinator coordinator, CancellationToken ct) =>
             await coordinator.GetStatusAsync(ct).ConfigureAwait(false));
 
-        // A POST because it spends things: a launch of any active snooze, and the one-shot
-        // marker left behind by the update that produced this build.
+        // A POST because the call spends a snooze launch and the one-shot update marker.
         endpoints.MapPost("/api/updates/launch", async (UpdateCoordinator coordinator, CancellationToken ct) =>
             new LaunchNotice(await coordinator.BeginLaunchAsync(ct).ConfigureAwait(false)));
 
         endpoints.MapPost("/api/updates/snooze", async (UpdateCoordinator coordinator, CancellationToken ct) =>
             await coordinator.SnoozeAsync(ct).ConfigureAwait(false));
 
-        // No 409 when there is nothing to skip. Unlike a download, this asks the app to stop
-        // saying something, and it has already stopped.
+        // No 409 when nothing is left to skip. The prompt is already off.
         endpoints.MapPost("/api/updates/skip", async (UpdateCoordinator coordinator, CancellationToken ct) =>
             await coordinator.SkipAvailableVersionAsync(ct).ConfigureAwait(false));
 
@@ -57,10 +40,7 @@ public static class UpdateEndpoints
         {
             var status = await coordinator.GetStatusAsync(ct).ConfigureAwait(false);
 
-            // A portable or unpackaged build has no Velopack layout to write into. The
-            // SPA hides the button in that case, so this is the belt to that braces:
-            // without it the download would fail deep in the service and surface as a
-            // generic error rather than "this build updates by hand".
+            // The SPA hides the button so this check is only a backstop against a generic error deep in the service.
             if (!status.SupportsInAppApply)
                 return Results.Json(
                     new ErrorDto("update_unsupported", "This build cannot install updates in place."),
@@ -82,10 +62,7 @@ public static class UpdateEndpoints
                     new ErrorDto("not_ready", "No downloaded update is waiting to be applied."),
                     statusCode: StatusCodes.Status409Conflict);
 
-            // Answered before it happens, because applying replaces this process: awaiting
-            // the call would mean the response never leaves. The client has already flushed
-            // its own work before asking, and the short delay is only there to let this
-            // response reach it.
+            // Answered before the apply because applying replaces this process. The short delay lets the response leave first.
             _ = Task.Run(async () =>
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(500)).ConfigureAwait(false);

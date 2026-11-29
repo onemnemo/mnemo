@@ -7,10 +7,7 @@ using Mnemo.Host.Startup;
 
 namespace Mnemo.Host.Flashcards;
 
-/// <summary>
-/// Records activity for sessions remaining at shutdown. Uses an awaited stop operation because
-/// stopping-token callbacks cannot await writes.
-/// </summary>
+/// <summary>Uses an awaited stop operation because stopping-token callbacks cannot await writes.</summary>
 internal sealed class StudySessionFlush : IHostedService
 {
     private readonly StudySessionRegistry _registry;
@@ -46,8 +43,7 @@ internal sealed class StudySessionFlush : IHostedService
         }
         catch (OperationCanceledException)
         {
-            // Respect the host deadline when a session gate remains blocked; remaining sessions
-            // are not recorded.
+            // Respect the host deadline when a session gate stays blocked. Remaining sessions go unrecorded.
             _logger.Warning(CrashLog.Category,
                 "The host stopped before every open study session had been recorded.");
         }

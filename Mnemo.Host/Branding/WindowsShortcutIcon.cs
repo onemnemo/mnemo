@@ -8,15 +8,7 @@ using Velopack.Locators;
 
 namespace Mnemo.Host.Branding;
 
-/// <summary>
-/// Points the Start menu, Desktop and pinned taskbar shortcuts of a Velopack install at the
-/// chosen icon file. The signed executable is never touched; only the links' icon location.
-/// </summary>
-/// <remarks>
-/// Velopack rewrites its shortcuts on every update, so this runs at each launch as well as
-/// after a change. A link whose target lies outside the install root belongs to someone else
-/// and is left alone. Links are never resolved, so a stale one is not searched for or fixed.
-/// </remarks>
+/// <summary>Velopack rewrites shortcuts on every update so this runs at each launch. The signed executable is never changed.</summary>
 [SupportedOSPlatform("windows")]
 internal sealed class WindowsShortcutIcon : IShortcutIconSync
 {
@@ -51,11 +43,7 @@ internal sealed class WindowsShortcutIcon : IShortcutIconSync
         _logger = logger;
     }
 
-    /// <summary>
-    /// The shortcuts of the running Velopack install, or null when there is nothing to own: a
-    /// development or portable run, or a redirected data root, which is a test or a side by side
-    /// profile and must not repaint the real install's shortcuts.
-    /// </summary>
+    /// <summary>Returns null for a development or portable run so a side by side profile never repaints the real shortcuts.</summary>
     public static WindowsShortcutIcon? ForInstalledApp(ILoggerService logger)
     {
         if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(MnemoAppPaths.DataDirEnvironmentVariable)))
@@ -86,7 +74,7 @@ internal sealed class WindowsShortcutIcon : IShortcutIconSync
 
     public Task<int> ApplyAsync(string? iconFile) => RunOnStaThread(() => Apply(iconFile));
 
-    /// <summary>The body of <see cref="ApplyAsync"/>. Must run on an STA thread.</summary>
+    /// <summary>Must run on an STA thread.</summary>
     internal int Apply(string? iconFile)
     {
         var wantedPath = iconFile is null ? _targetExe : Path.GetFullPath(iconFile);
@@ -150,7 +138,7 @@ internal sealed class WindowsShortcutIcon : IShortcutIconSync
         if (!IsUnderInstallRoot(target))
             return false;
 
-        // An empty location already shows the target's own icon, which is what the default wants.
+        // An empty location already shows the target's own icon. The default needs exactly that.
         var unchanged = currentIndex == 0 && (SamePath(currentPath, wantedPath) || isDefault && currentPath.Length == 0);
         if (unchanged)
             return false;
@@ -208,7 +196,7 @@ internal sealed class WindowsShortcutIcon : IShortcutIconSync
         }
     }
 
-    /// <summary>Runs <paramref name="work"/> on a fresh STA thread, which the shell link object requires.</summary>
+    /// <summary>The shell link object requires an STA thread.</summary>
     internal static Task<T> RunOnStaThread<T>(Func<T> work)
     {
         var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);

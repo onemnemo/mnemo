@@ -13,17 +13,11 @@ using Mnemo.Infrastructure.Services.Flashcards;
 
 namespace Mnemo.Host.Settings;
 
-/// <summary>
-/// The app-preferences surface the SPA reads at startup and writes on change,
-/// backed by the settings service and the same stored keys the rest of the app
-/// reads, so a preference set here is the one every other reader sees.
-/// </summary>
+// Backed by the same stored keys as the rest of the app so every reader sees a set preference.
 public static class SettingsEndpoints
 {
-    // The stored key holding the chosen UI language.
     private const string LanguageSettingKey = AppLanguage.SettingKey;
 
-    // The proofing languages, checked below against what actually shipped.
     private const string ProofingLanguageKey = "Proofing.Language";
     private const string ProofingLanguagesKey = "Proofing.Languages";
 
@@ -33,7 +27,7 @@ public static class SettingsEndpoints
         {
             var theme = await themes.GetCurrentThemeAsync().ConfigureAwait(false);
             var language = await AppLanguage.ResolveAsync(settings, localization).ConfigureAwait(false);
-            // The SPA renders with the lowercase id; the DB holds the canonical name.
+            // The SPA renders with the lowercase id while the store holds the canonical name.
             return new AppSettingsDto(theme.ToLowerInvariant(), language);
         });
 
@@ -45,8 +39,7 @@ public static class SettingsEndpoints
 
         endpoints.MapPut("/api/settings/theme", async (UpdateSettingDto body, IThemeService themes) =>
         {
-            // The SPA sends the lowercase id; ApplyThemeAsync matches case-insensitively,
-            // migrates a retired name and falls back to the default on a miss.
+            // ApplyThemeAsync matches case-insensitively and migrates retired names.
             await themes.ApplyThemeAsync(body.Value).ConfigureAwait(false);
             return Results.NoContent();
         });
@@ -54,8 +47,7 @@ public static class SettingsEndpoints
         endpoints.MapPut("/api/settings/language", async (UpdateSettingDto body, ISettingsService settings, ILocalizationService localization, CancellationToken cancellationToken) =>
         {
             await settings.SetAsync(LanguageSettingKey, body.Value).ConfigureAwait(false);
-            // Mirror the desktop: persisting the choice and switching the server's
-            // active culture are one action, so server-emitted strings follow.
+            // Persisting and switching the culture are one action so server strings follow.
             await localization.SetLanguageAsync(body.Value, cancellationToken).ConfigureAwait(false);
             return Results.NoContent();
         });
@@ -108,8 +100,7 @@ public static class SettingsEndpoints
                     if (items is null)
                         return InvalidValue($"'{key}' is stored as a {Shape(descriptor.Kind)}.");
 
-                    // The proofing set is the only list key, and it is written by the proofing
-                    // service so it shares one lock with the dictionary import.
+                    // Proofing languages are written by the proofing service so they share one lock with the dictionary import.
                     if (string.Equals(key, ProofingLanguagesKey, StringComparison.Ordinal))
                         return await WriteProofingLanguagesAsync(key, items, services).ConfigureAwait(false);
 
@@ -123,9 +114,6 @@ public static class SettingsEndpoints
         });
     }
 
-    /// <summary>
-    /// The array as <c>string[]</c>, or null when any element is something other than a string.
-    /// </summary>
     private static string[]? ReadStringList(JsonElement value)
     {
         var items = new List<string>();
@@ -140,15 +128,7 @@ public static class SettingsEndpoints
         return [.. items];
     }
 
-    /// <summary>
-    /// Stores the proofing languages through the proofing service, or answers 400 when one of them
-    /// names no language an engine serves.
-    /// <para>
-    /// A tag is refused rather than dropped for the same reason the single-language guard refuses
-    /// one: a settings page showing a choice that every check then ignores is worse than a failed
-    /// write.
-    /// </para>
-    /// </summary>
+    // A tag is refused rather than dropped since a choice every check ignores is worse than a failed write.
     internal static async Task<IResult> WriteProofingLanguagesAsync(string key, IReadOnlyList<string> requested, IServiceProvider services)
     {
         var proofing = services.GetRequiredService<IProofingService>();
@@ -161,7 +141,6 @@ public static class SettingsEndpoints
     private const string TagColoursKey = "Notes.TagColours";
     private const int MaxTagColoursLength = 64 * 1024;
 
-    /// <summary>Refuses a study day start that is not a whole hour from 0 to 23.</summary>
     internal static IResult? RejectBadDayStart(string key, JsonElement value)
     {
         if (!string.Equals(key, IStudyDayService.DayStartSettingKey, StringComparison.Ordinal)
@@ -175,10 +154,7 @@ public static class SettingsEndpoints
             : InvalidValue($"'{key}' is an hour from 0 to 23.");
     }
 
-    /// <summary>
-    /// Refuses a tag colour map that is not a JSON object of tag name to number, or is unreasonably
-    /// large. Returns null for every other key and for an empty value, which clears the map.
-    /// </summary>
+    // An empty value clears the map so it is allowed.
     internal static IResult? RejectBadTagColours(string key, JsonElement value)
     {
         if (!string.Equals(key, TagColoursKey, StringComparison.Ordinal) || value.ValueKind is not JsonValueKind.String)
@@ -215,15 +191,7 @@ public static class SettingsEndpoints
         _ => "string",
     };
 
-    /// <summary>
-    /// Refuses a proofing language with no dictionary behind it, and returns null for every other
-    /// key and every allowed value.
-    /// <para>
-    /// This is the one exposed key whose valid values depend on which dictionaries shipped rather
-    /// than on a fixed list, so the check has to ask the feature. Storing a language nothing can
-    /// check would leave the settings page showing a choice that every check then quietly ignores.
-    /// </para>
-    /// </summary>
+    // The valid values depend on the dictionaries shipped so the proofing service is asked.
     internal static IResult? RejectUnknownProofingLanguage(string key, JsonElement value, IServiceProvider services)
     {
         if (!string.Equals(key, ProofingLanguageKey, StringComparison.Ordinal))
@@ -232,8 +200,7 @@ public static class SettingsEndpoints
         if (value.ValueKind is not JsonValueKind.String)
             return null;
 
-        // Resolved here rather than taken as a handler parameter, so that a proofing service which
-        // cannot be constructed fails the one key that needs it instead of every settings write.
+        // Resolved here so a broken proofing service fails only the key that needs it.
         var proofing = services.GetRequiredService<IProofingService>();
         var language = value.GetString() ?? string.Empty;
         return proofing.IsInstalled(language)
@@ -241,24 +208,14 @@ public static class SettingsEndpoints
             : Results.BadRequest(new ErrorDto("proofing_language_unknown", $"'{language}' has no installed dictionary."));
     }
 
-    /// <summary>
-    /// Reads a setting as raw JSON, or null when nothing is stored.
-    /// <para>
-    /// This goes through <see cref="IStorageProvider"/> rather than
-    /// <see cref="ISettingsService"/> on purpose: the settings cache is keyed by value,
-    /// not by type, so priming it with a <see cref="JsonElement"/> would make every later
-    /// <c>GetAsync&lt;bool&gt;</c> in this process fail its type check and silently return
-    /// the caller's default.
-    /// </para>
-    /// </summary>
+    // Reads through IStorageProvider since caching a JsonElement would break later bool reads.
     private static async Task<JsonElement?> ReadRawAsync(IStorageProvider storage, string key)
     {
         var result = await storage.LoadAsync<JsonElement>(key).ConfigureAwait(false);
         if (!result.IsSuccess)
             return null;
 
-        // JsonElement is a struct, so a missing key comes back as default(JsonElement)
-        // rather than null; that reads as Undefined, alongside a stored JSON null.
+        // A missing key yields a default JsonElement that reads as undefined.
         var value = result.Value;
         return value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? null : value;
     }

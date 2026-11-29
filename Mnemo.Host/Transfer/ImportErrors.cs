@@ -2,10 +2,7 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Transfer;
 
-/// <summary>
-/// The files of an import batch that failed. The client receives each failure as a translation key
-/// with the file name as a parameter. The English detail stays in <see cref="Log"/>.
-/// </summary>
+// The English detail stays in Log while the client gets a translation key.
 internal sealed class ImportErrors
 {
     private readonly List<TransferWarningDto> _wire = new();

@@ -3,15 +3,7 @@ using System.Runtime.Versioning;
 
 namespace Mnemo.Host.Startup;
 
-/// <summary>
-/// The size the main window opens at.
-/// </summary>
-/// <remarks>
-/// The preferred size is a ceiling, not a promise. The app draws its own caption
-/// buttons, so a window taller or wider than the display puts them off-screen with
-/// no OS titlebar left to drag the window back by, and on a 1366x768 laptop an
-/// unclamped 1440x900 overhangs all four sides.
-/// </remarks>
+// The app draws its own caption buttons so a window larger than the display loses them.
 public static class WindowSizing
 {
     public const int PreferredWidth = 1440;
@@ -23,40 +15,24 @@ public static class WindowSizing
 
     public readonly record struct WindowBounds(int Width, int Height, int MinWidth, int MinHeight);
 
-    /// <summary>Measures the display and fits the window to it.</summary>
     public static WindowBounds Resolve() =>
         TryGetPrimaryWorkArea(out var width, out var height) ? Resolve(width, height) : Resolve(0, 0);
 
-    /// <summary>
-    /// Fits the preferred size into a work area. A non-positive dimension means the
-    /// work area could not be measured, and the preferred value stands.
-    /// </summary>
+    // A non-positive dimension means it could not be measured so the preferred value stands.
     public static WindowBounds Resolve(int workAreaWidth, int workAreaHeight)
     {
         var width = Fit(PreferredWidth, workAreaWidth);
         var height = Fit(PreferredHeight, workAreaHeight);
 
-        // A floor larger than the window it constrains would be enforced by the OS as a
-        // window bigger than the screen, which is the problem this type exists to avoid.
+        // A minimum above the window size would force a window bigger than the screen.
         return new WindowBounds(width, height, Math.Min(MinimumWidth, width), Math.Min(MinimumHeight, height));
     }
 
     private static int Fit(int preferred, int available) =>
         available > 0 ? Math.Min(preferred, available) : preferred;
 
-    /// <summary>
-    /// Photino only exposes its monitor list once the native window exists, which is
-    /// after the size that window should have been created at was needed, so the
-    /// measurement is taken from the OS directly.
-    /// </summary>
-    /// <remarks>
-    /// Only Windows reports a true work area here. The other two measure the whole
-    /// display, so a mac window is not held clear of the dock and a linux one is not
-    /// held clear of a panel. That is deliberate: reading the real usable rectangle
-    /// costs an AppKit or EWMH round trip on a startup path that has no toolkit loaded
-    /// yet, and every failure this type exists to prevent is a window larger than the
-    /// screen. A ceiling one panel too generous still prevents all of them.
-    /// </remarks>
+    // Photino exposes monitors only after the window exists. That is too late to size it.
+    // Only Windows reports a true work area. macOS and Linux measure the whole display.
     private static bool TryGetPrimaryWorkArea(out int width, out int height)
     {
         width = 0;
@@ -74,10 +50,7 @@ public static class WindowSizing
         return false;
     }
 
-    /// <remarks>
-    /// CoreGraphics reports points, which is the same unit a mac window is sized in,
-    /// so this one needs none of the scaling correction the Windows path does.
-    /// </remarks>
+    // Points are the unit a mac window is sized in. No scaling is needed.
     [SupportedOSPlatform("macos")]
     private static bool TryGetMacOSPrimaryDisplay(out int width, out int height)
     {
@@ -93,17 +66,11 @@ public static class WindowSizing
         }
         catch (Exception)
         {
-            // A window sized from the fallback beats a window that never opens.
             return false;
         }
     }
 
-    /// <remarks>
-    /// Xlib rather than a Wayland protocol because the shell runs under XWayland on a
-    /// Wayland session anyway, and a compositor that offers no X server at all leaves
-    /// the library missing, which lands on the fallback exactly as an unmeasurable
-    /// display should.
-    /// </remarks>
+    // Xlib is used because the shell runs under XWayland on Wayland sessions.
     [SupportedOSPlatform("linux")]
     private static bool TryGetLinuxPrimaryDisplay(out int width, out int height)
     {
@@ -113,8 +80,7 @@ public static class WindowSizing
         var display = IntPtr.Zero;
         try
         {
-            // Null asks for the session named by $DISPLAY, which is the one the app
-            // is about to open its own window on.
+            // Null opens the display named in DISPLAY. The app window opens on the same one.
             display = XOpenDisplay(null);
             if (display == IntPtr.Zero)
                 return false;
@@ -143,10 +109,7 @@ public static class WindowSizing
 
         try
         {
-            // PhotinoX creates its window on a per-monitor-aware thread, so its sizes are
-            // physical pixels. This thread inherits the process default, which is unaware
-            // without a manifest, and would report a work area scaled down by the display
-            // scaling factor. Matching contexts is what keeps the two in the same unit.
+            // Matched to the window's per-monitor awareness so the work area is not scaled by display scaling.
             Rect area;
             var previous = SetThreadDpiAwarenessContext(DpiAwarenessContextPerMonitorAwareV2);
             try
@@ -166,7 +129,6 @@ public static class WindowSizing
         }
         catch (Exception)
         {
-            // A window sized from the fallback beats a window that never opens.
             return false;
         }
     }
@@ -190,7 +152,6 @@ public static class WindowSizing
     [DllImport("user32.dll")]
     private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
 
-    /// <summary>CoreGraphics CGRect: an origin and a size, all in points.</summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct CGRect
     {

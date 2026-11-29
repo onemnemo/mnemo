@@ -50,10 +50,7 @@ public static class Program
 {
     internal const string WaitForProcessArgument = "--wait-for-process";
 
-    /// <summary>
-    /// The server's localization once it has loaded the saved language, kept past the server's
-    /// own lifetime so a window that fails to open can still say why in that language.
-    /// </summary>
+    // Kept past the server lifetime so a window that fails to open can still report in the saved language.
     private static ILocalizationService? _localization;
 
     [STAThread]
@@ -63,8 +60,7 @@ public static class Program
 
         try
         {
-            // Velopack hooks may exit the process here. Startup work before this call also runs
-            // during installation and removal.
+            // Startup work before this call also runs during install and removal.
             VelopackApp.Build().Run();
 
             return Run(args);
@@ -90,13 +86,10 @@ public static class Program
     {
         if (OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("WEBKIT_DISABLE_DMABUF_RENDERER") is null)
         {
-            // WebKitGTK's DMA-BUF renderer blanks windows on some Wayland/NVIDIA
-            // stacks and PhotinoX's native layer does not handle it; disable it
-            // proactively unless the user explicitly chose a value.
+            // WebKitGTK's DMA-BUF renderer blanks windows on some Wayland and NVIDIA stacks.
             Environment.SetEnvironmentVariable("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
 
-            // The managed write above is invisible to native getenv on Unix, so this
-            // call is not a duplicate to remove.
+            // Native getenv cannot see the managed write so this call must stay.
             SetNativeEnvironmentVariable("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
         }
 
@@ -105,8 +98,7 @@ public static class Program
         var startupLogger = new LoggerService();
         CrashLog.UseLogger(startupLogger);
 
-        // Settled before anything opens the profile: a second launch hands over to the window
-        // already running on it and exits without touching the database.
+        // Settled before the profile is opened so a second launch exits without touching the database.
         var dataRoot = MnemoAppPaths.GetLocalUserDataRoot();
         var claim = Task.Run(() => PrimaryInstance.ClaimOrActivateAsync(
             dataRoot,
@@ -118,7 +110,6 @@ public static class Program
             if (claim.Activated)
                 return 0;
 
-            // The holder is shutting down or hung; say so rather than exit silently.
             FatalDialog.ShowNotice(
                 StartupText.Get("AlreadyRunningTitle"),
                 StartupText.Get("AlreadyRunningBody"));
@@ -135,11 +126,10 @@ public static class Program
             CurrentAppVersion(),
             startupLogger,
             allowProfileReplacement: !instanceLock.AnotherInstanceIsRunning())).GetAwaiter().GetResult();
-        // A killed backup can leave gigabytes of cleartext scratch; removing it must not delay the window.
+        // A killed backup can leave cleartext scratch behind so removal must not delay the window.
         _ = Task.Run(() => ProfileBackupScratch.SweepAbandoned(dataRoot, startupLogger));
 
-        // Photino needs the window on this (STA) entry thread, so asynchronous server startup
-        // is completed before the native message loop takes ownership of this thread.
+        // Photino needs the window on this STA thread so server startup completes first.
         var server = Task.Run(() => StartServerAsync(options, startupLogger, instanceLock)).GetAwaiter().GetResult();
         _localization = server.App.Services.GetRequiredService<ILocalizationService>();
         StartupText.Use(_localization);
@@ -160,10 +150,7 @@ public static class Program
         }
     }
 
-    /// <summary>
-    /// Writes an environment variable through libc, so native code started in this
-    /// process (WebKitGTK, GTK itself) can see it with getenv.
-    /// </summary>
+    // Writes through libc so native code can see the variable with getenv.
     [SupportedOSPlatform("linux")]
     private static void SetNativeEnvironmentVariable(string name, string value)
     {
@@ -173,8 +160,7 @@ public static class Program
         }
         catch (Exception ex)
         {
-            // Some minimal or non-glibc distribution without the symbol. The managed
-            // write already covers every read this app's own code makes.
+            // The symbol is missing on some non-glibc distributions so the managed write alone is used.
             CrashLog.Write($"Native setenv is unavailable for {name}.", ex);
         }
     }
@@ -197,8 +183,7 @@ public static class Program
         }
         catch (Exception ex)
         {
-            // This runs on the way out of a fault as often as a clean exit, and an
-            // exception thrown here would replace the one already on its way up.
+            // An exception here would replace the one already on its way up.
             CrashLog.Write("Mnemo.Host could not shut the server down cleanly.", ex);
         }
     }
@@ -233,7 +218,7 @@ public static class Program
         }
         catch (Exception ex)
         {
-            // The staged restore remains pending, so a manual launch can still apply it.
+            // The staged restore stays pending so a manual launch can apply it.
             CrashLog.Write("Mnemo could not relaunch to finish the profile restore.", ex);
         }
     }
@@ -282,7 +267,7 @@ public static class Program
         }
         catch (ArgumentException)
         {
-            // The predecessor exited before this process opened its handle.
+            // The predecessor exited before the handle was opened.
         }
     }
 
@@ -293,19 +278,14 @@ public static class Program
         ILoggerService startupLogger,
         HostInstanceLock instanceLock)
     {
-        // The port is part of the origin the window loads, and the browser partitions web
-        // storage by origin, so production resolves the same port on every launch instead
-        // of taking whatever the OS offers. The reservation holds the port bound until
-        // Kestrel is ready to take it, which is half a second of module discovery, backend
-        // init and migrations away.
+        // The port is part of the window origin so production keeps the same port across launches.
         using var reservation = options.DevMode ? null : LoopbackPort.Reserve();
         var apiPort = reservation?.Port ?? options.DevApiPort;
 
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.ConfigureKestrel(kestrel =>
         {
-            // Loopback only, never 0.0.0.0. Dev keeps its own fixed port so the Vite proxy
-            // has a stable target across host restarts.
+            // Dev keeps a fixed port so the Vite proxy has a stable target.
             kestrel.Listen(IPAddress.Loopback, apiPort);
         });
         builder.Configuration["AllowedHosts"] = "localhost;127.0.0.1";
@@ -321,9 +301,7 @@ public static class Program
         var app = builder.Build();
         var logger = app.Services.GetRequiredService<ILoggerService>();
 
-        // From here on a fault has somewhere better to go than the file fallback, and
-        // every line below reaches a packaged build's log rather than a console it has not
-        // got.
+        // Packaged builds have no console so the app logger is the only place these lines reach.
         CrashLog.UseLogger(logger);
 
         var bearerToken = LocalApiSecurity.MintBearerToken();
@@ -390,7 +368,6 @@ public static class Program
 
         if (options.DevMode)
         {
-            // Dev-only: poke the app-events channel end to end (server -> SSE -> SPA toast).
             app.MapPost("/api/dev/toast", (IToastService toasts) =>
             {
                 toasts.SpawnToast(ToastType.Info, TimeSpan.FromSeconds(4), "Server toast",
@@ -407,44 +384,32 @@ public static class Program
             logger.Info(CrashLog.Category, $"Serving SPA from {spaRoot}");
         }
 
-        // Migration and storage warm-up complete before Kestrel accepts a request,
-        // preserving the ordering guarantee the Avalonia app enforces at startup.
+        // Migrations finish before Kestrel accepts a request.
         await HostComposition.InitializeBackendAsync(app.Services, discoveryFailures).ConfigureAwait(false);
 
-        // Seed the channel before serving the initial settings snapshot.
+        // Seeded before the initial settings snapshot is served.
         _ = await app.Services.GetRequiredService<IUpdateService>().GetChannelAsync().ConfigureAwait(false);
 
-        // Resolved here, on the async startup path. Bridging it onto Photino's STA
-        // thread with a Task.Run/GetResult in RunWindow blocks window creation on a
-        // settings read. The service provider is already live at this point, so the
-        // resolved value rides along on ServerHandle.
+        // Resolved here since the STA thread must not block on a settings read.
         var active = await app.Services.GetRequiredService<IProofingService>()
             .ResolveActiveAsync(CancellationToken.None).ConfigureAwait(false);
         var appLanguage = await Settings.AppLanguage.ResolveAsync(
             app.Services.GetRequiredService<ISettingsService>(),
             app.Services.GetRequiredService<ILocalizationService>()).ConfigureAwait(false);
-        // The window's own checker is keyed by bare language, so the first proofing language is cut
-        // back to its primary subtag. Handing it a full tag enables no dictionary at all. With no
-        // dictionary installed the app language stands in: it is the one language choice the user
-        // still makes, and the one a profile without a Mnemo dictionary is most likely writing in.
+        // The window checker is keyed by bare language so the primary subtag is used.
         var spellcheckLanguage = PrimarySubtag(
             active.Count > 0 ? active[0] : appLanguage);
 
-        // Kestrel cannot bind a port this process is still listening on, so the handover
-        // happens here and nowhere earlier.
+        // Kestrel cannot bind a port this process still holds so the reservation is released here.
         reservation?.Dispose();
 
         await app.StartAsync().ConfigureAwait(false);
 
-        // A quit or crash skips the on-close cleanup, so every launch collects what got left
-        // behind. Backgrounded so startup never waits on it; the sweeper defers itself the
-        // moment an editing session opens.
+        // A quit or crash skips on-close cleanup so each launch collects what was left behind.
         app.Services.GetRequiredService<Notes.NoteAssets>().Sweeper.SweepInBackground();
         app.Services.GetRequiredService<Assets.StartupAssetSweep>().RunInBackground();
         app.Services.GetRequiredService<Assets.DuplicateImageFold>().RunInBackground();
-        // Reconciles the trash against what the modules actually hold, then keeps expiry and the
-        // file cleanup queue moving. Backgrounded because the routes gate themselves on it, so
-        // nothing needs the window to wait.
+        // Runs in the background since the routes gate themselves on it.
         app.Services.GetRequiredService<TrashMaintenance>().StartInBackground();
 
         var apiBaseUrl = ResolveBoundAddress(app);
@@ -452,9 +417,7 @@ public static class Program
 
         if (!options.DevMode && apiPort != LoopbackPort.Preferred)
         {
-            // Worth a line of its own: a launch off the preferred port has a different
-            // origin, so the window opens with none of the web storage the last one left,
-            // and the app looks like it forgot the user's settings.
+            // A different port is a different origin so saved web storage would not carry over.
             logger.Warning(CrashLog.Category,
                 $"Port {LoopbackPort.Preferred} was taken, so this launch bound {apiPort}. Saved theme, dock width and last route will not carry over.");
         }
@@ -476,24 +439,16 @@ public static class Program
         return new ServerHandle(app, apiBaseUrl, windowUrl, spellcheckLanguage);
     }
 
-    /// <summary>The language part of a tag, so <c>en-US</c> becomes <c>en</c>.</summary>
     private static string PrimarySubtag(string tag)
     {
         var cut = tag.IndexOfAny(['-', '_']);
         return cut < 0 ? tag : tag[..cut];
     }
 
-    /// <summary>
-    /// How long the window waits for the SPA to finish saving before closing
-    /// anyway. Long enough for a note commit against a local SQLite file, short
-    /// enough that nobody reads it as the app refusing to quit.
-    /// </summary>
+    // Long enough for a note commit yet short enough not to look like the app refusing to quit.
     private static readonly TimeSpan ShutdownGrace = TimeSpan.FromSeconds(3);
 
-    /// <summary>
-    /// How long a launch retries against a holder that does not answer. Outlasts the save
-    /// grace plus server shutdown of an instance on its way out.
-    /// </summary>
+    // Outlasts the save grace and server shutdown of an instance that is exiting.
     private static readonly TimeSpan HandOverPatience = TimeSpan.FromSeconds(15);
 
     private static void RunWindow(HostOptions options, ServerHandle server, WindowActivation activation)
@@ -510,18 +465,14 @@ public static class Program
             .SetSize(bounds.Width, bounds.Height)
             .SetMinSize(bounds.MinWidth, bounds.MinHeight)
             .SetDevToolsEnabled(options.DevTools)
-            // WebView2 otherwise shows a status bubble with the destination URL
-            // whenever a link is hovered. The shell is a window, not a browser, and
-            // the routes behind it are not something to read off the bottom edge.
+            // WebView2 otherwise shows the destination URL in a status bubble on hover.
             .SetStatusBarEnabled(false)
-            // Ctrl+wheel and pinch would zoom the whole page. The canvases that zoom handle the gesture themselves.
             .SetZoomEnabled(false)
             .Center();
 
         if (OperatingSystem.IsWindows())
         {
-            // Keep the WebView2 profile inside Mnemo's data root (which honors
-            // MNEMO_DATA_DIR) instead of PhotinoX's default %LOCALAPPDATA%\Photino.
+            // PhotinoX would otherwise use %LOCALAPPDATA%\Photino for the WebView2 profile.
             var userDataFolder = Path.Combine(MnemoAppPaths.GetLocalUserDataRoot(), "webview");
             window.SetUserDataFolder(userDataFolder);
             WebViewSpellcheck.Apply(userDataFolder, server.SpellcheckLanguage, logger);
@@ -532,12 +483,8 @@ public static class Program
         {
             MacWindow.Attach(window, options.DevTools, logger, server.App.Services.GetRequiredService<ILocalizationService>());
 
-            // Cmd+Q, the Dock's Quit and logout all arrive as terminate:, which PhotinoX
-            // raises here and, left unanswered, follows with a forced shutdown that skips
-            // the closing handler and the save it waits for. Turned into a window close
-            // instead, so every way out of the app goes through the same gate. Only the
-            // first request closes: a held Cmd+Q repeats, and a repeat reaching the window
-            // would read as the impatient second close that skips the save.
+            // Cmd+Q and logout become a window close so every exit goes through the save gate.
+            // Only the first request closes since a repeat would skip the save.
             var gate = server.App.Services.GetRequiredService<ShutdownGate>();
             app.RegisterShutdownRequestedHandler((_, e) =>
             {
@@ -551,7 +498,6 @@ public static class Program
                 }
                 catch (InvalidOperationException)
                 {
-                    // Already closed: the shutdown this answered is under way.
                 }
             });
         }
@@ -565,21 +511,11 @@ public static class Program
         logger.Info(CrashLog.Category, $"Load({url})");
         window.Load(url);
 
-        // Run shows the window and owns the message loop. Calling Show() first would
-        // both double-create and, on Windows, trip Run's refusal to move an already
-        // initialized window onto the STA thread it spins up.
+        // Calling Show first would double-create the window and trip Run's STA check on Windows.
         app.Run(window);
     }
 
-    /// <summary>
-    /// Holds the first close request open long enough for the SPA to save.
-    /// </summary>
-    /// <remarks>
-    /// The handler returns immediately and does the waiting on a background
-    /// thread. It runs on the UI thread, and the message loop it would otherwise
-    /// block is the same one the WebView needs in order to run the save being
-    /// waited for - blocking here would deadlock against the thing it is for.
-    /// </remarks>
+    // Waiting on the UI thread would deadlock since the message loop finishes the save.
     private static void AttachShutdownGate(PhotinoWindow window, IServiceProvider services)
     {
         var gate = services.GetRequiredService<ShutdownGate>();
@@ -589,9 +525,7 @@ public static class Program
 
         window.RegisterClosingHandler((_, e) =>
         {
-            // Only the first request is held. A second press of the close button
-            // means the user is done waiting, and the close we ask for ourselves
-            // below arrives through this same handler.
+            // A second close press means the user is done waiting.
             if (!gate.TryBeginDrain())
                 return;
 
@@ -604,9 +538,7 @@ public static class Program
 
                 if (verdict == ShutdownVerdict.Cancelled)
                 {
-                    // Re-armed rather than left claimed: the window is still open, and a
-                    // drain that stays spent would let the next close through with no
-                    // save and no prompt.
+                    // Re-armed so the next close does not skip the save and prompt.
                     gate.Reset();
                     restart.CancelRequest();
                     return;
@@ -629,7 +561,7 @@ public static class Program
         var address = addresses?.FirstOrDefault()
             ?? throw new InvalidOperationException("Kestrel reported no bound address.");
 
-        // Kestrel reports the wildcard-normalized form; pin it back to the loopback name.
+        // Kestrel reports the wildcard form so the address is pinned back to loopback.
         return address.Replace("[::]", "127.0.0.1").Replace("0.0.0.0", "127.0.0.1").TrimEnd('/');
     }
 
@@ -655,7 +587,6 @@ public static class Program
         {
             try
             {
-                // Any response at all means the dev server is up.
                 using var response = await http.GetAsync(url).ConfigureAwait(false);
                 return;
             }

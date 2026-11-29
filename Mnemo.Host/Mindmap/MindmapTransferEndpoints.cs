@@ -15,25 +15,11 @@ using Mnemo.Host.Flashcards;
 
 namespace Mnemo.Host.Mindmap;
 
-/// <summary>
-/// Mindmap import and export. Same shape as <see cref="Notes.NoteTransferEndpoints"/> and the same
-/// <see cref="TransferStagingStore"/> underneath it, driving the mindmap adapter instead of the note
-/// ones: a browser cannot hand the coordinator a file path the way the desktop's file dialog does,
-/// so <c>POST uploads</c> stages a file and reports what is in it, then <c>POST import</c> commits
-/// the staged files the user confirmed, and <c>POST export</c> streams a generated file back for
-/// download.
-/// <para>
-/// Simpler than the note side in one way that matters: <c>.mnemo</c> is the only mindmap format, so
-/// there is no second format with a narrower idea of what a selection can be, and no target folder
-/// to choose either, since a package carries the folders its maps were filed in.
-/// </para>
-/// </summary>
 public static class MindmapTransferEndpoints
 {
     private const string MindmapsContentType = "mindmaps";
     private const string LogCategory = "Mindmap.Transfer";
 
-    // Keeps one synchronous import bounded.
     private const int MaxBatchFiles = 50;
 
     public static void MapMindmapTransfer(this IEndpointRouteBuilder endpoints)
@@ -48,8 +34,7 @@ public static class MindmapTransferEndpoints
 
     private static void MapUploads(IEndpointRouteBuilder endpoints)
     {
-        // The multipart body is read directly rather than bound as IFormFile so no antiforgery
-        // filter is attached; loopback binding plus the bearer token are the security boundary.
+        // No antiforgery filter is attached since the loopback binding and bearer token are the security boundary.
         endpoints.MapPost("/api/mindmaps/transfer/uploads", async (
             HttpRequest request,
             IImportExportCoordinator transfer,
@@ -58,9 +43,7 @@ public static class MindmapTransferEndpoints
             if (!request.HasFormContentType)
                 return Results.BadRequest(new ErrorDto("invalid_upload", "Expected a multipart form upload."));
 
-            // Kestrel's default 30 MB body / 128 MB form limits sit below what a package full of map
-            // images can reach. Without raising them the size check below is dead code: an oversized
-            // upload dies in the framework as a generic 500 before the friendly message can fire.
+            // Kestrel's default limits are too small for a package of map images and would return a 500 first.
             var sizeLimit = request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>();
             if (sizeLimit is { IsReadOnly: false })
                 sizeLimit.MaxRequestBodySize = TransferLimits.MaxRequestBytes;
@@ -105,18 +88,14 @@ public static class MindmapTransferEndpoints
                         new ImportExportRequest
                         {
                             ContentType = MindmapsContentType,
-                            // Named explicitly rather than left to the coordinator's extension guess,
-                            // which falls back to an arbitrary adapter when nothing matches. A
-                            // .mnemo package can hold notes or cards instead, and the mindmap
-                            // adapter is the one that can say so.
+                            // Named so the coordinator does not guess the adapter from the extension since a .mnemo package can hold notes or cards.
                             FormatId = format.FormatId,
                             FilePath = path,
                         },
                         cancellationToken)
                     .ConfigureAwait(false);
 
-                // A file that cannot be read is reported rather than rejected: the dialog lists it
-                // with the reason attached, which is more use than a bare "upload failed".
+                // Reported rather than rejected so the dialog can list the file with its reason.
                 if (!preview.IsSuccess || preview.Value is null)
                 {
                     return Results.Ok(Described(uploadId, path, file.Length, format, canImport: false, mapCount: null,
@@ -133,17 +112,13 @@ public static class MindmapTransferEndpoints
             }
             catch (Exception)
             {
-                // The staged copy is only useful to the import that was going to follow. A client
-                // that aborted mid-upload, or a preview that threw, leaves bytes nobody will ask
-                // for, and an aborted upload is routine here since removing a file from the dialog
-                // queue cancels its request.
+                // Deleted when the preview throws since nothing else would remove it.
                 TransferStagingStore.DeleteUpload(uploadId);
                 throw;
             }
         });
 
-        // Removing a file from the dialog queue, or closing it, gives back the staged bytes now
-        // instead of leaving them for the sweep.
+        // Frees the staged bytes now rather than at the next sweep.
         endpoints.MapDelete("/api/mindmaps/transfer/uploads/{uploadId}", (string uploadId) =>
         {
             TransferStagingStore.DeleteUpload(uploadId);
@@ -161,17 +136,14 @@ public static class MindmapTransferEndpoints
             ILoggerService logger,
             CancellationToken cancellationToken) =>
         {
-            // Deduplicated first: the same id twice would import once and then report the second
-            // occurrence as a missing file, because importing consumes the staged bytes.
+            // Deduplicated first since importing consumes the staged bytes.
             var uploadIds = (body.UploadIds ?? []).Distinct(StringComparer.Ordinal).ToList();
             if (uploadIds.Count == 0)
                 return Results.BadRequest(new ErrorDto("no_uploads", "No files were selected to import."));
             if (uploadIds.Count > MaxBatchFiles)
                 return Results.BadRequest(new ErrorDto("too_many_files", $"At most {MaxBatchFiles} files can be imported at once."));
 
-            // Rejected rather than allowed to fall back. The option parser answers an unknown policy
-            // with KeepBoth, so a typo would quietly duplicate maps the user asked to have
-            // overwritten, a wrong outcome reported as success.
+            // Rejected rather than defaulted since an unknown policy would otherwise map to KeepBoth.
             var policy = ImportConflictPolicy.KeepBoth;
             if (!string.IsNullOrWhiteSpace(body.ConflictPolicy) &&
                 !Enum.TryParse(body.ConflictPolicy, ignoreCase: true, out policy))
@@ -180,7 +152,7 @@ public static class MindmapTransferEndpoints
                     $"'{body.ConflictPolicy}' is not a conflict policy."));
             }
 
-            // Refused before any staged file is consumed. A map filed under a missing folder never shows.
+            // Checked before any staged file is consumed so no map lands under a missing folder.
             var targetFolderId = string.IsNullOrWhiteSpace(body.TargetFolderId) ? null : body.TargetFolderId.Trim();
             if (targetFolderId is not null)
             {
@@ -196,8 +168,7 @@ public static class MindmapTransferEndpoints
             var warnings = new List<TransferWarningDto>();
             var errors = new ImportErrors();
 
-            // Every id is accounted for even if the loop leaves early: a staged file whose import
-            // never ran is still nobody's but ours to clean up.
+            // Every id is accounted for even on an early exit. No staged file is left behind.
             var pending = new HashSet<string>(uploadIds, StringComparer.Ordinal);
 
             try
@@ -234,9 +205,7 @@ public static class MindmapTransferEndpoints
                         if (targetFolderId is not null)
                             request.Options[ImportExportOptionKeys.TargetFolderId] = targetFolderId;
 
-                        // Deliberately not the request's token. An import writes maps, folders and
-                        // image assets as it goes, so cancelling one part-way leaves the library
-                        // holding half a package with nothing to say so.
+                        // Not the request token since a cancel would leave the library with part of a package.
                         var result = await transfer.ImportAsync(request, CancellationToken.None).ConfigureAwait(false);
                         var value = result.Value;
                         if (!result.IsSuccess || value is null || !value.Success)
@@ -249,22 +218,17 @@ public static class MindmapTransferEndpoints
                         if (value.ProcessedCounts.TryGetValue(MindmapsContentType, out var maps))
                             importedMaps += maps;
 
-                        // Attributed, because a batch that all warn about the same missing image
-                        // would otherwise be indistinguishable from one another. The file name
-                        // travels as a parameter rather than being spliced into the text, so it
-                        // still resolves to a real sentence once translated.
+                        // Passed as a parameter so the sentence still reads correctly once translated.
                         warnings.AddRange(value.Warnings.Select(warning => TransferWarningDto.FromModel(warning).WithFileName(name)));
                     }
                     catch (Exception ex)
                     {
-                        // An adapter is free to throw, and one bad file must not discard the results
-                        // of the files around it.
+                        // One bad file must not discard the results of the files around it.
                         errors.Add("ImportFileFailed", name, $"{ex.GetType().Name}: {ex.Message}");
                     }
                     finally
                     {
-                        // Consumed either way: a file that failed is not going to succeed on a retry
-                        // of the same bytes, and the user re-adds it to try again.
+                        // Consumed either way since a failed file fails the same way on retry.
                         pending.Remove(uploadId);
                         TransferStagingStore.DeleteUpload(uploadId);
                     }
@@ -276,7 +240,7 @@ public static class MindmapTransferEndpoints
                     TransferStagingStore.DeleteUpload(leftover);
             }
 
-            // The notification groups repeats; the app log keeps the full list.
+            // The notification groups repeats while the app log keeps the full list.
             await InboxSources.ImportFailedAsync(inbox, logger, errors.Log).ConfigureAwait(false);
             TransferWarningLog.Log(logger, LogCategory, warnings);
 
@@ -333,8 +297,7 @@ public static class MindmapTransferEndpoints
             }
             else if (mapIds.Length == 1)
             {
-                // Headers, not documents: the only thing wanted here is a title for the download name,
-                // and a map big enough to be worth exporting is one worth not deserializing twice.
+                // Headers are enough since only the title is needed for the name.
                 var summaries = await maps.ListAsync(cancellationToken).ConfigureAwait(false);
                 singleTitle = summaries.Value?.FirstOrDefault(summary => summary.Id == mapIds[0])?.Title;
             }
@@ -367,9 +330,7 @@ public static class MindmapTransferEndpoints
                 if (target is not null)
                     return await ExportDestination.CommitAsync(target, path, settings).ConfigureAwait(false);
 
-                // DeleteOnClose hands cleanup to the response pipeline: the staged copy lives exactly
-                // as long as it takes to write it to the client, including when the client
-                // disconnects part-way through.
+                // DeleteOnClose ties cleanup to the response so the staged copy lives until it is sent.
                 var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024,
                     FileOptions.DeleteOnClose | FileOptions.Asynchronous);
                 return Results.File(stream, "application/octet-stream", BuildDownloadName(singleTitle, extension));
@@ -380,9 +341,7 @@ public static class MindmapTransferEndpoints
             }
             catch (Exception)
             {
-                // Nothing downstream will ever open this file, so nothing else would delete it.
-                // Covers a cancelled export, an adapter that threw part-way through writing, and a
-                // handle that could not be opened once it had.
+                // Nothing else deletes this file if the export throws.
                 ExportDestination.Discard(path);
                 throw;
             }
@@ -400,7 +359,6 @@ public static class MindmapTransferEndpoints
         PackageEvidenceDto? evidence = null) =>
         new(uploadId, Path.GetFileName(path), sizeBytes, format.FormatId, format.DisplayName, canImport, mapCount, warnings, evidence);
 
-    /// <summary>The import format an extension belongs to, or null when nothing claims it.</summary>
     private static ImportExportCapability? ResolveImportFormat(IImportExportCoordinator transfer, string? extension)
     {
         if (string.IsNullOrWhiteSpace(extension))
@@ -411,17 +369,13 @@ public static class MindmapTransferEndpoints
                 c.Extensions.Any(ext => string.Equals(ext, extension, StringComparison.OrdinalIgnoreCase)));
     }
 
-    /// <summary>
-    /// What the browser saves the download as: one map exports under its own title, a selection under
-    /// a generic name, matching the names the desktop's save dialog suggests.
-    /// </summary>
     private static string BuildDownloadName(string? singleTitle, string extension)
     {
         var name = string.IsNullOrWhiteSpace(singleTitle) ? "mindmaps" : singleTitle!;
 
         name = PortableFileName.ReplaceInvalidCharacters(name);
 
-        // Trimmed again after the dots: a space a trailing dot was hiding would otherwise stay.
+        // A space that a trailing dot hid is removed by the second trim.
         name = name.Trim().Trim('.').Trim();
         return (string.IsNullOrWhiteSpace(name) || ReservedFileNames.IsReserved(name) ? "mindmaps" : name) + extension;
     }

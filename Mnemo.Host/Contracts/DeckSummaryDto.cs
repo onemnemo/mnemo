@@ -2,11 +2,7 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Host.Contracts;
 
-/// <summary>
-/// Deck listing entry served by <c>GET /api/decks</c>. Flattens the domain
-/// header/summary split into one API shape. Hand-mirrored in
-/// <c>mnemo-web/src/api/types.ts</c>; the C# side is authoritative.
-/// </summary>
+/// <summary>Mirrored by hand in mnemo-web/src/api/types.ts and must change with it.</summary>
 public sealed record DeckSummaryDto(
     string Id,
     string? FolderId,
@@ -20,7 +16,7 @@ public sealed record DeckSummaryDto(
     int SuspendedCards,
     DueCountsDto DueCounts,
     int RetentionPercent,
-    /// <summary>Reviews behind <see cref="RetentionPercent"/>; zero means it has no basis yet.</summary>
+    /// <summary>Reviews behind <see cref="RetentionPercent"/>. Zero means it has no basis yet.</summary>
     int RetentionSampleSize,
     DateTimeOffset? LastStudied,
     string? Icon,

@@ -19,8 +19,7 @@ public sealed class NoteAssets
             Sessions,
             locks,
             logger,
-            // Another running instance has its own editor sessions this process cannot see;
-            // its undo history could still redo an image this sweep would call an orphan.
+            // Another instance has editor sessions this process cannot see and could still redo an image.
             standDown: () => instanceLock.AnotherInstanceIsRunning() ? "another app instance is running" : null);
     }
 

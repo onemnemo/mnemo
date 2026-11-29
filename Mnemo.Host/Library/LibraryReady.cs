@@ -8,11 +8,7 @@ namespace Mnemo.Host.Library;
 
 public static class LibraryReady
 {
-    /// <summary>
-    /// Closes a folder route until the folder migration has finished. 503 rather than 500 because it is a
-    /// real state the client can act on: the app is starting, or the migration failed and will be
-    /// retried on the next launch.
-    /// </summary>
+    /// <summary>Returns 503 because the client can act on it.</summary>
     public static RouteHandlerBuilder RequireLibraryReady(this RouteHandlerBuilder builder) =>
         builder.AddEndpointFilter(async (context, next) =>
         {
@@ -25,8 +21,7 @@ public static class LibraryReady
             if (failed)
                 message = $"{message} {migrator.FailureMessage}";
 
-            // A failed run has its own code: the client words a run in progress itself, and the failure
-            // and the snapshot path have to reach the person rather than a "try again".
+            // A failed run needs its own code to show the failure and snapshot path.
             return Results.Json(
                 new LibraryMigratingDto(failed ? "library_migration_failed" : "library_migrating", message, migrator.FailureMessage, migrator.SnapshotPath),
                 statusCode: StatusCodes.Status503ServiceUnavailable);

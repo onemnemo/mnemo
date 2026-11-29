@@ -5,43 +5,20 @@ using Photino.NET;
 
 namespace Mnemo.Host.Lifecycle;
 
-/// <summary>
-/// Opens the operating system's save chooser on the SPA's behalf.
-/// </summary>
-/// <remarks>
-/// The window and the server are two halves of one process that never share a thread: Kestrel
-/// answers on the thread pool, and a native dialog has to be raised on the window's own thread
-/// or it never appears. So this is a singleton the request path can reach and the window fills
-/// in once it exists, the same shape as <see cref="ShutdownGate"/>.
-///
-/// It stays empty when there is no window: the dev server opened in a browser tab, and the
-/// headless host the tests run against. Callers check <see cref="IsAvailable"/> and offer the
-/// browser's own download instead of a path nobody can choose.
-/// </remarks>
+// The dev server and tests have no window, so callers offer the browser download.
 public sealed class NativeFileDialogs
 {
     private PhotinoWindow? _window;
 
-    /// <summary>True once a real window has attached and a dialog can actually be raised.</summary>
     public bool IsAvailable => _window is not null;
 
     public void Attach(PhotinoWindow window) => _window = window;
 
-    /// <summary>
-    /// Shows the save chooser and returns the file path the user settled on, or null if it was
-    /// dismissed or there is no window to raise it on.
-    /// </summary>
-    /// <remarks>
-    /// The path comes back exactly as typed, so it can be missing the extension the caller asked
-    /// for. <see cref="ExportTarget.TryResolvePath"/> is what puts that right; nothing here does.
-    /// </remarks>
-    /// <param name="title">Dialog title, localized by the caller.</param>
-    /// <param name="startDirectory">Where to open. Ignored unless it is an existing directory.</param>
-    /// <param name="fileName">The name the field is pre-filled with.</param>
+    // Null means the dialog was dismissed or there is no window. The path comes back as typed so
+    // TryResolvePath adds any missing extension.
     public Task<string?> PickSaveFileAsync(string title, string? startDirectory, string fileName)
     {
-        // The filter row is named after the extension rather than the format, so the one string
-        // this dialog shows that the SPA did not supply needs no translation.
+        // The filter is named after the extension so no string needs translating.
         var suffix = Path.GetExtension(fileName).TrimStart('.');
         var filters = suffix.Length == 0
             ? Array.Empty<(string, string[])>()
@@ -71,11 +48,7 @@ public sealed class NativeFileDialogs
             ? requested!
             : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
 
-    /// <remarks>
-    /// Invoke marshals onto the window thread; the completion source carries the answer back to the
-    /// request that is awaiting it. RunContinuationsAsynchronously so the awaiting request never
-    /// resumes on the window thread and stalls the message loop behind it.
-    /// </remarks>
+    // RunContinuationsAsynchronously keeps the awaiting request off the window thread so the message loop does not stall.
     private Task<string?> OnWindowThreadAsync(Func<PhotinoWindow, string?> show)
     {
         var window = _window;

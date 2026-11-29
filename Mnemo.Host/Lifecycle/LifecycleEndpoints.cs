@@ -15,58 +15,31 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Host.Lifecycle;
 
-/// <summary>
-/// The client's half of the shutdown handshake: the window told the SPA it was
-/// closing, and this is the SPA saying it has finished saving. Plus the things only
-/// the host can do on the SPA's behalf: leave the window, and show a folder.
-/// </summary>
+// The request sends a name only so only paths built here reach the shell.
 public static class LifecycleEndpoints
 {
-    /// <param name="Url">An absolute http or https URL. Anything else is refused.</param>
     public sealed record OpenExternalRequest(string Url);
 
-    /// <param name="Target">A directory name the host knows, never a path. See <see cref="ResolveFolder"/>.</param>
     public sealed record OpenFolderRequest(string Target);
 
-    /// <param name="ShouldWarn">True the first time this is asked while the old, unsupported
-    /// Avalonia install is found sharing this profile's data. False on every later call.</param>
     public sealed record LegacyInstallCheckDto(bool ShouldWarn);
 
-    /// <param name="UserAgent">The browser-reported user agent. An omitted value is logged as
-    /// unknown.</param>
     public sealed record ClientInfoDto(string? UserAgent);
 
-    /// <param name="NoteId">The note whose last write did not land. An identifier, never a title.</param>
-    /// <param name="Verdict">Why it did not land, or did not carry everything. One of the three names this host records.</param>
-    /// <param name="Trigger">Which exit it happened on. One of the two names this host records.</param>
     public sealed record SaveLostRequest(string? NoteId, string? Verdict, string? Trigger);
 
-    /// <summary>What a folder request resolved to.</summary>
     public enum OpenFolderOutcome
     {
-        /// <summary>A known target, and the directory is there.</summary>
         Ready,
-        /// <summary>Not one of the names this host will open.</summary>
         UnknownTarget,
-        /// <summary>A known target whose directory does not exist.</summary>
         MissingDirectory,
     }
 
-    /// <summary>
-    /// Turns a target name into one of the app's own directories.
-    /// </summary>
-    /// <remarks>
-    /// The security boundary of the open-folder endpoint. Its request carries a name and
-    /// nothing else, so the only strings that can ever reach the shell are the ones built
-    /// here out of the host's own locations. A name that is not on this list resolves to
-    /// nothing, and no path from a caller is ever consulted, sanitised or repaired.
-    /// </remarks>
     public static OpenFolderOutcome ResolveFolder(string? target, out string path)
     {
         path = target switch
         {
-            // Asked of the paths helper rather than rebuilt here, so the folder this
-            // opens is the one the logger writes into under any data root.
+            // Taken from the paths helper so the folder matches where the logger writes.
             "logs" => MnemoAppPaths.GetLogsDirectory(),
             "data" => MnemoAppPaths.GetLocalUserDataRoot(),
             _ => string.Empty,
@@ -75,35 +48,25 @@ public static class LifecycleEndpoints
         if (path.Length == 0)
             return OpenFolderOutcome.UnknownTarget;
 
-        // Nothing creates the log directory until something is logged, and the data root
-        // can be moved out from under a running app. Launching the shell at a path that is
-        // not there answers with a file manager error instead of an explanation.
+        // The log directory may not exist yet and the data root can move at runtime.
         return Directory.Exists(path) ? OpenFolderOutcome.Ready : OpenFolderOutcome.MissingDirectory;
     }
 
-    /// <summary>What a lossy-save report resolved to.</summary>
     public enum SaveLostOutcome
     {
-        /// <summary>A report this host records. The resolved line is what to write.</summary>
         Recorded,
-        /// <summary>Not one of the verdicts this host records.</summary>
         UnknownVerdict,
-        /// <summary>Not one of the exits this host records.</summary>
         UnknownTrigger,
-        /// <summary>The note id is missing, too long, or is not an identifier.</summary>
         UnusableNote,
     }
 
-    /// <summary>
-    /// Validates the report and builds a fixed log message from an identifier and allowed values.
-    /// Invalid input never reaches the log writer.
-    /// </summary>
+    // Invalid input never reaches the log writer.
     public static SaveLostOutcome ResolveSaveLost(SaveLostRequest? body, out string line)
     {
         line = string.Empty;
 
         var verdict = body?.Verdict;
-        // "incomplete" is a write that landed while typing went on past it on the way out.
+        // Incomplete means a write landed while typing continued past it.
         if (verdict is not ("failed" or "conflict" or "incomplete"))
             return SaveLostOutcome.UnknownVerdict;
 
@@ -119,10 +82,6 @@ public static class LifecycleEndpoints
         return SaveLostOutcome.Recorded;
     }
 
-    /// <summary>
-    /// Accepts only identifier characters, preventing control characters from injecting log
-    /// records.
-    /// </summary>
     private static bool IsIdentifier(string value)
     {
         foreach (var c in value)
@@ -136,19 +95,14 @@ public static class LifecycleEndpoints
 
     public static void MapLifecycle(this IEndpointRouteBuilder endpoints)
     {
-        // The three answers to the host's shutdown event. All unconditional: the gate
-        // only ever waits after it has asked, so an unsolicited call settles a wait
-        // that is not running and does nothing.
-
+        // Answers are unconditional since the gate only waits after it asks.
         endpoints.MapPost("/api/app/shutdown-ready", (ShutdownGate gate) =>
         {
             gate.SignalReady();
             return Results.NoContent();
         });
 
-        // "Something is being asked of the user, stop the clock." Separate from the
-        // verdict because it arrives long before one: the grace period was sized for
-        // an autosave flush, and a person reading a dialog will outlast it.
+        // Holding stops the grace clock because a dialog outlasts the autosave flush it was sized for.
         endpoints.MapPost("/api/app/shutdown-hold", (ShutdownGate gate) =>
         {
             gate.SignalHolding();
@@ -161,8 +115,7 @@ public static class LifecycleEndpoints
             return Results.NoContent();
         });
 
-        // Log only validated identifiers and fixed values. Logging rejected input would reopen the
-        // injection path.
+        // Only validated values are logged since rejected input would reopen the injection path.
         endpoints.MapPost("/api/app/save-lost", async (SaveLostRequest? body, ILoggerService logger, IInboxService? inbox) =>
         {
             if (ResolveSaveLost(body, out var line) != SaveLostOutcome.Recorded)
@@ -173,16 +126,7 @@ public static class LifecycleEndpoints
             return Results.NoContent();
         });
 
-        // Hands a link to the operating system's default browser.
-        //
-        // The SPA cannot do this itself. The window is chromeless and has no tabs, so a
-        // navigation would replace the application with a web page and leave no way back,
-        // and PhotinoX exposes no new-window hook to intercept `window.open` with.
-        //
-        // The scheme allowlist is the whole security boundary here: UseShellExecute hands
-        // the string to the shell, which would happily launch a `file:` path or a
-        // registered protocol handler. Only the two schemes a link in this UI can
-        // legitimately carry get through.
+        // The scheme allowlist is the security boundary since the shell would open file paths.
         endpoints.MapPost("/api/app/open-external", (OpenExternalRequest body, ILoggerService logger) =>
         {
             if (!Uri.TryCreate(body.Url, UriKind.Absolute, out var uri))
@@ -197,8 +141,7 @@ public static class LifecycleEndpoints
             }
             catch (Exception ex)
             {
-                // No browser, or the shell refused. Nothing to recover, but the caller
-                // should hear about it rather than watch a button do nothing.
+                // The caller is told so a button does not silently do nothing.
                 logger.Log(LogLevel.Warning, "Lifecycle", $"Could not open the {uri.Scheme} link in the system browser.", ex);
                 return Results.Problem("Could not open the link.", statusCode: StatusCodes.Status502BadGateway);
             }
@@ -206,8 +149,7 @@ public static class LifecycleEndpoints
             return Results.NoContent();
         });
 
-        // Opens the Windows page where spelling languages are installed. The route does not exist
-        // elsewhere, so every other platform answers 404.
+        // Registered on Windows only so other platforms answer 404.
         if (OperatingSystem.IsWindows())
         {
             endpoints.MapPost("/api/app/open-language-settings", (ILoggerService logger) =>
@@ -226,12 +168,7 @@ public static class LifecycleEndpoints
             });
         }
 
-        // Shows one of the app's own directories in the system file manager.
-        //
-        // Separate from open-external rather than a scheme added to it: that endpoint
-        // takes a caller's string and decides whether to trust it, and a `file:` URL
-        // would be exactly the string worth not trusting. Here the caller picks from a
-        // list of names and the host supplies the path.
+        // The host supplies the path so this route never judges a caller string.
         endpoints.MapPost("/api/app/open-folder", (OpenFolderRequest body) =>
         {
             switch (ResolveFolder(body.Target, out var path))
@@ -239,9 +176,7 @@ public static class LifecycleEndpoints
                 case OpenFolderOutcome.UnknownTarget:
                     return Results.BadRequest(new { error = "unknown_target" });
                 case OpenFolderOutcome.MissingDirectory:
-                    // Coded, because a host that predates this route answers the same 404
-                    // and the client would otherwise report a missing folder to someone
-                    // whose only problem is a stale binary.
+                    // Coded because an older host answers the same 404 for a missing route.
                     return Results.Json(
                         new ErrorDto("missing_directory", "That folder does not exist yet."),
                         statusCode: StatusCodes.Status404NotFound);
@@ -259,13 +194,10 @@ public static class LifecycleEndpoints
             return Results.NoContent();
         });
 
-        // Asked once at boot. A POST because it spends the one-shot flag, mirroring
-        // /api/updates/launch: true only the first time the old install is found, so a reload
-        // or the next launch never repeats the warning.
+        // A POST because it spends the one-shot flag.
         endpoints.MapPost("/api/app/legacy-install-check", async (LegacyInstallWarning warning, CancellationToken ct) =>
             new LegacyInstallCheckDto(await warning.ShouldWarnAsync(ct).ConfigureAwait(false)));
 
-        // Record client metadata to diagnose blank-window reports alongside the host startup log.
         endpoints.MapPost("/api/app/client-info", (ClientInfoDto body, ILoggerService logger) =>
         {
             logger.Info(CrashLog.Category, $"Boot(engine={SpaHosting.ResolveEngine()}, userAgent={AsLogValue(body.UserAgent)})");
@@ -275,10 +207,7 @@ public static class LifecycleEndpoints
 
     private const int UserAgentLogLimit = 256;
 
-    /// <summary>
-    /// Bounds the user agent and replaces control characters to prevent log injection. Null, empty,
-    /// and whitespace values become unknown.
-    /// </summary>
+    // Control characters are replaced to prevent log injection.
     internal static string AsLogValue(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))

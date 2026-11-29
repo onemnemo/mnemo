@@ -5,11 +5,7 @@ using Mnemo.Infrastructure.Services;
 
 namespace Mnemo.Host.Notes;
 
-/// <summary>
-/// Resolves a note image block's stored reference to a file on disk for the PDF exporter, using the
-/// same rules the asset-serving endpoint does so an export embeds exactly what the editor shows.
-/// </summary>
-/// <remarks>Absolute paths resolve only to files in the legacy images or note-assets directories, by path or else by file name.</remarks>
+// Uses the same rules as the asset endpoint so an export embeds what the editor shows.
 public sealed class NoteAssetImageLocator : INotePdfImageLocator
 {
     private const string AttachmentPrefix = "attachment:";
@@ -24,7 +20,6 @@ public sealed class NoteAssetImageLocator : INotePdfImageLocator
     {
     }
 
-    /// <summary>Explicit-directory constructor for tests; production uses the <see cref="NoteAssets"/> overload.</summary>
     public NoteAssetImageLocator(SharedImageStore shared, ManagedAssetStore noteAssetsStore, string noteAssetsDirectory, string imagesDirectory)
     {
         _shared = shared;
@@ -48,12 +43,11 @@ public sealed class NoteAssetImageLocator : INotePdfImageLocator
 
         if (MnemoAppPaths.IsStoredAbsolutePath(reference))
         {
-            // Desktop-era absolute path, served only from the folders notes legitimately reference.
+            // Desktop-era absolute paths are served only from the folders notes may reference.
             return MnemoAppPaths.ResolveStoredImagePath(reference, _imagesDirectory, _noteAssetsDirectory);
         }
 
-        // Managed asset id: exact match first, then the bare-guid lookup for ids that arrive
-        // without their extension.
+        // Exact match first then bare guid for ids that arrive without an extension.
         if (_shared.Locate(reference) is { } shared)
             return shared;
         var exact = _noteAssetsStore.ResolvePath(reference);

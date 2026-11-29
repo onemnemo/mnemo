@@ -3,14 +3,9 @@ using Mnemo.Host.Transfer;
 
 namespace Mnemo.Host.Notes;
 
-/// <summary>Turns what the user picked to export into the full set of notes that has to go with it.</summary>
 public static class NoteExportScope
 {
-    /// <summary>
-    /// The picked notes, every note in the picked folders' subtrees, and every child page under any
-    /// of those, at any depth. A child page lives inside its parent note, so leaving it out would
-    /// ship a note with a hole in it. Ids that name nothing are dropped; the order is stable.
-    /// </summary>
+    // A child page lives inside its parent so it is always exported with it.
     public static IReadOnlyList<string> Expand(
         IReadOnlyList<NoteSummary> notes,
         IReadOnlyList<NoteFolder> folders,

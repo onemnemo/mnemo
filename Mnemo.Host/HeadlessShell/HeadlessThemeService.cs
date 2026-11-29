@@ -4,41 +4,17 @@ using Mnemo.Host.Settings;
 
 namespace Mnemo.Host.HeadlessShell;
 
-/// <summary>
-/// Server-side theme service. The SPA owns theme rendering, so this keeps only the
-/// parts that outlive a page: the persisted <c>Appearance.Theme</c> value, the default,
-/// and the migration of names the app no longer ships.
-/// </summary>
-/// <remarks>
-/// The catalog is the SPA's two themes, not the desktop app's four. The rehaul replaced
-/// the ported Avalonia palette with a single light/dark pair, and a catalog listing
-/// Dawn, Noon, Dusk and Ember was not merely stale: <see cref="ApplyThemeAsync"/>
-/// validates against it, so every <c>light</c> or <c>dark</c> the SPA wrote missed,
-/// fell back to the default and persisted <c>Dawn</c>. Choosing dark applied for the
-/// session and reverted on the next load.
-/// <para>
-/// The desktop app still reads this key and knows only its own four names, so it now
-/// falls back to its own default. The two UIs stopped sharing a palette when the rehaul
-/// landed; this makes the stored value describe what the SPA can actually render rather
-/// than keeping a name neither side means.
-/// </para>
-/// </remarks>
+/// <summary>A stale catalog would reject every light or dark choice.</summary>
 public sealed class HeadlessThemeService : IThemeService
 {
     private const string ThemeSettingKey = "Appearance.Theme";
     private const string DefaultTheme = "Dark";
 
-    /// <summary>
-    /// What a profile set up before dark became the default has been showing all along
-    /// when it never chose a theme, so an update keeps it rather than flipping it.
-    /// </summary>
+    /// <summary>A profile set up before dark became the default keeps Light. An update then does not flip its theme.</summary>
     private const string EarlierDefaultTheme = "Light";
 
 
-    /// <summary>
-    /// Follow the operating system. Stored like a theme but absent from the catalog:
-    /// it names a way of choosing one, and only the client can see the answer.
-    /// </summary>
+    /// <summary>It is not in the catalog because only the client can resolve it.</summary>
     private const string SystemTheme = "System";
 
     private static readonly Dictionary<string, string> LegacyThemeNames = new(StringComparer.OrdinalIgnoreCase)
@@ -67,7 +43,7 @@ public sealed class HeadlessThemeService : IThemeService
     {
         if (!await _settings.ExistsAsync(ThemeSettingKey).ConfigureAwait(false))
         {
-            // Stored on first read, so finishing setup later cannot turn a new install light.
+            // Stored on first read. Finishing setup later cannot turn a new install light.
             var setUp = await _settings.GetAsync(ProfileSetup.OnboardingCompletedKey, false).ConfigureAwait(false);
             var initial = setUp ? EarlierDefaultTheme : DefaultTheme;
             await _settings.SetAsync(ThemeSettingKey, initial).ConfigureAwait(false);
@@ -78,10 +54,6 @@ public sealed class HeadlessThemeService : IThemeService
         return await CanonicalizeAsync(stored ?? DefaultTheme).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// The stored spelling of a requested theme: a catalog name, <c>System</c>, or the
-    /// default when the value names nothing this build can render.
-    /// </summary>
     private async Task<string> CanonicalizeAsync(string themeName)
     {
         if (LegacyThemeNames.TryGetValue(themeName, out var migrated))
@@ -97,8 +69,8 @@ public sealed class HeadlessThemeService : IThemeService
 
     public Task<IEnumerable<ThemeManifest>> GetAllThemesAsync()
     {
-        // The preview colors are the frame, canvas and line surfaces from the SPA's
-        // tokens.css, in that order, as sRGB approximations of its oklch values.
+        // Preview colors come from tokens.css in the order frame then canvas then line.
+        // They are sRGB approximations of its oklch values.
         IEnumerable<ThemeManifest> themes =
         [
             new()

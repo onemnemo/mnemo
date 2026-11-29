@@ -3,25 +3,11 @@ using Mnemo.Infrastructure.Services;
 
 namespace Mnemo.Host.Assets;
 
-/// <summary>
-/// One managed, flat directory of uploaded asset files, shared machinery for every module
-/// that stores user uploads (notes, flashcards, chat). An asset id is a bare
-/// <c>{guid}{ext}</c> filename, so an id can never name a path outside the directory, and
-/// the id is the only thing a module ever puts on the wire or in a document.
-/// </summary>
-/// <remarks>
-/// Instances differ only in which directory they front and which extensions they accept:
-/// a <c>null</c> extension policy accepts any sanitized extension (chat attachments), a set
-/// restricts ids and uploads to those types (image stores). Everything else, id validation,
-/// MIME mapping, atomic writes, signature checks, is identical across modules on purpose,
-/// so a fix lands everywhere at once.
-/// </remarks>
+/// <summary>Asset ids are bare names. They can never resolve outside the directory.</summary>
 public sealed class ManagedAssetStore
 {
-    /// <summary>Upper bound on an uploaded file (20 MB). Rejected above this.</summary>
     public const long MaxFileBytes = 20L * 1024 * 1024;
 
-    /// <summary>The image types the desktop pickers offer and browsers can render.</summary>
     public static readonly IReadOnlySet<string> ImageExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp",
@@ -41,13 +27,7 @@ public sealed class ManagedAssetStore
     private readonly Func<string> _directory;
     private readonly IReadOnlySet<string>? _requiredExtensions;
 
-    /// <param name="directory">
-    /// Resolved per call rather than captured, matching how <see cref="MnemoAppPaths"/> is
-    /// consumed everywhere else.
-    /// </param>
-    /// <param name="requiredExtensions">
-    /// Extensions a valid id must carry, or null to accept any sanitized extension.
-    /// </param>
+    /// <param name="directory">Resolved on each call and never captured.</param>
     public ManagedAssetStore(Func<string> directory, IReadOnlySet<string>? requiredExtensions = null)
     {
         _directory = directory;
@@ -62,12 +42,6 @@ public sealed class ManagedAssetStore
     public static string ContentTypeForExtension(string? extension) =>
         extension is not null && ContentTypes.TryGetValue(extension, out var type) ? type : "application/octet-stream";
 
-    /// <summary>
-    /// A well-formed asset id is a single <c>name.ext</c> path segment with no directory
-    /// separators or traversal, carrying an allowed extension, the only shape
-    /// <see cref="GenerateAssetId"/> mints, and the guard that keeps a serve route inside
-    /// the directory.
-    /// </summary>
     public bool IsValidAssetId(string? assetId)
     {
         if (string.IsNullOrWhiteSpace(assetId))
@@ -81,7 +55,6 @@ public sealed class ManagedAssetStore
         return IsAllowedExtension(Path.GetExtension(assetId));
     }
 
-    /// <summary>Keeps only a short, safe extension from an uploaded file's name; drops anything else.</summary>
     public static string SanitizeExtension(string? fileName)
     {
         var ext = Path.GetExtension(fileName) ?? string.Empty;
@@ -90,11 +63,6 @@ public sealed class ManagedAssetStore
         return ext.ToLowerInvariant();
     }
 
-    /// <summary>
-    /// Mints an asset id carrying the given extension. The extension must already satisfy
-    /// this store's policy; an endpoint rejects a bad upload before minting, so arriving
-    /// here with one is a programming error, not a user error.
-    /// </summary>
     public string GenerateAssetId(string? extension)
     {
         var normalized = (extension ?? string.Empty).ToLowerInvariant();
@@ -103,14 +71,9 @@ public sealed class ManagedAssetStore
         return Guid.NewGuid().ToString("N") + normalized;
     }
 
-    /// <summary>Absolute path for a valid asset id, or null when the id is malformed.</summary>
     public string? ResolvePath(string? assetId) =>
         IsValidAssetId(assetId) ? Path.Combine(Directory, assetId!) : null;
 
-    /// <summary>
-    /// The servable asset id for a stored absolute path, or null when the path is not a
-    /// managed copy under this store's directory.
-    /// </summary>
     public string? AssetIdForPath(string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || !MnemoAppPaths.IsPathUnder(path, Directory))
@@ -119,20 +82,14 @@ public sealed class ManagedAssetStore
         return IsValidAssetId(name) ? name : null;
     }
 
-    /// <summary>
-    /// Finds the stored file for an id that arrives without its extension, the shape old
-    /// <c>attachment:{guid}:{name}</c> references carry. Null when nothing matches.
-    /// </summary>
+    /// <summary>Old attachment references carry no file extension.</summary>
     public string? FindByBareId(string? bareId) => FindByBareId(Directory, bareId, this);
 
-    /// <summary>Same lookup against an arbitrary directory, for legacy stores this instance does not front.</summary>
     public static string? FindByBareId(string directory, string? bareId, ManagedAssetStore idPolicy)
     {
         if (string.IsNullOrWhiteSpace(bareId))
             return null;
-        // The id feeds a filesystem glob, so it is held to the shape ids are actually minted
-        // in (hex guids, hyphens in the oldest data) rather than merely blocked from known-bad
-        // characters: `*` or `?` here would match files the caller never named.
+        // The id feeds a file glob. A wildcard such as * would match files the caller never named.
         foreach (var c in bareId)
         {
             if (!char.IsAsciiLetterOrDigit(c) && c != '-')
@@ -184,10 +141,7 @@ public sealed class ManagedAssetStore
         return MatchesImageSignature(header.AsSpan(0, read), extension);
     }
 
-    /// <summary>
-    /// True when the leading bytes carry the magic number of the claimed image type. A
-    /// renamed executable or HTML file must not become a servable "image".
-    /// </summary>
+    /// <summary>A renamed executable or HTML file must not become a servable image.</summary>
     public static bool MatchesImageSignature(ReadOnlySpan<byte> header, string? extension) =>
         ImageContentType.Matches(header, extension);
 
@@ -199,7 +153,7 @@ public sealed class ManagedAssetStore
         }
         catch (IOException)
         {
-            // A locked temp file stays behind; the sweeper collects pending uploads later.
+            // A locked temp file is left for the sweeper to collect.
         }
         catch (UnauthorizedAccessException)
         {

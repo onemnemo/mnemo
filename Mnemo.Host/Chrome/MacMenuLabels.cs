@@ -2,10 +2,7 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Host.Chrome;
 
-/// <summary>
-/// The text of the macOS menu bar in the app language. A label the localization service does not
-/// have falls back to English so the menu is never blank.
-/// </summary>
+/// <summary>A label the localization service lacks falls back to English and the menu is never blank.</summary>
 internal sealed record MacMenuLabels(
     string AppName,
     string Hide,
@@ -22,7 +19,7 @@ internal sealed record MacMenuLabels(
 {
     private const string Namespace = "App";
 
-    /// <summary>The name macOS shows for the first menu. It is the product name in every language.</summary>
+    /// <summary>Not translated. macOS titles the first menu with it.</summary>
     public const string ProductName = "Mnemo";
 
     public static MacMenuLabels From(ILocalizationService? localization)

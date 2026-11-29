@@ -4,18 +4,10 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Transfer;
 
-/// <summary>
-/// Writes a transfer's full warning list to the app log, since the notification only shows
-/// grouped summaries. One log entry per import, not per warning, so a large import with broken
-/// media does not make thousands of locked appends inside one request.
-/// </summary>
+/// <summary>Writes one entry per import rather than per warning so a large import avoids thousands of locked appends.</summary>
 public static partial class TransferWarningLog
 {
-    /// <summary>
-    /// A token rooted at a drive, UNC share, <c>~/</c> or <c>/</c>. Anchored to a token start so
-    /// "PNG/JPEG" or "and/or" never match. Paths are cut to the file name because they carry the
-    /// username.
-    /// </summary>
+    /// <summary>Anchored to a token start so PNG/JPEG and and/or never match.</summary>
     [GeneratedRegex(@"(?:^|(?<=\s))(?:[A-Za-z]:[\\/][^\s]*|\\\\[^\s\\]+\\[^\s]*|~/[^\s]*|/[^\s]+)")]
     private static partial Regex RootedPath();
 
@@ -36,7 +28,7 @@ public static partial class TransferWarningLog
         logger.Info(category, string.Join(Environment.NewLine, groups));
     }
 
-    /// <summary>The warning's reported reason, redacted, or null when absent or blank.</summary>
+    /// <summary>A redacted reason. Null when absent or blank.</summary>
     private static string? ReasonOf(TransferWarningDto warning)
     {
         if (warning.Detail is not { } error && !warning.Params.TryGetValue("error", out error))
@@ -46,10 +38,7 @@ public static partial class TransferWarningLog
         return trimmed.Length > 0 ? RedactPaths(trimmed) : null;
     }
 
-    /// <summary>
-    /// Every param but the reason, which the group already shows. Not redacted: a slash in a deck
-    /// or note name is not a path.
-    /// </summary>
+    /// <summary>Not redacted because a slash in a deck or note name is not a path.</summary>
     private static string FormatIdentity(TransferWarningDto warning)
     {
         var identity = string.Join(
@@ -71,8 +60,7 @@ public static partial class TransferWarningLog
             var core = token[..end];
             var trailingPunctuation = token[end..];
 
-            // Both separators on every platform: Path.GetFileName only splits on the host's own,
-            // so a Windows path in a reason would pass through whole on macOS and Linux.
+            // Path.GetFileName splits only on the host separator so a Windows path would pass whole on macOS and Linux.
             var fileName = core[(core.LastIndexOfAny(['\\', '/']) + 1)..];
 
             return fileName.Length > 0 ? fileName + trailingPunctuation : token;

@@ -1,12 +1,8 @@
 namespace Mnemo.Host;
 
 /// <summary>
-/// Launch options. <c>--dev [url]</c> points the window at the Vite dev server
-/// (default http://localhost:5173/) and binds the API to a fixed dev port so the
-/// Vite proxy has a stable target across host restarts; without it the host serves
-/// the built SPA itself on the port <see cref="Startup.LoopbackPort"/> resolves.
-/// <c>MNEMO_DEVTOOLS=1</c> opens the web inspector on a packaged build, which is the
-/// only way to look inside WebKit on a machine that has no dev server.
+/// --dev [url] points the window at the Vite dev server and also binds the API to a fixed port for its proxy.
+/// MNEMO_DEVTOOLS=1 opens the web inspector on a packaged build.
 /// </summary>
 public sealed record HostOptions(bool DevMode, string DevServerUrl, int DevApiPort, string? SpaRootOverride, bool DevTools)
 {

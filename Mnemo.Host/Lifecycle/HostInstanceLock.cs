@@ -2,23 +2,7 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Host.Lifecycle;
 
-/// <summary>
-/// Marks this process as a live app instance on its data profile, and answers whether any
-/// other live instance shares it.
-/// </summary>
-/// <remarks>
-/// <see cref="PrimaryInstance"/> keeps a second launch of the app off a profile, but a dev host
-/// may still run beside the installed app on it, and most of the app tolerates that: SQLite
-/// serializes the writes and the note version check catches logical races. The asset sweep does not tolerate it, because its editing-session registry
-/// is per process: instance A cannot see the session whose undo history keeps a file alive in
-/// instance B, so A's sweep would delete what B can still redo. Destructive maintenance
-/// therefore stands down while another instance is running.
-///
-/// The marker is an exclusively held, delete-on-close lock file rather than a heartbeat: the
-/// OS releases the handle on any process death, however rude, so a held file always means a
-/// live instance and never a stale one. A file that survives without a holder (power loss)
-/// opens cleanly on the next probe and is removed then.
-/// </remarks>
+// A held lock file always means a live instance because the OS releases it on process death.
 public sealed class HostInstanceLock : IDisposable
 {
     private const string LockPattern = "host-*.lock";
@@ -34,7 +18,6 @@ public sealed class HostInstanceLock : IDisposable
         _handle = handle;
     }
 
-    /// <param name="directory">Override for tests; defaults to <c>locks</c> under the data root.</param>
     public static HostInstanceLock Acquire(string? directory = null)
     {
         var dir = directory ?? Path.Combine(MnemoAppPaths.GetLocalUserDataRoot(), "locks");
@@ -44,7 +27,6 @@ public sealed class HostInstanceLock : IDisposable
         return new HostInstanceLock(dir, path, handle);
     }
 
-    /// <summary>True when any other process currently holds an instance lock on this profile.</summary>
     public bool AnotherInstanceIsRunning()
     {
         if (!Directory.Exists(_directory))
@@ -70,12 +52,12 @@ public sealed class HostInstanceLock : IDisposable
         }
         catch (FileNotFoundException)
         {
-            // Gone between enumeration and probe: its holder exited. Not a live instance.
+            // Gone between enumeration and probe means its holder exited.
             return false;
         }
         catch (IOException)
         {
-            // Sharing violation: a live process holds it exclusively.
+            // A sharing violation means a live process holds it exclusively.
             return true;
         }
         catch (UnauthorizedAccessException)
@@ -83,8 +65,7 @@ public sealed class HostInstanceLock : IDisposable
             return true;
         }
 
-        // Openable means unheld: a leftover from an unclean shutdown. Clear it so it is
-        // probed at most once more.
+        // An openable file is a leftover from an unclean shutdown.
         try
         {
             File.Delete(path);
@@ -100,7 +81,6 @@ public sealed class HostInstanceLock : IDisposable
 
     public void Dispose()
     {
-        // Delete-on-close removes the marker with the handle.
         _handle.Dispose();
     }
 }

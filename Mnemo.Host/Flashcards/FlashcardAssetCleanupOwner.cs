@@ -7,16 +7,7 @@ using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
 namespace Mnemo.Host.Flashcards;
 
-/// <summary>
-/// Answers for flashcard attachments when the trash asks whether a file queued by a permanent
-/// deletion can go.
-/// </summary>
-/// <remarks>
-/// A card made from material carries the very same file its material stored the picture under, and
-/// every other card that material makes carries it too, so the file only goes once nothing at all
-/// names it. Cards and material the trash is holding count as something naming it: dropping a file
-/// while a card sat in the trash would bring the card back as a broken image.
-/// </remarks>
+/// <remarks>Cards and material in the trash still name the file. A restored card would otherwise show a broken image.</remarks>
 public sealed class FlashcardAssetCleanupOwner : IAssetCleanupOwner
 {
     private readonly IFlashcardStore _store;
@@ -30,21 +21,17 @@ public sealed class FlashcardAssetCleanupOwner : IAssetCleanupOwner
         _instanceLock = instanceLock;
     }
 
-    /// <inheritdoc />
     public string Owner => FlashcardAssetReferences.AssetOwner;
 
-    /// <inheritdoc />
     public bool IsReady => !_instanceLock.AnotherInstanceIsRunning();
 
-    /// <inheritdoc />
     public async Task<AssetCleanupOutcome> DeleteIfUnreferencedAsync(string path, CancellationToken cancellationToken = default)
     {
-        // Files elsewhere on disk are not ours, and shared files are left to the startup sweep.
+        // Shared files are left to the startup sweep.
         if (string.IsNullOrWhiteSpace(path) || !MnemoAppPaths.IsPathUnderImagesDirectory(path))
             return AssetCleanupOutcome.Missing;
 
-        // A collection that cannot be read throws rather than reporting nothing referenced, so a
-        // failure here keeps the job queued instead of taking a file some card still shows.
+        // An unreadable collection throws. The job stays queued so a file a card still shows is not deleted.
         var referenced = await FlashcardAssetReferences
             .CollectReferencedPathsAsync(_store, cancellationToken)
             .ConfigureAwait(false);

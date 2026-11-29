@@ -6,17 +6,7 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Host.Startup;
 
-/// <summary>
-/// The last-ditch way to tell a person that the app is not going to start.
-/// </summary>
-/// <remarks>
-/// The packaged app is a WinExe, so a fault on the way up otherwise looks like
-/// double-clicking the shortcut and having nothing happen at all. That turns
-/// every report into "it doesn't work", and leaves the log file that does have
-/// the fault in it sitting in a folder the person was never told about. This
-/// says what broke and where to look, which is the difference between a
-/// diagnosable alpha and a silent one.
-/// </remarks>
+// A WinExe startup fault otherwise looks like nothing happened.
 internal static class FatalDialog
 {
     private const uint MessageBoxOk = 0x00000000;
@@ -28,40 +18,23 @@ internal static class FatalDialog
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
 
-    /// <summary>Reports a fault that stopped the app from starting at all.</summary>
     public static void ShowStartupFailure(Exception error) => Show(error, StartupText.Get("StartupFailedTitle"));
 
-    /// <summary>
-    /// Reports a fault that has brought the running app down.
-    /// </summary>
-    /// <remarks>
-    /// Worth telling apart from a startup failure, because the two send a person to
-    /// different places: one never opened, and the other was working a moment ago and
-    /// took whatever was on screen with it.
-    /// </remarks>
+    // The app was running so a person may have lost work.
     public static void ShowCrash(Exception error) => Show(error, StartupText.Get("StoppedTitle"));
 
-    /// <summary>
-    /// Explains why a launch ended without a window when nothing is broken. Never throws.
-    /// </summary>
     public static void ShowNotice(string title, string message) => Show(message, title, isError: false);
 
-    /// <summary>Reports a fault whose message is already written for a person. Never throws.</summary>
     public static void ShowError(string title, string message) => Show(message, title, isError: true);
 
     private static void Show(Exception error, string title) =>
         Show(ComposeMessage(error, title, SafeLogsDirectory(), StartupText.Get("DetailsWrittenTo")), title, isError: true);
 
-    /// <summary>
-    /// Shows the message if anyone can see it. Never throws: a second fault raised while
-    /// reporting the first would replace it.
-    /// </summary>
+    // Never throws since a second fault would replace the first.
     private static void Show(string message, string title, bool isError)
     {
-        // A service or a CI run has no desktop to put a modal on and must not be
-        // blocked by one. This is only ever false on Windows: .NET reports every
-        // unix process as interactive, so the platform paths below do their own
-        // check for whether anything is there to draw on.
+        // A service or CI run must not be blocked by a modal.
+        // UserInteractive is reliable only on Windows so the Linux path checks for a display itself.
         if (!Environment.UserInteractive)
             return;
 
@@ -73,10 +46,7 @@ internal static class FatalDialog
                 return;
             }
 
-            // A packaged mac or linux build has no console either, but it can be
-            // started from one, and that is how the first run on a new platform
-            // usually happens. Writing first means the text survives even when
-            // every dialog helper below turns out to be missing.
+            // Writing first keeps the text even when every dialog helper is missing.
             Console.Error.WriteLine($"{title}{Environment.NewLine}{message}");
 
             if (OperatingSystem.IsMacOS())
@@ -86,7 +56,6 @@ internal static class FatalDialog
         }
         catch
         {
-            // Nothing left to report to.
         }
     }
 
@@ -98,12 +67,7 @@ internal static class FatalDialog
             title,
             MessageBoxOk | (isError ? MessageBoxIconError : MessageBoxIconWarning) | MessageBoxSetForeground | MessageBoxTopMost);
 
-    /// <remarks>
-    /// osascript is part of the base system, so this needs nothing installed. The
-    /// message is passed as an argument and read out of <c>argv</c> rather than
-    /// pasted into the script text, so a fault message containing a quote cannot
-    /// change what AppleScript ends up running.
-    /// </remarks>
+    // The message is passed as an argv argument so a quote in it cannot change the script.
     private static void ShowOnMacOS(string message, string title, bool isError) =>
         Run("/usr/bin/osascript",
             "-e", "on run argv",
@@ -111,15 +75,9 @@ internal static class FatalDialog
             "-e", "end run",
             message);
 
-    /// <remarks>
-    /// Nothing is guaranteed to be installed on a linux desktop, so this walks the
-    /// usual set and stops at the first one that runs: zenity ships with GNOME,
-    /// kdialog with KDE, and xmessage with X itself.
-    /// </remarks>
     private static void ShowOnLinux(string message, string title, bool isError)
     {
-        // No session means nobody to show a dialog to, and a helper left waiting on a
-        // display that is not there would hold a dying process open indefinitely.
+        // A helper waiting on a missing display would hold a dying process open.
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"))
             && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
             return;
@@ -133,14 +91,7 @@ internal static class FatalDialog
         Run("xmessage", "-center", message);
     }
 
-    /// <summary>
-    /// Runs a dialog helper to completion, reporting whether it was there to run.
-    /// </summary>
-    /// <remarks>
-    /// Output is deliberately left attached to this process rather than redirected:
-    /// draining a pipe correctly costs more than it is worth here, and an undrained
-    /// one deadlocks the wait as soon as a helper writes enough warnings to fill it.
-    /// </remarks>
+    // Output is not redirected since an undrained pipe would deadlock the wait.
     private static bool Run(string fileName, params string[] arguments)
     {
         try
@@ -163,10 +114,7 @@ internal static class FatalDialog
         }
     }
 
-    /// <summary>
-    /// Builds the text a person sees for a fault. The logs directory is passed in so the
-    /// wording can be tested without a real data root.
-    /// </summary>
+    // The logs directory is passed in so the wording can be tested.
     internal static string ComposeMessage(
         Exception error, string title, string? logsDirectory, string writtenTo = "The full details were written to:")
     {
@@ -186,8 +134,7 @@ internal static class FatalDialog
         }
         catch
         {
-            // Resolving the data root is itself a plausible cause of the fault
-            // being reported, so the message has to work without it.
+            // Resolving the data root may be the fault itself so the message must work without it.
             return null;
         }
     }

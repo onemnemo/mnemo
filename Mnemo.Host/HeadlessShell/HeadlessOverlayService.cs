@@ -3,11 +3,7 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Host.HeadlessShell;
 
-/// <summary>
-/// Inert overlay service. The SPA owns overlays and dialogs natively; this binding
-/// exists so services with a structural dependency (e.g. the widget context) can
-/// construct. Dialogs resolve to null, the "dismissed" outcome.
-/// </summary>
+/// <summary>Lets services with a structural dependency construct. Dialogs resolve to null. Null means dismissed.</summary>
 public sealed class HeadlessOverlayService : IOverlayService
 {
     public ObservableCollection<OverlayInstance> Overlays { get; } = new();

@@ -4,15 +4,7 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Host.HeadlessShell;
 
-/// <summary>
-/// Collects the module sidebar registrations and exposes them as an ordered nav
-/// model for the SPA (served by the nav endpoint). The SPA owns rendering and
-/// localization, so labels stay as translation keys here - nothing is resolved to
-/// a string server-side. Category order and footer placement are defined by
-/// <see cref="DefaultCategoryOrder"/> and <see cref="FooterCategoryKeys"/> below.
-/// <see cref="Categories"/> is not used server-side; the SPA renders from the nav
-/// model.
-/// </summary>
+/// <summary>Categories is not used server-side because the SPA renders from the nav model.</summary>
 public sealed class HeadlessSidebarService : ISidebarService
 {
     private static readonly Dictionary<string, int> DefaultCategoryOrder = new(StringComparer.OrdinalIgnoreCase)
@@ -41,7 +33,6 @@ public sealed class HeadlessSidebarService : ISidebarService
             labelKey, route, icon, categoryKey, categoryOrder, itemOrder, ns, childRoutes ?? []));
     }
 
-    /// <summary>The registered items grouped into ordered categories.</summary>
     public IReadOnlyList<NavCategoryModel> BuildNavModel()
     {
         var categories = new List<CategoryAccumulator>();
@@ -60,7 +51,7 @@ public sealed class HeadlessSidebarService : ISidebarService
             category.Items.Add(reg);
         }
 
-        // OrderBy is stable, so items sharing an order keep registration order.
+        // OrderBy is stable. Items sharing an order keep registration order.
         return categories
             .OrderBy(c => c.Order)
             .Select(c => new NavCategoryModel(
@@ -97,7 +88,6 @@ public sealed class HeadlessSidebarService : ISidebarService
     }
 }
 
-/// <summary>An ordered sidebar category of nav items, with translation keys unresolved.</summary>
 public sealed record NavCategoryModel(string Key, string Ns, int Order, bool Footer, IReadOnlyList<NavItemModel> Items);
 
 /// <summary>One sidebar item; <see cref="Icon"/> is the raw resource path from the module registration.</summary>

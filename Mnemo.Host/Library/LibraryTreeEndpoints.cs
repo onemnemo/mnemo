@@ -12,7 +12,6 @@ using static Mnemo.Host.Contracts.Input;
 
 namespace Mnemo.Host.Library;
 
-/// <summary>The one folder tree notes, decks and mind maps share, and a light list of what sits in it.</summary>
 public static class LibraryTreeEndpoints
 {
     private const string DefaultName = "New folder";
@@ -101,7 +100,7 @@ public static class LibraryTreeEndpoints
             if (!listed.IsSuccess || listed.Value is null)
                 return Results.StatusCode(StatusCodes.Status500InternalServerError);
 
-            // Maps have no stored position, so they keep the order the store lists them in, newest first.
+            // Maps have no stored position. The store lists them newest first.
             var position = 0;
             foreach (var map in listed.Value)
                 items.Add(new LibraryItemDto(map.Id, "map", map.Title, map.FolderId, position++, null, null));

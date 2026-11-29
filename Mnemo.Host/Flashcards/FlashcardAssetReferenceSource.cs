@@ -4,7 +4,7 @@ using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
 namespace Mnemo.Host.Flashcards;
 
-/// <summary>Reports file names only, since rows store absolute paths. Includes images written into card text.</summary>
+/// <summary>Reports file names only because rows store absolute paths. Images written into card text are included.</summary>
 public sealed class FlashcardAssetReferenceSource : IAssetReferenceSource
 {
     private readonly IFlashcardStore _store;

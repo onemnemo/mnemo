@@ -7,30 +7,12 @@ using Mnemo.Infrastructure.Services.Mindmap;
 
 namespace Mnemo.Host.Mindmap;
 
-/// <summary>
-/// Forwards <see cref="IMindmapService.Changed"/> onto the app-events channel, so an editor that is open
-/// on a map learns about an edit it did not make (an import) without polling.
-/// <para>
-/// The notice carries the map id, the revision it landed on, the revision it applied against, and, when
-/// the change is small enough to be worth sending, the delta pair and the document order. A client that
-/// holds exactly the base revision folds it and pushes one undo entry; a client that does not, or that
-/// gets a notice with no delta on it, refetches and starts a fresh stack. That is what makes an edit
-/// nobody in the editor made still one Ctrl+Z to take back.
-/// </para>
-/// </summary>
 public sealed class MindmapChangeBridge : IDisposable
 {
-    /// <summary>SSE event name; mirrored by <c>EventType.MindmapChanged</c> in the SPA.</summary>
+    // Mirrored by EventType.MindmapChanged in the SPA.
     public const string EventName = "mindmap-changed";
 
-    /// <summary>
-    /// How many changed rows a notice will carry before it becomes a bare nudge.
-    /// <para>
-    /// The channel is one connection shared by every module, and a delta for an import that replaced a
-    /// five-thousand element map is the whole document. Past this the client refetches, which costs the
-    /// same bytes over a connection built for it and does not stall every other event behind them.
-    /// </para>
-    /// </summary>
+    // Past this many rows the client refetches so a large delta does not stall the shared connection.
     private const int MaxDeltaRows = 400;
 
     private readonly IMindmapService _maps;
@@ -47,9 +29,7 @@ public sealed class MindmapChangeBridge : IDisposable
 
     private void OnChanged(object? sender, MindmapChangedEventArgs e)
     {
-        // The service raises this on the committing thread and documents that a throwing handler
-        // corrupts nothing but is swallowed and logged. Publishing is cheap and non-blocking, but the
-        // contract is the service's to keep, not ours to test at runtime.
+        // Publishing must stay cheap and non-blocking since the service raises this on the committing thread.
         try
         {
             var change = Carriable(e.Change);
@@ -70,7 +50,7 @@ public sealed class MindmapChangeBridge : IDisposable
         }
     }
 
-    /// <summary>The change when it is small enough to send whole, or null when the client should refetch.</summary>
+    // Null means the client should refetch.
     private static MindmapEditResult? Carriable(MindmapEditResult? change)
     {
         if (change is null || change.Undo is null || change.Redo is null || change.Order is null)
@@ -83,15 +63,7 @@ public sealed class MindmapChangeBridge : IDisposable
         delta.Elements.Count + delta.Edges.Count + delta.Clusters.Count +
         delta.RemoveElementIds.Count + delta.RemoveEdgeIds.Count + delta.RemoveClusterRootIds.Count;
 
-    /// <summary>
-    /// Pre-serializes with the mindmap's own options.
-    /// <para>
-    /// The event channel serializes with the plain web defaults, which know nothing about element
-    /// content: a node would go out with its fields flattened and no type discriminator, and arrive as
-    /// something the client cannot tell a task from a picture. Serializing here and handing over a node
-    /// means the channel copies bytes that are already right.
-    /// </para>
-    /// </summary>
+    // Plain web defaults would drop the type discriminator of element content.
     private static JsonNode? Node(object? value) =>
         value is null ? null : JsonSerializer.SerializeToNode(value, value.GetType(), MindmapDocumentSerializer.Options);
 

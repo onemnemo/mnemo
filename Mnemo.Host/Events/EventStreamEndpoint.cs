@@ -6,11 +6,6 @@ using Microsoft.Extensions.Hosting;
 
 namespace Mnemo.Host.Events;
 
-/// <summary>
-/// Maps <c>GET /api/events</c>, the server-sent-events channel the SPA holds open
-/// for the session. Server code pushes <see cref="AppEvent"/>s through
-/// <see cref="IAppEventPublisher"/>; each connected client receives them here.
-/// </summary>
 public static class EventStreamEndpoint
 {
     private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(15);
@@ -34,22 +29,18 @@ public static class EventStreamEndpoint
         await using var subscription = source.Subscribe();
         var reader = subscription.Reader;
 
-        // WebKitGTK connections can outlive the window. The host token prevents them from delaying
-        // shutdown until the drain timeout.
+        // WebKitGTK connections can outlive the window. Shutdown must not wait for them.
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken, lifetime.ApplicationStopping);
         var streamToken = linked.Token;
 
         using var heartbeat = new PeriodicTimer(HeartbeatInterval);
-        // Keep each wait outstanding across loop turns: the channel is single-reader
-        // and PeriodicTimer allows only one pending tick, so we never start a second.
+        // PeriodicTimer allows only one pending tick. Each wait stays outstanding across loop turns.
         Task<bool>? readWait = null;
         Task<bool>? beatWait = null;
 
         try
         {
-            // Flush the greeting immediately. Cancellation must be caught if shutdown began before
-            // the stream opened.
             await ServerSentEvents.WriteEventAsync(
                 response, new AppEvent("hello", new { serverTime = DateTimeOffset.UtcNow }), streamToken).ConfigureAwait(false);
 
@@ -61,7 +52,7 @@ public static class EventStreamEndpoint
                 if (await Task.WhenAny(readWait, beatWait).ConfigureAwait(false) == readWait)
                 {
                     if (!await readWait.ConfigureAwait(false))
-                        break; // hub completed the channel
+                        break;
                     readWait = null;
                     while (reader.TryRead(out var evt))
                         await ServerSentEvents.WriteEventAsync(response, evt, streamToken).ConfigureAwait(false);
@@ -69,7 +60,7 @@ public static class EventStreamEndpoint
                 else
                 {
                     if (!await beatWait.ConfigureAwait(false))
-                        break; // timer disposed
+                        break;
                     beatWait = null;
                     await ServerSentEvents.WriteCommentAsync(response, "ping", streamToken).ConfigureAwait(false);
                 }

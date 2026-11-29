@@ -11,16 +11,10 @@ using Mnemo.Core.Services.Proofing;
 
 namespace Mnemo.Host.Proofing;
 
-/// <summary>
-/// Adding and removing the dictionaries a person brings from their own files.
-/// <para>
-/// The multipart body is read directly rather than bound as <c>IFormFile</c> so no antiforgery filter
-/// is attached. Loopback binding plus the bearer token are the security boundary.
-/// </para>
-/// </summary>
+// No antiforgery filter is attached since the loopback binding and bearer token are the security boundary.
 internal static class ProofingDictionaryEndpoints
 {
-    // Two files at the manager's per-file limit, plus room for the multipart framing.
+    // Two files at the per-file limit plus room for multipart framing.
     private const long MaxRequestBytes = 2 * 30L * 1024 * 1024 + 1024 * 1024;
 
     internal static void MapProofingDictionaries(this IEndpointRouteBuilder endpoints)
@@ -37,13 +31,12 @@ internal static class ProofingDictionaryEndpoints
                     "Expected a multipart form with one .aff and one .dic file.");
             }
 
-            // Kestrel caps a body at 30 MB by default, below what two dictionary files may add up to.
+            // Kestrel's 30 MB default is too small for two dictionary files.
             var sizeLimit = request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>();
             if (sizeLimit is { IsReadOnly: false })
                 sizeLimit.MaxRequestBodySize = MaxRequestBytes;
 
-            // ReadFormAsync buffers the whole form, so the 30 MB cap is checked per file after buffering.
-            // A file over it, or a body past the request limit, answers 413 and not unreadable.
+            // A file over the cap or a body past the request limit answers 413 rather than unreadable.
             IFormCollection form;
             try
             {

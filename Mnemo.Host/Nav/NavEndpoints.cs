@@ -7,11 +7,6 @@ using Mnemo.Host.HeadlessShell;
 
 namespace Mnemo.Host.Nav;
 
-/// <summary>
-/// Serves the sidebar model the SPA renders, built from the module registrations
-/// themselves (via <see cref="ISidebarService"/>) rather than a list hardcoded in
-/// the frontend.
-/// </summary>
 public static class NavEndpoints
 {
     public static void MapNav(this IEndpointRouteBuilder endpoints)
@@ -37,10 +32,6 @@ public static class NavEndpoints
         });
     }
 
-    /// <summary>
-    /// Maps a desktop icon resource path (<c>avares://Mnemo.UI/Icons/Sidebar/overview.svg</c>)
-    /// to the SPA icon id (<c>sidebar/overview</c>) its asset registry resolves.
-    /// </summary>
     private static string NormalizeIcon(string icon)
     {
         const string marker = "/Icons/";

@@ -5,26 +5,9 @@ using Photino.NET;
 
 namespace Mnemo.Host.Chrome;
 
-/// <summary>
-/// Translates the SPA's <c>chrome.drag-regions</c> payload into the native layout
-/// regions Photino applies to the Linux chromeless window.
-/// </summary>
-/// <remarks>
-/// Rectangles arrive in CSS pixels measured from the top left of the WebView, which
-/// is the same logical-pixel space the native API measures in. Every rectangle
-/// becomes a fixed region anchored through its margin rather than an aligned or
-/// stretched one: the SPA re-publishes on every layout change anyway, and one fixed
-/// shape keeps the wire format and the native call trivially comparable.
-///
-/// A malformed payload is refused as a whole, so the window keeps the last set that
-/// made sense rather than half of a new one.
-/// </remarks>
+/// <summary>Rectangles are CSS pixels. A malformed payload is refused as a whole.</summary>
 internal static class DragRegionPayload
 {
-    /// <summary>
-    /// Far above what a titlebar produces. A bound, not a budget: the native side
-    /// walks every region on every pointer move.
-    /// </summary>
     private const int MaxRegionsPerList = 128;
 
     public static bool TryParse(
@@ -81,13 +64,11 @@ internal static class DragRegionPayload
             return false;
         }
 
-        // A collapsed element is simply absent. It must not become a zero-size hole.
+        // A collapsed element must not become a zero-size hole.
         if (width == 0 || height == 0)
             return true;
 
-        // The SPA clamps to its viewport, so a negative origin is only ever a
-        // fractional-pixel artefact of that clamp. Snapping it to the edge beats
-        // refusing an otherwise sound payload over half a pixel.
+        // Negative origins are fractional pixel artifacts of the SPA clamp and snap to the edge.
         region = new LayoutRegion(
             width,
             height,

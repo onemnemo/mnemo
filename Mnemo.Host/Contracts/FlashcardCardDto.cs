@@ -3,18 +3,7 @@ using Mnemo.Host.Flashcards;
 
 namespace Mnemo.Host.Contracts;
 
-/// <summary>
-/// An image attached to one side of a card. Hand-mirrored in
-/// <c>mnemo-web/src/api/types.ts</c>; the C# side is authoritative.
-/// </summary>
-/// <remarks>
-/// The stored <see cref="FlashcardAttachment.FilePath"/> is an absolute local path and is
-/// deliberately left off the wire: a browser cannot render it, and a client that could name
-/// file paths would get to choose which files the asset route serves. <see cref="AssetId"/> is
-/// the servable filename instead, and is null when the stored file lives outside the managed
-/// images directory - an imported deck can point at images anywhere on disk, and the host will
-/// not serve those.
-/// </remarks>
+/// <summary>The file path is never sent. A client could otherwise name any file through the asset route.</summary>
 public sealed record CardAttachmentDto(
     string Id,
     string Side,
@@ -35,14 +24,8 @@ public sealed record CardAttachmentDto(
 
 public sealed record CardAssetDto(string AssetId, string DisplayName, long SizeBytes);
 
-/// <summary>
-/// A card's content. Hand-mirrored in <c>mnemo-web/src/api/types.ts</c>; the C# side is
-/// authoritative.
-/// </summary>
-/// <param name="Occlusion">
-/// How to draw an image occlusion card. Filled only where one card is shown (the study session's
-/// current card, a card fetched by id and test queues); null in lists and for every other card.
-/// </param>
+/// <summary>Mirrored by hand in mnemo-web/src/api/types.ts and must change with it.</summary>
+/// <param name="Occlusion">How to draw an image occlusion card. Filled only for a single shown card. Null in lists.</param>
 public sealed record CardDto(
     string Id,
     string DeckId,
@@ -73,8 +56,8 @@ public sealed record CardDto(
 }
 
 /// <summary>
-/// A card's FSRS schedule. The card id is omitted - it is always the enclosing card's.
-/// Hand-mirrored in <c>mnemo-web/src/api/types.ts</c>; the C# side is authoritative.
+/// The card id is omitted because it is always the enclosing card's.
+/// Mirrored by hand in mnemo-web/src/api/types.ts and must change with it.
 /// </summary>
 public sealed record CardScheduleDto(
     DateTimeOffset DueDate,
@@ -98,18 +81,14 @@ public sealed record CardScheduleDto(
             model.LastReviewedAt);
 }
 
-/// <summary>A card paired with its schedule, as the deck table renders it. <c>IntroPosition</c> is its place in the deck's new queue, null unless a session would draw it.</summary>
+/// <summary>A card paired with its schedule. <c>IntroPosition</c> is its place in the deck's new queue and is null unless a session would draw it.</summary>
 public sealed record CardViewDto(CardDto Card, CardScheduleDto Schedule, int? IntroPosition = null)
 {
     public static CardViewDto FromModel(FlashcardView model)
         => new(CardDto.FromModel(model.Card), CardScheduleDto.FromModel(model.Schedule), model.IntroPosition);
 }
 
-/// <summary>
-/// One page of cards plus the total row count for the query. <c>Offset</c> and <c>Limit</c>
-/// are the effective values the server used, not the raw request, so a client can render its
-/// range label straight from them.
-/// </summary>
+/// <summary>Offset and Limit are the values the server used and not the raw request.</summary>
 public sealed record CardPageDto(
     IReadOnlyList<CardViewDto> Items,
     int TotalCount,
@@ -120,16 +99,7 @@ public sealed record CardPageDto(
         => new(model.Items.Select(CardViewDto.FromModel).ToList(), model.TotalCount, model.Offset, model.Limit);
 }
 
-/// <summary>
-/// One attachment as the editor sends it back when saving a card.
-/// </summary>
-/// <remarks>
-/// Either identifier may be set. <see cref="Id"/> names an attachment the card already has and
-/// keeps its stored file untouched, which is how an attachment the host cannot serve survives a
-/// round trip through the browser. <see cref="AssetId"/> names a freshly uploaded image. An
-/// entry that resolves to neither is dropped rather than failing the save, so one broken
-/// reference cannot cost the user the rest of their edit.
-/// </remarks>
+/// <summary>An entry matching neither Id nor AssetId is dropped rather than failing the save.</summary>
 public sealed record CardAttachmentInputDto(
     string? Id,
     string? AssetId,
@@ -137,11 +107,7 @@ public sealed record CardAttachmentInputDto(
     string? DisplayName,
     string? Caption);
 
-/// <summary>
-/// Card create body. The server assigns the id, timestamps and the initial (New, due now)
-/// schedule, and always creates the card active and unflagged. Attachments must name uploaded
-/// assets - a new card has nothing to carry over.
-/// </summary>
+/// <summary>Created active and unflagged. The server assigns the id and schedule.</summary>
 public sealed record CreateCardDto(
     string Type,
     string Front,
@@ -149,16 +115,7 @@ public sealed record CreateCardDto(
     IReadOnlyList<string>? Tags,
     IReadOnlyList<CardAttachmentInputDto>? Attachments);
 
-/// <summary>
-/// Full replace of the editable content fields rather than a patch: with JSON alone an absent
-/// field and an explicit null are indistinguishable, so a patch shape could never clear the tag
-/// list or drop the last attachment. Suspended and flagged state are not editable here - they
-/// have their own routes - and are carried over from the stored card.
-/// </summary>
-/// <remarks>
-/// <see cref="DeckId"/> re-homes the card when it names a different deck, matching the desktop
-/// editor's deck picker, and leaves the card where it is when null.
-/// </remarks>
+/// <summary>A full replace because JSON cannot tell an absent field from null. Suspended and flagged come from the stored card.</summary>
 public sealed record UpdateCardDto(
     string Type,
     string Front,
@@ -167,14 +124,10 @@ public sealed record UpdateCardDto(
     IReadOnlyList<CardAttachmentInputDto>? Attachments,
     string? DeckId);
 
-/// <summary>Batch body for operations that only need to name cards, such as delete.</summary>
 public sealed record CardIdsDto(IReadOnlyList<string>? CardIds);
 
-/// <summary>Batch body for moving cards into another deck.</summary>
 public sealed record MoveCardsDto(IReadOnlyList<string>? CardIds, string TargetDeckId);
 
-/// <summary>Batch body for the two boolean card flags: suspended and flagged.</summary>
 public sealed record CardToggleDto(IReadOnlyList<string>? CardIds, bool Value);
 
-/// <summary>Batch body for adding one tag to many cards.</summary>
 public sealed record AddCardTagDto(IReadOnlyList<string>? CardIds, string Tag);

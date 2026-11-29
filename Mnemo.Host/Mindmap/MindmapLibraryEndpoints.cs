@@ -12,21 +12,12 @@ using static Mnemo.Host.Contracts.Input;
 
 namespace Mnemo.Host.Mindmap;
 
-/// <summary>
-/// The gallery's data: every map with the metadata stored beside it rather than inside it (which folder
-/// it sits in, which decks it links to).
-/// <para>
-/// Folder membership deliberately lives on the library row and not in the document, so moving a map
-/// between folders is not an edit to the map and does not bump its revision or land in undo.
-/// </para>
-/// </summary>
+// Moving a map between folders does not bump the revision or reach undo.
 public static class MindmapLibraryEndpoints
 {
     public static void MapMindmapLibrary(this IEndpointRouteBuilder endpoints)
     {
-        // The whole documents, not headers: the gallery draws a real thumbnail of each map, and a
-        // thumbnail needs the graph. Headers alone are served by GET /api/mindmaps for callers that
-        // only need to name the maps.
+        // Whole documents are returned because the gallery thumbnails need the graph.
         endpoints.MapGet("/api/mindmaps/library", async (IMindmapService maps, CancellationToken cancellationToken) =>
         {
             var library = await maps.GetLibraryAsync(cancellationToken).ConfigureAwait(false);

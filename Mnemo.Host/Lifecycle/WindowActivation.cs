@@ -5,13 +5,6 @@ using Photino.NET;
 
 namespace Mnemo.Host.Lifecycle;
 
-/// <summary>
-/// Brings this instance's window forward when another launch on the same profile asks for it.
-/// </summary>
-/// <remarks>
-/// Windows can still refuse the foreground (focus assist, a full screen app) and flash the
-/// taskbar button instead; no app is allowed more than that.
-/// </remarks>
 internal sealed class WindowActivation
 {
     private readonly ILoggerService _logger;
@@ -24,15 +17,11 @@ internal sealed class WindowActivation
 
     public void Attach(PhotinoWindow window) => Volatile.Write(ref _window, window);
 
-    /// <summary>
-    /// Runs on the listener thread. False once the window has closed, so the launch waits to take
-    /// the profile over. A window held open by a save prompt still counts as open.
-    /// </summary>
+    // A window held open by a save prompt still counts as open.
     public bool Activate()
     {
         var window = Volatile.Read(ref _window);
 
-        // Still starting up; the window opens in front when it does.
         if (window is null || !window.IsInitialized)
             return true;
 
@@ -43,7 +32,7 @@ internal sealed class WindowActivation
         {
             try
             {
-                // Raising a minimized window does not restore it on every platform.
+                // Restore first because BringToFront does not restore a minimized window on every platform.
                 if (window.WindowState == PhotinoWindowState.Minimized)
                     window.SetMinimized(false);
                 window.BringToFront();

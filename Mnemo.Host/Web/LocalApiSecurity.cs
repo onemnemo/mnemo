@@ -5,22 +5,13 @@ using Microsoft.AspNetCore.Http;
 
 namespace Mnemo.Host.Web;
 
-/// <summary>
-/// Security layers for the loopback API. Loopback binding alone does not stop
-/// drive-by requests from a browser tab on the same machine, so every request
-/// passes a Host-header check (DNS-rebind guard) and API routes additionally
-/// require the per-launch bearer token the host templates into the served page.
-/// </summary>
+/// <summary>Loopback binding alone does not stop drive-by requests from a browser tab on the same machine.</summary>
 public static class LocalApiSecurity
 {
-    /// <summary>Mints the per-launch bearer token: 256 bits, lowercase hex.</summary>
+    /// <summary>Mints the per-launch bearer token as 256 bits of lowercase hex.</summary>
     public static string MintBearerToken()
         => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
 
-    /// <summary>
-    /// Rejects any request whose Host header is not a loopback name. Runs for
-    /// every request, before anything else.
-    /// </summary>
     public static IApplicationBuilder UseLoopbackHostGuard(this IApplicationBuilder app)
         => app.Use(async (ctx, next) =>
         {
@@ -35,12 +26,7 @@ public static class LocalApiSecurity
             await next(ctx).ConfigureAwait(false);
         });
 
-    /// <summary>
-    /// Requires <c>Authorization: Bearer &lt;token&gt;</c> on every <c>/api</c> route
-    /// except the given exempt paths. Non-API paths (the SPA itself) stay open:
-    /// the page is what delivers the token to the client.
-    /// A GET on a route marked <see cref="ImageCookieRoute"/> may use the image cookie instead.
-    /// </summary>
+    /// <summary>Non-API paths stay open because the page delivers the token to the client.</summary>
     public static IApplicationBuilder UseApiBearerToken(
         this IApplicationBuilder app, string bearerToken, ImageCookie imageCookie, params PathString[] exemptPaths)
     {
@@ -71,7 +57,7 @@ public static class LocalApiSecurity
             || ctx.GetEndpoint()?.Metadata.GetMetadata<ImageCookieRoute>() is null)
             return false;
 
-        // Refuse what the browser marks as cross-origin. A missing header is fine.
+        // A missing header is allowed.
         var site = request.Headers["Sec-Fetch-Site"].ToString();
         if (site.Length > 0 && site != "same-origin")
             return false;

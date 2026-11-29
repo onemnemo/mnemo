@@ -11,7 +11,6 @@ using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Host.Notes;
 
-/// <summary>The notes folder list. Folders are written through the shared library tree.</summary>
 public static class NoteFolderEndpoints
 {
     public static void MapNoteFolders(this IEndpointRouteBuilder endpoints)

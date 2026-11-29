@@ -2,10 +2,6 @@ using Mnemo.Core.Services.Search;
 
 namespace Mnemo.Host.Contracts;
 
-/// <summary>
-/// <see cref="SearchResultType"/> as a lowercase wire token, the same convention
-/// <see cref="FlashcardWire"/> uses for flashcard enums.
-/// </summary>
 public static class SearchWire
 {
     public static string ResultType(SearchResultType value) => value switch
@@ -20,10 +16,6 @@ public static class SearchWire
     };
 }
 
-/// <summary>
-/// A card's deck context on a flashcard search hit, for rendering and for building the
-/// deck-view href the client navigates to.
-/// </summary>
 public sealed record SearchFlashcardMetadataDto(
     string? DeckId,
     string? DeckTitle,
@@ -35,16 +27,7 @@ public sealed record SearchFlashcardMetadataDto(
         new(model.DeckId, model.DeckTitle, model.FrontText, model.BackText, model.Tags);
 }
 
-/// <summary>
-/// One search hit. The desktop shell's in-process <c>NavigationTarget.Parameter</c> and
-/// <c>Payload</c> do not cross the wire: every provider's navigation need is already carried by
-/// a serializable field. A client builds the target from <see cref="Type"/>:
-/// deck and note and setting hits navigate on <see cref="Id"/> (it is the deck id, note id, or
-/// settings key); flashcard hits navigate on <see cref="Flashcard"/>'s <c>DeckId</c>, opening the
-/// card at <see cref="Id"/> within it; navigation hits go straight to <see cref="Href"/>. Note and map hits carry their <see cref="FolderId"/> and
-/// <see cref="ModifiedAt"/>, and card hits their <see cref="DeckId"/>, so a client can filter and
-/// order without a second lookup.
-/// </summary>
+/// <summary>The desktop's in-process payload is not sent.</summary>
 public sealed record SearchResultItemDto(
     string Id,
     string Type,
@@ -78,10 +61,6 @@ public sealed record SearchResultItemDto(
         model.ModifiedAt is { } modified ? DtoTime.AsUtc(modified) : null);
 }
 
-/// <summary>
-/// One provider's results. <see cref="HasMore"/> mirrors the model's computed property: true
-/// when the provider matched more rows than fit in this group's limit.
-/// </summary>
 public sealed record SearchResultGroupDto(
     string GroupKey,
     string GroupDisplayName,
@@ -101,7 +80,6 @@ public sealed record SearchResultGroupDto(
         model.HasMore);
 }
 
-/// <summary>The global search palette's response: one group per provider that matched.</summary>
 public sealed record GlobalSearchResponseDto(IReadOnlyList<SearchResultGroupDto> Groups)
 {
     public static readonly GlobalSearchResponseDto Empty = new([]);

@@ -8,19 +8,14 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Keybinds;
 
-/// <summary>
-/// Exposes the keybind catalog the SPA's keymap layer loads. The server owns the
-/// definitions (module manifests) and user overrides via <see cref="IKeyMap"/>;
-/// the browser owns matching and dispatch.
-/// </summary>
+/// <summary>The browser owns matching and dispatch.</summary>
 public static class KeybindEndpoints
 {
     public static void MapKeybinds(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/api/keybinds", async (IKeyMap keyMap, CancellationToken cancellationToken) =>
         {
-            // Guarantee user overrides are merged even on the first request (the
-            // service loads them off-thread at startup); this also refreshes them.
+            // Overrides load off-thread at startup, so every request merges them again.
             await keyMap.ReloadOverridesAsync(cancellationToken).ConfigureAwait(false);
             return keyMap.GetAllStaticDefinitionsMerged().Select(KeybindDto.FromDefinition).ToList();
         });
@@ -36,7 +31,6 @@ public static class KeybindEndpoints
 
         endpoints.MapDelete("/api/keybinds/{actionId}", async (string actionId, IKeyMap keyMap, CancellationToken cancellationToken) =>
         {
-            // A null document drops the override, restoring the manifest default.
             await keyMap.ApplyUserOverrideAsync(actionId, null, cancellationToken).ConfigureAwait(false);
             return Results.NoContent();
         });
@@ -48,11 +42,7 @@ public static class KeybindEndpoints
         });
     }
 
-    /// <summary>
-    /// Translates the wire binding shape into the storage document's own field names
-    /// (<c>gesture</c>/<c>steps</c>). Bindings missing the payload their kind requires are
-    /// dropped here rather than persisted as unparseable rows.
-    /// </summary>
+    /// <summary>Bindings missing their payload are dropped so no unparseable row is persisted.</summary>
     private static KeybindOverrideDocument ToDocument(KeybindOverrideDto dto) => new()
     {
         Enabled = dto.Enabled,

@@ -3,13 +3,7 @@ using System.Collections.Generic;
 
 namespace Mnemo.Host.Lifecycle;
 
-/// <summary>
-/// Windows device names a file's base name cannot be, with or without an extension, checked
-/// case-insensitively against everything before the first dot: "con", "CON" and "con.txt" all
-/// match. Shared by every export route that turns a note, deck, or board title into a download
-/// name, so a title of "CON" cannot reach a save dialog pre-filled with a name Windows refuses to
-/// create. The web side keeps its own copy of the same list.
-/// </summary>
+// Only the part before the first dot counts. The check ignores case.
 public static class ReservedFileNames
 {
     private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase)
@@ -19,11 +13,7 @@ public static class ReservedFileNames
         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     };
 
-    /// <summary>
-    /// The stem is trimmed before the lookup because Windows trims it too: "CON " still opens
-    /// the console, and a builder that strips a trailing dot after trimming hands "CON ." over as
-    /// exactly that.
-    /// </summary>
+    // Windows also trims the stem, which is why "CON " still opens the console.
     public static bool IsReserved(string name)
     {
         var dot = name.IndexOf('.');

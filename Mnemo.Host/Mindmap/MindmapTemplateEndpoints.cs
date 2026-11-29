@@ -7,39 +7,25 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Mindmap;
 
-/// <summary>
-/// The style templates a document's cascade resolves against.
-/// <para>
-/// The client cannot mirror these in its own source. Six of them ship in code, but the rest are the
-/// user's own, saved in the store, and a mirror would be both a second definition of the shipped six
-/// and blind to every template beyond them. So the cascade runs client-side against the templates
-/// served from here rather than against a copy that drifts.
-/// </para>
-/// </summary>
+// The cascade runs client side against served templates so no copy can drift.
 public static class MindmapTemplateEndpoints
 {
     public static void MapMindmapTemplates(this IEndpointRouteBuilder endpoints)
     {
-        // Refreshed per call rather than at startup: the provider's snapshot is only as current as its
-        // last refresh, and a template the user saved in another window would otherwise stay invisible
-        // until this process restarted. One store read against opening a map is not a cost worth
-        // trading correctness for.
+        // Refreshed per call because a template saved in another window would stay invisible until restart.
         endpoints.MapGet("/api/mindmaps/templates", async (
             IMindmapStyleTemplateProvider templates,
             CancellationToken cancellationToken) =>
         {
             await templates.RefreshAsync(cancellationToken).ConfigureAwait(false);
-            // Which one is the default travels with them. A document that names no template resolves
-            // against it, and a client that had to know its id would be mirroring a constant.
+            // Clients read the default id rather than hard-coding it.
             return MindmapJson.Ok(new MindmapTemplatesDto(
                 templates.Default.Id,
                 templates.All,
                 templates.BuiltIns.Select(template => template.Id).ToList()));
         });
 
-        // How many levels the save dialog may offer, asked before it opens. The count comes from the
-        // same walk that does the capture rather than a client-side reading of the document, so the
-        // number in the picker cannot promise a level the capture would then skip.
+        // Shares the capture walk so the picker never offers a level the capture would skip.
         endpoints.MapGet("/api/mindmaps/{mapId}/style-capture/{rootId}", async (
             string mapId,
             string rootId,
@@ -53,9 +39,7 @@ public static class MindmapTemplateEndpoints
             return MindmapJson.Ok(new MindmapCaptureInfoDto(MindmapTemplateCapture.AvailableLevels(document, rootId)));
         });
 
-        // Capturing runs here, not in the client, for the same reason the cascade resolves against
-        // served templates: which style represents a depth band is a rule with a tie-break in it, and a
-        // second implementation of it would eventually disagree about what a saved template looks like.
+        // Capture runs here so no second implementation can disagree about a saved template.
         endpoints.MapPost("/api/mindmaps/{mapId}/style-capture", async (
             string mapId,
             HttpRequest request,
@@ -79,8 +63,7 @@ public static class MindmapTemplateEndpoints
             if (document is null)
                 return UnknownMap(mapId);
 
-            // Nothing styled anywhere under the node means there is nothing to reproduce, and a template
-            // of no rules would sit in the picker doing nothing.
+            // A template with no rules would sit in the picker doing nothing.
             if (MindmapTemplateCapture.AvailableLevels(document, body.RootId) <= 0)
                 return Results.BadRequest(new ErrorDto("nothing_to_capture", "That branch has no styles to save."));
 
@@ -96,8 +79,7 @@ public static class MindmapTemplateEndpoints
             IMindmapStyleTemplateProvider templates,
             CancellationToken cancellationToken) =>
         {
-            // A built-in is not in the store, so deleting one would report success and change nothing.
-            // Refusing says what actually happened.
+            // A built-in is not in the store so a delete would report success and change nothing.
             if (templates.BuiltIns.Any(template => string.Equals(template.Id, id, StringComparison.Ordinal)))
                 return Results.BadRequest(new ErrorDto("built_in_template", "A built-in template cannot be deleted."));
 

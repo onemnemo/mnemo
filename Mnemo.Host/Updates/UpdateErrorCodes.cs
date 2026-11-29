@@ -1,6 +1,6 @@
 namespace Mnemo.Host.Updates;
 
-/// <summary>The error codes the update status reports, which the web and the inbox compare by name.</summary>
+/// <summary>The web and the inbox compare these codes by name so do not rename them.</summary>
 public static class UpdateErrorCodes
 {
     public const string CheckFailed = "check_failed";

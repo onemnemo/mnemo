@@ -3,10 +3,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace Mnemo.Host.Events;
 
-/// <summary>
-/// Writes the SSE wire format to a response body. Payloads are compact JSON (no
-/// embedded newlines), so each event is a single <c>data:</c> line.
-/// </summary>
+/// <summary>Payloads are compact JSON with no embedded newlines. Each event is a single data line.</summary>
 internal static class ServerSentEvents
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -18,7 +15,6 @@ internal static class ServerSentEvents
         await response.Body.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Writes an SSE comment line - used for heartbeats to keep the connection warm.</summary>
     public static async Task WriteCommentAsync(HttpResponse response, string comment, CancellationToken cancellationToken)
     {
         await response.WriteAsync($": {comment}\n\n", cancellationToken).ConfigureAwait(false);

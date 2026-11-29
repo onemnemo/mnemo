@@ -11,14 +11,7 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Proofing;
 
-/// <summary>
-/// Which languages one note is checked in, when it is not checked in the ones settings names.
-/// <para>
-/// A note that follows settings has no stored entry, so the three modes on the wire are two modes in
-/// the store plus the absence of one. That is what makes going back to the defaults a delete rather
-/// than a write, and it is why the map only holds notes somebody has actually decided about.
-/// </para>
-/// </summary>
+// Going back to the defaults deletes the entry so the map holds only notes someone chose.
 internal static class ProofingNoteLanguageEndpoints
 {
     internal static void MapProofingNoteLanguages(this IEndpointRouteBuilder endpoints)
@@ -62,8 +55,7 @@ internal static class ProofingNoteLanguageEndpoints
             NoteLanguageEntry entry;
             if (string.Equals(mode, NoteProofingMode.Off, StringComparison.Ordinal))
             {
-                // A note that is switched off keeps no list. The menu toggles between off and the
-                // defaults, so a previous list is out of reach either way.
+                // Off keeps no list since the menu only toggles between off and the defaults.
                 entry = new NoteLanguageEntry(NoteProofingMode.Off, []);
             }
             else
@@ -76,8 +68,7 @@ internal static class ProofingNoteLanguageEndpoints
                         "A note checked in its own languages needs at least one.");
                 }
 
-                // The registry is the whole population, so anything longer carries duplicates or
-                // junk. Taking the first entries bounds the lookups rather than trusting the request.
+                // Capped so a long request cannot drive unbounded lookups.
                 var population = registry.Languages.Count;
                 var capped = requested.Count > population
                     ? requested.Take(population).ToArray()

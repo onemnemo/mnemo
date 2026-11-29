@@ -3,11 +3,7 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Host.Contracts;
 
-/// <summary>
-/// One column of the review forecast. <paramref name="Day"/> is a UTC calendar day as
-/// <c>yyyy-MM-dd</c>, the same key shape the statistics records use, so the client compares
-/// forecast days and activity days as plain strings.
-/// </summary>
+/// <summary>Day is a UTC day in yyyy-MM-dd so clients can compare it with activity days as plain strings.</summary>
 public sealed record ForecastDayDto(string Day, int Due, int New)
 {
     public static ForecastDayDto FromModel(FlashcardForecastDay model) =>

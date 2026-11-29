@@ -9,18 +9,13 @@ using Mnemo.Infrastructure.Services;
 
 namespace Mnemo.Host.Notes;
 
-/// <summary>
-/// Upload and serve for note image blocks, plus the session handshake the asset sweep runs
-/// on. Uploading is separate from saving the note, the way the desktop copies a picked image
-/// the moment it is chosen: the block renders before the first autosave, and an upload whose
-/// insert is undone becomes an orphan the sweeper collects once no session could redo it.
-/// </summary>
+// An upload is separate from saving so the block renders before the first autosave.
+// An orphaned upload is swept once no session could redo it.
 public static class NoteAssetEndpoints
 {
     public static void MapNoteAssets(this IEndpointRouteBuilder endpoints)
     {
-        // The multipart body is read directly rather than bound as IFormFile so no antiforgery
-        // filter is attached - loopback binding plus the bearer token are the security boundary.
+        // No antiforgery filter is attached since the loopback binding and bearer token are the security boundary.
         endpoints.MapPost("/api/notes/assets", async (HttpRequest request, SharedImageStore images, CancellationToken cancellationToken) =>
         {
             if (!request.HasFormContentType)
@@ -55,9 +50,7 @@ public static class NoteAssetEndpoints
             return Results.Ok(new NoteAssetDto(assetId, displayName, file.Length));
         }).RequireNotesMigrated();
 
-        // Desktop-era image blocks store an absolute path into the shared images directory.
-        // Those files stay where they are and are served read-only. Only a file in the images or
-        // note-assets folder is ever served, which keeps this from being an arbitrary-file endpoint.
+        // Only files in the images or note-assets folders are served so this is not an arbitrary-file endpoint.
         endpoints.MapGet("/api/notes/assets/legacy", (string? path, HttpResponse response) =>
         {
             if (string.IsNullOrWhiteSpace(path))
@@ -90,8 +83,7 @@ public static class NoteAssetEndpoints
         endpoints.MapPost("/api/notes/asset-sessions", (NoteAssets assets) =>
             Results.Ok(new NoteAssetSessionDto(assets.Sessions.Open()))).RequireNotesMigrated();
 
-        // Closing a session means its undo history is gone, which is the moment cleanup
-        // becomes safe: anything the final save did not keep can no longer be redone.
+        // Closing ends the undo history so the sweep can safely clean up.
         endpoints.MapDelete("/api/notes/asset-sessions/{sessionId}", (string sessionId, NoteAssets assets) =>
         {
             if (!assets.Sessions.Close(sessionId))

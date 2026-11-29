@@ -9,36 +9,23 @@ using Mnemo.Infrastructure.Services.Flashcards.Optimizer;
 
 namespace Mnemo.Host.Flashcards;
 
-/// <summary>
-/// Scheduling presets, and the deck-to-preset binding. Backs the review settings dialog.
-/// </summary>
 /// <remarks>
-/// The preset service validates nothing and its store upserts, so every guard lives here: an
-/// unknown id would otherwise be inserted as a new preset rather than refused, and a preset
-/// saved with a client-chosen id could overwrite someone else's by collision. Ids are therefore
-/// minted server-side and an update has to name a preset that already exists.
+/// The preset service validates nothing and its store upserts. Every guard lives here.
+/// An unknown id would otherwise insert a new preset. A client chosen id could overwrite another.
 /// </remarks>
 public static class PresetEndpoints
 {
-    // The bounds the settings dialog offers. Nothing downstream enforces them, and a preset is
-    // shared, so a bad value would quietly reshape scheduling for every deck bound to it.
+    // Nothing downstream enforces these bounds. A bad value would change scheduling for every bound deck.
     private const int MaxNewPerDay = 999;
     private const int MaxReviewsPerDay = 9999;
     private const double MinRetention = 0.80;
     private const double MaxRetention = 0.97;
     private const int MaxLearningSteps = 5;
 
-    /// <summary>
-    /// The most lapses a card may be allowed before it is called a leech. Mirrors the domain's own
-    /// clamp, so a value past it is refused here rather than silently pulled back on save.
-    /// </summary>
+    /// <summary>A higher value is refused here rather than silently clamped on save.</summary>
     private const int MaxLeechThreshold = FlashcardPreset.MaxLeechThreshold;
 
-    /// <summary>
-    /// A year, in minutes. A learning step is a short intra-session interval, and the scheduler
-    /// adds it straight to the due date without complaint - a step of a billion minutes parks the
-    /// card several thousand years out, where nothing errors and the card simply stops appearing.
-    /// </summary>
+    /// <summary>The scheduler adds steps without checks. A larger step would push a card out of reach.</summary>
     private const int MaxStepMinutes = 525_600;
 
     public static void MapFlashcardPresets(this IEndpointRouteBuilder endpoints)
@@ -52,13 +39,7 @@ public static class PresetEndpoints
         endpoints.MapPost("/api/decks/{deckId}/preset", AssignAsync);
     }
 
-    /// <summary>
-    /// Every preset with the number of decks bound to it.
-    /// </summary>
-    /// <remarks>
-    /// Seeds Standard first so the dialog always opens onto something. A profile that has never
-    /// created a deck has no presets at all, and an empty sidebar would read as a failure.
-    /// </remarks>
+    /// <summary>Seeds Standard first because an empty sidebar would read as a failure.</summary>
     private static async Task<IResult> ListAsync(
         IFlashcardPresetService presets,
         CancellationToken cancellationToken)
@@ -85,8 +66,7 @@ public static class PresetEndpoints
         if (Validate(body, out var name, out var autoReveal, out var leechAction, out var error))
             return error;
 
-        // Seeded from Standard so the fields with no editor - relearn steps, weights, algorithm -
-        // start somewhere sane rather than at the enum's zero, which is not a valid algorithm.
+        // Seeded from Standard so fields without an editor start from a valid value.
         var standard = FlashcardPreset.CreateStandard(clock.Now);
         var created = await presets.SavePresetAsync(
             standard with
@@ -126,8 +106,7 @@ public static class PresetEndpoints
         if (stored is null)
             return Results.NotFound(new ErrorDto("unknown_preset", $"No preset '{presetId}'."));
 
-        // Updating the stored record rather than building a fresh one keeps the fields this DTO
-        // does not carry - relearn steps, weights, the creation stamp - instead of blanking them.
+        // Keeps the stored fields this DTO does not send.
         var saved = await presets.SavePresetAsync(
             stored with
             {
@@ -149,15 +128,7 @@ public static class PresetEndpoints
         return Results.Ok(PresetDto.FromModel(saved, count));
     }
 
-    /// <summary>
-    /// Deletes a preset that nothing uses.
-    /// </summary>
-    /// <remarks>
-    /// The service returns false both for "in use" and for "no such preset", so the two cases are
-    /// separated here to give the dialog something it can act on. Standard is refused outright:
-    /// the service would happily delete it once its last deck moved away, and it would then be
-    /// re-seeded under the same id the next time anything asked for it.
-    /// </remarks>
+    /// <summary>Standard is refused outright because it would be re-seeded under the same id after deletion.</summary>
     private static async Task<IResult> DeleteAsync(
         string presetId,
         IFlashcardPresetService presets,
@@ -181,8 +152,7 @@ public static class PresetEndpoints
                 new ErrorDto("preset_in_use", "This preset is still used by one or more decks."),
                 statusCode: StatusCodes.Status409Conflict);
 
-        // The service re-counts before deleting, so it can still refuse after the check above -
-        // a deck bound to this preset in between would otherwise be reported as a success.
+        // The service counts again before deleting. A deck bound in between is still refused.
         var deleted = await presets.DeletePresetAsync(presetId, cancellationToken).ConfigureAwait(false);
         if (!deleted)
             return Results.Json(
@@ -192,13 +162,7 @@ public static class PresetEndpoints
         return Results.NoContent();
     }
 
-    /// <summary>
-    /// Fits FSRS weights to the review history of every deck bound to this preset.
-    /// </summary>
-    /// <remarks>
-    /// Stores nothing. The fit is CPU bound and runs for seconds on a large collection, so the
-    /// client is expected to show it working and the request token is what stops it.
-    /// </remarks>
+    /// <summary>Stores nothing. The fit is CPU bound and takes seconds on a large collection.</summary>
     private static async Task<IResult> OptimizeAsync(
         string presetId,
         IFlashcardOptimizerService optimizer,
@@ -214,13 +178,7 @@ public static class PresetEndpoints
         return Results.Ok(OptimizeWeightsDto.FromModel(result));
     }
 
-    /// <summary>
-    /// Puts a preset onto a weight vector, or back onto the published defaults when none is sent.
-    /// </summary>
-    /// <remarks>
-    /// The vector is checked here so a refusal reads as a bad request rather than as a failure. The
-    /// preset service checks it again on the way to the store, because this is not the only caller.
-    /// </remarks>
+    /// <summary>The preset service checks the vector again because other callers exist.</summary>
     private static async Task<IResult> SaveWeightsAsync(
         string presetId,
         SaveWeightsDto body,
@@ -244,14 +202,7 @@ public static class PresetEndpoints
         return Results.Ok(PresetDto.FromModel(saved, count));
     }
 
-    /// <summary>
-    /// Binds a deck to a preset.
-    /// </summary>
-    /// <remarks>
-    /// Both ids are checked first. An unknown deck is a silent no-op down in the repository, and
-    /// an unknown preset trips the foreign key and surfaces as an opaque 500 - neither tells the
-    /// dialog anything.
-    /// </remarks>
+    /// <summary>An unknown deck is a silent no-op in the repository and an unknown preset shows as an opaque 500.</summary>
     private static async Task<IResult> AssignAsync(
         string deckId,
         AssignPresetDto body,
@@ -277,10 +228,6 @@ public static class PresetEndpoints
         return Results.NoContent();
     }
 
-    /// <summary>
-    /// Checks a submitted preset. Returns true when the request should be refused, in which case
-    /// <paramref name="error"/> carries the response.
-    /// </summary>
     private static bool Validate(
         SavePresetDto body,
         out string name,

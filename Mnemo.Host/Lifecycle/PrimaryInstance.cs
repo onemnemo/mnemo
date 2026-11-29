@@ -9,20 +9,9 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Host.Lifecycle;
 
-/// <summary>What a launch got: the profile to run on, or a running instance that took over.</summary>
-/// <param name="Primary">The claim this launch now holds, or null when it must not run.</param>
-/// <param name="Activated">True when the instance already running answered and came forward.</param>
 public sealed record InstanceClaim(PrimaryInstance? Primary, bool Activated);
 
-/// <summary>
-/// The one host a data profile runs at a time, and the channel a later launch on that profile
-/// uses to bring the running window forward instead of opening a second copy.
-/// </summary>
-/// <remarks>
-/// The claim is an exclusively held lock file, which the OS drops on any process death, so it is
-/// never stale. The channel is keyed on the data root and role; a dev host takes its own role so
-/// it can run beside the installed app.
-/// </remarks>
+// Keyed on data root and role so a dev host runs beside the installed app.
 public sealed class PrimaryInstance : IDisposable
 {
     public const string AppRole = "app";
@@ -52,17 +41,12 @@ public sealed class PrimaryInstance : IDisposable
         _endpoint = endpoint;
     }
 
-    /// <summary>
-    /// Claims <paramref name="dataRoot"/> for this process in <paramref name="role"/>. Returns
-    /// null when a live process already holds that claim.
-    /// </summary>
     public static PrimaryInstance? TryClaim(string dataRoot, string role)
     {
         var directory = Path.Combine(dataRoot, "locks");
         Directory.CreateDirectory(directory);
 
-        // Never deleted: removing it would let a launch holding the old file and one creating a
-        // new file both claim the profile.
+        // Never delete it so two launches cannot both claim the profile.
         var path = Path.Combine(directory, $"primary-{role}.lock");
         try
         {
@@ -71,16 +55,12 @@ public sealed class PrimaryInstance : IDisposable
         }
         catch (IOException ex) when (ex is not FileNotFoundException and not DirectoryNotFoundException)
         {
-            // A sharing violation on Windows, a held flock elsewhere: another live host.
+            // On Windows a sharing violation means another live host holds the endpoint.
             return null;
         }
     }
 
-    /// <summary>
-    /// Answers later launches on this profile in the background until stopped. Each answer
-    /// runs <paramref name="onActivate"/>, which returns false when this instance is on its way
-    /// out, so the launch waits for the claim instead of handing over to a closing window.
-    /// </summary>
+    // An onActivate that returns false makes the launch wait for the claim instead of handing over.
     public void Listen(Func<bool> onActivate, ILoggerService logger)
     {
         if (_serving is not null)
@@ -88,7 +68,7 @@ public sealed class PrimaryInstance : IDisposable
 
         if (!OperatingSystem.IsWindows())
         {
-            // We hold the claim, so a socket file here is left over from a crash and would block binding.
+            // The claim is held so a socket file here is left over from a crash.
             try
             {
                 File.Delete(_endpoint);
@@ -104,7 +84,6 @@ public sealed class PrimaryInstance : IDisposable
         _serving = Task.Run(() => ServeAsync(onActivate, logger, stop));
     }
 
-    /// <summary>Stops answering launches and waits for the listener to let go of the endpoint.</summary>
     public async Task StopListeningAsync()
     {
         if (_stop is null || _serving is null)
@@ -114,11 +93,6 @@ public sealed class PrimaryInstance : IDisposable
         await _serving.ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Asks the instance holding <paramref name="dataRoot"/> in <paramref name="role"/> to bring
-    /// its window forward. True only when it confirmed; false when nothing answered within
-    /// <paramref name="timeout"/> or the instance declined because it is closing.
-    /// </summary>
     public static async Task<bool> TryActivateAsync(string dataRoot, string role, TimeSpan timeout)
     {
         using var deadline = new CancellationTokenSource(timeout);
@@ -135,7 +109,7 @@ public sealed class PrimaryInstance : IDisposable
             if (!TryReadProcessId(greeting, out var processId))
                 return false;
 
-            // Windows only lets the foreground process hand focus on, so pass that right along.
+            // Windows only lets the foreground process grant focus so the right is passed on.
             if (OperatingSystem.IsWindows())
                 AllowSetForegroundWindow(processId);
 
@@ -148,11 +122,7 @@ public sealed class PrimaryInstance : IDisposable
         }
     }
 
-    /// <summary>
-    /// Claims the profile, or hands the launch to the instance holding it. A silent holder is
-    /// usually exiting (a restart relaunches before it lets go), so the claim is retried for up
-    /// to <paramref name="patience"/> before giving up.
-    /// </summary>
+    // A silent holder is usually a restart that has not released its claim yet.
     public static async Task<InstanceClaim> ClaimOrActivateAsync(string dataRoot, string role, TimeSpan patience, ILoggerService logger)
     {
         var waited = Stopwatch.StartNew();
@@ -179,10 +149,7 @@ public sealed class PrimaryInstance : IDisposable
         }
     }
 
-    /// <summary>
-    /// Stops listening and releases the claim. Waits briefly for the listener first: on Unix a
-    /// listener closing after the claim is gone would remove the next holder's socket path.
-    /// </summary>
+    // Waits briefly for the listener first since on Unix a late close would remove the next holder's socket.
     public void Dispose()
     {
         _stop?.Cancel();
@@ -207,7 +174,7 @@ public sealed class PrimaryInstance : IDisposable
                     waiting ??= CreateServer();
                     await waiting.WaitForConnectionAsync(stop).ConfigureAwait(false);
 
-                    // Next instance first: on Unix the endpoint closes with its last instance.
+                    // Create the next instance first since on Unix the endpoint closes with its last instance.
                     (connected, waiting) = (waiting, null);
                     waiting = CreateServer();
                     backoff = TimeSpan.Zero;
@@ -222,7 +189,7 @@ public sealed class PrimaryInstance : IDisposable
                     waiting?.Dispose();
                     waiting = null;
 
-                    // Logged once per run of failures, since a broken endpoint fails on every pass.
+                    // Logged once per run of failures since a broken endpoint fails every pass.
                     if (backoff == TimeSpan.Zero)
                         logger.Warning(LogCategory, $"A launch on this profile could not be answered: {ex.Message}");
                     backoff = NextBackoff(backoff);
@@ -252,7 +219,7 @@ public sealed class PrimaryInstance : IDisposable
                     }
                     catch (Exception ex)
                     {
-                        // One launch failed; the endpoint itself is fine. Logged once per run of failures.
+                        // One failed launch does not mean the endpoint is broken.
                         if (!exchangeFailing)
                             logger.Warning(LogCategory, $"A launch on this profile failed partway through its answer: {ex.Message}");
                         exchangeFailing = true;
@@ -266,7 +233,7 @@ public sealed class PrimaryInstance : IDisposable
         }
     }
 
-    // Two instances: the one answering a launch and the next one already waiting.
+    // Two server instances are kept so one is always waiting for a launch.
     private NamedPipeServerStream CreateServer() =>
         new(_endpoint, PipeDirection.InOut, 2, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
@@ -283,7 +250,7 @@ public sealed class PrimaryInstance : IDisposable
         var reply = onActivate() ? Accepted : Declined;
         await writer.WriteLineAsync(reply.AsMemory(), cancellationToken).ConfigureAwait(false);
 
-        // Held open until the launch hangs up, so the reply is read before the pipe goes away.
+        // Held open until the launch hangs up so the reply is read before the pipe closes.
         await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -298,10 +265,7 @@ public sealed class PrimaryInstance : IDisposable
     internal static TimeSpan NextBackoff(TimeSpan current) =>
         current == TimeSpan.Zero ? RetryDelay : TimeSpan.FromTicks(Math.Min(current.Ticks * 2, MaxListenBackoff.Ticks));
 
-    /// <summary>
-    /// A short name derived from the profile path; outside Windows a socket path, which is capped
-    /// at around a hundred bytes.
-    /// </summary>
+    // Outside Windows this is a socket path that is capped near 100 bytes.
     internal static string EndpointName(string dataRoot, string role)
     {
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataRoot));
@@ -319,10 +283,7 @@ public sealed class PrimaryInstance : IDisposable
         return Path.Combine(directory, name + ".sock");
     }
 
-    /// <summary>
-    /// The session's runtime directory when it has one, else the temp directory. Linux ages files
-    /// out of the temp directory, which could remove the socket of a long-running instance.
-    /// </summary>
+    // Prefers the runtime directory since Linux ages files out of the temp directory.
     internal static string SocketDirectory(string? runtimeDirectory, string tempDirectory) =>
         !string.IsNullOrWhiteSpace(runtimeDirectory) && Path.IsPathRooted(runtimeDirectory) && Directory.Exists(runtimeDirectory)
             ? runtimeDirectory

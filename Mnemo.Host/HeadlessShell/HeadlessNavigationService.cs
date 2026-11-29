@@ -4,11 +4,7 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Host.HeadlessShell;
 
-/// <summary>
-/// Server-side stand-in for the navigation service. Routes registered by modules
-/// are recorded (they become the SPA's route metadata later); navigation calls are
-/// inert until the app-events channel exists to push them to the SPA as events.
-/// </summary>
+/// <summary>Navigation calls do nothing until the app-events channel can push them to the SPA.</summary>
 public sealed class HeadlessNavigationService : INavigationService
 {
     private readonly Dictionary<string, Type> _routes = new(StringComparer.Ordinal);

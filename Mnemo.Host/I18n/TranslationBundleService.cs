@@ -4,22 +4,7 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.I18n;
 
-/// <summary>
-/// Serves the SPA its i18n data: the available languages and the fully merged
-/// per-culture translation bundle. Sources merge in registration order, later
-/// overriding earlier, as in <c>LocalizationService.LoadAndMergeAsync</c>.
-/// Bundles are immutable per culture, so they are computed once and cached.
-/// </summary>
-/// <remarks>
-/// One deliberate difference from the desktop app: a culture's bundle starts
-/// from English rather than from nothing. A key nobody has translated yet
-/// otherwise reaches the SPA as no entry at all, and its translate helper
-/// answers a missing key with the key, so a new string shipped ahead of its
-/// translations reads as <c>SaveStateSaved</c> in another language. Fallback
-/// text is worse than translated text and far better than an identifier, and
-/// getting it here means every future key is covered without anyone having to
-/// remember.
-/// </remarks>
+/// <summary>A culture's bundle starts from English. An untranslated key shows English text, not the raw key.</summary>
 public sealed class TranslationBundleService
 {
     private const string FallbackCulture = "en";
@@ -44,7 +29,6 @@ public sealed class TranslationBundleService
         return manifests.Select(LanguageDto.FromManifest).ToList();
     }
 
-    /// <summary>Merged <c>namespace -&gt; (key -&gt; value)</c> bundle for a culture (cached).</summary>
     public Task<IReadOnlyDictionary<string, Dictionary<string, string>>> GetBundleAsync(
         string culture, CancellationToken cancellationToken = default)
         => _cache.GetOrAdd(culture, c => BuildAsync(c, cancellationToken));
@@ -54,18 +38,14 @@ public sealed class TranslationBundleService
     {
         var merged = IsFallback(culture)
             ? new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase)
-            // Through the cache, so English is merged once however many cultures
-            // are asked for. Recursion stops at the branch above.
+            // Goes through the cache so English is merged once. Recursion stops at the branch above.
             : Copy(await GetBundleAsync(FallbackCulture, cancellationToken).ConfigureAwait(false));
 
         await MergeIntoAsync(merged, culture, cancellationToken).ConfigureAwait(false);
         return merged;
     }
 
-    /// <summary>
-    /// True for English itself, region included: <c>en-GB</c> has no English to
-    /// fall back to that is not already what it is asking for.
-    /// </summary>
+    /// <summary>English itself and its regions such as en-GB have no fallback to merge.</summary>
     private static bool IsFallback(string culture)
     {
         var separator = culture.IndexOf('-');

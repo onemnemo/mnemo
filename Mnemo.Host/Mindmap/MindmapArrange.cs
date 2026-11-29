@@ -3,48 +3,16 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Host.Mindmap;
 
-/// <summary>
-/// Turns a document into the moves that arrange it.
-/// <para>
-/// The desktop runs layout after every edit, so a node never needs a position of its own. The SPA does
-/// not: it is freeform until someone asks, which is what makes a map draggable without a layout engine
-/// quietly undoing the drag. Arrange is that asking, and it is expressed as a batch of ordinary move
-/// ops rather than as its own kind of write. That is the whole design: an arrange is revision checked
-/// like any edit, it is one entry in the undo stack, and Ctrl+Z puts every node back where it was.
-/// </para>
-/// </summary>
 internal static class MindmapArrange
 {
-    /// <summary>Vertical air between two root trees when they are stacked, matching the desktop.</summary>
+    // Matches the desktop gap.
     private const double ClusterGap = 64;
 
-    /// <summary>
-    /// What a node is assumed to be when nobody measured it.
-    /// <para>
-    /// A last resort. Node size here is the width of rendered text, which only the client that rendered
-    /// it knows, so the request carries the measurements and this is what a node missing from them gets.
-    /// Layouts space siblings by height and rank them by width, so a wrong size is a crowded map rather
-    /// than a broken one.
-    /// </para>
-    /// </summary>
+    // Only the client measures text, so these defaults cover unmeasured nodes.
     private const double DefaultWidth = 120;
     private const double DefaultHeight = 32;
 
-    /// <summary>
-    /// Lays every cluster out and returns one move per node whose position actually changed, plus, when
-    /// an algorithm was named, the ops that record it as each cluster's arrangement.
-    /// </summary>
-    /// <remarks>
-    /// A pinned node keeps its coordinate: that is the whole meaning of the pin, and the layout honors it
-    /// already, so an arrange emits no move for one. The moves this produces are themselves unpinned, so
-    /// arranging a map twice does not quietly pin every node in it.
-    /// <para>
-    /// Frame membership holds a node the same way a pin does. A frame is drawn around whatever it holds
-    /// rather than at a stored box, so an arrange that flowed its members across the map would not empty
-    /// the frame, it would stretch it over everything they landed on. Being in one is a position someone
-    /// chose, so an arrange leaves it alone.
-    /// </para>
-    /// </remarks>
+    // Pinned nodes and frame members keep their place since a frame is drawn around them.
     public static async Task<IReadOnlyList<MindmapEditOp>> ComputeAsync(
         MindmapDocument document,
         IReadOnlyDictionary<string, MindmapArrangeSize> sizes,
@@ -52,9 +20,7 @@ internal static class MindmapArrange
         IMindmapLayoutService layout,
         CancellationToken cancellationToken)
     {
-        // First occurrence wins rather than throwing on a repeat. An id is unique in any document a write
-        // produced, but arrange also runs on documents this build did not write, and refusing to tidy a
-        // map because it carries a duplicate leaves the user no way to see what is wrong with it.
+        // Maps from other builds can repeat ids, so duplicates must not throw.
         var nodeById = new Dictionary<string, MindmapElement>(StringComparer.Ordinal);
         foreach (var element in document.Elements)
         {
@@ -71,8 +37,7 @@ internal static class MindmapArrange
         var childrenOf = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var parentOf = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        // Sibling order IS the hierarchy edge array's order. Nothing else stores it, so reading the edges
-        // in document order is not a shortcut, it is the definition.
+        // Sibling order is stored only by edge order so edges must be read in document order.
         foreach (var edge in document.Edges)
         {
             if (edge.Kind != EdgeKind.Hierarchy) continue;
@@ -95,14 +60,10 @@ internal static class MindmapArrange
         var chosen = new List<MindmapEditOp>();
         var stackTop = 0.0;
 
-        // Shared across every cluster, not per cluster. A document is meant to be a forest, but one
-        // written by an older build or hand-edited into a package can hold a cycle or a second parent,
-        // and a write is only refused when the state it replaced was sound, so a broken map stays
-        // openable on purpose. Claiming each node once keeps the walk finite and keeps a node that two
-        // roots can reach out of both node lists, which is what a layout needs to be handed.
+        // Claiming each node once keeps the walk finite on a cycle or a second parent.
         var claimed = new HashSet<string>(StringComparer.Ordinal);
 
-        // In document order, so arranging the same map twice lays the clusters out the same way round.
+        // Document order keeps repeated arranges identical.
         foreach (var root in document.Elements.Where(e => e.Kind == ElementKind.Node && !parentOf.ContainsKey(e.Id)))
         {
             var nodes = Collect(root.Id, nodeById, childrenOf, sizes, framed, claimed);
@@ -110,9 +71,7 @@ internal static class MindmapArrange
                 continue;
             var settings = clusterSettings.GetValueOrDefault(root.Id);
 
-            // Asking for a named arrangement is also choosing it. Recorded in the same batch as the moves
-            // it produced, so the choice and the layout it caused are one undo rather than two, and so a
-            // later arrange with nothing named still uses the arrangement last picked.
+            // The chosen layout is recorded in the same batch so one undo reverts both.
             if (algorithm is not null && !string.Equals(settings?.LayoutAlgorithm, algorithm, StringComparison.Ordinal))
                 chosen.Add(new LayoutOp { Root = root.Id, Algorithm = algorithm });
 
@@ -138,19 +97,16 @@ internal static class MindmapArrange
             var element = nodeById[id];
             var x = Math.Round(position.X);
             var y = Math.Round(position.Y);
-            // A move that changes nothing is still a move to the undo stack and to every other session
-            // listening for changes, so it is not free and it is not sent.
+            // Skipped since a no-op move would still reach the undo stack.
             if (x == Math.Round(element.X) && y == Math.Round(element.Y))
                 continue;
-            // Unpinned: the layout chose this coordinate, the author did not. Without that a single
-            // arrange would pin the whole map and every arrange after it would have nothing left to do.
+            // Unpinned because pinning here would pin the whole map on one arrange.
             moves.Add(new MoveOp { Id = id, X = x, Y = y, Pin = false });
         }
 
         return moves;
     }
 
-    /// <summary>Every node that is in a frame, which for an arrange means every node one holds.</summary>
     private static HashSet<string> FramedIds(
         MindmapDocument document,
         IReadOnlyDictionary<string, MindmapElement> nodeById)
@@ -170,10 +126,6 @@ internal static class MindmapArrange
         return framed;
     }
 
-    /// <summary>
-    /// The boxes an arrange is leaving where they are, so the clusters it does move can be stacked past
-    /// them. Read from the document rather than from the layout, because that is where these stay.
-    /// </summary>
     private static List<HeldBox> HeldBoxes(
         IReadOnlyDictionary<string, MindmapElement> nodeById,
         IReadOnlySet<string> framed,
@@ -190,24 +142,12 @@ internal static class MindmapArrange
             held.Add(new HeldBox(id, element.X, element.Y, element.X + width, element.Y + height));
         }
 
-        // Ascending, so one forward pass over them only ever pushes a cluster further down and never
-        // back into something it has already cleared.
+        // Ascending so one pass only pushes a cluster further down.
         held.Sort((a, b) => a.MinY.CompareTo(b.MinY));
         return held;
     }
 
-    /// <summary>
-    /// The cluster under <paramref name="rootId"/>, as the layout wants it: every node exactly once,
-    /// each naming the parent it was actually reached through.
-    /// </summary>
-    /// <remarks>
-    /// Parent and sibling order are carried down the walk rather than read from a document-wide map,
-    /// because on a malformed graph those disagree. Two hierarchy edges into one node leave a
-    /// document-wide map holding whichever came last, which can name a node in a different cluster,
-    /// and a layout handed a parent it was not given cannot place the child. Taking both from the walk
-    /// makes every cluster self-contained whatever the edges say. On a sound forest the two are the
-    /// same value.
-    /// </remarks>
+    // Keeps each cluster self-contained on a malformed graph.
     private static List<LayoutNode> Collect(
         string rootId,
         IReadOnlyDictionary<string, MindmapElement> nodeById,
@@ -243,7 +183,7 @@ internal static class MindmapArrange
             });
 
             if (!childrenOf.TryGetValue(id, out var kids)) continue;
-            // Pushed in reverse so the pop order is sibling order, which the layout providers rely on.
+            // Push in reverse so popping yields sibling order. Layout providers rely on it.
             for (var i = kids.Count - 1; i >= 0; i--)
                 stack.Push(new Reached(kids[i], id, i));
         }
@@ -251,20 +191,7 @@ internal static class MindmapArrange
         return nodes;
     }
 
-    /// <summary>
-    /// Folds one cluster's positions into the result, dropping it below whatever has been placed already
-    /// so two root trees never land on top of each other. Each cluster is laid out about its own origin,
-    /// so without this every tree in the document would be arranged into the same space.
-    /// <para>
-    /// Stacking is for clusters with no home of their own. A pinned root has one, and so does any pinned
-    /// node inside a cluster: it was put somewhere on purpose, often into a frame, and shifting it to
-    /// tidy up the map is the one thing a pin is there to prevent.
-    /// </para>
-    /// <para>
-    /// The stack also drops past the boxes that are staying put. A frame holds its members through an
-    /// arrange, and a tidied tree laid straight across one would be drawn over the group it is not in.
-    /// </para>
-    /// </summary>
+    // Clusters are laid out about their own origin so each is placed below the last.
     private static void Merge(
         Dictionary<string, LayoutPosition> placed,
         IReadOnlyDictionary<string, LayoutPosition> cluster,
@@ -303,7 +230,6 @@ internal static class MindmapArrange
             maxY = Math.Max(maxY, position.Y + height);
         }
 
-        // Every node in the cluster is pinned: there is nothing to stack, and nothing to move.
         if (minY == double.MaxValue)
         {
             foreach (var (id, position) in cluster)
@@ -319,13 +245,7 @@ internal static class MindmapArrange
         stackTop = maxY + dy + ClusterGap;
     }
 
-    /// <summary>
-    /// Pushes a cluster's shift further down until its box misses everything that is staying put.
-    /// <para>
-    /// A cluster's own held nodes are not obstacles to it: they are the reason it is being stretched
-    /// rather than moved, and dropping the tree below its own pinned member would only stretch it more.
-    /// </para>
-    /// </summary>
+    // A cluster's own pinned nodes are not obstacles since dropping below them would only stretch it more.
     private static double Clear(
         IReadOnlyList<HeldBox> held,
         IReadOnlyDictionary<string, LayoutNode> byId,
@@ -350,17 +270,9 @@ internal static class MindmapArrange
     }
 }
 
-/// <summary>One node an arrange is not moving, as the rectangle the clusters it does move go around.</summary>
 internal readonly record struct HeldBox(string Id, double MinX, double MinY, double MaxX, double MaxY);
 
-/// <summary>A node waiting on the collect stack, with the parent and sibling slot it was reached through.</summary>
 internal readonly record struct Reached(string Id, string? ParentId, int Order);
 
-/// <summary>
-/// One node's rendered size, as measured by the client that drew it.
-/// <para>
-/// A struct with a zero default on purpose: a node the request said nothing about reads as 0 by 0 and
-/// falls through to the document's stored size, and then to a default.
-/// </para>
-/// </summary>
+// Zero means the request gave no size so the stored size or the default is used.
 internal readonly record struct MindmapArrangeSize(double Width, double Height);

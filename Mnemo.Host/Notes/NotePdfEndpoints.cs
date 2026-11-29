@@ -10,18 +10,7 @@ using Mnemo.Infrastructure.Services.Notes.Pdf;
 
 namespace Mnemo.Host.Notes;
 
-/// <summary>
-/// Renders a note to PDF. Two routes over one <see cref="INotePdfExportService"/>: <c>preview</c>
-/// returns the PDF inline for the editor's viewer to page through, <c>export</c> returns the same
-/// bytes as a named download. Both take the note id in the route and the render options in the body,
-/// so a settings change re-posts without re-sending the note.
-/// </summary>
-/// <remarks>
-/// The web host has no Avalonia, so inline color tokens resolve against the shared light palette
-/// rather than the live theme; that is the whole reason the swatch tables were lifted into Core. The
-/// request token is honored, so a preview the user superseded before it finished is cancelled and its
-/// Typst process killed rather than left running.
-/// </remarks>
+// A cancelled request kills its Typst process so a superseded preview stops.
 public static class NotePdfEndpoints
 {
     private const string LogCategory = "Notes.Pdf";
@@ -29,7 +18,7 @@ public static class NotePdfEndpoints
 
     public static void MapNotePdf(this IEndpointRouteBuilder endpoints)
     {
-        // The header last used for this note, kept in the profile so the note itself is untouched.
+        // Kept in the profile so the note itself is untouched.
         endpoints.MapGet("/api/notes/{id}/pdf/header", async (
             string id,
             INoteService notes,
@@ -54,7 +43,7 @@ public static class NotePdfEndpoints
 
             var header = ParseHeader(body?.HeaderFields, body?.SkipFirstPage);
             var saved = await headers.SetAsync(id, header, cancellationToken).ConfigureAwait(false);
-            // Entries for notes deleted since are dropped here, where a write is already happening.
+            // Stale entries are pruned here since a write is already happening.
             await headers.PruneAsync(async noteId => await notes.GetNoteAsync(noteId).ConfigureAwait(false) is not null, cancellationToken)
                 .ConfigureAwait(false);
             return Results.Ok(ToDto(saved));
@@ -94,13 +83,7 @@ public static class NotePdfEndpoints
                 .ConfigureAwait(false);
         }).RequireNotesMigrated();
 
-        // The same render, written where the user said instead of returned.
-        //
-        // Its own route rather than a flag on export, because the two answer differently: one hands
-        // back a PDF and lets the browser decide where it lands, the other writes the file and
-        // reports a path. A dialog that names a destination needs the second. Nothing here streams
-        // the render to the page first: the destination is settled before the render starts, so the
-        // bytes go straight to it.
+        // The export route returns bytes for the browser to save. This route writes to the chosen destination instead.
         endpoints.MapPost("/api/notes/{id}/pdf/save", async (
             string id,
             NotePdfSaveRequestDto body,
@@ -115,8 +98,7 @@ public static class NotePdfEndpoints
             if (note is null)
                 return Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
 
-            // Before the render rather than after it, so a destination that was never chosen costs
-            // nothing to refuse.
+            // Refused before the render so an unchosen destination costs nothing.
             if (!grants.TryConsume(body.Grant, out var target))
                 return Results.BadRequest(new ErrorDto("unknown_grant", "That destination was not chosen, or the choice has lapsed."));
 
@@ -145,8 +127,7 @@ public static class NotePdfEndpoints
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // A read-only folder, a removed drive, a file open in a reader. The user picked the
-                // place, so this is theirs to fix rather than a fault to bury in the log alone.
+                // The user picked the place so the error goes back to them rather than only the log.
                 return ExportDestination.Failed(target!, pending, logger, LogCategory, ex);
             }
         }).RequireNotesMigrated();
@@ -169,7 +150,7 @@ public static class NotePdfEndpoints
         }
         catch (TypstToolchainUnavailableException ex)
         {
-            // A deployment problem, not a bad request: the binary was never restored on this server.
+            // A deployment problem rather than a bad request.
             logger.Error(LogCategory, "Typst toolchain unavailable for PDF export.", ex);
             return Results.Json(
                 new ErrorDto("pdf_unavailable", "PDF export is not available on this server."),
@@ -177,14 +158,13 @@ public static class NotePdfEndpoints
         }
         catch (TypstCompileException ex)
         {
-            // The stderr is a developer detail; log it and hand the client a plain message.
+            // Stderr is a developer detail so only the log gets it.
             logger.Error(LogCategory, "Typst failed to render a note to PDF.", ex);
             return Results.Json(
                 new ErrorDto("pdf_failed", "The note could not be rendered to PDF."),
                 statusCode: StatusCodes.Status500InternalServerError);
         }
-        // OperationCanceledException is left to propagate: a superseded preview is a client abort,
-        // not a server error, and the framework unwinds it without writing a response.
+        // A superseded preview is a client abort not a server error so cancellation propagates.
     }
 
     private static async Task<NotePdfExportOptions> BuildOptionsAsync(
@@ -215,18 +195,13 @@ public static class NotePdfEndpoints
             EmojiFontAvailable = NoteTypstEmojiFont.EnsureStaged() is not null,
             Header = ParseHeader(dto?.HeaderFields, dto?.SkipFirstPage),
             EquationAlignment = ParseEquationAlign(dto?.EquationAlign),
-            // The web host resolves inline color tokens against the light palette directly; no theme
-            // is involved.
+            // Inline color tokens resolve against the light palette because no theme applies.
             BackgroundSwatchHexByName = NotePdfSwatches.Background,
             ForegroundSwatchHexByName = NotePdfSwatches.Foreground,
         };
     }
 
-    /// <summary>
-    /// Titles for the notes this one links to as sub-pages. One read per distinct reference, and only
-    /// when the sub-page rows are actually being printed; a note that links to nothing costs nothing.
-    /// A reference that no longer resolves is left out, and the composer prints the stand-in.
-    /// </summary>
+    // A reference that no longer resolves is left out so the composer prints the stand-in.
     private static async Task<IReadOnlyDictionary<string, string>?> ResolveSubpageTitlesAsync(Note note, INoteService notes)
     {
         var ids = NotePdfSubpages.CollectReferencedNoteIds(note);
@@ -248,7 +223,6 @@ public static class NotePdfEndpoints
             ? NotePdfEquationAlignment.Left
             : NotePdfEquationAlignment.Center;
 
-    /// <summary>Trims, caps and de-duplicates the header fields. A position that is not left, centre or right drops its field.</summary>
     internal static NotePdfHeader ParseHeader(IReadOnlyList<NotePdfHeaderFieldDto>? fields, bool? skipFirstPage)
     {
         var parsed = new List<NotePdfHeaderField>();
@@ -315,12 +289,11 @@ public static class NotePdfEndpoints
         _ => fallback,
     };
 
-    /// <summary>The download filename: the note's title, sanitized, or a generic fallback.</summary>
     internal static string DownloadName(string? title)
     {
         var name = string.IsNullOrWhiteSpace(title) ? "note" : title!;
         name = PortableFileName.ReplaceInvalidCharacters(name);
-        // Trimmed again after the dots: a space a trailing dot was hiding would otherwise stay.
+        // A space that a trailing dot hid is removed by the second trim.
         name = name.Trim().Trim('.').Trim();
         return (string.IsNullOrWhiteSpace(name) || ReservedFileNames.IsReserved(name) ? "note" : name) + ".pdf";
     }

@@ -2,15 +2,7 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Host.Contracts;
 
-/// <summary>
-/// Flashcard enum &lt;-&gt; wire-token mapping.
-/// </summary>
-/// <remarks>
-/// The host configures no JSON options, so an enum-typed DTO property would serialize as
-/// its integer value and reordering an enum member would silently change the API. Every
-/// flashcard enum crosses as an explicit lowercase token instead, which also lets the
-/// TypeScript mirror express them as string-literal unions.
-/// </remarks>
+/// <summary>Enums cross as explicit lowercase tokens. Reordering a member cannot change the API.</summary>
 public static class FlashcardWire
 {
     public static string Type(FlashcardType value) => value switch
@@ -27,11 +19,7 @@ public static class FlashcardWire
         _ => FlashcardType.Classic,
     };
 
-    /// <summary>
-    /// The filter form, where absent means "every type". <see cref="ParseType"/> cannot serve
-    /// here: it reads an unknown token as Classic, which would turn a stale filter into a
-    /// silent restriction rather than no filter at all.
-    /// </summary>
+    /// <summary>ParseType reads an unknown token as Classic and would turn a stale filter into a silent restriction.</summary>
     public static FlashcardType? ParseTypeOrNull(string? value) => value?.ToLowerInvariant() switch
     {
         "classic" => FlashcardType.Classic,
@@ -74,10 +62,7 @@ public static class FlashcardWire
         _ => "tag",
     };
 
-    /// <summary>
-    /// Strict, for the same reason as auto-reveal: this one crosses on the write path, and reading
-    /// an unrecognized token as <c>none</c> would turn a typo into a silently disabled setting.
-    /// </summary>
+    /// <summary>Strict because a typo here would otherwise become a disabled setting.</summary>
     public static bool TryParseLeechAction(string? value, out FlashcardLeechAction action)
     {
         switch (value?.ToLowerInvariant())
@@ -104,10 +89,7 @@ public static class FlashcardWire
         _ => "off",
     };
 
-    /// <summary>
-    /// Strict: this one crosses on the write path too. Falling back to <c>off</c> for an
-    /// unrecognized token would quietly save a setting the reader did not choose.
-    /// </summary>
+    /// <summary>Strict because a fallback would save a setting nobody chose.</summary>
     public static bool TryParseAutoReveal(string? value, out FlashcardAutoReveal autoReveal)
     {
         switch (value?.ToLowerInvariant())
@@ -119,20 +101,13 @@ public static class FlashcardWire
         }
     }
 
-    /// <summary>
-    /// Read-only today - FSRS is the only algorithm, and presets are saved without asking the
-    /// client which one to use. The token exists so the settings dialog can name what it shows.
-    /// </summary>
+    /// <summary>FSRS is the only algorithm. This is read only for now.</summary>
     public static string SchedulingAlgorithm(FlashcardSchedulingAlgorithm value) => value switch
     {
         _ => "fsrs",
     };
 
-    /// <summary>
-    /// Strict, unlike the filter parsers below: an unrecognized mode has no sensible default,
-    /// since silently starting a Review for a client that asked for a Cram would write the
-    /// schedule it expected to be left alone.
-    /// </summary>
+    /// <summary>Strict because a default would start a review for a client that asked for a cram.</summary>
     public static bool TryParseSessionMode(string? value, out FlashcardSessionMode mode)
     {
         switch (value?.ToLowerInvariant())
@@ -149,7 +124,7 @@ public static class FlashcardWire
             ? FlashcardSessionScope.All
             : FlashcardSessionScope.Due;
 
-    /// <summary>Strict for the same reason as the mode: a mis-parsed grade rewrites a schedule.</summary>
+    /// <summary>Strict because a mis-parsed grade rewrites a schedule.</summary>
     public static bool TryParseGrade(string? value, out FlashcardReviewGrade grade)
     {
         switch (value?.ToLowerInvariant())
@@ -162,7 +137,7 @@ public static class FlashcardWire
         }
     }
 
-    /// <summary>Strict: a placement crosses on the write path and rewrites a deck's new queue.</summary>
+    /// <summary>Strict because a placement rewrites a deck's new queue.</summary>
     public static bool TryParseQueuePlacement(string? value, out FlashcardQueuePlacement placement)
     {
         switch (value?.ToLowerInvariant())
@@ -174,9 +149,7 @@ public static class FlashcardWire
         }
     }
 
-    // Unrecognized filter and sort tokens fall back to the default rather than failing the
-    // request, the way the model catalog treats ?scope=. A stale bookmark or a token from a
-    // newer build should still render the deck instead of erroring the whole page.
+    // Unrecognized filter and sort tokens fall back to the default so a stale bookmark still renders.
     public static FlashcardCardStateFilter ParseStateFilter(string? value) => value?.ToLowerInvariant() switch
     {
         "due" => FlashcardCardStateFilter.Due,

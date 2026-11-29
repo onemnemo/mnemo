@@ -29,8 +29,7 @@ public sealed class AppRestartCoordinator
 
         _ = Task.Run(async () =>
         {
-            // The restart request is a loopback HTTP call. Let its response reach the renderer
-            // before closing so a refusal and a successful handoff remain distinguishable.
+            // The delay lets the response reach the renderer before the window closes. Without it a refusal and a handoff cannot be told apart.
             await Task.Delay(ResponseGrace).ConfigureAwait(false);
             try
             {

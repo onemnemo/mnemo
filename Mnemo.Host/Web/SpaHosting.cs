@@ -7,12 +7,7 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Web;
 
-/// <summary>
-/// Serves the built SPA. The page itself is never served straight from disk:
-/// index.html is templated once at startup with the per-launch bearer token
-/// (PhotinoX has no init-script injection, so the served page is the only channel
-/// that can hand the token to the browser before the bundle runs).
-/// </summary>
+/// <summary>index.html is templated once at startup because PhotinoX has no init script injection.</summary>
 public static class SpaHosting
 {
     public static SpaDocument LoadTemplatedIndex(string spaRoot, string bearerToken)
@@ -26,10 +21,7 @@ public static class SpaHosting
 
         var html = File.ReadAllText(indexPath);
 
-        // Every inline script in the page has to carry the nonce or the policy stops it.
-        // There are two: the first-paint theme hint the build leaves in the page, and the
-        // token below. A script with a src is covered by 'self' and needs nothing, which is
-        // why matching the bare opening tag is enough and does not touch the bundle's.
+        // Only bare script tags need the nonce because scripts with a src are covered by 'self'.
         var nonce = CreateNonce();
         html = html.Replace("<script>", $"<script nonce=\"{nonce}\">", StringComparison.Ordinal);
 
@@ -40,7 +32,6 @@ public static class SpaHosting
             throw new InvalidOperationException($"'{indexPath}' has no </head> tag to template the auth token into.");
         }
 
-        // The token is lowercase hex and the engine is a fixed literal, so neither needs escaping.
         // WebKit disables content-visibility to avoid unpainted note blocks.
         var engine = ResolveEngine();
         var templated = html.Insert(
@@ -51,38 +42,12 @@ public static class SpaHosting
         return new SpaDocument(templated, BuildPolicy(nonce));
     }
 
-    /// <summary>
-    /// Returns chromium on Windows and webkit elsewhere. Shared by page initialization and startup
-    /// diagnostics.
-    /// </summary>
     internal static string ResolveEngine() => OperatingSystem.IsWindows() ? "chromium" : "webkit";
 
-    /// <summary>
-    /// A fresh nonce for this launch.
-    /// </summary>
-    /// <remarks>
-    /// Per launch rather than per response, because the page is templated once at startup
-    /// and handed out unchanged after that. That is the same lifetime the bearer token
-    /// already has, and the page is only ever served to this app's own window.
-    /// </remarks>
+    /// <summary>Per launch rather than per response because the page is templated once at startup.</summary>
     private static string CreateNonce() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
 
-    /// <summary>
-    /// The policy the page is served under.
-    /// </summary>
-    /// <remarks>
-    /// Scripts are the point of it: only code carrying the per-response nonce runs.
-    ///
-    /// Styles keep unsafe-inline: components and editor libraries add style elements at
-    /// runtime, and an injected stylesheet is a much smaller problem than an injected
-    /// script. blob: is in img-src because note assets, mindmap images and raster export
-    /// are all read back through object URLs, and data: because icons are inlined.
-    ///
-    /// worker-src is spelled out rather than left to fall back to default-src, because the
-    /// PDF preview starts one and the fallback chain is not the place to find that out. It
-    /// stays at 'self' because the worker is bundled as an asset: pdf.js wraps a worker it
-    /// considers cross-origin in a blob, and that path is what shipping it locally avoids.
-    /// </remarks>
+    /// <summary>Styles keep unsafe-inline because components add stylesheets at runtime. worker-src stays self so the PDF worker is bundled rather than blob-wrapped.</summary>
     private static string BuildPolicy(string nonce) => string.Join("; ",
         "default-src 'self'",
         $"script-src 'self' 'nonce-{nonce}'",
@@ -99,8 +64,7 @@ public static class SpaHosting
 
     public static void MapSpa(WebApplication app, string spaRoot, SpaDocument document, ImageCookie imageCookie)
     {
-        // Intercept the page itself (including direct /index.html requests) so the
-        // untemplated file on disk is never served.
+        // Intercepts index.html requests so the untemplated file is never served.
         app.Use(async (ctx, next) =>
         {
             if (HttpMethods.IsGet(ctx.Request.Method)
@@ -136,11 +100,7 @@ public static class SpaHosting
         });
     }
 
-    /// <summary>
-    /// The cache policy for a static file, or null to leave the default. Files under /assets/ carry
-    /// a content hash in their name, so a changed file is always a new URL. Fonts keep their
-    /// names, so they only get a day.
-    /// </summary>
+    /// <summary>Assets carry a content hash so they can be immutable. Fonts keep their names so they get only a day.</summary>
     internal static string? CacheControlFor(PathString path)
     {
         if (path.StartsWithSegments("/assets"))
@@ -153,10 +113,9 @@ public static class SpaHosting
     private static Task WriteIndexAsync(HttpContext ctx, SpaDocument document, ImageCookie imageCookie)
     {
         ctx.Response.ContentType = "text/html; charset=utf-8";
-        // The token changes every launch; a cached page would carry a dead one.
+        // The token changes every launch. A cached page would hold a dead one.
         ctx.Response.Headers.CacheControl = "no-store";
-        // On the document and not the assets beside it: a policy is what a page is read
-        // under, and it does nothing on the script and stylesheet responses themselves.
+        // Set on the document only because a policy applies to the page it is read under.
         ctx.Response.Headers.ContentSecurityPolicy = document.ContentSecurityPolicy;
         imageCookie.AppendTo(ctx.Response);
         return ctx.Response.WriteAsync(document.Html);

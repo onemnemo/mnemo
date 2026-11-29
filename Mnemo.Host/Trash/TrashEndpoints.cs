@@ -8,21 +8,11 @@ using static Mnemo.Host.Contracts.Input;
 
 namespace Mnemo.Host.Trash;
 
-/// <summary>
-/// The shared trash routes. Module delete endpoints stay where they are and answer with
-/// <see cref="TrashActionDto"/>; everything after the delete happens here.
-/// </summary>
-/// <remarks>
-/// An expected conflict answers with its own body rather than a bare error, because the page has
-/// to say which entries blocked the request. Only a bad kind and an unavailable module produce a
-/// plain error code.
-/// </remarks>
 public static class TrashEndpoints
 {
     private const int DefaultPageSize = 50;
     private const int MaxPageSize = 100;
 
-    /// <summary>Maps the shared trash routes.</summary>
     public static void MapTrash(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/api/trash", async (
@@ -92,8 +82,7 @@ public static class TrashEndpoints
             var result = await trash.PurgeAsync(entryId, cancellationToken).ConfigureAwait(false);
             var dto = TrashPurgeResultDto.FromModel(result);
 
-            // Nothing was destroyed because other entries own rows the same cascade would reach.
-            // The body names them, so the page can say what has to be handled first.
+            // Nothing is destroyed when other entries share rows so the 409 body names them.
             return result.Purged
                 ? Results.Ok(dto)
                 : Results.Json(dto, statusCode: StatusCodes.Status409Conflict);

@@ -4,14 +4,7 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Host.Trash;
 
-/// <summary>
-/// The background half of the trash: reconciliation at startup, expiry on a timer, and the two
-/// passes an operation can ask for after an uncertain outcome.
-/// </summary>
-/// <remarks>
-/// The loop is started after Kestrel is listening, so nothing here delays the window opening, and
-/// trash routes stay closed until the first reconciliation finishes.
-/// </remarks>
+/// <summary>Started after Kestrel listens so nothing here delays the window opening.</summary>
 public sealed class TrashMaintenance : ITrashMaintenance, IDisposable
 {
     private static readonly TimeSpan ExpiryInterval = TimeSpan.FromHours(1);
@@ -27,25 +20,17 @@ public sealed class TrashMaintenance : ITrashMaintenance, IDisposable
     private int _disposed;
     private Task? _loop;
 
-    /// <param name="services">
-    /// Resolved from, rather than injected, because the coordinator this drives is also the thing
-    /// that asks it for a pass, and constructor injection both ways cannot be built.
-    /// </param>
-    /// <param name="logger">Where background failures are reported.</param>
+    // Resolved rather than injected because the coordinator calls back into this class.
     public TrashMaintenance(IServiceProvider services, ILoggerService logger)
     {
         _services = services;
         _logger = logger;
     }
 
-    /// <summary>Whether the first reconciliation pass has finished, successfully or not.</summary>
+    /// <summary>True after the first pass ends, even when it fails.</summary>
     public bool IsReady { get; private set; }
 
-    /// <summary>
-    /// Starts the loop. Calling it more than once does nothing. It does not start while the folder
-    /// migration is outstanding: reconciling against the old folder layout would release every item a
-    /// deleted folder holds, so the trash stays closed until the next launch migrates.
-    /// </summary>
+    /// <summary>Does not start during the folder migration since reconciling the old layout would release items a deleted folder holds.</summary>
     public void StartInBackground()
     {
         if (_services.GetService<ILibraryMigrator>() is { IsReady: false })
@@ -74,10 +59,7 @@ public sealed class TrashMaintenance : ITrashMaintenance, IDisposable
         Wake();
     }
 
-    /// <summary>
-    /// Stops the loop. Safe to call more than once, which the container does: this is registered
-    /// both under its own type and behind the interface the coordinator asks through.
-    /// </summary>
+    /// <summary>Safe to call twice because the container registers this under its own type and an interface.</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 1)
@@ -90,8 +72,7 @@ public sealed class TrashMaintenance : ITrashMaintenance, IDisposable
 
     private void Wake()
     {
-        // An extra token only costs one more pass around the loop; a missed one costs nothing
-        // either, because the request flags are what the loop actually reads.
+        // A missed wake is harmless because the request flags are what the loop reads.
         if (_wake.CurrentCount == 0)
         {
             try
@@ -114,8 +95,7 @@ public sealed class TrashMaintenance : ITrashMaintenance, IDisposable
         }
         finally
         {
-            // Even a failed pass opens the trash. A person locked out of their own recoverable
-            // content is worse than a listing that a later pass tidies.
+            // Opens the trash even after a failed pass so no one is locked out of recoverable content.
             IsReady = true;
         }
 
@@ -147,7 +127,6 @@ public sealed class TrashMaintenance : ITrashMaintenance, IDisposable
             if (Interlocked.Exchange(ref _cleanupRequested, 0) == 1)
                 await CleanAsync(stopping).ConfigureAwait(false);
 
-            // Nothing asked for expiry; the hour simply came around.
             if (!woken)
             {
                 await SweepAsync(stopping).ConfigureAwait(false);

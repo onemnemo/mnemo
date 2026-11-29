@@ -4,10 +4,8 @@ using Mnemo.Host.Updates;
 namespace Mnemo.Host.Inbox;
 
 /// <summary>
-/// Keeps an offered, waiting or failed update in the inbox after its toast is gone, and lets go of it
-/// when it is not there any more. The writes run in order behind each other and off the caller, so a
-/// stage change never holds on the database and a Ready followed by a clear cannot land the wrong way
-/// round. Only a change of state writes.
+/// Writes run in order on a background chain so a stage change never waits on the database.
+/// A clear is never written before its Ready. Only a change of state writes.
 /// </summary>
 public sealed class UpdateInboxRecorder(IInboxService inbox, ILoggerService logger)
 {
@@ -16,11 +14,7 @@ public sealed class UpdateInboxRecorder(IInboxService inbox, ILoggerService logg
     private string? _offered;
     private string? _failed;
 
-    /// <param name="previous">The stage the update was in before this change.</param>
-    /// <param name="stage">The stage it is in now.</param>
-    /// <param name="error">The error code that goes with a failed stage.</param>
-    /// <param name="version">The version on offer.</param>
-    /// <param name="automatic">Whether the failed check was a background one, which stays out of the inbox.</param>
+    /// <param name="automatic">A failed background check stays out of the inbox.</param>
     public void OnStage(UpdateStage previous, UpdateStage stage, string? error, string version, bool automatic)
     {
         var steps = new List<Func<Task>>();
@@ -58,7 +52,7 @@ public sealed class UpdateInboxRecorder(IInboxService inbox, ILoggerService logg
         Enqueue(steps);
     }
 
-    /// <summary>Neither update state outlives the process, so a row left by an earlier run is stale. An apply failure nobody has read stays.</summary>
+    /// <summary>Update state ends with the process, so earlier rows are stale. An unread apply failure is kept.</summary>
     public void ClearStaleRows() =>
         Enqueue(
         [
@@ -76,7 +70,7 @@ public sealed class UpdateInboxRecorder(IInboxService inbox, ILoggerService logg
             _writes = RunAsync(_writes, steps);
     }
 
-    // Every step guards its own failure, so a step never faults the chain.
+    // Each step guards its own failure so one fault cannot break the chain.
     private static async Task RunAsync(Task previous, List<Func<Task>> steps)
     {
         await previous.ConfigureAwait(false);

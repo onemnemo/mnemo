@@ -2,10 +2,7 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Host.Contracts;
 
-/// <summary>
-/// Due-count buckets for a deck. Hand-mirrored in <c>mnemo-web/src/api/types.ts</c>;
-/// the C# side is authoritative.
-/// </summary>
+/// <summary>Mirrored by hand in mnemo-web/src/api/types.ts and must change with it.</summary>
 public sealed record DueCountsDto(int New, int Learning, int Due, int Total)
 {
     public static DueCountsDto FromModel(FlashcardDueCounts model)

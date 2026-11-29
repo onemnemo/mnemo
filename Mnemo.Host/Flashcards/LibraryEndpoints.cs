@@ -13,10 +13,6 @@ using static Mnemo.Host.Contracts.Input;
 
 namespace Mnemo.Host.Flashcards;
 
-/// <summary>
-/// Folder and deck CRUD behind the flashcard library page, plus the due counts and
-/// retention trend it renders.
-/// </summary>
 public static class LibraryEndpoints
 {
     public static void MapFlashcardLibrary(this IEndpointRouteBuilder endpoints)
@@ -104,10 +100,7 @@ public static class LibraryEndpoints
             return Results.NoContent();
         });
 
-        // A deleted deck keeps its cards, their schedules and their review history for thirty days,
-        // so restoring it puts somebody back exactly where they were rather than starting the deck
-        // over. Material filed here whose cards all live in this deck goes with it; material with a
-        // card somewhere else stays, refiled under the deck that card is in.
+        // A deleted deck keeps its cards and history for thirty days. Material that lives only in this deck goes with it.
         endpoints.MapDelete("/api/decks/{id}", async (
             string id,
             ITrashService trash,
@@ -135,17 +128,14 @@ public static class LibraryEndpoints
 
     private static void MapStudyCounts(IEndpointRouteBuilder endpoints)
     {
-        // Backs the library banner, which counts every deck while the table below it
-        // only totals the rows a search left visible.
+        // Backs the library banner. It counts every deck while the table only totals the rows a search left visible.
         endpoints.MapGet("/api/study/due", async (IFlashcardStudyService study, CancellationToken cancellationToken) =>
         {
             var counts = await study.GetAggregateDueCountsAsync(cancellationToken).ConfigureAwait(false);
             return DueCountsDto.FromModel(counts);
         });
 
-        // Backs the overview's review-forecast widget. Library-wide rather than per deck: the board
-        // is asking what the next fortnight looks like, not what one deck's next fortnight looks
-        // like, and a fan-out would issue one request per deck to answer a single chart.
+        // Backs the overview's review-forecast widget. It is library-wide. A per-deck fan-out would send one request per deck.
         endpoints.MapGet("/api/study/forecast", async (
             int? days,
             IFlashcardStudyService study,
@@ -155,7 +145,6 @@ public static class LibraryEndpoints
             return forecast.Select(ForecastDayDto.FromModel).ToList();
         });
 
-        // One request for every deck, for the library tiles.
         endpoints.MapGet("/api/study/forecast/decks", async (
             int? days,
             IFlashcardStudyService study,

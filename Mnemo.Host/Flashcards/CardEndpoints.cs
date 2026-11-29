@@ -10,21 +10,12 @@ using Mnemo.Infrastructure.Services.Flashcards.Trash;
 
 namespace Mnemo.Host.Flashcards;
 
-/// <summary>
-/// Card querying, single-card CRUD and the batch operations behind the deck page.
-/// </summary>
-/// <remarks>
-/// The card query applies no preset limits, so its Due/New results are raw. The deck header's
-/// counts come from <c>GET /api/decks/{id}</c> and are clipped to the preset's daily budget, so
-/// a deck past its cap legitimately shows fewer due cards in the header than the Due filter
-/// lists rows. That matches the desktop app; the two numbers answer different questions.
-/// </remarks>
+/// <remarks>The query applies no preset limits. The header's due count can be lower than the Due filter's list.</remarks>
 public static class CardEndpoints
 {
     private const int DefaultPageSize = 50;
     private const int MaxPageSize = 200;
 
-    /// <summary>Page size used when sweeping a deck to collect its distinct tags.</summary>
     private const int TagScanPageSize = 500;
 
     public static void MapFlashcardCards(this IEndpointRouteBuilder endpoints)
@@ -51,9 +42,7 @@ public static class CardEndpoints
             IFlashcardCardService cards,
             CancellationToken cancellationToken) =>
         {
-            // Clamped here rather than left to the repository, which clamps for the SQL but
-            // echoes back whatever was asked for. The client renders its range label from
-            // these, so they have to be the values actually used.
+            // Clamped here because the repository echoes its input and the range label needs the used values.
             var query = new FlashcardCardQuery(
                 deckId,
                 text,
@@ -71,8 +60,6 @@ public static class CardEndpoints
             return CardPageDto.FromModel(page);
         });
 
-        // Collection-wide counterpart to the deck-scoped query above: the same filter set with
-        // no deck pinned, for the browser that lists cards across every deck at once.
         endpoints.MapGet("/api/cards", async (
             string? deckId,
             string? text,
@@ -107,18 +94,13 @@ public static class CardEndpoints
             return CardPageDto.FromModel(page);
         });
 
-        // Backs the deck page's tag filter menu. The card service has no tag-projection
-        // query, so the list is assembled by sweeping the deck - the same thing the desktop
-        // does, moved to the server so opening the menu costs one request instead of one
-        // per page of cards.
+        // The card service has no tag query. The tags come from a sweep on the server.
         endpoints.MapGet("/api/decks/{deckId}/card-tags", async (
             string deckId,
             IFlashcardCardService cards,
             CancellationToken cancellationToken) =>
             await SweepTagsAsync(cards, deckId, cancellationToken).ConfigureAwait(false));
 
-        // Collection-wide counterpart: the browser's tag filter menu has no deck to sweep, so
-        // it sweeps the whole library.
         endpoints.MapGet("/api/card-tags", async (
             IFlashcardCardService cards,
             CancellationToken cancellationToken) =>
@@ -160,7 +142,6 @@ public static class CardEndpoints
             return Results.Ok(CardDto.FromModel(card) with { Occlusion = occlusion });
         });
 
-        // One card with its schedule, the shape a deck row and the side peek render.
         endpoints.MapGet("/api/flashcards/cards/{id}/view", async (
             string id,
             IFlashcardCardService cards,
@@ -194,8 +175,7 @@ public static class CardEndpoints
             if (FlashcardTextValidation.TooLong(back, FlashcardTextLimits.MaxFieldValueLength, "invalid_back", "A card back", out var backError))
                 return backError;
 
-            // Without this the missing deck surfaces as a raw foreign-key violation from the
-            // driver, which the global handler would render as an opaque 500.
+            // Without this the missing deck shows as an opaque 500 from a foreign-key violation.
             var deck = await library.GetDeckAsync(deckId, cancellationToken).ConfigureAwait(false);
             if (deck is null)
                 return Results.NotFound(new ErrorDto("unknown_deck", $"No deck '{deckId}'."));
@@ -236,7 +216,7 @@ public static class CardEndpoints
             if (existing is null)
                 return Results.NotFound(new ErrorDto("unknown_card", $"No card '{id}'."));
 
-            // A card made from material is rebuilt from it on every save, so its text and type are not this route's to change.
+            // Cards made from material are rebuilt on every save and this route refuses them.
             if (existing.FactId is not null)
                 return Results.Conflict(new ErrorDto("card_has_material", "This card is made from material. Edit the material instead."));
 
@@ -260,8 +240,7 @@ public static class CardEndpoints
                 Back = back,
                 Tags = FlashcardTextValidation.NormalizeTags(body.Tags),
                 Attachments = attachments,
-                // The stored blocks are a render cache over the canonical text, so a content
-                // edit has to drop them or the card would keep rendering its previous body.
+                // A content edit must clear the cached blocks or the card keeps its old body.
                 FrontBlocks = null,
                 BackBlocks = null,
             };
@@ -271,12 +250,7 @@ public static class CardEndpoints
         });
     }
 
-    /// <summary>
-    /// Maps the editor's attachment list onto stored attachments, keeping the order it was sent
-    /// in. Entries naming an attachment the card already has are reused untouched; entries
-    /// naming an uploaded asset become new attachments sized from the file on disk, so a client
-    /// cannot claim a size it did not upload.
-    /// </summary>
+    /// <summary>Attachments are sized from the file on disk so a client cannot claim a size it did not upload.</summary>
     private static bool TryResolveAttachments(
         IReadOnlyList<CardAttachmentInputDto>? inputs,
         IReadOnlyList<FlashcardAttachment> existing,
@@ -316,8 +290,7 @@ public static class CardEndpoints
                     input.Caption);
             }
 
-            // A duplicate id would let one attachment be counted twice against the per-side cap
-            // and would break the reuse lookup on the next save.
+            // A duplicate id would count one attachment twice against the per-side cap.
             if (attachment is null || !seen.Add(attachment.Id))
                 continue;
 
@@ -342,8 +315,7 @@ public static class CardEndpoints
 
     private static void MapBatchOperations(IEndpointRouteBuilder endpoints)
     {
-        // Deleted cards keep their schedules and their review history for thirty days. Cards deleted
-        // together share one batch, so Undo brings back everything the one action took.
+        // Cards deleted together share one batch so Undo restores everything the action took.
         endpoints.MapPost("/api/cards/delete", async (
             CardIdsDto body,
             ITrashService trash,
@@ -396,10 +368,7 @@ public static class CardEndpoints
         });
     }
 
-    /// <summary>
-    /// An absent or empty id list is a no-op rather than an error, so a client that fires a
-    /// batch action against a selection cleared underneath it gets a quiet 204.
-    /// </summary>
+    /// <summary>An absent or empty id list is a no-op and a batch against a cleared selection gets a quiet 204.</summary>
     private static IReadOnlyList<string> Ids(IReadOnlyList<string>? cardIds) =>
         cardIds ?? Array.Empty<string>();
 

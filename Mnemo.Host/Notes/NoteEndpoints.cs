@@ -12,35 +12,14 @@ using static Mnemo.Host.Contracts.Input;
 
 namespace Mnemo.Host.Notes;
 
-/// <summary>
-/// Reading, creating, retitling, filing and deleting notes, and the one endpoint that
-/// writes a note's body.
-/// <para>
-/// That last one is <c>PUT /api/notes/{id}/content</c>, and it is deliberately the only
-/// one: it takes the version the client edited and applies the write only if the note is
-/// still on it. A plain content <c>PUT</c> alongside it would be a second way to write the
-/// same bytes with none of those checks, and the two would drift the first time the commit
-/// path learned something the plain one did not.
-/// </para>
-/// <para>
-/// The two write endpoints own disjoint halves of a note and neither reads the other's half
-/// across a request boundary, so a rename and a keystroke land in either order without one
-/// undoing the other. That is also why renaming an open note does not move its version: the
-/// editor's version is its edit token, and metadata is not part of what it edits.
-/// </para>
-/// <para>
-/// Every route here is closed until the sid migration completes; see <see cref="NotesReady"/>.
-/// </para>
-/// </summary>
+// Every route is closed until the sid migration completes.
 public static class NoteEndpoints
 {
     private const string DefaultTitle = "Untitled";
 
     public static void MapNotes(this IEndpointRouteBuilder endpoints)
     {
-        // Ordered newest-first by the service. The sidebar re-sorts into tree order
-        // itself, and reads the body of nothing it lists, which is why this asks for
-        // summaries: the bodies would be parsed out of storage and then dropped.
+        // Summaries are read because bodies would be parsed and then dropped.
         endpoints.MapGet("/api/notes", async (INoteService notes) =>
         {
             var all = await notes.GetAllNoteSummariesAsync().ConfigureAwait(false);
@@ -69,8 +48,6 @@ public static class NoteEndpoints
             if (parentNoteId is not null && await notes.GetNoteAsync(parentNoteId).ConfigureAwait(false) is null)
                 return Results.BadRequest(new ErrorDto("unknown_note", $"No note '{parentNoteId}'."));
 
-            // Placement needs the folder each note is filed in and the position it holds there,
-            // and nothing else, so this reads summaries rather than the whole library.
             var existing = await notes.GetAllNoteSummariesAsync().ConfigureAwait(false);
             var note = new Note
             {
@@ -137,8 +114,7 @@ public static class NoteEndpoints
             };
         }).RequireNotesMigrated();
 
-        // Touches only the tags, read fresh inside the transaction, so a tag edit made from a stale
-        // snapshot cannot undo a rename or any other metadata change.
+        // Tags are read fresh inside the transaction so a stale snapshot cannot undo a rename.
         endpoints.MapPost("/api/notes/{id}/tags", async (string id, EditNoteTagsDto body, INoteCommitStore commits) =>
         {
             var result = await commits
@@ -162,11 +138,7 @@ public static class NoteEndpoints
                 : Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
         }).RequireNotesMigrated();
 
-        // This note only. Child pages and page blocks pointing here are left alone and render as a
-        // missing note, rather than a delete of one note quietly taking a subtree with it.
-        //
-        // The note is not destroyed: it moves to the trash and stays recoverable for thirty days, so
-        // its images keep their last reference and the sweep leaves them alone until it is purged.
+        // Images keep their reference while the note is in the trash so the sweep leaves them alone.
         endpoints.MapDelete("/api/notes/{id}", async (string id, ITrashService trash, CancellationToken cancellationToken) =>
         {
             var action = await trash
@@ -178,7 +150,7 @@ public static class NoteEndpoints
                 : Results.Ok(TrashActionDto.FromModel(action));
         }).RequireNotesMigrated().RequireTrash();
 
-        // The only way a note's body is ever written.
+        // Metadata is not part of the version so renames do not move it.
         endpoints.MapPut("/api/notes/{id}/content", async (
             string id,
             CommitNoteContentDto body,
@@ -197,19 +169,14 @@ public static class NoteEndpoints
             return result.Outcome switch
             {
                 NoteCommitOutcome.Applied or NoteCommitOutcome.AlreadyApplied => Results.Ok(payload),
-                // 409 rather than 400: the request was well formed, the note simply moved on. The
-                // client rebases on the returned version instead of correcting anything.
+                // 409 not 400 since the request was well formed but the note moved on.
                 NoteCommitOutcome.Stale => Results.Conflict(payload),
                 _ => Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'.")),
             };
         }).RequireNotesMigrated();
     }
 
-    /// <summary>
-    /// Walks up the page-parent chain from the proposed parent. Reaching the note being
-    /// edited means the move would detach it and its descendants from the tree into a
-    /// ring that no root walk could ever reach.
-    /// </summary>
+    // Walks up the parent chain so a move cannot form a ring that no root walk reaches.
     private static async Task<bool> WouldCycleAsync(INoteService notes, string noteId, string parentNoteId)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);

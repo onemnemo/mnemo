@@ -3,17 +3,12 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Host.Settings;
 
-/// <summary>
-/// The one place that decides the app language. A stored choice always wins. A new profile, one
-/// that has not finished onboarding, picks the system UI language once and stores it. An existing
-/// profile with no stored choice stays on English.
-/// </summary>
+// A new profile takes the system UI language once and an existing one stays on English.
 public static class AppLanguage
 {
     public const string SettingKey = "App.Language";
     public const string Fallback = "en";
 
-    /// <summary>The stored language, or the detected one stored on the way out when none exists yet.</summary>
     public static async Task<string> ResolveAsync(
         ISettingsService settings, ILocalizationService localization, CultureInfo? systemCulture = null)
     {
@@ -34,10 +29,7 @@ public static class AppLanguage
         return detected;
     }
 
-    /// <summary>
-    /// Picks a shipped language for a culture, by full tag and then by base language. Norwegian
-    /// Bokmal, Nynorsk and the generic Norwegian tag all read the Bokmal bundle.
-    /// </summary>
+    // Nynorsk and the generic Norwegian tag read the Bokmal bundle.
     public static string Match(CultureInfo culture, IReadOnlyCollection<string> shipped)
     {
         var tag = culture.Name;

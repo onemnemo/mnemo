@@ -7,15 +7,10 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Branding;
 
-/// <summary>The app icon the SPA renders from the chosen logo, handed to the host to show.</summary>
 public static class BrandIconEndpoints
 {
-    /// <param name="Key">The stored icon's key, or null while the shipped default is in force.</param>
-    /// <param name="Format">The one file shape a PUT must carry, or null where no window takes one.</param>
     public sealed record BrandIconDto(string? Key, string? Format);
 
-    /// <param name="Key">Names the rendering, so the SPA can tell whether the host already has it.</param>
-    /// <param name="Data">The file for <see cref="BrandIconDto.Format"/>, base64 encoded.</param>
     public sealed record BrandIconPutRequest(string? Key, string? Data);
 
     public static void MapBrandIcon(this IEndpointRouteBuilder endpoints)

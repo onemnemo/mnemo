@@ -11,15 +11,7 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Proofing;
 
-/// <summary>
-/// The two lists of words the user adds to: the personal dictionary, which holds for everything they
-/// write, and one note's ignore list, which holds for that note alone.
-/// <para>
-/// Both are stored as a single settings value rewritten in full on every write, which is where the
-/// word length and per note caps come from, and why neither is reachable through the generic
-/// settings endpoint.
-/// </para>
-/// </summary>
+// Each list is one settings value so the generic settings endpoint cannot reach these caps.
 internal static class ProofingWordListEndpoints
 {
     internal static void MapProofingWordLists(this IEndpointRouteBuilder endpoints)
@@ -44,9 +36,7 @@ internal static class ProofingWordListEndpoints
             return await PersonalWordsAsync(personal, cancellationToken, outcome).ConfigureAwait(false);
         });
 
-        // A removal is a POST with the word in the body rather than a DELETE with it in the path.
-        // Personal words are exactly the ones a dictionary lacks, so they carry accents, apostrophes
-        // and trailing dots, all of which a route segment either rejects or silently decodes twice.
+        // Personal words have accents and dots that a route segment would reject or decode twice.
         endpoints.MapPost("/api/proofing/personal/remove", async (
             ProofingPersonalWordRequestDto? body,
             IPersonalDictionaryService personal,
@@ -127,11 +117,7 @@ internal static class ProofingWordListEndpoints
         return Results.Json(new ProofingPersonalWordsDto([.. words.Select(ToDto)], label));
     }
 
-    /// <summary>
-    /// Null when the addition may answer with the list, otherwise the refusal to return. A word the
-    /// tokenizer would never produce cannot be stored: nothing would ever be compared against it, so
-    /// the list would grow an entry that silently does nothing.
-    /// </summary>
+    // A word the tokenizer never produces would be stored as an entry that does nothing.
     private static IResult? RefusedAddOrNull(PersonalWordAddResult outcome, int maxWords) => outcome switch
     {
         PersonalWordAddResult.NotCheckable => ProofingEndpoints.Refuse(
@@ -150,7 +136,6 @@ internal static class ProofingWordListEndpoints
         return Results.Json(new ProofingNoteIgnoresDto(words));
     }
 
-    /// <summary>Null when the word may be stored, otherwise the refusal to return.</summary>
     private static IResult? BadWordOrNull(string? word)
     {
         if (string.IsNullOrWhiteSpace(word))

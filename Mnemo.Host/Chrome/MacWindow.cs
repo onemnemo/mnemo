@@ -7,32 +7,12 @@ using Photino.NET;
 
 namespace Mnemo.Host.Chrome;
 
-/// <summary>
-/// The parts of a macOS window that PhotinoX leaves thin: the menu bar, the rounded
-/// corners, and an inspectable web view.
-/// </summary>
-/// <remarks>
-/// On macOS the editing shortcuts are key equivalents of menu items, and a key the page
-/// does not claim is offered to the main menu. PhotinoX's own menu is a single app menu
-/// with Select All, Cut, Copy, Paste and Quit, so there is no Undo or Redo for a plain
-/// text field and no Hide. This replaces it with the standard app and Edit menus. The
-/// Edit items target the first responder, so the web view answers them the way Safari
-/// does. Quit stays on terminate:, which PhotinoX turns into a shutdown request the
-/// host holds open for the save.
-///
-/// A chromeless window is a borderless NSWindow, which macOS draws square with an opaque
-/// backing. Clearing the backing and rounding the content layer gives it the corners
-/// every other window has.
-///
-/// Everything here goes through the Objective-C runtime directly, and a failure only
-/// costs the feature: it is logged and the window runs on as before.
-/// </remarks>
+// PhotinoX's menu lacks Undo and Redo and Hide. The standard app and Edit menus are installed here.
 [SupportedOSPlatform("macos")]
 internal static class MacWindow
 {
     private const string ObjC = "/usr/lib/libobjc.dylib";
 
-    /// <summary>What a titled window uses on current macOS.</summary>
     private const double CornerRadius = 10;
 
     private const ulong CommandKey = 1UL << 20;
@@ -41,8 +21,7 @@ internal static class MacWindow
 
     public static void Attach(PhotinoWindow window, bool inspectable, ILoggerService? logger, ILocalizationService? localization = null)
     {
-        // The NSWindow only exists once PhotinoX has created it, on the main thread, and
-        // after it has installed its own menu, so the one set here is the one that stays.
+        // The NSWindow exists only after PhotinoX creates it and installs its own menu so this menu stays.
         window.RegisterCreatedHandler((sender, _) =>
         {
             if (sender is not PhotinoWindow created)
@@ -51,7 +30,7 @@ internal static class MacWindow
             Run("menu bar", () => InstallMenu(MacMenuLabels.From(localization)), logger);
             if (localization is not null)
             {
-                // The language can change while the app runs. The menu is rebuilt on the main thread.
+                // Rebuilt on the main thread because the language can change while the app runs.
                 localization.LanguageChanged += (_, _) =>
                 {
                     try
@@ -60,7 +39,6 @@ internal static class MacWindow
                     }
                     catch (InvalidOperationException)
                     {
-                        // The window has closed.
                     }
                 };
             }
@@ -70,18 +48,11 @@ internal static class MacWindow
         });
     }
 
-    /// <summary>
-    /// Makes Mnemo the active app. Ordering its window to the front does not do that on its own
-    /// while another app is active. Call on the main thread.
-    /// </summary>
+    /// <summary>Ordering the window front does not activate the app. Call on the main thread.</summary>
     public static void ActivateApp(ILoggerService? logger) =>
         Run("app activation", () => Send(Send(Class("NSApplication"), Sel("sharedApplication")), Sel("activateIgnoringOtherApps:"), true), logger);
 
-    /// <summary>
-    /// Shows the image at <paramref name="path"/> as the running app's Dock icon, or the
-    /// bundle's own icon again when it is null. Call on the main thread. A file NSImage cannot
-    /// read is logged and leaves the current icon in place.
-    /// </summary>
+    /// <summary>Null restores the bundle icon. A file NSImage cannot read is logged and leaves the current icon. Call on the main thread.</summary>
     public static void SetAppIcon(string? path, ILoggerService? logger) =>
         Run("app icon", () =>
         {
@@ -96,7 +67,7 @@ internal static class MacWindow
             }
 
             Send(Send(Class("NSApplication"), Sel("sharedApplication")), Sel("setApplicationIconImage:"), image);
-            // The application retains the image it shows.
+            // The application retains the image so this release balances the alloc.
             if (image != IntPtr.Zero)
                 Send(image, Sel("release"));
         }, logger);
@@ -117,12 +88,13 @@ internal static class MacWindow
     {
         var mainMenu = NewMenu("");
 
-        // macOS titles the first menu with the app's name, whatever it is called here.
+        // macOS titles the first menu with the app name whatever it is called here.
         var appMenu = NewMenu(labels.AppName);
         AddItem(appMenu, labels.Hide, "hide:", "h");
         AddItem(appMenu, labels.HideOthers, "hideOtherApplications:", "h", CommandKey | OptionKey);
         AddItem(appMenu, labels.ShowAll, "unhideAllApplications:", "");
         AddSeparator(appMenu);
+        // Quit stays on terminate so the host can hold the window open for the save.
         AddItem(appMenu, labels.Quit, "terminate:", "q");
         AddSubmenu(mainMenu, appMenu);
 
@@ -145,6 +117,7 @@ internal static class MacWindow
         if (window == IntPtr.Zero)
             return;
 
+        // The rounding needs a transparent window and a chromeless NSWindow is opaque by default.
         Send(window, Sel("setOpaque:"), false);
         Send(window, Sel("setBackgroundColor:"), Send(Class("NSColor"), Sel("clearColor")));
 
@@ -154,7 +127,7 @@ internal static class MacWindow
         SendDouble(layer, Sel("setCornerRadius:"), CornerRadius);
         Send(layer, Sel("setMasksToBounds:"), true);
 
-        // Traced from the window's opaque pixels when it is shown, so it follows the corners.
+        // The shadow is traced from the opaque pixels when shown so it follows the corners.
         Send(window, Sel("setHasShadow:"), true);
     }
 
@@ -164,8 +137,7 @@ internal static class MacWindow
             return;
 
         var webView = FindView(Send(window, Sel("contentView")), Class("WKWebView"));
-        // isInspectable only exists from macOS 13.3; before that the developer extras
-        // preference PhotinoX sets is enough on its own.
+        // isInspectable exists only from macOS 13.3 so older systems rely on the developer extras preference PhotinoX sets.
         if (webView != IntPtr.Zero && SendBool(webView, Sel("respondsToSelector:"), Sel("setInspectable:")))
             Send(webView, Sel("setInspectable:"), true);
     }
@@ -214,7 +186,7 @@ internal static class MacWindow
         Send(mainMenu, Sel("addItem:"), holder);
     }
 
-    /// <summary>An owned NSString, so nothing depends on an autorelease pool being in place.</summary>
+    /// <summary>An owned NSString so nothing depends on an autorelease pool being in place.</summary>
     private static IntPtr NewString(string value) =>
         SendUtf8(Send(Class("NSString"), Sel("alloc")), Sel("initWithUTF8String:"), value);
 
@@ -228,8 +200,7 @@ internal static class MacWindow
     [DllImport(ObjC)]
     private static extern IntPtr sel_registerName(string name);
 
-    // One binding per shape. On arm64 objc_msgSend must be called with the exact
-    // argument types the method takes, so none of these can be folded into another.
+    // One binding per shape because on arm64 objc_msgSend needs the exact argument types.
 
     [DllImport(ObjC, EntryPoint = "objc_msgSend")]
     private static extern IntPtr Send(IntPtr receiver, IntPtr selector);

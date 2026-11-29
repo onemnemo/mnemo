@@ -6,20 +6,10 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Flashcards;
 
-/// <summary>
-/// The batch operations that move cards in time behind the deck page's reschedule dialog, and the
-/// queue size the dialog quotes when it places new cards.
-/// </summary>
-/// <remarks>
-/// Like the other batch card routes, an absent or empty id list is a quiet 204, and ids that name
-/// nothing live are skipped rather than failing the batch.
-/// </remarks>
+/// <summary>Ids that name no live card are skipped so the batch does not fail.</summary>
 public static class RescheduleEndpoints
 {
-    /// <summary>
-    /// A hundred years, the furthest the scheduler itself will ever put a card. Anything past it
-    /// is a typo, not a plan.
-    /// </summary>
+    /// <summary>The furthest the scheduler puts a card is a hundred years.</summary>
     private const int MaxDays = 36500;
 
     public static void MapFlashcardReschedule(this IEndpointRouteBuilder endpoints)

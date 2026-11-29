@@ -5,23 +5,14 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Statistics;
 
-/// <summary>What a single-record read established.</summary>
 public enum StatRecordStatus
 {
-    /// <summary>The record exists and was read.</summary>
     Found,
-
-    /// <summary>Nothing is stored under that triple. Not an error; most stats start out absent.</summary>
     Absent,
-
-    /// <summary>The request did not describe a record. Nothing was read.</summary>
     Invalid,
-
-    /// <summary>Storage refused the read.</summary>
     Failed
 }
 
-/// <summary>Outcome of <see cref="StatisticsHandler.GetRecordAsync"/>.</summary>
 public sealed record StatRecordResult(StatRecordStatus Status, StatRecordDto? Record, string? ErrorMessage)
 {
     public static StatRecordResult Found(StatRecordDto record) => new(StatRecordStatus.Found, record, null);
@@ -33,20 +24,13 @@ public sealed record StatRecordResult(StatRecordStatus Status, StatRecordDto? Re
     public static StatRecordResult Failed(string errorMessage) => new(StatRecordStatus.Failed, null, errorMessage);
 }
 
-/// <summary>What a multi-record read established. There is no absent case: no matches is an empty list.</summary>
 public enum StatListStatus
 {
-    /// <summary>The query ran. The list may be empty.</summary>
     Ok,
-
-    /// <summary>The request did not describe a query. Nothing was read.</summary>
     Invalid,
-
-    /// <summary>Storage refused the read.</summary>
     Failed
 }
 
-/// <summary>Outcome of <see cref="StatisticsHandler.QueryRecordsAsync"/> and <see cref="StatisticsHandler.QueryDailyAsync"/>.</summary>
 public sealed record StatListResult(StatListStatus Status, IReadOnlyList<StatRecordDto> Records, string? ErrorMessage)
 {
     private static readonly IReadOnlyList<StatRecordDto> None = Array.Empty<StatRecordDto>();
@@ -58,41 +42,16 @@ public sealed record StatListResult(StatListStatus Status, IReadOnlyList<StatRec
     public static StatListResult Failed(string errorMessage) => new(StatListStatus.Failed, None, errorMessage);
 }
 
-/// <summary>
-/// Reads statistics through <see cref="IStatisticsManager"/>, mapping the manager's Result
-/// convention onto outcomes a route can turn into status codes.
-/// </summary>
-/// <remarks>
-/// Kept out of the endpoint for the same reason the overview layout handler is: the day-window
-/// read has real logic in it (a format, a range guard, a filter and a sort the query layer cannot
-/// express), and there is no way in this repo to exercise a route.
-/// </remarks>
+// Kept out of the endpoint so it can be tested.
 public static class StatisticsHandler
 {
-    /// <summary>
-    /// The key format of every day-keyed statistics kind. The window read only compares keys, so
-    /// what a day means is settled where the key is written and this stays a format.
-    /// </summary>
+    // The window read compares keys so the meaning of a day is set where keys are written.
     private const string DayKeyFormat = "yyyy-MM-dd";
 
-    /// <summary>
-    /// How wide a day window a caller may ask for. Overview's widest is 90 days; this leaves room
-    /// for a year-scale chart without letting a URL ask for a decade of rows.
-    /// </summary>
+    // Allows a year-scale chart without a URL asking for a decade of rows.
     private const int MaxWindowDays = 400;
 
-    /// <summary>
-    /// What the day-window read asks storage for, which is deliberately not the window's width.
-    /// </summary>
-    /// <remarks>
-    /// <see cref="StatisticsQuery"/> can only order by UpdatedAt, so asking for exactly as many
-    /// rows as the window has days returns the most recently *written* records rather than the
-    /// records for those days. Those coincide only while the window ends today and nothing was ever
-    /// backfilled; a window in the past comes back empty. Asking for the store's ceiling instead
-    /// costs one over-fetch and makes the filter below the only thing that decides membership.
-    /// The residual limit is the ceiling itself: a profile holding more than this many records of
-    /// one kind can still have the oldest ones fall outside what storage will return.
-    /// </remarks>
+    // Storage orders by UpdatedAt so a kind over this ceiling loses its oldest entries.
     private const int MaxFetch = 1000;
 
     public static async Task<StatRecordResult> GetRecordAsync(
@@ -113,8 +72,7 @@ public static class StatisticsHandler
         if (!read.IsSuccess)
             return StatRecordResult.Failed(read.ErrorMessage ?? "The statistics record could not be read.");
 
-        // Success carrying null means the triple has never been written. A widget reading a stat
-        // that does not exist yet is the normal first-run case, so it is not an error.
+        // A missing stat is the normal first-run case so it is not an error.
         return read.Value is { } record
             ? StatRecordResult.Found(StatRecordDto.FromModel(record))
             : StatRecordResult.Absent();
@@ -137,9 +95,7 @@ public static class StatisticsHandler
             Namespace = ns,
             Kind = string.IsNullOrWhiteSpace(kind) ? null : kind,
             KeyPrefix = string.IsNullOrWhiteSpace(keyPrefix) ? null : keyPrefix,
-            // Passed through unclamped on purpose: the store already clamps to its own ceiling and
-            // falls back to a default when this is not positive, so re-deciding either here would
-            // put two different answers to the same question in the codebase.
+            // Passed through unclamped since the store clamps it and applies a default.
             Limit = limit ?? 0,
             OrderByUpdatedDescending = descending ?? true
         };
@@ -150,15 +106,8 @@ public static class StatisticsHandler
             : StatListResult.Failed(read.ErrorMessage ?? "The statistics records could not be read.");
     }
 
-    /// <summary>
-    /// Every record of a day-keyed kind whose key falls in <paramref name="from"/>..<paramref name="to"/>
-    /// inclusive, ascending by day and sparse: a day with no record is simply absent.
-    /// </summary>
-    /// <remarks>
-    /// The filter and the sort are here rather than in the query because the query layer has
-    /// neither a key range nor an order-by-key, and ordering by UpdatedAt is not a substitute: a
-    /// record corrected later updates out of day order.
-    /// </remarks>
+    // The query layer cannot filter or sort by key so that happens here.
+    // Ordering by UpdatedAt would break when a record is corrected later.
     public static async Task<StatListResult> QueryDailyAsync(
         IStatisticsManager statistics,
         string? ns,
@@ -187,10 +136,7 @@ public static class StatisticsHandler
         {
             Namespace = ns,
             Kind = kind,
-            // Day keys are fixed-width and zero-padded, so they sort lexicographically in
-            // chronological order and every key between the two endpoints shares whatever prefix
-            // the endpoints share. A window inside one month therefore narrows storage to that
-            // month, which is what keeps the over-fetch above from mattering in practice.
+            // Fixed-width day keys share a prefix so storage narrows to the window.
             KeyPrefix = SharedPrefix(DayKey(first), DayKey(last)),
             Limit = MaxFetch
         };
@@ -202,7 +148,7 @@ public static class StatisticsHandler
         var days = new List<(DateTime Day, StatisticsRecord Record)>();
         foreach (var record in read.Value ?? [])
         {
-            // A kind can hold keys that are not days at all; those are not part of a day window.
+            // A kind can hold non-day keys so those are skipped.
             if (!TryParseDay(record.Key, out var day) || day < first || day > last) continue;
             days.Add((day, record));
         }

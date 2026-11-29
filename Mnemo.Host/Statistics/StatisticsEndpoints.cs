@@ -6,10 +6,6 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Statistics;
 
-/// <summary>
-/// Read-only access to the statistics store, which is where every Overview widget's numbers come
-/// from. Nothing here writes: records are produced by the modules that own the activity.
-/// </summary>
 public static class StatisticsEndpoints
 {
     public static void MapStatistics(this IEndpointRouteBuilder endpoints)
@@ -44,8 +40,7 @@ public static class StatisticsEndpoints
             (await StatisticsHandler.QueryDailyAsync(statistics, ns, kind, from, to, cancellationToken).ConfigureAwait(false))
                 .ToHttpResult());
 
-        // Which day a client is looking at is not the client's to decide: the keys above are
-        // written against the collection's own boundary, so it is served rather than guessed.
+        // Stat keys are written against the server's day boundary so clients must not guess it.
         endpoints.MapGet("/api/stats/day", async (
             IStudyDayService studyDay,
             CancellationToken cancellationToken) =>
@@ -54,14 +49,7 @@ public static class StatisticsEndpoints
                 await studyDay.TodayKeyAsync(cancellationToken).ConfigureAwait(false))));
     }
 
-    /// <summary>
-    /// An absent record, as a 200 carrying a literal null rather than a 204.
-    /// </summary>
-    /// <remarks>
-    /// The SPA's fetch wrapper parses every body it gets, so an empty one throws a parse error
-    /// instead of anything a caller could classify. Null parses, and "no record yet" stays a
-    /// readable answer rather than becoming indistinguishable from a failed read.
-    /// </remarks>
+    // The SPA parses every body so an empty 204 would throw. A JSON null keeps no record yet separate from a failed read.
     private static readonly IResult Absent = Results.Content("null", "application/json");
 
     public static IResult ToHttpResult(this StatRecordResult read) => read.Status switch

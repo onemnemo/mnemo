@@ -6,26 +6,10 @@ using Photino.NET;
 
 namespace Mnemo.Host.Chrome;
 
-/// <summary>
-/// The native half of the chromeless titlebar: the SPA draws the bar, this moves,
-/// resizes and closes the actual window on its behalf.
-/// </summary>
-/// <remarks>
-/// Two mechanisms, because one does not exist everywhere.
-///
-/// On Windows and macOS the SPA calls in from a pointer-down handler and the OS
-/// takes over the gesture. On Linux those entry points are no-ops: GTK and Wayland
-/// only start a move or resize from the trusted native button event, which a
-/// message arriving over the WebView bridge is not. There the draggable area has to
-/// be claimed ahead of the gesture as native hit-test regions, so the SPA publishes
-/// its drag surfaces and their interactive exclusions (<c>chrome.drag-regions</c>)
-/// and this applies them. No-drag wins over drag, which is what lets the shell
-/// declare whole bars and carve the controls back out: the same shape
-/// <c>app-region</c> gives the other platforms.
-/// </remarks>
+// GTK and Wayland only start a move from a trusted native event so the SPA publishes drag regions. A no-drag region takes precedence over a drag region.
 internal static class WindowChrome
 {
-    /// <summary>Matches the SPA's --topbar-h; the fallback until the SPA reports its own.</summary>
+    /// <summary>Matches the SPA --topbar-h until the SPA reports its own.</summary>
     private const int DefaultDragRegionHeight = 48;
 
     private const int LinuxResizeBorder = 6;
@@ -36,48 +20,24 @@ internal static class WindowChrome
 
         if (OperatingSystem.IsWindows())
         {
-            // Turns on WebView2's own draggable regions, so `app-region: drag` in the
-            // SPA becomes a real caption hit-test inside the browser process.
-            //
-            // This is the difference between a window that moves and a window that
-            // behaves. The message path below can only ask the OS to start a drag
-            // after a round trip, so it misses the press position, and Windows never
-            // sees a caption drag at all: no Snap, no drag-to-edge tiling, no
-            // shake-to-minimize. A hit-test region gets all of that for free because
-            // the OS is running the drag, not us.
-            //
-            // Harmless on a runtime too old to know the flag. The bridge stays as the
-            // fallback, and on a runtime that does honour this it never fires, because
-            // a drag region swallows the pointer before the page sees it.
-            //
-            // The renderer only ever talks to its own loopback port: the page's CSP is
-            // 'self' and external links go to the OS. WebView2 still waits on Windows
-            // proxy auto-discovery before its first request may connect, which held the
-            // first paint for about two seconds on a machine with WPAD enabled, so the
-            // engine is told there is no proxy at all. If a future feature loads remote
-            // content inside the WebView, this flag breaks it behind a corporate proxy,
-            // and it has to be lifted then.
+            // WebView2 waits on proxy discovery before its first request so it is told to use no proxy.
+            // Drop `--no-proxy-server` if the WebView ever loads remote content.
             window.SetBrowserControlInitParameters(
                 "--enable-features=msWebView2EnableDraggableRegions --no-proxy-server");
 
-            // The drag regions decide who runs the gesture; this decides whether
-            // Windows considers the result a window worth snapping.
             WindowFrame.Attach(window, logger);
         }
 
         if (OperatingSystem.IsLinux())
         {
             window.SetLinuxChromelessResizeBorderThickness(LinuxResizeBorder);
-            // Provisional, so the window is movable during the first paint. The SPA
-            // replaces it with its real region set as soon as the shell mounts.
+            // Provisional so the window is movable during the first paint. The SPA replaces it on mount.
             window.SetLinuxChromelessDragRegion(DefaultDragRegionHeight, 0, 0);
         }
 
         window.RegisterWebMessageReceivedHandler((sender, e) => OnWebMessage(sender, e, logger));
 
-        // Snap, keyboard shortcuts and the window menu all change the state without
-        // going through our buttons, so the glyph follows the window rather than the
-        // last thing that was clicked.
+        // Snap and shortcuts change the state without our buttons so the glyph follows the window.
         window.RegisterStateChangedHandler((sender, e) =>
             PublishState(sender, e.NewState == PhotinoWindowState.Maximized));
     }
@@ -87,8 +47,7 @@ internal static class WindowChrome
         if (sender is not PhotinoWindow window)
             return;
 
-        // Every other feature shares this channel, so anything that is not ours is
-        // someone else's message rather than an error.
+        // Other features share this channel so a foreign message is not an error.
         if (!TryReadType(e.Message, out var type, out var payload) || !type.StartsWith("chrome.", StringComparison.Ordinal))
             return;
 
@@ -119,9 +78,7 @@ internal static class WindowChrome
                 break;
 
             case "chrome.close":
-                // Through Close, not straight to exit: the shutdown gate is on the
-                // closing handler, and the button must give the SPA the same chance
-                // to save that the OS close would.
+                // Close rather than exit so the shutdown gate runs and the SPA can save.
                 window.Close();
                 break;
 
@@ -145,8 +102,7 @@ internal static class WindowChrome
         }
         catch (InvalidOperationException ex)
         {
-            // A publish can race the window's teardown. Losing one replacement is
-            // fine: the SPA sends a fresh set on its next layout change.
+            // A publish can race teardown and the SPA sends a fresh set on its next layout change.
             logger?.Warning(CrashLog.Category, $"Drag regions not applied: {ex.Message}");
         }
     }
@@ -175,8 +131,7 @@ internal static class WindowChrome
                 return false;
 
             type = typeElement.GetString() ?? string.Empty;
-            // Clone: the document is disposed on the way out of this method, and the
-            // payload outlives it.
+            // Clones the element because the document is disposed when this method returns.
             payload = document.RootElement.Clone();
             return true;
         }

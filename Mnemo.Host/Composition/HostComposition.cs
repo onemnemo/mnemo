@@ -41,16 +41,8 @@ using Mnemo.Infrastructure.Services.Widgets;
 
 namespace Mnemo.Host.Composition;
 
-/// <summary>
-/// The host's composition root. Builds the Core and Infrastructure service graph, the
-/// headless shell bindings, and the backend-side module registrations.
-/// </summary>
 public static class HostComposition
 {
-    /// <summary>
-    /// Finds every <see cref="IModule"/>, collecting discovery failures for logging
-    /// instead of silently swallowing them.
-    /// </summary>
     public static IReadOnlyList<IModule> DiscoverModules(out IReadOnlyList<string> failures)
     {
         var modules = new List<IModule>();
@@ -63,8 +55,7 @@ public static class HostComposition
                 assemblies.Add(assembly);
         }
 
-        // The backend half of every module lives in Mnemo.Infrastructure; anchor on it rather
-        // than trusting that something else has already pulled the assembly in.
+        // The backend half of every module lives in Mnemo.Infrastructure. Load it directly.
         assemblies.Add(typeof(CoreBackendModule).Assembly);
 
         foreach (var assembly in assemblies)
@@ -100,14 +91,7 @@ public static class HostComposition
         return modules;
     }
 
-    /// <summary>
-    /// Registers the Core/Infrastructure service graph plus the headless shell
-    /// bindings, and runs the backend-side module registrations (translation
-    /// sources, ConfigureServices, keybind manifests). The UI-side module hooks
-    /// (routes, sidebar, widgets) are not replayed here; the two that are
-    /// pure metadata run from <see cref="InitializeBackendAsync"/> once the
-    /// provider exists.
-    /// </summary>
+    /// <summary>UI side module hooks are not replayed here.</summary>
     public static void AddMnemoBackend(
         IServiceCollection services,
         IReadOnlyList<IModule> modules,
@@ -128,9 +112,7 @@ public static class HostComposition
         services.AddSingleton<IPerfDiagnostics, PerfDiagnosticsService>();
         services.AddSingleton<IUpdateService, VelopackUpdateService>();
         services.AddSingleton<IMarkdownProcessor, MarkdownProcessor>();
-        // IMarkdownRenderer / ITextMateSyntaxHighlighter / INoteClipboardPlatformService:
-        // unbound. Nothing in the host consumes them; the browser owns rendering,
-        // highlighting and clipboard handling.
+        // The browser owns rendering and clipboard work. These stay unbound.
         services.AddSingleton<INoteClipboardPayloadCodec, NoteClipboardPayloadCodec>();
         services.AddSingleton<SharedImageStore>();
         services.AddSingleton<IImageAssetService>(sp => sp.GetRequiredService<SharedImageStore>());
@@ -152,8 +134,7 @@ public static class HostComposition
         services.AddSingleton<ILibraryFolderService, LibraryFolderService>();
         services.AddSingleton<ILibraryMigrator, LibraryMigrator>();
 
-        // Notes: the transactional writer, the sid/version backfill that gates note access, then the
-        // services that depend on both.
+        // The note commit store comes first because the services below depend on it.
         services.AddSingleton<NoteCommitStore>();
         services.AddSingleton<INoteCommitStore>(sp => sp.GetRequiredService<NoteCommitStore>());
         services.AddSingleton<INoteTrashStore>(sp => sp.GetRequiredService<NoteCommitStore>());
@@ -162,10 +143,8 @@ public static class HostComposition
         services.AddSingleton<INoteSidMigrator, NoteSidMigrator>();
         services.AddSingleton<INoteService, NoteService>();
         services.AddSingleton<INoteFolderService, NoteFolderService>();
-        // PDF export/preview via Typst: real vector math through mitex, replacing the QuestPDF path
-        // whose equations degraded to a Unicode approximation on this host. The binary sits beside
-        // the app and the mitex package is vendored, so a compile needs no network. Explicit factories
-        // rather than by-type wiring so the optional constructor arguments take their intended values.
+        // The Typst binary and mitex package ship with the app. A compile needs no network.
+        // Explicit factories keep optional constructor arguments at their intended values.
         services.AddSingleton(new TypstBinaryProvider());
         services.AddSingleton(sp => new TypstCompiler(sp.GetRequiredService<TypstBinaryProvider>()));
         services.AddSingleton<INotePdfImageLocator, Notes.NoteAssetImageLocator>();
@@ -173,9 +152,7 @@ public static class HostComposition
         services.AddSingleton<INotePdfExportService>(sp => new TypstNotePdfExportService(
             sp.GetRequiredService<TypstCompiler>(),
             sp.GetRequiredService<INotePdfImageLocator>()));
-        // Image uploads, the editing-session registry, and the orphan sweep over them. The
-        // instance lock is what keeps that sweep from deleting what another running instance's
-        // undo history can still restore.
+        // The instance lock keeps the sweep from deleting files that another running instance can still restore by undo.
         if (instanceLock is null)
             services.AddSingleton(_ => Lifecycle.HostInstanceLock.Acquire());
         else
@@ -185,7 +162,6 @@ public static class HostComposition
         services.AddSingleton<Assets.StartupAssetSweep>();
         services.AddSingleton<Assets.DuplicateImageFold>();
 
-        // Relational flashcard store: owned store, repositories, and blob-to-relational migrator.
         services.AddSingleton<IFlashcardStore, FlashcardStore>();
         services.AddSingleton<IFolderRepository, FolderRepository>();
         services.AddSingleton<IPresetRepository, PresetRepository>();
@@ -200,8 +176,7 @@ public static class HostComposition
         services.AddSingleton<IFlashcardStoreMigrator, FlashcardStoreMigrator>();
         services.AddSingleton<IFlashcardFactlessCardRepair, FlashcardFactlessCardRepair>();
 
-        // Scheduling reads the time through this rather than the static properties, so day
-        // boundaries stay one decision the tests can drive.
+        // Scheduling reads time through this so tests can drive day boundaries.
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<FlashcardClock>();
 
@@ -220,13 +195,10 @@ public static class HostComposition
         services.AddSingleton<IFlashcardOptimizerService, FlashcardOptimizerService>();
         services.AddSingleton<IFlashcardStatsService, FlashcardStatsService>();
 
-        // The day boundary analytics records and reads against, resolved the way the study screen
-        // resolves it.
         services.AddSingleton<IStudyDayService, StudyDayService>();
 
-        // Holds live study sessions, which outlive any single request.
+        // Holds live study sessions. They outlive any single request.
         services.AddSingleton<Flashcards.StudySessionRegistry>();
-        // Record sessions that remain open after the client shutdown handshake.
         services.AddHostedService<Flashcards.StudySessionFlush>();
         services.AddSingleton<IMnemoPackageService, MnemoPackageService>();
         services.AddSingleton<IMnemoPayloadHandler, NotesMnemoPayloadHandler>();
@@ -242,8 +214,7 @@ public static class HostComposition
         services.AddSingleton<IContentFormatAdapter, FlashcardsAnkiFormatAdapter>();
         services.AddSingleton<IContentFormatAdapter, MindmapsMnemoFormatAdapter>();
 
-        // Application trash. TrashMaintenance is resolved rather than injected into the coordinator,
-        // because the coordinator is also what asks it for a pass.
+        // TrashMaintenance is resolved rather than injected into the coordinator. The coordinator also asks it for a pass.
         services.AddSingleton(sp => new TrashDatabase(sp.GetRequiredService<ILoggerService>()));
         services.AddSingleton<ITrashStore, TrashStore>();
         services.AddSingleton<IAssetCleanupStore, AssetCleanupStore>();
@@ -258,9 +229,7 @@ public static class HostComposition
             sp.GetRequiredService<ITrashMaintenance>(),
             sp.GetRequiredService<TimeProvider>()));
 
-        // The kinds each module owns. A store that holds both live and held rows exposes its trash
-        // half through a second interface onto the one instance the module registered, so capture and
-        // an ordinary save share a writer and cannot interleave.
+        // Capture and an ordinary save share one writer so they cannot interleave.
         services.AddSingleton<IMindmapTrashStore>(sp => (IMindmapTrashStore)sp.GetRequiredService<IMindmapStore>());
         services.AddSingleton<ITrashSource, MindmapTrashSource>();
         services.AddSingleton<ITrashSource, LibraryFolderTrashSource>();
@@ -271,41 +240,30 @@ public static class HostComposition
         services.AddSingleton<ITrashSource, FlashcardCardTrashSource>();
         services.AddSingleton<IAssetCleanupOwner, Flashcards.FlashcardAssetCleanupOwner>();
 
-        // Mindmap services themselves come from MindmapModule.ConfigureServices, which this host runs
-        // like every other module registration. Only the bridge onto the events channel is host-side,
-        // because the channel is.
         services.AddSingleton<Mindmap.MindmapChangeBridge>();
 
-        // 2. Shell services.
-        // App-events channel: the fan-out the headless shell pushes toasts (and
-        // later theme/navigation changes) through to reach the SPA over SSE.
         services.AddSingleton<AppEventHub>();
         services.AddSingleton<IAppEventPublisher>(sp => sp.GetRequiredService<AppEventHub>());
         services.AddSingleton<IAppEventSource>(sp => sp.GetRequiredService<AppEventHub>());
 
-        // The window's closing handler and the SPA's reply endpoint meet here.
         services.AddSingleton<ShutdownGate>();
 
-        // Likewise for the native file and folder choosers: registered whether or not a window
-        // ever attaches, so the endpoint can answer "not here" instead of failing to resolve.
+        // The native file and folder choosers are registered whether or not a window attaches,
+        // so the endpoint can answer "not here" instead of failing to resolve.
         services.AddSingleton<NativeFileDialogs>();
         services.AddSingleton<AppRestartCoordinator>();
         services.AddSingleton<Branding.BrandIconService>();
         services.AddSingleton<ProfileRestoreGrants>();
 
-        // The destinations those choosers returned, which is the only thing the write route will
-        // accept. Process-wide because the chooser and the upload are two separate requests.
+        // Process-wide because the chooser and the upload are separate requests.
         services.AddSingleton<ExportGrants>();
 
-        // Gates the old-Avalonia-install warning behind its one-shot settings flag.
         services.AddSingleton<LegacyInstallWarning>();
 
-        // App.LaunchAtStartup is a stored value on its own; this is what makes the OS act on it.
+        // App.LaunchAtStartup is only a stored value. This service makes the OS act on it.
         services.AddSingleton<Startup.LaunchAtStartupService>();
 
-        // The update state machine. A singleton because the update a check resolves is what
-        // a later download and apply act on, and that lives in the instance rather than the
-        // database.
+        // A singleton because the resolved update lives in the instance rather than the database.
         services.AddSingleton(new Updates.UpdateCheckOptions(AutomaticChecks: !devRun));
         services.AddSingleton<Updates.UpdateCoordinator>();
 
@@ -330,7 +288,6 @@ public static class HostComposition
         services.AddSingleton<NavigationStatisticsTracker>();
         services.AddSingleton<IGlobalSearchService, GlobalSearchService>();
 
-        // 3. Modules: backend-side registrations only.
         services.AddSingleton<IReadOnlyList<IModule>>(modules);
         var translationRegistry = new TranslationSourceRegistry();
         translationRegistry.Add(new EmbeddedBuiltInTranslationSource());
@@ -366,16 +323,10 @@ public static class HostComposition
             sp.GetRequiredService<IKeybindRepository>(),
             sp.GetRequiredService<ILoggerService>(),
             keybindManifestCollector.GetAll()));
-        // IKeybindActionRouter / IEditorKeybindDispatch / IBlockEditorClipboardKeybindDispatch /
-        // IMindmapKeybindDispatch: unbound. Keystroke matching and dispatch live in the
-        // browser; the server only owns definitions and overrides (IKeyMap).
+        // Keystroke matching and dispatch live in the browser. Those interfaces stay unbound.
     }
 
-    /// <summary>
-    /// Post-build startup work, with one ordering guarantee: the flashcard migration
-    /// completes (or fails logged) before any endpoint can serve a read, and both
-    /// SQLite stores are warmed so the first request never races schema creation.
-    /// </summary>
+    /// <summary>The flashcard migration finishes before any endpoint serves a read. Both SQLite stores are warmed first.</summary>
     public static async Task InitializeBackendAsync(IServiceProvider services, IReadOnlyList<string> moduleDiscoveryFailures)
     {
         var logger = services.GetRequiredService<ILoggerService>();
@@ -385,10 +336,7 @@ public static class HostComposition
             logger.Error("Mnemo.Host", $"Module discovery: {failure}");
         }
 
-        // Replay the module sidebar registrations against the headless sidebar
-        // service so the nav endpoint can serve them. These registrations are pure
-        // metadata (labels, routes, icons), so unlike the other UI-side module hooks
-        // they are safe to run in the host.
+        // Sidebar registrations are pure metadata. They are safe to run in the host.
         var modules = services.GetRequiredService<IReadOnlyList<IModule>>();
         var sidebar = services.GetRequiredService<ISidebarService>();
         foreach (var module in modules)
@@ -398,8 +346,6 @@ public static class HostComposition
 
         RegisterModuleWidgets(modules, services.GetRequiredService<IWidgetRegistry>(), services);
 
-        // Load the saved UI language so server-emitted strings
-        // resolve in the language the user chose rather than the default.
         var settings = services.GetRequiredService<ISettingsService>();
         var localization = services.GetRequiredService<ILocalizationService>();
         var savedLanguage = await Settings.AppLanguage.ResolveAsync(settings, localization).ConfigureAwait(false);
@@ -412,8 +358,7 @@ public static class HostComposition
         }
         catch (Exception ex)
         {
-            // A failed migration must not brick startup; the store still
-            // self-initializes a valid (empty) schema.
+            // A failed migration must not stop startup.
             logger.Error("Mnemo.Host", "Flashcard store migration failed during startup.", ex);
         }
 
@@ -427,8 +372,7 @@ public static class HostComposition
         }
         try
         {
-            // After the import, because on the launch that imports it is the import that leaves the
-            // evidence this reads. It is a single stored-key check on every later start.
+            // Runs after the import. The import leaves the evidence this reads on its launch.
             await services.GetRequiredService<IFlashcardFactlessCardRepair>()
                 .RepairAsync().ConfigureAwait(false);
         }
@@ -437,8 +381,7 @@ public static class HostComposition
             logger.Error("Mnemo.Host", "Repair of flashcards without material failed during startup.", ex);
         }
 
-        // Resolved for its constructor: it subscribes to the mindmap service there, and a bridge nobody
-        // asks for is a bridge that never subscribes.
+        // Resolved for its constructor. A bridge nobody resolves never subscribes.
         _ = services.GetRequiredService<Mindmap.MindmapChangeBridge>();
 
         try
@@ -448,10 +391,7 @@ public static class HostComposition
         }
         catch (Exception ex)
         {
-            // Same policy as the migration above. The store logs and rethrows by design, and
-            // one corrupt or locked flashcards table must not take Notes and Settings
-            // down with it; every read retries the open, so the flashcard endpoints are the
-            // only ones that fail.
+            // One corrupt or locked flashcards table must not take Notes and Settings down with it.
             logger.Error("Mnemo.Host", "Flashcard store initialization failed during startup.", ex);
         }
 
@@ -461,9 +401,7 @@ public static class HostComposition
         var libraryReady = false;
         try
         {
-            // After every store that owns an old folder layout has created its tables, and before
-            // anything reads folders. A failure leaves the old layout intact and keeps the folder
-            // routes and the trash closed, so the app never runs half migrated.
+            // Runs after every store that owns an old folder layout has created its tables.
             await services.GetRequiredService<IMindmapStore>().InitializeAsync().ConfigureAwait(false);
             var library = services.GetRequiredService<ILibraryMigrator>();
             await library.MigrateAsync().ConfigureAwait(false);
@@ -478,7 +416,7 @@ public static class HostComposition
 
         try
         {
-            // Notes read folders, so they stay closed while the folder migration is outstanding.
+            // Notes read folders. They stay closed while the folder migration is outstanding.
             if (libraryReady)
             {
                 await services.GetRequiredService<INoteSidMigrator>()
@@ -487,38 +425,16 @@ public static class HostComposition
         }
         catch (Exception ex)
         {
-            // Unlike the flashcard migration, a failure here is not shrugged off: the note endpoints
-            // read IsComplete and stay closed, so the app starts and every other module works while
-            // notes report unavailable. Serving a half-migrated corpus would be the worse outcome.
+            // Serving a half-migrated corpus would be worse.
             logger.Error("Mnemo.Host", "Note sid migration failed during startup; note endpoints stay closed.", ex);
         }
 
-        // Resolved for its constructor, which subscribes to the settings change it acts on,
-        // then reconciled because the setting can have moved while this app was not running.
+        // Resolved for its constructor. The setting can change while the app is not running.
         await services.GetRequiredService<Startup.LaunchAtStartupService>()
             .ReconcileAsync().ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Replays the module widget registrations against the host's registry.
-    /// </summary>
-    /// <remarks>
-    /// Like the sidebar items, descriptors are safe here: they are stateless, and the manifests
-    /// they carry (supported sizes, setting schemas, icon uri) are data the host reads without
-    /// ever building a view.
-    /// <para>
-    /// Leaving the registry empty is not a smaller version of this, it is a data loss. The
-    /// overview store migrates a legacy v1 board on first read and looks up each widget's manifest
-    /// to seed its default settings and snap the rescaled size, then writes the migrated board
-    /// back under the v2 key. A profile whose first v2 read happened in a host with no descriptors
-    /// would keep settingless, unsnapped widgets for good, because every later read finds a v2
-    /// board and never migrates again.
-    /// </para>
-    /// <para>
-    /// Separate from <see cref="InitializeBackendAsync"/> so a test can build the registry exactly
-    /// the way startup does.
-    /// </para>
-    /// </remarks>
+    /// <summary>A profile first read without descriptors keeps unseeded widgets for good.</summary>
     public static void RegisterModuleWidgets(
         IReadOnlyList<IModule> modules,
         IWidgetRegistry registry,

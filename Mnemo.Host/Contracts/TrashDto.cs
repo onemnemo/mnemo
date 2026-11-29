@@ -2,14 +2,8 @@ using Mnemo.Core.Models.Trash;
 
 namespace Mnemo.Host.Contracts;
 
-/// <summary>
-/// One recoverable item. Hand-mirrored in <c>mnemo-web/src/trash/types.ts</c>; the C# side is
-/// authoritative.
-/// </summary>
-/// <param name="SourceAvailable">
-/// False when this build ships no module for the kind. The row is still shown, so a person can see
-/// their content is preserved, but it cannot be restored or destroyed here.
-/// </param>
+/// <summary>Mirrored by hand in mnemo-web/src/trash/types.ts and must change with it.</summary>
+/// <param name="SourceAvailable">False when this build has no module for the kind. The row is shown but cannot be restored here.</param>
 public sealed record TrashEntryDto(
     string Id,
     string Kind,
@@ -22,10 +16,8 @@ public sealed record TrashEntryDto(
     DateTime ExpiresAt,
     bool SourceAvailable)
 {
-    /// <summary>Maps a ledger entry whose source this build ships.</summary>
     public static TrashEntryDto FromModel(TrashEntry model) => FromModel(model, sourceAvailable: true);
 
-    /// <summary>Maps a ledger entry, saying whether a source claims its kind.</summary>
     public static TrashEntryDto FromModel(TrashEntry model, bool sourceAvailable) => new(
         model.Id,
         model.Kind,
@@ -39,46 +31,31 @@ public sealed record TrashEntryDto(
         sourceAvailable);
 }
 
-/// <summary>
-/// What a delete action produced. Every module delete endpoint answers with this shape, so one
-/// presenter can raise the Undo toast for all of them.
-/// </summary>
+/// <summary>Every module delete endpoint answers with this shape so one presenter can raise the Undo toast for all of them.</summary>
 public sealed record TrashActionDto(string BatchId, IReadOnlyList<TrashEntryDto> Entries, int SkippedCount)
 {
-    /// <summary>Maps one delete action.</summary>
     public static TrashActionDto FromModel(TrashAction model) => new(
         model.BatchId,
         model.Entries.Select(TrashEntryDto.FromModel).ToList(),
         model.SkippedCount);
 }
 
-/// <summary>One page of the trash, newest first.</summary>
-/// <param name="NextCursor">Pass back as <c>cursor</c> for the following page, or null at the end.</param>
+/// <summary>One page of the trash. Newest first.</summary>
+/// <param name="NextCursor">Pass back as <c>cursor</c> for the following page. Null at the end.</param>
 public sealed record TrashPageDto(IReadOnlyList<TrashEntryDto> Entries, string? NextCursor)
 {
-    /// <summary>Maps one page.</summary>
     public static TrashPageDto FromModel(TrashPage model) => new(
         model.Entries.Select(e => TrashEntryDto.FromModel(e.Entry, e.SourceAvailable)).ToList(),
         model.NextCursor);
 }
 
-/// <summary>The number the sidebar badge shows, and how it splits by kind.</summary>
 /// <param name="ByKind">Held entries per kind. A kind with nothing held is absent.</param>
 public sealed record TrashCountDto(int Count, IReadOnlyDictionary<string, int> ByKind);
 
-/// <summary>A request to put entries back.</summary>
 /// <param name="EntryIds">Exactly the ids a delete action returned.</param>
-/// <param name="DestinationId">
-/// A live container for a kind that cannot sit at a root, supplied after a first attempt reported
-/// that one is required.
-/// </param>
+/// <param name="DestinationId">Supplied after a first attempt reports that a container is required.</param>
 public sealed record TrashRestoreRequestDto(IReadOnlyList<string>? EntryIds, string? DestinationId);
 
-/// <summary>What happened to one entry a restore touched.</summary>
-/// <param name="Outcome">
-/// One of <c>restored</c>, <c>missing</c>, <c>rooted</c>, <c>destination_required</c>,
-/// <c>container_held</c>, or <c>no_longer_generated</c>.
-/// </param>
 public sealed record TrashRestoreResultDto(
     string EntryId,
     string Kind,
@@ -88,7 +65,6 @@ public sealed record TrashRestoreResultDto(
     string? DestinationId,
     string? DestinationName)
 {
-    /// <summary>Maps one restore result.</summary>
     public static TrashRestoreResultDto FromModel(TrashRestoreResult model) => new(
         model.EntryId,
         model.Kind,
@@ -110,21 +86,13 @@ public sealed record TrashRestoreResultDto(
     };
 }
 
-/// <summary>
-/// The result of one restore request.
-/// </summary>
-/// <param name="RestoredCount">Entries that came back, at their original place or at a root.</param>
-/// <param name="PendingCount">
-/// Entries still held: they need a destination, their container is held, or nothing in the
-/// collection makes them any more. Copy reports partial completion from this rather than claiming
-/// the whole batch returned.
-/// </param>
+/// <param name="RestoredCount">Entries that came back at their original place or at a root.</param>
+/// <param name="PendingCount">Entries still held. These wait on a missing destination or a held container or an unknown kind.</param>
 public sealed record TrashRestoreResponseDto(
     IReadOnlyList<TrashRestoreResultDto> Results,
     int RestoredCount,
     int PendingCount)
 {
-    /// <summary>Maps one restore request's results.</summary>
     public static TrashRestoreResponseDto FromModel(IReadOnlyList<TrashRestoreResult> results)
     {
         var restored = results.Count(r =>
@@ -140,14 +108,12 @@ public sealed record TrashRestoreResponseDto(
     }
 }
 
-/// <summary>What happened to one entry a permanent deletion touched.</summary>
 public sealed record TrashPurgeResultDto(
     string EntryId,
     string Title,
     bool Purged,
     IReadOnlyList<string> BlockingEntryIds)
 {
-    /// <summary>Maps one purge result.</summary>
     public static TrashPurgeResultDto FromModel(TrashPurgeResult model) => new(
         model.EntryId,
         model.Title,
@@ -155,10 +121,8 @@ public sealed record TrashPurgeResultDto(
         model.BlockingEntryIds);
 }
 
-/// <summary>What emptying the trash destroyed, and what it could not.</summary>
 public sealed record TrashEmptyResultDto(int PurgedCount, IReadOnlyList<TrashPurgeResultDto> Blocked)
 {
-    /// <summary>Maps one empty result.</summary>
     public static TrashEmptyResultDto FromModel(TrashEmptyResult model) => new(
         model.PurgedCount,
         model.Blocked.Select(TrashPurgeResultDto.FromModel).ToList());

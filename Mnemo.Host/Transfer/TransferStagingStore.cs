@@ -2,48 +2,26 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Host.Transfer;
 
-/// <summary>
-/// Scratch space for transfer files. The import/export adapters work on local file paths - the
-/// desktop hands them the path the user picked in a file dialog - but over HTTP the bytes arrive
-/// in a request body and leave in a response body, so both directions need somewhere on disk in
-/// between. Everything here is disposable: nothing under this directory is app data, and deleting
-/// the whole tree while the app is closed loses nothing.
-/// </summary>
+// Deleting the whole tree while the app is closed loses nothing.
 public static class TransferStagingStore
 {
     public const string ProfileBackupImportCode = "profile_backup_requires_restore";
     public const string ProfileBackupImportMessage =
         "This is a full backup. Restore it from Settings, under Storage and data.";
 
-    /// <summary>
-    /// How long an abandoned staged file survives. Only long enough to outlast an import dialog
-    /// somebody left open; the confirmed and cancelled paths both delete eagerly, so anything
-    /// still here past the cutoff is from a client that went away mid-flow.
-    /// </summary>
+    // Long enough to outlast an import dialog left open.
     private static readonly TimeSpan StaleAfter = TimeSpan.FromHours(6);
 
     public static string Directory => Path.Combine(MnemoAppPaths.GetLocalUserDataRoot(), "transfer-staging");
 
-    /// <summary>
-    /// A staging id is the bare 32-hex-digit form <see cref="CreateUpload"/> mints. Validating the
-    /// shape rather than sanitizing a caller-supplied string is what keeps a request from naming a
-    /// path outside the staging directory.
-    /// </summary>
+    // Validating the shape keeps a request from naming a path outside the staging directory.
     public static bool IsValidStagingId(string? stagingId) =>
         stagingId is { Length: 32 } && stagingId.All(Uri.IsHexDigit);
 
     public static bool IsProfileBackup(string? fileName) =>
         string.Equals(Path.GetExtension(fileName), ".mnemo-backup", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Stages an upload under its own directory and returns the id plus the path to write to.
-    /// </summary>
-    /// <remarks>
-    /// The uploaded file keeps its original name inside that directory, which is why each upload
-    /// gets a directory instead of being a flat <c>{id}{ext}</c> file the way card assets are: the
-    /// CSV adapter names the imported deck after the file, so staging <c>biology.csv</c> as its id
-    /// would produce a deck called <c>8f2c...</c>.
-    /// </remarks>
+    // The CSV adapter names the deck after the file so the name must survive staging.
     public static (string StagingId, string Path) CreateUpload(string? originalFileName)
     {
         var stagingId = Guid.NewGuid().ToString("N");
@@ -52,7 +30,6 @@ public static class TransferStagingStore
         return (stagingId, Path.Combine(directory, SafeFileName(originalFileName)));
     }
 
-    /// <summary>The staged upload's path, or null when the id is malformed or already consumed.</summary>
     public static string? ResolveUpload(string? stagingId)
     {
         if (!IsValidStagingId(stagingId))
@@ -74,31 +51,21 @@ public static class TransferStagingStore
         TryDelete(() => System.IO.Directory.Delete(Path.Combine(Directory, stagingId!), recursive: true));
     }
 
-    /// <summary>
-    /// Discards an export whose response will never be sent. The normal path hands the file to
-    /// <see cref="FileOptions.DeleteOnClose"/>, which only covers a stream that was opened.
-    /// </summary>
+    // DeleteOnClose only covers a stream that was opened so this covers the rest.
     public static void TryDeleteFile(string path) => TryDelete(() =>
     {
         if (File.Exists(path))
             File.Delete(path);
     });
 
-    /// <summary>
-    /// A path for an adapter to write an export to. Flat rather than a directory because the
-    /// download name travels in the Content-Disposition header, so the name on disk is nobody's
-    /// business but ours.
-    /// </summary>
+    // The name on disk is internal since the download name travels in the header.
     public static string CreateExportPath(string extension)
     {
         System.IO.Directory.CreateDirectory(Directory);
         return Path.Combine(Directory, $"export-{Guid.NewGuid():N}{extension}");
     }
 
-    /// <summary>
-    /// Clears staged files left behind by clients that never confirmed or cancelled. Called on
-    /// upload rather than on a timer: an app that never imports again has nothing to clean up.
-    /// </summary>
+    // Runs on upload rather than on a timer.
     public static void SweepStale()
     {
         if (!System.IO.Directory.Exists(Directory))
@@ -107,12 +74,7 @@ public static class TransferStagingStore
         var cutoff = DateTime.UtcNow - StaleAfter;
         foreach (var entry in System.IO.Directory.EnumerateFileSystemEntries(Directory))
         {
-            // Sweeping is best-effort housekeeping, so a locked entry - an export still streaming,
-            // an antivirus scan - is skipped rather than allowed to fail the upload that triggered it.
-            // Last-write rather than creation time: creation time needs statx birthtime, which not
-            // every Linux filesystem reports, and where it is missing .NET answers with an epoch
-            // value that would make every entry look stale - including one another request is
-            // still writing.
+            // Last write time is used since some Linux filesystems report no creation time.
             TryDelete(() =>
             {
                 if (System.IO.Directory.Exists(entry))
@@ -142,20 +104,14 @@ public static class TransferStagingStore
         }
     }
 
-    /// <summary>
-    /// The uploaded name reduced to something safe to join onto a path, keeping its extension -
-    /// which is what adapter resolution keys off when the file is read back at import time.
-    /// </summary>
+    // Adapter resolution keys off the extension so it must be kept.
     private static string SafeFileName(string? originalFileName)
     {
         var name = Path.GetFileName(originalFileName ?? string.Empty);
         foreach (var invalid in Path.GetInvalidFileNameChars())
             name = name.Replace(invalid, '_');
 
-        // The extension is split off before the stem is trimmed and put back after. Trimming the
-        // whole string would eat the leading dot of a name that is *only* an extension - ".csv"
-        // becoming "csv", a file that uploads happily and can then never be imported, because the
-        // import re-derives the format from the staged path.
+        // The extension is split off first since trimming would turn .csv into csv and break import.
         var extension = Path.GetExtension(name);
         var stem = extension.Length > 0 ? name[..^extension.Length] : name;
         stem = stem.Trim().Trim('.');
