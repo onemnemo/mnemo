@@ -1,9 +1,14 @@
+import { useRef, useState } from "react"
+
 import type { DeckSummaryDto } from "@/api/types"
 import { navigate } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuSubMenu, MenuTrigger } from "@/components/ui/menu"
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
+import { useOpenAfterMenu } from "@/components/ui/menu-focus"
+import { Popover, PopoverAnchor } from "@/components/ui/popover"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
+import { FolderPickerContent } from "@/library/FolderPicker"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 import { useUndoDelete } from "@/trash/undo"
@@ -25,6 +30,9 @@ export function DeckMenu({ deck }: { deck: DeckSummaryDto }) {
   const deleteDeck = useDeleteDeck()
   const suspendCards = useSuspendCards(deck.id)
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
+  const [choosingFolder, setChoosingFolder] = useState(false)
+  const moveTo = useOpenAfterMenu(() => setChoosingFolder(true))
+  const trigger = useRef<HTMLButtonElement>(null)
 
   const rename = async () => {
     const value = await dialog.prompt({
@@ -72,66 +80,80 @@ export function DeckMenu({ deck }: { deck: DeckSummaryDto }) {
     undo(action)
   }
 
-  const sortedFolders = [...(folders.data ?? [])].sort((a, b) => a.name.localeCompare(b.name))
-
   return (
-    <Menu>
-      <MenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={fc("DeckMenu")}
-          title={fc("DeckMenu")}
-          className="grid size-8 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-frame-hover hover:text-ink"
-        >
-          <AppIcon name="common/ellipsis" size={16} />
-        </button>
-      </MenuTrigger>
+    <Popover open={choosingFolder} onOpenChange={setChoosingFolder}>
+      <Menu>
+        <PopoverAnchor asChild>
+          <MenuTrigger asChild>
+            <button
+              ref={trigger}
+              type="button"
+              aria-label={fc("DeckMenu")}
+              title={fc("DeckMenu")}
+              className="grid size-8 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-frame-hover hover:text-ink"
+            >
+              <AppIcon name="common/ellipsis" size={16} />
+            </button>
+          </MenuTrigger>
+        </PopoverAnchor>
 
-      <MenuContent align="end">
-        <MenuItem icon="flyout/rename" onSelect={() => void rename()}>
-          {fc("RenameDeck")}
-        </MenuItem>
+        <MenuContent align="end" opensDialog={moveTo.opensDialog}>
+          <MenuItem icon="flyout/rename" onSelect={() => void rename()}>
+            {fc("RenameDeck")}
+          </MenuItem>
 
-        <MenuSubMenu label={fc("MoveToFolder")} icon="common/folder">
-          <MenuItem onSelect={() => void moveToFolder(null)}>{fc("MoveToRoot")}</MenuItem>
-          {sortedFolders.map((folder) => (
-            <MenuItem key={folder.id} onSelect={() => void moveToFolder(folder.id)}>
-              {folder.name}
-            </MenuItem>
-          ))}
-        </MenuSubMenu>
+          <MenuItem icon="common/folder" onSelect={moveTo.choose}>
+            {fc("MoveToFolder")}
+          </MenuItem>
 
-        <MenuItem
-          icon="settings-2"
-          onSelect={() => useReviewSettings.getState().open(deck.id, deck.name)}
-        >
-          {fc("ReviewSettingsMenu")}
-        </MenuItem>
-        {/* Card types are collection wide rather than this deck's, and so is the review preset
-            beside it. Both are reached from where the work is rather than from a settings page. */}
-        <MenuItem icon="layers" onSelect={() => useCardTypeManager.getState().show()}>
-          {fc("CardTypesMenu")}
-        </MenuItem>
-        <MenuItem
-          icon="flyout/export"
-          onSelect={() =>
-            useTransfer.getState().open({
-              direction: "export",
-              scope: { label: deck.name, deckIds: [deck.id] },
-            })
-          }
-        >
-          {fc("Export")}
-        </MenuItem>
+          <MenuItem
+            icon="settings-2"
+            onSelect={() => useReviewSettings.getState().open(deck.id, deck.name)}
+          >
+            {fc("ReviewSettingsMenu")}
+          </MenuItem>
+          {/* Card types are collection wide rather than this deck's, and so is the review preset
+              beside it. Both are reached from where the work is rather than from a settings page. */}
+          <MenuItem icon="layers" onSelect={() => useCardTypeManager.getState().show()}>
+            {fc("CardTypesMenu")}
+          </MenuItem>
+          <MenuItem
+            icon="flyout/export"
+            onSelect={() =>
+              useTransfer.getState().open({
+                direction: "export",
+                scope: { label: deck.name, deckIds: [deck.id] },
+              })
+            }
+          >
+            {fc("Export")}
+          </MenuItem>
 
-        <MenuSeparator />
-        <MenuItem icon="common/pause" onSelect={() => void suspendAll()}>
-          {fc("SuspendAllCards")}
-        </MenuItem>
-        <MenuItem icon="common/trash" danger onSelect={() => void remove()}>
-          {fc("DeleteDeck")}
-        </MenuItem>
-      </MenuContent>
-    </Menu>
+          <MenuSeparator />
+          <MenuItem icon="common/pause" onSelect={() => void suspendAll()}>
+            {fc("SuspendAllCards")}
+          </MenuItem>
+          <MenuItem icon="common/trash" danger onSelect={() => void remove()}>
+            {fc("DeleteDeck")}
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+      <FolderPickerContent
+        align="end"
+        folders={folders.data ?? []}
+        rootLabel={fc("Title")}
+        rootIcon="square-stack"
+        label={fc("MoveToFolder")}
+        currentId={deck.folderId}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          trigger.current?.focus()
+        }}
+        onPick={(folderId) => {
+          setChoosingFolder(false)
+          void moveToFolder(folderId)
+        }}
+      />
+    </Popover>
   )
 }

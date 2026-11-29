@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useState } from "react"
 
 import { describeError } from "@/api/error-copy"
 import { navigate } from "@/app/router"
@@ -8,15 +8,15 @@ import {
   Menu,
   MenuContent,
   MenuItem,
-  MenuRadioGroup,
-  MenuRadioItem,
   MenuSeparator,
-  MenuSubMenu,
   MenuTrigger,
 } from "@/components/ui/menu"
+import { useOpenAfterMenu } from "@/components/ui/menu-focus"
+import { Popover, PopoverAnchor } from "@/components/ui/popover"
 import { useDateTimeFormat } from "@/i18n/date-time"
 import { useT } from "@/i18n/useT"
 import { useShortcutLabel } from "@/keybinds/store"
+import { FolderPickerContent } from "@/library/FolderPicker"
 import { useLibraryData } from "@/library/api"
 import { toast } from "@/stores/toast"
 
@@ -25,7 +25,6 @@ import { barIconButton } from "@/components/shell/pagebar/bar-button"
 import { keepCanvasFocus } from "../chrome/keep-canvas-focus"
 import { useLibraryActions } from "../library/useLibraryActions"
 import { returnFocusToMap } from "./route-guards"
-import { folderLabels } from "./trail"
 
 /** The map's actions menu in the page bar: rename, find, move, duplicate, trash and the counts. */
 export function MapMenu({
@@ -52,8 +51,8 @@ export function MapMenu({
   const duplicate = useDuplicateMindmap({ silentError: true })
 
   const here = items.find((item) => item.kind === "map" && item.id === mapId)?.folderId ?? null
-  const sorted = useMemo(() => [...folders].sort((a, b) => a.name.localeCompare(b.name)), [folders])
-  const labels = useMemo(() => folderLabels(folders), [folders])
+  const [choosingFolder, setChoosingFolder] = useState(false)
+  const moveTo = useOpenAfterMenu(() => setChoosingFolder(true))
   const formatDateTime = useDateTimeFormat()
   const edited = modifiedAt ? formatDateTime(modifiedAt) : null
 
@@ -77,52 +76,66 @@ export function MapMenu({
   }
 
   return (
-    <Menu>
-      <MenuTrigger asChild>
-        <button
-          type="button"
-          {...keepCanvasFocus}
-          title={mm("MapActions")}
-          aria-label={mm("MapActions")}
-          className={barIconButton()}
+    <Popover open={choosingFolder} onOpenChange={setChoosingFolder}>
+      <Menu>
+        <PopoverAnchor asChild>
+          <MenuTrigger asChild>
+            <button
+              type="button"
+              {...keepCanvasFocus}
+              title={mm("MapActions")}
+              aria-label={mm("MapActions")}
+              className={barIconButton()}
+            >
+              <AppIcon name="common/ellipsis" size={16} />
+            </button>
+          </MenuTrigger>
+        </PopoverAnchor>
+        <MenuContent
+          align="end"
+          className="w-[248px]"
+          onCloseAutoFocus={(event) => (moveTo.opensDialog() ? event.preventDefault() : returnFocusToMap(event))}
         >
-          <AppIcon name="common/ellipsis" size={16} />
-        </button>
-      </MenuTrigger>
-      <MenuContent align="end" className="w-[248px]" onCloseAutoFocus={returnFocusToMap}>
-        {/* F2 is the edit-label chord, which renames the map when nothing is selected. */}
-        <MenuItem icon="flyout/rename" hint={renameChord ?? undefined} onSelect={onRename}>
-          {mm("Rename")}
-        </MenuItem>
-        <MenuItem icon="common/search" hint={findChord ?? undefined} onSelect={onFind}>
-          {mm("FindInMap")}
-        </MenuItem>
-        <MenuSubMenu label={mm("MoveTo")} icon="common/folder">
-          <MenuRadioGroup value={here ?? ""} onValueChange={(next) => void fileMap(mapId, next || null)}>
-            <MenuRadioItem value="">{mm("Title")}</MenuRadioItem>
-            {sorted.map((folder) => (
-              <MenuRadioItem key={folder.id} value={folder.id}>
-                {labels.get(folder.id)}
-              </MenuRadioItem>
-            ))}
-          </MenuRadioGroup>
-        </MenuSubMenu>
-        <MenuItem icon="common/copy" onSelect={() => void copy()}>
-          {mm("Duplicate")}
-        </MenuItem>
-        <MenuItem icon="external-link" onSelect={() => tabs.openBeside(`mindmap/${mapId}`)}>
-          {t("Sidebar", "OpenInNewTab")}
-        </MenuItem>
-        <MenuSeparator />
-        <MenuItem icon="common/trash" danger onSelect={() => void trash()}>
-          {mm("MoveToTrash")}
-        </MenuItem>
-        <MenuSeparator />
-        <div className="px-2 pb-1.5 pt-1 text-[12px] leading-5 tabular-nums text-ink-3" data-testid="map-menu-footer">
-          <div>{mm("MapCountsFormat", { 0: nodes, 1: links })}</div>
-          {edited ? <div>{t("Notes", "EditedFormat", { 0: edited })}</div> : null}
-        </div>
-      </MenuContent>
-    </Menu>
+          {/* F2 is the edit-label chord, which renames the map when nothing is selected. */}
+          <MenuItem icon="flyout/rename" hint={renameChord ?? undefined} onSelect={onRename}>
+            {mm("Rename")}
+          </MenuItem>
+          <MenuItem icon="common/search" hint={findChord ?? undefined} onSelect={onFind}>
+            {mm("FindInMap")}
+          </MenuItem>
+          <MenuItem icon="common/folder" onSelect={moveTo.choose}>
+            {mm("MoveTo")}
+          </MenuItem>
+          <MenuItem icon="common/copy" onSelect={() => void copy()}>
+            {mm("Duplicate")}
+          </MenuItem>
+          <MenuItem icon="external-link" onSelect={() => tabs.openBeside(`mindmap/${mapId}`)}>
+            {t("Sidebar", "OpenInNewTab")}
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem icon="common/trash" danger onSelect={() => void trash()}>
+            {mm("MoveToTrash")}
+          </MenuItem>
+          <MenuSeparator />
+          <div className="px-2 pb-1.5 pt-1 text-[12px] leading-5 tabular-nums text-ink-3" data-testid="map-menu-footer">
+            <div>{mm("MapCountsFormat", { 0: nodes, 1: links })}</div>
+            {edited ? <div>{t("Notes", "EditedFormat", { 0: edited })}</div> : null}
+          </div>
+        </MenuContent>
+      </Menu>
+      <FolderPickerContent
+        align="end"
+        folders={folders}
+        rootLabel={mm("Title")}
+        rootIcon="network"
+        label={mm("MoveTo")}
+        currentId={here}
+        onCloseAutoFocus={returnFocusToMap}
+        onPick={(folderId) => {
+          setChoosingFolder(false)
+          void fileMap(mapId, folderId)
+        }}
+      />
+    </Popover>
   )
 }

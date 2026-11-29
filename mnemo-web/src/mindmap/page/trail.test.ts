@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { folderLabels, mapTrailCrumbs } from "./trail"
+import { mapTrailCrumbs } from "./trail"
 
 const folders = [
   { id: "a", name: "Science", parentId: null, order: 0 },
@@ -34,22 +34,5 @@ describe("mapTrailCrumbs", () => {
 
   it("is the module alone with no map", () => {
     expect(mapTrailCrumbs({ ...base, mapId: undefined, title: undefined })).toHaveLength(1)
-  })
-})
-
-describe("folderLabels", () => {
-  it("shows the path only for folders that share a name", () => {
-    const labels = folderLabels([
-      { id: "a", name: "Science", parentId: null, order: 0 },
-      { id: "b", name: "Notes", parentId: "a", order: 0 },
-      { id: "c", name: "Notes", parentId: null, order: 1 },
-      { id: "d", name: "Art", parentId: null, order: 2 },
-    ])
-    expect([labels.get("a"), labels.get("b"), labels.get("c"), labels.get("d")]).toEqual([
-      "Science",
-      "Science / Notes",
-      "Notes",
-      "Art",
-    ])
   })
 })

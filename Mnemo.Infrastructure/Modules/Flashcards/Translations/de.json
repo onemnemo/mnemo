@@ -139,7 +139,6 @@
     "DeckStatDueSuffix": "fällig",
     "DeckStatDueFormat": "{0} fällig",
     "MoveToFolder": "In Ordner verschieben",
-    "MoveToRoot": "Stammverzeichnis",
     "MoveToDeck": "Verschieben nach",
     "ReviewSettingsMenu": "Wiederholungseinstellungen…",
     "SuspendAllCards": "Alle Karten aussetzen",
