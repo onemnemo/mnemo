@@ -23,6 +23,7 @@ internal static class FsrsReferenceOracle
     public static double InitialDifficulty(int grade, double[] w) =>
         Clamp(RawInitialDifficulty(grade, w), 1d, 10d);
 
+    /// <summary>Unclamped because mean reversion targets the raw D_0(Easy), which the FSRS-6 defaults put below 1.</summary>
     public static double RawInitialDifficulty(int grade, double[] w) =>
         w[4] - Math.Exp(w[5] * (grade - 1)) + 1d;
 

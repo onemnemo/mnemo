@@ -49,6 +49,7 @@ public static class FsrsWeightRules
 
     public static double UpperBound(int index) => UpperBounds[index];
 
+    /// <summary>A 19-slot vector is padded to 21 before the check because the scheduler reads it that way. Null means the defaults.</summary>
     public static bool TryValidate(IReadOnlyList<double>? weights, out string? error)
     {
         if (weights is null)

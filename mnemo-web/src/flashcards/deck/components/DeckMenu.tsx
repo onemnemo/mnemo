@@ -106,6 +106,7 @@ export function DeckMenu({ deck }: { deck: DeckSummaryDto }) {
           >
             {fc("ReviewSettingsMenu")}
           </MenuItem>
+          {/* Card types and the review preset are collection wide but reached from the deck menu. */}
           <MenuItem icon="layers" onSelect={() => useCardTypeManager.getState().show()}>
             {fc("CardTypesMenu")}
           </MenuItem>

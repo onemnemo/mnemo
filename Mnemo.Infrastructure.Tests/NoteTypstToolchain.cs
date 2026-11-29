@@ -11,6 +11,7 @@ internal static class NoteTypstToolchain
     public static readonly string? BinaryPath = ResolveBinaryPath();
     public static readonly string? PackagePath = ResolvePackagePath();
 
+    // Uses the compile-time source path because the /p:OutDir workaround moves AppContext.BaseDirectory and the smoke tests would silently skip.
     private static string? RepoRoot()
     {
         foreach (var start in new[] { Path.GetDirectoryName(ThisFilePath()), Directory.GetCurrentDirectory(), AppContext.BaseDirectory })

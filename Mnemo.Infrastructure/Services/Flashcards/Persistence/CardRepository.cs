@@ -282,6 +282,7 @@ public sealed class CardRepository : ICardRepository
 
         await using var cmd = conn.CreateCommand();
         var stateClause = scope == FlashcardSearchScope.IncludeSuspended ? string.Empty : "AND c.State = 0";
+        // bm25 is lower for a better match, so ascending order puts the best hit first.
         cmd.CommandText = $"""
             SELECT {SelectColumns}
             FROM FlashcardCardsFts fts

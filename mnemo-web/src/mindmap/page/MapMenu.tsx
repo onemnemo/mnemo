@@ -95,6 +95,7 @@ export function MapMenu({
           className="w-[248px]"
           onCloseAutoFocus={(event) => (moveTo.opensDialog() ? event.preventDefault() : returnFocusToMap(event))}
         >
+          {/* F2 is the edit-label chord and renames the map when nothing is selected. */}
           <MenuItem icon="flyout/rename" hint={renameChord ?? undefined} onSelect={onRename}>
             {mm("Rename")}
           </MenuItem>

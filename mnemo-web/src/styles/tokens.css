@@ -343,6 +343,7 @@
   --tooltip-key: oklch(1 0 0 / 0.12);
   --tooltip-key-ink: oklch(1 0 0 / 0.72);
 
+  /* 0 to 1. The side peek panel writes its own value over this default. */
   --peek-surface-alpha: 1;
 
   --e-canvas:

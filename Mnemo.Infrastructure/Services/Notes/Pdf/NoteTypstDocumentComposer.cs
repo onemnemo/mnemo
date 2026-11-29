@@ -203,6 +203,7 @@ internal static class NoteTypstDocumentComposer
         return true;
     }
 
+    // Must match the editor's tag chip hues so a tag keeps its colour in the PDF.
     private static int HueOf(string label)
     {
         var hash = 0;

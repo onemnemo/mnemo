@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 
 namespace Mnemo.Host.Lifecycle;
 
+/// <summary>A path is writable only when a native chooser just returned it, proven by a one-shot token. The page is never trusted to name a path.</summary>
 public sealed class ExportGrants
 {
     // Long enough for a large upload over loopback and short enough to lapse an abandoned dialog.

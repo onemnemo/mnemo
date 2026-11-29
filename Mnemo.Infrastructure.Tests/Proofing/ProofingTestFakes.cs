@@ -31,6 +31,7 @@ internal sealed class MemorySettings : ISettingsService
         return this;
     }
 
+    // Yields like a real storage read. A synchronous answer would hide read-modify-write races from the tests.
     public async Task<T> GetAsync<T>(string key, T defaultValue = default!)
     {
         await Task.Yield();

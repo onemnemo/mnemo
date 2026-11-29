@@ -12,6 +12,7 @@ public static class WebViewSpellcheck
 {
     private const string LogCategory = "Mnemo.Host";
 
+    /// <summary>Chromium's own dictionary names, not BCP-47 tags. A name it does not know enables no dictionary.</summary>
     private static readonly Dictionary<string, string> Dictionaries = new(StringComparer.OrdinalIgnoreCase)
     {
         ["en"] = "en-US",
@@ -29,6 +30,7 @@ public static class WebViewSpellcheck
             return;
         }
 
+        // The layout WebView2 creates under its user data folder. It does not exist before the first run.
         var profile = Path.Combine(userDataFolder, "EBWebView", "Default");
         var file = Path.Combine(profile, "Preferences");
 

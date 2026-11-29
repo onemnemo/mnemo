@@ -292,6 +292,7 @@ function serializeStyle(style: TextStyle): Json {
   return out;
 }
 
+// Placeholders from the old Avalonia editor. Seeing one in saved text is always a bug.
 const sentinelChars = /[￼￹￺￻]/;
 
 function assertNoSentinels(text: string): void {

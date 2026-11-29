@@ -5,6 +5,7 @@ import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view
 import type { BlockRegistry } from '../registry/build';
 import type { EstimateContext } from '../registry/types';
 
+// The note column width, max-w-[760px] less its horizontal padding.
 // Fixed so resizes never touch the DOM.
 export const NOTE_CONTENT_WIDTH = 680;
 

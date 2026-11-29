@@ -28,6 +28,7 @@ export interface WidgetSettingSchema {
   optionSource?: WidgetOptionSource
 }
 
+// The Host never calls IModule.RegisterWidgets, so size snapping and setting defaults live on this side.
 export interface WidgetManifest {
   widgetId: string
   ns: string

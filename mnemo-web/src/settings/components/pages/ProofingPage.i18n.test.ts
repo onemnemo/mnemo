@@ -15,6 +15,7 @@ function keysIn(source: string): string[] {
   return [...source.matchAll(/\bst\("([A-Za-z0-9_.]+)"/g)].map((match) => match[1])
 }
 
+// Normalised to LF first because the checkout is CRLF and a double LF terminator would match nothing.
 function schemaKeys(source: string): string[] {
   const category = /\{\s*id: "Proofing",[\s\S]*?\},\s*\n\n/.exec(source.replace(/\r\n/g, "\n"))?.[0] ?? ""
   return [...category.matchAll(/title: "([A-Za-z0-9_.]+)"/g)].map((match) => match[1])

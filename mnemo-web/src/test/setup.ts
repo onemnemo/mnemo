@@ -13,6 +13,7 @@ globalThis.ResizeObserver ??= NoopResizeObserver as unknown as typeof ResizeObse
 
 // Some files run without a DOM so the globals are checked first.
 if (typeof HTMLElement !== "undefined") {
+  // jsdom never computes isContentEditable from the attribute, so it is defined here.
   Object.defineProperty(HTMLElement.prototype, "isContentEditable", {
     configurable: true,
     get(this: HTMLElement): boolean {

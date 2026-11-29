@@ -29,6 +29,7 @@ internal sealed class InMemoryStorageProvider : IStorageProvider
         }
         catch (JsonException ex)
         {
+            // Matches the SQLite provider, which turns deserialization failures into Result failures.
             return Task.FromResult(Result<T?>.Failure($"Failed to load data for key: {key}", ex));
         }
     }

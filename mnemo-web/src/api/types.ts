@@ -260,6 +260,7 @@ export interface CardPageDto {
   limit: number
 }
 
+/** `days` counts study days from today, with 0 being today. */
 export interface SetCardsDueDto {
   cardIds: string[]
   // Counts study days from today. Zero is today.
@@ -276,6 +277,7 @@ export interface ResetCardsDto {
 
 export type QueuePlace = "start" | "end" | "at"
 
+/** `position` is one-based and only read for "at". */
 export interface RepositionCardsDto {
   cardIds: string[]
   place: QueuePlace
@@ -748,6 +750,7 @@ export interface WidgetInstanceDto {
   settings: Record<string, string>
 }
 
+/** Grid units, not pixels. */
 export interface WidgetSizeDto {
   columns: number
   rows: number
