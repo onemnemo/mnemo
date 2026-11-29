@@ -12,28 +12,10 @@ using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Infrastructure.Services.Notes.Persistence;
 
-/// <summary>
-/// The trash half of the note writer.
-/// </summary>
-/// <remarks>
-/// <para>
-/// A held note is recorded in a map beside the library, keyed by the note and valued with the trash
-/// entry holding it. Everything else about the row is left exactly as it was, so restoring is one map
-/// entry going away and a recovered note is the same note rather than a re-imported copy.
-/// </para>
-/// <para>
-/// A folder entry marks the folders in <c>LibraryFolders</c> and every note filed in them under the
-/// same entry id. That makes a note's mark ambiguous on its own, so the note half tells the two apart
-/// by asking whether any folder carries the same id: a folder capture always marks at least one
-/// folder, an ordinary note capture never does.
-/// </para>
-/// </remarks>
+/// <summary>A folder entry marks its folders and their notes under one entry id. The note half checks for a folder with that id.</summary>
 public sealed partial class NoteCommitStore : INoteTrashStore
 {
-    /// <summary>The storage key of the map from held note to the entry holding it.</summary>
     public const string NoteTrashKey = "notes_trash";
-
-    // ---- Notes -----------------------------------------------------------------------------------
 
     public Task<IReadOnlyDictionary<string, string>> HeldNoteIdsAsync(CancellationToken cancellationToken = default) =>
         ReadMapAsync(NoteTrashKey, cancellationToken);
@@ -61,8 +43,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
         {
             var held = await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
 
-            // A second capture of the same entry answers the same way rather than finding nothing,
-            // which is what makes a retried delete land once.
+            // A repeat capture by the same entry gives the same answer so a retried delete takes effect once.
             if (held.TryGetValue(noteId, out var owner) && owner != entryId)
                 return null;
 
@@ -88,8 +69,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             var note = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
             if (note is null)
             {
-                // The row went away underneath the mark. Clearing it keeps the ledger from pointing at
-                // something no restore could ever produce.
+                // Clears the mark so the ledger never points at a row that is gone.
                 held.Remove(noteId);
                 await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
                 return new TrashRestore(TrashRestoreOutcome.Missing);
@@ -150,9 +130,6 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             return true;
         }, cancellationToken);
 
-    // ---- Folder capture, driven by the library's trash source on its own transaction --------------
-
-    /// <summary>How many live notes are filed in any of the folders.</summary>
     internal static async Task<int> CountLiveNotesInAsync(
         SqliteConnection conn, SqliteTransaction? tx, IReadOnlySet<string> folderIds, CancellationToken ct)
     {
@@ -163,10 +140,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
         return (await LiveNotesFiledInAsync(conn, tx, folderIds, held, ct).ConfigureAwait(false)).Count;
     }
 
-    /// <summary>
-    /// Marks every live note filed in one of the folders as held by the entry, and returns how many the
-    /// entry holds afterwards. A note another entry holds is left alone.
-    /// </summary>
+    /// <summary>A note another entry holds is left alone.</summary>
     internal static async Task<int> HoldNotesInAsync(
         SqliteConnection conn, SqliteTransaction tx, IReadOnlySet<string> folderIds, string entryId, CancellationToken ct)
     {
@@ -181,7 +155,6 @@ public sealed partial class NoteCommitStore : INoteTrashStore
         return held.Values.Count(owner => owner == entryId);
     }
 
-    /// <summary>The ids of the notes no entry holds that are filed in one of the folders.</summary>
     private static async Task<List<string>> LiveNotesFiledInAsync(
         SqliteConnection conn,
         SqliteTransaction? tx,
@@ -217,7 +190,6 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             await ClearMarksAsync(conn, tx, NoteTrashKey, entryIds, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Destroys the notes the entry holds, with their index entries and commit marks.</summary>
     internal static async Task PurgeNotesAsync(
         SqliteConnection conn, SqliteTransaction tx, string entryId, CancellationToken ct)
     {
@@ -235,13 +207,10 @@ public sealed partial class NoteCommitStore : INoteTrashStore
         await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
     }
 
-    // ---- Shared ----------------------------------------------------------------------------------
-
-    /// <summary>Whether the key and value table exists, which it does not on a database no note was ever written to.</summary>
+    /// <summary>The table is missing on a database no note was ever written to.</summary>
     private static Task<bool> HasNotesAsync(SqliteConnection conn, SqliteTransaction? tx, CancellationToken ct) =>
         SqliteCommands.TableExistsAsync(conn, tx, "Storage", ct);
 
-    /// <summary>Where an item filed in <paramref name="folderId"/> would come back to.</summary>
     private static async Task<(TrashRestoreOutcome Outcome, string? FolderId, string? FolderName)> ResolvePlacementAsync(
         SqliteConnection conn, SqliteTransaction tx, string? folderId, CancellationToken ct)
     {
@@ -272,7 +241,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
         return new TrashSnapshot(note.Title, origin, 0);
     }
 
-    /// <summary>The name of a live folder, or null when it is missing or itself held.</summary>
+    /// <summary>Null when the folder is missing or held.</summary>
     private static async Task<string?> FolderNameAsync(
         SqliteConnection conn, SqliteTransaction tx, string? folderId, CancellationToken ct)
     {
@@ -326,7 +295,6 @@ public sealed partial class NoteCommitStore : INoteTrashStore
         SqliteConnection conn, SqliteTransaction? tx, string key, CancellationToken ct) =>
         await ReadValueAsync<Dictionary<string, string>>(conn, tx, key, ct).ConfigureAwait(false) ?? [];
 
-    /// <summary>The entry ids that hold at least one folder.</summary>
     private async Task<HashSet<string>> ReadFolderEntryIdsAsync(CancellationToken cancellationToken)
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
@@ -336,10 +304,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
         return await LibraryFolderSql.HeldFolderEntryIdsAsync(connection, null, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Reads one trash map off a short-lived connection rather than the writer, so the read paths that
-    /// consult it on every listing do not queue behind whatever is being written.
-    /// </summary>
+    /// <summary>Reads off the writer so listings do not queue behind writes.</summary>
     private async Task<IReadOnlyDictionary<string, string>> ReadMapAsync(string key, CancellationToken cancellationToken)
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
@@ -361,12 +326,11 @@ public sealed partial class NoteCommitStore : INoteTrashStore
         }
         catch (JsonException ex)
         {
-            // Unreadable here would mean silently showing deleted items again, so it fails loudly.
+            // An unreadable map is thrown and not skipped because skipping would show deleted items again.
             throw new InvalidOperationException($"The trash map '{key}' could not be read.", ex);
         }
     }
 
-    /// <summary>Whether the trash is holding a note, for the write paths that must refuse one.</summary>
     private static async Task<bool> IsNoteHeldAsync(
         SqliteConnection conn, SqliteTransaction tx, string noteId, CancellationToken ct)
     {

@@ -5,13 +5,9 @@ using System.Xml.Linq;
 
 namespace Mnemo.Infrastructure.Services.ImportExport.Adapters.Anki;
 
-/// <summary>
-/// Reads notes of the Image Occlusion Enhanced add-on, which keeps one note per card and draws
-/// its masks as SVG files rather than as cloze shapes.
-/// </summary>
-/// <summary>The add-on's fields in one note type, as positions in the note's fields.</summary>
 internal sealed record EnhancedLayout(int Id, int Image, int QuestionMask, int OriginalMask, int? Header, IReadOnlyList<int> Back);
 
+/// <summary>The add-on keeps one note per card and draws its masks as SVG files.</summary>
 internal static partial class AnkiEnhancedOcclusion
 {
     public const string IdFieldName = "ID (hidden)";
@@ -20,10 +16,10 @@ internal static partial class AnkiEnhancedOcclusion
     public const string QuestionMaskFieldName = "Question Mask";
     public const string OriginalMaskFieldName = "Original Mask";
 
-    /// <summary>The fields shown under the picture on the answer, in the add-on's order.</summary>
+    /// <summary>The fields shown under the picture on the answer follow the add-on order.</summary>
     public static readonly string[] BackFieldNames = ["Footer", "Remarks", "Sources", "Extra 1", "Extra 2"];
 
-    /// <summary>The add-on paints the shape being asked in this colour, which is the only mark a re-saved SVG keeps.</summary>
+    /// <summary>The add-on paints the asked shape in this colour. A re-saved SVG keeps only that mark.</summary>
     private const string QuestionFill = "#ff7e7e";
     private const string QuestionClass = "qshape";
     private const int EllipseSegments = 32;
@@ -53,11 +49,6 @@ internal static partial class AnkiEnhancedOcclusion
     [GeneratedRegex(@"-(?:ao|oa)-\d+-A\.svg", RegexOptions.IgnoreCase)]
     private static partial Regex AnswerMaskFileRegex();
 
-    /// <summary>
-    /// Where the add-on's fields sit in a note type: by the add-on's names, or by what they hold where
-    /// renamed. Null for any other note type.
-    /// </summary>
-    /// <param name="notes">The fields of the type's notes, which give a renamed field away.</param>
     public static EnhancedLayout? Layout(AnkiNoteType type, IReadOnlyList<string[]> notes)
     {
         if (type.IsImageOcclusion || notes.Count == 0)
@@ -91,8 +82,7 @@ internal static partial class AnkiEnhancedOcclusion
         if (image is not { } picture || new[] { i, picture, q, o }.Distinct().Count() != 4)
             return null;
 
-        // Renamed text fields keep the add-on's order: the header just ahead of the picture, and the
-        // back fields between the question mask and the next mask.
+        // Renamed text fields keep the add-on's order.
         var header = FieldIndex(type, HeaderFieldName) ?? (picture - 1 >= 0 && picture - 1 != i ? picture - 1 : null);
         var back = BackFieldNames.Select(name => FieldIndex(type, name)).OfType<int>().ToArray();
         if (back.Length == 0)
@@ -116,8 +106,7 @@ internal static partial class AnkiEnhancedOcclusion
         return null;
     }
 
-    /// <summary>The set a note belongs to and its card's number in it, as the ID field writes them: <c>uuid-ao-3</c>.</summary>
-    /// <returns>HideOne is true for the add-on's "hide one, guess one" mode, written <c>oa</c>.</returns>
+    /// <summary>The ID field holds the set and card number in the form uuid-ao-3. Mode oa means hide one guess one.</summary>
     public static (string SetId, bool HideOne, int Ordinal)? ReadId(string? field)
     {
         var match = IdRegex().Match(field ?? string.Empty);
@@ -129,10 +118,7 @@ internal static partial class AnkiEnhancedOcclusion
         return (match.Groups["set"].Value.ToLowerInvariant(), match.Groups["mode"].Value == "oa", ordinal);
     }
 
-    /// <summary>
-    /// Each card's shapes as fractions of the picture. A card's question mask marks its own
-    /// shapes; the original mask, whose shapes carry the card's id, stands in when it does not.
-    /// </summary>
+    /// <summary>The original mask stands in when the question mask marks no shapes for the card.</summary>
     public static IReadOnlyList<AnkiOcclusionShape> Shapes(
         IReadOnlyDictionary<int, string?> questionSvgByOrdinal, string? originalSvg, bool hideOne)
     {
@@ -207,7 +193,7 @@ internal static partial class AnkiEnhancedOcclusion
         return new SvgDoc(width.Value, height.Value, leaves);
     }
 
-    /// <param name="marked">Whether an ancestor carries the question class, which holds whatever fill a child sets.</param>
+    /// <summary>An ancestor with the question class overrides any fill a child sets.</summary>
     private static void Walk(XElement element, Affine parent, string? fill, bool marked, int? ordinal, List<Leaf> leaves)
     {
         foreach (var child in element.Elements())
@@ -333,7 +319,7 @@ internal static partial class AnkiEnhancedOcclusion
             [], 0, string.Empty, !hideOne);
     }
 
-    /// <summary>The vertices a path passes through. Curves keep only their end points, which is close enough for a mask.</summary>
+    /// <summary>Curves keep only their end points. That is close enough for a mask.</summary>
     private static List<(double X, double Y)> PathPoints(string d)
     {
         var points = new List<(double X, double Y)>();
@@ -465,7 +451,6 @@ internal static partial class AnkiEnhancedOcclusion
             ? value
             : null;
 
-    /// <summary>An SVG transform matrix: x' = A x + C y + E, y' = B x + D y + F.</summary>
     private readonly record struct Affine(double A, double B, double C, double D, double E, double F)
     {
         public static readonly Affine Identity = new(1, 0, 0, 1, 0, 0);
@@ -481,7 +466,6 @@ internal static partial class AnkiEnhancedOcclusion
                 .Then(new Affine(1, 0, 0, 1, -cx, -cy));
         }
 
-        /// <summary>This transform applied after <paramref name="inner"/>, as nested SVG transforms compose.</summary>
         public Affine Then(Affine inner) => new(
             A * inner.A + C * inner.B,
             B * inner.A + D * inner.B,

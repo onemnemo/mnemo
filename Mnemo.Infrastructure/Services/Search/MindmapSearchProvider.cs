@@ -7,17 +7,10 @@ using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Search;
 
-/// <summary>
-/// Maps in the global search: one hit per map, matched on its title the way the notes provider
-/// matches a note and on its node text through the FTS mirror, so a map is found by what is written
-/// inside it without a single document being deserialized. A hit opens the map.
-/// </summary>
+/// <summary>Matches titles and node text through the FTS mirror so no map document is deserialized.</summary>
 public sealed class MindmapSearchProvider : ISearchProvider
 {
-    /// <summary>
-    /// How many maps the mirror is asked for, one node each. Generous because a common word can
-    /// match a node on most maps of a large library, and every map that says it is an item.
-    /// </summary>
+    // Generous because a common word can match a node on most maps of a large library.
     private const int MapHitLimit = 200;
 
     private const int PreviewLength = 120;
@@ -37,7 +30,7 @@ public sealed class MindmapSearchProvider : ISearchProvider
     public async Task<IReadOnlyList<SearchResultItem>> SearchAsync(SearchQuery query, CancellationToken cancellationToken)
     {
         var maps = await _store.ListAsync(cancellationToken).ConfigureAwait(false);
-        // With matchAll a word may sit in the title and the rest in nodes, so each word is looked up on its own and pooled per map.
+        // With matchAll a word may sit in the title and another in nodes so each word is looked up alone.
         var words = query.MatchAllTokens ? query.Tokens : [query.Text];
         var wordHits = new List<Dictionary<string, List<string>>>(words.Count);
         foreach (var word in words)
@@ -103,7 +96,6 @@ public sealed class MindmapSearchProvider : ISearchProvider
         return results;
     }
 
-    /// <summary>The first node that matched, which is what tells a title-only list apart from a map that says it.</summary>
     private static string? Preview(IReadOnlyList<string>? hits)
     {
         var text = hits?.FirstOrDefault(hit => !string.IsNullOrWhiteSpace(hit))?.Trim();

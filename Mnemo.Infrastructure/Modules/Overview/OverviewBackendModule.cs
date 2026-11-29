@@ -6,10 +6,6 @@ using Mnemo.Infrastructure.Services.Widgets;
 
 namespace Mnemo.Infrastructure.Modules.Overview;
 
-/// <summary>
-/// The overview board's widget manifests, their translations, and the module's place in the
-/// navigation.
-/// </summary>
 public sealed class OverviewBackendModule : IModule
 {
     public void ConfigureServices(IServiceRegistrar services)
@@ -34,9 +30,7 @@ public sealed class OverviewBackendModule : IModule
 
     public void RegisterWidgets(IWidgetRegistry registry, IServiceProvider services)
     {
-        // Descriptors are stateless; widgets receive their services through IWidgetContext at creation time.
-        // A shell that renders the board registers the factory below, and one that only serves
-        // the manifests over HTTP does not, so this asks rather than requires.
+        // The factory is optional because a shell that only serves manifests over HTTP does not register one.
         var viewModels = services.GetService<IWidgetViewModelFactory>();
         foreach (var manifest in OverviewWidgetManifests.All)
             registry.Register(new BuiltInWidgetDescriptor(manifest, viewModels));

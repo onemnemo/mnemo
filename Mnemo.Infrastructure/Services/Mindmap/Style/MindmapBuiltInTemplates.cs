@@ -4,17 +4,10 @@ using Mnemo.Core.Models.Mindmap;
 
 namespace Mnemo.Infrastructure.Services.Mindmap.Style;
 
-/// <summary>
-/// The style templates shipped with the module. These are the fallback library when a document
-/// references no user template; the document default is <see cref="DefaultId"/>. User templates live in
-/// storage and layer above these by id.
-/// </summary>
 public static class MindmapBuiltInTemplates
 {
-    /// <summary>Id of the built-in used when a document sets no default template.</summary>
     public const string DefaultId = "dawn-classic";
 
-    /// <summary>Solid root over warm neutrals; the module's out-of-the-box look.</summary>
     public static StyleTemplate DawnClassic { get; } = new()
     {
         Id = "dawn-classic",
@@ -34,7 +27,6 @@ public static class MindmapBuiltInTemplates
         BranchColors = BranchColorMode.None,
     };
 
-    /// <summary>A distinct palette color per depth-1 branch, inherited down.</summary>
     public static StyleTemplate RainbowBranches { get; } = new()
     {
         Id = "rainbow-branches",
@@ -53,7 +45,6 @@ public static class MindmapBuiltInTemplates
         BranchColors = BranchColorMode.ByBranch,
     };
 
-    /// <summary>Neutral throughout: outline branches, no color.</summary>
     public static StyleTemplate Monochrome { get; } = new()
     {
         Id = "monochrome",
@@ -73,7 +64,6 @@ public static class MindmapBuiltInTemplates
         BranchColors = BranchColorMode.None,
     };
 
-    /// <summary>Large type and generous spacing for study maps.</summary>
     public static StyleTemplate Study { get; } = new()
     {
         Id = "study",
@@ -94,7 +84,6 @@ public static class MindmapBuiltInTemplates
         LayoutDefaults = new LayoutOptions { NodeSpacing = 32, RankSpacing = 120 },
     };
 
-    /// <summary>Uniform cards with orthogonal connectors.</summary>
     public static StyleTemplate OrgChart { get; } = new()
     {
         Id = "org-chart",
@@ -114,7 +103,6 @@ public static class MindmapBuiltInTemplates
         EdgeDefaults = new EdgeStyle { Routing = EdgeRouting.Orthogonal, Line = LineStyle.Solid },
     };
 
-    /// <summary>Outline shapes with dashed links.</summary>
     public static StyleTemplate Blueprint { get; } = new()
     {
         Id = "blueprint",
@@ -142,12 +130,10 @@ public static class MindmapBuiltInTemplates
 
     private static readonly IReadOnlyDictionary<string, StyleTemplate> _byId = _all.ToDictionary(t => t.Id);
 
-    /// <summary>All shipped templates, in gallery order.</summary>
+    /// <summary>In gallery order.</summary>
     public static IReadOnlyList<StyleTemplate> All => _all;
 
-    /// <summary>The default template used when a document sets no default.</summary>
     public static StyleTemplate Default => DawnClassic;
 
-    /// <summary>Look up a built-in by id; null if none matches.</summary>
     public static StyleTemplate? ById(string? id) => id is not null && _byId.TryGetValue(id, out var template) ? template : null;
 }

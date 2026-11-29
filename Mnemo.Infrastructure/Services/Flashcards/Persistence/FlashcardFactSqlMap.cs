@@ -6,15 +6,7 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>
-/// The JSON columns on card types and facts, read and written in one place so the migration and
-/// the repositories cannot drift apart.
-/// </summary>
-/// <remarks>
-/// Every read returns an empty value rather than throwing on malformed JSON. A row written by a
-/// build that no longer exists still has to open the collection. A caller that wants to know when
-/// that happened can pass a logger and a short description of the row.
-/// </remarks>
+/// <remarks>Reads return an empty value on malformed JSON. A row from a newer build still opens.</remarks>
 internal static class FlashcardFactSqlMap
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.General);

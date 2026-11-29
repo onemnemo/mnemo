@@ -51,8 +51,7 @@ public sealed class FlashcardOptimizerService : IFlashcardOptimizerService
 
         var fit = await Task.Run(() => FsrsWeightFitter.Fit(set, current, cancellationToken), cancellationToken).ConfigureAwait(false);
 
-        // The search only ever moves inside the parameter box, so a vector that fails the gate here
-        // means the box and the gate have come apart rather than that the user did anything.
+        // A failure here means the search box and this gate disagree. It is not user input.
         if (!FsrsWeightRules.TryValidate(fit.Weights, out var error))
             throw new InvalidOperationException($"Fitted FSRS weights failed validation: {error}");
 

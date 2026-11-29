@@ -9,41 +9,22 @@ using ZstdSharp;
 
 namespace Mnemo.Infrastructure.Services.ImportExport.Adapters.Anki;
 
-/// <summary>Which of the three Anki package layouts a file turned out to use.</summary>
 internal enum AnkiPackageVersion
 {
-    /// <summary>Oldest layout: a plain <c>collection.anki2</c> beside a JSON media table.</summary>
     Legacy1 = 1,
 
-    /// <summary>Second layout: a plain <c>collection.anki21</c> beside a JSON media table.</summary>
     Legacy2 = 2,
 
-    /// <summary>Current layout: a zstd <c>collection.anki21b</c> beside a zstd protobuf media table.</summary>
     Latest = 3,
 }
 
-/// <summary>What one extracted package turned out to hold.</summary>
-/// <param name="Version">The layout the package was read as.</param>
-/// <param name="CollectionPath">Absolute path of the extracted, decompressed collection database.</param>
-/// <param name="MediaNamesByStoredName">
-/// Name inside the package to the original filename a card's HTML refers to.
-/// </param>
-/// <param name="Warnings">Anything skipped or guessed at, for the import result to surface.</param>
 internal sealed record AnkiPackageContents(
     AnkiPackageVersion Version,
     string CollectionPath,
     IReadOnlyDictionary<string, string> MediaNamesByStoredName,
     IReadOnlyList<TransferWarning> Warnings);
 
-/// <summary>
-/// Unpacks an <c>.apkg</c> or <c>.colpkg</c> file into a working directory, handling all three
-/// layouts Anki has shipped, and reads its media table.
-/// </summary>
-/// <remarks>
-/// Extraction is bounded by the same limits the Mnemo package reader uses and enforced while
-/// copying rather than read off the archive header, because both zip and zstd let a small file
-/// declare, or simply produce, an enormous one.
-/// </remarks>
+/// <summary>Limits are enforced while copying because zip and zstd headers can declare a size the data does not match.</summary>
 internal static class AnkiPackageReader
 {
     private const string MetaEntryName = "meta";
@@ -52,7 +33,7 @@ internal static class AnkiPackageReader
     private const string LegacyCollectionEntryName = "collection.anki21";
     private const string OldestCollectionEntryName = "collection.anki2";
 
-    /// <summary>Largest header Mnemo will read as a package version; the real one is a few bytes.</summary>
+    /// <summary>The real header is only a few bytes.</summary>
     private const int MaxMetaBytes = 4096;
 
     private const int PackageMetadataVersionField = 1;
@@ -89,16 +70,14 @@ internal static class AnkiPackageReader
             if (string.Equals(entry.FullName, MetaEntryName, StringComparison.Ordinal))
                 continue;
 
-            // A modern package ships a stub collection under an old name so an older Anki opens it
-            // and says it is too old. Reading that stub would import an empty collection.
+            // A modern package ships a stub under an old name. Reading it would import an empty collection.
             if (IsCollectionEntryName(entry.FullName) && !string.Equals(entry.FullName, collectionEntryName, StringComparison.Ordinal))
                 continue;
 
             if (++entryCount > limits.MaxEntryCount)
                 throw new InvalidDataException($"Package contains more than {limits.MaxEntryCount} entries.");
 
-            // A cheap first gate on the declared size; the copy below enforces the real one, since a
-            // forged header is exactly how a bomb slips past a size check that trusts it.
+            // The copy enforces the real size because a forged header can pass a check that trusts it.
             if (entry.Length > limits.MaxEntryBytes)
                 throw new InvalidDataException($"Package entry '{entry.FullName}' exceeds the {limits.MaxEntryBytes / (1024 * 1024)} MB limit.");
 
@@ -112,8 +91,7 @@ internal static class AnkiPackageReader
             }
             catch (Exception ex) when (!isCollection && ex is IOException or UnauthorizedAccessException or NotSupportedException or ZstdException)
             {
-                // One unreadable media file should cost that one picture, not the whole deck. The
-                // card that referenced it reports the miss when its src fails to resolve.
+                // An unreadable media file costs one picture. The deck still imports.
                 warnings.Add(TransferWarning.Failed("AnkiEntryUnpackFailed", ex, ("entryName", entry.FullName)));
                 TryDeleteFile(destinationPath);
             }
@@ -127,11 +105,7 @@ internal static class AnkiPackageReader
         return new AnkiPackageContents(version, collectionPath, media, warnings);
     }
 
-    /// <summary>
-    /// The layout the package declares in its header, falling back to which collection file it
-    /// carries when the header is absent (packages older than the header) or names a layout this
-    /// build predates.
-    /// </summary>
+    /// <summary>Falls back to the collection file present when the header is absent or names a newer layout.</summary>
     private static async Task<AnkiPackageVersion> ReadVersionAsync(
         ZipArchive archive,
         ICollection<TransferWarning> warnings,
@@ -212,8 +186,7 @@ internal static class AnkiPackageReader
         await using var source = entry.Open();
         await using var target = File.Create(destinationPath);
 
-        // The latest layout compresses every payload individually, the header excepted, so the
-        // decision is the format's rather than a guess at each entry's bytes.
+        // The format decides because the latest layout compresses each payload.
         if (version != AnkiPackageVersion.Latest)
             return await CopyBoundedAsync(source, target, entry.FullName, limits, remainingTotal, cancellationToken).ConfigureAwait(false);
 
@@ -221,11 +194,7 @@ internal static class AnkiPackageReader
         return await CopyBoundedAsync(decompressed, target, entry.FullName, limits, remainingTotal, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Copies one entry out, aborting the moment it passes its own cap or the budget the rest of
-    /// the package has left. The count rides the copy, so neither a lying zip header nor a zstd
-    /// frame that expands a thousandfold can walk past it.
-    /// </summary>
+    /// <summary>The count rides the copy because a lying header or a zstd bomb cannot walk past the cap.</summary>
     private static async Task<long> CopyBoundedAsync(
         Stream source,
         Stream destination,
@@ -251,10 +220,7 @@ internal static class AnkiPackageReader
         return written;
     }
 
-    /// <summary>
-    /// Where an entry may be written. Entry names come from the archive, so an absolute path or a
-    /// climb out of the working directory is refused rather than followed.
-    /// </summary>
+    /// <summary>Absolute paths and climbs out of the directory are refused because entry names come from the archive.</summary>
     private static string ResolveDestinationPath(string destinationDirectory, string entryName, MnemoPackageService.PackageReadLimits limits)
     {
         var normalized = entryName.Replace('\\', '/');
@@ -279,11 +245,7 @@ internal static class AnkiPackageReader
         return fullPath;
     }
 
-    /// <summary>
-    /// Reads the table that maps a name inside the package to the filename card HTML refers to.
-    /// The legacy layouts store it as a JSON object, the latest as a protobuf list whose position
-    /// is the name of the file in the archive.
-    /// </summary>
+    /// <summary>In the latest layout the position in the protobuf list is the name of the file in the archive.</summary>
     private static async Task<IReadOnlyDictionary<string, string>> ReadMediaTableAsync(
         string destinationDirectory,
         AnkiPackageVersion version,
@@ -330,7 +292,7 @@ internal static class AnkiPackageReader
             if (!reader.TryReadLengthDelimited(out var entryBytes))
                 break;
 
-            // The list is positional: the n-th entry describes the archive member literally named
+            // The list is positional. The n-th entry describes the archive member literally named
             // "n", so an unnamed entry still consumes its slot.
             var (name, legacyZipName) = ReadModernMediaEntry(entryBytes);
             var storedName = legacyZipName?.ToString(CultureInfo.InvariantCulture) ?? position.ToString(CultureInfo.InvariantCulture);

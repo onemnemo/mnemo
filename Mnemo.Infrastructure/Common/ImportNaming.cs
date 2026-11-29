@@ -1,8 +1,5 @@
 namespace Mnemo.Infrastructure.Common;
 
-/// <summary>
-/// Produces "Name (2)"-style names for items duplicated by an import conflict.
-/// </summary>
 public static class ImportNaming
 {
     public static string NextAvailableName(string baseName, IReadOnlySet<string> usedNames)

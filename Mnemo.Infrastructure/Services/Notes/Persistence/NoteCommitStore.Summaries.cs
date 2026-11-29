@@ -9,37 +9,10 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Services.Notes.Persistence;
 
-/// <summary>
-/// The bodyless half of the note reader: the fields a list of notes shows, projected out of the
-/// stored rows without parsing the blocks sitting beside them.
-/// </summary>
-/// <remarks>
-/// <para>
-/// Listing the library by loading every note whole costs one connection and one round trip each
-/// and then throws every body away. On a real corpus that is the whole database parsed to answer a
-/// question about fourteen scalars. This reads the same rows in one statement and never builds a
-/// block.
-/// </para>
-/// <para>
-/// It is a read, so it stays off the writer connection. A listing that queued behind whatever is
-/// being written would give back what the per-note loop already gave away.
-/// </para>
-/// </remarks>
+/// <summary>Runs off the writer connection so a listing does not queue behind writes.</summary>
 public sealed partial class NoteCommitStore : INoteSummaryStore
 {
-    /// <summary>
-    /// One row per wanted key, body left in the database.
-    /// <para>
-    /// The keys arrive as a JSON array rather than as bound parameters so a single statement covers a
-    /// library of any size; a parameter per note runs into the per-statement variable ceiling once a
-    /// corpus grows.
-    /// </para>
-    /// <para>
-    /// The COALESCE defaults are the model's own defaults for a key an older build never wrote: a note
-    /// from before the version counter reads as version zero, and one from before short ids reads as
-    /// holding none. Those rows are real and still in the corpus.
-    /// </para>
-    /// </summary>
+    /// <summary>Keys arrive as a JSON array because a parameter per note would hit SQLite's variable limit. COALESCE defaults cover keys an older build never wrote.</summary>
     private const string SummarySql =
         """
         SELECT
@@ -62,9 +35,7 @@ public sealed partial class NoteCommitStore : INoteSummaryStore
         WHERE Key IN (SELECT value FROM json_each($keys))
         """;
 
-    // The columns of SummarySql, in the order it selects them. Named rather than counted at each use,
-    // because the one way this projection can go wrong quietly is reading a field out of the slot
-    // next to it.
+    // The columns of SummarySql are named rather than counted because a miscount would read the next slot.
     private const int RowKeyColumn = 0;
     private const int NoteIdColumn = 1;
     private const int SidColumn = 2;
@@ -103,8 +74,7 @@ public sealed partial class NoteCommitStore : INoteSummaryStore
 
             await using (var pragma = connection.CreateCommand())
             {
-                // The per-note reads this replaces were opened with the same wait, so a listing that
-                // arrives while another connection holds the lock still waits instead of failing.
+                // Waits on a lock like the per-note reads did rather than failing.
                 pragma.CommandText = "PRAGMA busy_timeout=5000;";
                 await pragma.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -116,18 +86,13 @@ public sealed partial class NoteCommitStore : INoteSummaryStore
             await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                // Keyed by the row's own key rather than by the id it carries, because the two are
-                // free to disagree and the caller asked by key. A note stored under one id and
-                // naming another still comes back for the id it was asked for, naming the other,
-                // which is what loading the row whole does.
+                // Keyed by the row's own key because the id it holds can disagree with it.
                 if (ReadSummary(reader) is { } summary)
                     byKey[reader.GetString(RowKeyColumn)] = summary;
             }
         }
 
-        // Rebuilt in the order asked for. A set of keys comes back in whatever order the scan found
-        // them, and the caller's sort is stable over what it is given, so handing back scan order
-        // would quietly reorder notes that share a modification instant.
+        // Rebuilt in the order asked for so notes sharing a modification instant keep the caller's order.
         var summaries = new List<NoteSummary>(noteIds.Count);
         foreach (var key in keys)
         {
@@ -138,11 +103,7 @@ public sealed partial class NoteCommitStore : INoteSummaryStore
         return summaries;
     }
 
-    /// <summary>
-    /// One projected row, or nothing when its timestamps do not read back. Loading such a row whole
-    /// fails to deserialize and leaves the note out of the library rather than failing the listing,
-    /// so passing over it here keeps the two reads answering the same thing.
-    /// </summary>
+    /// <summary>Null when a timestamp does not read back because a whole load would leave the note out.</summary>
     private static NoteSummary? ReadSummary(SqliteDataReader reader)
     {
         if (!TryReadTimestamp(reader, CreatedAtColumn, out var createdAt) ||
@@ -168,22 +129,15 @@ public sealed partial class NoteCommitStore : INoteSummaryStore
             ReadTags(reader, TagsColumn));
     }
 
-    /// <summary>A field a note leaves out when it is unset, which reads back as no value at all.</summary>
     private static string? ReadOptional(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
 
-    /// <summary>
-    /// A stored timestamp, carrying the kind it was written with. A row written as UTC comes back as
-    /// UTC and one written without a kind comes back without one, and neither is moved: converting an
-    /// unlabelled value to UTC here would read it as local time and shift it by the machine's offset,
-    /// for a value whose only problem is a missing label.
-    /// </summary>
+    /// <summary>Keeps the kind it was written with. Converting an unlabelled value to UTC would shift it by the machine offset.</summary>
     private static bool TryReadTimestamp(SqliteDataReader reader, int ordinal, out DateTime value)
     {
         if (reader.IsDBNull(ordinal))
         {
-            // Absent means here what it means to the model: a note built without one is stamped with
-            // the current instant. Nothing in this app writes a note row without them.
+            // Absent means now because the model stamps a note built without one.
             value = DateTime.UtcNow;
             return true;
         }
@@ -195,10 +149,7 @@ public sealed partial class NoteCommitStore : INoteSummaryStore
             out value);
     }
 
-    /// <summary>
-    /// The stored tag array, or none. Absent is what a note written before page tags existed has, and
-    /// the model reads that as an empty list rather than as a missing one.
-    /// </summary>
+    /// <summary>Absent reads as an empty list because the model does the same for notes written before tags.</summary>
     private static IReadOnlyList<string> ReadTags(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal)
             ? []

@@ -53,7 +53,7 @@ public sealed class NotesMarkdownFormatAdapter : IContentFormatAdapter
 
         var existingNotes = await _noteService.GetAllNoteSummariesAsync().ConfigureAwait(false);
         // Markdown has no note ids. Match titles only among sidebar notes in the destination
-        // folder; null denotes the root.
+        // folder. Null denotes the root.
         var candidates = existingNotes
             .Where(n => string.IsNullOrEmpty(n.ParentNoteId)
                 && string.Equals(n.FolderId, targetFolderId, StringComparison.Ordinal))
@@ -86,8 +86,7 @@ public sealed class NotesMarkdownFormatAdapter : IContentFormatAdapter
         Note note;
         if (victim != null)
         {
-            // The blocks are the note. A raw copy left in Content would be read back in the
-            // stored-content dialect, and would bring the file back if the blocks were emptied.
+            // Content stays empty because a raw copy would bring the file back if the blocks were emptied.
             victim.Content = string.Empty;
             victim.Blocks = NoteBlockMarkdownConverter.Deserialize(markdown);
             note = victim;
@@ -148,10 +147,7 @@ public sealed class NotesMarkdownFormatAdapter : IContentFormatAdapter
         };
     }
 
-    /// <summary>
-    /// Captures a copy before replacement. The original id must remain live for existing
-    /// references, and held notes reject writes. Returns false when capture fails.
-    /// </summary>
+    /// <summary>The original id must stay live for existing references so the copy is the one held in the trash.</summary>
     private async Task<bool> CaptureReplacedNoteAsync(Note victim, CancellationToken cancellationToken)
     {
         var copy = new Note

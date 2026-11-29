@@ -5,33 +5,16 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards;
 
-/// <summary>
-/// The rule for a card that keeps being forgotten.
-/// </summary>
-/// <remarks>
-/// FSRS answers a lapse by shortening the interval, which is the right answer for a card the
-/// reader can learn and the wrong one for a card that is unlearnable as written. Past a preset's
-/// threshold the scheduler stops shortening and hands the card back to its author.
-/// </remarks>
+/// <summary>Past the preset threshold the scheduler stops shortening and hands the card back to its author.</summary>
 internal static class FlashcardLeech
 {
-    /// <summary>
-    /// What this grade does to the card, or null when this grade raises nothing.
-    /// </summary>
-    /// <remarks>
-    /// Fires on the threshold lapse and then on every half-threshold after it, so a card that is
-    /// unsuspended and forgotten again is raised a second time instead of going quiet forever.
-    /// Only the count is judged here; whether the card already carries the mark is judged against
-    /// the stored card at the moment of the write, by <see cref="Apply"/>.
-    /// </remarks>
+    /// <summary>Fires on the threshold lapse and every half threshold after it. A card forgotten again is raised again.</summary>
     public static FlashcardLeechAction? Evaluate(FlashcardSchedule before, FlashcardSchedule after, FlashcardPreset preset)
     {
         if (preset.LeechAction == FlashcardLeechAction.None)
             return null;
 
-        // Only a grade that actually cost the card a lapse counts. Every other grade leaves the
-        // count where it was, and re-reading a count that has not moved would raise the same card
-        // on every answer once it was past the line.
+        // Only a grade that adds a lapse counts or the same card is raised on every answer past the line.
         if (after.Lapses <= before.Lapses)
             return null;
 
@@ -44,15 +27,7 @@ internal static class FlashcardLeech
         return preset.LeechAction;
     }
 
-    /// <summary>
-    /// The card with the mark on it and which parts of the mark were new to it, or null when the
-    /// card already carries everything the action asks for.
-    /// </summary>
-    /// <remarks>
-    /// Re-tagging a card that already carries the tag is a write with no change in it, and
-    /// re-suspending one that is already suspended is the same. Undo lifts exactly the parts
-    /// recorded as new, so a tag or a suspension the card had before the grade stays.
-    /// </remarks>
+    /// <summary>Undo lifts only the parts recorded as new so an earlier tag or suspension stays.</summary>
     public static (Flashcard Card, FlashcardLeechMark Mark)? Apply(Flashcard card, FlashcardLeechAction action, DateTimeOffset now)
     {
         if (action == FlashcardLeechAction.None)
@@ -72,10 +47,7 @@ internal static class FlashcardLeech
         return (marked, new FlashcardLeechMark(tagAdded, suspended));
     }
 
-    /// <summary>
-    /// The card with exactly the parts of a mark that the grade added taken back off it. The
-    /// modified time stays as it is, because the row really did change twice.
-    /// </summary>
+    /// <summary>The modified time stays as it is.</summary>
     public static Flashcard Lift(Flashcard card, FlashcardLeechMark mark) =>
         card with
         {

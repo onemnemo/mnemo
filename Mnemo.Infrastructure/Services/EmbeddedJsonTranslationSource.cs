@@ -8,23 +8,12 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services;
 
-/// <summary>
-/// Loads translations from JSON embedded in a specified assembly. Use for modules and widgets
-/// that ship their own Translations/{culture}.json. Schema: { "NamespaceName": { "Key1": "Value1", ... } }.
-/// </summary>
 public class EmbeddedJsonTranslationSource : ITranslationSource
 {
     private readonly Assembly _assembly;
     private readonly string _resourceBaseName;
     private readonly Dictionary<string, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> _cache = new();
 
-    /// <summary>
-    /// Creates a new source that reads from the given assembly's embedded resources.
-    /// Resource name is <paramref name="resourceBaseName"/> + "." + cultureCode + ".json"
-    /// (e.g. "Mnemo.UI.Modules.Overview.Widgets.FlashcardStats.Translations" + ".en.json").
-    /// </summary>
-    /// <param name="assembly">Assembly containing the embedded JSON resources.</param>
-    /// <param name="resourceBaseName">Fully qualified resource base name without culture or extension (e.g. "Mnemo.UI.Modules.Overview.Widgets.FlashcardStats.Translations").</param>
     public EmbeddedJsonTranslationSource(Assembly assembly, string resourceBaseName)
     {
         _assembly = assembly ?? throw new System.ArgumentNullException(nameof(assembly));

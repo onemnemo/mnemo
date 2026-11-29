@@ -2,23 +2,11 @@ using Microsoft.Data.Sqlite;
 
 namespace Mnemo.Infrastructure.Services.Trash;
 
-/// <summary>
-/// The small SQL moves the trash sources make: stamping rows with an entry id, taking
-/// the stamp back off, and asking which entries a table is holding.
-/// </summary>
-/// <remarks>
-/// Four kinds share four tables, so the tables alone cannot say which kind an entry belongs to.
-/// They are read from the top down instead: a folder entry always stamps a folder row, a deck entry
-/// stamps a deck and no folder, a material entry stamps material and no deck, and a card entry
-/// stamps only cards. <see cref="HoldsAsync"/> takes the tables above a kind as exclusions, which is
-/// what keeps one source from answering for another's entry.
-/// </remarks>
+/// <summary>Tables above a kind are exclusions so one entry is never claimed twice.</summary>
 internal static class TrashSql
 {
-    /// <summary>How many ids one parameterized IN list carries.</summary>
     public const int ChunkSize = 400;
 
-    /// <summary>Stamps the named rows that nothing else has taken.</summary>
     public static async Task MarkAsync(
         SqliteConnection writer,
         SqliteTransaction tx,
@@ -48,7 +36,6 @@ internal static class TrashSql
         }
     }
 
-    /// <summary>Takes the stamp off every row one of the given entries holds.</summary>
     public static async Task ClearMarksAsync(
         SqliteConnection writer,
         SqliteTransaction tx,
@@ -79,9 +66,6 @@ internal static class TrashSql
         }
     }
 
-    /// <summary>
-    /// Whether <paramref name="table"/> holds the entry while none of <paramref name="above"/> does.
-    /// </summary>
     public static async Task<bool> HoldsAsync(
         SqliteConnection connection,
         string table,
@@ -95,9 +79,6 @@ internal static class TrashSql
         return await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
     }
 
-    /// <summary>
-    /// Every entry <paramref name="table"/> holds that no table in <paramref name="above"/> also holds.
-    /// </summary>
     public static async Task<IReadOnlyCollection<string>> HeldEntryIdsAsync(
         SqliteConnection connection,
         string table,
@@ -116,7 +97,6 @@ internal static class TrashSql
         return await ReadStringsAsync(cmd, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The first column of every row, skipping nulls.</summary>
     public static async Task<List<string>> ReadStringsAsync(SqliteCommand cmd, CancellationToken cancellationToken)
     {
         var values = new List<string>();
@@ -130,7 +110,6 @@ internal static class TrashSql
         return values;
     }
 
-    /// <summary>Runs a statement that needs only the entry id.</summary>
     public static async Task ExecuteForEntryAsync(
         SqliteConnection writer,
         SqliteTransaction tx,
@@ -145,7 +124,6 @@ internal static class TrashSql
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Counts rows for a statement that needs only the entry id.</summary>
     public static async Task<int> CountForEntryAsync(
         SqliteConnection connection,
         SqliteTransaction? tx,

@@ -13,26 +13,12 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 
-/// <summary>
-/// The trash's view of one card. The card keeps its schedule, its review history and its place in
-/// the material it came from, so a restore returns someone to exactly where they were rather than
-/// starting the card over.
-/// </summary>
-/// <remarks>
-/// A card cannot sit at a root the way a note or a deck can, because every card belongs to a deck.
-/// Restoring one whose deck is gone therefore asks the caller for a live deck to put it in, and a
-/// card whose layout has left its card type in the meantime is declined outright rather than put
-/// back as something nothing regenerates.
-/// </remarks>
 public sealed class FlashcardCardTrashSource : ITrashSource
 {
-    /// <summary>The ledger kind a deleted card is filed under.</summary>
     public const string TrashKind = "card";
 
-    /// <summary>Tables that, holding the same entry, mean the entry is not a card entry.</summary>
     private static readonly string[] Above = ["LibraryFolders", "FlashcardDecks", "FlashcardFacts"];
 
-    /// <summary>Set while a save sweeps cards nothing generates any more into the trash.</summary>
     private static readonly AsyncLocal<bool> Sweeping = new();
 
     private readonly IFlashcardStore _store;
@@ -44,25 +30,18 @@ public sealed class FlashcardCardTrashSource : ITrashSource
         _logger = logger;
     }
 
-    /// <summary>
-    /// Runs a trash delete whose captures mark each card as swept by a save, in the capture's own
-    /// transaction. A card in the trash without the mark is the person's own delete, which a later
-    /// save never takes back, so the mark cannot be a second write an exit could cut off.
-    /// </summary>
+    /// <summary>The mark is written inside the capture transaction. An exit cannot cut it off.</summary>
     internal static async Task<T> SweepAsync<T>(Func<Task<T>> delete)
     {
-        // Set inside an async method, so the flag reaches the captures and never the caller.
+        // Set inside this async method so the flag reaches the captures and not the caller.
         Sweeping.Value = true;
         return await delete().ConfigureAwait(false);
     }
 
-    /// <inheritdoc />
     public string Kind => TrashKind;
 
-    /// <inheritdoc />
     public bool SupportsBulkCapture => true;
 
-    /// <inheritdoc />
     public Task<TrashSnapshot?> PrepareAsync(string itemId, CancellationToken cancellationToken = default) =>
         _store.ReadAsync(async (conn, ct) =>
         {
@@ -76,7 +55,6 @@ public sealed class FlashcardCardTrashSource : ITrashSource
             return await ReadSnapshotAsync(cmd, ct).ConfigureAwait(false);
         }, cancellationToken);
 
-    /// <inheritdoc />
     public Task<IReadOnlyDictionary<string, TrashSnapshot>> PrepareManyAsync(
         IReadOnlyCollection<string> itemIds,
         CancellationToken cancellationToken = default) =>
@@ -91,7 +69,6 @@ public sealed class FlashcardCardTrashSource : ITrashSource
                 StringComparer.Ordinal);
         }, cancellationToken);
 
-    /// <inheritdoc />
     public Task<TrashSnapshot?> CaptureAsync(string itemId, string entryId, CancellationToken cancellationToken = default)
     {
         var swept = Sweeping.Value;
@@ -132,7 +109,6 @@ public sealed class FlashcardCardTrashSource : ITrashSource
         }, cancellationToken);
     }
 
-    /// <inheritdoc />
     public Task<IReadOnlyDictionary<string, TrashSnapshot>> CaptureManyAsync(
         IReadOnlyDictionary<string, string> entryIdsByItem,
         CancellationToken cancellationToken = default)
@@ -179,15 +155,13 @@ public sealed class FlashcardCardTrashSource : ITrashSource
         }, cancellationToken);
     }
 
-    /// <inheritdoc />
     public Task<TrashRestore> RestoreAsync(
         string entryId,
         TrashRestoreTarget? target = null,
         CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
-            // Everything that can refuse is decided before the first write, so a refused restore
-            // leaves the fact, the snapshot and the card exactly as they were.
+            // Every refusal is decided before the first write. A refused restore changes nothing.
             var now = DateTimeOffset.UtcNow;
             var check = await FlashcardOcclusionRestore
                 .PlanAsync(writer, tx, entryId, now, _logger, ct).ConfigureAwait(false);
@@ -229,13 +203,9 @@ public sealed class FlashcardCardTrashSource : ITrashSource
             return new TrashRestore(TrashRestoreOutcome.Restored, placement.DeckId, placement.DeckName);
         }, cancellationToken);
 
-    /// <inheritdoc />
     public Task<TrashPurge> PurgeAsync(string entryId, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
-            // The material a card came from outlives the card, unless this was the last one it made.
-            // Material nothing can be studied from is what an empty fact is, and the ordinary delete
-            // path clears those away too rather than leaving them in the collection.
             List<string> orphaned;
             await using (var read = writer.CreateCommand())
             {
@@ -264,33 +234,19 @@ public sealed class FlashcardCardTrashSource : ITrashSource
             return TrashPurge.Done();
         }, cancellationToken);
 
-    /// <inheritdoc />
     public Task<bool> HoldsAsync(string entryId, CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) =>
             TrashSql.HoldsAsync(conn, "FlashcardCards", Above, entryId, ct), cancellationToken);
 
-    /// <inheritdoc />
     public Task<IReadOnlyCollection<string>> HeldEntryIdsAsync(CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) =>
             TrashSql.HeldEntryIdsAsync(conn, "FlashcardCards", Above, ct), cancellationToken);
 
-    /// <inheritdoc />
     public Task ReleaseAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) =>
         _store.WriteAsync((writer, tx, ct) =>
             TrashSql.ClearMarksAsync(writer, tx, "FlashcardCards", entryIds, ct), cancellationToken);
 
-    /// <summary>
-    /// Whether the card this entry holds belongs to a layout its material's card type no longer
-    /// lists.
-    /// </summary>
-    /// <remarks>
-    /// Such a card would come back live with nothing behind it: no save regenerates it, and the
-    /// first save of its material or its type sweeps it straight back into the trash. Refusing
-    /// keeps it recoverable and says why, and putting the layout back on the type makes the
-    /// restore work again. A card with no material, and one belonging to a type that makes its
-    /// cards from the content of a field rather than from a list of layouts, are both left alone:
-    /// neither has a layout list to be missing from.
-    /// </remarks>
+    /// <summary>A card whose layout is gone would come back live with nothing to regenerate it.</summary>
     private async Task<bool> LayoutIsGoneAsync(
         SqliteConnection writer, SqliteTransaction tx, string entryId, CancellationToken cancellationToken)
     {
@@ -321,13 +277,10 @@ public sealed class FlashcardCardTrashSource : ITrashSource
             .GetAsync(writer, typeId, cancellationToken)
             .ConfigureAwait(false);
 
-        // A type that is gone leaves the material reading through the fallback type, and refusing
-        // here would strand the card with nothing anyone could put back.
+        // A missing type must not refuse the restore. Otherwise the card could never be put back.
         if (type is null)
             return false;
 
-        // A generated type has no layout list to consult; its cards exist while the material still
-        // carries the deletion or the mask that made them, so the generator is asked directly.
         if (!string.IsNullOrEmpty(type.Generator))
         {
             var fact = await new FactRepository(_logger)

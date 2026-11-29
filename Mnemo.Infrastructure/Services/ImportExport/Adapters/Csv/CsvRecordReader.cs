@@ -3,26 +3,16 @@ using System.Text;
 
 namespace Mnemo.Infrastructure.Services.ImportExport.Adapters.Csv;
 
-/// <summary>
-/// A CSV record with its cells and starting physical line number. Quoted values may span lines.
-/// </summary>
 internal sealed record CsvRecord(IReadOnlyList<string> Fields, int StartLine);
 
-/// <summary>
-/// Reads CSV records with quoted delimiters, newlines, and doubled quotes. Malformed quote
-/// sequences are retained as data to avoid discarding card content.
-/// </summary>
+/// <summary>Malformed quote sequences are kept as data so card content is never discarded.</summary>
 internal sealed class CsvRecordReader
 {
     private const int BufferSize = 4096;
 
-    /// <summary>How many non-blank lines <see cref="SniffDelimiter"/> looks at.</summary>
     public const int SniffLineCount = 20;
 
-    /// <summary>
-    /// The delimiters a spreadsheet writes, in the order a tie between them is broken. A comma is
-    /// the format's own; a semicolon is what Excel writes wherever the comma is the decimal mark.
-    /// </summary>
+    /// <summary>A tie is broken in this order. A semicolon is what Excel writes where the comma is the decimal mark.</summary>
     private static readonly char[] Delimiters = [',', ';', '\t'];
 
     private readonly TextReader _reader;
@@ -34,18 +24,7 @@ internal sealed class CsvRecordReader
         _delimiter = delimiter;
     }
 
-    /// <summary>
-    /// The delimiter a sample of a file's lines is most consistently split by: the one that cuts
-    /// the most records into the same number of cells, counting only cuts outside quotes. A sample
-    /// nothing splits reads as comma separated, which is what a single-column file is.
-    /// </summary>
-    /// <remarks>
-    /// Consistency across records rather than a count on the first line, because a semicolon file
-    /// from a locale that writes decimal commas has commas inside its cells on most lines. Records
-    /// rather than lines, because a quoted cell may run over several lines and this app's own
-    /// export writes one for every card with a line break in it; the quote state has to carry
-    /// across the break or the text inside such a cell is counted as if it were outside.
-    /// </remarks>
+    /// <summary>A sample nothing splits reads as comma separated. Records are counted because a quoted cell can span lines.</summary>
     public static char SniffDelimiter(IReadOnlyList<string> lines)
     {
         var best = Delimiters[0];
@@ -63,14 +42,7 @@ internal sealed class CsvRecordReader
         return best;
     }
 
-    /// <summary>How many records the delimiter cuts into the same, non-trivial number of cells.</summary>
-    /// <remarks>
-    /// A quote opens a cell only where the record reader would open one: at the start of a line,
-    /// right after a delimiter, or doubling the quote that just closed a cell. Anywhere else the
-    /// reader keeps it as text, and so must this, or an inch mark in an unquoted cell would swallow
-    /// every delimiter after it. Any candidate delimiter counts as a cell start, so the quote state
-    /// is the same for every candidate and the scores compare the same records.
-    /// </remarks>
+    /// <summary>An inch mark in unquoted text stays text because a quote opens a cell only where the record reader does.</summary>
     private static int ConsistencyOf(char delimiter, IReadOnlyList<string> lines)
     {
         var byCount = new Dictionary<int, int>();
@@ -109,7 +81,7 @@ internal sealed class CsvRecordReader
                     count++;
             }
 
-            // A line that ends inside a quoted cell is the middle of a record, not the end of one.
+            // A line ending inside a quoted cell is still inside the record.
             if (quoted)
                 continue;
 
@@ -118,16 +90,14 @@ internal sealed class CsvRecordReader
             count = 0;
         }
 
-        // The sample can stop inside a record; what that record had so far still counts.
+        // The sample can stop inside a record. What that record had so far still counts.
         if (count > 0)
             byCount[count] = byCount.TryGetValue(count, out var open) ? open + 1 : 1;
 
         return byCount.Count == 0 ? 0 : byCount.Values.Max();
     }
 
-    /// <summary>
-    /// Whether enumeration ended inside a quoted value. Valid after enumeration completes.
-    /// </summary>
+    /// <summary>Valid only after enumeration completes.</summary>
     public bool EndedInsideQuotedValue { get; private set; }
 
     public async IAsyncEnumerable<CsvRecord> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
@@ -152,7 +122,7 @@ internal sealed class CsvRecordReader
                     afterCarriageReturn = false;
                     if (ch == '\n')
                     {
-                        // The second half of one Windows line break, not a break of its own.
+                        // The second half of a Windows line break is not a break of its own.
                         if (state == State.Quoted)
                             value.Append(ch);
                         continue;
@@ -251,7 +221,6 @@ internal sealed class CsvRecordReader
 
         EndedInsideQuotedValue = state == State.Quoted;
 
-        // Do not emit an extra record for the trailing newline written by the exporter.
         if (state == State.FieldStart && fields.Count == 0 && value.Length == 0)
             yield break;
 

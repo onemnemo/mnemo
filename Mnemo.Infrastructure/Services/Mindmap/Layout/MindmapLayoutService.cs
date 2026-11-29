@@ -10,9 +10,8 @@ using Mnemo.Core.Services;
 namespace Mnemo.Infrastructure.Services.Mindmap.Layout;
 
 /// <summary>
-/// Dispatches a <see cref="LayoutSnapshot"/> to the registered <see cref="IMindmapLayoutProvider"/> for its
-/// algorithm. The provider is a pure function, so it runs on the thread pool and cancels with the
-/// token; an unknown algorithm id falls back to <see cref="MindmapLayoutAlgorithms.Balanced"/> with a warning.
+/// The provider is a pure function so it runs on the thread pool and cancels with the token.
+/// An unknown algorithm id falls back to <see cref="MindmapLayoutAlgorithms.Balanced"/> with a warning.
 /// </summary>
 public sealed class MindmapLayoutService : IMindmapLayoutService
 {
@@ -21,7 +20,7 @@ public sealed class MindmapLayoutService : IMindmapLayoutService
 
     public MindmapLayoutService(IEnumerable<IMindmapLayoutProvider> providers, ILoggerService logger)
     {
-        // Later registration wins so a plugin can override a built-in id.
+        // A later registration is used so a plugin can override a built-in id.
         var map = new Dictionary<string, IMindmapLayoutProvider>(StringComparer.Ordinal);
         foreach (var provider in providers)
             map[provider.Id] = provider;
@@ -48,7 +47,7 @@ public sealed class MindmapLayoutService : IMindmapLayoutService
         }
         catch (OperationCanceledException)
         {
-            throw; // A newer edit superseded this pass; the caller drops it.
+            throw; // A newer edit superseded this pass. The caller drops it.
         }
         catch (Exception ex)
         {
@@ -66,7 +65,7 @@ public sealed class MindmapLayoutService : IMindmapLayoutService
         if (_providers.TryGetValue(MindmapLayoutAlgorithms.Balanced, out var fallback))
             return fallback;
 
-        // No balanced provider registered (a degenerate config); use any provider deterministically.
+        // Any provider is used deterministically when no balanced provider is registered.
         return _providers.Values.OrderBy(p => p.Id, StringComparer.Ordinal).First();
     }
 }

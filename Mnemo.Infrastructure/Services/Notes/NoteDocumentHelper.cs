@@ -24,7 +24,6 @@ internal static class NoteDocumentHelper
         return note.Content ?? string.Empty;
     }
 
-    /// <summary>Ensures <see cref="Note.Blocks"/> is populated from legacy <see cref="Note.Content"/> or markdown when needed.</summary>
     public static void EnsureBlocks(Note note)
     {
         if (note.Blocks is { Count: > 0 })
@@ -61,12 +60,7 @@ internal static class NoteDocumentHelper
         NormalizeOrders(note.Blocks);
     }
 
-    /// <summary>
-    /// Sorts by <see cref="Block.Order"/> and rewrites the orders to 0..n. The sort is stable and
-    /// ties keep their list position: the web editor writes the list in document order, and a
-    /// note it saved before it wrote positions carries the same order on every block, which an
-    /// id tie-break used to shuffle into a sequence nobody wrote.
-    /// </summary>
+    /// <summary>Ties keep list position because older notes give every block the same order.</summary>
     public static void NormalizeOrders(List<Block> blocks)
     {
         var ordered = blocks.OrderBy(b => b.Order).ToList();

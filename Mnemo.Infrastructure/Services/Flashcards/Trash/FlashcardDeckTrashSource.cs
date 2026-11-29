@@ -8,17 +8,10 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 
-/// <summary>
-/// The trash's view of one deck. Deleting a deck takes its cards and the material behind them, with
-/// every schedule and every review kept, so a restore gives back a deck someone can carry on
-/// studying rather than a fresh copy of its contents.
-/// </summary>
 public sealed class FlashcardDeckTrashSource : ITrashSource
 {
-    /// <summary>The ledger kind a deleted deck is filed under.</summary>
     public const string TrashKind = "deck";
 
-    /// <summary>Tables that, holding the same entry, mean the entry is not a deck entry.</summary>
     private static readonly string[] Above = ["LibraryFolders"];
 
     private readonly IFlashcardStore _store;
@@ -30,10 +23,8 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
         _logger = logger;
     }
 
-    /// <inheritdoc />
     public string Kind => TrashKind;
 
-    /// <inheritdoc />
     public Task<TrashSnapshot?> PrepareAsync(string itemId, CancellationToken cancellationToken = default) =>
         _store.ReadAsync(async (conn, ct) =>
         {
@@ -57,7 +48,6 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
                 reader.IsDBNull(2) ? 0 : reader.GetInt32(2));
         }, cancellationToken);
 
-    /// <inheritdoc />
     public Task<TrashSnapshot?> CaptureAsync(string itemId, string entryId, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
@@ -67,8 +57,7 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
             await using (var read = writer.CreateCommand())
             {
                 read.Transaction = tx;
-                // Reading the entry's own mark as well as a live row is what lets a second capture of
-                // the same entry report what it already took rather than find nothing.
+                // Also reads rows this entry already marked. A repeat capture reports what it took.
                 read.CommandText = """
                     SELECT d.Name, f.Name FROM FlashcardDecks d
                     LEFT JOIN LibraryFolders f ON f.Id = d.FolderId AND f.TrashId IS NULL
@@ -97,7 +86,6 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
             return (TrashSnapshot?)new TrashSnapshot(name, origin, contained);
         }, cancellationToken);
 
-    /// <inheritdoc />
     public Task<TrashRestore> RestoreAsync(
         string entryId,
         TrashRestoreTarget? target = null,
@@ -130,12 +118,9 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
                 folderHeld = !reader.IsDBNull(3);
             }
 
-            // The folder this deck sat in is in the trash as well, so it comes back once that does.
             if (folderHeld)
                 return new TrashRestore(TrashRestoreOutcome.BlockedByContainer);
 
-            // A deck can sit at the library root, so a folder that went away costs it the folder and
-            // nothing else. Nobody has to be asked where to put it.
             var rooted = folderId is not null && liveFolderId is null;
             if (rooted)
             {
@@ -154,7 +139,6 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
                 : new TrashRestore(TrashRestoreOutcome.Restored, liveFolderId, liveFolderName);
         }, cancellationToken);
 
-    /// <inheritdoc />
     public Task<TrashPurge> PurgeAsync(string entryId, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
@@ -171,17 +155,14 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
             return TrashPurge.Done();
         }, cancellationToken);
 
-    /// <inheritdoc />
     public Task<bool> HoldsAsync(string entryId, CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) =>
             TrashSql.HoldsAsync(conn, "FlashcardDecks", Above, entryId, ct), cancellationToken);
 
-    /// <inheritdoc />
     public Task<IReadOnlyCollection<string>> HeldEntryIdsAsync(CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) =>
             TrashSql.HeldEntryIdsAsync(conn, "FlashcardDecks", Above, ct), cancellationToken);
 
-    /// <inheritdoc />
     public Task ReleaseAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {

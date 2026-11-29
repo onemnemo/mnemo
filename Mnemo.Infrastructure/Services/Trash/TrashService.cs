@@ -8,15 +8,7 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Trash;
 
-/// <summary>
-/// The application wide holding pen.
-/// </summary>
-/// <remarks>
-/// One asynchronous gate serializes every mutation, which makes the ordering of delete, restore,
-/// purge, empty, expiry, and reconciliation deterministic. Deletes are infrequent enough that the
-/// gate costs nothing worth measuring. Reads stay outside it so listing the trash never waits
-/// behind a long destruction.
-/// </remarks>
+/// <summary>One gate serializes every mutation. Reads stay outside it so listing never waits behind a long destruction.</summary>
 public sealed class TrashService : ITrashService, IDisposable
 {
     private const int MaxPageSize = 100;
@@ -26,11 +18,6 @@ public sealed class TrashService : ITrashService, IDisposable
     private readonly TrashContext _context;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    /// <param name="store">The ledger.</param>
-    /// <param name="sources">The registered sources.</param>
-    /// <param name="logger">Where protocol failures are reported.</param>
-    /// <param name="maintenance">Where an uncertain outcome asks for a background pass.</param>
-    /// <param name="time">Clock deletion and expiry are stamped from. Defaults to the system clock.</param>
     public TrashService(
         ITrashStore store,
         TrashSourceRegistry sources,
@@ -81,8 +68,7 @@ public sealed class TrashService : ITrashService, IDisposable
             {
                 var entry = await TrashCapture.TakeAsync(_context, item, batchId, cancellationToken).ConfigureAwait(false);
 
-                // A selection that named the same item twice, directly and through a container,
-                // produces one entry and counts the rest as skipped.
+                // The same item named twice yields one entry and the rest count as skipped.
                 if (entry is null || !taken.Add(entry.Id))
                 {
                     skipped++;
@@ -107,7 +93,7 @@ public sealed class TrashService : ITrashService, IDisposable
 
         var limit = Math.Clamp(query.Limit, 1, MaxPageSize);
 
-        // One extra row answers whether a next page exists without a second count query.
+        // One extra row tells whether a next page exists.
         var rows = await _context.Store
             .ListHeldAsync(query.Cursor, limit + 1, query.Kind, query.Query, cancellationToken)
             .ConfigureAwait(false);
@@ -214,9 +200,7 @@ public sealed class TrashService : ITrashService, IDisposable
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                // Oldest first, so a child deleted before its parent is destroyed before the parent
-                // whose cascade would otherwise reach it. Blocked entries stay in the ledger, so the
-                // window has to grow past them to keep finding work.
+                // Oldest first so a child is destroyed before its parent. Blocked rows stay so the window grows past them.
                 var batch = await _context.Store
                     .ListOldestHeldAsync(PurgeBatchSize + blockedIds.Count, cancellationToken)
                     .ConfigureAwait(false);
@@ -321,6 +305,5 @@ public sealed class TrashService : ITrashService, IDisposable
             _context.Maintenance.RequestAssetCleanup();
     }
 
-    /// <summary>Releases the operation gate.</summary>
     public void Dispose() => _gate.Dispose();
 }

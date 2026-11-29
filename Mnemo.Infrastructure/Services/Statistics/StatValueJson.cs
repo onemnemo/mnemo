@@ -6,17 +6,12 @@ using Mnemo.Core.Models.Statistics;
 
 namespace Mnemo.Infrastructure.Services.Statistics;
 
-/// <summary>
-/// Bidirectional conversion between <see cref="StatValue"/> and JSON. Storage uses a tagged form
-/// so round-trips preserve the original type even when JSON would otherwise lose it (e.g. integer
-/// vs. decimal, or a date stored as a string).
-/// </summary>
+/// <summary>The tagged form keeps numeric and date types that plain JSON would lose.</summary>
 internal static class StatValueJson
 {
     private const string TypeProp = "t";
     private const string ValueProp = "v";
 
-    /// <summary>Converts a <see cref="StatValue"/> to its tagged JSON node form for storage.</summary>
     public static JsonNode ToTagged(StatValue value)
     {
         var obj = new JsonObject();
@@ -48,7 +43,6 @@ internal static class StatValueJson
         return obj;
     }
 
-    /// <summary>Restores a <see cref="StatValue"/> from its tagged JSON node form.</summary>
     public static StatValue FromTagged(JsonNode? node)
     {
         if (node is not JsonObject obj)
@@ -74,10 +68,7 @@ internal static class StatValueJson
         return DateTimeOffset.Parse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
     }
 
-    /// <summary>
-    /// Best-effort coercion of a generic JSON-like value (used by the tool API) into a
-    /// <see cref="StatValue"/>, optionally guided by an expected target type.
-    /// </summary>
+    /// <summary>Best-effort. Strings are parsed only when an expected type asks for it.</summary>
     public static bool TryCoerce(object? raw, StatValueType? expected, out StatValue result, out string? error)
     {
         result = default;
@@ -219,7 +210,6 @@ internal static class StatValueJson
     {
         if (!expected.HasValue || expected.Value == actual)
             return true;
-        // Allow Integer -> Decimal widening as a convenience
         if (expected.Value == StatValueType.Decimal && actual == StatValueType.Integer)
             return true;
         error = $"Expected {expected.Value} but got {actual}.";

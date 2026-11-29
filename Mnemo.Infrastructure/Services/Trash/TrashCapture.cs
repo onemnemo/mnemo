@@ -8,17 +8,9 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Trash;
 
-/// <summary>
-/// Takes one item into the trash.
-/// </summary>
-/// <remarks>
-/// The ledger row is written before the source marks anything, and is promoted to held only after
-/// the source's transaction commits. Every interruption therefore lands on a state reconciliation
-/// can read: a prepared row with no marks is removed, a prepared row with marks is promoted.
-/// </remarks>
+/// <summary>Promotes a row to held only after the source commits. Reconciliation resolves a prepared row left by a crash.</summary>
 internal static class TrashCapture
 {
-    /// <summary>Takes several items of one kind through the batched source and ledger contracts.</summary>
     public static async Task<IReadOnlyList<TrashEntry>> TakeManyAsync(
         TrashContext context,
         string kind,
@@ -124,10 +116,7 @@ internal static class TrashCapture
         return ids.Where(taken.ContainsKey).Select(itemId => taken[itemId]).ToList();
     }
 
-    /// <summary>
-    /// Takes the requested item, or returns null when it produced no entry.
-    /// </summary>
-    /// <exception cref="TrashSourceUnavailableException">The source could not say whether it holds the item.</exception>
+    /// <summary>Returns null when the source produces no entry.</summary>
     public static async Task<TrashEntry?> TakeAsync(
         TrashContext context,
         TrashDeleteRequest request,
@@ -143,14 +132,11 @@ internal static class TrashCapture
         {
             switch (existing.State)
             {
-                // Deleting something already in the trash reports the entry it is already in, with
-                // its original batch id and expiry, so repeating the action never extends the
-                // retention window.
+                // Repeating a delete does not extend the retention window so the original entry is returned.
                 case TrashEntryState.Held:
                     return existing;
 
-                // The item is being destroyed. There is nothing left to take, and re-entering it
-                // into the ledger would contradict a purge already in flight.
+                // Re-entering a purging item would contradict the purge in flight.
                 case TrashEntryState.Purging:
                     return null;
 
@@ -189,8 +175,7 @@ internal static class TrashCapture
 
             if (holds.Value)
             {
-                // The transaction committed and the failure came after it, so the preparation
-                // snapshot describes exactly what the source now holds.
+                // The commit happened before the failure so the prepared snapshot is still accurate.
                 await context.Store.PromoteAsync(entry.Id, prepared, cancellationToken).ConfigureAwait(false);
                 return entry with { State = TrashEntryState.Held };
             }
@@ -215,10 +200,7 @@ internal static class TrashCapture
         };
     }
 
-    /// <summary>
-    /// Resolves a prepared row left by an earlier attempt. Returns the promoted entry when the
-    /// source turns out to hold it, or null once the stale row is gone and a fresh take can run.
-    /// </summary>
+    /// <summary>Returns null once the stale row is gone so a fresh take can run.</summary>
     private static async Task<TrashEntry?> RecoverPreparedAsync(
         TrashContext context,
         ITrashSource source,

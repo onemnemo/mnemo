@@ -1,6 +1,6 @@
 namespace Mnemo.Infrastructure.Services.Library;
 
-/// <summary>Which module's storage a folder came from. The order is the order folders win a merge and sort within a parent.</summary>
+/// <summary>Lower values are used first when folders merge and sort within a parent.</summary>
 internal enum LibraryFolderSource
 {
     Notes = 0,
@@ -27,23 +27,17 @@ internal sealed record PlannedFolder(
     DateTimeOffset? CreatedAt,
     DateTimeOffset? UpdatedAt);
 
-/// <param name="Folders">The folders that survive, with their final parent and order.</param>
-/// <param name="Remap">Each old folder id, per module, that now lives under a different id. A merged-away folder maps to the folder that took its place. A folder whose id another module already held maps to its fresh id.</param>
-/// <param name="Merged">How many folders were merged away.</param>
-/// <param name="CyclesCut">How many parent loops were broken.</param>
+// Remap maps each old folder id per module to its new id when that changed.
 internal sealed record LibraryFolderPlan(
     IReadOnlyList<PlannedFolder> Folders,
     IReadOnlyDictionary<(LibraryFolderSource Source, string OldId), string> Remap,
     int Merged,
     int CyclesCut);
 
-/// <summary>
-/// Turns the three modules' folders into one tree. Pure, so every rule can be tested without a database.
-/// </summary>
+// It never touches the database so tests can run it directly.
 internal static class LibraryFolderPlanner
 {
-    /// <param name="input">Every module's folders. Parent ids are read within the module they came from.</param>
-    /// <param name="newId">Makes a fresh id for a folder whose id another module already holds.</param>
+    // Parent ids are read within the module they came from.
     public static LibraryFolderPlan Plan(IReadOnlyList<OldFolder> input, Func<string>? newId = null)
     {
         newId ??= () => Guid.NewGuid().ToString();
@@ -102,7 +96,7 @@ internal static class LibraryFolderPlanner
         return new LibraryFolderPlan(planned, remap, merged, cycles);
     }
 
-    /// <summary>Moves the lowest id in each parent loop to the root so everything in it is reachable again.</summary>
+    /// <summary>Moves the lowest id in each parent loop to the root so every folder stays reachable.</summary>
     private static int CutCycles(List<Node> nodes)
     {
         var cut = 0;
@@ -137,9 +131,7 @@ internal static class LibraryFolderPlanner
     }
 
     /// <summary>
-    /// Merges live folders with the same parent and name when they come from different modules. A name
-    /// that one module already holds twice under a parent is left alone. Runs from the root down, so
-    /// the children of two merged folders are compared as one set.
+    /// A name one module already holds twice under a parent is left alone. Works from the root down.
     /// </summary>
     private static int Merge(List<Node> nodes)
     {

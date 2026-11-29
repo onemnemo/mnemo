@@ -4,9 +4,7 @@ using Mnemo.Core.Services;
 namespace Mnemo.Infrastructure.Services.ProfileBackup;
 
 /// <summary>
-/// Owns the cleartext working copies a backup writes: <c>.backup-*</c> scratch folders under the
-/// data root and <c>.building</c> archives beside the destination. A live scratch holds its lock
-/// file open, so a sweep removes only what a killed backup left behind.
+/// A live scratch holds its lock file open so a sweep removes only what a killed backup left behind.
 /// </summary>
 public static class ProfileBackupScratch
 {
@@ -23,10 +21,6 @@ public static class ProfileBackupScratch
             ? StringComparer.OrdinalIgnoreCase
             : StringComparer.Ordinal);
 
-    /// <summary>
-    /// Removes scratch folders under <paramref name="dataRoot"/> that no running backup holds.
-    /// Only names this class creates are touched, and links are never followed.
-    /// </summary>
     public static void SweepAbandoned(string dataRoot, ILoggerService logger)
     {
         var root = Path.GetFullPath(dataRoot);
@@ -69,11 +63,7 @@ public static class ProfileBackupScratch
         }
     }
 
-    /// <summary>
-    /// Removes unfinished archives a killed backup left beside <paramref name="outputPath"/>: those
-    /// for the same file name, and any <c>.name.mnemo-backup.id.building</c>, since default names
-    /// change daily. Files still open elsewhere are skipped.
-    /// </summary>
+    /// Default file names change daily so leftovers are matched by pattern rather than by name.
     internal static void SweepAbandonedBuilds(string outputPath, ILoggerService logger)
     {
         var directory = Path.GetDirectoryName(outputPath)!;
@@ -97,7 +87,7 @@ public static class ProfileBackupScratch
 
             try
             {
-                // Opening exclusively fails while a writer holds it; closing deletes it.
+                // Opening exclusively fails while a writer holds it. Closing deletes it.
                 using (new FileStream(
                     path, FileMode.Open, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
                 {
@@ -189,7 +179,7 @@ public static class ProfileBackupScratch
         }
     }
 
-    /// <summary>A scratch path in use by this process. Disposing a directory lease deletes it.</summary>
+    /// <summary>Disposing a directory lease deletes its scratch path.</summary>
     internal sealed class Lease : IDisposable
     {
         private readonly FileStream? _hold;

@@ -36,9 +36,7 @@ public sealed class HunspellSpellcheckService : ISpellcheckService
 
         var spellbooks = await LoadSpellbooksAsync(languageCodes, cancellationToken).ConfigureAwait(false);
 
-        // LoadSpellbooksAsync resolves synchronously once the cache is warm, meaning
-        // ConfigureAwait(false) would leave execution on the UI thread. Task.Run guarantees
-        // the Hunspell word-checking loop always runs on a thread-pool thread.
+        // LoadSpellbooksAsync completes synchronously once warm so Task.Run keeps the word loop off the UI thread.
         return await Task.Run(() =>
         {
             var issues = new List<SpellcheckIssue>();
@@ -66,9 +64,7 @@ public sealed class HunspellSpellcheckService : ISpellcheckService
                         if (IsCorrect(token, dictionaries, spellbooks))
                             continue;
 
-                        // Suggestions are deferred, computed on demand when the user right-clicks.
-                        // Building them here for every misspelled word (especially with a wrong-language
-                        // dictionary where all words are incorrect) was the primary source of lag.
+                        // Suggestions are built on demand because building them for every misspelled word is slow.
                         issues.Add(new SpellcheckIssue(offset + match.Index, match.Length, token, []));
                     }
 

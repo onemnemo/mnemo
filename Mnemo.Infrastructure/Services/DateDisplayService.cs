@@ -4,10 +4,6 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services;
 
-/// <summary>
-/// Default <see cref="IDateDisplayService"/>: localized relative wording (Common namespace)
-/// for timestamps under a week old, culture-native short dates beyond.
-/// </summary>
 public sealed class DateDisplayService : IDateDisplayService
 {
     private const string Ns = "Common";
@@ -50,11 +46,7 @@ public sealed class DateDisplayService : IDateDisplayService
         return NormalizeToUtc(timestamp).ToLocalTime().ToString(pattern, culture);
     }
 
-    /// <summary>
-    /// Strips the year (and its adjacent separators/literals) from a long-date pattern so
-    /// headings read "Thursday, July 3" instead of "Thursday, July 3, 2026". Works on the
-    /// culture's own pattern, so word order and literals ("de", "年") stay culture-correct.
-    /// </summary>
+    /// <summary>Works on the culture's own pattern so word order and literals stay correct.</summary>
     private static string RemoveYearFromPattern(string longDatePattern)
     {
         var tokens = TokenizePattern(longDatePattern);
@@ -69,8 +61,7 @@ public sealed class DateDisplayService : IDateDisplayService
 
             keep[i] = false;
 
-            // Absorb separators/literals toward the previous date part; when the year leads
-            // the pattern, absorb toward the next date part instead ("yyyy年M月d日" → "M月d日").
+            // A leading year makes the pattern absorb toward the next date part.
             var j = i - 1;
             var absorbedLeft = false;
             while (j >= 0 && !tokens[j].IsSpecifier)
@@ -104,7 +95,6 @@ public sealed class DateDisplayService : IDateDisplayService
 
     private readonly record struct PatternToken(string Text, bool IsSpecifier);
 
-    /// <summary>Splits a date pattern into specifier runs ("dddd", "yyyy") and everything else (separators, quoted literals).</summary>
     private static List<PatternToken> TokenizePattern(string pattern)
     {
         var tokens = new List<PatternToken>();
@@ -146,7 +136,7 @@ public sealed class DateDisplayService : IDateDisplayService
     private string Format(string key, int value)
         => string.Format(CultureInfo.CurrentCulture, _localization.T(key, Ns), value);
 
-    /// <summary>Unspecified kinds are treated as UTC, matching the storage convention.</summary>
+    /// <summary>Unspecified kinds are treated as UTC to match storage.</summary>
     private static DateTime NormalizeToUtc(DateTime timestamp) => timestamp.Kind switch
     {
         DateTimeKind.Utc => timestamp,

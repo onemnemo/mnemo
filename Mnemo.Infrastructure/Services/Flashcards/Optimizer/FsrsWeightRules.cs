@@ -5,29 +5,14 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Optimizer;
 
-/// <summary>
-/// The box the FSRS-6 parameters are allowed to live in, and the gate every weight vector passes
-/// before it is stored.
-/// </summary>
-/// <remarks>
-/// The scheduler checks only the vector's length and the decay slot, and its clamp helper passes a
-/// NaN straight through. A NaN stability cannot be written to SQLite, so the column lands NULL and
-/// the card's memory state silently resets to a fresh card's on the next answer. Every write path
-/// therefore runs a vector past <see cref="TryValidate"/> first, and the fitter projects its
-/// candidates onto the same box with <see cref="Clip"/>, so nothing outside it can ever be offered.
-///
-/// The bounds are the ranges the reference FSRS-6 trainer holds its own parameters to.
-/// </remarks>
+/// <summary>The scheduler's clamp passes NaN. A stored NaN resets a card's memory state.</summary>
 public static class FsrsWeightRules
 {
-    /// <summary>Slot count of an FSRS-6 vector.</summary>
     public const int Fsrs6Count = 21;
 
-    /// <summary>Slot count of the vector the FSRS-5 optimizer emits, which the scheduler pads.</summary>
     public const int Fsrs5Count = 19;
 
-    // FSRS-5 pinned the forgetting curve's decay at -0.5 and had no short-term damping term, so
-    // these two are what padding a 19-slot vector to 21 means. Mirrors the scheduler's own padding.
+    // FSRS-5 had no short term damping or fixed decay. Padding fills these in.
     private const double Fsrs5ShortTermDamping = 0.0d;
     private const double Fsrs5Decay = 0.5d;
 
@@ -45,10 +30,7 @@ public static class FsrsWeightRules
         4.0d, 1.0d, 6.0d, 2.0d, 2.0d, 0.8d, 0.8d
     };
 
-    /// <summary>
-    /// Resolves the weight vector a preset schedules with. A missing vector uses the published
-    /// defaults, and an FSRS-5 vector is padded with the parameters that model pinned.
-    /// </summary>
+    /// <summary>An FSRS-5 vector is padded with the parameters that model pinned.</summary>
     public static double[] Resolve(FlashcardPreset preset)
     {
         ArgumentNullException.ThrowIfNull(preset);
@@ -58,25 +40,15 @@ public static class FsrsWeightRules
 
         var resolved = Expand(weights);
 
-        // Decay is a divisor, so zero takes the forgetting curve to infinity. Stored presets pass
-        // the full parameter gate, but this also protects callers holding a preset from elsewhere.
+        // Decay is a divisor so zero would take the forgetting curve to infinity.
         resolved[20] = Math.Min(UpperBounds[20], Math.Max(LowerBounds[20], resolved[20]));
         return resolved;
     }
 
-    /// <summary>Smallest value slot <paramref name="index"/> may hold.</summary>
     public static double LowerBound(int index) => LowerBounds[index];
 
-    /// <summary>Largest value slot <paramref name="index"/> may hold.</summary>
     public static double UpperBound(int index) => UpperBounds[index];
 
-    /// <summary>
-    /// Checks a vector the way it will be read: a 19-slot vector is padded to 21 first, because
-    /// that is what the scheduler schedules on. Null is valid and means the published defaults.
-    /// </summary>
-    /// <param name="weights">The vector to check, or null for the defaults.</param>
-    /// <param name="error">Set to a reason when the vector is refused, null otherwise.</param>
-    /// <returns>True when the vector is safe to store.</returns>
     public static bool TryValidate(IReadOnlyList<double>? weights, out string? error)
     {
         if (weights is null)
@@ -114,7 +86,6 @@ public static class FsrsWeightRules
         return true;
     }
 
-    /// <summary>Pads a 19-slot vector to 21, or copies a 21-slot one. Throws on any other length.</summary>
     public static double[] Expand(IReadOnlyList<double> weights)
     {
         ArgumentNullException.ThrowIfNull(weights);
@@ -142,10 +113,7 @@ public static class FsrsWeightRules
         return padded;
     }
 
-    /// <summary>
-    /// Projects a vector onto the box, slot by slot. A non-finite slot takes the published default
-    /// rather than a bound, because there is no direction to pull it in.
-    /// </summary>
+    /// <summary>A non-finite slot takes the published default because neither bound is a better value.</summary>
     public static double[] Clip(IReadOnlyList<double> weights)
     {
         var expanded = Expand(weights);
@@ -158,6 +126,5 @@ public static class FsrsWeightRules
         return expanded;
     }
 
-    /// <summary>The published defaults, as a fresh 21-slot array the caller may keep.</summary>
     public static double[] Defaults() => Expand(FlashcardFsrsParameters.Default.Weights);
 }

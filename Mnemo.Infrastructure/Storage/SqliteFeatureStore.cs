@@ -4,10 +4,6 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Infrastructure.Storage;
 
-/// <summary>
-/// Owns one writer connection to <c>mnemo.db</c> for one feature's tables, serialized behind a
-/// single-writer gate. Reads open short-lived connections.
-/// </summary>
 public abstract class SqliteFeatureStore : IAsyncDisposable
 {
     private readonly string _connectionString;
@@ -20,11 +16,6 @@ public abstract class SqliteFeatureStore : IAsyncDisposable
     private SqliteConnection? _writer;
     private bool _initialized;
 
-    /// <param name="area">The feature name, used as the log category and in messages.</param>
-    /// <param name="schemaSql">Creates the feature's tables if they are missing.</param>
-    /// <param name="foreignKeys">Whether connections enforce foreign keys.</param>
-    /// <param name="logger">Where initialization failures are reported.</param>
-    /// <param name="databasePath">Optional absolute DB path (tests). Defaults to app user data <c>mnemo.db</c>.</param>
     protected SqliteFeatureStore(string area, string schemaSql, bool foreignKeys, ILoggerService logger, string? databasePath)
     {
         _area = area;
@@ -38,7 +29,6 @@ public abstract class SqliteFeatureStore : IAsyncDisposable
         _connectionString = $"Data Source={dbPath}";
     }
 
-    /// <summary>Opens the writer connection and creates the feature's tables once. Later calls return at once.</summary>
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         if (_initialized)
@@ -73,7 +63,6 @@ public abstract class SqliteFeatureStore : IAsyncDisposable
         }
     }
 
-    /// <summary>Runs <paramref name="read"/> on a short-lived connection opened for this call.</summary>
     public async Task<T> ReadAsync<T>(
         Func<SqliteConnection, CancellationToken, Task<T>> read,
         CancellationToken cancellationToken = default)
@@ -86,7 +75,7 @@ public abstract class SqliteFeatureStore : IAsyncDisposable
         return await read(connection, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Runs the body in one transaction that takes the write lock at once, so it never fails on a stale snapshot.</summary>
+    /// <summary>Takes the write lock at once so it never fails on a stale snapshot.</summary>
     public async Task<T> WriteAsync<T>(
         Func<SqliteConnection, SqliteTransaction, CancellationToken, Task<T>> write,
         CancellationToken cancellationToken = default)
@@ -123,7 +112,6 @@ public abstract class SqliteFeatureStore : IAsyncDisposable
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Closes the writer connection.</summary>
     public async ValueTask DisposeAsync()
     {
         if (_writer is not null)

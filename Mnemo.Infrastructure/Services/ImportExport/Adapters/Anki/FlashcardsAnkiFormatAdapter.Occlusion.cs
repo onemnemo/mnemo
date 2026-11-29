@@ -6,8 +6,7 @@ namespace Mnemo.Infrastructure.Services.ImportExport.Adapters;
 
 public sealed partial class FlashcardsAnkiFormatAdapter
 {
-    /// <summary>The material one image occlusion note stands for: its picture, masks and each card's schedule.</summary>
-    /// <returns>Null, counted, when the picture cannot be found or copied: masks over no image are no use.</returns>
+    /// <summary>Returns null when the picture cannot be copied because masks over no image are no use.</summary>
     private async Task<FlashcardFactDraft?> OcclusionMaterialAsync(
         AnkiMaterialNote note,
         OpenedApkg opened,
@@ -23,7 +22,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter
         var fields = note.Note.Fields;
         string FieldText(int? position) => position is { } i && i < fields.Length ? fields[i] : string.Empty;
 
-        // The type holds exactly one picture, so the first one on the Image field is the one kept.
+        // The type holds one picture. The first picture on the Image field is kept.
         var imageTag = ImageTagRegex.Match(FieldText(occlusion.ImageField));
         IReadOnlyList<FlashcardAttachment> attachments = imageTag.Success
             ? (await BuildSideAsync(
@@ -36,8 +35,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter
             return null;
         }
 
-        // The editor and the review show only the text of Header and Back Extra, so a picture
-        // there would be copied and never seen. It is counted instead.
+        // Pictures in Header and Back Extra are never seen, so they are counted instead.
         var mapped = occlusion.Mapped;
         var header = await BuildTextOnlyAsync(
             FieldText(occlusion.HeaderField), FlashcardAttachment.FrontSide, opened, warnings, tally, cancellationToken)
@@ -89,9 +87,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter
             Cards: carried);
     }
 
-    /// <summary>Image Occlusion Enhanced notes gathered into sets, one per picture, and the note each set lands as.</summary>
-    /// <param name="MemberOf">For each note in a set, the note the set lands as and the card it stands for.</param>
-    /// <param name="Repeats">Copies of a note whose card number the set already has, left out of the import.</param>
     private sealed record EnhancedOcclusionPlan(
         IReadOnlyDictionary<long, (long LeadNoteId, int Ordinal)> MemberOf,
         IReadOnlyDictionary<long, AnkiOcclusionNote> NoteByLead,
@@ -99,10 +94,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter
 
     private const long MaxMaskSvgBytes = 4 * 1024 * 1024;
 
-    /// <summary>
-    /// Finds the add-on's notes and reads their mask files. A set whose masks cannot be read is
-    /// left out, so its notes import as the plain cards they are.
-    /// </summary>
+    /// <summary>A set whose masks cannot be read is left out because its notes import as plain cards.</summary>
     private static EnhancedOcclusionPlan PlanEnhancedOcclusion(
         IReadOnlyDictionary<long, NoteRow> notes,
         IReadOnlyDictionary<long, AnkiNoteType> noteTypes,
@@ -147,7 +139,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter
             noteByLead[lead.Id] = occlusion;
             foreach (var card in cards)
                 memberOf[card.Note.Id] = (lead.Id, card.Ordinal);
-            // A copy would land as a plain card showing raw mask files, so it is counted instead.
+            // A copy would become a plain card showing raw mask files. It is counted instead.
             repeats.UnionWith(ordered.Except(cards).Select(m => m.Note.Id));
         }
 
@@ -184,7 +176,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter
             .ConfigureAwait(false);
     }
 
-    /// <summary>Which card each Anki row became, paired by the key of the mask or group it stands for.</summary>
     private static IEnumerable<(long PackageCardId, string CardId)> PairOcclusion(
         FlashcardFactSaved saved, AnkiMaterialNote note)
     {

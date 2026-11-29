@@ -7,10 +7,6 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services;
 
-/// <summary>
-/// Central localization service that merges translations from all registered sources
-/// and resolves keys for the current culture.
-/// </summary>
 public class LocalizationService : ILocalizationService
 {
     private readonly IEnumerable<ITranslationSource> _sources;
@@ -27,12 +23,7 @@ public class LocalizationService : ILocalizationService
     /// <inheritdoc />
     public event EventHandler? LanguageChanged;
 
-    /// <summary>
-    /// Creates a new localization service.
-    /// </summary>
-    /// <param name="sources">Translation sources; later sources override earlier for the same key.</param>
-    /// <param name="logger">Logger for errors and diagnostics.</param>
-    /// <param name="defaultCulture">Default culture code when a requested culture fails to load (e.g. "en").</param>
+    // Later sources override earlier ones for the same key.
     public LocalizationService(
         IEnumerable<ITranslationSource> sources,
         ILoggerService logger,
@@ -103,7 +94,6 @@ public class LocalizationService : ILocalizationService
     /// <inheritdoc />
     public Task<IEnumerable<LanguageManifest>> GetAvailableLanguagesAsync()
     {
-        // Built-in core language packs; later aggregate from sources or a manifest.
         var list = new List<LanguageManifest>
         {
             new() { Code = "en", Name = "English", NativeName = "English" },

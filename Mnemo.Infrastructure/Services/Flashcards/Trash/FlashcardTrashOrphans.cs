@@ -9,16 +9,9 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 
-/// <summary>
-/// Material left with nothing to show once a permanent deletion took the last card it made.
-/// </summary>
-/// <remarks>
-/// The ordinary delete path already clears these away, so a purge that left them behind would grow a
-/// collection of material nobody can study and nobody asked to keep.
-/// </remarks>
+/// <summary>The ordinary delete path clears this material too. A purge must clear it as well.</summary>
 internal static class FlashcardTrashOrphans
 {
-    /// <summary>Destroys the named material and queues the files it was the reason to keep.</summary>
     public static async Task DestroyFactsAsync(
         SqliteConnection writer,
         SqliteTransaction tx,

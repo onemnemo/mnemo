@@ -7,11 +7,7 @@ using Mnemo.Infrastructure.Storage;
 
 namespace Mnemo.Infrastructure.Services.ImportExport.Adapters.Anki;
 
-/// <summary>
-/// The stock note type a note type was first created from, as Anki records it. Kept even after a
-/// user renames the type or edits its templates, which is what makes a built-in image occlusion
-/// type recognisable without trusting its translated name.
-/// </summary>
+/// <summary>Survives a rename or template edit. Image occlusion is found without trusting its translated name.</summary>
 internal enum AnkiStockKind
 {
     Unknown = 0,
@@ -23,17 +19,7 @@ internal enum AnkiStockKind
     ImageOcclusion = 6,
 }
 
-/// <summary>
-/// One of a note type's card templates: its raw question and answer formats, and which fields
-/// each side shows as positions in the note's fields.
-/// </summary>
-/// <remarks>
-/// Anki repeats the question on the answer through <c>FrontSide</c>, so a field the question
-/// already showed is not counted again in <see cref="BackFields"/>.
-/// </remarks>
-/// <param name="ClozeField">The field the template runs the cloze filter over, when it does.</param>
-/// <param name="FrontFilters">The furigana filter the question runs a field through, by field position.</param>
-/// <param name="BackFilters">The same for the fields <see cref="BackFields"/> lists.</param>
+/// <summary>A field the question already shows through FrontSide is not in BackFields.</summary>
 internal sealed record AnkiTemplate(
     int Ord,
     string Name,
@@ -45,7 +31,6 @@ internal sealed record AnkiTemplate(
     IReadOnlyDictionary<int, AnkiFuriganaFilter>? FrontFilters = null,
     IReadOnlyDictionary<int, AnkiFuriganaFilter>? BackFilters = null);
 
-/// <summary>A note type's field names, the templates it makes cards from, and what kind it is.</summary>
 internal sealed record AnkiNoteType(
     long Id,
     string Name,
@@ -57,9 +42,7 @@ internal sealed record AnkiNoteType(
 {
     public AnkiTemplate? TemplateFor(int ord) => Templates.FirstOrDefault(t => t.Ord == ord);
 
-    /// <summary>
-    /// Where a stock field sits, found by its Anki tag so a renamed or reordered field is still found. Null when deleted.
-    /// </summary>
+    /// <summary>Found by tag. A renamed or reordered field is still found. Null when deleted.</summary>
     public int? FieldIndexByTag(int tag)
     {
         if (FieldTags is not null && FieldTags.Any(t => t is not null))
@@ -76,18 +59,11 @@ internal sealed record AnkiNoteType(
         return tag < FieldNames.Count ? tag : null;
     }
 
-    /// <summary>The field the deletions live in, as the first template that names one says.</summary>
     public int? ClozeField => Templates.Select(t => t.ClozeField).FirstOrDefault(f => f is not null);
 
-    /// <summary>Anki's built-in image occlusion type, which is a cloze type over mask shapes rather than text.</summary>
     public bool IsImageOcclusion => StockKind == AnkiStockKind.ImageOcclusion;
 }
 
-/// <summary>
-/// Reads the note types a collection defines, from either place Anki has kept them: the JSON
-/// <c>col.models</c> column of the legacy layouts, or the <c>notetypes</c>, <c>fields</c> and
-/// <c>templates</c> tables of <c>collection.anki21b</c>, whose configs are protobuf blobs.
-/// </summary>
 internal static class AnkiNoteTypeReader
 {
     private const int AnkiClozeModelType = 1;
@@ -100,18 +76,13 @@ internal static class AnkiNoteTypeReader
     private const int TemplateConfigQuestionField = 1;
     private const int TemplateConfigAnswerField = 2;
 
-    /// <summary>A marker in an Anki card template, which is a field name, a filtered one, or one of Anki's own.</summary>
     private static readonly Regex TemplateMarkerRegex = new(@"\{\{([^{}]+)\}\}", RegexOptions.Compiled);
 
     private static readonly Regex UnseenElementRegex = new(
         @"<[a-z][^>]*(?:\bhidden\b|display\s*:\s*none)[^>]*>",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    /// <summary>
-    /// Every note type the collection defines, keyed by id. Empty when neither place holds any,
-    /// and a note type whose config cannot be read is skipped rather than failing the import.
-    /// </summary>
-    /// <param name="modelsJson">The <c>col.models</c> column, which the newer schema leaves empty.</param>
+    /// <summary>A note type whose config cannot be read is skipped rather than failing the import.</summary>
     public static async Task<IReadOnlyDictionary<long, AnkiNoteType>> ReadAsync(
         SqliteConnection connection,
         string? modelsJson,
@@ -124,10 +95,7 @@ internal static class AnkiNoteTypeReader
         return await ReadRelationalAsync(connection, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Registers the collation Anki declares on its name columns. Plain SQLite does not know it,
-    /// and any statement that sorts or compares those columns fails without it.
-    /// </summary>
+    /// <summary>Plain SQLite lacks the unicase collation Anki declares. Queries on name columns fail without this.</summary>
     public static void RegisterCollations(SqliteConnection connection) =>
         connection.CreateCollation("unicase", (a, b) => string.Compare(a, b, StringComparison.OrdinalIgnoreCase));
 
@@ -216,8 +184,7 @@ internal static class AnkiNoteTypeReader
             }
         }
 
-        // An exported package keeps the field and template rows of note types it left out, so rows
-        // are only ever read for a note type the package still defines.
+        // Rows of left out note types survive in exports. Read them only for defined types.
         var fieldsByType = new Dictionary<long, SortedDictionary<int, string>>();
         var tagsByType = new Dictionary<long, SortedDictionary<int, int?>>();
         await using (var command = connection.CreateCommand())
@@ -360,8 +327,7 @@ internal static class AnkiNoteTypeReader
     {
         var front = FieldPositions(question, fieldNames, hidden: false);
         front = WithoutAnswersHiddenByCss(front, question, answer, fieldNames, css);
-        // A typed answer or a hint on the question holds what is being asked for, so it belongs
-        // on the back even when the answer side does not repeat it.
+        // A typed answer or hint holds what is asked for. It belongs on the back.
         var back = FieldPositions(answer, fieldNames, hidden: null)
             .Concat(FieldPositions(question, fieldNames, hidden: true))
             .Distinct()
@@ -375,12 +341,7 @@ internal static class AnkiNoteTypeReader
         return new AnkiTemplate(ord, name, question, answer, front, back, clozeField, frontFilters, backFilters);
     }
 
-    /// <summary>
-    /// Drops from the question the fields it only places inside elements the note type's CSS hides
-    /// there, when the answer then shows them. Templates such as a language deck's use one layout for
-    /// both faces and hide the answer parts of the front with a face class. A question left with
-    /// nothing to show is kept as it was.
-    /// </summary>
+    /// <summary>A question left with nothing to show is kept as it was.</summary>
     private static int[] WithoutAnswersHiddenByCss(
         int[] front, string question, string answer, IReadOnlyList<string> fieldNames, string? css)
     {
@@ -395,7 +356,7 @@ internal static class AnkiNoteTypeReader
         return kept.Length > 0 ? kept : front;
     }
 
-    /// <summary>The furigana filter a template runs each field through, by field position. The first one found for a field wins.</summary>
+    /// <summary>The first filter found for a field is used.</summary>
     private static Dictionary<int, AnkiFuriganaFilter> FuriganaFilters(string template, IReadOnlyList<string> fieldNames, bool? hidden)
     {
         var filters = new Dictionary<int, AnkiFuriganaFilter>();
@@ -425,15 +386,7 @@ internal static class AnkiNoteTypeReader
         return filters;
     }
 
-    /// <summary>
-    /// Which of a note type's fields a template shows, in the order it shows them. A marker naming
-    /// something that is not a field, whether one of Anki's own or a conditional section, is left
-    /// out rather than guessed at.
-    /// </summary>
-    /// <param name="hidden">
-    /// True for only the fields behind a <c>type:</c> or <c>hint:</c> filter, false for only the
-    /// others, null for every field.
-    /// </param>
+    /// <summary>Markers that name no field are left out. A null hidden takes every field.</summary>
     private static int[] FieldPositions(string template, IReadOnlyList<string> fieldNames, bool? hidden)
     {
         if (string.IsNullOrEmpty(template))
@@ -448,7 +401,7 @@ internal static class AnkiNoteTypeReader
             if (IsUnseen(template, match.Index))
                 continue;
 
-            // Filters stack ahead of the field name, as in "{{text:furigana:Reading}}".
+            // Filters stack ahead of the field name. See "{{text:furigana:Reading}}" for the shape.
             var colon = token.LastIndexOf(':');
             var isHidden = colon >= 0 && token[..colon].Split(':', StringSplitOptions.TrimEntries)
                 .Any(f => f.Equals("type", StringComparison.OrdinalIgnoreCase) || f.Equals("hint", StringComparison.OrdinalIgnoreCase));
@@ -470,11 +423,7 @@ internal static class AnkiNoteTypeReader
         return positions.ToArray();
     }
 
-    /// <summary>
-    /// Whether a marker is never read by a person: inside a tag's attributes, such as a link
-    /// address built from a deck id, or directly inside an element that is hidden. Templates park
-    /// the data their scripts read in hidden elements, and none of it belongs on a card.
-    /// </summary>
+    /// <summary>Templates park script data in hidden elements. None of it belongs on a card.</summary>
     private static bool IsUnseen(string template, int index)
     {
         var before = template[..index];
@@ -488,7 +437,6 @@ internal static class AnkiNoteTypeReader
         return element is not null && !before.AsSpan(element.Index + element.Length).Contains("</", StringComparison.Ordinal);
     }
 
-    /// <summary>The field a template runs the cloze filter over. Null when the template names none.</summary>
     private static int? ClozeFieldPosition(string template, IReadOnlyList<string> fieldNames)
     {
         if (string.IsNullOrEmpty(template))

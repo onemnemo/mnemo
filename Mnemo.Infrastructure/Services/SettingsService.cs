@@ -26,7 +26,7 @@ public class SettingsService : ISettingsService
 
         var result = await _storage.LoadAsync<T>(key).ConfigureAwait(false);
 
-        // Do not treat success+false / success+0 as "missing": only JSON null / absent key uses default.
+        // Success with false or 0 is not missing. Only a null or absent key uses the default.
         if (!result.IsSuccess || result.Value is null)
             return defaultValue;
 
@@ -34,16 +34,13 @@ public class SettingsService : ISettingsService
         return result.Value;
     }
 
-    /// <summary>
-    /// Checks for a stored key, including null values. Returns true on read failure to prevent
-    /// default initialization from overwriting unreadable settings.
-    /// </summary>
+    /// <summary>Returns true on read failure so default initialization cannot overwrite unreadable settings.</summary>
     public async Task<bool> ExistsAsync(string key)
     {
         if (_cache.TryGetValue(key, out var cached))
             return cached is not null;
 
-        // Check existence without populating the typed cache with a JsonElement.
+        // Loads as object so the typed cache never holds a JsonElement.
         var stored = await _storage.LoadAsync<object>(key).ConfigureAwait(false);
         if (stored.IsSuccess)
             return stored.Value is not null;
@@ -51,21 +48,7 @@ public class SettingsService : ISettingsService
         return stored.Exception is not null;
     }
 
-    /// <summary>
-    /// Writes a setting, and throws if it did not reach storage.
-    /// </summary>
-    /// <remarks>
-    /// The cache is filled and the event raised only once the write has actually landed.
-    /// Doing either first reports a change that did not happen: the cache would answer
-    /// reads with a value no restart could produce, and listeners would act on it. The
-    /// API key row is the case that matters, where the difference is between being told
-    /// the key is saved and finding out at the next launch that it is not.
-    ///
-    /// A throw rather than a returned failure because a lost write is not an outcome any
-    /// caller has a sensible answer to, and it stops a request handler replying 200 to a
-    /// write that vanished.
-    /// </remarks>
-    /// <exception cref="InvalidOperationException">The value could not be persisted.</exception>
+    /// <summary>Updates the cache and raises the change event only after a successful write. Throws on failure so a request cannot reply 200 to a lost write.</summary>
     public async Task SetAsync<T>(string key, T value)
     {
         var result = await _storage.SaveAsync(key, value).ConfigureAwait(false);

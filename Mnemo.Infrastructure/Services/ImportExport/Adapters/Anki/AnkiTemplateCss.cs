@@ -2,14 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Mnemo.Infrastructure.Services.ImportExport.Adapters.Anki;
 
-/// <summary>
-/// A small reader for the one thing a note type's CSS does that changes which side a field is on:
-/// hiding an element with <c>visibility: hidden</c> or <c>display: none</c>. It understands class,
-/// tag and descendant selectors and nothing else, so a rule it cannot read hides nothing. Rules
-/// inside an at-rule such as <c>@media</c> are not read. A selector that starts at <c>.card</c> or
-/// <c>.nightMode</c> is read as written, which is a plain descendant of those classes and so never
-/// matches a template, since a template does not include them.
-/// </summary>
+/// <summary>Only tag and class selectors count, including descendant ones. At-rules are skipped.</summary>
 internal sealed class AnkiTemplateCss
 {
     private static readonly Regex CommentRegex = new(@"/\*[\s\S]*?\*/", RegexOptions.Compiled);
@@ -38,10 +31,8 @@ internal sealed class AnkiTemplateCss
 
     private sealed record Element(string Tag, HashSet<string> Classes);
 
-    // One compound per step of a descendant selector: a tag and the classes it needs.
     private sealed record Compound(string? Tag, string[] Classes);
 
-    // Display says which property the rule sets, and Order where in the style sheet it came.
     private sealed record Selector(Compound[] Steps, bool Display, int Order);
 
     public AnkiTemplateCss(string? css)
@@ -70,9 +61,7 @@ internal sealed class AnkiTemplateCss
             }
         }
 
-        // A later rule for the same kind of element that is at least as specific and sets the same
-        // property back undoes the hiding. A less specific one, or one for another property such as
-        // a grid layout, does not.
+        // A later rule undoes a hide only when it is at least as specific and sets the same property.
         _hiding.RemoveAll(hiding => showing.Any(shown =>
             shown.Display == hiding.Display
             && shown.Order > hiding.Order
@@ -80,7 +69,6 @@ internal sealed class AnkiTemplateCss
             && SameCompound(shown.Steps[^1], hiding.Steps[^1])));
     }
 
-    /// <summary>The style sheet with every at-rule removed, braces and all.</summary>
     private static string WithoutAtRules(string css)
     {
         var kept = new System.Text.StringBuilder(css.Length);
@@ -115,10 +103,7 @@ internal sealed class AnkiTemplateCss
 
     public bool HidesAnything => _hiding.Count > 0;
 
-    /// <summary>
-    /// The field names a template places only inside hidden elements, so a person never sees them
-    /// when the template is rendered. A field that appears anywhere visible is not in the set.
-    /// </summary>
+    /// <summary>A field that appears anywhere visible is left out.</summary>
     public HashSet<string> HiddenFields(string template)
     {
         var shown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -208,7 +193,7 @@ internal sealed class AnkiTemplateCss
         var steps = new List<Compound>();
         foreach (var part in text.Replace(">", " ", StringComparison.Ordinal).Split([' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
         {
-            // Anything beyond tags and classes, such as an id, an attribute or a pseudo class, is not read.
+            // Selectors beyond tags and classes are not read.
             if (!Regex.IsMatch(part, @"^[a-zA-Z0-9]*(\.[a-zA-Z0-9_-]+)*$") || part == ".")
                 return null;
 

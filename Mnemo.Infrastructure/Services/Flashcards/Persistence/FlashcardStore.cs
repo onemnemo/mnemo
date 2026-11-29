@@ -9,12 +9,7 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>
-/// SQLite-backed <see cref="IFlashcardStore"/>. Holds one owned writer connection (WAL,
-/// foreign keys on) guarded by a single-writer semaphore, so every write is serialized and each
-/// <see cref="WriteAsync"/> body commits as one atomic transaction. Reads open short-lived pooled
-/// connections and run concurrently.
-/// </summary>
+/// <summary>Each WriteAsync body commits as one atomic transaction on a single owned writer connection.</summary>
 public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
 {
     private readonly string _connectionString;
@@ -26,8 +21,6 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
     private SqliteConnection? _writer;
     private bool _initialized;
 
-    /// <param name="databasePath">Optional absolute DB path (tests). Defaults to app user data <c>mnemo.db</c>.</param>
-    /// <param name="time">Clock the migrations stamp from. Defaults to the system clock.</param>
     public FlashcardStore(ILoggerService logger, string? databasePath = null, TimeProvider? time = null)
     {
         _logger = logger;
@@ -133,24 +126,13 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
     {
         await using var cmd = connection.CreateCommand();
         // foreign_keys must be set per connection so ON DELETE CASCADE/SET NULL actually fire.
-        // busy_timeout guards the rare cross-connection contention window; WAL is a database-level
-        // setting but is cheap to (re)assert and only meaningfully applied by the writer.
         cmd.CommandText = isWriter
             ? "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;"
             : "PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;";
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Brings a database up to <see cref="FlashcardStoreSchema.TargetVersion"/>, from whatever
-    /// version it is actually on.
-    /// </summary>
-    /// <remarks>
-    /// The whole upgrade runs inside one transaction: a build interrupted halfway leaves the
-    /// database on the version it started on rather than on a half-migrated shape no version
-    /// number describes. Steps run in ascending order and only those above the stored version,
-    /// so a database that skipped several releases gets each one in turn.
-    /// </remarks>
+    /// <remarks>The upgrade runs in one transaction so an interrupted run leaves the version it started on.</remarks>
     private async Task EnsureSchemaVersionAsync(SqliteConnection writer, CancellationToken cancellationToken)
     {
         await using var check = writer.CreateCommand();
@@ -170,7 +152,7 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
 
                 await using var alter = writer.CreateCommand();
                 alter.Transaction = tx;
-                // Names come from a constant in this assembly, never from a caller.
+                // Names come from a constant in this assembly. Callers never supply them.
                 alter.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition};";
                 await alter.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }

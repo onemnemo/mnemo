@@ -8,10 +8,6 @@ using Mnemo.Core.Models.Statistics;
 
 namespace Mnemo.Infrastructure.Services.Statistics;
 
-/// <summary>
-/// Process-local statistics store used by tests and ephemeral scenarios. Behaviorally equivalent
-/// to <see cref="SqliteStatisticsStore"/>, which has its own tests against a database on disk.
-/// </summary>
 internal sealed class InMemoryStatisticsStore : IStatisticsStore
 {
     private readonly ConcurrentDictionary<string, StatisticsRecord> _records = new(StringComparer.Ordinal);

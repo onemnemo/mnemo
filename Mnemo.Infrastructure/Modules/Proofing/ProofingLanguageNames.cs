@@ -3,14 +3,8 @@ using System.Globalization;
 
 namespace Mnemo.Infrastructure.Modules.Proofing;
 
-/// <summary>Reads language tags out of dictionary file stems and names them in English.</summary>
 public static class ProofingLanguageNames
 {
-    /// <summary>
-    /// The language tag a dictionary file stem names. Only the leading <c>ll_RR</c> or <c>ll</c> part
-    /// counts and the rest is ignored, so <c>de_DE_frami</c> gives <c>de-DE</c>. Returns false when
-    /// the stem does not start with a language this machine knows.
-    /// </summary>
     public static bool TryParseId(string? stem, out string id)
     {
         id = string.Empty;
@@ -37,11 +31,6 @@ public static class ProofingLanguageNames
         }
     }
 
-    /// <summary>
-    /// The English language and region names for a tag, built from the language and the region
-    /// separately so <c>nb-NO</c> reads as Norwegian Bokmal and Norway. The region is empty when the
-    /// tag has none or the machine cannot name it.
-    /// </summary>
     public static (string Language, string Region) Describe(string id)
     {
         var parts = id.Split('-');

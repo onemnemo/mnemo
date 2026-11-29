@@ -11,57 +11,29 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>Card content counts for a deck.</summary>
 public readonly record struct FlashcardDeckCardCounts(int Total, int Active, int Suspended);
 
-/// <summary>
-/// Row-level access to <c>FlashcardCards</c> (content only). Scheduling lives in
-/// <see cref="IScheduleRepository"/>; the paged query joins the two into <see cref="FlashcardView"/>.
-/// </summary>
+/// <summary>Content only. Scheduling lives in IScheduleRepository.</summary>
 public interface ICardRepository
 {
     Task<Flashcard?> GetAsync(SqliteConnection conn, string cardId, CancellationToken cancellationToken);
     Task<IReadOnlyList<Flashcard>> ListByDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// The material behind the cards filed in one deck, whichever deck each piece of material itself
-    /// names. Material stays filed where it was written while a card it made is moved to another
-    /// deck, so asking the material where it lives finds neither the material a delete is about to
-    /// strip of its last card nor, on its own, the material that will be left untouched.
-    /// </summary>
-    /// <remarks>
-    /// Deliberately all owned, held cards included: deleting the deck destroys those too, so their
-    /// material is left with just as little behind it as the live ones' is.
-    /// </remarks>
+    /// <summary>Found through the cards in this deck. Includes held cards because deleting the deck destroys them.</summary>
     Task<IReadOnlyList<string>> ListFactIdsInDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Where a piece of material really sits: the deck its oldest card is filed in, or null when it
-    /// has no cards at all. A live card wins over one the trash is holding.
-    /// </summary>
-    /// <remarks>Deliberately all owned, for the same reason the card keys read is.</remarks>
+    /// <summary>A live card is used ahead of a held one.</summary>
     Task<string?> GetFactDeckAsync(SqliteConnection conn, string factId, CancellationToken cancellationToken);
-
-    /// <summary>The oldest live card of every deck that has one.</summary>
 
     Task<FlashcardDeckCardCounts> GetCountsAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
     Task<FlashcardCardPage> GetPageAsync(SqliteConnection conn, FlashcardCardQuery query, DateTimeOffset now, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Active card+schedule views for building a study queue: optionally filtered to a set of FSRS
-    /// states and/or a due cutoff, ordered by due date, capped at <paramref name="limit"/>.
-    /// </summary>
-    /// <param name="notBuriedAt">
-    /// When set, cards buried past this instant are left out, and the cap is spent on cards that can
-    /// actually be shown. Null asks for the queue burying does not apply to.
-    /// </param>
     Task<IReadOnlyList<FlashcardView>> GetActiveViewsAsync(SqliteConnection conn, string deckId, IReadOnlyList<int>? fsrsStates, DateTimeOffset? dueOnOrBefore, int limit, DateTimeOffset? notBuriedAt, CancellationToken cancellationToken);
     Task<IReadOnlyList<Flashcard>> SearchAsync(SqliteConnection conn, string text, FlashcardSearchScope scope, int limit, CancellationToken cancellationToken);
 
     Task InsertAsync(SqliteConnection conn, SqliteTransaction tx, Flashcard card, CancellationToken cancellationToken);
 
-    /// <summary>Insert-or-update by id (migration path). Uses ON CONFLICT DO UPDATE (never REPLACE),
-    /// so the 1:1 scheduling row is not cascade-deleted.</summary>
+    /// <summary>Uses ON CONFLICT DO UPDATE because REPLACE would cascade delete the 1:1 scheduling row.</summary>
     Task UpsertAsync(SqliteConnection conn, SqliteTransaction tx, Flashcard card, CancellationToken cancellationToken);
 
     Task UpdateAsync(SqliteConnection conn, SqliteTransaction tx, Flashcard card, CancellationToken cancellationToken);
@@ -78,14 +50,9 @@ public sealed class CardRepository : ICardRepository
         "c.Id, c.DeckId, c.Type, c.Front, c.Back, c.TagsJson, c.State, c.IsFlagged, c.AttachmentsJson, " +
         "c.SourceType, c.SourceId, c.SourceLabel, c.CreatedAt, c.UpdatedAt, c.FactId, c.LayoutKey";
 
-    /// <summary>How many columns <see cref="SelectColumns"/> reads, for callers that select more.</summary>
     private const int CardColumnCount = 16;
 
-    /// <summary>
-    /// What every ordinary read adds so a card the trash is holding stays out of it. Held cards keep
-    /// their rows, their schedules and their review history, and are simply not part of the library
-    /// until they are restored.
-    /// </summary>
+    /// <summary>Keeps held cards out of every ordinary read.</summary>
     private const string Live = "c.TrashId IS NULL";
 
     private const string ScheduleColumns =
@@ -239,7 +206,7 @@ public sealed class CardRepository : ICardRepository
             _ => "s.DueDate"
         };
         var direction = query.SortDescending ? "DESC" : "ASC";
-        // New cards' due dates are queue order, so they sort between due now and due later.
+        // New cards' due dates are queue positions so they sort between due and later.
         var orderBy = query.Sort == FlashcardCardSort.Due
             ? $"CASE WHEN c.State = 1 THEN 3 WHEN s.FsrsState = 0 THEN 1 WHEN s.DueDate > $now THEN 2 ELSE 0 END {direction}, s.DueDate {direction}"
             : $"{orderColumn} {direction}";
@@ -247,7 +214,6 @@ public sealed class CardRepository : ICardRepository
         var items = new List<FlashcardView>();
         await using (var pageCmd = conn.CreateCommand())
         {
-            // The queue the session draws from: active, unburied new cards by due date then id.
             var ranked = !string.IsNullOrWhiteSpace(query.DeckId);
             var rankCte = ranked
                 ? """
@@ -316,7 +282,6 @@ public sealed class CardRepository : ICardRepository
 
         await using var cmd = conn.CreateCommand();
         var stateClause = scope == FlashcardSearchScope.IncludeSuspended ? string.Empty : "AND c.State = 0";
-        // Rank best match first (bm25 ascending), tie-break by most-recently edited.
         cmd.CommandText = $"""
             SELECT {SelectColumns}
             FROM FlashcardCardsFts fts
@@ -374,9 +339,7 @@ public sealed class CardRepository : ICardRepository
     {
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
-        // FactId and LayoutKey are not in the SET list: which material a card came from is not
-        // something a content edit gets to change, and leaving them out means a caller holding an
-        // older copy of the record cannot blank them by accident.
+        // FactId and LayoutKey are not in the SET list so a stale copy cannot blank them.
         cmd.CommandText = """
             UPDATE FlashcardCards SET
                 DeckId = $deck, Type = $type, Front = $front, Back = $back, TagsJson = $tags,
@@ -395,8 +358,7 @@ public sealed class CardRepository : ICardRepository
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         var inClause = BuildInClause(cmd, cardIds);
-        // A card the trash is holding is not this delete's to take. It belongs to a trash entry,
-        // and only that entry finishing can destroy it.
+        // Held cards are skipped because only their trash entry can destroy them.
         cmd.CommandText = $"DELETE FROM FlashcardCards WHERE Id IN ({inClause}) AND TrashId IS NULL;";
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -408,8 +370,7 @@ public sealed class CardRepository : ICardRepository
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         var inClause = BuildInClause(cmd, cardIds);
-        // A deck the trash is holding cannot take cards in: moving one there would hide it until
-        // the deck came back, and put it somewhere the user cannot get it out of in the meantime.
+        // A held deck cannot take cards in because they would be hidden until it returned.
         cmd.CommandText =
             $"UPDATE FlashcardCards SET DeckId = $deck, UpdatedAt = $now WHERE Id IN ({inClause}) AND TrashId IS NULL " +
             "  AND EXISTS (SELECT 1 FROM FlashcardDecks WHERE Id = $deck AND TrashId IS NULL);";
@@ -450,7 +411,7 @@ public sealed class CardRepository : ICardRepository
 
     private static string BuildFtsQuery(string text)
     {
-        // Turn free text into a prefix-match AND query, quoting each term to neutralise FTS operators.
+        // Terms are quoted so FTS operators in typed text are neutralised.
         var terms = text.Split(new[] { ' ', '\t', '\n' }, StringSplitOptions.RemoveEmptyEntries);
         if (terms.Length == 0)
             return "\"\"";

@@ -3,15 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
 
-/// <summary>
-/// The <c>flashcards.db</c> file inside a <c>.mnemo</c> package: a SQLite database of one table per
-/// kind of row, each holding an id and a JSON snapshot.
-/// </summary>
-/// <remarks>
-/// <c>Decks</c> and <c>Folders</c> are the original two tables and their shape is frozen, so a
-/// package this build writes still opens in a build that predates the rest. Every later table is
-/// read only if it is there, which is what lets an older package import unchanged.
-/// </remarks>
+/// <summary>Decks and Folders keep their shape. Later tables are read only if present.</summary>
 internal static class FlashcardPayloadDatabase
 {
     public const string FileName = "flashcards.db";
@@ -51,14 +43,12 @@ internal static class FlashcardPayloadDatabase
         );
         """;
 
-    /// <summary>Writes a whole snapshot into a fresh database and returns its bytes.</summary>
     public static byte[] Write(FlashcardPayloadSnapshot snapshot)
     {
         var tempPath = Path.Combine(Path.GetTempPath(), $"mnemo-flashcards-{Guid.NewGuid():N}.db");
         try
         {
-            // Pooling is off so disposing the connection releases the temp file immediately, without
-            // a process wide pool clear that would disrupt other stores' live connections.
+            // Pooling is off so the temp file is released on dispose rather than by a pool clear that would disrupt other stores.
             using (var connection = new SqliteConnection($"Data Source={tempPath};Pooling=False"))
             {
                 connection.Open();
@@ -87,10 +77,7 @@ internal static class FlashcardPayloadDatabase
         }
     }
 
-    /// <summary>
-    /// Reads a package's database back. Tables the writing build did not have are simply absent and
-    /// come back empty.
-    /// </summary>
+    /// <summary>Tables the writing build did not have come back empty.</summary>
     public static FlashcardPayloadSnapshot Read(byte[] databaseBytes)
     {
         var tempPath = Path.Combine(Path.GetTempPath(), $"mnemo-flashcards-import-{Guid.NewGuid():N}.db");

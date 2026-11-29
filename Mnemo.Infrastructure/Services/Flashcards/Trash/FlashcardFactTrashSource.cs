@@ -11,16 +11,10 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 
-/// <summary>
-/// The trash's view of one piece of material. Deleting material takes every card it makes, wherever
-/// those cards were filed, because a card without its material has nothing left to generate it.
-/// </summary>
 public sealed class FlashcardFactTrashSource : ITrashSource
 {
-    /// <summary>The ledger kind deleted material is filed under.</summary>
     public const string TrashKind = "fact";
 
-    /// <summary>Tables that, holding the same entry, mean the entry is not a material entry.</summary>
     private static readonly string[] Above = ["LibraryFolders", "FlashcardDecks"];
 
     private const string SnapshotSql = """
@@ -38,10 +32,8 @@ public sealed class FlashcardFactTrashSource : ITrashSource
         _logger = logger;
     }
 
-    /// <inheritdoc />
     public string Kind => TrashKind;
 
-    /// <inheritdoc />
     public Task<TrashSnapshot?> PrepareAsync(string itemId, CancellationToken cancellationToken = default) =>
         _store.ReadAsync(async (conn, ct) =>
         {
@@ -62,7 +54,6 @@ public sealed class FlashcardFactTrashSource : ITrashSource
             return snapshot with { ContainedCount = contained };
         }, cancellationToken);
 
-    /// <inheritdoc />
     public Task<TrashSnapshot?> CaptureAsync(string itemId, string entryId, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
@@ -83,9 +74,7 @@ public sealed class FlashcardFactTrashSource : ITrashSource
                 .MarkAsync(writer, tx, "FlashcardFacts", [itemId], entryId, ct)
                 .ConfigureAwait(false);
 
-            // Every card this material makes goes with it, including one somebody filed into another
-            // deck. Without the material the card cannot be regenerated or edited, so leaving it
-            // behind would leave a card nothing can maintain.
+            // Cards in other decks are taken as well. A card without its material cannot be maintained.
             await TrashSql.ExecuteForEntryAsync(
                 writer,
                 tx,
@@ -104,7 +93,6 @@ public sealed class FlashcardFactTrashSource : ITrashSource
             return snapshot with { ContainedCount = contained };
         }, cancellationToken);
 
-    /// <inheritdoc />
     public Task<TrashRestore> RestoreAsync(
         string entryId,
         TrashRestoreTarget? target = null,
@@ -120,8 +108,6 @@ public sealed class FlashcardFactTrashSource : ITrashSource
 
             if (placement.MoveToId is { } deckId)
             {
-                // The material moves, and so does any card of it whose own deck has gone. A card whose
-                // deck is still there keeps its filing: somebody put it in that deck on purpose.
                 await using var moveFact = writer.CreateCommand();
                 moveFact.Transaction = tx;
                 moveFact.CommandText = "UPDATE FlashcardFacts SET DeckId = $deck WHERE TrashId = $entry;";
@@ -150,7 +136,6 @@ public sealed class FlashcardFactTrashSource : ITrashSource
             return new TrashRestore(TrashRestoreOutcome.Restored, placement.DeckId, placement.DeckName);
         }, cancellationToken);
 
-    /// <inheritdoc />
     public Task<TrashPurge> PurgeAsync(string entryId, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
@@ -164,17 +149,14 @@ public sealed class FlashcardFactTrashSource : ITrashSource
             return TrashPurge.Done();
         }, cancellationToken);
 
-    /// <inheritdoc />
     public Task<bool> HoldsAsync(string entryId, CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) =>
             TrashSql.HoldsAsync(conn, "FlashcardFacts", Above, entryId, ct), cancellationToken);
 
-    /// <inheritdoc />
     public Task<IReadOnlyCollection<string>> HeldEntryIdsAsync(CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) =>
             TrashSql.HeldEntryIdsAsync(conn, "FlashcardFacts", Above, ct), cancellationToken);
 
-    /// <inheritdoc />
     public Task ReleaseAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
@@ -182,10 +164,7 @@ public sealed class FlashcardFactTrashSource : ITrashSource
             await TrashSql.ClearMarksAsync(writer, tx, "FlashcardFacts", entryIds, ct).ConfigureAwait(false);
         }, cancellationToken);
 
-    /// <summary>
-    /// The material's own heading: the field its card type sorts by, or the first field with anything
-    /// in it when the type has been deleted or its sort field renamed.
-    /// </summary>
+    /// <summary>The heading is the sort field. Otherwise it is the first filled field.</summary>
     private static async Task<TrashSnapshot?> ReadSnapshotAsync(
         SqliteCommand cmd, string factId, ILoggerService? logger, CancellationToken cancellationToken)
     {
@@ -206,8 +185,7 @@ public sealed class FlashcardFactTrashSource : ITrashSource
                 ? sorted
                 : null;
 
-        // The only other filled field of an occlusion fact is its masks document, which is not a
-        // heading, so the type's own name stands in.
+        // The masks document is not a heading. The type name stands in for occlusion.
         title ??= isOcclusion
             ? (reader.IsDBNull(4) ? string.Empty : reader.GetString(4))
             : values.Values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? string.Empty;

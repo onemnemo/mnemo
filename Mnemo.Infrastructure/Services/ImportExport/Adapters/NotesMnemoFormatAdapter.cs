@@ -5,12 +5,7 @@ namespace Mnemo.Infrastructure.Services.ImportExport.Adapters;
 
 public sealed class NotesMnemoFormatAdapter : IContentFormatAdapter
 {
-    /// <summary>
-    /// What a notes package carries. Proofing rides along because the languages a note is checked in
-    /// and the words it accepts are part of that note, and this is the only route a user has to a
-    /// package that holds notes at all; left out, they are lost on every export and every restore.
-    /// The count the caller sees stays the note count, since proofing is not a thing anyone selected.
-    /// </summary>
+    /// <summary>Proofing belongs to each note so leaving it out would lose it on every export and restore.</summary>
     private static readonly string[] PayloadTypes = ["notes", "proofing"];
 
     private readonly IMnemoPackageService _packageService;

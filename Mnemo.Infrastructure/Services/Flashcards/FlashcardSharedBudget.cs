@@ -10,13 +10,8 @@ using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Flashcards;
 
-/// <summary>What is left of the shared daily limit, for new cards and for reviews.</summary>
 public readonly record struct SharedRemaining(int New, int Reviews);
 
-/// <summary>
-/// The optional limit across all decks. When it is switched on, the day's new cards and reviews
-/// are counted over every deck and whatever is left caps each deck on top of its own preset.
-/// </summary>
 public sealed class FlashcardSharedBudget
 {
     public const string EnabledKey = "Flashcards.SharedLimit.Enabled";
@@ -48,7 +43,6 @@ public sealed class FlashcardSharedBudget
         _clock = clock;
     }
 
-    /// <summary>What is left today, or null when the limit is off. <paramref name="appHour"/> is the study day hour, when there is one.</summary>
     public async Task<SharedRemaining?> RemainingAsync(SqliteConnection conn, int? appHour, CancellationToken cancellationToken)
     {
         if (!await _settings.GetAsync(EnabledKey, false).ConfigureAwait(false))
@@ -72,8 +66,8 @@ public sealed class FlashcardSharedBudget
                 presets[preset.Id] = preset;
 
             var standardHour = FlashcardPreset.CreateStandard(_clock.Now).DayStartHour;
-            // Decks in the trash count too, so trashing a studied deck does not hand its share back.
-            // A hard deleted deck leaves its rows behind with no preset, so they count on the standard day.
+            // Trashed decks count so trashing a studied deck does not hand its share back.
+            // Rows of a hard deleted deck have no preset so they count on the standard day.
             foreach (var (deckId, presetId) in await _decks.ListPresetIdsIncludingTrashedAsync(conn, cancellationToken).ConfigureAwait(false))
             {
                 var deckHour = presets.TryGetValue(presetId, out var p) ? p.DayStartHour : standardHour;

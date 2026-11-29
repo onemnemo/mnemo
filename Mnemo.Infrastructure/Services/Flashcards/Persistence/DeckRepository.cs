@@ -8,11 +8,9 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>Row-level access to <c>FlashcardDecks</c> (headers only, never cards).</summary>
 public interface IDeckRepository
 {
     Task<IReadOnlyList<FlashcardDeckHeader>> ListHeadersAsync(SqliteConnection conn, CancellationToken cancellationToken);
-    /// <summary>The preset of every deck, live or held by the trash, keyed by deck id.</summary>
     Task<IReadOnlyDictionary<string, string>> ListPresetIdsIncludingTrashedAsync(SqliteConnection conn, CancellationToken cancellationToken);
     Task<FlashcardDeckHeader?> GetHeaderAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
     Task UpsertAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardDeckHeader deck, CancellationToken cancellationToken);
@@ -28,10 +26,6 @@ public sealed class DeckRepository : IDeckRepository
     private const string SelectColumns =
         "Id, FolderId, PresetId, Name, Description, TagsJson, SortOrder, LastStudied, Icon, CreatedAt, UpdatedAt";
 
-    /// <summary>
-    /// What every ordinary read adds so a deck the trash is holding stays out of it. Held decks keep
-    /// their rows, their cards and their history until they are restored or purged.
-    /// </summary>
     private const string Live = "TrashId IS NULL";
 
     private readonly ILoggerService? _logger;
@@ -69,11 +63,7 @@ public sealed class DeckRepository : IDeckRepository
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? Read(reader) : null;
     }
 
-    /// <summary>
-    /// Where a save or a move actually files a deck, for the same reason a folder has one: a folder
-    /// the trash is holding cannot take anything in, so the deck goes to the root rather than out
-    /// of sight. A folder id with no row behind it yet is left as it is.
-    /// </summary>
+    /// <summary>A held folder cannot take decks. They go to the root so they stay visible.</summary>
     private const string LiveFolder =
         "(SELECT $folder WHERE NOT EXISTS (SELECT 1 FROM LibraryFolders WHERE Id = $folder AND TrashId IS NOT NULL))";
 
@@ -107,11 +97,7 @@ public sealed class DeckRepository : IDeckRepository
 
     public async Task<bool> DeleteAsync(SqliteConnection conn, SqliteTransaction tx, string deckId, CancellationToken cancellationToken)
     {
-        // Facts are not owned by the deck through a foreign key, because a fact has to survive
-        // things a deck row does not: a card it made can be moved to another deck and go on
-        // needing it. Deleting one here regardless of that would take a card the user kept
-        // elsewhere down with it, so material cleanup is the caller's job, done only for a fact
-        // that this delete leaves with nothing behind it anywhere.
+        // Facts are not deleted here because a card they made may have been moved elsewhere.
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = $"DELETE FROM FlashcardDecks WHERE Id = $id AND {Live};";

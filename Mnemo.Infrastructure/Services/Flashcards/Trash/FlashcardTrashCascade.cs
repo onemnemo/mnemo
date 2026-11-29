@@ -9,27 +9,8 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 
-/// <summary>
-/// What has to happen to rows the trash is holding when something above them is deleted outright.
-/// </summary>
-/// <remarks>
-/// A held row is invisible to every ordinary list, so the delete paths that lift children out of the
-/// way before removing their parent cannot see it and would leave it to the foreign key. That is
-/// silent destruction of something the user asked to be able to get back, so each cascade is met
-/// here first: a held card of deleted material becomes a
-/// freeform card, and a held card in a deleted deck, which has nowhere to go because a card must
-/// have a deck, is destroyed deliberately with its files accounted for.
-/// </remarks>
 internal static class FlashcardTrashCascade
 {
-    /// <summary>
-    /// Cuts held cards loose from material about to be deleted, so they survive as freeform cards
-    /// carrying the wording they had rather than going down with it.
-    /// </summary>
-    /// <remarks>
-    /// A card keeps its own front and back text, so one with no material behind it is still a card
-    /// somebody can study. It simply stops being regenerated, which is what a freeform card is.
-    /// </remarks>
     public static async Task DetachHeldCardsAsync(
         SqliteConnection writer,
         SqliteTransaction tx,
@@ -53,8 +34,7 @@ internal static class FlashcardTrashCascade
                 cmd.Parameters.AddWithValue(name, factIds[offset + i]);
             }
 
-            // Only material that is really going: an id in this list whose row the trash is holding
-            // survives the delete, and its cards have to stay attached to it for its own restore.
+            // An id whose row the trash holds survives the delete. Its cards must stay attached.
             cmd.CommandText =
                 "UPDATE FlashcardCards SET FactId = NULL, LayoutKey = NULL " +
                 "WHERE TrashId IS NOT NULL " +
@@ -64,16 +44,7 @@ internal static class FlashcardTrashCascade
         }
     }
 
-    /// <summary>
-    /// Destroys the held cards sitting in a deck about to be deleted, and queues the files they were
-    /// the reason to keep.
-    /// </summary>
-    /// <remarks>
-    /// This is the one cascade nothing can be saved from: a card row has to name a deck, and the
-    /// deck it names is going. Taking them here rather than through the foreign key keeps the search
-    /// index in step and puts their files in the cleanup queue. Trash entries left holding nothing
-    /// are dropped the next time the ledger is reconciled.
-    /// </remarks>
+    /// <summary>Cards must name a deck. They cannot survive the delete.</summary>
     public static async Task DestroyHeldCardsInDeckAsync(
         SqliteConnection writer,
         SqliteTransaction tx,

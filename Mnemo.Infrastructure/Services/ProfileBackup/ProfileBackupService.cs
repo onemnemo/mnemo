@@ -58,7 +58,7 @@ public sealed class ProfileBackupService : IProfileBackupService
         var output = Path.GetFullPath(outputFilePath);
         var outputDirectory = Path.GetDirectoryName(output)!;
         Directory.CreateDirectory(outputDirectory);
-        // Leftovers can run to gigabytes, so they go without holding up this backup.
+        // Leftovers can run to gigabytes and are swept without holding up this backup.
         LastSweep = Task.Run(() => SweepLeftovers(output));
         var building = Path.Combine(outputDirectory, $".{Path.GetFileName(output)}.{Guid.NewGuid():N}.building");
         using var buildingLease = ProfileBackupScratch.Track(building, _logger);
@@ -227,7 +227,6 @@ public sealed class ProfileBackupService : IProfileBackupService
         return Task.FromResult(true);
     }
 
-    /// <summary>The leftover sweep the latest backup started.</summary>
     internal Task LastSweep { get; private set; } = Task.CompletedTask;
 
     private void SweepLeftovers(string output)
@@ -246,7 +245,7 @@ public sealed class ProfileBackupService : IProfileBackupService
     private void AbandonBuild(string building, Exception cause)
     {
         TryDeleteFile(building, _logger);
-        // A coded refusal, a busy database say, is a routine answer the user sees, not a fault.
+        // A coded refusal is a routine answer the user sees.
         if (cause is ProfileBackupException refused)
             _logger.Warning(LogCategory, $"Profile backup refused: {refused.Code}. {refused.Message}");
         else
@@ -270,9 +269,7 @@ public sealed class ProfileBackupService : IProfileBackupService
             await pragma.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        // Its own command, because a BEGIN that fails behind the pragma's result row is dropped
-        // and the snapshot runs with no barrier. The two timeouts match: SQLite waits busy_timeout
-        // inside a step and the driver retries a busy step until CommandTimeout.
+        // Its own command so a failing BEGIN is never hidden behind the pragma result. The two timeouts must match.
         await using (var begin = barrier.CreateCommand())
         {
             begin.CommandText = "BEGIN IMMEDIATE;";

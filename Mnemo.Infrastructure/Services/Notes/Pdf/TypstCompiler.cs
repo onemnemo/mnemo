@@ -10,38 +10,19 @@ using System.Threading.Tasks;
 
 namespace Mnemo.Infrastructure.Services.Notes.Pdf;
 
-/// <summary>
-/// Runs the vendored Typst binary as a subprocess to turn a <c>.typ</c> source into PDF or per-page
-/// PNG bytes, fully offline (the vendored package path resolves mitex, the cache is neutered).
-/// </summary>
-/// <remarks>
-/// Every compile is a fresh process against a caller-owned working directory. The directory doubles
-/// as the compile <c>--root</c>, so the only files Typst can read are the source and whatever the
-/// caller staged there (images) - a note cannot reach arbitrary paths on the machine. The process is
-/// bounded by a hard timeout and by the caller's cancellation token; either one kills the whole
-/// process tree rather than leaving an orphan. A non-zero exit surfaces as
-/// <see cref="TypstCompileException"/> carrying the binary's stderr.
-/// </remarks>
+/// <summary>A timeout or cancellation kills the whole process tree.</summary>
 public sealed class TypstCompiler
 {
     private readonly TypstBinaryProvider _binary;
     private readonly TimeSpan _timeout;
 
-    /// <param name="timeout">
-    /// Hard cap on a single compile. Generous by default: a large note can take a couple of seconds,
-    /// and a runaway compile is caught here rather than hanging a request.
-    /// </param>
     public TypstCompiler(TypstBinaryProvider binary, TimeSpan? timeout = null)
     {
         _binary = binary ?? throw new ArgumentNullException(nameof(binary));
         _timeout = timeout ?? TimeSpan.FromSeconds(60);
     }
 
-    /// <summary>Compiles <paramref name="typstSource"/> to a single PDF, returning its bytes.</summary>
-    /// <param name="workDir">
-    /// A caller-owned directory used as both the sandbox root and a scratch area. The caller stages
-    /// referenced images here and is responsible for deleting it afterwards.
-    /// </param>
+    /// <summary>The caller owns workDir and deletes it afterwards.</summary>
     public async Task<byte[]> CompilePdfAsync(string typstSource, string workDir, CancellationToken cancellationToken = default)
     {
         var outPath = Path.Combine(workDir, "__mnemo_out.pdf");
@@ -53,14 +34,13 @@ public sealed class TypstCompiler
         return bytes;
     }
 
-    /// <summary>Compiles <paramref name="typstSource"/> to one PNG per page, in page order.</summary>
     public async Task<IReadOnlyList<byte[]>> CompilePngPagesAsync(string typstSource, string workDir, int ppi, CancellationToken cancellationToken = default)
     {
-        // Typst fills {p} with the 1-based page number, unpadded (page1.png, page2.png, ...).
+        // Typst fills {p} with the unpadded 1-based page number.
         var target = Path.Combine(workDir, "__mnemo_page{p}.png");
         await RunAsync(typstSource, workDir, format: "png", outputTarget: target, ppi: Math.Clamp(ppi, 72, 300), cancellationToken).ConfigureAwait(false);
 
-        // Sort by the parsed page number, not lexically, so page10 does not land before page2.
+        // Sort by the parsed page number because a lexical sort puts page10 before page2.
         var pages = Directory.EnumerateFiles(workDir, "__mnemo_page*.png")
             .Select(path => (path, page: ParsePageNumber(path)))
             .Where(x => x.page >= 0)
@@ -80,14 +60,14 @@ public sealed class TypstCompiler
 
     private static int ParsePageNumber(string path)
     {
-        var name = Path.GetFileNameWithoutExtension(path); // __mnemo_pageN
+        var name = Path.GetFileNameWithoutExtension(path);
         const string prefix = "__mnemo_page";
         if (!name.StartsWith(prefix, StringComparison.Ordinal))
             return -1;
         return int.TryParse(name.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : -1;
     }
 
-    // The emoji font is a fallback for every glyph, so it joins only a compile that prints a callout icon.
+    // The emoji font joins only a compile that prints a callout icon.
     internal static bool UsesCalloutEmoji(string typstSource) =>
         typstSource.Contains(NoteTypstDocumentComposer.CalloutEmojiMarker, StringComparison.Ordinal);
 
@@ -99,9 +79,7 @@ public sealed class TypstCompiler
         var srcPath = Path.Combine(workDir, "__mnemo_doc.typ");
         await File.WriteAllTextAsync(srcPath, typstSource, cancellationToken).ConfigureAwait(false);
 
-        // A per-compile empty cache dir: mitex resolves from --package-path, so nothing is ever
-        // fetched, but pointing the cache at throwaway space keeps a compile from touching the
-        // user's real package cache even in a fallback path.
+        // A throwaway cache keeps a compile away from the user's real package cache.
         var cacheDir = Path.Combine(workDir, "__mnemo_cache");
         Directory.CreateDirectory(cacheDir);
 
@@ -120,7 +98,7 @@ public sealed class TypstCompiler
         psi.ArgumentList.Add(cacheDir);
         psi.ArgumentList.Add("--root");
         psi.ArgumentList.Add(workDir);
-        // Bundled Geist fonts + no system fonts: deterministic output that matches the app's type.
+        // Only the bundled fonts are used so output is deterministic.
         if (Directory.Exists(_binary.FontPath))
         {
             psi.ArgumentList.Add("--font-path");
@@ -169,7 +147,7 @@ public sealed class TypstCompiler
             KillTree(process);
             if (timeoutCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
                 throw new TypstCompileException($"Typst compile exceeded the {_timeout.TotalSeconds:0}s timeout and was terminated.", string.Empty);
-            // The caller cancelled (superseded preview / aborted request): propagate as cancellation.
+            // A caller cancel propagates as cancellation rather than a compile failure.
             cancellationToken.ThrowIfCancellationRequested();
             throw;
         }
@@ -190,7 +168,7 @@ public sealed class TypstCompiler
         }
         catch
         {
-            // Best effort: the process may have exited between the check and the kill.
+            // Best effort. The process may have exited between the check and the kill.
         }
     }
 
@@ -208,11 +186,10 @@ public sealed class TypstCompiler
 
     private static void TryDelete(string path)
     {
-        try { File.Delete(path); } catch { /* best effort */ }
+        try { File.Delete(path); } catch { }
     }
 }
 
-/// <summary>Thrown when a Typst compile fails; <see cref="StdErr"/> carries the binary's diagnostics.</summary>
 public sealed class TypstCompileException : Exception
 {
     public TypstCompileException(string message, string stdErr, Exception? inner = null)
@@ -221,7 +198,7 @@ public sealed class TypstCompileException : Exception
         StdErr = stdErr ?? string.Empty;
     }
 
-    /// <summary>The raw stderr from the Typst process, useful for logs but not for end users.</summary>
+    /// <summary>Raw stderr meant for logs and not for end users.</summary>
     public string StdErr { get; }
 
     private static string Compose(string message, string stdErr)

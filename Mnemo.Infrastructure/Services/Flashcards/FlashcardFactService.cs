@@ -25,11 +25,7 @@ public sealed class FlashcardFactService : IFlashcardFactService
     private readonly FlashcardClock _clock;
     private readonly ITrashService _trash;
 
-    /// <param name="trash">
-    /// Where a card that lost its layout goes. The collection and the ledger are written by two
-    /// different connections, so the sweep runs after the save has committed rather than inside
-    /// it, and an interruption in between leaves the card live rather than gone.
-    /// </param>
+    /// The sweep runs after the save commits so an interruption leaves the card live.
     public FlashcardFactService(
         IFlashcardStore store,
         IFactRepository facts,
@@ -78,9 +74,7 @@ public sealed class FlashcardFactService : IFlashcardFactService
             FlashcardCardTypeEdit.Validate(saved);
             await _types.UpsertAsync(conn, tx, saved, ct).ConfigureAwait(false);
 
-            // Templates and layouts describe cards that already exist, so the edit has to reach
-            // them. A fact that would now make nothing keeps the cards it has rather than losing
-            // them to someone else's edit.
+            // A fact that would now make nothing keeps its cards rather than losing them.
             if (previous is not null)
             {
                 foreach (var fact in await _facts.ListByTypeAsync(conn, saved.Id, ct).ConfigureAwait(false))
@@ -111,8 +105,7 @@ public sealed class FlashcardFactService : IFlashcardFactService
             if (stored is null)
                 return new FlashcardCardTypePreflight(0, 0);
 
-            // The same shaping a save does, so the count answers for the type that would land
-            // rather than for the request body.
+            // Shaped like a save so the count matches the type that would be saved.
             var proposed = FlashcardCardTypeEdit.CarryRenames(stored, type) with
             {
                 IsBuiltIn = stored.IsBuiltIn,
@@ -135,17 +128,12 @@ public sealed class FlashcardFactService : IFlashcardFactService
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// How many of one fact's cards the proposed type leaves without a layout. Counted over what
-    /// the material owns rather than over what it generates today, which is the only side that
-    /// sees a card whose layout has already gone.
-    /// </summary>
+    /// <summary>Counted over owned cards because only they see a layout that has already gone.</summary>
     private async Task<int> CountLostCardsAsync(
         SqliteConnection conn, FlashcardCardType proposed, FlashcardFact fact, CancellationToken ct)
     {
         var generated = FlashcardGeneration.Generate(proposed, fact);
 
-        // Material that would make nothing keeps every card it has: the save leaves it alone.
         if (generated.Count == 0)
             return 0;
 
@@ -161,8 +149,7 @@ public sealed class FlashcardFactService : IFlashcardFactService
             if (used > 0)
                 throw new InvalidOperationException($"This card type still holds {used} pieces of material.");
 
-            // Trashed material retains its type id. Keep the type until those references are
-            // removed.
+            // Trashed material keeps its type id so the type stays until those are removed.
             var held = await _types.CountAllFactsAsync(conn, typeId, ct).ConfigureAwait(false);
             if (held > 0)
                 throw new InvalidOperationException($"This card type still holds {held} pieces of material in the trash.");
@@ -196,15 +183,13 @@ public sealed class FlashcardFactService : IFlashcardFactService
 
         var written = await _store.WriteAsync(async (conn, tx, ct) =>
         {
-            // A package imports under a handful of types across thousands of notes, so the type is
-            // read once rather than once per draft.
+            // Types are cached per save because a package imports thousands of notes under few types.
             var types = new Dictionary<string, FlashcardCardType>(StringComparer.Ordinal);
             var saved = new List<FlashcardFactSaved>(drafts.Count);
             foreach (var draft in drafts)
                 saved.Add(await SaveOneAsync(conn, tx, draft, types, orphaned, restored, now, ct).ConfigureAwait(false));
 
-            // The ledger shares this database file, and a taken back card is the only holder of
-            // its entry, so the row goes with the save rather than waiting for a reconcile.
+            // The row goes with the save because a restored card is the only holder of its trash entry.
             foreach (var entryId in restored)
             {
                 await using var cmd = conn.CreateCommand();
@@ -243,7 +228,7 @@ public sealed class FlashcardFactService : IFlashcardFactService
             ? null
             : await _facts.GetAsync(conn, draft.Id, ct).ConfigureAwait(false);
 
-        // A retype drops the image and masks, and the cards it sweeps have no snapshot to restore from.
+        // A retype drops the image and masks. Swept cards cannot be restored from a snapshot.
         if (existing is not null && !string.Equals(existing.TypeId, draft.TypeId, StringComparison.Ordinal))
         {
             var previous = types.GetValueOrDefault(existing.TypeId)
@@ -276,8 +261,7 @@ public sealed class FlashcardFactService : IFlashcardFactService
             .ApplyAsync(conn, tx, type, fact, existing?.DeckId, draft.Cards, now, generatedBefore, ct)
             .ConfigureAwait(false);
 
-        // The cards that lost their layout are still live rows until the sweep runs, so they are
-        // left out here rather than reported back as cards the material still has.
+        // Lost cards stay live rows until the sweep so they are left out here.
         var lost = result.Orphaned is { Count: > 0 } ? new HashSet<string>(result.Orphaned, StringComparer.Ordinal) : null;
         if (lost is not null)
         {
@@ -305,7 +289,7 @@ public sealed class FlashcardFactService : IFlashcardFactService
         return new FlashcardFactSaved(fact, cards, result.Added, result.Removed);
     }
 
-    /// <summary>The layouts a fact generates as stored, under the type it was stored with.</summary>
+    /// <summary>Layouts as stored, under the type the fact was stored with.</summary>
     private async Task<IReadOnlySet<string>?> GeneratedKeysAsync(
         SqliteConnection conn, FlashcardFact fact, Dictionary<string, FlashcardCardType> types, CancellationToken ct)
     {
@@ -319,11 +303,7 @@ public sealed class FlashcardFactService : IFlashcardFactService
         return FlashcardGeneration.Generate(type, fact).Select(card => card.Key).ToHashSet(StringComparer.Ordinal);
     }
 
-    /// <summary>
-    /// Deletes material and the files behind it. Every card the material makes shares its
-    /// attachment files with it and cascades away with the same delete, so collecting the
-    /// material's own media here also accounts for theirs; nothing further is needed per card.
-    /// </summary>
+    /// <summary>Cards share the material's files and cascade away with it.</summary>
     public Task DeleteFactsAsync(IReadOnlyList<string> factIds, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (conn, tx, ct) =>
         {
@@ -335,8 +315,7 @@ public sealed class FlashcardFactService : IFlashcardFactService
                     files.AddRange(fact.Media.Values.SelectMany(list => list).Select(a => a.FilePath));
             }
 
-            // A card of this material that the trash is holding is somebody's to get back, so it is
-            // cut loose first and lives on as a freeform card instead of cascading away with it.
+            // Held cards are detached first so they can still be restored as freeform cards.
             await FlashcardTrashCascade.DetachHeldCardsAsync(conn, tx, factIds, ct).ConfigureAwait(false);
 
             await _facts.DeleteManyAsync(conn, tx, factIds, ct).ConfigureAwait(false);
@@ -345,11 +324,7 @@ public sealed class FlashcardFactService : IFlashcardFactService
                 .ConfigureAwait(false);
         }, cancellationToken);
 
-    /// <summary>
-    /// Moves cards nothing generates any more into the trash, so an edit to one piece of material
-    /// or to a type never destroys a card outright. Each card keeps its schedule and its reviews
-    /// and comes back whole if it is restored.
-    /// </summary>
+    /// <summary>Cards go to the trash rather than being destroyed so an edit never loses reviews.</summary>
     private async Task SweepToTrashAsync(IReadOnlyList<string> cardIds, CancellationToken cancellationToken)
     {
         if (cardIds.Count == 0)
@@ -359,7 +334,7 @@ public sealed class FlashcardFactService : IFlashcardFactService
         foreach (var cardId in cardIds)
             requests.Add(new TrashDeleteRequest(FlashcardCardTrashSource.TrashKind, cardId));
 
-        // The capture marks each card as swept, so the person's own deletes stay told apart.
+        // The capture marks swept cards so the person's own deletes stay separate.
         await FlashcardCardTrashSource
             .SweepAsync(() => _trash.DeleteAsync(requests, cancellationToken))
             .ConfigureAwait(false);
@@ -368,10 +343,7 @@ public sealed class FlashcardFactService : IFlashcardFactService
     private static bool IsOcclusion(FlashcardCardType type) =>
         string.Equals(type.Generator, FlashcardGenerators.Occlusion, StringComparison.Ordinal);
 
-    /// <summary>
-    /// Stores the Masks field in the form cards are made from. A mask that cannot be read is refused
-    /// rather than dropped, since the next save would otherwise lose it for good.
-    /// </summary>
+    /// <summary>A mask that cannot be read is refused rather than dropped because the next save would lose it.</summary>
     private static IReadOnlyDictionary<string, string> WithCanonicalMasks(IReadOnlyDictionary<string, string> values)
     {
         if (!values.TryGetValue(FlashcardCardType.OcclusionMasksFieldId, out var raw) || string.IsNullOrWhiteSpace(raw))
@@ -391,8 +363,7 @@ public sealed class FlashcardFactService : IFlashcardFactService
         };
     }
 
-    /// <summary>The files an edit removed from the material's fields, kept until now so a save
-    /// that fails or is never made never costs anyone a picture.</summary>
+    /// <summary>Files are kept until the save commits so a failed save loses no picture.</summary>
     private static IReadOnlyList<string> DroppedMediaPaths(FlashcardFact? before, FlashcardFact after)
     {
         if (before is null)

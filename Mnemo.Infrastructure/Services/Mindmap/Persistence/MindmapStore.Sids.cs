@@ -7,11 +7,6 @@ using Mnemo.Core.Models.Mindmap;
 
 namespace Mnemo.Infrastructure.Services.Mindmap.Persistence;
 
-/// <summary>
-/// The sid half of the mindmap store: minting a map's short id on its first save, backfilling one
-/// into every row a build before this one left without it, and resolving either address back to a
-/// map's identity.
-/// </summary>
 public sealed partial class MindmapStore
 {
     public Task<MindmapIdentity?> ResolveAsync(string sidOrId, CancellationToken cancellationToken = default) =>
@@ -30,10 +25,7 @@ public sealed partial class MindmapStore
             return new MindmapIdentity(id, sid);
         }, cancellationToken);
 
-    /// <summary>
-    /// A sid for <paramref name="id"/> to insert, or null when a row with that id already exists (the
-    /// upsert's UPDATE half never assigns Sid, so an existing map is left with whatever it already has).
-    /// </summary>
+    /// <summary>Null when the id already has a row because the upsert never reassigns its sid.</summary>
     private async Task<string?> MintSidForInsertAsync(SqliteConnection writer, SqliteTransaction tx, string id, CancellationToken cancellationToken)
     {
         await using (var exists = writer.CreateCommand())
@@ -49,11 +41,7 @@ public sealed partial class MindmapStore
         return _sids.NextMindmapSid(taken);
     }
 
-    /// <summary>
-    /// Mints a sid for every row a build before this one left without one, trashed rows included so a
-    /// map restored later can never collide with one minted since. Runs on every start; a library that
-    /// already has every sid does nothing here.
-    /// </summary>
+    /// <summary>Trashed rows are included so a restored map cannot collide with a later mint.</summary>
     private async Task BackfillMindmapSidsAsync(SqliteConnection writer, CancellationToken cancellationToken)
     {
         var taken = new HashSet<string>(StringComparer.Ordinal);
@@ -75,9 +63,7 @@ public sealed partial class MindmapStore
         if (missingIds.Count == 0)
             return;
 
-        // A plain transaction on the writer connection, not WriteAsync: this runs from inside
-        // InitializeAsync, before _initialized is set, and WriteAsync would call back into
-        // InitializeAsync and deadlock on the init gate this method is already running under.
+        // A plain transaction because WriteAsync re-enters InitializeAsync and deadlocks on its init gate.
         await using var tx = (SqliteTransaction)await writer.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -105,7 +91,7 @@ public sealed partial class MindmapStore
         _logger.Info("Mindmap", $"Backfilled {missingIds.Count} mindmap sid(s).");
     }
 
-    /// <summary>Every sid already stored, trashed rows included, so a mint can never collide with one.</summary>
+    /// <summary>Trashed rows are included.</summary>
     private static async Task<HashSet<string>> ReadTakenSidsAsync(SqliteConnection writer, SqliteTransaction tx, CancellationToken cancellationToken)
     {
         var taken = new HashSet<string>(StringComparer.Ordinal);

@@ -2,23 +2,12 @@ using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>
-/// DDL for v1 of the relational flashcard store. Kept out of <see cref="FlashcardStore"/> so the
-/// store body stays focused on connection, transaction and migration mechanics.
-/// </summary>
 internal static class FlashcardStoreSchema
 {
-    /// <summary>Target schema version. Bump alongside a migration step in the store.</summary>
+    /// <summary>Bump alongside a migration step in the store.</summary>
     public const int TargetVersion = 14;
 
-    /// <summary>
-    /// Columns added after v1, for databases that already exist.
-    /// </summary>
-    /// <remarks>
-    /// CREATE TABLE IF NOT EXISTS builds a fresh database correctly and does nothing at all
-    /// to one that is already there, so a new column has to be added a second way. Applied
-    /// only where absent, which keeps both paths on the same statement.
-    /// </remarks>
+    /// <remarks>CREATE TABLE IF NOT EXISTS does nothing to an existing database. New columns are added this second way too.</remarks>
     public static readonly (string Table, string Column, string Definition)[] AddedColumns =
     [
         ("FlashcardDecks", "Icon", "TEXT NULL"),
@@ -29,32 +18,20 @@ internal static class FlashcardStoreSchema
         ("FlashcardCards", "FactId", "TEXT NULL REFERENCES FlashcardFacts(Id) ON DELETE CASCADE"),
         ("FlashcardCards", "LayoutKey", "TEXT NULL"),
         ("FlashcardScheduling", "BuriedUntil", "TEXT NULL"),
-        // Non-null names the trash entry holding the row. Null is the only default, so every row
-        // that already exists reads as live and no backfill is needed.
+        // A non-null value names the trash entry holding the row. Null means live so existing rows need no backfill.
         ("FlashcardDecks", "TrashId", "TEXT NULL"),
         ("FlashcardFacts", "TrashId", "TEXT NULL"),
         ("FlashcardCards", "TrashId", "TEXT NULL"),
-        // Where the answer came from. Zero is answered here, which is what every row written
-        // before the column existed was, so the default needs no backfill.
+        // Zero means answered here. Every older row was, so the default needs no backfill.
         ("FlashcardReviews", "Origin", "INTEGER NOT NULL DEFAULT 0"),
-        // Equal to TrashId only while the card is held by an entry a save's sweep made, never one
-        // the person made, so a save may take back only what a save put away.
+        // Matches TrashId only while a save's sweep holds the card. A save takes back only what it put away.
         ("FlashcardCards", "SweptTrashId", "TEXT NULL"),
-        // The masks an image occlusion card was made from, kept while a save's sweep holds it so a
-        // restore can put them back. Null on every other card.
+        // Masks an occlusion card was made from. Kept while a save's sweep holds it so a restore can put them back.
         ("FlashcardCards", "SweptMaskJson", "TEXT NULL"),
     ];
 
-    /// <summary>
-    /// Indexes over columns that <see cref="AddedColumns"/> supplies, so they can only be created
-    /// once those have been applied. A fresh database gets the columns from <see cref="CreateSql"/>
-    /// and lands here with nothing to do.
-    /// </summary>
-    /// <remarks>
-    /// The unique index over a card's material and layout deliberately covers held cards too. A
-    /// layout has one card whatever the trash is doing with it, which is what makes a restore
-    /// impossible to collide: nothing can have taken the slot while the card was away.
-    /// </remarks>
+    /// <summary>Runs after AddedColumns because these indexes name the columns it adds.</summary>
+    /// <remarks>The unique index covers held cards too. A restore cannot collide with another card.</remarks>
     public const string CreateIndexesOverAddedColumnsSql = """
         CREATE UNIQUE INDEX IF NOT EXISTS UX_Cards_Fact_Layout ON FlashcardCards(FactId, LayoutKey);
         CREATE INDEX IF NOT EXISTS IX_Cards_Fact ON FlashcardCards(FactId);
@@ -71,10 +48,7 @@ internal static class FlashcardStoreSchema
         CREATE INDEX IF NOT EXISTS IX_Decks_Live   ON FlashcardDecks(TrashId, SortOrder, Name);
         """;
 
-    /// <summary>
-    /// The decks table. FolderId names a row in <c>LibraryFolders</c> and carries no foreign key, so a
-    /// folder that is gone reads as the root.
-    /// </summary>
+    /// <summary>FolderId has no foreign key. A folder that is gone reads as the root.</summary>
     public const string DecksTableSql = """
         CREATE TABLE IF NOT EXISTS FlashcardDecks (
             Id          TEXT PRIMARY KEY,
@@ -92,7 +66,6 @@ internal static class FlashcardStoreSchema
         );
         """;
 
-    /// <summary>Every table, index, FTS virtual table and trigger, created if absent.</summary>
     public const string CreateSql = $$"""
         {{LibrarySchema.CreateSql}}
 

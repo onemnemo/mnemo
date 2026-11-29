@@ -11,20 +11,7 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
 
-/// <summary>
-/// Writes a package's snapshot back into a collection, keeping every id the package carries so a
-/// restore puts somebody back where they were rather than handing them a copy.
-/// </summary>
-/// <remarks>
-/// Ids are preserved whenever nothing local already owns them. What happens when something does is
-/// the conflict policy's decision: keeping both mints fresh ids and carries the remapping through
-/// material, cards, schedules and history; skipping leaves local content alone; replacing clears
-/// what the deck currently holds and writes the package's rows into the same ids, which is what
-/// makes re-importing the same package under replace land the same collection rather than a second
-/// copy of it. A row the trash is holding is never written over: the repositories refuse it. To the
-/// user that row is already gone, so whatever the policy, the package's row is written under a
-/// fresh id instead and the held one stays in the trash exactly as it was.
-/// </remarks>
+/// <summary>Keeps the package's ids so a restore returns the user to the same place. A row the trash holds is never written over.</summary>
 internal sealed class FlashcardCollectionRestore
 {
     private readonly IFlashcardStore _store;
@@ -71,18 +58,14 @@ internal sealed class FlashcardCollectionRestore
         _filePath = filePath;
     }
 
-    /// <summary>
-    /// Writes the snapshot into the library. A live <paramref name="targetFolderId"/> takes the
-    /// package's top-level folders and loose decks, and nothing already in the library moves.
-    /// </summary>
+    /// <summary>A live targetFolderId takes the top-level folders and loose decks. Nothing already there moves.</summary>
     public async Task<MnemoPayloadImportResult> RestoreAsync(
         FlashcardPayloadSnapshot snapshot,
         ImportConflictPolicy policy,
         CancellationToken cancellationToken,
         string? targetFolderId = null)
     {
-        // The fallback profile has to exist before any deck row names one, because the deck table
-        // enforces the reference. Minted outside the restore's own transaction, since it has one.
+        // The fallback profile must exist before any deck names it because the deck table enforces the reference.
         await _presetService.GetOrCreateStandardAsync(cancellationToken).ConfigureAwait(false);
 
         var result = new MnemoPayloadImportResult();
@@ -107,7 +90,7 @@ internal sealed class FlashcardCollectionRestore
             cardsStored = cardMap;
         }, cancellationToken).ConfigureAwait(false);
 
-        // Published only once the transaction has committed, so no rename points at a rolled back row.
+        // Published only once the transaction has committed so no rename points at a rolled back row.
         foreach (var (from, to) in decksStored)
             result.Remap(MnemoIdKinds.FlashcardDecks, from, to);
         foreach (var (from, to) in cardsStored)
@@ -118,11 +101,7 @@ internal sealed class FlashcardCollectionRestore
 
     // ---- Collection wide rows ---------------------------------------------------------------------
 
-    /// <summary>
-    /// Scheduling profiles keep their ids. A profile this collection already has wins unless the
-    /// import was asked to replace, because a preset is shared: overwriting one from a package
-    /// would change how every deck bound to it is scheduled, not only the decks in the package.
-    /// </summary>
+    /// <summary>A profile this collection already has is kept unless the import replaces it because presets are shared.</summary>
     private async Task RestorePresetsAsync(
         Microsoft.Data.Sqlite.SqliteConnection conn,
         Microsoft.Data.Sqlite.SqliteTransaction tx,
@@ -143,10 +122,7 @@ internal sealed class FlashcardCollectionRestore
             var restored = ToPreset(preset);
             if (!FsrsWeightRules.TryValidate(restored.Weights, out var weightError))
             {
-                // Every other way a vector reaches the store runs this gate, and a package is a
-                // zip anyone can edit. The profile still imports on the published defaults, so
-                // the decks under it stay studyable rather than scheduling on a vector the
-                // engine cannot run.
+                // A package is a zip anyone can edit so its weights pass the same gate as any other.
                 _logger.Warning("Flashcards",
                     $"Scheduling profile '{restored.Name}' ({restored.Id}) in the package carries an FSRS weight vector that was refused: {weightError} The published defaults are used instead.");
                 restored = restored with { Weights = null };
@@ -156,7 +132,7 @@ internal sealed class FlashcardCollectionRestore
         }
     }
 
-    /// <summary>Card types keep their ids, on the same rule as presets: they are collection wide.</summary>
+    /// <summary>Card types keep their ids, as presets do.</summary>
     private async Task RestoreCardTypesAsync(
         Microsoft.Data.Sqlite.SqliteConnection conn,
         Microsoft.Data.Sqlite.SqliteTransaction tx,
@@ -177,8 +153,6 @@ internal sealed class FlashcardCollectionRestore
             await _cardTypes.UpsertAsync(conn, tx, ToCardType(type), cancellationToken).ConfigureAwait(false);
         }
     }
-
-    // ---- Library ------------------------------------------------------------------------------
 
     private async Task<Dictionary<string, string>> RestoreFoldersAsync(
         Microsoft.Data.Sqlite.SqliteConnection conn,
@@ -284,7 +258,7 @@ internal sealed class FlashcardCollectionRestore
             else if (!string.IsNullOrWhiteSpace(folderId) && folderMap.TryGetValue(folderId, out var remappedFolder))
                 folderId = remappedFolder;
 
-            // The deck table refuses a missing folder. One such deck goes to the top level.
+            // The deck table refuses a missing folder so such a deck goes to the top level.
             if (folderId is not null && !liveFolderIds.Contains(folderId))
                 folderId = null;
 
@@ -303,10 +277,7 @@ internal sealed class FlashcardCollectionRestore
                 UpdatedAt: deck.UpdatedAt ?? now);
             await _decks.UpsertAsync(conn, tx, header, cancellationToken).ConfigureAwait(false);
 
-            // A deck id can also collide with one the trash is holding. Nothing above can see that
-            // row, and the save leaves it alone rather than overwriting something restorable, so the
-            // deck is not there afterwards. The user deleted that deck and is importing it back, so
-            // the package's deck gets an id of its own and its cards follow it there.
+            // A held deck keeps its id so the package's deck gets a fresh one.
             if (await _decks.GetHeaderAsync(conn, deckId, cancellationToken).ConfigureAwait(false) is null)
             {
                 deckId = NewId();
@@ -321,19 +292,7 @@ internal sealed class FlashcardCollectionRestore
         return map;
     }
 
-    /// <summary>
-    /// Takes a deck back to empty so the package's rows can land in it. Cards first, then the
-    /// material nothing renders any more: deleting material cascades to its cards, and a card the
-    /// user moved to another deck is not this deck's to destroy.
-    /// </summary>
-    /// <remarks>
-    /// Cards are deleted by id rather than left to the cascade behind their material, because the
-    /// search index is kept in step by a delete trigger and a foreign key action does not fire one.
-    /// The files the destroyed rows named are queued in the same transaction, never deleted here: a
-    /// picture is shared between material and every card that material makes, and a restore about
-    /// to write those rows back names the same files again, so only the cleanup pass can tell an
-    /// orphan from a file something still shows.
-    /// </remarks>
+    /// <summary>Cards go first by id because only a delete trigger keeps the search index in step. Files are queued because a restore may write the same picture back.</summary>
     private async Task ClearDeckAsync(
         Microsoft.Data.Sqlite.SqliteConnection conn,
         Microsoft.Data.Sqlite.SqliteTransaction tx,
@@ -441,10 +400,7 @@ internal sealed class FlashcardCollectionRestore
 
             await _facts.UpsertAsync(conn, tx, ToFact(fact, id, homeDeckId, filePath), cancellationToken).ConfigureAwait(false);
 
-            // A fact id can also collide with material the trash is holding. Nothing above can see
-            // that row and the save leaves it alone, so the material is not there afterwards. Its
-            // cards keep their layout slots while it is held, so the package's material gets an id
-            // of its own for its cards to have slots at all.
+            // A held fact keeps its id so the package's material gets a fresh one.
             if (await _facts.GetAsync(conn, id, cancellationToken).ConfigureAwait(false) is null)
             {
                 id = NewId();
@@ -457,11 +413,7 @@ internal sealed class FlashcardCollectionRestore
         return map;
     }
 
-    /// <summary>
-    /// Which deck a restored fact is filed under. Its own deck when that deck is here, otherwise
-    /// the deck one of its cards landed in, so material stays reachable from the card browser
-    /// instead of being filed under a deck the package never carried.
-    /// </summary>
+    /// <summary>Uses its own deck when present and otherwise a deck its cards went into so it stays reachable.</summary>
     private async Task<string?> ResolveFactHomeAsync(
         Microsoft.Data.Sqlite.SqliteConnection conn,
         FactSnapshotDto fact,
@@ -512,10 +464,7 @@ internal sealed class FlashcardCollectionRestore
                         cardId = NewId();
                 }
 
-                // Material and the layout it was rendered through travel together or not at all.
-                // Every other writer of the pair guarantees that, and a card naming material with
-                // no layout would sit outside the unique index that reserves one card per layout,
-                // and would be invisible to the material's own count of the cards it has made.
+                // Material and layout travel together or the card sits outside the one card per layout index.
                 string? factId = null;
                 if (!string.IsNullOrWhiteSpace(card.FactId)
                     && !string.IsNullOrWhiteSpace(card.LayoutKey)
@@ -527,11 +476,7 @@ internal sealed class FlashcardCollectionRestore
                 var restored = ToCard(card, cardId, targetDeckId, factId, filePath, now);
                 await _cards.UpsertAsync(conn, tx, restored, cancellationToken).ConfigureAwait(false);
 
-                // A card id can also collide with one the trash is holding. Nothing above can see
-                // that row and the save leaves it alone, so the card is not there afterwards. The
-                // held card keeps the schedule it had when it was deleted, which is what a restore
-                // from the trash brings back, so the package's card and schedule go under a fresh
-                // id and the held card stays where the user put it.
+                // A held card keeps its id so the package's card gets a fresh one.
                 if (await _cards.GetAsync(conn, cardId, cancellationToken).ConfigureAwait(false) is null)
                 {
                     cardId = NewId();
@@ -563,8 +508,7 @@ internal sealed class FlashcardCollectionRestore
             if (!deckMap.TryGetValue(review.DeckId, out var deckId))
                 continue;
 
-            // A review of a card the import skipped still belongs to the deck's history, so it keeps
-            // the card id it was answered under rather than being dropped.
+            // A review of a skipped card keeps its id because it still belongs to the deck's history.
             var cardId = cardMap.TryGetValue(review.CardId, out var mapped) ? mapped : review.CardId;
             await _reviews.RestoreAsync(conn, tx, new FlashcardReviewLog(
                 Id: review.Id,
@@ -604,8 +548,7 @@ internal sealed class FlashcardCollectionRestore
         Func<string, string> filePath,
         DateTimeOffset now)
     {
-        // Remove legacy image tokens by filename rather than local file existence so imported
-        // packages do not display foreign paths.
+        // Tokens are stripped by filename so foreign paths never display.
         var carriesAttachments = card.Attachments is { Count: > 0 };
         var front = card.Front;
         var back = card.Back;
@@ -617,8 +560,7 @@ internal sealed class FlashcardCollectionRestore
                 back, PackagedNames(card.Attachments!, FlashcardAttachment.BackSide));
         }
 
-        // Without structured attachments, legacy tokens remain the source for disk-based
-        // conversion.
+        // Without structured attachments legacy tokens are the source for conversion.
         var conversion = FlashcardImageTokenConverter.Convert(cardId, front, back);
         if (!carriesAttachments)
         {
@@ -724,10 +666,6 @@ internal sealed class FlashcardCollectionRestore
             ? new FlashcardSourceInfo(type, id, source.DisplayLabel)
             : null;
 
-    /// <summary>
-    /// Normalizes attachment filenames consistently with restored paths, including paths from
-    /// another platform.
-    /// </summary>
     private static IReadOnlySet<string> PackagedNames(IReadOnlyList<AttachmentSnapshotDto> snapshots, string side)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

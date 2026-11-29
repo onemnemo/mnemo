@@ -9,7 +9,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Services.Notes.Persistence;
 
-/// <summary>The bulk read and change signal a note text cache is built on.</summary>
 public sealed partial class NoteCommitStore : INoteSearchSource
 {
     private const int ReadBatchSize = 256;
@@ -32,7 +31,7 @@ public sealed partial class NoteCommitStore : INoteSearchSource
         if (value is null)
             return [];
 
-        // The same list comes back while the stored index is unchanged, which lets a caller skip its own work.
+        // The same list comes back while the index is unchanged so callers can skip their work.
         var cached = _readIds;
         if (cached is not null && string.Equals(cached.Raw, value, StringComparison.Ordinal))
             return cached.Ids;
@@ -67,7 +66,7 @@ public sealed partial class NoteCommitStore : INoteSearchSource
             await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                // A row that no longer parses is left out, the way loading it whole leaves it out of the library.
+                // A row that does not parse is left out as a whole load does.
                 var noteId = reader.GetString(0)[NoteKeyPrefix.Length..];
                 try
                 {

@@ -6,13 +6,10 @@ using Mnemo.Core.Models.Mindmap;
 namespace Mnemo.Infrastructure.Services.Mindmap.Layout;
 
 /// <summary>
-/// Shared geometry for the built-in layout providers: building the visible tree from a snapshot,
-/// a size-aware layered "tidy tree" packer, leaf counting for radial spread, and the common finalize step
-/// (anchor the tree to the root's stored position; keep pinned nodes fixed). Pure, no document or UI access.
+/// It is pure and has no document or UI access.
 /// </summary>
 internal static class MindmapLayoutMath
 {
-    /// <summary>Ordered, collapse-aware tree built from a snapshot.</summary>
     internal sealed class Tree
     {
         public required LayoutNode Root { get; init; }
@@ -20,7 +17,6 @@ internal static class MindmapLayoutMath
         public required Dictionary<string, List<LayoutNode>> Children { get; init; }
         public required Dictionary<string, LayoutNode> ById { get; init; }
 
-        /// <summary>Children of a node in sibling order, or none if the node is collapsed.</summary>
         public IReadOnlyList<LayoutNode> VisibleChildren(LayoutNode node) =>
             node.Collapsed || !Children.TryGetValue(node.Id, out var kids)
                 ? Array.Empty<LayoutNode>()
@@ -53,9 +49,7 @@ internal static class MindmapLayoutMath
     }
 
     /// <summary>
-    /// Layered tidy-tree packing. <paramref name="horizontal"/> flows depth along X (root left) and packs
-    /// siblings along Y; otherwise depth flows down Y and siblings pack along X. Returns top-left positions
-    /// with the subtree starting near the origin; the caller anchors and applies pins via <see cref="Finalize"/>.
+    /// Returns top-left positions with the subtree starting near the origin. The caller anchors it and applies pins through <see cref="Finalize"/>.
     /// </summary>
     public static Dictionary<string, LayoutPosition> Layered(
         Tree tree, LayoutNode root, bool horizontal, double nodeSpacing, double rankSpacing)
@@ -75,7 +69,6 @@ internal static class MindmapLayoutMath
         }
         Depths(root, 0);
 
-        // Center of each depth band along the main axis (ranks are size-aware and centered).
         var mainCenter = new Dictionary<int, double>();
         var acc = 0.0;
         for (var d = 0; maxMainAtDepth.ContainsKey(d); d++)
@@ -84,7 +77,6 @@ internal static class MindmapLayoutMath
             acc += maxMainAtDepth[d] + rankSpacing;
         }
 
-        // Cross packing: leaves take sequential slots; a parent centers on its children.
         var cross = new Dictionary<string, double>();
         var cursor = 0.0;
 
@@ -120,7 +112,7 @@ internal static class MindmapLayoutMath
         return positions;
     }
 
-    /// <summary>Count of visible leaves under a node (a leaf counts as 1). This is the radial angular weight.</summary>
+    /// <summary>Visible leaf count is the radial angular weight.</summary>
     public static int VisibleLeafCount(Tree tree, LayoutNode node)
     {
         var kids = tree.VisibleChildren(node);
@@ -132,7 +124,6 @@ internal static class MindmapLayoutMath
         return total;
     }
 
-    /// <summary>Translate every position by a fixed delta.</summary>
     public static void Translate(Dictionary<string, LayoutPosition> positions, double dx, double dy)
     {
         if (dx == 0 && dy == 0)
@@ -142,8 +133,7 @@ internal static class MindmapLayoutMath
     }
 
     /// <summary>
-    /// Anchor the computed layout so the root's top-left lands at its stored position (so a pinned/dragged
-    /// root carries its tree), then override pinned non-root nodes with their stored positions.
+    /// Pinned or dragged roots anchor their tree at the stored position.
     /// </summary>
     public static IReadOnlyDictionary<string, LayoutPosition> Finalize(
         LayoutSnapshot snapshot, Tree tree, Dictionary<string, LayoutPosition> computed)
@@ -160,7 +150,6 @@ internal static class MindmapLayoutMath
         return computed;
     }
 
-    /// <summary>Resolve spacing overrides against an algorithm's built-in defaults.</summary>
     public static (double Node, double Rank) Resolve(LayoutOptions? options, double node, double rank) =>
         (options?.NodeSpacing ?? node, options?.RankSpacing ?? rank);
 }

@@ -28,9 +28,7 @@ public class NoteService : INoteService
         _summaries = summaries;
     }
 
-    // A note the trash holds stays in the index, because the asset sweep reads that index to decide
-    // which images are still spoken for. It is filtered out here instead, which is the one place the
-    // library is assembled and so the one place "deleted" has to mean invisible.
+    // Held notes stay in the index for the asset sweep and are filtered out here.
     public async Task<IEnumerable<Note>> GetAllNotesAsync()
     {
         var indexResult = await _storage.LoadAsync<List<string>>(IndexKey);
@@ -53,9 +51,7 @@ public class NoteService : INoteService
         return notes.OrderByDescending(n => n.ModifiedAt);
     }
 
-    // The same library, assembled the same way, with the bodies left where they are. The two-step
-    // stays: the index says what exists, the trash map says what is invisible, and only then is
-    // anything read out of storage.
+    // The index says what exists and the trash map says what is hidden.
     public async Task<IReadOnlyList<NoteSummary>> GetAllNoteSummariesAsync()
     {
         var indexResult = await _storage.LoadAsync<List<string>>(IndexKey);
@@ -73,10 +69,7 @@ public class NoteService : INoteService
 
         var summaries = await _summaries.ReadSummariesAsync(live);
 
-        // Sorted here and never by the database. The stored timestamp is text whose shape follows the
-        // kind it was written with, so ordering the text would sort the corpus by how each row
-        // happened to be stamped rather than by when it changed. This sort is also stable, which is
-        // what keeps notes sharing an instant in the order the index holds them.
+        // Sorted here because timestamp text sorts by how each row was stamped. The sort is stable.
         return [.. summaries.OrderByDescending(n => n.ModifiedAt)];
     }
 
@@ -90,16 +83,13 @@ public class NoteService : INoteService
         return result.IsSuccess ? result.Value : null;
     }
 
-    // Both writes go through the commit store rather than the key/value provider, so the note and
-    // the index it appears in land in one transaction. Written separately, a crash in between left
-    // a note that existed but could not be listed, or an index entry pointing at nothing.
+    // Both writes go through the commit store so a note and its index entry commit in one transaction.
     public async Task<Result> SaveNoteAsync(Note note)
     {
         try
         {
             var result = await _commits.PutAsync(note);
-            // The one way this write is refused is a note the trash is holding. Reporting success
-            // would leave a caller, an import in particular, believing it wrote something it did not.
+            // A held note is the only refusal. Success must not be reported for it.
             return result.Outcome == NoteCommitOutcome.Applied
                 ? Result.Success()
                 : Result.Failure($"Note {note.NoteId} is in the trash and cannot be written to.");
@@ -114,9 +104,7 @@ public class NoteService : INoteService
     {
         try
         {
-            // The one way this delete is refused is a note the trash is holding, the same rule
-            // SaveNoteAsync maps above. Reporting success would leave a caller believing the row
-            // is gone when the store still holds it.
+            // A held note is the only refusal. This matches SaveNoteAsync.
             var deleted = await _commits.DeleteAsync(noteId);
             return deleted
                 ? Result.Success()

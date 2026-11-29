@@ -5,10 +5,6 @@ using Mnemo.Core.Services.Keybinds;
 
 namespace Mnemo.Infrastructure.Modules.Core;
 
-/// <summary>
-/// The application-wide registrations that belong to no single feature: the global chords and
-/// the editor chord catalog.
-/// </summary>
 public sealed class CoreBackendModule : IModule
 {
     public void ConfigureServices(IServiceRegistrar services)

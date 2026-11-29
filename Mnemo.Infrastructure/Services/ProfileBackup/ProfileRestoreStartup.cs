@@ -5,10 +5,7 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.ProfileBackup;
 
-/// <summary>
-/// Applies a staged profile replacement before dependency injection opens the database. A journal
-/// makes an interrupted multi-file replacement roll back on the next launch.
-/// </summary>
+/// <summary>Runs before dependency injection opens the database. The journal rolls back an interrupted replacement on the next launch.</summary>
 public static class ProfileRestoreStartup
 {
     public const string RecoveryDirectoryName = "restore-recovery";
@@ -327,8 +324,7 @@ public static class ProfileRestoreStartup
                 throw new InvalidDataException($"The restore recovery copy is missing '{target}'.");
         }
 
-        // Emptied by the rollback. Pruning skips an empty folder anyway, so a handle held on it
-        // must not turn a finished rollback into a failed one.
+        // A handle held on the emptied folder must not turn a finished rollback into a failed one.
         try
         {
             if (Directory.Exists(recovery) && !Directory.EnumerateFileSystemEntries(recovery).Any())
@@ -387,11 +383,7 @@ public static class ProfileRestoreStartup
         }
     }
 
-    /// <summary>
-    /// Keeps the newest <see cref="RecoveryCopiesKept"/> recovery copies and drops those older than
-    /// <see cref="RecoveryCopyLifetime"/>, but never the one just written. Folders not named by a
-    /// restore, or holding no profile copy, are neither counted nor removed.
-    /// </summary>
+    /// <summary>Keeps the newest copies and drops those past their lifetime. Never removes the copy just written.</summary>
     private static void PruneRecoveries(string root, string keep, ILoggerService logger, DateTimeOffset? now = null)
     {
         var directory = Path.Combine(root, RecoveryDirectoryName);
@@ -413,7 +405,7 @@ public static class ProfileRestoreStartup
         }
     }
 
-    // A failed restore can leave a folder with no copy in it; ranking it would evict a real one.
+    // A failed restore can leave an empty folder and ranking it would evict a real copy.
     private static bool HoldsProfileCopy(string recovery) =>
         File.Exists(Path.Combine(recovery, "mnemo.db")) ||
         ProfileBackupService.ManagedDirectoryNames.Any(name => Directory.Exists(Path.Combine(recovery, name)));

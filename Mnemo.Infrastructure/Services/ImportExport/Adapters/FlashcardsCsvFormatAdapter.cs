@@ -12,10 +12,7 @@ public sealed class FlashcardsCsvFormatAdapter : IContentFormatAdapter
 {
     private const int CardPageSize = 200;
 
-    /// <summary>
-    /// Limits individual skipped-row warnings so a malformed file cannot produce an unreadable
-    /// notification.
-    /// </summary>
+    /// <summary>Keeps a malformed file from producing an unreadable number of notifications.</summary>
     private const int MaxSkippedRowWarnings = 5;
 
     private const string DeckColumn = "deck";
@@ -43,13 +40,9 @@ public sealed class FlashcardsCsvFormatAdapter : IContentFormatAdapter
     public bool SupportsImport => true;
     public bool SupportsExport => true;
 
-    /// <summary>A row carries no id, so nothing in a file can collide with anything already saved.</summary>
+    /// <summary>Rows have no id so nothing in a file can collide with saved data.</summary>
     public bool SupportsConflictPolicy => false;
 
-    /// <summary>
-    /// Reads the file the way the import will. A file with no record past the header cannot be
-    /// imported. The counts name every deck the import would create.
-    /// </summary>
     public async Task<ImportExportPreview> PreviewImportAsync(ImportExportRequest request, CancellationToken cancellationToken = default)
     {
         var read = await ReadRowsAsync(request.FilePath, cancellationToken).ConfigureAwait(false);
@@ -112,7 +105,7 @@ public sealed class FlashcardsCsvFormatAdapter : IContentFormatAdapter
         var byDeck = deckNames.ToDictionary(name => name, _ => new List<FlashcardCardDraft>(), StringComparer.Ordinal);
         foreach (var row in read.Rows)
         {
-            // New cards created via the store arrive FSRS-new and due now; the CSV carries content only.
+            // New cards created via the store arrive FSRS-new and due now. The CSV holds content only.
             byDeck[DeckNameOf(row, fileDeckName)].Add(new FlashcardCardDraft(
                 DeckId: string.Empty,
                 Type: FlashcardType.Classic,
@@ -156,12 +149,7 @@ public sealed class FlashcardsCsvFormatAdapter : IContentFormatAdapter
         };
     }
 
-    /// <summary>
-    /// Every row the file would turn into a card: each non-blank record after an optional header,
-    /// minus the rows whose mapped front cell is empty. The preview and the import both read
-    /// through here, and each opens its own pass, because <see cref="CsvRecordReader"/> is
-    /// forward-only.
-    /// </summary>
+    /// <summary>Each caller opens its own pass because CsvRecordReader is forward only.</summary>
     private static async Task<CsvReadResult> ReadRowsAsync(string filePath, CancellationToken cancellationToken)
     {
         var rows = new List<CsvCardRow>();
@@ -213,11 +201,7 @@ public sealed class FlashcardsCsvFormatAdapter : IContentFormatAdapter
         return new CsvReadResult(rows, sawDataRecord, skippedRows, skippedLines, reader.EndedInsideQuotedValue);
     }
 
-    /// <summary>
-    /// What the file's cells are separated by, read off its first lines. Excel writes a semicolon
-    /// wherever the comma is the decimal mark, and such a file read on commas is one card per
-    /// line with nothing on the back.
-    /// </summary>
+    /// <summary>Excel writes semicolons where the decimal mark is a comma. Read on commas such a file gives one card per line with nothing on the back.</summary>
     private static async Task<char> SniffDelimiterAsync(string filePath, CancellationToken cancellationToken)
     {
         var lines = new List<string>();
@@ -239,11 +223,7 @@ public sealed class FlashcardsCsvFormatAdapter : IContentFormatAdapter
     private static string DeckNameOf(CsvCardRow row, string fileDeckName) =>
         string.IsNullOrWhiteSpace(row.Deck) ? fileDeckName : row.Deck;
 
-    /// <summary>
-    /// The decks an import creates, in the order the file first names them. Exact spellings are
-    /// kept, so two spellings stay two decks. A file whose rows are all skipped still makes the
-    /// one deck it names.
-    /// </summary>
+    /// <summary>Exact spellings are kept so two spellings stay two decks. A file whose rows are all skipped still makes the deck it names.</summary>
     private static List<string> DeckNamesOf(IReadOnlyList<CsvCardRow> rows, string fileDeckName)
     {
         var names = new List<string>();
@@ -271,7 +251,7 @@ public sealed class FlashcardsCsvFormatAdapter : IContentFormatAdapter
         int exportedCards;
         if (selectedIds is { Count: 1 })
         {
-            // Single-deck export: two-column front/back layout (matches the historical single-deck shape).
+            // A single deck uses the historical two-column front and back layout.
             var deckId = selectedIds.First();
             sb.AppendLine("front,back");
             exportedCards = await AppendCardsAsync(
@@ -291,8 +271,7 @@ public sealed class FlashcardsCsvFormatAdapter : IContentFormatAdapter
             exportedCards = 0;
             foreach (var deck in decks)
             {
-                // A deck in a folder is written with its folders, since a bare name would merge it
-                // on the way back in with a same-named deck from another folder.
+                // A deck in a folder keeps its folders because a bare name would merge it with a same-named deck.
                 var folderId = deck.Header.FolderId;
                 var chain = !string.IsNullOrEmpty(folderId) && chains.TryGetValue(folderId, out var c) ? c : [];
                 var path = EscapeCsv(DeckFolderResolver.PathOf(chain, deck.Name));
@@ -308,7 +287,7 @@ public sealed class FlashcardsCsvFormatAdapter : IContentFormatAdapter
         var warnings = new List<TransferWarning>();
         if (occlusionSkipped.Value > 0)
         {
-            // A row of text cannot carry masks, so the cards would read as questions over nothing.
+            // Text rows cannot hold masks because the cards would read as questions over nothing.
             warnings.Add(TransferWarning.Counted(
                 "ExportOcclusionSkippedOne", "ExportOcclusionSkippedMany", occlusionSkipped.Value));
         }
@@ -378,10 +357,7 @@ public sealed class FlashcardsCsvFormatAdapter : IContentFormatAdapter
         return $"\"{escaped}\"";
     }
 
-    /// <summary>
-    /// Recognizes a header containing both front and back, using the leftmost duplicate. Other
-    /// records are read as cards by column position.
-    /// </summary>
+    /// <summary>Takes the leftmost duplicate of each name. Other records are read as cards by column position.</summary>
     private static bool TryReadHeader(IReadOnlyList<string> cells, out int deck, out int front, out int back)
     {
         deck = -1;
@@ -403,16 +379,12 @@ public sealed class FlashcardsCsvFormatAdapter : IContentFormatAdapter
         return front >= 0 && back >= 0;
     }
 
-    /// <summary>One mapped cell of a record, empty when the record is shorter than the header.</summary>
     private static string Cell(IReadOnlyList<string> fields, int index) =>
         index >= 0 && index < fields.Count ? fields[index] : string.Empty;
 
     private sealed record CsvCardRow(string Deck, string Front, string Back);
 
-    /// <summary>
-    /// One pass over a file. <paramref name="SkippedLines"/> holds the first few skipped rows'
-    /// line numbers, for the warnings that name them; <paramref name="SkippedRows"/> counts all.
-    /// </summary>
+    /// <summary>SkippedLines holds the first few skipped rows. SkippedRows counts all of them.</summary>
     private sealed record CsvReadResult(
         IReadOnlyList<CsvCardRow> Rows,
         bool SawDataRecord,

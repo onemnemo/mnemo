@@ -9,14 +9,7 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Infrastructure.Services.Trash;
 
-/// <summary>
-/// SQLite-backed <see cref="ITrashStore"/>.
-/// </summary>
-/// <remarks>
-/// Every write here is a single statement, which SQLite commits atomically on its own. That is
-/// deliberate: the delete protocol needs its ledger step and its source step to commit separately,
-/// so an interrupted operation leaves a state reconciliation can read rather than a lost row.
-/// </remarks>
+/// <summary>Each write is one statement so the ledger and source steps commit separately and reconciliation can read any interruption.</summary>
 public sealed class TrashStore : ITrashStore
 {
     private const int ReadChunkSize = 400;
@@ -27,7 +20,6 @@ public sealed class TrashStore : ITrashStore
 
     private readonly TrashDatabase _database;
 
-    /// <param name="database">The shared trash tables.</param>
     public TrashStore(TrashDatabase database) => _database = database;
 
     /// <inheritdoc />
@@ -423,8 +415,7 @@ public sealed class TrashStore : ITrashStore
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, "Unknown trash entry state.")
     };
 
-    // An unreadable state would otherwise hide a row from listings and from reconciliation alike,
-    // so it reads back as prepared: invisible to people, and resolved on the next pass.
+    // An unreadable state reads as prepared. The next pass resolves it.
     private static TrashEntryState FromText(string text) => text switch
     {
         "held" => TrashEntryState.Held,

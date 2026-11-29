@@ -13,12 +13,7 @@ namespace Mnemo.Infrastructure.Services.Flashcards;
 /// <inheritdoc />
 public sealed class FlashcardStudyService : IFlashcardStudyService
 {
-    /// <summary>
-    /// The forecast spans every deck at once, and decks may roll their day over at different hours,
-    /// so its columns are plain local calendar dates. A day-scale due date is snapped to the start
-    /// of its own deck's day, which is an hour of the date that day is named after, so every deck's
-    /// cards land on the column they are scheduled for whichever hour that deck uses.
-    /// </summary>
+    /// <summary>Forecast columns are plain local dates since each deck snaps its due dates to its own day start.</summary>
     private const int ChartDayStartHour = 0;
 
     private readonly IFlashcardStore _store;
@@ -76,7 +71,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
                 return FlashcardDueCounts.Empty;
             var now = _clock.Now;
             var appHour = await StudyDayHour.ResolveAsync(_studyDay, ct).ConfigureAwait(false);
-            // With the shared limit on, a deck's share depends on the decks ahead of it in the library.
+            // A deck's share depends on the decks ahead of it when the shared limit is on.
             if (await SharedRemainingAsync(conn, appHour, ct).ConfigureAwait(false) is not null)
             {
                 foreach (var (id, counts) in await DeckDueCountsAsync(conn, appHour, ct).ConfigureAwait(false))
@@ -97,16 +92,12 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
     public Task<IReadOnlyList<FlashcardForecastDay>> GetReviewForecastAsync(int days, CancellationToken cancellationToken = default) =>
         _store.ReadAsync<IReadOnlyList<FlashcardForecastDay>>(async (conn, ct) =>
         {
-            // Ninety days is the ceiling because past it the projection stops describing a schedule
-            // and starts describing FSRS's own interval growth.
+            // Ninety days is the ceiling. Past it the projection describes FSRS growth rather than the schedule.
             var span = Math.Clamp(days, 1, 90);
 
             var today = _clock.Today(ChartDayStartHour);
 
-            // Today comes off the same cap-aware aggregate the due-today banner uses rather than off
-            // the day query below, so the first column of the chart and the number beside it are one
-            // fact instead of two that can disagree. It also folds in everything overdue, which the
-            // day query cannot see: an overdue card's due date is in a day that is already past.
+            // Today uses the cap aware aggregate so the first column matches the due banner and includes overdue cards.
             var todayCounts = await AggregateDueCountsAsync(conn, ct).ConfigureAwait(false);
 
             var forecast = new List<FlashcardForecastDay>(span)
@@ -116,8 +107,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             if (span == 1)
                 return forecast;
 
-            // One boundary per remaining day plus a closing one, so day i is the half-open window
-            // between consecutive entries.
+            // Each day is the half open window between two consecutive boundaries.
             var boundaries = new DateTimeOffset[span];
             for (var i = 0; i < span; i++)
                 boundaries[i] = _clock.StartOf(today.AddDays(i + 1), ChartDayStartHour);
@@ -134,11 +124,10 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             var span = Math.Clamp(days, 1, 90);
             var now = _clock.Now;
 
-            // Today is each deck's own cap-aware queue, the same figure the library's due counts show.
             var appHour = await StudyDayHour.ResolveAsync(_studyDay, ct).ConfigureAwait(false);
             var todayByDeck = await DeckDueCountsAsync(conn, appHour, ct).ConfigureAwait(false);
 
-            // Each deck's preset decides when its day starts, so the window boundaries are per hour.
+            // Boundaries are per hour because each deck's preset sets when its day starts.
             var hourOf = new Dictionary<string, int>(StringComparer.Ordinal);
             var presets = (await _presets.ListAsync(conn, ct).ConfigureAwait(false)).ToDictionary(p => p.Id, StringComparer.Ordinal);
             foreach (var header in await _decks.ListHeadersAsync(conn, ct).ConfigureAwait(false))
@@ -194,7 +183,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             byId[p.Id] = p;
 
         var now = _clock.Now;
-        // Handed out in library order, so the decks together never show more than the shared limit has left.
+        // Handed out in library order so the decks never show more than the shared limit has left.
         var left = await SharedRemainingAsync(conn, appHour, ct).ConfigureAwait(false);
         var perDeck = new List<(string, FlashcardDueCounts)>(headers.Count);
         foreach (var header in headers)
@@ -232,7 +221,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             {
                 if (ahead is < 1 or > 90)
                     throw new ArgumentOutOfRangeException(nameof(request), "Ahead takes 1 to 90 days.");
-                // The window is the forecast's, from the deck's day start, so the menu count is this queue.
+                // The window matches the forecast so the menu count is this queue.
                 var hour = deckPreset.DayStartHour;
                 var today = _clock.Today(hour);
                 var from = _clock.StartOf(today.AddDays(1), hour);
@@ -243,7 +232,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             else if (request.Mode == FlashcardSessionMode.Review)
             {
                 var stat = await _dailyStats.GetAsync(conn, request.DeckId, _clock.TodayKey(deckPreset.DayStartHour), ct).ConfigureAwait(false);
-                // A session takes what is really left, not the share the library reserved for it.
+                // A session takes what is really left rather than the share the library reserved.
                 var shared = await SharedRemainingAsync(conn, appHour, ct).ConfigureAwait(false);
                 var newBudget = FlashcardDueCalculator.NewBudget(deckPreset, stat, shared);
                 var reviewBudget = FlashcardDueCalculator.ReviewBudget(deckPreset, stat, shared);
@@ -252,11 +241,9 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
                 AddBand(items, await _cards.GetActiveViewsAsync(conn, request.DeckId, new[] { 2 }, now, reviewBudget, now, ct).ConfigureAwait(false), deckPreset.ShuffleOrder);
                 AddBand(items, await _cards.GetActiveViewsAsync(conn, request.DeckId, new[] { 0 }, null, newBudget, now, ct).ConfigureAwait(false), deckPreset.ShuffleOrder);
             }
-            else // Cram
+            else
             {
-                // Burying is a scheduling courtesy, and cram is a deliberate walk through the deck.
-                // Someone who asked for the whole deck gets the whole deck.
-                // Due cards are the ones with a real due date. A new card's date is only its queue place.
+                // A new card's date is only its queue place. Only real due dates count as due.
                 var due = request.Scope == FlashcardSessionScope.Due ? (DateTimeOffset?)now : null;
                 var states = request.Scope == FlashcardSessionScope.Due ? new[] { 1, 2, 3 } : null;
                 AddBand(items, await _cards.GetActiveViewsAsync(conn, request.DeckId, states, due, int.MaxValue, null, ct).ConfigureAwait(false), deckPreset.ShuffleOrder);
@@ -268,14 +255,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
         return new FlashcardStudySession(this, _scheduler, _clock, preset, request.Mode, request.DeckId, queue, request.AheadDays is not null);
     }
 
-    /// <summary>
-    /// Appends one band of the queue, shuffled when the preset asks for it.
-    /// </summary>
-    /// <remarks>
-    /// Shuffling happens inside a band rather than across the whole queue, so the order between
-    /// bands survives. Learning cards are already overdue and reviews are the day's plan; a
-    /// shuffle of the concatenation would let a card being seen for the first time outrank both.
-    /// </remarks>
+    /// <summary>Shuffle inside a band only so learning cards and reviews keep their order ahead of new cards.</summary>
     private static void AddBand(List<FlashcardView> queue, IReadOnlyList<FlashcardView> band, bool shuffle)
     {
         if (!shuffle)
@@ -318,8 +298,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             await _reviews.DeleteAsync(conn, tx, reviewId, ct).ConfigureAwait(false);
             if (releaseSiblings is { Count: > 0 })
                 await _schedules.SetBuriedAsync(conn, tx, releaseSiblings, null, ct).ConfigureAwait(false);
-            // restoredSchedule is the card as it was before the grade, so its state is the same
-            // one the grade was charged against.
+            // The restored state is the one the grade was charged against.
             await _dailyStats.IncrementAsync(conn, tx, deckId, localDay,
                 wasNewIntroduction ? -1 : 0, chargesReviewCap && ChargesReviewCap(restoredSchedule.FsrsState) ? -1 : 0, ct).ConfigureAwait(false);
             if (liftLeech is not null)
@@ -327,16 +306,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
         }, cancellationToken);
     }
 
-    /// <summary>
-    /// Puts the leech mark on the card as it is stored right now, and reports which parts of it
-    /// were new. Null when the card is gone or already carries the whole mark.
-    /// </summary>
-    /// <remarks>
-    /// The session only ever holds the copy of the card it queued, which can be a whole sitting old
-    /// by the time a grade crosses the threshold. Writing that copy back would carry its text, deck,
-    /// flag and attachments over whatever the card has become since, so the mark is applied to the
-    /// stored row inside the same transaction as the grade and nothing else on the row moves.
-    /// </remarks>
+    /// <summary>Writes only the mark so an edit made since queueing is kept.</summary>
     private async Task<FlashcardLeechMark?> MarkLeechAsync(SqliteConnection conn, SqliteTransaction tx, string cardId, FlashcardLeechAction action, DateTimeOffset now, CancellationToken ct)
     {
         var current = await _cards.GetAsync(conn, cardId, ct).ConfigureAwait(false);
@@ -351,15 +321,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
         return applied.Value.Mark;
     }
 
-    /// <summary>
-    /// Takes the parts of a leech mark the grade added back off the card as it is stored right now,
-    /// and nothing else.
-    /// </summary>
-    /// <remarks>
-    /// Undo can come a whole sitting after the grade, so the card is read again rather than restored
-    /// from the copy the session queued; an edit, a deck move or a tag added in between stays. The
-    /// modified time stays as it is too, because the row really did change twice.
-    /// </remarks>
+    /// <summary>Reads the card again so an edit made since the grade is kept.</summary>
     private async Task LiftLeechAsync(SqliteConnection conn, SqliteTransaction tx, string cardId, FlashcardLeechMark mark, CancellationToken ct)
     {
         var current = await _cards.GetAsync(conn, cardId, ct).ConfigureAwait(false);
@@ -369,11 +331,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
         await _cards.UpdateAsync(conn, tx, FlashcardLeech.Lift(current, mark), ct).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Puts the rest of a card's material on hold and reports which siblings the hold is new for.
-    /// A sibling an earlier grade already holds keeps that hold, so an undo of this grade cannot
-    /// lift it. A card with no material has no siblings and nothing happens.
-    /// </summary>
+    /// <summary>A sibling an earlier grade already holds keeps that hold so undoing this grade cannot lift it.</summary>
     private async Task<IReadOnlyList<string>> HoldSiblingsAsync(SqliteConnection conn, SqliteTransaction tx, string cardId, DateTimeOffset now, DateTimeOffset until, CancellationToken ct)
     {
         var siblings = await _facts.GetSiblingIdsAsync(conn, cardId, ct).ConfigureAwait(false);
@@ -382,12 +340,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             : Array.Empty<string>();
     }
 
-    /// <summary>
-    /// The daily review cap limits how many cards due for review get shown, so only an answer
-    /// on a card that was already in review spends it. Introducing a new card and stepping a
-    /// learning or relearning card are counted elsewhere, and charging them here would hide
-    /// genuine reviews behind repetitions the user did not ask to be limited.
-    /// </summary>
+    /// <summary>Only an answer on a card already in review spends the review cap.</summary>
     private static bool ChargesReviewCap(FlashcardFsrsState? stateBefore) =>
         stateBefore == FlashcardFsrsState.Review;
 }

@@ -8,22 +8,13 @@ using Mnemo.Core.Models.Mindmap;
 namespace Mnemo.Infrastructure.Services.Mindmap;
 
 /// <summary>
-/// System.Text.Json converter for <see cref="IElementContent"/>. Writes a <c>$type</c> discriminator
-/// alongside the concrete payload and reads it back to the matching type. An unrecognized discriminator
-/// deserializes to <see cref="PlaceholderContent"/>, capturing the raw JSON so documents from newer
-/// versions (or removed plugins) round-trip losslessly instead of throwing or dropping data.
-/// <para>
-/// A stored <c>math</c> row is read as a text node holding one equation run. The math kind is retired
-/// in favour of the inline equation atom, and reading it here, on the way in, is what makes every path
-/// (the store, the trash, a package, a template, an edit op) see the one shape; the row is rewritten
-/// as <c>text</c> the next time the document is saved. The discriminator itself is never renamed.
-/// </para>
+/// An unknown discriminator reads as <see cref="PlaceholderContent"/> with its raw JSON. A stored <c>math</c> row reads as text.
 /// </summary>
 public sealed class ElementContentJsonConverter : JsonConverter<IElementContent>
 {
     private const string TypeProperty = "$type";
 
-    // The one place discriminator strings bind to CLR types. PlaceholderContent is intentionally absent.
+    // Discriminator strings bind to CLR types here. PlaceholderContent is absent on purpose.
     // It is the fallback for anything not in this table.
     private static readonly IReadOnlyDictionary<string, Type> ByDiscriminator = new Dictionary<string, Type>(StringComparer.Ordinal)
     {
@@ -65,13 +56,12 @@ public sealed class ElementContentJsonConverter : JsonConverter<IElementContent>
             };
         }
 
-        // Unknown discriminator: preserve verbatim. Clone() detaches the element from the disposed document.
+        // An unknown discriminator is kept verbatim. Clone() detaches the element from the disposed document.
         return new PlaceholderContent { OriginalType = discriminator, Raw = root.Clone() };
     }
 
     /// <summary>
-    /// The text node a math row becomes: its LaTeX as one equation run, and as the plain text, since
-    /// the source is what the row searched and exported as before.
+    /// It holds its LaTeX as one equation run and as plain text because the source is what search and export read.
     /// </summary>
     private static TextContent AsEquationNode(MathContent math) => new()
     {
@@ -83,7 +73,7 @@ public sealed class ElementContentJsonConverter : JsonConverter<IElementContent>
     {
         if (value is PlaceholderContent placeholder)
         {
-            // Re-emit the captured JSON unchanged (it already carries its original $type).
+            // Re-emit the captured JSON unchanged (it already has its original $type).
             placeholder.Raw.WriteTo(writer);
             return;
         }
@@ -91,9 +81,8 @@ public sealed class ElementContentJsonConverter : JsonConverter<IElementContent>
         writer.WriteStartObject();
         writer.WriteString(TypeProperty, value.TypeDiscriminator);
 
-        // Serialize the concrete payload, then splice its members in, skipping the redundant
-        // TypeDiscriminator projection (it is represented by $type). Serializing value.GetType() (concrete)
-        // does not re-enter this converter, which only handles the IElementContent-typed slot.
+        // The discriminator is already written as $type so its projection is skipped.
+        // Serializing value.GetType() (concrete) does not re-enter this converter because it only handles the IElementContent-typed slot.
         using var payload = JsonSerializer.SerializeToDocument(value, value.GetType(), options);
         foreach (var property in payload.RootElement.EnumerateObject())
         {

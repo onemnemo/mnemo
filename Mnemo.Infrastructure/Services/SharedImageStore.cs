@@ -136,10 +136,7 @@ public sealed class SharedImageStore : IImageAssetService
         return true;
     }
 
-    /// <summary>
-    /// Replaces the file with its sanitized form and returns the hash the stored name is made of,
-    /// so the name pins the bytes that are served and not the bytes that were uploaded.
-    /// </summary>
+    /// <summary>Returns the hash of the sanitized bytes so the file name matches what is served.</summary>
     private static async Task<string> SanitizeSvgAsync(string path, CancellationToken cancellationToken)
     {
         if (new FileInfo(path).Length > ImageContentType.MaxImageBytes)
@@ -178,7 +175,7 @@ public sealed class SharedImageStore : IImageAssetService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Likely open while being served. The next save tries the repair again.
+            // The file may be open while it is served so the next save retries the repair.
             var fallback = Guid.NewGuid().ToString("N") + extension;
             _logger.Warning("Images", $"'{name}' no longer holds the bytes its name names and could not be repaired, so the image was stored as '{fallback}': {ex.Message}");
             File.Move(temp, Path.Combine(directory, fallback));

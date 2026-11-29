@@ -9,31 +9,19 @@ namespace Mnemo.Infrastructure.Services.Notes.Markdown;
 
 public static partial class NoteBlockMarkdownConverter
 {
-    /// <summary>The editor's default column width; markdown carries none.</summary>
+    /// <summary>Markdown has no widths so imported columns use the editor default.</summary>
     private const double ImportedColumnWidth = 180;
 
-    /// <summary>The most columns an imported table gets; the paste reader's limit is the same.</summary>
+    /// <summary>Matches the paste reader's column limit.</summary>
     internal const int MaxTableColumns = 64;
 
-    /// <summary>The most cells (width times rows) an imported table gets, before it is read as plain lines.</summary>
+    /// <summary>Width times rows. Larger tables stay plain lines.</summary>
     internal const int MaxTableCells = 10_000;
 
-    /// <summary>One delimiter cell: dashes, with the colons that mark alignment, which are dropped.</summary>
+    /// <summary>Alignment colons are accepted but dropped.</summary>
     private static readonly Regex DelimiterCellPattern = new(@"^:?-+:?$", RegexOptions.Compiled);
 
-    /// <summary>
-    /// Reads the GFM pipe tables of one document: a header row holding a pipe, a delimiter row with
-    /// as many cells, then body rows while lines keep holding a pipe and do not open another block.
-    /// The outer pipes are optional. <see cref="Read"/> returns null, taking nothing, for anything
-    /// else, so the lines are read one block each and no text is lost.
-    /// </summary>
-    /// <remarks>
-    /// A body row wider than the header widens the table rather than dropping its extra cells, and
-    /// a shorter one is padded. The first row is the header row, as the writer marks it. A table
-    /// past <see cref="MaxTableColumns"/> or <see cref="MaxTableCells"/> is not built at all, since
-    /// one wide row would pad every other, and its whole span stays plain lines: any later line of
-    /// it would otherwise be read again as the start of a table, which is quadratic.
-    /// </remarks>
+    /// <summary>A table past the column or cell limit stays plain lines and no later line rereads it.</summary>
     private sealed class PipeTableReader(string[] lines)
     {
         private int _plainUntil;
@@ -80,7 +68,7 @@ public static partial class NoteBlockMarkdownConverter
             width <= MaxTableColumns && (long)width * rowCount <= MaxTableCells;
     }
 
-    /// <summary>A heading, list item, quote or code fence ends a table, as it ends a paragraph, even when it holds a pipe.</summary>
+    /// <summary>Such a line ends a table even when it holds a pipe.</summary>
     private static bool OpensBlockAfterTable(string line)
     {
         var trimmed = line.TrimStart();
@@ -93,7 +81,6 @@ public static partial class NoteBlockMarkdownConverter
             || StarOrPlusBulletPattern.IsMatch(trimmed);
     }
 
-    /// <summary>Whether the line holds a pipe no backslash escapes.</summary>
     private static bool HasCellPipe(string line)
     {
         for (var k = 0; k < line.Length; k++)
@@ -107,11 +94,7 @@ public static partial class NoteBlockMarkdownConverter
         return false;
     }
 
-    /// <summary>
-    /// The cells of one trimmed pipe row. A backslash escapes the character after it, so only an
-    /// unescaped pipe ends a cell. The escapes stay for the inline parser, which reads an escaped
-    /// pipe as a literal one rather than as another table.
-    /// </summary>
+    /// <summary>Escapes stay in the cells because the inline parser reads an escaped pipe as literal.</summary>
     private static List<string> SplitPipeRow(string row)
     {
         var cells = new List<string>();
@@ -145,14 +128,9 @@ public static partial class NoteBlockMarkdownConverter
         return cells.Select(UnescapeCodePipes).ToList();
     }
 
-    /// <summary>A pipe and the run of backslashes before it.</summary>
     private static readonly Regex EscapedPipePattern = new(@"(\\+)\|", RegexOptions.Compiled);
 
-    /// <summary>
-    /// A cell's escaped pipes inside code spans made literal. GFM unescapes them in the whole cell
-    /// before inline parsing; outside code the inline parser does that itself, but a code span
-    /// keeps its backslashes, so a copied <c>c|d</c> would read back as <c>c\|d</c>.
-    /// </summary>
+    /// <summary>Inside code spans escaped pipes are unescaped because code keeps its backslashes.</summary>
     private static string UnescapeCodePipes(string cell)
     {
         var sb = new StringBuilder(cell.Length);
@@ -195,7 +173,6 @@ public static partial class NoteBlockMarkdownConverter
         return sb.ToString();
     }
 
-    /// <summary>Where a run of exactly <paramref name="length"/> backticks starts at or after <paramref name="from"/>, or -1.</summary>
     private static int ClosingTicks(string text, int length, int from)
     {
         var k = from;

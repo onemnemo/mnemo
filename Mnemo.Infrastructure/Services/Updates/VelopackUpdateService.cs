@@ -17,24 +17,13 @@ namespace Mnemo.Infrastructure.Services.Updates;
 
 public sealed class VelopackUpdateService : IUpdateService, IDisposable
 {
-    /// <summary>
-    /// Releases are the feed. Velopack reads <c>releases.{channel}.json</c> from the
-    /// assets of recent releases here, so publishing a release publishes the feed with
-    /// it, and switching channels stays a client-side choice rather than a reinstall.
-    /// </summary>
-    /// <remarks>
-    /// Not a static site on GitHub Pages: update feeds only grow, every full package is
-    /// north of a hundred megabytes, and Pages allows a gigabyte for the whole site, so that
-    /// arrangement has a release count it cannot survive. Release assets have no such ceiling.
-    /// </remarks>
+    /// <summary>Pages cannot host the feed because it grows past Pages' one gigabyte limit. Release assets have no such ceiling.</summary>
     private const string RepoUrl = "https://github.com/onemnemo/mnemo";
 
-    /// <summary>Newest first, prereleases included; the channel filter is applied here rather than by the API.</summary>
+    /// <summary>The channel filter runs here because the API does not apply one.</summary>
     private static readonly Uri ReleasesApi = new("https://api.github.com/repos/onemnemo/mnemo/releases?per_page=30");
 
-    /// <summary>
-    /// Velopack in-process download/apply: Windows portable (unzipped) builds are excluded; Linux/macOS AppImage/.app use the feed when installed.
-    /// </summary>
+    /// <summary>Windows portable unzipped builds are excluded. Linux and macOS builds use the feed when installed.</summary>
     private static bool CanUseVelopackOnlineUpdate(UpdateManager um) =>
         um.IsInstalled && (!OperatingSystem.IsWindows() || !um.IsPortable);
 
@@ -81,8 +70,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
             if (_channelSeeded)
                 return;
 
-            // Set before the work rather than after: this runs at most once per process
-            // either way, and a seed that threw must not be retried on every channel read.
+            // Set before the work so a seed that throws is not retried on every channel read.
             _channelSeeded = true;
             await SeedChannelIfAbsentAsync(ResolveInstalledChannel).ConfigureAwait(false);
         }
@@ -96,11 +84,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         }
     }
 
-    /// <summary>
-    /// Seeds an absent channel setting from the installed package. Unknown channels remain unset,
-    /// and existing choices are never overwritten.
-    /// </summary>
-    /// <returns>True when a value was written.</returns>
+    /// <summary>Existing choices are never overwritten. Unknown channels stay unset.</summary>
     internal async Task<bool> SeedChannelIfAbsentAsync(Func<string?> installedChannel)
     {
         if (await _settings.ExistsAsync(UpdateSettingsKeys.Channel).ConfigureAwait(false))
@@ -115,10 +99,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         return true;
     }
 
-    /// <summary>
-    /// Reads the installed channel from Velopack. Returns null outside an installed layout and logs
-    /// unavailable metadata once per profile for diagnosis.
-    /// </summary>
+    /// <summary>Returns null outside an installed layout.</summary>
     private string? ResolveInstalledChannel()
     {
         if (!VelopackLocator.IsCurrentSet)
@@ -135,7 +116,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
             return null;
         }
 
-        // Published packages declare a channel; do not infer one when package metadata omits it.
+        // Published packages declare a channel. Do not infer one when package metadata omits it.
         if (string.IsNullOrWhiteSpace(locator.Channel))
         {
             _logger.Info("Updates", "No update channel to adopt: the locator reports no channel.");
@@ -146,8 +127,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         if (fromLocator is not null)
             return fromLocator;
 
-        // Fall back to a recognized prerelease label. Leave Stable unset because it is already the
-        // default.
+        // Only a prerelease label is adopted because Stable is the default.
         var inferred = UpdateChannels.ForVersion(installed);
         if (!string.Equals(inferred, UpdateChannels.Stable, StringComparison.Ordinal))
             return inferred;
@@ -158,15 +138,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         return null;
     }
 
-    /// <summary>
-    /// The manager for a channel, rebuilt when the channel changes.
-    /// </summary>
-    /// <remarks>
-    /// The channel is baked into the manager's options rather than passed per call, so a
-    /// switch has to replace it. Any update discovered under the previous channel is
-    /// dropped at the same time: it was resolved against a feed the user is no longer
-    /// following, and applying it would install from a track they just left.
-    /// </remarks>
+    /// <summary>The channel is baked into the manager options. An update found under the old channel is dropped with it.</summary>
     private UpdateManager GetOrCreateUpdateManager(string channel)
     {
         if (_updateManager != null && string.Equals(_updateManagerChannel, channel, StringComparison.Ordinal))
@@ -175,9 +147,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         _pendingVelopackUpdate = null;
         _updateManagerChannel = channel;
 
-        // Velopack reads the ten most recent releases and skips any without an index for
-        // this channel. Stable asks for finished releases only, so a run of prereleases
-        // can never crowd its packages out of that window.
+        // Prereleases could crowd Stable packages out of the ten newest releases Velopack reads.
         var seesPrereleases = !string.Equals(channel, UpdateChannels.Stable, StringComparison.Ordinal);
         _updateManager = new UpdateManager(
             new GithubSource(RepoUrl, accessToken: null, prerelease: seesPrereleases),
@@ -189,7 +159,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         return _updateManager;
     }
 
-    /// <summary>For the two synchronous members, which describe the local install and do not depend on the feed.</summary>
+    /// <summary>The synchronous members describe the local install and do not need the feed.</summary>
     private UpdateManager GetLocalUpdateManager() =>
         GetOrCreateUpdateManager(_updateManagerChannel ?? UpdateChannels.Stable);
 
@@ -221,7 +191,6 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
             }
             catch
             {
-                // fall through
             }
 
             return ReadInformationalVersionFromEntryAssembly();
@@ -255,7 +224,6 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
                 }
                 catch (NotInstalledException)
                 {
-                    // Fall through to GitHub API (same as unpackaged / portable).
                 }
             }
 
@@ -268,16 +236,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         }
     }
 
-    /// <summary>
-    /// The unpackaged and portable path: no Velopack feed to read, so the release list
-    /// stands in for one.
-    /// </summary>
-    /// <remarks>
-    /// The whole list rather than <c>/releases/latest</c>, because that endpoint skips
-    /// prereleases entirely (so Beta and Nightly would never see anything) and, when it
-    /// does answer, answers with the newest release regardless of track. The channel
-    /// filter has to be applied on this side either way.
-    /// </remarks>
+    /// <summary>Reads the whole list because /releases/latest skips prereleases.</summary>
     private async Task<Result<AppUpdateInfo?>> CheckPortableViaGithubAsync(
         UpdateManager um,
         string channel,
@@ -316,7 +275,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         return ParseVersion(ReadInformationalVersionFromEntryAssembly());
     }
 
-    /// <summary>Parses an informational version, tolerating the build metadata a CI build appends.</summary>
+    /// <summary>Parses an informational version and ignores the build metadata a CI build appends.</summary>
     public static SemanticVersion? ParseVersion(string? version)
     {
         if (string.IsNullOrWhiteSpace(version))
@@ -342,9 +301,6 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         return asm?.GetName().Version?.ToString() ?? "0.0.0";
     }
 
-    /// <summary>
-    /// Supplies a resolved update for tests without an installed Velopack layout.
-    /// </summary>
     internal void SetPendingUpdateForTests(Velopack.UpdateInfo? update) => _pendingVelopackUpdate = update;
 
     public async Task<Result> DownloadUpdatesAsync(AppUpdateInfo update, IProgress<int>? progress, CancellationToken cancellationToken = default)
@@ -358,9 +314,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
 
         try
         {
-            // The manager that produced the pending update, never a fresh one: rebuilding
-            // it is how a channel switch invalidates the offer, so reaching for it again
-            // here would download an asset the current channel does not publish.
+            // Reuse the manager that produced the pending update. A fresh one could download an asset the current channel does not publish.
             var um = GetLocalUpdateManager();
             void OnProgress(int p) => progress?.Report(p);
             await um.DownloadUpdatesAsync(_pendingVelopackUpdate, OnProgress, cancellationToken).ConfigureAwait(false);
@@ -373,9 +327,7 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
         }
     }
 
-    /// <summary>
-    /// Applies the staged update and reports failures so the caller can clear its restart marker.
-    /// </summary>
+    /// <summary>Reports failures so the caller can clear its restart marker.</summary>
     public Result ApplyUpdatesAndRestart()
     {
         if (_pendingVelopackUpdate == null)
@@ -386,7 +338,6 @@ public sealed class VelopackUpdateService : IUpdateService, IDisposable
             var um = GetLocalUpdateManager();
             um.ApplyUpdatesAndRestart(_pendingVelopackUpdate.TargetFullRelease, restartArgs: Array.Empty<string>());
 
-            // If Velopack returns without applying the update, report failure.
             return Result.Success();
         }
         catch (Exception ex)

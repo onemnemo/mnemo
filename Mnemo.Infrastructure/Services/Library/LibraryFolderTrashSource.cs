@@ -8,18 +8,10 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Library;
 
-/// <summary>
-/// The trash's view of one library folder. Deleting a folder takes its subfolders and every note, deck
-/// and mind map filed in any of them under one entry, and restoring brings the same arrangement back.
-/// </summary>
-/// <remarks>
-/// The folder rows and the items of all three kinds are marked on one connection in one transaction,
-/// so a capture or a restore is never half done across modules. Each module's own rows are touched
-/// through that module's folder primitives rather than its writer.
-/// </remarks>
+// The folder rows and the items of all three kinds are marked in one transaction so a capture or restore is never half done.
+// Each module's rows change through its own folder primitives.
 public sealed class LibraryFolderTrashSource : ITrashSource
 {
-    /// <summary>The ledger kind a deleted library folder is filed under.</summary>
     public const string TrashKind = "library-folder";
 
     private readonly LibraryStore _store;
@@ -36,7 +28,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
 
     /// <inheritdoc />
     public Task<TrashSnapshot?> PrepareAsync(string itemId, CancellationToken cancellationToken = default) =>
-        // Preparing only reads, so it runs on a read connection with no transaction and never waits for the writer.
+        // Preparing only reads so it runs on a read connection with no transaction and never waits for the writer.
         _store.ReadAsync<TrashSnapshot?>(async (conn, ct) =>
         {
             var root = await ReadRootAsync(conn, null, itemId, entryId: null, ct).ConfigureAwait(false);
@@ -60,9 +52,9 @@ public sealed class LibraryFolderTrashSource : ITrashSource
             if (root is null)
                 return null;
 
-            // The walk stops at a folder another entry already holds, so one delete never takes rows
-            // out from under another. Its own marks are walked through, which is what lets a repeated
-            // capture finish a run that was interrupted halfway.
+            // The walk stops at a folder another entry already holds so one delete never takes rows
+            // out from under another. Its own marks are walked through so a repeated capture can finish
+            // a run that was interrupted halfway.
             var subtree = await ReadSubtreeAsync(conn, tx, itemId, entryId, ct).ConfigureAwait(false);
             await TrashSql.MarkAsync(conn, tx, "LibraryFolders", [.. subtree], entryId, ct).ConfigureAwait(false);
 
@@ -80,7 +72,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
         string entryId,
         TrashRestoreTarget? target = null,
         CancellationToken cancellationToken = default) =>
-        // A folder can sit at the library root, so it never needs somewhere chosen for it.
+        // A folder can sit at the library root and never needs a target chosen.
         _store.WriteAsync(async (conn, tx, ct) =>
         {
             string rootId;
@@ -115,7 +107,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
                 parentHeld = !reader.IsDBNull(4);
             }
 
-            // The folder this one sat in is in the trash as well, so it comes back once that does.
+            // The folder this one sat in is in the trash as well so it comes back once that does.
             if (parentHeld)
                 return new TrashRestore(TrashRestoreOutcome.BlockedByContainer);
 
@@ -147,7 +139,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
             await using (var read = conn.CreateCommand())
             {
                 read.Transaction = tx;
-                // A subfolder another entry holds would be left pointing at a parent that is gone, so
+                // A subfolder another entry holds would be left pointing at a parent that is gone so
                 // that entry has to be dealt with first.
                 read.CommandText = """
                     SELECT DISTINCT child.TrashId FROM LibraryFolders child

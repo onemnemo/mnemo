@@ -27,11 +27,7 @@ public sealed class FlashcardReviewHistoryService : IFlashcardReviewHistoryServi
         return _store.ReadAsync((conn, ct) => _reviews.ListForCardsAsync(conn, cardIds, ct), cancellationToken);
     }
 
-    /// <summary>
-    /// Writes the rows and nothing else. No schedule is moved, no daily counter is charged and no
-    /// deck is marked as studied today: a package arriving is not a study session, and treating it
-    /// as one would spend today's review cap on answers given months ago in another app.
-    /// </summary>
+    /// <summary>Imported reviews write rows only so they never spend today's caps.</summary>
     public Task<int> AddImportedAsync(
         IReadOnlyList<FlashcardReviewLog> reviews, CancellationToken cancellationToken = default)
     {

@@ -4,9 +4,7 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>
-/// Adds the image occlusion card type to a collection that predates it. An existing row is never overwritten.
-/// </summary>
+/// <summary>An existing row is never overwritten.</summary>
 internal static class FlashcardOcclusionTypeSeed
 {
     public static Task ApplyAsync(FlashcardMigrationContext context) =>

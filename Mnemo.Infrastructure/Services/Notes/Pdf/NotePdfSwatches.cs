@@ -7,16 +7,7 @@ using System.Text.RegularExpressions;
 
 namespace Mnemo.Infrastructure.Services.Notes.Pdf;
 
-/// <summary>
-/// The inline <c>swatch1</c>…<c>swatch10</c> colours for an exported PDF, read from the web app's
-/// own token file. PDF pages are always light, so a note written in the dark theme still resolves
-/// its swatches against the light palette rather than painting dark colours on white paper.
-/// </summary>
-/// <remarks>
-/// <c>mnemo-web/src/styles/tokens.css</c> is compiled into this assembly, so the export follows the
-/// editor with nothing to keep in step by hand. The tokens are oklch; Typst and the sketch renderer
-/// take hex, so each is converted to sRGB once, on first use.
-/// </remarks>
+/// <summary>Swatches use the light palette because PDF pages are always light. Typst takes hex so each oklch token is converted on first use.</summary>
 public static class NotePdfSwatches
 {
     private const string ResourceName = "Mnemo.Infrastructure.Notes.Pdf.tokens.css";
@@ -25,10 +16,8 @@ public static class NotePdfSwatches
     private static readonly Lazy<(IReadOnlyDictionary<string, string> Background, IReadOnlyDictionary<string, string> Foreground)> Palette =
         new(() => Parse(ReadTokens()));
 
-    /// <summary>Background swatch keys to <c>#RRGGBB</c>, from <c>--color-swatch-N</c> in the light theme.</summary>
     public static IReadOnlyDictionary<string, string> Background => Palette.Value.Background;
 
-    /// <summary>Text swatch keys to <c>#RRGGBB</c>, from <c>--text-color-swatch-N</c> in the light theme.</summary>
     public static IReadOnlyDictionary<string, string> Foreground => Palette.Value.Foreground;
 
     private static string ReadTokens()
@@ -47,8 +36,7 @@ public static class NotePdfSwatches
         if (!hue.Success)
             throw new InvalidOperationException("tokens.css declares no --neutral-hue.");
 
-        // Custom property values in this file never contain braces, so the innermost brace pairs
-        // are exactly the rule bodies.
+        // Custom property values never contain braces. Inner brace pairs are the rule bodies.
         var light = Regex.Matches(withoutComments, @"(?<selector>[^{}]+)\{(?<body>[^{}]*)\}")
             .FirstOrDefault(block => block.Groups["selector"].Value.Contains("[data-theme=\"light\"]", StringComparison.Ordinal))
             ?.Groups["body"].Value
@@ -73,7 +61,7 @@ public static class NotePdfSwatches
         return result;
     }
 
-    /// <summary>Converts <c>oklch(L C H)</c> to <c>#RRGGBB</c>, clipping any channel outside sRGB.</summary>
+    /// <summary>Converts <c>oklch(L C H)</c> to <c>#RRGGBB</c> and clips any channel outside sRGB.</summary>
     internal static string OklchToHex(string value)
     {
         var match = Regex.Match(value, @"^oklch\(\s*(?<l>[0-9.]+)\s+(?<c>[0-9.]+)\s+(?<h>[0-9.]+)\s*\)$");

@@ -8,11 +8,7 @@ using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Mindmap.Style;
 
-/// <summary>
-/// Template registry backed by the shipped built-ins plus the user's saved templates from the store.
-/// User templates are loaded into an immutable snapshot that is swapped atomically on refresh, so the
-/// per-node cascade can read <see cref="ById"/> lock-free while a save or delete is in flight.
-/// </summary>
+/// <summary>Lock-free reads come from an immutable snapshot that refresh swaps in.</summary>
 public sealed class MindmapStyleTemplateProvider : IMindmapStyleTemplateProvider
 {
     private readonly IMindmapStore _store;
@@ -42,12 +38,12 @@ public sealed class MindmapStyleTemplateProvider : IMindmapStyleTemplateProvider
 
     public async Task DeleteAsync(string id, CancellationToken cancellationToken = default)
     {
-        // Built-ins live in code, not the store, so a delete of a built-in id is a harmless no-op.
+        // Built-ins are not in the store so deleting one is a no-op.
         await _store.DeleteStyleTemplateAsync(id, cancellationToken).ConfigureAwait(false);
         await RefreshAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>An immutable merged view: built-ins first, then user templates, indexed by id.</summary>
+    /// <summary>Built-ins come first and then user templates.</summary>
     private sealed class Snapshot
     {
         private Snapshot(IReadOnlyList<StyleTemplate> user, IReadOnlyList<StyleTemplate> all, IReadOnlyDictionary<string, StyleTemplate> byId)
@@ -70,7 +66,7 @@ public sealed class MindmapStyleTemplateProvider : IMindmapStyleTemplateProvider
 
             var byId = new Dictionary<string, StyleTemplate>(all.Count);
             foreach (var template in all)
-                byId[template.Id] = template; // a user id colliding with a built-in overrides it; ids are distinct by convention
+                byId[template.Id] = template; // A user id matching a built-in overrides it.
 
             return new Snapshot(user, all, byId);
         }

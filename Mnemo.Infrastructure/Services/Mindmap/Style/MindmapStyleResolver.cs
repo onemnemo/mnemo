@@ -5,14 +5,10 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Mindmap.Style;
 
-/// <summary>
-/// The style cascade. Per property, the first non-null value wins walking element overrides, then
-/// each template's root/depth rule in chain order. Branch coloring fills the stroke of depth-≥1 nodes when
-/// a chain template opts in; anything still unset falls back to a neutral theme token.
-/// </summary>
+/// <summary>The first non-null value wins. Element overrides come first and then each template in chain order.</summary>
 public sealed class MindmapStyleResolver : IMindmapStyleResolver
 {
-    /// <summary>The fills that are the canvas's own paper rather than a colour laid on it.</summary>
+    /// <summary>Canvas paper rather than a colour laid on it.</summary>
     private static readonly HashSet<string> PaperFills = new(StringComparer.Ordinal)
     {
         MindmapStyleTokens.Surface,
@@ -31,7 +27,6 @@ public sealed class MindmapStyleResolver : IMindmapStyleResolver
         NodeShape? shape = own?.NodeShape;
         string? icon = own?.Icon;
 
-        // Branch color is a function of the branch index alone; any ByBranch template in the chain enables it.
         string? branchColor = null;
         var branchColored = context.Depth >= 1 && context.BranchIndex >= 0;
         if (branchColored)
@@ -46,7 +41,7 @@ public sealed class MindmapStyleResolver : IMindmapStyleResolver
             }
         }
 
-        // Template rules apply only to hierarchy elements; free elements keep their own style + theme defaults.
+        // Free elements skip template rules.
         if (context.Depth >= 0)
         {
             foreach (var template in chain)
@@ -59,7 +54,7 @@ public sealed class MindmapStyleResolver : IMindmapStyleResolver
                 shape ??= rule?.NodeShape;
                 icon ??= rule?.Icon;
 
-                // An explicit stroke in this template's rule beats its automatic branch color.
+                // An explicit template stroke beats the automatic branch color.
                 var templateStroke = rule?.Stroke;
                 if (templateStroke is null && branchColor is not null && template.BranchColors == BranchColorMode.ByBranch)
                     templateStroke = branchColor;
@@ -70,10 +65,7 @@ public sealed class MindmapStyleResolver : IMindmapStyleResolver
         if (branchColor is not null)
             stroke ??= branchColor;
 
-        // A root card paints its fill, so a stroke chosen for the root is meant as that fill and
-        // replaces any colour fill, whether the template or the element itself named it. A paper
-        // fill is not a colour and keeps the ring. Only on the card: a pill washes over its fill and
-        // the other rungs paint none, so there the fill stays the colour the ink was paired with.
+        // On a root card an element stroke replaces a colour fill. A paper fill keeps the ring.
         if (context.IsRoot
             && own?.Stroke is not null
             && (shape ?? NodeShape.Card) == NodeShape.Card

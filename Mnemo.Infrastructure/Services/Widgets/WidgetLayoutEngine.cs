@@ -6,12 +6,6 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Widgets;
 
-/// <summary>
-/// Placement math for the overview board (pure, no UI types, no state). <see cref="Pack"/> is a
-/// dense flow packer (CSS <c>grid-auto-flow: dense</c> semantics) used to seed coordinates and to
-/// compact narrow breakpoints; <see cref="Resolve"/> honors each widget's stored coordinates,
-/// pushing overlaps down only (free-grid placement).
-/// </summary>
 public sealed class WidgetLayoutEngine : IWidgetLayoutEngine
 {
     public IReadOnlyList<WidgetPlacement> Pack(IReadOnlyList<WidgetSize> sizes, int columnCount)
@@ -55,14 +49,12 @@ public sealed class WidgetLayoutEngine : IWidgetLayoutEngine
             int column, row;
             if (d.Column < 0 || d.Row < 0)
             {
-                // Unassigned (freshly added / pre-coords): drop into the first free cell.
                 (column, row) = FindFirstFit(occupied, columns, rows, columnCount);
             }
             else
             {
                 column = Math.Clamp(d.Column, 0, columnCount - columns);
-                // Push straight down until the desired column fits (never sideways, never up),
-                // so an intentional gap above the widget survives.
+                // Push straight down so an intentional gap above the widget survives.
                 row = Math.Max(0, d.Row);
                 while (!Fits(occupied, column, row, columns, rows))
                     row++;
@@ -75,11 +67,7 @@ public sealed class WidgetLayoutEngine : IWidgetLayoutEngine
         return placements;
     }
 
-    /// <summary>
-    /// Processing order for <see cref="Resolve"/>: the anchor (dragged tile) first so it keeps its
-    /// dropped cell, then assigned widgets top-to-bottom / left-to-right, then any unassigned ones
-    /// so they backfill the remaining holes. Original index breaks ties for determinism.
-    /// </summary>
+    /// <summary>The anchor goes first so it keeps its dropped cell. Unassigned widgets backfill the holes last.</summary>
     private static IEnumerable<int> ResolveOrder(IReadOnlyList<WidgetDesiredPlacement> desired, int anchorIndex)
     {
         var indices = Enumerable.Range(0, desired.Count)
@@ -114,7 +102,7 @@ public sealed class WidgetLayoutEngine : IWidgetLayoutEngine
         for (var r = row; r < row + rows; r++)
         {
             if (r >= occupied.Count)
-                return true; // Rows below the current extent are empty by definition.
+                return true;
 
             for (var c = column; c < column + columns; c++)
             {

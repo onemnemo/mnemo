@@ -79,19 +79,14 @@ public sealed class FlashcardCardService : IFlashcardCardService
                 var (draft, fact, card) = prepared[i];
                 await _facts.UpsertAsync(conn, tx, fact, ct).ConfigureAwait(false);
                 await _cards.InsertAsync(conn, tx, card, ct).ConfigureAwait(false);
-                // The new queue sorts by due date and then by id, which is random, so cards that
-                // share one instant would study in no particular order. A tick each keeps the batch's.
+                // A tick per card keeps the batch order because the queue sorts ties by random id.
                 await _schedules.UpsertAsync(conn, tx, ScheduleFor(draft, card.Id, now.AddTicks(i)), ct).ConfigureAwait(false);
             }
         }, cancellationToken).ConfigureAwait(false);
         return prepared.Select(p => p.Card).ToArray();
     }
 
-    /// <summary>
-    /// The schedule a new card starts on: whatever an import carried in, or New and due now.
-    /// A carried schedule keeps its due date rather than being reset, so importing a studied
-    /// collection does not make every card in it due at once.
-    /// </summary>
+    /// <summary>An import keeps its own schedule so a studied collection does not come due all at once.</summary>
     private static FlashcardSchedule ScheduleFor(FlashcardCardDraft draft, string cardId, DateTimeOffset now) =>
         draft.Schedule?.ToSchedule(cardId) ?? FlashcardSchedule.NewFor(cardId, now);
 
@@ -115,12 +110,7 @@ public sealed class FlashcardCardService : IFlashcardCardService
         }, cancellationToken);
     }
 
-    /// <summary>
-    /// Deletes cards and the files behind them. A card made from material shares its attachment
-    /// files with every other card the same material makes, so deleting one only takes a file
-    /// once nothing is left with a claim on it: for a card with no material, that is itself; for
-    /// one with material, that is the material, once this delete leaves it with no card anywhere.
-    /// </summary>
+    /// <summary>A card made from material shares its files. The files go once no card is left.</summary>
     public Task DeleteCardsAsync(IReadOnlyList<string> cardIds, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (conn, tx, ct) =>
         {

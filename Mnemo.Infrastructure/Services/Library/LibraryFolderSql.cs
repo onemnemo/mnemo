@@ -5,7 +5,7 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Library;
 
-/// <summary>What a folder write did. Every module's folder writes go through <see cref="LibraryFolderSql.UpsertAsync"/>.</summary>
+/// <summary>Every module's folder writes go through <see cref="LibraryFolderSql.UpsertAsync"/>.</summary>
 public enum LibraryFolderWrite
 {
     Written,
@@ -13,15 +13,11 @@ public enum LibraryFolderWrite
     WouldLoop,
 }
 
-/// <summary>
-/// The statements on <c>LibraryFolders</c>, taking the caller's connection so a module can write a
-/// folder inside its own transaction.
-/// </summary>
+// Takes the caller's connection so a module can write a folder inside its own transaction.
 public static class LibraryFolderSql
 {
     private const string Columns = "Id, ParentId, Name, SortOrder, CreatedAt, UpdatedAt";
 
-    /// <summary>A CTE named Subtree: the live folder $id and every live folder beneath it.</summary>
     public const string LiveSubtreeSql = """
         WITH RECURSIVE Subtree(Id) AS (
             SELECT Id FROM LibraryFolders WHERE Id = $id AND TrashId IS NULL
@@ -32,7 +28,7 @@ public static class LibraryFolderSql
         )
         """;
 
-    /// <summary>The same walk, also stepping through rows the entry $entry already holds.</summary>
+    /// <summary>Also steps through rows that entry $entry already holds.</summary>
     public const string EntrySubtreeSql = """
         WITH RECURSIVE Subtree(Id) AS (
             SELECT Id FROM LibraryFolders WHERE Id = $id AND (TrashId IS NULL OR TrashId = $entry)
@@ -74,9 +70,9 @@ public static class LibraryFolderSql
     }
 
     /// <summary>
-    /// Writes a folder. A row the trash holds is left alone. A parent the trash holds files the folder
-    /// at the root, and a parent that does not exist yet is kept because an import can write a child
-    /// before its parent. Create time survives an update.
+    /// A row the trash holds is left alone. A parent the trash holds files the folder
+    /// at the root. A parent that does not exist yet is kept because an import can write a child first.
+    /// Create time survives an update.
     /// </summary>
     public static async Task<LibraryFolderWrite> UpsertAsync(
         SqliteConnection connection,
@@ -119,8 +115,8 @@ public static class LibraryFolderSql
     }
 
     /// <summary>
-    /// Deletes a live folder outright. Direct children, live or held, move to the root so nothing is
-    /// destroyed with it. Items that named the folder read as being at the root.
+    /// Direct children move to the root so that nothing is destroyed with the folder.
+    /// Items that named the folder read as being at the root.
     /// </summary>
     public static async Task<bool> DeleteAsync(
         SqliteConnection connection,
@@ -146,7 +142,6 @@ public static class LibraryFolderSql
         return await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) > 0;
     }
 
-    /// <summary>The position after the last live child of <paramref name="parentId"/>.</summary>
     public static async Task<int> NextSortOrderAsync(
         SqliteConnection connection,
         SqliteTransaction? transaction,
@@ -164,7 +159,6 @@ public static class LibraryFolderSql
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture);
     }
 
-    /// <summary>Every folder the trash holds, mapped to the entry that holds it.</summary>
     internal static async Task<Dictionary<string, string>> HeldFolderIdsAsync(
         SqliteConnection connection,
         SqliteTransaction? transaction,
@@ -181,7 +175,6 @@ public static class LibraryFolderSql
         return held;
     }
 
-    /// <summary>The ids of the entries that hold at least one folder.</summary>
     internal static async Task<HashSet<string>> HeldFolderEntryIdsAsync(
         SqliteConnection connection,
         SqliteTransaction? transaction,
@@ -198,7 +191,6 @@ public static class LibraryFolderSql
         return entries;
     }
 
-    /// <summary>The folders one trash entry holds.</summary>
     internal static async Task<HashSet<string>> FolderIdsHeldByAsync(
         SqliteConnection connection,
         SqliteTransaction? transaction,
@@ -213,7 +205,6 @@ public static class LibraryFolderSql
         return [.. await TrashSql.ReadStringsAsync(cmd, cancellationToken).ConfigureAwait(false)];
     }
 
-    /// <summary>Every folder id mapped to its parent and trash mark, held rows included.</summary>
     internal static async Task<Dictionary<string, (string? ParentId, string? TrashId)>> ReadParentsAsync(
         SqliteConnection connection,
         SqliteTransaction? transaction,

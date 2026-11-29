@@ -6,13 +6,7 @@ using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Mindmap;
 
-/// <summary>
-/// The mutable staging area a single edit batch works in. The public <see cref="MindmapDocument"/> is
-/// immutable; this internal type is the one place a new document state is assembled, so nothing
-/// outside the command layer can reach in and mutate. It also tracks, per batch, which elements to
-/// re-index for FTS and which element/edge ids changed (for the change log), so the save path stays
-/// incremental.
-/// </summary>
+/// <summary>Each edit batch is assembled here because MindmapDocument is immutable.</summary>
 internal sealed class MindmapWorkingDocument
 {
     private readonly MindmapShortIdGenerator _idGenerator;
@@ -24,9 +18,9 @@ internal sealed class MindmapWorkingDocument
     private readonly Dictionary<string, ClusterSettings> _clusters = new();
 
     private readonly HashSet<string> _allIds = new();
-    private readonly HashSet<string> _touched = new();       // elements needing FTS re-index
-    private readonly HashSet<string> _removed = new();       // elements needing FTS removal
-    private readonly HashSet<string> _changeTouched = new(); // element/edge/cluster ids changed (change log)
+    private readonly HashSet<string> _touched = new();
+    private readonly HashSet<string> _removed = new();
+    private readonly HashSet<string> _changeTouched = new();
 
     public string Id { get; }
     public string Title { get; private set; }
@@ -80,7 +74,7 @@ internal sealed class MindmapWorkingDocument
 
     public bool TryGetEdge(string id, out MindmapEdge edge) => _edges.TryGetValue(id, out edge!);
 
-    /// <summary>Reserves and returns a fresh document-unique id.</summary>
+    /// <summary>Reserves the id so later calls never return it.</summary>
     public string NewId()
     {
         var id = _idGenerator.Next(_allIds);
@@ -90,11 +84,7 @@ internal sealed class MindmapWorkingDocument
 
     public void AddElement(MindmapElement element) => InsertElementAt(element, _elementOrder.Count);
 
-    /// <summary>
-    /// Adds an element at a restored position: after <paramref name="afterId"/>, or first when that is
-    /// null. An anchor the document does not hold falls back to the end, the same place
-    /// <see cref="AddElement"/> puts everything, so a delta that is wrong about the document still lands.
-    /// </summary>
+    /// <summary>Null inserts first. An unknown anchor appends at the end.</summary>
     public void InsertElement(MindmapElement element, string? afterId) =>
         InsertElementAt(element, IndexAfter(_elementOrder, afterId));
 
@@ -107,7 +97,7 @@ internal sealed class MindmapWorkingDocument
         _changeTouched.Add(element.Id);
     }
 
-    /// <summary>Replaces an existing element in place (same order). Immutable-record semantics.</summary>
+    /// <summary>Keeps the element's position in the order.</summary>
     public void ReplaceElement(MindmapElement element)
     {
         _elements[element.Id] = element;
@@ -128,10 +118,7 @@ internal sealed class MindmapWorkingDocument
         _clusters.Remove(id);
     }
 
-    /// <summary>
-    /// Removes many elements in one pass. A cascade delete names every node under the one the user picked,
-    /// and taking them out one at a time would rescan the order list once per id.
-    /// </summary>
+    /// <summary>The order list is compacted once for the whole batch.</summary>
     public void RemoveElements(IReadOnlySet<string> ids)
     {
         var removedAny = false;
@@ -148,24 +135,16 @@ internal sealed class MindmapWorkingDocument
             _clusters.Remove(id);
         }
 
-        // Compacting once against what survived keeps order and dictionary in step without caring which
-        // of the requested ids were actually present.
+        // Compacting once against the survivors covers ids that were never present.
         if (removedAny)
             _elementOrder.RemoveAll(id => !_elements.ContainsKey(id));
     }
 
-    /// <summary>
-    /// Adds an edge after <paramref name="insertAfterEdgeId"/>, or at the end when that is null or not in
-    /// the document. Null means "no sibling anchor" here, which is why a restore that has to say "first"
-    /// goes through <see cref="InsertEdge"/> instead.
-    /// </summary>
+    /// <summary>Null appends at the end. A restore that needs first goes through InsertEdge.</summary>
     public void AddEdge(MindmapEdge edge, string? insertAfterEdgeId) =>
         InsertEdgeAt(edge, insertAfterEdgeId is null ? _edgeOrder.Count : IndexAfter(_edgeOrder, insertAfterEdgeId));
 
-    /// <summary>
-    /// Adds an edge at a restored position: after <paramref name="afterId"/>, or first when that is null.
-    /// An anchor the document does not hold falls back to the end.
-    /// </summary>
+    /// <summary>Null inserts first. An unknown anchor appends at the end.</summary>
     public void InsertEdge(MindmapEdge edge, string? afterId) => InsertEdgeAt(edge, IndexAfter(_edgeOrder, afterId));
 
     private void InsertEdgeAt(MindmapEdge edge, int index)
@@ -176,10 +155,6 @@ internal sealed class MindmapWorkingDocument
         _changeTouched.Add(edge.Id);
     }
 
-    /// <summary>
-    /// The slot right after <paramref name="afterId"/>: the first slot for null, the end for an id that is
-    /// not in the list.
-    /// </summary>
     private static int IndexAfter(List<string> order, string? afterId)
     {
         if (afterId is null)
@@ -199,7 +174,6 @@ internal sealed class MindmapWorkingDocument
         _changeTouched.Add(id);
     }
 
-    /// <summary>Removes many edges in one pass, for the same reason <see cref="RemoveElements"/> exists.</summary>
     public void RemoveEdges(IReadOnlySet<string> ids)
     {
         var removedAny = false;
@@ -217,7 +191,7 @@ internal sealed class MindmapWorkingDocument
             _edgeOrder.RemoveAll(id => !_edges.ContainsKey(id));
     }
 
-    /// <summary>Replaces an existing edge in place (same id, preserved order), marking it changed.</summary>
+    /// <summary>Does nothing for an unknown edge id.</summary>
     public void ReplaceEdge(MindmapEdge edge)
     {
         if (!_edges.ContainsKey(edge.Id))
@@ -227,11 +201,9 @@ internal sealed class MindmapWorkingDocument
         _changeTouched.Add(edge.Id);
     }
 
-    /// <summary>Edges incident to an element (either endpoint), in document order.</summary>
     public IEnumerable<MindmapEdge> IncidentEdges(string elementId) =>
         _edgeOrder.Select(id => _edges[id]).Where(e => e.FromId == elementId || e.ToId == elementId);
 
-    /// <summary>First edge matching the predicate in document order, or null.</summary>
     public MindmapEdge? FindEdge(Func<MindmapEdge, bool> predicate)
     {
         foreach (var id in _edgeOrder)
@@ -253,7 +225,6 @@ internal sealed class MindmapWorkingDocument
         _changeTouched.Add(rootId);
     }
 
-    /// <summary>Drops a cluster's settings while keeping its root, for a root that has become a child.</summary>
     public void RemoveCluster(string rootId)
     {
         if (_clusters.Remove(rootId))
@@ -275,15 +246,11 @@ internal sealed class MindmapWorkingDocument
             ModifiedAt = modifiedAt,
             Elements = _elementOrder.Select(id => _elements[id]).ToList(),
             Edges = _edgeOrder.Select(id => _edges[id]).ToList(),
-            // Prune settings for roots that no longer exist.
             Clusters = _clusters.Values.Where(c => _elements.ContainsKey(c.RootId)).ToList(),
             Canvas = Canvas,
         };
 
-    /// <summary>
-    /// Builds the incremental FTS delta for this batch. Elements with no searchable text are removed from
-    /// the mirror rather than stored as empty rows, so clearing an element's text drops its row.
-    /// </summary>
+    /// <summary>Elements with no searchable text are removed from the mirror and never stored as empty rows.</summary>
     public MindmapSearchDelta BuildSearchDelta(bool fullReplace)
     {
         var upserts = new List<MindmapSearchEntry>();

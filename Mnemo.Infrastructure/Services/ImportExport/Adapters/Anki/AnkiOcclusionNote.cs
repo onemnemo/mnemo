@@ -1,9 +1,6 @@
 namespace Mnemo.Infrastructure.Services.ImportExport.Adapters.Anki;
 
-/// <summary>
-/// An image occlusion note with its shapes mapped and its fields found by tag, since their names are translated.
-/// </summary>
-/// <param name="BackFields">The fields shown under the picture on the answer, in order.</param>
+/// <summary>Fields are found by tag because their names are translated.</summary>
 internal sealed record AnkiOcclusionNote(
     AnkiOcclusionMapped Mapped,
     int ImageField,
@@ -17,7 +14,7 @@ internal sealed record AnkiOcclusionNote(
     private const int BackExtraTag = 3;
     private const int CommentsTag = 4;
 
-    /// <summary>Null for any other note, and for one with no shape that can become a mask.</summary>
+    /// <summary>Null for any other note. Also null when no shape can become a mask.</summary>
     public static AnkiOcclusionNote? From(long noteId, string[] fields, AnkiNoteType? type)
     {
         if (type is not { IsImageOcclusion: true }
@@ -36,8 +33,7 @@ internal sealed record AnkiOcclusionNote(
                 type.FieldIndexByTag(CommentsTag));
     }
 
-    /// <summary>A set of Image Occlusion Enhanced notes as one note.</summary>
-    /// <param name="noteId">The note the set lands as, which seeds the mask ids.</param>
+    /// <summary>The note seeds the mask ids.</summary>
     public static AnkiOcclusionNote? FromEnhanced(long noteId, EnhancedLayout layout, IReadOnlyList<AnkiOcclusionShape> shapes) =>
         AnkiOcclusionMapper.Map(noteId, shapes) is { } mapped
             ? new AnkiOcclusionNote(mapped, layout.Image, layout.Header, layout.Back, CommentsField: null)

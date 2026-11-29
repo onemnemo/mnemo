@@ -5,21 +5,13 @@ using Mnemo.Core.Models.Mindmap;
 
 namespace Mnemo.Infrastructure.Services.Mindmap;
 
-/// <summary>
-/// Nearest-text id suggestions for a not-found element reference. A small model mistypes short ids, so
-/// when an id does not resolve we offer the closest existing element ids (by edit distance) with a snippet
-/// of their text. The single home for this so the service's edit path and the tool layer never diverge.
-/// </summary>
 internal static class MindmapSuggestions
 {
     private const int MaxDistance = 2;
     private const int MaxSuggestions = 3;
     private const int TextCap = 24;
 
-    /// <summary>
-    /// Up to three existing element ids within <see cref="MaxDistance"/> edits of <paramref name="missingId"/>,
-    /// each formatted <c>"{id}: {truncated text}"</c>, nearest first. Null when nothing is close enough.
-    /// </summary>
+    /// <summary>Null when no id is close enough. Otherwise up to three ids nearest first.</summary>
     public static IReadOnlyList<string>? NearestElementIds(IEnumerable<MindmapElement> elements, string missingId)
     {
         if (string.IsNullOrEmpty(missingId))
@@ -53,10 +45,7 @@ internal static class MindmapSuggestions
         return $"{id}: {trimmed}";
     }
 
-    /// <summary>
-    /// Levenshtein distance with an early-out at <paramref name="max"/>: short ids make the full table
-    /// trivial, and the bound skips far-apart candidates outright. Returns <c>max + 1</c> when past the bound.
-    /// </summary>
+    /// <summary>Returns max + 1 when the distance exceeds the bound.</summary>
     private static int BoundedLevenshtein(string a, string b, int max)
     {
         if (Math.Abs(a.Length - b.Length) > max)

@@ -9,14 +9,8 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 
-/// <summary>
-/// The deck side of a folder entry, run by the library's trash source on its own transaction. Decks
-/// filed in a folder the entry holds are taken with their cards and material, and every schedule and
-/// review is kept.
-/// </summary>
 internal static class FlashcardFolderTrash
 {
-    /// <summary>How many live decks are filed in the live subtree under <paramref name="rootId"/>.</summary>
     public static async Task<int> CountLiveDecksInAsync(
         SqliteConnection writer, SqliteTransaction? tx, string rootId, CancellationToken cancellationToken)
     {
@@ -33,7 +27,6 @@ internal static class FlashcardFolderTrash
         return System.Convert.ToInt32(await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? 0);
     }
 
-    /// <summary>Takes every live deck filed in a folder the entry holds, and returns how many decks the entry holds.</summary>
     public static async Task<int> HoldDecksAsync(
         SqliteConnection writer, SqliteTransaction tx, string entryId, CancellationToken cancellationToken)
     {
@@ -65,7 +58,6 @@ internal static class FlashcardFolderTrash
             await FlashcardTrashContents.RestoreAsync(writer, tx, entryId, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Entries whose cards destroying this entry's decks would take through a foreign key.</summary>
     public static async Task<List<string>> BlockingEntryIdsAsync(
         SqliteConnection writer, SqliteTransaction tx, string entryId, CancellationToken cancellationToken) =>
         await SqliteCommands.TableExistsAsync(writer, tx, "FlashcardDecks", cancellationToken).ConfigureAwait(false)

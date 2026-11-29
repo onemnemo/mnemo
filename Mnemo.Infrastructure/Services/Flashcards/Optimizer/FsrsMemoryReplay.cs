@@ -5,10 +5,8 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Optimizer;
 
-/// <summary>Derives a card's current memory state by replaying its answered review history.</summary>
 public static class FsrsMemoryReplay
 {
-    /// <summary>Returns null for an empty history, otherwise the state after its last answer.</summary>
     public static FsrsForwardModel.MemoryState? Replay(
         IReadOnlyList<FlashcardReviewLog> answers,
         double[] weights)
@@ -30,7 +28,6 @@ public static class FsrsMemoryReplay
         return state;
     }
 
-    /// <summary>Replays later answers from a memory state reconstructed at an earlier answer.</summary>
     public static FsrsForwardModel.MemoryState ReplayFrom(
         FsrsForwardModel.MemoryState state,
         DateTimeOffset previousReviewedAt,

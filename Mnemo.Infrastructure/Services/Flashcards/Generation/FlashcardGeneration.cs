@@ -6,30 +6,12 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Generation;
 
-/// <summary>
-/// Turns a card type and a fact into the cards they currently make. Pure and side effect free, so
-/// it can be called wherever a count is shown rather than storing one that goes stale.
-/// </summary>
-/// <remarks>
-/// The web editor keeps a matching copy so it can show the count while someone types, before
-/// anything is saved. The two must agree; the tests either side cover the same cases.
-/// </remarks>
+/// <summary>The web editor keeps a matching copy. The two must agree.</summary>
 public static class FlashcardGeneration
 {
-    /// <summary>What a masked deletion reads as when it carries no hint.</summary>
     public const string ClozePlaceholder = "[…]";
 
-    /// <summary>
-    /// What a deletion or its hint may contain: anything at all, except a blank line and except
-    /// the start of the next deletion.
-    /// </summary>
-    /// <remarks>
-    /// A deletion is allowed to wrap a line, because a deletion long enough to be a clause is
-    /// normally typed as one. It is not allowed to cross a blank line, which is where one thought
-    /// ends and the marker was clearly left unclosed. Refusing the next deletion's opening is what
-    /// keeps a half typed <c>{{c1::</c> from swallowing the finished marker after it, which is the
-    /// case a plain <c>.</c> used to rule out by stopping at the first newline.
-    /// </remarks>
+    /// <summary>Refusing the start of the next deletion stops a half typed marker swallowing the one after it.</summary>
     private const string ClozeBody = @"(?:(?!\r?\n\r?\n|\{\{c\d+::)[\s\S])+?";
 
     private static readonly Regex ClozePattern = new(
@@ -40,10 +22,7 @@ public static class FlashcardGeneration
 
     private static readonly Regex BlankRunPattern = new(@"\n{3,}", RegexOptions.Compiled);
 
-    /// <summary>
-    /// The deletion numbers present in a piece of text, ascending and deduplicated. A number too
-    /// large to be one is ignored rather than throwing, since it came from typed text.
-    /// </summary>
+    /// <summary>A number too large to parse is ignored because it came from typed text.</summary>
     public static IReadOnlyList<int> ClozeOrdinals(string? text)
     {
         if (string.IsNullOrEmpty(text))
@@ -59,14 +38,7 @@ public static class FlashcardGeneration
         return [.. found];
     }
 
-    /// <summary>
-    /// One cloze card's view of the text: its own deletion hidden, every other one shown.
-    /// </summary>
-    /// <remarks>
-    /// The other deletions are the context that makes the question answerable. Blanking all of
-    /// them at once, which one card per paragraph forces, turns a question into a puzzle.
-    /// A <c>::hint</c> is shown in place of the placeholder where one was written.
-    /// </remarks>
+    /// <summary>A ::hint is shown in place of the placeholder where one was written.</summary>
     public static string MaskCloze(string? text, int ordinal, bool reveal)
     {
         if (string.IsNullOrEmpty(text))
@@ -83,7 +55,6 @@ public static class FlashcardGeneration
         });
     }
 
-    /// <summary>Field names a template mentions, in the order they appear.</summary>
     public static IReadOnlyList<string> FieldsUsed(string? template)
     {
         if (string.IsNullOrEmpty(template))
@@ -92,11 +63,7 @@ public static class FlashcardGeneration
         return [.. FieldPattern.Matches(template).Select(m => m.Groups[1].Value.Trim())];
     }
 
-    /// <summary>
-    /// Substitutes <c>{{Field}}</c> markers against a fact. A marker naming a field the type no
-    /// longer has is dropped rather than printed, along with the blank line it leaves behind, so a
-    /// stale layout looks thin instead of showing markup to someone mid review.
-    /// </summary>
+    /// <summary>A marker for a missing field is dropped with its blank line rather than printed.</summary>
     public static string RenderSide(string? template, FlashcardCardType type, FlashcardFact fact)
     {
         ArgumentNullException.ThrowIfNull(type);
@@ -114,7 +81,6 @@ public static class FlashcardGeneration
         return BlankRunPattern.Replace(substituted, "\n\n").Trim();
     }
 
-    /// <summary>Every card a fact currently makes, in the order they are shown.</summary>
     public static IReadOnlyList<FlashcardGeneratedCard> Generate(FlashcardCardType type, FlashcardFact fact)
     {
         ArgumentNullException.ThrowIfNull(type);
@@ -142,10 +108,6 @@ public static class FlashcardGeneration
         ];
     }
 
-    /// <summary>
-    /// Layouts that exist but are not firing, with the field that would switch each one on.
-    /// Empty for a generated type, whose cards come from the content rather than from a list.
-    /// </summary>
     public static IReadOnlyList<FlashcardDormantLayout> Dormant(FlashcardCardType type, FlashcardFact fact)
     {
         ArgumentNullException.ThrowIfNull(type);
@@ -163,10 +125,8 @@ public static class FlashcardGeneration
         ];
     }
 
-    /// <summary>The key a cloze deletion number is stored under.</summary>
     public static string ClozeKey(int ordinal) => $"c{ordinal}";
 
-    /// <summary>The deletion number a cloze key names, or null when the key is not one.</summary>
     public static int? ClozeOrdinalFromKey(string? key) =>
         key is { Length: > 1 } && key[0] == 'c' && int.TryParse(key[1..], out var ordinal)
             ? ordinal
@@ -187,8 +147,6 @@ public static class FlashcardGeneration
                 LayoutName: null,
                 Front: MaskCloze(text, ordinal, reveal: false),
                 Back: JoinParagraphs([MaskCloze(text, ordinal, reveal: true), tail]),
-                // The figure stays up while the text is blanked. It is what the sentence is read
-                // against, not the answer to it.
                 FrontMedia: fact.MediaOn(source),
                 BackMedia: extraMedia))
         ];
@@ -196,8 +154,7 @@ public static class FlashcardGeneration
 
     private static Dictionary<string, string> FieldIdsByName(FlashcardCardType type)
     {
-        // Assignment rather than Add: two fields sharing a name is a state the type editor can
-        // pass through, and the later one winning matches how a template reads top to bottom.
+        // Assignment not Add because two fields may share a name while the type is edited.
         var byName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var field in type.Fields)
             byName[field.Name.Trim()] = field.Id;

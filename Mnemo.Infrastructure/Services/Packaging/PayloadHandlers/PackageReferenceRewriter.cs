@@ -4,14 +4,9 @@ using Mnemo.Core.Models.Mindmap;
 
 namespace Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
 
-/// <summary>
-/// Points the references an imported item carries at the ids its targets were actually stored
-/// under. Only ids in a rename table move; a reference to anything the import did not rename is left
-/// exactly as it arrived, and nothing is read out of free text such as a typed link's URL.
-/// </summary>
+/// <summary>Only ids in a rename table move. Free text such as a typed link's URL is never read.</summary>
 internal static partial class PackageReferenceRewriter
 {
-    /// <summary>Rewrites a note's parent, its sub-page blocks, and the page lines of legacy markdown content.</summary>
     public static void RewriteNote(Note note, IReadOnlyDictionary<string, string> noteIds)
     {
         if (noteIds.Count == 0)
@@ -44,7 +39,6 @@ internal static partial class PackageReferenceRewriter
         }
     }
 
-    /// <summary>The same document with its note and flashcard nodes pointed at what was stored.</summary>
     public static MindmapDocument RewriteMap(
         MindmapDocument document,
         IReadOnlyDictionary<string, string> noteIds,
@@ -97,7 +91,7 @@ internal static partial class PackageReferenceRewriter
         };
     }
 
-    /// <summary>A page block in markdown content: the token alone on its line, as the markdown reader requires.</summary>
+    /// <summary>The markdown reader needs a page token alone on its line.</summary>
     [GeneratedRegex(@"^(?<lead>[ \t]*)\[\[page:(?<id>[^\]\r\n]+)\]\](?<tail>[ \t]*\r?)$", RegexOptions.Multiline)]
     private static partial Regex PageLine();
 }

@@ -43,13 +43,11 @@ public sealed class SpellDictionaryCatalogService : ISpellDictionaryCatalogServi
         out string affPath,
         out string dicPath)
     {
-        // Layout A: Dictionaries/Spellcheck/en.aff + en.dic
         affPath = Path.Combine(dictionariesDirectory, candidate + ".aff");
         dicPath = Path.Combine(dictionariesDirectory, candidate + ".dic");
         if (File.Exists(affPath) && File.Exists(dicPath))
             return true;
 
-        // Layout B: Dictionaries/Spellcheck/en/en.aff + en.dic
         var folder = Path.Combine(dictionariesDirectory, candidate);
         affPath = Path.Combine(folder, candidate + ".aff");
         dicPath = Path.Combine(folder, candidate + ".dic");

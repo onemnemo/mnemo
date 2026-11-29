@@ -9,26 +9,11 @@ using Mnemo.Core.Services.Proofing;
 
 namespace Mnemo.Infrastructure.Modules.Proofing;
 
-/// <summary>
-/// The user's own words, stored as one settings value.
-/// <para>
-/// Every read and write goes through a single gate. A setting is written by full replacement and the
-/// store does no locking of its own, so two unguarded add requests would each read the same list and
-/// the second write would drop the first word. The gate makes the read, the edit and the write one
-/// step.
-/// </para>
-/// <para>
-/// The value is deliberately not in the settings key allowlist. It is neither a boolean nor a string,
-/// so the generic settings endpoint could not serve it, and the proofing endpoints are the only way
-/// in.
-/// </para>
-/// </summary>
+/// <summary>The value is kept off the settings key allowlist because the generic endpoint cannot serve a list.</summary>
 public sealed class PersonalDictionaryService : IPersonalDictionaryService
 {
-    /// <summary>Where the words are stored.</summary>
     public const string StorageKey = "Proofing.PersonalWords";
 
-    /// <summary>The older per-language list this service seeds itself from once.</summary>
     public const string LegacyStorageKey = "Editor.SpellCheckCustomWordsByLanguage";
 
     private readonly ISettingsService _settings;
@@ -41,11 +26,7 @@ public sealed class PersonalDictionaryService : IPersonalDictionaryService
         _settings = settings;
     }
 
-    /// <summary>
-    /// The whole list is rewritten on every addition and read back into a lookup on every check, so
-    /// this bounds both. A person adding a word at a time is nowhere near it, and a list this long
-    /// wants a dictionary of its own rather than a settings value.
-    /// </summary>
+    /// <summary>The whole list is rewritten on each change so this cap bounds the write size.</summary>
     public int MaxWords => 5_000;
 
     public async Task<IReadOnlyList<PersonalWord>> ListAsync(CancellationToken ct)
@@ -125,11 +106,7 @@ public sealed class PersonalDictionaryService : IPersonalDictionaryService
         }
     }
 
-    /// <summary>
-    /// Whether two entries are the same one. The word compares in composed form, so a word typed
-    /// with a precomposed accent and the same word typed with a combining one are not stored twice
-    /// and cannot be left behind by a removal aimed at the other spelling.
-    /// </summary>
+    /// <summary>Words compare in composed form so precomposed and combining spellings count as one.</summary>
     private static bool Matches(PersonalWord stored, string word, string? language) =>
         string.Equals(
             PersonalWordLookup.Normalize(stored.Word),
@@ -146,8 +123,7 @@ public sealed class PersonalDictionaryService : IPersonalDictionaryService
         if (_cache is not null)
             return _cache;
 
-        // PersonalWord is the stored shape as well as the returned one. A field added to it later has
-        // to tolerate being absent from rows written by today's build.
+        // A field added later must tolerate being absent from older rows.
         var stored = await _settings.GetAsync<List<PersonalWord>?>(StorageKey, null).ConfigureAwait(false);
         if (stored is not null)
         {
@@ -162,11 +138,7 @@ public sealed class PersonalDictionaryService : IPersonalDictionaryService
         return _cache;
     }
 
-    /// <summary>
-    /// Reads the older editor setting the first time this store is used, so words added before this
-    /// feature existed are still accepted. The old key is left in place: it is the only copy of that
-    /// data, and nothing else has ever written it.
-    /// </summary>
+    /// <summary>The old key stays in place because it is the only copy of that data.</summary>
     private async Task<List<PersonalWord>> SeedFromLegacyAsync()
     {
         var legacy = await _settings
@@ -175,8 +147,7 @@ public sealed class PersonalDictionaryService : IPersonalDictionaryService
         if (legacy is null || legacy.Count == 0)
             return [];
 
-        // The old shape keyed words by a bare language code and had no timestamps, so seeded entries
-        // all carry the moment of the migration and keep their original language scope.
+        // Seeded entries take the migration time because the old shape had no timestamps.
         var now = DateTimeOffset.UtcNow;
         var seeded = new List<PersonalWord>();
         foreach (var (code, words) in legacy)

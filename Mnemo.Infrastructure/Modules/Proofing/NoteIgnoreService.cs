@@ -8,21 +8,9 @@ using Mnemo.Core.Services.Proofing;
 
 namespace Mnemo.Infrastructure.Modules.Proofing;
 
-/// <summary>
-/// Per-note ignore lists, stored as one settings value keyed by note id.
-/// <para>
-/// Gated for the same reason the personal dictionary is: a settings write replaces the whole value,
-/// so two concurrent read-modify-write cycles would lose one of the words.
-/// </para>
-/// <para>
-/// The cap exists because the whole map is rewritten on every addition. It bounds what one note can
-/// do to the size of that write, and a note needing more than this many exceptions wants the personal
-/// dictionary instead.
-/// </para>
-/// </summary>
+/// <summary>A settings write replaces the whole value so the gate serializes read-modify-write cycles.</summary>
 public sealed class NoteIgnoreService : INoteIgnoreService
 {
-    /// <summary>Where the map is stored.</summary>
     public const string StorageKey = "Proofing.NoteIgnores";
 
     private readonly ISettingsService _settings;

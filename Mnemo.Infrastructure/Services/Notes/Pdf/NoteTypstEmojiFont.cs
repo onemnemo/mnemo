@@ -8,7 +8,7 @@ public static class NoteTypstEmojiFont
 {
     private static readonly Lazy<string?> Staged = new(() => Stage(SystemFontPath(), DefaultCacheFolder()));
 
-    /// <summary>The folder holding one reused copy of the font, or null when there is none to use.</summary>
+    /// <summary>Null when there is no font to use.</summary>
     public static string? EnsureStaged() => Staged.Value;
 
     internal static string? SystemFontPath()
@@ -31,7 +31,7 @@ public static class NoteTypstEmojiFont
         return null;
     }
 
-    // Typst reads font folders, not files, and the copy is made once.
+    // Typst reads font folders rather than files. The font is copied into one.
     internal static string? Stage(string? source, string cacheFolder)
     {
         if (source is null)

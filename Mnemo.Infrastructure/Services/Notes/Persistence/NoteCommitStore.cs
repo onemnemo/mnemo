@@ -13,20 +13,10 @@ using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Infrastructure.Services.Notes.Persistence;
 
-/// <summary>
-/// Transactional note writer over the same <c>Storage</c> key/value table the rest of the app reads
-/// from, so nothing else has to change to benefit from it. It owns one serialized writer connection
-/// in the shape the flashcard and mindmap stores already use on this database.
-///
-/// Reads still go through <see cref="IStorageProvider"/>; only writes are funnelled here, because a
-/// write is the only operation that can leave the note and its index disagreeing.
-///
-/// Every write reads the stored note inside its own transaction and changes only what that write
-/// owns, so two writers touching different halves of a note compose instead of racing.
-/// </summary>
+/// <summary>Each write reads the stored note inside its own transaction and changes only what it owns.</summary>
 public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 {
-    /// <summary>The storage key of the note id index. Owned here; readers must not restate it.</summary>
+    /// <summary>Readers must not restate this key.</summary>
     public const string IndexKey = "notes_index";
 
     private readonly ILoggerService _logger;
@@ -37,8 +27,6 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
     private SqliteConnection? _writer;
     private bool _initialized;
 
-    /// <param name="databasePath">Optional absolute DB path (tests). Defaults to app user data <c>mnemo.db</c>.</param>
-    /// <param name="sids">Optional generator, so a test can force a collision deterministically.</param>
     public NoteCommitStore(ILoggerService logger, string? databasePath = null, SidGenerator? sids = null)
     {
         _logger = logger;
@@ -50,13 +38,9 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         _connectionString = $"Data Source={dbPath}";
     }
 
-    /// <summary>The storage key of one note's row. Owned here; readers must not restate it.</summary>
     public static string NoteKey(string noteId) => $"note_{noteId}";
 
-    /// <summary>
-    /// Deliberately not <c>note_commit_</c>: a key sharing the <c>note_</c> prefix with the retired
-    /// folder rows is how a prefix scan ends up counting the wrong rows.
-    /// </summary>
+    /// <summary>Not note_commit_, since a shared note_ prefix makes prefix scans count retired folder rows.</summary>
     internal static string CommitKey(string noteId) => $"notecommit_{noteId}";
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -104,14 +88,11 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         return WriteNoteAsync(noteId, async (conn, tx, ct) =>
         {
             var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
-            // A held note is deleted as far as everything outside the recovery screen is concerned, so
-            // a write aimed at one is answered the same way as a write aimed at nothing.
+            // A held note reads as deleted so writes to one get the same answer as writes to nothing.
             if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
                 return new NoteCommitResult(NoteCommitOutcome.NotFound, 0);
 
-            // Checked before the version, because a retry of a commit that already landed carries a
-            // base version that is now genuinely stale. Reading it as a conflict would turn a dropped
-            // acknowledgement into a spurious merge prompt.
+            // Checked before the version because a retry of an applied commit has a stale base version.
             var lastRequest = await ReadValueAsync<NoteCommitMark>(conn, tx, CommitKey(noteId), ct).ConfigureAwait(false);
             if (lastRequest is not null && lastRequest.RequestId == requestId)
                 return new NoteCommitResult(NoteCommitOutcome.AlreadyApplied, stored.Ver);
@@ -119,8 +100,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             if (stored.Ver != baseVer)
                 return new NoteCommitResult(NoteCommitOutcome.Stale, stored.Ver);
 
-            // The stored note is what gets written back, so a commit is structurally unable to carry
-            // a title, a sid or a folder along with the body it was asked to write.
+            // Only the body is taken from the request so a commit cannot change title sid or folder.
             stored.Blocks = blocks is null ? null : [.. blocks];
             BlockSids.Repair(stored.Blocks, _sids);
             stored.Ver += 1;
@@ -142,17 +122,14 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         return WriteNoteAsync(noteId, async (conn, tx, ct) =>
         {
             var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
-            // A held note is deleted as far as everything outside the recovery screen is concerned, so
-            // a write aimed at one is answered the same way as a write aimed at nothing.
+            // A held note reads as deleted so writes to one get the same answer as writes to nothing.
             if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
                 return new NoteCommitResult(NoteCommitOutcome.NotFound, 0);
 
             metadata.ApplyTo(stored);
             stored.ModifiedAt = DateTime.UtcNow;
 
-            // The version is deliberately left alone. It counts body revisions, and every open editor
-            // holds one as its edit token; advancing it for a rename would fail their next save as a
-            // conflict they have no way to resolve.
+            // The version counts body revisions because open editors hold it as an edit token.
             await WriteValueAsync(conn, tx, NoteKey(noteId), stored, ct).ConfigureAwait(false);
             await EnsureIndexedAsync(conn, tx, noteId, ct).ConfigureAwait(false);
 
@@ -229,13 +206,11 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         {
             var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(note.NoteId), ct).ConfigureAwait(false);
 
-            // Writing over a held note would put a deleted note back in the library with content
-            // nobody deleted, and leave the trash entry pointing at it.
+            // Writing over a held note would bring a deleted note back with content nobody deleted.
             if (await IsNoteHeldAsync(conn, tx, note.NoteId, ct).ConfigureAwait(false))
                 return new NoteCommitResult(NoteCommitOutcome.NotFound, stored?.Ver ?? 0);
 
-            // Never resets, so a note restored to older content still advances past every version a
-            // client could be holding. An old edit token must not become valid again for new content.
+            // Never resets so an old edit token cannot match new content.
             note.Ver = (stored?.Ver ?? 0) + 1;
             note.ModifiedAt = DateTime.UtcNow;
             if (stored is not null)
@@ -253,12 +228,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         }, cancellationToken);
     }
 
-    /// <summary>
-    /// Gives <paramref name="note"/> the sid it will be stored under. A note that already exists keeps
-    /// the one it has, because a sid is durable identity and callers hand back stale copies of it.
-    /// Anything else is minted against the sids the corpus currently holds, inside this transaction,
-    /// so two notes created at once cannot be handed the same one.
-    /// </summary>
+    /// <summary>An existing note keeps its sid. Others are minted inside the transaction so two new notes never share one.</summary>
     private async Task AssignNoteSidAsync(SqliteConnection conn, SqliteTransaction tx, Note note, Note? stored, CancellationToken ct)
     {
         if (stored is not null && Sid.IsWellFormedNoteSid(stored.Sid))
@@ -272,19 +242,14 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             note.Sid = _sids.NextNoteSid(taken);
     }
 
-    /// <summary>
-    /// The sids every other note holds. Read out of the stored row rather than by loading notes,
-    /// because deserializing the corpus would parse every block in the database to answer a question
-    /// about one field.
-    /// </summary>
+    /// <summary>Read from the stored rows because loading notes would parse every block for one field.</summary>
     private static async Task<HashSet<string>> ReadNoteSidsAsync(SqliteConnection conn, SqliteTransaction tx, string exceptNoteId, CancellationToken ct)
     {
         var sids = new HashSet<string>(StringComparer.Ordinal);
 
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
-        // The folder rows share the note_ prefix, and the index and migration marker do not, which is
-        // why the underscore is matched literally rather than scanned for with a wildcard.
+        // The folder rows share the note_ prefix so the underscore is matched literally.
         cmd.CommandText =
             @"SELECT COALESCE(json_extract(Value, '$.Sid'), json_extract(Value, '$.sid'))
               FROM Storage
@@ -303,12 +268,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         return sids;
     }
 
-    /// <summary>
-    /// Writes a note as part of the sid migration: atomic like any other write, but it leaves
-    /// <see cref="Note.ModifiedAt"/> and <see cref="Note.Ver"/> exactly as the caller set them.
-    /// Backfilling an identifier is not an edit, and stamping it as one would reorder every
-    /// recently-modified list in the app the first time the app started.
-    /// </summary>
+    /// <summary>Leaves ModifiedAt and Ver as the caller set them because a backfill is not an edit.</summary>
     internal Task WriteMigratedAsync(Note note, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(note);
@@ -325,8 +285,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
     {
         return WriteNoteAsync(noteId, async (conn, tx, ct) =>
         {
-            // The trash owns a held note's row until it is restored or the thirty days run out, so a
-            // hard delete of one is refused rather than quietly destroying what recovery would return.
+            // A held note is refused because a hard delete would destroy what recovery returns.
             if (await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
                 return false;
 
@@ -426,6 +385,5 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         _initGate.Dispose();
     }
 
-    /// <summary>The last commit applied to a note, so replaying its request id is recognised.</summary>
     internal sealed record NoteCommitMark(string RequestId, long Ver);
 }

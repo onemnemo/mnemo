@@ -4,9 +4,6 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services;
 
-/// <summary>
-/// Deletes the stored values the removed assistant left behind: its settings, its stored keys and its chat history.
-/// </summary>
 public sealed class RetiredAssistantDataCleanup
 {
     internal static readonly string[] RetiredKeys =

@@ -5,25 +5,12 @@ using Mnemo.Core.Models.Mindmap;
 
 namespace Mnemo.Infrastructure.Services.Mindmap;
 
-/// <summary>
-/// Translates the compact wire ops of an edit batch into strongly-typed <see cref="MindmapEditOp"/>
-/// records, catching malformed shapes (unknown op, missing field, bad array) before the service is
-/// touched. Separated from the endpoint so the wire grammar is unit-testable on its own. Content
-/// and style objects reuse the storage <c>$type</c>/token encoding, parsed case-insensitively.
-/// <para>
-/// Public because it is the one op grammar for the app: the SPA's ops endpoint parses through here.
-/// </para>
-/// </summary>
 public static class MindmapOpParser
 {
-    // Same converters and discriminators as storage, but tolerant of property-name casing. There is no reason to reject "Fill" when "fill" is meant.
     private static readonly JsonSerializerOptions ContentOptions =
         new(MindmapDocumentSerializer.Options) { PropertyNameCaseInsensitive = true };
 
-    /// <summary>
-    /// Parses the ops array. On failure, <paramref name="error"/> describes the problem and
-    /// <paramref name="failedOpIndex"/> is the offending op's index (or -1 for a batch-level problem).
-    /// </summary>
+    /// <summary>Sets failedOpIndex to -1 for a batch-level problem.</summary>
     public static bool TryParse(JsonElement ops, out List<MindmapEditOp> parsed, out string error, out int failedOpIndex)
     {
         parsed = new List<MindmapEditOp>();
@@ -93,8 +80,6 @@ public static class MindmapOpParser
                 $"unknown op \"{kind}\". Use add, set, move, del, link, unlink, set_edge, style_subtree, layout, add_el, or frame."),
         };
     }
-
-    // ---- Ops ------------------------------------------------------------------------------------
 
     private static bool TryParseAdd(JsonElement el, out MindmapEditOp op, out string error)
     {
@@ -280,7 +265,7 @@ public static class MindmapOpParser
         if (!TryOptStyle<EdgeStyle>(el, "style", out var style, out error))
             return false;
 
-        // An empty-string label clears it; an absent label leaves it unchanged (SetEdgeOp treats null as "keep").
+        // An empty label clears it and an absent label keeps it.
         op = new SetEdgeOp { EdgeId = edge!, Label = OptString(el, "label"), Style = style, ClearStyle = OptBool(el, "clear_style") ?? false };
         return true;
     }
@@ -432,8 +417,6 @@ public static class MindmapOpParser
         return true;
     }
 
-    // ---- Node specs -----------------------------------------------------------------------------
-
     private static bool TryParseNodeSpecs(JsonElement array, out List<MindmapNodeSpec> specs, out string error)
     {
         specs = new List<MindmapNodeSpec>();
@@ -512,8 +495,6 @@ public static class MindmapOpParser
         };
         return true;
     }
-
-    // ---- Field helpers --------------------------------------------------------------------------
 
     private static string? OptString(JsonElement el, string name) =>
         el.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;

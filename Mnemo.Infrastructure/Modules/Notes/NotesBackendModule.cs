@@ -10,10 +10,6 @@ using Mnemo.Infrastructure.Services.Search;
 
 namespace Mnemo.Infrastructure.Modules.Notes;
 
-/// <summary>
-/// Everything the notes module contributes that is not a screen: its translations, its place
-/// in the navigation, the search provider and the editor chords.
-/// </summary>
 public sealed class NotesBackendModule : IModule
 {
     public void ConfigureServices(IServiceRegistrar services)
@@ -58,9 +54,7 @@ public sealed class NotesBackendModule : IModule
             ]
         });
 
-        // The editor matches this chord directly as well, so a save stays reachable if the
-        // catalog is slow or fails to arrive. Registering it here is what puts it on the
-        // keyboard settings page and lets someone move it.
+        // The editor matches this chord directly so save still works if the catalog fails to load.
         registry.Register(new KeybindActionDefinition
         {
             ActionId = "editor.save",
@@ -80,9 +74,7 @@ public sealed class NotesBackendModule : IModule
             ]
         });
 
-        // The editor owns this chord too, where it falls back to a line break outside a
-        // to-do. It is registered so the one keyboard route to a checkbox is listed with
-        // the rest rather than being something a reader has to discover.
+        // The editor also uses this chord for a line break outside a to-do.
         registry.Register(new KeybindActionDefinition
         {
             ActionId = "editor.checklist.toggle",

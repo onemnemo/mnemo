@@ -7,19 +7,10 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Infrastructure.Services.Trash;
 
-/// <summary>
-/// Enqueues files for deletion from inside the transaction that removed their last owning rows.
-/// </summary>
-/// <remarks>
-/// A purge cannot delete the file first, because a failure after that would leave restorable data
-/// pointing at nothing. It cannot delete the file after committing either, because a crash in
-/// between would leak the file with no record of it. Writing the job in the same transaction makes
-/// the leak recoverable instead: the worst outcome is a file that outlives its rows until the next
-/// cleanup pass.
-/// </remarks>
+/// <summary>Call inside the transaction that removed the owning rows. A crash then leaves a job the next cleanup pass can finish.</summary>
 public static class AssetCleanupQueue
 {
-    /// <summary>Queues one file. Enqueueing a path already queued for the same owner changes nothing.</summary>
+    /// <summary>A path already queued for the same owner changes nothing.</summary>
     public static Task EnqueueAsync(
         SqliteConnection connection,
         SqliteTransaction transaction,
@@ -29,7 +20,6 @@ public static class AssetCleanupQueue
         CancellationToken cancellationToken = default) =>
         EnqueueAsync(connection, transaction, owner, new[] { path }, enqueuedAt, cancellationToken);
 
-    /// <summary>Queues several files at once.</summary>
     public static async Task EnqueueAsync(
         SqliteConnection connection,
         SqliteTransaction transaction,

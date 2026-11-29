@@ -3,10 +3,6 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Widgets;
 
-/// <summary>
-/// Default widget context: a fixed, curated bundle of services resolved once via DI.
-/// Widgets receive this instead of the container so their capability surface stays explicit.
-/// </summary>
 public sealed class WidgetContext : IWidgetContext
 {
     public IStatisticsManager Statistics { get; }

@@ -3,11 +3,7 @@ using System.Collections.Generic;
 namespace Mnemo.Infrastructure.Services.Mindmap;
 
 /// <summary>
-/// A bounded, in-memory record of which element/edge ids each recent revision touched, per map. It backs
-/// the server-side rebase of non-contending edit batches: a batch arriving with a stale revision
-/// can still apply cleanly if nothing it references was changed since. The log is never persisted and is
-/// kept small (a fixed window per map). This is the service-side window for headless
-/// edits; the open editor session keeps its own equivalent.
+/// The in-memory record of recent revisions is never persisted. It backs the rebase of stale-revision batches.
 /// </summary>
 internal sealed class MindmapChangeLog
 {
@@ -19,7 +15,6 @@ internal sealed class MindmapChangeLog
 
     private readonly record struct Entry(long Revision, IReadOnlySet<string> TouchedIds);
 
-    /// <summary>Records the ids a committed revision touched (created, modified or deleted).</summary>
     public void Record(string mapId, long revision, IReadOnlySet<string> touchedIds)
     {
         lock (_gate)
@@ -37,9 +32,8 @@ internal sealed class MindmapChangeLog
     }
 
     /// <summary>
-    /// The union of ids touched by every revision strictly after <paramref name="sinceRevision"/>, or
-    /// null when the window cannot cover that range (older than what is retained), in which case the
-    /// caller must treat the batch as a conflict, since non-contention cannot be proven.
+    /// Null when the window cannot cover that range so the caller must treat the batch as a conflict
+    /// because non-contention cannot be proven.
     /// </summary>
     public IReadOnlySet<string>? TouchedSince(string mapId, long sinceRevision)
     {
@@ -48,8 +42,8 @@ internal sealed class MindmapChangeLog
             if (!_byMap.TryGetValue(mapId, out var list) || list.Count == 0)
                 return null;
 
-            // Entries are contiguous (every commit records one); a gap above sinceRevision means we lack
-            // the history needed to prove the batch does not contend.
+            // Entries are contiguous because every commit records one. A gap above sinceRevision means
+            // the history is missing so the batch cannot be proven not to contend.
             if (list.First!.Value.Revision > sinceRevision + 1)
                 return null;
 
@@ -64,7 +58,6 @@ internal sealed class MindmapChangeLog
         }
     }
 
-    /// <summary>Drops a map's history (on delete).</summary>
     public void Forget(string mapId)
     {
         lock (_gate)

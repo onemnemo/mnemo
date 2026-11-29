@@ -5,16 +5,7 @@ using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
 
-/// <summary>
-/// Reads a collection into the snapshot a <c>.mnemo</c> package carries.
-/// </summary>
-/// <remarks>
-/// Everything is read through the live paths, so content the trash is holding stays out of a
-/// package. What is taken depends on what the package is for: an export carries the chosen decks
-/// with the material and profiles they need to be usable somewhere else, while a backup also
-/// carries every profile and card type in the collection plus the review history and daily
-/// counters, which are the person's own record and have no business travelling to anybody else.
-/// </remarks>
+/// <summary>Reads through the live paths so trashed content stays out of a package.</summary>
 internal sealed class FlashcardCollectionCapture
 {
     private const int CardPageSize = 200;
@@ -48,7 +39,6 @@ internal sealed class FlashcardCollectionCapture
         _dailyStats = dailyStats;
     }
 
-    /// <summary>What a capture produced: the snapshot, plus the image files it refers to.</summary>
     public sealed record Result(FlashcardPayloadSnapshot Snapshot, IReadOnlyList<string> AttachmentPaths);
 
     public async Task<Result> CaptureAsync(
@@ -65,8 +55,8 @@ internal sealed class FlashcardCollectionCapture
             summaries = summaries.Where(d => selectedDeckIds.Contains(d.Id)).ToArray();
         }
 
-        // The tree is shared with notes and maps, so a deck package takes only the folders it needs.
-        // A profile wide backup keeps the whole tree so empty folders survive a restore.
+        // The tree is shared with notes and maps so a deck package takes only the folders it needs.
+        // A backup keeps the whole tree so empty folders survive a restore.
         if (!PackageFolderTree.KeepsWholeTree(options))
         {
             var keep = PackageFolderTree.Needed(folders, f => f.Id, f => f.ParentId,
@@ -153,9 +143,7 @@ internal sealed class FlashcardCollectionCapture
         {
             Id = card.Id,
             DeckId = card.DeckId,
-            // The inline `![alt](path){align=...}` tokens stay in the text for builds that predate
-            // the attachment field, which read a package's images only from there. A build that
-            // understands the field strips the tokens and uses the field instead.
+            // Inline image tokens stay for builds that predate the attachment field.
             Front = EmbedAttachmentsAsTokens(card.Front, card.Attachments, FlashcardAttachment.FrontSide),
             Back = EmbedAttachmentsAsTokens(card.Back, card.Attachments, FlashcardAttachment.BackSide),
             Attachments = ToAttachments(card.Attachments, attachmentPaths),
@@ -184,11 +172,7 @@ internal sealed class FlashcardCollectionCapture
         };
     }
 
-    /// <summary>
-    /// Every fact the captured decks own, plus any fact a captured card was made from that lives
-    /// somewhere else. Without the second half, exporting one deck of a collection would carry
-    /// cards whose material is nowhere in the package, and they would restore as freeform text.
-    /// </summary>
+    /// <summary>Also takes facts that captured cards were made from. Without them those cards restore as freeform text.</summary>
     private async Task AddFactsAsync(
         FlashcardPayloadSnapshot snapshot,
         IReadOnlyList<string> deckIds,
@@ -283,8 +267,6 @@ internal sealed class FlashcardCollectionCapture
             return true;
         }, cancellationToken).ConfigureAwait(false);
     }
-
-    // ---- Row to snapshot -------------------------------------------------------------------------
 
     private static FactSnapshotDto ToFact(FlashcardFact fact, ICollection<string> attachmentPaths)
     {
@@ -394,10 +376,7 @@ internal sealed class FlashcardCollectionCapture
         return snapshots;
     }
 
-    /// <summary>
-    /// Appends filename-only image tokens for older readers. Absolute paths would disclose the
-    /// exporting account and fail on other machines. Attachments without filenames are skipped.
-    /// </summary>
+    /// <summary>Filenames only because absolute paths would disclose the account and fail elsewhere.</summary>
     private static string EmbedAttachmentsAsTokens(string text, IReadOnlyList<FlashcardAttachment>? attachments, string side)
     {
         if (attachments is null || attachments.Count == 0)

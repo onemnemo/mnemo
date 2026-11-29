@@ -7,42 +7,25 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>
-/// Row-level access to <c>FlashcardDailyStats</c>. The <c>Date</c> key is the local day frozen at
-/// review time by the caller; this repository never derives or rewrites it.
-/// </summary>
+/// <summary>The Date key is frozen at review time by the caller and never rewritten.</summary>
 public interface IDailyStatsRepository
 {
     Task<FlashcardDailyStat> GetAsync(SqliteConnection conn, string deckId, string localDay, CancellationToken cancellationToken);
 
-    /// <summary>What every deck has recorded for one day, so a deck the trash holds still counts.</summary>
+    /// <summary>Includes trashed decks because they still count.</summary>
     Task<FlashcardDailyStat> SumForDayAsync(SqliteConnection conn, string localDay, CancellationToken cancellationToken);
 
-    /// <summary>What a day recorded for decks that no longer exist, left behind by a hard delete.</summary>
     Task<FlashcardDailyStat> SumOrphansForDayAsync(SqliteConnection conn, string localDay, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Adds the given deltas to today's row, creating it if absent, floored at zero. A negative
-    /// delta undoes a prior increment; the floor is what stops an undo replayed past its own
-    /// increment, or one reaching a row a purge already reset, from carrying the count negative
-    /// and inflating tomorrow's budget.
-    /// </summary>
+    /// <summary>The floor stops a replayed undo from taking the count negative and inflating tomorrow's budget.</summary>
     Task IncrementAsync(SqliteConnection conn, SqliteTransaction tx, string deckId, string localDay, int newDelta, int reviewsDelta, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Every day a deck has a row for, oldest first. Deliberately all rows: this table has no trash
-    /// column, and a backup carries the whole counter history rather than a window of it.
-    /// </summary>
+    /// <summary>This table has no trash column. A backup keeps the whole history.</summary>
     Task<IReadOnlyList<FlashcardDailyStat>> ListAllForDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Writes a day's counters as absolute values, for a backup being restored. Unlike
-    /// <see cref="IncrementAsync"/> this replaces what is there rather than adding to it, because a
-    /// restore is putting a recorded day back, not recording another review in it.
-    /// </summary>
+    /// <summary>Writes absolute values that replace the stored day. A restore puts a recorded day back.</summary>
     Task RestoreAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardDailyStat stat, CancellationToken cancellationToken);
 
-    /// <summary>Clears a deck's counters, for a replace that is putting a recorded history back.</summary>
     Task DeleteForDeckAsync(SqliteConnection conn, SqliteTransaction tx, string deckId, CancellationToken cancellationToken);
 }
 

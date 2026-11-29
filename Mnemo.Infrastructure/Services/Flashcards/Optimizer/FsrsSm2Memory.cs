@@ -2,13 +2,9 @@ using System;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Optimizer;
 
-/// <summary>Approximates FSRS memory from a card's latest SM-2 ease and interval.</summary>
 public static class FsrsSm2Memory
 {
-    /// <summary>
-    /// Transcribed from fsrs-rs <c>src/inference.rs</c> at revision
-    /// <c>b46226aae5ea03959c27cd81abb603bb6b744907</c>. Returns null for unusable inputs.
-    /// </summary>
+    /// <summary>Transcribed from fsrs-rs src/inference.rs at revision b46226aae5ea03959c27cd81abb603bb6b744907.</summary>
     public static FsrsForwardModel.MemoryState? Approximate(
         double easeFactor,
         double intervalDays,

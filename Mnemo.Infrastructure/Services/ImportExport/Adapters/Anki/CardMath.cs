@@ -11,10 +11,7 @@ internal enum CardMathKind
 
 internal readonly record struct CardMathPiece(CardMathKind Kind, string Value);
 
-/// <summary>
-/// Splits card text into literal runs and maths the way the web renderer does. It shares the
-/// vectors in <c>math-split.json</c> with <c>splitMath</c> in <c>math.ts</c>.
-/// </summary>
+/// <summary>Test vectors are shared with splitMath in math.ts through math-split.json.</summary>
 internal static class CardMath
 {
     public static IReadOnlyList<CardMathPiece> Split(string source)
@@ -68,13 +65,9 @@ internal static class CardMath
 
     private const string Space = " \t\u00a0\u202f\u2009";
 
-    /// <summary>Space, tab, and the no-break and thin spaces some languages put before a currency sign.</summary>
     private static bool IsSpace(char c) => Space.Contains(c);
 
-    /// <summary>
-    /// The stored body of an imported inline formula. Spaces inside the dollars are trimmed. A bare
-    /// number followed by a digit gets an empty group, which renders the same and reads as maths.
-    /// </summary>
+    /// <summary>An empty group keeps a number before a digit reading as maths.</summary>
     public static string ForStorage(string body, ReadOnlySpan<char> following)
     {
         var tight = body.AsSpan().Trim(Space).ToString();
@@ -100,12 +93,6 @@ internal static class CardMath
         return -1;
     }
 
-    /// <summary>
-    /// End of a <c>$…$</c> formula opening at <paramref name="at"/>, or -1. The pair closes at the next
-    /// unescaped dollar on the line. A body with TeX is maths. A tight body is maths unless it starts
-    /// with a digit and a digit follows. A body opening with a space is maths unless a digit comes
-    /// before. A body of only spaces, or one that only ends in a space, is not maths.
-    /// </summary>
     private static int InlineEnd(string source, int at)
     {
         var close = -1;

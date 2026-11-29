@@ -3,9 +3,6 @@ using System.Collections.Generic;
 
 namespace Mnemo.Infrastructure.Services.LaTeX;
 
-/// <summary>
-/// Thread-safe LRU (Least Recently Used) cache implementation.
-/// </summary>
 public class LRUCache<TKey, TValue> where TKey : notnull
 {
     private readonly int _capacity;
@@ -41,7 +38,6 @@ public class LRUCache<TKey, TValue> where TKey : notnull
         {
             if (_cache.TryGetValue(key, out var node))
             {
-                // Move to front (most recently used)
                 _lruList.Remove(node);
                 _lruList.AddFirst(node);
                 value = node.Value.Value;
@@ -59,14 +55,12 @@ public class LRUCache<TKey, TValue> where TKey : notnull
         {
             if (_cache.TryGetValue(key, out var existingNode))
             {
-                // Update existing item and move to front
                 existingNode.Value.Value = value;
                 _lruList.Remove(existingNode);
                 _lruList.AddFirst(existingNode);
             }
             else
             {
-                // Evict least recently used if at capacity
                 if (_cache.Count >= _capacity)
                 {
                     var lruNode = _lruList.Last;
@@ -77,7 +71,6 @@ public class LRUCache<TKey, TValue> where TKey : notnull
                     }
                 }
 
-                // Add new item
                 var newItem = new CacheItem(key, value);
                 var newNode = new LinkedListNode<CacheItem>(newItem);
                 _lruList.AddFirst(newNode);

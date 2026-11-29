@@ -9,77 +9,37 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>Row-level access to <c>FlashcardScheduling</c> (FSRS state, 1:1 with a card).</summary>
 public interface IScheduleRepository
 {
     Task<FlashcardSchedule?> GetAsync(SqliteConnection conn, string cardId, CancellationToken cancellationToken);
     Task UpsertAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardSchedule schedule, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Holds cards back until <paramref name="until"/>, or lets them straight back in when it is null.
-    /// Burying is per card rather than per material so a fact can have one card in the queue and the
-    /// rest waiting.
-    /// </summary>
+    /// <summary>Passing a null until lifts the burying.</summary>
     Task SetBuriedAsync(SqliteConnection conn, SqliteTransaction tx, IReadOnlyList<string> cardIds, DateTimeOffset? until, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Holds back the cards among <paramref name="cardIds"/> that are not already on hold at
-    /// <paramref name="now"/>, and reports which ones it held. A hold that is still standing is
-    /// left as it is, so a caller can later lift exactly the holds it placed and no others.
-    /// </summary>
+    /// <summary>Existing holds are left alone. A caller can lift only the holds it placed.</summary>
     Task<IReadOnlyList<string>> HoldAsync(SqliteConnection conn, SqliteTransaction tx, IReadOnlyList<string> cardIds, DateTimeOffset now, DateTimeOffset until, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Raw new/learning/due bucket counts for a deck's active cards at <paramref name="now"/>, before
-    /// any daily-cap logic (which the study service applies). New cards are counted regardless of due date.
-    /// Buried cards are left out of every bucket, so the banner promises what the session will show.
-    /// </summary>
     Task<FlashcardDueCounts> GetRawDueCountsAsync(SqliteConnection conn, string deckId, DateTimeOffset now, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// How many scheduled cards fall inside each of the windows described by
-    /// <paramref name="boundaries"/>, across every deck. Window i runs from boundaries[i] up to
-    /// boundaries[i + 1], so N + 1 boundaries describe N windows and the result holds one count
-    /// per window, in order.
-    /// </summary>
-    /// <remarks>
-    /// The caller passes instants rather than a day to group by, because a study day starts at a
-    /// local hour whose offset from UTC moves with daylight saving. That cannot be recovered from
-    /// the stored timestamps in SQL, but the caller knows the calendar and can say exactly where
-    /// each day begins.
-    ///
-    /// New cards are excluded: their due date is an artefact of when the row was created, not a
-    /// plan to show them, so counting them would put a spike on whichever day a deck was imported.
-    /// </remarks>
+    /// <summary>New cards are excluded since their due date only records when they were created.</summary>
     Task<IReadOnlyList<int>> GetScheduledCountsByWindowAsync(
         SqliteConnection conn, IReadOnlyList<DateTimeOffset> boundaries, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// The windows of <see cref="GetScheduledCountsByWindowAsync"/> per deck. A deck with nothing scheduled has no entry.
-    /// With <paramref name="notBuriedAt"/> set, cards held back at that instant are left out, as a session leaves them out.
-    /// </summary>
+    /// <summary>A deck with nothing scheduled has no entry.</summary>
     Task<IReadOnlyDictionary<string, int[]>> GetScheduledCountsByDeckWindowAsync(
         SqliteConnection conn, IReadOnlyList<DateTimeOffset> boundaries, DateTimeOffset? notBuriedAt, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// A deck's new queue in the order a session would draw it: every active new card by due date
-    /// and then id, before the daily cap and the burying, which the session applies on top. A
-    /// new card's due date is only an order, which is what makes the queue something a
-    /// reposition can rewrite.
-    /// </summary>
+    /// <summary>A new card's due date only sets its order. A reposition can rewrite it.</summary>
     Task<IReadOnlyList<FlashcardQueueEntry>> ListNewQueueAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
 
-    /// <summary>How many cards <see cref="ListNewQueueAsync"/> would return, without reading them.</summary>
     Task<int> CountNewQueueAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
 
-    /// <summary>Rewrites the due date of each named card and nothing else about it.</summary>
     Task SetDueDatesAsync(SqliteConnection conn, SqliteTransaction tx, IReadOnlyList<FlashcardQueueEntry> entries, CancellationToken cancellationToken);
 }
 
-/// <summary>One card's place in a new queue: its id and the due date that orders it.</summary>
 public readonly record struct FlashcardQueueEntry(string CardId, DateTimeOffset DueDate);
 
-/// <inheritdoc />
 public sealed class ScheduleRepository : IScheduleRepository
 {
     public async Task<FlashcardSchedule?> GetAsync(SqliteConnection conn, string cardId, CancellationToken cancellationToken)
@@ -210,10 +170,7 @@ public sealed class ScheduleRepository : IScheduleRepository
             cmd.Parameters.AddWithValue($"$e{i}", FlashcardSqlMap.Ts(boundaries[i + 1]));
         }
 
-        // Timestamps are written by FlashcardSqlMap.Ts, which normalises to UTC, so comparing the
-        // stored text against a bound is the same as comparing the instants. Counting stays in the
-        // database, and the range predicate still reaches IX_Sched_Due. Only the loop counter goes
-        // into the statement text; the bounds themselves are parameters.
+        // Ts writes UTC and text comparison then matches instant comparison. Only the loop index goes into the SQL text.
         cmd.CommandText = $"""
             WITH windows(Idx, Start, Stop) AS (VALUES {values})
             SELECT w.Idx, COUNT(*)
@@ -315,7 +272,6 @@ public sealed class ScheduleRepository : IScheduleRepository
         return Convert.ToInt32(count, CultureInfo.InvariantCulture);
     }
 
-    /// <summary>The membership the study queue's new band reads, before the daily cap and the burying.</summary>
     private const string NewQueueWhere = "WHERE c.DeckId = $deck AND c.State = 0 AND c.TrashId IS NULL AND s.FsrsState = 0";
 
     public async Task SetDueDatesAsync(SqliteConnection conn, SqliteTransaction tx, IReadOnlyList<FlashcardQueueEntry> entries, CancellationToken cancellationToken)

@@ -13,11 +13,7 @@ namespace Mnemo.Infrastructure.Services.Flashcards;
 /// <inheritdoc />
 public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
 {
-    /// <summary>
-    /// The shortest spacing a rewritten stability can stand for. The scheduler never hands out
-    /// an interval under a day, and a card set due today an hour after its last review would
-    /// otherwise be told its natural spacing is an hour.
-    /// </summary>
+    /// <summary>A card set due within the hour would otherwise be told its spacing is an hour.</summary>
     private const double MinIntervalDays = 1d;
 
     private readonly IFlashcardStore _store;
@@ -64,8 +60,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
             {
                 var preset = await presets.ForDeckAsync(conn, card.DeckId, ct).ConfigureAwait(false);
                 var due = _clock.DueAfterDays(now, daysFromNow, preset.DayStartHour);
-                // A date asked for by name is a date to show the card on, so a hold a sibling's
-                // answer put on it today is lifted; the other modes leave a hold where it is.
+                // A named date lifts a hold that a sibling's answer put on the card today.
                 var next = schedule with
                 {
                     DueDate = due,
@@ -141,10 +136,6 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
         return _store.ReadAsync((conn, ct) => _schedules.CountNewQueueAsync(conn, deckId, ct), cancellationToken);
     }
 
-    /// <summary>
-    /// The queue with the moving cards lifted out and put back at the requested place, in the
-    /// order they already had among themselves.
-    /// </summary>
     internal static IReadOnlyList<FlashcardQueueEntry> Reorder(
         IReadOnlyList<FlashcardQueueEntry> queue, ISet<string> movingIds, FlashcardQueuePlacement placement, int position)
     {
@@ -160,16 +151,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
         return others;
     }
 
-    /// <summary>
-    /// Due dates that spell out <paramref name="reordered"/>: the queue's earliest date, then one
-    /// tick per place. Only the entries whose date actually changes are returned.
-    /// </summary>
-    /// <remarks>
-    /// Rewriting every position rather than squeezing the moved cards between their neighbours,
-    /// because a deck built in one go gives all its cards the same instant and ties are broken by
-    /// id, so there is no room between two neighbours to squeeze into. Ticks keep the whole queue
-    /// inside the microseconds after its first card, so a due date never lands in the future.
-    /// </remarks>
+    /// <summary>Every position is rewritten because cards built at once share a due instant.</summary>
     internal static IReadOnlyList<FlashcardQueueEntry> Renumber(
         IReadOnlyList<FlashcardQueueEntry> queue, IReadOnlyList<FlashcardQueueEntry> reordered)
     {
@@ -187,11 +169,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
         return changed;
     }
 
-    /// <summary>
-    /// The live, unsuspended cards among <paramref name="cardIds"/> with their schedules, in the
-    /// order asked for, each id once. Suspended cards are parked on purpose, so a batch that moves
-    /// cards in time steps around them the way the queue does.
-    /// </summary>
+    /// <summary>Suspended cards are skipped because they are parked on purpose.</summary>
     private async Task<List<(Flashcard Card, FlashcardSchedule Schedule)>> ActiveAsync(
         SqliteConnection conn, IReadOnlyList<string> cardIds, CancellationToken ct)
     {
@@ -212,10 +190,7 @@ public sealed class FlashcardRescheduleService : IFlashcardRescheduleService
         return list;
     }
 
-    /// <summary>
-    /// Presets by deck, read once per deck for a batch. A deck without a header or whose preset is
-    /// gone schedules on the standard preset, the same fallback the study session uses.
-    /// </summary>
+    /// <summary>A missing preset falls back to standard. The study session uses the same fallback.</summary>
     private sealed class PresetLookup
     {
         private readonly IDeckRepository _decks;

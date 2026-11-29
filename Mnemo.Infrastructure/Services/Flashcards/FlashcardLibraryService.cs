@@ -78,7 +78,7 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
                 return null;
 
             var appHour = await StudyDayHour.ResolveAsync(_studyDay, ct).ConfigureAwait(false);
-            // With the shared limit on, a deck's share depends on the decks ahead of it in the library.
+            // A deck's share depends on the decks ahead of it when the shared limit is on.
             if (_shared is not null && await _shared.RemainingAsync(conn, appHour, ct).ConfigureAwait(false) is not null)
                 return (await SummariesAsync(conn, ct).ConfigureAwait(false)).FirstOrDefault(summary => summary.Header.Id == deckId);
 
@@ -99,7 +99,7 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
 
         var now = _clock.Now;
         var appHour = await StudyDayHour.ResolveAsync(_studyDay, ct).ConfigureAwait(false);
-        // Handed out in library order, so the decks together never show more than the shared limit has left.
+        // Handed out in library order so the decks never show more than the shared limit has left.
         var left = _shared is null ? null : await _shared.RemainingAsync(conn, appHour, ct).ConfigureAwait(false);
         var summaries = new List<FlashcardDeckSummary>(headers.Count);
         foreach (var header in headers)
@@ -125,7 +125,7 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
         var effectivePreset = presetId;
         if (string.IsNullOrEmpty(effectivePreset))
         {
-            // Ensure the shared Standard preset exists so the deck's foreign key is satisfiable.
+            // The standard preset must exist first to satisfy the deck's foreign key.
             await _store.WriteAsync(async (conn, tx, ct) =>
             {
                 if (!await _presets.ExistsAsync(conn, FlashcardPreset.StandardPresetId, ct).ConfigureAwait(false))
@@ -158,30 +158,14 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
     public Task MoveDeckAsync(string deckId, string? folderId, int sortOrder, CancellationToken cancellationToken = default) =>
         _store.WriteAsync((conn, tx, ct) => _decks.MoveAsync(conn, tx, deckId, folderId, sortOrder, _clock.Now, ct), cancellationToken);
 
-    /// <summary>
-    /// Deletes a deck. Its cards cascade away on their own foreign key, but material has none -
-    /// without this, a fact whose cards all lived here would survive its deck forever, unreachable
-    /// and still counted as "in use" against a card type. A card moved to another deck before the
-    /// delete keeps its material alive; only material left with nothing behind it is removed.
-    /// </summary>
-    /// <remarks>
-    /// Material and cards can disagree about which deck they are in, because moving a card does not
-    /// refile the material behind it. So the material this delete has to answer for is not the
-    /// material filed under the deck: it is that, plus whatever is behind the cards standing in the
-    /// deck right now. Anything left with cards elsewhere keeps them and is refiled where they are,
-    /// rather than being left naming a deck row that is about to stop existing.
-    /// </remarks>
     public Task<bool> DeleteDeckAsync(string deckId, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (conn, tx, ct) =>
         {
-            // Nothing below is worth doing for a deck that is not there to delete, and the cascade
-            // step in particular must not run against a deck the trash is holding: its cards are
-            // held with it and are exactly what a restore needs.
+            // The cascade must not run on a deck the trash holds because its cards are needed for a restore.
             if (await _decks.GetHeaderAsync(conn, deckId, ct).ConfigureAwait(false) is null)
                 return false;
 
-            // Freeform cards own their attachment files outright; cards made from material share
-            // theirs with it, so only the freeform ones are gathered before the cascade takes them.
+            // Only freeform cards own files because material cards share the material's files.
             var owned = new List<string>();
             var cards = await _cards.ListByDeckAsync(conn, deckId, ct).ConfigureAwait(false);
             owned.AddRange(cards.Where(c => c.FactId is null).SelectMany(c => c.Attachments).Select(a => a.FilePath));
@@ -218,7 +202,6 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
             return true;
         }, cancellationToken);
 
-    /// <summary>Every piece of material a deck's deletion has to decide about, each read once.</summary>
     private async Task<IReadOnlyList<FlashcardFact>> CollectDeckMaterialAsync(
         SqliteConnection conn, string deckId, CancellationToken cancellationToken)
     {
@@ -230,8 +213,7 @@ public sealed class FlashcardLibraryService : IFlashcardLibraryService
         {
             if (byId.ContainsKey(factId))
                 continue;
-            // Material the trash is holding reads as absent here, which is right: it belongs to a
-            // trash entry, and only that entry finishing gets to destroy it.
+            // Material held in the trash reads as absent so only its trash entry can destroy it.
             if (await _facts.GetAsync(conn, factId, cancellationToken).ConfigureAwait(false) is { } fact)
                 byId[factId] = fact;
         }

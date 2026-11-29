@@ -3,18 +3,8 @@ using Mnemo.Core.Models.Mindmap;
 
 namespace Mnemo.Infrastructure.Services.Mindmap;
 
-/// <summary>
-/// Pure graph helpers over the hierarchy edges of a document: the single home for the forest/cycle rules
-/// and subtree traversal (v1 duplicated cycle-checking across the service and tools; v2 centralizes it).
-/// All methods are read-only and side-effect free.
-/// </summary>
 internal static class MindmapGraph
 {
-    /// <summary>
-    /// True if adding a hierarchy edge <paramref name="fromId"/> → <paramref name="toId"/> would create a
-    /// cycle, i.e. <paramref name="fromId"/> is already reachable from <paramref name="toId"/> through
-    /// existing hierarchy edges. Mirrors v1's BFS, kept as the invariant guard for reparenting.
-    /// </summary>
     public static bool WouldCreateCycle(IEnumerable<MindmapEdge> edges, string fromId, string toId)
     {
         if (fromId == toId)
@@ -44,7 +34,7 @@ internal static class MindmapGraph
         return false;
     }
 
-    /// <summary>The hierarchy edge whose target is <paramref name="nodeId"/>, or null if the node is a root.</summary>
+    /// <summary>Null if the node is a root.</summary>
     public static MindmapEdge? HierarchyParentEdge(IEnumerable<MindmapEdge> edges, string nodeId)
     {
         foreach (var edge in edges)
@@ -56,18 +46,11 @@ internal static class MindmapGraph
         return null;
     }
 
-    /// <summary>
-    /// All hierarchy descendants of <paramref name="rootId"/>, including the root itself. Used for cascade
-    /// deletes and subtree styling.
-    /// </summary>
+    /// <summary>Includes the root itself.</summary>
     public static HashSet<string> CollectSubtree(IEnumerable<MindmapEdge> edges, string rootId) =>
         CollectSubtrees(edges, new[] { rootId });
 
-    /// <summary>
-    /// The union of the subtrees of every id in <paramref name="rootIds"/>, roots included. The adjacency
-    /// is built once for the whole set, so deleting a hundred nodes reads the edge list once rather than
-    /// a hundred times.
-    /// </summary>
+    /// <summary>Roots are included. The edge list is read once for all roots.</summary>
     public static HashSet<string> CollectSubtrees(IEnumerable<MindmapEdge> edges, IEnumerable<string> rootIds)
     {
         var adjacency = BuildHierarchyAdjacency(edges);

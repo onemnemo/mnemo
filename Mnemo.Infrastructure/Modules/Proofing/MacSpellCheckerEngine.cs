@@ -11,26 +11,13 @@ using Mnemo.Core.Services.Proofing;
 
 namespace Mnemo.Infrastructure.Modules.Proofing;
 
-/// <summary>
-/// Spelling over the macOS spell checker (NSSpellChecker), for the languages it offers.
-/// <para>
-/// NSSpellChecker is one shared AppKit object that is not thread safe, so every call goes through
-/// one lock and runs on a thread pool thread. Each word is checked on its own with its language
-/// passed in, so the checker's current language is never changed. Learn and ignore are never
-/// called, which keeps personal words and note ignores in Mnemo and out of the macOS dictionary.
-/// </para>
-/// <para>
-/// The language list is read again after a short while, so a language added in macOS settings
-/// shows up without a restart. A call that fails marks its language broken for the life of the
-/// process.
-/// </para>
-/// </summary>
+/// <summary>The checker is not thread safe so every call takes one lock. Learn and ignore are never called.</summary>
 public sealed class MacSpellCheckerEngine : IProofingEngine
 {
     private const string LogCategory = "Proofing";
     private const string WarmWord = "the";
 
-    // The language list is read every few seconds, so a failure is logged once per engine.
+    // The language list is read every few seconds so failures are logged once.
     private int _listFailureLogged;
 
     private readonly ILoggerService _logger;
@@ -44,7 +31,6 @@ public sealed class MacSpellCheckerEngine : IProofingEngine
     {
     }
 
-    // The native checker is a seam for tests.
     internal MacSpellCheckerEngine(ILoggerService logger, INativeSpellChecker native)
     {
         _logger = logger;
@@ -70,7 +56,7 @@ public sealed class MacSpellCheckerEngine : IProofingEngine
         if (!TryResolve(language, out var native))
             return [];
 
-        // An empty check is how the status route asks an engine to warm a language.
+        // An empty check is how the status route warms a language.
         if (string.IsNullOrEmpty(text))
             return await Task.Run(() => Warm(language, native), ct).ConfigureAwait(false);
 

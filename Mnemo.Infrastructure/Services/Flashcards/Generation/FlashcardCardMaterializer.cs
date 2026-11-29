@@ -10,32 +10,15 @@ using Mnemo.Infrastructure.Services.Flashcards.Trash;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Generation;
 
-/// <summary>What saving a fact did to the cards it makes.</summary>
-/// <param name="Orphaned">
-/// Cards that no longer have a layout behind them. They are still live rows when this is handed
-/// back; the caller moves them to the trash once its own transaction has committed.
-/// </param>
-/// <param name="Restored">
-/// Trash entries whose card this save brought back because its layout is generated again. The
-/// card is live once the transaction commits; the caller then drops the ledger rows.
-/// </param>
+/// <param name="Orphaned">Orphaned cards stay live until the caller trashes them after commit.</param>
+/// <param name="Restored">The caller drops their ledger rows after commit.</param>
 public readonly record struct FlashcardMaterializeResult(
     int Added, int Updated, IReadOnlyList<string> Orphaned, IReadOnlyList<string>? Restored = null)
 {
-    /// <summary>How many cards lost their layout.</summary>
     public int Removed => Orphaned?.Count ?? 0;
 }
 
-/// <summary>
-/// Brings a fact's cards in line with what it currently generates: new layouts and new deletions
-/// get a card, the ones that are still there keep theirs, and the ones that are gone lose theirs.
-/// </summary>
-/// <remarks>
-/// A card is matched to its layout by key, never by position or by content, so renaming a field
-/// or rewriting a sentence does not cost anyone their progress. Nothing here deletes a card:
-/// removing a cloze deletion, or a layout, names the card it made as orphaned and leaves the row
-/// alone, so the caller can put it in the trash with its schedule and its history intact.
-/// </remarks>
+/// <summary>Nothing here deletes a card so a removed layout only names its card as orphaned.</summary>
 public sealed class FlashcardCardMaterializer
 {
     private readonly ICardRepository _cards;
@@ -49,35 +32,12 @@ public sealed class FlashcardCardMaterializer
         _facts = facts;
     }
 
-    /// <summary>
-    /// Whether a fact would make any card at all. Callers saving one fact check this first and
-    /// refuse the save, so nobody loses their cards to a half finished edit.
-    /// </summary>
+    /// <summary>Callers check this first so nobody loses cards to a half finished edit.</summary>
     public static bool WouldMakeCards(FlashcardCardType type, FlashcardFact fact) =>
         FlashcardGeneration.Generate(type, fact).Count > 0;
 
-    /// <summary>
-    /// Rebuilds the cards a fact makes. A fact that currently makes none is left exactly as it is:
-    /// deleting every card of a fact is never something this decides on its own.
-    /// </summary>
-    /// <param name="previousDeckId">
-    /// The deck the fact was filed under before this save, or null for a fact that is being
-    /// created. Passing the fact's own current deck here (rather than null) tells this call that
-    /// the material is not moving, so a card someone filed elsewhere on its own is left there.
-    /// </param>
-    /// <param name="importedCards">
-    /// What another app knew about the cards this material makes, keyed by layout, or null outside
-    /// an import. A card whose layout is listed starts on the history it arrived with rather than
-    /// New; one that is not listed starts New, so a deletion the package had no card for is not
-    /// handed somebody else's schedule. Only an insert reads this: a card that already exists keeps
-    /// the schedule it has been building.
-    /// </param>
-    /// <param name="generatedBefore">
-    /// The layouts the material generated before this edit, or null to leave every held card alone.
-    /// A layout that was missing and is generated again, a deletion put back or a required field
-    /// refilled, takes its held card back with its schedule. One that never stopped being generated
-    /// leaves its card in the trash, since that card was deleted on purpose.
-    /// </param>
+    /// <param name="importedCards">Unlisted layouts start New.</param>
+    /// <param name="generatedBefore">A held card returns only when its layout was not generated before this edit.</param>
     public async Task<FlashcardMaterializeResult> ApplyAsync(
         SqliteConnection conn,
         SqliteTransaction tx,
@@ -100,19 +60,14 @@ public sealed class FlashcardCardMaterializer
         var existing = owned.Where(k => !k.IsHeld)
             .ToDictionary(k => k.LayoutKey, k => k.CardId, StringComparer.Ordinal);
 
-        // A layout whose card is in the trash is never given a second card: the two would fight
-        // over one slot on the way back in. Unless this save restores it, the held card is not
-        // rewritten or swept either, and picks up later edits at the first save after it returns.
+        // A held layout never gets a second card because the two would fight over one slot.
         var held = owned.Where(k => k.IsHeld)
             .GroupBy(k => k.LayoutKey, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.First().CardId, StringComparer.Ordinal);
 
         var cardType = CardTypeOf(type);
 
-        // The material itself moving to a new deck takes every card it makes along, even one that
-        // had been filed elsewhere on its own; that is what re-homing the whole piece of material
-        // means. Anything else that reaches this call, a rewording or a card type edit, leaves a
-        // card's deck exactly where it was.
+        // Moving the material moves every card it makes. That includes a card filed elsewhere.
         var factMoved = previousDeckId is not null
             && !string.Equals(previousDeckId, fact.DeckId, StringComparison.Ordinal);
 
@@ -146,12 +101,10 @@ public sealed class FlashcardCardMaterializer
             added++;
         }
 
-        // Whatever is left in the map no longer has a layout behind it. Held cards were never in
-        // it, so one of them cannot be named here a second time.
+        // Held cards are not in the map so they are never named as orphaned.
         return new FlashcardMaterializeResult(added, updated, existing.Values.ToArray(), restored);
     }
 
-    /// <summary>Brings a restored card up to what its edited fact generates, through the update a save uses.</summary>
     public async Task RefreshAsync(
         SqliteConnection conn, SqliteTransaction tx, FlashcardCardType type, FlashcardFact fact,
         string cardId, string layoutKey, DateTimeOffset now, CancellationToken cancellationToken)
@@ -171,13 +124,7 @@ public sealed class FlashcardCardMaterializer
         _ => FlashcardType.Classic,
     };
 
-    /// <summary>
-    /// Clears the trash mark of a card a save's sweep put away, and returns the entry it was held
-    /// under. Null for a card the person deleted, for one held with a deck, a folder or its
-    /// material or sitting in a deck the trash holds, and for one whose permanent delete has begun.
-    /// A prepared entry is taken back too: a capture cut off before its promotion still marked
-    /// the card, and the promotion that may follow finds no row and changes nothing.
-    /// </summary>
+    /// <summary>Null for a card the person deleted or whose permanent delete has begun.</summary>
     private static async Task<string?> TakeBackAsync(
         SqliteConnection conn, SqliteTransaction tx, string cardId, CancellationToken cancellationToken)
     {
@@ -219,10 +166,7 @@ public sealed class FlashcardCardMaterializer
         if (current is null)
             return;
 
-        // Suspension and the flag stay with the card, because they are things someone did to this
-        // card while studying it. The deck stays too, unless the material itself just moved: a
-        // card filed elsewhere on its own keeps that filing through an ordinary edit, but re-homing
-        // the whole piece of material is explicit enough to take its cards along.
+        // Suspension and the flag stay with the card and the deck only moves with the material.
         await _cards.UpdateAsync(conn, tx, current with
         {
             DeckId = factMoved ? fact.DeckId : current.DeckId,
@@ -259,23 +203,17 @@ public sealed class FlashcardCardMaterializer
             FactId: fact.Id,
             LayoutKey: generated.Key);
 
-        // Landing a studied collection as new cards makes every one of them due at once, which is
-        // the opposite of what carrying a schedule across is for.
         var schedule = carried?.Schedule?.ToSchedule(card.Id) ?? FlashcardSchedule.NewFor(card.Id, now);
 
         await _cards.InsertAsync(conn, tx, card, cancellationToken).ConfigureAwait(false);
         await _schedules.UpsertAsync(conn, tx, schedule, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>What an import knew about the card one layout makes, or null when nothing did.</summary>
     private static FlashcardImportedCard? Carried(
         IReadOnlyDictionary<string, FlashcardImportedCard>? importedCards, string layoutKey) =>
         importedCards is not null && importedCards.TryGetValue(layoutKey, out var carried) ? carried : null;
 
-    /// <summary>
-    /// The media a generated card carries, tagged with the side it is shown on. The fact keeps
-    /// media per field; a card only has two places to put it.
-    /// </summary>
+    /// <summary>A card has only two places for media. Each attachment is tagged with its side.</summary>
     private static IReadOnlyList<FlashcardAttachment> Sided(FlashcardGeneratedCard generated) =>
     [
         .. generated.FrontMedia.Select(a => a with { Side = FlashcardAttachment.FrontSide }),

@@ -4,7 +4,6 @@ using System.Collections.Generic;
 
 namespace Mnemo.Infrastructure.Services.Search;
 
-/// <summary>Keyword and optional fuzzy (typo-tolerant) matching for search strings.</summary>
 public static class TextSearchMatch
 {
     private static readonly SearchValues<char> AsciiSeparators = SearchValues.Create(".,;:!?()[]{}\"'/-_");
@@ -18,7 +17,7 @@ public static class TextSearchMatch
             .ToList();
     }
 
-    /// <summary>Tokens for search; if splitting yields nothing (e.g. one short character), returns the trimmed raw string as a single token when non-empty.</summary>
+    /// <summary>A single short character yields no split tokens so the trimmed raw string is used.</summary>
     public static IReadOnlyList<string> ResolveSearchTokens(string q)
     {
         var raw = q?.Trim() ?? string.Empty;
@@ -42,7 +41,7 @@ public static class TextSearchMatch
         return tokens.Any(t => TokenMatches(haystack, t, fuzzy));
     }
 
-    /// <summary>Matches over a title and a body as if they were one string, without joining them.</summary>
+    /// <summary>Matches as if title and body were one string without joining them.</summary>
     public static bool MatchTokens(string title, string body, IReadOnlyList<string> tokens, bool matchAll, bool fuzzy)
     {
         if (tokens.Count == 0)
@@ -58,7 +57,7 @@ public static class TextSearchMatch
         return matchAll;
     }
 
-    /// <summary>The first place a token occurs, as the earliest exact hit and failing that the first fuzzy word.</summary>
+    /// <summary>Exact hits win over fuzzy ones even when a fuzzy word comes earlier.</summary>
     public static bool TryFindFirstMatch(string text, IReadOnlyList<string> tokens, bool fuzzy, out int index, out int length)
     {
         index = 0;
@@ -180,7 +179,7 @@ public static class TextSearchMatch
             ? c == ' ' || (c >= '\t' && c <= '\r') || (c >= '\u001C' && c <= '\u001F') || AsciiSeparators.Contains(c)
             : char.IsWhiteSpace(c);
 
-    /// <summary>Edit distance up to <paramref name="max"/>. <paramref name="b"/> must already be lower case.</summary>
+    /// <summary>The second argument must already be lower case.</summary>
     private static int LevenshteinLimited(ReadOnlySpan<char> a, ReadOnlySpan<char> b, int max)
     {
         if (a.Length == 0)

@@ -7,19 +7,7 @@ using Mnemo.Core.Models.Mindmap;
 
 namespace Mnemo.Infrastructure.Services.Mindmap;
 
-/// <summary>
-/// The one rule that keeps a label's runs and its plain text from drifting apart.
-/// <para>
-/// A content that carries runs is written with its text recomputed from them, whatever the caller
-/// sent, so every reader of <c>Text</c> (search, export, an older client) sees the words the runs
-/// spell. A content with no runs is left alone. Runs that spell nothing and hold no atom are dropped,
-/// so an emptied node goes back to being a plain one rather than carrying an empty run forever.
-/// </para>
-/// <para>
-/// Applied at every point a content enters the document through an edit. The text shorthand goes the
-/// other way and clears the runs itself, which is the other half of the same rule.
-/// </para>
-/// </summary>
+/// <summary>Text is recomputed from the runs so every reader sees the words the runs spell.</summary>
 internal static class MindmapContentNormalizer
 {
     public static MindmapDocument NormalizeDocument(MindmapDocument document)
@@ -39,7 +27,6 @@ internal static class MindmapContentNormalizer
         return changed is null ? document : document with { Elements = changed };
     }
 
-    /// <summary>Normalizes stored content and detaches malformed line attachments.</summary>
     public static MindmapDocument RepairLoadedDocument(MindmapDocument document)
     {
         var normalized = NormalizeDocument(document);
@@ -103,7 +90,6 @@ internal static class MindmapContentNormalizer
         _ => content,
     };
 
-    /// <summary>The thinnest stroke that can still be seen and hit, and the heaviest that is still a line.</summary>
     private const double MinThickness = 0.5;
     private const double MaxThickness = 12;
 
@@ -135,7 +121,6 @@ internal static class MindmapContentNormalizer
         return settled;
     }
 
-    /// <summary>The runs merged where adjacent styles agree, or null when they amount to nothing.</summary>
     private static IReadOnlyList<InlineSpan>? Settle(IReadOnlyList<InlineSpan> runs)
     {
         var merged = InlineSpanFormatApplier.Normalize(runs);

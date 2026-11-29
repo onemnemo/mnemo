@@ -5,13 +5,6 @@ using Mnemo.Core.Services.Proofing;
 
 namespace Mnemo.Infrastructure.Modules.Proofing;
 
-/// <summary>
-/// Holds every registered engine and answers which of them serve a language.
-/// <para>
-/// Engines arrive from dependency injection, so a second one is a registration rather than a change
-/// here.
-/// </para>
-/// </summary>
 public sealed class ProofingEngineRegistry : IProofingEngineRegistry
 {
     private readonly IReadOnlyList<IProofingEngine> _engines;
@@ -34,9 +27,7 @@ public sealed class ProofingEngineRegistry : IProofingEngineRegistry
         if (string.IsNullOrWhiteSpace(language))
             return [];
 
-        // A failed engine gives way to the next one, so a broken system checker falls back to the
-        // bundled dictionary. When every engine has failed the best one still answers, so the
-        // language reads as broken rather than missing.
+        // When every engine has failed the best one still answers so the language reads as broken.
         IProofingEngine? best = null;
         var bestPriority = 0;
         var bestFailed = true;

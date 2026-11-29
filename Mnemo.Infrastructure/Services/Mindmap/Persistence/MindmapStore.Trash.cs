@@ -12,23 +12,7 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Mindmap.Persistence;
 
-/// <summary>
-/// The trash half of the mindmap store: the writes that take a map or a folder out of the library
-/// without destroying it, put it back, or finish the job.
-/// </summary>
-/// <remarks>
-/// <para>
-/// Held rows keep everything: revision, timestamps, folder membership, linked decks, and their search
-/// index rows. Restoring is one column going back to null, so a recovered map is the same map, not a
-/// re-imported copy.
-/// </para>
-/// <para>
-/// A folder entry marks the folders in <c>LibraryFolders</c> and every map filed in them with the same
-/// entry id. That makes a map row's mark ambiguous on its own, so the map half tells the two apart by
-/// asking whether any folder row carries the same id: a folder capture always marks at least one
-/// folder, an ordinary map capture never does.
-/// </para>
-/// </remarks>
+/// <summary>Restoring only clears the mark because the row keeps its revision and folder.</summary>
 public sealed partial class MindmapStore : IMindmapTrashStore
 {
     public Task<TrashSnapshot?> PrepareMapAsync(string mapId, CancellationToken cancellationToken = default) =>
@@ -51,8 +35,7 @@ public sealed partial class MindmapStore : IMindmapTrashStore
             await using (var read = writer.CreateCommand())
             {
                 read.Transaction = tx;
-                // Reading the entry's own mark as well as a live row is what makes a second capture of
-                // the same entry report the same thing rather than find nothing.
+                // Also matches the entry's own mark so a repeat capture reports the same map.
                 read.CommandText = """
                     SELECT m.Title, f.Name FROM Mindmaps m
                     LEFT JOIN LibraryFolders f ON f.Id = m.FolderId AND f.TrashId IS NULL
@@ -106,14 +89,10 @@ public sealed partial class MindmapStore : IMindmapTrashStore
                 folderHeld = !reader.IsDBNull(3);
             }
 
-            // The folder is in the trash too. Rooting the map here would quietly undo the arrangement
-            // the user is about to recover, so the map stays put and the caller is told to restore the
-            // folder first.
+            // The folder is held too so the caller must restore it first.
             if (folderHeld)
                 return new TrashRestore(TrashRestoreOutcome.BlockedByContainer);
 
-            // The folder the map came from was deleted while the map sat in the trash. Rooting it is
-            // the honest outcome: the map comes back, and the caller can say where it landed.
             var rooted = folderId is not null && liveFolderId is null;
 
             await using var clear = writer.CreateCommand();
@@ -194,9 +173,6 @@ public sealed partial class MindmapStore : IMindmapTrashStore
             (IReadOnlySet<string>)(await LibraryFolderSql.HeldFolderIdsAsync(connection, null, cancellationToken).ConfigureAwait(false)).Keys.ToHashSet(StringComparer.Ordinal),
             cancellationToken);
 
-    // ---- Folder capture, driven by the library's trash source on its own transaction --------------
-
-    /// <summary>How many live maps are filed in the live subtree under <paramref name="rootId"/>.</summary>
     internal static async Task<int> CountLiveMapsInAsync(
         SqliteConnection writer, SqliteTransaction? tx, string rootId, CancellationToken cancellationToken)
     {
@@ -213,10 +189,7 @@ public sealed partial class MindmapStore : IMindmapTrashStore
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? 0);
     }
 
-    /// <summary>
-    /// Marks every live map filed in a folder the entry holds, and returns how many the entry holds
-    /// afterwards.
-    /// </summary>
+    /// <summary>Returns every map the entry holds and includes earlier marks.</summary>
     internal static async Task<int> HoldMapsAsync(
         SqliteConnection writer, SqliteTransaction tx, string entryId, CancellationToken cancellationToken)
     {

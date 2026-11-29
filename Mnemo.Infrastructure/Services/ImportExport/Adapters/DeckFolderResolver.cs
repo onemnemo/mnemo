@@ -4,17 +4,12 @@ using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Infrastructure.Services.ImportExport.Adapters;
 
-/// <summary>
-/// Maps a deck path, folders then deck joined by <c>::</c> the way Anki spells a hierarchy, onto the
-/// library's folders. Missing folders are created and existing ones reused, so a second import of
-/// the same file does not build a parallel tree.
-/// </summary>
+/// <summary>Existing folders are reused because a second import must not build a parallel tree.</summary>
 internal sealed class DeckFolderResolver
 {
     public const string PathSeparator = "::";
 
-    // Joins a chain into a lookup key. A folder name can hold any printable text, so a visible
-    // separator could make two different chains share a key.
+    // Folder names can hold any printable text so a visible separator could merge two chains into one key.
     private const char KeySeparator = '\u001F';
 
     private readonly IFlashcardLibraryService _library;
@@ -29,10 +24,7 @@ internal sealed class DeckFolderResolver
         _baseFolderId = baseFolderId;
     }
 
-    /// <summary>
-    /// A resolver over the library's folders. A live <paramref name="baseFolderId"/> roots every path
-    /// below it, so "Biology::Cells" imported into Biology lands in Biology/Biology/Cells.
-    /// </summary>
+    /// <summary>A live base folder roots every path below it. Biology::Cells imported into Biology lands in Biology/Biology/Cells.</summary>
     public static async Task<DeckFolderResolver> CreateAsync(
         IFlashcardLibraryService library,
         CancellationToken cancellationToken,
@@ -59,10 +51,7 @@ internal sealed class DeckFolderResolver
         return resolver;
     }
 
-    /// <summary>
-    /// The folder a deck path puts its deck in, created where missing, and the deck's own name. A
-    /// path with no segment left after trimming is taken as a plain name.
-    /// </summary>
+    /// <summary>A path with no segment left after trimming is taken as a plain name.</summary>
     public async Task<(string? FolderId, string DeckName)> ResolvePathAsync(string path, CancellationToken cancellationToken)
     {
         var segments = path
@@ -78,11 +67,9 @@ internal sealed class DeckFolderResolver
         return (folderId, segments[^1]);
     }
 
-    /// <summary>A deck's path: its folder chain, outermost first, then its own name.</summary>
     public static string PathOf(IReadOnlyList<string> folderChain, string deckName) =>
         string.Join(PathSeparator, folderChain.Append(deckName));
 
-    /// <summary>The folder a chain of names ends in, outermost first. Null for an empty chain.</summary>
     private async Task<string?> ResolveAsync(IReadOnlyList<string> chain, CancellationToken cancellationToken)
     {
         var parentId = _baseFolderId;
@@ -104,7 +91,6 @@ internal sealed class DeckFolderResolver
         return parentId;
     }
 
-    /// <summary>Every folder's chain of names, outermost first and ending in its own, keyed by id.</summary>
     public static async Task<Dictionary<string, IReadOnlyList<string>>> ChainsByFolderIdAsync(
         IFlashcardLibraryService library, CancellationToken cancellationToken)
     {
@@ -116,12 +102,11 @@ internal sealed class DeckFolderResolver
     private static IReadOnlyList<string> ChainOf(FlashcardFolder folder, IReadOnlyDictionary<string, FlashcardFolder> byId) =>
         FoldersOf(folder, byId).Select(f => f.Name).ToList();
 
-    /// <summary>The folder and its ancestors, outermost first.</summary>
     private static List<FlashcardFolder> FoldersOf(FlashcardFolder folder, IReadOnlyDictionary<string, FlashcardFolder> byId)
     {
         var chain = new List<FlashcardFolder>();
         var current = folder;
-        // Saved data can carry a parent cycle; the depth cap keeps a bad row from hanging a walk.
+        // Saved data can hold a parent cycle. The depth cap keeps a bad row from hanging a walk.
         for (var depth = 0; current is not null && depth < 64; depth++)
         {
             chain.Add(current);

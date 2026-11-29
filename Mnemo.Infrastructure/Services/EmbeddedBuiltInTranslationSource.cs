@@ -8,19 +8,12 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services;
 
-/// <summary>
-/// Loads built-in translations from JSON embedded in the Infrastructure assembly.
-/// Schema: { "NamespaceName": { "Key1": "Value1", ... } }.
-/// </summary>
 public class EmbeddedBuiltInTranslationSource : ITranslationSource
 {
     private const string ResourcePrefix = "Mnemo.Infrastructure.Languages.";
     private readonly Assembly _assembly;
     private readonly Dictionary<string, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> _cache = new();
 
-    /// <summary>
-    /// Creates a new source that reads from the Infrastructure assembly's embedded Languages.*.json resources.
-    /// </summary>
     public EmbeddedBuiltInTranslationSource()
     {
         _assembly = typeof(EmbeddedBuiltInTranslationSource).Assembly;
@@ -35,10 +28,7 @@ public class EmbeddedBuiltInTranslationSource : ITranslationSource
         return Task.FromResult(GetTranslationsForCulture(cultureCode));
     }
 
-    /// <summary>
-    /// The same bundle, read synchronously. The resources live in memory, so nothing here waits on I/O,
-    /// and a caller with no async path (a crash notice at startup) can use it without blocking on a task.
-    /// </summary>
+    /// <summary>Callers with no async path can use this without blocking.</summary>
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> GetTranslationsForCulture(string cultureCode)
     {
         if (string.IsNullOrEmpty(cultureCode))

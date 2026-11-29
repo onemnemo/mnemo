@@ -5,15 +5,11 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Infrastructure.Services.Mindmap;
 
-/// <summary>
-/// The one list of places a mindmap can name a stored file, and how a stored reference reads.
-/// </summary>
-/// <remarks>A content kind that carries a file belongs in <see cref="Collect"/> and nowhere else.</remarks>
+/// <summary>A content kind that has a file belongs in <see cref="Collect"/> and nowhere else.</summary>
 public static class MindmapAssetReferences
 {
     public const string AssetOwner = "mindmap-assets";
 
-    /// <summary>Adds every asset id the document names to <paramref name="into"/>.</summary>
     public static void Collect(MindmapDocument document, ISet<string> into)
     {
         foreach (var element in document.Elements)
@@ -30,20 +26,19 @@ public static class MindmapAssetReferences
         }
     }
 
-    /// <summary>The asset id a stored reference names, or null when it points somewhere this does not own.</summary>
     public static string? Parse(string? assetId)
     {
         if (string.IsNullOrWhiteSpace(assetId))
             return null;
 
-        // A rooted path is a desktop-era reference into the shared images directory, which nothing
-        // sweeps. One pointing into the mindmap directory should not exist, but if it does, reading it
+        // A rooted path is a desktop-era reference into the shared images directory that nothing
+        // sweeps. One pointing into the mindmap directory should not exist. If it does reading it
         // as a reference errs toward keeping the file.
         if (Path.IsPathRooted(assetId))
             return MnemoAppPaths.IsPathUnderMindmapAssetsDirectory(assetId) ? Path.GetFileName(assetId) : null;
 
         // Anything else that is a single safe segment is a managed asset id. Urls and other schemes
-        // fall out here as unreferenced by the store, which is what they are.
+        // fall out here as unreferenced by the store which is what they are.
         return assetId.Contains('/') || assetId.Contains('\\') || assetId.Contains(':') ? null : assetId;
     }
 }

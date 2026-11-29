@@ -6,21 +6,11 @@ using Mnemo.Infrastructure.Services.Flashcards.Optimizer;
 
 namespace Mnemo.Infrastructure.Services.ImportExport.Adapters.Anki;
 
-/// <summary>Reconstructs FSRS memory from the usable portion of an Anki review log.</summary>
 internal static class AnkiMemoryState
 {
     private const double HistoricalRetention = 0.9d;
 
-    /// <summary>
-    /// Follows Anki's incomplete-history handling at revision
-    /// <c>2fae55543cfaa82880b84787b09b0ebf06ac9e29</c>. A learning row proves the
-    /// history complete. Otherwise the first interday review becomes an SM-2 starting state.
-    /// Cram answers are passed over the way that revision passes over them, and a filtered answer
-    /// that rescheduled the card counts as the answer it was. Two measurements differ on purpose:
-    /// the gap between answers is fractional days, as the scheduler here measures it, where Anki
-    /// counts study-day rollovers; and an anchor interval stored in seconds is read as the days it
-    /// spans, where Anki floors it at one day.
-    /// </summary>
+    /// <summary>Follows Anki's incomplete-history handling at revision 2fae55543cfaa82880b84787b09b0ebf06ac9e29. Gaps between answers are fractional days.</summary>
     public static FsrsForwardModel.MemoryState? Replay(
         IReadOnlyList<AnkiRevlogRow> rows,
         double[] weights)
@@ -98,8 +88,7 @@ internal static class AnkiMemoryState
             weights);
     }
 
-    // The ids are blank because these rows exist only to be folded through the model. The rows
-    // the collection keeps are written later, against the card that lands, by the history import.
+    // Ids are blank because these rows only feed the model.
     private static IReadOnlyList<FlashcardReviewLog> ReplayRows(
         IEnumerable<AnkiRevlogRow> rows) =>
         AnkiRevlog.ToReviewLogs(string.Empty, string.Empty, string.Empty, rows, AnkiRevlog.MovesMemory);

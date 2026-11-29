@@ -5,7 +5,7 @@ using System.Runtime.Versioning;
 
 namespace Mnemo.Infrastructure.Modules.Proofing;
 
-// Members follow the COM vtable order, and the ones past the last call the engine makes are left out.
+// Members follow the COM vtable order and later members are left out.
 
 [ComImport]
 [Guid("8E018A9D-2415-4677-BF08-794EA61F94BB")]
@@ -61,7 +61,6 @@ internal interface ISpellingError
     string Replacement();
 }
 
-/// <summary>What the checker says to do about a misspelled range.</summary>
 internal static class CorrectiveAction
 {
     public const uint None = 0;
@@ -75,7 +74,6 @@ internal static class SpellCheckerFactoryClass
 {
     private static readonly Guid Clsid = new("7AB36653-1796-484B-BDFA-E74F1DB7C1DC");
 
-    /// <summary>Creates the system factory. Throws when the platform has no spell checking service.</summary>
     public static ISpellCheckerFactory Create()
     {
         var type = Type.GetTypeFromCLSID(Clsid, throwOnError: true)!;

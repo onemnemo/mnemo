@@ -26,7 +26,6 @@ public sealed class FlashcardsSearchProvider : ISearchProvider
 
     public async Task<IReadOnlyList<SearchResultItem>> SearchAsync(SearchQuery query, CancellationToken cancellationToken)
     {
-        // FTS5-ranked (bm25 -> UpdatedAt desc); suspended cards already excluded by the default scope.
         var cards = await _flashcardCardService.SearchAsync(query.Text, FlashcardSearchScope.ActiveOnly, cancellationToken)
             .ConfigureAwait(false);
 
@@ -51,8 +50,7 @@ public sealed class FlashcardsSearchProvider : ISearchProvider
                 : card.Front;
             var subtitle = string.IsNullOrWhiteSpace(deckName) ? null : $"Deck: {deckName}";
 
-            // The service already returns results ranked (bm25 -> UpdatedAt desc); preserve that
-            // order through the downstream Score-based sort/truncation instead of re-scoring.
+            // Scores come from rank so the service order survives the sort and truncation.
             var score = (double)rank-- / cards.Count;
 
             results.Add(new SearchResultItem

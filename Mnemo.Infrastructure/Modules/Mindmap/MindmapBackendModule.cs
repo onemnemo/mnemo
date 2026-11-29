@@ -14,11 +14,6 @@ using Mnemo.Infrastructure.Services.Search;
 
 namespace Mnemo.Infrastructure.Modules.Mindmap;
 
-/// <summary>
-/// Schema v2 mindmap module: registers the document store and service, the layout engine, the
-/// style cascade, the search provider, the translations, the navigation entry
-/// and the canvas chords.
-/// </summary>
 public sealed class MindmapBackendModule : IModule
 {
     public void ConfigureServices(IServiceRegistrar services)
@@ -27,7 +22,6 @@ public sealed class MindmapBackendModule : IModule
         services.AddSingleton<IMindmapService, MindmapDocumentService>();
         services.AddSingleton<ISearchProvider, MindmapSearchProvider>();
 
-        // Layout engine: the six built-in algorithms plus the dispatching service.
         services.AddSingleton<IMindmapLayoutProvider, BalancedLayoutProvider>();
         services.AddSingleton<IMindmapLayoutProvider, TreeRightLayoutProvider>();
         services.AddSingleton<IMindmapLayoutProvider, TreeDownLayoutProvider>();
@@ -36,7 +30,6 @@ public sealed class MindmapBackendModule : IModule
         services.AddSingleton<IMindmapLayoutProvider, FreeLayoutProvider>();
         services.AddSingleton<IMindmapLayoutService, MindmapLayoutService>();
 
-        // Styling: the cascade resolver and the template registry (built-ins plus the user's saved templates).
         services.AddSingleton<IMindmapStyleResolver, MindmapStyleResolver>();
         services.AddSingleton<IMindmapStyleTemplateProvider, MindmapStyleTemplateProvider>();
     }
@@ -63,7 +56,6 @@ public sealed class MindmapBackendModule : IModule
     }
 }
 
-/// <summary>Canvas shortcuts for <c>mindmap-detail</c> (namespace <c>mindmap</c>).</summary>
 internal static class MindmapKeybindManifest
 {
     public const string Namespace = "mindmap";
@@ -85,9 +77,7 @@ internal static class MindmapKeybindManifest
         Chords("mindmap.duplicate", "Primary+D"),
         Chords("mindmap.add-child", "Tab"),
         Chords("mindmap.enter", "Return", "Enter"),
-        // The reverse of add-child: takes a node out from under its parent and drops it in next to
-        // it. Only reaches nodes that have a grandparent to land under; a depth-one node has no move
-        // to make here since the move op cannot express "become a new root".
+        // Only nodes with a grandparent can move because a move cannot make a node a new root.
         Chords("mindmap.outdent", "Shift+Tab"),
         Chords("mindmap.edit-edge-label", "F2"),
         Chords("mindmap.tool-select", "V"),
@@ -98,11 +88,8 @@ internal static class MindmapKeybindManifest
         Chords("mindmap.new-text", "T"),
         Chords("mindmap.new-frame", "F"),
         Chords("mindmap.shape-picker", "S"),
-        // Not a tool the way its neighbours are: it opens a file picker, since a picture has to be
-        // chosen before there is anything to place.
         Chords("mindmap.new-image", "I"),
-        // A bare letter because the ring is held open rather than toggled, and a chord is not
-        // something a hand can hold down while the other one flicks the pointer at a sector.
+        // A chord cannot be held down while the pointer picks a sector.
         Chords("mindmap.radial", "Q"),
         Chords("mindmap.focus-toolbar", "F6"),
     ];

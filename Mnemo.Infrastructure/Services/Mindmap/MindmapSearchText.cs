@@ -2,11 +2,7 @@ using Mnemo.Core.Models.Mindmap;
 
 namespace Mnemo.Infrastructure.Services.Mindmap;
 
-/// <summary>
-/// Extracts the searchable text of an element for the FTS mirror: labels, task text, code,
-/// captions and titles. Cross-document references (flashcard/note) carry no local text. Their live
-/// titles resolve at render time and are not indexed here.
-/// </summary>
+/// <summary>Flashcard and note references resolve their titles at render time so they are not indexed.</summary>
 internal static class MindmapSearchText
 {
     public static string Extract(MindmapElement element) => element.Content switch

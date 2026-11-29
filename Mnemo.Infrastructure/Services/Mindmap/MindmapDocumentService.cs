@@ -11,19 +11,8 @@ using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Mindmap;
 
-/// <summary>
-/// Schema v2 mindmap service (see <see cref="IMindmapService"/>). It is the single command layer:
-/// structural mutation flows through <see cref="ApplyAsync"/>, which enforces the graph invariants
-/// (forest, cycles, cascade), assigns short ids, bumps the revision, maintains the FTS mirror
-/// incrementally, and records the change log used to rebase non-contending stale-revision batches. Reads
-/// prune dangling edges in memory so a deleted reference never breaks a document.
-/// </summary>
-/// <remarks>
-/// Every committing method holds <c>_mapGates[id]</c> across the whole read, modify and write, and every
-/// one of them computes its undo and redo deltas from the pre-image and post-image it holds inside that
-/// gate. Computing them anywhere else means diffing two reads that a concurrent commit can land between,
-/// which produces a delta describing a document that never existed.
-/// </remarks>
+// Structural changes go through ApplyAsync which enforces the graph invariants.
+// Each committing method holds _mapGates[id] across its whole read and write.
 public sealed class MindmapDocumentService : IMindmapService
 {
     private readonly IMindmapStore _store;
@@ -125,8 +114,8 @@ public sealed class MindmapDocumentService : IMindmapService
 
             document = PrepareLoadedDocument(document);
 
-            // An empty query has no meaningful FTS match; return the revision with no hits so the caller can
-            // still proceed (and carry the rev into an edit) rather than treating it as an error.
+            // An empty query has no FTS match. Return the revision with no hits so the caller can
+            // still proceed and pass the rev on to an edit rather than treat it as an error.
             if (string.IsNullOrWhiteSpace(query))
                 return Result<MindmapFindResult>.Success(new MindmapFindResult { Revision = document.Revision });
 
@@ -185,9 +174,9 @@ public sealed class MindmapDocumentService : IMindmapService
 
     public async Task<Result> DeleteAsync(string id, CancellationToken cancellationToken = default)
     {
-        // Under the gate like every other mutation. Without it a delete can land between an in-flight
-        // batch's read and its save, and the batch then rewrites the row it just removed, leaving a map
-        // whose search index holds only the elements that one batch happened to touch.
+        // Runs under the gate like every other mutation. Without it a delete can fall between an in-flight
+        // batch's read and its save. The batch would then rewrite the row it just removed leaving a map
+        // whose search index holds only the elements that batch touched.
         var gate = _mapGates.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         long? deletedRevision = null;
@@ -210,8 +199,8 @@ public sealed class MindmapDocumentService : IMindmapService
         {
             gate.Release();
             // Dropped after the release rather than while holding it. A writer already waiting keeps the
-            // instance it is waiting on and finds the map gone; a writer arriving later mints a fresh gate
-            // and finds the same thing, so neither can resurrect the row.
+            // instance it waits on and finds the map gone. A writer arriving later mints a fresh gate
+            // and finds the same thing so neither can resurrect the row.
             _mapGates.TryRemove(id, out _);
             if (deletedRevision is { } rev)
                 RaiseChanged(id, rev, MindmapChangeKind.Deleted);
@@ -235,7 +224,7 @@ public sealed class MindmapDocumentService : IMindmapService
                 return Ok(Unchanged(document));
 
             var renamed = document with { Title = title, Revision = document.Revision + 1, ModifiedAt = DateTime.UtcNow };
-            // No element text changed, so the FTS mirror needs no delta.
+            // No element text changed so the FTS mirror needs no delta.
             if (!await _store.SaveAsync(renamed, new MindmapSearchDelta(), cancellationToken).ConfigureAwait(false))
                 return Ok(MindmapEditResult.Failure(Err(MindmapEditErrorCode.NotFound, $"Mindmap '{id}' was not found."), document.Revision));
 
@@ -277,8 +266,8 @@ public sealed class MindmapDocumentService : IMindmapService
                 ? EmptyDocumentLike(incoming)
                 : PrepareLoadedDocument(existing);
 
-            // Forward only. A package carries whatever revision the map had when it was exported, which is
-            // routinely behind the copy being replaced, and adopting it would make every write that follows
+            // Forward only. A package has whatever revision the map had when it was exported which is
+            // routinely behind the copy being replaced and adopting it would make every write that follows
             // look like it came from the future.
             var nextRevision = Math.Max(before.Revision, incoming.Revision) + 1;
             var replaced = incoming with { Revision = nextRevision, ModifiedAt = DateTime.UtcNow };
@@ -499,7 +488,7 @@ public sealed class MindmapDocumentService : IMindmapService
         finally
         {
             // Release before notifying so a slow handler can't hold the per-map write lock. Only a real
-            // commit sets this, so failed and refused batches raise nothing.
+            // commit sets this so failed and refused batches raise nothing.
             gate.Release();
             if (committed is not null)
                 RaiseChanged(mapId, committed.Revision, MindmapChangeKind.Edited, committed);
@@ -527,8 +516,7 @@ public sealed class MindmapDocumentService : IMindmapService
 
             document = PrepareLoadedDocument(document);
 
-            // Undo/redo restores the local editor's own prior state; a stale revision means someone else
-            // wrote in between, so refuse rather than silently clobbering their change.
+            // Undo and redo restore the editor's prior state. A stale revision means another writer saved in between so this is refused.
             if (expectedRevision != document.Revision)
                 return Ok(MindmapEditResult.Failure(
                     Err(MindmapEditErrorCode.RevConflict, $"Cannot restore: revision {expectedRevision} no longer matches the stored revision {document.Revision}."),
@@ -539,17 +527,14 @@ public sealed class MindmapDocumentService : IMindmapService
 
             var working = new MindmapWorkingDocument(document, _idGenerator);
 
-            // Clear removed rows first, then restore verbatim, elements before edges so an edge's
+            // Clear removed rows first then restore verbatim with elements before edges so an edge's
             // endpoints exist.
             foreach (var edgeId in delta.RemoveEdgeIds)
                 working.RemoveEdge(edgeId);
             foreach (var elementId in delta.RemoveElementIds)
                 working.RemoveElement(elementId);
 
-            // Position matters on both arrays: element order is root order and edge order is the sibling
-            // order that the branch colours and the layout both read. A row that is still there is
-            // replaced in place, and a row that is not goes back where the delta says it was, so an undo
-            // of deleting the first child puts it back first rather than last.
+            // Undo puts a restored row back in its original place on both arrays.
             var elementPlacements = PlacementsById(delta.ElementPlacements);
             foreach (var element in delta.Elements)
             {
@@ -577,8 +562,7 @@ public sealed class MindmapDocumentService : IMindmapService
             foreach (var cluster in delta.Clusters)
                 working.SetCluster(cluster.RootId, cluster);
 
-            // Whole rather than merged, unlike the layout op that produced it: a delta records the state
-            // being restored, and merging would leave behind whatever the edit being undone had added.
+            // A delta replaces rows whole because merging would keep what the undone edit added.
             if (delta.Canvas is not null)
                 working.SetCanvas(delta.Canvas);
 
@@ -613,8 +597,7 @@ public sealed class MindmapDocumentService : IMindmapService
     }
 
     /// <summary>
-    /// Restored row id to the id it follows. Built by assignment rather than <c>ToDictionary</c> so a
-    /// delta that names a row twice is a last-one-wins rather than a thrown restore.
+    /// Maps each restored row id to the id it follows. Built by assignment so a row named twice keeps its last placement.
     /// </summary>
     private static Dictionary<string, string?> PlacementsById(IReadOnlyList<MindmapRestorePlacement> placements)
     {
@@ -624,12 +607,9 @@ public sealed class MindmapDocumentService : IMindmapService
         return byId;
     }
 
-    // ---- Write results --------------------------------------------------------------------------
 
     /// <summary>
-    /// The answer for a write that committed: the new revision, the revision it applied against, and the
-    /// delta pair plus order that let a holder of the pre-image reach the post-image without refetching.
-    /// Both images are the ones the caller held inside the write gate, which is the whole point.
+    /// Both images are the ones the caller held inside the write gate.
     /// </summary>
     private static MindmapEditResult Committed(MindmapDocument before, MindmapDocument after) => new()
     {
@@ -642,10 +622,7 @@ public sealed class MindmapDocumentService : IMindmapService
     };
 
     /// <summary>
-    /// The answer for a write that turned out to be a no-op (renaming a map to the title it already has,
-    /// restoring an empty delta). It succeeds at the revision it found, and carries no deltas: there is
-    /// nothing to undo, and a caller that pushed an empty entry onto its history would owe the user a
-    /// keystroke that does nothing.
+    /// It succeeds at the revision it found and holds no deltas since there is nothing to undo.
     /// </summary>
     private static MindmapEditResult Unchanged(MindmapDocument document) => new()
     {
@@ -655,20 +632,18 @@ public sealed class MindmapDocumentService : IMindmapService
         Order = MindmapDocumentOrder.Of(document),
     };
 
-    /// <summary>The pre-image for a write that creates the map: same identity, no content, revision zero.</summary>
     private static MindmapDocument EmptyDocumentLike(MindmapDocument document) => new()
     {
         Id = document.Id,
-        // Deliberately not the incoming title. This stands in for a document that did not exist, so the
-        // redo delta has to carry the title in; leaving it equal would diff to null and the replay would
-        // land a map with no name.
+        // Deliberately not the incoming title. This stands in for a document that did not exist so the
+        // redo delta has to hold the title. Leaving it equal would diff to null and the replay would
+        // end up with a map that has no name.
         Title = string.Empty,
         Revision = 0,
         CreatedAt = document.CreatedAt,
         ModifiedAt = document.CreatedAt,
     };
 
-    /// <summary>Every element and edge id that differs between the two images, for the change log.</summary>
     private static HashSet<string> TouchedBy(MindmapDocument before, MindmapDocument after)
     {
         var touched = new HashSet<string>(StringComparer.Ordinal);
@@ -698,7 +673,6 @@ public sealed class MindmapDocumentService : IMindmapService
         return touched;
     }
 
-    /// <summary>Every element's searchable text, for a write that replaces the whole document.</summary>
     private static MindmapSearchDelta FullSearchDelta(MindmapDocument document)
     {
         var upserts = new List<MindmapSearchEntry>();
@@ -712,17 +686,7 @@ public sealed class MindmapDocumentService : IMindmapService
         return new MindmapSearchDelta { Upserts = upserts, FullReplace = true };
     }
 
-    /// <summary>
-    /// Refuses a write whose result breaks a structural invariant, but only when the state it replaced held
-    /// that invariant.
-    /// <para>
-    /// A verbatim delta is a rewrite of named rows rather than an intent, so nothing in applying one checks
-    /// the graph; a delta built against a different document can reintroduce a second parent or a cycle.
-    /// The pre-image is checked too because a map that is already broken, by an older build or a hand-edited
-    /// package, must stay editable and undoable: refusing every write on it would leave the user with a
-    /// document they cannot repair.
-    /// </para>
-    /// </summary>
+    /// <summary>A write is refused only when it breaks an invariant the replaced state held.</summary>
     private static MindmapEditError? ValidateTransition(MindmapDocument before, MindmapDocument after)
     {
         var error = Validate(after);
@@ -824,11 +788,10 @@ public sealed class MindmapDocumentService : IMindmapService
         return null;
     }
 
-    // ---- Concurrency ----------------------------------------------------------------------------
 
     /// <summary>
-    /// Returns null when the batch may proceed (matching revision, or a stale-but-non-contending revision
-    /// that rebases cleanly), or a <see cref="MindmapEditErrorCode.RevConflict"/> error otherwise.
+    /// Returns null when the batch may proceed with a matching revision or a stale revision that rebases cleanly.
+    /// Otherwise returns a <see cref="MindmapEditErrorCode.RevConflict"/> error.
     /// </summary>
     private MindmapEditError? CheckRevision(string mapId, long currentRevision, long expectedRevision, IReadOnlyList<MindmapEditOp> ops)
     {
@@ -925,7 +888,6 @@ public sealed class MindmapDocumentService : IMindmapService
             ids.Add(id);
     }
 
-    // ---- Op dispatch ----------------------------------------------------------------------------
 
     private MindmapEditError? ApplyOp(MindmapWorkingDocument working, MindmapEditOp op, EditAccumulator accumulator) => op switch
     {
@@ -968,7 +930,7 @@ public sealed class MindmapDocumentService : IMindmapService
             afterEdge = null;
         }
 
-        // Refs made by this op alone, so a link names a node of this op and never one an earlier op in
+        // Refs made by this op alone so a link names a node of this op and never one an earlier op in
         // the batch made under the same ref.
         var made = new Dictionary<string, string>();
         foreach (var spec in op.Nodes)
@@ -1114,7 +1076,7 @@ public sealed class MindmapDocumentService : IMindmapService
             var dy = op.Y.Value - element.Y;
 
             // A move claims the coordinate for the author unless it says otherwise. Free kinds are
-            // pinned by definition and carry no flag, so the claim only ever lands on nodes.
+            // pinned by definition and have no flag so the claim only ever applies to nodes.
             var pin = op.Pin ?? true;
 
             working.ReplaceElement(element with
@@ -1125,8 +1087,8 @@ public sealed class MindmapDocumentService : IMindmapService
             });
 
             // Moving a frame translates its members by the same delta so the group moves together.
-            // Member nodes pin along with it, matching the "reposition implies pin" rule above,
-            // otherwise the next auto-layout would snap them back and split the group.
+            // Member nodes pin along with it to match the "reposition implies pin" rule above or the next auto-layout
+            // would snap them back and split the group.
             if ((dx != 0 || dy != 0) && element.Content is FrameContent frame)
                 TranslateFrameMembers(working, frame, dx, dy, pin);
 
@@ -1156,7 +1118,7 @@ public sealed class MindmapDocumentService : IMindmapService
         var edgeId = working.NewId();
         working.AddEdge(new MindmapEdge { Id = edgeId, FromId = op.Under, ToId = op.Id, Kind = EdgeKind.Hierarchy }, afterEdge);
 
-        // Only a root carries cluster settings. Left behind, a former root's arrangement still counts
+        // Only a root has cluster settings. Left behind a former root's arrangement still counts
         // when the map reports which arrangement its clusters share.
         working.RemoveCluster(op.Id);
         return null;
@@ -1175,8 +1137,8 @@ public sealed class MindmapDocumentService : IMindmapService
 
         var toRemove = MindmapGraph.CollectSubtrees(working.Edges, op.Ids);
 
-        // Collect incident edges before removing elements. One pass over the edge list, because asking
-        // each removed element which edges touch it would walk the whole list again for every one of them,
+        // Collect incident edges before removing elements. One pass over the edge list because asking
+        // each removed element which edges touch it would walk the whole list again for every one of them
         // and a cascade delete can name thousands.
         var edgesToRemove = new HashSet<string>();
         foreach (var edge in working.Edges)
@@ -1188,7 +1150,7 @@ public sealed class MindmapDocumentService : IMindmapService
         working.RemoveEdges(edgesToRemove);
         working.RemoveElements(toRemove);
 
-        // Frames orphan (never cascade) their members, but a deleted member must not linger as a dangling
+        // Frames orphan (never cascade) their members but a deleted member must not linger as a dangling
         // ChildId. Drop removed ids from any surviving frame's membership.
         PruneFrameMembership(working, toRemove);
         PruneLineAttachments(working, toRemove);
@@ -1304,8 +1266,8 @@ public sealed class MindmapDocumentService : IMindmapService
             working.SetCluster(op.Root, existing with
             {
                 LayoutAlgorithm = op.Algorithm ?? existing.LayoutAlgorithm,
-                // An empty string clears the cluster's override, the way an empty set_edge label
-                // clears a label; the cascade then falls through to the document's template again.
+                // An empty string clears the cluster's override the way an empty set_edge label
+                // clears a label. The cascade then falls through to the document's template again.
                 TemplateId = op.TemplateId switch
                 {
                     null => existing.TemplateId,
@@ -1320,7 +1282,7 @@ public sealed class MindmapDocumentService : IMindmapService
         if (op.Algorithm is not null)
             return Err(MindmapEditErrorCode.InvalidOperation, "A document-level layout requires a root; only defaults apply document-wide.");
 
-        // Never empty: the clear encoding names a cluster, and a blank document default would
+        // Never empty. The clear encoding names a cluster and a blank document default would
         // resolve nothing.
         if (op.TemplateId is { Length: > 0 })
             working.SetCanvas(working.Canvas with { DefaultTemplateId = op.TemplateId });
@@ -1328,8 +1290,7 @@ public sealed class MindmapDocumentService : IMindmapService
         if (op.Background is not null)
             working.SetCanvas(working.Canvas with { Background = op.Background.Value });
 
-        // Merged rather than replaced, matching how Set and SetEdge treat a style: picking a branch
-        // material should not silently clear the edge colour chosen beside it.
+        // Merged as Set and SetEdge do for a style so picking a branch material keeps the edge colour beside it.
         if (op.EdgeDefaults is not null)
             working.SetCanvas(working.Canvas with { EdgeDefaults = MergeEdgeStyle(working.Canvas.EdgeDefaults, op.EdgeDefaults) });
 
@@ -1402,7 +1363,6 @@ public sealed class MindmapDocumentService : IMindmapService
         return null;
     }
 
-    // ---- Helpers --------------------------------------------------------------------------------
 
     private static void TranslateFrameMembers(MindmapWorkingDocument working, FrameContent frame, double dx, double dy, bool pin)
     {
@@ -1458,7 +1418,6 @@ public sealed class MindmapDocumentService : IMindmapService
         }
     }
 
-    /// <summary>Resolves the <c>after</c> sibling to the hierarchy edge to insert past, or an error.</summary>
     private static MindmapEditError? ResolveAfterEdge(MindmapWorkingDocument working, string parentId, string? afterSiblingId, out string? afterEdgeId)
     {
         afterEdgeId = null;
@@ -1511,7 +1470,6 @@ public sealed class MindmapDocumentService : IMindmapService
         return parentOf;
     }
 
-    /// <summary>Ancestor node texts from root to the element's parent, joined with " &gt; " (empty for roots/free elements).</summary>
     private static string BuildHierarchyPath(
         string elementId,
         IReadOnlyDictionary<string, string> parentOf,
@@ -1554,18 +1512,16 @@ public sealed class MindmapDocumentService : IMindmapService
         }
         catch (Exception ex)
         {
-            // The notification is a boundary: a subscriber throwing must not roll back the committed write
-            // or surface as a service failure. Log and continue.
+            // The notification is a boundary. A subscriber that throws must not roll back the committed write
+            // or show as a service failure. Log and continue.
             _logger.Error("Mindmap", $"A mindmap change handler threw for '{mapId}'.", ex);
         }
     }
 
     private static IElementContent? BuildTextContent(MindmapElement element, string text) => element.Kind switch
     {
-        // Write the text into the node's own kind so editing a task/code/math label keeps its type
-        // (Done, Language, ...) instead of silently reverting the node to plain text. Plain text is
-        // the whole label, so any runs the node carried go with it: keeping them would leave a
-        // formatted label the text no longer spells.
+        // Writes the text into the node's own kind so the label keeps its type.
+        // Runs are dropped because they would no longer match the new text.
         ElementKind.Node => element.Content switch
         {
             TaskContent task => task with { Text = text, Runs = null },
@@ -1627,8 +1583,7 @@ public sealed class MindmapDocumentService : IMindmapService
         };
     }
 
-    // A mistyped short id gets nearest-text suggestions ranked against the document's live elements, so a
-    // small model can recover without re-reading the whole map.
+    // A mistyped short id gets nearest-text suggestions from the live elements.
     private static MindmapEditError NotFound(MindmapWorkingDocument working, string id) =>
         new()
         {

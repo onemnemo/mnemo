@@ -6,18 +6,10 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Trash;
 
-/// <summary>
-/// Destroys one entry permanently.
-/// </summary>
-/// <remarks>
-/// The ledger row says purging for the whole attempt, so a crash mid-destruction is retried rather
-/// than mistaken for recoverable content. Sources make purge idempotent, so a retry after the
-/// transaction already committed reports completion with nothing left to delete.
-/// </remarks>
+/// <summary>The ledger row says purging for the whole attempt. A crash is retried and never treated as recoverable. Purge is idempotent so a retry reports completion.</summary>
 internal static class TrashDestruction
 {
-    /// <summary>Destroys one entry, or reports the entries blocking it.</summary>
-    /// <exception cref="TrashSourceUnavailableException">The source could not say whether it still holds the entry.</exception>
+    /// <summary>Reports the entries that block the purge.</summary>
     public static async Task<TrashPurgeResult> DestroyAsync(
         TrashContext context,
         string entryId,
@@ -54,8 +46,7 @@ internal static class TrashDestruction
                 throw;
             }
 
-            // The transaction committed and the failure came after it, so the rows and the cleanup
-            // jobs are already durable.
+            // The commit happened before the failure so the rows and cleanup jobs are durable.
             await context.Store.RemoveAsync(entry.Id, cancellationToken).ConfigureAwait(false);
             return new TrashPurgeResult(entry.Id, entry.Title, true, []);
         }

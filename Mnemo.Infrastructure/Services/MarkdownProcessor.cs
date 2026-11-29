@@ -10,7 +10,6 @@ public class MarkdownProcessor : IMarkdownProcessor
 {
     private static readonly Regex DisplayMathRegex = new(@"\$\$(.+?)\$\$", RegexOptions.Compiled | RegexOptions.Singleline);
     private static readonly Regex InlineMathRegex = new(@"\$(.+?)\$", RegexOptions.Compiled);
-    // Matches [content] where content contains backslashes (LaTeX commands)
     // Avoids markdown links by ensuring ] is not followed by (
     private static readonly Regex BracketMathRegex = new(@"\[((?:[^\]]|\\\])+)\](?!\()", RegexOptions.Compiled);
     private static readonly Regex HighlightRegex = new(@"==(.+?)==", RegexOptions.Compiled);
@@ -33,7 +32,6 @@ public class MarkdownProcessor : IMarkdownProcessor
             return key;
         });
 
-        // Extract inline math $...$
         processed = InlineMathRegex.Replace(processed, match =>
         {
             var key = $"ⓈⓅⒺⒸⒾⒶⓁ{counter++}Ⓢ";
@@ -41,22 +39,19 @@ public class MarkdownProcessor : IMarkdownProcessor
             return key;
         });
 
-        // Extract bracket math [...], but only when it contains LaTeX commands (backslashes)
-        // This avoids conflicts with markdown links [text](url)
+        // Avoids conflicts with markdown links [text](url)
         processed = BracketMathRegex.Replace(processed, match =>
         {
             var content = match.Groups[1].Value.Trim();
-            // Only treat as LaTeX if it contains backslashes (LaTeX commands)
             if (content.Contains('\\'))
             {
                 var key = $"ⓈⓅⒺⒸⒾⒶⓁ{counter++}Ⓢ";
                 inlines[key] = new MarkdownSpecialInline(content, MarkdownInlineType.InlineMath);
                 return key;
             }
-            return match.Value; // Return original if not LaTeX
+            return match.Value;
         });
 
-        // Extract highlighted text ==...==
         processed = HighlightRegex.Replace(processed, match =>
         {
             var key = $"ⓈⓅⒺⒸⒾⒶⓁ{counter++}Ⓢ";
@@ -64,7 +59,7 @@ public class MarkdownProcessor : IMarkdownProcessor
             return key;
         });
 
-        // Extract strikethrough ~~...~~ (MUST be before tilde subscript!)
+        // Extract strikethrough ~~...~~ (must run before tilde subscript)
         processed = StrikethroughRegex.Replace(processed, match =>
         {
             var key = $"ⓈⓅⒺⒸⒾⒶⓁ{counter++}Ⓢ";
@@ -72,7 +67,7 @@ public class MarkdownProcessor : IMarkdownProcessor
             return key;
         });
 
-        // Extract caret superscript ^...^ (MUST be before LaTeX superscript!)
+        // Extract caret superscript ^...^ (must run before LaTeX superscript)
         processed = CaretSuperscriptRegex.Replace(processed, match =>
         {
             var key = $"ⓈⓅⒺⒸⒾⒶⓁ{counter++}Ⓢ";
@@ -80,7 +75,6 @@ public class MarkdownProcessor : IMarkdownProcessor
             return key;
         });
 
-        // Extract LaTeX superscript ^{...} or ^x
         processed = SuperscriptRegex.Replace(processed, match =>
         {
             var key = $"ⓈⓅⒺⒸⒾⒶⓁ{counter++}Ⓢ";
@@ -91,7 +85,6 @@ public class MarkdownProcessor : IMarkdownProcessor
             return key;
         });
 
-        // Extract tilde subscript ~...~
         processed = TildeSubscriptRegex.Replace(processed, match =>
         {
             var key = $"ⓈⓅⒺⒸⒾⒶⓁ{counter++}Ⓢ";
@@ -99,7 +92,6 @@ public class MarkdownProcessor : IMarkdownProcessor
             return key;
         });
 
-        // Extract LaTeX subscript _{...} or _x
         processed = SubscriptRegex.Replace(processed, match =>
         {
             var key = $"ⓈⓅⒺⒸⒾⒶⓁ{counter++}Ⓢ";

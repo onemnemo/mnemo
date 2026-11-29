@@ -2,15 +2,7 @@ using System.Text;
 
 namespace Mnemo.Infrastructure.Services.Notes.Pdf;
 
-/// <summary>
-/// Turns the Unicode a note's equations carry into the LaTeX mitex typesets well.
-///
-/// Imported and pasted equations arrive as prose maths, "Zn²⁺" and "10⁻¹⁷" rather than
-/// <c>Zn^{2+}</c> and <c>10^{-17}</c>. KaTeX draws those characters as they are, so the
-/// editor looks right, while mitex reads each superscript digit as its own symbol and spaces
-/// them apart. A run of superscript or subscript characters therefore becomes one grouped
-/// script here, and the operator glyphs that have a LaTeX name get it.
-/// </summary>
+/// <summary>Runs of script characters become one grouped script because mitex spaces out each digit.</summary>
 internal static class LatexUnicode
 {
     private const string SuperscriptChars = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ";
@@ -69,8 +61,7 @@ internal static class LatexUnicode
                 if (glyph != ch)
                     continue;
                 sb.Append(replacement);
-                // A command name runs on into a letter that follows it, so the two are
-                // kept apart; anything else already ends the name.
+                // A space keeps a command name from running into a following letter.
                 if (char.IsLetter(replacement[^1]) && i + 1 < latex.Length && char.IsLetter(latex[i + 1]))
                     sb.Append(' ');
                 replaced = true;
@@ -85,10 +76,6 @@ internal static class LatexUnicode
         return sb.ToString();
     }
 
-    /// <summary>
-    /// Appends the run of script characters starting at <paramref name="start"/> as one
-    /// grouped script and returns the index after the run.
-    /// </summary>
     private static int AppendScript(StringBuilder sb, string latex, int start, string chars, string plain, char marker)
     {
         sb.Append(marker).Append('{');

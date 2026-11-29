@@ -7,14 +7,12 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>Row-level access to <c>FlashcardTestAttempts</c> (the isolated Test bucket).</summary>
 public interface ITestAttemptRepository
 {
     Task InsertAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardTestAttempt attempt, CancellationToken cancellationToken);
     Task<IReadOnlyList<FlashcardTestAttempt>> GetRecentAsync(SqliteConnection conn, string deckId, int limit, CancellationToken cancellationToken);
 }
 
-/// <inheritdoc />
 public sealed class TestAttemptRepository : ITestAttemptRepository
 {
     private const string SelectColumns =

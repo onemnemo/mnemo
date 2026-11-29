@@ -24,9 +24,7 @@ public sealed class LibraryMigrator : ILibraryMigrator
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    /// <param name="logger">Where progress and failures are reported.</param>
-    /// <param name="databasePath">Optional absolute DB path (tests). Defaults to app user data <c>mnemo.db</c>.</param>
-    /// <param name="time">Clock the migration stamps from.</param>
+    // The database path is for tests and defaults to the app user data mnemo.db.
     public LibraryMigrator(ILoggerService logger, string? databasePath = null, TimeProvider? time = null)
     {
         _logger = logger;
@@ -103,7 +101,7 @@ public sealed class LibraryMigrator : ILibraryMigrator
         if (decksHaveFolderKey || hasNoteFolders || hasDeckFolders || hasMapFolders)
             SnapshotPath = await SnapshotAsync(conn, ct).ConfigureAwait(false);
 
-        // foreign_keys cannot change inside a transaction, so it is set first. With it off the decks
+        // foreign_keys cannot change inside a transaction so it is set first. With it off the decks
         // rebuild does not cascade into the cards.
         await SqliteCommands.ExecuteAsync(conn, null, "PRAGMA foreign_keys = OFF;", ct).ConfigureAwait(false);
         await using var tx = (SqliteTransaction)await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
@@ -144,9 +142,8 @@ public sealed class LibraryMigrator : ILibraryMigrator
     }
 
     /// <summary>
-    /// Rebuilds the decks table without its foreign key to the old folder table, in the order SQLite
-    /// documents for changing a table: create, copy, drop, rename, recreate indexes. Fails the migration
-    /// if the rebuild leaves the cards with a reference to a deck that is gone.
+    /// Follows the order SQLite documents for changing a table.
+    /// Fails the migration if a card is left pointing at a deck that is gone.
     /// </summary>
     private static async Task RebuildDecksAsync(SqliteConnection conn, SqliteTransaction tx, CancellationToken ct)
     {
@@ -219,7 +216,7 @@ public sealed class LibraryMigrator : ILibraryMigrator
             }
             catch (JsonException ex)
             {
-                // Leaving it out would orphan the notes it holds, so the move stops until it is looked at.
+                // Leaving it out would orphan the notes it holds so the move stops until it is looked at.
                 throw new InvalidOperationException($"The note folder {id} could not be read ({ex.Message}). Nothing was changed.", ex);
             }
 
@@ -298,9 +295,8 @@ public sealed class LibraryMigrator : ILibraryMigrator
     }
 
     /// <summary>
-    /// Points every item, held ones included, at the folder that replaced a merged-away one or that
-    /// got a new id. The ids are read per module because two modules may have used the same id for
-    /// different folders. The table stays until the ledger is rewritten.
+    /// The ids are read per module because two modules may have used the same id for different folders.
+    /// The table stays until the ledger is rewritten.
     /// </summary>
     private static async Task RepointItemsAsync(
         SqliteConnection conn,
@@ -337,7 +333,7 @@ public sealed class LibraryMigrator : ILibraryMigrator
 
         if (await SqliteCommands.TableExistsAsync(conn, tx, "Storage", ct).ConfigureAwait(false))
         {
-            // Notes are JSON rows, and older rows may carry the property in either case.
+            // Notes are JSON rows and older rows may have the property in either case.
             foreach (var property in new[] { "FolderId", "folderId" })
             {
                 await SqliteCommands.ExecuteAsync(
@@ -365,8 +361,8 @@ public sealed class LibraryMigrator : ILibraryMigrator
             ct);
 
     /// <summary>
-    /// Files the three old folder kinds under the one new kind. A folder that got a new id keeps its
-    /// entry, which now points at the new id. The marks the items carry are entry ids and stay valid.
+    /// A folder that got a new id keeps its entry which now points at the new id.
+    /// The marks on the items are entry ids and stay valid.
     /// </summary>
     private static async Task RewriteLedgerAsync(SqliteConnection conn, SqliteTransaction tx, CancellationToken ct)
     {
@@ -408,9 +404,9 @@ public sealed class LibraryMigrator : ILibraryMigrator
     }
 
     /// <summary>
-    /// Writes the markers last, in the same transaction as the move. The profile version is written
-    /// here rather than when the database is first opened, so a build that predates the shared tree
-    /// refuses a migrated profile instead of showing every item at the root.
+    /// The markers are written last in the same transaction as the move.
+    /// The profile version is written here rather than when the database is first opened
+    /// so a build that predates the shared tree refuses a migrated profile instead of showing every item at the root.
     /// </summary>
     private async Task StampAsync(SqliteConnection conn, SqliteTransaction tx, DateTimeOffset now, CancellationToken ct)
     {
@@ -436,8 +432,8 @@ public sealed class LibraryMigrator : ILibraryMigrator
     }
 
     /// <summary>
-    /// A consistent copy of the database, written without stopping other connections. A copy that is
-    /// newer than the database file is reused, so a launch that fails again does not write another.
+    /// Written without stopping other connections. A copy newer than the database file is reused
+    /// so a launch that fails again does not write another.
     /// Older copies are removed once a new one exists.
     /// </summary>
     private async Task<string> SnapshotAsync(SqliteConnection conn, CancellationToken ct)

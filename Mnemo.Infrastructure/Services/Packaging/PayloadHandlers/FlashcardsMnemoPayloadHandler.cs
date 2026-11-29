@@ -7,25 +7,11 @@ using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
 
-/// <summary>
-/// Reads and writes the flashcards payload of a <c>.mnemo</c> package: a SQLite database of deck,
-/// folder, material, card type, scheduling profile and review rows, plus the image files they name.
-/// </summary>
-/// <remarks>
-/// The two original tables keep their shape, so a package this build writes still opens in a build
-/// that predates the rest, and a package written before those tables existed still imports here.
-/// A package from a build newer than this one is refused outright rather than read for whatever
-/// happens to line up: the user would end up with a collection that looks restored and is not.
-/// </remarks>
+/// <remarks>A package from a newer build is refused rather than read partially.</remarks>
 public sealed class FlashcardsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPayloadInspector
 {
     private const string AssetPrefix = "assets/images/";
 
-    /// <summary>
-    /// The payload layout this build writes, and the newest one it knows how to read. Version 2
-    /// added attachment bytes, suspension and flags; version 3 added material, card types,
-    /// scheduling profiles and review history, and gave a card the material it renders.
-    /// </summary>
     private const int PayloadSchemaVersion = 3;
 
     private readonly IFlashcardLibraryService _library;
@@ -170,9 +156,8 @@ public sealed class FlashcardsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemo
 
                 evidence.AlreadyHere++;
 
-                // What a replace destroys is what sits in a deck the package also carries and that
-                // the package itself does not contain. Everything else either comes back or is
-                // never touched, so counting it would overstate the damage.
+                // Only cards in a deck the package also holds count as lost to a replace.
+                // Other cards either come back or are never touched.
                 foreach (var card in await _cardRows.ListByDeckAsync(conn, deck.Id, ct).ConfigureAwait(false))
                 {
                     if (!packagedCardIds.Contains(card.Id))
@@ -187,14 +172,8 @@ public sealed class FlashcardsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemo
         return evidence;
     }
 
-    /// <summary>
-    /// The refusal a payload from a newer build earns, or null when this build can read it.
-    /// </summary>
     /// <remarks>
-    /// Reading it as if it were the format below would import whatever happens to line up and
-    /// quietly drop the rest, which is worse than not importing it at all: the user would end up
-    /// with decks that look restored and are not. Refusing leaves the package intact for a build
-    /// that understands it.
+    /// Reading a newer format as this one would quietly drop whatever does not line up. Refusing leaves the package intact for a build that understands it.
     /// </remarks>
     private MnemoPayloadImportResult? RefusalFor(MnemoPackageEntry entry)
     {
@@ -212,12 +191,7 @@ public sealed class FlashcardsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemo
         };
     }
 
-    /// <summary>
-    /// The package's database, or null when it cannot be read at all. A file the user was handed
-    /// can be truncated, half downloaded or not a database, and that is a reason to skip the
-    /// flashcards in the package rather than to fail the package: the notes and maps beside them
-    /// are still perfectly readable.
-    /// </summary>
+    /// A truncated or foreign database skips the flashcards rather than failing the whole package.
     private FlashcardPayloadSnapshot? ReadSnapshot(byte[] bytes)
     {
         try
@@ -231,7 +205,7 @@ public sealed class FlashcardsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemo
         }
     }
 
-    /// <summary>Every file travels under one prefix, so older builds still restore it.</summary>
+    /// <summary>Every file travels under one prefix so older builds still restore it.</summary>
     private void AddImageAssets(IDictionary<string, byte[]> files, IReadOnlyList<string> attachmentPaths)
     {
         foreach (var path in attachmentPaths)

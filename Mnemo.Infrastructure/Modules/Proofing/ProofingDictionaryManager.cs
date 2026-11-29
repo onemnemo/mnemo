@@ -12,15 +12,7 @@ using WeCantSpell.Hunspell;
 
 namespace Mnemo.Infrastructure.Modules.Proofing;
 
-/// <summary>
-/// Keeps dictionaries the person imported under <c>Dictionaries/&lt;id&gt;</c> in the data folder.
-/// <para>
-/// An import is written to a staging folder first, test-loaded, and only then moved into place, so
-/// a bad file never replaces a working dictionary. A dictionary that is replaced is moved aside
-/// before the new one moves in and deleted after. One lock covers imports and removals, so two of
-/// them cannot move the same folder.
-/// </para>
-/// </summary>
+/// <summary>One lock covers imports and removals.</summary>
 public sealed class ProofingDictionaryManager : IProofingDictionaryManager
 {
     private const string AffixExtension = ".aff";
@@ -102,8 +94,6 @@ public sealed class ProofingDictionaryManager : IProofingDictionaryManager
         }
         finally
         {
-            // Dropped after the reload, and only for a dictionary that changed, so a refused import
-            // leaves the loaded copy alone.
             _catalog.Reload();
             if (replaced)
                 Evict(id);
@@ -205,8 +195,7 @@ public sealed class ProofingDictionaryManager : IProofingDictionaryManager
         }
     }
 
-    // Moves the old folder aside before the new one moves in. Returns false when a move is refused,
-    // with the old folder back in place, so a failed replace never loses the original.
+    // The old folder must move aside before the new one moves in.
     private bool Replace(string root, string id, string staged)
     {
         var target = Path.Combine(root, id);

@@ -15,22 +15,7 @@ using Mnemo.Core.Services.Proofing;
 
 namespace Mnemo.Infrastructure.Modules.Proofing;
 
-/// <summary>
-/// Spelling over the Windows Spell Checking API, for the languages the person has installed in
-/// Windows.
-/// <para>
-/// One checker is created per language, on first use and off the calling thread. Each checker is
-/// used behind its own lock because the API gives no promise about concurrent calls. Only
-/// <c>Check</c> and <c>Suggest</c> are called: the checker's own <c>Add</c>, <c>Ignore</c> and
-/// <c>AutoCorrect</c> are left alone, so personal words and note ignores stay in Mnemo and nothing
-/// reaches the Windows user dictionary.
-/// </para>
-/// <para>
-/// The supported list is read again after a short while, so a language added in Windows settings
-/// shows up without a restart. A checker that cannot be created, or that throws a COM error, marks
-/// its language broken for the life of the process.
-/// </para>
-/// </summary>
+/// <summary>Each checker has its own lock because the API makes no promise about concurrent calls. Only Check and Suggest are called so personal words never reach the Windows user dictionary.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsSpellCheckerEngine : IProofingEngine, IDisposable
 {
@@ -50,7 +35,6 @@ public sealed class WindowsSpellCheckerEngine : IProofingEngine, IDisposable
     {
     }
 
-    // The factory provider is a seam for tests.
     internal WindowsSpellCheckerEngine(ILoggerService logger, Func<ISpellCheckerFactory?> createFactory)
     {
         _logger = logger;
@@ -77,8 +61,7 @@ public sealed class WindowsSpellCheckerEngine : IProofingEngine, IDisposable
 
     public async ValueTask<IReadOnlyList<ProofingIssue>> CheckAsync(string language, string text, CancellationToken ct)
     {
-        // The checker is created before the empty-text shortcut because an empty check is how the
-        // status route asks an engine to warm a language.
+        // The checker is created before the empty text return because an empty check warms the language.
         var checker = await LoadAsync(language, ct).ConfigureAwait(false);
         if (checker is null || string.IsNullOrEmpty(text))
             return [];
@@ -222,8 +205,7 @@ public sealed class WindowsSpellCheckerEngine : IProofingEngine, IDisposable
         return found;
     }
 
-    // Only the two actions that point at a wrong word count. A repeated word comes back as a delete
-    // and is not a spelling mistake.
+    // Only Get suggestions and Replace count because a repeated word comes back as Delete.
     private static bool IsMisspelled(ISpellChecker checker, string word)
     {
         var errors = checker.Check(word);
@@ -345,7 +327,7 @@ public sealed class WindowsSpellCheckerEngine : IProofingEngine, IDisposable
         }
     }
 
-    /// <summary>The system factory, created once. Null on a machine with no spell checking service. Caller holds the gate.</summary>
+    /// <summary>Caller holds the gate.</summary>
     private ISpellCheckerFactory? Factory()
     {
         if (_factory is not null || _factoryFailed)

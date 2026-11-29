@@ -6,11 +6,6 @@ using Mnemo.Core.Models.Statistics;
 
 namespace Mnemo.Infrastructure.Services.Statistics;
 
-/// <summary>
-/// In-memory cache of registered <see cref="StatisticsSchema"/> definitions, keyed by
-/// <c>(Namespace, Kind)</c>. Schemas are registered at startup by modules and read on every
-/// validating write.
-/// </summary>
 internal sealed class StatisticsSchemaRegistry
 {
     private readonly ConcurrentDictionary<string, StatisticsSchema> _byKey = new(StringComparer.Ordinal);

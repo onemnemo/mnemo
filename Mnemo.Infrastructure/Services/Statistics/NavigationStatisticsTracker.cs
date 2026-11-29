@@ -4,10 +4,7 @@ using Mnemo.Core.Models.Statistics;
 using Mnemo.Core.Services;
 namespace Mnemo.Infrastructure.Services.Statistics;
 
-/// <summary>
-/// When the shell navigates between routes, attributes dwell time to coarse buckets (practice vs notes vs flashcards UI)
-/// on today's <see cref="AppStatKinds.DailySummary"/> record. Best-effort only; failures are logged and ignored.
-/// </summary>
+/// <summary>Best-effort only. Failures are logged and ignored.</summary>
 public sealed class NavigationStatisticsTracker
 {
     private readonly IStatisticsManager _statistics;
@@ -92,8 +89,6 @@ public sealed class NavigationStatisticsTracker
             notes += seconds;
             return;
         }
-        // "flashcard-session" (review/cram) and "flashcard-test" are active recall time and count
-        // as practice; other flashcard routes (library, deck browsing) count as general module time.
         if (string.Equals(route, "flashcard-session", StringComparison.Ordinal) ||
             string.Equals(route, "flashcard-test", StringComparison.Ordinal))
         {

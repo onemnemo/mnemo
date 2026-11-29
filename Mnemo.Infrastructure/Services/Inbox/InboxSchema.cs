@@ -1,9 +1,7 @@
 namespace Mnemo.Infrastructure.Services.Inbox;
 
-/// <summary>The tables behind the inbox. Created with IF NOT EXISTS.</summary>
 public static class InboxSchema
 {
-    /// <summary>Archived items are deleted this many days after they were archived.</summary>
     public const int ArchiveRetentionDays = 90;
 
     public const string CreateSql = """

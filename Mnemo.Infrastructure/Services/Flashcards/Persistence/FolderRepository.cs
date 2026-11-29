@@ -9,7 +9,7 @@ using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>Folder access for the flashcard library, over the folder tree notes and mind maps share.</summary>
+/// <summary>Shares the folder tree that notes and mind maps use.</summary>
 public interface IFolderRepository
 {
     Task<IReadOnlyList<FlashcardFolder>> ListAsync(SqliteConnection conn, CancellationToken cancellationToken);

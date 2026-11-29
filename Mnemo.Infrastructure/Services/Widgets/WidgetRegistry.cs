@@ -4,10 +4,6 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Widgets;
 
-/// <summary>
-/// Thread-safe registry of widget descriptors. Registration happens during module startup
-/// (and later from the extension loader); lookups happen from the board and the widget library.
-/// </summary>
 public sealed class WidgetRegistry : IWidgetRegistry
 {
     private readonly object _gate = new();

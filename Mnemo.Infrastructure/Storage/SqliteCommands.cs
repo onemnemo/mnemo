@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Mnemo.Infrastructure.Storage;
 
-/// <summary>One-statement SQLite helpers shared by the stores and migrations. A null <c>tx</c> leaves the command to join the connection's open transaction, if it has one.</summary>
+/// <summary>A null tx lets the command join the connection's open transaction if it has one.</summary>
 internal static class SqliteCommands
 {
     public static async Task ExecuteAsync(SqliteConnection conn, SqliteTransaction? tx, string sql, CancellationToken ct)
@@ -39,7 +39,7 @@ internal static class SqliteCommands
     public static Task<bool> TableExistsAsync(SqliteConnection conn, string table, CancellationToken ct) =>
         TableExistsAsync(conn, null, table, ct);
 
-    /// <summary>The column names of a table, compared ignoring case. Empty when the table is missing.</summary>
+    /// <summary>Empty when the table is missing.</summary>
     public static async Task<HashSet<string>> ColumnsAsync(SqliteConnection conn, SqliteTransaction? tx, string table, CancellationToken ct)
     {
         var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

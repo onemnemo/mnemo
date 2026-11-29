@@ -13,7 +13,6 @@ public sealed class SqliteKeybindRepository : IKeybindRepository
     private readonly ILoggerService _logger;
     private readonly Lazy<Task> _init;
 
-    /// <param name="databasePath">Optional absolute DB path (e.g. tests). Defaults to app user data <c>mnemo.db</c>.</param>
     public SqliteKeybindRepository(ILoggerService logger, string? databasePath = null)
     {
         _logger = logger;

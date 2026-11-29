@@ -8,7 +8,6 @@ using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Infrastructure.Services;
 
-/// <summary>The notes view of the folder tree notes, decks and mind maps share.</summary>
 public class NoteFolderService : INoteFolderService
 {
     private readonly LibraryStore _store;
@@ -56,7 +55,7 @@ public class NoteFolderService : INoteFolderService
             if (await LibraryFolderSql.DeleteAsync(conn, tx, folderId, ct).ConfigureAwait(false))
                 return true;
 
-            // Nothing to delete is a success, but a folder the trash holds is refused.
+            // Nothing to delete counts as success. A trashed folder is refused.
             var rows = await LibraryFolderSql.ReadParentsAsync(conn, tx, ct).ConfigureAwait(false);
             return !rows.ContainsKey(folderId);
         }).ConfigureAwait(false);

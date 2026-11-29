@@ -12,23 +12,16 @@ namespace Mnemo.Infrastructure.Services;
 
 public class SqliteStorageProvider : IStorageProvider
 {
-    /// <summary>
-    /// The newest schema version this build reads. Version 2 is the shared folder tree, which only
-    /// the library migration writes. A build that reads less refuses such a profile.
-    /// </summary>
+    /// <summary>Version 2 is written only by the library migration and older builds refuse it.</summary>
     private const int SchemaVersion = 2;
 
-    /// <summary>
-    /// What a database with no version yet is stamped with. It stays below <see cref="SchemaVersion"/>
-    /// because this runs on every first open, long before the migration that earns version 2.
-    /// </summary>
+    /// <summary>Kept below SchemaVersion so the migration that writes version 2 still runs.</summary>
     private const int FirstOpenVersion = 1;
 
     private readonly string _connectionString;
     private readonly ILoggerService _logger;
     private readonly Lazy<Task> _initTask;
 
-    /// <param name="databasePath">Optional absolute DB path (tests). Defaults to app user data <c>mnemo.db</c>.</param>
     public SqliteStorageProvider(ILoggerService logger, string? databasePath = null)
     {
         _logger = logger;
@@ -48,15 +41,11 @@ public class SqliteStorageProvider : IStorageProvider
     }
 
     /// <summary>
-    /// Opens a connection carrying the same settings the other stores open theirs with.
+    /// Opens a connection with the same settings as the other stores.
     /// </summary>
     /// <remarks>
-    /// busy_timeout is the one that matters here. Without it a write that arrives while
-    /// another connection holds the lock fails at once with SQLITE_BUSY instead of waiting,
-    /// and this provider is what settings are stored through, so the failure reaches a
-    /// person as a setting that said it saved and did not. Two instances against one
-    /// database make that ordinary rather than theoretical, and the note, flashcard and
-    /// mindmap stores have all been waiting five seconds for the lock for some time.
+    /// busy_timeout makes a write wait for a lock held by another connection rather than fail at once
+    /// with SQLITE_BUSY. Two instances on one database make that wait routine.
     /// </remarks>
     private async Task<SqliteConnection> OpenConnectionAsync()
     {
@@ -73,7 +62,7 @@ public class SqliteStorageProvider : IStorageProvider
         }
         catch
         {
-            // The caller never received it, so nothing else is going to close it.
+            // The caller never receives it so nothing else disposes it.
             connection.Dispose();
             throw;
         }
@@ -95,13 +84,10 @@ public class SqliteStorageProvider : IStorageProvider
             command.CommandText = "SELECT MAX(Version) FROM DbVersion";
             var storedObj = await command.ExecuteScalarAsync(CancellationToken.None).ConfigureAwait(false);
 
-            // MAX over an empty table answers NULL, which is a database this build has not
-            // written to yet rather than one at version zero.
+            // MAX over an empty table is NULL.
             var stored = storedObj is null or DBNull ? 0 : Convert.ToInt32(storedObj);
 
-            // Written by a build newer than this one. Carrying on would read it through this
-            // build's assumptions and write back over whatever it did not understand, so this
-            // stops while that is still recoverable.
+            // Written by a newer build. Going on would write over data this build does not understand.
             if (stored > SchemaVersion)
             {
                 throw new InvalidOperationException(
@@ -130,10 +116,7 @@ public class SqliteStorageProvider : IStorageProvider
         try
         {
             await EnsureInitializedAsync().ConfigureAwait(false);
-            // JsonSerializer.Serialize is synchronous CPU work. For large payloads (e.g. a Note with
-            // 1500 blocks) this would block the UI thread for 10-30 ms on every autosave when callers
-            // invoke SaveAsync from a UI dispatcher tick. Dispatching to the threadpool keeps the UI
-            // responsive and lets SQLite I/O overlap with the next frame.
+            // Serializing a large note blocks the UI thread so it runs on the thread pool.
             var json = await Task.Run(() => JsonSerializer.Serialize(data)).ConfigureAwait(false);
             using var connection = await OpenConnectionAsync().ConfigureAwait(false);
             var command = connection.CreateCommand();

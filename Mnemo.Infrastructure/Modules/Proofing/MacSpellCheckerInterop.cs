@@ -5,10 +5,9 @@ using System.Runtime.Versioning;
 
 namespace Mnemo.Infrastructure.Modules.Proofing;
 
-/// <summary>The three questions the engine asks the macOS spell checker. Callers serialize every call.</summary>
+/// <summary>Callers must serialize every call.</summary>
 internal interface INativeSpellChecker
 {
-    /// <summary>The checker's own language names, such as <c>en_US</c>.</summary>
     IReadOnlyList<string> AvailableLanguages();
 
     bool IsMisspelled(string nativeLanguage, string word);
@@ -16,13 +15,12 @@ internal interface INativeSpellChecker
     IReadOnlyList<string> Guesses(string nativeLanguage, string word);
 }
 
-/// <summary>NSSpellChecker over the Objective-C runtime. The learn and ignore selectors are never called.</summary>
 [SupportedOSPlatform("macos")]
 internal sealed class ObjcSpellChecker : INativeSpellChecker
 {
     private const string AppKitPath = "/System/Library/Frameworks/AppKit.framework/AppKit";
 
-    // NSNotFound is NSIntegerMax, so a misspelled word is any range that starts elsewhere.
+    // NSNotFound is NSIntegerMax. A misspelled word is any range that starts elsewhere.
     private static readonly nuint NotFound = (nuint)nint.MaxValue;
 
     private static readonly Lazy<Selectors> Loaded = new(Selectors.Load);
@@ -42,7 +40,7 @@ internal sealed class ObjcSpellChecker : INativeSpellChecker
         }
     }
 
-    // Only names from availableLanguages are passed, because an Objective-C exception would abort the process.
+    // Only names from availableLanguages may be passed because an Objective-C exception aborts the process.
     public bool IsMisspelled(string nativeLanguage, string word)
     {
         var s = Loaded.Value;
@@ -93,7 +91,7 @@ internal sealed class ObjcSpellChecker : INativeSpellChecker
         return checker;
     }
 
-    // Autoreleased, so it lives until the caller's pool is popped.
+    // Autoreleased so the string lives until the caller pops its pool.
     private static IntPtr MakeString(Selectors s, string value)
     {
         var chars = Marshal.StringToHGlobalUni(value);
@@ -143,7 +141,7 @@ internal sealed class ObjcSpellChecker : INativeSpellChecker
 
         public static Selectors Load()
         {
-            // NSString and NSArray come with AppKit, which links Foundation.
+            // NSString and NSArray are only available once AppKit is loaded.
             if (!NativeLibrary.TryLoad(AppKitPath, out _))
                 throw new InvalidOperationException("AppKit could not be loaded.");
 

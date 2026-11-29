@@ -9,12 +9,7 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>
-/// One-shot import of the legacy <c>flashcards.state.v2</c> JSON blob into the relational store.
-/// Fully self-contained: it deserializes into private DTOs (below) so it carries no dependency on
-/// the retired model. Idempotent (backup-key guard + upserts), atomic (one transaction), and it
-/// leaves a backup key rather than deleting data destructively.
-/// </summary>
+/// <summary>The backup key left behind is what the factless card repair checks for.</summary>
 public interface IFlashcardStoreMigrator
 {
     Task MigrateAsync(CancellationToken cancellationToken = default);
@@ -26,7 +21,7 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
     private const string LegacyKey = "flashcards.state.v2";
     private const string BackupKey = "flashcards.state.v2.migrated-backup";
     private const string SkippedKey = "flashcards.state.v2.skipped";
-    private const int LegacyFsrsAlgorithm = 1; // FlashcardSchedulingAlgorithm.Fsrs
+    private const int LegacyFsrsAlgorithm = 1;
 
     private readonly IFlashcardStore _store;
     private readonly IStorageProvider _storage;
@@ -39,7 +34,6 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
     private readonly ILoggerService _logger;
     private readonly TimeProvider _time;
 
-    /// <param name="time">Clock the imported rows are stamped from. Defaults to the system clock.</param>
     public FlashcardStoreMigrator(
         IFlashcardStore store,
         IStorageProvider storage,
@@ -71,18 +65,16 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
 
         var backup = await _storage.LoadAsync<LegacyState>(BackupKey).ConfigureAwait(false);
         if (backup.IsSuccess && backup.Value is not null)
-            return; // already migrated
+            return;
 
         var load = await _storage.LoadAsync<LegacyState>(LegacyKey).ConfigureAwait(false);
         if (!load.IsSuccess || load.Value is null)
-            return; // fresh install or nothing to import
+            return;
 
         var legacy = load.Value;
 
-        // A restored backup can carry the blob without the marker. The store already holds the
-        // collection then, and importing again would overwrite its decks and clear their reviews.
-        // The blob goes under its own key because the marker key would tell the card repair that an
-        // import ran here.
+        // A restored backup can hold the blob without the marker. Importing again would clear the reviews of decks already held.
+        // The blob goes under its own key because the marker would tell the card repair that an import ran.
         var holdsDecks = await _store.ReadAsync(HoldsAnyDeckAsync, cancellationToken).ConfigureAwait(false);
         if (holdsDecks)
         {
@@ -132,8 +124,7 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
                             ? new FlashcardSourceInfo(s.SourceType, s.SourceId, s.DisplayLabel)
                             : null;
 
-                        // Convert legacy embedded image tokens (`![alt](path){align=...}`) into
-                        // attachment records so no downstream renderer needs to regex-parse card text.
+                        // Tokens become attachments so no renderer has to parse card text.
                         var conversion = FlashcardImageTokenConverter.Convert(card.Id, card.Front, card.Back);
                         foreach (var warning in conversion.Warnings)
                             _logger.Warning("Flashcards", warning.Message);
@@ -158,27 +149,22 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
                             ? new FlashcardSchedule(card.Id, card.DueDate, card.Stability, card.Difficulty,
                                 card.ReviewCount ?? 0, card.LapseCount ?? 0,
                                 (FlashcardFsrsState)(card.FsrsState ?? 0), 0, card.LastReviewedAt)
-                            : FlashcardSchedule.NewFor(card.Id, now); // SM2/Leitner/Baseline → reset to New
+                            : FlashcardSchedule.NewFor(card.Id, now); // SM2, Leitner and Baseline reset to New
                         await _schedules.UpsertAsync(conn, tx, schedule, ct).ConfigureAwait(false);
                     }
                 }
 
-                // The imported cards arrive with no material behind them, and the upgrade step that
-                // gives a card its fact runs on a version crossing the store had already made before
-                // the first of them was written. Without this the whole imported collection stays
-                // factless for good, which leaves burying inert and editing a card's material
-                // answering that there is none.
+                // Imported cards arrive without material because the fact upgrade ran before they were written. Without this backfill burying does nothing.
                 await FlashcardFactBackfill
                     .ApplyAsync(new FlashcardMigrationContext(conn, tx, _time, ct))
                     .ConfigureAwait(false);
 
                 foreach (var session in legacy.SessionHistory ?? new List<LegacySession>())
                 {
-                    if (session.SessionConfig?.SessionType != 0) // 0 = Review; only Review fed the schedule
+                    if (session.SessionConfig?.SessionType != 0) // Only Review, type 0, fed the schedule
                         continue;
                     var sessionId = Guid.NewGuid().ToString("N");
-                    // The blob kept no per-review stability, difficulty or starting state, so those
-                    // stay null rather than being invented from the card's current values.
+                    // The blob kept no per-review stability or starting state so those stay null.
                     foreach (var result in session.CardResults ?? new List<LegacyCardResult>())
                         await _reviews.AppendAsync(conn, tx, new FlashcardReviewLog(
                             FlashcardReviewLog.Unassigned, result.CardId, session.DeckId, sessionId,
@@ -198,7 +184,7 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
         }
     }
 
-    // Trashed decks count, since the import would clear their reviews too.
+    // Trashed decks count because the import would clear their reviews too.
     private static async Task<bool> HoldsAnyDeckAsync(SqliteConnection conn, CancellationToken cancellationToken)
     {
         await using var cmd = conn.CreateCommand();
@@ -220,7 +206,7 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    // --- Private DTOs mirroring the legacy blob (default System.Text.Json: PascalCase, enums as ints). ---
+    // Mirrors the legacy blob under the default System.Text.Json naming and integer enums.
 
     private sealed class LegacyState
     {

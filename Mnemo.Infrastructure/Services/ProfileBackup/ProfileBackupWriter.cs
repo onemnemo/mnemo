@@ -53,7 +53,7 @@ internal static class ProfileBackupWriter
                 }
             }
 
-            // Older builds read only the first format, so it stays in use until a reference needs the second.
+            // Older builds only read the legacy format so it stays in use until a reference needs the new one.
             manifest.FormatVersion = manifest.Entries.Any(entry => entry.SameAs is not null)
                 ? ProfileBackupArchive.FormatVersion
                 : ProfileBackupArchive.LegacyFormatVersion;
@@ -72,10 +72,6 @@ internal static class ProfileBackupWriter
 
     private sealed record Copy(string EntryPath, string Sha256, long Size);
 
-    /// <summary>
-    /// The files whose bytes match an earlier file, by source path. Only files of equal size are
-    /// hashed, so a profile with no duplicates reads almost nothing twice.
-    /// </summary>
     private static async Task<Dictionary<string, Copy>> FindCopiesAsync(
         string assetsPath, List<string> files, CancellationToken cancellationToken)
     {

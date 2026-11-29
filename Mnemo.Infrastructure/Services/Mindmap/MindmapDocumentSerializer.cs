@@ -6,14 +6,13 @@ using Mnemo.Core.Serialization;
 namespace Mnemo.Infrastructure.Services.Mindmap;
 
 /// <summary>
-/// Canonical (de)serialization for <see cref="MindmapDocument"/>. Storage JSON uses full descriptive
-/// (camelCase) property names and omits defaults for compactness; the wire format compaction is a
-/// separate concern. Enums are written as strings and unknown element content round-trips via
-/// <see cref="ElementContentJsonConverter"/>.
+/// Storage JSON uses full descriptive camelCase property names and omits defaults for compactness.
+/// The wire format compaction is a separate concern.
+/// Unknown element content round-trips via <see cref="ElementContentJsonConverter"/>.
 /// </summary>
 public static class MindmapDocumentSerializer
 {
-    /// <summary>Shared, thread-safe options. Reused everywhere so read and write always agree.</summary>
+    /// <summary>Reused everywhere so read and write always agree.</summary>
     public static JsonSerializerOptions Options { get; } = CreateOptions();
 
     public static string Serialize(MindmapDocument document) =>

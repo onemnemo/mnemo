@@ -1,21 +1,11 @@
 namespace Mnemo.Infrastructure.Services.Trash;
 
-/// <summary>
-/// The background passes the trash coordinator can ask for. Both requests are advisory: the
-/// coordinator has already committed a consistent state and only wants the pass to happen sooner
-/// than its next scheduled run.
-/// </summary>
+/// <summary>Both requests are advisory and only ask for a pass to run sooner.</summary>
 public interface ITrashMaintenance
 {
-    /// <summary>
-    /// Asks for a reconciliation pass, after an operation could not learn whether a source holds
-    /// an entry. The ledger row is left in the state that pass knows how to resolve.
-    /// </summary>
+    /// <summary>The ledger row is left in a state that pass can resolve.</summary>
     void RequestReconciliation();
 
-    /// <summary>
-    /// Asks for a cleanup pass, after a purge committed database deletion and queued the files it
-    /// owned. Waiting for the next scheduled pass would only delay reclaiming disk.
-    /// </summary>
+    /// <summary>Waiting for the next scheduled pass would only delay reclaiming disk.</summary>
     void RequestAssetCleanup();
 }

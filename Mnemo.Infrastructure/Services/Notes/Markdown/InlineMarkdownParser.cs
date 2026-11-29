@@ -11,24 +11,19 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Services.Notes.Markdown;
 
-/// <summary>Parses inline markdown into <see cref="InlineSpan"/> lists using Markdig.</summary>
 public static class InlineMarkdownParser
 {
     private static readonly Regex FractionTokenRegex = new(
         @"\\(\d+)/(\d+)",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
-    /// <summary>An inline <c>&lt;br&gt;</c>, read like a markdown hard break.</summary>
     private static readonly Regex LineBreakTagRegex = new(
         @"^<br\s*/?>$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static readonly MarkdownPipeline Pipeline = BuildPipeline();
 
-    /// <summary>
-    /// The block reader finds tables itself and hands over only text, so a pipe here is a literal
-    /// character. Left in, the table extensions read a line holding one as a table and drop the pipes.
-    /// </summary>
+    /// <summary>Tables are removed so a pipe stays a literal character.</summary>
     private static MarkdownPipeline BuildPipeline()
     {
         var builder = new MarkdownPipelineBuilder().UseAdvancedExtensions();
@@ -41,16 +36,14 @@ public static class InlineMarkdownParser
         if (string.IsNullOrEmpty(markdown))
             return new List<InlineSpan> { InlineSpan.Plain(string.Empty) };
 
-        // A hard break with nothing after it is a literal backslash to CommonMark, but the writer
-        // only ever emits one for a newline, so the trailing ones are restored as such.
+        // CommonMark reads a trailing hard break as a literal backslash so trailing breaks are split off first.
         var text = MarkdownHardBreak.SplitTrailing(markdown, out var trailingBreaks);
         var doc = global::Markdig.Markdown.Parse(text, Pipeline);
         var spans = new List<InlineSpan>();
         var firstBlock = true;
         foreach (var block in doc)
         {
-            // Link definitions have no text of their own, and Markdig appends a group of them
-            // for heading anchors, which would otherwise leave a stray line break behind.
+            // Markdig adds a group of link definitions for heading anchors that would leave a stray line break.
             if (block is LinkReferenceDefinitionGroup)
                 continue;
             if (!firstBlock)
@@ -68,21 +61,13 @@ public static class InlineMarkdownParser
         return normalized;
     }
 
-    /// <summary>
-    /// True when the markdown reads as exactly one paragraph, which is what a run of wrapped lines
-    /// must still be once joined; anything else is a block whose lines are not prose.
-    /// </summary>
     internal static bool ReadsAsOneParagraph(string markdown)
     {
         var doc = global::Markdig.Markdown.Parse(MarkdownHardBreak.SplitTrailing(markdown, out _), Pipeline);
         return doc.Count == 1 && doc[0] is ParagraphBlock;
     }
 
-    /// <summary>
-    /// One block's text. Raw HTML keeps the text between its tags, and any other container (a
-    /// custom container, a figure, a footnote) keeps its children's text, so nothing written as
-    /// prose inside one is dropped.
-    /// </summary>
+    /// <summary>Raw HTML keeps its text and containers keep their children's text so no prose is dropped.</summary>
     private static void AppendBlock(Markdig.Syntax.Block block, List<InlineSpan> spans)
     {
         switch (block)
@@ -126,18 +111,13 @@ public static class InlineMarkdownParser
         }
     }
 
-    /// <summary>A comment, or a script or style element with its body, closed or running to the end.</summary>
+    /// <summary>An unclosed comment or script runs to the end of the text.</summary>
     private static readonly Regex HtmlHiddenRegex = new(
         @"<!--.*?(-->|$)|<(script|style)\b.*?(</\2\s*>|$)",
         RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    /// <summary>A tag, skipping any "&gt;" inside a quoted attribute value.</summary>
     private static readonly Regex HtmlTagRegex = new(@"<(?:""[^""]*""|'[^']*'|[^'"">])*>", RegexOptions.Compiled);
 
-    /// <summary>
-    /// The text of raw HTML: comments, scripts and styles removed with their bodies, tags removed,
-    /// entities decoded, one line per line.
-    /// </summary>
     private static string HtmlText(string html)
     {
         var stripped = System.Net.WebUtility.HtmlDecode(HtmlTagRegex.Replace(HtmlHiddenRegex.Replace(html, string.Empty), string.Empty));

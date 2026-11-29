@@ -25,10 +25,7 @@ internal static class ProfileBackupDatabase
         }
     }
 
-    /// <summary>
-    /// Records onboarding as finished in a restored database. Backups leave the mark out, and a
-    /// restore is never a first run.
-    /// </summary>
+    /// Backups leave the mark out so a restored profile does not start as a first run.
     public static async Task MarkOnboardingCompletedAsync(string databasePath, CancellationToken cancellationToken)
     {
         await using var connection = new SqliteConnection($"Data Source={databasePath};Pooling=False");
@@ -38,11 +35,7 @@ internal static class ProfileBackupDatabase
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Records the running release as already introduced in a restored database. The marker is
-    /// left out of backups, and a restore is not an update, so without this the what's new dialog
-    /// would open on the first launch after one.
-    /// </summary>
+    /// Backups leave this marker out so without it the what's new dialog opens after a restore.
     public static async Task MarkWhatsNewSeenAsync(
         string databasePath,
         string appVersion,
@@ -94,7 +87,7 @@ internal static class ProfileBackupDatabase
             await cleanup.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        // The inbox is this machine's own notices, so a restore must not bring old ones back.
+        // The inbox holds this machine's own notices and a restore must not bring old ones back.
         if (await SqliteCommands.TableExistsAsync(connection, "InboxItems", cancellationToken).ConfigureAwait(false))
         {
             await using var inbox = connection.CreateCommand();

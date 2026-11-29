@@ -5,7 +5,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Services.Notes.Markdown;
 
-/// <summary>Serializes <see cref="InlineSpan"/> lists to CommonMark-style inline markdown.</summary>
 public static class InlineMarkdownSerializer
 {
     private static readonly Regex EmbeddedImageRegex = new(
@@ -23,8 +22,7 @@ public static class InlineMarkdownSerializer
 
     private static string SerializeSpan(InlineSpan s) => s switch
     {
-        // An empty chip is a placeholder with nothing to say, and the "$$" it would write is a
-        // fence to every reader, which swallows the rest of the document into one equation.
+        // An empty equation writes nothing because a double dollar would open a fence.
         EquationSpan e => e.Latex.Length == 0 ? string.Empty : "$" + e.Latex + "$",
         FractionSpan f => $"\\{f.Numerator}/{f.Denominator}",
         TextSpan t => SerializeTextSpan(t),
@@ -39,7 +37,7 @@ public static class InlineMarkdownSerializer
         if (r.Style.Code)
             return SerializeCodeSpan(r.Text);
 
-        // A break at either edge goes outside the styling so it cannot leave an empty or unclosed run.
+        // Edge breaks sit outside the styling so no run is left empty or unclosed.
         var edges = EdgeBreaksRegex.Match(r.Text);
         if (edges.Groups[2].Length == 0)
             return EscapeMarkdownTextPreservingEmbeddedImages(r.Text);
@@ -66,12 +64,7 @@ public static class InlineMarkdownSerializer
         return url.Replace("\\", "\\\\", System.StringComparison.Ordinal).Replace(")", "\\)", System.StringComparison.Ordinal);
     }
 
-    /// <summary>
-    /// A code span is fenced by one more backtick than its longest internal run, padded when it
-    /// holds any backtick at all. A newline cannot ride inside the span, where a backslash is
-    /// literal and CommonMark reads a line ending as a space, so the span is closed, the hard
-    /// break written, and the span reopened on the next line.
-    /// </summary>
+    /// <summary>A newline cannot sit inside a code span so the span is closed and reopened around a hard break.</summary>
     private static string SerializeCodeSpan(string text)
     {
         if (text.Contains('\n') || text.Contains('\r'))
@@ -102,10 +95,7 @@ public static class InlineMarkdownSerializer
         return max;
     }
 
-    /// <summary>
-    /// Backslash-escapes markdown control characters. A newline becomes a hard break, so a reader
-    /// that splits on physical lines still knows it was inside the block.
-    /// </summary>
+    /// <summary>A newline becomes a hard break so a line-splitting reader stays inside the block.</summary>
     private static string EscapeMarkdownText(string text)
     {
         if (text.Length == 0) return text;
@@ -122,12 +112,10 @@ public static class InlineMarkdownSerializer
                 continue;
             }
 
-            // What follows a break is folded onto the same line by the reader and then handed to a
-            // document parser, so a character that opens a block at a line start is escaped there,
-            // as is the dot or bracket of an ordered list marker.
+            // A block opener at a line start is escaped including an ordered list marker.
             if (lineStart)
             {
-                // Blanks do not end the line start: a reader trims them before it looks for a marker.
+                // Blanks keep the line start because the reader trims them before looking for a marker.
                 if (c is ' ' or '\t')
                 {
                     sb.Append(c);
@@ -159,7 +147,7 @@ public static class InlineMarkdownSerializer
                 case '`':
                 case '[':
                 case ']':
-                // Anywhere in a line, a reader takes "<tag>" as inline HTML and drops it.
+                // A reader drops "<tag>" as inline HTML anywhere in a line.
                 case '<':
                     sb.Append('\\');
                     sb.Append(c);
@@ -172,13 +160,8 @@ public static class InlineMarkdownSerializer
         return sb.ToString();
     }
 
-    /// <summary>
-    /// Characters that open a block when they start a line: a heading, a bullet, a quote, a table
-    /// row, an HTML block, a setext underline or a math fence.
-    /// </summary>
     private static readonly HashSet<char> LineStartSpecials = ['#', '-', '+', '>', '|', '<', '=', '$'];
 
-    /// <summary>An ordered list marker at a line start; the dot or bracket is what gets escaped.</summary>
     private static readonly Regex OrderedMarkerRegex = new(@"\G[0-9]{1,9}[.)]", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static string EscapeMarkdownTextPreservingEmbeddedImages(string text)

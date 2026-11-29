@@ -6,7 +6,6 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Mindmap.Layout;
 
-/// <summary>Root left, children flow right. The plain layered tidy tree.</summary>
 public sealed class TreeRightLayoutProvider : IMindmapLayoutProvider
 {
     public string Id => MindmapLayoutAlgorithms.TreeRight;
@@ -23,7 +22,6 @@ public sealed class TreeRightLayoutProvider : IMindmapLayoutProvider
     }
 }
 
-/// <summary>Root top, children flow down. The layered tidy tree, transposed.</summary>
 public sealed class TreeDownLayoutProvider : IMindmapLayoutProvider
 {
     public string Id => MindmapLayoutAlgorithms.TreeDown;
@@ -41,9 +39,7 @@ public sealed class TreeDownLayoutProvider : IMindmapLayoutProvider
 }
 
 /// <summary>
-/// Classic mindmap (default): the root's children split left/right (alternating for balance) and each
-/// side is laid out as a right-flowing tidy tree, the left side mirrored across the root. Both sides center
-/// vertically on the root.
+/// The default. Root children alternate between the two sides for balance.
 /// </summary>
 public sealed class BalancedLayoutProvider : IMindmapLayoutProvider
 {
@@ -71,7 +67,6 @@ public sealed class BalancedLayoutProvider : IMindmapLayoutProvider
         var rightPositions = SideLayout(tree, right, node, rank);
         var leftPositions = SideLayout(tree, left, node, rank);
 
-        // Align the two roots, then reflect the left side across the root's vertical center line.
         var rRoot = rightPositions[tree.Root.Id];
         var lRoot = leftPositions[tree.Root.Id];
         MindmapLayoutMath.Translate(leftPositions, rRoot.X - lRoot.X, rRoot.Y - lRoot.Y);
@@ -89,7 +84,7 @@ public sealed class BalancedLayoutProvider : IMindmapLayoutProvider
         return MindmapLayoutMath.Finalize(snapshot, tree, merged);
     }
 
-    /// <summary>Layered layout exposing only <paramref name="sideKids"/> under the root (deeper tree intact).</summary>
+    /// <summary>Only the side's children hang under the root. Deeper levels stay intact.</summary>
     private static Dictionary<string, LayoutPosition> SideLayout(
         MindmapLayoutMath.Tree tree, List<LayoutNode> sideKids, double node, double rank)
     {
@@ -108,7 +103,6 @@ public sealed class BalancedLayoutProvider : IMindmapLayoutProvider
     }
 }
 
-/// <summary>Concentric rings around the root; each subtree gets an angular slice by leaf count.</summary>
 public sealed class RadialLayoutProvider : IMindmapLayoutProvider
 {
     public string Id => MindmapLayoutAlgorithms.Radial;
@@ -150,7 +144,6 @@ public sealed class RadialLayoutProvider : IMindmapLayoutProvider
     }
 }
 
-/// <summary>Root left, depth-1 children as a horizontal sequence, each subtree hanging below.</summary>
 public sealed class TimelineLayoutProvider : IMindmapLayoutProvider
 {
     public string Id => MindmapLayoutAlgorithms.Timeline;
@@ -180,7 +173,7 @@ public sealed class TimelineLayoutProvider : IMindmapLayoutProvider
                 maxRight = Math.Max(maxRight, position.X + width);
             }
 
-            // Left-align the subtree at the running cursor; the depth-1 child keeps the root's row (Y ≈ 0).
+            // The depth-1 child keeps the root's row (Y ≈ 0).
             var kidPosition = subtree[kid.Id];
             var dx = cursorX - minX;
             var dy = -kidPosition.Y;
@@ -194,7 +187,7 @@ public sealed class TimelineLayoutProvider : IMindmapLayoutProvider
     }
 }
 
-/// <summary>No auto-layout: every visible node keeps its current position.</summary>
+/// <summary>No auto-layout. Every visible node keeps its current position.</summary>
 public sealed class FreeLayoutProvider : IMindmapLayoutProvider
 {
     public string Id => MindmapLayoutAlgorithms.Free;

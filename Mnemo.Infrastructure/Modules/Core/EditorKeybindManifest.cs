@@ -1,6 +1,5 @@
 namespace Mnemo.Infrastructure.Modules.Core;
 
-/// <summary>Local rich-text editor chords (namespace <c>editor</c> for notes/flashcards routes).</summary>
 internal static class EditorKeybindManifest
 {
     public const string Namespace = "editor";
@@ -18,8 +17,6 @@ internal static class EditorKeybindManifest
         new("editor.underline", "Primary+U", null),
         new("editor.strikethrough", "Primary+Shift+S", null),
         new("editor.highlight", "Primary+Shift+H", null),
-        // No desktop chord to match; the web editor gives inline code the one the
-        // editors people arrive from use, and it is listed here so it can be moved.
         new("editor.code", "Primary+E", null),
         new("editor.link", "Primary+Shift+L", null),
         new("editor.equation", "Primary+Shift+E", null),

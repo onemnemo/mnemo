@@ -4,19 +4,11 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Trash;
 
-/// <summary>
-/// The sources this build ships, indexed by kind.
-/// </summary>
-/// <remarks>
-/// Two sources claiming one kind would each believe they own the same ledger rows, so that is a
-/// wiring mistake and fails at construction rather than at the first delete.
-/// </remarks>
+/// <summary>Two sources claiming one kind would each believe they own the same rows. Construction fails before the first delete.</summary>
 public sealed class TrashSourceRegistry
 {
     private readonly Dictionary<string, ITrashSource> _sources = new(StringComparer.Ordinal);
 
-    /// <param name="sources">Every registered source.</param>
-    /// <exception cref="InvalidOperationException">A source has a blank kind, or two claim one kind.</exception>
     public TrashSourceRegistry(IEnumerable<ITrashSource> sources)
     {
         ArgumentNullException.ThrowIfNull(sources);
@@ -37,14 +29,10 @@ public sealed class TrashSourceRegistry
         Kinds = [.. _sources.Keys];
     }
 
-    /// <summary>Every kind a source claims.</summary>
     public IReadOnlyCollection<string> Kinds { get; }
 
-    /// <summary>The source owning a kind.</summary>
-    /// <exception cref="UnknownTrashKindException">No source claims the kind.</exception>
     public ITrashSource Resolve(string kind) =>
         _sources.TryGetValue(kind, out var source) ? source : throw new UnknownTrashKindException(kind);
 
-    /// <summary>Whether a source in this build claims the kind.</summary>
     public bool Knows(string kind) => _sources.ContainsKey(kind);
 }

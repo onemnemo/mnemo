@@ -3,9 +3,6 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Modules.Settings;
 
-/// <summary>
-/// The settings module's place in the navigation.
-/// </summary>
 public sealed class SettingsBackendModule : IModule
 {
     public void ConfigureServices(IServiceRegistrar services)

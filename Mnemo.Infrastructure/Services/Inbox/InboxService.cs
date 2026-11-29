@@ -5,7 +5,7 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Inbox;
 
-/// <summary>The inbox over <see cref="InboxStore"/>. Times are stored as round-trip UTC text, which sorts as text.</summary>
+/// <summary>Times are stored as round-trip UTC text so they sort as text.</summary>
 public sealed class InboxService : IInboxService
 {
     private const string Columns = "Id, Kind, Title, Detail, Action, ActionArg, CreatedAt, ReadAt, ArchivedAt";
@@ -151,7 +151,7 @@ public sealed class InboxService : IInboxService
             cancellationToken,
             ("$kind", kind));
 
-    /// <summary>Expired archived rows go once, the first time the inbox is used, not on every read. A failed purge is tried again on the next read.</summary>
+    /// <summary>Expired archived rows are purged once on first use. A failed purge is retried on the next read.</summary>
     private Task EnsurePurgedAsync()
     {
         lock (_purgeGate)

@@ -5,15 +5,9 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Trash;
 
-/// <summary>
-/// The one question that resolves an interrupted operation: does the source still hold this entry.
-/// </summary>
 internal static class TrashProbe
 {
-    /// <summary>
-    /// Asks a source whether it holds an entry. Null means it could not say, which is the only
-    /// answer that leaves a ledger row unresolved, so it also books a reconciliation pass.
-    /// </summary>
+    /// <summary>Null means the source could not say. That leaves the row unresolved and books a reconciliation pass.</summary>
     public static async Task<bool?> HoldsAsync(
         TrashContext context,
         ITrashSource source,

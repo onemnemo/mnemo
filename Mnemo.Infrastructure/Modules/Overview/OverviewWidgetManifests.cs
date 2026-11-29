@@ -3,23 +3,9 @@ using Mnemo.Core.Models.Widgets;
 
 namespace Mnemo.Infrastructure.Modules.Overview;
 
-/// <summary>
-/// The manifests of the widgets Mnemo ships on the overview board. Pure data: ids, sizing
-/// contracts and setting schemas. The board's legacy layout migration reads these to seed
-/// default settings and snap rescaled sizes, so they have to be available to whichever process
-/// performs that migration first, not only to the one that draws the board.
-/// </summary>
-/// <remarks>
-/// The ids are persisted in real boards and are frozen. A widget renamed in the product keeps
-/// the id it shipped with.
-/// </remarks>
+/// <summary>Ids are saved in boards. A renamed widget keeps its shipped id.</summary>
 public static class OverviewWidgetManifests
 {
-    /// <summary>
-    /// The flashcard <b>Activity</b> widget: reps, minutes, sessions and streak, counted across
-    /// all study modes. Isolated from the Memory (retention) and Test (score) buckets. Manifest
-    /// id kept as <c>mnemo.flashcard-stats</c> so existing board layouts survive the rename.
-    /// </summary>
     public static WidgetManifest FlashcardStats { get; } = new()
     {
         WidgetId = "mnemo.flashcard-stats",
@@ -31,10 +17,6 @@ public static class OverviewWidgetManifests
         DefaultSize = new WidgetSize(2, 1)
     };
 
-    /// <summary>
-    /// The flashcard <b>Memory</b> widget: true retention sourced only from Review, isolated
-    /// from Test scores and Activity effort counters.
-    /// </summary>
     public static WidgetManifest FlashcardMemory { get; } = new()
     {
         WidgetId = "mnemo.flashcard-memory",
@@ -46,10 +28,6 @@ public static class OverviewWidgetManifests
         DefaultSize = new WidgetSize(2, 1)
     };
 
-    /// <summary>
-    /// The Recent Decks widget: recently practiced decks joined with live deck metadata, with a
-    /// configurable window, sort field, and row limit.
-    /// </summary>
     public static WidgetManifest RecentDecks { get; } = new()
     {
         WidgetId = "mnemo.recent-decks",
@@ -94,10 +72,6 @@ public static class OverviewWidgetManifests
         ]
     };
 
-    /// <summary>
-    /// The Recent Notes widget: the most recently created/edited notes, with a configurable
-    /// window, sort field, and row limit.
-    /// </summary>
     public static WidgetManifest RecentNotes { get; } = new()
     {
         WidgetId = "mnemo.recent-notes",
@@ -142,10 +116,6 @@ public static class OverviewWidgetManifests
         ]
     };
 
-    /// <summary>
-    /// The Study Goals widget: progress bars for practice targets over a daily or weekly
-    /// window, with the configured metric listed first.
-    /// </summary>
     public static WidgetManifest StudyGoals { get; } = new()
     {
         WidgetId = "mnemo.study-goals",
@@ -213,10 +183,6 @@ public static class OverviewWidgetManifests
         ]
     };
 
-    /// <summary>
-    /// The Usage widget: lifetime launches/notes plus per-area screen time over a configurable
-    /// period, led by the configured headline metric.
-    /// </summary>
     public static WidgetManifest UsageSummary { get; } = new()
     {
         WidgetId = "mnemo.usage-summary",
@@ -257,7 +223,6 @@ public static class OverviewWidgetManifests
         ]
     };
 
-    /// <summary>Every built-in overview widget, in the order the board registers them.</summary>
     public static IReadOnlyList<WidgetManifest> All { get; } =
     [
         FlashcardStats,

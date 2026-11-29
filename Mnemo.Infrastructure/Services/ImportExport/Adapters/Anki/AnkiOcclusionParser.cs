@@ -13,12 +13,7 @@ internal enum AnkiShapeKind
     Text,
 }
 
-/// <summary>One shape from an Anki image occlusion note. Coordinates are 0 to 1 fractions of the image.</summary>
-/// <param name="Index">Position among all the shape clozes in the field, including unreadable ones.</param>
-/// <param name="Ordinals">Every card ordinal the shape belongs to; <c>c1,2</c> names two.</param>
-/// <param name="Width">The box width; twice the radius for an ellipse. Zero for polygon and text.</param>
-/// <param name="Points">Polygon vertices as written, before the move offset is applied.</param>
-/// <param name="Angle">Rotation as a fraction of a turn, as stored; zero for none.</param>
+/// <summary>One shape from an Anki image occlusion note. Coordinates are 0 to 1 fractions of the image. Angle is a fraction of a turn.</summary>
 internal sealed record AnkiOcclusionShape(
     int Index,
     IReadOnlyList<int> Ordinals,
@@ -32,9 +27,6 @@ internal sealed record AnkiOcclusionShape(
     string Text,
     bool OccludeInactive);
 
-/// <summary>
-/// Reads the shapes of Anki's Occlusion field, one cloze each: <c>{{c1::image-occlusion:rect:left=.1:top=.1:width=.3:height=.3}}</c>.
-/// </summary>
 internal static partial class AnkiOcclusionParser
 {
     private const string ShapeMarker = "image-occlusion:";
@@ -42,7 +34,7 @@ internal static partial class AnkiOcclusionParser
     [GeneratedRegex(@"\{\{c(?<ords>\d+(?:,\d+)*)::" + ShapeMarker)]
     private static partial Regex ShapeStartRegex();
 
-    /// <summary>Every readable shape in field order. A skipped cloze still takes an index, so ids stay stable.</summary>
+    /// <summary>A skipped cloze still takes an index. Ids stay stable.</summary>
     public static IReadOnlyList<AnkiOcclusionShape> Parse(string? field)
     {
         var shapes = new List<AnkiOcclusionShape>();
@@ -138,7 +130,7 @@ internal static partial class AnkiOcclusionParser
         if (points.Count < 3)
             return null;
 
-        // Without a stored position the polygon was never moved, so it sits where its points say.
+        // Without a stored position the polygon was never moved. It sits where its points say.
         var left = Number(props, "left") ?? points.Min(p => p[0]);
         var top = Number(props, "top") ?? points.Min(p => p[1]);
         return new AnkiOcclusionShape(index, ordinals, AnkiShapeKind.Polygon, left, top, 0, 0, points, 0, string.Empty, occlude);
@@ -147,7 +139,7 @@ internal static partial class AnkiOcclusionParser
     private static double? Number(Dictionary<string, string> props, string key) =>
         props.TryGetValue(key, out var raw) ? ReadDouble(raw) : null;
 
-    /// <summary>Anki trims zeros from both ends of a coordinate, so a shape at the edge is written as a lone ".".</summary>
+    /// <summary>Anki trims zeros from both ends of a coordinate. A shape at the edge is written as a lone ".".</summary>
     private static double? ReadDouble(string raw)
     {
         if (raw is "." or "-.")
@@ -158,7 +150,6 @@ internal static partial class AnkiOcclusionParser
             : null;
     }
 
-    /// <summary>Splits on colons that are not escaped, keeping the escapes for <see cref="Unescape"/>.</summary>
     private static List<string> SplitUnescaped(string body)
     {
         var tokens = new List<string>();

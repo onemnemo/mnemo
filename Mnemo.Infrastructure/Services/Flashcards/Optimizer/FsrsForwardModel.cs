@@ -3,35 +3,19 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Optimizer;
 
-/// <summary>
-/// Replays a card's memory state under a candidate weight vector, and says how likely the card was
-/// to be recalled at each answer. This is the trainer's view of the FSRS-6 model: stability,
-/// difficulty and the forgetting curve, with no learning steps, due dates or day boundaries.
-/// </summary>
-/// <remarks>
-/// The stability and difficulty recurrences are the same ones the scheduler applies. They are
-/// written out here rather than reached through the scheduler because fitting needs the
-/// retrievability the scheduler never exposes, and needs to run millions of steps without
-/// constructing a schedule and a preset per answer. A conformance test replays the same sequence
-/// through both and requires them to agree, so the two cannot drift apart unnoticed.
-/// </remarks>
+/// <summary>Mirrors the scheduler recurrences so the two must agree.</summary>
 public static class FsrsForwardModel
 {
-    /// <summary>Floor the scheduler holds stability to.</summary>
     public const double MinStability = 0.001d;
 
-    /// <summary>Ceiling the scheduler holds stability to.</summary>
     public const double MaxStability = 36500d;
 
-    /// <summary>Memory state after one answer.</summary>
     public readonly record struct MemoryState(double Stability, double Difficulty);
 
-    /// <summary>The state a card enters on its first ever answer, which has no prior memory.</summary>
     public static MemoryState First(FlashcardReviewGrade grade, double[] weights) => new(
         Clamp(InitialStability(grade, weights), MinStability, MaxStability),
         Clamp(InitialDifficulty(grade, weights), 1d, 10d));
 
-    /// <summary>The state a card enters after answering <paramref name="grade"/> following a gap.</summary>
     public static MemoryState Next(MemoryState current, double elapsedDays, FlashcardReviewGrade grade, double[] weights)
     {
         var baseStability = Math.Max(MinStability, current.Stability);
@@ -49,7 +33,6 @@ public static class FsrsForwardModel
             Clamp(NextDifficulty(baseDifficulty, grade, weights), 1d, 10d));
     }
 
-    /// <summary>Probability the card is still recalled <paramref name="elapsedDays"/> after it was last seen.</summary>
     public static double Retrievability(double elapsedDays, double stability, double[] weights) =>
         Math.Pow(1d + Factor(weights) * elapsedDays / Math.Max(MinStability, stability), Decay(weights));
 

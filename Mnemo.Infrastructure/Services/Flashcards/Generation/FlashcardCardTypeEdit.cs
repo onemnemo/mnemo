@@ -6,17 +6,11 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Generation;
 
-/// <summary>
-/// What has to hold for a card type to be saveable, and what has to follow when one is edited.
-/// </summary>
 public static class FlashcardCardTypeEdit
 {
     private static readonly Regex FieldPattern = new(@"\{\{([^{}]+)\}\}", RegexOptions.Compiled);
 
-    /// <summary>
-    /// Carries a field rename into the templates that mention it, because a template names a field
-    /// by its name. Without this, renaming a field would silently blank whatever it filled in.
-    /// </summary>
+    /// <summary>Renaming a field without this would silently blank what it filled in.</summary>
     public static FlashcardCardType CarryRenames(FlashcardCardType? previous, FlashcardCardType next)
     {
         ArgumentNullException.ThrowIfNull(next);
@@ -56,10 +50,7 @@ public static class FlashcardCardTypeEdit
         FlashcardCardType.OcclusionMasksFieldId,
     ];
 
-    /// <summary>
-    /// Throws when a card type could not do its job. Everything checked here is something the
-    /// editor should have stopped first; this is the line the store is not crossed at.
-    /// </summary>
+    /// <summary>The editor checks these first so this is only the store's last check.</summary>
     public static void Validate(FlashcardCardType type)
     {
         ArgumentNullException.ThrowIfNull(type);
@@ -89,12 +80,10 @@ public static class FlashcardCardTypeEdit
         {
             if (!ids.Contains(type.EffectiveGenerateFrom))
                 throw new ArgumentException("The field cards are generated from is not one of the fields.", nameof(type));
-            // The occlusion generator reads these by id; without one, every fact of the type would make no cards.
+            // The occlusion generator reads these by id so a missing one would make no cards.
             if (string.Equals(type.Generator, FlashcardGenerators.Occlusion, StringComparison.Ordinal)
                 && OcclusionFieldIds.FirstOrDefault(id => !ids.Contains(id)) is { } missing)
                 throw new ArgumentException($"Image occlusion needs its '{missing}' field.", nameof(type));
-            // A generated type makes its cards from the content, so a layout list would be a
-            // promise nothing keeps.
             return;
         }
 
@@ -118,8 +107,7 @@ public static class FlashcardCardTypeEdit
         if (string.IsNullOrEmpty(template))
             return string.Empty;
 
-        // One pass over the markers rather than a replace per rename, so two fields swapping names
-        // come out swapped instead of both landing on the same one.
+        // One pass so two fields that swap names come out swapped.
         return FieldPattern.Replace(template, match =>
             renamed.TryGetValue(match.Groups[1].Value.Trim(), out var name)
                 ? $"{{{{{name}}}}}"

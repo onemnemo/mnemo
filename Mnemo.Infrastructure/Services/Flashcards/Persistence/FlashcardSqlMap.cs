@@ -8,17 +8,9 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>
-/// Row ↔ value conversions shared by the flashcard repositories: JSON-encoded collections,
-/// round-trippable timestamps and enum ↔ storage mappings. Pure by default: a caller that wants
-/// to know when a stored JSON column was too malformed to read can pass a logger and a short
-/// description of the row, and a warning is written instead of the failure passing silently.
-/// </summary>
 internal static class FlashcardSqlMap
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.General);
-
-    // --- timestamps (stored as ISO-8601 round-trip UTC) ---
 
     public static string Ts(DateTimeOffset value) => value.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
 
@@ -35,8 +27,6 @@ internal static class FlashcardSqlMap
 
     public static string? ReadStringN(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
-
-    // --- string-list JSON (tags) ---
 
     public static string Tags(IReadOnlyList<string> tags) => JsonSerializer.Serialize(tags, Json);
 
@@ -55,8 +45,6 @@ internal static class FlashcardSqlMap
         }
     }
 
-    // --- int-list JSON (learning/relearn steps) ---
-
     public static string IntList(IReadOnlyList<int> values) => JsonSerializer.Serialize(values, Json);
 
     public static IReadOnlyList<int> ReadIntList(string? json, IReadOnlyList<int> fallback, ILoggerService? logger = null, string? context = null)
@@ -73,8 +61,6 @@ internal static class FlashcardSqlMap
             return fallback;
         }
     }
-
-    // --- double-list JSON (FSRS weights, nullable) ---
 
     public static string? DoubleListN(IReadOnlyList<double>? values) =>
         values is null ? null : JsonSerializer.Serialize(values, Json);
@@ -93,8 +79,6 @@ internal static class FlashcardSqlMap
             return null;
         }
     }
-
-    // --- attachments JSON ---
 
     public static string Attachments(IReadOnlyList<FlashcardAttachment> attachments) =>
         JsonSerializer.Serialize(attachments, Json);
@@ -115,17 +99,11 @@ internal static class FlashcardSqlMap
     public static IReadOnlyList<FlashcardAttachment> ReadAttachmentsStrict(string? json) =>
         string.IsNullOrWhiteSpace(json) ? [] : JsonSerializer.Deserialize<FlashcardAttachment[]>(json, Json) ?? [];
 
-    /// <summary>
-    /// Reports a JSON column that could not be read. The caller already fell back to an empty or
-    /// default value; the risk this warns about is that the fallback gets written straight back on
-    /// the next save, permanently replacing whatever the malformed JSON held.
-    /// </summary>
+    /// <summary>Saving the row again would overwrite the malformed JSON with the fallback.</summary>
     internal static void LogFallback(ILoggerService? logger, string? context, string column, Exception ex) =>
         logger?.Warning("Flashcards",
             $"{column} on {context ?? "an unrecognized row"} could not be read and fell back to empty; " +
             $"saving that row again will overwrite the stored value. {ex.Message}");
-
-    // --- AutoReveal enum ↔ token ('off' | '5s' | '10s') ---
 
     public static string AutoReveal(FlashcardAutoReveal value) => value switch
     {
@@ -141,12 +119,7 @@ internal static class FlashcardSqlMap
         _ => FlashcardAutoReveal.Off
     };
 
-    // --- LeechAction enum ↔ stored ordinal ---
-
-    /// <summary>
-    /// Falls back to Tag rather than None, so a value this build does not recognise still leaves a
-    /// mark on the card instead of silently doing nothing about it.
-    /// </summary>
+    /// <summary>Unknown values fall back to Tag so the card still gets a mark.</summary>
     public static FlashcardLeechAction ReadLeechAction(int value) => value switch
     {
         0 => FlashcardLeechAction.None,

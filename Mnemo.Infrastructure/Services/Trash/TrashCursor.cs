@@ -5,29 +5,18 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Infrastructure.Services.Trash;
 
-/// <summary>
-/// A position in the held ledger, ordered newest first by <c>(DeletedAt, Id)</c>.
-/// </summary>
-/// <remarks>
-/// Offset paging would skip entries whenever someone restores or purges while the page is open,
-/// which for a recovery surface means silently hiding something recoverable. The pair is enough
-/// to resume exactly, because the ledger's unique index makes <c>Id</c> a total tiebreak.
-/// </remarks>
+/// <summary>Offset paging would hide recoverable entries when rows change mid-page. The pair resumes exactly because Id breaks ties.</summary>
 internal static class TrashCursor
 {
     private const char Separator = '|';
 
-    /// <summary>Encodes the position just after <paramref name="entry"/>.</summary>
     public static string Encode(TrashEntry entry)
     {
         var raw = $"{SqlTime.Write(entry.DeletedAt)}{Separator}{entry.Id}";
         return Convert.ToBase64String(Encoding.UTF8.GetBytes(raw));
     }
 
-    /// <summary>
-    /// Decodes a cursor. Returns false for anything this build did not mint, so a stale or
-    /// hand-edited value restarts the listing rather than failing the request.
-    /// </summary>
+    /// <summary>A stale or hand-edited cursor restarts the listing instead of failing the request.</summary>
     public static bool TryDecode(string? cursor, out DateTimeOffset deletedAt, out string id)
     {
         deletedAt = default;

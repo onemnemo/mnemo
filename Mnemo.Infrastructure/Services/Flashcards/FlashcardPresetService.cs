@@ -42,13 +42,7 @@ public sealed class FlashcardPresetService : IFlashcardPresetService
         return standard;
     }
 
-    /// <remarks>
-    /// This is the only way a preset reaches the store, so it is where the weight vector is checked.
-    /// The scheduler validates a vector's length but not its values, and a weight far enough out of
-    /// range drives stability to NaN, which SQLite cannot hold: the column lands NULL and the card's
-    /// memory state silently resets to a new card's. Refusing the write is the only outcome that
-    /// keeps that from being irreversible.
-    /// </remarks>
+    /// <summary>A weight out of range drives stability to NaN. SQLite stores NaN as NULL and that silently resets memory.</summary>
     public async Task<FlashcardPreset> SavePresetAsync(FlashcardPreset preset, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(preset);
@@ -75,7 +69,7 @@ public sealed class FlashcardPresetService : IFlashcardPresetService
     {
         var inUse = await CountDecksUsingAsync(presetId, cancellationToken).ConfigureAwait(false);
         if (inUse > 0)
-            return false; // block deletion while decks still reference it
+            return false;
         return await _store.WriteAsync((conn, tx, ct) => _presets.DeleteAsync(conn, tx, presetId, ct), cancellationToken).ConfigureAwait(false);
     }
 }

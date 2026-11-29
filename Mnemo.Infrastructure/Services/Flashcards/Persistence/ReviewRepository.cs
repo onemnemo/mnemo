@@ -9,76 +9,34 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>Sample of scheduled-review outcomes used to compute true retention.</summary>
 public readonly record struct FlashcardRetentionSample(int Passed, int Total);
 
-/// <summary>Append-only access to <c>FlashcardReviews</c> plus the queries stats reads from it.</summary>
 public interface IReviewRepository
 {
-    /// <summary>Appends a review row and returns its assigned autoincrement id (for exact undo).</summary>
     Task<long> AppendAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewLog log, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Writes a review row back with the id it had, for a backup being restored. Falls back to
-    /// appending under a fresh id when that id is already taken, so history is never dropped for
-    /// the sake of a number nothing outside this table refers to.
-    /// </summary>
+    /// <summary>Writes the row back with its old id. A fresh id is used when that id is taken so no history is dropped.</summary>
     Task<long> RestoreAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewLog log, CancellationToken cancellationToken);
 
-    /// <summary>Removes a review row by id (undo path).</summary>
     Task<bool> DeleteAsync(SqliteConnection conn, SqliteTransaction tx, long reviewId, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Every review answered in a deck, oldest first. Deliberately all rows: the table carries no
-    /// trash column, and how somebody remembered a card is history of the deck rather than a
-    /// picture of what is in it today.
-    /// </summary>
+    /// <summary>Returns every row on purpose because the table has no trash column.</summary>
     Task<IReadOnlyList<FlashcardReviewLog>> ListAllForDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
 
-    /// <summary>Removes every review row of a deck, for a replace that is putting its history back.</summary>
     Task DeleteForDeckAsync(SqliteConnection conn, SqliteTransaction tx, string deckId, CancellationToken cancellationToken);
 
-    /// <summary>Count of review rows for a deck (test hook / diagnostics).</summary>
     Task<int> CountForDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Every answer recorded against the given cards, ordered by card and then oldest first, which
-    /// is the order a history is written out in.
-    /// </summary>
-    /// <remarks>
-    /// Joined to the cards so a card the trash is holding contributes nothing. Its history is kept
-    /// and comes back with it, but the library cannot see the card, and an export of the library
-    /// must not ship what it cannot see.
-    /// </remarks>
     Task<IReadOnlyList<FlashcardReviewLog>> ListForCardsAsync(
         SqliteConnection conn, IReadOnlyList<string> cardIds, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Every review answered in a deck bound to <paramref name="presetId"/>, oldest first within
-    /// each card. This is the training data for weight fitting, which is why it is grouped by card
-    /// rather than by time: a fit replays one card's history at a time.
-    /// </summary>
-    /// <remarks>
-    /// Rows whose deck no longer exists are left out. The table carries no foreign key, so they
-    /// survive a deck delete, but nothing can say which preset they were answered under.
-    /// </remarks>
+    /// <remarks>Rows whose deck no longer exists are left out since nothing says which preset they used.</remarks>
     Task<IReadOnlyList<FlashcardReviewRow>> ListForPresetAsync(SqliteConnection conn, string presetId, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Passed (grade != Again) over total non-learning reviews for a deck since <paramref name="since"/>.
-    /// Learning-step reviews (state after was Learning) are excluded per the retention definition.
-    /// </summary>
+    /// <summary>Passed means any grade except Again. Learning steps are left out.</summary>
     Task<FlashcardRetentionSample> GetRetentionSampleAsync(SqliteConnection conn, string deckId, DateTimeOffset since, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Passed/total (excluding learning-step reviews) inside each of the windows described by
-    /// <paramref name="boundaries"/>. Window i runs from boundaries[i] up to boundaries[i + 1], so
-    /// N + 1 boundaries describe N windows and the result holds one sample per window, in order.
-    /// </summary>
-    /// <remarks>
-    /// The caller passes instants because a study day starts at a local hour whose distance from
-    /// UTC moves with daylight saving, which the stored timestamps cannot be regrouped by in SQL.
-    /// </remarks>
+    /// <remarks>Instants are passed because a study day starts at a local hour that moves with daylight saving.</remarks>
     Task<IReadOnlyList<FlashcardRetentionSample>> GetRetentionByWindowAsync(
         SqliteConnection conn, string deckId, IReadOnlyList<DateTimeOffset> boundaries, CancellationToken cancellationToken);
 }
@@ -215,7 +173,7 @@ public sealed class ReviewRepository : IReviewRepository
             cmd.Parameters.AddWithValue(names[i], cardIds[i]);
         }
 
-        // Only the loop counter reaches the statement text; every id is a parameter.
+        // Only the loop counter reaches the statement text. Every id is a parameter.
         cmd.CommandText = $"""
             SELECT r.Id, r.CardId, r.DeckId, r.SessionId, r.Grade, r.ReviewedAt, r.ElapsedDays,
                    r.ScheduledDays, r.StabilityAfter, r.DifficultyAfter, r.StateBefore, r.StateAfter, r.Origin
@@ -248,11 +206,7 @@ public sealed class ReviewRepository : IReviewRepository
         return rows;
     }
 
-    // Deliberately reads reviews from held decks and held cards too. This is the history a weight
-    // fit learns from, not a picture of the library as it stands, and how someone remembered a card
-    // last month stays true after they delete it. Dropping thirty days of reviews the moment
-    // something is deleted, and putting them back on a restore, would move the scheduler's
-    // parameters for every deck sharing the preset and then move them straight back again.
+    // Held decks and cards count because the weight fit learns from this history. Dropping rows on delete would move the scheduler parameters for every deck on the preset.
     public async Task<IReadOnlyList<FlashcardReviewRow>> ListForPresetAsync(SqliteConnection conn, string presetId, CancellationToken cancellationToken)
     {
         await using var cmd = conn.CreateCommand();
@@ -266,7 +220,7 @@ public sealed class ReviewRepository : IReviewRepository
         cmd.Parameters.AddWithValue("$preset", presetId);
 
         var rows = new List<FlashcardReviewRow>();
-        // Rows arrive grouped by card, so one string per card is enough for the whole run.
+        // Rows arrive grouped by card so one string serves the whole run.
         var cardId = string.Empty;
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -291,7 +245,7 @@ public sealed class ReviewRepository : IReviewRepository
     public async Task<FlashcardRetentionSample> GetRetentionSampleAsync(SqliteConnection conn, string deckId, DateTimeOffset since, CancellationToken cancellationToken)
     {
         await using var cmd = conn.CreateCommand();
-        // StateAfter = 1 is Learning; exclude those so learning-step reps don't dilute retention.
+        // StateAfter 1 is Learning. Those rows are excluded so learning steps do not dilute retention.
         cmd.CommandText = """
             SELECT
                 SUM(CASE WHEN Grade <> 1 THEN 1 ELSE 0 END),
@@ -328,10 +282,7 @@ public sealed class ReviewRepository : IReviewRepository
             cmd.Parameters.AddWithValue($"$e{i}", FlashcardSqlMap.Ts(boundaries[i + 1]));
         }
 
-        // ReviewedAt is written by FlashcardSqlMap.Ts, which normalises to UTC, so the stored text
-        // compares against a bound exactly as the instants do. Only the loop counter reaches the
-        // statement text; the bounds are parameters. StateAfter = 1 is Learning, excluded so
-        // learning-step reps do not dilute retention.
+        // ReviewedAt is stored as UTC text so a string comparison against a bound matches the instants.
         cmd.CommandText = $"""
             WITH windows(Idx, Start, Stop) AS (VALUES {values})
             SELECT w.Idx,

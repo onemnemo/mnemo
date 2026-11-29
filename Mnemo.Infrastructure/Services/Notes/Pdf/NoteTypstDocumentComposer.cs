@@ -13,24 +13,15 @@ using Mnemo.Infrastructure.Services.Notes.Markdown;
 
 namespace Mnemo.Infrastructure.Services.Notes.Pdf;
 
-/// <summary>
-/// Maps a <see cref="Note"/> to a Typst source document, dispatching per <see cref="BlockType"/>.
-/// Math renders through mitex as vector glyphs; there is no LaTeX-to-Unicode degrade.
-///
-/// Every escaping and mitex-fencing rule here was verified against the pinned typst 0.15.1 binary.
-/// </summary>
+/// <summary>Escaping rules were verified against the pinned Typst binary.</summary>
 internal static class NoteTypstDocumentComposer
 {
     private const string MitexImport = "@preview/mitex:0.2.7";
 
-    // Embedded fonts (New Computer Modern / Libertinus / DejaVu) carry no bullet glyph, so the list
-    // marker is drawn rather than typeset. This renders on every machine regardless of system fonts.
+    // The embedded fonts have no bullet glyph. The marker is drawn so every machine renders it alike.
     private const string BulletMarker = "box(baseline: -0.05em, circle(radius: 0.11em, fill: black))";
 
-    /// <summary>
-    /// The ring and the square the editor draws one and two levels down a nested list; past the
-    /// third level the cycle repeats, as it does on screen.
-    /// </summary>
+    /// The editor draws a ring one level down and a square two levels down. The cycle repeats past the third level.
     private const string RingMarker = "box(baseline: -0.05em, circle(radius: 0.11em, stroke: 0.6pt + black))";
     private const string SquareMarker = "box(baseline: -0.05em, rect(width: 0.2em, height: 0.2em, fill: black))";
 
@@ -41,10 +32,7 @@ internal static class NoteTypstDocumentComposer
         _ => BulletMarker
     };
 
-    /// <summary>
-    /// Letters one level down and roman numerals two, matching the editor's labels; null at the
-    /// top, which keeps Typst's default and the exact output every existing list has.
-    /// </summary>
+    /// Matches the editor's labels. Null keeps Typst's default output at the top.
     private static string? EnumNumberingAt(int listDepth) => (listDepth % 3) switch
     {
         1 => "a.",
@@ -69,8 +57,7 @@ internal static class NoteTypstDocumentComposer
 
         var tagged = EmitTags(sb, note, options);
 
-        // The rule closes off whatever masthead there was. Without a title or tags there is nothing
-        // above it, and a line across the top of the first page is just a line.
+        // The rule is drawn only when something sits above it.
         if (titled || tagged)
             sb.Append("#line(length: 100%, stroke: 0.5pt + rgb(\"#d0d0d0\"))\n\n");
 
@@ -117,8 +104,6 @@ internal static class NoteTypstDocumentComposer
         AppendHeader(sb, options.Header);
 
         sb.Append(")\n");
-        // Geist (the app's UI face) with the embedded serif as a fallback, so a PDF reads like the
-        // note on screen instead of a LaTeX paper. Code uses Geist Mono to match the editor.
         sb.Append("#set text(font: (\"Geist\", \"New Computer Modern\"), size: ")
           .Append(Pt(options.BaseFontSizePt)).Append(", fill: rgb(\"#000000\"))\n");
         sb.Append("#show raw: set text(font: (\"Geist Mono\", \"DejaVu Sans Mono\"))\n");
@@ -126,11 +111,11 @@ internal static class NoteTypstDocumentComposer
         sb.Append('\n');
     }
 
-    // Quotes are escaped too, or Typst curls them into smart quotes and the header stops reading as typed.
+    // Quotes are escaped too or Typst would curl them into smart quotes.
     private static string EscapeHeaderText(string text) =>
         EscapeMarkup(text).Replace("\"", "\\\"").Replace("'", "\\'");
 
-    // A three column grid in small grey text. Nothing at all is written when no field has text.
+    // Nothing is written when no field has text.
     private static void AppendHeader(StringBuilder sb, NotePdfHeader header)
     {
         var cells = new string[3];
@@ -156,15 +141,7 @@ internal static class NoteTypstDocumentComposer
             : grid.ToString());
     }
 
-    /// <summary>
-    /// What Typst puts in the page footer.
-    /// </summary>
-    /// <remarks>
-    /// The first two are patterns, where a digit is a counter and everything else is literal. The
-    /// worded form cannot be: a pattern reads <c>a</c>, <c>i</c> and friends as counters too, so
-    /// "Page 1 of 1" prints as "Pbge 7". Words go through a function instead, where the literal parts
-    /// are ordinary content and only the two accessors count anything.
-    /// </remarks>
+    /// <remarks>A pattern reads <c>a</c> and <c>i</c> as counters. A worded format goes through a function instead.</remarks>
     private static string PageNumberPattern(NotePdfExportOptions options)
     {
         if (options.PageNumberFormat == NotePdfPageNumberFormat.CurrentPage)
@@ -189,11 +166,10 @@ internal static class NoteTypstDocumentComposer
             });
         }
 
-        // Variadic because a page numbering function is handed the page and the total together.
+        // Variadic because Typst passes the page and the total together.
         return "(..n) => [" + body + "]";
     }
 
-    /// <summary>The note's tags as tinted pills under its title. Returns whether anything was drawn.</summary>
     private static bool EmitTags(StringBuilder sb, Note note, NotePdfExportOptions options)
     {
         if (!options.IncludeTags || note.Tags is not { Count: > 0 })
@@ -210,11 +186,10 @@ internal static class NoteTypstDocumentComposer
         sb.Append("#block(below: 8pt)[");
         for (var i = 0; i < tags.Count; i++)
         {
-            // A plain space between the pills, not #h: a run of tags has to be allowed to wrap.
+            // A plain space lets a run of tags wrap.
             if (i > 0)
                 sb.Append(' ');
 
-            // The same hue-per-label the editor's chips use, at the lightness a white page wants.
             var hue = HueOf(tags[i]).ToString(CultureInfo.InvariantCulture);
             var fill = options.RenderColors ? $"oklch(93%, 0.055, {hue}deg)" : "rgb(\"#f2f2f3\")";
             var ink = options.RenderColors ? $"oklch(42%, 0.11, {hue}deg)" : "rgb(\"#5f5f5f\")";
@@ -228,7 +203,6 @@ internal static class NoteTypstDocumentComposer
         return true;
     }
 
-    // Mirrors the editor's tag chips so a tag keeps its colour from screen to paper.
     private static int HueOf(string label)
     {
         var hash = 0;
@@ -237,8 +211,7 @@ internal static class NoteTypstDocumentComposer
         return hash;
     }
 
-    // Prefer structured blocks, fall back to the markdown content string, then to a single text
-    // block, so a note from any era still renders.
+    // Notes without blocks still render from their markdown or a single text block.
     internal static List<Block> GetOrderedBlocksForExport(Note note)
     {
         if (note.Blocks is { Count: > 0 })
@@ -269,21 +242,13 @@ internal static class NoteTypstDocumentComposer
         ];
     }
 
-    /// <summary>
-    /// Where a run of numbered items stands: the number the next one takes, or none while no run
-    /// is open. A run starts at the number its first item stores, as in the editor, and every later
-    /// item counts on from there.
-    /// </summary>
+    /// A run starts at the number its first item stores as the editor does.
     private sealed class NumberRun
     {
         private int? _next;
 
         public void End() => _next = null;
 
-        /// <summary>
-        /// The number <paramref name="first"/> takes, opening the run on it when none is open, with
-        /// <paramref name="count"/> items counted from there.
-        /// </summary>
         public int Take(Block first, int count, int listDepth)
         {
             var start = _next ?? NumberedListStart.Of(first, listDepth);
@@ -292,11 +257,7 @@ internal static class NoteTypstDocumentComposer
         }
     }
 
-    /// <summary>
-    /// Sibling blocks in order. Consecutive numbered items become one enumeration, so their
-    /// numbers align on the widest label, and the run they form continues through a column
-    /// container the way it does on screen.
-    /// </summary>
+    /// Consecutive numbered items form one enumeration so their numbers align on the widest label.
     private static void EmitBlocks(StringBuilder sb, IEnumerable<Block> blocks, NotePdfExportOptions options, INoteTypstAssetResolver? assets, int listDepth, NumberRun run)
     {
         var ordered = blocks.OrderBy(b => b.Order).ToList();
@@ -316,11 +277,7 @@ internal static class NoteTypstDocumentComposer
         }
     }
 
-    /// <summary>
-    /// <paramref name="listDepth"/> is how many list items enclose the block, which decides a
-    /// nested item's marker and numbering style. Any block that is neither a numbered item nor a
-    /// column container restarts the numbering, as it does in the editor.
-    /// </summary>
+    /// Any block that is neither a numbered item nor a column container restarts the numbering as the editor does.
     private static void EmitBlock(StringBuilder sb, Block block, NotePdfExportOptions options, INoteTypstAssetResolver? assets, int listDepth, NumberRun run)
     {
         switch (block.Type)
@@ -331,8 +288,7 @@ internal static class NoteTypstDocumentComposer
                     EmitSubpage(sb, block, options);
                 return;
             case BlockType.ColumnGroup:
-                // Transparent to the numbering: its blocks continue the run they sit in, and
-                // the container itself neither counts nor restarts it.
+                // Transparent to the numbering so its blocks continue the run they sit in.
                 if (block.Children is { Count: > 0 })
                     EmitBlocks(sb, block.Children, options, assets, listDepth, run);
                 return;
@@ -349,10 +305,7 @@ internal static class NoteTypstDocumentComposer
         }
     }
 
-    /// <summary>
-    /// A run of numbered items as one enumeration, wide so its items sit a block apart like every
-    /// other block on the page. Each item's children are a run of their own, one level down.
-    /// </summary>
+    /// Items sit a block apart like other blocks on the page. Each item's children are a run of their own.
     private static void EmitNumberedItems(StringBuilder sb, List<Block> items, NotePdfExportOptions options, INoteTypstAssetResolver? assets, int listDepth, NumberRun run)
     {
         sb.Append("#enum(start: ").Append(run.Take(items[0], items.Count, listDepth));
@@ -373,12 +326,7 @@ internal static class NoteTypstDocumentComposer
         sb.Append("\n\n");
     }
 
-    /// <summary>
-    /// A block's children, after its own content: inside a list item's content, so Typst indents
-    /// them under the text. Nothing is emitted for a leaf, so a block without children keeps its
-    /// exact output. The break before them is a paragraph break, because a nested paragraph is a
-    /// block of its own on screen and one newline would only be a space in front of it.
-    /// </summary>
+    /// The break before children is a paragraph break because a nested paragraph is its own block on screen.
     private static void EmitNestedItems(StringBuilder sb, Block item, NotePdfExportOptions options, INoteTypstAssetResolver? assets, int listDepth)
     {
         if (item.Children is not { Count: > 0 })
@@ -388,7 +336,7 @@ internal static class NoteTypstDocumentComposer
         EmitBlocks(sb, item.Children, options, assets, listDepth, new NumberRun());
     }
 
-    // Transparent to the numbering, left column first and then the right, as on screen.
+    // Transparent to the numbering. Left column first then right as on screen.
     private static void EmitTwoColumn(StringBuilder sb, Block block, NotePdfExportOptions options, INoteTypstAssetResolver? assets, int listDepth, NumberRun run)
     {
         var ratio = 0.5;
@@ -450,7 +398,7 @@ internal static class NoteTypstDocumentComposer
                 break;
             case BlockType.Checklist:
             {
-                // The box is drawn rather than typeset, since no bundled font has a checkbox glyph.
+                // The box is drawn because no bundled font has a checkbox glyph.
                 var done = IsChecklistChecked(block);
                 sb.Append("#grid(columns: (auto, 1fr), column-gutter: 0.55em, [");
                 sb.Append(done ? CheckedBox : EmptyBox);
@@ -463,8 +411,7 @@ internal static class NoteTypstDocumentComposer
                 sb.Append("])\n\n");
                 if (block.Children is { Count: > 0 })
                 {
-                    // A checkbox item is a paragraph, not a list function, so its nested list is
-                    // indented by hand to sit where a list's own would.
+                    // Checkbox items are paragraphs so the nested list is indented by hand.
                     sb.Append("#pad(left: 1.5em)[");
                     EmitNestedItems(sb, block, options, assets, listDepth + 1);
                     sb.Append("]\n\n");
@@ -521,8 +468,7 @@ internal static class NoteTypstDocumentComposer
                 break;
             case BlockType.Text:
             default:
-                // An equation or a fraction has no display text of its own, so a paragraph
-                // holding only one of those still has something to print.
+                // A paragraph of only equations or fractions has no display text and still prints.
                 if (!string.IsNullOrWhiteSpace(block.Content) || block.Spans.Any(span => span is not TextSpan))
                 {
                     EmitInline(sb, block.Spans, options);
@@ -531,20 +477,12 @@ internal static class NoteTypstDocumentComposer
                 break;
         }
 
-        // Any block may hold block children on the wire, not only a list item. A bullet or a
-        // checkbox item prints its children inside its own marker above, a numbered item is
-        // drawn by its run and never comes through here, and a table's children are its rows
-        // and cells, which the table has already drawn; everything else prints them in flow
-        // right after itself, as the editor draws them.
+        // Bullet and checkbox items print children inside their marker. Numbered items are drawn by their run. Tables draw their own cells.
         if (block.Type is not (BlockType.BulletList or BlockType.Checklist or BlockType.Table))
             EmitNestedItems(sb, block, options, assets, listDepth);
     }
 
-    /// <summary>
-    /// A sub-page row. On paper it cannot be followed, so it prints as what it is by then: the name
-    /// of something that lives elsewhere. The leading glyph is drawn rather than typeset, for the same
-    /// reason the list bullet is, and the underline is a rule under a name rather than link blue.
-    /// </summary>
+    /// On paper a sub-page cannot be followed so it prints as the name of the note it points to.
     private static void EmitSubpage(StringBuilder sb, Block block, NotePdfExportOptions options)
     {
         var reference = MatchedPayload<PagePayload>(block)?.ReferenceNoteId;
@@ -570,8 +508,7 @@ internal static class NoteTypstDocumentComposer
         return options.MissingSubpageTitle;
     }
 
-    // A real heading rather than sized text: it stays with the paragraph it introduces across a
-    // page break and the PDF gets an outline. Its size, weight and spacing are the preamble's.
+    // A real heading keeps its paragraph across a page break and gives the PDF an outline.
     private static void EmitHeading(StringBuilder sb, Block block, NotePdfExportOptions options, int level)
     {
         sb.Append("#heading(level: ").Append(level).Append(")[");
@@ -579,7 +516,7 @@ internal static class NoteTypstDocumentComposer
         sb.Append("]\n\n");
     }
 
-    // Maps the editor's language names to the ones Typst knows.
+    // Maps the editor's language names to the names Typst accepts.
     private static string? TypstLanguage(string? stored)
     {
         var name = stored?.Trim().ToLowerInvariant();
@@ -612,8 +549,6 @@ internal static class NoteTypstDocumentComposer
             sb.Append(", lang: \"").Append(EscapeString(lang)).Append('"');
         sb.Append(")]\n");
 
-        // Same rank and colour as a figure's caption, because it is the same thing:
-        // the line that says what the reader is looking at.
         var caption = payload?.Caption;
         if (!string.IsNullOrWhiteSpace(caption))
         {
@@ -624,16 +559,7 @@ internal static class NoteTypstDocumentComposer
         sb.Append('\n');
     }
 
-    /// <summary>
-    /// A table, as Typst's own.
-    /// </summary>
-    /// <remarks>
-    /// Column widths are emitted as fractions of the measure rather than in points: the editor's
-    /// pixels mean nothing on A5 in landscape, but the proportions the user set are exactly what they
-    /// were choosing. A header row and header column are drawn as the editor draws them, on the
-    /// sunken surface and set bold, so the printed table reads the same way as the one on screen. A
-    /// tinted cell takes the editor's pale tint, and prints without it when colours are off.
-    /// </remarks>
+    /// <remarks>Column widths are fractions of the table because editor pixels do not map to a page.</remarks>
     private static void EmitTable(StringBuilder sb, Block block, NotePdfExportOptions options)
     {
         var rows = (block.Children ?? []).OrderBy(r => r.Order).ToList();
@@ -675,8 +601,7 @@ internal static class NoteTypstDocumentComposer
         }
 
         sb.Append("),\n  inset: 6pt,\n  stroke: 0.5pt + rgb(\"#d4d4d4\"),\n");
-        // Any row or column can be a header, so the shade is looked up from a flag
-        // per row and per column rather than pinned to the first of each.
+        // Any row or column can be a header. The shade is looked up per row and per column.
         var headerShade = TypstBoolArray(payload?.HeaderRows, rows.Count) + ".at(row) or "
             + TypstBoolArray(payload?.HeaderColumns, columns) + ".at(column)";
         sb.Append(tinted
@@ -707,7 +632,6 @@ internal static class NoteTypstDocumentComposer
         sb.Append(")\n\n");
     }
 
-    // The editor's cell tints at their light-theme lightness and chroma, one hue per name.
     private static readonly Dictionary<string, string> CellTints = new(StringComparer.OrdinalIgnoreCase)
     {
         ["grey"] = NotePdfSwatches.OklchToHex("oklch(0.972 0.0052 260)"),
@@ -725,11 +649,7 @@ internal static class NoteTypstDocumentComposer
             ? hex
             : null;
 
-    /// <summary>
-    /// A Typst boolean array of exactly <paramref name="count"/> entries, so <c>fill</c> can index
-    /// it by row or column. A one-element array needs the trailing comma or Typst reads it as a
-    /// parenthesised boolean rather than an array.
-    /// </summary>
+    /// A one element array needs a trailing comma to be read as an array rather than a boolean.
     private static string TypstBoolArray(IReadOnlyList<bool>? flags, int count)
     {
         var sb = new StringBuilder("(");
@@ -746,11 +666,7 @@ internal static class NoteTypstDocumentComposer
         return sb.ToString();
     }
 
-    /// <summary>
-    /// The Typst column width for a stored image, in points: the stored pixel width scaled to
-    /// points and clamped to a sane range. Shared by the uncropped and cropped image paths so a
-    /// stored width renders at the same physical width in both.
-    /// </summary>
+    /// The cropped and uncropped paths share this width so both render at the same size.
     private static string ImageColumnWidthPt(double width) => Pt((float)Math.Clamp(width * 0.75, 48, 520));
 
     private static void EmitImage(StringBuilder sb, Block block, NotePdfExportOptions options, INoteTypstAssetResolver? assets)
@@ -789,19 +705,7 @@ internal static class NoteTypstDocumentComposer
         sb.Append("]\n\n");
     }
 
-    /// <summary>
-    /// A cropped image, as a frame the picture is placed behind and clipped to.
-    ///
-    /// Typst has no crop, so the window is built from what it does have: a box of the frame's shape
-    /// with <c>clip</c>, holding the whole image scaled up by the reciprocal of the window and
-    /// shifted so the window's top left lands on the frame's. <c>fit: "stretch"</c> is not optional:
-    /// the default re-fits the image inside the box and undoes exactly the scaling this depends on.
-    ///
-    /// The frame needs an absolute width, because Typst cannot derive a height from a ratio without
-    /// one, and an image that was never resized has no stored width. That case reads the available
-    /// width off <c>layout</c> instead, which is the same rule the editor draws by, where an
-    /// unresized cropped image takes the column.
-    /// </summary>
+    /// Typst has no crop. The image is placed in a clipped frame with fit "stretch", since the default refits it.
     private static void AppendCroppedImage(StringBuilder sb, string resolved, ImageCrop crop, double width)
     {
         var frame = width > 0
@@ -847,7 +751,7 @@ internal static class NoteTypstDocumentComposer
         sb.Append("#align(").Append(align).Append(")[");
         if (widthPt > 0)
             sb.Append("#box(width: ").Append(Pt(widthPt)).Append(")[");
-        // SVG bytes embed in-memory; image.decode does not exist in typst 0.15.
+        // SVG bytes embed in memory because image.decode does not exist in typst 0.15.
         sb.Append("#image(bytes(\"").Append(EscapeString(svg)).Append("\"), format: \"svg\")");
         if (widthPt > 0)
             sb.Append(']');
@@ -860,8 +764,6 @@ internal static class NoteTypstDocumentComposer
           .Append(EscapeString(source)).Append("\", block: true)]\n\n");
     }
 
-    // === Inline content ===
-
     private static void EmitInline(StringBuilder sb, IReadOnlyList<InlineSpan> spans, NotePdfExportOptions options)
     {
         for (var i = 0; i < spans.Count; i++)
@@ -870,8 +772,7 @@ internal static class NoteTypstDocumentComposer
             {
                 case TextSpan text:
                 {
-                    // A newline inside the line is a soft break the editor shows. One at the very
-                    // end of the block is not shown there, so it is not printed here either.
+                    // A trailing newline is not shown in the editor and is not printed either.
                     var content = i == spans.Count - 1 ? text.Text.TrimEnd('\r', '\n') : text.Text;
                     if (content.Length > 0)
                         sb.Append(StyleFragment(BaseText(content, text.Style), text.Style, options));
@@ -887,7 +788,7 @@ internal static class NoteTypstDocumentComposer
                 case FractionSpan fraction:
                 {
                     var inner = new StringBuilder();
-                    // Numerator/denominator are integers, so the LaTeX can never contain a backtick.
+                    // Numerator and denominator are integers so the LaTeX can never contain a backtick.
                     EmitMitex(inner, $"\\frac{{{fraction.Numerator}}}{{{fraction.Denominator}}}", displayStyle: false);
                     sb.Append(StyleFragment(inner.ToString(), fraction.Style with { Code = false }, options));
                     break;
@@ -896,7 +797,6 @@ internal static class NoteTypstDocumentComposer
         }
     }
 
-    // A code-styled span becomes inline #raw (verbatim, no markup); everything else is escaped markup.
     private static string BaseText(string content, TextStyle style) =>
         style.Code
             ? $"#highlight(fill: rgb(\"#eeeeee\"))[#raw(\"{EscapeString(content)}\")]"
@@ -921,7 +821,7 @@ internal static class NoteTypstDocumentComposer
 
         if (options.RenderColors)
         {
-            // A plain highlight is the yellow swatch, as in the editor.
+            // A plain highlight uses the yellow swatch the editor also uses.
             if (style.Highlight)
                 fragment = ResolveSwatchColor(options.BackgroundSwatchHexByName, "swatch7") is { } mark
                     ? $"#highlight(fill: rgb(\"{mark}\"))[{fragment}]"
@@ -930,8 +830,6 @@ internal static class NoteTypstDocumentComposer
                 fragment = $"#highlight(fill: rgb(\"{bg}\"))[{fragment}]";
         }
 
-        // Foreground wins over link blue. Link color applies even when colors are otherwise
-        // suppressed, since a link must read as a link.
         var fg = options.RenderColors ? ResolveSwatchColor(options.ForegroundSwatchHexByName, style.ForegroundColor) : null;
         var linkHex = ResolveSwatchColor(options.ForegroundSwatchHexByName, "swatch3") ?? "#1d4ed8";
         var colorHex = fg ?? (hasLink ? linkHex : null);
@@ -941,26 +839,18 @@ internal static class NoteTypstDocumentComposer
         if (hasLink && IsSafeLinkUrl(style.LinkUrl!))
             fragment = $"#link(\"{EscapeString(style.LinkUrl!.Trim())}\")[{fragment}]";
 
-        // In markup an embedded expression keeps parsing past its own end: `#strong[a](b)` reads
-        // the parenthesis as call arguments and `#mi(..).c` as a field access, and the note fails
-        // to compile. A semicolon ends the expression and is not printed, so whatever the next
-        // span starts with is text again. Every wrapper above and every expression handed in
-        // starts with a hash; escaped text never does.
+        // An embedded expression keeps parsing past its end in markup so a hash fragment must end with a semicolon.
         return fragment.StartsWith('#') ? fragment + ";" : fragment;
     }
 
-    // Emits a mitex call, guarding the raw block against backticks in the LaTeX. No backtick uses a
-    // single-backtick inline raw; a backtick present forces a block fence (>= 3, longest run + 1)
-    // with a leading newline so Typst does not read leading LaTeX as a raw language tag.
+    // A longer fence is used when the LaTeX holds a backtick. A leading newline stops Typst reading the LaTeX as a language tag.
     private static void EmitMitex(StringBuilder sb, string? latex, bool displayStyle)
     {
         var body = LatexUnicode.Normalize((latex ?? string.Empty).Trim());
         if (displayStyle && body.Length > 0)
             body = "\\displaystyle " + body;
 
-        // `mitex` is a block: it breaks the paragraph and centres its content, which is right
-        // for an equation block and wrong for an equation inside a sentence. `mi` is the
-        // inline form, so an inline span keeps its place in the line and its left alignment.
+        // mitex is a block that breaks the paragraph so inline equations use mi to stay in the line.
         sb.Append(displayStyle ? "#mitex(" : "#mi(");
         if (!body.Contains('`'))
         {
@@ -986,11 +876,7 @@ internal static class NoteTypstDocumentComposer
         return longest;
     }
 
-    // === Escaping (verified against typst 0.15.1) ===
-
-    // Prefix a backslash before every Typst markup metacharacter. Over-escaping the sequence markers
-    // (- + = / .) is harmless: the binary renders each escaped char literally, which sidesteps any
-    // line-start / content-start ambiguity without tracking position.
+    // Over-escaping sequence markers is harmless and avoids line-start ambiguity without tracking position.
     private static string EscapeMarkup(string text)
     {
         if (string.IsNullOrEmpty(text))
@@ -1007,8 +893,7 @@ internal static class NoteTypstDocumentComposer
                 case '=': case '-': case '+': case '/': case '.':
                     sb.Append('\\').Append(c);
                     break;
-                // A bare newline in markup is a space. The editor shows it as a line break, so
-                // it becomes one; either line ending counts once.
+                // A bare newline is a space in markup but the editor shows a line break so it becomes one.
                 case '\r':
                     if (i + 1 < text.Length && text[i + 1] == '\n')
                         i++;
@@ -1025,9 +910,7 @@ internal static class NoteTypstDocumentComposer
         return sb.ToString();
     }
 
-    // Typst string-literal escaping. A literal backslash is doubled first, so LaTeX/code escapes like
-    // \t or \n survive as text instead of being reinterpreted as control characters. Newlines stay
-    // literal so multi-line code blocks keep their line breaks.
+    // Backslashes are doubled first so LaTeX escapes like \t survive as text. Newlines stay literal for multi-line code.
     private static string EscapeString(string text)
     {
         if (string.IsNullOrEmpty(text))
@@ -1037,11 +920,7 @@ internal static class NoteTypstDocumentComposer
                    .Replace("\"", "\\\"", StringComparison.Ordinal);
     }
 
-    // === Payload / meta helpers ===
-
-    // Type and Payload.kind can legally disagree in the wire format. Returning the payload only when
-    // it matches the block's type keeps the composer from ever rendering the wrong-kind data; a
-    // mismatched payload is ignored and the block falls back to its spans.
+    // A payload is used only when its kind matches the block type. Mismatched data is ignored.
     private static T? MatchedPayload<T>(Block block) where T : BlockPayload =>
         block.Payload as T;
 
@@ -1073,15 +952,13 @@ internal static class NoteTypstDocumentComposer
         return false;
     }
 
-    // Only well-known safe schemes become real links; anything else (javascript:, data:, file: ...)
-    // renders as styled text with no link target. This keeps the export from carrying an unsafe URL,
-    // mirroring the editor's link-mark href gate.
+    // Only safe schemes become links so javascript and data URLs never reach the export.
     private static bool IsSafeLinkUrl(string url)
     {
         var value = url.Trim();
         var colon = value.IndexOf(':');
         if (colon < 0)
-            return false; // relative or scheme-less: not a navigable external link in a PDF
+            return false; // A relative link cannot be followed in a PDF.
         var scheme = value[..colon].ToLowerInvariant();
         return scheme is "http" or "https" or "mailto" or "tel";
     }
@@ -1105,8 +982,6 @@ internal static class NoteTypstDocumentComposer
 
         return Regex.IsMatch(token, "^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$") ? token : null;
     }
-
-    // === Sketch PDF helpers ===
 
     internal static string NormalizeSketchSvgForPdf(string svg, NotePdfExportOptions options)
     {
@@ -1144,22 +1019,12 @@ internal static class NoteTypstDocumentComposer
         return (widthPt, NormalizeAlign(payload.Align));
     }
 
-    // === Formatting ===
-
     internal static string Pt(double value) => Num(value) + "pt";
 
     internal static string Num(double value) =>
         Math.Round(value, 3).ToString("0.###", CultureInfo.InvariantCulture);
 
-    /// <summary>
-    /// A dimensionless ratio, held finer than a point measurement needs to be.
-    ///
-    /// These are multiplied by a length before they become one, so three decimals here is not a
-    /// thousandth of a point, it is a thousandth of the frame. A crop pinned to the source's right
-    /// or bottom edge is where that shows: the placed image lands a hair short of the clip box and
-    /// a sliver of background appears along the edge, which is precisely the crop nobody would
-    /// suspect the formatter of.
-    /// </summary>
+    /// Six decimals because fewer would leave a visible sliver at a crop's edge.
     private static string Ratio(double value) =>
         Math.Round(value, 6).ToString("0.######", CultureInfo.InvariantCulture);
 }

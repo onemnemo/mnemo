@@ -1,13 +1,13 @@
 namespace Mnemo.Infrastructure.Services.Library;
 
-/// <summary>The tables behind the shared folder tree. Created with IF NOT EXISTS by every store that reads them.</summary>
+/// <summary>Created with IF NOT EXISTS by every store that reads them.</summary>
 public static class LibrarySchema
 {
     /// <summary>The value the migration writes once folders have moved into <c>LibraryFolders</c>.</summary>
     public const int Version = 1;
 
     /// <summary>
-    /// No foreign keys on purpose: items keep their own FolderId and a missing folder reads as the
+    /// No foreign keys on purpose. Items keep their own FolderId and a missing folder reads as the
     /// root. TrashId is the entry id in the shared ledger while the trash holds the row.
     /// </summary>
     public const string CreateSql = """

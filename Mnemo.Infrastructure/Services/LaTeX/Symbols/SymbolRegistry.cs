@@ -7,7 +7,6 @@ public static class SymbolRegistry
 {
     private static readonly ConcurrentDictionary<string, string> _symbols = new()
     {
-        // Greek lowercase
         ["alpha"] = "α",
         ["beta"] = "β",
         ["gamma"] = "γ",
@@ -32,7 +31,6 @@ public static class SymbolRegistry
         ["psi"] = "ψ",
         ["omega"] = "ω",
 
-        // Greek uppercase
         ["Gamma"] = "Γ",
         ["Delta"] = "Δ",
         ["Theta"] = "Θ",
@@ -44,7 +42,6 @@ public static class SymbolRegistry
         ["Psi"] = "Ψ",
         ["Omega"] = "Ω",
 
-        // Mathematical operators
         ["times"] = "×",
         ["div"] = "÷",
         ["pm"] = "±",
@@ -55,7 +52,6 @@ public static class SymbolRegistry
         ["circ"] = "∘",
         ["bullet"] = "•",
 
-        // Relations
         ["leq"] = "≤",
         ["geq"] = "≥",
         ["neq"] = "≠",
@@ -66,7 +62,6 @@ public static class SymbolRegistry
         ["ll"] = "≪",
         ["gg"] = "≫",
 
-        // Arrows
         ["rightarrow"] = "→",
         ["leftarrow"] = "←",
         ["Rightarrow"] = "⇒",
@@ -75,7 +70,6 @@ public static class SymbolRegistry
         ["Leftrightarrow"] = "⇔",
         ["to"] = "→",
 
-        // Set theory
         ["in"] = "∈",
         ["notin"] = "∉",
         ["subset"] = "⊂",
@@ -87,7 +81,6 @@ public static class SymbolRegistry
         ["emptyset"] = "∅",
         ["varnothing"] = "∅",
 
-        // Calculus
         ["infty"] = "∞",
         ["partial"] = "∂",
         ["nabla"] = "∇",
@@ -95,14 +88,12 @@ public static class SymbolRegistry
         ["sum"] = "∑",
         ["prod"] = "∏",
 
-        // Logic
         ["forall"] = "∀",
         ["exists"] = "∃",
         ["neg"] = "¬",
         ["wedge"] = "∧",
         ["vee"] = "∨",
 
-        // Miscellaneous
         ["hbar"] = "ℏ",
         ["ell"] = "ℓ",
         ["Re"] = "ℜ",
@@ -117,7 +108,6 @@ public static class SymbolRegistry
         ["parallel"] = "∥",
         ["perp"] = "⊥",
 
-        // Additional Greek letters
         ["varepsilon"] = "ε",
         ["varphi"] = "φ",
         ["vartheta"] = "ϑ",
@@ -125,7 +115,6 @@ public static class SymbolRegistry
         ["varrho"] = "ϱ",
         ["varsigma"] = "ς",
 
-        // Binary operators
         ["oplus"] = "⊕",
         ["ominus"] = "⊖",
         ["otimes"] = "⊗",
@@ -143,7 +132,6 @@ public static class SymbolRegistry
         ["wr"] = "≀",
         ["setminus"] = "∖",
 
-        // Relations
         ["cong"] = "≅",
         ["simeq"] = "≃",
         ["asymp"] = "≍",
@@ -159,7 +147,6 @@ public static class SymbolRegistry
         ["dashv"] = "⊣",
         ["bowtie"] = "⋈",
 
-        // Arrows
         ["uparrow"] = "↑",
         ["downarrow"] = "↓",
         ["updownarrow"] = "↕",
@@ -180,7 +167,6 @@ public static class SymbolRegistry
         ["Longleftarrow"] = "⟸",
         ["Longleftrightarrow"] = "⟺",
 
-        // Large operators
         ["bigcup"] = "⋃",
         ["bigcap"] = "⋂",
         ["bigoplus"] = "⨁",
@@ -193,7 +179,6 @@ public static class SymbolRegistry
         ["iint"] = "∬",
         ["iiint"] = "∭",
 
-        // Delimiters
         ["langle"] = "⟨",
         ["rangle"] = "⟩",
         ["lfloor"] = "⌊",
@@ -205,7 +190,6 @@ public static class SymbolRegistry
         ["lbrack"] = "[",
         ["rbrack"] = "]",
 
-        // Additional symbols
         ["aleph"] = "ℵ",
         ["beth"] = "ℶ",
         ["gimel"] = "ℷ",
@@ -224,14 +208,12 @@ public static class SymbolRegistry
         ["checkmark"] = "✓",
         ["maltese"] = "✠",
 
-        // Dots
         ["cdots"] = "⋯",
         ["ldots"] = "…",
         ["vdots"] = "⋮",
         ["ddots"] = "⋱",
         ["dots"] = "…",
 
-        // Blackboard bold (mathbb)
         ["mathbb{R}"] = "ℝ",
         ["mathbb{N}"] = "ℕ",
         ["mathbb{Z}"] = "ℤ",
@@ -243,7 +225,6 @@ public static class SymbolRegistry
         ["mathbb{A}"] = "𝔸",
         ["mathbb{E}"] = "𝔼",
 
-        // Bold (mathbf) - Mathematical Bold characters
         ["mathbf{A}"] = "\U0001D400",
         ["mathbf{B}"] = "\U0001D401",
         ["mathbf{C}"] = "\U0001D402",

@@ -7,27 +7,14 @@ using System.Xml;
 
 namespace Mnemo.Infrastructure.Services;
 
-/// <summary>
-/// Rewrites an SVG so that it holds drawing and nothing else. What is kept is an allowlist of
-/// drawing elements and presentation attributes. Everything outside it is dropped, together with
-/// the children of a dropped element.
-/// </summary>
-/// <remarks>
-/// A stored SVG is served from the loopback host, where a script in it would run with the host's
-/// origin if the file were opened as a page. The file is parsed with DTD processing off, so a
-/// DOCTYPE is skipped and an entity it declared is never expanded. A reference to an entity that
-/// was not declared in the file is a parse error and refuses the file. Links and url() values
-/// that leave the document are dropped, so a card cannot load anything from the network.
-/// </remarks>
+/// <summary>DTD processing is off. Links and url() values that leave the document are dropped so no script runs with the host origin.</summary>
 public static class SvgSanitizer
 {
-    /// <summary>Elements nested deeper than this are refused, which bounds the work a hostile file can ask for.</summary>
+    // Bounds the work a hostile file can ask for.
     private const int MaxDepth = 64;
 
-    /// <summary>A file with more elements than this is refused.</summary>
     private const int MaxElements = 20_000;
 
-    /// <summary>The most shapes a file may draw once every use element is expanded.</summary>
     private const int MaxExpandedElements = 100_000;
 
     private const string SvgNamespace = "http://www.w3.org/2000/svg";
@@ -59,8 +46,7 @@ public static class SvgSanitizer
         "patternTransform", "markerWidth", "markerHeight", "markerUnits", "refX", "refY", "orient",
     };
 
-    // Properties a style attribute may set. Each is also a presentation attribute, so nothing is
-    // lost by refusing the rest.
+    // Each property is also a presentation attribute so refusing the rest loses nothing.
     private static readonly HashSet<string> StyleProperties = new(StringComparer.Ordinal)
     {
         "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap",
@@ -72,9 +58,7 @@ public static class SvgSanitizer
         "clip-path", "mask", "marker-start", "marker-mid", "marker-end",
     };
 
-    // A style value is colours, numbers with units, keywords and quoted family names. The only
-    // function calls are a local url(#id) and the colour functions. A backslash, an at-rule or any
-    // other bracket does not match, so an escaped or nested form of a hostile value is refused.
+    // Backslashes at-rules and other brackets are refused so an escaped or nested hostile value cannot pass.
     private static readonly Regex StyleValue = new(
         @"^(?:[#\w\s.,%+\-/'""]|url\(\s*['""]?#[\w.\-]+['""]?\s*\)|(?:rgba?|hsla?)\([\d\s.,%+\-/a-z]*\))+$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
@@ -85,10 +69,7 @@ public static class SvgSanitizer
         @"javascript\s*:|\bdata\s*:|@import|expression\s*\(|-moz-binding|url\s*\(\s*(?!['""]?\s*#)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    /// <summary>
-    /// The sanitized document as UTF-8 bytes. Throws <see cref="InvalidDataException"/> when the
-    /// bytes are not a well formed SVG document, or are larger than an image may be.
-    /// </summary>
+    /// <summary>Throws InvalidDataException when the input is malformed or too large.</summary>
     public static byte[] Sanitize(ReadOnlySpan<byte> svg)
     {
         if (svg.Length > ImageContentType.MaxImageBytes)
@@ -108,10 +89,7 @@ public static class SvgSanitizer
         }
     }
 
-    /// <summary>
-    /// A use element draws the element it names again. Nested uses multiply, so the drawing is
-    /// counted as a browser would expand it and a file that asks for too much is refused.
-    /// </summary>
+    /// <summary>Nested uses multiply so the count follows what a browser would draw.</summary>
     private static void CheckExpansion(byte[] clean)
     {
         var document = System.Xml.Linq.XDocument.Load(new MemoryStream(clean, writable: false));
@@ -141,7 +119,7 @@ public static class SvgSanitizer
                     total += Size(target);
             }
 
-            // A pattern, marker, mask or clip path is drawn again wherever a paint or a mark refers to it.
+            // Each pattern marker mask or clip path is drawn again wherever it is referenced.
             foreach (var attribute in element.Attributes())
             {
                 foreach (Match reference in LocalReference.Matches(attribute.Value))
@@ -316,10 +294,7 @@ public static class SvgSanitizer
 
     private static bool IsSafeValue(string value) => !UnsafeValue.IsMatch(value) && !value.Contains('\\');
 
-    /// <summary>
-    /// The declarations of a style attribute that set a known property to a plain value. A
-    /// declaration that does not match is dropped and the rest are kept.
-    /// </summary>
+    /// <summary>A declaration that does not match is dropped and the rest are kept.</summary>
     private static string CleanStyle(string style)
     {
         if (style.Contains("/*", StringComparison.Ordinal))

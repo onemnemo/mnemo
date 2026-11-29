@@ -8,7 +8,6 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>Row-level access to <c>FlashcardPresets</c>.</summary>
 public interface IPresetRepository
 {
     Task<IReadOnlyList<FlashcardPreset>> ListAsync(SqliteConnection conn, CancellationToken cancellationToken);

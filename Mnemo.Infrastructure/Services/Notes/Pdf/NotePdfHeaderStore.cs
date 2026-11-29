@@ -3,13 +3,9 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Notes.Pdf;
 
-/// <summary>
-/// The header last used to export each note, kept as one settings value keyed by note id.
-/// Gated because a settings write replaces the whole value, so two overlapping saves would lose one.
-/// </summary>
+/// <summary>A gate guards it because a settings write replaces the whole value.</summary>
 public sealed class NotePdfHeaderStore : INotePdfHeaderStore
 {
-    /// <summary>Where the map is stored.</summary>
     public const string StorageKey = "Notes.PdfHeaders";
 
     private readonly ISettingsService _settings;
@@ -49,7 +45,7 @@ public sealed class NotePdfHeaderStore : INotePdfHeaderStore
         try
         {
             var all = await LoadAsync().ConfigureAwait(false);
-            // Skip first page on its own prints nothing, so it is not worth an entry.
+            // Skip first page alone prints nothing and is not stored.
             if (clean.Fields.Count == 0)
             {
                 if (!all.Remove(noteId))
@@ -93,7 +89,7 @@ public sealed class NotePdfHeaderStore : INotePdfHeaderStore
         }
     }
 
-    /// <summary>Caller must hold the gate. Read each time so a restored backup is seen.</summary>
+    /// <summary>Callers must hold the gate. Read on each call so a restored backup is seen.</summary>
     private async Task<Dictionary<string, NotePdfHeader>> LoadAsync()
     {
         var stored = await _settings

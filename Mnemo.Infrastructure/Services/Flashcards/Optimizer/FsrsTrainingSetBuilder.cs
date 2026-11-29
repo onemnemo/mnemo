@@ -5,39 +5,12 @@ using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Optimizer;
 
-/// <summary>
-/// Turns raw review rows into the memory chains a fit replays.
-/// </summary>
-/// <remarks>
-/// Three rules do the work here.
-///
-/// A chain has to start where the model can start it, which is a card with no memory yet. An
-/// answer whose starting state is anything else follows a history the log does not hold, so its
-/// stability and difficulty are unknown and no candidate vector can reproduce them. Rows before
-/// the first such answer are dropped, and a card whose schedule was reset back to New contributes
-/// a second chain from that point.
-///
-/// The gap between two answers is measured from the timestamps rather than read from the logged
-/// interval. The two agree for every row written by a scheduled session, and taking the timestamps
-/// means a collection whose older rows logged a wrong interval still trains correctly.
-///
-/// Only answers separated from the previous one by a day or more are scored, for the reason on
-/// <see cref="FsrsTrainingReview"/>.
-/// </remarks>
+/// <summary>Gaps come from the timestamps rather than the logged interval. Rows before a card's first new answer are dropped.</summary>
 public static class FsrsTrainingSetBuilder
 {
-    /// <summary>Shortest gap an answer may have and still be scored.</summary>
     public const double MinScoredGapDays = 1d;
 
-    /// <summary>
-    /// Builds the training set.
-    /// </summary>
-    /// <param name="rows">Review rows in any order. Undone answers are simply absent: undo deletes the row.</param>
-    /// <param name="scoredReviewBudget">
-    /// Largest number of scored answers to keep. Chains are taken most recently answered first, so
-    /// a very large collection trains on its recent history rather than on all of it. Pass a
-    /// non-positive value for no cap.
-    /// </param>
+    /// <param name="rows">Undone answers are absent because undo deletes the row.</param>
     public static FsrsTrainingSet Build(IReadOnlyList<FlashcardReviewRow> rows, int scoredReviewBudget)
     {
         ArgumentNullException.ThrowIfNull(rows);
@@ -87,8 +60,7 @@ public static class FsrsTrainingSetBuilder
             scored += candidate.ScoredCount;
         }
 
-        // Replayed in a fixed order rather than in recency order, so the loss is summed the same
-        // way every run and two fits of the same data cannot disagree in the last decimal.
+        // Replayed in a fixed order so two fits of the same data sum the loss identically.
         taken.Sort(static (a, b) =>
         {
             var byCardId = string.CompareOrdinal(a.Chain.CardId, b.Chain.CardId);

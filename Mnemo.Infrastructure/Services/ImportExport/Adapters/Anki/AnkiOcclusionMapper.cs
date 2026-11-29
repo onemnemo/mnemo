@@ -5,21 +5,20 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.ImportExport.Adapters.Anki;
 
-/// <summary>An Anki image occlusion note's shapes as a Mnemo mask document, plus what the move left behind.</summary>
-/// <param name="TextLabels">Text shapes in reading order, to be shown on Back.</param>
-/// <param name="RotatedShapes">Rotated rectangles and ellipses, which Mnemo keeps unrotated.</param>
+/// <summary>An Anki occlusion note's shapes as a mask document. Includes what the move left behind.</summary>
+/// <param name="TextLabels">Text shapes in reading order. Shown on Back.</param>
+/// <param name="RotatedShapes">Rotated rectangles and ellipses. Mnemo keeps those unrotated.</param>
 internal sealed record AnkiOcclusionMapped(
     string MasksJson,
     IReadOnlyDictionary<string, int> OrdinalByKey,
     IReadOnlyList<string> TextLabels,
     int RotatedShapes);
 
-/// <summary>Turns parsed Anki shapes into masks, groups and card keys.</summary>
 internal static class AnkiOcclusionMapper
 {
     private const int IdLength = 12;
 
-    /// <summary>Null when no shape can become a mask, so the note can still import as plain cards.</summary>
+    /// <summary>Null when no shape can become a mask. The note can still import as plain cards.</summary>
     public static AnkiOcclusionMapped? Map(long noteId, IReadOnlyList<AnkiOcclusionShape> shapes)
     {
         var labels = shapes
@@ -29,7 +28,7 @@ internal static class AnkiOcclusionMapper
             .Select(s => s.Text.Trim())
             .ToArray();
 
-        // Ordinal 0 draws a shape on every card and makes none of its own, so it has no mask to ask.
+        // Ordinal 0 draws a shape on every card. It makes no mask of its own.
         var entries = shapes
             .Where(s => s.Kind != AnkiShapeKind.Text)
             .SelectMany(s => s.Ordinals.Where(o => o > 0).Select(o => (Shape: s, Ordinal: o)))
@@ -48,8 +47,7 @@ internal static class AnkiOcclusionMapper
             masks.Add(MaskFor(entry.Shape, id, counts[entry.Ordinal] > 1 ? groups[entry.Ordinal] : null, masks.Count));
         }
 
-        // The shared parser clamps and drops what it cannot hold, so the keys below are those of
-        // the masks that will really be stored.
+        // Keys come from the stored masks. The parser clamps and drops what it cannot hold.
         var mode = shapes.Any(s => s.OccludeInactive) ? FlashcardOcclusion.HideAll : FlashcardOcclusion.HideOne;
         var stored = FlashcardOcclusion.Parse(FlashcardOcclusion.Serialize(new OcclusionDocument(mode, masks)));
         var json = FlashcardOcclusion.Serialize(stored);
@@ -64,7 +62,7 @@ internal static class AnkiOcclusionMapper
         return new AnkiOcclusionMapped(json, keys, labels, rotated);
     }
 
-    /// <summary>Ids come from the note and the shape's place in it, so a repeat import gives the same card keys.</summary>
+    /// <summary>Ids come from the note and the shape's place in it. A repeat import gives the same card keys.</summary>
     private static string IdFor(long noteId, (AnkiOcclusionShape Shape, int Ordinal) entry)
     {
         var seed = string.Create(CultureInfo.InvariantCulture, $"io:{noteId}:{entry.Shape.Index}:{entry.Ordinal}");

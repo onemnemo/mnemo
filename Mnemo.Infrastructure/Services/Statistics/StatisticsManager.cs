@@ -10,11 +10,6 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Statistics;
 
-/// <summary>
-/// Default <see cref="IStatisticsManager"/> implementation. Owns identity validation, schema
-/// enforcement (when registered), and optimistic concurrency. Persistence is delegated to an
-/// <see cref="IStatisticsStore"/>.
-/// </summary>
 public sealed class StatisticsManager : IStatisticsManager
 {
     private readonly IStatisticsStore _store;
@@ -23,13 +18,11 @@ public sealed class StatisticsManager : IStatisticsManager
     private readonly Func<DateTimeOffset> _now;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
 
-    /// <summary>Production constructor used by DI. Uses Sqlite storage.</summary>
     public StatisticsManager(ILoggerService logger)
         : this(new SqliteStatisticsStore(logger), new StatisticsSchemaRegistry(), logger, () => DateTimeOffset.UtcNow)
     {
     }
 
-    /// <summary>Test/extension constructor allowing the store, schemas, and clock to be injected.</summary>
     internal StatisticsManager(
         IStatisticsStore store,
         StatisticsSchemaRegistry schemas,
@@ -42,7 +35,6 @@ public sealed class StatisticsManager : IStatisticsManager
         _now = now ?? (() => DateTimeOffset.UtcNow);
     }
 
-    /// <summary>Test factory: builds a manager with an in-memory store and a fixed clock.</summary>
     internal static StatisticsManager CreateInMemory(ILoggerService logger, Func<DateTimeOffset>? now = null)
         => new(new InMemoryStatisticsStore(), new StatisticsSchemaRegistry(), logger, now ?? (() => DateTimeOffset.UtcNow));
 

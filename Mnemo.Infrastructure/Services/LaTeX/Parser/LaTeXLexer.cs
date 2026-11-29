@@ -25,7 +25,6 @@ public class LaTeXLexer
 
             if (ch == '\\')
             {
-                // Check for newline command \\
                 if (_position + 1 < _input.Length && _input[_position + 1] == '\\')
                 {
                     tokens.Add(new LaTeXToken(LaTeXTokenType.NewLine, "\\\\", _position));
@@ -113,7 +112,7 @@ public class LaTeXLexer
     private LaTeXToken ReadCommand()
     {
         var start = _position;
-        _position++; // skip '\'
+        _position++;
 
         var sb = new StringBuilder();
         while (_position < _input.Length && char.IsLetter(_input[_position]))

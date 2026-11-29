@@ -2,15 +2,7 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
 
-/// <summary>
-/// Everything a flashcards payload carries, in the shape it travels in. One instance is a whole
-/// package's worth of collection: what a capture produced, or what a read of a package produced.
-/// </summary>
-/// <remarks>
-/// Names and types are the wire format, so they are frozen once shipped. Fields added after the
-/// first release are nullable or default to empty, because a package written by an older build
-/// simply does not have them and has to keep importing.
-/// </remarks>
+/// <summary>Names and types are the frozen wire format so later fields are nullable or default to empty.</summary>
 internal sealed class FlashcardPayloadSnapshot
 {
     public List<FolderSnapshotDto> Folders { get; } = new();
@@ -36,11 +28,7 @@ internal sealed class FolderSnapshotDto
     public int Order { get; set; }
 }
 
-/// <summary>
-/// One deck and the cards standing in it. <see cref="RetentionScore"/> and
-/// <see cref="SchedulingAlgorithm"/> are read by builds that predate the relational store and are
-/// written for their benefit only.
-/// </summary>
+/// <summary>RetentionScore and SchedulingAlgorithm are written for builds that predate the relational store.</summary>
 internal sealed class DeckSnapshotDto
 {
     public string Id { get; set; } = string.Empty;
@@ -53,11 +41,7 @@ internal sealed class DeckSnapshotDto
     public List<CardSnapshotDto>? Cards { get; set; }
     public int SchedulingAlgorithm { get; set; }
 
-    /// <summary>
-    /// The scheduling profile the deck was bound to. Null in a package written before presets
-    /// travelled, which is why an import falls back to the shared standard preset rather than
-    /// treating a missing value as a deck with no profile.
-    /// </summary>
+    /// <summary>Null in a package written before presets travelled so import falls back to the standard preset.</summary>
     public string? PresetId { get; set; }
 
     public string? Icon { get; set; }
@@ -90,15 +74,12 @@ internal sealed class CardSnapshotDto
     public int? State { get; set; }
     public bool? IsFlagged { get; set; }
 
-    /// <summary>
-    /// The material this card renders, and which of that material's cards it is. Without both, a
-    /// cloze fact's cards come back as unrelated freeform cards and the fact behind them is lost.
-    /// </summary>
+    /// <summary>Without this and LayoutKey a cloze card restores as a freeform card.</summary>
     public string? FactId { get; set; }
 
     public string? LayoutKey { get; set; }
 
-    /// <summary>Where the card sits in its preset's learning steps. Zero in an older package.</summary>
+    /// <summary>Zero in an older package.</summary>
     public int? LearningStepIndex { get; set; }
 
     public DateTimeOffset? BuriedUntil { get; set; }
@@ -106,10 +87,7 @@ internal sealed class CardSnapshotDto
     public DateTimeOffset? UpdatedAt { get; set; }
 }
 
-/// <summary>
-/// One card image. The file name is the entry the bytes travel under, never a machine-specific
-/// path: a restore rebuilds the path from wherever this installation keeps its images.
-/// </summary>
+/// <summary>The file name is the entry the bytes travel under and never a machine-specific path.</summary>
 internal sealed class AttachmentSnapshotDto
 {
     public string Id { get; set; } = string.Empty;
@@ -127,7 +105,6 @@ internal sealed class SourceSnapshotDto
     public string? DisplayLabel { get; set; }
 }
 
-/// <summary>A scheduling profile, with the FSRS weights and limits a deck was actually studied under.</summary>
 internal sealed class PresetSnapshotDto
 {
     public string Id { get; set; } = string.Empty;
@@ -149,7 +126,6 @@ internal sealed class PresetSnapshotDto
     public DateTimeOffset? UpdatedAt { get; set; }
 }
 
-/// <summary>A card type: the fields material can fill and the layouts that turn them into cards.</summary>
 internal sealed class CardTypeSnapshotDto
 {
     public string Id { get; set; } = string.Empty;
@@ -180,7 +156,6 @@ internal sealed class LayoutSnapshotDto
     public string? Requires { get; set; }
 }
 
-/// <summary>One filling in of a card type: the authored content every card of it renders.</summary>
 internal sealed class FactSnapshotDto
 {
     public string Id { get; set; } = string.Empty;
@@ -195,7 +170,6 @@ internal sealed class FactSnapshotDto
     public DateTimeOffset? UpdatedAt { get; set; }
 }
 
-/// <summary>One answered card, as the append only review log recorded it.</summary>
 internal sealed class ReviewSnapshotDto
 {
     public long Id { get; set; }
@@ -211,15 +185,10 @@ internal sealed class ReviewSnapshotDto
     public int? StateBefore { get; set; }
     public int StateAfter { get; set; }
 
-    /// <summary>
-    /// Whether the answer was given here or carried in from another app. Absent from a package
-    /// written before the distinction was recorded, which reads back as zero, and zero is answered
-    /// here: exactly what every review in such a package was.
-    /// </summary>
+    /// <summary>Zero means answered here as every review in an older package was.</summary>
     public int Origin { get; set; }
 }
 
-/// <summary>One study day's counters for a deck, which is what the activity and streak read.</summary>
 internal sealed class DailyStatSnapshotDto
 {
     public string DeckId { get; set; } = string.Empty;

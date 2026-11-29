@@ -3,18 +3,10 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Services.Notes.Pdf;
 
-/// <summary>
-/// Finds the notes a document's sub-page blocks point at.
-/// </summary>
-/// <remarks>
-/// A sub-page block stores only the referenced note's id; the title shown in the editor is looked up
-/// on every render. A PDF has to print that title rather than a link, and the composer runs
-/// synchronously over a single note, so whoever can read the corpus resolves the titles up front and
-/// hands them to <see cref="Mnemo.Core.Services.NotePdfExportOptions.SubpageTitlesById"/>.
-/// </remarks>
+/// <summary>Callers resolve sub-page titles up front because the composer runs on one note at a time.</summary>
 public static class NotePdfSubpages
 {
-    /// <summary>Referenced note ids, in document order, deduplicated. Empty when there are none.</summary>
+    /// <summary>Returns sub-pages in document order without duplicates.</summary>
     public static IReadOnlyList<string> CollectReferencedNoteIds(Note note)
     {
         var ids = new List<string>();

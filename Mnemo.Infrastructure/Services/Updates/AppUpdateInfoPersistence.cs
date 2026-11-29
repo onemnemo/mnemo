@@ -3,11 +3,9 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Services.Updates;
 
-/// <summary>An offer read back from settings, with the channel the check that found it ran on.</summary>
-/// <param name="Channel">Null for an offer written by a build that did not record the channel.</param>
+/// <summary>Channel is null for an offer written by a build that did not record one.</summary>
 public sealed record PersistedUpdateOffer(AppUpdateInfo Offer, string? Channel);
 
-/// <summary>JSON persistence for <see cref="AppUpdateInfo"/> in app settings.</summary>
 public static class AppUpdateInfoPersistence
 {
     private static readonly JsonSerializerOptions Options = new()

@@ -5,28 +5,14 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Optimizer;
 
-/// <summary>Outcome of a fit: the vector to offer, and what it scored against the one in use.</summary>
 public sealed record FsrsFitResult(double[] Weights, double LossBefore, double LossAfter, int Evaluations);
 
-/// <summary>
-/// Fits an FSRS-6 weight vector to a collection's own review history.
-/// </summary>
-/// <remarks>
-/// The search is a projected coordinate pattern search: probe one parameter at a time, keep a
-/// probe only when it lowers the loss, and halve the step once a whole sweep finds nothing. It
-/// needs no derivatives of the FSRS equations, which keeps the forward model the single place the
-/// model is written down, and it draws no random numbers, so the same history and the same
-/// starting vector always produce the same result.
-///
-/// Every probe is projected back into the parameter box before it is scored, so no vector the
-/// search can reach is capable of producing a NaN memory state.
-/// </remarks>
+/// <summary>Probes are projected into the parameter box so no vector gives a NaN memory state.</summary>
 public static class FsrsWeightFitter
 {
-    /// <summary>Largest number of scored answers a fit reads. Bounds how long a fit can run.</summary>
+    /// <summary>Bounds how long a fit can run.</summary>
     public const int ScoredReviewBudget = 10_000;
 
-    /// <summary>Scored answers a collection needs before a fit is worth offering.</summary>
     public const int MinimumScoredReviews = 400;
 
     private const int MaxEvaluations = 1_500;
@@ -34,17 +20,10 @@ public static class FsrsWeightFitter
     private const double MinStepFraction = 0.0002d;
     private const double MinImprovement = 1e-9d;
 
-    // Keeps a certain answer from scoring an infinite loss when the model happens to be sure and
-    // wrong. Matches the guard the reference trainers put on their own log loss.
+    // Stops a certain answer scoring an infinite loss when the model is sure and wrong.
     private const double ProbabilityFloor = 1e-6d;
 
-    /// <summary>
-    /// Mean log loss of the model's recall predictions over the scored answers.
-    /// </summary>
-    /// <remarks>
-    /// Returns <see cref="double.NaN"/> when nothing in the set is scored, which the caller should
-    /// have refused before getting here.
-    /// </remarks>
+    /// <summary>Returns NaN when nothing is scored so callers must refuse an empty set first.</summary>
     public static double Loss(FsrsTrainingSet set, double[] weights)
     {
         ArgumentNullException.ThrowIfNull(set);
@@ -80,14 +59,7 @@ public static class FsrsWeightFitter
         return scored == 0 ? double.NaN : total / scored;
     }
 
-    /// <summary>
-    /// Searches for a vector that scores better than <paramref name="inUse"/> on this history.
-    /// </summary>
-    /// <remarks>
-    /// The published defaults are tried as a second starting point, so a collection carrying a
-    /// poor vector from an earlier fit is not held to it. The result is never worse than the
-    /// vector in use: if nothing beats it, it is returned unchanged.
-    /// </remarks>
+    /// <summary>The published defaults are tried as a second start. The result is never worse than the vector in use.</summary>
     public static FsrsFitResult Fit(FsrsTrainingSet set, IReadOnlyList<double> inUse, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(set);

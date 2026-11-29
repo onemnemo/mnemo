@@ -8,24 +8,7 @@ using Mnemo.Core.Services.Proofing;
 namespace Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
 
 /// <summary>
-/// The words and per-note choices the user authored: the personal dictionary, the notes that are
-/// checked in something other than the default languages, and the words a single note accepts.
-/// <para>
-/// A payload of its own rather than three more keys on the settings one. That handler serves flat
-/// string settings, and none of these is one; more to the point, this is content the user typed and
-/// cannot get back, where a theme choice is a preference they can set again in a second.
-/// </para>
-/// <para>
-/// The per-note halves are keyed by note id and travel with the notes payload, so an export limited
-/// to a selection carries only those notes' choices and no dictionary. On the way back in they
-/// follow whatever the notes payload renamed, because a note that landed under a fresh id would
-/// otherwise hand its languages and its ignored words to the unrelated note that already held the
-/// old one.
-/// </para>
-/// <para>
-/// A restored word carries the date it was restored. The package records when it was first added,
-/// so a later build can put that back, but the store stamps its own and the list is ordered by it.
-/// </para>
+/// The per-note halves follow the notes payload's renames on import and a note under a fresh id keeps its own languages.
 /// </summary>
 public sealed class ProofingMnemoPayloadHandler : IMnemoPayloadHandler
 {
@@ -59,9 +42,7 @@ public sealed class ProofingMnemoPayloadHandler : IMnemoPayloadHandler
         var languages = await _noteLanguages.GetAllAsync(cancellationToken).ConfigureAwait(false);
         var ignores = await _noteIgnores.GetAllAsync(cancellationToken).ConfigureAwait(false);
 
-        // The per-note halves belong to the notes the package holds, and a package holding one note
-        // has no business carrying every other note's choices. The dictionary belongs to the whole
-        // profile, so only a full backup carries it; a notes export is something that gets shared.
+        // Per-note choices are limited to the notes in the package. Only a full backup carries the dictionary because it belongs to the whole profile.
         var selectedNotes = ResolveSelectedNoteIds(context.Options);
         var payloadWords = IsShareShaped(context.Options)
             ? []
@@ -106,8 +87,7 @@ public sealed class ProofingMnemoPayloadHandler : IMnemoPayloadHandler
         var snapshot = JsonSerializer.Deserialize<ProofingPayloadSnapshot>(bytes, JsonOptions)
             ?? new ProofingPayloadSnapshot();
 
-        // A file that spells a member as an explicit null deserializes to a null collection rather
-        // than to the initializer, so each one is read through its own fallback.
+        // An explicit null deserializes to null rather than the initializer and each member falls back on its own.
         var personalWords = snapshot.PersonalWords ?? [];
         var noteLanguages = snapshot.NoteLanguages ?? [];
         var noteIgnores = snapshot.NoteIgnores ?? [];
@@ -117,8 +97,7 @@ public sealed class ProofingMnemoPayloadHandler : IMnemoPayloadHandler
             ? noteRenames
             : null;
 
-        // Everything here merges rather than replaces. A package is restored into a profile that has
-        // been used, and a word the user added since the backup is not one the backup may take back.
+        // Everything merges rather than replaces so a word added since the backup is never taken back.
         var wordsSkipped = 0;
         foreach (var word in personalWords)
         {
@@ -146,8 +125,7 @@ public sealed class ProofingMnemoPayloadHandler : IMnemoPayloadHandler
             }
         }
 
-        // Counted apart from the running total, which the per-note loops below also raise. Warning
-        // on the total would tell the user a number their result never shows.
+        // Counted apart from the running total that the per-note loops also raise. Warning on the total would show a number the result never shows.
         if (wordsSkipped > 0)
             result.Warnings.Add(TransferWarning.Plural("ProofingWordsSkipped", wordsSkipped));
 
@@ -189,21 +167,15 @@ public sealed class ProofingMnemoPayloadHandler : IMnemoPayloadHandler
         return result;
     }
 
-    /// <summary>
-    /// The id the note this entry belongs to is actually stored under. Unchanged when the notes
-    /// payload kept the id, or when the package carried no notes for this one to follow.
-    /// </summary>
     private static string StoredNoteId(IReadOnlyDictionary<string, string>? renames, string packagedNoteId)
     {
         return renames is not null && renames.TryGetValue(packagedNoteId, out var stored) ? stored : packagedNoteId;
     }
 
-    /// <summary>True for an export limited to chosen notes.</summary>
     private static bool IsShareShaped(MnemoPackageExportOptions options) =>
         !string.Equals(options.Kind, MnemoPackageKinds.Backup, StringComparison.OrdinalIgnoreCase)
         && options.PayloadOptions.ContainsKey(MnemoPayloadOptionKeys.NoteIds);
 
-    /// <summary>The notes the export was limited to, empty when it covers the whole profile.</summary>
     private static HashSet<string> ResolveSelectedNoteIds(MnemoPackageExportOptions options)
     {
         if (options.PayloadOptions.TryGetValue(MnemoPayloadOptionKeys.NoteIds, out var value) && value is IEnumerable<string> ids)
@@ -211,10 +183,7 @@ public sealed class ProofingMnemoPayloadHandler : IMnemoPayloadHandler
         return new HashSet<string>(StringComparer.Ordinal);
     }
 
-    /// <summary>
-    /// Every member is nullable because the file is read from wherever the user got it, and a member
-    /// written as an explicit null lands as null rather than as the initializer a reader would want.
-    /// </summary>
+    /// <summary>Members are nullable since an explicit null in the file bypasses the initializer.</summary>
     private sealed class ProofingPayloadSnapshot
     {
         public List<ProofingPayloadWord>? PersonalWords { get; set; }

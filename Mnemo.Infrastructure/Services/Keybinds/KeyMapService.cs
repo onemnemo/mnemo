@@ -29,8 +29,7 @@ public sealed class KeyMapService : IKeyMap
     private List<SequenceCandidate>? _localSeqCandidates;
     private DateTime _localSeqStartedUtc;
 
-    // Armed-defs cache, partitioned. Null = invalid. Rebuilt on demand under _lock.
-    // Invalidated by any mutation to _manifest, _ephemeral, _overrides, or _activeNamespace.
+    // Null means the cache is invalid and it is rebuilt on demand under _lock.
     private List<KeybindActionDefinition>? _armedGlobalCache;
     private List<KeybindActionDefinition>? _armedLocalCache;
 
@@ -47,11 +46,7 @@ public sealed class KeyMapService : IKeyMap
         _repository = repository;
         _logger = logger;
         ReplaceManifestDefinitions(bootstrapManifest.ToList());
-        // Don't block the constructing thread (Bootstrapper.Build runs on the UI thread).
-        // The repository may hit SQLite/disk; load overrides off-thread and merge in via the
-        // existing lock. The window between ctor and first keystroke makes the gap invisible
-        // in practice; any user override that lands after the first key event uses the cache
-        // invalidation in ReloadOverridesAsync.
+        // Overrides load off the UI thread because the repository may hit SQLite or disk.
         _ = Task.Run(async () =>
         {
             try { await ReloadOverridesAsync().ConfigureAwait(false); }
@@ -324,7 +319,6 @@ public sealed class KeyMapService : IKeyMap
         return list;
     }
 
-    // Cached: armed Global definitions (Enabled=true). Independent of _activeNamespace.
     private List<KeybindActionDefinition> EnsureGlobalArmedUnlocked()
     {
         if (_armedGlobalCache != null) return _armedGlobalCache;
@@ -344,7 +338,6 @@ public sealed class KeyMapService : IKeyMap
         return _armedGlobalCache = list;
     }
 
-    // Cached: armed Local definitions for the current _activeNamespace.
     private List<KeybindActionDefinition> EnsureLocalArmedUnlocked()
     {
         if (_armedLocalCache != null) return _armedLocalCache;

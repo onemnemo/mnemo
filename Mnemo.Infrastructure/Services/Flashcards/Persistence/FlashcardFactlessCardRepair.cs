@@ -7,43 +7,16 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>
-/// Gives material back to the cards an earlier build's legacy import wrote without any.
-/// </summary>
 public interface IFlashcardFactlessCardRepair
 {
-    /// <summary>
-    /// Sweeps the collection once. Does nothing on an install the legacy import never ran on, and
-    /// nothing at all on a later start. Safe to call any number of times.
-    /// </summary>
+    /// <summary>Does nothing once the sweep is marked done. Repeat calls are safe.</summary>
     Task RepairAsync(CancellationToken cancellationToken = default);
 }
 
 /// <inheritdoc />
-/// <remarks>
-/// <para>
-/// An earlier build imported the legacy collection after the upgrade step that gives a card its
-/// fact had already run, so every card it wrote stayed without material permanently. Fixing the
-/// import only helps a collection that has not been imported yet; this is what reaches the ones
-/// that already were.
-/// </para>
-/// <para>
-/// It runs once, guarded by a stored mark, and only where the legacy import left its backup behind.
-/// Both guards matter. Off that population a card with no material is one the app made that way on
-/// purpose: deleting material a card in the trash was made from cuts that card loose so it survives
-/// as its own wording rather than going down with the material, and handing it fresh material back
-/// would overrule a decision somebody made.
-/// </para>
-/// <para>
-/// Held rows are swept along with live ones. The sweep happens once, so a card left out of it is a
-/// card that comes back from the trash still unable to be buried or edited, with nothing left to
-/// fix it. What the sweep adds for a held card is then put where the trash expects it, rather than
-/// appearing in the collection while the card it came from is still deleted.
-/// </para>
-/// </remarks>
 public sealed class FlashcardFactlessCardRepair : IFlashcardFactlessCardRepair
 {
-    /// <summary>What the legacy import leaves behind, and so proof that it ran here.</summary>
+    /// <summary>The legacy import leaves this backup. Its presence proves the import ran.</summary>
     private const string BackupKey = "flashcards.state.v2.migrated-backup";
 
     internal const string MarkKey = "flashcards.factless-card-repair";
@@ -54,7 +27,6 @@ public sealed class FlashcardFactlessCardRepair : IFlashcardFactlessCardRepair
     private readonly ILoggerService _logger;
     private readonly TimeProvider _time;
 
-    /// <param name="time">Clock the repaired rows are stamped from. Defaults to the system clock.</param>
     public FlashcardFactlessCardRepair(
         IFlashcardStore store,
         IStorageProvider storage,
@@ -90,8 +62,7 @@ public sealed class FlashcardFactlessCardRepair : IFlashcardFactlessCardRepair
         }
         catch (Exception ex)
         {
-            // Left unmarked on purpose: the write rolled back whole, so the next start finds the
-            // same collection and tries again rather than leaving it broken behind a mark.
+            // Left unmarked so the next start retries from the same collection because the write rolled back whole.
             _logger.Error("Flashcards", "Repair of imported cards without material failed; it will be retried.", ex);
             throw;
         }
@@ -121,10 +92,8 @@ public sealed class FlashcardFactlessCardRepair : IFlashcardFactlessCardRepair
         return damaged.Count;
     }
 
-    /// <summary>Every card with no material behind it, and the trash entry holding it if there is one.</summary>
     /// <remarks>
-    /// Deliberately not a live-only read. See the note on the class about why a held card cannot be
-    /// left for a later pass that never comes.
+    /// Includes held cards because a held card left out of the sweep would never be repaired.
     /// </remarks>
     private static async Task<List<FactlessCard>> ReadFactlessCardsAsync(
         SqliteConnection conn, SqliteTransaction tx, CancellationToken cancellationToken)
@@ -141,16 +110,9 @@ public sealed class FlashcardFactlessCardRepair : IFlashcardFactlessCardRepair
         return cards;
     }
 
-    /// <summary>
-    /// Puts what the sweep added for a held card where the trash expects it.
-    /// </summary>
     /// <remarks>
-    /// Material holding several deletions becomes one card per deletion, so a held cloze card gains
-    /// cards that would otherwise turn up live in a deck while the card they came from is deleted.
-    /// They are held by the same entry instead, which is what restoring the entry then gives back.
-    /// The material itself follows the rule the trash already applies to material with no live card:
-    /// held exactly when the deck it is filed under is, so nothing live points at a deck nobody can
-    /// see, and a card deleted on its own leaves its material where everything else can still reach it.
+    /// Siblings share the held entry so restoring it gives them back. Material is held exactly when its deck is
+    /// so nothing live points at a hidden deck.
     /// </remarks>
     private static async Task HoldRepairedRowsAsync(
         SqliteConnection conn, SqliteTransaction tx, FactlessCard card, CancellationToken cancellationToken)
@@ -185,12 +147,8 @@ public sealed class FlashcardFactlessCardRepair : IFlashcardFactlessCardRepair
 
     private sealed record FactlessCard(string Id, string? TrashId);
 
-    /// <param name="Version">Marker format version, so a later pass can recognise this one.</param>
-    /// <param name="CompletedAtUtc">When the sweep finished.</param>
-    /// <param name="Repaired">How many cards it found without material.</param>
     internal sealed record RepairMark(int Version, DateTimeOffset CompletedAtUtc, int Repaired);
 
-    /// <summary>Whether the legacy import ran is the whole question, so its backup is read
-    /// through a shape that keeps none of it.</summary>
+    /// <summary>Only whether the import ran matters so the backup is read through a shape with no fields.</summary>
     private sealed record LegacyImportBackup;
 }

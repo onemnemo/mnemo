@@ -11,25 +11,12 @@ using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
 
-/// <summary>
-/// Reads/writes the mindmaps payload of a <c>.mnemo</c> package. The wire format is a SQLite database with
-/// <c>Maps</c> (canonical document JSON + folder membership), <c>Folders</c>, and <c>Templates</c> tables,
-/// plus referenced image assets under <c>assets/images/</c>. Maps stay portable: a snapshot of every
-/// referenced user style template is embedded, while built-in templates (which ship with the app) are
-/// referenced by id only.
-/// </summary>
-/// <remarks>
-/// Import recreates each map verbatim, regenerating the map id only when it collides with a local map;
-/// element short ids are document-local and are never rewritten. Restored assets skip files that already
-/// exist, and a template whose id already exists locally is left untouched so imported data can never
-/// overwrite the user's own templates.
-/// </remarks>
+/// <remarks>A local template with the same id is left untouched. An import never overwrites the user's templates.</remarks>
 public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPayloadInspector
 {
     private const string DatabaseFileName = "mindmaps.db";
     private const string AssetPrefix = "assets/images/";
 
-    /// <summary>The payload layout this build writes, and the newest one it knows how to read.</summary>
     private const int PayloadSchemaVersion = 2;
 
     private readonly IMindmapService _mindmaps;
@@ -80,8 +67,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             });
         }
 
-        // The tree is shared with notes and decks, so a map package takes only the folders it needs.
-        // A profile wide backup keeps the whole tree so empty folders survive a restore.
+        // A profile backup keeps the whole tree so empty folders survive a restore.
         var keepFolders = PackageFolderTree.KeepsWholeTree(context.Options)
             ? null
             : PackageFolderTree.Needed(allFolders, f => f.Id, f => f.ParentId,
@@ -108,10 +94,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
 
     public async Task<MnemoPayloadImportResult> ImportAsync(MnemoPayloadImportContext context, CancellationToken cancellationToken = default)
     {
-        // A payload from a newer build can hold tables and columns this one has never seen. Reading it as
-        // if it were the format below would import whatever happens to line up and quietly drop the rest,
-        // which is worse than not importing it: the user would end up with maps that look restored and are
-        // not. Refusing leaves the package intact for a build that understands it.
+        // Reading a newer format as this one would quietly drop whatever does not line up. Refusing leaves the package intact for a build that understands it.
         if (context.Entry.SchemaVersion > PayloadSchemaVersion)
         {
             var version = context.Entry.SchemaVersion;
@@ -128,9 +111,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         if (!context.Files.TryGetValue(DatabaseFileName, out var bytes))
             return new MnemoPayloadImportResult { Warnings = { TransferWarning.Of("MindmapPayloadMissingFile") } };
 
-        // The payload database comes from a file the user was handed, so it can be truncated, half
-        // downloaded or not a database at all. That is a reason to skip the mindmaps in the package, not a
-        // reason to fail the package: the decks and notes beside them are still perfectly readable.
+        // A truncated or foreign database skips the mindmaps rather than failing the package.
         MindmapSnapshot snapshot;
         try
         {
@@ -156,12 +137,10 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             listed.IsSuccess && listed.Value is not null ? listed.Value.Select(m => m.Title) : Enumerable.Empty<string>(),
             StringComparer.OrdinalIgnoreCase);
 
-        // The trash keeps a deleted map's id taken while the library no longer lists it. To the user
-        // that map is gone, so an incoming map under one of these ids goes in under a fresh id, whatever
-        // the policy, and the held map stays in the trash as it was.
+        // The trash keeps a deleted map's id taken. An incoming map under such an id gets a fresh id under any policy.
         var heldMapIds = await _trash.HeldMapIdsAsync(cancellationToken).ConfigureAwait(false);
 
-        // Assets and templates come first so a restored map's asset/template references resolve immediately.
+        // Assets and templates restore first so map references resolve on arrival.
         await RestoreImageAssetsAsync(context.Files, cancellationToken).ConfigureAwait(false);
         await RestoreTemplatesAsync(snapshot.Templates, cancellationToken).ConfigureAwait(false);
         var target = await LiveTargetAsync(context.Options.PayloadOptions, cancellationToken).ConfigureAwait(false);
@@ -176,7 +155,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         foreach (var map in snapshot.Maps)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            // One unreadable row costs the package that map, not the maps after it.
+            // One unreadable row costs the package that map and not the maps after it.
             MindmapDocument? document;
             try
             {
@@ -218,8 +197,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
                     };
                     result.DuplicatedCount++;
                 }
-                // Replace keeps the id; the service stores it as the next revision of what is there.
-                // Into a folder, it also keeps the map where it is, since nothing existing moves.
+                // Replace keeps the id so the service stores it as the next revision. Into a folder it also keeps the map in place.
                 keepsPlace = policy == ImportConflictPolicy.Replace && target is not null;
             }
 
@@ -235,11 +213,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             else if (!string.IsNullOrWhiteSpace(folderId) && folderIdMap.TryGetValue(folderId, out var remapped))
                 folderId = remapped;
 
-            // Through the service, not the store. An import is a write like any other: it has to take the
-            // per-map write gate so it cannot land in the middle of an edit batch, it has to move the
-            // revision forward so an editor open on the map notices, and its result has to be recorded in
-            // the change log so a batch composed before it is refused rather than rebased onto a document
-            // that no longer resembles the one it was written against.
+            // Goes through the service so the per-map write gate applies.
             var stored = await _mindmaps.ReplaceAsync(document, cancellationToken).ConfigureAwait(false);
 
             if (!stored.IsSuccess || stored.Value is null)
@@ -269,7 +243,6 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         return result;
     }
 
-    /// <summary>Counts package maps the library already has. Writes nothing.</summary>
     public async Task<MnemoPayloadEvidence> InspectAsync(MnemoPayloadImportContext context, CancellationToken cancellationToken = default)
     {
         var evidence = new MnemoPayloadEvidence
@@ -298,8 +271,6 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         return evidence;
     }
 
-    // ---- Export helpers -------------------------------------------------------------------------
-
     private static HashSet<string> ResolveSelectedMapIds(MnemoPackageExportOptions options) =>
         ResolveIds(options, MnemoPayloadOptionKeys.MapIds);
 
@@ -326,9 +297,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         if (referenced.Count == 0)
             return Array.Empty<StyleTemplate>();
 
-        // The store holds only user templates (built-ins live in code with ids like "dawn-classic", and are
-        // referenced by id). Embedding the referenced ids present in the store therefore embeds exactly the
-        // user templates a map depends on.
+        // The store holds only user templates because built-ins live in code and are referenced by id.
         var userTemplates = await _store.GetStyleTemplatesAsync(cancellationToken).ConfigureAwait(false);
         return userTemplates.Where(t => referenced.Contains(t.Id)).ToList();
     }
@@ -350,7 +319,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
 
                 if (path is null)
                 {
-                    // A gone asset must never fail the export; warn and continue.
+                    // A gone asset must never fail the export.
                     _logger.Warning("Mindmap", $"Skipping missing image asset '{assetId}' while exporting map '{entry.Document.Id}'.");
                     continue;
                 }
@@ -365,8 +334,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         if (Path.IsPathRooted(assetId))
             return File.Exists(assetId) ? assetId : null;
 
-        // A managed id is one path segment. Anything else would let a hand-edited document name a
-        // file outside these directories and have the export pack it.
+        // A managed id is one path segment. Anything else could let a hand-edited document pack a file from outside these directories.
         if (!string.Equals(assetId, Path.GetFileName(assetId), StringComparison.Ordinal))
             return null;
 
@@ -397,8 +365,6 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         }
     }
 
-    // ---- Import helpers -------------------------------------------------------------------------
-
     private async Task RestoreTemplatesAsync(IReadOnlyList<StyleTemplate> templates, CancellationToken cancellationToken)
     {
         if (templates.Count == 0)
@@ -411,8 +377,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         foreach (var template in templates)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            // Ids are preserved so a document's template cascade resolves; a local template of the same id
-            // wins so imported data never overwrites the user's own template.
+            // Ids are kept so a document's template cascade resolves. A local template with the same id wins.
             if (!existing.Add(template.Id))
                 continue;
             await _store.SaveStyleTemplateAsync(template, cancellationToken).ConfigureAwait(false);
@@ -435,8 +400,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             ? existingResult.Value.ToList()
             : new List<MindmapFolder>();
 
-        // A folder the trash is holding refuses the write, and a map filed under it would vanish with
-        // it, so the package's folder takes a fresh id instead.
+        // A folder held by the trash refuses writes. Maps filed under it would vanish so the package folder takes a fresh id.
         var heldIds = await _trash.HeldFolderIdsAsync(cancellationToken).ConfigureAwait(false);
 
         var plan = PackageFolderTree.PlanImport(
@@ -450,7 +414,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             policy,
             () => Guid.NewGuid().ToString());
 
-        // Only a backup warns about a folder that lost its parent, including one that then joined a live folder.
+        // Only a backup reports folders that lost their parent.
         if (isBackup)
         {
             foreach (var folder in plan.RootedAtTop)
@@ -467,7 +431,6 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         return new Dictionary<string, string>(plan.IdMap, StringComparer.Ordinal);
     }
 
-    /// <summary>The import's target folder when it is still a live folder, otherwise null.</summary>
     private async Task<string?> LiveTargetAsync(IReadOnlyDictionary<string, object?> options, CancellationToken cancellationToken)
     {
         if (ImportExportOptionKeys.GetStringOption(options, MnemoPayloadOptionKeys.MapTargetFolderId) is not { } target)
@@ -491,7 +454,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             if (await _images.RestoreAsync(fileName, pair.Value, cancellationToken).ConfigureAwait(false))
                 continue;
 
-            // A file already under this name is the same file, so skip it.
+            // A file already under this name is the same file and is skipped.
             if (LocateAsset(fileName) is not null)
                 continue;
 
@@ -511,8 +474,6 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             set.Add(id);
     }
 
-    // ---- SQLite wire format ---------------------------------------------------------------------
-
     private static byte[] BuildSqlite(
         IReadOnlyList<MapSnapshotDto> maps,
         IReadOnlyList<FolderSnapshotDto> folders,
@@ -521,9 +482,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         var tempPath = Path.Combine(Path.GetTempPath(), $"mnemo-mindmaps-{Guid.NewGuid():N}.db");
         try
         {
-            // Pooling is off so disposing the connection releases the temp file immediately (allowing the
-            // read/delete below) without a process-global SqliteConnection.ClearAllPools(), which would
-            // disrupt other stores' live connections when tests run in parallel.
+            // Pooling is off so the temp file is released on dispose rather than by a pool clear that would disrupt other stores.
             using (var connection = new SqliteConnection($"Data Source={tempPath};Pooling=False"))
             {
                 connection.Open();

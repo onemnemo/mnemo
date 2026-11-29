@@ -43,7 +43,6 @@ public sealed class NotesSearchProvider : ISearchProvider
             ? paths.GetOrAdd(folderId, id => LibraryTree.BuildPath(folders, id))
             : string.Empty;
 
-        // Matching is independent per note and dominates the cost, so it fans out over the cores.
         var options = new ParallelOptions
         {
             CancellationToken = cancellationToken,
@@ -59,7 +58,7 @@ public sealed class NotesSearchProvider : ISearchProvider
             scores[i] = SimpleSearchScorer.Compute(note.Title, PathOf(note), note.Body, query.Tokens, query.Fuzzy, query.MatchAllTokens);
         });
 
-        // Only the best few hits are ever shown, so only they pay for a snippet.
+        // Only shown hits pay for a snippet.
         var previewed = new HashSet<int>(
             Enumerable.Range(0, notes.Count)
                 .Where(i => matched[i])

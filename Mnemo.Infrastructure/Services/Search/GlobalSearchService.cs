@@ -9,7 +9,7 @@ namespace Mnemo.Infrastructure.Services.Search;
 
 public sealed class GlobalSearchService : IGlobalSearchService
 {
-    // A group's best items are all that can be shown, so a very large match set is cut here.
+    // Only a group's best items can be shown so a very large match set is cut here.
     private const int RankedWindow = 200;
 
     private readonly IReadOnlyList<ISearchProvider> _providers;

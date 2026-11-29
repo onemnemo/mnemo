@@ -37,7 +37,6 @@ public class LaTeXParser
         var node = ParsePrimary();
         if (node == null) return null;
 
-        // Check for subscript/superscript
         LaTeXNode? subscript = null;
         LaTeXNode? superscript = null;
 
@@ -101,7 +100,6 @@ public class LaTeXParser
             if (!Match(LaTeXTokenType.CloseBrace))
             {
                 RecordError("Expected closing brace", Peek().Position);
-                // Error recovery: continue parsing
             }
 
             return children.Count == 1 ? children[0] : new GroupNode(children);
@@ -165,7 +163,6 @@ public class LaTeXParser
     {
         LaTeXNode? index = null;
         
-        // Check for optional index [n]
         if (Match(LaTeXTokenType.OpenBracket))
         {
             var indexNodes = new List<LaTeXNode>();
@@ -190,7 +187,6 @@ public class LaTeXParser
 
     private LaTeXNode ParseDelimiter()
     {
-        // Consume the left delimiter token after \left (e.g. "(" or ".") so it is not parsed as content
         var leftDelim = "(";
         if (!IsAtEnd())
         {
@@ -233,7 +229,6 @@ public class LaTeXParser
 
     private LaTeXNode ParseRight()
     {
-        // Consume the delimiter that follows \right (e.g. \right) or \right.)
         Match(LaTeXTokenType.Text);
         return new SpaceNode(0);
     }
@@ -305,7 +300,6 @@ public class LaTeXParser
 
     private LaTeXNode ParseEnvironment()
     {
-        // Parse \begin{envname}
         if (!Match(LaTeXTokenType.OpenBrace))
         {
             RecordError("Expected { after \\begin", Peek().Position);
@@ -344,10 +338,8 @@ public class LaTeXParser
 
         while (!IsAtEnd())
         {
-            // Check for \end{...}
             if (Check(LaTeXTokenType.Command) && Peek().Value == "end")
             {
-                // Add current cell and row
                 if (currentCell.Count > 0)
                 {
                     currentRow.Add(currentCell.Count == 1 ? currentCell[0] : new GroupNode(currentCell));
@@ -358,20 +350,17 @@ public class LaTeXParser
                     rows.Add(currentRow);
                 }
                 
-                // Consume \end{...}
-                Advance(); // Skip 'end'
+                Advance();
                 if (Match(LaTeXTokenType.OpenBrace))
                 {
                     if (Match(LaTeXTokenType.Text))
                     {
-                        // Verify it matches
                     }
                     Match(LaTeXTokenType.CloseBrace);
                 }
                 break;
             }
 
-            // Check for & (column separator)
             if (Match(LaTeXTokenType.Ampersand))
             {
                 currentRow.Add(currentCell.Count == 1 ? currentCell[0] : new GroupNode(currentCell));
@@ -379,7 +368,6 @@ public class LaTeXParser
                 continue;
             }
 
-            // Check for \\ (row separator)
             if (Match(LaTeXTokenType.NewLine))
             {
                 if (currentCell.Count > 0)
@@ -395,7 +383,6 @@ public class LaTeXParser
                 continue;
             }
 
-            // Parse regular content
             var node = ParseExpression();
             if (node != null)
             {

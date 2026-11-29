@@ -7,13 +7,9 @@ using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Mindmap.Trash;
 
-/// <summary>
-/// The trash's view of one mindmap. A map is taken on its own: it contains nothing else, and nothing
-/// else contains it in a way a database cascade could destroy.
-/// </summary>
+/// <summary>No cascade can destroy a map along with another item.</summary>
 public sealed class MindmapTrashSource : ITrashSource
 {
-    /// <summary>The ledger kind a deleted mindmap is filed under.</summary>
     public const string TrashKind = "mindmap";
 
     private readonly IMindmapTrashStore _store;
@@ -39,7 +35,7 @@ public sealed class MindmapTrashSource : ITrashSource
         string entryId,
         TrashRestoreTarget? target = null,
         CancellationToken cancellationToken = default) =>
-        // A map can sit at the library root, so it never needs somewhere chosen for it.
+        // Maps can sit at the library root and need no target.
         _store.RestoreMapAsync(entryId, cancellationToken);
 
     /// <inheritdoc />

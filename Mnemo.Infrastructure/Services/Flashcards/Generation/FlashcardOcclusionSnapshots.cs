@@ -8,10 +8,8 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Generation;
 
-/// <summary>Keeps the masks behind a card a save sweeps into the trash, so a restore can put them back.</summary>
 internal static class FlashcardOcclusionSnapshots
 {
-    /// <summary>Stores, on each swept card, the masks of the unit it was made from in the fact as it was.</summary>
     public static async Task KeepAsync(
         SqliteConnection conn, SqliteTransaction tx, FlashcardFact before, IReadOnlyList<string> cardIds,
         CancellationToken cancellationToken)
@@ -47,9 +45,7 @@ internal static class FlashcardOcclusionSnapshots
         }
     }
 
-    /// <summary>
-    /// The fact's masks with a snapshot's appended. Ids the fact already has are skipped, so a repeat restore changes nothing.
-    /// </summary>
+    /// <summary>Ids the fact already has are skipped so a repeat restore changes nothing.</summary>
     public static OcclusionDocument Merge(OcclusionDocument current, OcclusionDocument snapshot)
     {
         var have = current.Masks.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);

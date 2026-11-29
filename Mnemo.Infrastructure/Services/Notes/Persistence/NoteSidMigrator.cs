@@ -11,15 +11,7 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Infrastructure.Services.Notes.Persistence;
 
-/// <summary>
-/// Gives every stored note a corpus-unique sid and a starting version, and every block in it a
-/// note-unique sid.
-///
-/// Restart-safety comes from the data rather than from a checklist: a note is written atomically and
-/// only when it needs work, so an interrupted run leaves a mix of finished and untouched notes and
-/// resuming is just another pass. The persisted marker records that a backup was taken and that
-/// validation passed. It is not a cursor, and losing it costs a re-scan, not correctness.
-/// </summary>
+/// <summary>Losing the persisted marker costs a re-scan and not correctness.</summary>
 public sealed class NoteSidMigrator : INoteSidMigrator
 {
     internal const string MarkKey = "notes_sid_migration";
@@ -69,8 +61,7 @@ public sealed class NoteSidMigrator : INoteSidMigrator
 
             await _store.InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-            // A restored profile arrives without the mark but already migrated; copying the whole
-            // database again would protect nothing.
+            // A restored profile has no mark but is already migrated so a new backup protects nothing.
             if (mark is null && (await ValidateCorpusAsync(cancellationToken).ConfigureAwait(false)).Count == 0)
             {
                 var now = DateTime.UtcNow;
@@ -79,8 +70,7 @@ public sealed class NoteSidMigrator : INoteSidMigrator
                 return;
             }
 
-            // Reuse the backup a previous attempt took. Re-taking it would snapshot a partially
-            // migrated database over the only copy of the original.
+            // Reuses the backup of an earlier attempt because a new one would copy a half migrated database.
             var backupPath = mark?.BackupPath is { Length: > 0 } existing && File.Exists(existing)
                 ? existing
                 : await CreateBackupAsync(cancellationToken).ConfigureAwait(false);
@@ -93,9 +83,7 @@ public sealed class NoteSidMigrator : INoteSidMigrator
             var problems = await ValidateCorpusAsync(cancellationToken).ConfigureAwait(false);
             if (problems.Count > 0)
             {
-                // Left incomplete on purpose. Notes stay closed, the backup stays put, and the next
-                // start retries, which is the recoverable outcome. Exposing a corpus that failed its
-                // own invariants would hand callers sids they cannot rely on.
+                // Left incomplete on purpose so the next start retries and notes stay closed.
                 _logger.Error("Notes", $"Sid migration validation failed with {problems.Count} problem(s); notes stay closed. First: {problems[0]}");
                 return;
             }
@@ -113,13 +101,12 @@ public sealed class NoteSidMigrator : INoteSidMigrator
     {
         var notes = new List<Note>(await _notes.GetAllNotesAsync().ConfigureAwait(false));
 
-        // Seeded from what is already stored so a resumed run cannot hand out a note sid that an
-        // earlier pass already committed.
+        // Seeded from stored sids so a resumed run cannot reissue one.
         var noteSids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var note in notes)
         {
             if (Sid.IsWellFormedNoteSid(note.Sid) && !noteSids.Add(note.Sid))
-                note.Sid = string.Empty; // duplicate: the first note to claim it keeps it
+                note.Sid = string.Empty; // Duplicate. The first note to claim it keeps it.
         }
 
         var migrated = 0;
@@ -156,7 +143,6 @@ public sealed class NoteSidMigrator : INoteSidMigrator
             _logger.Info("Notes", $"Sid migration wrote {migrated} of {notes.Count} note(s).");
     }
 
-    /// <summary>Re-reads everything from storage and checks the invariants the rest of the app is allowed to assume.</summary>
     private async Task<List<string>> ValidateCorpusAsync(CancellationToken cancellationToken)
     {
         var problems = new List<string>();
@@ -197,10 +183,7 @@ public sealed class NoteSidMigrator : INoteSidMigrator
         }
     }
 
-    /// <summary>
-    /// Snapshots the database with VACUUM INTO, which writes a consistent copy without stopping
-    /// writers and without depending on the file being closed.
-    /// </summary>
+    /// <summary>VACUUM INTO writes a consistent copy while writers keep running.</summary>
     private async Task<string> CreateBackupAsync(CancellationToken cancellationToken)
     {
         var directory = Path.Combine(Path.GetDirectoryName(_databasePath) ?? ".", "backups");
@@ -221,7 +204,6 @@ public sealed class NoteSidMigrator : INoteSidMigrator
         return path;
     }
 
-    /// <param name="Version">Marker format version, so a later migration can recognise this one.</param>
     /// <param name="Status">"started" once a backup exists, "complete" once validation has passed.</param>
     internal sealed record NoteSidMigrationMark(
         int Version,

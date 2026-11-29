@@ -5,17 +5,11 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Packaging;
 
-/// <summary>
-/// ZIP-backed implementation for unified <c>.mnemo</c> package import/export.
-/// </summary>
 public sealed class MnemoPackageService : IMnemoPackageService
 {
     private const string ManifestPath = "manifest.json";
 
-    /// <summary>
-    /// Settings key holding this installation's collection id. A setting rather than a column so no
-    /// store gains a schema version for it; it is minted the first time a package is written.
-    /// </summary>
+    /// <summary>A setting rather than a column so no store gains a schema version for it.</summary>
     public const string CollectionIdSettingKey = "Collection.Id";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -33,7 +27,6 @@ public sealed class MnemoPackageService : IMnemoPackageService
     {
     }
 
-    /// <summary>Test seam: the same service with smaller caps so a limit can be exercised cheaply.</summary>
     internal MnemoPackageService(
         IEnumerable<IMnemoPayloadHandler> handlers,
         ISettingsService settings,
@@ -46,13 +39,7 @@ public sealed class MnemoPackageService : IMnemoPackageService
         _handlers = handlers.ToDictionary(h => h.PayloadType, StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>
-    /// This installation's collection id, minted and stored the first time it is asked for.
-    /// </summary>
-    /// <remarks>
-    /// A package written by a build that could not reach its settings still has to be written, so a
-    /// failure here costs the manifest its id rather than costing the user their export.
-    /// </remarks>
+    /// <summary>A settings failure costs the manifest its id and not the export.</summary>
     private async Task<string?> ResolveCollectionIdAsync()
     {
         try
@@ -72,14 +59,7 @@ public sealed class MnemoPackageService : IMnemoPackageService
         }
     }
 
-    /// <summary>
-    /// Anti-DoS caps on a package being read. A .mnemo arrives from anywhere the user can be talked
-    /// into opening one, and the upload endpoint only bounds the COMPRESSED size; a zip bomb is small
-    /// on disk and enormous once expanded, so the real limits sit on the uncompressed bytes and are
-    /// enforced during the copy, not trusted from the header a bomb is free to forge. The defaults
-    /// sit far above any real corpus (bounded by a 512 MB compressed upload) and far below a bomb
-    /// (which expands hundreds of times over).
-    /// </summary>
+    /// <summary>Applied to uncompressed bytes during the copy because a header can forge its size.</summary>
     internal sealed record PackageReadLimits(int MaxEntryCount, long MaxEntryBytes, long MaxTotalBytes, int MaxPathDepth)
     {
         public static readonly PackageReadLimits Default = new(
@@ -196,8 +176,7 @@ public sealed class MnemoPackageService : IMnemoPackageService
                 ? new HashSet<string>(options.PayloadTypes, StringComparer.OrdinalIgnoreCase)
                 : null;
 
-            // Carried forward so a payload that refers to another payload's ids can follow whatever
-            // that one renamed.
+            // Kept so a payload can follow ids that an earlier payload renamed.
             var remappedIds = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var entry in InImportOrder(manifest.Entries, _handlers))
@@ -321,11 +300,7 @@ public sealed class MnemoPackageService : IMnemoPackageService
         }
     }
 
-    /// <summary>
-    /// The manifest's entries, reordered so each payload comes after the ones it names in
-    /// <see cref="IMnemoPayloadHandler.ImportsAfter"/>. Otherwise manifest order is kept, and a
-    /// dependency loop between handlers is broken where it closes rather than dropping anything.
-    /// </summary>
+    /// <summary>A dependency loop is broken where it closes so nothing is dropped.</summary>
     internal static List<MnemoPackageEntry> InImportOrder(
         IReadOnlyList<MnemoPackageEntry> entries,
         IReadOnlyDictionary<string, IMnemoPayloadHandler> handlers)
@@ -354,7 +329,6 @@ public sealed class MnemoPackageService : IMnemoPackageService
         return ordered;
     }
 
-    /// <summary>The archive entries belonging to one payload, keyed by their path inside it.</summary>
     private static Dictionary<string, byte[]> FilesUnder(
         IReadOnlyDictionary<string, byte[]> archiveEntries,
         MnemoPackageEntry entry)
@@ -408,8 +382,7 @@ public sealed class MnemoPackageService : IMnemoPackageService
 
             ValidateArchiveEntryPath(entry.FullName);
 
-            // A cheap first gate on the declared size; the copy below enforces the real one, since a
-            // forged header is exactly how a bomb slips past a size check that trusts it.
+            // A forged header can pass this gate so the copy enforces the real limit.
             if (entry.Length > _limits.MaxEntryBytes)
                 throw new InvalidDataException($"Package entry '{entry.FullName}' exceeds the {_limits.MaxEntryBytes / (1024 * 1024)} MB limit.");
 
@@ -422,11 +395,7 @@ public sealed class MnemoPackageService : IMnemoPackageService
         return Result<(MnemoPackageManifest, Dictionary<string, byte[]>)>.Success((manifest, entries));
     }
 
-    /// <summary>
-    /// Reads one entry into memory, aborting the moment it passes its own cap or the total budget
-    /// left. The check rides the copy rather than the header so a lying uncompressed size cannot
-    /// wave a bomb through.
-    /// </summary>
+    /// <summary>The check runs during the copy and not from the header.</summary>
     private async Task<byte[]> ReadEntryAsync(Stream source, long remainingTotal, string entryName, CancellationToken cancellationToken)
     {
         using var buffer = new MemoryStream();

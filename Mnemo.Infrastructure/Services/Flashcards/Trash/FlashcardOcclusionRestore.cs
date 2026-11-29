@@ -12,22 +12,15 @@ using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 
-/// <summary>What restoring a swept occlusion card needs written to its fact first.</summary>
-/// <param name="Updated">The fact with the swept masks merged back in.</param>
 internal sealed record OcclusionRestorePlan(
     FlashcardCardType Type, FlashcardFact Updated, string CardId, string LayoutKey);
 
-/// <summary>The outcome of planning: nothing to do, a merge to apply, or a refusal.</summary>
 internal readonly record struct OcclusionRestoreCheck(OcclusionRestorePlan? Plan, bool Refused);
 
-/// <summary>Puts back the masks behind a card a save swept into the trash, so the restored card is generated again.</summary>
 internal static class FlashcardOcclusionRestore
 {
     private const string Category = "Flashcards";
 
-    /// <summary>
-    /// Works out, without writing, what a restore must do to the fact. A refusal means the masks cannot be put back.
-    /// </summary>
     public static async Task<OcclusionRestoreCheck> PlanAsync(
         SqliteConnection conn, SqliteTransaction tx, string entryId, DateTimeOffset now,
         ILoggerService? logger, CancellationToken cancellationToken)
@@ -37,7 +30,7 @@ internal static class FlashcardOcclusionRestore
         {
             read.Transaction = tx;
 
-            // A snapshot only counts for a card this very sweep put away; an older one is stale.
+            // Only a snapshot from this sweep counts. An older one is stale.
             read.CommandText = """
                 SELECT c.Id, c.LayoutKey, c.FactId, c.SweptMaskJson FROM FlashcardCards c
                 WHERE c.TrashId = $entry AND c.SweptTrashId = c.TrashId AND c.SweptMaskJson IS NOT NULL
@@ -64,7 +57,7 @@ internal static class FlashcardOcclusionRestore
             || Makes(type, fact, key))
             return default;
 
-        // Merging into a value nothing can read would overwrite it, so the restore stops instead.
+        // Merging over an unreadable value would overwrite it. The restore is refused.
         var raw = fact.Value(FlashcardCardType.OcclusionMasksFieldId);
         var current = FlashcardOcclusion.Parse(raw);
         if (current.Masks.Count == 0 && !string.IsNullOrWhiteSpace(raw) && !IsEmptyDocument(raw))
@@ -91,20 +84,18 @@ internal static class FlashcardOcclusionRestore
         return new OcclusionRestoreCheck(new OcclusionRestorePlan(type, updated, cardId, key), false);
     }
 
-    /// <summary>Writes the fact with the swept masks merged back in.</summary>
     public static Task WriteFactAsync(
         SqliteConnection writer, SqliteTransaction tx, OcclusionRestorePlan plan, ILoggerService? logger,
         CancellationToken cancellationToken) =>
         new FactRepository(logger).UpsertAsync(writer, tx, plan.Updated, cancellationToken);
 
-    /// <summary>Brings the card up to what the fact now says. The card must already be live.</summary>
+    /// <summary>The card must already be live.</summary>
     public static Task RefreshCardAsync(
         SqliteConnection writer, SqliteTransaction tx, OcclusionRestorePlan plan, DateTimeOffset now,
         ILoggerService? logger, CancellationToken cancellationToken) =>
         new FlashcardCardMaterializer(new CardRepository(), new ScheduleRepository(), new FactRepository(logger))
             .RefreshAsync(writer, tx, plan.Type, plan.Updated, plan.CardId, plan.LayoutKey, now, cancellationToken);
 
-    /// <summary>Drops the snapshot of every card the entry holds, since they are about to be live.</summary>
     public static async Task ClearSnapshotsAsync(
         SqliteConnection writer, SqliteTransaction tx, string entryId, CancellationToken cancellationToken)
     {
@@ -115,7 +106,6 @@ internal static class FlashcardOcclusionRestore
         await clear.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Whether the text is a readable document that simply holds no masks.</summary>
     private static bool IsEmptyDocument(string raw)
     {
         try

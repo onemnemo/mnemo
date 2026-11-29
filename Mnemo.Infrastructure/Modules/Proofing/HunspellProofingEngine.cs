@@ -13,25 +13,9 @@ using WeCantSpell.Hunspell;
 
 namespace Mnemo.Infrastructure.Modules.Proofing;
 
-/// <summary>
-/// Spelling over the bundled Hunspell dictionaries.
-/// <para>
-/// Each language is read once, on a thread pool thread, behind a <c>Lazy</c> that every later caller
-/// awaits. A <c>WordList</c> is immutable and safe to query from any number of threads, which is why
-/// one instance is shared for the life of the process. It is never mutated: personal words and
-/// per-note ignores are filtered out above this class, because adding them to a live word list has
-/// no stated safety guarantee against concurrent queries and would also make one user's dictionary
-/// leak into every note.
-/// </para>
-/// <para>
-/// A read that fails stays cached for the life of the process. A corrupt dictionary cannot heal
-/// between status requests, and retrying it there would only repeat disk work and error logs while
-/// the settings page already has a stable broken state to report.
-/// </para>
-/// </summary>
+/// <summary>A failed read stays cached so a broken dictionary is not retried.</summary>
 public sealed class HunspellProofingEngine : IProofingEngine
 {
-    /// <summary>How many suggestions a single request will ever return.</summary>
     public const int MaxSuggestions = 8;
 
     private const string SpellingKind = "spelling";
@@ -44,11 +28,6 @@ public sealed class HunspellProofingEngine : IProofingEngine
     private readonly ConcurrentDictionary<string, Lazy<Task<WordList?>>> _loads =
         new(StringComparer.OrdinalIgnoreCase);
 
-    /// <param name="readWordList">
-    /// Reads a word list from its dictionary and affix paths, in that order. Left out, the files are
-    /// parsed by Hunspell; a test hands in one that fails so a broken read can be exercised without a
-    /// broken file on disk.
-    /// </param>
     public HunspellProofingEngine(
         ProofingDictionaryCatalog catalog,
         ILoggerService logger,
@@ -83,8 +62,7 @@ public sealed class HunspellProofingEngine : IProofingEngine
 
     public async ValueTask<IReadOnlyList<ProofingIssue>> CheckAsync(string language, string text, CancellationToken ct)
     {
-        // The load is awaited before the empty-text shortcut on purpose: a caller with nothing to
-        // check is how the status endpoint asks this engine to start warming a language.
+        // The load runs before the empty text return because an empty check warms a language.
         var words = await LoadAsync(language, ct).ConfigureAwait(false);
         if (words is null || string.IsNullOrEmpty(text))
             return [];
@@ -127,8 +105,7 @@ public sealed class HunspellProofingEngine : IProofingEngine
         if (words is null || string.IsNullOrEmpty(issue.Text))
             return [];
 
-        // Suggesting costs roughly six thousand times what checking one word costs, so it runs on a
-        // thread pool thread and only ever for the one word the user asked about.
+        // Suggest runs on the thread pool. It is about six thousand times slower than a check.
         var word = ProofingText.Composed(issue.Text);
         var suggestions = await Task.Run(
             () => words.Suggest(word).Take(MaxSuggestions).ToArray(),
@@ -159,9 +136,6 @@ public sealed class HunspellProofingEngine : IProofingEngine
         }
         catch (Exception ex)
         {
-            // A dictionary that will not parse is a broken install, not a request fault. Reporting it
-            // as "no issues" keeps the editor usable; the status says the language is broken, and the
-            // log line says why.
             _logger.Log(LogLevel.Error, LogCategory, $"Dictionary '{id}' could not be read.", ex);
             return null;
         }

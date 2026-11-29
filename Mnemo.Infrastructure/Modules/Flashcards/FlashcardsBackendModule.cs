@@ -9,10 +9,6 @@ using Mnemo.Infrastructure.Services.Search;
 
 namespace Mnemo.Infrastructure.Modules.Flashcards;
 
-/// <summary>
-/// Everything the flashcards module contributes that is not a screen: its translations, its
-/// place in the navigation, the deck and card search providers, and the study and test chords.
-/// </summary>
 public sealed class FlashcardsBackendModule : IModule
 {
     public void ConfigureServices(IServiceRegistrar services)
@@ -49,10 +45,7 @@ public sealed class FlashcardsBackendModule : IModule
     }
 }
 
-/// <summary>
-/// Study, test and occlusion editor shortcuts. Each surface gets its own namespace, so keys they
-/// share never show as a conflict on the Keyboard settings page.
-/// </summary>
+/// <summary>Each area needs its own namespace or shared keys show as conflicts.</summary>
 internal static class FlashcardsKeybindManifest
 {
     public const string SessionNamespace = "flashcards-session";
@@ -76,12 +69,8 @@ internal static class FlashcardsKeybindManifest
         Chords(TestNamespace, "flashcards-test.edit", "E"),
         Chords(TestNamespace, "flashcards-test.grade-missed", "D1"),
         Chords(TestNamespace, "flashcards-test.grade-close", "D2"),
-        // Enter and the "3" key are two different ways to say the same grade, the way
-        // mindmap.enter answers to both Return and Enter.
         Chords(TestNamespace, "flashcards-test.grade-got-it", "D3", "Return", "Enter"),
 
-        // The image occlusion editor. Bare letters are safe here: the editor handles them on its own
-        // surface, and none of them is a global chord.
         Chords(OcclusionNamespace, "flashcards-occlusion.tool-select", "V"),
         Chords(OcclusionNamespace, "flashcards-occlusion.tool-pan", "H"),
         Chords(OcclusionNamespace, "flashcards-occlusion.tool-rect", "R"),

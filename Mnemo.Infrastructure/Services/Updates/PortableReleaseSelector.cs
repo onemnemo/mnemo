@@ -12,10 +12,7 @@ internal sealed record PortableRelease(
 
 internal static class PortableReleaseSelector
 {
-    /// <summary>
-    /// Selects the newest offered release that is newer than the running build and carries an
-    /// asset for its runtime. Returns null when the release list has no usable update.
-    /// </summary>
+    /// <summary>Only releases newer than the running build with an asset for its runtime qualify. Returns null when none do.</summary>
     public static PortableRelease? Select(
         JsonElement releases,
         string channel,
@@ -76,11 +73,7 @@ internal static class PortableReleaseSelector
             return false;
         }
 
-        // A plain substring is the whole rule on purpose. An installer counts as proof the runtime
-        // was built, and installer names put the channel right after the identifier with the same
-        // hyphen a longer identifier would use, so a boundary check would have to know the channel
-        // names to tell "-stable" from a libc suffix. The day such an identifier exists, this rule
-        // and the release names change together.
+        // A plain substring is the rule because a boundary check would need the channel names.
         foreach (var asset in assets.EnumerateArray())
         {
             if (asset.TryGetProperty("name", out var nameElement)

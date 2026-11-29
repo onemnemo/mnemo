@@ -7,17 +7,9 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Trash;
 
-/// <summary>
-/// Brings the ledger and the sources back into agreement.
-/// </summary>
-/// <remarks>
-/// This is the pass that makes every interrupted operation safe, so it runs before the trash
-/// becomes available. A ledger kind no source claims is left untouched: an entry written by a
-/// build that shipped a module this one does not is preserved, not destroyed.
-/// </remarks>
+/// <summary>Runs before the trash becomes available. Kinds no source claims are left untouched.</summary>
 internal static class TrashReconciler
 {
-    /// <summary>Runs one pass over every registered source and reports how many entries it destroyed.</summary>
     public static async Task<int> RunAsync(TrashContext context, CancellationToken cancellationToken)
     {
         var purged = 0;
@@ -67,16 +59,13 @@ internal static class TrashReconciler
 
             if (row.State == TrashEntryState.Prepared && sourceHolds)
             {
-                // The source committed its marks before the promotion landed. The preparation
-                // snapshot is what it holds, so the row becomes visible with the copy it was
-                // written with.
+                // The source holds the preparation snapshot, so the row is promoted with it.
                 var snapshot = new TrashSnapshot(row.Title, row.Origin, row.ContainedCount);
                 await context.Store.PromoteAsync(row.Id, snapshot, cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
-            // Either a preparation that never reached its source, or a held entry whose content is
-            // already back. Both mean the ledger row explains nothing.
+            // Without a source mark the ledger row explains nothing.
             if (!sourceHolds)
                 await context.Store.RemoveAsync(row.Id, cancellationToken).ConfigureAwait(false);
         }

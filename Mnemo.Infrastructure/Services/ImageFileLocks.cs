@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 
 namespace Mnemo.Infrastructure.Services;
 
-/// <summary>One lock per image directory. A delete re-checks the write time under it.</summary>
 public sealed class ImageFileLocks
 {
     public static readonly TimeSpan DefaultGrace = TimeSpan.FromHours(1);
@@ -36,7 +35,7 @@ public sealed class ImageFileLocks
             return true;
         }, cancellationToken);
 
-    /// <summary>Uses the later of creation and write time, because a copy can carry an old write time.</summary>
+    /// <summary>A copied file can keep an old write time so the later of the two times is used.</summary>
     public static bool IsYoung(string path, TimeSpan grace)
     {
         var created = File.GetCreationTimeUtc(path);

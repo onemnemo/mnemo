@@ -7,13 +7,9 @@ using Mnemo.Infrastructure.Services.Notes.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Notes.Trash;
 
-/// <summary>
-/// The trash's view of one note. A deleted note keeps its blocks, its short id, its version and its
-/// images, and comes back as itself rather than as a copy.
-/// </summary>
+/// <summary>A restored note comes back as itself rather than as a copy.</summary>
 public sealed class NoteTrashSource : ITrashSource
 {
-    /// <summary>The ledger kind a deleted note is filed under.</summary>
     public const string TrashKind = "note";
 
     private readonly INoteTrashStore _store;
@@ -39,15 +35,13 @@ public sealed class NoteTrashSource : ITrashSource
         string entryId,
         TrashRestoreTarget? target = null,
         CancellationToken cancellationToken = default) =>
-        // A note can sit at the library root, so it never needs somewhere chosen for it.
+        // Notes can sit at the library root so no target is needed.
         _store.RestoreNoteAsync(entryId, cancellationToken);
 
     /// <inheritdoc />
     public async Task<TrashPurge> PurgeAsync(string entryId, CancellationToken cancellationToken = default)
     {
-        // The images a purged note named are left to the asset sweep. Dropping the note from the index
-        // is what makes them unreferenced, and the sweep already refuses to run against a corpus it
-        // could not read in full, so nothing is deleted on the strength of a half-finished purge.
+        // The asset sweep frees the images and refuses to run on a corpus it could not read in full.
         await _store.PurgeNoteAsync(entryId, cancellationToken).ConfigureAwait(false);
         return TrashPurge.Done();
     }

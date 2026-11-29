@@ -9,43 +9,22 @@ using Mnemo.Core.Services.Proofing;
 
 namespace Mnemo.Infrastructure.Modules.Proofing;
 
-/// <summary>
-/// Puts the engines, the personal dictionary and the per-note lists together into the answers the
-/// API returns.
-/// <para>
-/// Filtering happens here rather than inside an engine. An engine holds one immutable word list
-/// shared by every request, and folding a user's words into it would both give up that immutability
-/// and let one note's exceptions silently apply to every other note.
-/// </para>
-/// <para>
-/// A person writing in two languages is writing one document, so a word is a mistake only when
-/// every dictionary that answered says it is. That makes checking an intersection rather than a
-/// merge, and it is why a dictionary that could not be read has to be told apart from one that
-/// found nothing wrong.
-/// </para>
-/// </summary>
 public sealed class ProofingService : IProofingService
 {
-    /// <summary>Settings key holding whether proofing runs at all.</summary>
     public const string EnabledKey = "Proofing.Enabled";
 
-    /// <summary>Settings key holding the user's ordered set of languages.</summary>
     public const string LanguagesKey = "Proofing.Languages";
 
-    /// <summary>The older single choice, read only as a fallback when no set is stored.</summary>
     public const string LanguageKey = "Proofing.Language";
 
-    /// <summary>The older editor setting, read only as a fallback when neither of the above is stored.</summary>
     public const string LegacyLanguageKey = "Editor.SpellCheckLanguages";
 
-    /// <summary>How many suggestions a request returns across every language.</summary>
     public const int MaxSuggestions = 8;
 
     private const string SpellingKind = "spelling";
     private const string DefaultLanguage = "en-US";
 
-    // The older setting stored bare codes for four languages. Only the two that ship as dictionaries
-    // can be honoured; the rest fall through to the default.
+    // The older setting stored bare codes so only these two map to a shipped dictionary.
     private static readonly Dictionary<string, string> LegacyLanguageMap = new(StringComparer.OrdinalIgnoreCase)
     {
         ["en"] = "en-US",
@@ -80,8 +59,7 @@ public sealed class ProofingService : IProofingService
 
     public async Task<IReadOnlyList<string>?> SetLanguagesAsync(IReadOnlyList<string> requested, CancellationToken ct)
     {
-        // The registry is the whole population, so anything longer is duplicates or junk. Cutting it
-        // bounds the lookups rather than trusting the request's length.
+        // The cap bounds the lookups so a long request is never trusted.
         var population = _engines.Languages.Count;
         var capped = requested.Count > population ? [.. requested.Take(population)] : requested;
         if (capped.Any(id => _engines.Find(id) is null))
@@ -138,8 +116,7 @@ public sealed class ProofingService : IProofingService
         await _languagesGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            // An empty set is the user switching everything off, so it replaces what was stored. That also
-            // drops any languages another machine chose.
+            // An empty set skips the stored list so languages from another machine are dropped.
             var stored = languages.Count == 0
                 ? null
                 : await _settings.GetAsync<string[]?>(LanguagesKey, null).ConfigureAwait(false);
@@ -151,11 +128,7 @@ public sealed class ProofingService : IProofingService
         }
     }
 
-    /// <summary>
-    /// The set to store: the languages this machine resolved, then any stored id it does not know.
-    /// A profile restored from another machine can name languages only that machine can check, and
-    /// they have to survive a change made here.
-    /// </summary>
+    /// <summary>Stored ids this machine cannot resolve must survive a change made here.</summary>
     private string[] WithUnknownStored(IReadOnlyList<string> resolved, string[]? stored)
     {
         var result = new List<string>(resolved);
@@ -195,9 +168,7 @@ public sealed class ProofingService : IProofingService
 
     public async Task<IReadOnlyList<string>> ResolveActiveAsync(CancellationToken ct)
     {
-        // A stored set answers even when it is empty. Switching the last language off is a choice,
-        // and falling through to a default there would hand back a language the user just removed.
-        // A set with entries that none resolve here came from another machine, so it gets the default.
+        // An empty stored set must answer or the default would bring back a language the user removed.
         var stored = await _settings.GetAsync<string[]?>(LanguagesKey, null).ConfigureAwait(false);
         if (stored is not null)
         {
@@ -235,9 +206,7 @@ public sealed class ProofingService : IProofingService
         if (string.Equals(entry?.Mode, NoteProofingMode.Off, StringComparison.Ordinal))
             return new NoteProofing(NoteProofingMode.Off, [], []);
 
-        // Anything other than the two stored modes, including a row written by a later build, means
-        // the note has said nothing this build understands, and following settings is the answer
-        // that still checks the document.
+        // A mode this build cannot read falls back to the settings so the note is still checked.
         if (!string.Equals(entry?.Mode, NoteProofingMode.Custom, StringComparison.Ordinal))
         {
             var active = await ResolveActiveAsync(ct).ConfigureAwait(false);
@@ -270,9 +239,7 @@ public sealed class ProofingService : IProofingService
             foreach (var engine in engines)
                 found.AddRange(await engine.CheckAsync(language, text, ct).ConfigureAwait(false));
 
-            // A word list that could not be read answers with no issues, which is indistinguishable
-            // from a clean paragraph and would empty the intersection for every other language. The
-            // engine is left not ready by a failed read, so that is what separates the two.
+            // A failed read answers with no issues so IsReady is what tells it apart from clean text.
             if (!engines.Any(e => e.IsReady(language)))
                 continue;
 
@@ -290,8 +257,7 @@ public sealed class ProofingService : IProofingService
         var ignored = string.IsNullOrWhiteSpace(noteId)
             ? []
             : await _ignores.ListAsync(noteId, ct).ConfigureAwait(false);
-        // Composed, like the personal list, so a word ignored from the editor still matches the text
-        // it was ignored from however the two encoded its accents.
+        // Compared in composed form so an ignored word matches whatever accent encoding the text uses.
         var ignoredSet = new HashSet<string>(
             ignored.Select(PersonalWordLookup.Normalize),
             StringComparer.OrdinalIgnoreCase);
@@ -349,7 +315,7 @@ public sealed class ProofingService : IProofingService
                 perLanguage.Add(fixes);
         }
 
-        // One from each language in turn, so no language's list crowds the others out of the cap.
+        // Takes one from each language in turn so no language fills the cap.
         var merged = new List<ProofingFix>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var rank = 0; merged.Count < MaxSuggestions && perLanguage.Any(l => rank < l.Count); rank++)
@@ -364,22 +330,12 @@ public sealed class ProofingService : IProofingService
         return merged;
     }
 
-    /// <summary>
-    /// One list out of one per language: a spelling issue survives only where every language flagged
-    /// the same span, and an issue of any other kind survives from any of them.
-    /// <para>
-    /// The two halves differ because they mean different things. A misspelling is a word no
-    /// dictionary knows, so a word one language accepts is not a mistake. Anything else, a grammar
-    /// or a wording issue, is about a stretch of writing rather than a token, and no two languages
-    /// would ever report it over exactly the same span, so intersecting would delete all of them.
-    /// </para>
-    /// </summary>
+    /// <summary>A spelling issue needs every language to flag the same span. Other issues survive from any language.</summary>
     private static List<ProofingIssue> Merge(List<List<ProofingIssue>> answers)
     {
         var merged = new List<ProofingIssue>();
 
-        // One language can already report the same span twice, when two engines serve it, so the
-        // comparison is over the distinct spans each language produced rather than over a count.
+        // Compare distinct spans because one language can report a span twice when two engines serve it.
         var common = Spans(answers[0]);
         for (var i = 1; i < answers.Count && common.Count > 0; i++)
             common.IntersectWith(Spans(answers[i]));
@@ -405,7 +361,7 @@ public sealed class ProofingService : IProofingService
         return merged;
     }
 
-    // The app's own name is correct in every language and every case, with or without a possessive.
+    // The app name is never a misspelling, even with a possessive.
     private static bool IsAppWord(string word)
     {
         var bare = word.EndsWith("'s", StringComparison.OrdinalIgnoreCase) || word.EndsWith("’s", StringComparison.OrdinalIgnoreCase)
@@ -455,23 +411,15 @@ public sealed class ProofingService : IProofingService
 
     private static string StateOf(IProofingEngine engine, string id, bool wanted)
     {
-        // A failed read is stable for this process. Calling it loading would make the client poll
-        // for a ready state that cannot arrive.
+        // A failed read reports broken rather than loading so the client stops polling.
         if (engine.HasFailed(id))
             return ProofingLanguageState.Broken;
 
-        // Only a language somebody asked for can be mid-load, so a language nobody has touched is
-        // ready rather than something the client would poll on.
+        // An unwanted language reports ready so the client never polls for it.
         return engine.IsReady(id) || !wanted ? ProofingLanguageState.Ready : ProofingLanguageState.Loading;
     }
 
-    /// <summary>
-    /// Asks every engine for this language to check nothing, which is how a word list starts being
-    /// read without a request waiting on it. Without this the first status call after launch would
-    /// report a language that nobody has touched as loading and it would stay that way until a check
-    /// arrived. A failed language is left alone so status polling cannot repeat the same disk read
-    /// and error log forever.
-    /// </summary>
+    /// <summary>Failed languages are skipped so status polling cannot repeat the same disk read.</summary>
     private void StartLoading(string language)
     {
         foreach (var engine in _engines.EnginesFor(language))

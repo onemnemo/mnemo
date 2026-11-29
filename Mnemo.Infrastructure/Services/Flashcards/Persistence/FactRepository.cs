@@ -9,35 +9,21 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>
-/// A card the material already made, and the layout it came from. <paramref name="IsHeld"/> marks a
-/// card the trash is holding: it still occupies its layout, so nothing may take the slot while it is
-/// away, but it is not part of what the material currently shows.
-/// </summary>
+/// <summary>A held card still occupies its layout so nothing may take the slot while it is away.</summary>
 public readonly record struct FlashcardFactCardKey(string CardId, string LayoutKey, bool IsHeld);
 
-/// <summary>
-/// Row-level access to <c>FlashcardFacts</c>. The cards a fact makes live in
-/// <see cref="ICardRepository"/>; keeping the two in step is the materializer's job.
-/// </summary>
 public interface IFactRepository
 {
     Task<FlashcardFact?> GetAsync(SqliteConnection conn, string factId, CancellationToken cancellationToken);
 
-    /// <summary>The material behind a card, for opening the editor from the card someone clicked.</summary>
     Task<FlashcardFact?> GetByCardAsync(SqliteConnection conn, string cardId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<FlashcardFact>> ListByDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
 
-    /// <summary>Every fact of one card type, across decks, for carrying a type edit into them.</summary>
     Task<IReadOnlyList<FlashcardFact>> ListByTypeAsync(SqliteConnection conn, string typeId, CancellationToken cancellationToken);
     Task UpsertAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardFact fact, CancellationToken cancellationToken);
     Task DeleteManyAsync(SqliteConnection conn, SqliteTransaction tx, IReadOnlyList<string> factIds, CancellationToken cancellationToken);
-
-    /// <summary>Which cards a fact currently has, keyed by the layout each came from.</summary>
     Task<IReadOnlyList<FlashcardFactCardKey>> GetCardKeysAsync(SqliteConnection conn, string factId, CancellationToken cancellationToken);
-
-    /// <summary>The other cards a card shares material with, which is what burying acts on.</summary>
     Task<IReadOnlyList<string>> GetSiblingIdsAsync(SqliteConnection conn, string cardId, CancellationToken cancellationToken);
 }
 
@@ -48,7 +34,6 @@ public sealed class FactRepository : IFactRepository
         "f.Id, f.DeckId, f.TypeId, f.ValuesJson, f.MediaJson, f.TagsJson, f.IsFlagged, " +
         "f.SourceType, f.SourceId, f.SourceLabel, f.CreatedAt, f.UpdatedAt";
 
-    /// <summary>What every ordinary read adds so material the trash is holding stays out of it.</summary>
     private const string Live = "f.TrashId IS NULL";
 
     private readonly ILoggerService? _logger;
@@ -153,8 +138,7 @@ public sealed class FactRepository : IFactRepository
     public async Task<IReadOnlyList<FlashcardFactCardKey>> GetCardKeysAsync(SqliteConnection conn, string factId, CancellationToken cancellationToken)
     {
         await using var cmd = conn.CreateCommand();
-        // Deliberately all owned: a held card still holds its layout, and a fact whose only cards
-        // are held is still material something can be restored onto rather than an orphan to sweep.
+        // Held cards are included because they still hold their layout.
         cmd.CommandText = "SELECT Id, LayoutKey, TrashId FROM FlashcardCards WHERE FactId = $id AND LayoutKey IS NOT NULL;";
         cmd.Parameters.AddWithValue("$id", factId);
         var keys = new List<FlashcardFactCardKey>();
@@ -167,7 +151,6 @@ public sealed class FactRepository : IFactRepository
     public async Task<IReadOnlyList<string>> GetSiblingIdsAsync(SqliteConnection conn, string cardId, CancellationToken cancellationToken)
     {
         await using var cmd = conn.CreateCommand();
-        // A card with no material has no siblings, so the join carries the null check for free.
         cmd.CommandText = """
             SELECT sibling.Id
             FROM FlashcardCards card

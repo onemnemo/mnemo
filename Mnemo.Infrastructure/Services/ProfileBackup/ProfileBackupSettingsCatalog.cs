@@ -9,10 +9,7 @@ internal enum ProfileSettingClassification
     MachineSpecific,
 }
 
-/// <summary>
-/// Classifies every setting and storage document the current profile can persist. Unknown keys are
-/// excluded so a future credential cannot silently enter an older backup implementation.
-/// </summary>
+/// <summary>Unknown keys are excluded so a future credential never enters a backup by default.</summary>
 internal static class ProfileBackupSettingsCatalog
 {
     private static readonly IReadOnlyDictionary<string, ProfileSettingClassification> Exact =
@@ -71,7 +68,7 @@ internal static class ProfileBackupSettingsCatalog
             ["Updates.ShowWhatsNew"] = ProfileSettingClassification.Portable,
             ["Updates.Channel"] = ProfileSettingClassification.Portable,
 
-            // Left behind by the removed assistant. Old backups still hold them; new ones leave them out.
+            // Old backups still hold these keys. New ones leave them out.
             ["AI.EnableAssistant"] = ProfileSettingClassification.Retired,
             ["AI.Provider.Mode"] = ProfileSettingClassification.Retired,
             ["AI.OpenRouter.AssistantModel"] = ProfileSettingClassification.Retired,

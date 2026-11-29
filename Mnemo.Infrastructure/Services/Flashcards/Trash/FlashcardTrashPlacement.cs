@@ -5,28 +5,13 @@ using Mnemo.Core.Models.Trash;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 
-/// <summary>
-/// Where a held card or a held piece of material is going to land, worked out before anything moves.
-/// </summary>
-/// <param name="Restore">A refusal to hand straight back, or null when the restore can go ahead.</param>
-/// <param name="MoveToId">A deck the items have to be moved into, or null when they stay where they are.</param>
-/// <param name="DeckId">The deck the item ends up in.</param>
-/// <param name="DeckName">That deck's name, so the caller can say where the item went.</param>
 internal readonly record struct FlashcardTrashPlacementResult(
     TrashRestore? Restore,
     string? MoveToId,
     string? DeckId,
     string? DeckName);
 
-/// <summary>
-/// Decides which deck a card or a piece of material comes back to.
-/// </summary>
-/// <remarks>
-/// Neither can sit at a root: a card belongs to a deck and material is filed under one. So where a
-/// note or a mindmap would quietly land at the top of the library, these have to ask. A destination
-/// the caller supplies wins outright, because it is a choice somebody just made; without one the
-/// original deck is used, and if that deck is unavailable the caller is told to pick.
-/// </remarks>
+/// <summary>Neither can sit at a root. A card belongs to a deck and material is filed under one.</summary>
 internal static class FlashcardTrashPlacement
 {
     public static async Task<FlashcardTrashPlacementResult> ResolveAsync(
@@ -72,8 +57,7 @@ internal static class FlashcardTrashPlacement
         if (liveDeckId is not null)
             return new FlashcardTrashPlacementResult(null, null, liveDeckId, liveDeckName);
 
-        // The deck is in the trash as well, so this comes back once that does. Restoring into it now
-        // would put the card somewhere the user still cannot see.
+        // Restoring into a held deck would hide the card. The item waits.
         return deckHeld
             ? new FlashcardTrashPlacementResult(new TrashRestore(TrashRestoreOutcome.BlockedByContainer), null, null, null)
             : new FlashcardTrashPlacementResult(new TrashRestore(TrashRestoreOutcome.DestinationRequired), null, null, null);

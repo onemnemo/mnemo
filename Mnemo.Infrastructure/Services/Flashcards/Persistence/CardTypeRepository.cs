@@ -8,21 +8,15 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>Row-level access to <c>FlashcardCardTypes</c>.</summary>
 public interface ICardTypeRepository
 {
     Task<IReadOnlyList<FlashcardCardType>> ListAsync(SqliteConnection conn, CancellationToken cancellationToken);
     Task<FlashcardCardType?> GetAsync(SqliteConnection conn, string typeId, CancellationToken cancellationToken);
     Task UpsertAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardCardType type, CancellationToken cancellationToken);
     Task<bool> DeleteAsync(SqliteConnection conn, SqliteTransaction tx, string typeId, CancellationToken cancellationToken);
-
-    /// <summary>How much material a type is holding, which is what makes deleting one a decision.</summary>
     Task<int> CountFactsAsync(SqliteConnection conn, string typeId, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Counts material using a type, including trashed material that would need the type on
-    /// restore.
-    /// </summary>
+    /// <summary>Includes trashed material because a restore needs the type.</summary>
     Task<int> CountAllFactsAsync(SqliteConnection conn, string typeId, CancellationToken cancellationToken);
 }
 
@@ -39,7 +33,6 @@ public sealed class CardTypeRepository : ICardTypeRepository
     public async Task<IReadOnlyList<FlashcardCardType>> ListAsync(SqliteConnection conn, CancellationToken cancellationToken)
     {
         await using var cmd = conn.CreateCommand();
-        // Built-ins first, then by name, so the list a user scans opens with the ones they know.
         cmd.CommandText = $"SELECT {SelectColumns} FROM FlashcardCardTypes ORDER BY IsBuiltIn DESC, Name COLLATE NOCASE;";
         var list = new List<FlashcardCardType>();
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);

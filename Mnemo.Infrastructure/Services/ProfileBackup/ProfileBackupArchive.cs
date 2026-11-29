@@ -12,10 +12,8 @@ internal static class ProfileBackupArchive
 {
     public const string ManifestPath = "manifest.json";
     public const string DatabasePath = "profile.db";
-    /// <summary>The first format. Every file is stored in full.</summary>
     public const int LegacyFormatVersion = 1;
 
-    /// <summary>Adds entries that name another entry with the same bytes instead of storing them again.</summary>
     public const int FormatVersion = 2;
     private const int MaxPathCharacters = 1024;
     private const int MaxNameCharacters = 255;
@@ -34,7 +32,7 @@ internal static class ProfileBackupArchive
         long MaxTotalBytes,
         int MaxPathDepth)
     {
-        // Room for one entry at the longest path the layout allows, escaped, plus its fields.
+        // Room for one entry at the longest allowed path and its escaping plus its fields.
         private const int ManifestBytesPerEntry = 4096;
 
         public static readonly ReadLimits Default = new(
@@ -43,10 +41,7 @@ internal static class ProfileBackupArchive
             MaxTotalBytes: 20L * 1024 * 1024 * 1024,
             MaxPathDepth: 3);
 
-        /// <summary>
-        /// The largest manifest the entry limit can describe. A bound on untrusted input before
-        /// it is parsed, so it follows the entry limit rather than a size of its own.
-        /// </summary>
+        /// The manifest is untrusted input so its size is bounded before it is parsed.
         public long MaxManifestBytes => (long)MaxEntryCount * ManifestBytesPerEntry;
     }
 
@@ -193,10 +188,7 @@ internal static class ProfileBackupArchive
         return manifest;
     }
 
-    /// <summary>
-    /// The entries that stand in for another entry's bytes, in path order. A reference must name a
-    /// stored file with the same size and hash, so a chain or a loop cannot hide in the manifest.
-    /// </summary>
+    /// Entries that stand in for another entry's bytes. A reference must name a stored file with the same size and hash so chains and loops are ruled out.
     private static List<ProfileBackupEntry> ReadReferences(
         ProfileBackupManifest manifest,
         Dictionary<string, ProfileBackupEntry> declared,

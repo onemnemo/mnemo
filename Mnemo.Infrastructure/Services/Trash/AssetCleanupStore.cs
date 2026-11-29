@@ -6,16 +6,12 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Infrastructure.Services.Trash;
 
-/// <summary>
-/// SQLite-backed <see cref="IAssetCleanupStore"/>.
-/// </summary>
 public sealed class AssetCleanupStore : IAssetCleanupStore
 {
     private const string Columns = "Id, Owner, Path, EnqueuedAt, Attempts, LastError";
 
     private readonly TrashDatabase _database;
 
-    /// <param name="database">The shared trash tables.</param>
     public AssetCleanupStore(TrashDatabase database) => _database = database;
 
     /// <inheritdoc />

@@ -9,21 +9,9 @@ using Mnemo.Core.Services.Proofing;
 
 namespace Mnemo.Infrastructure.Modules.Proofing;
 
-/// <summary>
-/// Per-note language choices, stored as one settings value keyed by note id.
-/// <para>
-/// Gated for the same reason the ignore lists are: a settings write replaces the whole value, so two
-/// concurrent read-modify-write cycles would lose one of the notes.
-/// </para>
-/// <para>
-/// The cap exists because the whole map is rewritten on every write, and it is checked only when a
-/// note that has no entry asks for one. Clearing a note, or rewriting one that is already in the
-/// map, cannot grow the value and so is always allowed.
-/// </para>
-/// </summary>
+/// <summary>A settings write replaces the whole value so the gate serializes read-modify-write cycles.</summary>
 public sealed class NoteLanguageService : INoteLanguageService
 {
-    /// <summary>Where the map is stored.</summary>
     public const string StorageKey = "Proofing.NoteLanguages";
 
     private readonly ISettingsService _settings;

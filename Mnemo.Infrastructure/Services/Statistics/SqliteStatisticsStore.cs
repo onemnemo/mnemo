@@ -12,11 +12,6 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Infrastructure.Services.Statistics;
 
-/// <summary>
-/// Sqlite-backed implementation of <see cref="IStatisticsStore"/>. Records are stored in a
-/// dedicated table with a composite primary key (<c>Namespace</c>, <c>Kind</c>, <c>Key</c>) so
-/// reads scoped to a namespace/kind/key prefix remain efficient as the dataset grows.
-/// </summary>
 internal sealed class SqliteStatisticsStore : IStatisticsStore
 {
     private const string TableName = "Statistics";
@@ -337,8 +332,7 @@ internal sealed class SqliteStatisticsStore : IStatisticsStore
             }
             catch
             {
-                // Skip fields that cannot be parsed; they are effectively dropped on read so they
-                // do not block widget queries when storage shape evolves.
+                // Unparsable fields are dropped so a changed storage shape cannot block widget queries.
             }
         }
         return result;

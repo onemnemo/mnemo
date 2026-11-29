@@ -8,28 +8,13 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Services.Notes.Markdown;
 
-/// <summary>
-/// Block-model markdown conversion for note import and export, with CommonMark paragraph breaks.
-/// </summary>
 public static partial class NoteBlockMarkdownConverter
 {
-    /// <summary>
-    /// The blocks as CommonMark: a blank line between blocks, list items kept tight, and an empty
-    /// Text block written as <see cref="EmptyParagraph"/> so it is not lost to the blank line rule.
-    /// </summary>
-    /// <remarks>
-    /// Not trimmed: a block that ends in a soft break ends in its hard break marker, newline
-    /// included, and a reader given the backslash alone takes it as a literal one.
-    /// </remarks>
+    /// <summary>An empty Text block is written as EmptyParagraph so the blank line rule keeps it. The result is not trimmed because a trailing hard break needs its newline.</summary>
     public static string Serialize(IReadOnlyList<Block> blocks) => JoinBlocks(blocks);
 
     public static string SerializeBlock(Block block) => SerializeBlock(block, 1, 0);
 
-    /// <summary>
-    /// One block, <paramref name="listDepth"/> list items down, a numbered item written as
-    /// <paramref name="listNumber"/>: its run's start plus its place in the run, the number the
-    /// editor shows.
-    /// </summary>
     private static string SerializeBlock(Block block, int listNumber, int listDepth)
     {
         block.EnsureSpans();
@@ -63,17 +48,12 @@ public static partial class NoteBlockMarkdownConverter
         };
     }
 
-    /// <summary>
-    /// Two spaces under a bullet or a checkbox and the marker's width under a numbered item: the
-    /// child lands at its parent's content column, which is what CommonMark readers nest on too.
-    /// Our own reader accepts anything deeper than the parent's own indent.
-    /// </summary>
+    /// <summary>A child sits at its parent's content column because CommonMark readers nest on it.</summary>
     private const string BulletChildIndent = "  ";
 
     private static string NumberedChildIndent(int listNumber) =>
         new(' ', listNumber.ToString(System.Globalization.CultureInfo.InvariantCulture).Length + 2);
 
-    /// <summary>A list item followed by its nested items, each indented one level under it.</summary>
     private static string WithNestedItems(string head, Block item, string indent, int childDepth)
     {
         if (item.Children is not { Count: > 0 } children)
@@ -93,7 +73,7 @@ public static partial class NoteBlockMarkdownConverter
         return sb.ToString();
     }
 
-    /// <summary>Prefixes every non-empty line; a blank line stays blank so it still reads as a break.</summary>
+    /// <summary>A blank line stays blank so it still reads as a break.</summary>
     private static string IndentLines(string text, string indent)
     {
         var lines = text.Split('\n');
@@ -106,15 +86,7 @@ public static partial class NoteBlockMarkdownConverter
         return string.Join("\n", lines);
     }
 
-    /// <summary>
-    /// A table as a GitHub-flavoured pipe table.
-    /// </summary>
-    /// <remarks>
-    /// The format has one header row and nothing else, so a table with no header row still gets the
-    /// delimiter under its first row: the alternative is markdown no reader will parse as a table at
-    /// all, which loses the structure rather than a display flag. Cell fills, widths and the header
-    /// column have no representation here and do not survive the trip.
-    /// </remarks>
+    /// <summary>A table with no header row still gets the delimiter under its first row or no reader parses it.</summary>
     private static string SerializeTable(Block table)
     {
         if (table.Children is not { Count: > 0 } rows)
@@ -145,14 +117,13 @@ public static partial class NoteBlockMarkdownConverter
         {
             var cell = i < cells.Count ? cells[i] : null;
             var text = cell == null ? string.Empty : InlineMarkdownSerializer.SerializeSpans(cell.Spans);
-            // A pipe would end the cell, and a newline would end the table.
+            // A pipe would end the cell and a newline would end the table.
             texts.Add(EscapeCellPipes(MarkdownHardBreak.ToTags(text)).Trim());
         }
 
         return "| " + string.Join(" | ", texts) + " |";
     }
 
-    /// <summary>Whether a "$$" line follows, so the opener at hand is a fence rather than text.</summary>
     private static bool HasFenceClose(string[] lines, int from)
     {
         for (var j = from; j < lines.Length; j++)
@@ -160,28 +131,17 @@ public static partial class NoteBlockMarkdownConverter
         return false;
     }
 
-    /// <summary>A pipe and the run of backslashes before it.</summary>
     private static readonly Regex CellPipeRegex = new(@"(\\*)\|", RegexOptions.Compiled);
 
-    /// <summary>
-    /// Escapes the pipes of a cell once: a pipe the inline writer already escaped, at a line
-    /// start, sits behind an odd run of backslashes and is left alone.
-    /// </summary>
+    /// <summary>A pipe behind an odd backslash run is already escaped and is left alone.</summary>
     private static string EscapeCellPipes(string text) =>
         CellPipeRegex.Replace(text, m => m.Groups[1].Length % 2 == 1 ? m.Value : m.Groups[1].Value + "\\|");
 
-    /// <summary>The "&gt; [!tone glyph]" head that distinguishes a callout from a plain quote.</summary>
     private static readonly Regex CalloutHeadPattern = new(@"^>\s*\[!([A-Za-z]+)(?:\s+([^\]]+))?\]\s?(.*)$");
 
-    /// <summary>True when the line opens a new callout, which ends whatever quoted run precedes it.</summary>
     private static bool StartsCallout(string trimmed) => CalloutHeadPattern.IsMatch(trimmed);
 
-    /// <summary>
-    /// Reads markdown with CommonMark paragraphs: a blank line separates blocks and is not one,
-    /// and the lines of a paragraph join with a space. A paragraph of only
-    /// <see cref="EmptyParagraph"/> is an empty Text block. A document with no blank line between
-    /// its blocks is the shape older Mnemo builds wrote, and is read one block per line instead.
-    /// </summary>
+    /// <summary>A paragraph of only EmptyParagraph is an empty Text block. Blocks with no blank line between them are read one per line as older builds wrote them.</summary>
     public static List<Block> Deserialize(string markdown)
     {
         if (string.IsNullOrWhiteSpace(markdown))
@@ -191,12 +151,7 @@ public static partial class NoteBlockMarkdownConverter
         return Deserialize(lines, joinParagraphs: SeparatesBlocksWithBlankLines(lines));
     }
 
-    /// <summary>
-    /// Reads <see cref="Note.Content"/>, which is only consulted while a note has no blocks. Builds
-    /// before notes had blocks wrote it in the line per block dialect, where a blank line is an
-    /// empty paragraph, so it is read that way. Markdown imports by older builds also left the raw
-    /// file there; that copy only matters for a note whose blocks were all deleted.
-    /// </summary>
+    /// <summary>Only consulted while a note has no blocks and read in the older one block per line form.</summary>
     public static List<Block> DeserializeStoredContent(string content) =>
         string.IsNullOrWhiteSpace(content) ? [] : Deserialize(SplitLines(content), joinParagraphs: false);
 
@@ -209,9 +164,7 @@ public static partial class NoteBlockMarkdownConverter
         var tables = new PipeTableReader(lines);
         var i = 0;
 
-        // The list items still open for nesting, outermost first, each with the indent it was
-        // found at. A list line indented past the innermost becomes its child; anything that is
-        // not a list item closes the lot. Orders are assigned per container as blocks land.
+        // A list line indented past the innermost open item becomes its child. Anything else closes them all.
         var open = new List<(int Indent, Block Item)>();
         void AddTop(Block block)
         {
@@ -219,7 +172,6 @@ public static partial class NoteBlockMarkdownConverter
             block.Order = result.Count;
             result.Add(block);
         }
-        // Returns the sibling the item lands after, if any.
         Block? AddListItem(Block item, int indent)
         {
             while (open.Count > 0 && open[^1].Indent >= indent)
@@ -233,7 +185,6 @@ public static partial class NoteBlockMarkdownConverter
             open.Add((indent, item));
             return previous;
         }
-        // The indent of the numbered item a list item at this indent sits in, if any.
         int? NumberedDepth(int indent)
         {
             for (var k = open.Count - 1; k >= 0; k--)
@@ -244,9 +195,7 @@ public static partial class NoteBlockMarkdownConverter
             return null;
         }
 
-        // A block's text with the lines it continues onto folded in: while the text ends in a
-        // hard break, the next physical line belongs to the same block. A quote or callout needs
-        // none of this, since every line of one carries its own marker.
+        // A trailing hard break pulls the next physical line into the same block.
         string WithContinuation(string text)
         {
             if (i + 1 >= lines.Length || !MarkdownHardBreak.EndsWithMarker(text))
@@ -266,11 +215,7 @@ public static partial class NoteBlockMarkdownConverter
             }
         }
 
-        // A paragraph's text with its wrapped lines folded in, lazy continuation lines included.
-        // A number at or left of a numbered list's depth opens its next item whatever the number. When
-        // the first line is not prose (raw HTML, a container fence, indented code), or the joined
-        // text would stop being one paragraph, every line stays its own block, as a line by line
-        // reading has it, so a parser never swallows the text the join folded in.
+        // A join that would not read as one paragraph is undone.
         string Paragraph(string text, int? numberedIndent = null)
         {
             var single = WithContinuation(text);
@@ -321,8 +266,7 @@ public static partial class NoteBlockMarkdownConverter
                 continue;
             }
 
-            // An opener with no closer below it is a line of text; read as a fence it would take every
-            // line after it into one equation.
+            // Without a closer below an opener is text or it would swallow every later line.
             if ((bare == "$$" && HasFenceClose(lines, i + 1)) || (bare.StartsWith("$$") && bare.EndsWith("$$") && bare.Length > 2))
             {
                 if (bare == "$$")
@@ -417,8 +361,7 @@ public static partial class NoteBlockMarkdownConverter
                 continue;
             }
 
-            // Accept an empty target so a missing image remains an image block rather than raw
-            // Markdown.
+            // An empty target still reads as an image block.
             var imageRef = ImageRefPattern.Match(trimmed);
             if (imageRef.Success)
             {
@@ -499,8 +442,7 @@ public static partial class NoteBlockMarkdownConverter
                 continue;
             }
 
-            // Probed ahead of the quote branch: a callout is a quote line whose first token is the
-            // "[!tone emoji]" head, so quote would otherwise swallow it.
+            // Checked before the quote branch because that branch would swallow a callout.
             var calloutHead = CalloutHeadPattern.Match(trimmed);
             if (calloutHead.Success)
             {
@@ -509,8 +451,7 @@ public static partial class NoteBlockMarkdownConverter
                 while (i < lines.Length)
                 {
                     var nextTrimmed = lines[i].TrimStart();
-                    // A second head starts its own callout; without this the run below
-                    // absorbs it and two callouts come back as one.
+                    // A second head starts its own callout so two callouts do not merge.
                     if (StartsCallout(nextTrimmed))
                         break;
                     if (nextTrimmed.StartsWith('>'))
@@ -532,7 +473,7 @@ public static partial class NoteBlockMarkdownConverter
                 continue;
             }
 
-            // CommonMark lets the space after the marker go, as the editor's paste reader does.
+            // The space after the marker is optional in CommonMark.
             if (trimmed.StartsWith('>'))
             {
                 var firstLine = trimmed[1..].TrimStart();
@@ -541,8 +482,7 @@ public static partial class NoteBlockMarkdownConverter
                 while (i < lines.Length)
                 {
                     var nextTrimmed = lines[i].TrimStart();
-                    // Same reason as above: a callout head following a quote is a new
-                    // block, not another line of the quotation.
+                    // A callout head after a quote starts a new block.
                     if (StartsCallout(nextTrimmed))
                         break;
                     if (nextTrimmed.StartsWith('>'))
@@ -566,8 +506,7 @@ public static partial class NoteBlockMarkdownConverter
                 var m = Regex.Match(trimmed, @"^(\d+)[.)]\s");
                 var n = m.Success && int.TryParse(m.Groups[1].Value, out var num) ? num : 1;
                 var nb = CreateRichBlock(BlockType.NumberedList, Paragraph(content, indent), 0);
-                // Only the number that opens a run means anything, as in CommonMark: it is the
-                // run's start, stored when it is not the default.
+                // Only the number that opens a run is stored and only when it is not 1.
                 if (AddListItem(nb, indent)?.Type != BlockType.NumberedList && n != 1)
                     nb.Meta[NumberedListStart.Key] = n;
                 i++;
@@ -581,8 +520,7 @@ public static partial class NoteBlockMarkdownConverter
                 continue;
             }
 
-            // A pipe row stays its own line: joined, a broken table would fold into one run-on
-            // paragraph.
+            // A pipe row stays its own line or a broken table folds into one paragraph.
             var paragraph = trimmed.StartsWith('|') ? WithContinuation(line) : Paragraph(line);
             if (joinParagraphs && i + 1 < lines.Length && SetextH1UnderlinePattern.IsMatch(lines[i + 1].Trim()))
             {
@@ -600,7 +538,7 @@ public static partial class NoteBlockMarkdownConverter
         return result;
     }
 
-    /// <summary>Leading indentation in columns, a tab counting as four, the CommonMark reading.</summary>
+    /// <summary>A tab counts as four columns in CommonMark.</summary>
     private static int IndentWidth(string line)
     {
         var width = 0;
@@ -687,7 +625,7 @@ public static partial class NoteBlockMarkdownConverter
         return fence + CodeFenceInfo.Format(lang, caption) + "\n" + source + "\n" + fence;
     }
 
-    /// <summary>A backtick fence longer than any run of backticks in the source, so no line inside closes it.</summary>
+    /// <summary>Longer than any backtick run in the source so no line inside closes it.</summary>
     private static string FenceFor(string source)
     {
         var longest = 0;
@@ -701,7 +639,7 @@ public static partial class NoteBlockMarkdownConverter
         return new string('`', Math.Max(3, longest + 1));
     }
 
-    /// <summary>A paragraph body; a literal "&amp;nbsp;" is escaped so it does not read back as empty.</summary>
+    /// <summary>A literal EmptyParagraph in the text is escaped so it reads back as text.</summary>
     private static string SerializeParagraph(string body)
     {
         var trimmed = body.Trim();
@@ -740,10 +678,7 @@ public static partial class NoteBlockMarkdownConverter
         };
     }
 
-    /// <summary>
-    /// Serializes the stored image reference. Local image bytes, display width, and alignment are
-    /// not included in Markdown exports.
-    /// </summary>
+    /// <summary>Markdown does not store local image bytes or the width and alignment.</summary>
     private static string GetImagePath(Block block) =>
         block.Payload is ImagePayload p && p.Path.Length > 0 ? p.Path : ReadMetaString(block, "imagePath");
 
@@ -762,10 +697,7 @@ public static partial class NoteBlockMarkdownConverter
         };
     }
 
-    /// <summary>
-    /// Escapes alt text for the matching reader. Replace line breaks with spaces to keep the image
-    /// reference on one line.
-    /// </summary>
+    /// <summary>Line breaks become spaces so the image reference stays on one line.</summary>
     private static string EscapeImageAlt(string alt) =>
         alt.Replace("\\", "\\\\", StringComparison.Ordinal)
            .Replace("]", "\\]", StringComparison.Ordinal)
@@ -777,7 +709,7 @@ public static partial class NoteBlockMarkdownConverter
         alt.Replace("\\]", "]", StringComparison.Ordinal)
            .Replace("\\\\", "\\", StringComparison.Ordinal);
 
-    /// <summary>Angle bracket wrapping is stripped, matching the editor's own reader.</summary>
+    /// <summary>Angle brackets are stripped in the same way as the editor's own reader.</summary>
     private static string UnwrapImageTarget(string raw)
     {
         var trimmed = raw.Trim();

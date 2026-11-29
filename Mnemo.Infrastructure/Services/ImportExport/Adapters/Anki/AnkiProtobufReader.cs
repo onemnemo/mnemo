@@ -1,15 +1,6 @@
 namespace Mnemo.Infrastructure.Services.ImportExport.Adapters.Anki;
 
-/// <summary>
-/// Forward-only reader over a protobuf message, enough to pull the few scalar fields an Anki
-/// package header carries.
-/// </summary>
-/// <remarks>
-/// Anki's schema is large, generated, and moves with the app, while Mnemo reads a version number
-/// and a list of media names out of it, so a generated client plus its runtime would be carried
-/// for two messages. Unknown fields are skipped by wire type, which is what keeps a package
-/// written by a newer Anki readable here.
-/// </remarks>
+/// <summary>Unknown fields are skipped by wire type. A package from a newer Anki still reads.</summary>
 internal ref struct AnkiProtobufReader
 {
     public const int WireTypeVarint = 0;
@@ -26,7 +17,6 @@ internal ref struct AnkiProtobufReader
         _position = 0;
     }
 
-    /// <summary>Reads the next field header, or returns false at the end of the message or on malformed bytes.</summary>
     public bool TryReadFieldHeader(out int fieldNumber, out int wireType)
     {
         fieldNumber = 0;
@@ -67,7 +57,6 @@ internal ref struct AnkiProtobufReader
         return true;
     }
 
-    /// <summary>Steps over a field this reader does not care about. False when the wire type is unreadable.</summary>
     public bool TrySkip(int wireType) => wireType switch
     {
         WireTypeVarint => TryReadVarint(out _),

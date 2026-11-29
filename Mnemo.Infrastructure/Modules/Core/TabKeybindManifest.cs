@@ -1,6 +1,6 @@
 namespace Mnemo.Infrastructure.Modules.Core;
 
-/// <summary>The title bar tab chords. Back and forward skip text fields, and next and previous are Ctrl on every platform.</summary>
+/// <summary>Next and previous stay on Ctrl on every platform. Primary differs.</summary>
 internal static class TabKeybindManifest
 {
     public readonly record struct TabAction(

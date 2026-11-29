@@ -6,18 +6,10 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Trash;
 
-/// <summary>
-/// Puts one entry back.
-/// </summary>
-/// <remarks>
-/// The source clears its own marks first and the ledger row is removed only after that commits,
-/// so an interruption leaves a held row no source holds, which reconciliation removes. The reverse
-/// order would leave hidden content with nothing to explain it.
-/// </remarks>
+/// <summary>The source clears its marks before the ledger row is removed. The reverse order would leave hidden content with nothing to explain it.</summary>
 internal static class TrashRelease
 {
-    /// <summary>Restores one entry and reports what actually happened to it.</summary>
-    /// <exception cref="TrashSourceUnavailableException">The source could not say whether it still holds the entry.</exception>
+    /// <summary>Reports what actually happened to the entry.</summary>
     public static async Task<TrashRestoreResult> PutBackAsync(
         TrashContext context,
         string entryId,
@@ -26,8 +18,7 @@ internal static class TrashRelease
     {
         var entry = await context.Store.GetAsync(entryId, cancellationToken).ConfigureAwait(false);
 
-        // A row that is not held is either already gone or being destroyed, and neither is
-        // recoverable through this path.
+        // Only a held row can be restored here.
         if (entry is null || entry.State != TrashEntryState.Held)
             return NotRecoverable(entryId, entry);
 
@@ -50,7 +41,7 @@ internal static class TrashRelease
             if (holds.Value)
                 throw;
 
-            // The transaction committed and the failure came after it, so the content is back.
+            // The commit landed before the failure. The content is already back.
             await context.Store.RemoveAsync(entry.Id, cancellationToken).ConfigureAwait(false);
             return new TrashRestoreResult(
                 entry.Id,

@@ -9,29 +9,7 @@ using Mnemo.Infrastructure.Services.Flashcards.Generation;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
-/// <summary>
-/// Gives every card written before card types existed the fact it was always implicitly holding.
-/// </summary>
-/// <remarks>
-/// <para>
-/// A classic card becomes a fact of the basic type making the one card it already was, keeping its
-/// text, its media and its identity exactly. That is the overwhelming majority of any collection
-/// and it is deliberately the path that changes least.
-/// </para>
-/// <para>
-/// A cloze card is the one that genuinely splits. It held several deletions folded into a single
-/// card with a single schedule and a single history, and it becomes one card per deletion. The
-/// accumulated scheduling stays on the lowest deletion, which keeps the row, its id and its whole
-/// review history intact, and the deletions that were never separately answerable start new. The
-/// alternatives were dividing one history several ways, which invents data, or resetting all of
-/// it, which throws data away.
-/// </para>
-/// <para>
-/// A cloze card holding no deletion marker at all becomes a basic fact rather than a cloze one.
-/// Generation would make no cards for it, and losing a card to a classification the user never
-/// typed is not an acceptable outcome of an upgrade.
-/// </para>
-/// </remarks>
+/// <summary>The schedule and history stay on the lowest deletion. A cloze card with no marker becomes a basic fact so an upgrade never loses a card.</summary>
 internal static class FlashcardFactBackfill
 {
     private const int BatchSize = 500;
@@ -49,7 +27,7 @@ internal static class FlashcardFactBackfill
         }
     }
 
-    /// <summary>Inserts built-in types that are absent. A row already there, edited or not, is left alone.</summary>
+    /// <summary>An existing row is left alone even when the user edited it.</summary>
     internal static async Task SeedCardTypesAsync(FlashcardMigrationContext context, IEnumerable<FlashcardCardType> types)
     {
         var now = FlashcardSqlMap.Ts(context.Time.GetUtcNow());
@@ -136,8 +114,6 @@ internal static class FlashcardFactBackfill
 
         if (!asCloze)
         {
-            // The card already is what its layout produces, so nothing about it changes except
-            // that it now knows which material it came from.
             await AttachCardAsync(
                 context, card.Id, factId, FlashcardCardType.RecognitionLayoutId, ClassicTypeOrdinal,
                 card.Front, card.Back).ConfigureAwait(false);
@@ -227,11 +203,8 @@ internal static class FlashcardFactBackfill
             cmd.Parameters.AddWithValue("$front", front);
             cmd.Parameters.AddWithValue("$back", back);
             cmd.Parameters.AddWithValue("$tags", source.TagsJson);
-            // A deck the user had suspended stays suspended in every part it turns out to have.
             cmd.Parameters.AddWithValue("$state", source.State);
             cmd.Parameters.AddWithValue("$flagged", source.IsFlagged ? 1 : 0);
-            // Each deletion shows the source field on the front and the extra field on the back,
-            // which is the side split the card already carried.
             cmd.Parameters.AddWithValue("$attach", source.AttachmentsJson);
             cmd.Parameters.AddWithValue("$srcType", (object?)source.SourceType ?? DBNull.Value);
             cmd.Parameters.AddWithValue("$srcId", (object?)source.SourceId ?? DBNull.Value);
@@ -264,14 +237,7 @@ internal static class FlashcardFactBackfill
         return values.ToJsonString();
     }
 
-    /// <summary>
-    /// Rekeys the card's attachments from the side they hung off to the field that now owns them.
-    /// </summary>
-    /// <remarks>
-    /// Done on the raw JSON rather than through the attachment record so that a property this
-    /// build does not know about survives the move. An attachment written by a later build and
-    /// read by this migration must come out the other side whole.
-    /// </remarks>
+    /// <summary>Works on the raw JSON so properties this build does not know survive the move.</summary>
     private static string MediaJson(string attachmentsJson, string frontFieldId, string backFieldId)
     {
         if (TryReadAttachments(attachmentsJson) is not { Count: > 0 } attachments)
@@ -295,18 +261,7 @@ internal static class FlashcardFactBackfill
         return media.ToJsonString();
     }
 
-    /// <summary>
-    /// The attachments the card was stored with, or null when the column holds something this
-    /// build cannot read.
-    /// </summary>
-    /// <remarks>
-    /// Every runtime read of this column falls back to no attachments rather than throwing, and the
-    /// upgrade has to hold the same line. It runs inside the transaction that stamps the version,
-    /// before anything else can touch the collection, so a throw here rolls the stamp back with it
-    /// and the same row fails the same way on the next launch, taking the whole module down for one
-    /// unreadable card. The raw text is left on the card either way, so nothing that could not be
-    /// read is thrown away.
-    /// </remarks>
+    /// <summary>A throw here would roll back the version stamp and fail every launch.</summary>
     private static JsonArray? TryReadAttachments(string attachmentsJson)
     {
         try

@@ -12,7 +12,6 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    /// <summary>The layout this build writes and the newest one it reads.</summary>
     private const int PayloadSchemaVersion = 1;
 
     private readonly INoteService _noteService;
@@ -20,10 +19,7 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
     private readonly INoteTrashStore? _trash;
     private readonly SharedImageStore _images;
 
-    /// <summary>
-    /// Builds the handler. <paramref name="trash"/> answers which note and folder ids the trash is
-    /// holding; null means nothing can be held, as with services that keep no trash.
-    /// </summary>
+    /// A null trash means nothing can be held.
     public NotesMnemoPayloadHandler(INoteService noteService, INoteFolderService folderService, SharedImageStore images, INoteTrashStore? trash = null)
     {
         _noteService = noteService;
@@ -44,8 +40,7 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
             notes = notes.Where(n => selectedNoteIds.Contains(n.NoteId)).ToList();
         }
 
-        // The tree is shared with decks and maps, so a notes package takes only the folders it needs.
-        // A profile wide backup keeps the whole tree so empty folders survive a restore.
+        // A profile backup keeps the whole tree so empty folders survive a restore.
         if (!PackageFolderTree.KeepsWholeTree(context.Options))
         {
             var keep = PackageFolderTree.Needed(folders, f => f.FolderId, f => f.ParentId,
@@ -79,19 +74,14 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         var policy = context.Options.ConflictPolicy;
         var usedTitles = new HashSet<string>(existingNotes.Values.Select(n => n.Title), StringComparer.OrdinalIgnoreCase);
 
-        // The trash keeps a deleted note's or folder's id taken while the library no longer lists it,
-        // and refuses a write under it. To the user that item is gone, so an incoming one under a held
-        // id goes in under a fresh id, whatever the policy, and the held one stays in the trash.
+        // The trash keeps deleted ids taken. An incoming item under a held id gets a fresh id under any policy.
         var heldNoteIds = await HeldIdsAsync(t => t.HeldNoteIdsAsync(cancellationToken)).ConfigureAwait(false);
         var heldFolderIds = await HeldIdsAsync(t => t.HeldFolderIdsAsync(cancellationToken)).ConfigureAwait(false);
 
-        // An import into a folder never moves what is already there. A folder that already has the
-        // package id is reused where it stands. Only KeepBoth into a folder files a copy under the
-        // destination when that folder lies outside it. A replaced note keeps its place.
+        // An import into a folder never moves what is already there. Only KeepBoth files a copy under the destination when that folder lies outside it.
         var targetFolderId = ImportExportOptionKeys.GetStringOption(context.Options.PayloadOptions, MnemoPayloadOptionKeys.TargetFolderId);
 
-        // Same-name joins look only at folders that existed before this import, so two folders of
-        // the package that share a name stay two folders.
+        // Same-name joins only see folders that existed before this import so package folders that share a name stay separate.
         var plan = PackageFolderTree.PlanImport(
             snapshot.Folders,
             f => f.FolderId,
@@ -117,8 +107,7 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
                 result.Warnings.Add(TransferWarning.Failed("NoteFolderImportFailed", save.ErrorMessage, ("folderName", row.Source.Name)));
         }
 
-        // Every note's id is settled before any is written, so a note that refers to another note in
-        // the package follows it whichever of the two is stored first.
+        // Every note id is settled before any is written so a reference to another note follows it whichever is stored first.
         var packageFolderIds = new HashSet<string>(snapshot.Folders.Select(f => f.FolderId), StringComparer.Ordinal);
         var packageNoteIds = new HashSet<string>(snapshot.Notes.Select(n => n.NoteId), StringComparer.Ordinal);
         var planned = new List<(Note Source, Note Imported)>(snapshot.Notes.Count);
@@ -181,8 +170,7 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
                 continue;
             }
 
-            // Published so the payloads keyed by note id can follow the note that moved. Recorded
-            // only after the save, because an id nothing was written under points at no note.
+            // Recorded only after a successful save so a remap never points at a note that was not written.
             result.Remap(MnemoIdKinds.Notes, note.NoteId, imported.NoteId);
             result.ImportedCount++;
         }
@@ -191,7 +179,6 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         return result;
     }
 
-    /// <summary>Counts package notes the library already has. Reads summaries only.</summary>
     public async Task<MnemoPayloadEvidence> InspectAsync(MnemoPayloadImportContext context, CancellationToken cancellationToken = default)
     {
         var evidence = new MnemoPayloadEvidence
@@ -256,9 +243,7 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         var tempPath = Path.Combine(Path.GetTempPath(), $"mnemo-notes-{Guid.NewGuid():N}.db");
         try
         {
-            // Pooling is off so disposing the connection releases the temp file immediately (allowing the
-            // read/delete below) without a process-global SqliteConnection.ClearAllPools(), which would
-            // disrupt other stores' live connections. Matches the mindmap and flashcard payload writers.
+            // Pooling is off so the temp file is released on dispose rather than by a pool clear that would disrupt other stores.
             using (var connection = new SqliteConnection($"Data Source={tempPath};Pooling=False"))
             {
                 connection.Open();
@@ -317,8 +302,7 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         {
             File.WriteAllBytes(tempPath, dbBytes);
             var snapshot = new NoteSnapshot();
-            // Pooling off for the same reason the writer above has it off: the temp file has to be
-            // deletable the moment this connection is disposed, without a process wide pool clear.
+            // Pooling is off so the temp file can be deleted as soon as this connection is disposed.
             using var connection = new SqliteConnection($"Data Source={tempPath};Pooling=False");
             connection.Open();
 
@@ -359,7 +343,6 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
 
     private const string AttachmentPrefix = "attachment:";
 
-    /// <summary>Marks a cover that names an uploaded image rather than a preset banner.</summary>
     private const string CoverAssetPrefix = "asset:";
 
     private const string NoteAssetsArchivePrefix = "assets/note-assets/";
@@ -380,18 +363,13 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         {
             if (ResolveAssetFile(reference, dirs) is not { } asset)
                 continue;
-            // Two references can resolve to one file (a managed id and an attachment: form of the
-            // same guid); the first write wins and the rest are the same bytes anyway.
+            // Two references can resolve to one file and the first write is kept.
             if (!files.ContainsKey(asset.ArchivePath))
                 files[asset.ArchivePath] = File.ReadAllBytes(asset.SourcePath);
         }
     }
 
-    /// <summary>
-    /// Every field of a note that can name a stored image: its blocks, and a cover that names an
-    /// uploaded one. A field missed here exports as a live reference with no file behind it, so
-    /// the imported note points at an image the package never carried.
-    /// </summary>
+    /// A field missed here would export a live reference with no file behind it.
     private static void CollectNoteReferences(Note note, HashSet<string> into)
     {
         CollectImageReferences(note.Blocks, into);
@@ -399,7 +377,6 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
             into.Add(cover);
     }
 
-    /// <summary>The asset id an uploaded cover names, or null for a preset, which stores no file.</summary>
     private static string? CoverAssetId(string? cover)
     {
         if (cover is null || !cover.StartsWith(CoverAssetPrefix, StringComparison.OrdinalIgnoreCase))
@@ -421,18 +398,13 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         }
     }
 
-    /// <summary>
-    /// The real file a stored image path points at, tagged with the archive entry it should be
-    /// bundled under so import can send it back to the directory it came from. Null when the
-    /// reference points at no managed file (a remote URL, or a file that is no longer on disk).
-    /// </summary>
     private static ResolvedAsset? ResolveAssetFile(string reference, AssetDirectories dirs)
     {
         var path = reference.Trim();
         if (path.Length == 0)
             return null;
 
-        // attachment:{guid}:{name} is the oldest shape, resolved by its filename or bare guid.
+        // The attachment form is the oldest shape so it resolves by file name or bare guid.
         if (path.StartsWith(AttachmentPrefix, StringComparison.OrdinalIgnoreCase))
         {
             var rest = path[AttachmentPrefix.Length..];
@@ -443,7 +415,6 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
                 ?? FindByGuidStem(guid, dirs);
         }
 
-        // A desktop-era absolute path, bundled only when it lands inside a managed directory.
         if (MnemoAppPaths.IsStoredAbsolutePath(path))
         {
             if (MnemoAppPaths.IsPathUnderNoteAssetsDirectory(path) && File.Exists(path))
@@ -456,7 +427,6 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
                 : null;
         }
 
-        // A URL or any other multi-segment or scheme-bearing reference is not a managed file.
         if (path.Contains('/') || path.Contains('\\') || path.Contains(':'))
             return null;
 
@@ -503,7 +473,6 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         return null;
     }
 
-    /// <summary>The first file in <paramref name="dir"/> whose name (with or without extension) is the guid.</summary>
     private static string? FindFileByStem(string dir, string guid)
     {
         if (!Directory.Exists(dir))

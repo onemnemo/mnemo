@@ -16,12 +16,7 @@ using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Infrastructure.Services.Mindmap.Persistence;
 
-/// <summary>
-/// SQLite-backed <see cref="IMindmapStore"/>. Holds one owned writer connection (WAL) guarded by a
-/// single-writer semaphore so every save commits as one atomic transaction covering both the document
-/// row and its FTS mirror rows; reads open short-lived pooled connections and run concurrently. Mirrors
-/// the flashcard store's connection design.
-/// </summary>
+/// <summary>Each save commits the document row and its FTS rows in one transaction.</summary>
 public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
 {
     private const string DateFormat = "O";
@@ -35,8 +30,6 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
     private SqliteConnection? _writer;
     private bool _initialized;
 
-    /// <param name="databasePath">Optional absolute DB path (tests). Defaults to app user data <c>mnemo.db</c>.</param>
-    /// <param name="sids">Optional generator, so a test can force a collision deterministically.</param>
     public MindmapStore(ILoggerService logger, string? databasePath = null, SidGenerator? sids = null)
     {
         _logger = logger;
@@ -142,17 +135,13 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
     public Task<bool> SaveAsync(MindmapDocument document, MindmapSearchDelta searchDelta, CancellationToken cancellationToken = default) =>
         WriteAsync(async (writer, tx) =>
         {
-            // Null when a row for this id is already stored: the update half below never touches Sid,
-            // so an existing map keeps whatever it was minted. Only a first insert needs one.
             var sid = await MintSidForInsertAsync(writer, tx, document.Id, cancellationToken).ConfigureAwait(false);
 
             int applied;
             await using (var upsert = writer.CreateCommand())
             {
                 upsert.Transaction = tx;
-                // The guard on the update half is what stops an editor still open on a deleted map from
-                // writing through the trash. It answers zero rows rather than failing, and the caller
-                // has already been told the map is gone by the read that returned nothing.
+                // The guard stops a save from writing through the trash and affects zero rows.
                 upsert.CommandText = """
                     INSERT INTO Mindmaps (Id, Title, SchemaVersion, Revision, Doc, CreatedAt, ModifiedAt, Sid)
                     VALUES ($id, $title, $schema, $revision, $doc, $created, $modified, $sid)
@@ -175,8 +164,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
                 applied = await upsert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            // Nothing was written, so nothing is reindexed either: the mirror keeps the held map's rows
-            // as they stood when it was deleted, ready for a restore.
+            // Held map rows stay in the mirror for a restore.
             if (applied == 0)
                 return false;
 
@@ -189,8 +177,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         {
             await using var cmd = writer.CreateCommand();
             cmd.Transaction = tx;
-            // Live only, so a direct delete cannot destroy a map the trash is holding on someone's
-            // behalf. Permanent deletion of a held map goes through the trash instead.
+            // Live maps only so a direct delete cannot destroy a held map.
             cmd.CommandText = """
                 DELETE FROM MindmapSearch WHERE MapId = $id
                     AND EXISTS (SELECT 1 FROM Mindmaps WHERE Id = $id AND TrashId IS NULL);
@@ -199,8 +186,6 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
             cmd.Parameters.AddWithValue("$id", id);
             await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
-
-    // ---- Library organization (folders, folder membership, linked decks) ------------------------
 
     public async Task<IReadOnlyList<MindmapLibraryEntry>> GetLibraryAsync(CancellationToken cancellationToken = default)
     {
@@ -217,9 +202,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            // One row the reader cannot make sense of costs the library that map, not the library. A
-            // truncated write, a hand-edited database or a document from a build that stored a shape this
-            // one cannot read would otherwise take down the gallery for every other map the user has.
+            // An unreadable row costs only that map. The library still loads.
             var document = TryReadDocument(reader);
             if (document is null)
                 continue;
@@ -236,10 +219,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         return entries;
     }
 
-    /// <summary>
-    /// The document in the current row, or null when it cannot be read. Logged with the row's id so an
-    /// unreadable map is findable rather than merely absent.
-    /// </summary>
+    /// <summary>Null when the row cannot be read. The failure is logged with its id.</summary>
     private MindmapDocument? TryReadDocument(SqliteDataReader reader)
     {
         var id = reader.IsDBNull(3) ? "(no id)" : reader.GetString(3);
@@ -301,8 +281,6 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
             await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
 
-    // ---- User style templates (global, shared across all maps) -----------------------------------
-
     public async Task<IReadOnlyList<StyleTemplate>> GetStyleTemplatesAsync(CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
@@ -331,7 +309,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         {
             await using var cmd = writer.CreateCommand();
             cmd.Transaction = tx;
-            // CreatedAt is set on insert only; the update path omits it so first-saved time is preserved.
+            // The update path omits CreatedAt so it keeps the first save time.
             cmd.CommandText = """
                 INSERT INTO MindmapStyleTemplates (Id, Name, Json, CreatedAt)
                 VALUES ($id, $name, $json, $created)
@@ -384,7 +362,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         }
         else if (delta.Removed.Count > 0 || delta.Upserts.Count > 0)
         {
-            // Upserted rows are cleared first so re-inserting yields a single current row per element.
+            // Upserted elements are cleared first so each keeps a single row.
             var stale = new List<string>(delta.Removed.Count + delta.Upserts.Count);
             stale.AddRange(delta.Removed);
             foreach (var entry in delta.Upserts)
@@ -412,14 +390,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         }
     }
 
-    /// <summary>
-    /// Drops the mirror rows for a set of elements, a chunk of ids per statement.
-    /// <para>
-    /// The mirror's MapId and ElementId are unindexed, so every delete reads the whole table. One
-    /// statement per element therefore costs a scan per element, which is what made deleting a branch of
-    /// a few thousand nodes take seconds. Naming many ids in one statement pays for one scan instead.
-    /// </para>
-    /// </summary>
+    /// <summary>Ids are batched per statement because the unindexed columns make each delete scan the table.</summary>
     private static async Task ClearSearchRowsAsync(
         SqliteConnection writer,
         SqliteTransaction tx,
@@ -427,7 +398,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         IReadOnlyList<string> elementIds,
         CancellationToken cancellationToken)
     {
-        // Well under SQLite's parameter ceiling, so the chunk count is the only thing that varies.
+        // Keeps each statement under SQLite's parameter limit.
         const int ChunkSize = 400;
 
         for (var start = 0; start < elementIds.Count; start += ChunkSize)
@@ -457,14 +428,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
             return null;
         }, cancellationToken);
 
-    /// <summary>
-    /// Runs one unit of work inside the store's single write transaction, on the store's own writer
-    /// connection, and hands back what it produced.
-    /// </summary>
-    /// <remarks>
-    /// The trash goes through here rather than opening a second writer, so taking a map and the
-    /// content it carries is one commit that an ordinary save cannot interleave with.
-    /// </remarks>
+    /// <summary>The trash writes through here so taking a map and its content is one commit.</summary>
     private async Task<T> WriteAsync<T>(Func<SqliteConnection, SqliteTransaction, Task<T>> write, CancellationToken cancellationToken)
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
@@ -492,7 +456,6 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         }
     }
 
-    /// <summary>Runs one read on a short lived pooled connection with the store's pragmas applied.</summary>
     private async Task<T> ReadAsync<T>(Func<SqliteConnection, Task<T>> read, CancellationToken cancellationToken)
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
@@ -506,7 +469,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
     private static async Task ApplyPragmasAsync(SqliteConnection connection, bool isWriter, CancellationToken cancellationToken)
     {
         await using var cmd = connection.CreateCommand();
-        // foreign_keys is per connection and stays on so every store on this database behaves alike.
+        // foreign_keys is per connection so every connection must set it.
         cmd.CommandText = isWriter
             ? "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;"
             : "PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;";
@@ -522,20 +485,16 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         if (version >= MindmapStoreSchema.TargetVersion)
             return;
 
-        // v1 → v2: add the library columns to an existing Mindmaps table (the folders table and any
-        // fresh table already carry them via CreateSql). Guarded so re-runs are safe.
         if (!await SqliteCommands.ColumnExistsAsync(writer, null, "Mindmaps", "FolderId", cancellationToken).ConfigureAwait(false))
             await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.AddFolderIdColumnSql, cancellationToken).ConfigureAwait(false);
         if (!await SqliteCommands.ColumnExistsAsync(writer, null, "Mindmaps", "LinkedDecksJson", cancellationToken).ConfigureAwait(false))
             await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.AddLinkedDecksColumnSql, cancellationToken).ConfigureAwait(false);
 
-        // v3 → v4: the trash column. Existing rows get NULL, which is what live means, so an upgraded
-        // library reads exactly as it did before.
+        // Existing rows get NULL. NULL means live.
         if (!await SqliteCommands.ColumnExistsAsync(writer, null, "Mindmaps", "TrashId", cancellationToken).ConfigureAwait(false))
             await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.AddMapTrashIdColumnSql, cancellationToken).ConfigureAwait(false);
 
-        // v5 → v6: the sid column and its uniqueness index. Existing rows get NULL here; the backfill
-        // step that runs right after this mints one for every row still missing it.
+        // Existing rows get NULL until the backfill mints their sids.
         if (!await SqliteCommands.ColumnExistsAsync(writer, null, "Mindmaps", "Sid", cancellationToken).ConfigureAwait(false))
             await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.AddMapSidColumnSql, cancellationToken).ConfigureAwait(false);
         await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.MapSidIndexSql, cancellationToken).ConfigureAwait(false);
@@ -547,11 +506,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// The timestamp in a column, or <see cref="DateTime.MinValue"/> when it is absent or unparseable. A
-    /// header list sorts and labels by this; a map with a damaged timestamp belongs at the bottom of the
-    /// list, not missing from it.
-    /// </summary>
+    /// <summary>Unparseable values read as DateTime.MinValue so they sort to the bottom.</summary>
     private static DateTime ReadDate(SqliteDataReader reader, int ordinal)
     {
         if (reader.IsDBNull(ordinal))

@@ -9,19 +9,13 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Widgets;
 
-/// <summary>
-/// Persists the overview board under a versioned key via <see cref="IStorageProvider"/> and
-/// migrates the legacy v1 format (absolute 12-column grid entries) on first load: positions
-/// demote to a row-major <see cref="WidgetInstance.Order"/>, spans rescale onto the 4-column
-/// flow grid, each entry gets a fresh <see cref="WidgetInstance.InstanceId"/>, and default
-/// settings are seeded from the widget's manifest. The legacy record is left untouched.
-/// </summary>
+/// <summary>The legacy record is left untouched.</summary>
 public sealed class OverviewLayoutStore : IOverviewLayoutStore
 {
     private const string LayoutKey = "overview_layout_v2";
     private const string LegacyLayoutKey = "overview_dashboard_layout";
 
-    /// <summary>Sentinel message <see cref="SqliteStorageProvider"/> returns for an absent key.</summary>
+    /// <summary>The message SqliteStorageProvider returns for an absent key.</summary>
     private const string KeyNotFoundMessage = "Key not found";
 
     private const int LegacyGridColumns = 12;
@@ -29,7 +23,7 @@ public sealed class OverviewLayoutStore : IOverviewLayoutStore
     private const double RowHeight = 150;
     private const int MaxColumns = 4;
 
-    /// <summary>Maps v1 widget ids to the namespaced v2 ids. Frozen (v1 only ever shipped these five).</summary>
+    /// <summary>Frozen because v1 only ever shipped these five ids.</summary>
     private static readonly IReadOnlyDictionary<string, string> LegacyWidgetIdMap = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["flashcard-stats"] = "mnemo.flashcard-stats",
@@ -81,7 +75,7 @@ public sealed class OverviewLayoutStore : IOverviewLayoutStore
         if (!legacy.IsSuccess && !IsKeyNotFound(legacy))
             return Result<OverviewLayout?>.Failure(legacy.ErrorMessage ?? "Failed to load legacy overview layout.", legacy.Exception);
 
-        // Fresh profile: nothing was ever saved. The caller seeds the default board.
+        // A fresh profile has nothing saved yet. The caller seeds the default board.
         return Result<OverviewLayout?>.Success(null);
     }
 
@@ -100,10 +94,6 @@ public sealed class OverviewLayoutStore : IOverviewLayoutStore
     private static bool IsKeyNotFound(Result result)
         => string.Equals(result.ErrorMessage, KeyNotFoundMessage, StringComparison.Ordinal);
 
-    /// <summary>
-    /// Repairs a loaded layout: sizes snapped to supported ones, settings non-null, canonical
-    /// coordinates seeded for any pre-coords widget, then order re-derived from the resolved grid.
-    /// </summary>
     private OverviewLayout Normalize(OverviewLayout layout)
     {
         foreach (var instance in layout.Widgets)
@@ -125,11 +115,7 @@ public sealed class OverviewLayoutStore : IOverviewLayoutStore
         return layout;
     }
 
-    /// <summary>
-    /// Assigns canonical (4-column) coordinates to any widget still lacking them, keeping already
-    /// positioned widgets fixed. Uses <see cref="IWidgetLayoutEngine.Resolve"/> so unassigned
-    /// widgets drop into the first free cell (dense fill) without disturbing placed ones.
-    /// </summary>
+    /// <summary>Already placed widgets stay fixed while unassigned ones drop into the first free cell.</summary>
     private void SeedCoordinates(OverviewLayout layout)
     {
         if (layout.Widgets.Count == 0)
@@ -176,7 +162,6 @@ public sealed class OverviewLayoutStore : IOverviewLayoutStore
         return layout;
     }
 
-    /// <summary>Rescales a v1 span (12 columns × 120px rows) onto the v2 grid (4 columns × 150px rows).</summary>
     private static WidgetSize ScaleLegacySize(int colSpan, int rowSpan)
     {
         var columns = Math.Clamp((int)Math.Round(colSpan * (double)MaxColumns / LegacyGridColumns), 1, MaxColumns);
@@ -184,7 +169,6 @@ public sealed class OverviewLayoutStore : IOverviewLayoutStore
         return new WidgetSize(columns, rows);
     }
 
-    /// <summary>Normalizes <see cref="WidgetInstance.Order"/> to match the visual flow (row-major over the canonical grid).</summary>
     private static void NormalizeOrder(OverviewLayout layout)
     {
         var ordered = layout.Widgets

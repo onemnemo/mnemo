@@ -36,9 +36,7 @@ public sealed class FlashcardsMnemoFormatAdapter : IContentFormatAdapter
 
         preview.Value.DiscoveredCounts.TryGetValue("flashcards", out var count);
 
-        // Evidence is what the import dialog shows before anything is written. A package that
-        // cannot be inspected still imports, so a failure here costs the dialog its detail rather
-        // than costing the user their import.
+        // A package that cannot be inspected still imports. A failure here only costs the dialog its detail.
         var evidence = await _packageService.InspectAsync(request.FilePath, cancellationToken).ConfigureAwait(false);
 
         return new ImportExportPreview
@@ -122,17 +120,7 @@ public sealed class FlashcardsMnemoFormatAdapter : IContentFormatAdapter
         };
     }
 
-    /// <summary>
-    /// Whether this export is a backup of the collection or a package of chosen decks. The caller
-    /// says so when it knows, because "every deck in the library" and "every deck a search left
-    /// standing" both arrive here as a list of ids and only the caller can tell them apart. When
-    /// nothing was said, a request that named no decks is taking the whole collection.
-    /// </summary>
-    /// <remarks>
-    /// The difference is not cosmetic: a backup carries the review history and daily counters a
-    /// restore needs, and an export deliberately does not, because somebody else's answers have no
-    /// business landing in the reader's own record.
-    /// </remarks>
+    /// <summary>Only the caller can say because a backup and a deck package both arrive as a list of ids. A backup keeps review history and daily counters that an export leaves out.</summary>
     private static string ResolveKind(ImportExportRequest request, IReadOnlyDictionary<string, object?> payloadOptions)
     {
         if (ImportExportOptionKeys.GetStringOption(request.Options, ImportExportOptionKeys.PackageKind) is { } declared)

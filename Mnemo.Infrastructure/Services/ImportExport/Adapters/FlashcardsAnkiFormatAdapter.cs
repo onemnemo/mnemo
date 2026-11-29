@@ -20,55 +20,37 @@ using Mnemo.Infrastructure.Services.ImportExport.Adapters.Anki;
 
 namespace Mnemo.Infrastructure.Services.ImportExport.Adapters;
 
-/// <summary>
-/// Imports and exports flashcards in Anki package format (.apkg), and imports whole-collection .colpkg files.
-/// </summary>
 public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
 {
     private const char UnitSeparator = '\u001f';
     private const int CardPageSize = 200;
 
-    /// <summary>How Anki spells a deck hierarchy inside a single deck name.</summary>
     private const string DeckPathSeparator = "::";
 
-    // Anki's card.type column.
     private const int AnkiCardTypeLearning = 1;
     private const int AnkiCardTypeReview = 2;
     private const int AnkiCardTypeRelearning = 3;
 
-    /// <summary>Anki's card.queue value for a suspended card.</summary>
     private const int AnkiQueueSuspended = -1;
 
-    /// <summary>Anki's card.flags value for the red flag, the first of its colors.</summary>
     private const int AnkiFlagRed = 1;
 
-    /// <summary>
-    /// Anki's note type kind for cloze. Such a type makes one card per deletion off a single
-    /// template, so its card ordinals name deletions rather than templates.
-    /// </summary>
+    /// <summary>Its card ordinals name deletions rather than templates.</summary>
     private const int AnkiClozeModelType = 1;
 
-    /// <summary>
-    /// Above this a due value is an absolute second rather than a day offset. Day offsets are
-    /// counted from a collection's creation, so reaching this would mean studying for millennia.
-    /// </summary>
+    /// <summary>Above this a due value is an absolute second rather than a day offset.</summary>
     private const long SecondsSinceEpochThreshold = 1_000_000_000L;
 
-    /// <summary>9999-12-31T23:59:59Z, the last instant a date can hold, in Unix seconds.</summary>
     private const long MaxUnixSeconds = 253_402_300_799L;
 
-    /// <summary>The same instant in Unix milliseconds.</summary>
     private const long MaxUnixMilliseconds = 253_402_300_799_999L;
 
-    /// <summary>
-    /// How far ahead an imported due date is believed. Beyond this the row is broken, and honouring
-    /// it would hide the card rather than schedule it.
-    /// </summary>
+    /// <summary>Due dates past this limit are corrupt and would hide the card instead of scheduling it.</summary>
     private const int MaxCarriedDueDays = 365 * 20;
 
     private static readonly UTF8Encoding Utf8WithoutBom = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly Regex ClozeRegex = new(@"\{\{c\d+::", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    // Linear-time engine, since a field of unclosed tags would make a backtracking match quadratic.
+    // A non-backtracking engine because unclosed tags would make a backtracking match quadratic.
     internal static readonly Regex ImageTagRegex = new(
         @"<img\s+[^>]*src\s*=\s*(?:['""](?<src>[^'""]+)['""]|(?<src>[^\s>'""/]+(?:/[^\s>'""/]+)*))[^>]*>",
         RegexOptions.NonBacktracking | RegexOptions.IgnoreCase);
@@ -76,17 +58,16 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     private static readonly Regex TagRegex = new(@"<[a-zA-Z/][^<>]*>", RegexOptions.Compiled);
     private static readonly Regex WhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
 
-    /// <summary>How Anki references an audio clip inside a field. Cards here hold images only.</summary>
+    /// <summary>Cards here hold images only so audio references are removed.</summary>
     private static readonly Regex SoundTagRegex = new(@"\[sound:[^\]]+\]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex SoundTagWithSpaceRegex = new(@"[ \t]*\[sound:[^\]]+\]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    // A drawing in a field is kept, so only the script and style blocks around it are matched.
+    // Drawings match here but are kept so only script and style blocks are dropped.
     private static readonly Regex DroppedBlockRegex = new(
         @"<svg\b[\s\S]*?</svg\s*>|<(?<tag>script|style)\b[\s\S]*?</\k<tag>\s*>",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    // A script that builds or reads the page, an svg that is empty because a script fills it, or a
-    // script or svg with a field placed inside it. A helper script that touches no markup is left out.
+    // A helper script that touches no markup is not flagged.
     private static readonly Regex TemplateDrawsRegex = new(
         @"<(?<tag>svg|script)\b(?:(?!</\k<tag>\s*>)[\s\S])*?\{\{"
         + @"|<script\b(?:(?!</script\s*>)[\s\S])*?(?:getElementById|querySelector|createElement|innerHTML|appendChild|replaceChildren)"
@@ -131,11 +112,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     public bool SupportsImport => true;
     public bool SupportsExport => true;
 
-    /// <summary>
-    /// An Anki note's identity is its <c>guid</c>, which nothing here records, so there is no id an
-    /// import can collide on and every import of a package is new content. Offering the choice
-    /// anyway would promise a behaviour that never runs.
-    /// </summary>
+    /// <summary>Nothing records an Anki note guid so imports have no id to collide on.</summary>
     public bool SupportsConflictPolicy => false;
 
     public async Task<ImportExportPreview> PreviewImportAsync(ImportExportRequest request, CancellationToken cancellationToken = default)
@@ -236,8 +213,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
 
                     foreach (var clozeNote in deckPlan.MaterialNotes)
                     {
-                        // A note whose picture is missing is dropped whole: its masks mean nothing
-                        // without it, and a plain card over no image would only mislead.
+                        // A missing picture drops the note whole because its masks mean nothing without it.
                         if (clozeNote.Occlusion is not null)
                         {
                             if (await OcclusionMaterialAsync(
@@ -262,7 +238,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                             continue;
                         }
 
-                        // Preserve individual cards when a cloze note contains no cloze markers.
                         if (ClozeRegex.IsMatch(sides.Front.Text))
                             tally.ClozeCardsNotRead += clozeNote.Rows.Count;
                         foreach (var row in clozeNote.Rows.Values)
@@ -281,16 +256,14 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                     var header = deck with { Description = "Imported from Anki package" };
                     await _library.SaveDeckAsync(header, cancellationToken).ConfigureAwait(false);
 
-                    // Which package card row each card that just landed came from. The history in
-                    // the package is keyed by that row, and a note's deletions each have one of
-                    // their own, so this is what keeps a deletion's answers on its own card.
+                    // Each deletion has its own package row so answers stay with it.
                     var landed = new List<(long PackageCardId, string CardId)>();
 
                     if (drafts.Count > 0)
                     {
                         var created = await _cards.CreateCardsAsync(deck.Id, drafts, cancellationToken).ConfigureAwait(false);
                         importedCards += created.Count;
-                        // Cards come back in draft order, which is the order the rows were read in.
+                        // Created cards return in draft order and pair with the rows read in that same order.
                         for (var i = 0; i < created.Count && i < draftRows.Count; i++)
                             landed.Add((draftRows[i].Id, created[i].Id));
                     }
@@ -319,8 +292,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                         deck.Id, landed, revlog, importSessionId, cancellationToken).ConfigureAwait(false);
                     importedReviews += attached;
 
-                    // The deck was last studied when its newest imported answer was given, in
-                    // the other app; leaving it unset reads "Never studied" beside a real retention.
+                    // Otherwise the deck reads as never studied beside a real retention.
                     if (newestReview is { } lastStudied)
                         await _library.SaveDeckAsync(header with { LastStudied = lastStudied }, cancellationToken).ConfigureAwait(false);
 
@@ -335,8 +307,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                 }
             }
 
-            // A partial import has to report what landed as well as what failed, or a retry duplicates
-            // every deck that already worked.
+            // A partial import must report what it imported or a retry duplicates decks that already worked.
             if (failedDecks > 0)
             {
                 warnings.Add(TransferWarning.Counted(
@@ -366,8 +337,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                 warnings.Add(TransferWarning.Counted("AnkiAudioNotImportedOne", "AnkiAudioNotImportedMany", tally.CardsWithAudio));
             }
 
-            // Cards moving between decks without a word is exactly the kind of thing somebody finds
-            // months later and cannot explain.
             if (plan.NotesFiledTogether > 0)
             {
                 warnings.Add(TransferWarning.Counted(
@@ -379,13 +348,10 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             if (importedCards > 0 && tally.CardsWithMemory > 0)
                 warnings.Add(TransferWarning.Of("AnkiMemoryCarriedOver").AsInfo());
 
-            // A card with no usable memory or history still has to start measuring from its next
-            // answers. Calling that out keeps a mixed import honest about the cards it could not carry.
+            // A card with no usable memory starts measuring from its next answer.
             if (importedCards > 0 && tally.CardsWithoutMemory > 0)
                 warnings.Add(TransferWarning.Of("AnkiScheduleCarriedOver"));
 
-            // Retention and the deck's own numbers move the moment this lands, and someone who
-            // opens a freshly imported deck to a filled in retention figure deserves to know why.
             if (importedReviews > 0)
             {
                 warnings.Add(TransferWarning.Counted(
@@ -428,8 +394,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             var occlusionSkipped = new StrongBox<int>();
             var decksToExport = await ResolveDecksToExportAsync(request, occlusionSkipped, cancellationToken).ConfigureAwait(false);
 
-            // An Anki note cannot hold masks, and the fallback would write each card as a question
-            // over the unmasked picture, so these are left out and counted.
+            // Notes with masks are left out and counted because an Anki note cannot hold them.
             if (occlusionSkipped.Value > 0)
             {
                 warnings.Add(TransferWarning.Counted(
@@ -458,11 +423,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                 var now = DateTimeOffset.UtcNow;
                 var nowMs = now.ToUnixTimeMilliseconds();
                 var nowSec = now.ToUnixTimeSeconds();
-                // Anki counts review due values in whole days from the start of the collection's
-                // first day. Due dates here sit on the start of a study day, so the epoch is the
-                // current study day's start and every review offset comes out a whole number. An
-                // epoch at UTC midnight would sit hours away from that boundary and round a day
-                // off for anyone whose day starts more than twelve hours from it.
+                // The epoch is the study day start because due values count days from the collection start.
                 var standardPreset = await _presets.GetOrCreateStandardAsync(cancellationToken).ConfigureAwait(false);
                 var dayStartHour = standardPreset.DayStartHour;
                 var collectionCreatedAt = _clock.StartOf(_clock.Today(dayStartHour), dayStartHour);
@@ -478,8 +439,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                     var modelJson = BuildModelJson(nowMs);
                     await InsertColAsync(connection, crt, nowSec, nowSec, deckJson, dconfJson, modelJson, cancellationToken).ConfigureAwait(false);
 
-                    // Which package card row each exported card became, so the history it carries can
-                    // be written against the right one once every note is in.
+                    // Each exported card maps to its package row so its history lands on the right card.
                     var exported = new List<(string CardId, long PackageCardId)>();
 
                     foreach (var deck in decksToExport)
@@ -579,14 +539,9 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
 
     private static long BasicModelId => 1_608_194_021_001L;
 
-    /// <summary>
-    /// The note type material whose cards are its deletions is written out under. Its own id rather
-    /// than a shared one, because a cloze note type makes one card per deletion and a basic one
-    /// makes one card, and a note filed under the wrong one arrives with the wrong cards.
-    /// </summary>
+    /// <summary>Its own id because a note filed under the wrong type comes in with the wrong cards.</summary>
     private static long ClozeModelId => 1_608_194_021_002L;
 
-    /// <summary>The note type basic and reverse material is written under, Anki's own two-card shape.</summary>
     private static long BasicReverseModelId => 1_608_194_021_003L;
 
     private async Task<OpenedApkg> OpenApkgAsync(string apkgPath, CancellationToken cancellationToken)
@@ -615,9 +570,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         }
         catch
         {
-            // The failure happened before the OpenedApkg wrapper exists, so no caller-side
-            // "await using" will ever run its cleanup. Delete the extracted files ourselves, after
-            // the connection lets go of the collection file.
+            // Files are deleted here because the connection must release the collection first.
             if (connection is not null)
                 await connection.DisposeAsync().ConfigureAwait(false);
             await TryDeleteDirectoryWithRetriesAsync(tempDirectory).ConfigureAwait(false);
@@ -655,8 +608,8 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         var deckNames = ParseNameMap(decksJson);
         var modelNames = ParseNameMap(modelsJson);
 
-        // Newer collections blank these two columns and keep the names in tables of their own.
-        // Without the fallback every deck in a modern package would import under a placeholder name.
+        // Newer collections blank these columns and keep names in their own tables.
+        // Without the fallback every deck would import under a placeholder name.
         await reader.CloseAsync().ConfigureAwait(false);
         if (deckNames.Count == 0)
             deckNames = await ReadNameTableAsync(connection, "decks", cancellationToken).ConfigureAwait(false);
@@ -667,11 +620,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return new CollectionInfo(createdAt, deckNames, modelNames, noteTypes);
     }
 
-    /// <summary>
-    /// The question and answer HTML one card row stands for. Falls back to the note's first two
-    /// fields when nothing is known about the template, which is the shape every note had before
-    /// templates were read at all.
-    /// </summary>
+    /// <summary>Falls back to the note's first two fields when no template is known.</summary>
     private static (string Front, string Back) SidesFor(NoteRow note, int ord, IReadOnlyDictionary<long, AnkiNoteType> noteTypes)
     {
         var fields = note.Fields;
@@ -684,13 +633,12 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             return ClozeSides(fields, clozeField, noteType);
         if (noteType is null)
             return fallback;
-        // A cloze kind type has one template and its ordinals name deletions, so every row of an
-        // occlusion note reads that one template.
+        // Occlusion notes read their one template for every row.
         var template = noteType.IsImageOcclusion ? noteType.Templates.FirstOrDefault() : noteType.TemplateFor(ord);
         if (template is null || template.FrontFields.Count == 0)
             return fallback;
 
-        // An occlusion type's cloze field holds mask shapes, which read as noise on a plain card.
+        // Mask shapes in the cloze field would read as noise on a plain card.
         if (noteType.IsImageOcclusion && template.ClozeField is { } masks)
         {
             return (
@@ -703,13 +651,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             JoinFields(fields, template.BackFields, template.BackFilters));
     }
 
-    /// <summary>
-    /// The deletion text and, as the extra, whatever else the note shows: every other field its
-    /// template lays out, or, when no template can say, the field after the text and failing
-    /// that the one before it. After rather than before because Anki's own cloze type puts the
-    /// extra after the text, and a note with a title ahead of its text keeps its explanation
-    /// rather than its heading.
-    /// </summary>
+    /// <summary>Without a template the extra is the next field, or the previous one when there is none.</summary>
     private static (string Front, string Back) ClozeSides(string[] fields, int clozeField, AnkiNoteType? noteType)
     {
         var (text, images) = AnkiClozeText.TakeDeletionImages(
@@ -732,18 +674,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return (text, extra + images);
     }
 
-    /// <summary>
-    /// Which of a note's fields holds its deletions: the field the cloze template names, or, when
-    /// no template can say, the first field a deletion appears in. Null for a note that is not
-    /// cloze at all.
-    /// </summary>
-    /// <remarks>
-    /// A cloze note type says so outright, and its named field is taken even when the note has no
-    /// deletion in it, since that is the field the other app would have made cards from. A note
-    /// whose type the package does not define says nothing, so there the deletions in its own
-    /// fields are the only signal left. Anki's image occlusion type is cloze over mask shapes, not
-    /// text, so notes with readable masks are planned apart from this and the rest land as plain cards.
-    /// </remarks>
+    /// <summary>Image occlusion is cloze over shapes and is planned elsewhere.</summary>
     private static int? ClozeFieldFor(string[] fields, AnkiNoteType? noteType)
     {
         if (noteType is null)
@@ -767,15 +698,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return null;
     }
 
-    /// <summary>
-    /// Divides a package's card rows into the decks they land in, separating the rows that stand
-    /// for themselves from the notes whose rows are the deletions of one piece of material.
-    /// </summary>
-    /// <remarks>
-    /// A note is one piece of material, so it lands whole. Siblings someone filed into a second
-    /// deck come along to the deck holding most of them rather than splitting the material in two,
-    /// which would give each half a card for every deletion in the shared text.
-    /// </remarks>
+    /// <summary>A note filed into two decks goes whole into the one holding most of its rows.</summary>
     private static AnkiImportPlan PlanDecks(
         IReadOnlyList<CardRow> cards,
         IReadOnlyDictionary<long, NoteRow> notes,
@@ -793,7 +716,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             if (!notes.TryGetValue(row.NoteId, out var note) || enhanced.Repeats.Contains(row.NoteId))
                 continue;
 
-            // The add-on keeps one card per note, so a set's notes gather under its lead note.
+            // A set's notes gather under its lead note because the add-on keeps one card per note.
             if (enhanced.MemberOf.TryGetValue(row.NoteId, out var member))
             {
                 if (!materialRowsByNote.TryGetValue(member.LeadNoteId, out var set))
@@ -833,9 +756,8 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             var isReverse = reverseNotes.Contains(noteId);
             var homes = rows.GroupBy(r => r.HomeDeckId).ToArray();
 
-            // A reversed pair lands as one fact only when both its cards are here and in one deck.
-            // Otherwise each row lands as the plain card it is, in its own deck, rather than the
-            // fact making a card the package did not have or moving one out of its deck.
+            // A reversed pair imports as one fact only when both cards share a deck.
+            // Otherwise each row imports as a plain card.
             if (isReverse && (homes.Length > 1 || !rows.Any(r => r.Ord == 0) || !rows.Any(r => r.Ord == 1)))
             {
                 foreach (var row in rows)
@@ -874,21 +796,13 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return new AnkiImportPlan(decks, filedTogether);
     }
 
-    /// <summary>
-    /// Whether a note's card rows stand for its deletions rather than for its templates, which is
-    /// so exactly when the note has a field its deletions live in.
-    /// </summary>
     private static bool MakesOneCardPerDeletion(NoteRow note, IReadOnlyDictionary<long, AnkiNoteType> noteTypes)
     {
         noteTypes.TryGetValue(note.ModelId, out var noteType);
         return ClozeFieldFor(note.Fields, noteType) is not null;
     }
 
-    /// <summary>
-    /// Whether a note is written under Anki's basic and reversed shape: two fields, and two templates
-    /// that each ask one and answer with the other. Read from the templates rather than the note
-    /// type's name, which Anki translates.
-    /// </summary>
+    /// <summary>Read from the templates because Anki translates the note type name.</summary>
     private static bool IsBasicAndReversed(NoteRow note, IReadOnlyDictionary<long, AnkiNoteType> noteTypes)
     {
         if (!noteTypes.TryGetValue(note.ModelId, out var type) || type.IsCloze
@@ -903,20 +817,10 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             && template.BackFields.SequenceEqual([back]);
     }
 
-    /// <summary>
-    /// The deletion one cloze card row stands for. Anki numbers those rows from zero, while the
-    /// deletion they name is written from one.
-    /// </summary>
+    /// <summary>Anki numbers rows from zero while the deletions they name are written from one.</summary>
     private static int ClozeOrdinalFor(CardRow row) => row.Ord + 1;
 
-    /// <summary>
-    /// Reads what a note shows into both sides of a card: media copied out of the package, images
-    /// turned into attachments, and everything the reading noticed added to the tally.
-    /// </summary>
-    /// <param name="rowCount">
-    /// How many card rows this reading covers, so a note read once for all its deletions still
-    /// counts for the cards the package actually held.
-    /// </param>
+    /// <summary>A note read once for all its deletions still counts for the cards the package held.</summary>
     private async Task<NoteSides> ReadSidesAsync(
         NoteRow note,
         int ord,
@@ -929,13 +833,11 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     {
         var (frontHtml, backHtml) = SidesFor(note, ord, collectionInfo.NoteTypes);
 
-        // A card here has two sides, so fields a template does not show are lost. Say so once per
-        // note type rather than per card or not at all.
+        // Fields a template does not show are lost because a card has two sides.
         if (note.Fields.Length > 2 && !collectionInfo.NoteTypes.ContainsKey(note.ModelId))
             tally.NoteTypesWithExtraFields.Add(note.ModelName ?? $"note type {note.ModelId}");
 
-        // A card holds images and nothing else, so an audio reference would show as a file name.
-        // It is removed and counted for the warning.
+        // Audio references are removed because a card holds images only.
         if (SoundTagRegex.IsMatch(frontHtml) || SoundTagRegex.IsMatch(backHtml))
         {
             tally.CardsWithAudio += rowCount;
@@ -956,8 +858,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         backHtml = DropBlocks(backHtml);
         tally.FieldBlocksDropped += dropped * rowCount;
 
-        // Images become FlashcardAttachments (up to 3 per side). The block pipeline emits no image
-        // blocks: the canonical body is the text field, and attachments render as framed figures.
+        // Images become attachments because the block pipeline emits no image blocks.
         var front = await BuildSideAsync(
             frontHtml, FlashcardAttachment.FrontSide, opened.TempDirectory, opened.Media, warnings, cancellationToken).ConfigureAwait(false);
         var back = await BuildSideAsync(
@@ -966,7 +867,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return new NoteSides(frontHtml, front, back);
     }
 
-    /// <summary>One card row as a card written side by side, which is what a single row stands for.</summary>
     private static FlashcardCardDraft DraftFor(
         NoteRow note,
         CardRow row,
@@ -986,23 +886,13 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             SourceInfo: null,
             FrontBlocks: sides.Front.Blocks,
             BackBlocks: sides.Back.Blocks,
-            // Landing a studied collection as new cards makes every one of them due at once, which
-            // is the opposite of what importing a schedule is for.
+            // Schedules carry over so a studied collection does not come in as new cards due at once.
             Schedule: BuildImportedSchedule(row, collectionInfo.CollectionCreatedAt, revlog, weights, now, tally),
             State: row.Queue == AnkiQueueSuspended
                 ? FlashcardCardState.Suspended
                 : FlashcardCardState.Active);
 
-    /// <summary>
-    /// The material one cloze note stands for: the whole text with every deletion still in it, plus
-    /// what the package knew about the card each deletion already had. Saving it makes one card per
-    /// deletion, all off the one piece of material, which is what lets answering one hold the rest
-    /// back and what lets a later edit reach all of them.
-    /// </summary>
-    /// <returns>
-    /// Null when the text carries no deletion after all, which leaves the note's rows to import as
-    /// the plain cards they describe rather than losing them to a classification nobody typed.
-    /// </returns>
+    /// <summary>Null when the text has no deletion because the rows then import as plain cards.</summary>
     private static FlashcardFactDraft? MaterialFor(
         AnkiMaterialNote note,
         NoteSides sides,
@@ -1045,10 +935,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             Cards: carried);
     }
 
-    /// <summary>
-    /// A basic and reversed note as one basic and reverse fact, each of its two card rows carried
-    /// onto the layout that asks the same side.
-    /// </summary>
     private static FlashcardFactDraft ReverseMaterialFor(
         AnkiMaterialNote note,
         NoteSides sides,
@@ -1088,7 +974,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             Cards: carried);
     }
 
-    /// <summary>The layout a basic and reversed card row stands for, by its template's ordinal.</summary>
     private static string? ReverseLayoutFor(int ord) => ord switch
     {
         0 => FlashcardCardType.RecognitionLayoutId,
@@ -1096,10 +981,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         _ => null,
     };
 
-    /// <summary>
-    /// The note types in use whose templates build a drawing or run script, with the decks that hold
-    /// their notes. A card made from one reads as plain fields here, so it can come in blank.
-    /// </summary>
+    /// <summary>A card made from one reads as plain fields and can come in blank.</summary>
     private static IEnumerable<(string NoteType, string Decks)> TemplatesThatDraw(
         IReadOnlyList<CardRow> cards, IReadOnlyDictionary<long, NoteRow> notes, CollectionInfo info)
     {
@@ -1130,11 +1012,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                     : fields[i])
                 .Where(value => !string.IsNullOrWhiteSpace(value)));
 
-    /// <summary>
-    /// Reads an id-to-name table from a collection that keeps its names relationally. Deck names
-    /// there separate the levels of a hierarchy with a unit separator, normalized here to the
-    /// spelling every other collection version uses.
-    /// </summary>
+    /// <summary>Deck names use a unit separator for levels and are normalized to the :: spelling.</summary>
     private static async Task<Dictionary<long, string>> ReadNameTableAsync(
         SqliteConnection connection,
         string tableName,
@@ -1160,9 +1038,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         }
         catch (SqliteException)
         {
-            // These tables declare a collation Anki registers at runtime and plain SQLite does not
-            // know. Losing the names costs placeholder deck titles; failing here would cost the
-            // whole import.
+            // Plain SQLite lacks this collation. Failing here would lose the whole import.
             map.Clear();
         }
 
@@ -1203,14 +1079,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return result;
     }
 
-    /// <summary>
-    /// The package's review log, grouped by card row. Non-answer rows stay available so memory
-    /// reconstruction can respect reset boundaries, while history storage still filters them.
-    /// </summary>
-    /// <remarks>
-    /// A package assembled by something other than Anki may have no such table at all, and losing
-    /// the history is a far smaller thing than losing the import.
-    /// </remarks>
+    /// <summary>Non-answer rows stay so memory reconstruction can respect reset boundaries. A package from another tool may have no revlog table at all.</summary>
     private static async Task<Dictionary<long, List<AnkiRevlogRow>>> ReadRevlogAsync(
         SqliteConnection connection, CancellationToken cancellationToken)
     {
@@ -1240,10 +1109,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return byCard;
     }
 
-    /// <summary>
-    /// Flags the cards whose package row carried a flag. Anki has seven colors and a card here has
-    /// one flag, so any color counts.
-    /// </summary>
+    /// <summary>Anki has seven colors and any color counts because a card here has one flag.</summary>
     private Task ApplyFlagsAsync(
         IReadOnlyList<(long PackageCardId, string CardId)> landed,
         HashSet<long> flaggedRows,
@@ -1255,13 +1121,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             : _cards.SetFlaggedAsync(flagged, flagged: true, cancellationToken);
     }
 
-    /// <summary>
-    /// Which card each of a note's deletions became, paired with the package row that deletion had.
-    /// </summary>
-    /// <remarks>
-    /// A deletion is named the same way on both sides, by its number, which is what lets a card
-    /// keep the answers that were given to that deletion rather than to one of its siblings.
-    /// </remarks>
+    /// <summary>Deletions match by number on both sides so each card keeps its own answers.</summary>
     private static IEnumerable<(long PackageCardId, string CardId)> PairDeletions(
         FlashcardFactSaved saved, AnkiMaterialNote note)
     {
@@ -1278,10 +1138,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         }
     }
 
-    /// <summary>
-    /// Writes the answers the package recorded against the cards that just landed.
-    /// </summary>
-    /// <returns>How many answers were written.</returns>
     private async Task<(int Written, DateTimeOffset? Newest)> AttachHistoryAsync(
         string deckId,
         IReadOnlyList<(long PackageCardId, string CardId)> landed,
@@ -1303,10 +1159,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return (written, logs.Count == 0 ? null : logs.Max(l => l.ReviewedAt));
     }
 
-    /// <summary>
-    /// Numbers the new cards in the order the package queues them: by their due position, which
-    /// sibling cards of one note share, then by template.
-    /// </summary>
     private static List<CardRow> RankNewCards(List<CardRow> cards)
     {
         var rank = 0;
@@ -1323,8 +1175,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     {
         var cards = new List<CardRow>();
         await using var command = connection.CreateCommand();
-        // odue/odid hold the real due date and home deck of a card parked in a filtered deck. Read
-        // without them such a card imports into the temporary deck, due whenever the filter said.
+        // Without odue and odid a card in a filtered deck imports into the temporary deck.
         command.CommandText = "SELECT id, nid, did, ord, type, queue, due, ivl, factor, reps, lapses, mod, odue, odid, data, flags FROM cards";
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -1345,7 +1196,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                 reader.IsDBNull(12) ? 0 : reader.GetInt64(12),
                 reader.IsDBNull(13) ? 0 : reader.GetInt64(13),
                 reader.IsDBNull(14) ? string.Empty : reader.GetString(14),
-                // The low three bits are the flag color; Anki keeps other state above them.
+                // The low three bits are the flag color. Anki keeps other state above them.
                 !reader.IsDBNull(15) && (reader.GetInt64(15) & 7) != 0));
         }
 
@@ -1390,8 +1241,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         }
         else
         {
-            // Beyond the 3-per-side cap: keep the image visible as an inline markdown token
-            // rather than dropping it. Warn so the user knows overflow landed in the text.
+            // Beyond the per-side cap the image goes into the text as a markdown token.
             overflowTokens.Add($"![{displayName}]({copied.Value})");
             var max = IFlashcardCardService.MaxAttachmentsPerSide.ToString(CultureInfo.InvariantCulture);
             warnings.Add(side == FlashcardAttachment.FrontSide
@@ -1400,14 +1250,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         }
     }
 
-    /// <summary>
-    /// Extracts one side's text, image-free rich blocks, and image attachments from Anki field HTML.
-    /// The first <see cref="IFlashcardCardService.MaxAttachmentsPerSide"/> images become
-    /// <see cref="FlashcardAttachment"/>s (files copied via <see cref="IImageAssetService"/>); any
-    /// overflow images are appended to the text as inline <c>![alt](path)</c> markdown tokens (kept
-    /// visible by the persistence-layer converter, never silently dropped) with a logged warning.
-    /// The block pipeline emits no image blocks; attachments are the model for card media.
-    /// </summary>
+    /// <summary>Images past the per-side cap go into the text as markdown.</summary>
     private async Task<SideContent> BuildSideAsync(
         string html,
         string side,
@@ -1550,15 +1393,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return null;
     }
 
-    /// <summary>
-    /// Full path of <paramref name="relativeName"/> inside the extracted package, or null when it
-    /// does not exist or resolves outside the package directory.
-    /// </summary>
-    /// <remarks>
-    /// The name comes from untrusted note HTML. An absolute path makes <see cref="Path.Combine"/>
-    /// discard the package directory outright, and a relative one can climb out with "..", so the
-    /// resolved path is checked for containment instead of being trusted.
-    /// </remarks>
+    /// <summary>Names come from untrusted note HTML so the resolved path is checked for containment.</summary>
     private static string? ResolveContainedFile(string tempDirectory, string relativeName)
     {
         if (string.IsNullOrWhiteSpace(relativeName))
@@ -1580,7 +1415,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return File.Exists(fullPath) ? fullPath : null;
     }
 
-    /// <summary>Spellings of one <c>src</c> worth trying, since Anki fields carry both HTML entities and percent escapes.</summary>
+    /// <summary>Spellings of one <c>src</c> worth trying because Anki fields hold HTML entities and percent escapes.</summary>
     private static IEnumerable<string> CandidateMediaNames(string src)
     {
         yield return src;
@@ -1606,7 +1441,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     {
         if (string.IsNullOrWhiteSpace(html))
             return string.Empty;
-        // Generators such as pandoc wrap long tags, and the field is read one line at a time.
+        // Generators such as pandoc wrap long tags so tag whitespace is collapsed first.
         var normalized = TagRegex.Replace(html, tag => WhitespaceRegex.Replace(tag.Value, " "));
         normalized = AnkiMathDelimiters.JoinWrappedFormulas(normalized);
         return AnkiLineBreaks.Apply(normalized);
@@ -1621,10 +1456,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return AnkiClozeText.KeepEmptyDeletions(AnkiClozeText.JoinDeletionBlocks(WebUtility.HtmlDecode(stripped).Trim()));
     }
 
-    /// <summary>
-    /// The note's tags field. Anki separates tags with spaces, so a space inside a tag becomes an
-    /// underscore rather than splitting it into two tags on the way in.
-    /// </summary>
+    /// <summary>A space inside a tag becomes an underscore because Anki separates tags with spaces.</summary>
     private static string ExportTags(IReadOnlyList<string> tags)
     {
         var written = tags
@@ -1676,15 +1508,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return result;
     }
 
-    /// <summary>
-    /// The material behind the cards being exported that leaves as one note, keyed by id: material
-    /// whose cards are its deletions, and basic and reverse material with both cards in the deck.
-    /// </summary>
-    /// <remarks>
-    /// A card renders one deletion of its material with the rest of the sentence showing, which is
-    /// not what the note the receiving app wants holds. The note holds the text as it was written,
-    /// deletions and all, so it is read from the material rather than reassembled from the cards.
-    /// </remarks>
+    /// <summary>Read from the material because a card shows one deletion with the rest visible.</summary>
     private async Task<Dictionary<string, AnkiExportMaterial>> LoadMaterialAsync(
         IReadOnlyList<AnkiExportCard> cards, CancellationToken cancellationToken)
     {
@@ -1692,8 +1516,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         var considered = new HashSet<string>(StringComparer.Ordinal);
         var types = new Dictionary<string, FlashcardCardType?>(StringComparer.Ordinal);
 
-        // A pair with one card deleted or in another deck leaves as the plain cards it has, since a
-        // two-card note would bring the missing one back on the way in.
+        // A pair with a card missing leaves as plain cards because a two-card note would bring the missing one back.
         var bothSides = cards
             .Where(c => c.FactId is not null)
             .GroupBy(c => c.FactId!, StringComparer.Ordinal)
@@ -1735,7 +1558,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             }
 
             // The generator is what decides that this material's cards are deletions. A key that
-            // merely looks like one is not enough: a card type could name a layout the same way.
+            // merely looks like one is not enough. A card type could name a layout the same way.
             if (type is null || !string.Equals(type.Generator, FlashcardGenerators.Cloze, StringComparison.Ordinal))
                 continue;
 
@@ -1750,9 +1573,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return byFact;
     }
 
-    /// <summary>
-    /// Divides a deck's cards into the notes they are written out as, in the order they were read.
-    /// </summary>
     private static List<AnkiExportNote> PlanExportNotes(
         IReadOnlyList<AnkiExportCard> cards, IReadOnlyDictionary<string, AnkiExportMaterial> materialByFact)
     {
@@ -1804,10 +1624,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return notes;
     }
 
-    /// <summary>
-    /// Which of its note's card rows a card is: its template for basic and reverse, its deletion
-    /// counted from zero for cloze. Null for a card the note has no row for.
-    /// </summary>
+    /// <summary>For basic and reverse this is the template. For cloze it is the deletion counted from zero.</summary>
     private static int? RowOrdinalFor(AnkiExportCard card, AnkiExportMaterial material)
     {
         if (material.IsReverse)
@@ -1823,10 +1640,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return FlashcardGeneration.ClozeOrdinalFromKey(card.LayoutKey) - 1;
     }
 
-    /// <summary>
-    /// The deck's name prefixed with the folders it sits in, which is how the receiving app spells a
-    /// hierarchy. Exporting the bare name flattens a whole library into a list of unrelated decks.
-    /// </summary>
+    /// <summary>Exporting the bare name would flatten a library into a list of unrelated decks.</summary>
     private static string QualifiedDeckName(FlashcardDeckSummary summary, IReadOnlyDictionary<string, string> folderPaths)
     {
         var folderId = summary.Header.FolderId;
@@ -2122,11 +1936,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         return JsonSerializer.Serialize(model);
     }
 
-    /// <summary>
-    /// Anki's stock "Basic (and reversed card)" note type: Front and Back, and a card asking each.
-    /// Its fields and templates are named as Anki ships them so the note lands on the type a user
-    /// of the other app already knows.
-    /// </summary>
+    /// <summary>Fields and templates keep Anki's names so imported notes match that type.</summary>
     private static Dictionary<string, object?> BuildBasicReverseModel(long mod) => new()
     {
         ["id"] = BasicReverseModelId,
@@ -2171,10 +1981,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         ["bsize"] = 20
     };
 
-    /// <summary>
-    /// The cloze note type a package is written with: two fields, one template, and the kind marker
-    /// that tells the receiving app to make a card per deletion off it.
-    /// </summary>
+    /// <summary>The kind marker tells the receiving app to make a card per deletion.</summary>
     private static Dictionary<string, object?> BuildClozeModel(long mod) => new()
     {
         ["id"] = ClozeModelId,
@@ -2292,8 +2099,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
-        // The learning step index has no shared representation, so left stays zero. The card still
-        // carries its phase and due time and resumes at the receiving scheduler's first step.
+        // The learning step has no shared form so left stays zero. The card keeps its phase and due time.
         command.CommandText = """
                               INSERT INTO cards(id, nid, did, ord, mod, usn, type, queue, due, ivl, factor, reps, lapses, left, odue, odid, flags, data)
                               VALUES(@id, @nid, @did, @ord, @mod, 0, @type, @queue, @due, @ivl, @factor, @reps, @lapses, 0, 0, 0, @flags, @data)
@@ -2315,7 +2121,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Maps one stored schedule onto Anki's card row fields.</summary>
     private static AnkiDueData BuildExportScheduling(
         AnkiExportRow row,
         DateTimeOffset collectionCreatedAt)
@@ -2375,20 +2180,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             $"{{\"s\":{stability:0.0000},\"d\":{difficulty:0.000}}}");
     }
 
-    /// <summary>
-    /// Writes the answers recorded against the exported cards into the package's review log.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Without this, leaving costs a user everything they have already answered. The other app can
-    /// read a history it did not record, so there is no reason for one to be thrown away at the door.
-    /// </para>
-    /// <para>
-    /// Only the cards actually written out are asked about, and those came from the library's own
-    /// listing, so a card the trash is holding contributes nothing: its history is kept and comes
-    /// back with it, and a package of a deck does not quietly carry away what somebody deleted.
-    /// </para>
-    /// </remarks>
+    /// <summary>A card held in the trash contributes nothing because its history comes back with it.</summary>
     private async Task WriteReviewHistoryAsync(
         SqliteConnection connection,
         IReadOnlyList<(string CardId, long PackageCardId)> exported,
@@ -2401,8 +2193,8 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         foreach (var (cardId, packageCardId) in exported)
             packageIdByCard[cardId] = packageCardId;
 
-        // The row's key is the instant it was answered, and two answers can share a millisecond.
-        // A collision would silently drop one of them, so a taken key is stepped past.
+        // Rows are keyed by answer time in milliseconds and two answers can share one.
+        // A taken key is stepped past.
         var usedIds = new HashSet<long>();
 
         foreach (var page in exported.Select(e => e.CardId).Chunk(CardPageSize))
@@ -2428,8 +2220,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         SqliteConnection connection, AnkiRevlogRow row, long cardId, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
-        // How long the answer took is not recorded here, so the column stays at zero rather than
-        // carrying a number nobody measured.
+        // The time column stays at zero because the answer duration is not recorded.
         command.CommandText = """
                               INSERT INTO revlog(id, cid, usn, ease, ivl, lastIvl, factor, time, type)
                               VALUES(@id, @cid, 0, @ease, @ivl, @lastIvl, @factor, 0, @type)
@@ -2444,21 +2235,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// One card side as Anki field HTML: the card's text followed by an <c>&lt;img&gt;</c> for each
-    /// image on that side.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Images live on the card as attachments. Reading them off the rich blocks instead finds
-    /// nothing, because the block pipeline emits no image blocks, and a deck full of pictures
-    /// would export as a deck of bare text.
-    /// </para>
-    /// <para>
-    /// Maths goes back into the delimiters the receiving app draws. Text is rewritten before the
-    /// pictures are appended, so a filename that happens to hold a dollar is never read as a formula.
-    /// </para>
-    /// </remarks>
+    /// <summary>Math is restored before pictures are added so a dollar sign in a filename is never read as a formula.</summary>
     private static string BuildFieldHtml(
         string plain,
         IReadOnlyList<Block>? blocks,
@@ -2479,7 +2256,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         }
         else
         {
-            // Anki collapses a raw newline to a space, so a multi-line card would arrive as one run-on line.
+            // Newlines become br tags because Anki collapses a raw newline to a space.
             fragments.Add(AnkiMathDelimiters.ToAnkiField(
                 WebUtility.HtmlEncode(plain ?? string.Empty),
                 literal => AnkiFurigana.ToRubyElements(literal.Replace("\n", "<br>", StringComparison.Ordinal))));
@@ -2564,8 +2341,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     }
 
     /// <summary>
-    /// Reads Unix seconds, falling back to milliseconds when seconds overflow. Returns false if
-    /// neither interpretation is representable.
+    /// Reads Unix seconds or milliseconds and returns false when neither fits.
     /// </summary>
     private static bool TryReadUnixTimestamp(long value, out DateTimeOffset instant)
     {
@@ -2591,11 +2367,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     private static DateTimeOffset ParseUnixTimestamp(long value) =>
         TryReadUnixTimestamp(value, out var instant) ? instant : DateTimeOffset.UtcNow;
 
-    /// <summary>
-    /// Turns one Anki card row's scheduling into the state this app keeps. A new card carries only
-    /// its place in the new queue. Native FSRS memory wins over review-log replay, which wins over
-    /// the published SM-2 approximation. A card with none of those keeps its schedule without memory.
-    /// </summary>
+    /// <summary>Memory is read from native FSRS data first and then from the review log. The SM-2 approximation comes last.</summary>
     private static FlashcardImportedSchedule? BuildImportedSchedule(
         CardRow card,
         DateTimeOffset collectionCreatedAt,
@@ -2612,8 +2384,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             _ => FlashcardFsrsState.New
         };
 
-        // A new card's due is its place in the queue, not a date. One tick per place keeps that
-        // order, since the new queue sorts by due date and new cards are not gated on it.
+        // New cards store their queue place as ticks. The new queue sorts by due date and new cards are not gated on it.
         if (state == FlashcardFsrsState.New)
             return new FlashcardImportedSchedule(now.AddTicks(card.NewRank), null, null, 0, 0, FlashcardFsrsState.New, null);
 
@@ -2682,9 +2453,8 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
                 return null;
             }
 
-            // Anki only ever writes a positive pair, so a zero or negative value is not a measurement
-            // that needs clamping but a slot something else wrote, and the review log is the better
-            // witness. Values past the ceiling are real measurements the scheduler cannot hold.
+            // A zero or negative value is a slot something else wrote and the review log is the better witness.
+            // Values past the ceiling are real measurements the scheduler cannot hold.
             return new FsrsForwardModel.MemoryState(
                 Math.Clamp(stability, FsrsForwardModel.MinStability, FsrsForwardModel.MaxStability),
                 Math.Clamp(difficulty, 1d, 10d));
@@ -2695,10 +2465,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         }
     }
 
-    /// <summary>
-    /// Anki spells a due date two ways: whole days since the collection was made, and, for a card
-    /// mid-session, an absolute second. The number itself is the only thing that tells them apart.
-    /// </summary>
+    /// <summary>Anki stores a due date as whole days since collection creation or as an absolute second for a card mid-session. The number tells them apart.</summary>
     private static DateTimeOffset ResolveDueDate(
         CardRow card,
         FlashcardFsrsState state,
@@ -2726,13 +2493,11 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             due = collectionCreatedAt.AddDays(raw);
         }
 
-        // A card that is already late stays late; one dated beyond any plausible schedule is a
-        // corrupt row, and burying it a century out would hide it forever.
+        // A date beyond the carry limit is a corrupt row and burying it would hide it forever.
         if (due < now.AddDays(-MaxCarriedDueDays) || due > now.AddDays(MaxCarriedDueDays))
             return now;
 
-        // A learning card's step is not carried, so it comes back at its next opportunity rather
-        // than at a minute that no longer means anything.
+        // A learning card's step is not kept so it returns at its next opportunity.
         return state == FlashcardFsrsState.Learning && due < now ? now : due;
     }
 
@@ -2761,7 +2526,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // The deck stays, empty. Failing the cleanup must not replace the real failure.
+            // The deck stays empty. Failing the cleanup must not replace the real failure.
         }
     }
 
@@ -2802,36 +2567,28 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         }
     }
 
-    /// <summary>One imported card side: canonical text, image-free rich blocks, and image attachments.</summary>
     private sealed record SideContent(
         string Text,
         IReadOnlyList<Block> Blocks,
         IReadOnlyList<FlashcardAttachment> Attachments);
 
-    /// <summary>
-    /// Both sides of what a note shows, read once. The question's original HTML is kept alongside
-    /// its text because a marker that survives only in the markup still says what kind of card it is.
-    /// </summary>
+    /// <summary>The question HTML is kept because a marker that survives only in the markup still says what kind of card it is.</summary>
     private sealed record NoteSides(string FrontHtml, SideContent Front, SideContent Back)
     {
-        /// <summary>Every picture on the note, each still tagged with the side it arrived on.</summary>
         public IReadOnlyList<FlashcardAttachment> Attachments =>
             Front.Attachments.Count == 0 && Back.Attachments.Count == 0
                 ? Array.Empty<FlashcardAttachment>()
                 : [.. Front.Attachments, .. Back.Attachments];
     }
 
-    /// <summary>What an import noticed while reading, reported once at the end rather than per card.</summary>
     private sealed class ImportTally
     {
         public SortedSet<string> NoteTypesWithExtraFields { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public int CardsWithAudio { get; set; }
 
-        /// <summary>Script and style blocks written into fields, which a card cannot run or apply.</summary>
         public int FieldBlocksDropped { get; set; }
 
-        /// <summary>Cards of a cloze note whose deletion could not be read, imported as plain cards.</summary>
         public int ClozeCardsNotRead { get; set; }
 
         public int CardsWithMemory { get; set; }
@@ -2855,35 +2612,21 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         public int CardsWithoutMemory { get; set; }
     }
 
-    /// <summary>
-    /// How a package's rows are divided up before anything is written.
-    /// </summary>
-    /// <param name="NotesFiledTogether">
-    /// How many notes had their cards spread over more than one deck and were kept together in one.
-    /// </param>
     private sealed record AnkiImportPlan(IReadOnlyList<AnkiDeckPlan> Decks, int NotesFiledTogether);
 
-    /// <summary>What one deck receives: rows that stand for themselves, and notes that make several.</summary>
     private sealed record AnkiDeckPlan(
         long DeckId,
         IReadOnlyList<CardRow> Rows,
         IReadOnlyList<AnkiMaterialNote> MaterialNotes);
 
-    /// <summary>
-    /// A note that lands as one piece of material. Its rows are keyed by deletion number for cloze,
-    /// and by template ordinal for a basic and reversed note.
-    /// </summary>
+    /// <summary>Its rows are keyed by deletion number for cloze and by template ordinal for basic and reverse.</summary>
     private sealed record AnkiMaterialNote(
         NoteRow Note,
         IReadOnlyDictionary<int, CardRow> Rows,
         bool IsReverse = false,
         AnkiOcclusionNote? Occlusion = null);
 
-    /// <summary>
-    /// The package's media table: which file inside the package backs each referenced filename.
-    /// Anki stores media under numbered names with the real names in a side table, so an
-    /// <c>&lt;img src="diagram.png"&gt;</c> resolves only through here.
-    /// </summary>
+    /// <summary>Anki stores media under numbered names so an img src resolves only through the media table.</summary>
     private sealed class MediaIndex
     {
         public static readonly MediaIndex Empty = new(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
@@ -2892,10 +2635,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
 
         private MediaIndex(Dictionary<string, string> storedNameByName) => _storedNameByName = storedNameByName;
 
-        /// <summary>
-        /// Inverts a stored-name to original-name table once. Resolving per image against the raw
-        /// table is a scan of the whole collection's media for every picture on every card.
-        /// </summary>
+        /// <summary>Resolving per image against the raw table would scan all media for every picture.</summary>
         public static MediaIndex FromStoredNames(IEnumerable<KeyValuePair<string, string>> namesByStoredName)
         {
             var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -2927,7 +2667,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         long Id,
         long NoteId,
         long DeckId,
-        /// <summary>Which of the note type's templates this card comes from.</summary>
         int Ord,
         int Type,
         int Queue,
@@ -2940,16 +2679,12 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         long OriginalDue,
         long OriginalDeckId,
         string Data,
-        /// <summary>Whether the card carries any of Anki's colored flags.</summary>
         bool IsFlagged)
     {
-        /// <summary>The deck the card belongs to once it leaves whatever filtered deck holds it.</summary>
         public long HomeDeckId => OriginalDeckId != 0 ? OriginalDeckId : DeckId;
 
-        /// <summary>The due value that survives the filtered deck it is parked in.</summary>
         public long EffectiveDue => OriginalDeckId != 0 && OriginalDue != 0 ? OriginalDue : Due;
 
-        /// <summary>A new card's place in the package's new queue, counted from zero.</summary>
         public int NewRank { get; init; }
     }
 
@@ -2963,10 +2698,8 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         int Lapses,
         string Data);
 
-    /// <summary>Projection of a deck assembled from the relational store for export.</summary>
     private sealed record AnkiExportDeck(string Id, string Name, string? Description, IReadOnlyList<AnkiExportNote> Notes);
 
-    /// <summary>Card content and scheduling projected for export.</summary>
     private sealed record AnkiExportCard(
         string Id,
         string Front,
@@ -2981,11 +2714,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         bool IsFlagged,
         FlashcardSchedule Schedule);
 
-    /// <summary>
-    /// Material written out as one note of several cards. For cloze, the text with every deletion
-    /// still in it and what every card also shows; for basic and reverse, its front and back.
-    /// </summary>
-    /// <param name="Attachments">The note's media by side, or null to take the first card's.</param>
+    /// <summary>Null attachments take the first card's media.</summary>
     private sealed record AnkiExportMaterial(
         string Text,
         string Extra,
@@ -2993,15 +2722,6 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         bool IsReverse = false,
         IReadOnlyList<FlashcardAttachment>? Attachments = null);
 
-    /// <summary>
-    /// One note being written out, and the card rows it makes.
-    /// </summary>
-    /// <remarks>
-    /// A card that stands for itself is one note with one row. A piece of material whose cards are
-    /// its deletions is one note with a row per deletion, which is the only shape in which the
-    /// receiving app understands them as siblings: exported a note each, they arrive as unrelated
-    /// cards that all show the same sentence and never hold one another back.
-    /// </remarks>
     private sealed record AnkiExportNote(
         long ModelId,
         long NoteId,
@@ -3015,11 +2735,7 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         string SortField,
         List<AnkiExportRow> Rows);
 
-    /// <summary>One card row of a note being written out.</summary>
-    /// <param name="Ord">
-    /// Which of the note's cards this is. A deletion written as <c>c2</c> is row one, because the
-    /// receiving app numbers them from zero while the deletion is written from one.
-    /// </param>
+    /// <summary>Row one holds deletion c2 because the receiving app numbers them from zero.</summary>
     private sealed record AnkiExportRow(
         string CardId,
         int Ord,
@@ -3027,23 +2743,13 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         bool IsFlagged,
         FlashcardSchedule Schedule);
 
-    /// <summary>
-    /// The media table being assembled for an export: which numbered file each image was copied to,
-    /// and the filename it is referenced by.
-    /// </summary>
-    /// <remarks>
-    /// Two images can share a filename while being different pictures, since the name a card shows
-    /// is the one the file had wherever it came from. Keying by that name alone made the second one
-    /// resolve to the first, so a card silently displayed someone else's picture. Identity is the
-    /// stored file, and a name already taken is given a suffix.
-    /// </remarks>
+    /// <summary>A taken name gets a suffix because identity is the stored file, not the name.</summary>
     private sealed class MediaExportState
     {
         private readonly Dictionary<string, string> _nameBySourcePath = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _usedNames = new(StringComparer.OrdinalIgnoreCase);
         private int _counter;
 
-        /// <summary>Slot inside the package to the filename cards reference it by.</summary>
         public Dictionary<string, string> Map { get; } = new(StringComparer.Ordinal);
 
         public bool TryGetExportedName(string sourcePath, [MaybeNullWhen(false)] out string exportedName) =>

@@ -44,10 +44,7 @@ public sealed class FlashcardStatsService : IFlashcardStatsService
         var since = _clock.Now.AddDays(-windowDays);
         var sample = await _store.ReadAsync(async (conn, ct) =>
         {
-            // Review rows carry no foreign key to the deck, so they outlive one that gets deleted.
-            // Reading them back for a deck that is gone would answer with real numbers for
-            // material nobody can open anymore; checked here so a dead deck reads exactly like one
-            // that never had any reviews.
+            // Review rows have no foreign key so they outlive a deleted deck and must be checked for.
             if (await _decks.GetHeaderAsync(conn, deckId, ct).ConfigureAwait(false) is null)
                 return new FlashcardRetentionSample(0, 0);
             return await _reviews.GetRetentionSampleAsync(conn, deckId, since, ct).ConfigureAwait(false);
@@ -60,8 +57,7 @@ public sealed class FlashcardStatsService : IFlashcardStatsService
         var span = Math.Clamp(days, 1, 90);
         return _store.ReadAsync<IReadOnlyList<FlashcardRetentionTrendPoint>>(async (conn, ct) =>
         {
-            // The trend is read against the deck's own study days, the same ones the daily caps are
-            // charged to, so an evening review shows up on the day the user counts it as.
+            // The trend uses the deck's study days. Daily caps are charged to the same days.
             var now = _clock.Now;
             var header = await _decks.GetHeaderAsync(conn, deckId, ct).ConfigureAwait(false);
             var preset = header is null
@@ -75,9 +71,7 @@ public sealed class FlashcardStatsService : IFlashcardStatsService
             for (var i = 0; i <= span; i++)
                 boundaries[i] = _clock.StartOf(start.AddDays(i), hour);
 
-            // A deck that is gone gets the same empty samples a live one with no reviews yet would,
-            // rather than the review rows it left behind, which carry no foreign key and so survive
-            // its delete.
+            // Review rows of a deleted deck survive because they have no foreign key. Skip them.
             var samples = header is null
                 ? new FlashcardRetentionSample[span]
                 : await _reviews.GetRetentionByWindowAsync(conn, deckId, boundaries, ct).ConfigureAwait(false);
@@ -103,8 +97,7 @@ public sealed class FlashcardStatsService : IFlashcardStatsService
     {
         var recent = await _store.ReadAsync(async (conn, ct) =>
         {
-            // Same reasoning as the retention reads above: attempts carry no foreign key to the
-            // deck, so a deleted deck's history has to be checked for rather than trusted.
+            // Attempts have no foreign key so a deleted deck's history must be checked for.
             if (await _decks.GetHeaderAsync(conn, deckId, ct).ConfigureAwait(false) is null)
                 return Array.Empty<FlashcardTestAttempt>();
             return await _tests.GetRecentAsync(conn, deckId, 200, ct).ConfigureAwait(false);
@@ -127,7 +120,6 @@ public sealed class FlashcardStatsService : IFlashcardStatsService
                 return Array.Empty<FlashcardTestAttempt>();
             return await _tests.GetRecentAsync(conn, deckId, lastN, ct).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
-        // Return chronological (oldest first) for sparkline rendering.
         return recent.Reverse().ToArray();
     }
 }

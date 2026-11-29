@@ -78,7 +78,6 @@ public sealed class PerfDiagnosticsService : IPerfDiagnostics
         }
         catch
         {
-            // Ignore if process metrics are unavailable.
         }
 
         var gcInfo = $"Gen0={GC.CollectionCount(0)} Gen1={GC.CollectionCount(1)} Gen2={GC.CollectionCount(2)}";

@@ -7,15 +7,7 @@ using Mnemo.Infrastructure.Services.Flashcards.Optimizer;
 
 namespace Mnemo.Infrastructure.Services.Flashcards;
 
-/// <summary>
-/// FSRS-6 implementation. The stability/difficulty math is the standard FSRS-6 model; New/Learning/
-/// Relearning cards additionally walk the preset's minute-based learning steps before graduating to
-/// Review. Again resets to step 0, Good advances a step (graduating past the last step), Hard repeats
-/// the current step, Easy graduates immediately.
-///
-/// Intervals measured in days land on the start of a study day; only the minute-scale learning
-/// steps stay exact instants, because those are meant to come back within the sitting.
-/// </summary>
+/// <summary>Day-scale intervals snap to a study day while minute-scale steps stay exact instants.</summary>
 public sealed class FsrsScheduler : IFsrsScheduler
 {
     private readonly FlashcardClock _clock;
@@ -89,7 +81,7 @@ public sealed class FsrsScheduler : IFsrsScheduler
                 break;
             }
 
-            default: // Review
+            default:
             {
                 var elapsed = ElapsedDays(current, reviewedAt);
                 var baseStability = Math.Max(MinStability, current.Stability ?? InitialStability(grade, weights));
@@ -97,9 +89,7 @@ public sealed class FsrsScheduler : IFsrsScheduler
                 var r = Forgetting(elapsed, baseStability, weights);
                 difficulty = NextDifficulty(baseDifficulty, grade, weights);
 
-                // A re-review on the same day is the short-term regime whatever state the card is
-                // in, so this mirrors the Learning/Relearning branch above. Only the state and due
-                // date differ by grade.
+                // A same day re-review uses the short term regime in every state.
                 stability = elapsed < 1d
                     ? ShortTermStability(baseStability, grade, weights)
                     : grade == FlashcardReviewGrade.Again
@@ -144,15 +134,11 @@ public sealed class FsrsScheduler : IFsrsScheduler
 
         if (next.FsrsState == FlashcardFsrsState.Review)
         {
-            // A graduated card is due at the start of a study day, so the honest answer is how many
-            // days away that day is rather than how many hours until it opens. Answering late in the
-            // evening and seeing the card the morning after next is two days out, even though fewer
-            // than forty eight hours separate the two instants.
+            // Graduated cards are counted in days because they are due at the start of a study day.
             var days = _clock.DaysBetween(now, next.DueDate, preset.DayStartHour);
             return $"{Math.Max(1, days)}d";
         }
 
-        // A learning or relearning step is an exact wait rather than a day, so it is reported as one.
         var delta = next.DueDate - now;
         if (delta.TotalDays >= 1d)
             return $"{Math.Round(delta.TotalDays, MidpointRounding.AwayFromZero):0}d";
@@ -161,14 +147,10 @@ public sealed class FsrsScheduler : IFsrsScheduler
         return $"{Math.Max(1, Math.Round(delta.TotalMinutes, MidpointRounding.AwayFromZero)):0}m";
     }
 
-    /// <summary>
-    /// Where a whole number of days from now lands. Snapping to the start of the target study day
-    /// is what makes a day mean the same thing to the scheduler, the daily caps and the forecast.
-    /// </summary>
+    /// <summary>Snapping to the study day start keeps a day consistent across the scheduler and the forecast.</summary>
     private DateTimeOffset DayScaleDue(DateTimeOffset reviewedAt, int intervalDays, FlashcardPreset preset) =>
         _clock.DueAfterDays(reviewedAt, intervalDays, preset.DayStartHour);
 
-    // Learning/Relearning step machine. Returns (nextState, nextStepIndex, due).
     private (FlashcardFsrsState, int, DateTimeOffset) StepThrough(
         FlashcardFsrsState state, int stepIndex, FlashcardReviewGrade grade, int[] steps,
         double stability, double retention, double[] weights, DateTimeOffset now, FlashcardPreset preset)
@@ -186,7 +168,7 @@ public sealed class FsrsScheduler : IFsrsScheduler
                 var idx = steps.Length > 0 ? Math.Min(stepIndex, steps.Length - 1) : 0;
                 return (state, idx, now.AddMinutes(steps.Length > 0 ? steps[idx] : 1));
             }
-            default: // Good: advance a step, graduating past the last
+            default: // Good advances a step, and graduates past the last
             {
                 var next = stepIndex + 1;
                 if (next >= steps.Length)
@@ -210,27 +192,21 @@ public sealed class FsrsScheduler : IFsrsScheduler
         var weights = FsrsWeightRules.Resolve(preset);
         var retention = Math.Clamp(preset.DesiredRetention, MinRetention, MaxRetention);
 
-        // NextInterval solved for the stability: at the desired retention the forgetting curve
-        // puts R = retention exactly intervalDays out, so the two round-trip up to the rounding
-        // the interval itself gets.
+        // The inverse of NextInterval so the two round trip up to its rounding.
         var stability = intervalDays * Factor(weights) / (Math.Pow(retention, 1d / Decay(weights)) - 1d);
         return Clamp(stability, MinStability, MaxStability);
     }
 
-    // --- FSRS-6 core ---
-
-    /// <summary>FSRS-6 fits the forgetting curve's decay rather than pinning it; it is -w20.</summary>
     private static double Decay(double[] weights) => -weights[20];
 
-    /// <summary>FACTOR = 0.9^(1/DECAY) - 1, the constant that puts R = 0.9 exactly at t = S.</summary>
+    /// <summary>Chosen so retrievability is exactly 0.9 when elapsed time equals stability.</summary>
     private static double Factor(double[] weights) => Math.Pow(0.9d, 1d / Decay(weights)) - 1d;
 
     private static int NextInterval(double stability, double desiredRetention, double[] weights)
     {
         var interval = stability / Factor(weights) * (Math.Pow(desiredRetention, 1d / Decay(weights)) - 1d);
 
-        // Clamped before the cast, not after: at a low retention target the raw interval can run far
-        // past int range, where the conversion is undefined rather than merely large.
+        // Clamp before the cast because a low retention target can overflow int.
         return (int)Clamp(Math.Round(interval, MidpointRounding.AwayFromZero), 1d, MaxInterval);
     }
 
@@ -240,15 +216,10 @@ public sealed class FsrsScheduler : IFsrsScheduler
     private static double InitialStability(FlashcardReviewGrade grade, double[] weights) =>
         Math.Max(weights[(int)grade - 1], MinStability);
 
-    /// <summary>D_0(G) = w4 - e^(w5 * (G-1)) + 1. Clamped for a card's starting difficulty.</summary>
     private static double InitialDifficulty(FlashcardReviewGrade grade, double[] weights) =>
         Clamp(RawInitialDifficulty(grade, weights), 1d, 10d);
 
-    /// <summary>
-    /// The same curve without the clamp. Mean reversion pulls toward the unclamped D_0(Easy), which
-    /// under the FSRS-6 defaults is negative. Clamping it here would move the target by nearly six
-    /// difficulty points and flatten the spread the model is trying to produce.
-    /// </summary>
+    /// <summary>Mean reversion pulls toward the unclamped Easy value so this must not be clamped.</summary>
     private static double RawInitialDifficulty(FlashcardReviewGrade grade, double[] weights) =>
         weights[4] - Math.Exp(weights[5] * ((int)grade - 1)) + 1d;
 
@@ -266,10 +237,7 @@ public sealed class FsrsScheduler : IFsrsScheduler
         var increase = Math.Exp(weights[17] * ((int)grade - 3 + weights[18]))
                        * Math.Pow(stability, -weights[19]);
 
-        // A same-day answer that was recalled at all must not shrink stability; only Again may.
-        // The reference implementations split here: py-fsrs floors Good and Easy only, while
-        // ts-fsrs, go-fsrs and the fsrs-rs engine Anki ships all floor from Hard up. Following the
-        // latter, both because it is the majority and because Hard is a pass, not a lapse.
+        // Only Again may shrink stability on a same day answer. Hard is a pass, not a lapse.
         if (grade != FlashcardReviewGrade.Again)
             increase = Math.Max(increase, 1d);
 
@@ -296,9 +264,7 @@ public sealed class FsrsScheduler : IFsrsScheduler
             * (Math.Pow(stability + 1d, weights[13]) - 1d)
             * Math.Exp(weights[14] * (1d - retrievability));
 
-        // Without this ceiling the term above overtakes the stability the card already had, so a
-        // card forgotten after a long absence comes back scheduled further out than if it had never
-        // lapsed. It bites hardest on weak cards: at a stability of one day, a month away is enough.
+        // The ceiling stops a lapse from scheduling a card further out than it had before.
         var cap = stability / Math.Exp(weights[17] * weights[18]);
         return Math.Max(Math.Min(updated, cap), MinStability);
     }

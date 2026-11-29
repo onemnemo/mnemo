@@ -11,20 +11,16 @@ using Mnemo.Infrastructure.Services.Notes.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Search;
 
-/// <summary>One live note as search sees it: its title and the plain text of its blocks.</summary>
 public sealed record NoteText(string NoteId, string Title, string Body, string? FolderId, DateTime ModifiedAt);
 
-/// <summary>The plain text of every live note, kept so a query never reads or parses a note body.</summary>
 public interface INoteTextIndex
 {
-    /// <summary>Every live note, newest modified first, brought up to date with storage first.</summary>
+    /// <summary>Refreshes from storage before returning so newly written notes are included.</summary>
     Task<IReadOnlyList<NoteText>> GetAsync(CancellationToken cancellationToken);
 
-    /// <summary>Starts bringing the index up to date in the background and returns at once.</summary>
     void Warm();
 }
 
-/// <summary>Plain note text built on first use, then refreshed only for notes a write announced.</summary>
 public sealed class NoteTextIndex : INoteTextIndex, IDisposable
 {
     private const int LoadBatchSize = 256;
@@ -56,7 +52,7 @@ public sealed class NoteTextIndex : INoteTextIndex, IDisposable
             var (task, joined) = StartOrJoin();
             await task.WaitAsync(cancellationToken).ConfigureAwait(false);
 
-            // A refresh already running may have read storage before this call, so one that starts now is needed.
+            // A refresh already running may predate this call so one more must start.
             if (joined)
                 await StartOrJoin().Task.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -89,7 +85,7 @@ public sealed class NoteTextIndex : INoteTextIndex, IDisposable
             if (_running is { IsCompleted: false } running)
                 return (running, true);
 
-            // The build belongs to the index, so a caller that gives up on a search does not stop it.
+            // The build belongs to the index so a caller that gives up does not stop it.
             _running = Task.Run(RefreshAsync);
             return (_running, false);
         }
@@ -112,7 +108,7 @@ public sealed class NoteTextIndex : INoteTextIndex, IDisposable
             var ids = await _source.ReadNoteIdsAsync().ConfigureAwait(false);
             var held = await _trash.HeldNoteIdsAsync().ConfigureAwait(false);
 
-            // The id list is the same object while the index row is unchanged, so nothing needs reconciling.
+            // The id list is the same object while the index row is unchanged so nothing needs reconciling.
             if (dirty.Count == 0 && ReferenceEquals(ids, _lastIds) && _lastHeld is not null && SameHeld(held, _lastHeld))
                 return;
 
@@ -157,7 +153,7 @@ public sealed class NoteTextIndex : INoteTextIndex, IDisposable
         }
         catch
         {
-            // Only what was not reloaded yet is owed again.
+            // Only the notes not reloaded yet are marked dirty again.
             foreach (var id in remaining.Concat(dirty))
                 _dirty[id] = 0;
             throw;
