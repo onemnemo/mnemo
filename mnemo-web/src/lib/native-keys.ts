@@ -1,5 +1,5 @@
-// Block browser reload and print defaults without stopping app shortcuts. PhotinoX does not expose
-// a native accelerator switch. Which presses those are is decided in keybinds/reserved.ts,
+// Block browser reload, print, find and downloads defaults without stopping app shortcuts. PhotinoX
+// does not expose a native accelerator switch. Which presses those are is decided in keybinds/reserved.ts,
 // where the Keyboard page reads the same rule before it stores a chord.
 
 import { isReservedEvent } from "@/keybinds/reserved"
@@ -13,6 +13,16 @@ function isApplePlatform(): boolean {
 
 function isEngineAccelerator(event: KeyboardEvent): boolean {
   return isReservedEvent(event, isApplePlatform())
+}
+
+/** WebView2 find bar (Ctrl+F, Ctrl+G, F3) and downloads panel (Ctrl+J). These stay bindable. */
+function isUnclaimedEngineShortcut(event: KeyboardEvent): boolean {
+  if (event.altKey || event.metaKey) return false
+  if (event.key === "F3") return !event.ctrlKey
+  if (!event.ctrlKey) return false
+  const letter = event.code.startsWith("Key") ? event.code.slice(3) : event.key.toUpperCase()
+  if (letter === "G") return true
+  return !event.shiftKey && (letter === "F" || letter === "J")
 }
 
 const refused = new WeakSet<KeyboardEvent>()
@@ -42,7 +52,16 @@ export function installNativeKeyGuard(): () => void {
     event.preventDefault()
   }
 
+  // After every app handler, so a binding on the same chord still runs.
+  const onUnclaimed = (event: KeyboardEvent) => {
+    if (!event.defaultPrevented && isUnclaimedEngineShortcut(event)) event.preventDefault()
+  }
+
   // Capture before descendant handlers can stop propagation.
   window.addEventListener("keydown", onKeyDown, true)
-  return () => window.removeEventListener("keydown", onKeyDown, true)
+  window.addEventListener("keydown", onUnclaimed)
+  return () => {
+    window.removeEventListener("keydown", onKeyDown, true)
+    window.removeEventListener("keydown", onUnclaimed)
+  }
 }
