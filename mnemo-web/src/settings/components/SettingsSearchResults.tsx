@@ -7,7 +7,6 @@ import type { SettingsCategory } from "../types"
 import { SettingRow } from "./SettingRow"
 import { Section, SettingsPageShell } from "./kit"
 
-/** Matched pages, then matched rows tagged with where they live. */
 export function SettingsSearchResults({
   query,
   matches,
@@ -59,8 +58,6 @@ export function SettingsSearchResults({
       ) : null}
 
       {[...groups].map(([breadcrumb, rows]) => (
-        // The breadcrumb is where the row lives, which is the one thing a result needs to say
-        // that the row itself does not.
         <Section key={breadcrumb} title={breadcrumb} level={3} className="mt-6">
           {rows.map((match, i) => (
             <SettingRow key={`${breadcrumb}:${i}`} row={match.row} />

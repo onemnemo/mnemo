@@ -1,24 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * What a word's row shows and does.
- *
- * The case worth pinning is a word carried over from the older editor setting.
- * It is stored under a bare code, the host decides which languages a scoped word
- * applies to by primary subtag, and removal matches the stored string exactly.
- * So the row sits on the dictionary that answers for it without offering that
- * code as a second option reading the same name, and a removal carries the
- * stored string rather than the option the row was showing.
- *
- * The order of the two calls a scope change makes is pinned as hard as their
- * arguments. There is no way to move a word, so the add at the new scope comes
- * first and a failure in between leaves the word under both scopes rather than
- * under neither.
- *
- * A write reconciles the list from the host's reply and never refetches the
- * status the editor reads. Mounted under StrictMode, which is how the app runs.
- */
-
 import { StrictMode, act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
@@ -33,8 +14,7 @@ import { ProofingWordsDialog } from "./ProofingWordsDialog"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-// Radix measures and scrolls its menu and captures the pointer, none of which the
-// pinned jsdom implements. Scoped to this file.
+// jsdom does not implement the pointer capture or scrollIntoView that Radix menus call.
 Element.prototype.scrollIntoView = () => {}
 Element.prototype.hasPointerCapture = () => false
 Element.prototype.setPointerCapture = () => {}
@@ -83,8 +63,6 @@ const BUNDLE = {
   },
 }
 
-// A fake client standing in for the host: it keeps the word list, so a write
-// reconciles from a reply that reflects the change, exactly as the real one does.
 const mocks = vi.hoisted(() => {
   const calls: string[] = []
   const failing = { add: false }
@@ -118,8 +96,6 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-// The real status hooks and dialog run; only the transport under the client is a
-// fake, so the reconcile-from-reply the hooks do is exercised end to end.
 vi.mock("@/notes/proofing/client", () => ({
   createProofingClient: () => ({
     personal: mocks.personal,
@@ -159,7 +135,6 @@ afterEach(() => {
   container.remove()
 })
 
-/** Seeds the cache from the fake's current words, so no fetch is needed to render. */
 function render(): QueryClient {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(PROOFING_PERSONAL_KEY, mocks.list())
@@ -175,27 +150,23 @@ function render(): QueryClient {
   return client
 }
 
-/** Lets the awaited mutation chain (add, then remove) and its render settle. */
 async function flush() {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 }
 
-/** One word's overflow trigger, found by the accessible name it carries. */
 function scopeMenu(text: string): HTMLElement {
   const trigger = document.body.querySelector<HTMLElement>(`[aria-label="Which languages ${text} applies to"]`)
   if (!trigger) throw new Error(`no scope menu for ${text}`)
   return trigger
 }
 
-/** The muted label a row carries, which a word for every language does not have one of. */
 function scopeLabel(text: string): string {
   const row = scopeMenu(text).closest("div")
   return row?.querySelector("span")?.textContent?.trim() ?? ""
 }
 
-/** Opens a word's scope menu and returns the choices it offers, in order. */
 function optionsFor(text: string): HTMLElement[] {
   act(() => {
     scopeMenu(text).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }))
@@ -203,7 +174,6 @@ function optionsFor(text: string): HTMLElement[] {
   return [...document.body.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
 }
 
-/** The choice a word's menu shows as its current one. */
 function chosen(text: string): string | undefined {
   return optionsFor(text)
     .find((node) => node.getAttribute("data-state") === "checked")
@@ -214,10 +184,6 @@ function labelsOf(options: HTMLElement[]): (string | undefined)[] {
   return options.map((node) => node.textContent?.trim())
 }
 
-/**
- * Picks a scope the way a keyboard does, which needs no pointer capture to work
- * in jsdom, then lets the two writes settle.
- */
 async function choose(text: string, label: string) {
   const option = optionsFor(text).find((node) => node.textContent?.trim() === label)
   if (!option) throw new Error(`no option ${label}`)
@@ -228,14 +194,12 @@ async function choose(text: string, label: string) {
   await flush()
 }
 
-/** Closes whatever menu a choice left open, so the next row is reachable. */
 function closeMenus() {
   act(() => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
   })
 }
 
-/** The words as the list renders them, in order. */
 function renderedWords(): (string | undefined)[] {
   return [...document.body.querySelectorAll<HTMLElement>('[aria-label^="Which languages "]')].map((trigger) =>
     trigger.closest("div")?.querySelector("p")?.textContent?.trim(),
@@ -259,7 +223,6 @@ describe("a word seeded from the older editor setting", () => {
     mocks.setWords([word("sillage", "en")])
   })
 
-  // Offering the bare code as well would list English twice.
   it("sits on the dictionary that answers for its bare code", () => {
     render()
     expect(scopeLabel("sillage")).toBe("English")
@@ -271,8 +234,6 @@ describe("a word seeded from the older editor setting", () => {
     expect(labelsOf(optionsFor("sillage"))).toEqual(["All languages", "English", "Spanish"])
   })
 
-  // Picking a different one afterwards proves the picking works, so the silence
-  // above is the guard rather than a test that never pressed anything.
   it("does nothing when set to the language its row already shows", async () => {
     render()
     await choose("sillage", "English")
@@ -283,15 +244,12 @@ describe("a word seeded from the older editor setting", () => {
     expect(mocks.calls).toHaveLength(2)
   })
 
-  // The host has no way to move a word, and it matches a removal against the
-  // stored string rather than against the option the row was showing.
   it("is added at the new scope before it is removed at the code it is stored under", async () => {
     render()
     await choose("sillage", "Spanish")
     expect(mocks.calls).toEqual(["add sillage es-ES", "remove sillage en"])
   })
 
-  // Removing first and failing on the add would have dropped the word entirely.
   it("is left where it is when the add fails, rather than lost", async () => {
     mocks.failing.add = true
     render()
@@ -306,8 +264,6 @@ describe("a word with no scope", () => {
     mocks.setWords([word("mnemo", null)])
   })
 
-  // No label on the row: every word applies to every language unless it says
-  // otherwise, and printing that on every row is a column of the same word.
   it("sits on every language, and says nothing about it", () => {
     render()
     expect(scopeLabel("mnemo")).toBe("")
@@ -326,8 +282,6 @@ describe("a word scoped to a language this machine does not have", () => {
     mocks.setWords([word("strasse", "de-DE")])
   })
 
-  // Without the extra option the select is handed a value none of its options
-  // carry, and the row shows nothing at all.
   it("keeps its own scope as an option of its own", () => {
     render()
     expect(labelsOf(optionsFor("strasse"))).toEqual(["All languages", "English", "Spanish", "de-DE"])
@@ -349,7 +303,6 @@ describe("adding a word", () => {
 
     expect(mocks.addPersonalWord).toHaveBeenCalledWith("cafe", undefined)
     expect(renderedWords()).toContain("cafe")
-    // The reply carried the new list, so nothing had to be fetched back.
     expect(mocks.personal).not.toHaveBeenCalled()
   })
 
@@ -407,9 +360,6 @@ describe("the list", () => {
     expect(renderedWords()).toEqual([])
   })
 
-  // The two rows share one mutation, and a mutation's observer follows only its
-  // latest call, so a receipt handed to the call itself would be lost the moment
-  // the second row was clicked.
   it("offers the way back from every removal, even two in quick succession", async () => {
     mocks.setWords([word("apple", null), word("banana", null)])
     render()
@@ -429,8 +379,6 @@ describe("the list", () => {
     expect(renderedWords()).toEqual(["apple"])
   })
 
-  // The add field is the body's first control and the search is up in the header;
-  // two text fields in one corner read as one control that cannot decide its job.
   it("offers the search only once the list is long enough to need it", () => {
     mocks.setWords([word("a", null), word("b", null)])
     render()

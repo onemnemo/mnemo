@@ -4,7 +4,6 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { FOCUS } from "@/components/ui/interaction"
 import { cn } from "@/lib/utils"
 
-/** A picture card that is chosen as a whole: a hairline ring that darkens on hover, an ink ring and a tick when chosen. */
 export function ChoiceCard({
   selected,
   onSelect,

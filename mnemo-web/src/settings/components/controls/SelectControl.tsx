@@ -9,12 +9,7 @@ export interface SelectChoice {
   label: string
 }
 
-/**
- * The dropdown shared by option rows, model pickers and the language switch.
- *
- * A custom popup rather than a native select: the desktop uses one too, and a native
- * control would render the host OS's own list inside a themed app.
- */
+/** A custom popup because a native select would show the host OS list in a themed app. */
 export function SelectControl({
   value,
   choices,
@@ -29,10 +24,8 @@ export function SelectControl({
   choices: SelectChoice[]
   onChange: (next: string) => void
   disabled?: boolean
-  /** Accessible name, since the visible label lives in the row shell. */
   label: string
   placeholder?: string
-  /** `row` is the settings row size, a step larger than the compact size used beside small text. */
   size?: "compact" | "row"
   className?: string
 }) {

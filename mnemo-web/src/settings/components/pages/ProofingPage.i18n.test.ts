@@ -1,14 +1,3 @@
-/**
- * The spelling page and its two dialogs translate through a local `st(key)`
- * bound to the Settings namespace, and the settings schema names one more key
- * for the nav entry itself. None of those are connected to whether the key
- * exists, and a settings page rendering a raw key where a label should be is the
- * most visible way this surface can look broken.
- *
- * The scrape is over a fixed file list, so a key that moves into a new file
- * loses its cover unless that file is added here.
- */
-
 import { describe, expect, it } from "vitest"
 
 import { mergedEnglishBundle, readRepoText, resolves } from "@/i18n/test-bundle"
@@ -26,14 +15,6 @@ function keysIn(source: string): string[] {
   return [...source.matchAll(/\bst\("([A-Za-z0-9_.]+)"/g)].map((match) => match[1])
 }
 
-/**
- * The title the nav row, the page heading and the search index read.
- *
- * The schema is the only place they are named: the settings chrome draws the
- * heading, not the page. Line endings are normalised first, because the checkout
- * is CRLF and a `\n\n` in the block terminator matches nothing there, which
- * would leave this scrape returning an empty list.
- */
 function schemaKeys(source: string): string[] {
   const category = /\{\s*id: "Proofing",[\s\S]*?\},\s*\n\n/.exec(source.replace(/\r\n/g, "\n"))?.[0] ?? ""
   return [...category.matchAll(/title: "([A-Za-z0-9_.]+)"/g)].map((match) => match[1])

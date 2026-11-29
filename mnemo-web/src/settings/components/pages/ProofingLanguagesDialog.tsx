@@ -19,14 +19,7 @@ import { dictionaryPair, filterRows, languageRows, toggled, type LanguageRowMode
 
 const NS = "Settings"
 
-/**
- * Which languages are checked, as one searchable tick list.
- *
- * The list is held locally while a write is outstanding and writes go out one at
- * a time, each carrying the list as it stands when it runs, so ticking two rows
- * quickly cannot store the first one away. Once nothing is outstanding the host's
- * status takes back over.
- */
+/** Writes run one at a time with the full list so quick ticks cannot undo each other. */
 export function ProofingLanguagesDialog({
   onClose,
   languages,
@@ -42,7 +35,7 @@ export function ProofingLanguagesDialog({
   const queryClient = useQueryClient()
   const setValue = useSettingsStore((state) => state.setValue)
 
-  // Fixed at open, so a row stays where it is when it is ticked.
+  // Fixed at open so a ticked row stays where it is.
   const [pinned] = useState(active)
   const [held, setHeld] = useState<readonly string[] | null>(null)
   const [query, setQuery] = useState("")
@@ -66,7 +59,6 @@ export function ProofingLanguagesDialog({
       })
   }
 
-  /** The list as the person has left it, which is the host's until a write is outstanding. */
   function current(): readonly string[] {
     return outstanding.current > 0 ? latest.current : active
   }
@@ -112,7 +104,7 @@ export function ProofingLanguagesDialog({
     enqueue(async () => {
       try {
         const added = await proofingClient.importDictionary(pair)
-        // The host appends the new language itself, so a later write from this list must carry it.
+        // The host appends the new language itself so a later write from this list must include it.
         if (!latest.current.includes(added.id)) hold([...latest.current, added.id])
       } catch (error) {
         toast.warning(importFailure(error))

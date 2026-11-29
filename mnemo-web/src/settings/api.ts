@@ -2,17 +2,11 @@ import { apiFetch, apiSend } from "@/api/client"
 
 import type { AppInfo, SettingValue, SettingsValues } from "./types"
 
-// The settings surface: the allowlisted key/value store the rows read and write,
-// plus the build identity a couple of rows display.
-
 export function fetchSettingValues(): Promise<SettingsValues> {
   return apiFetch<SettingsValues>("/settings/values")
 }
 
-/**
- * Persists one key. The JSON kind has to match how the key is registered
- * server-side, so booleans go to toggles and strings to everything else.
- */
+/** The JSON type must match how the server registers the key. */
 export function putSettingValue(key: string, value: SettingValue): Promise<void> {
   return apiSend(`/settings/values/${encodeURIComponent(key)}`, {
     method: "PUT",

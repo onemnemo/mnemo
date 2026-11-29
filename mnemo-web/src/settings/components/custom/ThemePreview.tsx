@@ -1,10 +1,5 @@
 import type { ThemeSurfaces } from "@/lib/themes"
 
-/**
- * A miniature of the app rather than a strip of swatches. You pick a theme to change how
- * the application looks, so the card shows the application: a rail, a hairline, a page
- * with something written on it.
- */
 export function ThemePreview({ surfaces }: { surfaces: ThemeSurfaces }) {
   return (
     <div className="flex h-[58px] overflow-hidden rounded-md" style={{ background: surfaces.canvas }}>

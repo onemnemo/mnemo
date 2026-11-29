@@ -5,27 +5,16 @@ import { toast } from "@/stores/toast"
 
 import { requestBackupExport } from "./backup-api"
 
-/** The extension the host recognises a whole-profile backup by. */
 export const BACKUP_FILE_EXTENSION = ".mnemo-backup"
 
-/** The name the chooser opens on: the translated stem, dated, with the backup extension. */
 export function backupFileName(t: TranslateFn, now = new Date()): string {
   return `${t("Settings", "BackupFileName", { date: now.toISOString().slice(0, 10) })}${BACKUP_FILE_EXTENSION}`
 }
 
-/** The backup under way, if any. One at a time across every surface that can start one. */
+/** Only one backup runs at a time across every entry point. */
 let inFlight: Promise<void> | null = null
 
-/**
- * Creates a complete profile backup where the user chooses to put it.
- *
- * One implementation for every surface that offers a backup, so each produces the same file and
- * reports it the same way: a progress toast once the destination is settled, turned into the
- * completion or the failure. Dismissing the chooser is a decision rather than a result, so nothing
- * is said about it. A start while one is already running joins that run instead of opening a
- * second chooser over the same profile. Resolves once the surface can go back to idle, and never
- * throws.
- */
+/** The promise never rejects. */
 export function createProfileBackup(t: TranslateFn): Promise<void> {
   if (!inFlight) {
     inFlight = runProfileBackup(t).finally(() => {

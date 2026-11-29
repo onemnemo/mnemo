@@ -39,7 +39,6 @@ vi.mock("./SettingRow", () => ({
 }))
 vi.mock("./pages/ProofingPage", () => ({ ProofingPage: () => <div data-page="proofing" /> }))
 vi.mock("./pages/StorageDataPage", () => ({ StorageDataPage: () => <div data-page="storage" /> }))
-// Stands in for the shortcut recorder: while armed it carries the marker the real row sets, and Escape disarms it.
 vi.mock("./pages/KeyboardPage", () => ({
   KeyboardPage: function KeyboardPage() {
     const [armed, setArmed] = useState(false)

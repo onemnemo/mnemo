@@ -21,7 +21,6 @@ function Probe() {
   )
 }
 
-/** A backup the test decides when to finish. */
 function pending(): { promise: Promise<void>; finish: () => void } {
   let finish!: () => void
   const promise = new Promise<void>((resolve) => {

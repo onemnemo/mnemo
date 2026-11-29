@@ -9,10 +9,6 @@ import { ACCENT_SETTING_KEY } from "@/stores/accent"
 import { useSettingsStore, useSettingValue } from "../../store"
 import { Block } from "../kit"
 
-/**
- * The accent presets. Each swatch carries its own `data-accent`, so it paints that
- * preset's accent for the current theme straight from the tokens.
- */
 export function AccentRow({
   title,
   description,
@@ -20,7 +16,6 @@ export function AccentRow({
 }: {
   title: string
   description?: string
-  /** Sits on a floating surface, so the ring gap takes its colour instead of the canvas's. */
   onFloat?: boolean
 }) {
   const t = useT()

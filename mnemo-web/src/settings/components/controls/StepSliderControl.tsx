@@ -2,14 +2,6 @@ import type { CSSProperties } from "react"
 
 import { cn } from "@/lib/utils"
 
-/**
- * The shared range control: a native `input[type=range]` restyled with the pseudo-element utilities.
- *
- * Native rather than a composed track and thumb, because the browser already gives the
- * whole keyboard, the whole pointer gesture and the whole accessibility tree for free, and
- * a hand-built one only gets to lose parts of them. The fill is a gradient on the track
- * rather than a second element, so there is nothing to keep in sync with the value.
- */
 function Rail({
   value,
   min,
@@ -27,7 +19,7 @@ function Rail({
   onChange: (next: number) => void
   className?: string
 }) {
-  // A degenerate range would divide by zero and paint the track blank rather than full.
+  // A zero-width range would divide by zero.
   const percent = max > min ? ((value - min) / (max - min)) * 100 : 100
 
   return (
@@ -60,7 +52,6 @@ interface StepProps {
   steps: string[]
   value: string
   onChange: (next: string) => void
-  /** Accessible name, since the visible label lives in the row shell. */
   label: string
 }
 
@@ -71,18 +62,10 @@ interface NumericProps {
   step: number
   value: number
   onChange: (next: number) => void
-  /** Accessible name, since the visible label lives in the row shell. */
   label: string
 }
 
-/**
- * A slider over named steps, or over a numeric range.
- *
- * Steps mode persists the step's label, not an index, because the desktop's step slider does
- * the same, which is why those values are language-bound. Numeric mode is what the widget
- * config dialog uses; it carries no readout of its own, since the dialog prints the value
- * beside the field's label where a settings row has no room to.
- */
+/** Steps mode stores the label rather than an index. Stored values are language-bound. */
 export function StepSliderControl(props: StepProps | NumericProps) {
   if (props.mode === "numeric") {
     const { min, max, step, value, onChange, label } = props
@@ -92,8 +75,7 @@ export function StepSliderControl(props: StepProps | NumericProps) {
 }
 
 function StepSlider({ steps, value, onChange, label }: StepProps) {
-  // An unrecognized stored value (saved under a different language) lands on the
-  // first step rather than leaving the slider blank.
+  // An unrecognized stored value falls back to the first step.
   const index = Math.max(0, steps.indexOf(value))
 
   return (

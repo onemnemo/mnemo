@@ -11,16 +11,13 @@ import { SelectControl } from "../controls/SelectControl"
 const SETTING_KEY = "Flashcards.DayStartHour"
 const DEFAULT_HOUR = 4
 
-// Plain 24-hour labels rather than localised times: every locale reads "04:00" the same way.
+// Plain 24-hour labels since every locale reads 04:00 the same way.
 const CHOICES = Array.from({ length: 24 }, (_, hour) => ({
   value: String(hour),
   label: `${String(hour).padStart(2, "0")}:00`,
 }))
 
-/**
- * The hour a study day rolls over at, for every deck. Until it is chosen the row shows what the
- * Standard preset holds, which is what the host uses in that case.
- */
+/** Until one is chosen the row shows the Standard preset hour. The host uses the same hour. */
 export function DayStartHourRow({
   title,
   description,
@@ -51,7 +48,7 @@ export function DayStartHourRow({
         choices={CHOICES}
         onChange={(next) =>
           void setValue(SETTING_KEY, next).then(() => {
-            // Home reads the day boundary from its own cache, and every day window hangs off it.
+            // Home caches the day boundary. Its queries must be invalidated.
             void client.invalidateQueries({ queryKey: overviewKey })
             return refresh()
           })

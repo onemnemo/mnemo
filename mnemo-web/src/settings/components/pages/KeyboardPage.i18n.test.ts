@@ -1,16 +1,3 @@
-/**
- * KeyboardPage renders one row per server-side keybind action, and every row's label
- * and category come from t(NS, action.labelKey) / t(NS, action.categoryKey) with
- * NS = "Keybinds" (see labelsFor / groupByCategory in KeyboardPage.tsx). The actions
- * themselves are declared across four separate C# modules (CoreBackendModule,
- * NotesBackendModule, MindmapBackendModule, FlashcardsBackendModule), and nothing
- * connects a manifest entry's DisplayLabelKey / DisplayCategoryKey to whether that
- * key actually exists in a bundle. A new action
- * shipped without a translation renders its own id, e.g. `editor.bold`, and its
- * section header renders `category.formatting`: this is the single most visible way
- * the Keyboard page can look broken to a new user, so this test enumerates every
- * action the page can render and pins its label and category against the real bundle.
- */
 import { describe, expect, it } from "vitest"
 
 import { mergedEnglishBundle, readRepoText, resolves } from "@/i18n/test-bundle"
@@ -27,13 +14,6 @@ interface ActionLabel {
   categoryKey: string
 }
 
-/**
- * Actions registered with explicit string literals: `ActionId = "...", DisplayLabelKey
- * = "...", DisplayCategoryKey = "..."` somewhere in the same object initializer. Reads
- * forward from each `ActionId = "..."` to the next one (or a generous tail) instead of
- * brace-matching, since the initializer nests further object literals (Bindings) whose
- * own braces would confuse a naive `{...}` match.
- */
 function parseExplicitDefinitions(source: string): ActionLabel[] {
   const starts = [...source.matchAll(/ActionId\s*=\s*"([^"]+)"/g)]
   const results: ActionLabel[] = []
@@ -50,12 +30,6 @@ function parseExplicitDefinitions(source: string): ActionLabel[] {
   return results
 }
 
-/**
- * CoreBackendModule's EditorKeybindManifest.Chords: `new("id", "gesture", descriptionKeyOrNull
- * [, "categoryKey"])`, registered with `DisplayLabelKey = chord.ActionId` and a
- * `DisplayCategoryKey` that defaults to "category.formatting" when the 4th argument is
- * omitted (see the record's default in CoreBackendModule.cs).
- */
 function parseEditorChords(source: string): ActionLabel[] {
   const array = source.match(/Chords\s*=\s*\[([\s\S]*?)\];/)?.[1] ?? ""
   const entries = array.matchAll(/new\("([^"]+)",\s*"[^"]+",\s*(?:null|"[^"]+")(?:,\s*"([^"]+)")?\)/g)
@@ -66,24 +40,12 @@ function parseEditorChords(source: string): ActionLabel[] {
   }))
 }
 
-/**
- * MindmapBackendModule's MindmapKeybindManifest.Definitions: every entry is `Chords("id", ...
- * gestures)`, and that local helper always sets DisplayLabelKey to the action id and
- * DisplayCategoryKey to "category.mindmap".
- */
 function parseMindmapChords(source: string): ActionLabel[] {
   const array = source.match(/Definitions\s*=\s*\[([\s\S]*?)\];/)?.[1] ?? ""
   const ids = [...array.matchAll(/Chords\("([^"]+)"/g)].map((entry) => entry[1])
   return ids.map((actionId) => ({ actionId, labelKey: actionId, categoryKey: "category.mindmap" }))
 }
 
-/**
- * FlashcardsKeybindManifest.Definitions: every entry is `Chords(SessionNamespace |
- * TestNamespace, "id", ...gestures)`. The local Chords helper always sets
- * DisplayLabelKey to the action id and DisplayCategoryKey to `category.<namespace>`,
- * where the namespace argument is a constant rather than a string literal, unlike the
- * other manifests, so the constants are resolved from their own declarations first.
- */
 function parseFlashcardsChords(source: string): ActionLabel[] {
   const namespaces = new Map(
     [...source.matchAll(/const string (\w+)\s*=\s*"([^"]+)"/g)].map((entry) => [entry[1], entry[2]] as const),
@@ -121,8 +83,6 @@ describe("KeyboardPage translations", () => {
   const actions = allKeybindActions()
 
   it("finds a non-trivial number of actions to check", () => {
-    // A parsing regression that silently matched nothing would make every test below
-    // pass vacuously.
     expect(actions.length).toBeGreaterThan(50)
   })
 

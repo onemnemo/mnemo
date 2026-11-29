@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * What the spelling page shows: three rows, and a dialog behind each of the
- * last two. The language row names the active set, never describes it.
- *
- * Mounted under StrictMode, which is how the app runs.
- */
-
 import { StrictMode, act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
@@ -37,12 +30,6 @@ const CATALOG: ProofingLanguage[] = [
   language("nb-NO", "Norwegian Bokmål", "Norway"),
 ]
 
-/**
- * The English strings these assertions read. Spelled out rather than loaded from
- * the shipped bundle, which reaches the repository through `import.meta.url` and
- * so cannot be read from a jsdom file. That the keys exist at all is the i18n
- * test's job; this one is about which of them the page reaches for.
- */
 const BUNDLE = {
   Common: { Close: "Close", Error: "Something went wrong" },
   Settings: {
@@ -66,9 +53,6 @@ const mocks = vi.hoisted(() => ({
   words: [] as unknown[],
 }))
 
-// The status is the host's answer, not a setting the page can compute, so it is
-// handed in rather than fetched. Everything else in the module stays real,
-// including the invalidation, which is why the tree still needs a query client.
 vi.mock("@/notes/proofing/status", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/notes/proofing/status")>()),
   useProofingStatus: () => ({ data: mocks.status }),

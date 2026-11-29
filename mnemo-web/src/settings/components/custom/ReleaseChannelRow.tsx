@@ -9,9 +9,6 @@ import { SelectControl, type SelectChoice } from "../controls/SelectControl"
 
 const SETTING_KEY = "Updates.Channel"
 
-/**
- * Offers Nightly when selected or when the running build is a nightly.
- */
 export function ReleaseChannelRow({
   title,
 }: {
@@ -25,8 +22,7 @@ export function ReleaseChannelRow({
 
   async function choose(next: string) {
     await setValue(SETTING_KEY, next)
-    // The host drops whatever the old track had found, so the row above has to be told
-    // rather than left describing an update this channel may not publish.
+    // The host drops what the old channel found so the status must refresh.
     await useUpdateStore.getState().refresh()
   }
 
@@ -43,9 +39,6 @@ export function ReleaseChannelRow({
   )
 }
 
-/**
- * The running channel remains unknown until update status arrives.
- */
 function choices(
   selected: UpdateChannelName,
   running: UpdateChannelName | undefined,
@@ -62,7 +55,6 @@ function choices(
   return offered
 }
 
-/** What following this track means, in the row's own description. */
 function describe(selected: UpdateChannelName, t: TranslateFn): string {
   switch (selected) {
     case UpdateChannel.Beta:

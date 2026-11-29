@@ -15,10 +15,6 @@ import { ReduceMotionRow } from "./custom/ReduceMotionRow"
 import { ReleaseChannelRow } from "./custom/ReleaseChannelRow"
 import { ThemeGalleryRow } from "./custom/ThemeGalleryRow"
 
-/**
- * Rows that need bespoke rendering. The schema keeps their position, labels and
- * searchability; only the control is special.
- */
 export function CustomRow({ row }: { row: CustomRowSchema }) {
   const t = useT()
   const title = rowTitle(row, t)
@@ -63,9 +59,7 @@ export function CustomRow({ row }: { row: CustomRowSchema }) {
       return <AboutIdentityRow />
   }
 
-  // A new CustomRowId with no case above would otherwise return undefined, which React
-  // rejects at render with an error naming this component rather than the row. The
-  // annotation is what makes that a build failure instead: an unhandled id is not `never`.
+  // The never annotation makes a missing case a build failure.
   const unhandled: never = row.id
   throw new Error(`[settings] no renderer for custom row "${String(unhandled)}"`)
 }

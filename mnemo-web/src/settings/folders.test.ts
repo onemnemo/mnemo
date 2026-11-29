@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The one thing worth pinning about the folder button: which failures it is allowed
- * to call "missing". A host that has never heard of the route answers 404 too, and
- * telling that user their log folder does not exist yet sends them looking for the
- * wrong problem.
- */
-
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { openHostFolder } from "./folders"
@@ -53,8 +46,6 @@ describe("openHostFolder", () => {
   })
 
   it("treats an unknown route as a failure, not a missing folder", async () => {
-    // Word for word what a host built before this route existed answers, from the
-    // SPA fallback that catches any /api path no endpoint claimed.
     respondWith(404, { error: "not_found", message: "Unknown API route." })
     await expect(openHostFolder("logs")).resolves.toBe("failed")
   })

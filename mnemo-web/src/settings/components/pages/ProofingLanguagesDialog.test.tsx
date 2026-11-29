@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The Languages dialog: one tick list, written one change at a time from a list
- * the dialog holds itself, with dictionary files added and removed in place.
- */
-
 import { StrictMode, act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"

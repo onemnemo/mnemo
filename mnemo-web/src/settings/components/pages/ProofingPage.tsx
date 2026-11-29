@@ -20,15 +20,8 @@ const NS = "Settings"
 const NO_LANGUAGES: readonly string[] = []
 
 /**
- * Spelling, in Application rather than under Notes.
- *
- * It reads at first like a notes setting, but a card front and a mind map node
- * are prose the user typed too, and the moment this lives under Notes the
- * others either go unchecked or grow a second copy of the same switch.
- *
- * The active set comes from the host's status, never from the stored key:
- * resolving it takes the stored preference and what is actually available, and
- * only the host can see both.
+ * Spelling sits here rather than under Notes since card fronts and mind map nodes are prose too.
+ * The active set comes from the host status since only the host knows what is available.
  */
 export function ProofingPage() {
   const t = useT()

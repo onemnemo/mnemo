@@ -6,13 +6,11 @@ import { cn } from "@/lib/utils"
 import { RowLabel } from "./RowLabel"
 import { SettingRowList } from "./SettingRowList"
 
-/** A pane's heading. The dialog owns the scroll and the column, so this is only the title and its line. */
 export function SettingsPageShell({
   title,
   description,
   children,
 }: {
-  /** Omitted by a page the settings chrome already titles, so the heading is not printed twice. */
   title?: string
   description?: string
   children: ReactNode
@@ -30,7 +28,6 @@ export function SettingsPageShell({
   )
 }
 
-/** A module page's head: its icon tile, name and line. */
 export function ModuleHead({ icon, title, description }: { icon: string; title: string; description?: string }) {
   return (
     <header className="mb-[22px] flex items-start gap-4">
@@ -45,16 +42,11 @@ export function ModuleHead({ icon, title, description }: { icon: string; title: 
   )
 }
 
-/**
- * Sentence case, not letterspaced uppercase. An all-caps micro-label shouts a
- * word like "APPLICATION" louder than the page title it sits under.
- */
 export function SectionTitle({ level = 2, className, children }: { level?: 2 | 3; className?: string; children: ReactNode }) {
   const Heading = level === 2 ? "h2" : "h3"
   return <Heading className={cn("border-b border-line pb-2 text-[13px] font-medium text-ink-3", className)}>{children}</Heading>
 }
 
-/** A titled run of rows, with a hairline between each. */
 export function Section({
   title,
   note,
@@ -77,7 +69,6 @@ export function Section({
   )
 }
 
-/** A stacked block, for controls that need the full measure to themselves. */
 export function Block({
   label,
   description,

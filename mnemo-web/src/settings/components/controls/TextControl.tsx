@@ -2,10 +2,6 @@ import { useEffect, useState } from "react"
 
 import { cn } from "@/lib/utils"
 
-/**
- * A single-line field that commits on blur or Enter rather than on every keystroke,
- * so typing a display name is one write instead of one per character.
- */
 export function TextControl({
   value,
   onCommit,
@@ -16,7 +12,6 @@ export function TextControl({
 }: {
   value: string
   onCommit: (next: string) => void
-  /** Accessible name, since the visible label lives in the row shell. */
   label: string
   placeholder?: string
   secret?: boolean
@@ -24,7 +19,6 @@ export function TextControl({
 }) {
   const [draft, setDraft] = useState(value)
 
-  // Follow the stored value when it changes elsewhere (a reset, another surface).
   useEffect(() => setDraft(value), [value])
 
   function commit() {

@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The ProseMirror keymap that actually dispatches editor chords is built with no
- * overrides threaded in, so a "recorded" rebind for one of those actions would show
- * as bound and never fire. The row has to make that plain instead of offering a
- * control it cannot honour.
- */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -64,8 +57,6 @@ describe("KeyboardPage", () => {
       root.render(<KeyboardPage />)
     })
 
-    // The editor-scope row's shortcut control does not carry the recorder marker
-    // and is disabled; the global row's does and is not.
     const editorRecordButton = findRecordButton(container, "editor.bold")
     const globalRecordButton = findRecordButton(container, "global.search")
 
@@ -77,7 +68,6 @@ describe("KeyboardPage", () => {
   })
 })
 
-/** The row's shortcut-recorder button, found by walking up from its label text. */
 function findRecordButton(root: HTMLElement, actionId: string): HTMLButtonElement | null {
   const label = [...root.querySelectorAll("p")].find((p) => p.textContent === actionId)
   const row = label?.closest("div.group\\/kb")

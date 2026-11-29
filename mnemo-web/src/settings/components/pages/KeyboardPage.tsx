@@ -18,27 +18,12 @@ import { dialog } from "@/stores/dialog"
 
 import { Section } from "../kit"
 
-// Action labels and categories resolve from the Keybinds namespace. A definition's own
-// `namespace` field is its matching scope ("global", "editor"), not an i18n one.
+// Labels always resolve from this namespace.
 const NS = "Keybinds"
 
-/** Marks the control that arms a recording, so the cancel-on-click-away can spare it. */
 const RECORD_ATTR = "data-keybind-record"
 
-/**
- * The Keyboard page: every registered action, the keys it answers to, and a way to
- * change them.
- *
- * This replaces a modal. A shortcut catalogue is reference material, not a decision to
- * be made and dismissed: it is read alongside the app, searched, and left open while
- * several bindings get moved. A dialog is the wrong container for all three, and it
- * also meant the one surface that teaches the keyboard could not be reached from the
- * keyboard's own page.
- *
- * The server owns definitions and overrides, so every edit writes through and the
- * catalog is refetched: only the server can produce the merged result of manifest
- * defaults under user overrides.
- */
+/** The server owns definitions and overrides. Every edit refetches the catalog. */
 export function KeyboardPage() {
   const t = useT()
   const keybinds = useKeybindStore((s) => s.keybinds)
@@ -46,8 +31,6 @@ export function KeyboardPage() {
 
   const [query, setQuery] = useState("")
   const [recording, setRecording] = useState<string | null>(null)
-  // The chord the armed row just declined. It stays on the row, in place of the prompt,
-  // until the next press, so the reader learns why nothing was stored.
   const [refused, setRefused] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -62,7 +45,7 @@ export function KeyboardPage() {
 
   const sections = useMemo(() => groupByCategory(filterBy(keybinds, query, labels), t), [keybinds, query, labels, t])
 
-  // Stable, so arming the recorder does not re-subscribe its listener on every render.
+  // Stable so the recorder listener is not re-subscribed on each render.
   const withRefresh = useCallback(
     async (work: () => Promise<void>) => {
       setBusy(true)
@@ -87,8 +70,7 @@ export function KeyboardPage() {
     if (confirmed) await withRefresh(resetKeybindOverrides)
   }
 
-  // Capture phase, and preventDefault on everything: while recording, Ctrl+K has to land
-  // in this row rather than open the search it is currently bound to.
+  // Capture phase so Ctrl+K reaches the row rather than the search it is bound to.
   useEffect(() => {
     if (!recording) return
 
@@ -100,12 +82,8 @@ export function KeyboardPage() {
         return
       }
       const chord = chordFromEvent(event)
-      // Modifiers on their own, and keys with no token, mean "still listening".
       if (!chord) return
-      // The window guard swallows these before the keymap runs, so a binding on one
-      // would read as set and never fire. Asked as an event, the way the guard asks, so a
-      // layout that types r or p from another physical key is refused too. The row stays
-      // armed for another try.
+      // The window guard swallows these before the keymap runs. Checking the event also refuses layouts that type r or p from another key.
       if (isReservedEvent(event, isMac)) {
         setRefused(chord)
         return
@@ -114,8 +92,7 @@ export function KeyboardPage() {
       void withRefresh(() => putKeybindOverride(recording, [{ kind: "Chord", chord }]))
     }
 
-    // Anywhere but the control that armed it: that one owns its own toggle, and
-    // cancelling here first would leave its click to immediately re-arm.
+    // Presses on the arming control are left alone. Cancelling first would make its click re-arm at once.
     const onPointerDown = (event: PointerEvent) => {
       if ((event.target as Element | null)?.closest?.(`[${RECORD_ATTR}]`)) return
       arm(null)
@@ -203,7 +180,6 @@ function ActionRow({
   label: string
   clashesWith: string
   recording: boolean
-  /** The chord this row's recorder declined, while it is armed. */
   refused: string | null
   busy: boolean
   onToggleRecord: () => void
@@ -211,13 +187,10 @@ function ActionRow({
 }) {
   const t = useT()
   const chord = action.bindings.find((b) => b.kind === "Chord" && b.chord)?.chord ?? null
-  // An override stored before the recorder learned to refuse these still reads as bound.
+  // An override stored before the recorder refused these still reads as bound.
   const reserved = chord !== null && isReservedChord(chord)
 
-  // The ProseMirror keymap that actually handles these chords is built once, with no
-  // overrides threaded in, and always dispatches on the hardcoded default. A recorded
-  // override here would show as bound and do nothing, so the row goes read-only instead
-  // of lying about a rebind it cannot honour.
+  // Editor chords dispatch from a keymap built without overrides. A rebind would never fire.
   const rebindable = action.module !== "editor"
 
   return (
@@ -268,9 +241,7 @@ function ActionRow({
           )}
         </button>
 
-        {/* Only meaningful once a binding has moved, so it only exists then, and it stays
-            out of the way until the row is hovered. Stays live even for a locked row: an
-            override recorded before the row was locked still needs a way back out. */}
+        {/* Stays enabled on a locked row so an override recorded before the lock can be reset. */}
         <button
           type="button"
           onClick={onReset}
@@ -292,12 +263,10 @@ function ActionRow({
   )
 }
 
-/** Every action's display label, resolved once so search and conflict lines share it. */
 function labelsFor(keybinds: readonly Keybind[], t: TranslateFn): Map<string, string> {
   return new Map(keybinds.map((action) => [action.actionId, action.labelKey ? t(NS, action.labelKey) : action.actionId]))
 }
 
-/** Actions whose label, description or current chord contains the query. */
 function filterBy(keybinds: readonly Keybind[], query: string, labels: Map<string, string>): Keybind[] {
   const needle = query.trim().toLocaleLowerCase()
   if (!needle) return [...keybinds]

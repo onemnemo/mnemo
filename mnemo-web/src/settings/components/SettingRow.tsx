@@ -27,7 +27,6 @@ import { StepSliderControl } from "./controls/StepSliderControl"
 import { TextControl } from "./controls/TextControl"
 import { Switch } from "@/components/ui/switch"
 
-/** Renders one schema row, bound to its stored value. */
 export function SettingRow({ row }: { row: SettingsRow }) {
   const t = useT()
 
@@ -76,8 +75,7 @@ function DropdownSettingRow({ row, t }: { row: DropdownRow; t: TranslateFn }) {
   const stored = useSettingValue(row.key, row.defaultValue)
   const title = rowTitle(row, t)
 
-  // A value saved under another language (or removed from the list) would leave the
-  // trigger blank; fall back to the default so the row still reads as configured.
+  // A stored value missing from the list falls back to the default so the trigger is not blank.
   const fallback = row.options.find((o) => o.label === row.defaultValue || o.value === row.defaultValue)
   const value = choices.some((c) => c.value === stored)
     ? stored
@@ -107,8 +105,7 @@ function TextSettingRow({ row, t }: { row: TextRow; t: TranslateFn }) {
   const secretIsSet = useSecretIsSet(row.key)
   const title = rowTitle(row, t)
 
-  // A secret is never sent back, so the field starts empty and shows whether one is
-  // saved. Typing replaces it; leaving it untouched changes nothing.
+  // Secrets are never sent back so the field starts empty.
   const value = row.secret ? "" : stored
   const placeholder = row.secret && secretIsSet ? "••••••••••••" : row.placeholder
 
@@ -155,8 +152,7 @@ function ActionSettingRow({ row, t }: { row: ActionRow; t: TranslateFn }) {
           {label}
         </Button>
       ) : (
-        // An action row with nothing behind it is rendered disabled rather than as a
-        // button that silently does nothing when pressed.
+        // Disabled rather than a button that silently does nothing when pressed.
         <Button variant={variant} size="sm" disabled>
           {label}
         </Button>
@@ -165,7 +161,6 @@ function ActionSettingRow({ row, t }: { row: ActionRow; t: TranslateFn }) {
   )
 }
 
-/** What an action row's button does, or undefined when the row has nothing behind it. */
 function actionPress(row: ActionRow, t: TranslateFn): { run: () => void; icon: ReactNode } | undefined {
   if (row.href) {
     return { run: () => openExternally(row.href!), icon: <ActionIcon name="external-link" /> }
@@ -190,8 +185,7 @@ function actionPress(row: ActionRow, t: TranslateFn): { run: () => void; icon: R
       return { run: () => void import("@/whats-new/preview").then((m) => m.previewWhatsNew()), icon: undefined }
   }
 
-  // Same guard the custom rows use: an unhandled name is a build failure rather than a
-  // button that renders fine and does nothing.
+  // The never annotation makes an unhandled name a build failure.
   const unhandled: never = row.action
   throw new Error(`[settings] no handler for action row "${String(unhandled)}"`)
 }

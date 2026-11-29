@@ -23,41 +23,17 @@ import { ANY_LANGUAGE, resolveScope, scopeChange, scopeLabel, scopeValues } from
 
 const NS = "Settings"
 
-/** Up to this many the list is short enough to scan, and a search field is one control too many. */
 const SEARCH_FROM = 6
 
-/** One reference for "no words", so the memo below does not re-run every render. */
+/** A shared reference so the memo does not re-run every render. */
 const NO_WORDS: readonly PersonalWord[] = []
 
-/** A row's identity while a write about it is in flight. The scope is part of it: the host keys on both. */
+/** A row's identity while a write about it is in flight. The scope is part of the key since the host keys on both. */
 function rowKey(word: string, language: string | null): string {
   return `${word}:${language ?? ""}`
 }
 
-/**
- * The words the checker has been told to accept.
- *
- * Adding and finding are deliberately kept apart: the add field is the body's
- * first control, and the search sits up in the dialog's header, because two
- * text fields stacked in the same corner read as one control that cannot decide
- * what it does.
- *
- * Scope lives in a row's overflow menu rather than in a control of its own.
- * Nearly every word is added for every language, so a picker on every row taxes
- * the common case with the rare one, and a row says which language it is for
- * only when that is not the answer every other row gives. The menu takes
- * {@link MODAL_MENU_CLASS}: menus portal to the body, so without it one opened
- * from in here paints behind the dialog.
- *
- * A word's scope is stored as the string it was added with, and removal matches
- * that string exactly, so changing a scope is an add at the new one followed by
- * a removal at the old one rather than an edit (see {@link useRescopePersonalWord}).
- * That is two calls, so the row it runs on takes no further input until it
- * settles: interleaving two of them can leave the word under both scopes or
- * under neither. The choices still name only the languages on this machine: a
- * word carried over from the older editor setting holds a bare code, and the one
- * dictionary that answers for it is the option it sits on.
- */
+/** A scope is stored as the string the word was added with. Removal matches it exactly. */
 export function ProofingWordsDialog({
   onClose,
   languages,
@@ -75,8 +51,6 @@ export function ProofingWordsDialog({
 
   const words = data?.words ?? NO_WORDS
 
-  // Alphabetical, so a word is where the eye looks for it. The host keeps its own
-  // newest-first order for the settings page preview; here scanning wins.
   const sorted = useMemo(() => [...words].sort((a, b) => a.word.localeCompare(b.word)), [words])
 
   const needle = query.trim().toLowerCase()
@@ -90,7 +64,6 @@ export function ProofingWordsDialog({
     setBusy((current) => current.filter((entry) => entry !== key))
   }
 
-  /** Every failure that is not one the host explains reads the same way. */
   function warn(error: unknown) {
     const code = error instanceof ApiError ? error.code : undefined
     if (code === "proofing_word_not_checkable") toast.warning(st("ProofingPersonalNotAWord"))
@@ -98,13 +71,11 @@ export function ProofingWordsDialog({
     else toast.warning(t("Common", "Error"))
   }
 
-  /** A short receipt with the way back, so a one click write is not a one click loss. */
   function receipt(title: string, undo: () => void) {
     toast.info(title, { primary: { label: t("Common", "Undo"), onClick: undo } })
   }
 
-  // The way back from a receipt is a write of its own, so taking one back never
-  // reads as a fresh add or removal and never offers a receipt in turn.
+  // The undo is its own write so it never offers a receipt in turn.
   const dropWord = useRemovePersonalWord({ onError: warn })
   const restoreWord = useAddPersonalWord({ onError: warn })
 
@@ -116,8 +87,7 @@ export function ProofingWordsDialog({
       }
       receipt(st("ProofingPersonalAddedFormat", { 0: word }), () => dropWord.mutate({ word, language: null }))
     },
-    // Put the word back, but only if the field is still empty: the user may have
-    // started the next one while the request was in flight.
+    // Restore the word only if the field is still empty so a new draft is not overwritten.
     onError: (error, { word }) => {
       setDraft((current) => (current.length === 0 ? word : current))
       warn(error)
@@ -156,8 +126,7 @@ export function ProofingWordsDialog({
     rescopeWord.mutate({ word: entry.word, from: change.from, to: change.to })
   }
 
-  // Per word, because only a word stored under a scope no installed language
-  // answers for adds an option, and it adds it to its own row alone.
+  // Per word since only an unanswered scope adds an option and only to its own row.
   const scopesFor = (stored: string | null) =>
     scopeValues(stored, languages).map((value) => ({
       value,
@@ -183,9 +152,7 @@ export function ProofingWordsDialog({
         ) : undefined
       }
     >
-      {/* No h-full: the dialog body is a flex row of a definite height, and a percentage
-          height against it resolves to the content instead, which grew the list past the
-          dialog and left nothing for the scroller to scroll. */}
+      {/* No h-full because a percentage height resolves to the content rather than the flex body. */}
       <div className="flex min-h-0 w-full flex-1 flex-col">
         <div className="flex shrink-0 items-center gap-2 px-5 pb-1">
           <div className="flex h-[34px] flex-1 items-center gap-2 rounded-lg bg-frame-hover px-2.5 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
@@ -210,9 +177,7 @@ export function ProofingWordsDialog({
         </div>
 
         <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-2">
-          {/* An unanswered list and an empty one are not the same thing, and a failed one
-              is a third. Telling a reader whose dictionary is full that they have no words
-              invites them to add every one of them back. */}
+          {/* A failed load must not look empty. Otherwise users would re-add every word. */}
           {isPending ? (
             <ListState message={st("ProofingPersonalLoading")} />
           ) : isError ? (

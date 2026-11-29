@@ -6,13 +6,12 @@ import { useProfileIdentity } from "@/profile/useProfileIdentity"
 
 import type { SettingsCategory } from "../types"
 
-/** Reads the profile only for the Profile item, so the other items do not re-render with it. */
+/** Its own component so the other nav items do not re-render with the profile. */
 function ProfileNavMark() {
   const profile = useProfileIdentity()
   return <ProfileMark name={profile.name} colour={profile.colour} pictureUrl={profile.pictureUrl} size={16} />
 }
 
-/** One category in the rail. */
 export function NavItem({
   category,
   selected,

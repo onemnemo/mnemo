@@ -7,17 +7,11 @@ export interface LanguageRowModel {
   readonly ticked: boolean
 }
 
-/** Lower case with the accents taken off, so "espanol" finds Español. */
 export function foldForSearch(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase()
 }
 
-/**
- * The rows of the Languages dialog. The pinned ids, which are the ones that were
- * active when the dialog opened, come first in that order, and every other
- * language follows by name. The order is fixed at open so a row does not jump
- * out from under the pointer when it is ticked.
- */
+/** Pinned ids come first and the order is fixed at open so a ticked row does not move. */
 export function languageRows(
   languages: readonly ProofingLanguage[],
   pinned: readonly string[],
@@ -42,14 +36,12 @@ export function filterRows(rows: readonly LanguageRowModel[], query: string): La
   return rows.filter((row) => foldForSearch(row.label).includes(needle))
 }
 
-/** The list with one id ticked or unticked. A tick goes on the end. */
 export function toggled(list: readonly string[], id: string): readonly string[] {
   return list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id]
 }
 
 export type DictionaryPick = { aff: File; dic: File } | null
 
-/** The `.aff` and `.dic` out of what the picker returned, or null unless there is exactly one of each. */
 export function dictionaryPair(files: readonly File[]): DictionaryPick {
   const named = (extension: string) => files.filter((file) => file.name.toLowerCase().endsWith(extension))
   const aff = named(".aff")

@@ -18,10 +18,7 @@ function readCount(stored: string, fallback: number): number {
   return stored !== "" && Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback
 }
 
-/**
- * An optional cap on new cards and reviews for all decks together. The two numbers only show
- * while it is on, and are stored as text like the other numeric settings.
- */
+/** Stored as text like the other numeric settings. */
 export function SharedLimitRow({
   title,
   description,
@@ -35,7 +32,7 @@ export function SharedLimitRow({
   const reviewsPerDay = readCount(useSettingValue(REVIEWS_KEY, ""), DEFAULT_REVIEWS)
   const store = useSettingsStore((s) => s.setValue)
   const refresh = useRefreshAfterPresetWrite()
-  // Counts on screen follow the limit, so what is cached from before is dropped.
+  // Cached counts must be dropped after a limit change.
   const setValue = (key: string, value: string | boolean) => store(key, value).then(refresh)
 
   const newTitle = t("Settings", "SharedLimitNew")

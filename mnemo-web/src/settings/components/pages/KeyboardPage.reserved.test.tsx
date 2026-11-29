@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * A chord the window guard swallows (F5, Ctrl+R, the print chord) must never be stored
- * as a binding: it would read as set on this page and never fire. The recorder has to
- * decline it, say so, and stay armed for another press; a row already holding one has
- * to say so too.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -35,8 +28,7 @@ vi.mock("@/i18n/useT", () => ({
     params ? `${key}(${Object.values(params).join(",")})` : key,
 }))
 
-// The rule under test is spelled for the platform the test runs on; Win32 keeps
-// "Primary" meaning Ctrl so the pressed chord and the message read the same everywhere.
+// Win32 keeps "Primary" meaning Ctrl. The pressed chord and the message then read the same on every runner.
 vi.mock("@/keybinds/chord", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/keybinds/chord")>()
   return { ...original, isMac: false }
@@ -132,8 +124,6 @@ describe("KeyboardPage and the reserved chords", () => {
     ["Shift+F5", { code: "F5", key: "F5", shiftKey: true }],
     ["Primary+Shift+R", { code: "KeyR", key: "r", ctrlKey: true, shiftKey: true }],
     ["Primary+P", { code: "KeyP", key: "p", ctrlKey: true }],
-    // A layout where r or p sit on another physical key: the guard swallows the press by the
-    // character it typed, so the recorder must refuse it by that reading too.
     ["Ctrl+R typed from the S key", { code: "KeyS", key: "r", ctrlKey: true }],
     ["Ctrl+P typed from the L key", { code: "KeyL", key: "p", ctrlKey: true }],
   ])("stores nothing for %s", (_chord, init) => {

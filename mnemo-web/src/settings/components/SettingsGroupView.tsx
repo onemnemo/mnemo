@@ -5,7 +5,6 @@ import type { SettingsGroup, SettingsSchemaContext, SettingsRow } from "../types
 import { SettingRow } from "./SettingRow"
 import { Section } from "./kit"
 
-/** One group: an optional heading, then its rows. */
 export function SettingsGroupView({
   group,
   context,

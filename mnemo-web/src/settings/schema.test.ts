@@ -1,12 +1,3 @@
-/**
- * Invariants the settings tree has to hold, and one that spans the process boundary.
- *
- * A schema row naming a key the server does not expose looks perfect in review and
- * fails only when someone flips the switch: the PUT 404s, the optimistic write rolls
- * back, and the toast reads "Error". Nothing else in the build connects the two lists,
- * so the test reads the C# allowlist directly.
- */
-
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
@@ -19,7 +10,6 @@ const REGISTRY = fileURLToPath(
   new URL("../../../Mnemo.Host/Settings/SettingsKeyRegistry.cs", import.meta.url),
 )
 
-/** Keys the SPA may read and write, taken from the registry's `new("Key", ...)` entries. */
 function registeredKeys(): Set<string> {
   const source = readFileSync(REGISTRY, "utf8")
   return new Set([...source.matchAll(/new\("([^"]+)",\s*SettingValueKind\./g)].map((m) => m[1]))
@@ -34,7 +24,6 @@ function everyRow(): SettingsRow[] {
 describe("the settings schema", () => {
   it("names only keys the server exposes", () => {
     const exposed = registeredKeys()
-    // Sanity: a regex that matched nothing would make this test pass on an empty set.
     expect(exposed.size).toBeGreaterThan(20)
 
     const missing = everyRow()
@@ -61,7 +50,6 @@ describe("the settings schema", () => {
   })
 
   it("gives every dropdown and slider option a non-empty value", () => {
-    // A Radix Select.Item with an empty-string value throws at render.
     for (const row of everyRow()) {
       if (row.kind !== "dropdown" && row.kind !== "slider") continue
       if (row.localizedValues) continue
@@ -79,8 +67,6 @@ describe("the settings schema", () => {
   })
 
   it("gives an action row a link or something to run, never both", () => {
-    // The renderer resolves one press handler per row and takes the link first, so a
-    // row carrying both would silently lose whichever the author meant.
     for (const row of everyRow()) {
       if (row.kind !== "action") continue
       expect(row.href && row.action, `${row.id} carries both a link and an action`).toBeFalsy()
@@ -91,9 +77,6 @@ describe("the settings schema", () => {
 describe("isRowHidden", () => {
   const context = { developerGateUnlocked: true }
 
-  // Every setting the port does not read yet has to actually be hidden, not just
-  // absent from some other checklist; this is what the renderer and search both
-  // consult, so a miss here is a row visibly lying to the user again.
   const unwiredKeys = [
     "Markdown.BlockSpacing",
     "Markdown.LineHeight",
@@ -111,8 +94,6 @@ describe("isRowHidden", () => {
   })
 
   it("does not hide a sibling row that happens to share a namespace", () => {
-    // Markdown.FontSize is read by flashcards; only its Markdown-rendering siblings
-    // above are unwired there.
     const baseFontSize = everyRow().find((r) => "key" in r && r.key === "Markdown.FontSize")
     expect(baseFontSize).toBeDefined()
     expect(isRowHidden(baseFontSize as SettingsRow, context)).toBe(false)

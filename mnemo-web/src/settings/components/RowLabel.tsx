@@ -1,6 +1,5 @@
 import type { ReactNode } from "react"
 
-/** A setting's title with its description under it. */
 export function RowLabel({ title, description }: { title: ReactNode; description?: ReactNode }) {
   return (
     <>

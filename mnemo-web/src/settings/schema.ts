@@ -2,13 +2,9 @@ import { NEW_ISSUE_URL, REPOSITORY_URL } from "@/app/links"
 
 import type { SettingsCategory, SettingsRow } from "./types"
 
-// The settings tree. Mirrors SettingsViewModel.RebuildCategories: same categories in
-// the same order, same storage keys, same defaults, same option lists.
-//
-// Keys named here must also be registered in Mnemo.Host/Settings/SettingsKeyRegistry,
-// that allowlist is what makes them readable and writable over the API.
+// Keys named here must also be registered in Mnemo.Host/Settings/SettingsKeyRegistry.cs.
+// The allowlist makes them writable over the API.
 
-/** Every category, in nav order. Filter with `visibleCategories` before rendering. */
 export const SETTINGS_SCHEMA: SettingsCategory[] = [
   {
     id: "Profile",
@@ -59,8 +55,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             title: "LaunchAtStartup",
             defaultValue: false,
           },
-          // Grouped with startup rather than given a group of its own: this and the
-          // row above are the two ends of a session, and neither fills a section.
           {
             kind: "toggle",
             key: "App.ConfirmExit",
@@ -100,7 +94,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             description: "EnableGamificationDescription",
             defaultValue: true,
           },
-          // Untranslated in the desktop too; the literals are carried over verbatim.
           {
             kind: "toggle",
             key: "App.DeveloperMode",
@@ -281,9 +274,7 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
         id: "Interface",
         title: "Interface",
         rows: [
-          // Custom rather than a plain toggle because there are three states to
-          // represent, not two: on, off, and following the operating system because the
-          // user has not chosen. A toggle cannot show the third.
+          // Custom because the setting has three states that a toggle cannot show.
           { kind: "custom", id: "reduce-motion", title: "ReduceMotion" },
           {
             kind: "toggle",
@@ -308,11 +299,8 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     id: "Keyboard",
     icon: "keyboard",
     title: "KeyboardCategoryTitle",
-    // The page is called Keyboard; nobody looking for one goes hunting for that word.
     keywords: ["shortcut", "shortcuts", "keybind", "keybinds", "hotkey", "hotkeys", "quick actions"],
     section: "app",
-    // Its own surface: a searchable catalogue with a recorder in every row is not a
-    // list of label/control pairs, and the rest of settings is nothing but those.
     page: "keyboard",
     groups: [],
   },
@@ -383,11 +371,8 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     id: "Proofing",
     icon: "common/spell-check",
     title: "ProofingCategoryTitle",
-    // Nobody hunting for the red underlines looks for the word "proofing".
     keywords: ["spelling", "spell check", "dictionary", "autocorrect", "language", "typo"],
     section: "app",
-    // Its own surface: a language catalogue and a word list are not label and
-    // control pairs, and the rest of settings is nothing but those.
     page: "proofing",
     groups: [],
   },
@@ -409,7 +394,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     keywords: ["licence", "license", "credits", "open source", "repository", "github", "version"],
     section: "advanced",
     groups: [
-      // Untitled: the identity block is the page's own header, not a section of it.
       { id: "Identity", rows: [{ kind: "custom", id: "about-identity" }] },
       {
         id: "Project",
@@ -468,7 +452,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
   {
     id: "Developer",
     icon: "terminal",
-    // Untranslated in the desktop; carried over as-is.
     title: "Developer",
     section: "advanced",
     visible: (context) => context.developerMode,
@@ -504,7 +487,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
   },
 ]
 
-/** The categories to list, given the current developer-gate state. */
 export function visibleCategories(context: {
   developerGateUnlocked: boolean
   developerMode: boolean
@@ -512,13 +494,7 @@ export function visibleCategories(context: {
   return SETTINGS_SCHEMA.filter((c) => c.visible?.(context) ?? true)
 }
 
-/**
- * Rows that persist a setting nothing in the port reads yet. A visible control the
- * app quietly ignores is worse than no control: it tells the user they changed
- * something when they did not. Hidden here rather than deleted, since the fix for
- * each is to wire it up, not to re-author the row; unhiding is then a one-line
- * removal from this set.
- */
+/** Rows the port does not read yet. Hidden rather than deleted so unhiding one is a single removal. */
 const UNWIRED_ROW_IDS = new Set<string>([
   "Markdown.BlockSpacing",
   "Markdown.LineHeight",
@@ -530,12 +506,6 @@ const UNWIRED_ROW_IDS = new Set<string>([
   "App.PerformanceDiagnostics",
 ])
 
-/**
- * True when a row should be hidden outright, for one of two reasons: the
- * Developer-mode switch waits for its 7-tap gate, or the row is in
- * {@link UNWIRED_ROW_IDS}. Identified by storage key for value rows, or by id for
- * the custom rows that have no key of their own.
- */
 export function isRowHidden(row: SettingsRow, context: { developerGateUnlocked: boolean }): boolean {
   const identity = "key" in row ? row.key : "id" in row ? row.id : undefined
   if (identity === "App.DeveloperMode") return !context.developerGateUnlocked

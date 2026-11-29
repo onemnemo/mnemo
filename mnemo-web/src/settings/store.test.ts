@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * A setting can gate a nav item's visibility server-side, and the nav endpoint
- * recomputes that live on every call. So a
- * successful write has to pull a fresh nav model, or the sidebar shows stale
- * visibility until the app restarts.
- */
-
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { useNavStore } from "@/nav/store"
@@ -37,14 +30,12 @@ describe("setValue", () => {
           ]),
         )
       }
-      // A 204 is a null-body status: the Response constructor throws if it is
-      // given one anyway, which would otherwise make this look like a failed PUT.
+      // A 204 cannot carry a body.
       return Promise.resolve(new Response(null, { status: 204 }))
     })
     vi.stubGlobal("fetch", fetchMock)
 
     await useSettingsStore.getState().setValue("Editor.AutoSave", true)
-    // The PUT resolves before the nav refetch's promise chain finishes.
     await vi.waitFor(() => expect(useNavStore.getState().categories).toHaveLength(1))
 
     expect(useNavStore.getState().categories[0]?.key).toBe("app")

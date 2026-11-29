@@ -6,7 +6,6 @@ import { ChoiceCard } from "./ChoiceCard"
 import { SystemThemePreview } from "./SystemThemePreview"
 import { ThemePreview } from "./ThemePreview"
 
-/** The theme cards: each catalog theme, then Match system. */
 export function ThemeChoices() {
   const t = useT()
   const preference = useThemeStore((s) => s.preference)

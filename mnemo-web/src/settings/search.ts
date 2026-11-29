@@ -4,24 +4,15 @@ import { rowDescription, rowTitle, SETTINGS_NS } from "./labels"
 import { isRowHidden, visibleCategories } from "./schema"
 import type { SettingsCategory, SettingsSchemaContext, SettingsRow } from "./types"
 
-// Cross-category search. Because the tree is declared as data, this is a filter over
-// the same schema the page renders, there is no second description of the settings
-// that could fall out of step with what is on screen.
+// Filters the schema the page renders so no second description can drift from the screen.
 
-/** One row that matched, tagged with where it came from. */
 export interface SettingsSearchMatch {
   categoryId: string
-  /** "Category > Group", or just the category when the group is unnamed. */
   breadcrumb: string
   row: SettingsRow
 }
 
-/**
- * Rows whose title or description contains `query`, case-insensitively.
- *
- * Substring only, matching the desktop: no fuzzy matching, and storage keys are not
- * searched. Subheaders and notices are skipped (nothing to change).
- */
+/** Substring match only to match the desktop. Storage keys are not searched. */
 export function searchSettings(
   query: string,
   t: TranslateFn,
@@ -57,13 +48,7 @@ function rowMatches(row: SettingsRow, needle: string, t: TranslateFn): boolean {
   return haystack.includes(needle)
 }
 
-/**
- * Pages whose own name matches, listed above the row hits.
- *
- * Without this a page that is not a list of rows is unreachable by search: Keyboard
- * renders one bespoke surface, so it contributes no rows to match against, and looking
- * for "shortcuts" would report that nothing in settings mentions them.
- */
+/** Needed because a bespoke page such as Keyboard has no rows to match. */
 export function searchCategories(
   query: string,
   t: TranslateFn,

@@ -1,9 +1,3 @@
-/**
- * Reports how a profile restore ended. A restore finishes across a restart, and the window
- * reopens on whatever route the launch lands on, so the outcome is read once at app start
- * rather than by the Storage page, which is rarely where the app reopens.
- */
-
 import { useI18nStore } from "@/i18n/store"
 import { createTranslate } from "@/i18n/translate"
 import type { TranslateFn } from "@/i18n/types"
@@ -28,7 +22,7 @@ export function announceRestoreOutcome(t: TranslateFn, status: RestoreStatus): v
       : status.code === "restore_request_invalid"
         ? "RestoreDiscardedRequestInvalid"
         : null
-  // Sticky: a restore that did not happen must not vanish before it is read.
+  // No timeout so a failed restore does not vanish before it is read.
   if (discardedDescription) {
     reportError("restore-failed", t("Settings", "RestoreFailed"), {
       description: t("Settings", discardedDescription),
@@ -45,7 +39,7 @@ export function announceRestoreOutcome(t: TranslateFn, status: RestoreStatus): v
 
 let checked = false
 
-/** Once per page load, so a StrictMode remount cannot race the host into reporting twice. */
+/** Once per page load so a StrictMode remount cannot make the host report twice. */
 export function announcePendingRestoreOutcome(): void {
   if (checked) return
   checked = true
@@ -59,7 +53,6 @@ export function announcePendingRestoreOutcome(): void {
     })
 }
 
-/** Test seam: lets a test run the launch check more than once. */
 export function resetRestoreOutcomeCheckForTests(): void {
   checked = false
 }

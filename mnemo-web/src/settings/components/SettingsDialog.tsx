@@ -19,25 +19,18 @@ import { SettingsGroupView } from "./SettingsGroupView"
 import { SettingsNav } from "./SettingsNav"
 import { SettingsSearchResults } from "./SettingsSearchResults"
 
-/** The pages that render one bespoke surface instead of schema rows. */
 const CATEGORY_PAGES: Record<SettingsPageId, ComponentType> = {
   keyboard: KeyboardPage,
   proofing: ProofingPage,
   storage: StorageDataPage,
 }
 
-/** Marks of something inside that answers Escape itself: a shortcut being recorded, a text field with an edit to revert. */
 const ESCAPE_OWNER_SELECTOR = "[data-keybind-recording],[data-escape-reverts]:focus"
 
 function escapeHandledInside(): boolean {
   return document.querySelector(ESCAPE_OWNER_SELECTOR) !== null
 }
 
-/**
- * Settings as a dialog over whatever page is open: a rail with search on the left, the selected
- * page in a column that scrolls on its own on the right. Everything on a page comes from walking
- * the schema, so adding a setting is a schema edit.
- */
 export function SettingsDialog() {
   const t = useT()
   const load = useSettingsStore((s) => s.load)
@@ -56,7 +49,7 @@ export function SettingsDialog() {
 
   const categories = visibleCategories(context)
   const wanted = page.toLowerCase()
-  // Turning developer mode off while on its page falls back rather than blanking.
+  // A hidden page falls back rather than blanking the dialog.
   const selected =
     categories.find((c) => c.id.toLowerCase() === wanted) ??
     categories.find((c) => c.id === DEFAULT_SETTINGS_PAGE) ??
@@ -107,7 +100,6 @@ export function SettingsDialog() {
 
       <div ref={body} className="scroll-thin relative min-w-0 flex-1 overflow-y-auto py-10">
         <IconButton label={t("Common", "Close")} icon="x" onClick={close} className="absolute right-3 top-3" />
-        {/* The rail is hidden on a narrow window, so the pages are reached from here instead. */}
         <div className="mx-auto mb-6 hidden w-[calc(100%-32px)] max-w-[620px] max-md:block">
           <SearchField
             className="mb-3 flex-none"

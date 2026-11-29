@@ -13,13 +13,6 @@ const SECTION_LABELS: Record<SettingsSection, string> = {
 
 const SECTION_ORDER: SettingsSection[] = ["you", "app", "modules", "advanced"]
 
-/**
- * The settings rail: search, then categories grouped by section.
- *
- * A panel with its own scroll rather than a column in the page, so a long category
- * list and a long page scroll independently and the rail never runs out from under
- * the page it belongs to.
- */
 export function SettingsNav({
   categories,
   selectedId,
@@ -33,7 +26,6 @@ export function SettingsNav({
   onSelect: (id: string) => void
   query: string
   onQueryChange: (next: string) => void
-  /** Enter in the search field. */
   onSubmitQuery: () => void
 }) {
   const t = useT()

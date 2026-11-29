@@ -8,15 +8,6 @@ import { useUpdateStore } from "@/updates/store"
 import { formatVersion } from "../../version"
 import { SettingRowShell } from "../SettingRowShell"
 
-/**
- * The whole updater in one row: the version, what the updater is doing, and the single
- * thing to press about it. Which of those it is comes from the stage the host reports,
- * so the button cannot offer to install something that has not been downloaded.
- *
- * Skipping sits beside it only while there is a version to name, and quiets the prompt
- * rather than the update: the main button keeps offering it, because someone who asked
- * the app to stop bringing it up has not said they will never install it.
- */
 export function CheckForUpdatesRow({ title }: { title: string }) {
   const t = useT()
   const status = useUpdateStore((s) => s.status)
