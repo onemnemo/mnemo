@@ -6,16 +6,19 @@ import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { DeckPicker, type DeckChoice } from "./DeckPicker"
+import type { DeckOption } from "@/flashcards/editor/deck-options"
+
+import { DeckPicker } from "./DeckPicker"
 
 vi.mock("@/i18n/useT", () => ({ useT: () => (_ns: string, key: string) => key }))
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const choices: DeckChoice[] = Array.from({ length: 40 }, (_, index) => ({
-  value: `d${index}`,
-  label: `Deck ${index}`,
+const decks: DeckOption[] = Array.from({ length: 40 }, (_, index) => ({
+  id: `d${index}`,
+  pathLabel: `Deck ${index}`,
   name: `Deck ${index}`,
   parent: "",
+  icon: null,
 }))
 
 let container: HTMLElement
@@ -28,7 +31,7 @@ beforeEach(() => {
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
-  act(() => root.render(<DeckPicker value="d0" choices={choices} onChange={onChange} triggerClass="" />))
+  act(() => root.render(<DeckPicker value="d0" options={decks} onChange={onChange} triggerClass="" />))
 })
 
 afterEach(() => {
@@ -64,7 +67,7 @@ describe("DeckPicker", () => {
     expect(document.activeElement).toBe(input)
     const list = document.body.querySelector("[role='listbox']") as HTMLElement
     expect(list.className).toContain("overflow-y-auto")
-    expect(list.className).toContain("max-h-")
+    expect(list.closest("[role='dialog']")?.className).toContain("max-h-")
     expect(options()).toHaveLength(40)
   })
 

@@ -68,8 +68,8 @@ function render(item: CardViewDto): void {
         view={item}
         selected={false}
         onToggleSelect={noop}
-        moveTargets={[]}
-        actions={{ onEdit: noop, onFlag: noop, onSuspend: noop, onMove: noop, onReschedule: noop, onDelete: noop }}
+        canMove={false}
+        actions={{ onEdit: noop, onFlag: noop, onSuspend: noop, onChooseDeck: noop, onReschedule: noop, onDelete: noop }}
         now={Date.UTC(2026, 0, 15)}
       />,
     ),
@@ -103,5 +103,32 @@ describe("a deck row", () => {
     expect(icons()).not.toContain("braces")
     expect(icons()).not.toContain("image")
     expect(host.textContent).not.toContain("OcclusionNoLabel")
+  })
+})
+
+describe("moving a card from its context menu", () => {
+  it("asks for the deck picker at the point the menu was opened, once the menu has closed", async () => {
+    const onChooseDeck = vi.fn()
+    const noop = () => {}
+    act(() =>
+      root.render(
+        <CardRow
+          view={view("classic", "Q", "A")}
+          selected={false}
+          onToggleSelect={noop}
+          canMove
+          actions={{ onEdit: noop, onFlag: noop, onSuspend: noop, onChooseDeck, onReschedule: noop, onDelete: noop }}
+          now={Date.UTC(2026, 0, 15)}
+        />,
+      ),
+    )
+    const row = host.querySelector<HTMLElement>("[role='row']")!
+    act(() => {
+      row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 120, clientY: 80 }))
+    })
+    const item = [...document.body.querySelectorAll<HTMLElement>("[role='menuitem']")].find((el) => el.textContent === "MoveToDeck")!
+    expect(onChooseDeck).not.toHaveBeenCalled()
+    await act(async () => item.click())
+    await vi.waitFor(() => expect(onChooseDeck).toHaveBeenCalledWith("c1", { x: 120, y: 80 }))
   })
 })

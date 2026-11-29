@@ -133,7 +133,7 @@ export function mountLayout(options: MountOptions = {}): Spies {
       header: {
         title: "Edit card",
         deckId: "d1",
-        deckChoices: [{ value: "d1", label: "Deck 1", name: "Deck 1", parent: "" }],
+        deckOptions: [{ id: "d1", pathLabel: "Deck 1", name: "Deck 1", parent: "", icon: null }],
         onDeck: () => {},
         typeId: "occlusion",
         typeChoices: [{ value: "occlusion", label: "Image occlusion", icon: "image" }],

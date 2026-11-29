@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import type { CardViewDto } from "@/api/types"
 import { navigate } from "@/app/router"
@@ -6,11 +6,13 @@ import { useTabScroll } from "@/app/tabs/scroll"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
+import { CardMovePicker, type MoveChoice } from "@/flashcards/components/CardMovePicker"
+import { deckOptions } from "@/flashcards/editor/deck-options"
 import { useT } from "@/i18n/useT"
 import { toast } from "@/stores/toast"
 import { useUndoDelete } from "@/trash/undo"
 
-import { useDecksQuery } from "../api"
+import { useDecksQuery, useFoldersQuery } from "../api"
 import { useCardEditor } from "../editor/store"
 import { RescheduleDialog } from "../reschedule/RescheduleDialog"
 import {
@@ -72,6 +74,7 @@ export function DeckPage({ deckId }: { deckId?: string }) {
   const id = deckId ?? ""
   const deck = useDeckQuery(id)
   const decks = useDecksQuery()
+  const folders = useFoldersQuery()
   const tags = useCardTagsQuery(id)
   const lapses = lapsesBounds(lapsesFilter)
   const cards = useCardsQuery(id, {
@@ -106,6 +109,7 @@ export function DeckPage({ deckId }: { deckId?: string }) {
     () => (decks.data ?? []).filter((d) => d.id !== id).sort((a, b) => a.name.localeCompare(b.name)),
     [decks.data, id],
   )
+  const moveOptions = useMemo(() => deckOptions(moveTargets, folders.data ?? []), [moveTargets, folders.data])
 
   // Rounded up to the minute so memoized rows keep still and a card due now still reads due today.
   const now = Math.ceil(Date.now() / 60_000) * 60_000
@@ -144,12 +148,16 @@ export function DeckPage({ deckId }: { deckId?: string }) {
     if (rescheduling?.some((view) => selected.has(view.card.id))) clearSelection()
   }
 
+  // The card whose deck picker is open from its context menu, and where the menu was.
+  const [choosing, setChoosing] = useState<MoveChoice | null>(null)
+  const closePicker = useCallback(() => setChoosing(null), [])
+
   // Stable identity so a selection change re-renders only the rows whose box changed.
   const handlers: CardRowActions = {
     onEdit: (cardId) => openEdit(id, cardId),
     onFlag: (cardId, value) => void run([cardId], flagCards.mutateAsync({ cardIds: [cardId], value })),
     onSuspend: (cardId, value) => void run([cardId], suspendCards.mutateAsync({ cardIds: [cardId], value })),
-    onMove: (cardId, targetDeckId) => void run([cardId], moveCards.mutateAsync({ cardIds: [cardId], targetDeckId })),
+    onChooseDeck: (cardId, at) => setChoosing({ cardId, deckId: id, at }),
     onReschedule: rescheduleRow,
     onDelete: (cardId) => void removeCards([cardId]),
   }
@@ -160,7 +168,7 @@ export function DeckPage({ deckId }: { deckId?: string }) {
       onEdit: (...a) => handlersRef.current.onEdit(...a),
       onFlag: (...a) => handlersRef.current.onFlag(...a),
       onSuspend: (...a) => handlersRef.current.onSuspend(...a),
-      onMove: (...a) => handlersRef.current.onMove(...a),
+      onChooseDeck: (...a) => handlersRef.current.onChooseDeck(...a),
       onReschedule: (...a) => handlersRef.current.onReschedule(...a),
       onDelete: (...a) => handlersRef.current.onDelete(...a),
     }),
@@ -224,7 +232,7 @@ export function DeckPage({ deckId }: { deckId?: string }) {
                 <CardTable
                   page={page}
                   deckTotal={deck.data.totalCards}
-                  moveTargets={moveTargets}
+                  canMove={moveTargets.length > 0}
                   now={now}
                   introDays={introDays}
                   actions={actions}
@@ -275,7 +283,7 @@ export function DeckPage({ deckId }: { deckId?: string }) {
           count={selectedIds.length}
           allSuspended={selectedViews.every((item) => item.card.state === "suspended")}
           allFlagged={selectedViews.every((item) => item.card.isFlagged)}
-          moveTargets={moveTargets}
+          moveTargets={moveOptions}
           onMove={(targetDeckId) =>
             void run(selectedIds, moveCards.mutateAsync({ cardIds: selectedIds, targetDeckId }))
           }
@@ -287,6 +295,15 @@ export function DeckPage({ deckId }: { deckId?: string }) {
           onClear={clearSelection}
         />
       ) : null}
+
+      <CardMovePicker
+        choosing={choosing}
+        cards={page?.items}
+        options={moveOptions}
+        label={fc("MoveToDeck")}
+        onClose={closePicker}
+        onMove={(cardId, targetDeckId) => void run([cardId], moveCards.mutateAsync({ cardIds: [cardId], targetDeckId }))}
+      />
 
       {rescheduling ? (
         <RescheduleDialog views={rescheduling} onClose={() => setRescheduling(null)} onApplied={rescheduled} />

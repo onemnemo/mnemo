@@ -303,7 +303,7 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
   const header = {
     title: fc(isEditMode ? "CardEditorTitleEdit" : "CardEditorTitleNew"),
     deckId,
-    deckChoices: options.map((option) => ({ value: option.id, label: option.pathLabel, name: option.name, parent: option.parent })),
+    deckOptions: options,
     onDeck: (next: string) => setDraft((current) => ({ ...current, deckId: next })),
     typeId: draft.typeId,
     typeChoices: typeList.map((candidate) => ({ value: candidate.id, label: cardTypeName(t, candidate.id, candidate.name, candidate.isBuiltIn), icon: typeIcon(candidate) })),

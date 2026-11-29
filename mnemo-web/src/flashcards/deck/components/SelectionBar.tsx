@@ -1,11 +1,12 @@
 import { useState } from "react"
 import { Popover } from "radix-ui"
 
-import type { DeckSummaryDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
+import type { DeckOption } from "@/flashcards/editor/deck-options"
 import { useT } from "@/i18n/useT"
+
+import { MoveMenu } from "./MoveMenu"
 
 /**
  * The batch-action bar, shown while any card on the page is selected.
@@ -30,7 +31,7 @@ export function SelectionBar({
   count: number
   allSuspended: boolean
   allFlagged: boolean
-  moveTargets: DeckSummaryDto[]
+  moveTargets: DeckOption[]
   onMove: (targetDeckId: string) => void
   onTag: (tag: string) => void
   onSuspend: (value: boolean) => void
@@ -57,20 +58,7 @@ export function SelectionBar({
 
         <Divider />
 
-        <Menu>
-          <MenuTrigger asChild>
-            <Button variant="ghost" className="h-7" trailing={<AppIcon name="chevron-down" size={12} />}>
-              {fc("BatchMove")}
-            </Button>
-          </MenuTrigger>
-          <MenuContent align="start">
-            {moveTargets.map((deck) => (
-              <MenuItem key={deck.id} onSelect={() => onMove(deck.id)}>
-                {deck.name}
-              </MenuItem>
-            ))}
-          </MenuContent>
-        </Menu>
+        <MoveMenu targets={moveTargets} onMove={onMove} />
 
         <Popover.Root>
           <Popover.Trigger asChild>

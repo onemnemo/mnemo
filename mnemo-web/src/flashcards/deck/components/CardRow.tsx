@@ -1,6 +1,6 @@
 import { memo } from "react"
 
-import type { CardViewDto, DeckSummaryDto } from "@/api/types"
+import type { CardViewDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -8,9 +8,9 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
-  ContextMenuSubMenu,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
+import { useRowMoveTo } from "@/flashcards/components/row-move-to"
 import { LEECH_LAPSES } from "@/flashcards/leeches"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
@@ -24,7 +24,8 @@ export interface CardRowActions {
   onEdit: (id: string) => void
   onFlag: (id: string, value: boolean) => void
   onSuspend: (id: string, value: boolean) => void
-  onMove: (id: string, targetDeckId: string) => void
+  /** Opens the deck picker for one card at the point its context menu was opened. */
+  onChooseDeck: (id: string, at: { x: number; y: number }) => void
   onReschedule: (id: string) => void
   onDelete: (id: string) => void
 }
@@ -40,7 +41,7 @@ export const CardRow = memo(function CardRow({
   view,
   selected,
   onToggleSelect,
-  moveTargets,
+  canMove,
   actions,
   now,
   introDay,
@@ -48,12 +49,14 @@ export const CardRow = memo(function CardRow({
   view: CardViewDto
   selected: boolean
   onToggleSelect: (id: string) => void
-  moveTargets: DeckSummaryDto[]
+  /** Whether there is another deck to move the card to. */
+  canMove: boolean
   actions: CardRowActions
   now: number
   introDay?: number | null
 }) {
   const t = useT()
+  const moveTo = useRowMoveTo((at) => actions.onChooseDeck(card.id, at))
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
 
   const { card, schedule } = view
@@ -68,6 +71,7 @@ export const CardRow = memo(function CardRow({
       <ContextMenuTrigger asChild>
         <div
           role="row"
+          {...moveTo.trigger}
           data-card-id={card.id}
           onDoubleClick={() => actions.onEdit(card.id)}
           className={cn(
@@ -155,7 +159,7 @@ export const CardRow = memo(function CardRow({
         </div>
       </ContextMenuTrigger>
 
-      <ContextMenuContent>
+      <ContextMenuContent opensDialog={moveTo.opensDialog}>
         <ContextMenuItem icon="flyout/rename" onSelect={() => actions.onEdit(card.id)}>
           {fc("EditCard")}
         </ContextMenuItem>
@@ -168,14 +172,10 @@ export const CardRow = memo(function CardRow({
         <ContextMenuItem icon="clock" onSelect={() => actions.onReschedule(card.id)}>
           {fc("RowReschedule")}
         </ContextMenuItem>
-        {moveTargets.length > 0 ? (
-          <ContextMenuSubMenu label={fc("MoveToDeck")} icon="common/folder">
-            {moveTargets.map((deck) => (
-              <ContextMenuItem key={deck.id} onSelect={() => actions.onMove(card.id, deck.id)}>
-                {deck.name}
-              </ContextMenuItem>
-            ))}
-          </ContextMenuSubMenu>
+        {canMove ? (
+          <ContextMenuItem icon="common/folder" onSelect={moveTo.choose}>
+            {fc("MoveToDeck")}
+          </ContextMenuItem>
         ) : null}
         <ContextMenuSeparator />
         <ContextMenuItem icon="common/trash" danger onSelect={() => actions.onDelete(card.id)}>

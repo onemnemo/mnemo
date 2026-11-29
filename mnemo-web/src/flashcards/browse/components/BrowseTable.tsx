@@ -15,14 +15,12 @@ import { BACK_CELL, DECK_CELL, ROW_GRID } from "./rowLayout"
 export function BrowseTable({
   page,
   decksById,
-  moveTargets,
   actions,
   now,
 }: {
   page: CardPageDto
   /** Deck names resolved client-side; a card whose deck was just deleted falls back to its id. */
   decksById: Map<string, DeckSummaryDto>
-  moveTargets: DeckSummaryDto[]
   actions: BrowseRowActions
   now: number
 }) {
@@ -78,7 +76,7 @@ export function BrowseTable({
             deckName={decksById.get(view.card.deckId)?.name ?? view.card.deckId}
             selected={selected.has(view.card.id)}
             onToggleSelect={toggleCard}
-            moveTargets={moveTargets}
+            canMove={decksById.size > 1 || (decksById.size === 1 && !decksById.has(view.card.deckId))}
             actions={actions}
             now={now}
           />

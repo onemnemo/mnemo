@@ -1,4 +1,4 @@
-import type { CardViewDto, DeckSummaryDto } from "@/api/types"
+import type { CardViewDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -6,9 +6,9 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
-  ContextMenuSubMenu,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
+import { useRowMoveTo } from "@/flashcards/components/row-move-to"
 import { LEECH_LAPSES } from "@/flashcards/leeches"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
@@ -24,7 +24,8 @@ export interface BrowseRowActions {
   onEdit: (id: string) => void
   onFlag: (id: string, value: boolean) => void
   onSuspend: (id: string, value: boolean) => void
-  onMove: (id: string, targetDeckId: string) => void
+  /** Opens the deck picker for one card at the point its context menu was opened. */
+  onChooseDeck: (id: string, at: { x: number; y: number }) => void
   onReschedule: (id: string) => void
   onDelete: (id: string) => void
 }
@@ -40,7 +41,7 @@ export function BrowseRow({
   deckName,
   selected,
   onToggleSelect,
-  moveTargets,
+  canMove,
   actions,
   now,
 }: {
@@ -49,11 +50,13 @@ export function BrowseRow({
   deckName: string
   selected: boolean
   onToggleSelect: (id: string) => void
-  moveTargets: DeckSummaryDto[]
+  /** Whether there is another deck to move the card to. */
+  canMove: boolean
   actions: BrowseRowActions
   now: number
 }) {
   const t = useT()
+  const moveTo = useRowMoveTo((at) => actions.onChooseDeck(card.id, at))
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
 
   const { card, schedule } = view
@@ -62,15 +65,13 @@ export function BrowseRow({
   const front = frontPreview(card.front)
   const marker = typeMarker(card.type)
   const leech = schedule.lapses >= LEECH_LAPSES
-  // Every row can name a different owning deck, so "move to" has to drop that row's own
-  // deck from its own list rather than a page-wide exclusion.
-  const rowMoveTargets = moveTargets.filter((deck) => deck.id !== card.deckId)
 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <div
           role="row"
+          {...moveTo.trigger}
           data-card-id={card.id}
           onDoubleClick={() => actions.onEdit(card.id)}
           className={cn(
@@ -179,7 +180,7 @@ export function BrowseRow({
         </div>
       </ContextMenuTrigger>
 
-      <ContextMenuContent>
+      <ContextMenuContent opensDialog={moveTo.opensDialog}>
         <ContextMenuItem icon="eye" onSelect={() => actions.onPeek(card.id)}>
           {fc("PeekCard")}
         </ContextMenuItem>
@@ -205,14 +206,10 @@ export function BrowseRow({
         <ContextMenuItem icon="clock" onSelect={() => actions.onReschedule(card.id)}>
           {fc("RowReschedule")}
         </ContextMenuItem>
-        {rowMoveTargets.length > 0 ? (
-          <ContextMenuSubMenu label={fc("MoveToDeck")} icon="common/folder">
-            {rowMoveTargets.map((deck) => (
-              <ContextMenuItem key={deck.id} onSelect={() => actions.onMove(card.id, deck.id)}>
-                {deck.name}
-              </ContextMenuItem>
-            ))}
-          </ContextMenuSubMenu>
+        {canMove ? (
+          <ContextMenuItem icon="common/folder" onSelect={moveTo.choose}>
+            {fc("MoveToDeck")}
+          </ContextMenuItem>
         ) : null}
         <ContextMenuSeparator />
         <ContextMenuItem icon="common/trash" danger onSelect={() => actions.onDelete(card.id)}>
