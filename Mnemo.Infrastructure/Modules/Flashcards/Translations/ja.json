@@ -139,7 +139,6 @@
     "DeckStatDueSuffix": "期限",
     "DeckStatDueFormat": "期限 {0}",
     "MoveToFolder": "フォルダーへ移動",
-    "MoveToRoot": "ルート",
     "MoveToDeck": "移動先",
     "ReviewSettingsMenu": "復習設定…",
     "SuspendAllCards": "すべてのカードを保留",

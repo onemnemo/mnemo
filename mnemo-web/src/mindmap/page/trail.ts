@@ -26,14 +26,3 @@ export function mapTrailCrumbs({
 
   return [root, ...path, { label: title?.trim() || untitled, editable: true }]
 }
-
-/** Folder names for a picker, with the whole path wherever two folders share a name. */
-export function folderLabels(folders: readonly LibraryFolder[]): Map<string, string> {
-  const counts = new Map<string, number>()
-  for (const folder of folders) counts.set(folder.name, (counts.get(folder.name) ?? 0) + 1)
-  const pathOf = (folder: LibraryFolder): string =>
-    folderChain(folder.id, folders)
-      .map((link) => link.name)
-      .join(" / ")
-  return new Map(folders.map((folder) => [folder.id, (counts.get(folder.name) ?? 0) > 1 ? pathOf(folder) : folder.name]))
-}

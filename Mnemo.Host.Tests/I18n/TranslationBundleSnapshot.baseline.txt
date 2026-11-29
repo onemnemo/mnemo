@@ -3,7 +3,7 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 bd1562b3eeb12939b461dd9414e1fedb3d275a32a28bafef8b659d763997fbf6
+sha256 ab9b1e8fb8f1be43370e9026aa314896d0241f2c6af1ff448e01b0a477bb409d
 namespaces 37
 keys 2963
   App 77
@@ -12,11 +12,11 @@ keys 2963
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 608
+  Flashcards 607
   GlobalSearch 58
   Inbox 31
   Keybinds 184
-  Library 27
+  Library 28
   Mindmap 425
   Notes 253
   NotesEditor 240
@@ -45,7 +45,7 @@ keys 2963
   WidgetToday 13
 
 culture de
-sha256 02756a041e1f5dfe4edd1e1820486a5291f5c9afb8a850b79ec68beaff3bcf0b
+sha256 dad779647640f142bf9194c6dbf39fa42ec2c13564074f06a5cbe3c62ddc9c20
 namespaces 37
 keys 2963
   App 77
@@ -54,11 +54,11 @@ keys 2963
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 608
+  Flashcards 607
   GlobalSearch 58
   Inbox 31
   Keybinds 184
-  Library 27
+  Library 28
   Mindmap 425
   Notes 253
   NotesEditor 240
@@ -87,7 +87,7 @@ keys 2963
   WidgetToday 13
 
 culture es
-sha256 4ce82b1757d842f010d0b904d1881f99c853ae04cea3958f848ff4d602f250db
+sha256 2be861c12ddc338da2188960be04e20310de84b6cae8310566d61e7153d79a7f
 namespaces 37
 keys 2963
   App 77
@@ -96,11 +96,11 @@ keys 2963
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 608
+  Flashcards 607
   GlobalSearch 58
   Inbox 31
   Keybinds 184
-  Library 27
+  Library 28
   Mindmap 425
   Notes 253
   NotesEditor 240
@@ -129,7 +129,7 @@ keys 2963
   WidgetToday 13
 
 culture ja
-sha256 5ce3ccaa19557a40833fdf0b3f0d4d149e381308a0f6e63fe0552a2dcc2ebd80
+sha256 8c1091ccbdb7d3d4128a882d4ed4a4244091bdb7507fe47ed6407bb076e6d0cd
 namespaces 37
 keys 2963
   App 77
@@ -138,11 +138,11 @@ keys 2963
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 608
+  Flashcards 607
   GlobalSearch 58
   Inbox 31
   Keybinds 184
-  Library 27
+  Library 28
   Mindmap 425
   Notes 253
   NotesEditor 240
@@ -171,7 +171,7 @@ keys 2963
   WidgetToday 13
 
 culture nb
-sha256 60b9996e12ff38931cb089bc0f7fae7bff4ee082fd32376dd8e3d859e4d72892
+sha256 0d533d9f2ac1d200423c0b1d70ccb416edfaec12d1a701ee9b43a684c04750b9
 namespaces 37
 keys 2963
   App 77
@@ -180,11 +180,11 @@ keys 2963
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 608
+  Flashcards 607
   GlobalSearch 58
   Inbox 31
   Keybinds 184
-  Library 27
+  Library 28
   Mindmap 425
   Notes 253
   NotesEditor 240
