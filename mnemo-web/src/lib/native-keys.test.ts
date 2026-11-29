@@ -68,7 +68,6 @@ describe("installNativeKeyGuard", () => {
     expect(prevented({ code: "KeyR", key: "r" })).toBe(false)
     expect(prevented({ code: "KeyP", key: "p" })).toBe(false)
     expect(prevented({ code: "KeyS", key: "s", ctrlKey: true })).toBe(false)
-    expect(prevented({ code: "KeyF", key: "f", ctrlKey: true })).toBe(false)
     expect(prevented({ code: "KeyK", key: "k", ctrlKey: true })).toBe(false)
     expect(prevented({ code: "KeyR", key: "r", ctrlKey: true, altKey: true })).toBe(false)
     expect(prevented({ code: "KeyP", key: "p", ctrlKey: true, shiftKey: true })).toBe(false)
@@ -126,5 +125,42 @@ describe("installNativeKeyGuard", () => {
     claimedElsewhere.preventDefault()
     window.dispatchEvent(claimedElsewhere)
     expect(isNativeKeyRefusal(claimedElsewhere)).toBe(false)
+  })
+})
+
+describe("the engine's find bar and downloads panel", () => {
+  it("are refused when nothing in the app answers them", () => {
+    dispose = installNativeKeyGuard()
+
+    expect(prevented({ code: "KeyF", key: "f", ctrlKey: true })).toBe(true)
+    expect(prevented({ code: "KeyJ", key: "j", ctrlKey: true })).toBe(true)
+    expect(prevented({ code: "KeyG", key: "g", ctrlKey: true })).toBe(true)
+    expect(prevented({ code: "KeyG", key: "G", ctrlKey: true, shiftKey: true })).toBe(true)
+    expect(prevented({ code: "F3", key: "F3" })).toBe(true)
+    expect(prevented({ code: "F3", key: "F3", shiftKey: true })).toBe(true)
+  })
+
+  it("stay with an app handler that answers first, and are not counted as refused", () => {
+    dispose = installNativeKeyGuard()
+    const input = document.createElement("input")
+    document.body.append(input)
+    let answered: KeyboardEvent | null = null
+    input.addEventListener("keydown", (event) => {
+      answered = event
+      event.preventDefault()
+    })
+
+    const event = press({ code: "KeyF", key: "f", ctrlKey: true }, input)
+    expect(answered).toBe(event)
+    expect(isNativeKeyRefusal(event)).toBe(false)
+  })
+
+  it("leave other presses alone", () => {
+    dispose = installNativeKeyGuard()
+
+    expect(prevented({ code: "KeyF", key: "f" })).toBe(false)
+    expect(prevented({ code: "KeyF", key: "f", metaKey: true })).toBe(false)
+    expect(prevented({ code: "KeyF", key: "F", ctrlKey: true, shiftKey: true })).toBe(false)
+    expect(prevented({ code: "KeyJ", key: "j", ctrlKey: true, altKey: true })).toBe(false)
   })
 })
