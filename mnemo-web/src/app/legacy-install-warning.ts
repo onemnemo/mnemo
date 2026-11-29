@@ -1,8 +1,4 @@
-/**
- * Warns once, on the launch that finds it, when the pre-rewrite standalone Mnemo is still
- * installed alongside this app and sharing its data. Running both against the same profile is
- * unsafe; the host answers shouldWarn at most once ever, so this is safe to call on every boot.
- */
+// Running the old and the new app on one profile is unsafe.
 
 import { apiFetch } from "@/api/client"
 import { useI18nStore } from "@/i18n/store"
@@ -25,7 +21,6 @@ export function checkLegacyInstallWarning(): void {
       })
     })
     .catch((error: unknown) => {
-      // Nothing to recover: the worst case is a warning that does not show this launch.
       console.error("[legacy-install] could not check for an old install", error)
     })
 }

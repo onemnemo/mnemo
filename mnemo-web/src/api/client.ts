@@ -1,18 +1,8 @@
-// Typed fetch wrapper for the Mnemo.Host API.
-//
-// All requests are same-origin (`/api${path}`) by design: the desktop host
-// serves the built frontend and the API from the same origin in production,
-// so there is no CORS story to maintain. In dev, Vite's proxy (see
-// vite.config.ts) forwards `/api/*` to the running Mnemo.Host instance and
-// injects the bearer token read from `.dev/api.json`.
+// Requests use the same origin because the desktop host serves the frontend and the API together.
 
 declare global {
   interface Window {
-    /**
-     * Bearer token for the Mnemo.Host API, templated into index.html by the
-     * desktop host at production runtime. Absent in dev - the Vite proxy
-     * injects the Authorization header instead (see vite.config.ts).
-     */
+    // Absent in dev because the Vite proxy adds the header instead.
     __MNEMO_TOKEN__?: string
   }
 }
@@ -50,16 +40,11 @@ async function readErrorBody(response: Response): Promise<ApiErrorBody | undefin
     const data: unknown = await response.json()
     return isApiErrorBody(data) ? data : undefined
   } catch {
-    // Non-JSON or empty error body - fall back to the status text.
     return undefined
   }
 }
 
-/**
- * The bearer token for the Mnemo.Host API, or undefined in dev (where the Vite
- * proxy injects the Authorization header instead). Shared with non-JSON callers
- * such as the SSE event stream, which cannot go through {@link apiFetch}.
- */
+// The SSE stream shares this token because it cannot go through apiFetch.
 export function apiToken(): string | undefined {
   return window.__MNEMO_TOKEN__
 }
@@ -95,10 +80,6 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   return data as T
 }
 
-/**
- * Like {@link apiFetch} but for requests with no response body to parse (e.g. a
- * PUT that returns 204). Adds the same auth header and error handling.
- */
 export async function apiSend(path: string, init?: RequestInit): Promise<void> {
   const response = await send(path, init)
   if (!response.ok) {
@@ -106,7 +87,6 @@ export async function apiSend(path: string, init?: RequestInit): Promise<void> {
   }
 }
 
-/** Parses a successful JSON response, or returns null for a successful 204 response. */
 export async function apiFetchOptional<T>(path: string, init?: RequestInit): Promise<T | null> {
   const headers = new Headers(init?.headers)
   headers.set("Accept", "application/json")
@@ -121,17 +101,7 @@ export async function apiFetchOptional<T>(path: string, init?: RequestInit): Pro
   return data as T
 }
 
-/**
- * Like {@link apiFetch}, but hands back the parsed body for statuses the caller
- * names instead of throwing on them.
- *
- * A few endpoints answer a *protocol* outcome with a non-2xx status and a body
- * that carries the answer: a content commit reports a stale write as 409 with
- * the version actually stored, and that version is the entire point of the
- * response. {@link apiFetch}'s error path reads only `error` and `message`, so
- * it would discard the field precisely when it is needed. Everything not listed
- * still throws, so this does not quietly turn real failures into values.
- */
+// A stale content commit answers 409 with the stored version. apiFetch would discard it.
 export async function apiFetchExpecting<T>(
   path: string,
   expected: readonly number[],

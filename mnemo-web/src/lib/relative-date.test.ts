@@ -9,8 +9,6 @@ import { formatRelative, formatSmart } from "./relative-date"
 const NOW = new Date("2026-08-08T12:00:00Z").getTime()
 const DAY = 24 * 60 * 60 * 1000
 
-// Echoes the key and its argument, so a test can assert which wording branch ran without also
-// asserting the English copy.
 const t: TranslateFn = (ns, key, params) =>
   params === undefined ? `${ns}/${key}` : `${ns}/${key}(${Object.values(params).join(",")})`
 
@@ -47,9 +45,7 @@ describe("formatSmart", () => {
   })
 
   it("switches to a short date at exactly seven days", () => {
-    // This is the whole reason the function exists. formatRelative keeps counting into weeks and
-    // months, so a 30-day window would render "3 weeks ago" against the desktop's 12/07/2026.
-    const older = formatSmart(new Date(NOW - 7 * DAY), NOW, t, "en-US")
+      const older = formatSmart(new Date(NOW - 7 * DAY), NOW, t, "en-US")
     expect(older).not.toContain("Common/")
     expect(older).toBe(new Date(NOW - 7 * DAY).toLocaleDateString("en-US"))
   })

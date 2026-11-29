@@ -1,9 +1,3 @@
-/**
- * The host answers shouldWarn at most once ever, so this only has to cover: a true answer
- * shows the sticky warning toast with the right copy, a false answer shows nothing, and a
- * failed request is swallowed rather than left unhandled.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useI18nStore } from "@/i18n/store"

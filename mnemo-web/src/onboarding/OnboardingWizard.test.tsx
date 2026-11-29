@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Checks onboarding layering and pointer handling while the exit confirmation is open.
- */
-
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -41,7 +37,6 @@ beforeEach(() => {
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
-  // A fresh install: the snapshot loaded, and nothing says onboarding is done.
   useSettingsStore.setState({ values: {}, secrets: {}, loaded: true, failed: false })
   useDialogStore.setState({ queue: [] })
 })
@@ -134,14 +129,11 @@ describe("the exit confirm raised over a yielded first-run screen", () => {
         .then((value) => answers.push(value))
     })
 
-    // The body is what the dialog library disables, and the first-run screen behind is
-    // meant to be caught by it.
     expect(document.body.style.pointerEvents).toBe("none")
     expect(screen().style.pointerEvents).toBe("none")
 
     const content = document.querySelector<HTMLElement>('[role="dialog"]')
     expect(content, "the confirm dialog did not mount").not.toBeNull()
-    // The portal must not override the dialog content pointer-events opt-in.
     expect(content!.style.pointerEvents).toBe("auto")
     for (let node = content!.parentElement; node && node !== document.body; node = node.parentElement) {
       expect(node.style.pointerEvents).not.toBe("none")

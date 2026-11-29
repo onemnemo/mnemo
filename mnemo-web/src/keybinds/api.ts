@@ -6,7 +6,7 @@ export function fetchKeybinds(): Promise<Keybind[]> {
   return apiFetch<Keybind[]>("/keybinds")
 }
 
-/** Replaces one action's bindings. An empty list unbinds it without disabling it. */
+// An empty list unbinds without disabling.
 export function putKeybindOverride(
   actionId: string,
   bindings: KeybindBinding[],
@@ -19,12 +19,10 @@ export function putKeybindOverride(
   })
 }
 
-/** Drops one action's override, restoring its manifest default. */
 export function deleteKeybindOverride(actionId: string): Promise<void> {
   return apiSend(`/keybinds/${encodeURIComponent(actionId)}`, { method: "DELETE" })
 }
 
-/** Drops every override at once. */
 export function resetKeybindOverrides(): Promise<void> {
   return apiSend("/keybinds", { method: "DELETE" })
 }

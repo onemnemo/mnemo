@@ -16,7 +16,7 @@ function insertAt<T>(list: readonly T[], item: T, index: number): T[] {
   return next
 }
 
-/** Where a drop lands among siblings. A reference that is not a sibling, such as another kind, lands last. */
+// A target that is not a sibling goes last.
 function insertionIndex(siblings: readonly { id: string }[], target: TreeDropTarget): number {
   if (target.mode === "above" || target.mode === "below") {
     const at = siblings.findIndex((sibling) => sibling.id === target.refId)
@@ -26,7 +26,6 @@ function insertionIndex(siblings: readonly { id: string }[], target: TreeDropTar
   return siblings.length
 }
 
-/** A drop that files an item last in the folder the target names, as one write. A no-op when it stays put. */
 export function planAppendMove(
   handle: TreeDragHandle,
   target: TreeDropTarget,
@@ -43,12 +42,7 @@ export function planAppendMove(
   return { folderWrites: [], itemMoves: [{ kind: item.kind, id: item.id, folderId: destination, order: last + 1 }] }
 }
 
-/**
- * The writes a drop turns into: a compact reindex of the destination siblings, emitting only the
- * rows whose container or order changes. Folders are reindexed among every sibling folder, hidden
- * ones included, so a drop below a visible folder in a filtered view lands right after it and the
- * hidden folders keep their order relative to each other.
- */
+// Hidden folders are included so they keep their order relative to each other.
 export function planLibraryMove(
   handle: TreeDragHandle,
   target: TreeDropTarget,
@@ -93,7 +87,7 @@ export function planLibraryMove(
   const itemMoves: ItemMove[] = []
   ordered.forEach((other, order) => {
     const folderChanged = effectiveFolderId(other, known) !== destination
-    // Maps keep no stored position, so only the dragged one is written and only for a new folder.
+    // Maps keep no stored position so only the dragged map is written when its folder changes.
     if (other.kind === "map") {
       if (other.id === item.id && folderChanged) itemMoves.push({ kind: "map", id: other.id, folderId: destination, order })
       return

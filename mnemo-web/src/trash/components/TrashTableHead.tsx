@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils"
 import { SelectStrip, STRIP_HOVER } from "@/components/ui/select-strip"
 import { FOLDS_NARROW, TRASH_GRID } from "./grid"
 
-/** The column titles. */
 export function TrashTableHead({
   checked,
   hasEntries,

@@ -17,7 +17,7 @@ export function segmentsOf(text: string, tokens: readonly string[]): Segment[] {
     .filter((segment) => segment.text !== "")
 }
 
-/** Splits text at UTF-16 positions, the same unit fuzzy reports, so an emoji does not shift the marks. */
+// Splits at UTF-16 positions because fuzzy search reports those. Emoji cannot shift the marks.
 export function segmentsAt(text: string, idx: readonly number[]): Segment[] {
   if (idx.length === 0) return [{ text, hit: false }]
   const at = new Set(idx)

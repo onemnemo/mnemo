@@ -5,7 +5,6 @@ import type { ReportKind } from "@/inbox/types"
 import { toast, type ToastOptions } from "./toast"
 
 export interface ReportOptions extends ToastOptions {
-  /** What the inbox row carries. Defaults to the toast description. */
   detail?: string
 }
 
@@ -25,16 +24,13 @@ function shouldPost(key: string, now: number): boolean {
   return true
 }
 
-/**
- * Shows the error toast, which the toasts setting may hide, and always records an inbox row so
- * the error is not lost. The row write is fire and forget and never throws.
- */
+// The inbox row is written even when the toast is hidden so no error is lost.
 export function reportError(kind: ReportKind, title: string, options: ReportOptions = {}): void {
   const { detail, ...toastOptions } = options
   try {
     toast.warning(title, toastOptions)
   } catch {
-    // The inbox row below is the record, so a toast fault must not stop it.
+    // The inbox row is the record so a toast fault must not stop it.
   }
 
   try {
@@ -46,17 +42,16 @@ export function reportError(kind: ReportKind, title: string, options: ReportOpti
       detail: text ? clip(text, MAX_DETAIL) : null,
     }).catch(() => undefined)
   } catch {
-    // Reporting is best effort and must never raise a second error.
+    // Reporting must never raise a second error.
   }
 }
 
-/** The category of a thrown value for an inbox row's detail. Messages can hold paths, so they stay in the console. */
+// Messages can hold paths so only the category is recorded.
 export function errorText(error: unknown): string | undefined {
   if (error instanceof ApiError) return error.code ?? `HTTP ${String(error.status)}`
   return error instanceof Error && error.name ? error.name : undefined
 }
 
-/** Test seam: forgets what was reported so a test starts clean. */
 export function resetReportErrorForTests(): void {
   recent.clear()
 }

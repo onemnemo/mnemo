@@ -1,24 +1,7 @@
-/*
- * Legacy token shim. TEMPORARY, and meant to shrink to nothing.
- *
- * The app was built against the token names ported from the Avalonia themes. The design
- * rehaul replaced that vocabulary (see tokens.css), but ~640 files still name the old
- * tokens, so every name still in use is redefined here in terms of the new model.
- *
- * The rule when porting a module: delete its old token references, use the new names,
- * then delete whatever entries here that leaves unreferenced. Nothing new may be added.
- * To find what is still live:
- *
- *   grep -rhoE "var\(--[a-z0-9-]+" src --include=*.tsx --include=*.ts --include=*.css
- *
- * Most entries are aliases. The exceptions are content colours (flashcard states, toast
- * accents) which are not chrome and get redesigned with the module that owns them, so
- * they keep literal values for now.
- */
+/* Temporary shim. Delete an entry once no module reads it and add nothing new. */
 
 :root,
 [data-theme="light"] {
-  /* Surfaces */
   --workspace-background: var(--canvas);
   --surface: var(--canvas);
   --surface-subtle: var(--canvas-sunken);
@@ -34,7 +17,6 @@
   --widget-background-primary: var(--canvas);
   --widget-background-hover: var(--frame-hover);
 
-  /* Text ramp */
   --foreground: var(--ink);
   --text-primary: var(--ink);
   --text-secondary: var(--ink-2);
@@ -43,18 +25,14 @@
   --text-disabled: var(--ink-icon);
   --version-text: var(--ink-3);
 
-  /* Lines. The old palette had one line weight; the new one distinguishes a real
-     border from a hairline between panels, and the old name was almost always the
-     hairline. */
+  /* The old name usually meant the hairline between panels. */
   --border: var(--line-soft);
   --line-color: var(--line);
   --divider-subtle: var(--line-soft);
 
-  /* Accent */
   --accent-subtle-background: var(--accent-wash);
   --accent-border-subtle: var(--accent-wash);
 
-  /* Buttons */
   --secondary: var(--frame-active);
   --secondary-button-background: var(--frame-active);
   --secondary-button-text-color: var(--ink);
@@ -62,7 +40,6 @@
   --button-background-pressed: var(--frame-active);
   --destructive-button-color: var(--danger);
 
-  /* Rows and nav */
   --nav-button-hover: var(--frame-hover);
   --list-item-hover-background: var(--frame-hover);
   --notification-flyout-hover: var(--frame-hover);
@@ -75,20 +52,17 @@
   --navigation-button-icon-selected: var(--ink-2);
   --sidebar-logo: var(--accent);
 
-  /* Text inputs */
   --text-control-background: var(--canvas);
   --text-control-border: var(--line);
   --text-control-border-pointer-over: var(--line);
   --text-control-placeholder-foreground: var(--ink-3);
 
-  /* Topbar search */
   --search-bar-background: var(--canvas);
   --search-bar-border: var(--line);
   --search-bar-hover: var(--frame-hover);
   --search-bar-text: var(--ink-3);
   --search-bar-shortcut-background: var(--canvas-sunken);
 
-  /* Misc chrome */
   --card-icon-background: var(--canvas-sunken);
   --swatch-cell-color: var(--line);
   --elevation-1: var(--e-canvas);
@@ -96,7 +70,7 @@
   --elevation-3: var(--e-pop);
   --elevation-4: var(--e-pop);
 
-  /* Layout. Superseded by --sidebar-w / --topbar-h. */
+  /* Superseded by --sidebar-w and --topbar-h. */
   --sidebar-width: var(--sidebar-w);
   --sidebar-inset: 10px 14px 12px 14px;
   --topbar-height: var(--topbar-h);
@@ -105,14 +79,12 @@
   --overview-cell: 120px;
   --notes-split: 248px;
 
-  /* Flashcard state colours, onto the new three-state palette. */
   --flashcard-state-new: var(--state-new);
   --flashcard-state-learning: var(--state-learn);
   --flashcard-retention-high: oklch(0.6 0.11 152);
   --flashcard-retention-high-hover: oklch(0.55 0.12 152);
 
-  /* Toasts. Five kinds, each looked up as var(--toast-accent-{kind}), so all five have
-     to exist even where nothing renders them yet. */
+  /* All five kinds must exist since each is looked up by name. */
   --toast-background-primary: var(--canvas);
   --toast-title-color: var(--ink);
   --toast-description-color: var(--ink-2);

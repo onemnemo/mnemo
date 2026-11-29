@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Checks that navigation drops are blocked while plain-text insertion remains available.
- */
-
 import { afterEach, describe, expect, it } from "vitest"
 
 import { installNativeDropGuard } from "./native-drop"
@@ -42,7 +38,6 @@ describe("installNativeDropGuard", () => {
     expect(refuses(["Files"])).toBe(true)
   })
 
-  // Link drags include a URI, so blocking navigation also blocks inserting that URI into a field.
   it("refuses a dropped link", () => {
     dispose = installNativeDropGuard()
     expect(refuses(["text/uri-list", "text/plain"])).toBe(true)

@@ -1,11 +1,3 @@
-/**
- * Reading a stored theme value.
- *
- * Two things are being kept apart on purpose: what the user chose, which may be "follow
- * the OS", and what that renders as right now. Collapsing them at load is what turns a
- * "match system" preference into a frozen light or dark on the next launch.
- */
-
 import { readFileSync } from "node:fs"
 
 import { describe, expect, it } from "vitest"
@@ -14,7 +6,6 @@ import { DEFAULT_THEME, resolveThemeId, resolveThemePreference, themeFor, THEMES
 
 const tokens = readFileSync(new URL("../styles/tokens.css", import.meta.url), "utf-8")
 
-/** The value a theme's block gives a token, from the block that opens at `marker`. */
 function tokenIn(marker: string, name: string): string | undefined {
   return new RegExp(`--${name}:\\s*([^;]+);`).exec(tokens.slice(tokens.indexOf(marker)))?.[1]
 }
@@ -47,10 +38,6 @@ describe("resolveThemeId", () => {
     expect(resolveThemeId("ember")).toBe("dark")
   })
 
-  // Real profiles do not hold lowercase ids. A pre-rehaul install persisted
-  // Appearance.Theme in TitleCase ("Dawn", "Dusk", ...), and the settings API hands the
-  // SPA that raw value, so this is the actual shape resolveThemeId has to handle. The
-  // lowercase-only cases above cannot catch a case-sensitivity regression here; these can.
   it("migrates the retired ids in the TitleCase they are actually stored in", () => {
     expect(resolveThemeId("Dawn")).toBe("light")
     expect(resolveThemeId("Noon")).toBe("light")

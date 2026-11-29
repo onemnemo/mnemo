@@ -2,15 +2,6 @@ import type { TransferWarningDto } from "@/api/types"
 import { pluralKey, tPlural } from "@/i18n/plural"
 import type { TranslateFn } from "@/i18n/types"
 
-// Groups repeated import warnings into one line with a count and a few example names, so a
-// large Anki import's media warnings do not bury the rest of the notice. The host still logs
-// the full list.
-
-/**
- * How one warning key is grouped: which param names the item, and which carries the reason.
- * `noReasonKey` is the sentence used when the reason resolves to nothing. Keys not listed
- * render one per line.
- */
 type GroupSpec =
   | { groupedKey: string; identityParam: string; reasonParam?: undefined; noReasonKey?: undefined }
   | { groupedKey: string; identityParam: string; reasonParam: string; noReasonKey: string }
@@ -57,12 +48,10 @@ const GROUPABLE: Readonly<Record<string, GroupSpec>> = {
   SettingsKeyNotAllowed: { groupedKey: "SettingsKeyNotAllowedCount", identityParam: "settingKey" },
 }
 
-/** Names collected into a grouped warning's "for example" list. */
 const MAX_EXAMPLES = 3
 
 const REASON_CODES = new Set(["Missing", "Damaged", "Unreadable", "Unsupported"])
 
-/** Warnings with a ": {error}" tail, and the key that says the same without a reason. */
 const WITHOUT_REASON: Readonly<Record<string, string>> = {
   AnkiPackageUnreadable: "AnkiPackageUnreadableNoReason",
   AnkiDeckImportFailed: "AnkiDeckImportFailedNoReason",
@@ -76,7 +65,7 @@ const WITHOUT_REASON: Readonly<Record<string, string>> = {
   MindmapImportFailed: "MindmapImportFailedNoReason",
 }
 
-/** The reason param in the reader's language. The host sends a code, never the exception text. An unknown reason is empty. */
+// The host sends a reason code. It never sends exception text.
 function reasonText(t: TranslateFn, value: string): string {
   if (REASON_CODES.has(value)) return t("TransferWarnings", `Reason${value}`)
   return value === "Unknown" ? "" : value
@@ -94,7 +83,6 @@ function withReason(t: TranslateFn, warning: TransferWarningDto): TransferWarnin
   return { ...warning, params: { ...warning.params, error: text } }
 }
 
-/** One warning as display text, in the form its count takes when the host sent one. */
 export function transferWarningText(t: TranslateFn, source: TransferWarningDto, locale?: string): string {
   const warning = withReason(t, source)
   if (warning.count != null && !warning.oneKey) {
@@ -107,32 +95,24 @@ export function transferWarningText(t: TranslateFn, source: TransferWarningDto, 
   return t("TransferWarnings", key, warning.params)
 }
 
-/** True when any line is a problem rather than news, so the notice reads as a warning. */
 export function hasWarningLines(warnings: readonly TransferWarningDto[]): boolean {
   return warnings.some((warning) => warning.severity !== "info")
 }
 
-/**
- * Trims one trailing period so a reason spliced into "{reason}. For example" does not double
- * it. An ellipsis is left alone.
- */
+// Spliced reasons end before a period so one is removed to avoid doubling.
 export function withoutTrailingPeriod(text: string): string {
   const trimmed = text.trim()
   if (trimmed.endsWith("...")) return trimmed
   return trimmed.endsWith(".") ? trimmed.slice(0, -1) : trimmed
 }
 
-/** The reason text for a group, or null when the key has none or it resolved to nothing. */
 function reasonFor(t: TranslateFn, spec: GroupSpec, warning: TransferWarningDto): string | null {
   if (!spec.reasonParam) return null
   const reason = withoutTrailingPeriod(reasonText(t, warning.params[spec.reasonParam] ?? ""))
   return reason.length > 0 ? reason : null
 }
 
-/**
- * The warning's key plus every param except the item's name, or null when it cannot group. The
- * reason is normalised as displayed, so "X" and "X." group together.
- */
+// The reason is normalised as displayed so X and X. group together.
 function groupKeyOf(warning: TransferWarningDto): string | null {
   const spec = GROUPABLE[warning.key]
   if (!spec || warning.params[spec.identityParam] === undefined) return null
@@ -147,7 +127,6 @@ function groupKeyOf(warning: TransferWarningDto): string | null {
   return `${warning.key}\u0000${rest.join("\u0000")}`
 }
 
-/** Quoted example names, with a count of the rest past the cap. */
 function formatExamples(t: TranslateFn, names: readonly string[]): string {
   const shown = names.slice(0, MAX_EXAMPLES).map((name) => t("TransferWarnings", "ExampleItemFormat", { name }))
   const remaining = names.length - shown.length
@@ -174,13 +153,8 @@ function renderGroup(t: TranslateFn, members: readonly TransferWarningDto[]): st
   })
 }
 
-/**
- * A transfer result's warnings as display lines in first-seen order, repeats collapsed into one
- * grouped line. A warning with no repeat renders as it would alone.
- */
 export function groupedWarningLines(t: TranslateFn, warnings: readonly TransferWarningDto[]): string[] {
   const members = new Map<string, TransferWarningDto[]>()
-  // A lone warning, or a group key recorded where its first member appeared.
   const slots: (TransferWarningDto | string)[] = []
 
   for (const warning of warnings) {

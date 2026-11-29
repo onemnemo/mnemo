@@ -2,9 +2,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { resolveRenderEngine } from './engine'
 
-// resolveRenderEngine reads two ambient globals: the host-injected
-// window.__MNEMO_ENGINE__ and, only when that is absent or unrecognised,
-// navigator.userAgent. These helpers set each without leaking into the next case.
 type WinWithEngine = { __MNEMO_ENGINE__?: string }
 
 function setDeclared(value: string | undefined) {
@@ -16,8 +13,6 @@ function setUserAgent(value: string) {
   Object.defineProperty(navigator, 'userAgent', { value, configurable: true })
 }
 
-// Real user-agent shapes. WebView2 carries a `Chrome/` token; WebKitGTK, like
-// Safari, carries `AppleWebKit` without one.
 const WEBVIEW2_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0'
 const WEBKITGTK_UA =
@@ -27,7 +22,7 @@ afterEach(() => setDeclared(undefined))
 
 describe('resolveRenderEngine', () => {
   it('trusts the host-injected engine over the user agent', () => {
-    setUserAgent(WEBVIEW2_UA) // would resolve to chromium on its own
+    setUserAgent(WEBVIEW2_UA)
     setDeclared('webkit')
     expect(resolveRenderEngine()).toBe('webkit')
   })

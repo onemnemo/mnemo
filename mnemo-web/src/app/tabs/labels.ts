@@ -4,20 +4,16 @@ import { ITEM_ICON } from "@/search/entity"
 
 import { itemOfRoute, routeKeyOf, routeParamsOf } from "./route"
 
-/** What a tab shows: a glyph, and a title the library or a fixed label supplies. */
 export interface TabItem {
-  /** The tab's key. */
   readonly id: string
   readonly route: string
   readonly title: string
   readonly icon: string
-  /** A page's own emoji, drawn in place of the glyph. */
   readonly emoji: string | null
-  /** Titles of the notes above this one, topmost first. */
   readonly parents: readonly string[]
 }
 
-/** Fixed labels the resolver needs, translated by the caller so this stays free of React. */
+// Translated by the caller so this module stays free of React.
 export interface TabLabels {
   home: string
   notes: string
@@ -109,7 +105,7 @@ export function describeTab(
   return { id, route, ...describe(route, items, labels) }
 }
 
-/** Whether a route's item is gone from a library that has loaded. Routes without an item are never dead. */
+// Routes without an item are never dead.
 export function isDeadRoute(route: string, items: ReadonlyMap<string, LibraryItem>): boolean {
   const target = itemOfRoute(route)
   return target !== null && !items.has(`${target.kind}:${target.id}`)

@@ -6,10 +6,6 @@ import { useT } from "@/i18n/useT"
 
 import { LanguageMenu } from "./LanguageMenu"
 
-/**
- * The opening statement. Every answer in the flow has a sane default, so skipping is not
- * an unfinished job, it is a shorter route to the same place.
- */
 export function WelcomeStep({
   leaving,
   onSetUp,

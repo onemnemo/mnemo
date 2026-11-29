@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Checks that browser defaults are blocked without stopping app shortcut listeners.
- */
-
 import { afterEach, describe, expect, it } from "vitest"
 
 import { installNativeKeyGuard, isNativeKeyRefusal } from "./native-keys"
@@ -52,7 +48,6 @@ describe("installNativeKeyGuard", () => {
     expect(prevented({ code: "KeyP", key: "p", metaKey: true })).toBe(false)
   })
 
-  // Ctrl+P is a text-navigation shortcut on macOS; printing uses Cmd+P.
   it("leaves the caret keys alone on apple platforms", () => {
     setPlatform("MacIntel")
     dispose = installNativeKeyGuard()
@@ -78,7 +73,6 @@ describe("installNativeKeyGuard", () => {
     expect(prevented({ code: "F5", key: "F5", repeat: true })).toBe(true)
   })
 
-  // Preventing browser print must still let the notes shortcut focus search.
   it("lets a listener further along still see the press", () => {
     setPlatform("Win32")
     dispose = installNativeKeyGuard()
@@ -106,8 +100,6 @@ describe("installNativeKeyGuard", () => {
     expect(prevented({ code: "F5", key: "F5" })).toBe(false)
   })
 
-  // A handler on the same chord has to tell a press this guard refused from one
-  // that another handler has already answered; both arrive defaultPrevented.
   it("marks the presses it refused, and only those", () => {
     setPlatform("Win32")
     dispose = installNativeKeyGuard()

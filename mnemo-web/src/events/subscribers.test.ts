@@ -32,8 +32,6 @@ describe("a subscriber", () => {
   })
 
   it("does not stop its neighbour by unsubscribing itself mid-notify", () => {
-    // A page tearing down in response to an event is normal; iterating the live set would skip
-    // whoever came after it.
     const second = vi.fn()
     const off = onAppEvent(EventType.MindmapChanged, () => off())
     onAppEvent(EventType.MindmapChanged, second)

@@ -21,10 +21,6 @@ function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
   return next
 }
 
-/**
- * Which folders are shut and which pages are open in the tree, kept across visits. Opening an item
- * that sits in a shut folder, or under a closed parent page, unfolds the way to it once.
- */
 export function useLibraryExpansion({
   selection,
   folders,
@@ -47,7 +43,7 @@ export function useLibraryExpansion({
   useEffect(() => rememberCollapsedFolders(collapsed), [collapsed])
   useEffect(() => rememberExpandedNotes(expandedNotes), [expandedNotes])
 
-  // Drop deleted ids so the stored sets do not grow forever or match a reused id.
+  // Pruned so stored sets do not grow forever or match a reused id.
   useEffect(() => {
     if (loaded) setCollapsed((prev) => pruneCollapsedFolders(prev, folders.map((folder) => folder.id)))
   }, [loaded, folders])
@@ -71,7 +67,6 @@ export function useLibraryExpansion({
     const byId = new Map(folders.map((folder) => [folder.id, folder]))
     const open: string[] = []
     const parents = drawnAncestors(item.id, hierarchy)
-    // The folder holding the topmost drawn ancestor, or the item itself.
     const top = items.find((candidate) => candidate.id === parents[0]) ?? item
     for (let folderId = effectiveFolderId(top, known); folderId !== null && !open.includes(folderId); ) {
       open.push(folderId)

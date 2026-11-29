@@ -21,7 +21,6 @@ describe("encodeIco", () => {
 
     expect([view.getUint16(0, true), view.getUint16(2, true), view.getUint16(4, true)]).toEqual([0, 1, 2])
     expect([view.getUint8(6), view.getUint32(14, true), view.getUint32(18, true)]).toEqual([16, 3, 38])
-    // 256 is stored as 0.
     expect([view.getUint8(22), view.getUint32(30, true), view.getUint32(34, true)]).toEqual([0, 4, 41])
     expect(Array.from(ico.subarray(38))).toEqual([1, 2, 3, 4, 5, 6, 7])
   })

@@ -29,7 +29,6 @@ describe("width from a pointer", () => {
 })
 
 describe("width from an arrow key", () => {
-  // The key moves the edge the way it points, which is opposite arithmetic on the two sides.
   it("widens a right-hand panel on ArrowLeft and narrows it on ArrowRight", () => {
     expect(widthFromArrowKey("ArrowLeft", 500, "left")).toBe(500 + RESIZE_KEYBOARD_STEP)
     expect(widthFromArrowKey("ArrowRight", 500, "left")).toBe(500 - RESIZE_KEYBOARD_STEP)
@@ -66,8 +65,6 @@ describe("the drag itself", () => {
     expect(onWidth).toHaveBeenCalledTimes(2)
   })
 
-  // A component that unmounts under the pointer never sees the pointerup, and a body left
-  // with a resize cursor and no text selection is the visible half of that leak.
   it("ends the same way when the caller stops it", () => {
     const onWidth = vi.fn()
     const stop = startEdgeResize({ anchor: 0, growth: "right", onWidth })

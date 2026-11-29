@@ -7,12 +7,10 @@ import { defineConfig } from 'vitest/config'
 
 import { parseChangelog } from './src/whats-new/changelog.ts'
 
-// Mnemo.Host's dev-mode port, used until the host writes its handshake file. The host respects
-// MNEMO_DEV_API_PORT, so a second host can run beside the first without touching its profile.
+// The host respects MNEMO_DEV_API_PORT so a second host can run beside the first.
 const DEFAULT_API_PORT = 47210
 const DEV_API_CONFIG_PATH = path.resolve(import.meta.dirname, '.dev/api.json')
 
-/** Shape of `.dev/api.json`, written by the C# dev host at startup. */
 interface DevApiConfig {
   port: number
   token: string
@@ -31,15 +29,12 @@ function readDevApiConfig(): DevApiConfig | undefined {
     const parsed: unknown = JSON.parse(fs.readFileSync(DEV_API_CONFIG_PATH, 'utf-8'))
     return isDevApiConfig(parsed) ? parsed : undefined
   } catch {
-    // Missing, empty, or mid-write JSON. Callers fall back to the default port
-    // and to proxying without auth, rather than crashing the dev server.
+    // A missing or half-written file is expected and must not crash the dev server.
     return undefined
   }
 }
 
-// Re-reading and re-parsing .dev/api.json on every proxied request would be
-// wasteful, so cache the parsed token and only refresh it when the file's
-// mtime changes (e.g. the dev host restarted and rewrote it with a new token).
+// Refresh only when the mtime changes because a restarted host writes a new token.
 let cachedMtimeMs: number | undefined
 let cachedToken: string | undefined
 
@@ -48,7 +43,6 @@ function readDevToken(): string | undefined {
   try {
     stat = fs.statSync(DEV_API_CONFIG_PATH)
   } catch {
-    // The dev host has not written the file yet, or is not running. Proxy without auth.
     cachedMtimeMs = undefined
     cachedToken = undefined
     return undefined
@@ -64,19 +58,15 @@ function readDevToken(): string | undefined {
   return cachedToken
 }
 
-// The port is read once, at config load, because the target address is fixed
-// when the dev server starts. Vite restarts itself when this file changes, and
-// pointing at a different host is a restart either way.
+// The port is read once because Vite fixes the proxy target at startup.
 const API_PROXY_TARGET = `http://127.0.0.1:${readDevApiConfig()?.port ?? DEFAULT_API_PORT}`
 
-// The newest sections are enough. The dialog reads the installed version, and older ones are a link away.
 const CHANGELOG_PATH = path.resolve(import.meta.dirname, '../CHANGELOG.md')
 const CHANGELOG_SECTIONS = 6
 const CHANGELOG_ID = 'virtual:changelog'
 const CHANGELOG_RESOLVED = `\0${CHANGELOG_ID}`
 
-// Parses the repository's CHANGELOG.md at build time, so the app has the release notes of the
-// version it ships as and needs no network to show them.
+// Parsed at build time so the app needs no network to show its release notes.
 function changelog(): Plugin {
   return {
     name: 'mnemo-changelog',

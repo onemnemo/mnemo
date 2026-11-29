@@ -21,7 +21,6 @@ interface LibraryData {
   folders: LibraryFolder[]
   items: LibraryItem[]
   loading: boolean
-  /** The tree could not be read. Distinct from an empty tree. */
   failed: boolean
   retry: () => void
 }
@@ -50,10 +49,7 @@ export function useLibraryData(): LibraryData {
 const EMPTY_FOLDERS: LibraryFolder[] = []
 const EMPTY_ITEMS: LibraryItem[] = []
 
-/**
- * Everything a folder write can change. Each module keeps lists and folder queries of its own, so
- * refreshing only the shared tree leaves the notes, decks and maps pages showing the old shape.
- */
+// Note, deck and map queries are separate and must refresh too.
 function refreshAfterFolderWrite(client: QueryClient): void {
   invalidateLibrary(client)
   for (const queryKey of [["notes"], ["flashcards"], ["mindmap"]]) void client.invalidateQueries({ queryKey })
@@ -67,7 +63,7 @@ export function useCreateLibraryFolder() {
   })
 }
 
-/** A folder update always names its parent: a missing parent moves the folder to the root. */
+// A missing parent moves the folder to the root.
 export interface FolderWrite {
   id: string
   name?: string
@@ -99,7 +95,7 @@ export function useRenameLibraryFolder() {
   })
 }
 
-/** One item moved into a folder at a position. Maps keep no position, so they only change folder. */
+// Maps have no stored position. They only change folder.
 export interface ItemMove {
   kind: LibraryItem["kind"]
   id: string
@@ -125,10 +121,7 @@ export interface LibraryMovePlan {
   itemMoves: ItemMove[]
 }
 
-/**
- * One drag's worth of writes, in series and refetched once at the end. A partial refetch mid
- * batch would draw an order that never existed on the server.
- */
+// A refetch mid batch would show an order the server never had.
 export function useApplyLibraryMove() {
   const client = useQueryClient()
   return useMutation<void, ApiError, LibraryMovePlan>({

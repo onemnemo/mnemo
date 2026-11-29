@@ -2,8 +2,6 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-// The message names are the contract with Mnemo.Host/Chrome/WindowChrome.cs, so
-// this pins the wire shape rather than the function that produces it.
 describe("reportDragRegions", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -34,7 +32,6 @@ describe("onTitlebarPointerDown", () => {
     document.body.replaceChildren()
   })
 
-  /** Presses `target` inside a bar and reports the messages the host was sent. */
   async function press(markup: string, pick: string): Promise<string[]> {
     const sent: string[] = []
     vi.stubGlobal("external", { sendMessage: (message: string) => sent.push(message) })

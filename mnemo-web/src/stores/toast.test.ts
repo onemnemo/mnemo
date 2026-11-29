@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** App.EnableToasts turns off the pop-up card, so disabling it spawns nothing on screen. */
-
 import { afterEach, describe, expect, it } from "vitest"
 
 import { useSettingsStore } from "@/settings/store"

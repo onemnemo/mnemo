@@ -8,7 +8,6 @@ import { openNoteInPeek } from "@/peek/store"
 
 import { routeOfItem } from "./selection"
 
-/** The page verbs the tree and the notes overview share. */
 export function NoteMenuItems({
   id,
   title,

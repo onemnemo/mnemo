@@ -16,7 +16,7 @@ export interface SearchPool {
   hasDecks: boolean
 }
 
-// Mounted only while the palette is open, so opening search pays for the lists and starting the app does not.
+// Mounted only while the palette is open so starting the app does not load these lists.
 export function useSearchPool(): SearchPool {
   const t = useT()
   const categories = useNavCategories()
@@ -28,7 +28,7 @@ export function useSearchPool(): SearchPool {
   return useMemo(() => {
     const hits: Hit[] = []
     const folderName = new Map(library.folders.map((folder) => [folder.id, folder.name]))
-    // No module-name fallback: context is scored, so every note in "Notes" would match "note".
+    // No module name fallback because context is scored and would match every note.
     const contextOf = (folderId: string | null | undefined) => (folderId && folderName.get(folderId)) || undefined
 
     for (const category of categories) {

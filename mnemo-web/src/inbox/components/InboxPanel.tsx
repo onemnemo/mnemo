@@ -94,10 +94,9 @@ function Empty() {
 }
 
 function InboxList({ items, view, onClose }: { items: InboxItem[]; view: InboxView; onClose: () => void }) {
-  // Read once per render, so every row in one paint agrees about what now is.
+  // Read once per render so all rows agree on the current time.
   const now = Date.now()
-  // Archived and unread lists are one group. Only the all view draws the hairline between
-  // what waits and what has been read.
+  // Only the all view draws a hairline between unread and read.
   const { unread, read } = view === "all" ? splitByRead(items) : { unread: items, read: [] as InboxItem[] }
 
   return (

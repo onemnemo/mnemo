@@ -7,7 +7,6 @@ import { useT } from "@/i18n/useT"
 
 import { KeepArt } from "./TrashArt"
 
-/** The title with its keep-time tip, and the one action that applies to the whole trash. */
 export function TrashHeader({
   keepDays,
   query,
@@ -19,7 +18,6 @@ export function TrashHeader({
   keepDays: number
   query: string
   onQueryChange: (next: string) => void
-  /** False when the trash holds nothing, which has no use for the search or the button. */
   hasEntries: boolean
   onEmpty: () => void
   emptyDisabled: boolean

@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils"
 const QUESTION_SIZE = { "--font-size-body-medium": "15px" } as CSSProperties
 const ANSWER_SIZE = { "--font-size-body-medium": "13.5px" } as CSSProperties
 
-/** One card in a peeked deck: the question to read and, quieter below it, the answer. */
 export function DeckPeekCard({ view, onEdit }: { view: CardViewDto; onEdit: (cardId: string) => void }) {
   const t = useT()
   const label = t("Flashcards", "EditCard")

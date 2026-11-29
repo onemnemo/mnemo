@@ -1,11 +1,3 @@
-/**
- * The updater store. It holds no rules of its own, so what is worth pinning is the
- * handling around the requests: that a failed read does not blank a row someone is
- * reading, that a button cannot ask for the same work twice, that nothing is saved
- * after the process has been told to restart, and that only a check the user did not
- * ask for interrupts them with a toast.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { notifySubscribers, resetSubscribersForTests } from "@/events/subscribers"
@@ -61,7 +53,6 @@ function status(patch: Partial<UpdateStatus> = {}): UpdateStatus {
 
 const available = status({ stage: "Available", availableVersion: "0.9.0", shouldPrompt: true })
 
-/** A promise the test decides when to settle. */
 function gate<T>(): { promise: Promise<T>; resolve: (value: T) => void; reject: (error: Error) => void } {
   let resolve!: (value: T) => void
   let reject!: (error: Error) => void
@@ -103,8 +94,6 @@ describe("refresh", () => {
     api.fetchUpdateStatus.mockRejectedValue(new Error("offline"))
 
     await useUpdateStore.getState().refresh()
-    // Blanking the row would read as "no updates" to whoever is looking at it, which
-    // one failed request is no evidence of.
     expect(useUpdateStore.getState().status).toEqual(available)
   })
 })
@@ -153,7 +142,6 @@ describe("check", () => {
     api.requestUpdateCheck.mockResolvedValue(available)
 
     await useUpdateStore.getState().check(false)
-    // The row they are looking at already says it.
     expect(useToastStore.getState().toasts).toHaveLength(0)
   })
 
@@ -163,8 +151,6 @@ describe("check", () => {
   })
 
   it("stays quiet about a version the host says not to prompt for", async () => {
-    // Snoozed or skipped. The finding is real and the row still shows it; what was
-    // asked for is to stop being interrupted about it.
     api.requestUpdateCheck.mockResolvedValue(status({ ...available, shouldPrompt: false }))
 
     await useUpdateStore.getState().check(true)
@@ -175,8 +161,6 @@ describe("check", () => {
     api.requestUpdateCheck.mockResolvedValue(available)
 
     await useUpdateStore.getState().check(true)
-    // A prompt that asks a question and leaves after five seconds has nagged without
-    // giving anyone the chance to answer it.
     expect(useToastStore.getState().toasts[0].durationMs).toBe(0)
   })
 
@@ -195,8 +179,6 @@ describe("check", () => {
 
     useToastStore.getState().toasts[0].primary?.onClick()
     expect(router.navigateTo).toHaveBeenCalledWith("/settings/Updates")
-    // The row sends it to the releases page instead; starting a download here would
-    // begin something that cannot finish.
     expect(api.requestUpdateDownload).not.toHaveBeenCalled()
   })
 
@@ -213,14 +195,10 @@ describe("check", () => {
     await useUpdateStore.getState().check(true)
 
     useToastStore.getState().toasts[0].onDismissed?.()
-    // Ignoring a prompt is how most people say "not now", and asking again an hour
-    // later would not be listening.
     await vi.waitFor(() => expect(api.requestUpdateSnooze).toHaveBeenCalledOnce())
   })
 
   it("stays quiet when the host declines the automatic check", async () => {
-    // Declined by the auto-check setting or the cooldown: the status comes back
-    // unchanged, which must not be mistaken for a fresh finding.
     api.requestUpdateCheck.mockResolvedValue(status({ stage: "Idle" }))
 
     await useUpdateStore.getState().check(true)
@@ -255,14 +233,11 @@ describe("apply", () => {
     })
 
     await useUpdateStore.getState().apply()
-    // The host replaces this process moments later. An update that eats an unsaved
-    // note is worse than no update at all.
     expect(order).toEqual(["flush", "apply"])
   })
 
   it("stays busy while the restart is still expected", async () => {
     await useUpdateStore.getState().apply()
-    // Keep the action busy until apply fails or the process exits.
     expect(useUpdateStore.getState().busy).toBe(true)
   })
 
@@ -279,7 +254,6 @@ describe("apply", () => {
 
     useUpdateStore.getState().receive(status({ stage: "Downloading" }))
 
-    // Unrelated status events must not enable a second action while one is pending.
     expect(useUpdateStore.getState().busy).toBe(true)
   })
 
@@ -311,8 +285,6 @@ describe("snooze and skip", () => {
   })
 
   it("answers a prompt that arrived during a check", async () => {
-    // Both are settings writes rather than updater work, so neither waits on `busy`;
-    // a toast raised by a check the user can already see must stay answerable.
     useUpdateStore.setState({ busy: true })
 
     await useUpdateStore.getState().snooze()
@@ -326,7 +298,6 @@ describe("snooze and skip", () => {
     api.requestUpdateSnooze.mockRejectedValue(new Error("offline"))
 
     await useUpdateStore.getState().snooze()
-    // The next launch asks again, which is the safe direction to fail in.
     expect(useUpdateStore.getState().status).toEqual(available)
   })
 })
@@ -376,8 +347,6 @@ describe("startUpdateWatch", () => {
     })
 
     const stop = startUpdateWatch()
-    // The launch notice is about the update that already happened. Arriving after a
-    // prompt about the next one would read backwards.
     await vi.waitFor(() => expect(order).toEqual(["launch", "state"]))
     stop()
   })
@@ -403,7 +372,6 @@ describe("startUpdateWatch", () => {
 
     const stop = startUpdateWatch()
     await vi.waitFor(() => expect(order).toEqual(["state", "check"]))
-    // The read touches nothing but this machine, so the version shows even offline.
     expect(api.requestUpdateCheck).toHaveBeenCalledWith(true)
     stop()
   })

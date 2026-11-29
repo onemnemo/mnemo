@@ -3,12 +3,10 @@ import type { TranslateFn } from "@/i18n/types"
 
 import { InboxKind, isReportedKind, OPEN_UPDATES_ACTION, RESTART_ACTION, type InboxItem } from "./types"
 
-/** What one row shows, worded for the active language. */
 export interface InboxRowModel {
   icon: string
   title: string
   detail: string | null
-  /** The one quiet button a row may carry. Clicking the row does the same thing. */
   button: { label: string } | null
 }
 
@@ -28,7 +26,7 @@ export function describeItem(item: InboxItem, t: TranslateFn): InboxRowModel {
         detail: t("Inbox", "DetailUpdateAvailable"),
         button: item.action === OPEN_UPDATES_ACTION ? { label: t("Inbox", "ViewUpdate") } : null,
       }
-    // The host keeps the raw error in its log. A row says what happened in one short line.
+    // The host keeps the raw error in its log. A row states one short line.
     case InboxKind.BackupFailed:
       return { icon: "circle-alert", title: t("Inbox", "TitleBackupFailed"), detail: t("Inbox", "DetailBackupFailed"), button: null }
     case InboxKind.ImportFailed: {
@@ -56,7 +54,6 @@ export function describeItem(item: InboxItem, t: TranslateFn): InboxRowModel {
   }
 }
 
-/** What the sidebar icon shows: a count of unread items that need action, else a dot for a waiting update. */
 export interface InboxBadge {
   count: number
   dot: boolean
@@ -73,7 +70,6 @@ export function badgeOf(unread: readonly InboxItem[]): InboxBadge {
   return { count, dot: count === 0 && dot }
 }
 
-/** Unread items first and the read ones after, each group keeping the order it came in. */
 export function splitByRead(items: readonly InboxItem[]): { unread: InboxItem[]; read: InboxItem[] } {
   return {
     unread: items.filter((item) => item.readAt === null),
@@ -85,7 +81,6 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
-/** Short relative age: "now", "5m", "3h", "2d", in the units of the active language. */
 export function agoLabel(createdAt: number, now: number, t: TranslateFn): string {
   const age = Math.max(0, now - createdAt)
   if (age < MINUTE) return t("Topbar", "AgoNow")

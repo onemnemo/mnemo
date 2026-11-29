@@ -33,7 +33,6 @@ describe("searchEmoji", () => {
   })
 
   it("ranks a word match above a substring, so art beats heart and cart", () => {
-    // "art" is inside "heart" and "cart" too, and both sort earlier in the data.
     expect(chars("art")[0]).toBe("🎨")
   })
 

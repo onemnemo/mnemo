@@ -86,7 +86,6 @@ describe("useRowWindow", () => {
       spy.mockRestore()
       return end
     }
-    // An unmeasured pane is 900px tall: ceil(900 / stride) rows plus the overscan, rounded up to a multiple of 4.
     expect(draw()).toBe(44)
     expect(draw(ROW_STRIDE)).toBe(44)
     expect(draw(38)).toBe(36)

@@ -4,12 +4,10 @@ import { cn } from "@/lib/utils"
 
 export type SlideState = "active" | "before" | "after"
 
-/** Which side of the shown step a slide is on. */
 export function slideState(index: number, step: number): SlideState {
   return index === step ? "active" : index < step ? "before" : "after"
 }
 
-/** One highlight's layer. Inactive slides fade out toward the side they are on and cannot be reached. */
 export function Slide({
   state,
   axis,

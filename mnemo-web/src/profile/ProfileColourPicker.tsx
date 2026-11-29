@@ -15,7 +15,6 @@ export function ProfileColourPicker({
   value: string
   onChange: (value: ProfileColour) => void
   size?: "sm" | "md"
-  /** Sits on a floating surface, so the ring gap takes its colour instead of the canvas's. */
   onFloat?: boolean
 }) {
   const t = useT()

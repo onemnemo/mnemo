@@ -19,29 +19,15 @@ import { DoneStep } from "./steps/DoneStep"
 import { IdentityStep } from "./steps/IdentityStep"
 import { WelcomeStep } from "./steps/WelcomeStep"
 
-/**
- * First-time setup.
- *
- * Not a dialog. A dialog implies something behind it worth going back to, and on a genuine
- * first launch there is nothing there. So this is the window for as long as it runs, which
- * means it has to carry its own titlebar: a takeover that swallows the drag region is one
- * you cannot move, minimize or close.
- *
- * There is no Save button anywhere in it. Every answer writes as it is given, exactly as it
- * would on the settings page it was borrowed from, which is what lets skipping be a real
- * exit instead of an abandoned job.
- */
 export function OnboardingWizard() {
   const t = useT()
   const needsFirstRun = useNeedsFirstRun()
   const setValue = useSettingsStore((s) => s.setValue)
   const savedName = useSettingValue("User.DisplayName", "")
-  // Dim and disable onboarding while a queued dialog is active.
   const dialogPending = useDialogStore((s) => s.queue.length > 0)
 
   const [step, setStep] = useState<OnboardingStep>("welcome")
-  // Null until the field is touched, so the box picks up the stored name whenever the
-  // snapshot lands rather than keeping whatever was loaded at mount, which is nothing.
+  // Null until touched so the stored name shows when the snapshot arrives.
   const [typed, setTyped] = useState<string | null>(null)
   const [leaving, setLeaving] = useState(false)
   const exiting = useRef(false)
@@ -55,7 +41,7 @@ export function OnboardingWizard() {
     shownStep.current = step
     const box = stepBox.current
     if (!box) return
-    // The name step takes focus itself, so its heading is announced instead.
+    // The name step keeps focus. Its heading is announced instead.
     if (box.contains(document.activeElement)) {
       setAnnounced(box.querySelector("h1")?.textContent ?? "")
       return
@@ -79,7 +65,6 @@ export function OnboardingWizard() {
 
   const name = typed ?? savedName
 
-  /** The one thing every way out of the name step has in common, forwards, back or skip. */
   async function commitName() {
     if (typed === null) return
     const trimmed = typed.trim()
@@ -93,19 +78,14 @@ export function OnboardingWizard() {
     setStep(next)
   }
 
-  /**
-   * The way out, taken by finishing and by skipping alike. Nothing navigates: the shell is
-   * already mounted on its landing route behind this, so recording completion is the whole
-   * of it, and steering the hash from here would override where the app was told to open.
-   */
+  // Only records completion because the shell is already on its start route.
   async function exit() {
     if (exiting.current) return
     exiting.current = true
     setLeaving(true)
     await commitName()
     await completeOnboarding()
-    // The write is optimistic and rolls itself back on failure, and a rolled-back
-    // completion leaves this screen up. It has to keep its way out when that happens.
+    // The write is optimistic so a rollback keeps this screen up and its exit working.
     exiting.current = false
     setLeaving(false)
   }
@@ -130,9 +110,6 @@ export function OnboardingWizard() {
       >
         <div className="flex items-center">
           <TrafficLights className="-ml-2 mr-1" />
-          {/* The icon, not the wordmark: the wordmark is on the welcome screen two inches
-              below, and saying it twice makes the second one look like a header that forgot
-              it had already introduced itself. */}
           <BrandLogo variant="icon" width={20} height={17} className="pointer-events-none" />
         </div>
 
@@ -167,7 +144,7 @@ export function OnboardingWizard() {
           </div>
         )}
 
-        {/* Keyed on the step so each screen animates in rather than swapping in place. */}
+        {/* Keyed on the step so each screen animates in. */}
         <div
           key={step}
           ref={stepBox}

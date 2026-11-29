@@ -369,7 +369,7 @@ describe("LibraryTree", () => {
       Object.defineProperty(view, "clientHeight", { configurable: true, value: 600 })
       let scrolled = 0
       Object.defineProperty(view, "scrollTop", { configurable: true, get: () => scrolled, set: (value: number) => (scrolled = value) })
-      // A layout-less DOM: the list moves up by exactly what the view scrolled.
+      // jsdom has no layout so the list moves up by what the view scrolled.
       list.getBoundingClientRect = () => ({ top: -view.scrollTop, left: 0, width: 200, height: 0, right: 200, bottom: 0, x: 0, y: -view.scrollTop, toJSON: () => ({}) })
       await act(async () => {
         view.scrollTop = 31 * 2000
@@ -397,7 +397,7 @@ describe("LibraryTree with a long list", () => {
   function scrollTo(top: number) {
     const view = scroller.current!
     Object.defineProperty(view, "scrollTop", { configurable: true, value: top })
-    // A layout-less DOM: the list moves up by exactly what the view scrolled.
+    // jsdom has no layout so the list moves up by what the view scrolled.
     host.querySelector<HTMLElement>('[role="tree"] > div')!.getBoundingClientRect = () =>
       ({ top: -top, left: 0, width: 200, height: 0, right: 200, bottom: 0, x: 0, y: -top, toJSON: () => ({}) })
     act(() => {
@@ -444,7 +444,6 @@ describe("LibraryTree with a long list", () => {
     const list = host.querySelector<HTMLElement>('[role="tree"] > div')!
     const spacers = Array.from(list.children).filter((el) => !(el as HTMLElement).dataset.treeKey) as HTMLElement[]
     const height = parseFloat(list.style.paddingTop) + parseFloat(list.style.paddingBottom) + spacers.reduce((sum, el) => sum + parseFloat(el.style.height), 0)
-    // Every row plus the 1px gaps between the drawn children makes the full stride height.
     const children = list.children.length
     expect(height + (children - spacers.length) * 30 + (children - 1)).toBe(300 * 31 - 1)
   })

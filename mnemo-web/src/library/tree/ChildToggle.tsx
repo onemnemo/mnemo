@@ -4,7 +4,6 @@ import { AppIcon } from "@/components/icon/AppIcon"
 
 import { useT } from "@/i18n/useT"
 
-/** The note icon. A note with children shows the fold arrow in its place on hover. */
 export function ChildToggle({
   icon,
   expanded,
@@ -27,7 +26,7 @@ export function ChildToggle({
         onToggle()
       }}
       onPointerDown={(event) => event.stopPropagation()}
-      // Not focusable. A focus move mid-press re-renders the row and loses the click.
+      // Not focusable because a focus move mid press re-renders the row.
       onMouseDown={(event) => event.preventDefault()}
       onDoubleClick={(event) => event.stopPropagation()}
       className="-mx-0.5 grid size-5 shrink-0 place-items-center rounded text-ink-icon hover:bg-frame-active hover:text-ink"

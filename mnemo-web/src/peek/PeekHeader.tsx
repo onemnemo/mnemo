@@ -7,7 +7,6 @@ import { usePeekStore } from "./store"
 
 const BUTTON_CLASS = "size-7 rounded-[7px] text-ink-3"
 
-/** `docked` is the shape on screen. `forcedFloat` hides the dock button, which would change nothing. */
 export function PeekHeader({
   title,
   loading = false,
@@ -27,7 +26,7 @@ export function PeekHeader({
 }) {
   const t = useT()
   const last = usePeekStore((s) => s.back[s.back.length - 1])
-  // A page left while still loading has no stored title.
+  // A page left while loading has no stored title.
   const from = last ? last.title.trim() || t("Notes", "Untitled") : null
 
   return (

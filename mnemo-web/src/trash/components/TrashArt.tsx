@@ -1,4 +1,3 @@
-/** The keep rule drawn for its tip: a month page showing the number of days. */
 export function KeepArt({ days }: { days: number }) {
   return (
     <svg viewBox="0 0 96 76" width="96" aria-hidden>
@@ -13,7 +12,6 @@ export function KeepArt({ days }: { days: number }) {
   )
 }
 
-/** An empty bin with its lid and three ribs. */
 export function TrashArt() {
   return (
     <svg viewBox="0 0 132 116" width="132" fill="none" aria-hidden>

@@ -1,30 +1,12 @@
-/**
- * Coordinates native window shutdown: guards may veto, then participants finish saving before the
- * host closes. Separate synchronous probes report unsaved work for browser reloads.
- */
-
 import { apiSend } from "@/api/client"
 
-/**
- * Something to finish before the app may exit. Resolve when the work is done;
- * a rejection is reported and otherwise ignored, since a failed save must not
- * keep the window open.
- */
+// A rejection is reported and otherwise ignored so a failed save cannot keep the window open.
 export type ShutdownParticipant = () => Promise<unknown>
 
-/**
- * Something that may call the exit off. Resolve `false` to keep the window open.
- *
- * Guards run before participants and before anything is saved, because a
- * cancelled exit is not a moment to flush anything: the app carries straight on
- * with the state it had.
- */
+// Guards run before participants since a cancelled exit does not flush.
 export type ShutdownGuard = () => Promise<boolean>
 
-/**
- * Reports whether this source has unsaved work. Must be synchronous because beforeunload cannot
- * await a save.
- */
+// Must be synchronous because beforeunload cannot await a save.
 export type DirtyProbe = () => boolean
 
 const participants = new Set<ShutdownParticipant>()
@@ -33,8 +15,7 @@ const probes = new Set<DirtyProbe>()
 let allowControlledShutdown = false
 let controlledShutdownState: "idle" | "armed" | "started" = "idle"
 const controlledShutdownWaiters = new Set<(started: boolean) => void>()
-// The host schedules its close 150 ms after answering. This leaves room for the event without
-// turning a dead connection into a permanent loading state.
+// The host closes 150 ms after answering and this deadline leaves room for that event.
 const controlledShutdownSignalDeadlineMs = 1_000
 
 export function allowNextControlledShutdown(): void {
@@ -48,7 +29,6 @@ export function cancelControlledShutdown(): void {
   settleControlledShutdownWaiters(false)
 }
 
-/** Waits briefly for the shutdown event that confirms an accepted restart request. */
 export function waitForControlledShutdownStart(): Promise<boolean> {
   if (controlledShutdownState === "started") return Promise.resolve(true)
   if (controlledShutdownState !== "armed") return Promise.resolve(false)
@@ -71,7 +51,6 @@ function settleControlledShutdownWaiters(started: boolean): void {
   controlledShutdownWaiters.clear()
 }
 
-/** Registers a participant. Returns the disposer; call it on unmount. */
 export function onShutdown(participant: ShutdownParticipant): () => void {
   participants.add(participant)
   return () => {
@@ -79,7 +58,6 @@ export function onShutdown(participant: ShutdownParticipant): () => void {
   }
 }
 
-/** Registers a guard. Returns the disposer; call it on unmount. */
 export function onShutdownGuard(guard: ShutdownGuard): () => void {
   guards.add(guard)
   return () => {
@@ -87,7 +65,6 @@ export function onShutdownGuard(guard: ShutdownGuard): () => void {
   }
 }
 
-/** Registers a dirty probe. Returns the disposer; call it on unmount. */
 export function onDirtyCheck(probe: DirtyProbe): () => void {
   probes.add(probe)
   return () => {
@@ -95,10 +72,7 @@ export function onDirtyCheck(probe: DirtyProbe): () => void {
   }
 }
 
-/**
- * Checks registered probes for unsaved work. A throwing probe counts as dirty so an error cannot
- * suppress the leave-page warning.
- */
+// A throwing probe counts as dirty so an error cannot suppress the leave page warning.
 export function isAnythingDirty(): boolean {
   for (const probe of [...probes]) {
     try {
@@ -111,18 +85,9 @@ export function isAnythingDirty(): boolean {
   return false
 }
 
-/**
- * Runs every participant concurrently and resolves once they have all settled.
- *
- * Concurrently because the grace period is shared: participants run one after
- * another would spend it queueing rather than saving. Settled rather than
- * resolved because one participant's failure is not a reason to abandon the
- * others' results, nor to leave the host waiting out its full deadline.
- */
+// Concurrent because the grace period is shared.
 export async function runShutdown(): Promise<void> {
-  // Snapshotted: a participant registering while this runs has nothing to do
-  // with the state being saved, and mutating the set mid-iteration would be a
-  // bug rather than a feature.
+  // Snapshotted so a participant added mid run does not change the iteration.
   const running = [...participants].map(async (participant) => participant())
   const results = await Promise.allSettled(running)
   for (const result of results) {
@@ -132,14 +97,7 @@ export async function runShutdown(): Promise<void> {
   }
 }
 
-/**
- * Asks every guard in turn, stopping at the first objection.
- *
- * In turn rather than concurrently, because guards raise dialogs and the dialog
- * queue serializes them anyway: asked all at once, a veto from the first would
- * still leave the rest of the prompts to dismiss. Fails open, since a guard that
- * throws would otherwise be a window that cannot be closed.
- */
+// A throwing guard counts as no objection because otherwise the window could not close.
 export async function runShutdownGuards(): Promise<boolean> {
   if (allowControlledShutdown) {
     allowControlledShutdown = false
@@ -159,51 +117,28 @@ export async function runShutdownGuards(): Promise<boolean> {
 
 let handshake: Promise<void> | null = null
 
-/**
- * Answers the host's `shutdown` event: ask, then save, then say which it was.
- *
- * Memoized, because the host may repeat the request and the second run would
- * report ready before the first had finished saving. The memo is dropped again
- * on a cancelled exit: the window is still open, and the next close has to ask
- * afresh rather than resolve instantly against a gate that has been re-armed.
- */
+// Memoized so a repeated request cannot report ready before the first run finishes saving.
 export function completeShutdown(graceMs?: number): Promise<void> {
   handshake ??= negotiate(graceMs)
   return handshake
 }
 
-/** When participants of the running shutdown have to be done by, as a Date.now() time. */
+// A Date.now() time.
 let participantsDue: number | null = null
 
-/**
- * How long the running shutdown leaves its participants, or Infinity outside one. A
- * participant that has to tell the host something sizes its own waits from this.
- */
 export function shutdownTimeLeftMs(): number {
   return participantsDue === null ? Number.POSITIVE_INFINITY : participantsDue - Date.now()
 }
 
-/**
- * How long participants get once the clock has been held.
- *
- * The host's grace period is generous for the case it was measured on, one
- * commit against a local file. This is the ceiling for the cases it was not: a
- * document large enough to be slow to serialize, or a save already in flight
- * that has to finish before the final one can start. Bounded rather than open
- * ended, because unlike a prompt there is nobody waiting to answer a request
- * that hangs, and an unbounded wait is a window that will not close.
- */
+// The ceiling is bounded because an unbounded wait would never close the window.
 const participantDeadlineMs = 10_000
 
 async function negotiate(graceMs?: number): Promise<void> {
   const graceEnds = graceMs === undefined ? null : Date.now() + graceMs
   let held = false
-  // Held for saving as much as for asking. The host's grace period starts before
-  // the SPA has serialized anything, so the note big enough to be slow to write
-  // is exactly the note whose write gets cut off half way through.
+  // Held for saving as well as asking because the host grace period starts before the SPA serializes.
   if (guards.size > 0 || participants.size > 0) {
-    // Before either, not after: the period will otherwise expire out from under
-    // whoever is reading a dialog or waiting on a commit.
+    // Hold first or the period expires while a dialog or commit is pending.
     held = await report("/app/shutdown-hold")
   }
 
@@ -213,7 +148,7 @@ async function negotiate(graceMs?: number): Promise<void> {
     return
   }
 
-  // A hold that did not land leaves the host's own grace running.
+  // A hold that fails to go through leaves the host's own grace running.
   const ownDeadline = Date.now() + participantDeadlineMs
   participantsDue = held || graceEnds === null ? ownDeadline : Math.min(ownDeadline, graceEnds)
   try {
@@ -224,7 +159,6 @@ async function negotiate(graceMs?: number): Promise<void> {
   }
 }
 
-/** Resolves when the work settles or the deadline passes, whichever is first. */
 async function withDeadline(work: Promise<void>, ms: number): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const expiry = new Promise<"expired">((resolve) => {
@@ -248,14 +182,12 @@ async function report(path: string): Promise<boolean> {
     await apiSend(path, { method: "POST" })
     return true
   } catch (error) {
-    // The host closes on its own deadline regardless, so there is nothing to
-    // recover, but a silent failure here would look exactly like a slow save.
+    // The host closes on its own deadline regardless.
     console.error(`[shutdown] could not answer the host at ${path}`, error)
     return false
   }
 }
 
-/** Test seam: forgets the memoized handshake and everything registered. */
 export function resetShutdownForTests(): void {
   handshake = null
   participantsDue = null

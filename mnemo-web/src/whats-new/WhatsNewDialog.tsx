@@ -23,16 +23,12 @@ interface WhatsNewDialogProps {
   version: string
   highlights: readonly Highlight[]
   notes: ChangelogRelease | null
-  /** Another surface owns the window for now, so the dialog sits out and ignores keys. */
+  // Another surface owns the window so keys are ignored here.
   suspended?: boolean
-  /** Called once however the dialog closes. */
   onClose: () => void
 }
 
-/**
- * The highlights of one release, one step at a time. "See release notes" swaps the contents for
- * the notes and Back returns, so there is only ever one dialog on screen.
- */
+// Notes swap in place so there is only ever one dialog on screen.
 export function WhatsNewDialog({ version, highlights, notes, suspended = false, onClose }: WhatsNewDialogProps) {
   const t = useT()
   const [step, setStep] = useState(0)
@@ -54,7 +50,7 @@ export function WhatsNewDialog({ version, highlights, notes, suspended = false, 
   function showNotes() {
     setHeight(body.current?.offsetHeight ?? null)
     setView("notes")
-    // Two frames, so the browser has painted the measured height before it is asked to change.
+    // Two frames so the browser paints the measured height first.
     requestAnimationFrame(() =>
       requestAnimationFrame(() => setHeight(Math.min(NOTES_HEIGHT, window.innerHeight - 64))),
     )
@@ -65,8 +61,7 @@ export function WhatsNewDialog({ version, highlights, notes, suspended = false, 
     setHeight(null)
   }
 
-  // A task later, so the Modal has taken note of the control that opened the dialog first. Not
-  // while suspended, when the dialog is invisible and should not hold focus.
+  // Deferred so the Modal first records the control that opened the dialog.
   useEffect(() => {
     if (suspended || view !== "update") return
     const timer = window.setTimeout(() => primary.current?.focus({ preventScroll: true }), 0)
@@ -98,7 +93,6 @@ export function WhatsNewDialog({ version, highlights, notes, suspended = false, 
       open
       bare
       closeButton={false}
-      // Escape in the notes goes back to the highlights, as the Back button's own press does.
       onClose={view === "notes" ? showUpdate : onClose}
       onBackdropClick={onClose}
       title={t("App", "WhatsNewTitle", { version: shown })}

@@ -5,10 +5,8 @@ import { cn } from "@/lib/utils"
 
 import { FILTER_KINDS, kindIcon, kindPluralLabel } from "@/trash/kinds"
 
-/** The value the All chip carries. */
 const ALL = ""
 
-/** The kind filter as chips with counts. Without `counts` every kind gets a chip and no number. */
 export function TrashChips({
   kind,
   onChange,
@@ -20,7 +18,6 @@ export function TrashChips({
   onChange: (next: string | null) => void
   counts: Record<string, number> | undefined
   total: number | undefined
-  /** Counts are still on their way, so only All is drawn until they arrive. */
   loading: boolean
 }) {
   const t = useT()

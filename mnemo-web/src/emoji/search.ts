@@ -1,14 +1,5 @@
 import type { EmojiEntry, EmojiIndex } from "./types"
 
-/**
- * Ranked lookup over names, dataset keywords and Mnemo's aliases.
- *
- * Ranking matters more than it looks: "art" matches "heart", "cart" and "artist"
- * as a substring, so a plain contains-filter buries 🎨 under a dozen unrelated
- * faces. Whole-word and prefix hits are therefore scored above substrings, and
- * ties keep dataset order, which puts the familiar emoji of a group first.
- */
-
 const SCORE = {
   nameExact: 100,
   keywordExact: 80,
@@ -17,7 +8,6 @@ const SCORE = {
   substring: 10,
 } as const
 
-/** Caps the grid at a size that stays scrollable; matches beyond this are noise anyway. */
 export const SEARCH_LIMIT = 180
 
 export function searchEmoji(index: EmojiIndex, query: string, limit = SEARCH_LIMIT): readonly EmojiEntry[] {
@@ -37,7 +27,6 @@ export function searchEmoji(index: EmojiIndex, query: string, limit = SEARCH_LIM
 }
 
 function scoreEntry(entry: EmojiEntry, needle: string): number {
-  // Typing the emoji itself, which happens when pasting one in to find its name.
   if (entry.char === needle) return SCORE.nameExact
 
   let best = 0
@@ -54,7 +43,6 @@ function scoreEntry(entry: EmojiEntry, needle: string): number {
   return best
 }
 
-/** True when any word of the haystack begins with the needle, not just the first. */
 function startsWithWord(haystack: string, needle: string): boolean {
   if (haystack.startsWith(needle)) return true
 

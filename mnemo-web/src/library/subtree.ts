@@ -1,7 +1,6 @@
 import { folderSubtreeIds } from "./tree-model"
 import type { LibraryFolder, LibraryItem, LibraryKind } from "./types"
 
-/** The ids of every item of one kind in a folder or below it. */
 export function subtreeItemIds(
   kind: LibraryKind,
   folderId: string,

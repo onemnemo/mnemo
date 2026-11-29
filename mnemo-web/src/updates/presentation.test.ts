@@ -1,10 +1,3 @@
-/**
- * The updater row's rules. Every case here is one a user could be looking at when the
- * app is wrong about it: offering to restart into a build that was never downloaded,
- * calling a portable build updatable, or saying "up to date" to someone whose channel
- * has nothing to give them.
- */
-
 import { describe, expect, it } from "vitest"
 
 import { isUpdateWorking, nextUpdateAction, offersSkip, updateNote } from "./presentation"
@@ -49,7 +42,6 @@ describe("nextUpdateAction", () => {
   })
 
   it("sends a build that cannot install itself to the releases page", () => {
-    // Offering "Download" here would start something that cannot finish.
     expect(
       nextUpdateAction(status({ stage: "Available", availableVersion: "0.9.0", supportsInAppApply: false })),
     ).toEqual({ kind: "open-releases", label: "ViewOnGitHub" })
@@ -98,7 +90,6 @@ describe("updateNote", () => {
   })
 
   it("names a failed install rather than a failed check", () => {
-    // An install failure must not be described as a failed check.
     expect(updateNote(status({ stage: "Failed", error: "apply_failed" }))).toEqual({ key: "UpdateApplyFailed" })
   })
 
@@ -109,8 +100,6 @@ describe("updateNote", () => {
   })
 
   it("keeps a download in flight in front of the channel notice", () => {
-    // A channel switch deliberately leaves a running download alone, so this pair of
-    // states is reachable rather than theoretical.
     expect(updateNote(status({ stage: "Downloading", downloadProgress: 42, awaitingChannelCatchUp: true }))).toEqual({
       key: "UpdateDownloadingFormat",
       params: { 0: "42" },
@@ -124,8 +113,6 @@ describe("updateNote", () => {
   })
 
   it("explains a channel that is behind rather than claiming to be up to date", () => {
-    // The check genuinely found nothing, but "you have the newest version" would be a
-    // lie to someone running a beta build who has just switched to Stable.
     expect(updateNote(status({ stage: "UpToDate", awaitingChannelCatchUp: true }))).toEqual({
       key: "UpdateChannelCatchUpNotice",
     })
@@ -146,8 +133,6 @@ describe("isUpdateWorking", () => {
   })
 
   it.each(["Checking", "Downloading"] as const)("is true while the host is %s", (stage) => {
-    // A download started before a reload is still running, and pressing again would
-    // ask for it twice.
     expect(isUpdateWorking(status({ stage }), false)).toBe(true)
   })
 
@@ -166,8 +151,6 @@ describe("offersSkip", () => {
   })
 
   it("keeps offering once it has been skipped, so the choice reads back", () => {
-    // The button goes disabled rather than away: gone would be indistinguishable from
-    // never offered.
     expect(offersSkip(status({ stage: "Available", availableVersion: "0.9.0", skipped: true }))).toBe(true)
   })
 

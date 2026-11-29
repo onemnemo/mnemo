@@ -10,7 +10,6 @@ import { exportFolderOf, importIntoFolder } from "./transfer"
 import type { LibraryFilter, LibraryFolder, LibraryItem, LibraryKind } from "./types"
 import { KIND_ORDER } from "./types"
 
-/** What a folder row can do for each kind it shows. Every verb takes the kind, so a filtered tree offers one. */
 export interface FolderActions {
   kinds: readonly LibraryKind[]
   create: (kind: LibraryKind, folderId: string) => void
@@ -19,12 +18,10 @@ export interface FolderActions {
   hasItems: (kind: LibraryKind, folderId: string) => boolean
 }
 
-/** The kinds a tree shows: all three on Home, the one that is filtered to otherwise. */
 export function kindsOf(filter: LibraryFilter): readonly LibraryKind[] {
   return filter === "all" ? KIND_ORDER : [filter]
 }
 
-/** What each folder row offers, bound to the data the tree holds. */
 export function useFolderActions({
   filter,
   folders,

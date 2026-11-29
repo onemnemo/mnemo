@@ -2,26 +2,7 @@ import { openExternally } from "@/lib/external"
 
 import { followNoteInPeek } from "./store"
 
-/**
- * What happens when a link inside the peek's note is activated.
- *
- * The block editor renders links and page references as real anchors and relies on the
- * browser refusing to follow a link inside a `contenteditable` (the page reference view
- * says so in as many words, and sets its route by hand for that reason). A read-only
- * mount is `contenteditable="false"`, so that protection is gone: an ordinary anchor
- * click would navigate the whole window, and the shipped window is chromeless, so it
- * would replace the application with a web page and leave no way back.
- *
- * So activation is intercepted and re-decided here. Nothing on this path ever assigns
- * `window.location`.
- *
- *  - A note inside the app opens in the peek, which is the panel's whole promise: go and
- *    look at the thing and still be where you were.
- *  - An external address goes to the operating system's browser through the host.
- *  - Anything else does nothing. An in-app route with no reader in the panel would have
- *    to throw away the canvas the reader is comparing against, and that is the one thing
- *    a panel called "don't lose my place" may not do.
- */
+// A read only note is not protected by contenteditable so the click is intercepted here.
 export type PeekLinkAction =
   | { readonly kind: "note"; readonly id: string }
   | { readonly kind: "external"; readonly url: string }
@@ -30,7 +11,6 @@ export type PeekLinkAction =
 const NOTE_ROUTE = /^#\/?notes\/([^/?#]+)/
 const EXTERNAL_SCHEME = /^https?:/i
 
-/** The note id inside an in-app note link, or null for anything else. */
 export function noteIdOfHref(href: string): string | null {
   const match = NOTE_ROUTE.exec(href.trim())
   return match ? decodeURIComponent(match[1]) : null
@@ -45,9 +25,7 @@ export function peekLinkAction(href: string): PeekLinkAction {
   if (value.startsWith("#")) return { kind: "none" }
   if (EXTERNAL_SCHEME.test(value)) return { kind: "external", url: value }
 
-  // mailto and tel reach the anchor as safe schemes, and the host opens http and https
-  // only, so there is nothing to hand them to. Everything else the safety gate already
-  // stripped of its href before it got here.
+  // The host opens only http and https so mailto and tel have nowhere to go.
   return { kind: "none" }
 }
 
@@ -56,12 +34,7 @@ export function runPeekLinkAction(action: PeekLinkAction): void {
   else if (action.kind === "external") openExternally(action.url)
 }
 
-/**
- * Delegated on the panel's document root, in the capture phase, so it decides before the
- * page reference view's own click and key handlers get to route the canvas away. Both of
- * those surfaces are anchors carrying the note's route in their `href`, so one rule
- * covers a link the user typed and a page card the editor drew.
- */
+// Capture phase so it runs before the page reference view handlers.
 export function installPeekLinkGuard(root: HTMLElement): () => void {
   const activate = (event: Event) => {
     const target = event.target

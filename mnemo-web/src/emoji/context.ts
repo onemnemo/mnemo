@@ -1,18 +1,6 @@
 import { EMOJI_CATEGORIES, RECENT_CATEGORY, type EmojiCategoryId } from "./categories"
 
-/**
- * Reorders the category rail around what the user is naming.
- *
- * Opening the picker on a deck called "Emergency Care" and landing on Smileys
- * wastes the one piece of context we have. Matching the deck's own words against
- * these hints floats the likely categories to the front instead. It only ever
- * reorders: every category stays reachable, so a wrong guess costs a glance.
- */
-
-/**
- * Words that suggest a category, matched whole. Deliberately not exhaustive and
- * deliberately English-led, since a miss just leaves the default order.
- */
+// Matched as whole words. The list is mostly English.
 const CATEGORY_HINTS: Partial<Record<EmojiCategoryId, readonly string[]>> = {
   study: ["study", "studies", "exam", "exams", "revision", "course", "school", "class", "lecture", "homework", "test"],
   science: [
@@ -34,10 +22,6 @@ const CATEGORY_HINTS: Partial<Record<EmojiCategoryId, readonly string[]>> = {
   nature: ["nature", "animal", "animals", "plant", "plants", "botany", "zoology", "food", "cooking"],
 }
 
-/**
- * The categories `context` suggests, strongest first. Returns an empty list when
- * nothing matches, which leaves the rail in its declared order.
- */
 export function preferredCategories(context: string): readonly EmojiCategoryId[] {
   const words = new Set(context.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean))
   if (words.size === 0) return []
@@ -52,19 +36,13 @@ export function preferredCategories(context: string): readonly EmojiCategoryId[]
     if (hits > 0) scored.push({ category, hits })
   }
 
-  // Ties keep declared order, so a deck matching both Science and Medicine once
-  // each still reads in the rail's usual sequence.
+  // Ties keep declared order because the sort is stable.
   scored.sort((a, b) => b.hits - a.hits)
 
   return scored.map((hit) => hit.category)
 }
 
-/**
- * The rail's order for a given context: preferred categories first, the rest
- * untouched behind them. Recent stays pinned to the front whatever the context
- * suggests, since a list of what you just picked is never less relevant than a
- * guess made from a name.
- */
+// Recent stays pinned to the front.
 export function orderCategories(
   context: string,
   available: readonly EmojiCategoryId[] = EMOJI_CATEGORIES,

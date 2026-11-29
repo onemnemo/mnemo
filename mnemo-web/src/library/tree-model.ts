@@ -2,21 +2,11 @@ import { buildNoteHierarchy, type NoteHierarchy } from "@/library/tree/note-hier
 
 import { KIND_ORDER, type LibraryFilter, type LibraryFolder, type LibraryItem, type LibraryKind } from "./types"
 
-/**
- * Pure derivation of the shared tree: nest the folders, place every item in the folder that holds
- * it, apply the kind filter and flatten the result into the row list the tree renders.
- *
- * Inside a folder the subfolders come first in their stored order, then pages, then decks, then
- * maps. A child page is drawn under its parent page when both sit in the same folder and at the top
- * of its own folder otherwise. A folder or item whose parent is gone is drawn at the root.
- */
-
 export interface FolderRowModel {
   kind: "folder"
   id: string
   depth: number
   folder: LibraryFolder
-  /** Items of the shown kinds anywhere below this folder. */
   count: number
   expanded: boolean
 }
@@ -26,19 +16,16 @@ export interface ItemRowModel {
   id: string
   depth: number
   item: LibraryItem
-  /** Child pages drawn under this page, shown or not. */
   childCount: number
   expanded: boolean
 }
 
 export type TreeRow = FolderRowModel | ItemRowModel
 
-/** The key the roving tab stop, the arrow keys and React address a row by. */
 export function treeKeyOf(row: TreeRow): string {
   return row.kind === "folder" ? `folder:${row.id}` : itemTreeKey(row.item.kind, row.id)
 }
 
-/** The tree key of an item row. */
 export function itemTreeKey(kind: LibraryKind, id: string): string {
   return `${kind}:${id}`
 }
@@ -55,10 +42,7 @@ export function compareItems(a: LibraryItem, b: LibraryItem): number {
   return a.order - b.order || collator.compare(a.title, b.title)
 }
 
-/**
- * The folders from the root down to `folderId`, root first. The walk stops at a missing parent and
- * at a cycle, so a damaged tree gives a shorter chain rather than a hang.
- */
+// A damaged tree gives a shorter chain rather than a hang.
 export function folderChain<F extends { id: string; parentId?: string | null }>(
   folderId: string | null,
   folders: readonly F[],
@@ -73,7 +57,6 @@ export function folderChain<F extends { id: string; parentId?: string | null }>(
   return chain
 }
 
-/** The folder an item draws in: its own, unless that folder is gone. */
 export function effectiveFolderId(item: { folderId: string | null }, known: ReadonlySet<string>): string | null {
   return item.folderId && known.has(item.folderId) ? item.folderId : null
 }
@@ -93,9 +76,7 @@ interface FolderNode {
   folder: LibraryFolder
   children: FolderNode[]
   items: LibraryItem[]
-  /** Items filed directly in this folder, child pages included. */
   own: KindCounts
-  /** Everything at or below this folder, by kind. */
   counts: KindCounts
 }
 
@@ -118,7 +99,7 @@ function buildNodes(folders: readonly LibraryFolder[], known: ReadonlySet<string
   return { roots, byId }
 }
 
-/** Folds the counts of every item up to each ancestor. Cycle-safe: a loop is cut where it closes. */
+// A loop in stored data stops at the repeat.
 function addCounts(nodes: FolderNode[], seen = new Set<string>()): KindCounts {
   const total = emptyCounts()
   for (const node of nodes) {
@@ -133,10 +114,6 @@ function addCounts(nodes: FolderNode[], seen = new Set<string>()): KindCounts {
   return total
 }
 
-/**
- * A folder shows under a kind filter when something of that kind sits below it, or when it holds
- * nothing at all. A folder holding only other kinds is hidden.
- */
 export function folderShows(counts: KindCounts, filter: LibraryFilter): boolean {
   if (filter === "all") return true
   const total = counts.note + counts.deck + counts.map
@@ -147,9 +124,7 @@ export interface BuildLibraryTreeOptions {
   folders: readonly LibraryFolder[]
   items: readonly LibraryItem[]
   filter: LibraryFilter
-  /** Folder ids the user has closed. Folders default to open. */
   collapsed: ReadonlySet<string>
-  /** Page ids whose child pages are showing. Pages start closed. */
   expandedNotes: ReadonlySet<string>
 }
 
@@ -157,7 +132,7 @@ function shownItems(items: readonly LibraryItem[], filter: LibraryFilter): Libra
   return filter === "all" ? [...items] : items.filter((item) => item.kind === filter)
 }
 
-/** The hierarchy of pages in sibling order, so every caller breaks a loop in the same place. */
+// Sorted so every caller breaks a loop in the same place.
 export function noteHierarchyOf(
   items: readonly LibraryItem[],
   folders: readonly LibraryFolder[],
@@ -178,7 +153,6 @@ export function buildLibraryTree({ folders, items, filter, collapsed, expandedNo
     if (node) node.items.push(item)
     else rootItems.push(item)
   }
-  // Child pages travel with their parent, so only top-level pages and the other kinds are placed.
   const tops = new Set(hierarchy.tops.map((note) => note.id))
   for (const item of items) if (item.kind !== "note" || tops.has(item.id)) place(item)
   for (const item of items) {
@@ -226,7 +200,7 @@ export function buildLibraryTree({ folders, items, filter, collapsed, expandedNo
   return rows
 }
 
-/** The ids of a folder and every folder below it. A cycle in stored data cannot loop it. */
+// The seen set stops a cycle in stored data from looping.
 export function folderSubtreeIds(folderId: string, folders: readonly LibraryFolder[]): Set<string> {
   const known = new Set(folders.map((folder) => folder.id))
   const subtree = new Set<string>()
@@ -240,10 +214,6 @@ export function folderSubtreeIds(folderId: string, folders: readonly LibraryFold
   return subtree
 }
 
-/**
- * What a folder holds of the kinds the filter hides. Used to tell the user before a delete takes
- * more with it than the tree shows. Empty for the unfiltered tree.
- */
 export function hiddenKindCounts(
   folderId: string,
   folders: readonly LibraryFolder[],
@@ -263,10 +233,6 @@ export function hiddenKindCounts(
   return out
 }
 
-/**
- * The folders a kind filter draws: those holding that kind somewhere below them, and empty ones,
- * kept only while every folder above them shows too. Home keeps them all.
- */
 export function foldersForFilter(
   folders: readonly LibraryFolder[],
   items: readonly LibraryItem[],

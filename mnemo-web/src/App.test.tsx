@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The shell's launch effects, with every surface and side effect stubbed. Pinned here because the
- * restore outcome is read nowhere else after a restart: a launch that forgot to ask would leave a
- * rolled back restore silent.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vitest"

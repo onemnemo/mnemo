@@ -1,22 +1,13 @@
-// Prevent unhandled file and link drops from navigating away from the app.
-
-/**
- * Whether the drop may navigate away. Link drops are blocked even in text fields; plain text
- * remains insertable.
- */
+// Link drops are blocked even in text fields. Plain text stays insertable.
 function leavesTheApp(transfer: DataTransfer | null): boolean {
   const types = transfer?.types
-  // An empty transfer cannot establish a safe plain-text drop.
+  // An empty transfer cannot prove a plain-text drop is safe.
   if (!types || types.length === 0) return true
   return types.includes("Files") || types.includes("text/uri-list")
 }
 
-/**
- * Refuses a drop the engine would navigate on, anywhere in the window, for the life
- * of the returned disposer.
- */
 export function installNativeDropGuard(): () => void {
-  // Cancel dragover to receive drop, then cancel drop to prevent navigation.
+  // Cancel dragover to receive drop. Cancel drop to prevent navigation.
   const claim = (event: DragEvent) => {
     if (!leavesTheApp(event.dataTransfer)) return
     event.preventDefault()

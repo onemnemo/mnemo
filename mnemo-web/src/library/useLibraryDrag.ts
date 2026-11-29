@@ -21,7 +21,7 @@ const GHOST_OFFSET_X = 20
 const GHOST_OFFSET_Y = 14
 const GHOST_TILT_DEG = -1.5
 
-/** Row rectangles, read fresh on each move so a scroll under a held pointer stays honest. */
+// Read on each move so a scroll under a held pointer measures the right box.
 function measureRows(surface: HTMLElement): MeasuredRow[] {
   return Array.from(surface.querySelectorAll<HTMLElement>("[data-tree-key]"), (element) => {
     const rect = element.getBoundingClientRect()
@@ -55,7 +55,6 @@ function sameTarget(a: TreeDropTarget | null, b: TreeDropTarget | null): boolean
   )
 }
 
-/** The drag surface of the shared tree: what to measure and where a drop may land. */
 export function useLibraryDrag<TPlan>({
   surfaceRef,
   scrollRef,
@@ -70,12 +69,10 @@ export function useLibraryDrag<TPlan>({
   folders: readonly LibraryFolder[]
   plan: (handle: TreeDragHandle, target: TreeDropTarget) => TPlan | null
   onDrop: (planned: TPlan) => void
-  /** Every row of a list that draws only some, given the surface and one drawn row's box. */
   fullRows?: (surface: Box, sample: Box) => readonly MeasuredRow[]
-  /** Reshapes the geometric target before it is drawn or planned. */
   retarget?: (target: TreeDropTarget, context: { rows: readonly MeasuredRow[]; surface: Box; source: TreeDragHandle }) => TreeDropTarget | null
 }): TreeDrag {
-  // Read fresh on every move: a refetch can replace the folders mid drag.
+  // Read fresh on every move because a refetch can replace the folders mid drag.
   const resolve = useCallback(
     (pointer: Point, source: TreeDragHandle): TreeDropTarget | null => {
       const surface = surfaceRef.current

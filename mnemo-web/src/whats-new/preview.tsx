@@ -5,7 +5,6 @@ import { HeroDrawing } from "./preview-art"
 import { newestReleaseNotes, releaseNotesFor } from "./releases"
 import { useWhatsNewStore } from "./store"
 
-/** Stand-in content for looking at the dialog. Not a release, and never shown to a user. */
 export const PREVIEW_HIGHLIGHTS: readonly Highlight[] = [
   {
     id: "look",
@@ -32,7 +31,6 @@ export const PREVIEW_HIGHLIGHTS: readonly Highlight[] = [
   },
 ]
 
-/** Opens the dialog with placeholder highlights. The notes fall back to the newest section when the build has none. */
 export function previewWhatsNew(): void {
   const version = useUpdateStore.getState().status?.version ?? "0.9.0"
   useWhatsNewStore.getState().open({

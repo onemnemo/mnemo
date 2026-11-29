@@ -1,14 +1,11 @@
-/** Which items the inbox lists. */
 export type InboxView = "all" | "unread" | "archived"
 
-/** Mirrors Mnemo.Host/Inbox/InboxEndpoints.cs InboxItemDto. Times are UTC ISO text. */
+// Times are UTC ISO text.
 export interface InboxItem {
   id: string
-  /** What the item is, so it can be worded in the active language. */
   kind: string
-  /** The English fallback for an item of a kind this build does not know. */
+  // The English fallback for a kind this build does not recognise.
   title: string
-  /** The data the wording needs, such as a version or an error message. */
   detail: string | null
   action: string | null
   actionArg: string | null
@@ -17,7 +14,6 @@ export interface InboxItem {
   archivedAt: string | null
 }
 
-/** The kinds the host raises today. */
 export const InboxKind = {
   UpdateReady: "update-ready",
   UpdateAvailable: "update-available",
@@ -27,7 +23,7 @@ export const InboxKind = {
   SaveLost: "save-lost",
 } as const
 
-/** The kinds the web reports itself. Their title and detail arrive already worded. */
+// Their title and detail arrive already worded.
 export const REPORTED_KINDS = ["restore-failed", "layout-save-failed", "legacy-install", "error"] as const
 
 export type ReportKind = (typeof REPORTED_KINDS)[number]

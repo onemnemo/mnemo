@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Checks when unsaved work triggers the browser leave-page confirmation.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { onDirtyCheck, onShutdown, onShutdownGuard, resetShutdownForTests } from "./shutdown"
@@ -52,7 +48,6 @@ describe("installUnloadBackstop", () => {
     expect(leaving()).toBe(true)
   })
 
-  // Treat a failed probe as dirty to avoid silently discarding work.
   it("reads a source that fails as unsaved", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined)
     onDirtyCheck(() => {

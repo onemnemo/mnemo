@@ -13,8 +13,7 @@ import { applyRenderEngine } from '@/lib/engine'
 
 installGlobalErrorHandlers()
 
-// Stamp the browser engine on <html> before React mounts, so the notes
-// stylesheet's content-visibility gate is in place on the first paint.
+// Must run before React mounts so the notes stylesheet gate applies on first paint.
 applyRenderEngine()
 
 createRoot(document.getElementById('root')!).render(

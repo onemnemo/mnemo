@@ -10,13 +10,7 @@ import { syncAccent } from "@/stores/accent"
 import { resolveMotionPreference, useMotionStore } from "@/stores/motion"
 import { useThemeStore } from "@/stores/theme"
 
-// Startup gate: hydrate from the backend before first paint - app preferences
-// (theme, language) and the sidebar nav model - then load the matching
-// translation bundle. Ordering matters: the theme applies before render, the
-// nav is present so the sidebar does not pop in, and the language is known
-// before the i18n bundle loads, so there is no flash of the wrong theme, an
-// empty sidebar, or translation keys. On any failure (e.g. the host is
-// unreachable) it falls back to defaults and still renders.
+// Hydrates the theme, language and nav before first paint. Nothing flashes or pops in.
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
 
@@ -25,8 +19,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     let unsyncAccent: (() => void) | undefined
 
     async function hydrate(): Promise<void> {
-      // The settings snapshot joins the startup fetch because two things need it
-      // before first paint: the first-run gate and the user's display name.
+      // The first-run gate and the display name need the settings snapshot before first paint.
       const [settings, nav] = await Promise.all([
         fetchAppSettings().catch(() => null),
         fetchNav().catch(() => []),
@@ -36,21 +29,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
       useNavStore.getState().setCategories(nav)
 
-      // resolveThemePreference, not a validity check: an install upgrading from the
-      // four-theme palette has a retired id stored, and it maps to the light or dark
-      // theme that replaced it rather than resetting the user to the default. "system"
-      // is kept as itself, so it can keep following the OS rather than freezing on
-      // whatever the OS happened to say at startup.
+      // resolveThemePreference maps a retired theme to its replacement rather than resetting the user.
       useThemeStore.getState().hydrate(resolveThemePreference(settings?.theme))
 
-      // Motion comes from the settings snapshot the store already loaded, not a second
-      // request. Absent means "follow the OS", which the CSS handles unaided, so there
-      // is nothing to apply in that case beyond clearing the first-paint attribute.
+      // Reads the snapshot the store already loaded rather than making a second request.
       const motion = useSettingsStore.getState().values["App.ReduceMotion"]
       useMotionStore.getState().hydrate(resolveMotionPreference(typeof motion === "string" ? motion : null))
 
-      // Before first paint, and kept in step afterwards; the index.html hint covers the
-      // moment before this runs.
+      // The index.html hint covers the moment before this runs.
       unsyncAccent = syncAccent()
 
       const language = settings?.language ?? DEFAULT_LANGUAGE

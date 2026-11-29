@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 
 import { whenIdle } from "./idle"
 
-/** False until the main thread has been idle once after mount. Tests get true at once. */
+// Tests start ready and do not wait for an idle callback.
 export function useIdleReady(): boolean {
   const [ready, setReady] = useState(import.meta.env.MODE === "test")
   useEffect(() => {

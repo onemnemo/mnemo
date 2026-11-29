@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Navigation through the router: every move replaces the address so the tab store is the only
- * history, a redirect says so, and recovery forgets the saved tabs.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { readStoredTabs, resetStorageState, writeStoredTabs } from "@/app/tabs/storage"

@@ -12,7 +12,6 @@ const KEYS = SOURCES.flatMap((name) => {
   const called = [...source.matchAll(/t\("(App|Common)", "([A-Za-z0-9_.]+)"/g)].map(
     (match) => [match[1], match[2]] as const,
   )
-  // The group labels are looked up through a table rather than a literal call.
   const tabled = [...source.matchAll(/: "(ReleaseNotes[A-Za-z]+)",/g)].map((match) => ["App", match[1]] as const)
   return [...called, ...tabled]
 })

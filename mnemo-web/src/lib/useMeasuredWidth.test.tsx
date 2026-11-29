@@ -14,10 +14,9 @@ let resizeObserver: ResizeObserverController
 let container: HTMLElement
 let root: Root
 let reported: number[]
-/** What a freshly attached element measures, standing in for jsdom's absent layout. */
+// jsdom has no layout. Width is stubbed here.
 let attachedWidth: number
 
-/** Mirrors the shape every consumer has: the element only exists once the data has arrived. */
 function Probe({ ready }: { ready: boolean }): ReactNode {
   const { ref, width } = useMeasuredWidth<HTMLDivElement>()
   reported.push(width)
@@ -62,9 +61,6 @@ describe("useMeasuredWidth", () => {
   })
 
   it("measures an element that only appears after the first render", () => {
-    // The bug this exists for: a widget renders a skeleton first and its chart second. An effect
-    // that ran at mount would have found nothing to observe and never looked again, leaving the
-    // chart drawing itself into zero pixels.
     attachedWidth = 0
     act(() => root.render(<StrictMode><Probe ready={false} /></StrictMode>))
     expect(reported.at(-1)).toBe(0)
@@ -85,8 +81,6 @@ describe("useMeasuredWidth", () => {
   })
 
   it("keeps the last width when the element reports nothing", () => {
-    // A hidden or detached element measures zero, which is not a width. Taking it would blank the
-    // drawing on a route the user navigated away from and redraw it on the way back.
     attachedWidth = 320
     act(() => root.render(<StrictMode><Probe ready={true} /></StrictMode>))
 

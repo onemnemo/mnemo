@@ -1,15 +1,6 @@
 import { KIND_ORDER, type LibraryFolder, type LibraryKind } from "@/library/types"
 import { effectiveFolderId, effectiveParentId } from "@/library/tree-model"
 
-/**
- * Where a tree drag would land. The geometry lives here so the bands and the legality rules are
- * readable in one place, and the pointer plumbing in the drag hook carries no decisions. The
- * concrete writes a drop turns into are planned by the library move planner.
- *
- * A folder nests folders and holds items as leaves. A move that would change nothing plans to
- * nothing, which is how the indicator stays honest.
- */
-
 export const INSERT_BAND = 0.25
 
 export interface Point {
@@ -24,28 +15,25 @@ export interface Box {
   height: number
 }
 
-/** An item row of any kind measures as a note, the one leaf a folder holds. */
+// Decks and maps measure as notes. Notes are the only leaf kind a folder holds.
 export type RowKind = "folder" | "note"
 
-/** What a drag is carrying. `key` matches the row's `data-tree-key`. */
 export interface TreeDragHandle {
+  // Matches the row's data-tree-key.
   key: string
   kind: RowKind
   id: string
   label: string
-  /** What an item is, so a drop can tell which siblings it sorts among. Absent for a folder. */
   itemKind?: LibraryKind
 }
 
 export interface MeasuredRow {
   key: string
-  /** A child page is measured so a pointer over it lands on nothing. */
+  // Measured so a pointer over it hits nothing.
   kind: RowKind | "child"
   id: string
   depth: number
-  /** A folder row carries its own id here; a note row carries the folder holding it. */
   folderId: string | null
-  /** What an item row is. Rows of one kind sort together, after the kinds before them. */
   itemKind?: LibraryKind
   box: Box
 }
@@ -54,9 +42,7 @@ export type DropMode = "into" | "above" | "below" | "root"
 
 export interface TreeDropTarget {
   mode: DropMode
-  /** The container the dragged row ends up in: a note's folder, a folder's parent. */
   parentId: string | null
-  /** The sibling the dragged row sits above or below; absent for into/root. */
   refId?: string
   line?: Box
   highlight?: Box
@@ -71,8 +57,7 @@ function contains(box: Box, point: Point): boolean {
   )
 }
 
-/** Whether `ancestorId` sits above `folderId` on the way to the root. Cycle-safe:
- *  stored data that already loops would otherwise hang this per-move check. */
+// Stored data may hold a cycle so the walk stops at a repeat.
 export function isFolderDescendant(
   folderId: string,
   ancestorId: string,
@@ -89,11 +74,7 @@ export function isFolderDescendant(
   return false
 }
 
-/**
- * The row at `index` plus every visible row nested under it, as one
- * rectangle. Rows are in tree order, so the subtree ends at the first row no
- * deeper than its head.
- */
+// Rows are in tree order so the subtree ends at the first row no deeper than its head.
 export function subtreeBox(rows: readonly MeasuredRow[], index: number): Box {
   const head = rows[index]
   if (!head) return { top: 0, left: 0, width: 0, height: 0 }
@@ -133,8 +114,7 @@ function insertBeside(
   parentId: string | null,
 ): TreeDropTarget {
   const hit = rows[index]
-  // Below a row means after everything nested under it. Rows are pre-order, so the
-  // row directly under an expanded one is its first child.
+  // Rows are pre-order so the row under an expanded row is its first child.
   const edge = mode === "below" ? boxBottom(subtreeBox(rows, index)) : hit?.box.top ?? 0
   return {
     mode,
@@ -144,11 +124,6 @@ function insertBeside(
   }
 }
 
-/**
- * A deck or map dropped over a row of another kind lands after the items of its own kind, not at the
- * row under the pointer. The line is drawn there: below the last row that sorts at or before the
- * dragged kind in that folder, or above the folder's first item when none does.
- */
 function landAmongOwnKind(
   rows: readonly MeasuredRow[],
   hit: MeasuredRow,
@@ -174,15 +149,10 @@ export interface ResolveTreeOptions {
   surface: Box
   source: TreeDragHandle
   folders: readonly LibraryFolder[]
-  /** Every row of a list that draws only some of them, for a landing that reaches past the drawn ones. */
   fullRows?: () => readonly MeasuredRow[]
 }
 
-/**
- * The geometric target under the pointer, with structural illegality removed. A
- * no-op (dropping where nothing changes) is not filtered here, it falls out of
- * `planLibraryMove` returning no writes, which the drag hook reads as "draw nothing".
- */
+// A no-op drop is not filtered here since planLibraryMove returns no writes for it.
 export function resolveTreeDrop({ pointer, rows, surface, source, folders, fullRows }: ResolveTreeOptions): TreeDropTarget | null {
   if (!contains(surface, pointer)) return null
   const known = new Set(folders.map((f) => f.id))
@@ -191,14 +161,11 @@ export function resolveTreeDrop({ pointer, rows, surface, source, folders, fullR
 
   if (!hit) return rootTarget(surface)
 
-  // A folder cannot land inside itself or its own subtree; every such drop would
-  // strand the subtree, so it is refused rather than drawn and discarded.
   const illegalFolderNest = (parentId: string | null): boolean => {
     if (source.kind !== "folder" || parentId === null) return false
     return parentId === source.id || isFolderDescendant(parentId, source.id, folders)
   }
 
-  // Nothing lands on, between or inside child pages.
   if (hit.kind === "child") return null
 
   if (hit.kind === "note") {
@@ -207,25 +174,20 @@ export function resolveTreeDrop({ pointer, rows, surface, source, folders, fullR
       if (source.itemKind && hit.itemKind && source.itemKind !== hit.itemKind) {
         return landAmongOwnKind(fullRows?.() ?? rows, hit, owner, known, source.itemKind)
       }
-      // Reorder relative to the hovered note, inside that note's folder.
       const relative = (pointer.y - hit.box.top) / Math.max(hit.box.height, 1)
       const mode = relative < 0.5 ? "above" : "below"
       return insertBeside(rows, index, mode, owner)
     }
-    // A folder dropped on a note nests into the folder that holds the note.
     if (illegalFolderNest(owner)) return null
     if (!owner) return rootTarget(surface)
     const ownerIndex = rows.findIndex((r) => r.kind === "folder" && r.id === owner)
     return intoFolder(owner, ownerIndex < 0 ? hit.box : subtreeBox(rows, ownerIndex))
   }
 
-  // hit is a folder.
   if (source.kind === "note") {
-    // The whole folder row is one "drop into" target for a note.
     return intoFolder(hit.id, subtreeBox(rows, index))
   }
 
-  // Folder onto folder: quarters reorder, the middle nests.
   if (hit.id === source.id) return null
   const relative = (pointer.y - hit.box.top) / Math.max(hit.box.height, 1)
   const hitFolder = folders.find((f) => f.id === hit.id)

@@ -5,7 +5,6 @@ import { useI18nStore } from "@/i18n/store"
 import { useLanguagesQuery } from "@/i18n/useLanguagesQuery"
 import { useT } from "@/i18n/useT"
 
-/** The language, applied as it is picked so the screen proves it did something. */
 export function LanguageMenu({ container, disabled }: { container: HTMLElement | null; disabled?: boolean }) {
   const t = useT()
   const language = useI18nStore((s) => s.language)

@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** Walking back through links followed inside the peek, and the dock giving way in a narrow window. */
-
 import { StrictMode, act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

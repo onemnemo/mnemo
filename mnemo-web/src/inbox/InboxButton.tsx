@@ -10,11 +10,6 @@ import { useInboxEvents, useInboxQuery } from "./api"
 import { InboxPanel } from "./components/InboxPanel"
 import { badgeOf } from "./model"
 
-/**
- * The inbox: an icon in the sidebar header that opens a popover over the page. Never a panel of its
- * own. The icon carries a count of unread items that need action, or a quiet dot when only an
- * update is waiting.
- */
 export function InboxButton() {
   useInboxEvents()
   const t = useT()
@@ -22,7 +17,7 @@ export function InboxButton() {
   const unread = useInboxQuery("unread", useIdleReady())
   const badge = badgeOf(unread.data ?? [])
   const unreadCount = (unread.data ?? []).length
-  // The count is in the name too, so a screen reader hears it and not only the badge.
+  // The count is in the label too so a screen reader hears it.
   const label = unreadCount > 0 ? t("Inbox", "TitleUnread", { 0: unreadCount }) : t("Inbox", "Title")
 
   return (

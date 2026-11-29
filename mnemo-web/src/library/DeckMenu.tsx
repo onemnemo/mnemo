@@ -5,7 +5,7 @@ import { DeckMenuEntries } from "./DeckMenuEntries"
 import { routeOfItem } from "./selection"
 import type { LibraryItem } from "./types"
 
-/** Mounted only while the menu is open, so a closed row costs no deck query. */
+// Mounted only while the menu is open so a closed row runs no deck query.
 export function DeckMenu({ item }: { item: LibraryItem }) {
   const decks = useDecksQuery()
   const deck = decks.data?.find((candidate) => candidate.id === item.id)

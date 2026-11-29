@@ -6,7 +6,7 @@ import { treeKeyAction, type NavItem } from "./tree-keys"
 
 const ITEM = '[role="treeitem"][data-tree-key]'
 
-/** Whether focus arrived by keyboard. A click on the tree between rows is not a reason to scroll. */
+// A click between rows must not scroll so only keyboard focus counts.
 function keyboardFocused(element: EventTarget): boolean {
   try {
     return (element as HTMLElement).matches(":focus-visible")
@@ -15,10 +15,7 @@ function keyboardFocused(element: EventTarget): boolean {
   }
 }
 
-/**
- * A `tree` with arrow-key navigation. Only keys pressed on a row itself are handled.
- * Keys typed into a field or a menu inside a row belong to that control.
- */
+// Keys typed into a field or menu inside a row belong to that control.
 export function TreeNav({
   label,
   keys,
@@ -30,16 +27,11 @@ export function TreeNav({
   children,
 }: {
   label: string
-  /** Tree keys of the rows now shown, in order. */
   keys: readonly string[]
-  /** The Tab stop before focus enters the tree: the open note's row, or the first row. */
   fallbackKey: string | null
   onToggle: (kind: string, id: string) => void
-  /** Every row of the tree, drawn or not. */
   items: readonly NavItem[]
-  /** Focuses a row, scrolling it into the drawn slice first when it is not in it. */
   onFocusRow: (key: string) => void
-  /** Whether a row is in the DOM. The tree itself takes the Tab stop while the stop row is not. */
   isDrawn: (key: string) => boolean
   children: ReactNode
 }) {
@@ -52,13 +44,11 @@ export function TreeNav({
   const focusedKey = useRef<string | null>(null)
   const rescuing = useRef(false)
 
-  // A focused row that scrolls out of the drawn slice is removed, which would drop focus on the page.
-  // Hand it to the tree itself, which then takes the Tab stop and answers the arrow keys.
+  // A removed focused row would drop focus to the page. Focus moves to the tree instead.
   useLayoutEffect(() => {
     const tree = treeRef.current
     const key = focusedKey.current
     if (!tree) return
-    // The stop row came back into the slice while the tree held focus, so hand focus to it.
     if (tabKey !== null && isDrawn(tabKey) && document.activeElement === tree) {
       Array.from(tree.querySelectorAll<HTMLElement>(ITEM))
         .find((element) => element.dataset.treeKey === tabKey)
@@ -84,7 +74,7 @@ export function TreeNav({
     }
   }
 
-  // A row that unmounts fires no blur at all, so a blur on a row still in the page is a real one.
+  // Unmounting rows fire no blur. A blur seen here is real.
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
     const target = event.target
     queueMicrotask(() => {
@@ -95,7 +85,6 @@ export function TreeNav({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement
     if (event.altKey || event.ctrlKey || event.metaKey) return
-    // Keys on the tree itself move on from the stop row, which is not drawn.
     const fromTree = target === event.currentTarget
     if (fromTree ? tabKey === null : target.getAttribute("role") !== "treeitem") return
     const from = fromTree ? tabKey : (target.dataset.treeKey ?? "")

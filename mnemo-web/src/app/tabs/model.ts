@@ -2,14 +2,12 @@ import { DEFAULT_ROUTE } from "@/app/route-keys"
 
 import { isTransientRoute, routeKeyOf, settledRoute } from "./route"
 
-/** One tab: its own history of routes, and where in it the tab is now. */
 export interface Tab {
   readonly key: string
   readonly history: readonly string[]
   readonly at: number
 }
 
-/** A closed tab, remembered with the slot it left. */
 export interface ClosedTab {
   readonly route: string
   readonly index: number
@@ -21,7 +19,6 @@ export interface TabsModel {
   readonly closed: readonly ClosedTab[]
 }
 
-/** Which of a tab's neighbours a close verb takes with it. */
 export type TabCloseScope = "others" | "left" | "right"
 
 const MAX_CLOSED = 10
@@ -42,7 +39,7 @@ export function activeTab(model: TabsModel): Tab | undefined {
   return model.tabs.find((tab) => tab.key === model.activeKey)
 }
 
-/** False for the one tab left on the landing page, since closing it would only open it again. */
+// Closing the lone landing tab would only open it again.
 export function canCloseTabs(model: TabsModel): boolean {
   const tab = activeTab(model)
   return model.tabs.length > 1 || (tab !== undefined && routeKeyOf(currentRoute(tab)) !== DEFAULT_ROUTE)
@@ -52,7 +49,6 @@ export function emptyModel(): TabsModel {
   return { tabs: [], activeKey: "", closed: [] }
 }
 
-/** A model of one tab per route, with the tab at `active` selected. */
 export function modelOf(routes: readonly string[], active: number): TabsModel {
   const tabs = (routes.length > 0 ? routes : [DEFAULT_ROUTE]).map(createTab)
   return { tabs, activeKey: tabs[Math.min(Math.max(active, 0), tabs.length - 1)].key, closed: [] }
@@ -62,7 +58,6 @@ function replaceTab(model: TabsModel, next: Tab): TabsModel {
   return { ...model, tabs: model.tabs.map((tab) => (tab.key === next.key ? next : tab)) }
 }
 
-/** A session that is left is over, so its entry becomes the deck it ran on. */
 function settle(tab: Tab): Tab {
   const route = currentRoute(tab)
   if (!isTransientRoute(route)) return tab
@@ -79,13 +74,11 @@ function settleActive(model: TabsModel): TabsModel {
   return settled === tab ? model : replaceTab(model, settled)
 }
 
-/** The current entry of the active tab, or null before any tab exists. */
 export function activeRoute(model: TabsModel): string | null {
   const tab = activeTab(model)
   return tab ? currentRoute(tab) : null
 }
 
-/** The address moved on its own: the active tab goes to a new entry and forward entries are dropped. */
 export function visit(model: TabsModel, route: string): TabsModel {
   const tab = activeTab(model)
   if (!tab || currentRoute(tab) === route) return model
@@ -98,7 +91,6 @@ export function visit(model: TabsModel, route: string): TabsModel {
   return replaceTab(model, { ...tab, history, at: history.length - 1 })
 }
 
-/** The address was replaced: the active tab's current entry changes and the rest of its history stays. */
 export function replaceCurrent(model: TabsModel, route: string): TabsModel {
   const tab = activeTab(model)
   if (!tab || currentRoute(tab) === route) return model
@@ -119,7 +111,6 @@ export function canStep(model: TabsModel, delta: -1 | 1): boolean {
   return delta < 0 ? tab.at > 0 : tab.at < tab.history.length - 1
 }
 
-/** Back or forward inside the active tab. A session being left is dropped from the history. */
 export function step(model: TabsModel, delta: -1 | 1): TabsModel {
   const tab = activeTab(model)
   if (!tab || !canStep(model, delta)) return model
@@ -135,7 +126,6 @@ export function activate(model: TabsModel, key: string): TabsModel {
   return { ...settleActive(model), activeKey: key }
 }
 
-/** Where a new tab goes: after the tab named, or at the end. */
 export interface OpenOptions {
   activate?: boolean
   after?: string
@@ -150,7 +140,6 @@ export function open(model: TabsModel, route: string, options: OpenOptions = {})
   return { ...base, tabs, activeKey: options.activate === false ? model.activeKey : tab.key }
 }
 
-/** The nearest survivor to the right, then to the left, when `closing` takes `activeKey` with it. */
 export function survivingNeighbour(
   keys: readonly string[],
   closing: readonly string[],
@@ -164,7 +153,6 @@ export function survivingNeighbour(
   return null
 }
 
-/** The keys a close verb takes down, relative to the tab it was raised on. */
 export function tabsToClose(keys: readonly string[], key: string, scope: TabCloseScope): readonly string[] {
   const index = keys.indexOf(key)
   if (index === -1) return []
@@ -184,7 +172,7 @@ function without(model: TabsModel, gone: ReadonlySet<string>): TabsModel {
   return { ...model, tabs, activeKey: next }
 }
 
-/** Closes tabs in one update. The last tab never closes: Home opens in its place. */
+// The last tab is replaced by Home rather than closed.
 export function close(model: TabsModel, keys: readonly string[]): TabsModel {
   const gone = new Set(keys.filter((key) => model.tabs.some((tab) => tab.key === key)))
   if (gone.size === 0) return model
@@ -224,7 +212,6 @@ export function move(model: TabsModel, key: string, toIndex: number): TabsModel 
   return { ...model, tabs }
 }
 
-/** Every entry equal to `dead` leaves every history. A tab left with nothing falls back to `fallback`. */
 export function scrub(model: TabsModel, dead: string, fallback: string): TabsModel {
   let changed = false
   const tabs = model.tabs.map((tab) => {
@@ -243,7 +230,6 @@ export function scrub(model: TabsModel, dead: string, fallback: string): TabsMod
   return changed ? { ...model, tabs } : model
 }
 
-/** Drops the tabs whose current route fails `isLive`, without remembering them as closed. */
 export function prune(model: TabsModel, isLive: (route: string) => boolean): TabsModel {
   const gone = new Set(model.tabs.filter((tab) => !isLive(currentRoute(tab))).map((tab) => tab.key))
   if (gone.size === 0) return model

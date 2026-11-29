@@ -17,7 +17,6 @@ export function useInboxQuery(view: InboxView, enabled = true) {
   })
 }
 
-/** The host pushes a notice after every write, whichever window or source made it. */
 export function useInboxEvents(): void {
   const client = useQueryClient()
   useEffect(
@@ -39,7 +38,7 @@ export const useArchive = () => useInboxMutation((id: string) => apiSend(`/inbox
 export const useMarkAllRead = () => useInboxMutation(() => apiSend("/inbox/read-all", { method: "POST" }))
 export const useArchiveRead = () => useInboxMutation(() => apiSend("/inbox/archive-read", { method: "POST" }))
 
-/** Records an error the web caught as an inbox row. The title and detail arrive already worded. */
+// The title and detail arrive already worded.
 export function postInboxReport(report: { kind: ReportKind; title: string; detail: string | null }): Promise<void> {
   return apiSend("/inbox", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) })
 }

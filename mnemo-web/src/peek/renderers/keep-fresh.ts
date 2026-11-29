@@ -3,10 +3,8 @@ import { matchQuery, type QueryClient } from "@tanstack/react-query"
 import type { NoteDto, NoteSummaryDto } from "@/api/types"
 import { noteKey, noteListKey } from "@/notes/api"
 
-/** How long the cache has to stay quiet before the peek reads the note again. */
 export const PEEK_SETTLE_MS = 1500
 
-/** Calls `onStale` once the note cache has been quiet and holds a newer version than `loadedVer`. */
 export function watchNoteVersion(
   client: QueryClient,
   noteId: string,

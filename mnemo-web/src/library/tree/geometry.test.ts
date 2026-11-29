@@ -64,7 +64,6 @@ describe("resolveTreeDrop", () => {
   it("refuses to nest a folder into its own subtree", () => {
     const nested = [folder({ id: "parent" }), folder({ id: "kid", parentId: "parent" })]
     const rows = [row({ id: "parent", kind: "folder", top: 0, depth: 0 }), row({ id: "kid", kind: "folder", top: 20, depth: 1 })]
-    // Dragging parent onto the middle of kid would strand the subtree.
     const target = resolveTreeDrop({ pointer: { x: 10, y: 30 }, rows, surface, source: folderHandle("parent"), folders: nested })
     expect(target).toBeNull()
   })

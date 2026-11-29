@@ -4,7 +4,6 @@ import { IconButton } from "@/components/ui/icon-button"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 
-/** Replaces the filter row while rows are ticked: what is selected and what can be done to it. */
 export function TrashSelectionBar({
   count,
   busy,

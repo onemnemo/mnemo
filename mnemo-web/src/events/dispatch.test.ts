@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The dispatcher is a switch, and most of its cases are one store call each.
- * The one worth a test is `shutdown`: nothing in the UI shows whether it was
- * handled, and if it is not, the window closes without saving.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { onShutdown, resetShutdownForTests } from "@/app/shutdown"

@@ -7,7 +7,6 @@ import type { TranslateFn } from "@/i18n/types"
 
 import { groupedWarningLines, transferWarningText, withoutTrailingPeriod } from "./transfer-warnings"
 
-// The fake t renders keys and params, not sentences.
 const t: TranslateFn = (ns, key, params) => {
   const rendered = Object.entries(params ?? {})
     .map(([name, value]) => `${name}=${String(value)}`)
@@ -15,7 +14,6 @@ const t: TranslateFn = (ns, key, params) => {
   return rendered ? `${ns}.${key}(${rendered})` : `${ns}.${key}`
 }
 
-// The real English bundle, for assertions on the finished sentence.
 const real: TranslateFn = createTranslate(mergedEnglishBundle())
 
 function mediaFailed(mediaName: string, error: string): TransferWarningDto {
@@ -51,7 +49,6 @@ describe("groupedWarningLines", () => {
     expect(lines).toHaveLength(1)
     expect(lines[0]).toContain("TransferWarnings.AnkiMediaImportFailedCount(")
     expect(lines[0]).toContain("count=100")
-    // The trailing period on the underlying error is gone from the reason that gets spliced in.
     expect(lines[0]).toContain("reason=File is not a supported image (PNG, JPEG, GIF, WebP or BMP)")
     expect(lines[0]).not.toContain("BMP).")
     expect(lines[0]).toContain("file-0.svg")
@@ -85,7 +82,6 @@ describe("groupedWarningLines", () => {
     const lines = groupedWarningLines(real, warnings)
 
     expect(lines).toHaveLength(1)
-    // Says "notes", not a generic "items".
     expect(lines[0]).toBe("2 notes could not be imported. For example: 'a', 'b'.")
     expect(lines[0]).not.toContain(": .")
   })

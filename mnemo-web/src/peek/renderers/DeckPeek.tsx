@@ -24,10 +24,9 @@ const SessionPage = lazy(() =>
   import("@/flashcards/session/SessionPage").then((m) => ({ default: m.SessionPage })),
 )
 
-/** How close to the end of the list the next page is asked for. */
+// Distance from the list end at which the next page is asked for.
 const LOAD_AHEAD = "240px"
 
-/** A deck in the peek: what it is, what it owes, and its cards to read. */
 export function DeckPeek({ deckId }: { deckId: string }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
@@ -44,7 +43,7 @@ export function DeckPeek({ deckId }: { deckId: string }) {
     if (gone) closePeekForItem("deck", deckId)
   }, [gone, deckId])
 
-  // The session ends with the peek, so nothing may claim a study that is no longer running.
+  // Nothing may claim a study once the peek is gone.
   useEffect(() => () => setPeekStudy(null), [])
 
   const views = cards.data?.pages.flatMap((page) => page.items) ?? []
@@ -65,14 +64,13 @@ export function DeckPeek({ deckId }: { deckId: string }) {
     return () => observer.disconnect()
   }, [more, fetchNextPage, views.length])
 
-  // Grades moved the counts, so the deck and the library are read again on the way out.
   const leaveStudy = useCallback(() => {
     setPeekStudy(null)
     void client.invalidateQueries({ queryKey: deckKey(deckId) })
     void client.invalidateQueries({ queryKey: libraryKey })
   }, [client, deckId])
 
-  // The session store is shared with the study page, so a second session is not started over it.
+  // The session store is shared with the study page so no second session starts.
   const study = () => (sessionElsewhere ? openFullFromPeek("flashcard-deck", deckId) : setPeekStudy(deckId))
 
   if (studying) {

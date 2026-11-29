@@ -3,26 +3,14 @@ import type { TranslateFn } from "@/i18n/types"
 
 import type { TrashEntryDto } from "./types"
 
-/** What the host keeps things for, used only while there is no entry to read it from. */
+// Used only while there is no entry to read the period from.
 export const DEFAULT_RETENTION_DAYS = 30
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
-/**
- * How much longer an entry can be recovered ("6 days left").
- *
- * Read from the entry rather than from a retention constant here: the host owns how long
- * something is kept, and a number written into the web app would go stale the day that setting
- * moves. Anything already past its date reads as going shortly rather than as a negative count,
- * because the sweep runs on its own schedule and the row can outlive its own deadline by minutes.
- *
- * Days round up, hours round down. A row deleted a second ago has a few milliseconds under the
- * full retention left, and reading "29 days left" beside a toast that promised 30 makes the app
- * look like it is already counting one down. Hours are the ordinary countdown, where saying more
- * time is left than there is would be the lie instead.
- */
+// Days round up so a fresh row reads its full retention.
 export function formatExpiresIn(expiresAt: string, now: number, t: TranslateFn): string {
   const value = new Date(expiresAt).getTime()
   if (Number.isNaN(value)) return ""
@@ -33,22 +21,16 @@ export function formatExpiresIn(expiresAt: string, now: number, t: TranslateFn):
   return count(t, Math.ceil(left / DAY), "ExpiresDay", "ExpiresDays")
 }
 
-/** The last stretch before an entry goes for good, which the Left column draws in red. */
 const SOON_DAYS = 3
 
-/** True once three days or fewer are left, counting a part day as a whole one like the wording does. */
+// A part day counts as a whole one to match the wording.
 export function expiresSoon(expiresAt: string, now: number): boolean {
   const value = new Date(expiresAt).getTime()
   if (Number.isNaN(value)) return false
   return Math.ceil((value - now) / DAY) <= SOON_DAYS
 }
 
-/**
- * How long this entry gets, in whole days, for the sentence an undo toast puts under its title.
- *
- * Rounded rather than floored: the span is written by the server as a date arithmetic on the
- * instant of the delete, so a 30 day retention comes back a few milliseconds short of 30 days.
- */
+// Rounded rather than floored since the server writes the span a few milliseconds short.
 export function retentionDays(entry: TrashEntryDto): number {
   const from = new Date(entry.deletedAt).getTime()
   const until = new Date(entry.expiresAt).getTime()

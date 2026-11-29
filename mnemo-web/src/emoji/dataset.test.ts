@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import { buildEmojiIndex } from "./dataset"
 
-// Fixtures rather than the shipped data: these assert how the index is assembled,
-// and pinning them to real emoji would make the test fail whenever the dataset
-// adds a keyword.
 const BY_EMOJI = {
   "🧬": { name: "dna", group: "Objects" },
   "😀": { name: "grinning face", group: "Smileys & Emotion" },
@@ -27,7 +24,6 @@ describe("buildEmojiIndex", () => {
   it("keeps an emoji in every category that claims it", () => {
     const dna = build().byChar.get("🧬")
 
-    // Curated into both study sciences, and its Unicode group adds a third.
     expect(dna?.categories).toEqual(expect.arrayContaining(["science", "medicine", "objects"]))
   })
 
@@ -50,7 +46,6 @@ describe("buildEmojiIndex", () => {
 
     expect(dna?.keywords).toContain("dna")
     expect(dna?.keywords).toContain("evolution")
-    // Reaches it through the alias table, which the dataset knows nothing about.
     expect(dna?.keywords).toContain("genetics")
     expect(new Set(dna?.keywords).size).toBe(dna?.keywords.length)
   })

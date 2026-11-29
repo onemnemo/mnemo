@@ -2,24 +2,20 @@ import { create } from "zustand"
 
 import { getSettingValue } from "@/settings/store"
 
-// Mirrors Mnemo.Core ToastType. Each maps to a --toast-accent-* / --toast-icon-badge-*
-// token pair in the theme (see ToastHost).
+// Must match Mnemo.Core ToastType. Each maps to a token pair in the theme.
 export type ToastType = "info" | "success" | "warning" | "action" | "progress"
 
 export interface ToastAction {
   label: string
   onClick: () => void
-  /** Dismiss the toast after the handler runs (default true). */
   dismissAfter?: boolean
 }
 
 export interface ToastOptions {
   description?: string
-  /** Milliseconds before auto-dismiss; 0 keeps it until dismissed. Default 5000. */
   durationMs?: number
   primary?: ToastAction
   secondary?: ToastAction
-  /** Fired only on explicit user dismiss (the x control), not auto-dismiss or actions. */
   onDismissed?: () => void
 }
 
@@ -77,7 +73,6 @@ export const useToastStore = create<ToastState>((set) => ({
       revision: 0,
     }
     const showPopup = getSettingValue("App.EnableToasts", true)
-    // Keep the newest MAX_VISIBLE on screen.
     set((state) => ({ toasts: showPopup ? [...state.toasts, toast].slice(-MAX_VISIBLE) : state.toasts }))
     return id
   },
@@ -104,7 +99,6 @@ export const useToastStore = create<ToastState>((set) => ({
 
 type ProgressToastOptions = Omit<ToastOptions, "durationMs">
 
-/** Convenience API: `toast.success("Saved")`, `toast.progress("Exporting")`. */
 export const toast = {
   info: (title: string, options?: ToastOptions) => useToastStore.getState().spawn("info", title, options),
   success: (title: string, options?: ToastOptions) => useToastStore.getState().spawn("success", title, options),

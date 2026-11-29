@@ -52,8 +52,6 @@ describe("score", () => {
   })
 
   it("does not treat query punctuation as a pattern", () => {
-    // Regex metacharacters reach the word-start test; unescaped, "a.b" would match
-    // "axb" and, worse, "(" would throw.
     expect(() => score(hit({ id: "a", kind: "note", title: "Notes (draft)" }), "(")).not.toThrow()
     expect(score(hit({ id: "a", kind: "note", title: "axb" }), "a.b")).toBe(0)
   })

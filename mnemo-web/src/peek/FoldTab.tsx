@@ -3,9 +3,9 @@ import { Z_LAYERS } from "@/lib/z-layers"
 
 import { PageGlyph, type PeekKind } from "./PageGlyph"
 
+// Pixels the tab drops below the bar.
 const TAB_DROP = 96
 
-/** The folded peek as a small tab on the window edge, below the page bar. */
 export function FoldTab({
   title,
   emoji,

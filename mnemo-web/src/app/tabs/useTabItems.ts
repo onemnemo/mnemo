@@ -29,7 +29,6 @@ function useTabLabels(): TabLabels {
   )
 }
 
-/** The strip's tabs, titled from the library, with saved tabs for deleted pages dropped once. */
 export function useTabItems(): { items: TabItem[]; activeKey: string } {
   const labels = useTabLabels()
   const library = useLibraryData()

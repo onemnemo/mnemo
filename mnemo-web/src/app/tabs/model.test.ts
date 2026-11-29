@@ -1,12 +1,3 @@
-/**
- * The tab model, away from any window: what the close verbs take, where the page lands when
- * its own tab goes, and how each tab's own history moves.
- *
- * Two lists carry the same tabs in the strip's menu logic, so the range a verb takes down and
- * the tab the page lands on afterwards are worked out here. The answer that looks right for
- * closing one tab is wrong for closing a row of them.
- */
-
 import { describe, expect, it } from "vitest"
 
 import {

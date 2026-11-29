@@ -1,4 +1,3 @@
-/* The floating shape: a card off the window edge, under the tab strip. */
 .peek-floating {
   position: absolute;
   top: 4px;
@@ -8,7 +7,6 @@
   background: var(--canvas);
   box-shadow: var(--e-pop), 0 0 0 1px var(--line-soft);
 }
-/* The card starts below the row top, so a shorter bar centres its icons on the page bar. */
 .peek-floating .peek-header {
   height: 36px;
 }
@@ -17,7 +15,6 @@
   box-shadow: var(--e-pop), 0 0 0 1px var(--line);
 }
 
-/* The page head and the note's own document share the gutter the table handles hang into. */
 .peek-doc {
   flex-shrink: 0;
   padding: 8px 28px 32px;
@@ -44,7 +41,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Blocks that cannot wrap scroll inside their own box instead of pushing the prose sideways. */
 .peek-doc .notes-doc :where(.notes-code-frame, .notes-table-scroll) {
   max-width: 100%;
 }

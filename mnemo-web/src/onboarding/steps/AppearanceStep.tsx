@@ -5,10 +5,6 @@ import { Block } from "@/settings/components/kit"
 
 import { Head } from "./kit"
 
-/**
- * The theme and the accent. Both apply as they are picked, so the screen behind the
- * question is its own preview.
- */
 export function AppearanceStep() {
   const t = useT()
 

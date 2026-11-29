@@ -17,7 +17,6 @@ describe("preferredCategories", () => {
   })
 
   it("ranks the category with more hits first", () => {
-    // Three medicine words against one science word.
     expect(preferredCategories("clinical anatomy and pathology, plus biology")[0]).toBe("medicine")
   })
 

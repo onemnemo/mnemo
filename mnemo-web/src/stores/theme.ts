@@ -10,32 +10,24 @@ import {
   type ThemePreference,
 } from "@/lib/themes"
 
-// The chosen theme lives in backend settings (Appearance.Theme), shared with the
-// desktop app. It is hydrated at startup (see SettingsProvider) and persisted on
-// change. localStorage is kept only as a first-paint hint so a returning user does
-// not flash the default theme before hydration completes - it is a cache, not the
-// source of truth (see the early-apply script in index.html).
+// The backend setting is the source of truth. localStorage is only a first-paint cache so the default theme does not flash.
 const PAINT_HINT_KEY = "mnemo.theme"
 
 function applyTheme(theme: ThemeId, preference: ThemePreference): void {
   swapQuietly(() => document.documentElement.setAttribute("data-theme", theme))
   try {
-    // The preference, not the resolved theme: a machine that changed its mind while
-    // the app was closed should paint the new answer, not the one from last time.
+    // Stores the preference so a change made while the app was closed shows on launch.
     localStorage.setItem(PAINT_HINT_KEY, preference)
   } catch {
-    // Non-fatal: the theme still applies for this session.
+    // Non-fatal so the theme still applies for this session.
   }
 }
 
 interface ThemeState {
-  /** What the user chose. */
   preference: ThemePreference
-  /** What that renders as, and what is on `data-theme`. */
   theme: ThemeId
-  /** Apply a preference from persisted settings without writing back (startup). */
+  // Applies without writing back. Used at startup.
   hydrate: (preference: ThemePreference) => void
-  /** Change the preference and persist it to backend settings. */
   setPreference: (preference: ThemePreference) => void
 }
 
@@ -51,16 +43,12 @@ export const useThemeStore = create<ThemeState>((set) => ({
     const theme = themeFor(preference)
     applyTheme(theme, preference)
     set({ preference, theme })
-    // Fire-and-forget: the DOM already reflects the change; persistence is durable
-    // background work the user does not wait on.
+    // Not awaited since the DOM already shows the change.
     void putTheme(preference)
   },
 }))
 
-// One listener for the life of the process rather than a subscription per component:
-// the operating system flipping is a fact about the machine, and the store decides
-// whether it is currently being followed. Re-applying while the preference is explicit
-// would override a choice the user made on purpose.
+// Only follows the OS while the preference is system so an explicit choice is not overridden.
 watchSystemTheme((theme) => {
   const state = useThemeStore.getState()
   if (state.preference !== "system" || state.theme === theme) return

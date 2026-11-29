@@ -1,25 +1,18 @@
 import { BAND_EXTENT, bandStops, brandMark, ICON_PATHS, type LogoId } from "./marks"
 
-/**
- * The OS icon for a logo: the petals on a white rounded tile, drawn straight onto a
- * canvas with Path2D rather than through an SVG image, which WebKit can refuse to
- * paint onto a canvas it then lets us read back.
- */
+// Draws with Path2D because WebKit can refuse to paint an SVG onto a readable canvas.
 
-/** Which file the host wants: Windows takes an ICO, Linux and macOS a single PNG. */
 export type IconFormat = "ico" | "png256" | "png1024"
 
-/** Bumped when the drawing changes, so a host holding the old render is sent a new one. */
+// Bumped when the drawing changes so a host gets a new render.
 const RENDER_VERSION = 1
 
-/** Identifies one render. The accent only matters to the accent logo. */
 export function iconKey(logo: LogoId, accent: string): string {
   return logo === "accent" ? `v${RENDER_VERSION}:accent:${accent}` : `v${RENDER_VERSION}:${logo}`
 }
 
 const ICO_SIZES = [16, 24, 32, 48, 64, 256]
 
-/** The tile and mark, in a 256 box for Windows and Linux or on Apple's 1024 grid. */
 const GEOMETRY = {
   tile: { box: 256, inset: 8, radius: 56, markWidth: 180 },
   mac: { box: 1024, inset: 100, radius: 185, markWidth: 618 },
@@ -51,7 +44,7 @@ async function renderPng(size: number, shape: keyof typeof GEOMETRY, logo: LogoI
   ctx.translate((g.box - g.markWidth) / 2, (g.box - 50 * scale) / 2)
   ctx.scale(scale, scale)
   ctx.fillStyle = markFill(ctx, logo, accentFill)
-  // A colour the canvas cannot parse is ignored, which would paint the mark white on the tile.
+  // An unparsed colour is ignored and would paint the mark white on the tile.
   if (ctx.fillStyle === TILE) throw new Error(`Unpaintable accent: ${accentFill}`)
   for (const d of ICON_PATHS) ctx.fill(new Path2D(d))
 
@@ -75,7 +68,7 @@ function toPng(canvas: HTMLCanvasElement) {
   })
 }
 
-/** An ICO whose entries are PNGs, which Windows has read since Vista. */
+// Windows has read PNG entries in an ICO since Vista.
 export function encodeIco(entries: { size: number; png: Uint8Array }[]): Uint8Array {
   const headerSize = 6 + entries.length * 16
   const total = headerSize + entries.reduce((sum, entry) => sum + entry.png.length, 0)
@@ -101,10 +94,7 @@ export function encodeIco(entries: { size: number; png: Uint8Array }[]): Uint8Ar
   return out
 }
 
-/**
- * The accent as a canvas can paint it, always the light-theme value so the OS icon
- * does not change colour with the theme.
- */
+// Always the light value so the OS icon does not change with the theme.
 export function lightAccentFill(accent: string): string {
   const probe = document.createElement("span")
   probe.dataset.theme = "light"

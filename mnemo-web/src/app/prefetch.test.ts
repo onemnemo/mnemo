@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Which routes a launch warms, and when it warms nothing.
- *
- * The warm-up is invisible when it works and invisible when it does not, so the only thing
- * standing between "we prefetch the resumed route" and "we prefetch nothing, silently" is
- * this file. The scheduler is injected rather than waited on: what matters is which routes
- * get asked for, not how long the browser sat idle first.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useSettingsStore } from "@/settings/store"
@@ -18,13 +9,10 @@ import { useTabs } from "./tabs/store"
 import { queryClient } from "./query-client"
 import { startRoutePrefetch, warmTabRoute } from "./prefetch"
 
-// Stubbed rather than spied on: the real one starts dynamic imports, and a suite that
-// pulls ten page modules into jsdom is measuring something other than the warm-up.
-// DEFAULT_ROUTE comes along because the router reads it from the same module.
+// The real routes module would pull every page into jsdom.
 const warmRoute = vi.hoisted(() => vi.fn())
 vi.mock("@/app/routes", () => ({ warmRoute, DEFAULT_ROUTE: "overview" }))
 
-/** Runs the warm-up on demand, standing in for the browser's idle period. */
 function manualSchedule() {
   let pending: (() => void) | undefined
   const schedule = (run: () => void) => {
@@ -35,7 +23,6 @@ function manualSchedule() {
   }
   return {
     schedule,
-    /** Fires the scheduled warm-up, as an idle period would. */
     idle(): void {
       pending?.()
     },
@@ -47,7 +34,6 @@ beforeEach(() => {
   warmRoute.mockClear()
 })
 
-/** What the last session left: the tabs it had and which one was showing. */
 function leaveTabs(routes: string[], active = 0): void {
   localStorage.setItem("mnemo.tabs", JSON.stringify({ tabs: routes.map((route) => ({ route })), active }))
 }
@@ -119,7 +105,6 @@ describe("startRoutePrefetch", () => {
 
     startRoutePrefetch(timer.schedule)
 
-    // The point of the whole thing: it competes with nothing during the paint.
     expect(warmRoute).not.toHaveBeenCalled()
   })
 
@@ -134,8 +119,6 @@ describe("startRoutePrefetch", () => {
   })
 
   it("is inert by default, so a mounted shell in a test fetches nothing", () => {
-    // The default scheduler is chosen at import time from the mode, and tests run in one
-    // where warming ten chunks nothing awaits is only a source of stray rejections.
     leaveTabs(["trash"])
 
     startRoutePrefetch()

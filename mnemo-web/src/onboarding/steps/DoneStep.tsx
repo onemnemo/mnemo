@@ -3,7 +3,6 @@ import { useT } from "@/i18n/useT"
 
 import { ShortcutList } from "./ShortcutList"
 
-/** The closing statement. No Save button, because nothing was waiting on one. */
 export function DoneStep({ name, leaving, onStart }: { name: string; leaving: boolean; onStart: () => void }) {
   const t = useT()
 

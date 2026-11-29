@@ -4,25 +4,10 @@ import { DEFAULT_ROUTE, isRouteKey, type RouteKey } from "@/app/route-keys"
 import { canonicalRoute, routeKeyOf, routeParamsOf } from "@/app/tabs/route"
 import { OverviewRoute } from "@/overview/page/OverviewRoute"
 
-/**
- * How each module's code is fetched.
- *
- * Every page except Overview is loaded on demand. The entry chunk is what the window
- * waits on before it can paint anything, so a module that most launches never open has
- * no business being in it: the notes editor drags in ProseMirror and the mapper, the
- * mindmap its render substrate, and the flashcards pages KaTeX.
- *
- * Overview is deliberately absent: it is DEFAULT_ROUTE, so loading it on demand would
- * put a round trip in front of the most common launch of all.
- *
- * The loaders are separate from the components because app/prefetch.ts warms a chunk
- * before its route is shown. Both sides name one import specifier per module, so a
- * prefetch can never fetch a different chunk from the one the route goes on to render.
- */
+// Overview stays in the entry chunk as the default route. Loaders and components share one import specifier so prefetch warms the same chunk.
 const LOAD = {
   notes: () => import("@/notes/page/NotesRoute"),
-  // One module, two pages: the gallery and a single map open. They are separate chunks
-  // because opening a map from the gallery should not have paid for the gallery again.
+  // Separate chunks so opening a map does not reload the gallery.
   mindmap: () => import("@/mindmap/page/MindmapRoute").then((m) => ({ default: m.MindmapRoute })),
   mindmapLibrary: () =>
     import("@/mindmap/page/MindmapLibraryRoute").then((m) => ({ default: m.MindmapLibraryRoute })),
@@ -49,9 +34,6 @@ const PAGE = {
   trash: lazy(LOAD.trash),
 }
 
-// Client-side routing: which page renders for a route key. The sidebar model
-// (categories, items, order, visibility) is server-sourced - see src/nav.
-
 type PageRenderer = (params: readonly string[]) => ReactNode
 
 const PAGES: Record<RouteKey, PageRenderer> = {
@@ -61,8 +43,7 @@ const PAGES: Record<RouteKey, PageRenderer> = {
       <PAGE.notes noteId={p[0]} />
     </Suspense>
   ),
-  // One route key, two pages: "#/mindmap" is the gallery and "#/mindmap/{id}" is that map open. A
-  // second key would need every link to know which of the two it was pointing at.
+  // One key with two pages because a second key would make every link pick one.
   mindmap: (p) =>
     p[0] ? (
       <Suspense fallback={<div className="min-h-full" />}>
@@ -105,7 +86,7 @@ const PAGES: Record<RouteKey, PageRenderer> = {
   ),
 }
 
-/** The chunk a route key needs, for prefetching. Keys absent here are already loaded. */
+// Keys absent here are already loaded.
 const CHUNKS: Record<string, (params: readonly string[]) => Promise<unknown>> = {
   notes: LOAD.notes,
   mindmap: (p) => (p[0] ? LOAD.mindmap() : LOAD.mindmapLibrary()),
@@ -123,34 +104,23 @@ export interface ResolvedRoute {
   element: ReactNode
 }
 
-/**
- * Which page a location hash names, without building it. Unknown routes come back as
- * the default one, so a wrong hash never blanks the shell.
- */
+// Unknown routes fall back to the default so a wrong hash never blanks the shell.
 function matchRoute(hash: string): { key: RouteKey; params: readonly string[] } {
   const route = canonicalRoute(hash)
   const key = routeKeyOf(route)
   return { key: isRouteKey(key) ? key : DEFAULT_ROUTE, params: routeParamsOf(route) }
 }
 
-/** Parses a location hash ("#/mindmap/abc") into a resolved route. */
 export function resolveRoute(hash: string): ResolvedRoute {
   const { key, params } = matchRoute(hash)
   return { key, params, element: PAGES[key](params) }
 }
 
-/**
- * Starts fetching the code a route needs, ahead of anyone going there.
- *
- * Nothing waits on the result: a route that is opened before the fetch lands joins the
- * same import rather than starting a second one, and one that is never opened has cost
- * an idle download. Routes whose code is already in the entry chunk do nothing.
- */
+// Nothing waits on the result. Routes already in the entry chunk do nothing.
 export function warmRoute(hash: string): void {
   const { key, params } = matchRoute(hash)
   if (!Object.hasOwn(CHUNKS, key)) return
   void CHUNKS[key]?.(params)?.catch(() => {
-    // A warm that fails is not a failure: the route retries the import when it renders,
-    // and that attempt is the one that gets to show the user an error.
+    // The route retries the import when it renders so a failed warm is not reported.
   })
 }

@@ -4,7 +4,7 @@ export type WindowPlatform = "mac" | "windows" | "linux"
 
 const FORCED = /[?&]platform=(mac|windows|linux)\b/
 
-/** The platform the window chrome is drawn for. A dev build can force one with ?platform=. */
+// A dev build can force one with ?platform=.
 export function windowPlatform(): WindowPlatform {
   if (import.meta.env.DEV && typeof location !== "undefined") {
     const forced = FORCED.exec(location.search)

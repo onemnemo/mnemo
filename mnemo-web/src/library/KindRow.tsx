@@ -13,7 +13,6 @@ import { routeOfItem } from "./selection"
 import type { ItemRowModel } from "./tree-model"
 import { KIND_ICON } from "./types"
 
-/** A deck or a map in the tree. */
 export function KindRow({
   row,
   treeKey,

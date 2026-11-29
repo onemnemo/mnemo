@@ -1,9 +1,3 @@
-/**
- * Where a roving radio group's selection moves for a key, or null for a key that does not move it.
- *
- * The arrows step and wrap, Home and End jump to the ends, and `skip` names indexes that cannot be
- * chosen. Each group keeps its own focus call.
- */
 export function rovingIndex(key: string, index: number, count: number, skip?: (at: number) => boolean): number | null {
   let start: number
   let direction: 1 | -1

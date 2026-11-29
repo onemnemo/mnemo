@@ -9,13 +9,7 @@ import { useSettingsStore } from "@/settings/store"
 
 import { Head } from "./kit"
 
-/**
- * Name, picture and colour.
- *
- * The name is the one answer here not written through on every keystroke: half a typed
- * word is not a name, so it commits when the step is left. Picture and colour are
- * settings in their own right and write as they are changed.
- */
+// The name commits on leaving the step so a half typed word is never saved.
 export function IdentityStep({
   name,
   onNameChange,

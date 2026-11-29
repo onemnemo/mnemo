@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Saved tabs whose page is gone are dropped once the library has answered. While it is loading
- * or has failed, a missing item proves nothing, so no tab may be dropped.
- */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

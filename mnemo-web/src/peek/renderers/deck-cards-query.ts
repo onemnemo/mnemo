@@ -7,7 +7,7 @@ import { PAGE_SIZE } from "@/flashcards/deck/cards"
 
 import { nextCardOffset } from "./deck-cards"
 
-/** Under the deck's own key, so every card mutation that invalidates the deck refreshes it. */
+// Under the deck key so every card mutation that invalidates the deck refreshes it.
 export function useDeckCardsPaged(deckId: string) {
   return useInfiniteQuery<CardPageDto, ApiError>({
     queryKey: [...deckKey(deckId), "peek-cards"],

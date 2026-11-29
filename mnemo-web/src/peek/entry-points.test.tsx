@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The three ways into the peek from the library tree, checked against the real row: the
- * right-click entry, Alt and Enter on a focused row, and Alt and click. All three have to
- * open the row's own note and none of them may navigate, which is the whole difference
- * from clicking the row.
- */
-
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

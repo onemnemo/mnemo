@@ -17,7 +17,6 @@ import type { TrashEntryDto } from "@/trash/types"
 import { DestinationMenu } from "./DestinationMenu"
 import { FOLDS_NARROW, SHOWS_ON_HOVER, TRASH_GRID } from "./grid"
 
-/** One deleted thing: what it was, where it came from, when it went and how long is left. */
 export const TrashRow = memo(function TrashRow({
   entry,
   now,
@@ -32,10 +31,8 @@ export const TrashRow = memo(function TrashRow({
   entry: TrashEntryDto
   now: number
   busy: boolean
-  /** Set once a restore answered that this entry has nowhere to go. */
   needsDestination: boolean
   selected: boolean
-  /** True once any row is ticked, which keeps every checkbox showing. */
   anySelected: boolean
   onToggle: (id: string) => void
   onRestore: (entry: TrashEntryDto, destinationId?: string) => void
@@ -45,8 +42,7 @@ export const TrashRow = memo(function TrashRow({
   const language = useI18nStore((state) => state.language)
   const reasonId = useId()
 
-  // A build without the module that owns the kind can still show the row, so somebody can see
-  // what is being kept and can throw it away, but it cannot put it back.
+  // Without the owning module the row can still be purged but not restored.
   const unavailable = !entry.sourceAvailable
 
   const contained =
@@ -104,7 +100,6 @@ export const TrashRow = memo(function TrashRow({
             title={unavailable ? t("Trash", "SourceUnavailable") : undefined}
             aria-describedby={unavailable ? reasonId : undefined}
             onClick={() => onRestore(entry)}
-            // Stays on the row under 760px, where there is no room for a hover to reveal it.
             className={cn(!selected && "@max-[760px]:opacity-100", !selected && SHOWS_ON_HOVER)}
           >
             {t("Trash", "Restore")}

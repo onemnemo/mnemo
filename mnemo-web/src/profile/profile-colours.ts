@@ -41,14 +41,13 @@ export type ProfileColour = (typeof PROFILE_COLOURS)[number]["id"]
 
 export const DEFAULT_PROFILE_COLOUR: ProfileColour = "default"
 
-/** Returns a supported colour, including for settings written by a newer build. */
+// Settings written by a newer build can hold an unknown colour.
 export function profileColour(value: string): ProfileColour {
   return PROFILE_COLOURS.some((colour) => colour.id === value)
     ? (value as ProfileColour)
     : DEFAULT_PROFILE_COLOUR
 }
 
-/** Up to two characters, taken from the first and last words. */
 export function profileInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean)
   if (words.length === 0) return "M"

@@ -1,10 +1,7 @@
 import { useI18nStore } from "@/i18n/store"
 import type { TranslateFn } from "@/i18n/types"
 
-/**
- * A count-bearing string as two literal keys. Languages with one form (Japanese) repeat the
- * same text under both.
- */
+// Japanese repeats the same text under both keys.
 export interface PluralKeys {
   one: string
   many: string
@@ -25,10 +22,7 @@ function rulesFor(locale: string): Intl.PluralRules {
   return rules
 }
 
-/**
- * Which of the pair a count takes in `locale` (the active UI language when omitted). Only the
- * CLDR "one" category reads the one key; every other category, zero included, reads many.
- */
+// Only the CLDR one category reads the one key. Zero reads many.
 export function pluralKey(keys: PluralKeys, count: number, locale?: string): string {
   const category = rulesFor(locale ?? useI18nStore.getState().language).select(count)
   return category === "one" ? keys.one : keys.many
@@ -36,7 +30,6 @@ export function pluralKey(keys: PluralKeys, count: number, locale?: string): str
 
 const formatsByLocale = new Map<string, Intl.NumberFormat>()
 
-/** A count written the way `locale` (the active UI language when omitted) groups its digits. */
 export function formatCount(count: number, locale?: string): string {
   const tag = locale ?? useI18nStore.getState().language
   let format = formatsByLocale.get(tag)
@@ -51,11 +44,7 @@ export function formatCount(count: number, locale?: string): string {
   return format.format(count)
 }
 
-/**
- * The key a count reads for a base name: `Base_one`, `Base_few`, `Base_many` or `Base_other` by the
- * language's CLDR category, then `Base_other`, then `Base`. A key is present when `translate` returns
- * something other than the key itself.
- */
+// Falls back to Base_other then Base. A key is present when translate returns something other than the key.
 export function pluralKeyFor(translate: (key: string) => string, base: string, count: number, locale?: string): string {
   const category = rulesFor(locale ?? useI18nStore.getState().language).select(count)
   for (const key of [`${base}_${category}`, `${base}_other`]) {
@@ -64,10 +53,7 @@ export function pluralKeyFor(translate: (key: string) => string, base: string, c
   return base
 }
 
-/**
- * Translates the form `count` takes, with `{count}` filled in beside any other params; the count wins a
- * clash. `keys` is a base name resolved by `pluralKeyFor`, or a literal One and Many pair.
- */
+// The count replaces any param with the same name.
 export function tPlural(
   t: TranslateFn,
   ns: string,

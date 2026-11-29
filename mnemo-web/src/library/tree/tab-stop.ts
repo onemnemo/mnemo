@@ -1,6 +1,5 @@
 import { createContext } from "react"
 
-/** Which row of a tree is its Tab stop. Rows subscribe to their own answer, so a move re-renders two rows. */
 export interface TabStopStore {
   get: () => string | null | undefined
   set: (key: string | null) => void
@@ -24,5 +23,5 @@ export function createTabStopStore(initial: string | null | undefined): TabStopS
   }
 }
 
-/** Outside a tree every row is a Tab stop. */
+// Outside a tree every row is a Tab stop.
 export const TabStopContext = createContext<TabStopStore>(createTabStopStore(undefined))

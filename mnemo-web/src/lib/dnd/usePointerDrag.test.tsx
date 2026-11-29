@@ -12,8 +12,6 @@ interface Handle {
 type Target = { where: string };
 type Plan = { moved: string };
 
-// A React 19 concurrent-root harness: no @testing-library needed, just a hook
-// captured into a module ref and driven with real window events.
 let api: PointerDrag<Handle, Target> | null = null;
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
@@ -42,7 +40,6 @@ function unmount() {
   api = null;
 }
 
-/** A synthetic press event carrying only what the hook reads. */
 function pressEvent(x: number, y: number, button = 0): Parameters<PointerDrag<Handle, Target>['press']>[0] {
   const target = document.createElement('button');
   return { button, pointerType: 'mouse', pointerId: 1, clientX: x, clientY: y, target } as never;
@@ -88,7 +85,7 @@ describe('usePointerDrag state machine', () => {
     act(() => {
       api!.press(pressEvent(100, 100), { id: 'a' });
     });
-    fire(windowEvent('pointermove', 103, 103)); // within 5px on both axes
+    fire(windowEvent('pointermove', 103, 103));
     expect(api!.handle).toBeNull();
     fire(windowEvent('pointerup', 103, 103));
     expect(onDrop).not.toHaveBeenCalled();
@@ -100,10 +97,10 @@ describe('usePointerDrag state machine', () => {
     act(() => {
       api!.press(pressEvent(100, 100), { id: 'a' });
     });
-    fire(windowEvent('pointermove', 110, 110)); // armed, but under the 24px commit distance
+    fire(windowEvent('pointermove', 110, 110));
     expect(api!.handle).toEqual({ id: 'a' });
     expect(api!.target).toBeNull();
-    fire(windowEvent('pointermove', 140, 140)); // past commit distance: a target appears
+    fire(windowEvent('pointermove', 140, 140));
     expect(api!.target).toEqual({ where: 'target' });
     fire(windowEvent('pointerup', 140, 140));
     expect(onDrop).toHaveBeenCalledExactlyOnceWith({ moved: 'plan' });
@@ -172,7 +169,6 @@ describe('usePointerDrag state machine', () => {
     fire(windowEvent('pointermove', 140, 140));
     fire(windowEvent('pointerup', 140, 140));
     expect(api!.suppressClick('a')).toBe(true);
-    // The suppression is spent; a second click is a real one.
     expect(api!.suppressClick('a')).toBe(false);
   });
 
@@ -234,7 +230,7 @@ describe('usePointerDrag state machine', () => {
   it('ignores a press that starts inside an ignored selector', () => {
     const onDrop = vi.fn();
     render(baseOptions({ ignorePressWithin: 'button', onDrop }));
-    const event = pressEvent(100, 100); // target is a <button>
+    const event = pressEvent(100, 100);
     act(() => {
       api!.press(event, { id: 'a' });
     });

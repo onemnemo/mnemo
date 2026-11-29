@@ -1,26 +1,16 @@
 import type { NoteSummaryDto } from "@/api/types"
 
-/** The part of a note the hierarchy reads, so a lighter record than the full summary can use it. */
 export interface HierarchyNote {
   id: string
   parentNoteId: string | null
 }
 
-/** Which note sits under which, as the sidebar draws it. */
 export interface NoteHierarchy<T extends HierarchyNote = NoteSummaryDto> {
-  /** Notes drawn at the top level of their folder, in input order. */
   tops: readonly T[]
-  /** Direct children per drawn parent, in input order. */
   childrenOf: ReadonlyMap<string, readonly T[]>
-  /** The drawn parent of every nested note. Top-level notes have no entry. */
   parentOf: ReadonlyMap<string, string>
 }
 
-/**
- * A note goes under its stored parent only when both sit in the same folder. A missing or
- * trashed parent, a parent in another folder or the cut point of a loop puts it at the top
- * of its own folder. Every note lands once and siblings keep the input order.
- */
 export function buildNoteHierarchy<T extends HierarchyNote>(
   notes: readonly T[],
   folderOf: (note: T) => string | null,
@@ -51,7 +41,7 @@ export function buildNoteHierarchy<T extends HierarchyNote>(
   }
 
   for (const note of notes) if (!parentOf.has(note.id)) reach(note.id)
-  // What is still unreached hangs off a loop. Walk up to the loop and cut it there.
+  // Unreached notes hang off a parent loop so the loop is cut here.
   for (const note of notes) {
     if (reached.has(note.id)) continue
     const walked = new Set<string>()
@@ -79,7 +69,6 @@ export function buildNoteHierarchy<T extends HierarchyNote>(
   return { tops, childrenOf, parentOf }
 }
 
-/** The drawn ancestors of a note, topmost first. Empty for a top-level note. */
 export function drawnAncestors(id: string, hierarchy: Pick<NoteHierarchy, "parentOf">): string[] {
   const chain: string[] = []
   let parentId = hierarchy.parentOf.get(id)
@@ -90,10 +79,7 @@ export function drawnAncestors(id: string, hierarchy: Pick<NoteHierarchy, "paren
   return chain.reverse()
 }
 
-/**
- * The stored parent chain of a note, topmost first. It stops at a missing parent or a
- * repeat. The breadcrumb and the tab tooltips show this chain.
- */
+// Stops at a repeat because stored data can hold a loop.
 export function storedAncestors(
   note: NoteSummaryDto,
   notesById: ReadonlyMap<string, NoteSummaryDto>,

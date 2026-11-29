@@ -3,16 +3,14 @@ import { useEffect, useState } from "react"
 import { searchHost } from "./host"
 import { hostAnswerOf, MIN_HOST_QUERY, type HostAnswer } from "./model"
 
-/** How long typing has to pause before the Host is asked. */
 export const HOST_DEBOUNCE_MS = 150
 
 export interface HostSearch {
-  /** The latest answer, which stays up while the next one is pending so rows do not flicker. */
+  // Stays up while the next answer is pending so rows do not flicker.
   answer: HostAnswer | null
   pending: boolean
 }
 
-/** Asks the Host for page text, cards and maps once typing pauses, and aborts the request a keystroke replaces. */
 export function useHostSearch(query: string): HostSearch {
   const trimmed = query.trim()
   const asked = trimmed.length >= MIN_HOST_QUERY

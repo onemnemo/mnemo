@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The tabs are saved and restored, so after a render failure the crashed route has to be left
- * out of what is saved, or the next launch lands on the same throw. Other tabs are untouched.
- */
-
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { allowStoredRoute, readStoredTabs, resetStorageState, writeStoredTabs } from "@/app/tabs/storage"

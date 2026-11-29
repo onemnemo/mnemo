@@ -8,16 +8,7 @@ import {
 } from "./categories"
 import type { EmojiEntry, EmojiIndex } from "./types"
 
-/**
- * Turns the shipped emoji data into the index the picker reads.
- *
- * The two datasets are the only place emoji facts come from, so updating the
- * packages updates the picker without anything here or in the UI changing. What
- * this module adds on top is Mnemo's grouping and search vocabulary.
- *
- * Loaded on demand: the data is around 1900 entries across two files, which is
- * not worth carrying in the initial bundle for a picker most sessions never open.
- */
+// Loaded on demand because most sessions never open the picker.
 
 interface RawEmoji {
   readonly name: string
@@ -26,7 +17,6 @@ interface RawEmoji {
 
 let pending: Promise<EmojiIndex> | undefined
 
-/** Builds the index once and hands the same one to every later caller. */
 export function loadEmojiIndex(): Promise<EmojiIndex> {
   pending ??= Promise.all([
     import("unicode-emoji-json/data-by-emoji.json"),
@@ -43,10 +33,6 @@ export function loadEmojiIndex(): Promise<EmojiIndex> {
   return pending
 }
 
-/**
- * Assembles the index from raw data. Exported separately from the loader so it can
- * be driven with fixtures rather than the real 1900-entry files.
- */
 export function buildEmojiIndex(
   byEmoji: Record<string, RawEmoji>,
   ordered: readonly string[],
@@ -60,14 +46,13 @@ export function buildEmojiIndex(
 
   for (const char of ordered) {
     const raw = byEmoji[char]
-    // An emoji present in the order file but not the data file would be a broken
-    // release; skip rather than publish an entry with no name to search.
+    // Ordered but absent from the data. It has no name to search.
     if (!raw) continue
 
     const categories = new Set<EmojiCategoryId>(curatedOf.get(char))
     const group = UNICODE_GROUP_CATEGORY[raw.group]
     if (group) categories.add(group)
-    // Nothing may land in Recent, which is filled from what the user picks.
+    // Recent is filled from user picks so no entry may belong to it.
     categories.delete(RECENT_CATEGORY)
 
     const entry: EmojiEntry = {
@@ -84,7 +69,6 @@ export function buildEmojiIndex(
   return { all, byCategory: groupByCategory(all), byChar }
 }
 
-/** Lowercased, deduped, and with the name included so a name-only match still works. */
 function mergeKeywords(
   name: string,
   datasetKeywords: readonly string[] | undefined,
@@ -128,7 +112,6 @@ function invertAliases(): Map<string, string[]> {
   return result
 }
 
-/** Curated order first, then the rest in Unicode order, so the hand-picked sets lead. */
 function groupByCategory(all: readonly EmojiEntry[]): Map<EmojiCategoryId, EmojiEntry[]> {
   const byChar = new Map(all.map((entry) => [entry.char, entry]))
   const result = new Map<EmojiCategoryId, EmojiEntry[]>()

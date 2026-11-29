@@ -23,7 +23,6 @@ function mergedBundle(language: string): Bundle {
   return merged
 }
 
-/** Count strings outside flashcards that read the count's form from the language's rules. */
 const PAIRS = [
   ["WidgetActivity", "ReviewsTotal"],
   ["WidgetActivity", "ReviewsOnDay"],
@@ -39,7 +38,6 @@ const PAIRS = [
   ["Common", "YearsAgo"],
 ] as const
 
-/** Count strings written as `Base_one` and `Base_other`, picked by the language's plural rules. */
 const SUFFIXED = [
   ["Notes", "WordCount"],
   ["Notes", "OverviewCount"],

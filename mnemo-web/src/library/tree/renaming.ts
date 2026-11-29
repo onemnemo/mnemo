@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect } from "react"
 
-/** Told which row is being renamed, so the tree keeps it drawn while it scrolls out of the window. */
 export const RenamingContext = createContext<(update: (key: string | null) => string | null) => void>(() => {})
 
 export function usePinWhileEditing(treeKey: string, editing: boolean) {

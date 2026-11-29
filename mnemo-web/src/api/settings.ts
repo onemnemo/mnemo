@@ -1,8 +1,6 @@
 import { apiFetch, apiSend } from "@/api/client"
 
-// The app-preferences surface (GET/PUT /api/settings), backed by the same setting
-// keys the desktop app uses. Theme is the lowercase id the SPA renders with; the
-// backend maps it to the canonical name it persists.
+// The backend maps this lowercase theme id to the name it stores.
 export interface AppSettings {
   theme: string
   language: string

@@ -6,7 +6,6 @@ import { ACCENTS } from "@/lib/accents"
 const tokens = readFileSync(new URL("./tokens.css", import.meta.url), "utf-8")
 const accents = readFileSync(new URL("./accents.css", import.meta.url), "utf-8")
 
-/** The light --accent of a preset: tokens.css for the default, the light block of accents.css otherwise. */
 function lightAccent(id: string): string | null {
   if (id === "blue") {
     const light = tokens.slice(tokens.indexOf('[data-theme="light"]'))
@@ -32,7 +31,6 @@ describe("--accent-paper", () => {
   })
 })
 
-/** Relative luminance of an `oklch(l c h)` colour, through linear sRGB. */
 function luminance(oklch: string): number {
   const [l, c, h] = /oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)/.exec(oklch)!.slice(1).map(Number)
   const a = c * Math.cos((h * Math.PI) / 180)
@@ -54,7 +52,7 @@ function askedFill(id: string): string | null {
 describe("--accent-paper-asked", () => {
   const glyph = luminance(/--paper-fg:\s*([^;]+);/.exec(tokens)![1])
 
-  it.each(ACCENTS.map((accent) => accent.id))("carries the white ? at 4.5:1 or more on %s", (id) => {
+  it.each(ACCENTS.map((accent) => accent.id))("keeps the white ? at 4.5:1 contrast or more on %s", (id) => {
     const fill = askedFill(id)
     expect(fill).not.toBeNull()
     expect((glyph + 0.05) / (luminance(fill!) + 0.05)).toBeGreaterThanOrEqual(4.5)

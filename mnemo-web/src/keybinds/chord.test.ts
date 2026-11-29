@@ -1,28 +1,12 @@
-/**
- * How a chord is spelled on screen, and what a key press turns into.
- *
- * The display map matters more than it looks: the canonical form is Avalonia's key
- * enum, so an unmapped token leaks straight through to a page whose entire job is to
- * tell someone which key to press. `D0` and `NumPad0` are the two the shipped catalog
- * actually uses.
- *
- * `isMac` is decided once, when the module is imported, so a suite that imports it plainly
- * pins whichever machine happens to run it. The platform is declared here instead, and both
- * spellings are covered: the mac one is a different set of glyphs and a different modifier
- * key, and asserting only the other platform's is how it stayed unchecked.
- */
-
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
-// Hoisted above the import below, which is the only window in which `navigator` can be set
-// for a module that reads it as it loads.
+// Hoisted above the import because navigator must be set before the module loads.
 vi.hoisted(() => {
   vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" })
 })
 
 import { chordFromEvent, formatChord, formatChordParts, parseChord } from "./chord"
 
-/** A KeyboardEvent stand-in; only `code`, `key` and the modifier flags are read. */
 function press(code: string, modifiers: Partial<KeyboardEvent> = {}): KeyboardEvent {
   return { code, key: "", ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...modifiers } as KeyboardEvent
 }
@@ -55,8 +39,6 @@ describe("formatChordParts", () => {
   })
 
   it("drops the redundant Ctrl when Primary is already Ctrl on this platform", () => {
-    // Primary and Ctrl are the same physical key off macOS, so printing both would
-    // ask for a modifier to be held twice.
     expect(formatChordParts("Ctrl+Primary+K")).toEqual(["Ctrl", "K"])
   })
 })
@@ -88,8 +70,7 @@ describe("chordFromEvent", () => {
 })
 
 describe("on macOS", () => {
-  // Its own copy of the module: one process can only see one platform per instance, and the
-  // static import above is already the Windows one.
+  // A separate module copy because the static import already uses Windows.
   let mac: typeof import("./chord")
 
   beforeAll(async () => {

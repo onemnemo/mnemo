@@ -45,7 +45,6 @@ export function NoteRow({
 
   const title = item.title.trim() || nt("Untitled")
   usePinWhileEditing(treeKey, rename.editing)
-  // A child page is only navigated to, never dragged.
   const child = Boolean(item.parentNoteId)
   const handle: TreeDragHandle | null = child
     ? null

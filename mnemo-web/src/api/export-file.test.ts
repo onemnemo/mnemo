@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The save seam's contract. Every export in the app funnels through here, so the three outcomes it
- * can report, and the fact that the destination is never something this side names, are the whole
- * of what the callers rely on.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { dialog } from "@/stores/dialog"
@@ -36,9 +30,8 @@ interface Call {
 
 let calls: Call[]
 let responses: Response[]
-/** Every link the browser fallback built, which is the only place a download name shows up. */
 let anchors: HTMLAnchorElement[]
-// Captured before anything spies on it, or each run wraps the previous run's spy and recurses.
+// Captured before any test spies on createElement. Otherwise each run wraps the previous spy.
 const nativeCreateElement = document.createElement.bind(document)
 
 function json(body: unknown, status = 200): Response {
@@ -48,21 +41,14 @@ function json(body: unknown, status = 200): Response {
   })
 }
 
-/** The chooser answering with a destination and its grant, then the write reporting what it wrote. */
 function hostSaves(path: string, confirmOverwrite = false): void {
   responses = [json({ available: true, path, grant: "abc123", confirmOverwrite }), json({ path })]
 }
 
-/**
- * Stands in for the `Common` translate. Keys come back as themselves so assertions can name them,
- * except the overwrite message, which carries the real `{0}` the seam substitutes the path into.
- */
 const t = (key: string) => (key === "ExportOverwriteMessage" ? "A file already sits at {0}." : key)
 
-/** A save request with the copy the UI would have supplied. */
 const save = { fileName: "deck.mnemo", ...exportSaveOptions(t) }
 
-/** Stands in for a route that produces the file itself, which is every export but the pictures. */
 const sendExport = (grant: string | null) =>
   exportRequest("/flashcards/transfer/export", {
     method: "POST",
@@ -90,7 +76,7 @@ beforeEach(() => {
       return Promise.resolve(next)
     }),
   )
-  // jsdom has no object URL implementation, and the browser fallback reaches for one.
+  // jsdom has no object URL implementation. The browser fallback reaches for one.
   vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => {} }))
 })
 
@@ -98,7 +84,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** The multipart body of the write, which is the only place its inputs can be checked. */
 function writeForm(): FormData {
   return calls[1].init?.body as FormData
 }
@@ -110,7 +95,6 @@ describe("saveExport", () => {
     const outcome = await saveExport(new Blob(["x"]), save)
 
     expect(outcome).toEqual({ status: "cancelled" })
-    // The second request is the write. Its absence is the point: a cancel costs nothing.
     expect(calls).toHaveLength(1)
     expect(calls[0].url).toBe("/api/app/export-file/target")
   })
@@ -136,7 +120,7 @@ describe("saveExport", () => {
     expect(Array.from(form.keys()).sort()).toEqual(["file", "grant"])
   })
 
-  it("offers the file name to the chooser so the field opens on something sensible", async () => {
+  it("offers the file name to the chooser", async () => {
     responses = [json({ available: true, path: null, grant: null, confirmOverwrite: false })]
 
     await saveExport(new Blob(["x"]), { ...save, fileName: "My deck.apkg" })
@@ -168,8 +152,6 @@ describe("saveExport", () => {
     click.mockRestore()
   })
 
-  // Byte fidelity across a real multipart parser and a real disk is proven by
-  // Mnemo.Host.Tests/Lifecycle/ExportFileHttpTests.cs; fetch is stubbed here.
   it("hands the blob to the request untouched, whatever bytes are in it", async () => {
     const bytes = new Uint8Array(256)
     for (let i = 0; i < 256; i += 1) bytes[i] = i
@@ -191,7 +173,6 @@ describe("overwrite confirmation", () => {
     expect(dialog.confirm).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "ExportOverwriteTitle",
-        // The path goes into the copy, so the prompt names what is about to go.
         message: "A file already sits at /home/me/deck.mnemo.",
         destructive: true,
       }),
@@ -225,8 +206,6 @@ describe("saveServerExport", () => {
     const outcome = await saveServerExport(save, sendExport)
 
     expect(outcome).toEqual({ status: "cancelled" })
-    // The export route was never reached. That is the point: no package is built for a file
-    // nobody is going to keep.
     expect(calls).toHaveLength(1)
     expect(calls[0].url).toBe("/api/app/export-file/target")
   })
@@ -276,10 +255,6 @@ describe("saveServerExport", () => {
   })
 })
 
-/**
- * A dialog that names its destination in the footer settles it before the save, so the chooser has
- * already run by the time Save is pressed and must not run again.
- */
 describe("a destination settled before the save", () => {
   const settled = { status: "chosen" as const, grant: "abc123", path: "/home/me/deck.mnemo" }
 
@@ -390,11 +365,7 @@ describe("exportFileName", () => {
   })
 })
 
-/**
- * What the browser fallback names the file. Only reachable with no window to choose with, and only
- * the server's header knows the name by then, so the header is what is being read here.
- */
-describe("the name a browser download lands under", () => {
+describe("the name a browser download is saved under", () => {
   async function downloadWith(disposition: string | null): Promise<string> {
     const headers: Record<string, string> = disposition ? { "Content-Disposition": disposition } : {}
     responses = [

@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The sidebar's resting state: closed on a profile that has never touched it,
- * and afterwards whatever it was last left as. The store reads storage once
- * at module load, so each case imports it afresh.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const KEY = "mnemo.shell.sidebarCollapsed"

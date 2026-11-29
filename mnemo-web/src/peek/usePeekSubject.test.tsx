@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The subject reads a note's title off the shared library list. Reading it must not cost
- * the list: a peek opened from outside the notes workspace reuses what the tree has kept
- * warm rather than fetching the corpus for one title.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
@@ -103,7 +97,6 @@ describe("usePeekSubject and the library list", () => {
   })
 
   it("asks the list once about a note it does not hold before calling it gone", async () => {
-    // The cached list predates the note; the one refetch finds it, and the peek stays.
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(NOTE_LIST_KEY, [summary("n1", "Mitochondria")])
     const closePeek = vi.fn()
@@ -144,9 +137,7 @@ describe("usePeekSubject and the library list", () => {
     expect(closePeek).toHaveBeenCalledTimes(1)
   })
 
-  it("closes at once on a list refreshed since it opened, which is what the trash produces", async () => {
-    // The trash invalidates the list itself; its answer without the note is the answer, so no
-    // second corpus fetch is asked for.
+  it("closes at once on a list refreshed since it opened", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(NOTE_LIST_KEY, [summary("n1", "Mitochondria")])
     const closePeek = vi.fn()

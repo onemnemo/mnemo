@@ -1,11 +1,3 @@
-/**
- * Which shared chords are actually a problem.
- *
- * The rule is not "two actions, one chord": a Local action only matches while its own
- * namespace is active, so two of them in different namespaces never compete. Flagging
- * those would put a warning on most of the catalog and teach the reader to ignore it.
- */
-
 import { describe, expect, it } from "vitest"
 
 import { findConflicts } from "./conflicts"
@@ -39,7 +31,7 @@ describe("findConflicts", () => {
     expect(conflicts.get("b")).toEqual(["a"])
   })
 
-  it("leaves two namespaces alone: they are never live at the same time", () => {
+  it("leaves two namespaces alone, since they are never live at the same time", () => {
     const conflicts = findConflicts([
       action("a", "Primary+C", { namespace: "editor" }),
       action("b", "Primary+C", { namespace: "mindmap" }),
@@ -56,7 +48,7 @@ describe("findConflicts", () => {
     expect(conflicts.get("global.search")).toEqual(["editor.thing"])
   })
 
-  it("ignores a disabled action: it answers to nothing, so it competes for nothing", () => {
+  it("ignores a disabled action, since it answers to nothing", () => {
     const conflicts = findConflicts([
       action("a", "Primary+H"),
       action("b", "Primary+H", { enabled: false }),

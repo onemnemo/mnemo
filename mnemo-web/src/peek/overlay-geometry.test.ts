@@ -1,8 +1,3 @@
-/**
- * The strip of canvas an overlay leaves is all or nothing, and the panel never becomes a
- * sliver.
- */
-
 import { describe, expect, it } from "vitest"
 
 import { overlayWidth } from "./overlay-geometry"

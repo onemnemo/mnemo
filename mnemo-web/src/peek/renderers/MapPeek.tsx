@@ -26,7 +26,6 @@ import { useMapPeekView } from "./useMapPeekView"
 
 const EMPTY_TEMPLATES: MindmapTemplates = { defaultId: "", templates: [], builtInIds: [] }
 
-/** A map in the peek, read only: the real canvas to look around in, or its topics as a list. */
 export function MapPeek({ mapId }: { mapId: string }) {
   const t = useT()
   const map = useMindmap(mapId)

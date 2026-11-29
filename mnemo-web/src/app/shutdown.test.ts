@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The handshake that keeps the window open. What matters here is not that
- * participants run, it is that the host is told *after* they finish, exactly
- * once, and even when one of them fails.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
@@ -22,7 +16,6 @@ import {
   waitForControlledShutdownStart,
 } from "./shutdown"
 
-/** The endpoint each POST went to, in order. */
 function paths(fetchMock: ReturnType<typeof vi.fn>): string[] {
   return fetchMock.mock.calls.map((call) => call[0] as string)
 }
@@ -33,7 +26,6 @@ function stubFetch(): ReturnType<typeof vi.fn> {
   return fetchMock
 }
 
-/** A participant that only finishes when the test says so. */
 function deferred(): { participant: () => Promise<void>; started: () => boolean; finish: () => void } {
   let started = false
   let release!: () => void
@@ -77,8 +69,6 @@ describe("runShutdown", () => {
   })
 
   it("starts them all before waiting for any", async () => {
-    // The grace period is shared. Run one after another and it is spent
-    // queueing rather than saving.
     const slow = deferred()
     const fast = deferred()
     onShutdown(slow.participant)
@@ -161,7 +151,6 @@ describe("runShutdownGuards", () => {
     onShutdownGuard(later)
 
     await expect(runShutdownGuards()).resolves.toBe(false)
-    // Otherwise a veto still leaves the rest of the prompts to dismiss.
     expect(later).not.toHaveBeenCalled()
   })
 
@@ -169,7 +158,6 @@ describe("runShutdownGuards", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined)
     onShutdownGuard(() => Promise.reject(new Error("boom")))
 
-    // Failing closed here would be a window that cannot be closed.
     await expect(runShutdownGuards()).resolves.toBe(true)
   })
 
@@ -179,8 +167,6 @@ describe("runShutdownGuards", () => {
 })
 
 describe("isAnythingDirty", () => {
-  // The exit prompt registers a guard on the first render and never withdraws it,
-  // so an answer counting registrations calls the whole session unsaved.
   it("reports what the sources say, not what is registered", () => {
     onShutdownGuard(async () => true)
     onShutdown(async () => undefined)
@@ -213,7 +199,6 @@ describe("completeShutdown", () => {
 
     const handshake = completeShutdown()
     await Promise.resolve()
-    // Reporting ready here would be a lie the host acts on immediately.
     expect(paths(fetchMock)).not.toContain("/api/app/shutdown-ready")
 
     saving.finish()
@@ -223,8 +208,6 @@ describe("completeShutdown", () => {
   })
 
   it("holds the clock for a save, not only for a question", async () => {
-    // The host's grace period is measured from before the SPA has serialized
-    // anything, so a note slow to write is the one whose write gets cut short.
     const fetchMock = stubFetch()
     onShutdown(() => Promise.resolve())
 
@@ -243,8 +226,6 @@ describe("completeShutdown", () => {
     await vi.advanceTimersByTimeAsync(10_000)
     await handshake
 
-    // Holding stops the host's clock, so without a ceiling of its own a hung
-    // save is a window that never closes.
     expect(paths(fetchMock)).toEqual(["/api/app/shutdown-hold", "/api/app/shutdown-ready"])
   })
 
@@ -264,8 +245,6 @@ describe("completeShutdown", () => {
     onShutdown(() => Promise.reject(new Error("nope")))
 
     await completeShutdown()
-    // Whatever went wrong, holding the window open for the full grace period
-    // does not fix it and looks like a hang.
     expect(paths(fetchMock)).toEqual(["/api/app/shutdown-hold", "/api/app/shutdown-ready"])
   })
 
@@ -277,7 +256,6 @@ describe("completeShutdown", () => {
 
     await completeShutdown()
 
-    // Hold first or the host's grace expires while the prompt is still up.
     expect(paths(fetchMock)).toEqual(["/api/app/shutdown-hold", "/api/app/shutdown-ready"])
     expect(participant).toHaveBeenCalledOnce()
   })
@@ -291,7 +269,6 @@ describe("completeShutdown", () => {
     await completeShutdown()
 
     expect(paths(fetchMock)).toEqual(["/api/app/shutdown-hold", "/api/app/shutdown-cancel"])
-    // A cancelled exit is not a moment to flush: the app carries on as it was.
     expect(participant).not.toHaveBeenCalled()
   })
 
@@ -303,8 +280,6 @@ describe("completeShutdown", () => {
     await completeShutdown()
     await completeShutdown()
 
-    // Memoizing the cancel would report ready instantly against a re-armed gate,
-    // closing the window with no prompt and no save.
     expect(guard).toHaveBeenCalledTimes(2)
     expect(paths(fetchMock).filter((p) => p.endsWith("shutdown-cancel"))).toHaveLength(2)
   })

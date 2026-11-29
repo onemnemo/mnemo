@@ -1,33 +1,14 @@
-/**
- * The peek's tier, in both directions.
- *
- * Asserting it against `Z_LAYERS` alone would prove nothing: the surfaces an overlaying
- * panel could paint over, and the menus that have to paint over it, are all raw `z-[N]`
- * literals in their own files. So the literals are read out of those files, and this
- * fails the day one of them moves.
- *
- * The direction that is not obvious is the one above. Every menu in the app portals to the
- * body, so it compares against the whole app from the root stacking context, and a panel
- * above the menu tier wins: the peek would paint over the tab menu, the tree row menu, and
- * its own options menu, which opens inside its own rectangle over an opaque background.
- */
-
 import { describe, expect, it } from "vitest"
 
 import { readRepoText } from "@/i18n/test-bundle"
 import { Z_LAYERS } from "@/lib/z-layers"
 
-/**
- * Every distinct z tier in a file, arbitrary or plain, so a menu quietly put back on a
- * stock Tailwind step reads as the wrong tier rather than as no tier at all.
- */
 function zLayers(...segments: string[]): number[] {
   const source = readRepoText("mnemo-web", "src", ...segments)
   const found = [...source.matchAll(/z-(?:\[(\d+)\]|(\d+))(?![\w[-])/g)]
   return [...new Set(found.map((match) => Number(match[1] ?? match[2])))]
 }
 
-/** The one tier in a file, so a second one added later is a failure rather than a guess. */
 function soleZLayer(...segments: string[]): number {
   const distinct = zLayers(...segments)
   expect(distinct, `expected exactly one z tier in ${segments.join("/")}`).toHaveLength(1)
@@ -35,8 +16,6 @@ function soleZLayer(...segments: string[]): number {
 }
 
 describe("what has to paint over the side peek", () => {
-  // One shared class behind the click-triggered flyout and the right-click variant, so
-  // both menu families move together.
   it("puts the shared menu surface above the panel", () => {
     expect(soleZLayer("components", "ui", "menu-styles.ts")).toBe(Z_LAYERS.menu)
     expect(Z_LAYERS.menu).toBeGreaterThan(Z_LAYERS.peek)

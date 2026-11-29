@@ -51,7 +51,6 @@ export function FolderRow({
   usePinWhileEditing(treeKey, rename.editing)
   const handle: TreeDragHandle = { key: treeKey, kind: "folder", id: folder.id, label: folder.name }
   const { kinds } = actions
-  // The hover plus makes the first kind on offer: a page on Home, the one kind in a filtered tree.
   const primary = kinds[0] ?? "note"
   const several = kinds.length > 1
 

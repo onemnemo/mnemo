@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { RefObject } from "react"
 
-/** A 30px row and the 1px gap under it. */
+// A 30px row and the 1px gap under it.
 export const ROW_STRIDE = 31
 
 const OVERSCAN = 12
 const QUANTUM = 4
-// jsdom and a pane that has not laid out report no height. Draw enough rows to fill a tall window.
+// A pane that has not laid out reports no height so assume a tall window.
 const UNMEASURED_HEIGHT = 900
 
 export interface RowWindow {
@@ -14,10 +14,7 @@ export interface RowWindow {
   end: number
 }
 
-/**
- * The slice of a long, fixed height row list that is near the viewport. The list sits inside a
- * scrolling element with other content above it, so the slice is read from where the list starts.
- */
+// The list can sit below other content. Read the slice from where the list starts.
 export function useRowWindow({
   count,
   scrollRef,
@@ -27,7 +24,6 @@ export function useRowWindow({
   count: number
   scrollRef: RefObject<HTMLElement | null>
   listRef: RefObject<HTMLElement | null>
-  /** Row height plus gap. The tree default is 31. */
   stride?: number
 }) {
   const [range, setRange] = useState<RowWindow>({ start: 0, end: Math.min(count, 48) })
@@ -48,7 +44,7 @@ export function useRowWindow({
 
   useLayoutEffect(measure)
 
-  // Runs after every commit and resubscribes only when the scroller, list or measure changed, so a remount is picked up.
+  // Resubscribes only when the scroller or list changes so a remount is picked up.
   const subscribed = useRef<{ view: HTMLElement; list: HTMLElement | null; measure: () => void; teardown: () => void } | null>(null)
   useEffect(() => {
     const view = scrollRef.current
@@ -65,7 +61,7 @@ export function useRowWindow({
     }
     view.addEventListener("scroll", schedule, { passive: true })
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule)
-    // Content above the list can change height with no scroll, which moves the list inside the scroller.
+    // Content above the list can change height with no scroll so the list moves inside the scroller.
     if (observer) {
       observer.observe(view)
       for (let node = list; node && node !== view; node = node.parentElement) observer.observe(node)
@@ -89,7 +85,6 @@ export function useRowWindow({
     [],
   )
 
-  /** Scrolls the row at `index` into view if it is outside, by the least distance. */
   const scrollToIndex = useCallback(
     (index: number) => {
       const view = scrollRef.current

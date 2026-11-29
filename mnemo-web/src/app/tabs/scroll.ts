@@ -7,10 +7,8 @@ import { canonicalRoute } from "./route"
 import { recallScroll, rememberScroll } from "./scroll-memory"
 import { useTabs } from "./store"
 
-/** The longest a restore keeps waiting for the page to grow tall enough, in frames. */
 const MAX_WAIT_FRAMES = 150
 
-/** The tab and page on screen, or null while the address and the active tab disagree mid switch. */
 function useScrollId(): string | null {
   const hash = useHashRoute()
   const activeKey = useTabs((state) => state.activeKey)
@@ -18,7 +16,6 @@ function useScrollId(): string | null {
   return route !== null && route === canonicalRoute(hash) ? `${activeKey}|${route}` : null
 }
 
-/** Keeps the element's scroll position per tab and page, and waits for a late page to grow before restoring. */
 export function useTabScroll(ref: RefObject<HTMLElement | null>): void {
   const id = useScrollId()
 
@@ -43,7 +40,7 @@ export function useTabScroll(ref: RefObject<HTMLElement | null>): void {
 
     const onScroll = () => {
       if (restoring) {
-        // Our own steps arrive here too, and only a different position is the reader's.
+        // Our own steps arrive here too so only a different position counts as the reader.
         if (element.scrollTop === applied) return
         restoring = false
         cancelAnimationFrame(frame)
@@ -58,7 +55,7 @@ export function useTabScroll(ref: RefObject<HTMLElement | null>): void {
     return () => {
       cancelAnimationFrame(frame)
       element.removeEventListener("scroll", onScroll)
-      // Saved only while the same page is showing: a different page is already in this scroller, clamped.
+      // Saved only while the same page is showing.
       const state = useTabs.getState()
       const tabOpen = state.tabs.some((tab) => id.startsWith(`${tab.key}|`))
       const samePage = activeRoute(state) === id.slice(id.indexOf("|") + 1)

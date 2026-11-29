@@ -7,7 +7,6 @@ export interface RowPosition {
   size: number
 }
 
-/** Each row's place among its siblings, from the depths of the whole list. */
 export function rowPositions(depths: readonly number[]): RowPosition[] {
   const groups: number[][] = []
   const placed = depths.map((depth) => {
@@ -18,7 +17,6 @@ export function rowPositions(depths: readonly number[]): RowPosition[] {
   return placed.map(({ group, pos }) => ({ pos, size: group.length }))
 }
 
-/** Every row as the drop geometry measures it, laid out on the fixed stride from the list's top. */
 export function modelMeasuredRows(rows: readonly TreeRow[], surface: Box, sample: Box, stride: number): MeasuredRow[] {
   return rows.map((row, index) => ({
     key: treeKeyOf(row),

@@ -1,9 +1,6 @@
 import { create } from "zustand"
 
-// Promise-based confirm/input overlays. The desktop app resolves a
-// TaskCompletionSource when the user answers; here the request carries the
-// promise's resolve callback and the host calls it. Requests queue so
-// overlapping prompts serialize instead of stacking.
+// Requests queue so overlapping prompts do not stack.
 
 interface BaseRequest {
   id: string
@@ -35,7 +32,6 @@ export interface ConfirmOptions {
   confirmLabel?: string
   cancelLabel?: string
   destructive?: boolean
-  /** Which button takes the focus when the dialog opens. Defaults to the confirm button. */
   initialFocus?: "confirm" | "cancel"
 }
 
@@ -90,7 +86,6 @@ export const useDialogStore = create<DialogState>((set, get) => ({
   settle: (id, value) => {
     const request = get().queue.find((r) => r.id === id)
     if (!request) return
-    // Resolve with the type each request kind promised.
     if (request.kind === "confirm") request.resolve(value === true)
     else request.resolve(typeof value === "string" ? value : null)
     set((state) => ({ queue: state.queue.filter((r) => r.id !== id) }))

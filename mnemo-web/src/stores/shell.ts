@@ -8,14 +8,7 @@ interface ShellState {
 
 const SIDEBAR_KEY = "mnemo.shell.sidebarCollapsed"
 
-/**
- * Closed until the reader opens it, and afterwards whatever they left it as.
- *
- * A fresh profile starts closed because the canvas is what the app is for. Someone who
- * opens the sidebar has made a decision about their screen, and re-taking it on every
- * launch is a worse default than either fixed one. It is kept in local storage, so the
- * choice survives a restart without a settings key nobody would look for.
- */
+// Stored in local storage so the choice survives a restart.
 function readCollapsed(): boolean {
   try {
     const raw = localStorage.getItem(SIDEBAR_KEY)
@@ -29,17 +22,11 @@ function writeCollapsed(collapsed: boolean): void {
   try {
     localStorage.setItem(SIDEBAR_KEY, String(collapsed))
   } catch {
-    // Non-fatal: the choice still applies for this session.
+    // Non-fatal so the choice still applies for this session.
   }
 }
 
-/**
- * Frame state that is not the frame's alone.
- *
- * Collapse started as local state in AppShell and moved here the moment the
- * palette needed to toggle it: the palette is not a child of the shell, and
- * threading a setter through a portal to reach it would be worse than a store.
- */
+// The palette toggles the sidebar from outside the shell so it lives in a store.
 export const useShellStore = create<ShellState>((set, get) => ({
   sidebarCollapsed: readCollapsed(),
   setSidebarCollapsed: (sidebarCollapsed) => {

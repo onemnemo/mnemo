@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Each tab remembers where it left a page scrolled. jsdom lays nothing out, so the scroller here
- * is a stand-in with a settable height and a position that clamps to it, which is what a page
- * that is still filling in looks like.
- */
-
 import { act, useRef } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -34,7 +28,6 @@ function install(element: HTMLElement): void {
   })
 }
 
-/** One scroller that stays mounted while the tab and page around it change, like a page component does. */
 function Scroller() {
   const ref = useRef<HTMLElement>(scroller)
   useTabScroll(ref)
@@ -152,7 +145,6 @@ describe("useTabScroll", () => {
     start(["flashcard-deck/a", "flashcard-deck/b"], "#/flashcard-deck/a")
     await scrollTo(200)
 
-    // The store switches first and the address follows, with the old page still on screen.
     act(() => tabs.activate(keyOf(1)))
     await frames(1)
     await showHash("#/flashcard-deck/b")
@@ -175,7 +167,6 @@ describe("useTabScroll", () => {
     const stored = recallScroll(`${keyOf(0)}|flashcard-deck/a`)
     expect(stored).toBe(600)
 
-    // The browser clamps scrollTop while the next page is committed, before the old effect cleans up.
     act(() => {
       limit = 0
       scroller.scrollTop = 0

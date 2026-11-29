@@ -20,12 +20,7 @@ function markSeen(version: string): void {
   void useSettingsStore.getState().setValue(WHATS_NEW_SEEN_VERSION_KEY, baseVersion(version))
 }
 
-/**
- * Mounted once. On the first launch after an update it opens the highlights of the new release,
- * and it also serves the release notes dialog that Settings opens. The launch is decided once, from
- * the first moment the settings and the updater's status are both in, so a beta notice that is up
- * at that moment keeps this launch and the dialog waits for the next.
- */
+// Decided once when settings and the updater are both loaded. A due beta notice takes that launch.
 export function WhatsNewHost() {
   const t = useT()
   const surface = useWhatsNewStore((s) => s.surface)
@@ -33,8 +28,7 @@ export function WhatsNewHost() {
   const loaded = useSettingsStore((s) => s.loaded && !s.failed)
   const dialogPending = useDialogStore((s) => s.queue.length > 0)
   const decided = useRef(false)
-  // Read when the settings first arrive rather than when the updater does, because setup can
-  // finish in between and a new install must not read as an update.
+  // Read when settings arrive so setup finishing later does not make a new install read as an update.
   const freshInstall = useRef<boolean | null>(null)
 
   useEffect(() => {

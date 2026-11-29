@@ -1,7 +1,6 @@
 export type HitKind = "note" | "card" | "deck" | "map" | "route"
 
 export interface Hit {
-  /** Unique across kinds: `note:<id>`, `card:<id>`, `deck:<id>`, `map:<id>`, `route:<route>`. */
   id: string
   kind: HitKind
   entityId: string
@@ -13,13 +12,11 @@ export interface Hit {
   keywords?: string
   tags?: string[]
   deckId?: string
-  /** When a page or map last changed, or a deck was last studied, in epoch milliseconds. */
+  // Epoch milliseconds.
   touchedAt?: number
-  /** Text around the match, from the Host. */
   snippet?: string
   front?: string
   back?: string
-  /** Lowercased text the scorer reads, filled once when the pool is built. */
   folded?: FoldedHit
 }
 

@@ -33,7 +33,7 @@ function writeRecent(list: readonly RecentRef[]): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(list))
   } catch {
-    // Non-fatal: the list still works for this session.
+    // Non-fatal so the list still works for this session.
   }
 }
 
@@ -49,7 +49,6 @@ export function resolveRecent(list: readonly RecentRef[], pool: readonly Hit[]):
   })
 }
 
-/** Records every page, deck and map the active tab lands on. Returns the way to stop. */
 export function startRecentRecording(): () => void {
   let last: string | null = null
   return useTabs.subscribe((state) => {

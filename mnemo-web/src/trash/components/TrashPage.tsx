@@ -32,26 +32,15 @@ import { TrashSkeletonRows } from "./TrashSkeletonRows"
 import { TrashTableHead } from "./TrashTableHead"
 import { TrashChips } from "./TrashChips"
 
-/** One request per pause in typing rather than one per keystroke. */
 const SEARCH_DEBOUNCE_MS = 250
 
-/**
- * The recovery surface: everything deleted that has not expired, and the two things that can be
- * done with each of them.
- *
- * It is one list across every module. Somebody who deleted the wrong thing an hour ago and
- * cannot remember which module it was in has one place to look, and the alternative, a trash per
- * module, makes that person search four.
- */
 export function TrashPage() {
   const t = useT()
 
   const [typed, setTyped] = useState("")
   const [query, setQuery] = useState("")
   const [kind, setKind] = useState<string | null>(null)
-  // Entries whose restore came back with nowhere to put them. Held per session rather than
-  // fetched: the server only reports it in answer to an attempt, so nothing is known until one
-  // has been made.
+  // Held per session since the server only reports this in answer to a restore.
   const [needsDestination, setNeedsDestination] = useState<readonly string[]>([])
   const [picked, setPicked] = useState<readonly string[]>([])
   const [bulkBusy, setBulkBusy] = useState(false)
@@ -88,20 +77,19 @@ export function TrashPage() {
   const selected = useMemo(() => entries.filter((entry) => pickedSet.has(entry.id)), [entries, pickedSet])
   const selectedNote = selected.length > 0 ? tPlural(t, "Trash", "Selected", selected.length) : ""
   const allSelected = entries.length > 0 && selected.length === entries.length
-  // Rounded up to the minute so memoized rows keep still and a fresh entry never reads 31 days left.
+  // Rounded to the minute so memoized rows stay still between renders.
   const now = Math.ceil(Date.now() / 60_000) * 60_000
   const filtering = query.trim().length > 0 || kind !== null
   const keepDays = entries[0] ? retentionDays(entries[0]) : DEFAULT_RETENTION_DAYS
   const nothingHere = trash.isSuccess && entries.length === 0 && !filtering
 
-  // Falls back to All once a filter that had entries runs out, so the list is not left blank.
   const seenKind = useRef<string | null>(null)
   const client = useQueryClient()
   useLayoutEffect(() => {
     if (kind === null || !trash.isSuccess || trash.isFetching) return
     if (entries.length > 0) seenKind.current = kind
     else if (seenKind.current === kind && query.trim() === "") {
-      // The cached All list still holds what was just restored, so drop it before showing it.
+      // Drop the cached All list since it still holds what was just restored.
       void resetUnfilteredTrashList(client)
       seenKind.current = null
       setKind(null)
@@ -120,7 +108,7 @@ export function TrashPage() {
     return () => document.removeEventListener("keydown", clear)
   }, [selected.length])
 
-  // The bar that held focus is about to unmount, so focus moves to the table rather than the page.
+  // The focused bar unmounts so focus moves to the table.
   function clearSelection() {
     setPicked([])
     tableRef.current?.focus()
@@ -142,12 +130,7 @@ export function TrashPage() {
     setKind(next)
   }
 
-  /**
-   * The title of the one entry holding this one back, when the list happens to have it loaded.
-   *
-   * Only ever one. A run of titles would have to be read into a sentence written for a single name,
-   * and past one the count is the more useful thing to say anyway.
-   */
+  // Only a single blocker gets a title since a count reads better for more.
   function blockerTitle(ids: readonly string[]): string {
     if (ids.length !== 1) return ""
     return entries.find((entry) => entry.id === ids[0])?.title ?? ""
@@ -169,7 +152,6 @@ export function TrashPage() {
     reportRestore(result, t)
   }
 
-  /** Resolves to whether the person confirmed, whatever the request then did. */
   async function purgeEntry(entry: TrashEntryDto): Promise<boolean> {
     const confirmed = await confirmForever(
       t("Trash", "DeleteForeverTitle"),
@@ -268,7 +250,7 @@ export function TrashPage() {
     }
   }
 
-  // Stable identities so a selection change re-renders only the rows whose box changed.
+  // Stable identities so a selection change re-renders only changed rows.
   const latest = useRef({ restoreEntry, purgeEntry })
   latest.current = { restoreEntry, purgeEntry }
   const onRestore = useCallback(
@@ -288,8 +270,6 @@ export function TrashPage() {
         onQueryChange={setTyped}
         hasEntries={!nothingHere}
         onEmpty={() => void emptyEverything()}
-        // Empty destroys the whole trash, not the filtered view, so it is only offered when
-        // the list on screen is the whole trash and the button cannot mean two things.
         emptyDisabled={busy || filtering || entries.length === 0}
       />
 
@@ -387,13 +367,7 @@ export function TrashPage() {
   )
 }
 
-/**
- * Says what happened to one entry.
- *
- * Every outcome is reported, including the ones that worked: the row leaves the list either way,
- * so without this a restore that went somewhere other than where it came from looks exactly like
- * one that went home.
- */
+// Reports successful outcomes too since the row leaves the list either way.
 function reportRestore(result: TrashRestoreResultDto, t: ReturnType<typeof useT>) {
   switch (result.outcome) {
     case "restored":

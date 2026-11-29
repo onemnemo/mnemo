@@ -7,7 +7,6 @@ import type { TranslateFn } from "@/i18n/types"
 import { ApiError } from "./client"
 import { describeError, ERROR_KEYS } from "./error-copy"
 
-/** Names what it was asked for, so the assertion reads which key was reached. */
 const t: TranslateFn = (ns, key) => `${ns}.${key}`
 
 describe("describeError", () => {
@@ -17,7 +16,7 @@ describe("describeError", () => {
     expect(describeError(t, refused)).toBe("Errors.UnknownDeck")
   })
 
-  it("lets a surface's own wording for a code win over the shared sentence", () => {
+  it("uses a screen's own wording for a code over the shared sentence", () => {
     const refused = new ApiError("This preset is still used by one or more decks.", 409, "preset_in_use")
 
     expect(describeError(t, refused, { preset_in_use: "own words" })).toBe("own words")
@@ -56,8 +55,6 @@ describe("describeError", () => {
 })
 
 describe("the shared error copy", () => {
-  // The table is the client's promise to word a code; a key without a sentence would print as
-  // the key itself, which is worse than the English it replaces.
   it("ships a sentence for every code it names", () => {
     const bundle = mergedEnglishBundle()
     for (const [code, key] of Object.entries(ERROR_KEYS)) {

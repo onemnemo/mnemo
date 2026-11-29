@@ -22,7 +22,6 @@ vi.mock("@/api/client", () => ({
 }))
 
 vi.mock("@/i18n/useT", () => ({
-  // A plural form is found when its key translates to something else, so the bare lookup adds a dot.
   useT: () => (_ns: string, key: string, params?: Record<string, unknown>) =>
     params ? `${key} ${Object.values(params).join(" ")}` : /_(one|other)$/.test(key) ? `${key}.` : key,
 }))

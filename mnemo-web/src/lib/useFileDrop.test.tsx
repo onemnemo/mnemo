@@ -23,7 +23,7 @@ function Harness({ locked }: { locked: boolean }) {
   return null
 }
 
-/** jsdom has no DragEvent constructor, so a plain event carries a stand-in transfer. */
+// jsdom has no DragEvent. The event gets a stand-in transfer.
 function drag(type: "dragover" | "drop", types = ["Files"], items: { kind: string }[] = []) {
   const event = new Event(type, { bubbles: true, cancelable: true }) as Event & { dataTransfer: unknown }
   const dataTransfer = { types, dropEffect: "", files: [], items }

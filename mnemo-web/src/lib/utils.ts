@@ -1,11 +1,7 @@
 import { clsx, type ClassValue } from "clsx"
 import { extendTailwindMerge } from "tailwind-merge"
 
-// The theme names its type scale ("text-body-extra-small") rather than using
-// t-shirt sizes. tailwind-merge cannot tell those from colours - both are `text-*`
-// - so left unconfigured it treats them as colours and drops the size whenever a
-// class list carries both, e.g. cn("text-caption", "text-text-primary") silently
-// renders at the inherited size. Declaring them here keeps the two groups apart.
+// tailwind-merge treats type scale names as colours and drops the size when a colour is present. Declaring the scale here fixes that.
 const FONT_SIZES = [
   "heading-1",
   "heading-2",

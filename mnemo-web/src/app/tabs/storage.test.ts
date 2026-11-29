@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * What is saved of the tabs, and what is trusted when it is read back: something else wrote the
- * key, or a crashed page is in it, or the store refuses to answer.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {

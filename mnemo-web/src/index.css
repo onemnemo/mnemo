@@ -4,22 +4,10 @@
 @import "./styles/accents.css";
 @import "./styles/legacy-tokens.css";
 
-/* Tailwind's `dark:` defaults to prefers-color-scheme, which ignores the app's own
-   theme setting, so bind the variant to the attribute we actually set. The element
-   itself is in the selector as well as its descendants: without that, `dark:` never
-   applies to the <html> element that carries the attribute. */
+/* The dark variant is bound to the data-theme attribute. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/*
- * Tokens -> Tailwind utilities. All values reference vars from tokens.css;
- * `inline` means Tailwind emits the utilities referencing the live vars rather
- * than snapshotting values, so type/radius/shadow stay usable as both utilities
- * (font-sans, rounded-lg, text-heading-1, shadow-elevation-2) and var(--...),
- * and colors re-resolve when [data-theme] changes.
- *
- * Mnemo's accent is reserved for brand and semantic emphasis. Shared controls
- * use the solid and frame tokens instead.
- */
+/* The inline option makes utilities reference the live vars so colors re-resolve on theme change. */
 @theme inline {
     --font-sans: var(--font-sans);
     --font-mono: var(--font-mono);
@@ -69,11 +57,7 @@
     --color-muted: var(--surface-subtle);
     --color-muted-foreground: var(--text-tertiary);
 
-    /* `accent` is the brand colour, the way the design uses the word. shadcn uses
-       the same name for a quiet hover surface, which is what it used to resolve to
-       here; that surface is `frame-hover` now, and the few call sites that wanted
-       it say so. Getting this backwards paints wordmarks and due badges in a
-       near-white fill and makes the brand invisible. */
+    /* Accent is the brand colour. Quiet hover surfaces use frame-hover instead. */
     --color-accent: var(--accent);
     --color-accent-foreground: var(--accent-fg);
 
@@ -91,9 +75,6 @@
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--accent);
 
-    /* Curated Mnemo semantic utilities (brand + surfaces + text ramp + lines).
-       The full palette is always available via var(--token); more get promoted
-       to utilities as needed. */
     --color-surface: var(--workspace-background);
     --color-surface-subtle: var(--surface-subtle);
     --color-sidebar-surface: var(--sidebar-background);
@@ -105,10 +86,7 @@
     --color-line: var(--line-color);
     --color-divider-subtle: var(--divider-subtle);
 
-    /* ---- Rehaul utilities ----
-       The vocabulary ported UI is written against. Everything above this point is the
-       old Avalonia naming, kept alive by legacy-tokens.css until the last module that
-       uses it has been ported. */
+    /* These names are legacy and kept by legacy-tokens.css. */
     --color-frame: var(--frame);
     --color-frame-hover: var(--frame-hover);
     --color-frame-active: var(--frame-active);
@@ -162,8 +140,7 @@
     --color-state-new-wash: var(--state-new-wash);
     --color-state-learn-wash: var(--state-learn-wash);
     --color-state-due-wash: var(--state-due-wash);
-    /* Named -surface/-ink rather than -bg/-fg so `text-tooltip` keeps meaning the
-       tooltip font size; a `--color-tooltip` would make that utility ambiguous. */
+    /* Named -surface and -ink so text-tooltip keeps meaning the font size. */
     --color-tooltip-surface: var(--tooltip-surface);
     --color-tooltip-ink: var(--tooltip-ink);
     --color-tooltip-key: var(--tooltip-key);
@@ -181,18 +158,7 @@
     --shadow-raised: var(--e-raised);
     --shadow-handle: var(--e-handle);
 
-    /* Transition/animation utilities resolve through the motion tokens, so the
-       reduce-motion switch reaches anything written with them.
-
-       The default duration is the important one. `transition-colors` and friends
-       carry no duration of their own, so without this they fall back to Tailwind's
-       own 150ms, which is outside `--motion-scale` and therefore outside the
-       reduce-motion switch: 140-odd call sites across the app kept animating with
-       motion turned off. A utility that names a duration still wins over this.
-
-       Only the duration, not the easing. Tailwind's default curve is applied to
-       far more than chrome reveals, and swapping it app-wide is a change to how
-       everything feels rather than a fix for a setting that does not work. */
+    /* Reduce-motion reaches the default transition through the motion tokens. */
     --default-transition-duration: var(--duration-fast);
 
     --animate-pop-in: pop-in var(--duration-fast) var(--ease-out);
@@ -222,9 +188,7 @@
         from { opacity: 0; transform: translateY(var(--travel-toast)) scale(0.96); }
     }
 
-    /* The toast clock. Deliberately outside the motion scale: it is not
-       decoration, it is how long you have left, and reducing motion must not
-       make a countdown finish instantly. */
+    /* The toast clock sits outside the motion scale so reduced motion cannot end a countdown at once. */
     --animate-drain: drain linear forwards;
     @keyframes drain {
         from { transform: scaleX(1); }
@@ -244,7 +208,7 @@
         scrollbar-width: thin;
     }
 
-    /* The webkit rules are for WebKitGTK and WKWebView, which ignore scrollbar-color. */
+    /* The webkit rules are for WebKitGTK and WKWebView which ignore scrollbar-color. */
     :root {
         scrollbar-color: var(--line) transparent;
     }
@@ -265,25 +229,17 @@
 
     body {
         margin: 0;
-        /* The frame, not the canvas: the rail is the outermost surface, and a canvas
-           coloured body shows as a bright edge wherever the frame does not reach. */
         background-color: var(--frame);
         color: var(--ink);
         font-family: var(--font-sans);
         font-size: var(--font-size-body-small);
-        /* Inter's contextual alternates and disambiguated glyphs. Small change, reads
-           noticeably more considered at UI sizes. */
         font-feature-settings: "cv05", "cv11", "ss01";
         font-optical-sizing: auto;
         -webkit-font-smoothing: antialiased;
         overflow: hidden;
     }
 
-    /* Desktop app, not a web page: chrome text does not drag-select. Editable prose
-       and data-selectable regions opt back in, and nothing else does. Note the
-       descendant selectors: the blanket `*` above sets user-select explicitly on
-       every element, so it beats inheritance, and without `[data-selectable] *`
-       the children of a selectable region are still unselectable. */
+    /* Descendants opt back in too because the blanket * rule beats inheritance. */
     * {
         user-select: none;
     }
@@ -297,22 +253,11 @@
         user-select: text;
     }
 
-    /* The opt-in matches the attribute, not its value, so a contenteditable="false"
-       island inside prose (an atom node's DOM, an embedded widget) would inherit
-       text and let the browser paint a range across something that is not text you
-       select. This turns it back off. It follows the opt-in so it wins at equal
-       specificity, and covers the descendants for the same reason the opt-in does. */
     [contenteditable="false"],
     [contenteditable="false"] * {
         user-select: none;
     }
 
-    /* Without this every selection in the app is painted in the OS highlight
-       colour, the one colour on screen that was never ours. Alpha and no
-       `color`, so bold, code, links and highlights keep their own ink under the
-       tint, and it is the same accent the block selection uses at a stronger
-       step: pointing at words and pointing at blocks should look like one
-       gesture at two scales. */
     ::selection {
         background: var(--sel-text);
     }
@@ -323,13 +268,7 @@
         border-radius: 4px;
     }
 
-    /* Tailwind v4's preflight no longer gives buttons a pointer, so every control
-       in the app fell back to the arrow. It belongs in the base layer: `cursor-*`
-       utilities and the unlayered component stylesheets both outrank it, so the
-       deliberate drag affordances (the block grip, the image resize pill, the
-       column splitter, the table rails) keep their own cursors. `role="button"`
-       carries its disabled state in `aria-disabled`, having no `:disabled` to
-       match. */
+    /* role="button" uses aria-disabled for its disabled state. */
     button:not(:disabled),
     [role="button"]:not([aria-disabled="true"]) {
         cursor: pointer;
@@ -341,31 +280,17 @@
 }
 
 @layer utilities {
-    /* The fill and ink of a tag pill, from the --tag-hue set on the element. */
     .tag-pill {
         background-color: oklch(var(--tag-wash-l) var(--tag-wash-c) var(--tag-hue) / var(--tag-wash-a));
         color: oklch(var(--tag-ink-l) var(--tag-ink-c) var(--tag-hue));
     }
 
-    /*
-     * Native window dragging.
-     *
-     * WebView2 (behind the flag the host passes) and WebKit hit-test these in the
-     * browser process and hand the gesture to the OS, so the window moves with real
-     * caption behaviour: Snap, drag-to-edge tiling, shake-to-minimize, and no lag
-     * from a message round trip. The JS bridge in lib/window.ts stays underneath for
-     * platforms and runtimes that do not honour it.
-     *
-     * A drag region eats every pointer event inside it, so anything interactive in
-     * the titlebar has to opt back out. `.no-drag` is not optional decoration: miss
-     * it on a button and the button stops existing.
-     */
+    /* A drag region takes every pointer event so controls in it must opt out with .no-drag. */
     .drag-region {
         -webkit-app-region: drag;
         app-region: drag;
     }
-    /* Menus and popovers portal to the body, so they sit outside any drag region
-       yet still need carving out where they float over the bars. */
+    /* Popovers portal to the body so they need the no-drag carve-out too. */
     .no-drag,
     .drag-region button,
     .drag-region a,
@@ -375,14 +300,7 @@
         app-region: no-drag;
     }
 
-    /* While a pointer drag is up (block marquee, board tile, block reorder, dock
-       resize) nothing should sweep a text selection along under it. Writing
-       userSelect on the body from JS does nothing in WebKitGTK, whose CSSOM
-       ignores the unprefixed property, so the drag guards toggle this class on the
-       body and the build prefixes the rule the same way it prefixes every
-       user-select above. In the utilities layer with a compound selector so it
-       outranks both the base opt-ins and any select-text utility for the length of
-       the drag. */
+    /* WebKitGTK ignores userSelect set from JS so the drag guards toggle this class instead. */
     body.app-dragging,
     body.app-dragging * {
         user-select: none;
@@ -405,7 +323,6 @@
         background: transparent;
     }
 
-    /* The import queue's scrollbar stays out of sight until the list is hovered or focused. */
     .queue-scroll {
         scrollbar-width: thin;
         scrollbar-color: transparent transparent;
@@ -416,15 +333,12 @@
         scrollbar-color: var(--line) transparent;
     }
 
-    /* The bare `.slider` rule is load-bearing: Tailwind only registers a custom utility
-       from the name it sees on a plain class selector, and without it the thumb rule
-       below is never emitted at all. Same shape as `.scroll-thin` above. */
+    /* The bare slider rule makes Tailwind emit the thumb rule below which it would otherwise skip. */
     .slider {
         appearance: none;
         -webkit-appearance: none;
     }
-    /* `appearance: none` strips the whole native control, thumb included, so without an
-       explicit thumb rule the handle simply is not painted. */
+    /* appearance none also removes the native thumb so the thumb rule below paints it. */
     .slider::-webkit-slider-thumb {
         appearance: none;
         width: 14px;
@@ -444,10 +358,6 @@
     }
 }
 
-/*
- * Rendered prose for the card surfaces, which render the format bar's own markers. Token-based; no typography
- * plugin. Line height matches the desktop MarkdownView (~1.6).
- */
 .chat-prose {
     color: var(--text-primary);
     font-size: var(--font-size-body-medium);
@@ -473,9 +383,6 @@
 .chat-prose strong { font-weight: 600; }
 .chat-prose em { font-style: italic; }
 .chat-prose u { text-decoration: underline; text-underline-offset: 2px; }
-/* The editorial highlight lightness and chroma, at the yellow every marker pen is.
-   Taking them from the theme is what keeps the text on top readable in dark mode,
-   where the browser's own yellow <mark> fill would blow out. */
 .chat-prose mark {
     background: oklch(var(--hl-l) var(--hl-c) 95);
     color: var(--hl-fg);

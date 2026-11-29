@@ -4,16 +4,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { useDecksQuery } from "@/flashcards/api"
 import { useT } from "@/i18n/useT"
 
-/**
- * The deck picker a row grows when its restore comes back asking where to put something.
- *
- * Only flashcard material and cards can ask: they are the only content that outlives its
- * container, because a deck row can be destroyed while a card that belonged to it is still in
- * the trash. Everything else either carries its own place or is refiled at a root.
- *
- * Its own file, and the one place in the trash that knows another module exists. When a second
- * kind needs somewhere to go, this is what gets a sibling rather than what gets a parameter.
- */
+// Only cards ask since a deck can be destroyed while one of its cards is in the trash.
 export function DestinationMenu({
   label,
   disabled,

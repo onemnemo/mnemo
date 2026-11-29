@@ -1,13 +1,3 @@
-/**
- * The words for a failed request.
- *
- * Every failing Host response carries a stable code beside its sentence. The sentence is written
- * once, in C#, in English, and used to reach the toast verbatim, which meant four readers out of
- * five saw a language they did not choose under a title in their own. The code is what this build
- * can put words to: one key per code, under the Errors namespace, so a refusal is worded once for
- * every surface that can receive it.
- */
-
 import { KeyedError } from "@/i18n/keyed-error"
 import type { TranslateFn } from "@/i18n/types"
 
@@ -15,12 +5,7 @@ import { ApiError } from "./client"
 
 const ERRORS = "Errors"
 
-/**
- * Translation keys under the Errors namespace, by the code the Host answers with.
- *
- * A code that is missing here is worded as a generic failure. Codes the client already guards
- * against, such as a malformed request, stay out on purpose.
- */
+// Codes the client already guards against are left out.
 export const ERROR_KEYS: Readonly<Record<string, string>> = {
   internal_error: "InternalError",
   not_found: "NotFound",
@@ -119,16 +104,6 @@ export const ERROR_KEYS: Readonly<Record<string, string>> = {
   overview_layout_unwritable: "OverviewLayoutUnwritable",
 }
 
-/**
- * What a failure toast says under its title.
- *
- * The Host's code is chosen over its sentence wherever this build knows the code, and a surface
- * with wording of its own for a code passes it in and wins. A code this build does not know, and a
- * failure without a stable code, get the shared generic wording. The Host's English sentence and
- * browser or operating system messages are never shown.
- *
- * @param own Wording the calling surface has for particular codes, already translated.
- */
 export function describeError(
   t: TranslateFn,
   error: unknown,

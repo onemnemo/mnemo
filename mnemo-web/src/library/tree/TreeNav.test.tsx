@@ -18,7 +18,6 @@ function Row({ treeKey }: { treeKey: string }) {
   return <div role="treeitem" tabIndex={tabIndex} data-tree-key={treeKey} data-row-depth={0} />
 }
 
-// One element for the whole tree, as the sidebar passes it. Only a row's own subscription can re-render it.
 const rows = (
   <>
     {keys.map((key) => (

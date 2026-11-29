@@ -3,12 +3,7 @@ const FALLBACK_MS = 250
 
 let release: (() => void) | null = null
 
-/**
- * Runs a change that restyles the whole document (a theme or accent swap) with CSS
- * transitions off, so colour jumps once instead of easing on every element. The
- * attribute comes off after the frame that painted the change, with a timer for a
- * hidden window that never runs animation frames.
- */
+// Hidden windows run no animation frames. The timer is the fallback.
 export function swapQuietly(change: () => void): void {
   const root = document.documentElement
   release?.()

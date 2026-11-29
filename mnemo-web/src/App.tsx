@@ -33,8 +33,7 @@ import { toast } from "@/stores/toast"
 import { watchUpdateEvents } from "@/updates/store"
 import { WhatsNewHost } from "@/whats-new/WhatsNewHost"
 
-// Dev-only console handles for exercising the toast/dialog systems by hand
-// (window.mnemo.toast.success("hi"), await window.mnemo.dialog.confirm({...})).
+// Dev console handles. Try window.mnemo.toast.success("hi").
 if (import.meta.env.DEV) {
   ;(globalThis as unknown as { mnemo?: unknown }).mnemo = { toast, dialog }
 }
@@ -44,8 +43,7 @@ function App() {
 
   useTabKeys()
 
-  // At the root rather than in a bar component, because it collects every drag
-  // surface in the document, the onboarding screen's included.
+  // Called at the root so it collects every drag area in the document.
   useDragRegions()
 
   useEffect(() => installContextMenuGuard(), [])
@@ -58,18 +56,12 @@ function App() {
 
   useEffect(() => installUnloadBackstop(), [])
 
-  // Here rather than in the settings page, because the launch check has to run whether
-  // or not anyone opens settings, and the download it may start has to keep reporting
-  // once they navigate away from it. The listener is subscribed at mount so no status is
-  // missed, and the checks that follow it wait for idle in LaunchChecks.
+  // Mounted here so the launch check runs even if settings is never opened. The listener subscribes at mount so no status is missed.
   useEffect(() => watchUpdateEvents(), [])
 
-  // Mounted rather than called at import time on purpose: the code the pages need is worth
-  // fetching with time the window is not otherwise using, and never at the expense of the
-  // paint. Cancelled on unmount, so it cannot outlive the shell that wanted it.
+  // Started in an effect rather than at import so prefetching never delays the paint.
   useEffect(() => startRoutePrefetch(), [])
 
-  // The palette's Recent list is the pages, decks and maps the tabs landed on.
   useEffect(() => startRecentRecording(), [])
 
   useBrandIconSync()
@@ -102,8 +94,7 @@ function App() {
       <OnboardingWizard />
       <BetaNoticeHost />
       <WhatsNewHost />
-      {/* Last, so its portal is the topmost thing in the body and a hint is never drawn
-          under the overlay whose button raised it. */}
+      {/* Last so the tooltip portal sits above every overlay. */}
       <TooltipHost />
     </>
   )

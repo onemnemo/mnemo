@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react"
 
-/** A still pointer repeats dragover about every 350 ms. */
+// A still pointer repeats dragover about every 350 ms.
 const HIDE_AFTER_MS = 400
 
-/** Files being dragged over the window, and the drop once they land. */
 export function useFileDrop(enabled: boolean, locked: boolean, onDrop: (data: DataTransfer) => void): boolean {
   return useFileDropCount(enabled, locked, onDrop) !== null
 }
 
-/** The same drag with its item count. null when nothing is dragged. 0 when the platform only reports the count on drop. */
+// Reports 0 when the platform hides the item count during dragover.
 export function useFileDropCount(
   enabled: boolean,
   locked: boolean,

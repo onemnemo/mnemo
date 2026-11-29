@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * A map in the peek is the real canvas with nothing wired to edit it, or its topics as a
- * list. Both are read only, the choice between them is remembered, and a map that goes
- * away takes the peek with it. Mounted under StrictMode, which is how the app runs.
- */
-
 import { StrictMode, act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

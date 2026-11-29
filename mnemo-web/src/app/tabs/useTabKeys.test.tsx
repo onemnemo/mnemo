@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The tab shortcuts and the mouse's side buttons. The keys run through the real keybind
- * provider, so what is pinned is the whole path: the catalog's chord, the matcher, the handler
- * and whether it fires while a text field has focus.
- */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

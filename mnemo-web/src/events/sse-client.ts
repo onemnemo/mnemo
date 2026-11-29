@@ -11,12 +11,7 @@ interface StreamHandlers {
 const INITIAL_RETRY_MS = 1000
 const MAX_RETRY_MS = 15000
 
-/**
- * Opens the SSE event stream and delivers parsed events until disposed. We use
- * fetch + ReadableStream rather than the native EventSource because EventSource
- * cannot send the Authorization header the loopback API requires. Drops (server
- * close, network error) reconnect with exponential backoff. Returns a disposer.
- */
+// Uses fetch because EventSource cannot send the Authorization header.
 export function connectEventStream(handlers: StreamHandlers): () => void {
   const controller = new AbortController()
   let retryMs = INITIAL_RETRY_MS
@@ -29,15 +24,14 @@ export function connectEventStream(handlers: StreamHandlers): () => void {
     if (token) headers.set("Authorization", `Bearer ${token}`)
 
     const response = await fetch("/api/events", { headers, signal: controller.signal })
-    // Disposal races the request: the abort has not necessarily landed by the time the
-    // fetch resolves, so without this a discarded connection reports itself open and the
-    // store reads "open" for a stream nobody is listening to.
+    // Disposal can race the request so a discarded connection must not report open.
     if (disposed) return
     if (!response.ok || !response.body) {
       throw new Error(`event stream failed: ${response.status}`)
     }
 
-    retryMs = INITIAL_RETRY_MS // a healthy connection resets the backoff
+    // A healthy connection resets the backoff.
+    retryMs = INITIAL_RETRY_MS
     handlers.onOpen?.()
 
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
@@ -45,10 +39,8 @@ export function connectEventStream(handlers: StreamHandlers): () => void {
     for (;;) {
       const { value, done } = await reader.read()
       if (done) break
-      // Frames buffered before disposal are not ours to deliver either.
       if (disposed) return
       buffer += value
-      // SSE frames are separated by a blank line.
       let boundary = buffer.indexOf("\n\n")
       while (boundary !== -1) {
         const frame = buffer.slice(0, boundary)
@@ -71,7 +63,7 @@ export function connectEventStream(handlers: StreamHandlers): () => void {
     if (disposed) return
     try {
       await run()
-      // The server closed the stream cleanly; treat it as a drop and reconnect.
+      // A clean close is treated as a drop so the stream reconnects.
       scheduleReconnect()
     } catch {
       if (disposed || controller.signal.aborted) return
@@ -92,7 +84,7 @@ function parseFrame(frame: string): AppEvent | null {
   let eventType = "message"
   const dataLines: string[] = []
   for (const line of frame.split("\n")) {
-    if (line.startsWith(":")) continue // comment / heartbeat
+    if (line.startsWith(":")) continue
     if (line.startsWith("event:")) eventType = line.slice("event:".length).trim()
     else if (line.startsWith("data:")) dataLines.push(line.slice("data:".length).replace(/^ /, ""))
   }

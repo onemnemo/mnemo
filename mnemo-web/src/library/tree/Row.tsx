@@ -14,10 +14,6 @@ import { useTabStop } from "./useTabStop"
 
 const INDENT = 14
 
-/**
- * One 30px tree row: a leading mark, a label, and what trails it. States in order of precedence are
- * dragging (faded), current (active chip), hover (hover chip), rest.
- */
 export function Row({
   treeKey,
   rowKind,
@@ -64,7 +60,6 @@ export function Row({
   opensDialog?: () => boolean
 }) {
   const tabIndex = useTabStop(treeKey)
-  // The page a row opens, for the gestures that open it in a tab of its own.
   const route = rowKind !== "folder" && itemKind ? routeOfItem(itemKind, id).join("/") : null
 
   return (

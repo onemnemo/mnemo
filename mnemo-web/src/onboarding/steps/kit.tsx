@@ -1,4 +1,3 @@
-/** The heading a question step opens with. */
 export function Head({ title }: { title: string }) {
   return (
     <h1

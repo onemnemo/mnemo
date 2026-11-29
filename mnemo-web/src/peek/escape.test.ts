@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Escape is contested. Almost every press of it while the peek is open belongs to
- * somebody else, and two cases decide the rule. The note editor leaves one press
- * unhandled, a caret in prose with nothing selected and no find bar open, so without a
- * guard the panel would take a key aimed at the document. And a field inside the panel
- * is still a field: one holding a draft in component state would lose it if the panel
- * closed on that press.
- */
-
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { escapeContextOf, escapeShouldClosePeek, isEditableElement } from "./escape"
@@ -59,7 +50,6 @@ describe("escape rules", () => {
     expect(escapeShouldClosePeek({ ...OPEN, focusIsEditable: true })).toBe(false)
   })
 
-  // The panel's own field counts too: closing the panel there would discard a draft.
   it("does not close on a field inside the panel", () => {
     expect(escapeShouldClosePeek({ ...OPEN, focusIsEditable: true })).toBe(false)
   })
@@ -80,7 +70,6 @@ describe("what counts as editable", () => {
     expect(isEditableElement(checkbox)).toBe(false)
     expect(isEditableElement(document.createElement("button"))).toBe(false)
 
-    // What `editable: false` produces, which is exactly what the peek mounts.
     const readOnly = document.createElement("div")
     readOnly.setAttribute("contenteditable", "false")
     expect(isEditableElement(readOnly)).toBe(false)

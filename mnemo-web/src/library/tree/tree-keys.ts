@@ -1,14 +1,12 @@
-/** A visible row of a tree, as the keyboard sees it. */
 export interface NavItem {
   key: string
   depth: number
-  /** Absent on a row that cannot open or close. */
+  // Absent on a row that cannot open or close.
   expanded?: boolean
 }
 
 export type TreeKeyAction = { type: "focus"; key: string } | { type: "toggle"; key: string }
 
-/** What a key does to a tree, following the WAI-ARIA tree pattern. Null for a key the tree ignores. */
 export function treeKeyAction(items: readonly NavItem[], currentKey: string, pressed: string): TreeKeyAction | null {
   const index = items.findIndex((item) => item.key === currentKey)
   if (index < 0 || items.length === 0) return null

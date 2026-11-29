@@ -2,16 +2,11 @@ import type { TrashPurgeResultDto } from "./types"
 
 export interface PurgeManyResult {
   purged: number
-  /** Entries still held back by another entry that could not be deleted. */
   blocked: number
-  /** A request threw, so the counts cover only what happened before it. */
   failed: boolean
 }
 
-/**
- * Deletes entries for good, in order. A container deleted before its child is blocked until the
- * child is gone, so each blocked entry gets another go once everything blocking it has been purged.
- */
+// Blocked entries are retried after each pass since a container waits on its child.
 export async function purgeMany(
   ids: readonly string[],
   purge: (id: string) => Promise<TrashPurgeResultDto>,

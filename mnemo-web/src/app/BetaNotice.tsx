@@ -10,22 +10,13 @@ import { formatVersion } from "@/settings/version"
 import { NEW_ISSUE_URL } from "./links"
 
 interface BetaNoticeProps {
-  /** The running build as the host reports it. Shown without its build metadata. */
   version: string
-  /** A queued confirmation owns the window, so the notice waits underneath it. */
+  // A queued confirmation owns the window so the notice waits underneath it.
   suspended: boolean
   onContinue: () => void
 }
 
-/**
- * What the first launch of a beta build opens with: that it is a beta, a way to make the same
- * restorable backup Settings offers, and where to report what goes wrong.
- *
- * The wash does not dismiss it. Every other dialog appeared because the user asked for it, and
- * this one did not, so the click they were already making should not be the one that answers it.
- * Escape is a decision and still works. Continue is the acknowledgement; a finished backup does not
- * stand in for it.
- */
+// Only Continue records the answer. A finished backup does not replace it.
 export function BetaNotice({ version, suspended, onContinue }: BetaNoticeProps) {
   const t = useT()
   const backup = useProfileBackup()
@@ -61,8 +52,7 @@ export function BetaNotice({ version, suspended, onContinue }: BetaNoticeProps) 
           >
             {t("App", "BetaNoticeReportBug")}
           </Button>
-          {/* Focus starts here rather than on the first control, so Enter answers the notice
-              instead of opening the save picker. */}
+          {/* Focus starts here so Enter answers the notice rather than opening the save picker. */}
           <Button variant="solid" size="sm" autoFocus disabled={backup.busy} onClick={acknowledge}>
             {t("Common", "Continue")}
           </Button>

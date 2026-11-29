@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 
-/**
- * The inline rename field. The draft stays local so Escape reverts it.
- * Its presses stop here so a rename never starts a drag.
- */
+// Presses stop here so a rename never starts a drag.
 export function RenameInput({
   initial,
   onCommit,

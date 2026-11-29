@@ -5,11 +5,7 @@ import { StateTag, cardStateKind } from "@/flashcards/bits"
 import { CardPeekBody } from "@/flashcards/browse/components/CardPeekBody"
 import { dueLabel } from "@/flashcards/deck/cards"
 
-/**
- * One card in the peek: the same reading the browser's quick look gives, without the
- * dialog around it. Everything that would edit the card lives on the deck page, which
- * Open Full is for.
- */
+// Editing lives on the deck page. Open Full opens it.
 export function CardPeekPane({ view }: { view: CardViewDto }) {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)

@@ -4,13 +4,7 @@ import { useToastStore } from "@/stores/toast"
 import { notifySubscribers } from "./subscribers"
 import { EventType, type AppEvent, type ShutdownEventData, type ToastEventData } from "./types"
 
-// The single place that turns a server event into an app-state change. New event
-// types get a case here; the transport (sse-client) and the provider stay
-// untouched. Payloads are trusted - they come from the same-origin loopback host.
-//
-// Events whose meaning depends on what a page currently has open get no case at
-// all - they reach the page through subscribers.ts instead, which is the last
-// thing this runs.
+// Payloads are trusted because they come from the same-origin loopback host.
 export function dispatchAppEvent(event: AppEvent): void {
   switch (event.type) {
     case EventType.Toast: {
@@ -22,12 +16,11 @@ export function dispatchAppEvent(event: AppEvent): void {
       break
     }
     case EventType.Shutdown:
-      // Not awaited: the dispatcher is synchronous, and the handshake reports
-      // itself to the host rather than back through here.
+      // Not awaited because the dispatcher is synchronous.
       void completeShutdown((event.data as ShutdownEventData | undefined)?.graceMs)
       break
     case EventType.Hello:
-      // Handshake only; connection status is set by the provider's onOpen.
+      // Handshake only. The provider's onOpen sets the status.
       break
     default:
       break

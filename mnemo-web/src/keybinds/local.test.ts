@@ -1,19 +1,6 @@
-/**
- * Resolving a press against one namespace's local actions.
- *
- * The cases that matter are the ones that decide whether a canvas can hand its keyboard over to the
- * catalog at all: another module's identically bound action must not answer, a disabled one must not
- * answer, and a chord with a modifier must not be reachable by pressing the key on its own.
- *
- * The presses below hold Ctrl for Primary, which is the non-mac spelling. That is decided when
- * `chord` loads, so the platform is declared rather than inherited from the machine running the
- * suite; the mac side of the same code is covered in `chord.test.ts`.
- */
-
 import { describe, expect, it, vi } from "vitest"
 
-// Hoisted above the import below, which is the only window in which `navigator` can be set for a
-// module that reads it as it loads.
+// Hoisted above the import because navigator must be set before the module loads.
 vi.hoisted(() => {
   vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" })
 })
@@ -33,7 +20,6 @@ const bind = (actionId: string, chords: string[], over: Partial<Keybind> = {}): 
   ...over,
 })
 
-/** A KeyboardEvent stand-in; only `code`, `key` and the modifier flags are read. */
 const press = (code: string, modifiers: Partial<KeyboardEvent> = {}): KeyboardEvent =>
   ({ code, key: "", ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...modifiers }) as KeyboardEvent
 

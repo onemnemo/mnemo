@@ -2,7 +2,7 @@ import { Keycap } from "@/components/ui/keycap"
 import { useT } from "@/i18n/useT"
 import { firstChord, useKeybindStore } from "@/keybinds/store"
 
-/** The shortcuts shown, in order. Each label is the action's own name in the keyboard settings. */
+// Labels are the action names from the keyboard settings.
 const KEYS = ["global.search", "tabs.new", "global.commands"] as const
 
 export function ShortcutList() {

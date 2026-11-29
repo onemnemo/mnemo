@@ -15,10 +15,6 @@ const MindmapOverlay = lazy(() =>
   import("@/mindmap/transfer/MindmapTransferOverlay").then((m) => ({ default: m.MindmapTransferOverlay })),
 )
 
-/**
- * The note and mind map transfer dialogs, mounted once at the shell. The sidebar tree and its
- * Import row raise them from every page. Each loads only when its store holds a target.
- */
 export function LibraryTransferOverlays() {
   const note = useNoteTransfer((state) => state.target)
   const map = useMindmapTransfer((state) => state.target)
@@ -48,7 +44,6 @@ interface ExportScope {
   folderIds: string[]
 }
 
-/** How each kind opens its transfer dialog. */
 const TRANSFER: Record<
   LibraryKind,
   {
@@ -75,24 +70,21 @@ const TRANSFER: Record<
 
 const MODE_KIND = { home: "note", notes: "note", decks: "deck", maps: "map" } as const
 
-/** The import dialog of the mode the sidebar is in. Home takes notes, whose dialog reads packages. */
+// Home imports notes since the note dialog reads packages.
 export function openImport(mode: keyof typeof MODE_KIND): void {
   TRANSFER[MODE_KIND[mode]].open()
 }
 
-/** The folder's name with its parents in front, so the dialog says where the import lands. */
 function folderPath(folder: LibraryFolder, folders: readonly LibraryFolder[]): string {
   return folderChain(folder.id, folders)
     .map((link) => link.name)
     .join(" / ")
 }
 
-/** Opens the import dialog of one kind with the folder as the place its content lands. */
 export function importIntoFolder(kind: LibraryKind, folder: LibraryFolder, folders: readonly LibraryFolder[]): void {
   TRANSFER[kind].open({ folderId: folder.id, label: folderPath(folder, folders) })
 }
 
-/** Opens the export dialog of one kind for everything of that kind under the folder, structure included. */
 export function exportFolderOf(
   kind: LibraryKind,
   folder: LibraryFolder,

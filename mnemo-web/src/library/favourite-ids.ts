@@ -1,4 +1,4 @@
 import { createContext } from "react"
 
-/** The ids of favourite pages, so a page row can offer the right star verb without its own query. */
+// Lets a page row offer the star verb without a query of its own.
 export const FavouriteIdsContext = createContext<ReadonlySet<string>>(new Set())

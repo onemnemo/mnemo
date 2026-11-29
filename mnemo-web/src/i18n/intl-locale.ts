@@ -1,4 +1,4 @@
-/** The BCP 47 tag Intl wants for an app language code. */
 export function intlLocale(language: string): string {
+  // Norwegian Bokmål needs a region tag for Intl.
   return language === "nb" ? "nb-NO" : language
 }

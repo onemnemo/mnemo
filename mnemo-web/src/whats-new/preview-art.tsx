@@ -2,7 +2,6 @@ import { cn } from "@/lib/utils"
 
 type HeroArt = "window" | "occlusion" | "pdf"
 
-/** Drawn stand-ins for the developer preview, in the app's tokens so they follow the theme. */
 export function HeroDrawing({ art, playing }: { art: HeroArt; playing?: boolean }) {
   return (
     <svg viewBox="0 0 560 315" aria-hidden className="block size-full" data-playing={playing || undefined} preserveAspectRatio="xMidYMid slice">

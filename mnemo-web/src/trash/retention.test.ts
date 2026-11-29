@@ -10,8 +10,6 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
-// Echoes the key and its argument, so a test can assert which wording branch ran without also
-// asserting the English copy.
 const t: TranslateFn = (ns, key, params) =>
   params === undefined ? `${ns}/${key}` : `${ns}/${key}(${Object.values(params).join(",")})`
 
@@ -36,8 +34,6 @@ function entry(deletedAt: string, expiresAt: string): TrashEntryDto {
 
 describe("formatExpiresIn", () => {
   it("stops counting under an hour, and stays there past the deadline", () => {
-    // The sweep runs on its own schedule, so a row can outlive its own date by minutes. Counting
-    // that as a negative number of hours would be the only place in the app showing one.
     expect(formatExpiresIn(at(30 * MINUTE), NOW, t)).toBe("Trash/ExpiresSoon")
     expect(formatExpiresIn(at(-2 * HOUR), NOW, t)).toBe("Trash/ExpiresSoon")
   })
@@ -50,9 +46,6 @@ describe("formatExpiresIn", () => {
   })
 
   it("rounds the days up, so a row deleted a moment ago reads as its full retention", () => {
-    // The whole reason this is not a floor: the server writes the deadline from the instant of the
-    // delete, so a thirty day retention is already a few milliseconds short of thirty days by the
-    // time anyone reads it, and "29 days left" under a toast promising thirty reads as a bug.
     expect(formatExpiresIn(at(30 * DAY - 2000), NOW, t)).toBe("Trash/ExpiresDays(30)")
     expect(formatExpiresIn(at(DAY), NOW, t)).toBe("Trash/ExpiresDay(1)")
     expect(formatExpiresIn(at(DAY + MINUTE), NOW, t)).toBe("Trash/ExpiresDays(2)")

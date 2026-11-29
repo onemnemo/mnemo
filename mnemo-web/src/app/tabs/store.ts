@@ -8,7 +8,7 @@ import { moduleRouteOf } from "./route"
 import { forgetTabScroll } from "./scroll-memory"
 
 export interface TabsState extends TabsModel {
-  /** Whether the launch has chosen its tabs. Nothing is drawn or saved before it. */
+  // Nothing is drawn or saved before the launch chooses its tabs.
   ready: boolean
 }
 
@@ -23,7 +23,7 @@ function apply(next: (current: TabsModel) => TabsModel): void {
   for (const tab of current.tabs) if (!kept.has(tab.key)) forgetTabScroll(tab.key)
 }
 
-/** The tab verbs. They change the store only, and the sync moves the address. */
+// The sync moves the address. These verbs change only the store.
 export const tabs = {
   start: (initial: TabsModel) => useTabs.setState({ ...initial, ready: true }),
   visit: (route: string) => apply((m) => model.visit(m, route)),
@@ -32,30 +32,24 @@ export const tabs = {
   forward: () => apply((m) => model.step(m, 1)),
   activate: (key: string) => apply((m) => model.activate(m, key)),
   open: (route: string, options?: model.OpenOptions) => apply((m) => model.open(m, route, options)),
-  /** A new tab on the landing page. */
   openNew: () => apply((m) => model.open(m, DEFAULT_ROUTE)),
-  /** A new tab on a route, right of the active one, without leaving the page. */
   openInBackground: (route: string) =>
     apply((m) => model.open(m, route, { activate: false, after: m.activeKey })),
-  /** A new tab on a route, right of the active one, and switch to it. */
   openBeside: (route: string) => apply((m) => model.open(m, route, { after: m.activeKey })),
   close: (key: string) => apply((m) => model.close(m, [key])),
   closeScope: (key: string, scope: TabCloseScope) =>
     apply((m) => model.close(m, model.tabsToClose(m.tabs.map((tab) => tab.key), key, scope))),
   reopen: () => apply((m) => model.reopen(m)),
   move: (key: string, toIndex: number) => apply((m) => model.move(m, key, toIndex)),
-  /** A route whose item is gone: every history drops it, and a tab left bare shows the module's page. */
   forgetRoute: (route: string) => apply((m) => model.scrub(m, route, moduleRouteOf(route))),
   scrub: (dead: string, fallback: string) => apply((m) => model.scrub(m, dead, fallback)),
   prune: (isLive: (route: string) => boolean) => apply((m) => model.prune(m, isLive)),
-  /** Next or previous tab, wrapping. */
   cycle: (delta: 1 | -1) =>
     apply((m) => {
       const index = m.tabs.findIndex((tab) => tab.key === m.activeKey)
       const target = m.tabs[(index + delta + m.tabs.length) % m.tabs.length]
       return target ? model.activate(m, target.key) : m
     }),
-  /** The nth tab, 1 based. Past the end is ignored, and `last` is the final tab. */
   jump: (position: number | "last") =>
     apply((m) => {
       const target = position === "last" ? m.tabs[m.tabs.length - 1] : m.tabs[position - 1]

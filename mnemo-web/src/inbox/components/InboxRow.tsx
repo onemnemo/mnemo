@@ -28,7 +28,7 @@ export function InboxRow({
   const model = describeItem(item, t)
   const unread = item.readAt === null
 
-  // Clicking the row does what its button says. A row with no button only marks itself read.
+  // A row with no button only marks itself read.
   const activate = () => {
     if (item.action === RESTART_ACTION) {
       onClose()
@@ -45,8 +45,7 @@ export function InboxRow({
   }
 
   return (
-    // The row is a container. Its title is the button, so a screen reader reads a list of
-    // titles, and a click anywhere else on the row is only a bigger target for the same thing.
+    // The title is the button. A click elsewhere on the row does the same.
     <div
       data-inbox-row=""
       data-unread={unread || undefined}

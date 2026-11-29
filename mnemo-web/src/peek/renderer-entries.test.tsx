@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * A renderer nobody can reach is dead code. One entry point per renderer, each on a menu
- * or a header that already existed, checked to build the item its renderer expects.
- */
-
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

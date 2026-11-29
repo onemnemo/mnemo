@@ -1,13 +1,3 @@
-// Test-only helper: reconstructs the merged translation bundle straight from the
-// repository's JSON files, the way Mnemo.Host/I18n/TranslationBundleService merges
-// them for the SPA (namespaces accumulate across sources, a later source's key wins
-// within a namespace). Lets a component's test assert that the (namespace, key)
-// pairs it reads actually resolve, instead of trusting that whoever wired up a
-// namespace string got it right.
-//
-// English only: TranslationBundleTests (Mnemo.Infrastructure.Tests) already guards
-// that every other language carries every key English does, so a key present here
-// is present everywhere.
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -28,7 +18,6 @@ function readJsonBundle(file: string): Bundle {
   return JSON.parse(readFileSync(file, "utf8")) as Bundle
 }
 
-/** Every Translations/en.json under Mnemo.Infrastructure/Modules, found by walking the tree. */
 export function findModuleEnglishBundles(): string[] {
   const modulesDir = repoFile("Mnemo.Infrastructure", "Modules")
   const found: string[] = []
@@ -43,7 +32,7 @@ export function findModuleEnglishBundles(): string[] {
           statSync(enFile)
           found.push(enFile)
         } catch {
-          // A Translations folder with no en.json is its own problem, not this one's.
+          // Skipped when the folder has no en.json.
         }
       } else {
         walk(full)
@@ -55,11 +44,6 @@ export function findModuleEnglishBundles(): string[] {
   return found
 }
 
-/**
- * The merged English bundle every mnemo-web surface actually reads: the built-in
- * source (Mnemo.Infrastructure/Languages) plus every module's own Translations
- * folder, namespace by namespace, mirroring TranslationBundleService.MergeIntoAsync.
- */
 export function mergedEnglishBundle(): Bundle {
   const files = [repoFile("Mnemo.Infrastructure", "Languages", "en.json"), ...findModuleEnglishBundles()]
 

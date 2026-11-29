@@ -64,7 +64,6 @@ function range(from: number, count: number): number[] {
   return Array.from({ length: count }, (_, i) => from + i)
 }
 
-/** Prefix, then word start, then anywhere, then the letters in order. Null when nothing fits. */
 export function fuzzy(name: string, query: string): Match | null {
   const haystack = name.toLowerCase()
   const needle = query.trim().toLowerCase()
@@ -90,7 +89,6 @@ export interface CommandEntry {
   command: Command
   label: string
   chord: string | null
-  /** A quiet reason shown in place of the keys. The row cannot be run. */
   disabled?: string
   match?: Match
 }
@@ -100,7 +98,6 @@ export interface CommandSection {
   entries: CommandEntry[]
 }
 
-/** Commands under their group headings, or, once something is typed, the ones that match, best first. */
 export function commandSections(entries: readonly CommandEntry[], query: string): CommandSection[] {
   if (!query.trim()) {
     return GROUP_ORDER.map((group) => ({ group, entries: entries.filter((entry) => entry.command.group === group) })).filter(
@@ -128,7 +125,6 @@ export interface RankedChoice {
   idx: number[]
 }
 
-/** The choices that fit what is typed, best first, with the letters that matched. */
 export function rankChoices(choices: readonly Choice[], query: string): RankedChoice[] {
   if (!query.trim()) return choices.map((choice) => ({ choice, idx: [] }))
   return choices

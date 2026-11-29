@@ -4,30 +4,22 @@ import { baseVersion } from "./changelog"
 
 export interface HighlightMedia {
   kind: "image" | "video"
-  /** A path under `public/whats-new/`, such as `/whats-new/0-9/occlusion.webp`. Folder names have no dots, because macOS codesign reads a dotted folder as a bundle. */
+  // Folder names have no dots since macOS codesign reads a dotted folder as a bundle.
   src: string
-  /** The still a clip shows before it plays. */
   poster?: string
   alt: string
-  /** Drawn in place of `src`. Only the developer preview sets it. */
   art?: (playing: boolean) => ReactNode
 }
 
 export interface Highlight {
   id: string
   title: string
-  /** One or two lines. */
   description: string
   media?: HighlightMedia
-  /** Listed under the title when no highlight in the release has media. */
   bullets?: string[]
 }
 
-/**
- * What the dialog shows after an update, keyed by the release's base version (`0.9.0`, with no
- * prerelease tag). A release with no entry opens no dialog. Release content, so it is English only
- * and lives here rather than in the language files.
- */
+// Release content so it is English only and lives here rather than in the language files.
 export const HIGHLIGHTS: Readonly<Record<string, readonly Highlight[]>> = {
   "0.9.0": [
     {

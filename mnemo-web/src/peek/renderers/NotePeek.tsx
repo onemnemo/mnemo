@@ -16,16 +16,15 @@ import { watchNoteVersion } from "./keep-fresh"
 import { usePeekNoteQuery } from "./note-query"
 import { peekNoteServices } from "./note-services"
 
-/** Past this many top-level blocks the peek shows a notice and offers the full page. */
 export const PEEK_MAX_BLOCKS = 2000
 
-/** The page icon and title from the library list, which a rename updates before the note's version moves. */
+// A rename updates the library list before the note version moves.
 export interface PeekPageHead {
   readonly title: string
   readonly emoji: string | null
 }
 
-/** A note in the peek, read only. It never creates an authority, session or autosave. */
+// Read only. It never starts an authority or autosave.
 export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: number; head?: PeekPageHead }) {
   const t = useT()
   const nt = (key: string) => t("Notes", key)
@@ -33,7 +32,7 @@ export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: n
   const note = query.data
   const root = useRef<HTMLDivElement | null>(null)
 
-  // Attached as the element arrives: the document only renders once the note has loaded.
+  // Attached when the element arrives because the document renders after the note loads.
   const guarded = useRef<(() => void) | null>(null)
   const attachGuard = useCallback((element: HTMLDivElement | null) => {
     root.current = element
@@ -42,8 +41,7 @@ export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: n
   }, [])
   useEffect(() => () => guarded.current?.(), [])
 
-  // Only a 404 counts as gone: a read that failed for any other reason keeps its retry
-  // rather than treating a dropped connection as a deletion.
+  // Only a 404 counts as gone so a dropped connection is never treated as a deletion.
   const gone = query.error?.status === 404
   useEffect(() => {
     if (gone) closePeekForItem("note", noteId)
@@ -87,7 +85,6 @@ export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: n
     return () => cancelAnimationFrame(frame)
   }, [ver])
 
-  // Parsed again only when the note or its version changes.
   const loaded = useMemo(() => {
     const current = latest.current
     if (!current) return null
@@ -144,8 +141,7 @@ export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: n
     )
   }
 
-  // Written before the block editor existed: plain content and no blocks, shown as the
-  // text it is rather than as an empty document.
+  // Written before the block editor existed so it is shown as plain text.
   if (loaded.legacyOnly) {
     return (
       <div className="peek-doc" ref={attachGuard}>
@@ -155,8 +151,7 @@ export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: n
     )
   }
 
-  // The schema cannot represent this note. Held intact and named as such, the way the
-  // editor holds it, rather than degraded into something that reads as empty.
+  // The schema cannot represent this note so it is named rather than shown as empty.
   if (!loaded.read?.ok) {
     return (
       <EmptyState

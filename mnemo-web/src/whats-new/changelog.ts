@@ -1,25 +1,21 @@
-// Also imported by vite.config.ts, which cannot resolve the "@" alias, so keep this file free of it.
+// Imported by vite.config.ts which cannot resolve the @ alias so keep this file free of it.
 
 export type ChangeKind = "new" | "improved" | "fixed" | "removed" | "security" | "other"
 
 export interface ChangeItem {
-  /** The bold lead the changelog puts on an entry, without its full stop. */
   area: string | null
   text: string
 }
 
 export interface ChangeGroup {
   kind: ChangeKind
-  /** The changelog's own heading, set for a group that is not one of the standard kinds. */
   heading: string | null
-  /** Paragraphs written under the heading rather than as entries. */
   paragraphs: string[]
   items: ChangeItem[]
 }
 
 export interface ChangelogRelease {
   version: string
-  /** The paragraph between the version heading and the first group. */
   summary: string | null
   groups: ChangeGroup[]
 }
@@ -32,7 +28,7 @@ const KIND_BY_HEADING: Record<string, ChangeKind> = {
   security: "security",
 }
 
-// Sections with their own heading, such as upgrade notes, read first.
+// Custom sections such as upgrade notes read first.
 const KIND_ORDER: ChangeKind[] = ["other", "new", "improved", "fixed", "removed", "security"]
 
 const AREA_PREFIX = /^\*\*(.+?)\.?\*\*\.?\s*/
@@ -51,11 +47,6 @@ function toItem(raw: string): ChangeItem {
   return { area: plain(match[1]!), text: plain(raw.slice(match[0].length)) }
 }
 
-/**
- * Reads the `## <version>` sections of CHANGELOG.md. The Unreleased section is left out. Added,
- * Changed, Fixed, Removed and Security map to the standard groups, and any other `###` heading is
- * kept under its own name.
- */
 export function parseChangelog(markdown: string): ChangelogRelease[] {
   const releases: ChangelogRelease[] = []
   let release: ChangelogRelease | null = null
@@ -116,17 +107,13 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
   return releases
 }
 
-/**
- * The section for a running build. Build metadata is ignored, and a build with a prerelease tag
- * without a section of its own reads the finished release's, as the release workflow does.
- */
+// A prerelease with no section of its own reads the finished release's notes.
 export function findRelease(releases: ChangelogRelease[], version: string): ChangelogRelease | null {
   const bare = version.split("+")[0]!
   const base = baseVersion(version)
   return releases.find((r) => r.version === bare) ?? releases.find((r) => r.version === base) ?? null
 }
 
-/** `0.9.0-beta.2+abc` as `0.9.0`: what a release is called whatever build of it is running. */
 export function baseVersion(version: string): string {
   return version.split("+")[0]!.split("-")[0]!
 }

@@ -13,7 +13,6 @@ const COUNT_KEYS: Record<LibraryKind, string> = {
   map: "Maps",
 }
 
-/** Moves a folder to the trash, asking first when it also holds kinds the filter hides. */
 export function useRemoveFolder({
   filter,
   folders,

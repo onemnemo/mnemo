@@ -1,4 +1,3 @@
-/** Every route key the app knows, in one place so code that reads a hash needs no page code. */
 export const ROUTE_KEYS = [
   "overview",
   "notes",

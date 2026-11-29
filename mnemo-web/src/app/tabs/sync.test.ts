@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The tab store bound to the address bar and to storage: what a launch opens, what a moved
- * address becomes in the tab, and how the tab's own moves reach the address without growing the
- * browser's history.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { navigate, navigateTo, setHashForTabs, takeHashIntent } from "@/app/router"
@@ -34,7 +28,6 @@ beforeEach(async () => {
   useSettingsDialog.setState({ open: false, page: "General" })
   useTabs.setState({ ...emptyModel(), ready: false })
   window.location.replace("#")
-  // The last test's address changes are still being delivered, and each carries its own address.
   await settled()
 })
 
@@ -204,7 +197,6 @@ describe("the tabs on a window", () => {
 
     expect(window.location.hash).toBe("#/overview")
     expect(window.history.length).toBe(entries)
-    // The step was the store's own move, so it must not come back as a new entry.
     expect(useTabs.getState().tabs[0].history).toEqual(["overview", "notes/a"])
     expect(useTabs.getState().tabs[0].at).toBe(0)
 

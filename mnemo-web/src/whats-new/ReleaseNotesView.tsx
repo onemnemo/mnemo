@@ -20,12 +20,10 @@ const GROUP_LABEL: Record<Exclude<ChangeKind, "other">, string> = {
 interface ReleaseNotesViewProps {
   version: string
   notes: ChangelogRelease | null
-  /** Present when the notes sit inside the what's new dialog and have somewhere to go back to. */
   onBack?: () => void
   onClose: () => void
 }
 
-/** The installed release's changes by group, with older versions behind a link to GitHub. */
 export function ReleaseNotesView({ version, notes, onBack, onClose }: ReleaseNotesViewProps) {
   const t = useT()
 

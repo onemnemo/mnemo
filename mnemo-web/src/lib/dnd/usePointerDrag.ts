@@ -3,31 +3,14 @@ import type { RefObject } from "react"
 
 import { restoreTextSelection, suppressTextSelection } from "./drag-select"
 
-/**
- * The pointer state machine behind hand-rolled drag-and-drop. Press arms,
- * movement past the threshold starts the drag, and release commits the plan the
- * indicator was drawn from. It carries no notion of what is being dragged or
- * where it can land: a caller supplies `resolve` (pointer -> target), `plan`
- * (target -> the change it would make, or null for none) and `onDrop`, and the
- * hook owns only the plumbing every drag needs anyway - the two thresholds, the
- * ghost, the window listeners, Escape, the swallowed trailing click.
- *
- * Extracted from the flashcard library drag so the note-block reorder and, later,
- * the note tree can share one tested machine. Nothing domain-specific belongs in
- * this file; the moment a `folder` or a `block` type appears here it has leaked.
- */
+// Nothing domain-specific belongs in this file.
 
 export interface Point {
   x: number
   y: number
 }
 
-/**
- * The press, as the fields a drag actually reads.
- *
- * Structural rather than React's `PointerEvent`, so a native listener can arm a drag with the
- * event it was handed. A React pointer event satisfies it, so every existing caller is unchanged.
- */
+// Structural so a native listener can pass its own event.
 export interface DragPress {
   pointerId: number
   clientX: number
@@ -37,92 +20,50 @@ export interface DragPress {
   target: EventTarget | null
 }
 
-/** Pointer travel on either axis that turns a press into a drag rather than a click. */
 export const DRAG_START_THRESHOLD = 5
 
-/**
- * How far from the press the pointer must be before a drop registers at all.
- * Measured press-to-here rather than along the path, so dragging away and back
- * reads as "never mind" instead of committing on a slip. Nothing is painted below
- * this distance either: an indicator on screen always means the drop on release is
- * the one being shown.
- */
+// Measured from the press point so dragging back near the start cancels the drop.
 export const COMMIT_DISTANCE = 24
 
-/**
- * Edge auto-scroll while a drag is up. Off unless configured: the flashcard
- * library list is short and never needs it; a long note document does.
- */
 export interface AutoScrollOptions {
-  /** The scroll viewport to nudge. A window scrolls the page; an element scrolls itself. */
   container: () => HTMLElement | Window | null
-  /** How far from an edge, in px, the auto-scroll zone reaches. */
   zone?: number
-  /** Speed in px per tick at the zone's outer edge. */
   minStep?: number
-  /** Speed in px per tick right at the viewport edge; it ramps from min to max across the zone. */
   maxStep?: number
   intervalMs?: number
 }
 
-/** Where the ghost sits relative to the cursor, and how it is tilted. */
 export interface GhostOptions<THandle> {
-  /**
-   * The ghost's top-left offset from the cursor. A bare point (or the default)
-   * is capped at half the ghost's own size, which centres a small ghost on the
-   * cursor; a function is honoured verbatim, for a ghost that should keep the
-   * exact point it was grabbed by under the pointer.
-   */
+  // A point is capped at half the ghost size so a small ghost centres on the cursor.
   offset?: Point | ((handle: THandle) => Point)
-  /** The tilt that makes the ghost read as picked up rather than pasted on. */
   tiltDeg?: number
-  /** Keep the ghost fully inside the window. On by default. */
   clampToViewport?: boolean
 }
 
 export interface PointerDragOptions<THandle, TTarget, TPlan> {
-  /** Stable key for a handle, used only for the trailing-click suppression. */
   getKey: (handle: THandle) => string
-  /**
-   * Where this drag would land given the current pointer, or null for nowhere.
-   * Called only once the pointer is past {@link COMMIT_DISTANCE}. The caller
-   * closes over whatever it measures against (a surface, a list, a view), read
-   * fresh on each call so a mid-drag refetch or scroll cannot stale it.
-   */
+  // Read fresh on each call so a mid-drag refetch cannot leave it stale.
   resolve: (pointer: Point, handle: THandle) => TTarget | null
-  /**
-   * What the drop would change, or null if nothing. Consulted on every move, so
-   * an indicator is only ever drawn for a drop that has work to do.
-   */
+  // An indicator is only drawn for a drop that has work to do.
   plan: (handle: THandle, target: TTarget) => TPlan | null
-  /** Runs the committed plan on release. */
   onDrop: (plan: TPlan) => void
-  /** Structural compare so holding still over one target does not re-render. Defaults to Object.is. */
   sameTarget?: (a: TTarget | null, b: TTarget | null) => boolean
-  /** A press whose target sits inside one of these is left to that element. */
   ignorePressWithin?: string
   readonly ghost?: GhostOptions<THandle>
   readonly autoScroll?: AutoScrollOptions
-  /** Pointer travel that arms the drag. Defaults to {@link DRAG_START_THRESHOLD}. */
   startThreshold?: number
-  /** Travel before anything commits or paints. Defaults to {@link COMMIT_DISTANCE}. */
   commitDistance?: number
 }
 
 export interface PointerDrag<THandle, TTarget> {
-  /** The handle being dragged, non-null exactly while a drag is on screen. */
+  // Non-null exactly while a drag is on screen.
   handle: THandle | null
   target: TTarget | null
-  /** `getKey(handle)`, for a source element that fades itself out. */
   sourceKey: string | null
   ghostRef: RefObject<HTMLDivElement | null>
-  /** Re-pins the ghost to the cursor. The layer calls this on mount so it never paints at 0,0. */
+  // The layer calls this on mount so the ghost never paints at 0,0.
   placeGhost: () => void
   press: (event: DragPress, handle: THandle) => void
-  /**
-   * Whether the click now arriving on `key` is the tail of a drag and should be
-   * swallowed rather than treated as a plain click.
-   */
   suppressClick: (key: string) => boolean
 }
 
@@ -158,16 +99,10 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
   const ghostRef = useRef<HTMLDivElement>(null)
   const teardown = useRef<(() => void) | null>(null)
   const autoScrollTimer = useRef<ReturnType<typeof setInterval> | null>(null)
-  /**
-   * The handle key a drag ended on, cleared by the click it swallows or by the
-   * next press. Keyed rather than a plain flag so a stray click elsewhere cannot
-   * spend the suppression the dragged element is still waiting for.
-   */
+  // Keyed so a stray click elsewhere cannot use it.
   const dragged = useRef<string | null>(null)
 
-  // The window listeners live for one interaction, but a refetch or a re-render
-  // can land mid-drag, so the values they read come from a ref rather than the
-  // closure they were created in.
+  // Window listeners read options from a ref so a mid-drag re-render cannot leave them stale.
   const latest = useRef(options)
   useEffect(() => {
     latest.current = options
@@ -184,20 +119,18 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
     const tiltDeg = ghostOptions?.tiltDeg ?? 0
     const clampToViewport = ghostOptions?.clampToViewport ?? true
 
-    // Layout size, not the measured rect: the ghost may be tilted, and a rotated
-    // bounding box would grow with the tilt and drift it away from the cursor.
+    // Layout size because a rotated bounding box would grow with the tilt and drift.
     const width = ghost.offsetWidth
     const height = ghost.offsetHeight
 
     let offsetX: number
     let offsetY: number
     if (typeof offsetOption === "function") {
-      // Honoured verbatim: a grabbed ghost keeps its grab point under the cursor.
+      // A grabbed ghost keeps its grab point under the cursor.
       const raw = offsetOption(dragging)
       offsetX = raw.x
       offsetY = raw.y
     } else {
-      // A small ghost centres on the cursor rather than hanging past its own edge.
       const base = offsetOption ?? { x: 24, y: 14 }
       offsetX = Math.min(base.x, width / 2)
       offsetY = Math.min(base.y, height / 2)
@@ -219,9 +152,7 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
     }
   }, [])
 
-  // One tick of edge auto-scroll. It only scrolls; the resulting scroll event is
-  // caught by the same capture listener a wheel-scroll uses, so the indicator
-  // re-resolves against the moved rows without a second code path.
+  // The scroll event this causes re-resolves the indicator.
   const autoScrollTick = useCallback(() => {
     if (!active.current) return
     const opts = latest.current.autoScroll
@@ -251,7 +182,7 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
     else container.scrollTop = clamp(container.scrollTop + delta, 0, container.scrollHeight - container.clientHeight)
   }, [])
 
-  // The click that ends a drag arrives within the pointerup task. Anything later is a real click.
+  // The click that ends a drag arrives within the pointerup task. Later clicks are real.
   const expireSuppression = useCallback(() => {
     const key = dragged.current
     if (key === null) return
@@ -260,7 +191,7 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
     }, 0)
   }, [])
 
-  // Escape ends the drag with the button held, so the release and the next key are what end the wait.
+  // Escape ends the drag with the button still held so the release or next key ends the wait.
   const expireSuppressionAfterEscape = useCallback(() => {
     const clear = () => {
       window.removeEventListener("pointerup", onRelease, true)
@@ -293,9 +224,7 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
     setTarget(null)
   }, [stopAutoScroll])
 
-  // A drag outlives any single render but not the page: unmounting mid-drag must
-  // strand neither the listeners nor the suppressed text selection, which is set
-  // on the body and would otherwise leave the app unselectable until a reload.
+  // Otherwise the app stays unselectable after an unmount mid-drag.
   useEffect(
     () => () => {
       stopAutoScroll()
@@ -308,9 +237,7 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
   const press = useCallback(
     (event: DragPress, source: THandle) => {
       if (event.button !== 0 || teardown.current) return
-      // Touch is left to the browser: a finger crosses the arm threshold well
-      // inside the scroll slop, so a touch drag would raise the ghost and then
-      // have the gesture taken away as a scroll a few pixels later.
+      // Touch is left to the browser because a touch drag would lose the gesture to scrolling.
       if (event.pointerType !== "mouse" && event.pointerType !== "pen") return
       const ignore = latest.current.ignorePressWithin
       if (ignore && event.target instanceof Element && event.target.closest(ignore)) return
@@ -332,11 +259,6 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
         const from = pressed.current
         if (!from) return
 
-        // Two things must hold before anything is drawn, so an indicator on
-        // screen always means the drop it shows will happen on release. The
-        // pointer must be far enough from the press to count - measured
-        // press-to-here, so wandering back near the start withdraws it - and the
-        // plan must have work to do.
         const travelled = Math.hypot(pointer.current.x - from.at.x, pointer.current.y - from.at.y)
         const resolved = travelled >= commitDistance ? resolve() : null
         const planned = resolved ? latest.current.plan(from.handle, resolved) : null
@@ -374,8 +296,7 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
         syncTarget()
       }
 
-      // Wheel-scrolling with the button held moves everything out from under an
-      // indicator that no pointer event is coming to correct.
+      // Scrolling moves the rows. Re-resolve the target on scroll.
       const onScroll = () => {
         if (active.current) syncTarget()
       }
@@ -389,8 +310,6 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
         finish()
         expireSuppression()
 
-        // The plan the indicator was drawn from, not a fresh one: what the user
-        // saw is what runs.
         if (drag && planned) onDrop(planned)
       }
 
@@ -400,9 +319,8 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
         expireSuppression()
       }
 
-      // A drag owns the keyboard while it is up, so app shortcuts cannot navigate
-      // out from under it. Escape abandons it with the button still held; nothing
-      // resets `dragged` there, so the trailing click is still swallowed.
+      // A drag owns the keyboard so app shortcuts cannot run.
+      // Escape leaves dragged set so the trailing click is still swallowed.
       const onKeyDown = (keyEvent: KeyboardEvent) => {
         if (!active.current) return
         keyEvent.preventDefault()
@@ -413,7 +331,7 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
         }
       }
 
-      // Right-clicking mid-drag would drop a menu on top of the ghost with no way to finish.
+      // Blocks the context menu during a drag because it would cover the ghost.
       const onContextMenu = (menuEvent: Event) => {
         if (active.current) menuEvent.preventDefault()
       }

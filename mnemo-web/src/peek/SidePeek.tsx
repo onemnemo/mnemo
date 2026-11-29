@@ -22,7 +22,6 @@ import {
 } from "./store"
 import { usePeekSubject } from "./usePeekSubject"
 
-/** The side peek: one item, read only, floating over the page or docked beside it. */
 export function SidePeek({ barInset = 0 }: { barInset?: number }) {
   const t = useT()
   const item = usePeekStore((s) => s.item)
@@ -42,7 +41,7 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
 
   const open = item !== null
   const [row, setRow] = useState(0)
-  // A window too narrow to leave the page a column shows the stored dock as a floating peek.
+  // A window too narrow for a page column floats a stored dock.
   const tooNarrow = dragNarrow.current ?? dockedTooNarrow(row, width)
   const docked = storedPlacement === "docked" && !tooNarrow
   const forcedFloat = storedPlacement === "docked" && tooNarrow
@@ -50,7 +49,6 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
 
   useEffect(() => () => endDrag.current?.(), [])
 
-  // Folding hands focus to the tab and showing hands it back to the panel.
   const wasCollapsed = useRef(collapsed)
   useEffect(() => {
     if (wasCollapsed.current === collapsed) return
@@ -61,7 +59,6 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
     target?.focus()
   }, [collapsed, open])
 
-  // Focus moves in on open and back out on close, but only if the panel still holds it.
   useEffect(() => {
     if (!open) return
     const node = panel.current
@@ -84,7 +81,7 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
     }
   }, [open])
 
-  // A swap remounts the body, so a panel that held focus takes it back for Alt+Left.
+  // A swap remounts the body so a focused panel takes focus back for Alt+Left.
   useEffect(() => {
     if (holdsFocus.current && document.activeElement === document.body) panel.current?.focus()
   }, [nonce])
@@ -109,7 +106,6 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
     if (open && !subject.loading) usePeekStore.getState().setTitle(subject.title)
   }, [open, subject.title, subject.loading])
 
-  // The row decides the floating width and whether a dock still leaves the page a column.
   useLayoutEffect(() => {
     const parent = panel.current?.parentElement
     if (!parent || !open) return
@@ -134,7 +130,7 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
     }
   }, [inset, open])
 
-  // The folded document is display none, so the scroll offset is put back by hand on show.
+  // The folded document is display none so its scroll offset is restored by hand.
   useLayoutEffect(() => {
     if (collapsed || !open) return
     const scroller = panel.current?.querySelector<HTMLElement>("[data-peek-scroll]")

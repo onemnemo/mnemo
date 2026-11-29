@@ -14,7 +14,6 @@ function clock(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`
 }
 
-/** A clip that plays in place under a thin control bar. */
 export function HighlightClip({ media, active }: { media: HighlightMedia; active: boolean }) {
   const t = useT()
   const video = useRef<HTMLVideoElement>(null)
@@ -23,7 +22,6 @@ export function HighlightClip({ media, active }: { media: HighlightMedia; active
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(drawn ? DRAWN_SECONDS : 0)
 
-  // A clip that is no longer the one on screen stops and returns to its first frame.
   useEffect(() => {
     const el = video.current
     if (active || !el) return
@@ -32,7 +30,7 @@ export function HighlightClip({ media, active }: { media: HighlightMedia; active
     setTime(0)
   }, [active])
 
-  // A drawn clip has no file to play, so a timer stands in for one.
+  // A drawn clip has no file so a timer stands in for playback.
   useEffect(() => {
     if (!drawn || !playing) return
     const id = window.setInterval(() => {

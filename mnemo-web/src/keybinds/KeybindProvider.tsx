@@ -7,11 +7,8 @@ import { fetchKeybinds } from "./api"
 import { getKeybindHandler } from "./registry"
 import { useKeybindStore } from "./store"
 
-// Loads the keybind catalog and runs the global matcher for the session. Mounted
-// once near the app root; renders children unchanged. Only Global-scope actions
-// with a registered handler are dispatched here - Local (editor) actions are the
-// active editor's concern. Actions flagged allowedDuringTextCapture still fire
-// while a text field has focus (e.g. global search from an input).
+// Local actions belong to the active editor.
+// allowedDuringTextCapture actions still fire while a text field has focus.
 export function KeybindProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false
@@ -20,14 +17,12 @@ export function KeybindProvider({ children }: { children: ReactNode }) {
         if (!cancelled) useKeybindStore.getState().setKeybinds(keybinds)
       })
       .catch(() => {
-        // No catalog: shortcuts are simply inactive this session.
+        // Shortcuts stay inactive without a catalog.
       })
 
     function onKeyDown(event: KeyboardEvent): void {
       if (event.defaultPrevented || event.repeat) return
-      // A dialog owns the keyboard while it is up. Navigating out from under one would unmount
-      // whatever it was editing, and the text-capture gate below does not stop the shortcuts
-      // that are allowed to run while typing.
+      // A dialog owns the keyboard so navigating away would unmount what it is editing.
       if (isModalOpen()) return
       const inTextCapture = isEditableTarget(event.target)
 

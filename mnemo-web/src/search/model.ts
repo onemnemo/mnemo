@@ -49,7 +49,7 @@ export function titleHas(hit: Hit, tokens: readonly string[]): boolean {
   return tokens.every((token) => title.includes(token))
 }
 
-/** Pool hits that answer the query, best first. Shorter titles break ties because the more specific one is usually shorter. */
+// Shorter titles break ties because the more specific one is usually shorter.
 function poolMatches(pool: readonly Hit[], query: string): Hit[] {
   const needle = query.trim().toLowerCase()
   if (!needle) return []
@@ -103,7 +103,7 @@ export function hostAnswerOf(query: string, response: GlobalSearchResponseDto): 
     for (const item of group.items) {
       const hit = hostItemToHit(item)
       if (!hit) continue
-      // Cloze siblings read the same, and the card view carries no number to tell them apart.
+      // Cloze siblings read the same and the card view has no number to tell them apart.
       const same = hit.kind === "card" ? `${hit.deckId}|${hit.front}|${hit.back}` : hit.id
       if (seen.has(same)) continue
       seen.add(same)
@@ -113,7 +113,7 @@ export function hostAnswerOf(query: string, response: GlobalSearchResponseDto): 
   return answer
 }
 
-/** Pool hits in pool order, then the Host's own hits in Host order. A hit in both keeps its pool place and takes the Host's snippet. */
+// A hit in both keeps its pool place and takes the Host snippet.
 export function mergeKind(pool: readonly Hit[], host: readonly Hit[]): Hit[] {
   const hostById = new Map(host.map((hit) => [hit.id, hit]))
   const known = new Set(pool.map((hit) => hit.id))
@@ -129,7 +129,7 @@ export function mergeKind(pool: readonly Hit[], host: readonly Hit[]): Hit[] {
   return [...merged, ...host.filter((hit) => !known.has(hit.id))]
 }
 
-/** A card takes its deck's last studied time, which is what Edited reads. */
+// A card takes its deck's last studied time because Edited reads that.
 function withDeck(card: Hit, decks: ReadonlyMap<string, Hit>): Hit {
   const deck = card.deckId ? decks.get(card.deckId) : undefined
   if (!deck) return card
@@ -210,7 +210,6 @@ export function searchView(input: SearchInput): SearchView {
   return { groups, flat: groups.flatMap((group) => group.hits), counts }
 }
 
-/** Pages and decks with a tag that contains the query, pages first. */
 export function tagView(pool: readonly Hit[], query: string): Group[] {
   const needle = query.trim().toLowerCase()
   const groups: Group[] = []
@@ -221,17 +220,15 @@ export function tagView(pool: readonly Hit[], query: string): Group[] {
   return groups
 }
 
-/** Every tag in use across pages and decks with how many carry it, for a bare `#`. */
 export function tagList(pool: readonly Hit[]): TagCount[] {
   return tagCounts(pool.filter((hit) => hit.kind === "note" || hit.kind === "deck").map((hit) => ({ tags: hit.tags ?? [] })))
 }
 
-/** Where the active row now is, by key, so rows arriving above it do not move it. -1 when none is active. */
+// Found by key so rows arriving above it do not move it.
 export function activeIndex(keys: readonly string[], activeKey: string | null): number {
   return activeKey === null ? -1 : keys.indexOf(activeKey)
 }
 
-/** The first row becomes the active one once a query has results and nothing valid is active. */
 export function settledActive(keys: readonly string[], activeKey: string | null, auto: boolean): string | null {
   if (!auto || keys.length === 0 || activeIndex(keys, activeKey) !== -1) return activeKey
   return keys[0]

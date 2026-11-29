@@ -13,7 +13,7 @@ import { tabs, useTabs } from "./store"
 
 const SAVE_DELAY_MS = 150
 
-/** The legacy keys the tab store replaces. Removed so a profile does not carry both. */
+// Removed on launch so a profile does not keep both.
 const LEGACY_KEYS = ["mnemo.last-route", "mnemo.notes.last-note"]
 
 function readLegacy(key: string): string | null {
@@ -24,7 +24,6 @@ function readLegacy(key: string): string | null {
   }
 }
 
-/** Where a profile from before the tabs left off: its last route, and its last note when that was Notes. */
 function legacyRoute(): string | null {
   const last = readLegacy("mnemo.last-route")
   if (!last) return null
@@ -33,11 +32,10 @@ function legacyRoute(): string | null {
   return note ? `notes/${note}` : route
 }
 
-/** What a launch opens: saved tabs as they were, with a named page shown in its tab or a new one. */
 export function launchModel(hash: string): TabsModel {
   const stored = readStoredTabs()
   const openTo = getSettingValue("App.OpenTo", "last")
-  // A settings link opens the dialog over the tab that was showing, so it names no page of its own.
+  // A settings link opens the dialog over the showing tab so it names no page.
   const wanted = !isEmptyHash(hash) && settingsPageOfHash(hash) === undefined
     ? canonicalRoute(hash)
     : openTo !== "last"
@@ -62,17 +60,15 @@ function removeLegacyKeys(): void {
   try {
     for (const key of LEGACY_KEYS) localStorage.removeItem(key)
   } catch {
-    // Stale keys cost a few bytes and nothing else.
+    // Stale keys are harmless. A refused removal is ignored.
   }
 }
 
-/** Moves the address to the active tab's route when it is somewhere else. */
 function followActiveTab(): void {
   const route = model.activeRoute(useTabs.getState())
   if (route !== null) setHashForTabs(route)
 }
 
-/** A link to settings opens the dialog and puts the address back on the page behind it. */
 function landOnSettings(page: string | null): void {
   const route = settingsLinkRoute(page)
   if (route) {
@@ -91,7 +87,7 @@ function onHashChange(event: HashChangeEvent): void {
     landOnSettings(landing)
     return
   }
-  // The event's own address, because two changes in one task would both read the later one.
+  // Read the event's own address because two changes in one task would both read the later one.
   const route = canonicalRoute(new URL(event.newURL).hash)
   allowStoredRoute(route)
   const intent = takeHashIntent(route)
@@ -100,7 +96,6 @@ function onHashChange(event: HashChangeEvent): void {
   if (intent === "replace") {
     const before = model.activeRoute(state)
     tabs.replaceCurrent(route)
-    // A page whose item is gone sends the tab to its module's page, so the dead route goes from every history.
     if (before && itemOfRoute(before) && route === moduleRouteOf(before)) tabs.scrub(before, route)
     return
   }
@@ -114,7 +109,6 @@ function saveNow(): void {
   writeStoredTabs(state.tabs.map(model.currentRoute), index)
 }
 
-/** Binds the tab store to the address and to storage until the returned disposer runs. */
 export function startTabs(): () => void {
   const landing = settingsPageOfHash(window.location.hash)
   if (!useTabs.getState().ready) {
@@ -129,7 +123,7 @@ export function startTabs(): () => void {
   let timer: number | undefined
   let shownKey = useTabs.getState().activeKey
   const unsubscribe = useTabs.subscribe((state) => {
-    // Switching to a tab shows its page again, so a crash it had is given another chance.
+    // Switching to a tab retries a page that crashed.
     if (state.activeKey !== shownKey) {
       shownKey = state.activeKey
       const route = model.activeRoute(state)
@@ -155,7 +149,7 @@ export function startTabs(): () => void {
   }
 }
 
-/** A layout effect, so the title bar never paints an empty strip. */
+// A layout effect so the title bar never paints an empty strip.
 export function useTabsSync(): void {
   useLayoutEffect(() => startTabs(), [])
 }

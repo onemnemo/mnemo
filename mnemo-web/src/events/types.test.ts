@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import { EventType } from "./types"
 
-// Mnemo.Host publishes these names; each is a literal on both sides of the wire. The host's own
-// test reads this file to hold the two together, so a rename here has to land there as well.
 describe("server event names", () => {
   it("keeps the shutdown name the host's closing handler publishes", () => {
     expect(EventType.Shutdown).toBe("shutdown")

@@ -22,14 +22,10 @@ describe("the first-run decision", () => {
   })
 
   it("stays out of the way when the snapshot could not be read", () => {
-    // The values are empty because the read failed, not because nothing is stored, so
-    // treating that as a fresh install would walk an existing user through setup again.
     expect(needsOnboarding({ loaded: true, failed: true, values: {} })).toBe(false)
   })
 
   it("does not accept a truthy value as completion", () => {
-    // The key is registered as a boolean. A string there means something wrote a shape
-    // nothing agreed on, and guessing at it is how setup silently stops appearing.
     expect(needsOnboarding({ ...loaded, values: { [ONBOARDING_COMPLETED_KEY]: "true" } })).toBe(true)
   })
 })

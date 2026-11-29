@@ -2,7 +2,6 @@ import type { ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 
-/** A list of short points, each behind a small dot. */
 export function BulletList({
   items,
   className,

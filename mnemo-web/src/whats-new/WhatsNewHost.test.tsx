@@ -204,7 +204,6 @@ describe("when it stays closed", () => {
     expect(dialog()).toBeNull()
     expect(mocks.putSettingValue).not.toHaveBeenCalled()
 
-    // The notice is answered later in the same session, and the dialog still stays away.
     await act(async () => settings({ [BETA_NOTICE_SEEN_VERSION_KEY]: "0.9.0-beta.2+abc" }))
     expect(dialog()).toBeNull()
   })

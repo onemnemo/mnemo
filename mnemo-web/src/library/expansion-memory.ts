@@ -1,13 +1,3 @@
-/**
- * What the library tree remembers between visits: the collapsed folders and the expanded notes.
- *
- * localStorage rather than a stored setting. Both are written every time the user clicks a
- * different note or folder, and a round trip per click to remember something only this
- * machine's next visit cares about is not a trade worth making. Nothing breaks when the store
- * refuses: the tree opens with every folder expanded, which is where it started before it
- * remembered anything.
- */
-
 const COLLAPSED_FOLDERS_KEY = 'mnemo.notes.collapsed-folders';
 const EXPANDED_NOTES_KEY = 'mnemo.notes.expanded-notes';
 
@@ -24,7 +14,7 @@ function write(key: string, value: string | null): void {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
   } catch {
-    // A full or blocked store costs the user the memory, not the note.
+    // A blocked store only loses the memory.
   }
 }
 
@@ -34,8 +24,7 @@ function readIds(key: string): ReadonlySet<string> {
 
   try {
     const parsed: unknown = JSON.parse(raw);
-    // Anything else means the key was written by something other than this
-    // module, so treat it as absent rather than trusting it.
+    // Another writer can leave any shape. Treat it as absent.
     if (!Array.isArray(parsed)) return new Set();
     return new Set(parsed.filter((value): value is string => typeof value === 'string' && value.length > 0));
   } catch {
@@ -48,15 +37,11 @@ function writeIds(key: string, ids: ReadonlySet<string>): void {
     write(key, null);
     return;
   }
-  // Sorted so the stored value only changes when the set does, which keeps a
-  // rewrite of the same state from looking like a new one.
+  // Sorted so an unchanged set stores identical bytes.
   write(key, JSON.stringify([...ids].sort()));
 }
 
-/**
- * The ids that are still in `liveIds`. The same set comes back when nothing is
- * stale, so the caller can skip a state update.
- */
+// The same set comes back when nothing is stale so the caller can skip an update.
 function keepLive(ids: ReadonlySet<string>, liveIds: Iterable<string>): ReadonlySet<string> {
   const live = new Set(liveIds);
   const next = new Set<string>();
@@ -64,7 +49,7 @@ function keepLive(ids: ReadonlySet<string>, liveIds: Iterable<string>): Readonly
   return next.size === ids.size ? ids : next;
 }
 
-/** The collapsed folder ids. Storing collapsed ones lets a new folder start open. */
+// Storing collapsed ids lets a new folder start open.
 export function readCollapsedFolders(): ReadonlySet<string> {
   return readIds(COLLAPSED_FOLDERS_KEY);
 }
@@ -73,7 +58,6 @@ export function rememberCollapsedFolders(ids: ReadonlySet<string>): void {
   writeIds(COLLAPSED_FOLDERS_KEY, ids);
 }
 
-/** The collapsed set without folders that no longer exist. */
 export function pruneCollapsedFolders(
   collapsed: ReadonlySet<string>,
   folderIds: Iterable<string>,
@@ -81,10 +65,7 @@ export function pruneCollapsedFolders(
   return keepLive(collapsed, folderIds);
 }
 
-/**
- * The notes whose children were left showing. Storing expanded ones means a lost key
- * folds everything instead of opening thousands of notes.
- */
+// Storing expanded ids means a lost key folds everything instead of opening thousands of notes.
 export function readExpandedNotes(): ReadonlySet<string> {
   return readIds(EXPANDED_NOTES_KEY);
 }
@@ -93,7 +74,6 @@ export function rememberExpandedNotes(ids: ReadonlySet<string>): void {
   writeIds(EXPANDED_NOTES_KEY, ids);
 }
 
-/** The expanded set without notes that no longer exist. */
 export function pruneExpandedNotes(
   expanded: ReadonlySet<string>,
   noteIds: Iterable<string>,

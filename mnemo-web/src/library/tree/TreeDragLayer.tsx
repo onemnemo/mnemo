@@ -6,13 +6,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { KIND_ICON } from "@/library/types"
 import type { TreeDrag } from "@/library/useLibraryDrag"
 
-/**
- * Everything a tree drag paints over the page: the pill under the cursor, the
- * accent line where a row would land, and the block that lights up when a note
- * or folder would nest. Portalled to the body so the pane's own overflow clip
- * cannot cut it off, and inert so it never takes the pointer.
- */
-
+// Portalled to the body so the pane overflow clip cannot cut it off.
 export function TreeDragLayer({ handle, target, ghostRef, placeGhost }: TreeDrag) {
   useLayoutEffect(() => {
     if (handle) placeGhost()

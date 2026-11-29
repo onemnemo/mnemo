@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The panel itself: what it announces, where focus goes, how it is resized, folded and
- * docked, and what happens to an item that is renamed or taken away while it is read.
- *
- * Escape is checked here as well as in the rules module: a caret in the main editor leaves
- * the key unhandled, and only the focus guard stops the panel closing on it.
- */
-
 import { StrictMode, act, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -19,7 +11,6 @@ import { PEEK_DEFAULT_WIDTH, PEEK_MAX_WIDTH, usePeekStore } from "./store"
 
 const mocks = vi.hoisted(() => ({
   notes: [] as { id: string; title: string }[],
-  // The list's age, which the subject compares to tell a refreshed list from the one it opened on.
   updatedAt: 1,
   bodyKeys: [] as string[],
 }))
@@ -43,7 +34,6 @@ vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: undefined }),
 }))
 
-// The renderers pull in whole modules, so a probe stands in and shows the mount per item and refresh.
 vi.mock("./PeekBody", () => ({
   PeekBody: ({ item }: { item: { kind: string } }) => {
     mocks.bodyKeys.push(item.kind)
@@ -84,7 +74,6 @@ function foldLabel(): string {
   return container.querySelector("[data-peek-fold]")?.textContent ?? ""
 }
 
-/** Nudges the store so the panel re-reads the mocked note list. */
 function rerender(): void {
   act(() => usePeekStore.setState((s) => ({ nonce: s.nonce + 1 })))
 }
@@ -350,8 +339,6 @@ describe("escape", () => {
     expect(usePeekStore.getState().item).toBeNull()
   })
 
-  // The one press ProseMirror leaves unhandled: a caret in prose, nothing selected, find
-  // closed. Without the focus guard the panel takes it and the writer loses their Escape.
   it("leaves the key alone when the caret is in the main editor", () => {
     usePeekStore.setState({ item: NOTE })
     render()
@@ -400,7 +387,6 @@ describe("escape", () => {
     expect(usePeekStore.getState().item).toEqual(NOTE)
   })
 
-  // A field holding a draft in component state would lose it if the panel closed here.
   it("leaves the key alone for a field inside the panel", () => {
     usePeekStore.setState({ item: NOTE })
     render()
@@ -425,8 +411,6 @@ describe("focus on the way out", () => {
     expect(document.activeElement).toBe(trigger)
   })
 
-  // The peek closes itself when its item 404s, leaves the library, or is promoted to the
-  // canvas. None of those may pull the caret out of whatever the reader moved on to.
   it("leaves focus where it is when the reader has moved to the main editor", () => {
     render()
     trigger.focus()

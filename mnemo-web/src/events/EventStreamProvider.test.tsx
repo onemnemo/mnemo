@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * EventStreamProvider under StrictMode's deliberate mount/unmount/mount double-invoke: the first
- * connection is opened and torn down again before the second, surviving one is even created. A
- * callback that still arrives from that discarded connection - a late open, a late close, a late
- * event - must never be mistaken for one from the connection that replaced it.
- */
-
 import { StrictMode, act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -30,7 +23,7 @@ vi.mock("./dispatch", () => ({ dispatchAppEvent: mocks.dispatchAppEvent }))
 import { EventStreamProvider } from "./EventStreamProvider"
 import { useEventStreamStore } from "./store"
 
-// React's `act` refuses to run unless the environment declares itself a test one.
+// React act refuses to run unless the environment declares itself a test one.
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 let container: HTMLElement
@@ -48,7 +41,6 @@ beforeEach(() => {
   useEventStreamStore.setState({ status: "connecting" })
 })
 
-/** Unmount once, whether the test did it or the teardown does; roots warn on a double unmount. */
 function dispose(): void {
   if (disposed) return
   disposed = true
@@ -90,14 +82,12 @@ describe("EventStreamProvider", () => {
     const surviving = handlersFor(1)
 
     act(() => discarded.onOpen?.())
-    // The discarded connection's own open must not mark the stream live.
     expect(useEventStreamStore.getState().status).toBe("connecting")
 
     act(() => surviving.onOpen?.())
     expect(useEventStreamStore.getState().status).toBe("open")
 
     act(() => discarded.onClose?.())
-    // Nor may its close knock down the status the surviving connection just set.
     expect(useEventStreamStore.getState().status).toBe("open")
 
     act(() => surviving.onClose?.())
@@ -137,8 +127,6 @@ describe("EventStreamProvider", () => {
       )
     })
 
-    // The first invocation's disposer already ran as part of StrictMode's own
-    // mount/unmount/mount, so only the survivor's teardown is still pending here.
     expect(disposers[0]).toHaveBeenCalledTimes(1)
     expect(disposers[1]).not.toHaveBeenCalled()
 

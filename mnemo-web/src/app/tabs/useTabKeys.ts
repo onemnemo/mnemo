@@ -9,11 +9,9 @@ import { tabs, useTabs } from "./store"
 
 const JUMPS = [1, 2, 3, 4, 5, 6, 7, 8] as const
 
-/** Mouse buttons 3 and 4 are the side buttons: back and forward. */
 const MOUSE_BACK = 3
 const MOUSE_FORWARD = 4
 
-/** The tab shortcuts, the mouse side buttons and the modified click, while the shell is mounted. */
 export function useTabKeys(): void {
   useEffect(() => {
     const disposers = [
@@ -36,7 +34,7 @@ export function useTabKeys(): void {
   useEffect(() => installBackgroundTabOpening(tabs.openInBackground), [])
 
   useEffect(() => {
-    // The engine navigates on the release, so that press is answered and the click only refused.
+    // The engine navigates on release so the press is answered and the click only refused.
     const onMouseUp = (event: MouseEvent) => {
       if (event.button !== MOUSE_BACK && event.button !== MOUSE_FORWARD) return
       event.preventDefault()

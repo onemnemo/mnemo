@@ -41,17 +41,11 @@ import {
 import type { LibraryFilter } from "./types"
 import { useLibraryDrag } from "./useLibraryDrag"
 
-/**
- * The shared tree: pages, decks and maps in one set of folders, filtered by kind. It reads and
- * writes through the library routes for folders and through each module's own routes for items,
- * and draws every row from one pure model.
- */
 export function LibraryTree({
   filter,
   scrollRef,
 }: {
   filter: LibraryFilter
-  /** The scrolling element the tree sits in. */
   scrollRef: RefObject<HTMLElement | null>
 }) {
   const t = useT()
@@ -96,14 +90,12 @@ export function LibraryTree({
   const surfaceRef = useRef<HTMLDivElement>(null)
   const folderActions = useFolderActions({ filter, folders, items })
 
-  // Only the rows near the viewport are drawn, so a library of any size costs the same to mount.
   const windowed = useRowWindow({ count: rows.length, scrollRef, listRef: surfaceRef })
   const { scrollToIndex } = windowed
-  // The row being renamed stays drawn, because a field that unmounts mid edit would lose the draft.
+  // A renamed row stays drawn because an unmounted field would lose the draft.
   const [renamingKey, setRenamingKey] = useState<string | null>(null)
   const renamingIndex = renamingKey === null ? undefined : indexOfKey.get(renamingKey)
   const { start, end } = windowed
-  // Outside the slice the renamed row is drawn on its own with a spacer between, so the slice stays small and the row keeps its place.
   const pinnedIndex = renamingIndex !== undefined && (renamingIndex < start || renamingIndex >= end) ? renamingIndex : undefined
   const before = pinnedIndex !== undefined && pinnedIndex < start
   const after = pinnedIndex !== undefined && pinnedIndex >= end
@@ -113,8 +105,6 @@ export function LibraryTree({
       (element) => element.dataset.treeKey === key,
     )
 
-  // Brings the open item into view once, when it is first drawn. Later renders leave the scroll
-  // alone so a person scrolling the list is not fought.
   const revealed = useRef<string | null>(null)
   useEffect(() => {
     const index = selectedKey ? indexOfKey.get(selectedKey) : undefined
@@ -128,7 +118,6 @@ export function LibraryTree({
     element.scrollIntoView?.({ block: "nearest" })
   }, [selectedKey, indexOfKey, start, end, pinnedIndex, scrollToIndex])
 
-  // A key press that moves to a row outside the drawn slice scrolls there and focuses it once drawn.
   const pendingFocus = useRef<string | null>(null)
   const focusRow = (key: string) => {
     const element = rowElement(key)
@@ -158,7 +147,7 @@ export function LibraryTree({
     scrollRef,
     folders,
     fullRows,
-    // Planned from the data in hand: while a move settles there is nothing to plan against.
+    // While a move settles there is nothing to plan against.
     plan: (handle: TreeDragHandle, target) => {
       if (applyMove.isPending) return null
       const planned = planLibraryMove(handle, target, { folders, items })
@@ -177,7 +166,7 @@ export function LibraryTree({
 
   const toggleRow = (kind: string, id: string) => (kind === "folder" ? toggleFolder(id) : toggleNote(id))
 
-  // One flat list, so the renamed row keeps its place in the tree as it moves in or out of the slice.
+  // One flat list keeps the renamed row in place as it moves in or out of the slice.
   const drawnChildren: ReactNode[] = []
   const pushGap = (rowsInGap: number) =>
     rowsInGap > 0 && drawnChildren.push(<div aria-hidden key="gap" style={{ height: rowsInGap * ROW_STRIDE - 1 }} />)
@@ -238,8 +227,7 @@ export function LibraryTree({
       <RenamingContext.Provider value={setRenamingKey}>
       <div>
         {data.failed ? (
-          // A read that did not answer looks exactly like an empty library, and telling someone
-          // their content is gone when it is not is the worst thing this tree can do.
+          // A failed read looks like an empty library so the error is shown instead.
           <div data-testid="tree-load-failed" className="flex flex-col items-center gap-2 px-2 py-6 text-center">
             <AppIcon name="common/triangle-alert" size={18} className="text-ink-3" />
             <p className="text-[13px] font-medium text-ink-2">{lt("LoadFailedTitle")}</p>

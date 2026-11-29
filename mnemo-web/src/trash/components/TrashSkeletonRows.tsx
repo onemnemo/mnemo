@@ -5,7 +5,6 @@ import { FOLDS_NARROW, TRASH_GRID } from "./grid"
 
 const ROWS = [0, 1, 2, 3, 4]
 
-/** Placeholder rows in the table's own columns, drawn while the first page loads. */
 export function TrashSkeletonRows() {
   return (
     <div aria-hidden="true">

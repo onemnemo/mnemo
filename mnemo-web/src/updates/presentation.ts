@@ -1,35 +1,18 @@
 import type { UpdateStatus } from "./types"
 
-/**
- * What the updater row says and offers, derived from the status alone.
- *
- * Kept apart from the row because this is the part that can be wrong in a way nobody
- * sees: an offer to install something that was never downloaded, or a "you are up to
- * date" under a build the selected channel cannot actually reach. The row renders what
- * these answer and owns no rule of its own.
- */
-
-/** The one thing worth pressing at this moment. */
 export type UpdateActionKind = "check" | "download" | "apply" | "open-releases"
 
 export interface UpdateAction {
   kind: UpdateActionKind
-  /** A Settings translation key. */
   label: string
 }
 
 export interface UpdateNote {
-  /** A Settings translation key. */
   key: string
   params?: Record<string, string>
 }
 
-/**
- * The single next step.
- *
- * One action rather than three, because at any moment only one of check, download and
- * restart applies, and a row of controls where two are always dead reads as broken.
- */
+// Only one action applies at a time.
 export function nextUpdateAction(status: UpdateStatus | null): UpdateAction {
   const check: UpdateAction = { kind: "check", label: "CheckNow" }
   if (!status) return check
@@ -37,8 +20,7 @@ export function nextUpdateAction(status: UpdateStatus | null): UpdateAction {
   if (status.stage === "Ready") return { kind: "apply", label: "RestartToUpdate" }
 
   if (status.stage === "Available") {
-    // Nothing here can install into a portable or unpackaged layout, so the honest
-    // offer is the download page rather than a button that would fail.
+    // Portable builds cannot install so they get the releases page instead of a failing button.
     return status.supportsInAppApply
       ? { kind: "download", label: "DownloadUpdate" }
       : { kind: "open-releases", label: "ViewOnGitHub" }
@@ -47,19 +29,11 @@ export function nextUpdateAction(status: UpdateStatus | null): UpdateAction {
   return check
 }
 
-/**
- * Whether the row offers to stop the app raising this version by itself.
- *
- * Only alongside a found update, because skipping is about one version and there is
- * nothing to name otherwise. It stays on screen once pressed, disabled, so the choice
- * reads back: a control that vanishes leaves no way to tell "already skipped" from
- * "never offered".
- */
+// Stays shown once skipped so the choice reads back.
 export function offersSkip(status: UpdateStatus | null): boolean {
   return status?.stage === "Available" && Boolean(status.availableVersion)
 }
 
-/** The line under the version, or nothing when there is nothing to add to it. */
 export function updateNote(status: UpdateStatus | null): UpdateNote | null {
   if (!status) return null
 
@@ -76,13 +50,13 @@ export function updateNote(status: UpdateStatus | null): UpdateNote | null {
       return { key: failureNote(status.error) }
   }
 
-  // Failures, downloads, and staged updates take precedence over the channel availability note.
+  // Failed, downloading and staged states take precedence over the channel note.
   if (status.awaitingChannelCatchUp) return { key: "UpdateChannelCatchUpNotice" }
 
   return status.stage === "UpToDate" ? { key: "UpdatesUpToDate" } : null
 }
 
-/** Which failure the row names. The stage alone only says that something broke. */
+// The stage alone only says that something broke.
 function failureNote(error: string | null): string {
   switch (error) {
     case "download_failed":
@@ -94,13 +68,7 @@ function failureNote(error: string | null): string {
   }
 }
 
-/**
- * Whether the button should be dead.
- *
- * Both halves matter: `busy` covers the moment between pressing and the host answering,
- * and the two stages cover work the host is doing that this window may not have started,
- * such as a download still running after a reload.
- */
+// Stages also cover host work this window did not start. A download after a reload is one case.
 export function isUpdateWorking(status: UpdateStatus | null, busy: boolean): boolean {
   return busy || status?.stage === "Checking" || status?.stage === "Downloading"
 }

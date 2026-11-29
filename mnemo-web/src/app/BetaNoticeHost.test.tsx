@@ -39,7 +39,6 @@ function status(patch: Partial<UpdateStatus> = {}): UpdateStatus {
   return {
     stage: "Idle",
     version: VERSION,
-    // Following Stable while running a beta: the running build is what counts.
     channel: "stable",
     runningChannel: "beta",
     supportsInAppApply: true,
@@ -55,7 +54,6 @@ function status(patch: Partial<UpdateStatus> = {}): UpdateStatus {
   }
 }
 
-/** A backup the test decides when to finish. */
 function pending(): { promise: Promise<void>; finish: () => void } {
   let finish!: () => void
   const promise = new Promise<void>((resolve) => {

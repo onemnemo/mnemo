@@ -13,30 +13,25 @@ import { closePeekForItem, usePeekStore, type PeekItem } from "./store"
 
 export interface PeekSubject {
   readonly title: string
-  /** True until the title is known, so no placeholder is shown or stored in its place. */
+  // No placeholder is shown or stored while loading.
   readonly loading: boolean
   readonly emoji?: string
-  /** The page head from the library list, when the note is in it. */
   readonly head?: PeekPageHead
-  /** Absent for an item with no full surface of its own. */
   readonly openFull?: () => void
 }
 
-/** Promotes what the peek is showing to the canvas, and closes the peek. */
 export function openFullFromPeek(key: string, ...params: readonly string[]): void {
   navigate(key, ...params)
   usePeekStore.getState().closePeek()
 }
 
-/** What the panel shows for the current item. A note that leaves the library list closes the peek. */
+// A note that leaves the library list closes the peek.
 export function usePeekSubject(item: PeekItem | null): PeekSubject {
   const t = useT()
-  // Read, not owned: a peek opened outside the notes workspace must not fetch the whole
-  // corpus for one title. Whatever the tree has kept warm is enough, a rename or a delete
-  // still invalidates it, and only a cold cache asks once.
+  // Reads the shared list without owning it so a peek does not fetch the corpus for one title.
   const notes = useNotesQuery(item?.kind === "note", { staleTime: Infinity })
 
-  // The same query the map renderer reads, so the title costs no second fetch.
+  // Shares the map renderer query so the title costs no second fetch.
   const map = useMindmap(item?.kind === "map" ? item.id : null)
   const deckId = item?.kind === "deck" ? item.id : null
   const studying = useDeckStudy((s) => s.deckId !== null && s.deckId === deckId)
@@ -46,12 +41,7 @@ export function usePeekSubject(item: PeekItem | null): PeekSubject {
   const entry = noteId === null ? undefined : notes.data?.find((note) => note.id === noteId)
   const missed = noteId !== null && notes.isSuccess && entry === undefined
 
-  // A miss against the list the peek opened on is asked about once before it counts: a note
-  // created since that list was fetched is new rather than gone, and
-  // nothing else would ever refresh a list the cache calls fresh. A miss against a list
-  // refreshed since the peek opened is the answer itself, which is what the trash's own
-  // invalidation produces, so it closes at once and costs no second fetch. The ask is flagged
-  // because a replayed effect would otherwise ask twice.
+  // A miss is asked about once because the note may be new. The flag stops a replayed effect asking twice.
   const seen = useRef<{ id: string; at: number; asked: boolean } | null>(null)
   const { dataUpdatedAt, refetch } = notes
   useEffect(() => {

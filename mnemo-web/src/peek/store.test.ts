@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The peek's shape is the part of it that survives a restart, so it is checked against
- * real storage: what is written on each change, what comes back, and what happens when
- * what comes back is nonsense. The item is checked for the opposite reason, that it must
- * never be written at all.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
@@ -20,7 +13,6 @@ import {
 
 const NOTE = { kind: "note", id: "n1" } as const
 
-/** Reloads the module with whatever is in storage, which is what a relaunch does. */
 async function reload(): Promise<typeof import("./store")> {
   vi.resetModules()
   return import("./store")

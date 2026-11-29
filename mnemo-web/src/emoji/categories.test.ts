@@ -6,12 +6,6 @@ import { CURATED_CATEGORIES, EMOJI_CATEGORIES, EMOJI_CATEGORY_KEY, UNICODE_GROUP
 
 const dataset = byEmoji as unknown as Record<string, { group: string }>
 
-/**
- * The curated lists and aliases name emoji by literal character, and a bare "⚙"
- * looks identical to the dataset's "⚙️" while matching nothing. Only a check
- * against the real data catches that, so these run against the shipped package
- * rather than a fixture.
- */
 describe("curated emoji resolve", () => {
   for (const [category, chars] of Object.entries(CURATED_CATEGORIES)) {
     it(`every ${category} emoji exists in the dataset`, () => {

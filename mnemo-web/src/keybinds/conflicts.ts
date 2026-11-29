@@ -1,17 +1,6 @@
 import type { Keybind } from "./types"
 
-/**
- * Actions that would answer to the same keys as another action.
- *
- * Scoping matches how the keymap actually dispatches: a Global action fires anywhere,
- * so it clashes with every scope, while two Local actions in different namespaces are
- * never live at the same time and can share a chord quite happily. Flagging those would
- * bury the clash that matters under a list of ones that do not.
- *
- * Computed here rather than read off the server: the merged catalog is the only thing
- * the API returns, there is no conflicts endpoint, and the answer is a pure function of
- * what has already been fetched.
- */
+// Computed here because the catalog API has no conflicts endpoint.
 export function findConflicts(keybinds: readonly Keybind[]): Map<string, string[]> {
   const globalOwners = new Map<string, string[]>()
   for (const action of keybinds) {
@@ -34,7 +23,7 @@ export function findConflicts(keybinds: readonly Keybind[]): Map<string, string[
       }
       push(scopeOwners, slot, action.actionId)
 
-      // A local action also has to clear the globals, which fire over the top of it.
+      // Globals fire over the top of a local action so it must clear them.
       if (action.scope === "Global") continue
       for (const owner of globalOwners.get(chord) ?? []) {
         push(conflicts, action.actionId, owner)
@@ -46,7 +35,7 @@ export function findConflicts(keybinds: readonly Keybind[]): Map<string, string[
   return conflicts
 }
 
-/** Every chord an action answers to. Sequences are not chords and cannot clash with one. */
+// Sequences are not chords and cannot clash with one.
 function chordsOf(action: Keybind): string[] {
   return action.bindings
     .filter((binding) => binding.kind === "Chord" && binding.chord)

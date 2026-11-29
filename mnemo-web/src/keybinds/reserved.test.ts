@@ -1,9 +1,3 @@
-/**
- * The chords the Keyboard page must never store: the ones the window guard swallows
- * before the keymap sees them. The rule here has to agree with the guard's own tests in
- * lib/native-keys.test.ts, press for press.
- */
-
 import { describe, expect, it } from "vitest"
 
 import { isReservedChord, isReservedPress } from "./reserved"
@@ -27,7 +21,6 @@ describe("isReservedChord", () => {
     expect(isReservedChord("Primary+P", true)).toBe(true)
   })
 
-  // Ctrl+P moves the caret on macOS; printing is Cmd+P.
   it("leaves the caret chord alone on apple platforms", () => {
     expect(isReservedChord("Ctrl+P", true)).toBe(false)
   })
@@ -47,7 +40,6 @@ describe("isReservedChord", () => {
 })
 
 describe("isReservedPress", () => {
-  // Off macOS the guard claims Meta+R too (the Windows key), the way it always has.
   it("claims reload under the meta key off apple platforms", () => {
     expect(isReservedPress({ key: "R", ctrl: false, meta: true, alt: false, shift: false }, false)).toBe(true)
   })

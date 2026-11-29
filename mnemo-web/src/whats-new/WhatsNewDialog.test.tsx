@@ -70,7 +70,6 @@ function button(label: string): HTMLButtonElement {
   return found!
 }
 
-/** The title of the highlight that is on screen: the others sit in inert slides. */
 function shownTitle(): string {
   return [...dialog().querySelectorAll("h2")]
     .filter((h) => !h.closest("[inert]"))

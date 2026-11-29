@@ -175,7 +175,6 @@ describe("the popover", () => {
     expect(updateRow.textContent).toContain("Inbox.Restart")
     expect(updateRow.querySelector("svg")).not.toBeNull()
     expect(failedRow.textContent).toContain("Inbox.DetailBackupFailed")
-    // The raw host text never reaches the row.
     expect(failedRow.textContent).not.toContain("Folder not reachable")
     expect(failedRow.textContent).not.toContain("Inbox.Restart")
   })
@@ -257,7 +256,6 @@ describe("the menus", () => {
     act(() => choices[2].click())
     expect(mocks.views).toContain("archived")
     expect(rows()[0].textContent).toContain("Inbox.DetailImportFailed_one")
-    // An archived row has nothing left to archive.
     expect(rows()[0].querySelector('button[aria-label="Inbox.Archive"]')).toBeNull()
   })
 

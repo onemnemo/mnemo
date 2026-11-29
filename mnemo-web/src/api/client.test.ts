@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Covers the one thing about the fetch wrapper that is not obvious: a non-2xx
- * status can be an answer rather than a failure, and the answer is in the body.
- * The rest of the file is a thin wrapper over `fetch` and reads as one.
- */
-
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError, apiFetch, apiFetchExpecting, apiFetchOptional } from "./client"
@@ -24,7 +18,6 @@ function respondWith(status: number, body: unknown): void {
   )
 }
 
-/** The request the last stubbed fetch received. */
 function lastRequest(): { url: string; init: RequestInit } {
   const mock = globalThis.fetch as unknown as { mock: { calls: [string, RequestInit][] } }
   const [url, init] = mock.mock.calls[mock.mock.calls.length - 1]
@@ -38,8 +31,6 @@ afterEach(() => {
 
 describe("apiFetchExpecting", () => {
   it("hands back the body of a status the caller expects", async () => {
-    // The case this exists for: a stale commit answers 409 with the version
-    // actually stored, and that version is the entire content of the answer.
     respondWith(409, { outcome: "Stale", ver: 12 })
     const result = await apiFetchExpecting<{ outcome: string; ver: number }>("/notes/n/content", [409])
     expect(result).toEqual({ status: 409, data: { outcome: "Stale", ver: 12 } })
