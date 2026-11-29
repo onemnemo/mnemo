@@ -68,10 +68,6 @@ public class BlockJsonImageTests
         Assert.Equal(1.5, crop.Aspect, precision: 9);
     }
 
-    /// <summary>
-    /// The whole reason crop is written only when set: an image saved before crops existed has to
-    /// come back out as the bytes it went in as, or every note holding one changes on first open.
-    /// </summary>
     [Fact]
     public void Serialize_ImageWithoutCrop_IsByteIdenticalToThePreCropShape()
     {
@@ -96,8 +92,6 @@ public class BlockJsonImageTests
     }
 
     [Theory]
-    // Absent, not an object, and every way one of the five numbers can be unusable. All of them
-    // read as no crop, and none of them stops the block from loading.
     [InlineData("{\"kind\":\"image\",\"path\":\"/p.png\"}")]
     [InlineData("{\"kind\":\"image\",\"path\":\"/p.png\",\"crop\":null}")]
     [InlineData("{\"kind\":\"image\",\"path\":\"/p.png\",\"crop\":\"0.1,0.1,0.5,0.5,1\"}")]
@@ -107,8 +101,6 @@ public class BlockJsonImageTests
     [InlineData("{\"kind\":\"image\",\"path\":\"/p.png\",\"crop\":{\"x\":1.4,\"y\":0.1,\"w\":0.5,\"h\":0.5,\"aspect\":1}}")]
     [InlineData("{\"kind\":\"image\",\"path\":\"/p.png\",\"crop\":{\"x\":-0.1,\"y\":0.1,\"w\":0.5,\"h\":0.5,\"aspect\":1}}")]
     [InlineData("{\"kind\":\"image\",\"path\":\"/p.png\",\"crop\":{\"x\":0.1,\"y\":0.1,\"w\":0,\"h\":0.5,\"aspect\":1}}")]
-    // Below the 1e-6 floor but still a positive number: too small to compile through the Typst
-    // ratio math, so it reads as no crop the same way an outright zero does.
     [InlineData("{\"kind\":\"image\",\"path\":\"/p.png\",\"crop\":{\"x\":0.1,\"y\":0.1,\"w\":0.0000001,\"h\":0.5,\"aspect\":1}}")]
     [InlineData("{\"kind\":\"image\",\"path\":\"/p.png\",\"crop\":{\"x\":0.1,\"y\":0.1,\"w\":0.5,\"h\":0.0000001,\"aspect\":1}}")]
     [InlineData("{\"kind\":\"image\",\"path\":\"/p.png\",\"crop\":{\"x\":0.1,\"y\":0.1,\"w\":0.5,\"h\":0.5,\"aspect\":0.0000001}}")]
@@ -127,7 +119,6 @@ public class BlockJsonImageTests
     [Fact]
     public void Deserialize_CropPropertyNames_MatchCaseInsensitively()
     {
-        // Everything else in a block does, and the crop is read through the same lookup.
         var json = "{\"id\":\"a\",\"type\":\"Image\",\"order\":0,\"spans\":[],\"payload\":"
             + "{\"kind\":\"image\",\"path\":\"/p.png\",\"Crop\":{\"X\":0.2,\"Y\":0.3,\"W\":0.4,\"H\":0.5,\"Aspect\":0.8}}}";
 

@@ -56,7 +56,6 @@ public sealed class MindmapDocumentSerializerTests
         var json = MindmapDocumentSerializer.Serialize(document);
         var reserialized = MindmapDocumentSerializer.Serialize(MindmapDocumentSerializer.Deserialize(json)!);
 
-        // A stable re-serialization proves every field (and each polymorphic content payload) round-trips.
         Assert.Equal(json, reserialized);
     }
 
@@ -222,10 +221,10 @@ public sealed class MindmapDocumentSerializerTests
         var json = MindmapDocumentSerializer.Serialize(document);
 
         Assert.Contains("\"schemaVersion\":2", json);
-        Assert.DoesNotContain("\"pinned\"", json);   // default false omitted
-        Assert.DoesNotContain("\"collapsed\"", json); // default false omitted
-        Assert.DoesNotContain("\"x\":0", json);        // default 0 omitted
-        Assert.Contains("\"dashed\"", json);           // enum as camelCase string
+        Assert.DoesNotContain("\"pinned\"", json);
+        Assert.DoesNotContain("\"collapsed\"", json);
+        Assert.DoesNotContain("\"x\":0", json);
+        Assert.Contains("\"dashed\"", json);
     }
 
     private static MindmapElement Node(string id, IElementContent content) =>

@@ -4,9 +4,6 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Tests.Widgets;
 
-/// <summary>
-/// Manifest-only descriptor for registry and store tests; creating a ViewModel is unsupported.
-/// </summary>
 internal sealed class TestWidgetDescriptor : IWidgetDescriptor
 {
     public WidgetManifest Manifest { get; }

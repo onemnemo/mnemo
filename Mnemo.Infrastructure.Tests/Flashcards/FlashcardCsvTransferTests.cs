@@ -12,9 +12,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Checks CSV header mapping, headerless input, and collection round trips.
-/// </summary>
 public sealed class FlashcardCsvTransferTests
 {
     [Fact]
@@ -117,8 +114,6 @@ public sealed class FlashcardCsvTransferTests
     [Fact]
     public async Task Import_SemicolonSeparatedFile_ReadsBothColumns()
     {
-        // Excel writes semicolons wherever the comma is the decimal mark. Read on commas, every
-        // line was one card with the whole line on the front and nothing on the back.
         var sides = await ImportSidesAsync("front;back\nQ1;A1\nQ2;A2\n");
 
         Assert.Equal(new[] { ("Q1", "A1"), ("Q2", "A2") }, sides);
@@ -204,8 +199,6 @@ public sealed class FlashcardCsvTransferTests
             var frontById = (await cards.ListCardsAsync(new FlashcardCardQuery(deck.Id, Limit: 100))).Items
                 .ToDictionary(v => v.Card.Id, v => v.Card.Front);
 
-            // A frequency list or a textbook's order is the point of the file; ties broken by a
-            // random id would study it shuffled.
             Assert.Equal(fronts, queue.Select(e => frontById[e.CardId]).ToArray());
         }
         finally
@@ -349,8 +342,6 @@ public sealed class FlashcardCsvTransferTests
     [Fact]
     public async Task ExportThenImport_MultiLineBacksWithSemicolons_StillReadOnCommas()
     {
-        // Two cards are enough: the lines inside a quoted cell carry semicolons and no comma, so a
-        // sniff that lost the quote state at each line break would pick the semicolon.
         await using var source = new FlashcardStoreHarness();
         var library = NewLibrary(source);
         var cards = new FlashcardCardService(source.Store, source.Cards, source.Schedules, source.Facts, source.Clock);
@@ -389,8 +380,6 @@ public sealed class FlashcardCsvTransferTests
         Assert.Equal(("Say \"hello\", twice", "a, b, and \"c\""), sides);
     }
 
-
-    /// <summary>Exports one card through the real exporter and imports the file it wrote.</summary>
     private static async Task<(string Front, string Back)> RoundTripAsync(string front, string back)
     {
         await using var source = new FlashcardStoreHarness();

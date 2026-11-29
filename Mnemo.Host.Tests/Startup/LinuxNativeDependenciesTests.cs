@@ -7,7 +7,6 @@ namespace Mnemo.Host.Tests.Startup;
 
 public sealed class LinuxNativeDependenciesTests
 {
-    // The loader's text on a clean Ubuntu 24.04 without libnotify4.
     private const string MissingLibnotify =
         "Unable to load shared library 'PhotinoX.Native' or one of its dependencies. In order to help diagnose loading problems, "
         + "consider using a tool like strace. If you're using glibc, consider setting the LD_DEBUG environment variable: "

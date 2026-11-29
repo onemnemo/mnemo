@@ -8,7 +8,6 @@ namespace Mnemo.Infrastructure.Tests.Mindmap;
 
 public sealed class MindmapGraphTests
 {
-    // a -> b -> c  (hierarchy), plus a free link c -> a
     private static List<MindmapEdge> Chain() => new()
     {
         new() { Id = "e1", FromId = "a", ToId = "b", Kind = EdgeKind.Hierarchy },
@@ -19,14 +18,12 @@ public sealed class MindmapGraphTests
     [Fact]
     public void WouldCreateCycle_DetectsIndirectCycle()
     {
-        // Reparenting 'a' under 'c' closes the a->b->c chain into a loop.
         Assert.True(MindmapGraph.WouldCreateCycle(Chain(), fromId: "c", toId: "a"));
     }
 
     [Fact]
     public void WouldCreateCycle_IgnoresLinkEdges()
     {
-        // The only path from a back to c is via the link edge, which hierarchy cycle-checking ignores.
         Assert.False(MindmapGraph.WouldCreateCycle(Chain(), fromId: "a", toId: "c"));
     }
 

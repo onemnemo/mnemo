@@ -15,15 +15,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// The four flashcard delete routes now that they hand to the trash: what they answer with, what
-/// the library shows afterwards, and what comes back when the answer is fed to Undo.
-/// </summary>
-/// <remarks>
-/// The shape of the answer is the point. Every module's delete route replies with the same
-/// <see cref="TrashActionDto"/>, so one presenter can raise the Undo toast for all of them, and a
-/// route that went back to answering 204 would take its module out of that.
-/// </remarks>
 public sealed class FlashcardTrashHttpTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -91,7 +82,6 @@ public sealed class FlashcardTrashHttpTests
         var undo = await h.Client.PostAsync($"/api/trash/batches/{action.BatchId}/restore", JsonBody(new { }));
         undo.EnsureSuccessStatusCode();
 
-        // The arrangement comes back, not just the decks: the deck is inside its folder again.
         var back = await h.Client.GetFromJsonAsync<DeckSummaryDto[]>("/api/decks", Json);
         var restoredDeck = Assert.Single(back!);
         Assert.Equal(deckId, restoredDeck.Id);
@@ -189,8 +179,6 @@ public sealed class FlashcardTrashHttpTests
         var deckId = await CreateDeckAsync(h, "Spanish");
         await h.Client.DeleteAsync($"/api/decks/{deckId}");
 
-        // Nothing may reach a held deck through the ordinary surface, or somebody could study or
-        // edit their way into content the app is telling them is deleted.
         Assert.Equal(HttpStatusCode.NotFound, (await h.Client.GetAsync($"/api/decks/{deckId}")).StatusCode);
 
         var page = await h.Client.GetFromJsonAsync<TrashPageDto>("/api/trash", Json);

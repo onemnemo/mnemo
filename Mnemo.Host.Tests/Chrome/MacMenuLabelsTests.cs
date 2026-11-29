@@ -5,7 +5,6 @@ using Mnemo.Host.Tests.I18n;
 
 namespace Mnemo.Host.Tests.Chrome;
 
-/// <summary>The macOS menu text. The menu itself needs a Mac, the lookup does not.</summary>
 public sealed class MacMenuLabelsTests
 {
     [Fact]

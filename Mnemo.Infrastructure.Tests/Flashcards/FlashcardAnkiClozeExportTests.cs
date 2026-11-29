@@ -14,12 +14,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// A piece of material whose cards are its deletions has to leave as one note. Written out a note
-/// per card it arrives as unrelated cards that all show the same sentence with the same word
-/// blanked, answering one holds none of the others back, and editing the sentence reaches one of
-/// them, which is everything material is for.
-/// </summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiClozeExportTests
 {
@@ -27,7 +21,6 @@ public sealed class FlashcardAnkiClozeExportTests
 
     private const string ClozeText = "{{c1::Lidocaine}} is class {{c2::Ib}} and blocks {{c3::sodium}} channels";
 
-    /// <summary>Anki's note type kind for cloze, which is what makes a card per deletion.</summary>
     private const int ClozeModelKind = 1;
 
     [Fact]
@@ -47,19 +40,14 @@ public sealed class FlashcardAnkiClozeExportTests
 
             var contents = await AnkiPackageInspector.ReadAsync(apkg);
 
-            // One note, holding the sentence as it was written, deletions and all. The cards render
-            // one deletion each; the note is the material behind them.
             var note = Assert.Single(contents.Notes);
             Assert.Equal(ClozeText, note.Fields[0]);
             Assert.Equal("Shortens repolarisation.", note.Fields[1]);
 
-            // Three rows off that one note, numbered from zero for the deletion written as c1.
             Assert.Equal(3, contents.Cards.Count);
             Assert.All(contents.Cards, c => Assert.Equal(note.Id, c.NoteId));
             Assert.Equal(new[] { 0, 1, 2 }, contents.Cards.Select(c => c.Ord).OrderBy(o => o).ToArray());
 
-            // A note type that says cloze. Filed under a basic one the receiving app would make a
-            // single card carrying the raw markup rather than the deletions.
             using var models = JsonDocument.Parse(contents.ModelsJson);
             var model = models.RootElement.GetProperty(note.ModelId.ToString(System.Globalization.CultureInfo.InvariantCulture));
             Assert.Equal(ClozeModelKind, model.GetProperty("type").GetInt32());
@@ -105,8 +93,6 @@ public sealed class FlashcardAnkiClozeExportTests
             Assert.Equal(ClozeText, fact.Value(FlashcardCardType.ClozeTextFieldId));
             Assert.Equal("Shortens repolarisation.", fact.Value(FlashcardCardType.ClozeExtraFieldId));
 
-            // Each card asks its own deletion with the rest of the sentence showing. Three cards
-            // reading the same way is what a note per card produces.
             Assert.Equal("[…] is class Ib and blocks sodium channels", imported[0].Front);
             Assert.Equal(3, imported.Select(c => c.Front).Distinct(StringComparer.Ordinal).Count());
         }
@@ -115,8 +101,6 @@ public sealed class FlashcardAnkiClozeExportTests
             File.Delete(apkg);
         }
     }
-
-    // --- helpers ---
 
     private static FlashcardFactDraft ClozeDraft() =>
         new(

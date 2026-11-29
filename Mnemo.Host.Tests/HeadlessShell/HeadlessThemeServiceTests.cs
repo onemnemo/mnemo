@@ -3,16 +3,6 @@ using Mnemo.Host.HeadlessShell;
 
 namespace Mnemo.Host.Tests.HeadlessShell;
 
-/// <summary>
-/// What survives a restart when someone picks a theme.
-/// </summary>
-/// <remarks>
-/// These exist because the answer used to be "nothing". The catalog was still the
-/// desktop app's four ported Avalonia themes while the SPA had collapsed to a light and
-/// dark pair, so every write missed the catalog, fell back to the default and persisted
-/// <c>Dawn</c>. Picking dark applied for the session and reverted on the next load, which
-/// looks exactly like the app losing the setting.
-/// </remarks>
 public sealed class HeadlessThemeServiceTests
 {
     private const string ThemeKey = "Appearance.Theme";
@@ -43,8 +33,6 @@ public sealed class HeadlessThemeServiceTests
     [Fact]
     public async Task SystemIsStoredEvenThoughItIsNotAThemeInTheCatalog()
     {
-        // It names a way of choosing one, and only the client can see the answer, so the
-        // server has to carry it through untouched rather than resolve it.
         var settings = new FakeSettings();
         var themes = new HeadlessThemeService(settings);
 

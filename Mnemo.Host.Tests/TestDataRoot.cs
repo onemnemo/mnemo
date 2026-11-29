@@ -3,12 +3,6 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Host.Tests;
 
-/// <summary>
-/// Owns the data root for this test assembly. The root is pointed at a temporary directory before
-/// the first test runs, so a service that resolves <see cref="MnemoAppPaths"/> for itself lands
-/// there rather than in the profile the installed app reads. Nothing repoints it afterwards, so a
-/// test never has to race a neighbour for it.
-/// </summary>
 public static class TestDataRoot
 {
     private static readonly string InstalledRoot =
@@ -16,20 +10,11 @@ public static class TestDataRoot
 
     private static readonly HashSet<string> EntriesBeforeTheRun = ReadInstalledEntries();
 
-    /// <summary>The temporary data root this assembly's tests own for the length of the run.</summary>
     public static string Root { get; } =
         Path.Combine(Path.GetTempPath(), "mnemo-tests", $"host-{Guid.NewGuid():N}");
 
-    /// <summary>
-    /// Where an installed app keeps its profile on this machine, whatever root is currently in
-    /// force. This is the directory a test run must leave exactly as it found it.
-    /// </summary>
     public static string InstalledProfileRoot => InstalledRoot;
 
-    /// <summary>
-    /// Paths under <see cref="InstalledProfileRoot"/> that were not there when the run started.
-    /// Empty is the only correct answer. Empty as well when this machine has no installed profile.
-    /// </summary>
     public static IReadOnlyList<string> FindInstalledProfileAdditions()
     {
         var current = ReadInstalledEntries();
@@ -64,8 +49,6 @@ public static class TestDataRoot
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // The results are already reported by the time this runs, so throwing would only take
-            // the runner down after the fact. Say what was left behind instead.
             Console.Error.WriteLine($"Could not remove the test data root at {Root}: {ex.Message}");
         }
     }

@@ -19,8 +19,6 @@ public sealed class FlashcardAnkiNewQueueOrderTests
     [Fact]
     public async Task Import_NewCards_StudyInThePackagesQueueOrder()
     {
-        // Written in one order, queued in another: a deck someone re-sorted, or a frequency list
-        // whose notes were added out of order. The queue position is what Anki studies by.
         var words = Enumerable.Range(1, 20).Select(i => $"Word {i:D2}").ToArray();
         var notes = words
             .Select((word, i) => new AnkiFixtureCard(

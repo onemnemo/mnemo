@@ -7,10 +7,8 @@ using Microsoft.Data.Sqlite;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>One note as a written package holds it.</summary>
 internal sealed record AnkiPackageNote(long Id, long ModelId, IReadOnlyList<string> Fields, string Tags);
 
-/// <summary>One card row as a written package holds it.</summary>
 internal sealed record AnkiPackageCard(
     long Id,
     long NoteId,
@@ -25,10 +23,8 @@ internal sealed record AnkiPackageCard(
     string Data,
     int Flags);
 
-/// <summary>One answer as a written package's review log holds it.</summary>
 internal sealed record AnkiPackageReview(long Id, long CardId, int Ease, int Interval, int LastInterval, int Type);
 
-/// <summary>What a written package contains, read straight out of its collection database.</summary>
 internal sealed record AnkiPackageContents(
     IReadOnlyList<AnkiPackageNote> Notes,
     IReadOnlyList<AnkiPackageCard> Cards,
@@ -36,11 +32,6 @@ internal sealed record AnkiPackageContents(
     string ModelsJson,
     long CollectionCreatedAtUnixSeconds);
 
-/// <summary>
-/// Reads a package this app wrote, so an export can be asserted on as the file it produced rather
-/// than through the import that reads it back. A round trip that only ever checks itself proves
-/// the two halves agree, not that either is right.
-/// </summary>
 internal static class AnkiPackageInspector
 {
     public static async Task<AnkiPackageContents> ReadAsync(string packagePath)
@@ -109,8 +100,6 @@ internal static class AnkiPackageInspector
         }
         finally
         {
-            // No pool to clear: the collection above is opened with Pooling=False, so its file is
-            // already released by the time this runs.
             try { Directory.Delete(workRoot, recursive: true); } catch (IOException) { }
         }
     }

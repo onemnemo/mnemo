@@ -3,14 +3,8 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Events;
 
-/// <summary>
-/// Checks that event streams close on host shutdown and client disconnect.
-/// </summary>
 public sealed class EventStreamEndpointTests
 {
-    /// <summary>
-    /// Bounds a stalled stream test without imposing a performance requirement.
-    /// </summary>
     private static readonly TimeSpan Bound = TimeSpan.FromSeconds(3);
 
     [Fact]
@@ -40,7 +34,6 @@ public sealed class EventStreamEndpointTests
         using var response = await harness.OpenStreamAsync();
         await using var body = await response.Content.ReadAsStreamAsync();
 
-        // Read the greet first: a stream that never opened also ends promptly.
         var greet = await EventStreamHttpHarness.ReadFrameAsync(body, Bound);
         Assert.Contains("event: hello", greet);
 
@@ -67,9 +60,6 @@ public sealed class EventStreamEndpointTests
             "a stream opened after the host began stopping stayed open");
     }
 
-    /// <summary>
-    /// Client disconnect must unsubscribe even while the host remains active.
-    /// </summary>
     [Fact]
     public async Task TheStreamStillEndsWhenTheClientGoesAway()
     {
@@ -92,10 +82,6 @@ public sealed class EventStreamEndpointTests
             "the subscription outlived the client that opened it");
     }
 
-    /// <summary>
-    /// Polls until endpoint cleanup removes the subscription; client abort and cleanup are not
-    /// ordered.
-    /// </summary>
     private static async Task<bool> SubscriberCountFellToNoneAsync(EventStreamHttpHarness harness, TimeSpan bound)
     {
         var deadline = DateTime.UtcNow + bound;

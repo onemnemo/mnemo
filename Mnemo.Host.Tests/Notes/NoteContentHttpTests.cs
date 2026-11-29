@@ -9,11 +9,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Notes;
 
-/// <summary>
-/// The only route that writes a note's body, through its real handler. The outcome names on the
-/// wire are what the editor's save path switches on, so they are asserted as the exact strings
-/// the client reads rather than through the enum they come from.
-/// </summary>
 public sealed class NoteContentHttpTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -130,9 +125,6 @@ public sealed class NoteContentHttpTests
         Assert.Matches("^[23456789abcdefghjkmnpqrstvwxyz]{5}$", Assert.Single(stored.Blocks!).Sid);
     }
 
-    /// <summary>
-    /// An empty list is a note the editor emptied, not a missing field: it is applied as such.
-    /// </summary>
     [Fact]
     public async Task AnEmptyBlockListIsAcceptedAndStoredAsEmpty()
     {

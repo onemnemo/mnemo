@@ -8,15 +8,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Services;
 
-/// <summary>
-/// Opening a database against a build that may be older than the one that wrote it.
-/// </summary>
-/// <remarks>
-/// DbVersion was written once and never read, so an older build opening a newer database
-/// went ahead and wrote back through assumptions that no longer held. Nothing has needed
-/// the guard yet, because every schema change so far has been additive, which is exactly
-/// why it is worth having one before a change that is not.
-/// </remarks>
 public sealed class SqliteStorageProviderSchemaTests
 {
     [Fact]
@@ -99,10 +90,6 @@ public sealed class SqliteStorageProviderSchemaTests
     private static string TempDatabasePath() =>
         Path.Combine(Path.GetTempPath(), $"mnemo_storage_{Guid.NewGuid():N}.db");
 
-    /// <summary>
-    /// Writes only the version marker, leaving the provider to create the rest, so the test
-    /// says which build wrote the database without restating its whole schema.
-    /// </summary>
     private static async Task WriteSchemaVersionAsync(string path, int version)
     {
         await using var connection = new SqliteConnection($"Data Source={path}");
@@ -130,8 +117,6 @@ public sealed class SqliteStorageProviderSchemaTests
 
     private static void Delete(string path)
     {
-        // Only this database's pool: the provider under test opens it pooled, and a process wide
-        // clear would reach into databases other collections are reading right now.
         SqliteTestPools.ClearPoolFor(path);
         try
         {
@@ -140,7 +125,6 @@ public sealed class SqliteStorageProviderSchemaTests
         }
         catch (IOException)
         {
-            // A temp file the OS is still holding is not a test failure.
         }
     }
 }

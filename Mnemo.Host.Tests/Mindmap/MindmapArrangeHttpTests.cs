@@ -9,16 +9,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Mindmap;
 
-/// <summary>
-/// The arrange endpoint against a real store and the real layout providers.
-/// <para>
-/// An arrange is an edit, not a mode: it answers in the same shape <c>/ops</c> does, it is one entry
-/// on the undo stack, and asking for a named arrangement also chooses it, so the next arrange with
-/// nothing named lays the map out the same way again. None of that is visible from reading the
-/// handler, and all of it is what makes layout something you ask for rather than something that
-/// happens to you after every keystroke.
-/// </para>
-/// </summary>
 public sealed class MindmapArrangeHttpTests
 {
     [Fact]
@@ -36,7 +26,6 @@ public sealed class MindmapArrangeHttpTests
 
         var stored = (await h.Service.GetAsync(map.Id)).Value!;
         var kids = stored.Elements.Where(e => e.Id != Root(stored).Id).ToList();
-        // A layout that placed everything on the origin is a layout that did not run.
         Assert.Contains(kids, kid => kid.X != 0 || kid.Y != 0);
     }
 
@@ -61,9 +50,6 @@ public sealed class MindmapArrangeHttpTests
     [Fact]
     public async Task TheChoiceAndTheMovesItCausedAreOneStep()
     {
-        // The whole reason the choice is written by the arrange rather than sent as a separate op: two
-        // steps would mean an undo that put the nodes back while leaving the map claiming an
-        // arrangement it is no longer in.
         await using var h = new MindmapHostHarness();
         var map = await SeededMap(h);
 
@@ -94,15 +80,12 @@ public sealed class MindmapArrangeHttpTests
             h.Service,
             h.Layout))).Body);
 
-        // Nothing moved and nothing changed its mind, so there is nothing to push onto an undo stack.
         Assert.Equal(first.Revision, again.Revision);
     }
 
     [Fact]
     public async Task ArrangingDoesNotPinTheNodesItMoved()
     {
-        // Arrange writes coordinates the same way a drag does, so without saying otherwise it would
-        // claim every one of them for the author and leave the map frozen against the next arrange.
         await using var h = new MindmapHostHarness();
         var map = await SeededMap(h);
 
@@ -134,16 +117,12 @@ public sealed class MindmapArrangeHttpTests
         Assert.Equal((777, 555), (after.X, after.Y));
         Assert.True(after.Pinned);
 
-        // And the rest of the map still got laid out around it.
         Assert.Contains(stored.Elements, e => e.Id != pinned.Id && (e.X != 0 || e.Y != 0));
     }
 
     [Fact]
     public async Task AFramedNodeSitsOutTheArrangeToo()
     {
-        // A frame is drawn around whatever it holds rather than at a stored box, so an arrange that
-        // flowed its members away would not empty the frame, it would stretch it over everything they
-        // landed on. Note the move is explicitly unpinned: what holds this node is the frame.
         await using var h = new MindmapHostHarness();
         var map = await SeededMap(h);
         var member = map.Elements.First(e => e.Id != Root(map).Id);
@@ -162,16 +141,12 @@ public sealed class MindmapArrangeHttpTests
         var stored = (await h.Service.GetAsync(map.Id)).Value!;
         var after = stored.Elements.Single(e => e.Id == member.Id);
         Assert.Equal((777, 555), (after.X, after.Y));
-        // And the frame did it, not a pin: the badge still marks only what the toggle claimed.
         Assert.False(after.Pinned);
     }
 
     [Fact]
     public async Task AnArrangedTreeIsStackedPastAFrameRatherThanThroughIt()
     {
-        // Clusters are stacked from the origin down, which is where a frame near the top of the map
-        // sits. Holding a frame's members is only half of holding the frame: a tidied tree drawn
-        // straight across one reads as the group having swallowed it.
         await using var h = new MindmapHostHarness();
         var map = await SeededMap(h);
 
@@ -197,8 +172,6 @@ public sealed class MindmapArrangeHttpTests
         var held = stored.Elements.Single(e => e.Id == lone);
         Assert.Equal((0, 0), (held.X, held.Y));
 
-        // Nothing the arrange moved shares the held node's band. Its height is the fallback one, which
-        // is what an arrange with no measurements to go on uses for it as well.
         var tree = stored.Elements.Where(e => e.Kind == ElementKind.Node && e.Id != lone).ToList();
         Assert.NotEmpty(tree);
         Assert.All(tree, node => Assert.True(node.Y >= held.Y + 32, $"{node.Id} landed at {node.Y}, on the frame"));
@@ -207,8 +180,6 @@ public sealed class MindmapArrangeHttpTests
     [Fact]
     public async Task ANodeReparentedUnderATreeIsArrangedAsPartOfIt()
     {
-        // A lone node is a cluster of its own and is stacked below the tree. Once a connect has moved it
-        // under the root, the next arrange has to lay it out beside its new siblings instead.
         await using var h = new MindmapHostHarness();
         var map = await SeededMap(h);
 
@@ -233,8 +204,6 @@ public sealed class MindmapArrangeHttpTests
         var after = (await h.Service.GetAsync(map.Id)).Value!;
         var placed = after.Elements.Single(e => e.Id == lone);
         var kids = after.Elements.Where(e => siblings.Any(s => s.Id == e.Id)).ToList();
-        // In the children's column rather than the root's, and next to the last child rather than a
-        // cluster gap below the tree.
         Assert.All(kids, kid => Assert.Equal(kid.X, placed.X));
         Assert.NotEqual(Root(after).X, placed.X);
         Assert.InRange(placed.Y - kids.Max(e => e.Y), 1, 64);
@@ -243,9 +212,6 @@ public sealed class MindmapArrangeHttpTests
     [Fact]
     public async Task AMapWideStyleChangeComesBackWithADeltaThatUndoesIt()
     {
-        // The map's own settings hang off the document rather than off any element, so the delta the
-        // undo stack is built from would be empty for them unless it carries the canvas. That is the
-        // difference between choosing a background being undoable and the undo entry doing nothing.
         await using var h = new MindmapHostHarness();
         var map = await SeededMap(h);
 
@@ -295,7 +261,6 @@ public sealed class MindmapArrangeHttpTests
         Assert.Equal(map.Revision, stored.Revision);
         Assert.All(stored.Elements, element => Assert.Equal((0d, 0d), (element.X, element.Y)));
 
-        // The count is the number of moves a real arrange then makes.
         var applied = Parse<MindmapOpsResultDto>((await Execute(await MindmapEndpoints.ArrangeAsync(
             map.Id, Body($$"""{ "expectedRevision": {{map.Revision}} }"""), h.Service, h.Layout))).Body);
         Assert.True(applied.Revision > map.Revision);
@@ -318,7 +283,6 @@ public sealed class MindmapArrangeHttpTests
         var again = Parse<ArrangeCountDto>(againBody);
         Assert.Equal(0, again.Moves);
 
-        // Naming the arrangement the map is already in would record the choice, which is not a move.
         var named = Parse<ArrangeCountDto>((await Execute(await MindmapEndpoints.ArrangeAsync(
             map.Id,
             Body($$"""{ "expectedRevision": {{arranged.Revision}}, "algorithm": "balanced", "dryRun": true }"""),
@@ -340,9 +304,6 @@ public sealed class MindmapArrangeHttpTests
         Assert.Equal(StatusCodes.Status409Conflict, response.Status);
     }
 
-    // ---- Plumbing ----------------------------------------------------------------------------
-
-    /// <summary>A root with three children, which every algorithm has something to say about.</summary>
     private static async Task<MindmapDocument> SeededMap(MindmapHostHarness h)
     {
         var map = (await h.Service.CreateAsync("M")).Value!;

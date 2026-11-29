@@ -9,34 +9,23 @@ using Mnemo.Infrastructure.Tests.Widgets;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
-/// <summary>
-/// Spins up a <see cref="MindmapStore"/> and <see cref="MindmapDocumentService"/> over a throwaway temp
-/// database, and cleans up the file (plus WAL sidecars) on dispose.
-/// </summary>
 internal sealed class MindmapTestHarness : IAsyncDisposable
 {
     private readonly string _dbPath;
 
     public MindmapStore Store { get; }
 
-    /// <summary>The shared folder tree's writer on this database, with the trash source for its folders.</summary>
     public LibraryStore LibraryStore { get; }
 
     public LibraryFolderTrashSource FolderTrash { get; }
 
     public MindmapDocumentService Service { get; }
 
-    /// <summary>The database file, so a test can put a row in it that no write path would produce.</summary>
     public string DatabasePath => _dbPath;
 
-    /// <summary>Removes a folder outright, as a hard delete outside the trash would.</summary>
     public Task DeleteFolderAsync(string id) =>
         LibraryStore.WriteAsync(async (conn, tx, ct) => await LibraryFolderSql.DeleteAsync(conn, tx, id, ct));
 
-    /// <summary>
-    /// Runs one statement against the database directly, for tests that need a row no write path
-    /// would produce. The statement may name the map as <c>$id</c>.
-    /// </summary>
     public async Task DamageAsync(string sql, string mapId)
     {
         await using var connection = new SqliteConnection($"Data Source={_dbPath}");

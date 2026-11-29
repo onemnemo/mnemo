@@ -35,7 +35,6 @@ public sealed class NotePdfSketchExportTests
 
         var typ = NoteTypstDocumentComposer.Compose(note, new NotePdfExportOptions());
 
-        // The compiled sketch is embedded as an inline SVG image, not printed as its DSL source.
         Assert.Contains("format: \"svg\"", typ);
         Assert.DoesNotContain("A -> B", typ);
     }

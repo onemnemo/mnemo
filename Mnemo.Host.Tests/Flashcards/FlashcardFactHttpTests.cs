@@ -9,12 +9,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// Card types and the material filled into them, through the real routes. A fact save does not
-/// write a card directly, it hands back whatever the layout materializer made from the values it
-/// was given, so the coverage that matters here is the round trip: define a type with a layout,
-/// fill it in, and check the card that came out rather than trusting the wiring by inspection.
-/// </summary>
 public sealed class FlashcardFactHttpTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -106,8 +100,6 @@ public sealed class FlashcardFactHttpTests
         }));
         moved.EnsureSuccessStatusCode();
 
-        // The desktop app deletes a deck outright rather than into the trash, and the editor's copy
-        // of the material still names the deck it was written in.
         Assert.True(await h.Library.DeleteDeckAsync(home));
 
         var response = await h.Client.PutAsync($"/api/facts/{saved.Fact.Id}", JsonBody(new
@@ -235,7 +227,6 @@ public sealed class FlashcardFactHttpTests
         return Parse<CardTypeDto>(await response.Content.ReadAsStringAsync()).Id;
     }
 
-    /// <summary>A type whose two layouts both fire, so a Requires edit is the only thing that stops one.</summary>
     private static async Task<string> CreateTwoCardTypeAsync(FlashcardHttpHarness h)
     {
         var response = await h.Client.PostAsync("/api/card-types", JsonBody(new

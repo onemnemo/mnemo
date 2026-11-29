@@ -70,8 +70,6 @@ public sealed class MindmapLibraryTests
         var damaged = (await h.Service.CreateAsync("Damaged")).Value!;
         var intact = (await h.Service.CreateAsync("Intact")).Value!;
 
-        // A write half completed, a hand edited database or a build that stored a shape this one cannot
-        // read all end up here: a row whose document does not parse.
         await h.DamageAsync("UPDATE Mindmaps SET Doc = '{\"schemaVersion\":2,\"elements\":[' WHERE Id = $id;", damaged.Id);
 
         var library = (await h.Service.GetLibraryAsync()).Value!;
@@ -103,8 +101,6 @@ public sealed class MindmapLibraryTests
 
         var library = (await h.Service.GetLibraryAsync()).Value!;
 
-        // The gallery is where a user renames, moves and deletes, so hiding the map would leave them no
-        // way to act on it at all. Opening it is the operation that has to refuse, and it says why.
         Assert.Equal(future.Id, library.Single().Document.Id);
         var opened = await h.Service.GetAsync(future.Id);
         Assert.False(opened.IsSuccess);
@@ -118,7 +114,6 @@ public sealed class MindmapLibraryTests
         var future = (await h.Service.CreateAsync("Future")).Value!;
         var intact = (await h.Service.CreateAsync("Intact")).Value!;
 
-        // A newer build that adds an element kind writes a name this one has no case for.
         await h.DamageAsync(
             "UPDATE Mindmaps SET Doc = '{\"schemaVersion\":9,\"id\":\"future\",\"title\":\"Future\",\"elements\":[{\"id\":\"e1\",\"kind\":\"hologram\"}]}' WHERE Id = $id;",
             future.Id);
@@ -137,8 +132,6 @@ public sealed class MindmapLibraryTests
 
         var summaries = (await h.Service.ListAsync()).Value!;
 
-        // The list sorts and labels by this date, so an unreadable one belongs at the bottom of the list
-        // rather than costing the user the map.
         var summary = Assert.Single(summaries);
         Assert.Equal(map.Id, summary.Id);
         Assert.Equal(DateTime.MinValue, summary.ModifiedAt);

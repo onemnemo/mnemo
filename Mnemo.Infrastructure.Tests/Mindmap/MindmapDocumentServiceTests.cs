@@ -60,7 +60,7 @@ public sealed class MindmapDocumentServiceTests
 
         var doc = (await h.Service.GetAsync(map.Id)).Value!;
         var childHierarchyParents = doc.Edges.Count(e => e.Kind == EdgeKind.Hierarchy && e.ToId == result.CreatedIds["child"]);
-        Assert.Equal(1, childHierarchyParents); // exactly one hierarchy parent (forest invariant)
+        Assert.Equal(1, childHierarchyParents);
     }
 
     [Fact]
@@ -101,7 +101,6 @@ public sealed class MindmapDocumentServiceTests
         var node = (await h.Service.GetAsync(map.Id)).Value!.Elements.Single(e => e.Id == ids["n"]);
         var content = Assert.IsType<TextContent>(node.Content);
         Assert.Equal("boldx", content.Text);
-        // Adjacent runs of one style merge on the way in, the way a note's spans do.
         Assert.Equal(new InlineSpan[] { new TextSpan("bold", new TextStyle(Bold: true)), new EquationSpan("x") }, content.Runs);
     }
 
@@ -242,8 +241,6 @@ public sealed class MindmapDocumentServiceTests
     [Fact]
     public async Task Move_Reposition_LeavesTheNodeUnpinnedWhenTheMoveSaysItGuessed()
     {
-        // How a layout pass reports where things landed. Without it an arrange would pin the whole
-        // map, and every arrange after it would have nothing left it was allowed to move.
         await using var h = new MindmapTestHarness();
         var (map, ids) = await SeedAsync(h, new MindmapNodeSpec { Ref = "n", Text = "n" });
 
@@ -260,8 +257,6 @@ public sealed class MindmapDocumentServiceTests
     [Fact]
     public async Task AddNodes_PlacesWithoutPinningWhenTheSpecSaysSo()
     {
-        // A new child has to be given somewhere to land or it appears on top of its parent, and that
-        // guess should not outrank the layout the way a spot someone dragged it to does.
         await using var h = new MindmapTestHarness();
         var (map, ids) = await SeedAsync(h, new MindmapNodeSpec { Ref = "p", Text = "p" });
 
@@ -396,7 +391,6 @@ public sealed class MindmapDocumentServiceTests
         await using var h = new MindmapTestHarness();
         var (map, ids) = await SeedAsync(h, new MindmapNodeSpec { Ref = "n" });
 
-        // Turn the node into a completed task, then edit its label via the text shorthand.
         await h.Service.ApplyAsync(map.Id, 2, new MindmapEditOp[]
         {
             new SetOp { Id = ids["n"], Content = new TaskContent { Text = "old", Done = true } },
@@ -409,7 +403,7 @@ public sealed class MindmapDocumentServiceTests
         var node = (await h.Service.GetAsync(map.Id)).Value!.Elements.Single(e => e.Id == ids["n"]);
         var task = Assert.IsType<TaskContent>(node.Content);
         Assert.Equal("buy milk", task.Text);
-        Assert.True(task.Done); // editing the label must not drop the task's Done state
+        Assert.True(task.Done);
     }
 
     [Fact]
@@ -462,7 +456,6 @@ public sealed class MindmapDocumentServiceTests
         })).Value!;
         var edgeId = linked.CreatedIds["l"];
 
-        // A label + line style, then a separately merged end cap: all three should survive.
         await h.Service.ApplyAsync(map.Id, 3, new MindmapEditOp[]
         {
             new SetEdgeOp { EdgeId = edgeId, Label = "flows to", Style = new EdgeStyle { Line = LineStyle.Dashed } },
@@ -579,7 +572,6 @@ public sealed class MindmapDocumentServiceTests
             new AddElementOp { Ref = "f", Kind = ElementKind.Frame, X = 50, Y = 50, Content = new FrameContent { Title = "G" } },
         })).Value!;
 
-        // A member shape and an unpinned member node; the frame moves by a (+100, +100) delta.
         await h.Service.ApplyAsync(map.Id, 2, new MindmapEditOp[]
         {
             new FrameOp { Id = seed.CreatedIds["f"], Add = new[] { seed.CreatedIds["s"], seed.CreatedIds["n"] } },
@@ -594,10 +586,10 @@ public sealed class MindmapDocumentServiceTests
         var node = doc.Elements.Single(e => e.Id == seed.CreatedIds["n"]);
         var outside = doc.Elements.Single(e => e.Id == seed.CreatedIds["o"]);
 
-        Assert.Equal((200, 200), (shape.X, shape.Y));      // member shape shifted by the delta
-        Assert.Equal((100, 100), (node.X, node.Y));        // member node started at origin, shifted + pinned
+        Assert.Equal((200, 200), (shape.X, shape.Y));
+        Assert.Equal((100, 100), (node.X, node.Y));
         Assert.True(node.Pinned);
-        Assert.Equal((400, 400), (outside.X, outside.Y));  // non-member untouched
+        Assert.Equal((400, 400), (outside.X, outside.Y));
     }
 
     [Fact]
@@ -708,8 +700,8 @@ public sealed class MindmapDocumentServiceTests
         Assert.Equal(1, result.Error!.FailedOpIndex);
 
         var doc = (await h.Service.GetAsync(map.Id)).Value!;
-        Assert.Equal(1, doc.Revision); // unchanged
-        Assert.Empty(doc.Elements);    // the first op did not persist
+        Assert.Equal(1, doc.Revision);
+        Assert.Empty(doc.Elements);
     }
 
     [Fact]
@@ -741,7 +733,6 @@ public sealed class MindmapDocumentServiceTests
         Assert.Single(hits);
     }
 
-    /// <summary>Creates a map and applies one floating add of the given specs, returning the ref→id map.</summary>
     private static async Task<(MindmapDocument Map, IReadOnlyDictionary<string, string> Ids)> SeedAsync(
         MindmapTestHarness h, params MindmapNodeSpec[] specs)
     {

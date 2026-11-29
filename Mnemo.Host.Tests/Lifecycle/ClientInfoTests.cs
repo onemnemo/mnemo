@@ -2,9 +2,6 @@ using Mnemo.Host.Lifecycle;
 
 namespace Mnemo.Host.Tests.Lifecycle;
 
-/// <summary>
-/// Checks that client metadata cannot inject extra log records or exceed the field limit.
-/// </summary>
 public sealed class ClientInfoTests
 {
     [Theory]

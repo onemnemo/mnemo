@@ -14,15 +14,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
-/// <summary>
-/// Opening a collection written before cards came from facts.
-/// </summary>
-/// <remarks>
-/// Everything here runs against a database written by hand in the older shape, because the only
-/// interesting question is what happens to content this build did not create. The cloze cases
-/// matter most: a card that held several deletions becomes several cards, and exactly one of them
-/// is allowed to inherit the review history there is only one of.
-/// </remarks>
 public sealed class FlashcardFactMigrationTests
 {
     private static readonly DateTimeOffset Now = new(2026, 3, 4, 9, 0, 0, TimeSpan.Zero);
@@ -94,8 +85,6 @@ public sealed class FlashcardFactMigrationTests
         var second = cards.Single(c => c.LayoutKey == "c2");
         Assert.Equal("Amiodarone is a class […] antiarrhythmic.", second.Front);
 
-        // Both come from the same material, and the material keeps the markers so editing it
-        // still works.
         Assert.Equal(first.FactId, second.FactId);
         var fact = await db.FactAsync(first.FactId!);
         Assert.Equal(FlashcardCardType.ClozeId, fact.TypeId);
@@ -167,9 +156,6 @@ public sealed class FlashcardFactMigrationTests
     [Fact]
     public async Task A_cloze_card_with_nothing_to_delete_stays_one_card_instead_of_becoming_none()
     {
-        // The importer types a card by the name of the model it came from, so a card can arrive
-        // marked cloze with no deletion in it. Generating from that would make zero cards, and an
-        // upgrade is not allowed to be the thing that loses one.
         await using var db = new LegacyDatabase(5);
         await db.AddCardAsync("card-1", FlashcardType.Cloze, "Amiodarone", "Class III");
 
@@ -206,15 +192,12 @@ public sealed class FlashcardFactMigrationTests
         var back = media[FlashcardCardType.BasicBackFieldId]!.AsArray();
         Assert.Equal("a2", back.Single()!["Id"]!.GetValue<string>());
 
-        // The card still shows what it always showed.
         Assert.Equal(2, JsonNode.Parse(card.AttachmentsJson)!.AsArray().Count);
     }
 
     [Fact]
     public async Task A_property_on_an_attachment_that_this_build_does_not_know_survives_the_move()
     {
-        // A collection can be opened by an older build after a newer one has written to it. Moving
-        // media through a typed shape would quietly drop whatever that build had added.
         await using var db = new LegacyDatabase(5);
         await db.AddCardAsync(
             "card-1", FlashcardType.Classic, "Question", "Answer",
@@ -255,11 +238,6 @@ public sealed class FlashcardFactMigrationTests
     [InlineData("""{"Id":"a1"}""")]
     public async Task A_card_whose_media_column_cannot_be_read_still_lets_the_collection_open(string attachmentsJson)
     {
-        // Every runtime read of this column falls back to no attachments rather than throwing,
-        // because a row written by a build that no longer exists still has to open. The upgrade
-        // has to hold to that too: it runs before anything else can, and a throw here would leave
-        // the version unstamped, so the same row would fail the same way on every later launch and
-        // take the whole module down with it.
         await using var db = new LegacyDatabase(5);
         await db.AddCardAsync("card-1", FlashcardType.Classic, "Question", "Answer", attachmentsJson: attachmentsJson);
         await db.AddCardAsync("card-2", FlashcardType.Classic, "Second", "Card");
@@ -268,11 +246,8 @@ public sealed class FlashcardFactMigrationTests
 
         var broken = await db.CardAsync("card-1");
         Assert.Equal("{}", (await db.FactAsync(broken.FactId!)).MediaJson);
-        // The unreadable text is left on the card rather than rewritten, so nothing the upgrade
-        // could not read is thrown away.
         Assert.Equal(attachmentsJson, broken.AttachmentsJson);
 
-        // The rest of the collection migrated normally.
         var healthy = await db.CardAsync("card-2");
         Assert.Equal(FlashcardCardType.BasicId, (await db.FactAsync(healthy.FactId!)).TypeId);
     }
@@ -340,9 +315,6 @@ public sealed class FlashcardFactMigrationTests
         Assert.Empty(await db.CardsInDeckAsync());
     }
 
-    /// <summary>
-    /// A collection in the shape a build before card types wrote, opened by this one.
-    /// </summary>
     private sealed class LegacyDatabase : IAsyncDisposable
     {
         private readonly string _path;
@@ -353,7 +325,6 @@ public sealed class FlashcardFactMigrationTests
             Write(version);
         }
 
-        /// <summary>Runs the store's initialization, which is where the upgrade happens.</summary>
         public async Task OpenAsync()
         {
             await using var store = new FlashcardStore(new TestLogger(), _path, new TestTimeProvider(Now));
@@ -475,8 +446,6 @@ public sealed class FlashcardFactMigrationTests
             return ids;
         }
 
-        /// <summary>Deletes through the library service, so the test sees what the app does: the
-        /// repository alone only takes the deck row, material cleanup is the service's job.</summary>
         public async Task DeleteDeckAsync(string deckId)
         {
             var time = new TestTimeProvider(Now);
@@ -528,15 +497,6 @@ public sealed class FlashcardFactMigrationTests
             return conn;
         }
 
-        /// <summary>
-        /// The pre-fact shape, written by hand, stamped at the version under test. Genuinely
-        /// version-accurate: only the columns a release up to and including <paramref name="version"/>
-        /// had actually landed are present (see <see cref="AddVersionColumns"/>), so a v1 fixture and
-        /// a v5 fixture are structurally different databases, not the same file under five labels.
-        /// Everything from v6 (the fact backfill this class tests) onward is left off on purpose in
-        /// every case: the upgrade has to put it back, and a database that skipped releases is
-        /// exactly the case worth covering.
-        /// </summary>
         private void Write(int version)
         {
             using var conn = new SqliteConnection($"Data Source={_path}");
@@ -606,12 +566,6 @@ public sealed class FlashcardFactMigrationTests
             stamp.ExecuteNonQuery();
         }
 
-        /// <summary>
-        /// Adds exactly the columns a real database at <paramref name="version"/> would already have,
-        /// one release's worth at a time (v2 added Icon, v3 StateBefore, v4 NextDayStartsAtHour, v5
-        /// LeechThreshold and LeechAction; verified against the commit that introduced each). A v1
-        /// fixture adds none of these, matching a database that predates all five.
-        /// </summary>
         private static void AddVersionColumns(SqliteConnection conn, int version)
         {
             using var cmd = conn.CreateCommand();
@@ -646,7 +600,6 @@ public sealed class FlashcardFactMigrationTests
                 }
                 catch (IOException)
                 {
-                    // A leftover temp file is not worth failing a green run over.
                 }
             }
             return ValueTask.CompletedTask;

@@ -14,14 +14,9 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Covers what an import keeps of a card's history. Landing a studied collection as new cards puts
-/// every one of them due at once, which is the state a user imports a schedule to avoid.
-/// </summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiSchedulingImportTests
 {
-    /// <summary>Days from the fixture collection's creation to a date comfortably in the future.</summary>
     private static int DaysToFuture(int extraDays) =>
         (int)Math.Ceiling((DateTimeOffset.UtcNow - AnkiPackageFixture.CollectionCreatedAt).TotalDays) + extraDays;
 
@@ -49,7 +44,6 @@ public sealed class FlashcardAnkiSchedulingImportTests
             Assert.Equal(expected, schedule.DueDate);
             Assert.True(schedule.DueDate > DateTimeOffset.UtcNow.AddDays(20), "the card should still be a month out");
 
-            // The card reached that date by waiting out its interval, so that is when it was answered.
             Assert.Equal(expected.AddDays(-45), schedule.LastReviewedAt);
 
             var expectedMemory = FsrsSm2Memory.Approximate(
@@ -202,8 +196,6 @@ public sealed class FlashcardAnkiSchedulingImportTests
             [
                 new AnkiFixtureCardRow(
                     0,
-                    // The card row's own interval and ease differ from the first answer's, so the
-                    // seed provably comes from the log and not from the card.
                     new AnkiFixtureScheduling(Type: 2, Queue: 2, Due: DaysToFuture(30), Interval: 200, Factor: 2100),
                     Reviews: reviews),
             ]),
@@ -445,8 +437,6 @@ public sealed class FlashcardAnkiSchedulingImportTests
     [Fact]
     public async Task Import_NewCard_StaysNewAndDueNow()
     {
-        // A new card's due column is its place in the queue, not a date. Read as days it would put
-        // the card somewhere near the collection's creation, years in the past.
         var cards = new[]
         {
             new AnkiFixtureCard("Physiology", "Front", "Back", Scheduling: new AnkiFixtureScheduling(
@@ -483,7 +473,6 @@ public sealed class FlashcardAnkiSchedulingImportTests
         {
             var (card, _) = await ImportSingleAsync(apkg);
 
-            // Silently un-suspending puts cards the user deliberately set aside back in the queue.
             Assert.Equal(FlashcardCardState.Suspended, card.State);
         }
         finally
@@ -495,8 +484,6 @@ public sealed class FlashcardAnkiSchedulingImportTests
     [Fact]
     public async Task Import_LearningCardDueAtASecond_ReadsTheValueAsATimeNotADayCount()
     {
-        // Mid-session cards carry an absolute second where a review card carries whole days. Read as
-        // days that number lands tens of thousands of years out.
         var dueAt = DateTimeOffset.UtcNow.AddMinutes(-10).ToUnixTimeSeconds();
         var cards = new[]
         {
@@ -510,8 +497,6 @@ public sealed class FlashcardAnkiSchedulingImportTests
             var (_, schedule) = await ImportSingleAsync(apkg);
 
             Assert.Equal(FlashcardFsrsState.Learning, schedule.FsrsState);
-            // Its step is not carried, so a card already past its minute comes back at the next
-            // opportunity rather than at a time that no longer means anything.
             Assert.True(schedule.DueDate <= DateTimeOffset.UtcNow.AddMinutes(1));
             Assert.True(schedule.DueDate > DateTimeOffset.UtcNow.AddMinutes(-5));
         }
@@ -546,8 +531,6 @@ public sealed class FlashcardAnkiSchedulingImportTests
             var result = await NewAdapter(h, library, cardService).ImportAsync(new ImportExportRequest { FilePath = apkg });
             Assert.True(result.Success, result.ErrorMessage);
 
-            // The filtered deck is a temporary holding pen. Importing it as a deck of its own splits
-            // a collection across decks the user never made.
             var deck = Assert.Single(await library.ListDecksAsync());
             Assert.Equal("Home", deck.Name);
 
@@ -567,7 +550,6 @@ public sealed class FlashcardAnkiSchedulingImportTests
     [Fact]
     public async Task Import_DueDateBeyondAnyPlausibleSchedule_FallsBackToNow()
     {
-        // A corrupt row dated centuries out would otherwise hide the card for good.
         var cards = new[]
         {
             new AnkiFixtureCard("Physiology", "Front", "Back", Scheduling: new AnkiFixtureScheduling(
@@ -589,8 +571,6 @@ public sealed class FlashcardAnkiSchedulingImportTests
     [Fact]
     public async Task Import_OverdueReviewCard_StaysOverdue()
     {
-        // Pushing a late card to today hides how long it has been waiting, which is the one thing
-        // the scheduler needs to know about it.
         var dueDays = DaysToFuture(-40);
         var cards = new[]
         {
@@ -614,8 +594,6 @@ public sealed class FlashcardAnkiSchedulingImportTests
     [Fact]
     public async Task Import_DueValueInMilliseconds_LandsTheCardWithTheDateItMeans()
     {
-        // Some collections use milliseconds; interpreting them as seconds can overflow the date
-        // range.
         var dueAt = DateTimeOffset.UtcNow.AddDays(30);
         var cards = new[]
         {
@@ -672,7 +650,6 @@ public sealed class FlashcardAnkiSchedulingImportTests
         {
             var (_, schedule) = await ImportSingleAsync(apkg);
 
-            // An interval before year one has no representable last-review date.
             Assert.Null(schedule.LastReviewedAt);
         }
         finally

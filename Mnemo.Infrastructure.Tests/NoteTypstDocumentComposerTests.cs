@@ -26,8 +26,6 @@ public sealed class NoteTypstDocumentComposerTests
         Payload = payload ?? new EmptyPayload()
     };
 
-    // === Golden output per block type ===
-
     [Fact]
     public void Heading1_EmitsARealHeadingStyledByThePreamble()
     {
@@ -142,7 +140,6 @@ public sealed class NoteTypstDocumentComposerTests
     {
         var block = Leaf(BlockType.Code, "unused", new CodePayload("python", "print(\"a\\tb\")"));
         var typ = Compose(NoteWith(block));
-        // Backslash doubled and quote escaped so the source survives as a Typst string literal.
         Assert.Contains("#raw(\"print(\\\"a\\\\tb\\\")\", block: true, lang: \"python\")", typ);
     }
 
@@ -175,7 +172,6 @@ public sealed class NoteTypstDocumentComposerTests
     {
         var block = Leaf(BlockType.Equation, "ignored", new EquationPayload("x + `a"));
         var typ = Compose(NoteWith(block));
-        // A backtick in the LaTeX forces a >=3 backtick block fence with a leading newline.
         Assert.Contains("#mitex(```\n\\displaystyle x + `a\n```)", typ);
     }
 
@@ -195,7 +191,6 @@ public sealed class NoteTypstDocumentComposerTests
         var typ = Compose(NoteWith(block));
         Assert.Contains("#mi(`\\alpha`)", typ);
         Assert.Contains("#mi(`\\frac{1}{2}`)", typ);
-        // Inline, never the block form: that would break the sentence and centre the maths.
         Assert.DoesNotContain("#mitex(", typ);
     }
 
@@ -259,7 +254,7 @@ public sealed class NoteTypstDocumentComposerTests
         var typ = Compose(NoteWith(block));
         Assert.Contains("#link(\"https://example.com\")", typ);
         Assert.DoesNotContain("javascript:", typ);
-        Assert.Contains("evil", typ); // still rendered, just not as a link
+        Assert.Contains("evil", typ);
     }
 
     [Fact]
@@ -281,7 +276,6 @@ public sealed class NoteTypstDocumentComposerTests
             Leaf(BlockType.Text, "after")), options);
         Assert.Contains("Chapter two", typ);
         Assert.Contains("after", typ);
-        // The block's own spans are a cache of the title; the looked-up one wins.
         Assert.DoesNotContain("stale label", typ);
     }
 
@@ -307,8 +301,6 @@ public sealed class NoteTypstDocumentComposerTests
         Assert.DoesNotContain("Chapter two", typ);
         Assert.Contains("after", typ);
     }
-
-    // === Page setup ===
 
     [Fact]
     public void Paper_MapsEveryKindToItsTypstName()
@@ -368,7 +360,6 @@ public sealed class NoteTypstDocumentComposerTests
             PageNumberFormat = NotePdfPageNumberFormat.PageOfTotal,
             PageNumberWordedFormat = "Side {0} av {1}"
         });
-        // A pattern would count the "a" in "av" and print "Side 1 bv 2".
         Assert.Contains("numbering: (..n) => [Side #n.pos().at(0) av #n.pos().at(1)], number-align: center", typ);
     }
 
@@ -383,14 +374,11 @@ public sealed class NoteTypstDocumentComposerTests
         Assert.Contains("(..n) => [Page #n.pos().at(0) of #n.pos().at(1)]", typ);
     }
 
-    // === Masthead ===
-
     [Fact]
     public void Tags_RenderAsPillsTintedByLabel()
     {
         var note = new Note { Title = "T", Tags = ["physics", "physics"] };
         var typ = Compose(note);
-        // Same label, same hue: the tint is derived, not assigned in order.
         var hue = typ.Split("oklch(93%, 0.055, ")[1].Split("deg")[0];
         Assert.Equal(2, typ.Split($"oklch(93%, 0.055, {hue}deg)").Length - 1);
         Assert.Contains("radius: 999pt", typ);
@@ -481,8 +469,6 @@ public sealed class NoteTypstDocumentComposerTests
     [Fact]
     public void CroppedImage_NeverResized_TakesTheAvailableWidth()
     {
-        // Typst cannot derive a height from a ratio without an absolute width, and a width of 0 is
-        // what an image nobody has dragged carries, so the frame reads what `layout` hands it.
         var block = Leaf(BlockType.Image, "", new ImagePayload(
             "attachment:x", "", 0, "left", new ImageCrop(0, 0, 0.8, 0.6, 1.5)));
         var typ = Compose(NoteWith(block), assets: new FakeAssetResolver("/assets/x.png"));
@@ -497,8 +483,6 @@ public sealed class NoteTypstDocumentComposerTests
     [Fact]
     public void CroppedImage_HoldsItsRatiosFinerThanAPointMeasurement()
     {
-        // A window pinned to the source's far corner, at thirds. Rounded the way a length is, the
-        // placed image lands short of the clip box and a sliver of page shows along two edges.
         var block = Leaf(BlockType.Image, "", new ImagePayload(
             "attachment:x", "", 400, "left", new ImageCrop(2d / 3, 2d / 3, 1d / 3, 1d / 3, 1)));
         var typ = Compose(NoteWith(block), assets: new FakeAssetResolver("/assets/x.png"));
@@ -519,7 +503,6 @@ public sealed class NoteTypstDocumentComposerTests
     [Fact]
     public void ImageWithoutACrop_EmitsThePlainImageCall()
     {
-        // The frame markup is for cropped images only; every other image keeps the bytes it had.
         var block = Leaf(BlockType.Image, "", new ImagePayload("attachment:x", "", 200, "center"));
         var typ = Compose(NoteWith(block), assets: new FakeAssetResolver("/assets/x.png"));
         Assert.Contains(
@@ -542,8 +525,6 @@ public sealed class NoteTypstDocumentComposerTests
     [Fact]
     public void MismatchedPayload_DoesNotRenderWrongKind()
     {
-        // Block typed Equation but carrying an ImagePayload: the composer must not read the image
-        // path; it falls back to spans as the LaTeX source.
         var block = new Block
         {
             Type = BlockType.Equation,
@@ -555,9 +536,6 @@ public sealed class NoteTypstDocumentComposerTests
         Assert.Contains("#mitex(", typ);
     }
 
-    // === Compile-smoke against the vendored typst binary (offline) ===
-
-    // 1x1 RGBA PNG with a valid IDAT CRC (Typst's decoder rejects a bad CRC).
     private static readonly byte[] OnePixelPng = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4////fwAJ+wP99djxmgAAAABJRU5ErkJggg==");
 
@@ -600,8 +578,6 @@ public sealed class NoteTypstDocumentComposerTests
     [TypstFact]
     public void CroppedImages_CompileWithVendoredTypst()
     {
-        // The clipped frame is the one piece of markup here that nests a closure, a layout query
-        // and a placement, so a string assertion proves the shape and this proves it parses.
         var note = NoteWith(
             Leaf(BlockType.Image, "sized", new ImagePayload(
                 "attachment:x", "sized", 200, "center", new ImageCrop(0.25, 0.5, 0.5, 0.25, 2))),
@@ -637,8 +613,6 @@ public sealed class NoteTypstDocumentComposerTests
 
         var typ = Compose(NoteWith(parent));
 
-        // The sub-list sits inside its parent's content block; the marker and numbering style
-        // follow the depth the editor draws: dot, then letters, then a square.
         Assert.Contains(
             "#list(marker: box(baseline: -0.05em, circle(radius: 0.11em, fill: black)))[parent\n\n" +
             "#enum(start: 1, numbering: \"a.\", tight: false)[child\n\n" +
@@ -666,7 +640,6 @@ public sealed class NoteTypstDocumentComposerTests
     [Fact]
     public void FlatList_OutputIsUnchangedByNesting()
     {
-        // No children, no extra bytes: every existing note's list renders as before.
         var typ = Compose(NoteWith(Leaf(BlockType.BulletList, "point"), Leaf(BlockType.NumberedList, "one")));
         Assert.Contains("#list(marker: box(baseline: -0.05em, circle(radius: 0.11em, fill: black)))[point]\n\n", typ);
         Assert.Contains("#enum(start: 1, tight: false)[one]\n\n", typ);
@@ -746,8 +719,6 @@ public sealed class NoteTypstDocumentComposerTests
             ]
         };
     }
-
-    // === Header ===
 
     private const string HeaderText = "text(size: 9pt, fill: rgb(\"#6b6b6b\"))";
 

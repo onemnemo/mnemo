@@ -2,7 +2,6 @@ using Mnemo.Infrastructure.Services.Notes.Markdown;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>Shares its table with <c>code-fence-info.test.ts</c>.</summary>
 public class CodeFenceInfoTests
 {
     public static TheoryData<string, string, string> Vectors => new()

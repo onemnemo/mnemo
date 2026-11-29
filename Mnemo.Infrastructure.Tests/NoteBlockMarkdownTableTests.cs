@@ -7,7 +7,6 @@ using Mnemo.Infrastructure.Services.Notes.Markdown;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>Pipe tables read back into table blocks, and anything that is not one keeps its text.</summary>
 public class NoteBlockMarkdownTableTests
 {
     private static Block Cell(string text, int order, TextStyle? style = null) => new()
@@ -197,7 +196,6 @@ public class NoteBlockMarkdownTableTests
     [InlineData(65, 600)]
     public void Deserialize_AnOversizedRunOfDelimiterRows_IsReadInLinearWork(int width, int rows)
     {
-        // Every line here could open a table. Read again from each, the work grows with the square.
         var row = "|" + string.Concat(Enumerable.Repeat("-|", width));
         long Allocated(int count)
         {

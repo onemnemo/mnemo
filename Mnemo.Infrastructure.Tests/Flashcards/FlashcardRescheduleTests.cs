@@ -11,20 +11,12 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Moving cards in time without grading them. Each mode is checked against a selection that
-/// mixes new, learning, review and suspended cards, because the point of the dialog behind
-/// this is saying exactly which of those it will and will not touch.
-/// </summary>
 public sealed class FlashcardRescheduleTests
 {
-    /// <summary>Half past nine in the morning, UTC, so the study day (which starts at four) is unambiguous.</summary>
     private static readonly DateTimeOffset Now = new(2026, 3, 5, 9, 30, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset LastReview = Now.AddDays(-10);
 
     private const string Deck = "deck-1";
-
-    // --- due date ---
 
     [Fact]
     public async Task A_review_card_moves_to_the_start_of_the_asked_study_day_and_keeps_its_memory()
@@ -106,9 +98,6 @@ public sealed class FlashcardRescheduleTests
 
         await Service(h).SetDueAsync(["r1"], 3, matchInterval: true);
 
-        // Reviewed ten days before Now, due three days out at four in the morning: the spacing the
-        // card is told it earned is that whole span, and at the standard 0.9 retention the
-        // stability is the spacing itself.
         var after = await ScheduleAsync(h, "r1");
         var expected = (after.DueDate - LastReview).TotalDays;
         Assert.Equal(expected, after.Stability!.Value, precision: 9);
@@ -183,7 +172,6 @@ public sealed class FlashcardRescheduleTests
         await Service(h).SetDueAsync(["r1"], 0, matchInterval: false);
         await Service(h).ResetAsync(["r2"], keepCounts: true);
 
-        // The reader asked for r1 today by name; r2 went back to new and its hold stands.
         Assert.Null((await ScheduleAsync(h, "r1")).BuriedUntil);
         Assert.Equal(held, (await ScheduleAsync(h, "r2")).BuriedUntil);
     }
@@ -215,8 +203,6 @@ public sealed class FlashcardRescheduleTests
 
         Assert.Equal(new DateTimeOffset(2026, 3, 6, 8, 0, 0, TimeSpan.Zero), (await ScheduleAsync(h, "r1")).DueDate);
     }
-
-    // --- start over ---
 
     [Fact]
     public async Task Starting_over_returns_the_card_to_new_and_keeps_its_counts()
@@ -276,8 +262,6 @@ public sealed class FlashcardRescheduleTests
         Assert.Equal(new[] { "n1", "r1" }, await NewQueueAsync(h));
     }
 
-    // --- queue position ---
-
     [Fact]
     public async Task First_puts_the_cards_ahead_of_every_other_new_card_in_their_own_order()
     {
@@ -324,8 +308,6 @@ public sealed class FlashcardRescheduleTests
     {
         await using var h = new FlashcardStoreHarness(Now);
         await h.SeedDeckAsync(Deck);
-        // One instant for all four, the way a bulk add or an import writes them, so only the id
-        // decides the order before the reposition.
         foreach (var id in new[] { "a", "b", "c", "d" })
             await AddNewAsync(h, id, Now.AddDays(-1));
         Assert.Equal(new[] { "a", "b", "c", "d" }, await NewQueueAsync(h));
@@ -419,15 +401,12 @@ public sealed class FlashcardRescheduleTests
             changed);
     }
 
-    // --- helpers ---
-
     private static FlashcardRescheduleService Service(FlashcardStoreHarness h) =>
         new(h.Store, h.Cards, h.Schedules, h.Decks, h.Presets, new FsrsScheduler(h.Clock), h.Clock);
 
     private static Task AddNewAsync(FlashcardStoreHarness h, string id, DateTimeOffset createdAt, string deckId = Deck) =>
         h.AddCardAsync(FlashcardStoreHarness.Card(id, deckId, "Q", "A"), FlashcardSchedule.NewFor(id, createdAt));
 
-    /// <summary>New cards a minute apart, so the queue order is the argument order.</summary>
     private static async Task AddNewQueueAsync(FlashcardStoreHarness h, params string[] ids)
     {
         for (var i = 0; i < ids.Length; i++)

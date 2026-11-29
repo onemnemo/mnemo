@@ -76,8 +76,6 @@ public sealed class NoteLanguageServiceTests
     [Fact]
     public async Task ANoteAlreadyStoredIsStillWritableWhenTheMapIsFull()
     {
-        // The cap bounds how large the value can grow, so a write that cannot grow it, a rewrite or
-        // a clear, has to keep working once the map is full.
         var service = new NoteLanguageService(new MemorySettings());
         foreach (var i in Enumerable.Range(0, service.MaxNotes))
             await service.SetAsync($"note{i}", Custom("en-US"), CancellationToken.None);

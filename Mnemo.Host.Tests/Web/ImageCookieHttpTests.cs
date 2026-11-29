@@ -38,7 +38,6 @@ public sealed class ImageCookieHttpTests : IAsyncLifetime
         app.MapGet("/api/notes/assets/{assetId}", (string assetId, HttpResponse response) =>
             assetId == ContentName ? ImageFileResults.Immutable(response, picture) : ImageFileResults.Revalidated(response, picture))
             .AllowImageCookie();
-        // Wins the match over the image route and is not marked.
         app.MapGet("/api/notes/assets/info", () => Results.Ok());
         app.MapPost("/api/notes/assets", () => Results.Ok());
         app.MapGet("/api/settings", () => Results.Ok());

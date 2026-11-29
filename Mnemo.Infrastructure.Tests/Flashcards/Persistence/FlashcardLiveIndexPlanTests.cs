@@ -12,18 +12,6 @@ using Xunit.Abstractions;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
-/// <summary>
-/// Proves the live-row indexes actually change the query plan <see cref="DeckRepository.ListHeadersAsync"/>
-/// and the shared folder listing run, and that dropping the index back out changes
-/// nothing about what the two queries return.
-/// </summary>
-/// <remarks>
-/// The schema always creates both indexes on a fresh database (<see cref="FlashcardStoreSchema.CreateIndexesOverAddedColumnsSql"/>),
-/// so the "before" state here is made by dropping them back out of a real, seeded database rather
-/// than by reverting the schema, and both the indexed and un-indexed plan are captured from that
-/// same physical file in the same test run. The query text below is copied from the repositories
-/// verbatim; if either query changes shape, this file's copy needs to change with it.
-/// </remarks>
 public sealed class FlashcardLiveIndexPlanTests
 {
     private const string DeckQuery =
@@ -48,7 +36,6 @@ public sealed class FlashcardLiveIndexPlanTests
         {
             await SeedAsync(path);
 
-            // Present: the schema creates both indexes on a fresh database.
             var afterDeckPlan = await CapturePlanAsync(path, DeckQuery);
             var afterFolderPlan = await CapturePlanAsync(path, FolderQuery);
             var afterDeckRows = await CaptureDeckRowsAsync(path);
@@ -56,7 +43,6 @@ public sealed class FlashcardLiveIndexPlanTests
 
             await DropIndexesAsync(path);
 
-            // Absent: the same file, the same rows, with only the two indexes physically gone.
             var beforeDeckPlan = await CapturePlanAsync(path, DeckQuery);
             var beforeFolderPlan = await CapturePlanAsync(path, FolderQuery);
             var beforeDeckRows = await CaptureDeckRowsAsync(path);
@@ -79,7 +65,6 @@ public sealed class FlashcardLiveIndexPlanTests
             Assert.Contains("IX_LibraryFolders_Live", afterFolderText);
             Assert.DoesNotContain("TEMP B-TREE", afterFolderText);
 
-            // An index that changes results is a bug: same rows, same order, with or without it.
             Assert.Equal(beforeDeckRows, afterDeckRows);
             Assert.Equal(beforeFolderRows, afterFolderRows);
         }
@@ -95,7 +80,6 @@ public sealed class FlashcardLiveIndexPlanTests
                 }
                 catch (IOException)
                 {
-                    // A leftover temp file is not worth failing a green run over.
                 }
             }
         }
@@ -112,8 +96,6 @@ public sealed class FlashcardLiveIndexPlanTests
             _output.WriteLine("  " + line);
     }
 
-    /// <summary>A live deck and folder each, plus one of each in the trash, so the filter has something
-    /// real to exclude and the SortOrder tie between the two live decks proves the ORDER BY.</summary>
     private static async Task SeedAsync(string path)
     {
         var now = DateTimeOffset.UtcNow;

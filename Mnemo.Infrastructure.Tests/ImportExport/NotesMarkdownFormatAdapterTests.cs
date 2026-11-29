@@ -6,9 +6,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Tests.ImportExport;
 
-/// <summary>
-/// Checks title matching and recovery of content replaced by Markdown imports.
-/// </summary>
 public sealed class NotesMarkdownFormatAdapterTests
 {
     [Fact]
@@ -49,14 +46,12 @@ public sealed class NotesMarkdownFormatAdapterTests
         Assert.Equal("Biology", entry.Title);
         Assert.NotEqual(seeded.NoteId, entry.ItemId);
 
-        // The raw index must retain the trashed copy so its images remain referenced.
         Assert.Contains(entry.ItemId, await h.IndexAsync());
 
         await h.Trash.RestoreAsync([entry.Id]);
         var restored = await h.Notes.GetNoteAsync(entry.ItemId);
         Assert.Equal("the original body", restored!.Blocks!.Single().Content);
         Assert.Equal("Biology", restored.Title);
-        // The trashed backup copy must carry the cover along with its crop, not just the cover token.
         Assert.Equal(seeded.Cover, restored.Cover);
         Assert.Equal(seeded.CoverCrop, restored.CoverCrop);
     }
@@ -100,7 +95,6 @@ public sealed class NotesMarkdownFormatAdapterTests
         var live = await h.Notes.GetNoteAsync(seeded.NoteId);
         Assert.Equal("the original body", live!.Blocks!.Single().Content);
 
-        // A failed capture must not leave the temporary copy in the live library.
         Assert.Single(await h.Notes.GetAllNotesAsync());
     }
 
@@ -127,7 +121,6 @@ public sealed class NotesMarkdownFormatAdapterTests
         await using var h = new NotesMarkdownImportHarness();
         var seeded = await h.SeedNoteAsync("Biology", body: "the original body");
         var file = await h.FileAsync("Biology.md", "the imported body");
-        // Fail the replacement write after the backup copy has been captured.
         var adapter = h.Adapter(notes: new FailingSaveNoteService(h.Notes, failingSave: 2));
 
         var result = await h.ImportAsync(adapter, file, ImportConflictPolicy.Replace);
@@ -154,7 +147,6 @@ public sealed class NotesMarkdownFormatAdapterTests
 
         Assert.True((await h.ImportAsync(adapter, source, ImportConflictPolicy.KeepBoth)).Success);
         var first = await h.Notes.GetNoteAsync(Assert.Single(await h.Notes.GetAllNotesAsync()).NoteId);
-        // The blocks are the note; the raw file is not kept beside them.
         Assert.Equal(string.Empty, first!.Content);
 
         var exported = await h.FileAsync("Exported.md", string.Empty);
@@ -211,7 +203,6 @@ public sealed class NotesMarkdownFormatAdapterTests
     {
         await using var h = new NotesMarkdownImportHarness();
         var parent = await h.SeedNoteAsync("Cells");
-        // Child pages inherit the parent folder but must not be replacement candidates.
         var child = await h.SeedAsync(new Note
         {
             Title = "Biology",

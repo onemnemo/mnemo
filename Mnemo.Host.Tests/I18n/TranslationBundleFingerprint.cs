@@ -4,18 +4,10 @@ using System.Text;
 
 namespace Mnemo.Host.Tests.I18n;
 
-/// <summary>
-/// A stable text rendering of the served bundle: one block per culture carrying a hash over
-/// every namespace, key and value, then the key count of each namespace. Ordering is ordinal
-/// throughout and nothing in it varies between runs, so two renderings of the same bundle
-/// compare byte for byte, and a difference names the culture and the namespace that moved.
-/// </summary>
 internal static class TranslationBundleFingerprint
 {
-    /// <summary>Newline used in the rendering, so a checkout convention cannot change it.</summary>
     private const string Newline = "\n";
 
-    /// <summary>Renders every culture from one bundle, the way a running host serves them.</summary>
     internal static async Task<string> RenderAsync(ServedTranslationBundle bundle, IReadOnlyList<string> cultures)
     {
         var text = new StringBuilder();
@@ -32,10 +24,6 @@ internal static class TranslationBundleFingerprint
         return text.ToString();
     }
 
-    /// <summary>
-    /// A hash over the whole bundle. Lengths are written before the text they measure, so no
-    /// namespace, key or value can be rearranged into another one that hashes the same.
-    /// </summary>
     internal static string Hash(IReadOnlyDictionary<string, Dictionary<string, string>> served)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);

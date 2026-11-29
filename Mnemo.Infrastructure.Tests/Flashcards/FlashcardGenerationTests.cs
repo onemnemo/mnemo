@@ -7,10 +7,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// The rule that turns a card type and a fact into cards. The web editor keeps a matching copy for
-/// its live count, so a change here needs the same change there.
-/// </summary>
 public sealed class FlashcardGenerationTests
 {
     private static FlashcardCardType BuiltIn(string id) =>
@@ -31,8 +27,6 @@ public sealed class FlashcardGenerationTests
 
     private static FlashcardAttachment Image(string id) =>
         new(id, FlashcardAttachment.FrontSide, $"C:/images/{id}.png", $"{id}.png", 100);
-
-    // --- ordinary layouts ---
 
     [Fact]
     public void A_basic_fact_makes_one_card_keyed_by_its_layout()
@@ -76,8 +70,6 @@ public sealed class FlashcardGenerationTests
 
         var cards = FlashcardGeneration.Generate(type, fact);
 
-        // Keying media by field rather than by side is what makes this come out right without
-        // anything in the generator knowing reversal exists.
         Assert.Equal([frontImage], cards[0].FrontMedia);
         Assert.Equal([backImage], cards[0].BackMedia);
         Assert.Equal([backImage], cards[1].FrontMedia);
@@ -99,8 +91,6 @@ public sealed class FlashcardGenerationTests
 
         Assert.Equal([meaning, example], recognition.BackMedia);
     }
-
-    // --- required and dormant layouts ---
 
     [Fact]
     public void A_layout_whose_required_field_is_empty_makes_no_card_and_is_reported_dormant()
@@ -156,8 +146,6 @@ public sealed class FlashcardGenerationTests
         Assert.Empty(FlashcardGeneration.Dormant(type, fact));
     }
 
-    // --- rendering ---
-
     [Fact]
     public void A_marker_naming_a_field_the_type_lost_is_dropped_with_its_blank_line()
     {
@@ -188,8 +176,6 @@ public sealed class FlashcardGenerationTests
         Assert.Equal("kept", card.Front);
         Assert.Equal("kept", card.Back);
     }
-
-    // --- cloze ---
 
     [Fact]
     public void A_cloze_fact_makes_one_card_per_deletion_in_ascending_order()
@@ -259,7 +245,6 @@ public sealed class FlashcardGenerationTests
 
         var card = Assert.Single(FlashcardGeneration.Generate(type, fact));
 
-        // The figure is what the sentence is read against, so blanking the text must not take it away.
         Assert.Equal([trace], card.FrontMedia);
     }
 
@@ -283,8 +268,6 @@ public sealed class FlashcardGenerationTests
     [Fact]
     public void A_deletion_may_wrap_a_line()
     {
-        // A deletion long enough to be a clause is normally typed across a line, and the web copy
-        // reads it the same way.
         Assert.Equal([1], FlashcardGeneration.ClozeOrdinals("{{c1::first\nsecond}}"));
     }
 
@@ -304,19 +287,14 @@ public sealed class FlashcardGenerationTests
     [Fact]
     public void A_deletion_does_not_cross_a_blank_line()
     {
-        // Where one thought ends, a marker still open was left unclosed rather than wrapped.
         Assert.Empty(FlashcardGeneration.ClozeOrdinals("{{c1::first\n\nsecond}}"));
     }
 
     [Fact]
     public void An_unclosed_deletion_does_not_swallow_the_finished_one_after_it()
     {
-        // What the old line-bound pattern ruled out by accident, and the reason the body refuses
-        // the next deletion's opening rather than simply allowing newlines.
         Assert.Equal([2], FlashcardGeneration.ClozeOrdinals("{{c1::unclosed\nand later {{c2::closed}}"));
     }
-
-    // --- stable keys ---
 
     [Fact]
     public void Keys_survive_an_ordinary_edit_to_the_material()

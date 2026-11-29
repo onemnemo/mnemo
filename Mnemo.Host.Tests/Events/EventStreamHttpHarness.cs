@@ -10,10 +10,6 @@ using Mnemo.Host.Events;
 
 namespace Mnemo.Host.Tests.Events;
 
-/// <summary>
-/// Exercises the production event route through TestServer. It does not measure socket draining or
-/// packaged shutdown time.
-/// </summary>
 internal sealed class EventStreamHttpHarness : IAsyncDisposable
 {
     private readonly WebApplication _app;
@@ -34,15 +30,10 @@ internal sealed class EventStreamHttpHarness : IAsyncDisposable
         _app.MapEventStream();
     }
 
-    /// <summary>The hub the endpoint subscribes to, for pushing an event and for counting who took it.</summary>
     public AppEventHub Hub => _app.Services.GetRequiredService<AppEventHub>();
 
-    /// <summary>
-    /// Cancels the stopping token without stopping TestServer, isolating the endpoint response.
-    /// </summary>
     public IHostApplicationLifetime Lifetime => _app.Services.GetRequiredService<IHostApplicationLifetime>();
 
-    /// <summary>Only valid once the application has been started.</summary>
     public HttpClient Client => _client ?? throw new InvalidOperationException(
         "Call StartAsync before using Client.");
 
@@ -56,17 +47,12 @@ internal sealed class EventStreamHttpHarness : IAsyncDisposable
         _client = _app.GetTestClient();
     }
 
-    /// <summary>Opens the stream and hands the response back as soon as the headers are in.</summary>
     public Task<HttpResponseMessage> OpenStreamAsync(CancellationToken cancellationToken = default) =>
         Client.SendAsync(
             new HttpRequestMessage(HttpMethod.Get, "/api/events"),
             HttpCompletionOption.ResponseHeadersRead,
             cancellationToken);
 
-    /// <summary>
-    /// Reads the next frame with a timeout so a stalled stream fails the test. Returns null at end
-    /// of stream.
-    /// </summary>
     public static async Task<string?> ReadFrameAsync(Stream body, TimeSpan bound)
     {
         var buffer = new byte[512];
@@ -94,7 +80,6 @@ internal sealed class EventStreamHttpHarness : IAsyncDisposable
         }
     }
 
-    /// <summary>False when the body was still open at the end of the bound.</summary>
     public static async Task<bool> ReachedEndOfStreamAsync(Stream body, TimeSpan bound)
     {
         var buffer = new byte[512];
@@ -115,7 +100,6 @@ internal sealed class EventStreamHttpHarness : IAsyncDisposable
         }
     }
 
-    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         _client?.Dispose();

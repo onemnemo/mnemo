@@ -80,16 +80,15 @@ public sealed class MindmapStoreTests
         var document = Doc("m1", "M", 1, Node("n1", "granite"), Node("n2", "basalt"));
         await h.Store.SaveAsync(document, FullDelta(document));
 
-        // Re-index n1 with new text, remove n2 from the mirror: the incremental path.
         await h.Store.SaveAsync(document with { Revision = 2 }, new MindmapSearchDelta
         {
             Upserts = new[] { new MindmapSearchEntry("n1", "gneiss") },
             Removed = new[] { "n2" },
         });
 
-        Assert.Empty(await h.Store.SearchAsync("m1", "granite", 10)); // old text gone
-        Assert.Single(await h.Store.SearchAsync("m1", "gneiss", 10));  // new text indexed
-        Assert.Empty(await h.Store.SearchAsync("m1", "basalt", 10));   // removed
+        Assert.Empty(await h.Store.SearchAsync("m1", "granite", 10));
+        Assert.Single(await h.Store.SearchAsync("m1", "gneiss", 10));
+        Assert.Empty(await h.Store.SearchAsync("m1", "basalt", 10));
     }
 
     [Fact]
@@ -100,9 +99,6 @@ public sealed class MindmapStoreTests
         var document = Doc("m1", "M", 1, nodes);
         await h.Store.SaveAsync(document, FullDelta(document));
 
-        // Deleting a branch names more elements than one statement can carry, so the removal is split.
-        // A split that loses a chunk leaves search hits for nodes the user deleted, and one that overreaches
-        // makes surviving nodes unfindable, so both ends of the boundary are checked.
         var removed = Enumerable.Range(0, 500).Select(i => $"n{i}").ToArray();
         await h.Store.SaveAsync(document with { Revision = 2 }, new MindmapSearchDelta { Removed = removed });
 
@@ -119,7 +115,6 @@ public sealed class MindmapStoreTests
         var document = Doc("m1", "M", 1, Node("n1", "heat + pressure"));
         await h.Store.SaveAsync(document, FullDelta(document));
 
-        // A raw '+' is FTS5 syntax; the store must sanitize it rather than throw.
         var hits = await h.Store.SearchAsync("m1", "heat +", 10);
 
         Assert.Single(hits);

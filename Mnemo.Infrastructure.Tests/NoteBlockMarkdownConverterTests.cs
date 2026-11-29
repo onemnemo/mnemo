@@ -85,8 +85,6 @@ public class NoteBlockMarkdownConverterTests
         var blocks = NoteBlockMarkdownConverter.Deserialize("before\n$$\nafter\n# Title");
 
         Assert.Equal(new[] { BlockType.Text, BlockType.Text, BlockType.Text, BlockType.Heading1 }, blocks.Select(b => b.Type));
-        // The opener itself reads as an empty inline equation, which is what two dollars are to the
-        // inline parser; what matters is that the lines after it are still their own blocks.
         Assert.Equal("after", blocks[2].Content);
     }
 
@@ -184,8 +182,6 @@ public class NoteBlockMarkdownConverterTests
     [Fact]
     public void Deserialize_Callout_IsProbedBeforeQuote()
     {
-        // A callout head is a quote line, so the quote branch would swallow it and
-        // the tone would come back as literal text inside a Quote block.
         var back = NoteBlockMarkdownConverter.Deserialize("> [!note 💡] Heads up\n> and more\n> [!warn] Careful");
 
         Assert.Equal(2, back.Count);
@@ -232,8 +228,6 @@ public class NoteBlockMarkdownConverterTests
 
         var md = NoteBlockMarkdownConverter.Serialize(new List<Block> { twoColumn });
 
-        // The old code emitted "col\n\n---\n\ncol", which lost every cell block and reimported the
-        // separator as a Divider. The cells now flatten into the document with no separator.
         Assert.DoesNotContain("---", md);
         Assert.Contains("Left A", md);
         Assert.Contains("Left B", md);
@@ -295,7 +289,6 @@ public class NoteBlockMarkdownConverterTests
     [Fact]
     public void Serialize_StartReadFromSavedJson_IsWritten()
     {
-        // A note loaded from disk carries its meta values as JSON elements.
         var block = Started("Item", 0, null);
         block.Meta["listStart"] = JsonSerializer.Deserialize<JsonElement>("8");
 
@@ -335,7 +328,6 @@ public class NoteBlockMarkdownConverterTests
 
         var md = NoteBlockMarkdownConverter.Serialize(new List<Block> { Started("z", 0, 0), bullet }).Replace("\r\n", "\n");
 
-        // A letter label has no zero, so the nested run starts at 1 as the editor shows it.
         Assert.Equal("0. z\n- b\n  1. x", md);
         Assert.Equal(0, Assert.IsType<int>(NoteBlockMarkdownConverter.Deserialize("# H\n\n0. z")[1].Meta["listStart"]));
     }
@@ -411,7 +403,6 @@ public class NoteBlockMarkdownConverterTests
 
         var md = NoteBlockMarkdownConverter.Serialize(new List<Block> { Rich(BlockType.Heading1, "Doc", 0), bullet }).Replace("\r\n", "\n");
 
-        // Only a 1 may interrupt a paragraph, so the blank line keeps the 3 an item.
         Assert.EndsWith("- a\n\n  3. x\n  4. y", md);
         var top = Assert.Single(NoteBlockMarkdownConverter.Deserialize(md).Skip(1));
         Assert.Equal((BlockType.BulletList, "a"), (top.Type, top.Content));
@@ -496,7 +487,6 @@ public class NoteBlockMarkdownConverterTests
         Assert.Equal("A diagram", payload.Alt);
         Assert.Equal("A diagram", image.Content);
 
-        // Markdown image references do not preserve display width or alignment.
         Assert.Equal(0, payload.Width);
         Assert.Equal("left", payload.Align);
     }
@@ -522,7 +512,6 @@ public class NoteBlockMarkdownConverterTests
         var back = NoteBlockMarkdownConverter.Deserialize(
             NoteBlockMarkdownConverter.Serialize(new List<Block> { block }));
 
-        // Normalize alt-text line breaks to keep the Markdown image on one line.
         var payload = Assert.IsType<ImagePayload>(Assert.Single(back).Payload);
         Assert.Equal("top bottom", payload.Alt);
         Assert.Equal("p.png", payload.Path);
@@ -531,7 +520,6 @@ public class NoteBlockMarkdownConverterTests
     [Fact]
     public void Serialize_LegacyImageBlock_ReadsTheMetaKeys()
     {
-        // Rows written before the typed payload carry the same two values under meta keys.
         var block = new Block
         {
             Type = BlockType.Image,
@@ -574,9 +562,6 @@ public class NoteBlockMarkdownConverterTests
 
         var md = NoteBlockMarkdownConverter.Serialize(new List<Block> { parent, Text("after", 1) });
 
-        // Two spaces under a bullet, three under a numbered item: each child sits at its
-        // parent's content column. Line endings are the platform's, as they are between
-        // top-level blocks.
         Assert.Equal("- parent\n  1. child\n     - [x] deep\n  - second\n\nafter", md.Replace("\r\n", "\n"));
     }
 
@@ -597,14 +582,11 @@ public class NoteBlockMarkdownConverterTests
         var c = a.Children[0].Children![0];
         Assert.Equal(BlockType.NumberedList, c.Type);
         Assert.Equal("c", c.Content);
-        // A tab reads as four columns: as deep as "c", not deeper, so it closes "c" and lands
-        // beside it under "b".
         Assert.Equal("tabbed", a.Children[0].Children![1].Content);
         Assert.Equal(1, a.Children[0].Children![1].Order);
         Assert.Equal("d", back[1].Content);
         Assert.Null(back[1].Children);
         Assert.Equal(BlockType.Text, back[2].Type);
-        // A non-list line ends the nesting, so the indented item after it is top-level.
         Assert.Equal(BlockType.BulletList, back[3].Type);
         Assert.Equal("e", back[3].Content);
     }
@@ -705,10 +687,8 @@ public class NoteBlockMarkdownConverterTests
         Assert.Equal("The cell is the basic unit of life, and every organism is made of cells.", back[1].Content);
         Assert.Equal("Nucleus holds the genome and is wrapped by a double membrane", back[2].Content);
         Assert.Equal("Nucleolus", Assert.Single(back[2].Children!).Content);
-        // An unindented line right under an item is a lazy continuation of it.
         Assert.Equal("Mitochondria Loose line after the list.", back[3].Content);
         Assert.Equal("A quote that is wrapped over two lines.", back[8].Content);
-        // A callout's title line stays apart from its body, as Obsidian shows it.
         Assert.Equal("Remember\nthe membrane.", back[9].Content);
         Assert.Equal("def f():\n\n    return 1", Assert.IsType<CodePayload>(back[10].Payload).Source.Replace("\r\n", "\n"));
         Assert.Equal("E = mc^2", Assert.IsType<EquationPayload>(back[11].Payload).Latex);
@@ -739,8 +719,6 @@ public class NoteBlockMarkdownConverterTests
     [Fact]
     public void Deserialize_OldSingleNewlineExport_KeepsEachLineItsOwnBlock()
     {
-        // Older builds wrote no blank line between blocks. A blank line inside a fence does not
-        // make the file CommonMark.
         var back = NoteBlockMarkdownConverter.Deserialize(
             "# Title\r\nPara one\r\nPara two\r\n- a\r\n- b\r\nPara three\r\n```\r\ncode\r\n\r\nmore\r\n```\r\n~~~\r\n\r\n~~~\r\n$$ \r\n\r\nx\r\n$$ \r\nlast");
 
@@ -754,8 +732,6 @@ public class NoteBlockMarkdownConverterTests
     [Fact]
     public void Deserialize_OldExportWithAnEmptyLine_IsReadAsCommonMark_TheAcceptedCostForOldExports()
     {
-        // An old export holding an empty paragraph has a blank line, so the whole file reads as
-        // CommonMark and its back to back paragraphs merge. No text is lost.
         var back = NoteBlockMarkdownConverter.Deserialize("# Shopping\nMilk\nEggs\n\nBread");
 
         Assert.Equal(new[] { BlockType.Heading1, BlockType.Text, BlockType.Text }, back.Select(b => b.Type));
@@ -764,7 +740,6 @@ public class NoteBlockMarkdownConverterTests
         var whitespaceLine = NoteBlockMarkdownConverter.Deserialize("Milk\nEggs\n   \nBread");
         Assert.Equal(new[] { "Milk Eggs", "Bread" }, whitespaceLine.Select(b => b.Content));
 
-        // A blank line behind a trailing hard break is a blank line too.
         var afterBreak = NoteBlockMarkdownConverter.Deserialize("Intro\\\n\nsecond\nwrapped");
         Assert.Equal(new[] { "Intro\n", "second wrapped" }, afterBreak.Select(b => b.Content));
     }
@@ -789,8 +764,6 @@ public class NoteBlockMarkdownConverterTests
     [Fact]
     public void Deserialize_AHardBreakBeforeABlockStart_KeepsEveryCharacter()
     {
-        // Two trailing spaces before a line that opens a block: the paragraph ends there and the
-        // next line is read as the block it is, a setext underline making the paragraph a heading.
         var setext = NoteBlockMarkdownConverter.Deserialize("Intro\n\nfoo  \n===");
         Assert.Equal(BlockType.Heading1, setext[1].Type);
         Assert.Equal("foo", setext[1].Content);
@@ -799,7 +772,6 @@ public class NoteBlockMarkdownConverterTests
         Assert.Equal(new[] { BlockType.Text, BlockType.Text, BlockType.NumberedList }, steps.Select(b => b.Type));
         Assert.Equal(new[] { "Intro", "Steps:", "open the lid" }, steps.Select(b => b.Content));
 
-        // A backslash break folds the next line in whatever it looks like, so it is kept as text.
         var folded = NoteBlockMarkdownConverter.Deserialize("Intro\n\nfoo\\\n===\n\nSteps:\\\n1) open\\\n<div>\\\n***\\\n~~~");
         Assert.Equal(new[] { "Intro", "foo\n===", "Steps:\n1) open\n<div>\n***\n~~~" }, folded.Select(b => b.Content));
     }
@@ -925,8 +897,6 @@ public class NoteBlockMarkdownConverterTests
         Assert.Equal("note-1", Assert.IsType<PagePayload>(back[19].Payload).ReferenceNoteId);
         Assert.Equal(new[] { "", "Left", "Right", "Under", "Four" }, back.Skip(20).Select(b => b.Content));
 
-        // Written again, the markdown is the same: nothing drifts on a second trip. Line endings
-        // are the platform's, which the code reader also uses between source lines.
         Assert.Equal(md.Replace("\r\n", "\n"), NoteBlockMarkdownConverter.Serialize(back).Replace("\r\n", "\n"));
     }
 
@@ -952,8 +922,6 @@ public class NoteBlockMarkdownConverterTests
     [Fact]
     public void Deserialize_ALineThatIsNotProse_TakesNoWrappedLines()
     {
-        // Indented code, raw HTML and a link definition each stay on their own line, as a line by
-        // line reading has them; a definition shows no text.
         var code = NoteBlockMarkdownConverter.Deserialize("a\n\n    code one\n    code two\n\nb");
         Assert.Equal(new[] { "a", "code one", "code two", "b" }, code.Select(b => b.Content));
 
@@ -1044,8 +1012,6 @@ public class NoteBlockMarkdownConverterTests
     [Fact]
     public void Deserialize_AVeryLongWrappedParagraph_JoinsInLinearTime()
     {
-        // A join that rebuilt the paragraph per line took seconds here; built once it is well
-        // under a second, so the bound only catches the quadratic shape.
         const int count = 40_000;
         var md = "intro\n\n" + string.Join("\n", Enumerable.Range(0, count).Select(n => "w" + n)) + "\n\nend";
 
@@ -1163,7 +1129,6 @@ public class NoteBlockMarkdownConverterTests
 
     private static Block Rich(BlockType type, string text, int order, BlockPayload? payload = null)
     {
-        // A heading reads back bold, so one is built bold to keep the second trip comparable.
         var bold = type is BlockType.Heading1 or BlockType.Heading2 or BlockType.Heading3 or BlockType.Heading4;
         var block = new Block { Type = type, Order = order, Spans = new List<InlineSpan> { new TextSpan(text, new TextStyle(Bold: bold)) } };
         if (payload is not null)
@@ -1180,7 +1145,6 @@ public class NoteBlockMarkdownConverterTests
         Children = children.Length > 0 ? children.ToList() : null
     };
 
-    /// <summary>A numbered item as earlier imports stored it, with its own number under the old key.</summary>
     private static Block Numbered(string text, int order, int stored, params Block[] children) => new()
     {
         Type = BlockType.NumberedList,

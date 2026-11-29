@@ -9,11 +9,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// The reschedule routes through TestServer: each mode lands on the next card query, the queue
-/// size the dialog quotes is served, and a body the scheduler cannot act on is refused before
-/// anything is written.
-/// </summary>
 public sealed class FlashcardRescheduleHttpTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

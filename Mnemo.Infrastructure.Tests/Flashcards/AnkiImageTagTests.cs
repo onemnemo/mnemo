@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Which file an Anki field's image tag names, however its source is quoted.</summary>
 public sealed class AnkiImageTagTests
 {
     [Theory]

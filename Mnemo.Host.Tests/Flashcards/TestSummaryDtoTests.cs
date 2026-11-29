@@ -3,10 +3,6 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// The test-history contract as it crosses the wire. The endpoints around it are pass-throughs;
-/// what a reader can get wrong is here, in what survives the mapping.
-/// </summary>
 public class TestSummaryDtoTests
 {
     private static FlashcardTestAttempt Attempt(double scorePct) => new(
@@ -35,8 +31,6 @@ public class TestSummaryDtoTests
     [Fact]
     public void ASingleAttemptHasNothingToCompareAgainst()
     {
-        // Null, not zero. "First attempt" and "exactly as well as last time" are different things
-        // and the widget renders them differently.
         var dto = TestSummaryDto.FromModel(new FlashcardTestSummary(true, 80, null, 80, 1, Attempt(80)));
 
         Assert.Null(dto.DeltaVsPrevious);
@@ -64,8 +58,6 @@ public class TestSummaryDtoTests
     [Fact]
     public void ScoresCrossUnrounded()
     {
-        // Every surface rounds differently, so rounding here would round twice for the ones that
-        // want a decimal.
         var dto = TestSummaryDto.FromModel(new FlashcardTestSummary(true, 82.5, 79.5, 82.5, 2, Attempt(82.5)));
 
         Assert.Equal(82.5, dto.LatestScorePct);

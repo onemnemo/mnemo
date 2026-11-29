@@ -13,11 +13,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// A cloze note type decides which of its fields holds the deletions, and shared decks routinely
-/// put a title ahead of it. Reading the first field as the text instead landed every deletion row
-/// as a separate basic card with the raw markers on its back and dropped the rest of the note.
-/// </summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiClozeFieldImportTests
 {
@@ -64,8 +59,6 @@ public sealed class FlashcardAnkiClozeFieldImportTests
             Assert.Equal(FlashcardCardType.ClozeId, fact.TypeId);
             Assert.Equal(ClozeText, fact.Value(FlashcardCardType.ClozeTextFieldId));
 
-            // The fields the template shows around the deletions travel as the extra, so the title
-            // and the note's own extra both survive rather than one replacing the text.
             Assert.Equal("Antiarrhythmics\n\nShortens repolarisation.", fact.Value(FlashcardCardType.ClozeExtraFieldId));
             Assert.DoesNotContain(result.Warnings, w => w.Key == "AnkiExtraFieldsDropped");
         }
@@ -78,8 +71,6 @@ public sealed class FlashcardAnkiClozeFieldImportTests
     [Fact]
     public async Task Import_ClozeFieldWithNoTemplateToNameIt_IsTheFirstFieldHoldingADeletion()
     {
-        // A package that does not define the note's type says nothing about which field the
-        // deletions live in. The markers themselves are the only signal left.
         var apkg = await AnkiPackageFixture.WriteAsync(AnkiFixtureLayout.Modern, [Note()], new Dictionary<string, byte[]>());
         try
         {
@@ -95,12 +86,8 @@ public sealed class FlashcardAnkiClozeFieldImportTests
             Assert.NotNull(fact);
             Assert.Equal(FlashcardCardType.ClozeId, fact.TypeId);
             Assert.Equal(ClozeText, fact.Value(FlashcardCardType.ClozeTextFieldId));
-            // The field after the text is the extra, the way Anki's own cloze type lays it out,
-            // so the explanation is kept over the title.
             Assert.Equal("Shortens repolarisation.", fact.Value(FlashcardCardType.ClozeExtraFieldId));
 
-            // Without a template a card still has room for two fields, and the third is reported
-            // rather than silently left behind.
             Assert.Contains(result.Warnings, w => w.Key == "AnkiExtraFieldsDropped");
         }
         finally

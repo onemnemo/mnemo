@@ -12,10 +12,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Anki separates tags with spaces, so a tag with a space in it leaves with underscores instead and
-/// comes back as one tag rather than as each of its words.
-/// </summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiTagTests
 {

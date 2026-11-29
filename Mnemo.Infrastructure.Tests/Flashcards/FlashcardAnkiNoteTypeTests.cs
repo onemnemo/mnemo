@@ -15,10 +15,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Imports packages written by Anki itself (see Fixtures/Anki/generate_fixtures.py), so the note
-/// types arrive exactly as a current Anki stores them in collection.anki21b.
-/// </summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiNoteTypeTests
 {
@@ -239,7 +235,6 @@ public sealed class FlashcardAnkiNoteTypeTests
         await using var h = new FlashcardStoreHarness();
         await h.Store.InitializeAsync();
 
-        // What an earlier build made of the reversed note: two plain forward cards, no fact.
         var oldDeck = await h.SeedDeckAsync("old-vocabulary");
         foreach (var id in new[] { "old-1", "old-2" })
         {

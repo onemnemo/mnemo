@@ -17,20 +17,9 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Covers the Anki (.apkg) image reroute: imported <c>&lt;img&gt;</c> tags become
-/// <see cref="FlashcardAttachment"/>s (up to 3 per side; overflow appended as inline markdown tokens)
-/// rather than image blocks. The canonical body is the text field and blocks carry no image payloads.
-/// </summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiImportTests
 {
-    /// <summary>
-    /// A private root for this test class's import extractions, so <see cref="LeftoverImportDirectories"/>
-    /// scans a directory nothing else on the machine writes to. Scanning the shared OS temp directory
-    /// instead let any other process importing during the run flip the leftover-directory assertion
-    /// either way.
-    /// </summary>
     private static readonly string ImportTempRoot =
         Path.Combine(Path.GetTempPath(), $"mnemo-tests-anki-import-{Guid.NewGuid():N}");
 
@@ -68,15 +57,11 @@ public sealed class FlashcardAnkiImportTests
             Assert.True(attachment.SizeBytes > 0);
             Assert.True(File.Exists(attachment.FilePath));
 
-            // Anki stores media under numbered names, so the stored copy has to take its
-            // extension from the bytes. Without one the file is not a servable asset id and
-            // every imported image renders as a broken placeholder.
             var storedName = Path.GetFileName(attachment.FilePath);
             Assert.Equal(".png", Path.GetExtension(storedName));
             Assert.Equal(storedName, Path.GetFileName(storedName));
             Assert.DoesNotContain("..", storedName, StringComparison.Ordinal);
 
-            // No image blocks anywhere. The block pipeline is text-only now.
             var allBlocks = (card.FrontBlocks ?? Array.Empty<Block>())
                 .Concat(card.BackBlocks ?? Array.Empty<Block>());
             Assert.DoesNotContain(allBlocks, b => b.Type == BlockType.Image);
@@ -123,7 +108,6 @@ public sealed class FlashcardAnkiImportTests
             var named = await FlashcardAssetReferences.CollectInlineImageNamesAsync(h.Store);
             Assert.Single(named);
             Assert.All(card.Attachments, a => Assert.Equal(FlashcardAttachment.FrontSide, a.Side));
-            // The 4th image is kept visible as an inline markdown token, never dropped.
             Assert.Contains("![d.png](", card.Front, StringComparison.Ordinal);
             Assert.Contains(result.Warnings, w => w.Key == "AnkiFrontOverflowToken");
         }
@@ -180,8 +164,6 @@ public sealed class FlashcardAnkiImportTests
         var adapter = new FlashcardsAnkiFormatAdapter(library, cardSvc, h.FactService, presetSvc,
             h.Clock, new FlashcardReviewHistoryService(h.Store, h.Reviews), TestImages.Store(AnkiPackageFixture.NewImagesDirectory()), ImportTempRoot);
 
-        // A .apkg with no collection.anki21/anki2 fails after the temp directory is already
-        // extracted; both call sites must still remove it rather than leaking it in %TEMP%.
         var apkg = await BuildBrokenApkgAsync();
 
         try
@@ -285,8 +267,6 @@ public sealed class FlashcardAnkiImportTests
         var adapter = new FlashcardsAnkiFormatAdapter(library, cardSvc, h.FactService, presetSvc,
             h.Clock, new FlashcardReviewHistoryService(h.Store, h.Reviews), TestImages.Store(AnkiPackageFixture.NewImagesDirectory()), ImportTempRoot);
 
-        // A real image outside the package, so only the containment check can stop it being
-        // copied. A non-image would be refused for the wrong reason and prove nothing.
         var outsideName = $"mnemo_anki_outside_{Guid.NewGuid():N}.png";
         var outsidePath = Path.Combine(Path.GetTempPath(), outsideName);
         await File.WriteAllBytesAsync(outsidePath, PngBytes());
@@ -330,8 +310,6 @@ public sealed class FlashcardAnkiImportTests
         var escapeName = $"mnemo_anki_escape_{Guid.NewGuid():N}.png";
         var escapePath = Path.Combine(Path.GetTempPath(), escapeName);
 
-        // The working directory sits directly under the temp directory, so one level up is enough
-        // for an archive entry to plant a file where nothing asked it to.
         await using (var file = File.Open(apkg, FileMode.Open, FileAccess.ReadWrite))
         using (var archive = new ZipArchive(file, ZipArchiveMode.Update))
         {
@@ -357,13 +335,9 @@ public sealed class FlashcardAnkiImportTests
         }
     }
 
-    // --- helpers ---
-
-    /// <summary>A real 1x1 PNG, so the import stores what the bytes actually are.</summary>
     private static byte[] PngBytes() => Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
 
-    /// <summary>A real 1x1 JPEG.</summary>
     private static byte[] JpegBytes() => Convert.FromBase64String(
         "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==");
 
@@ -372,7 +346,6 @@ public sealed class FlashcardAnkiImportTests
             ? new(Directory.GetDirectories(ImportTempRoot, "mnemo-anki-import-*"), StringComparer.OrdinalIgnoreCase)
             : new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Writes a .apkg zip containing no collection.anki21/anki2, for temp-cleanup coverage.</summary>
     private static async Task<string> BuildBrokenApkgAsync()
     {
         var tempRoot = Path.Combine(Path.GetTempPath(), $"mnemo_anki_broken_fixture_{Guid.NewGuid():N}");
@@ -388,7 +361,6 @@ public sealed class FlashcardAnkiImportTests
     private static FlashcardLibraryService NewLibrary(FlashcardStoreHarness h) =>
         new(h.Store, h.Folders, h.Decks, h.Cards, h.Facts, h.Schedules, h.Reviews, h.DailyStats, h.Presets, h.Clock);
 
-    /// <summary>Writes a minimal single-note, single-card package in the older layout.</summary>
     private static Task<string> BuildApkgAsync(
         string deckName,
         string frontHtml,

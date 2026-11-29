@@ -8,10 +8,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Answering one card off a piece of material holds the rest of it back until the next day, so a
-/// reversed pair or a run of deletions is not answered from the memory of the card just seen.
-/// </summary>
 public sealed class FlashcardBuryTests
 {
     private static readonly DateTimeOffset Now = new(2026, 3, 5, 9, 30, 0, TimeSpan.Zero);
@@ -81,12 +77,10 @@ public sealed class FlashcardBuryTests
         var first = await study.StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Review));
         await first.GradeAsync(FlashcardReviewGrade.Easy);
 
-        // Later the same evening the second card is still waiting its turn.
         h.Time.Advance(TimeSpan.FromHours(8));
         var sameDay = await study.StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Review));
         Assert.True(sameDay.IsFinished);
 
-        // Past four in the morning it is a new day and the card is back.
         h.Time.Advance(TimeSpan.FromHours(12));
         var nextDay = await study.StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Review));
         Assert.Equal("a2", nextDay.Current!.Card.Id);
@@ -105,7 +99,6 @@ public sealed class FlashcardBuryTests
         var session = await study.StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Review));
         await session.GradeAsync(FlashcardReviewGrade.Easy);
 
-        // The banner promises what a session would actually show, so the held card is not counted.
         var after = await study.GetDueCountsAsync(deckId);
         Assert.Equal(0, after.New);
         Assert.Equal(0, after.Total);
@@ -136,8 +129,6 @@ public sealed class FlashcardBuryTests
         var review = await study.StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Review));
         await review.GradeAsync(FlashcardReviewGrade.Easy);
 
-        // Someone who asks to go through the deck gets the deck, held cards included, and grading
-        // one there writes nothing, so it cannot hold anything back either.
         var cram = await study.StartSessionAsync(
             new FlashcardSessionRequest(deckId, FlashcardSessionMode.Cram, FlashcardSessionScope.All));
         Assert.Equal(2, cram.Progress.Total);
@@ -174,7 +165,7 @@ public sealed class FlashcardBuryTests
         await AddPairAsync(h, deckId, "fact-2", "a2", "a4");
 
         var session = await Study(h).StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Review));
-        await session.GradeAsync(FlashcardReviewGrade.Easy); // answers a1, holds a3 back
+        await session.GradeAsync(FlashcardReviewGrade.Easy);
         await session.UndoAsync();
 
         var seen = new List<string>();
@@ -184,8 +175,6 @@ public sealed class FlashcardBuryTests
             await session.GradeAsync(FlashcardReviewGrade.Easy);
         }
 
-        // a1 comes back to the front and a3 to the place it had, so the run picks up unchanged
-        // until a1 is answered again.
         Assert.Equal(new[] { "a1", "a2" }, seen);
     }
 
@@ -195,7 +184,6 @@ public sealed class FlashcardBuryTests
         await using var h = new FlashcardStoreHarness(Now);
         var deckId = await SeedAsync(h);
         await AddPairAsync(h, deckId, "fact-1", "a1", "a2");
-        // a2 is on a learning step half an hour out, so the sitting draws a1 alone.
         await h.Store.WriteAsync((conn, tx, ct) => h.Schedules.UpsertAsync(conn, tx,
             new FlashcardSchedule("a2", Now.AddMinutes(30), null, null, 1, 0, FlashcardFsrsState.Learning, 1, Now.AddMinutes(-1)), ct));
 
@@ -206,7 +194,6 @@ public sealed class FlashcardBuryTests
 
         Assert.True(await session.UndoAsync());
 
-        // The hold was written by a grade that no longer exists, so a2 is back on its step.
         Assert.False((await ScheduleOfAsync(h, "a2")).IsBuriedAt(Now.AddMinutes(31)));
     }
 
@@ -218,16 +205,13 @@ public sealed class FlashcardBuryTests
         await AddPairAsync(h, deckId, "fact-1", "a1", "a2");
 
         var session = await Study(h).StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Review));
-        // The first grade takes a1 to its learning step and holds a2 back.
         await session.GradeAsync(FlashcardReviewGrade.Good);
         Assert.Equal("a1", session.Current!.Card.Id);
         Assert.True((await ScheduleOfAsync(h, "a2")).IsBuriedAt(Now.AddMinutes(31)));
 
-        // The second grade on the same card finds a2 already held and adds no hold of its own.
         await session.GradeAsync(FlashcardReviewGrade.Good);
         Assert.True(await session.UndoAsync());
 
-        // The first grade still stands, and so does the hold it placed.
         Assert.True((await ScheduleOfAsync(h, "a2")).IsBuriedAt(Now.AddMinutes(31)));
         Assert.Equal("a1", session.Current!.Card.Id);
     }
@@ -248,8 +232,6 @@ public sealed class FlashcardBuryTests
         Assert.Equal("loose2", session.Current!.Card.Id);
     }
 
-    // --- helpers ---
-
     private static async Task<string> SeedAsync(FlashcardStoreHarness h, bool bury = true)
     {
         var deckId = await h.SeedDeckAsync();
@@ -258,7 +240,6 @@ public sealed class FlashcardBuryTests
         return deckId;
     }
 
-    /// <summary>Two cards off one piece of material, the way a reversed card type makes them.</summary>
     private static async Task AddPairAsync(FlashcardStoreHarness h, string deckId, string factId, string firstId, string secondId)
     {
         await h.Store.WriteAsync((conn, tx, ct) => h.Facts.UpsertAsync(conn, tx, new FlashcardFact(

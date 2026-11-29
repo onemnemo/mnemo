@@ -101,7 +101,6 @@ public sealed class TrashPurgeTests
         Assert.NotNull(row);
         Assert.Equal(TrashEntryState.Purging, row.State);
 
-        // A row mid-destruction is never offered back to a person as recoverable.
         Assert.Equal(0, await harness.Service.CountAsync());
         Assert.Equal(1, harness.Maintenance.ReconciliationRequests);
     }
@@ -144,7 +143,6 @@ public sealed class TrashPurgeTests
         Assert.Equal("JLPT N5", blocked.Title);
         Assert.Equal(["some-card-entry"], blocked.BlockingEntryIds);
 
-        // The page does not get to look empty by dropping what it failed to destroy.
         Assert.Equal(1, await harness.Service.CountAsync());
     }
 

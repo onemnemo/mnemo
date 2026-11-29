@@ -11,15 +11,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Mindmap;
 
-/// <summary>
-/// What the mindmap module answers when asked which uploaded images are still in use, and what a
-/// sweep built on that answer does to a directory of them.
-/// <para>
-/// The whole policy rests on this being complete and on it refusing to answer when it is not sure.
-/// An image it fails to name is deleted out from under a map that still draws it, and there is no
-/// second chance: the bytes are gone.
-/// </para>
-/// </summary>
 public sealed class MindmapAssetReclamationTests : IDisposable
 {
     private readonly string _directory =
@@ -56,8 +47,6 @@ public sealed class MindmapAssetReclamationTests : IDisposable
     [Fact]
     public async Task ADesktopEraAbsolutePathIsNotReportedAsAManagedAsset()
     {
-        // It names a file in the shared directory, which nothing sweeps, so reporting it would only
-        // protect a file that was never at risk.
         await using var h = new MindmapHostHarness();
         var absolute = Path.Combine(Path.GetTempPath(), "elsewhere", "old.png");
         await MapWithCanvasImageAsync(h, absolute);
@@ -70,8 +59,6 @@ public sealed class MindmapAssetReclamationTests : IDisposable
     [Fact]
     public async Task AMapThatCannotBeReadStopsTheAnswerRatherThanShorteningIt()
     {
-        // The library read skips a row it cannot parse so one damaged map cannot empty the gallery.
-        // Here that would be a map whose images look unreferenced, and the sweep would delete them.
         await using var h = new MindmapHostHarness();
         var map = await MapWithCanvasImageAsync(h, "canvas.png");
         await DamageAsync(h, map.Id);
@@ -144,8 +131,6 @@ public sealed class MindmapAssetReclamationTests : IDisposable
         Assert.True(File.Exists(path));
     }
 
-    // ---- Plumbing ----------------------------------------------------------------------------
-
     private AssetSweeper Sweeper(MindmapHostHarness h) =>
         new(
             new ManagedAssetStore(() => _directory, ManagedAssetStore.ImageExtensions),
@@ -155,7 +140,6 @@ public sealed class MindmapAssetReclamationTests : IDisposable
             new NullLogger(),
             TimeSpan.FromMinutes(30));
 
-    /// <summary>A map holding one image dropped on the canvas.</summary>
     private static Task<MindmapDocument> MapWithCanvasImageAsync(MindmapHostHarness h, string assetId) =>
         MapWithAsync(h, new AddElementOp
         {
@@ -165,7 +149,6 @@ public sealed class MindmapAssetReclamationTests : IDisposable
             Content = new CanvasImageContent { AssetId = assetId },
         });
 
-    /// <summary>A map holding one tree node whose body is an image.</summary>
     private static Task<MindmapDocument> MapWithNodeImageAsync(MindmapHostHarness h, string assetId) =>
         MapWithAsync(h, new AddNodesOp
         {
@@ -180,7 +163,6 @@ public sealed class MindmapAssetReclamationTests : IDisposable
         return (await h.Service.GetAsync(map.Id)).Value!;
     }
 
-    /// <summary>Puts a row in the database that no write path would produce.</summary>
     private static async Task DamageAsync(MindmapHostHarness h, string mapId)
     {
         await using var connection = new SqliteConnection($"Data Source={h.DatabasePath}");
@@ -191,7 +173,6 @@ public sealed class MindmapAssetReclamationTests : IDisposable
         await command.ExecuteNonQueryAsync();
     }
 
-    /// <summary>A file old enough to be outside the grace window.</summary>
     private string WriteOldFile(string name)
     {
         var path = WriteFreshFile(name);

@@ -15,7 +15,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>The fixtures, the import call and the assertions the Anki image occlusion import tests share.</summary>
 internal static class AnkiOcclusionImportKit
 {
     internal const double Tolerance = 1e-4;

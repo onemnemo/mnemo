@@ -3,10 +3,6 @@ using Mnemo.Infrastructure.Services.Notes.Markdown;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>
-/// A newline inside a block goes out as a CommonMark hard break and comes back into the same
-/// block, in the same form the editor's markdown writer and paste reader use.
-/// </summary>
 public class NoteBlockMarkdownSoftBreakTests
 {
     private static Block Block(BlockType type, string text, BlockPayload? payload = null)
@@ -23,9 +19,7 @@ public class NoteBlockMarkdownSoftBreakTests
     public void Serialize_WritesANewlineInsideASpanAsAHardBreak()
     {
         Assert.Equal("one\\\ntwo", InlineMarkdownSerializer.SerializeSpans(new[] { InlineSpan.Plain("one\ntwo") }));
-        // A literal backslash before the break escapes to two, which keeps the run odd.
         Assert.Equal("end\\\\\\\nnext", InlineMarkdownSerializer.SerializeSpans(new[] { InlineSpan.Plain("end\\\nnext") }));
-        // Older content may carry Windows line endings; they are one break, not two.
         Assert.Equal("a\\\nb", InlineMarkdownSerializer.SerializeSpans(new[] { InlineSpan.Plain("a\r\nb") }));
     }
 
@@ -73,8 +67,6 @@ public class NoteBlockMarkdownSoftBreakTests
     [Fact]
     public void RoundTrip_SoftBreak_AsTheLastThingInTheDocument()
     {
-        // The writer trims nothing off the end, so the last block's marker keeps its newline and
-        // reads back as a break rather than a literal backslash.
         var md = Normalized(NoteBlockMarkdownConverter.Serialize(new List<Block> { Block(BlockType.Text, "tail\n") }));
         Assert.Equal("tail\\\n", md);
         Assert.Equal("tail\n", Assert.Single(NoteBlockMarkdownConverter.Deserialize(md)).Content);
@@ -91,8 +83,6 @@ public class NoteBlockMarkdownSoftBreakTests
     [Fact]
     public void RoundTrip_AContinuationLineThatLooksLikeABlock_StaysInsideItsBlock()
     {
-        // The folded text is handed to a document parser, so a line-leading marker is escaped or
-        // it would end the paragraph and start a list, a heading, a quote or a rule.
         var texts = new[] { "Hello\n- item", "Hello\n# Title", "Hello\n> quoted", "Hello\n1. first", "Hello\n---", "Hello\n<div>", "Hello\n$$" };
         var blocks = texts.Select((text, i) => { var b = Block(BlockType.Text, text); b.Order = i; return b; }).ToList();
 
@@ -109,8 +99,6 @@ public class NoteBlockMarkdownSoftBreakTests
     [Fact]
     public void RoundTrip_AMarkerBehindLeadingBlanks_StaysInsideItsBlock()
     {
-        // A reader trims a line before it looks for a marker, so the escape lands on the first
-        // non-blank character, on a folded line and on the first line of a block alike.
         var texts = new[] { "Hello\n - item", "Hello\n   # Title", "Hello\n ---", "Hello\n\t> quoted", " - item", "  1) first" };
         var blocks = texts.Select((text, i) => { var b = Block(BlockType.Text, text); b.Order = i; return b; }).ToList();
 
@@ -129,7 +117,6 @@ public class NoteBlockMarkdownSoftBreakTests
     [Fact]
     public void RoundTrip_ATenDigitNumberAndADot_IsNotAList()
     {
-        // CommonMark bounds an ordered marker at nine digits; the reader agrees with the writer.
         var md = Normalized(NoteBlockMarkdownConverter.Serialize(new List<Block> { Block(BlockType.Text, "1234567890. first") }));
         Assert.Equal("1234567890. first", md);
 
@@ -141,8 +128,6 @@ public class NoteBlockMarkdownSoftBreakTests
     [Fact]
     public void Serialize_ATableCellPipe_IsEscapedOnce()
     {
-        // The inline writer escapes a pipe at a line start already, and a literal backslash
-        // ahead of a pipe is escaped on its own; the cell writer must not double either.
         var first = Block(BlockType.TableCell, "|first", new TableCellPayload(string.Empty));
         var second = Block(BlockType.TableCell, "a\\|b", new TableCellPayload(string.Empty));
         second.Order = 1;
@@ -190,8 +175,6 @@ public class NoteBlockMarkdownSoftBreakTests
     [Fact]
     public void RoundTrip_SoftBreakInsideInlineCode_IsABreakBetweenTwoSpans()
     {
-        // A backslash is literal inside backticks, so the span is closed around the break; the
-        // newline itself comes back unstyled, which is the one thing markdown cannot say.
         var code = new Block { Type = BlockType.Text, Order = 0, Spans = new List<InlineSpan> { new TextSpan("a\nb", TextStyle.Default with { Code = true }) } };
 
         var md = Normalized(NoteBlockMarkdownConverter.Serialize(new List<Block> { code }));

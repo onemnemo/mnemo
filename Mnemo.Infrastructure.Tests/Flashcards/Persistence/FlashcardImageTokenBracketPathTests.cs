@@ -6,12 +6,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
-/// <summary>
-/// A token whose path holds a bracket, which a duplicated Windows account name such as
-/// <c>alice (2)</c> produces, has to be read to its own closing bracket rather than to the
-/// first one in the path. Closing early left the tail of the path loose in the card text and
-/// never let the file resolve.
-/// </summary>
 public sealed class FlashcardImageTokenBracketPathTests : IDisposable
 {
     private readonly string _tempDir = Path.Combine(Path.GetTempPath(), $"mnemo_imgtok_{Guid.NewGuid():N}", "alice (2)");
@@ -21,7 +15,7 @@ public sealed class FlashcardImageTokenBracketPathTests : IDisposable
     public void Dispose()
     {
         try { Directory.Delete(Path.GetDirectoryName(_tempDir)!, recursive: true); }
-        catch { /* best effort */ }
+        catch { }
     }
 
     [Fact]

@@ -8,10 +8,6 @@ using LogLevel = Mnemo.Core.Enums.LogLevel;
 
 namespace Mnemo.Host.Tests.Branding;
 
-/// <summary>
-/// Real shell links in temporary folders standing in for the Start menu, the Desktop and the
-/// pinned taskbar, so nothing here reaches the shortcuts of an installed copy. Windows only.
-/// </summary>
 public sealed class WindowsShortcutIconTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mnemo-shortcuts").FullName;
@@ -125,7 +121,6 @@ public sealed class WindowsShortcutIconTests : IDisposable
         Path.Combine(Pinned, "Mnemo.lnk"),
     ];
 
-    /// <summary>The links Velopack writes: its executable as both target and icon, the pinned one at the stub.</summary>
     [SupportedOSPlatform("windows")]
     private async Task CreateInstallLinksAsync()
     {

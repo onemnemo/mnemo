@@ -3,10 +3,6 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// The optimizer result as it crosses the wire. The endpoint is a pass-through; what a reader can
-/// get wrong is here.
-/// </summary>
 public class OptimizeWeightsDtoTests
 {
     private static readonly double[] Fitted = FlashcardFsrsParameters.Default.Weights;
@@ -30,7 +26,6 @@ public class OptimizeWeightsDtoTests
     [Fact]
     public void AScoreThatCouldNotBeMeasuredCrossesAsNothing()
     {
-        // JSON has no NaN, and the serializer refuses to write one rather than inventing a spelling.
         var dto = OptimizeWeightsDto.FromModel(
             Model(FlashcardOptimizationStatus.NotEnoughReviews, double.NaN, double.NaN));
 

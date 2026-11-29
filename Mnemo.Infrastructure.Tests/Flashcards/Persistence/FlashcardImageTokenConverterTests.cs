@@ -7,11 +7,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
-/// <summary>
-/// Covers <see cref="FlashcardImageTokenConverter"/>: the boundary that turns legacy embedded image
-/// tokens (<c>![alt](path){align=...}</c>) into <see cref="FlashcardAttachment"/> records so no
-/// downstream renderer needs to regex-parse card text again.
-/// </summary>
 public sealed class FlashcardImageTokenConverterTests : IDisposable
 {
     private readonly string _tempDir = Path.Combine(Path.GetTempPath(), $"mnemo_imgtok_{Guid.NewGuid():N}");
@@ -21,7 +16,7 @@ public sealed class FlashcardImageTokenConverterTests : IDisposable
     public void Dispose()
     {
         try { Directory.Delete(_tempDir, recursive: true); }
-        catch { /* best effort */ }
+        catch { }
     }
 
     private string CreateImage(string name, int bytes = 42)
@@ -77,7 +72,6 @@ public sealed class FlashcardImageTokenConverterTests : IDisposable
 
         Assert.Equal(3, result.Attachments.Count);
         Assert.All(result.Attachments, a => Assert.Equal(FlashcardAttachment.BackSide, a.Side));
-        // The 4th token stays inline.
         Assert.Contains(paths[3], result.CleanBack);
         var warning = Assert.Single(result.Warnings);
         Assert.Equal(FlashcardAttachment.BackSide, warning.Side);

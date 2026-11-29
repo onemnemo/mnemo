@@ -118,7 +118,6 @@ public class OverviewLayoutStoreTests
         {
             Widgets =
             [
-                // 4×1 is not offered by mnemo.recent-decks; the nearest supported size is 2×1.
                 new WidgetInstance { WidgetId = "mnemo.recent-decks", Size = new WidgetSize(4, 1) }
             ]
         };
@@ -132,7 +131,6 @@ public class OverviewLayoutStoreTests
     [Fact]
     public async Task Load_LegacyEntries_MigratesToV2()
     {
-        // Row-major board order is stats (0,0) → decks (0,2) → notes (2,0), regardless of array order.
         _storage.Seed(LegacyKey,
             """
             [
@@ -153,21 +151,17 @@ public class OverviewLayoutStoreTests
             layout.Widgets.Select(w => w.WidgetId).ToArray());
         Assert.Equal(new[] { 0, 1, 2 }, layout.Widgets.Select(w => w.Order).ToArray());
 
-        // Fresh, unique instance identities.
         Assert.Equal(3, layout.Widgets.Select(w => w.InstanceId).Distinct().Count());
         Assert.All(layout.Widgets, w => Assert.NotEqual(Guid.Empty, w.InstanceId));
 
-        // Legacy 12-column spans land on a supported v2 size.
         Assert.Equal(new WidgetSize(1, 2), layout.Widgets[0].Size);
         Assert.Equal(new WidgetSize(2, 2), layout.Widgets[1].Size);
         Assert.Equal(new WidgetSize(2, 2), layout.Widgets[2].Size);
 
-        // Default settings are seeded from the manifest schema.
         var notes = layout.Widgets[2];
         Assert.Equal("7", notes.Settings["days_to_show"]);
         Assert.Equal("5", notes.Settings["limit"]);
 
-        // The migrated layout is persisted under the v2 key; the legacy record stays untouched.
         Assert.True(_storage.Raw.ContainsKey(LayoutKey));
         Assert.True(_storage.Raw.ContainsKey(LegacyKey));
     }
@@ -189,7 +183,6 @@ public class OverviewLayoutStoreTests
     [Fact]
     public async Task Load_PreCoordsLayout_SeedsCoordinatesMatchingDensePack()
     {
-        // A stored layout from before free-grid placement: no Column/Row, so they default to -1.
         _storage.Seed(LayoutKey,
             """
             {
@@ -208,7 +201,6 @@ public class OverviewLayoutStoreTests
         Assert.True(result.IsSuccess);
         var byId = result.Value!.Widgets.ToDictionary(w => w.WidgetId);
 
-        // Dense pack of [2×1, 2×2, 2×2] on a 4-column grid, identical to the pre-coords appearance.
         Assert.Equal((0, 0), (byId["mnemo.flashcard-stats"].Column, byId["mnemo.flashcard-stats"].Row));
         Assert.Equal((2, 0), (byId["mnemo.recent-decks"].Column, byId["mnemo.recent-decks"].Row));
         Assert.Equal((0, 1), (byId["mnemo.recent-notes"].Column, byId["mnemo.recent-notes"].Row));

@@ -6,15 +6,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Proofing;
 
-/// <summary>
-/// The tokenizer decides what the client will underline, so its offsets are the contract.
-/// <para>
-/// Every offset assertion here is an exact integer compared against what the same string index would
-/// be in JavaScript. Asserting a range instead would pass for an offset counted in runes rather than
-/// in UTF-16 code units, which is the mistake that puts the underline under the wrong word for every
-/// paragraph containing an emoji.
-/// </para>
-/// </summary>
 public sealed class ProofingTokenizerTests
 {
     private static string[] Words(string text) =>
@@ -27,7 +18,6 @@ public sealed class ProofingTokenizerTests
 
         var tokens = ProofingTokenizer.Tokenize(text);
 
-        // The emoji is a surrogate pair, so "teh" starts at 3 and not at 2.
         Assert.Equal(3, text.IndexOf("teh", System.StringComparison.Ordinal));
         Assert.Equal(3, tokens[0].Start);
         Assert.Equal(6, tokens[0].End);
@@ -43,8 +33,6 @@ public sealed class ProofingTokenizerTests
     [Fact]
     public void ACombiningMarkIsInsideTheWordAndCostsOneCodeUnit()
     {
-        // The same word twice: once with a combining diaeresis, once precomposed. The first is one
-        // UTF-16 code unit longer, and a client indexing the string it sent has to see that.
         const string decomposed = "say nai\u0308ve now";
         const string precomposed = "say na\u00EFve now";
 
@@ -125,8 +113,6 @@ public sealed class ProofingTokenizerTests
     [Fact]
     public void TextThatIsAllAddressesIsStillLinear()
     {
-        // Every whitespace run here is an address, so every candidate token has to be tested against
-        // the skip list. Rescanning that list per token made 200k characters of this take seconds.
         var text = string.Concat(Enumerable.Repeat("ab@cd ", 33_000));
         Assert.True(text.Length > 190_000);
 
@@ -154,7 +140,6 @@ public sealed class ProofingTokenizerTests
     [Fact]
     public void ACancelledTokenStopsALargeScan()
     {
-        // A single paragraph can be big enough that a caller's deadline has to reach inside the scan.
         var text = string.Concat(Enumerable.Repeat("some ordinary words here ", 40_000));
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
@@ -165,8 +150,6 @@ public sealed class ProofingTokenizerTests
     [Fact]
     public void ShortTextIgnoresACancelledToken()
     {
-        // The check is interval based, so a paragraph shorter than one interval never looks at the
-        // token. That is deliberate: the cost of checking would exceed the work being interrupted.
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
 

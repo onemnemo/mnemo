@@ -8,17 +8,10 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Notes;
 
-/// <summary>
-/// The metadata route is a full replace, so a field the request body cannot bind is cleared on
-/// every save rather than rejected, and a field the response leaves out is one the sidebar and
-/// the pane never see. Both directions are pinned against the camelCase wire the client sends
-/// and reads, field by field.
-/// </summary>
 public sealed class NoteMetadataHttpTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    /// <summary>Every key the client reads off a note summary, and so every key a note response must carry.</summary>
     private static readonly string[] SummaryKeys =
     [
         "id", "sid", "ver", "title", "folderId", "parentNoteId", "order", "isFavorite",
@@ -62,7 +55,6 @@ public sealed class NoteMetadataHttpTests
         Assert.Equal("{\"x\":0.1,\"y\":0,\"w\":0.8,\"h\":1,\"aspect\":2}", stored.CoverCrop);
         Assert.Equal(["exam", "second-year"], stored.Tags);
 
-        // Metadata is not part of what the editor edits, so the edit token stays where it was.
         Assert.Equal(note.Ver, stored.Ver);
     }
 

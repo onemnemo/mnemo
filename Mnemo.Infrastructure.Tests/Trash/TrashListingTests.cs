@@ -55,8 +55,6 @@ public sealed class TrashListingTests
         var first = await harness.Service.ListAsync(new TrashListQuery(Limit: 2));
         Assert.Equal(["Fifth", "Fourth"], first.Entries.Select(e => e.Entry.Title));
 
-        // Someone recovers an entry from the page already read, which is what a shrinking list does
-        // to a position counted from the start.
         await harness.Service.RestoreAsync([first.Entries[0].Entry.Id]);
 
         var seen = new List<string>();
@@ -195,7 +193,6 @@ public sealed class TrashListingTests
         Assert.True(Assert.Single(page.Entries).SourceAvailable);
     }
 
-    /// <summary>Deletes each item an hour apart so the listing order is not a tie.</summary>
     private static async Task DeleteInOrderAsync(TrashTestHarness harness, params string[] itemIds)
     {
         foreach (var itemId in itemIds)

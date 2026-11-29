@@ -86,7 +86,6 @@ public sealed class NoteTagsHttpTests
         }));
         put.EnsureSuccessStatusCode();
 
-        // The caller still thinks the page carries only "bio".
         await Edit(h, note.Id, add: ["new"], remove: []);
 
         var stored = await ReadNoteAsync(h, note.Id);

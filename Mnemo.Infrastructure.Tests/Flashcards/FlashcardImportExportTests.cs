@@ -15,16 +15,8 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Covers the flashcard import/export pipeline after the cut-over from the legacy whole-corpus JSON
-/// store to the relational store: CSV import lands a deck + bulk cards on the Standard preset, and the
-/// .mnemo payload handler round-trips content plus best-effort FSRS scheduling while keeping the
-/// on-disk wire shape unchanged.
-/// </summary>
 public sealed class FlashcardImportExportTests
 {
-    // --- CSV ---
-
     [Fact]
     public async Task CsvImport_CreatesDeck_AndBulkCardsOnStandardPreset()
     {
@@ -50,7 +42,6 @@ public sealed class FlashcardImportExportTests
 
             var page = await cardSvc.ListCardsAsync(new FlashcardCardQuery(deck.Id));
             Assert.Contains(page.Items, v => v.Card.Front == "Capital of France?" && v.Card.Back == "Paris");
-            // Imported cards arrive FSRS-new, due now.
             Assert.All(page.Items, v => Assert.Equal(FlashcardFsrsState.New, v.Schedule.FsrsState));
         }
         finally
@@ -92,8 +83,6 @@ public sealed class FlashcardImportExportTests
         }
     }
 
-    // --- .mnemo payload handler ---
-
     [Fact]
     public async Task MnemoExport_ProducesLegacyShapedSnapshot_WithFsrsFields()
     {
@@ -104,7 +93,6 @@ public sealed class FlashcardImportExportTests
 
         var deck = await library.CreateDeckAsync("Biology");
         var created = await cardSvc.CreateCardsAsync(deck.Id, new[] { Draft(deck.Id, "Cell?", "Unit of life") });
-        // Give the card a reviewed FSRS schedule so export carries non-default state.
         var reviewed = new FlashcardSchedule(created[0].Id, DateTimeOffset.UtcNow.AddDays(5), 8.2, 5.1, 3, 1, FlashcardFsrsState.Review, 0, DateTimeOffset.UtcNow);
         await h.Store.WriteAsync((c, tx, ct) => h.Schedules.UpsertAsync(c, tx, reviewed, ct));
 
@@ -112,17 +100,15 @@ public sealed class FlashcardImportExportTests
 
         Assert.Equal(1, export.ItemCount);
         var json = System.Text.Encoding.UTF8.GetString(ReadDeckJson(export.Files["flashcards.db"]));
-        // Wire shape is legacy camelCase with FSRS fields on the card.
         Assert.Contains("\"cards\"", json);
         Assert.Contains("\"stability\":8.2", json);
-        Assert.Contains("\"fsrsState\":2", json);          // Review
-        Assert.Contains("\"schedulingAlgorithm\":1", json); // Fsrs
+        Assert.Contains("\"fsrsState\":2", json);
+        Assert.Contains("\"schedulingAlgorithm\":1", json);
     }
 
     [Fact]
     public async Task MnemoRoundTrip_LandsCards_AndCarriesFsrsSchedule()
     {
-        // Export from one store.
         await using var source = new FlashcardStoreHarness();
         var sourceHandler = NewHandler(source);
         var sourceLibrary = NewLibrary(source);
@@ -136,7 +122,6 @@ public sealed class FlashcardImportExportTests
 
         var export = await sourceHandler.ExportAsync(new MnemoPayloadExportContext { Options = new MnemoPackageExportOptions() });
 
-        // Import into a fresh store.
         await using var target = new FlashcardStoreHarness();
         await target.Store.InitializeAsync();
         var targetHandler = NewHandler(target);
@@ -154,7 +139,6 @@ public sealed class FlashcardImportExportTests
         var page = await targetCards.ListCardsAsync(new FlashcardCardQuery(importedDeck.Id));
         var view = Assert.Single(page.Items);
         Assert.Equal("1066?", view.Card.Front);
-        // FSRS scheduling carried over.
         Assert.Equal(FlashcardFsrsState.Review, view.Schedule.FsrsState);
         Assert.Equal(12.0, view.Schedule.Stability);
         Assert.Equal(4, view.Schedule.Reps);
@@ -212,12 +196,11 @@ public sealed class FlashcardImportExportTests
 
             Assert.Contains("![a diagram]", json);
             Assert.Contains("(diagram.png)", json);
-            // Absolute image paths can disclose the exporting account name.
             Assert.DoesNotContain(imagePath.Replace("\\", "\\\\"), json);
         }
         finally
         {
-            try { Directory.Delete(tempDir, recursive: true); } catch { /* best effort */ }
+            try { Directory.Delete(tempDir, recursive: true); } catch { }
         }
     }
 
@@ -268,7 +251,7 @@ public sealed class FlashcardImportExportTests
         }
         finally
         {
-            try { Directory.Delete(tempDir, recursive: true); } catch { /* best effort */ }
+            try { Directory.Delete(tempDir, recursive: true); } catch { }
         }
     }
 
@@ -296,8 +279,6 @@ public sealed class FlashcardImportExportTests
 
         var export = await sourceHandler.ExportAsync(new MnemoPayloadExportContext { Options = new MnemoPackageExportOptions() });
 
-        // The package has to stand on its own. Losing the original is exactly the case a backup is
-        // taken for, so the restore below has nothing but the package to work from.
         Directory.Delete(tempDir, recursive: true);
 
         await using var target = new FlashcardStoreHarness();
@@ -354,7 +335,6 @@ public sealed class FlashcardImportExportTests
         var page = await targetCards.ListCardsAsync(new FlashcardCardQuery(importedDeck.Id));
         var byFront = page.Items.ToDictionary(v => v.Card.Front, v => v.Card, StringComparer.Ordinal);
 
-        // A card the user took out of study coming back active puts it straight back in the queue.
         Assert.Equal(FlashcardCardState.Suspended, byFront["suspended"].State);
         Assert.True(byFront["flagged"].IsFlagged);
         Assert.Equal(FlashcardCardState.Active, byFront["plain"].State);
@@ -373,15 +353,12 @@ public sealed class FlashcardImportExportTests
         await cardSvc.CreateCardsAsync(deck.Id, new[] { Draft(deck.Id, "Q", "A") });
         var export = await handler.ExportAsync(new MnemoPayloadExportContext { Options = new MnemoPackageExportOptions() });
 
-        // Re-import the same package (same deck id) with Skip: nothing new lands.
         var import = await handler.ImportAsync(BuildImportContext(export.Files, ImportConflictPolicy.Skip));
 
         Assert.Equal(0, import.ImportedCount);
         Assert.Equal(1, import.SkippedCount);
         Assert.Single(await library.ListDecksAsync());
     }
-
-    // --- helpers ---
 
     private static FlashcardCardDraft Draft(string deckId, string front, string back) =>
         new(deckId, FlashcardType.Classic, front, back, Array.Empty<string>(), Array.Empty<FlashcardAttachment>());
@@ -400,16 +377,12 @@ public sealed class FlashcardImportExportTests
             Files = new Dictionary<string, byte[]>(files)
         };
 
-    /// <summary>Reads the first Decks.Json blob out of the exported flashcards.db bytes.</summary>
     private static byte[] ReadDeckJson(byte[] dbBytes)
     {
         var tempPath = Path.Combine(Path.GetTempPath(), $"mnemo_read_{Guid.NewGuid():N}.db");
         try
         {
             File.WriteAllBytes(tempPath, dbBytes);
-            // Pooling is off so disposing the connection releases the temp file for the delete
-            // below, without a process wide pool clear that would disrupt other collections'
-            // live connections.
             using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={tempPath};Pooling=False");
             conn.Open();
             using var cmd = conn.CreateCommand();

@@ -5,11 +5,6 @@ using Mnemo.Infrastructure.Services.Notes.Pdf;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>
-/// The PDF palette is read from the web app's token file at run time, so these pin the reading and
-/// the conversion rather than any particular colour: changing a swatch in tokens.css is supposed to
-/// change the PDF with no test to update.
-/// </summary>
 public sealed class NotePdfSwatchesTests
 {
     [Fact]

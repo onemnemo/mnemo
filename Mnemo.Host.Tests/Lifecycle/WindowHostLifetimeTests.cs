@@ -6,17 +6,12 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Lifecycle;
 
-/// <summary>
-/// Checks that the default lifetime is removed so signals cannot stop the save channel before the
-/// window closes.
-/// </summary>
 public sealed class WindowHostLifetimeTests
 {
     [Fact]
     public async Task InstallLeavesTheInertLifetimeAsTheOneTheHostResolves()
     {
         await using var untouched = WebApplication.CreateBuilder().Build();
-        // Verify a default registration exists before testing its replacement.
         Assert.IsNotType<WindowHostLifetime>(untouched.Services.GetRequiredService<IHostLifetime>());
 
         var builder = WebApplication.CreateBuilder();

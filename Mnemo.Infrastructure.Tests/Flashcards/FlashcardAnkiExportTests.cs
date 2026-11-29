@@ -13,10 +13,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Covers exporting cards to an Anki package and reading the result back into a clean profile.
-/// Card images live as attachments, so an export that looks anywhere else ships a deck of bare text.
-/// </summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiExportTests
 {
@@ -106,7 +102,6 @@ public sealed class FlashcardAnkiExportTests
     public async Task ExportThenImport_CarriesReviewDatesAtOrBeforeTheCollectionEpoch(int dueOffsetDays)
     {
         var apkg = Path.Combine(Path.GetTempPath(), $"mnemo_anki_overdue_{Guid.NewGuid():N}.apkg");
-        // A fixed zone without daylight saving keeps whole-day arithmetic exact all year round.
         var zone = TimeZoneInfo.CreateCustomTimeZone("Export+2", TimeSpan.FromHours(2), "Export+2", "Export+2");
         var now = DateTimeOffset.UtcNow;
 
@@ -169,8 +164,6 @@ public sealed class FlashcardAnkiExportTests
     public async Task ExportThenImport_KeepsReviewDaysWhenTheStudyDayStartsFarFromUtcMidnight()
     {
         var apkg = Path.Combine(Path.GetTempPath(), $"mnemo_anki_daystart_{Guid.NewGuid():N}.apkg");
-        // Eight hours behind UTC puts a four o'clock study-day start twelve hours past UTC midnight,
-        // which is where a UTC epoch rounded every review card a day late.
         var zone = TimeZoneInfo.CreateCustomTimeZone("Export-8", TimeSpan.FromHours(-8), "Export-8", "Export-8");
         var now = DateTimeOffset.UtcNow;
         var dayStartHour = FlashcardPreset.DefaultNextDayStartsAtHour;
@@ -264,8 +257,6 @@ public sealed class FlashcardAnkiExportTests
             Assert.Equal((1, 1, 0), (rows["Learning"].Interval, rows["Learning"].Reps, rows["Learning"].Lapses));
             Assert.Equal("{\"s\":2.0000,\"d\":5.000}", rows["Learning"].Data);
 
-            // Burial is a same-day pause, so the buried review card ships in the review queue rather
-            // than in one of Anki's buried queues; it is due again the day the package is opened.
             Assert.Equal((2, 2), (rows["Review"].Type, rows["Review"].Queue));
             Assert.True(rows["Review"].Due < 1_000_000_000L);
             Assert.Equal((20, 4, 0), (rows["Review"].Interval, rows["Review"].Reps, rows["Review"].Lapses));
@@ -355,8 +346,6 @@ public sealed class FlashcardAnkiExportTests
         Directory.CreateDirectory(firstDirectory);
         Directory.CreateDirectory(secondDirectory);
 
-        // Same filename, different pictures, which is what happens as soon as two cards get their
-        // images from two different places.
         var first = Path.Combine(firstDirectory, "diagram.png");
         var second = Path.Combine(secondDirectory, "diagram.png");
         await File.WriteAllBytesAsync(first, PngBytes());
@@ -404,8 +393,6 @@ public sealed class FlashcardAnkiExportTests
             var firstAttachment = Assert.Single(byFront["first"].Attachments);
             var secondAttachment = Assert.Single(byFront["second"].Attachments);
 
-            // Keyed by filename alone the second card resolves to the first card's picture, and the
-            // deck ships showing the wrong image with nothing to hint at it.
             Assert.Equal(PngBytes(), await File.ReadAllBytesAsync(firstAttachment.FilePath));
             Assert.Equal(JpegBytes(), await File.ReadAllBytesAsync(secondAttachment.FilePath));
 

@@ -26,7 +26,6 @@ public sealed class MindmapShortIdGeneratorTests
     [Fact]
     public void Next_SkipsCandidatesAlreadyInUse()
     {
-        // Factory returns a colliding candidate first, then a free one.
         var queue = new Queue<string>(new[] { "aaaa", "bbbb" });
         var generator = new MindmapShortIdGenerator(_ => queue.Dequeue());
         var existing = new HashSet<string> { "aaaa" };
@@ -39,7 +38,6 @@ public sealed class MindmapShortIdGeneratorTests
     [Fact]
     public void Next_WidensToFiveChars_AfterConsecutiveCollisions()
     {
-        // Every 4-char candidate collides; only the 5-char candidate is free.
         var generator = new MindmapShortIdGenerator(length => length == 4 ? "aaaa" : "bbbbb");
         var existing = new HashSet<string> { "aaaa" };
 

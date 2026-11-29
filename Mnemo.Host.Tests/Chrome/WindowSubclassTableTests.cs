@@ -4,11 +4,6 @@ using Mnemo.Host.Chrome;
 
 namespace Mnemo.Host.Tests.Chrome;
 
-/// <remarks>
-/// No window is created here. The table is the part of the frame subclassing that
-/// holds state, and it is deliberately free of interop so its contract can be
-/// asserted directly.
-/// </remarks>
 public sealed class WindowSubclassTableTests
 {
     private static readonly IntPtr First = new(0x1010);
@@ -38,11 +33,6 @@ public sealed class WindowSubclassTableTests
         Assert.Equal(IntPtr.Zero, table.Remove(First));
     }
 
-    /// <remarks>
-    /// Registering a window must not release what an earlier one still depends on.
-    /// The table is the only managed reference to a delegate whose function pointer
-    /// is already installed on a live handle.
-    /// </remarks>
     [Fact]
     public void ASecondWindowDoesNotReleaseTheFirstWindowsDelegate()
     {
@@ -70,11 +60,6 @@ public sealed class WindowSubclassTableTests
         Assert.Equal(0, table.Count);
     }
 
-    /// <remarks>
-    /// Handle values are reused once a window is destroyed, so an arriving window
-    /// that carries a handle the table has seen before must overwrite what is there
-    /// rather than inherit a dead window's predecessor.
-    /// </remarks>
     [Fact]
     public void AReusedHandleReplacesWhatWasThere()
     {
@@ -87,10 +72,6 @@ public sealed class WindowSubclassTableTests
         Assert.Equal(1, table.Count);
     }
 
-    /// <remarks>
-    /// A closure rather than a method group, so the compiler's cache for static
-    /// method group conversions cannot be what keeps the delegate alive.
-    /// </remarks>
     private static WindowProc Nothing()
     {
         var token = new object();
@@ -101,10 +82,6 @@ public sealed class WindowSubclassTableTests
         };
     }
 
-    /// <remarks>
-    /// Separate and not inlined, so the only reference to the delegate once this
-    /// returns is the one the table holds.
-    /// </remarks>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference AddForgettableDelegate(WindowSubclassTable table, IntPtr hwnd, IntPtr previous)
     {

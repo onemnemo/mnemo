@@ -12,7 +12,6 @@ using TemporaryDataRoot = Mnemo.Host.Tests.Flashcards.FlashcardAssetUploadHttpTe
 
 namespace Mnemo.Host.Tests.Library;
 
-/// <summary>What the app does while the folder migration is outstanding or has failed.</summary>
 [Collection(DataRootCollection.Name)]
 public sealed class LibraryClosedTests
 {
@@ -25,7 +24,6 @@ public sealed class LibraryClosedTests
         HostComposition.AddMnemoBackend(services, modules);
         await using var provider = services.BuildServiceProvider();
 
-        // A note folder row that is not an object stops the move rather than being skipped.
         var storage = provider.GetRequiredService<IStorageProvider>();
         await storage.SaveAsync("note_folders_index", new List<string> { "bad" });
         await storage.SaveAsync("note_folder_bad", "not a folder");

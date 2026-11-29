@@ -9,7 +9,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
-/// <summary>What an add op has to carry for a paste to arrive as the branch it was copied from.</summary>
 public sealed class MindmapAddCopyTests
 {
     private static AddNodesOp ParseAdd(string json)
@@ -88,7 +87,6 @@ public sealed class MindmapAddCopyTests
         await using var h = new MindmapTestHarness();
         var map = (await h.Service.CreateAsync("m")).Value!;
 
-        // The first op makes "x", but a link in the second names only what the second makes.
         var result = (await h.Service.ApplyAsync(map.Id, map.Revision, new MindmapEditOp[]
         {
             new AddNodesOp { Nodes = new List<MindmapNodeSpec> { new() { Ref = "x", Text = "x" } } },

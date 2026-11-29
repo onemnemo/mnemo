@@ -7,7 +7,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>A drawing written into a field becomes an SVG image where the field sits.</summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiInlineSvgTests
 {

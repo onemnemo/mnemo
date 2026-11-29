@@ -12,10 +12,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
-/// <summary>
-/// The mindmap store's side of the trash: what a held row is invisible to, what it survives, and what
-/// a folder takes with it.
-/// </summary>
 public sealed class MindmapTrashTests
 {
     [Fact]
@@ -194,7 +190,6 @@ public sealed class MindmapTrashTests
 
         Assert.Equal(1, snapshot!.ContainedCount);
 
-        // The map is still recoverable, but not before the folder it would land in comes back.
         Assert.Equal(TrashRestoreOutcome.BlockedByContainer, (await h.Store.RestoreMapAsync("e1")).Outcome);
         await h.FolderTrash.RestoreAsync("e2");
         Assert.Equal(TrashRestoreOutcome.Restored, (await h.Store.RestoreMapAsync("e1")).Outcome);
@@ -230,7 +225,6 @@ public sealed class MindmapTrashTests
         await h.Store.SetFolderAsync("m1", "f2");
         await h.FolderTrash.CaptureAsync("f2", "e1");
 
-        // A live delete cascades to subfolders, which would take the held one with it.
         await h.DeleteFolderAsync("f1");
 
         var restore = await h.FolderTrash.RestoreAsync("e1");
@@ -250,8 +244,6 @@ public sealed class MindmapTrashTests
         await h.Store.SaveFolderAsync(new MindmapFolder("f2", "Igneous", "f1", 0));
         await h.FolderTrash.CaptureAsync("f2", "e1");
 
-        // A parent that is simply gone, which is what an older database or a delete that ran without
-        // foreign keys leaves behind.
         await h.DamageAsync("DELETE FROM LibraryFolders WHERE Id = $id;", "f1");
 
         var restore = await h.FolderTrash.RestoreAsync("e1");
@@ -369,7 +361,6 @@ public sealed class MindmapTrashTests
             Assert.Equal("Geology", Assert.Single(await store.GetFoldersAsync()).Name);
             Assert.Equal("f1", Assert.Single(await store.GetLibraryAsync()).FolderId);
 
-            // The column the migration adds is what everything else in this file depends on.
             Assert.NotNull(await store.CaptureMapAsync("m1", "e1"));
             Assert.Null(await store.LoadAsync("m1"));
         }
@@ -383,10 +374,6 @@ public sealed class MindmapTrashTests
         }
     }
 
-    /// <summary>
-    /// Builds the schema as it stood before the trash, so the migration is exercised against rows a
-    /// released build would have written rather than rows this one writes and then reads back.
-    /// </summary>
     private static async Task WriteVersionThreeDatabaseAsync(string dbPath)
     {
         await using var connection = new SqliteConnection($"Data Source={dbPath}");

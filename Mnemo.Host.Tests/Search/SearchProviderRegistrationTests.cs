@@ -6,13 +6,6 @@ using Mnemo.Infrastructure.Services.Search;
 
 namespace Mnemo.Host.Tests.Search;
 
-/// <summary>
-/// <see cref="FlashcardsSearchProvider"/> and <see cref="MindmapSearchProvider"/> are not registered by the Host directly. They come in through
-/// their modules' <c>ConfigureServices</c>, replayed by the same module-discovery loop
-/// <c>HostWidgetRegistryTests</c> exercises for widgets (the module loop in
-/// <c>HostComposition.AddMnemoBackend</c>). A change to a module, or to which assemblies discovery scans, would silently drop
-/// that group from every search result without any endpoint failing.
-/// </summary>
 public sealed class SearchProviderRegistrationTests
 {
     [Fact]

@@ -12,7 +12,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>The optional limit across all decks, on top of each deck's own preset.</summary>
 public sealed class FlashcardSharedLimitTests
 {
     private static MemorySettings Settings(bool on, int newPerDay = 30, int reviewsPerDay = 300) =>
@@ -30,7 +29,6 @@ public sealed class FlashcardSharedLimitTests
         new(h.Store, h.Folders, h.Decks, h.Cards, h.Facts, h.Schedules, h.Reviews, h.DailyStats, h.Presets, h.Clock,
             null, new FlashcardSharedBudget(settings, h.Decks, h.Presets, h.DailyStats, h.Clock));
 
-    /// <summary>A deck of new cards under a preset that allows <paramref name="ownNewPerDay"/> a day.</summary>
     private static async Task<string> NewCardDeckAsync(FlashcardStoreHarness h, string name, int cards, int ownNewPerDay = 50)
     {
         var presets = new FlashcardPresetService(h.Store, h.Presets, h.Decks, h.Clock);
@@ -120,7 +118,6 @@ public sealed class FlashcardSharedLimitTests
         Assert.Equal(5, total.New);
         Assert.Equal(6, total.Due);
 
-        // A deck that the shared limit has already used up shows nothing, so Study all has nothing to queue for it.
         Assert.Contains(tiles, deck => deck.DueCounts.New == 0 && deck.DueCounts.Due == 0);
         foreach (var tile in tiles)
         {
@@ -198,7 +195,6 @@ public sealed class FlashcardSharedLimitTests
     [Fact]
     public async Task WhenOnWithAnAppStudyDay_APresetHourThatDiffersDoesNotSplitTheDay()
     {
-        // 06:00 is today for a preset that rolls over at 4 and yesterday for an app day that rolls over at 9.
         await using var h = new FlashcardStoreHarness(new DateTimeOffset(2026, 3, 10, 6, 0, 0, TimeSpan.Zero));
         var settings = Settings(on: true, newPerDay: 5);
         var a = await NewCardDeckAsync(h, "A", 4);

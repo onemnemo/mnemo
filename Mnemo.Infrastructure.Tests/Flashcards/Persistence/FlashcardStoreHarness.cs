@@ -16,10 +16,6 @@ using Mnemo.Infrastructure.Tests.Widgets;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
-/// <summary>
-/// Spins up a <see cref="FlashcardStore"/> over a throwaway temp database with all repositories wired,
-/// and cleans up the file (plus WAL sidecars) on dispose.
-/// </summary>
 internal sealed class FlashcardStoreHarness : IAsyncDisposable
 {
     private readonly string _dbPath;
@@ -27,10 +23,8 @@ internal sealed class FlashcardStoreHarness : IAsyncDisposable
 
     public FlashcardStore Store { get; }
 
-    /// <summary>The shared folder tree's writer on this collection's file.</summary>
     public LibraryStore LibraryStore { get; }
 
-    /// <summary>The trash source for a folder, registered with the application trash below.</summary>
     public LibraryFolderTrashSource LibraryFolders { get; }
     public FolderRepository Folders { get; } = new();
     public PresetRepository Presets { get; } = new();
@@ -43,24 +37,15 @@ internal sealed class FlashcardStoreHarness : IAsyncDisposable
     public TestAttemptRepository TestAttempts { get; } = new();
     public DailyStatsRepository DailyStats { get; } = new();
 
-    /// <summary>The clock the wired services read. Move it to test a day boundary.</summary>
     public TestTimeProvider Time { get; }
     public FlashcardClock Clock { get; }
 
-    /// <summary>Turns a fact into the cards it makes, the way saving one does.</summary>
     public FlashcardCardMaterializer Materializer { get; }
 
-    /// <summary>
-    /// The application trash over the four flashcard sources, so a save that drops a card runs the
-    /// same path a person's Delete does.
-    /// </summary>
     public TrashService Trash { get; }
 
-    /// <summary>The material surface, wired over this store.</summary>
     public FlashcardFactService FactService { get; }
 
-    /// <param name="now">The instant the services see. Defaults to the real one for tests that do not care.</param>
-    /// <param name="zone">The study day's time zone. Defaults to UTC so a day key does not depend on the build machine.</param>
     public FlashcardStoreHarness(DateTimeOffset? now = null, TimeZoneInfo? zone = null)
     {
         Time = new TestTimeProvider(now ?? DateTimeOffset.UtcNow, zone);
@@ -72,7 +57,6 @@ internal sealed class FlashcardStoreHarness : IAsyncDisposable
         LibraryFolders = new LibraryFolderTrashSource(LibraryStore, logger);
         Materializer = new FlashcardCardMaterializer(Cards, Schedules, Facts);
 
-        // The ledger lives in the collection's own file, as it does in the app.
         _trashDatabase = new TrashDatabase(logger, _dbPath);
         Trash = new TrashService(
             new TrashStore(_trashDatabase),
@@ -88,14 +72,12 @@ internal sealed class FlashcardStoreHarness : IAsyncDisposable
         FactService = new FlashcardFactService(Store, Facts, CardTypes, Cards, Materializer, Clock, Trash);
     }
 
-    /// <summary>Every entry the trash is holding, newest first.</summary>
     public async Task<IReadOnlyList<TrashEntry>> HeldAsync()
     {
         var page = await Trash.ListAsync(new TrashListQuery(Limit: 200));
         return [.. page.Entries.Select(listing => listing.Entry)];
     }
 
-    /// <summary>Seeds a preset + deck so cards satisfy the foreign keys, and returns the deck id.</summary>
     public async Task<string> SeedDeckAsync(string deckId = "deck-1", string presetId = FlashcardPreset.StandardPresetId)
     {
         var now = DateTimeOffset.UtcNow;
@@ -108,7 +90,6 @@ internal sealed class FlashcardStoreHarness : IAsyncDisposable
         return deckId;
     }
 
-    /// <summary>Inserts a card + its schedule atomically.</summary>
     public Task AddCardAsync(Flashcard card, FlashcardSchedule schedule, CancellationToken ct = default) =>
         Store.WriteAsync(async (conn, tx, token) =>
         {

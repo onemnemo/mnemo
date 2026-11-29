@@ -39,8 +39,6 @@ public sealed class WebViewSpellcheckTests : IDisposable
 
         WebViewSpellcheck.Apply(_root, "en", _logger);
 
-        // Replaced, not added: every enabled dictionary is consulted, so an
-        // inherited one left in place would keep accepting the same words.
         Assert.Equal(["en-US"], DictionariesIn(Read()));
     }
 

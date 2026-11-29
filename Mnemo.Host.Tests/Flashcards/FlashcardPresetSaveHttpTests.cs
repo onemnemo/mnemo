@@ -8,17 +8,10 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// The preset save carries only the editable half of a preset. A fitted FSRS weight vector is
-/// written through its own route and is not in that half, so an ordinary save must carry it
-/// forward untouched: dropping it would silently put every deck under the preset back on the
-/// published defaults, which is exactly the number the optimizer spent a run finding.
-/// </summary>
 public sealed class FlashcardPresetSaveHttpTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    /// <summary>Every key the client reads off a preset.</summary>
     private static readonly string[] PresetKeys =
     [
         "id", "name", "newPerDay", "maxReviewsPerDay", "algorithm", "desiredRetention", "learningSteps",
@@ -156,7 +149,6 @@ public sealed class FlashcardPresetSaveHttpTests
         return Parse<PresetDto>(await response.Content.ReadAsStringAsync()).Id;
     }
 
-    /// <summary>A 21 slot vector inside every bound, distinct from the published defaults.</summary>
     private static double[] FittedWeights() =>
     [
         0.31, 1.05, 2.9, 15.2, 7.2, 0.6, 2.1,

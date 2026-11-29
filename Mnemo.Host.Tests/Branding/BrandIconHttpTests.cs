@@ -12,10 +12,6 @@ using LogLevel = Mnemo.Core.Enums.LogLevel;
 
 namespace Mnemo.Host.Tests.Branding;
 
-/// <summary>
-/// The brand icon routes against a real folder. No window can attach in a test host, so the
-/// format a window would report is stood in for where a stored file is wanted.
-/// </summary>
 public sealed class BrandIconHttpTests : IAsyncDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("mnemo-brand-icon").FullName;

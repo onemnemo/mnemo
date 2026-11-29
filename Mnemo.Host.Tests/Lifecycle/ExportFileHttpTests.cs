@@ -14,19 +14,11 @@ using LogLevel = Mnemo.Core.Enums.LogLevel;
 
 namespace Mnemo.Host.Tests.Lifecycle;
 
-/// <summary>
-/// The write route against the real filesystem, because the whole point of the route is that a file
-/// exists afterwards. Everything the SPA can no longer check for itself is checked here: the bytes
-/// land unchanged, the path that comes back is the path that was written, and a destination the
-/// route refuses leaves nothing behind.
-/// </summary>
 public sealed class ExportFileHttpTests : IAsyncDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("mnemo-export-http").FullName;
     private readonly WebApplication _app;
 
-    /// <summary>The grants the write route consumes. Issued here because no window can raise a
-    /// chooser in a headless host, which is the only other way one is minted.</summary>
     private ExportGrants Grants { get; } = new();
     private HttpClient? _client;
     private bool _started;
@@ -63,7 +55,6 @@ public sealed class ExportFileHttpTests : IAsyncDisposable
         return form;
     }
 
-    /// <summary>A grant for a destination, standing in for the chooser the headless host has not got.</summary>
     private string GrantFor(string fullPath) =>
         Grants.Issue(new ExportTarget(Path.GetDirectoryName(fullPath)!, fullPath));
 
@@ -100,8 +91,6 @@ public sealed class ExportFileHttpTests : IAsyncDisposable
     [Fact]
     public async Task CarriesAPayloadFarPastAnyJsonBodyLimit()
     {
-        // Well over Kestrel's 30 MB default, which the route lifts. A body this size in JSON would
-        // have to be base64, and this proves neither the framework nor the transport truncates it.
         var target = Path.Combine(_folder, "collection.mnemo");
         var bytes = new byte[48 * 1024 * 1024];
         Random.Shared.NextBytes(bytes);
@@ -129,8 +118,6 @@ public sealed class ExportFileHttpTests : IAsyncDisposable
     [Fact]
     public async Task RefusesAWriteThatCarriesNoGrant()
     {
-        // The whole of the protection. Without this the body could name any path the process can
-        // reach, which is a way to drop a file into a startup folder or a config the app reads.
         var form = new MultipartFormDataContent();
         form.Add(new ByteArrayContent([1]), "file", "deck.mnemo");
 
@@ -181,8 +168,6 @@ public sealed class ExportFileHttpTests : IAsyncDisposable
     [Fact]
     public async Task ReportsAWriteItCouldNotPerformRatherThanClaimingSuccess()
     {
-        // A directory standing where the file should go. The open fails the same way a read-only
-        // folder does, and the caller has to hear about it either way.
         var target = Path.Combine(_folder, "occupied.mnemo");
         Directory.CreateDirectory(target);
 
@@ -196,12 +181,8 @@ public sealed class ExportFileHttpTests : IAsyncDisposable
     [Fact]
     public async Task LeavesTheOldExportIntactWhenTheWriteCannotFinish()
     {
-        // Why the bytes land beside the target first: writing straight over it would mean a failure
-        // part way through costs the user the export that was already there.
         var target = Path.Combine(_folder, "deck.mnemo");
         await File.WriteAllBytesAsync(target, [9, 9, 9]);
-        // A directory where the sibling wants to go, which is what makes the write fail after the
-        // destination already exists.
         Directory.CreateDirectory(target + ".part");
 
         var client = await ClientAsync();
@@ -225,8 +206,6 @@ public sealed class ExportFileHttpTests : IAsyncDisposable
     [Fact]
     public async Task AnswersThatNoChooserCanBeRaisedWithoutAWindow()
     {
-        // The headless host has no window, which is exactly the state the dev server runs in. The
-        // client reads this as permission to fall back to the browser's own download.
         var client = await ClientAsync();
         var response = await client.PostAsync(
             "/api/app/export-file/target",

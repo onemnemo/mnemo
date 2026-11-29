@@ -6,11 +6,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
-/// <summary>
-/// The style cascade: element overrides → template root/depth/branch rules → theme defaults, plus the
-/// shipped built-in templates. The resolver is a pure function, so these assert precedence and
-/// token selection rather than rendered pixels.
-/// </summary>
 public sealed class MindmapStyleResolverTests
 {
     private readonly IMindmapStyleResolver _resolver = new MindmapStyleResolver();
@@ -40,7 +35,6 @@ public sealed class MindmapStyleResolverTests
 
         Assert.Equal(MindmapStyleTokens.Palette(3), style.Fill);
         Assert.Equal(NodeShape.Pill, style.NodeShape);
-        // Members the override left null still come from the template's root rule.
         Assert.Equal(MindmapStyleTokens.OnSolid, style.TextColor);
     }
 
@@ -73,7 +67,6 @@ public sealed class MindmapStyleResolverTests
     [InlineData("#112233")]
     public void Resolve_StrokeChosenForTheRoot_ReplacesAColourTheRootNamesItself(string fill)
     {
-        // A map written outside the editor carries `accent` on the root element rather than on a template.
         var own = new ElementStyle { Stroke = MindmapStyleTokens.Palette(3), Fill = fill };
 
         var style = _resolver.Resolve(own, StyleContext.Root, Chain(MindmapBuiltInTemplates.DawnClassic));
@@ -104,7 +97,6 @@ public sealed class MindmapStyleResolverTests
 
         Assert.Equal(MindmapStyleTokens.SurfaceAlt, style.Fill);
 
-        // No template at all is the same answer: the theme's surface is paper.
         var bare = _resolver.Resolve(new ElementStyle { Stroke = MindmapStyleTokens.Palette(3) }, StyleContext.Root, Chain());
         Assert.Equal(MindmapStyleTokens.Surface, bare.Fill);
     }
@@ -192,7 +184,6 @@ public sealed class MindmapStyleResolverTests
         var style = _resolver.Resolve(own, StyleContext.Free, Chain(MindmapBuiltInTemplates.RainbowBranches));
 
         Assert.Equal(MindmapStyleTokens.SurfaceAlt, style.Fill);
-        // No root rule, no depth rule, no branch color for a free element.
         Assert.Equal(MindmapStyleTokens.Stroke, style.Stroke);
         Assert.Equal(NodeShape.Card, style.NodeShape);
         Assert.Null(style.BranchColor);
@@ -201,7 +192,7 @@ public sealed class MindmapStyleResolverTests
     [Fact]
     public void Resolve_LowerTemplate_FillsGapsLeftByHigherTemplate()
     {
-        var cluster = new StyleTemplate { Id = "c", Name = "C" }; // sets nothing
+        var cluster = new StyleTemplate { Id = "c", Name = "C" };
         var document = MindmapBuiltInTemplates.DawnClassic;
 
         var style = _resolver.Resolve(null, StyleContext.Root, Chain(cluster, document));
@@ -226,7 +217,7 @@ public sealed class MindmapStyleResolverTests
     [Fact]
     public void Resolve_HigherTemplateBranchColor_BeatsLowerTemplateStroke()
     {
-        var cluster = MindmapBuiltInTemplates.RainbowBranches; // ByBranch, no explicit depth-1 stroke
+        var cluster = MindmapBuiltInTemplates.RainbowBranches;
         var document = new StyleTemplate
         {
             Id = "d",

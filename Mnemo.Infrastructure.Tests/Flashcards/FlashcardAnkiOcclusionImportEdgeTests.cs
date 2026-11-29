@@ -16,7 +16,6 @@ using static Mnemo.Infrastructure.Tests.Flashcards.AnkiOcclusionImportKit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>History, comments, pictures and the notes that import as less than a full occlusion fact.</summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiOcclusionImportEdgeTests
 {

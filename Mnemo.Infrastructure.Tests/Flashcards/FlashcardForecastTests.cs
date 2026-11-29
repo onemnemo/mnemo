@@ -9,16 +9,10 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// The review forecast: one column per local day, today drawn from the cap-aware queue and later
-/// days from the raw schedule.
-/// </summary>
 public sealed class FlashcardForecastTests
 {
-    /// <summary>A fixed instant, so the columns do not depend on when the suite happens to run.</summary>
     private static readonly DateTimeOffset Now = new(2026, 3, 5, 9, 30, 0, TimeSpan.Zero);
 
-    /// <summary>Late enough in UTC that a zone further east is already on the following date.</summary>
     private static readonly DateTimeOffset LateEvening = new(2026, 3, 5, 23, 30, 0, TimeSpan.Zero);
 
     private static readonly TimeZoneInfo NineEast =
@@ -35,7 +29,6 @@ public sealed class FlashcardForecastTests
 
         Assert.Equal(14, forecast.Count);
         Assert.Equal(DateOnly.FromDateTime(Now.UtcDateTime), forecast[0].Day);
-        // Consecutive and gap-free, so a caller charts the window without filling holes itself.
         Assert.Equal(
             Enumerable.Range(0, 14).Select(offset => forecast[0].Day.AddDays(offset)),
             forecast.Select(day => day.Day));
@@ -65,8 +58,6 @@ public sealed class FlashcardForecastTests
         await using var h = new FlashcardStoreHarness(Now);
         var deckId = await h.SeedDeckAsync();
 
-        // Three days late. Its own day is behind the window entirely, so a forecast that only read
-        // the schedule would lose it rather than showing work that is already waiting.
         await AddScheduledAsync(h, deckId, "late", Now.UtcDateTime.AddDays(-3));
 
         var forecast = await NewStudy(h).GetReviewForecastAsync(7);
@@ -82,7 +73,6 @@ public sealed class FlashcardForecastTests
         var deckId = await h.SeedDeckAsync();
         var due = Now.UtcDateTime.Date.AddDays(3);
 
-        // A new card's due date is an artefact of when its row was written, not a plan to show it.
         await AddScheduledAsync(h, deckId, "fresh", due, FlashcardFsrsState.New);
         await AddScheduledAsync(h, deckId, "hidden", due, state: FlashcardFsrsState.Review, cardState: FlashcardCardState.Suspended);
         await AddScheduledAsync(h, deckId, "real", due);
@@ -129,13 +119,9 @@ public sealed class FlashcardForecastTests
     [Fact]
     public async Task Forecast_ColumnsFollowTheUsersZone_NotUtc()
     {
-        // Half past eight on the morning of the 6th nine hours east, so the chart starts on the 6th
-        // even though UTC is still on the 5th, and a card due that evening local time belongs to it.
         await using var h = new FlashcardStoreHarness(LateEvening, NineEast);
         var deckId = await h.SeedDeckAsync();
 
-        // Both fall on the 7th in UTC, which is what the old bucketing would have keyed on, but
-        // 16:00 UTC is already past midnight local so the two belong to different columns.
         await AddScheduledAsync(h, deckId, "local-seventh", new DateTime(2026, 3, 7, 12, 0, 0));
         await AddScheduledAsync(h, deckId, "local-eighth", new DateTime(2026, 3, 7, 16, 0, 0));
 
@@ -199,8 +185,6 @@ public sealed class FlashcardForecastTests
 
         Assert.Equal(expected, forecasts[deckId].Count);
     }
-
-    // --- helpers ---
 
     private static Task AddScheduledAsync(
         FlashcardStoreHarness h,

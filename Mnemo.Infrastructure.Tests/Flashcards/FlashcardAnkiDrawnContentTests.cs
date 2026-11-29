@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Content a template draws, or a field scripts, cannot be rebuilt. The import says so.</summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiDrawnContentTests
 {

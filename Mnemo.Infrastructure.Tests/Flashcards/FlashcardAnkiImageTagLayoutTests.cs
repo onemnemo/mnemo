@@ -6,7 +6,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>An image tag whose attributes sit on more than one line still attaches its picture.</summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiImageTagLayoutTests
 {

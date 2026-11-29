@@ -11,28 +11,8 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Which attachment files get queued for deletion when whatever named them - a card, a piece of
-/// material, a deck - is deleted or edited to drop it.
-/// </summary>
-/// <remarks>
-/// The recurring hazard here is aliasing: a card made from material carries the very same
-/// <see cref="FlashcardAttachment.FilePath"/> its material stored the picture under, and every
-/// other card the same material makes can carry it too. Deleting one of those cards must never
-/// queue the file its material or a sibling card still shows; only deleting the material itself,
-/// or dropping the picture from the material's own edit, may do that.
-///
-/// Queueing is as far as any of this goes. The file itself is only removed once a sweep confirms
-/// nothing at all still names it, held rows included, which is what keeps a picture alive while a
-/// card that uses it is sitting in the trash.
-/// </remarks>
 public sealed class FlashcardAttachmentCleanupTests
 {
-    /// <summary>
-    /// The directory this class treats as the managed image store. Owned here rather than
-    /// resolved from the data root, so the paths these tests build never point into the profile
-    /// an installed app reads.
-    /// </summary>
     private static readonly string ImagesDirectory = FlashcardPackageFixture.NewImagesDirectory();
 
     private static readonly DateTimeOffset Now = new(2026, 3, 4, 9, 0, 0, TimeSpan.Zero);
@@ -40,9 +20,6 @@ public sealed class FlashcardAttachmentCleanupTests
     [Fact]
     public async Task Deleting_a_legacy_card_with_no_material_queues_its_attachment_file()
     {
-        // Every card made through the normal routes gets material of its own (FlashcardCardMaterial
-        // wraps even a hand typed front/back), so a card with no FactId only exists as data an
-        // upgrade has not reached yet. It still owns its file outright and must still lose it.
         await using var h = await OpenAsync();
         var cardSvc = new FlashcardCardService(h.Store, h.Cards, h.Schedules, h.Facts, h.Clock);
 
@@ -61,8 +38,6 @@ public sealed class FlashcardAttachmentCleanupTests
     [Fact]
     public async Task Deleting_the_only_card_of_its_material_removes_the_orphaned_material_and_queues_its_file()
     {
-        // A fact with no card left is invisible and unreachable: nothing lists it, nothing can
-        // edit it, and it would otherwise sit in the database forever holding its file down.
         await using var h = await OpenAsync();
         var factSvc = h.FactService;
         var cardSvc = new FlashcardCardService(h.Store, h.Cards, h.Schedules, h.Facts, h.Clock);
@@ -84,8 +59,6 @@ public sealed class FlashcardAttachmentCleanupTests
     [Fact]
     public async Task Deleting_one_sibling_card_leaves_the_file_the_other_sibling_still_needs()
     {
-        // A cloze deletion with two markers makes two cards off one fact; deleting one is not
-        // deleting the material, so the file the surviving sibling still shows must stay.
         await using var h = await OpenAsync();
         var factSvc = h.FactService;
         var cardSvc = new FlashcardCardService(h.Store, h.Cards, h.Schedules, h.Facts, h.Clock);
@@ -201,7 +174,6 @@ public sealed class FlashcardAttachmentCleanupTests
         }, media: MediaOn("front", "m1", path)));
         var card = saved.Cards.Single();
 
-        // The card moves out to another deck; its material's home is still deck-1.
         await cardSvc.MoveCardsAsync([card.Id], "deck-2");
         var movedCard = await h.Store.ReadAsync((conn, ct) => h.Cards.GetAsync(conn, card.Id, ct));
         Assert.Equal("deck-2", movedCard!.DeckId);
@@ -212,9 +184,6 @@ public sealed class FlashcardAttachmentCleanupTests
         Assert.DoesNotContain(path, await QueuedAsync(h));
         Assert.NotNull(await h.Store.ReadAsync((conn, ct) => h.Cards.GetAsync(conn, card.Id, ct)));
 
-        // The home it named is gone, so it is refiled under the deck its card is really in. Left
-        // naming a deck row nobody can reach, it would drop out of every read that starts from a
-        // deck, the editor's own deck picker included.
         var survivor = await factSvc.GetFactAsync(saved.Fact.Id);
         Assert.NotNull(survivor);
         Assert.Equal("deck-2", survivor!.DeckId);
@@ -223,10 +192,6 @@ public sealed class FlashcardAttachmentCleanupTests
     [Fact]
     public async Task Deleting_a_deck_takes_material_whose_only_card_had_been_moved_into_it()
     {
-        // The mirror of the case above, and the one that leaks: material stays filed under the deck
-        // it was written in when a card it made is moved out, so a delete that looks for a deck's
-        // material by that filing never sees this piece and leaves it behind with no cards at all,
-        // holding its picture down forever.
         await using var h = await OpenAsync();
         await h.SeedDeckAsync("deck-2");
         var cardSvc = new FlashcardCardService(h.Store, h.Cards, h.Schedules, h.Facts, h.Clock);
@@ -311,8 +276,6 @@ public sealed class FlashcardAttachmentCleanupTests
         await Assert.ThrowsAnyAsync<JsonException>(() => FlashcardAssetReferences.CollectReferencedPathsAsync(h.Store));
     }
 
-    // ---- Plumbing ----------------------------------------------------------------------------
-
     private static async Task<FlashcardStoreHarness> OpenAsync()
     {
         var harness = new FlashcardStoreHarness(Now);
@@ -320,10 +283,6 @@ public sealed class FlashcardAttachmentCleanupTests
         return harness;
     }
 
-    /// <summary>
-    /// The paths waiting in the cleanup queue. Nothing enqueued yet means no table yet, which reads
-    /// the same as an empty queue.
-    /// </summary>
     private static Task<List<string>> QueuedAsync(FlashcardStoreHarness harness) =>
         harness.Store.ReadAsync(async (conn, ct) =>
         {

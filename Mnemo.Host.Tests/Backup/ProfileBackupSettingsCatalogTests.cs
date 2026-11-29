@@ -28,7 +28,6 @@ public sealed class ProfileBackupSettingsCatalogTests
         Assert.Equal(SettingValueKind.Text, descriptor.Kind);
         Assert.False(descriptor.WriteOnly);
 
-        // A restored profile must not silence the notice on the machine that restored it.
         Assert.Equal(
             ProfileSettingClassification.Derived,
             ProfileBackupSettingsCatalog.Classify("App.BetaNoticeSeenVersion"));
@@ -37,8 +36,6 @@ public sealed class ProfileBackupSettingsCatalogTests
     [Fact]
     public void TheLegacyFlashcardBlobStaysOutOfBackups()
     {
-        // Restoring it next to a populated store would run the import over the user's decks. It is
-        // Retired rather than Derived because old backups declare it in their counts.
         Assert.Equal(
             ProfileSettingClassification.Retired,
             ProfileBackupSettingsCatalog.Classify("flashcards.state.v2"));

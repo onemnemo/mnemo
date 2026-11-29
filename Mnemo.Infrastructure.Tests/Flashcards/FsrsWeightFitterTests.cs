@@ -11,18 +11,10 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Fitting weights to a history: that it reproduces the scheduler, that it repeats itself, and
-/// that it cannot hand back a vector the scheduler is not safe to run.
-/// </summary>
 public sealed class FsrsWeightFitterTests
 {
     private static readonly DateTimeOffset Start = new(2026, 2, 1, 6, 0, 0, TimeSpan.Zero);
 
-    /// <summary>
-    /// The trainer keeps its own copy of the memory equations so it can reach retrievability and
-    /// run without building a schedule per answer. This is what stops the two drifting apart.
-    /// </summary>
     [Fact]
     public void The_forward_model_tracks_the_scheduler_answer_for_answer()
     {
@@ -35,11 +27,6 @@ public sealed class FsrsWeightFitterTests
         };
         var scheduler = new FsrsScheduler(new FlashcardClock(new TestTimeProvider(Start)));
 
-        // Every grade is answered both after a gap of a day or more and inside the same day, because
-        // the two run through different equations and a grade seen on only one side of that split
-        // leaves the other side free to drift. The hard penalty and the easy bonus apply only above
-        // the split, and only below it does an Again skip the floor that holds stability from
-        // falling, so those three are the terms a shorter sequence lets through unchecked.
         var grades = new[]
         {
             FlashcardReviewGrade.Good, FlashcardReviewGrade.Good, FlashcardReviewGrade.Again,
@@ -176,11 +163,6 @@ public sealed class FsrsWeightFitterTests
     private static FlashcardOptimizerService Optimizer(FlashcardStoreHarness h) =>
         new(h.Store, h.Presets, h.Reviews);
 
-    /// <summary>
-    /// A history written by <see cref="TrueWeights"/>, so a fit starting from the published
-    /// defaults has something real to find. Grades come from a fixed generator rather than a random
-    /// one, so every run reads the same collection.
-    /// </summary>
     private static IReadOnlyList<FlashcardReviewRow> SynthesizeRows(int cards, int reviewsPerCard)
     {
         var weights = TrueWeights();
@@ -225,7 +207,6 @@ public sealed class FsrsWeightFitterTests
             }
         });
 
-    /// <summary>The defaults, moved far enough that a fit starting from them has work to do.</summary>
     private static double[] TrueWeights()
     {
         var weights = FsrsWeightRules.Defaults();

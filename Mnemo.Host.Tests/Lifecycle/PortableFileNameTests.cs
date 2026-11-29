@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Lifecycle;
 
-/// <summary>The file name character set is the same on every platform, not whatever the OS reports.</summary>
 public sealed class PortableFileNameTests
 {
     [Theory]

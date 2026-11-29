@@ -16,7 +16,6 @@ using static Mnemo.Infrastructure.Tests.Flashcards.AnkiOcclusionImportKit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Finding a note's fields by the tags Anki gives them, however they were renamed or moved.</summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiOcclusionFieldTagTests
 {

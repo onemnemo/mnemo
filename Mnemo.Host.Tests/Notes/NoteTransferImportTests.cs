@@ -17,12 +17,6 @@ using LogLevel = Mnemo.Core.Enums.LogLevel;
 
 namespace Mnemo.Host.Tests.Notes;
 
-/// <summary>
-/// The import route over a recording coordinator, so what reaches the adapter can be read back:
-/// the folder a markdown import is filed into is an option on the request, and nothing else says
-/// where a note went. The readiness gates the route carries are real, which is why a trash stack
-/// over a throwaway database sits behind it.
-/// </summary>
 public sealed class NoteTransferImportTests : IAsyncDisposable
 {
     private const string KnownFolder = "folder-biology";
@@ -52,7 +46,6 @@ public sealed class NoteTransferImportTests : IAsyncDisposable
         builder.Services.AddSingleton<INoteFolderService>(_folders);
         builder.Services.AddSingleton<INoteSidMigrator>(new MigratedNotes());
 
-        // The same call maps the export route, so its services must register too.
         builder.Services.AddSingleton(new ExportGrants());
         builder.Services.AddSingleton<ISettingsService>(new MemorySettings());
         builder.Services.AddSingleton<INoteService>(_notes);
@@ -241,7 +234,6 @@ public sealed class NoteTransferImportTests : IAsyncDisposable
     [Fact]
     public async Task EveryWarningTheAdapterReports_ReachesTheAppLog()
     {
-        // The app log keeps the complete, per-note list.
         _transfer.Warnings =
         [
             TransferWarning.Of("NoteImportFailed", ("noteTitle", "a"), ("error", "boom")),
@@ -257,13 +249,11 @@ public sealed class NoteTransferImportTests : IAsyncDisposable
         });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        // One log write for the whole import, not one per warning.
         var logged = Assert.Single(_logger.Entries, entry => entry.Category == "Notes.Transfer");
         Assert.Contains("noteTitle=a", logged.Message);
         Assert.Contains("noteTitle=b", logged.Message);
     }
 
-    /// <summary>A staged markdown file, the way the upload route leaves one behind.</summary>
     private static string Stage(string fileName)
     {
         var (uploadId, path) = TransferStagingStore.CreateUpload(fileName);
@@ -281,8 +271,6 @@ public sealed class NoteTransferImportTests : IAsyncDisposable
         _started = true;
         _client = _app.GetTestClient();
 
-        // The import route stays closed until the first trash reconciliation, like every route
-        // that can send content to the trash.
         await TrashStartup.StartAsync(_app.Services.GetRequiredService<TrashMaintenance>(), _trashDatabase);
 
         return _client;
@@ -299,19 +287,16 @@ public sealed class NoteTransferImportTests : IAsyncDisposable
         foreach (var suffix in new[] { "", "-wal", "-shm" })
         {
             try { File.Delete(_trashDbPath + suffix); }
-            catch (IOException) { /* a held sidecar is not a test failure */ }
+            catch (IOException) { }
         }
     }
 
-    /// <summary>Answers every import as one note landed and adds it to the library unless CreatesNotes is false.</summary>
     private sealed class RecordingCoordinator(LibraryNotes notes) : IImportExportCoordinator
     {
         public List<ImportExportRequest> Imports { get; } = [];
 
-        /// <summary>False for an import that overwrote a note and left no new id.</summary>
         public bool CreatesNotes { get; set; } = true;
 
-        /// <summary>Warnings the next import(s) report back, unset by default.</summary>
         public List<TransferWarning> Warnings { get; set; } = [];
 
         public IReadOnlyList<ImportExportCapability> GetCapabilities(string? contentType = null) =>
@@ -354,7 +339,6 @@ public sealed class NoteTransferImportTests : IAsyncDisposable
             Task.FromResult(Result<ImportExportResult>.Failure("Export is not part of these tests."));
     }
 
-    /// <summary>The note library, as far as the import route reads it.</summary>
     private sealed class LibraryNotes : INoteService
     {
         public List<string> Ids { get; } = [];
@@ -397,7 +381,6 @@ public sealed class NoteTransferImportTests : IAsyncDisposable
         public Task MigrateAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
-    /// <summary>Keeps every line logged.</summary>
     private sealed class RecordingLogger : ILoggerService
     {
         public List<(string Category, string Message)> Entries { get; } = [];

@@ -7,7 +7,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Held to the same vectors as <c>splitMath</c> in the web app.</summary>
 public sealed class CardMathTests
 {
     public static IEnumerable<object[]> Vectors() => Load("cases", item =>

@@ -57,8 +57,6 @@ public class NoteCommitStoreTests
         await using var _ = h;
 
         var first = await h.Store.CommitAsync(note.NoteId, Body("once"), note.Ver, "req-1");
-        // The same request arriving again, carrying the same now-stale base version, as it would
-        // after a dropped acknowledgement.
         var replay = await h.Store.CommitAsync(note.NoteId, Body("once"), note.Ver, "req-1");
 
         Assert.Equal(NoteCommitOutcome.Applied, first.Outcome);
@@ -176,8 +174,6 @@ public class NoteCommitStoreTests
 
         var committed = await h.Store.CommitAsync(note.NoteId, Body("edited"), note.Ver, "req-1");
 
-        // A caller handing back a note object that still carries an older version, a restore, or a
-        // client that held its copy across an edit. The stored version must still move forward.
         var restored = new Note { NoteId = note.NoteId, Title = note.Title, Ver = 0, Blocks = Body("restored") };
         var result = await h.Store.PutAsync(restored);
 
@@ -194,7 +190,6 @@ public class NoteCommitStoreTests
         var baseVer = note.Ver;
         await h.Store.PutAsync(new Note { NoteId = note.NoteId, Title = note.Title, Blocks = Body("restored to the original text") });
 
-        // The client still holds baseVer and the content once again looks like what it edited.
         var result = await h.Store.CommitAsync(note.NoteId, Body("late write"), baseVer, "req-late");
 
         Assert.Equal(NoteCommitOutcome.Stale, result.Outcome);
@@ -225,14 +220,11 @@ public class NoteCommitStoreTests
         var recreated = new Note { NoteId = note.NoteId, Title = "again", Sid = "zzzzzz", Blocks = [NoteSidMigrationHarness.TextBlock("aaaaa")] };
         var put = await h.Store.PutAsync(recreated);
 
-        // Replaying the old request id must write, not be swallowed as already-applied.
         var result = await h.Store.CommitAsync(note.NoteId, Body("after"), put.Ver, "req-1");
 
         Assert.Equal(NoteCommitOutcome.Applied, result.Outcome);
         Assert.Equal("after", (await h.Notes.GetNoteAsync(note.NoteId))!.Blocks![0].Content);
     }
-
-    // ------------------------------------------------------------- metadata and body compose
 
     [Fact]
     public async Task Renaming_an_open_note_leaves_the_version_the_editor_is_holding_valid()
@@ -240,7 +232,6 @@ public class NoteCommitStoreTests
         var (h, note) = await MigratedNoteAsync();
         await using var _ = h;
 
-        // The version an editor mounted at, before anyone renamed anything.
         var editing = note.Ver;
 
         var renamed = await h.Store.UpdateMetadataAsync(note.NoteId, NoteMetadata.FromNote(note) with { Title = "Renamed" });
@@ -289,7 +280,6 @@ public class NoteCommitStoreTests
         var (h, note) = await MigratedNoteAsync();
         await using var _ = h;
 
-        // What a rename request holds after validating: a copy read before the commit landed.
         var readBeforeTheCommit = NoteMetadata.FromNote(note);
 
         await h.Store.CommitAsync(note.NoteId, Body("committed while the rename was being validated"), note.Ver, "req-1");
@@ -327,8 +317,6 @@ public class NoteCommitStoreTests
 
         Assert.Equal(NoteCommitOutcome.NotFound, result.Outcome);
     }
-
-    // ------------------------------------------------------------- identity
 
     [Fact]
     public async Task A_note_created_after_the_migration_is_still_given_a_sid()

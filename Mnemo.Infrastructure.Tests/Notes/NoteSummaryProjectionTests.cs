@@ -3,12 +3,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Tests.Notes;
 
-/// <summary>
-/// The bodyless read of the library against the read that loads every note whole. The two are the
-/// same answer or the faster one is wrong, so most of what is here is that comparison, run over a
-/// corpus built to carry the rows that make the two paths disagree: absent fields, unset fields,
-/// timestamps written with different kinds, and notes sharing a modification instant.
-/// </summary>
 public sealed class NoteSummaryProjectionTests
 {
     [Fact]
@@ -20,8 +14,6 @@ public sealed class NoteSummaryProjectionTests
         var whole = (await h.Notes.GetAllNotesAsync()).Select(NoteSummary.FromNote).Select(Describe).ToList();
         var projected = (await h.Notes.GetAllNoteSummariesAsync()).Select(Describe).ToList();
 
-        // Compared as a sequence, so the order is part of what is being asserted and not just the
-        // contents. A corpus with two notes on the same instant is what makes that assertion bite.
         Assert.Equal(whole, projected);
         Assert.Equal(7, projected.Count);
     }
@@ -45,11 +37,6 @@ public sealed class NoteSummaryProjectionTests
         Assert.Empty(summaries.Single(s => s.NoteId != tagged.NoteId).Tags);
     }
 
-    /// <summary>
-    /// A timestamp stored without a kind is relabelled by the layer that presents it, not moved. If
-    /// the projection normalised it to UTC on the way out it would be read as local time first, so a
-    /// note's date would jump by the machine's offset the moment this read replaced the other one.
-    /// </summary>
     [Fact]
     public async Task A_timestamp_stored_without_a_kind_comes_back_without_one_and_at_the_same_instant()
     {
@@ -69,18 +56,12 @@ public sealed class NoteSummaryProjectionTests
         Assert.Equal(unspecified.Ticks, summary.ModifiedAt.Ticks);
         Assert.Equal(unspecified.Ticks, summary.CreatedAt.Ticks);
 
-        // And the same for a row that was stored as UTC, so the test cannot pass by flattening every
-        // kind to one answer.
         var utcNote = await h.SeedAsync(new Note { Title = "Utc", CreatedAt = Utc(2025, 6, 7), ModifiedAt = Utc(2025, 6, 7) });
         var utcSummary = (await h.Notes.GetAllNoteSummariesAsync()).Single(s => s.NoteId == utcNote.NoteId);
         Assert.Equal(DateTimeKind.Utc, utcSummary.ModifiedAt.Kind);
         Assert.Equal(Utc(2025, 6, 7).Ticks, utcSummary.ModifiedAt.Ticks);
     }
 
-    /// <summary>
-    /// The stored field is NoteId. A projection reading Id would find nothing on every row in the
-    /// corpus, and a row that happens to carry both would answer with the wrong one.
-    /// </summary>
     [Fact]
     public async Task The_id_is_read_from_the_stored_note_id_and_not_from_a_field_named_id()
     {
@@ -95,11 +76,6 @@ public sealed class NoteSummaryProjectionTests
         Assert.Equal("Two names", summary.Title);
     }
 
-    /// <summary>
-    /// Notes written before short ids and the version counter existed are still in the corpus, and
-    /// their rows simply have no such key. Each one reads as the value the model gives a note that
-    /// was never told otherwise.
-    /// </summary>
     [Fact]
     public async Task A_row_from_before_a_field_existed_reads_as_that_fields_default()
     {
@@ -121,7 +97,6 @@ public sealed class NoteSummaryProjectionTests
         Assert.Equal(0, summary.Order);
         Assert.False(summary.IsFavorite);
 
-        // The same row loaded whole reads the same way, which is the point of the defaults.
         var whole = NoteSummary.FromNote((await h.Notes.GetAllNotesAsync()).Single());
         Assert.Equal(Describe(whole), Describe(summary));
     }
@@ -163,12 +138,6 @@ public sealed class NoteSummaryProjectionTests
         Assert.Empty(await h.Notes.GetAllNoteSummariesAsync());
     }
 
-    /// <summary>
-    /// Seven notes covering what the two reads could disagree about: unset optional fields, set
-    /// optional fields, a tag list, a favourite, a version and short id, a filed note and a child
-    /// page, timestamps in every kind a row can carry, and two notes sharing an instant so the
-    /// order of equals is exercised.
-    /// </summary>
     private static async Task SeedCorpusAsync(NoteSidMigrationHarness h)
     {
         var shared = Utc(2025, 4, 1);
@@ -211,11 +180,9 @@ public sealed class NoteSummaryProjectionTests
             ModifiedAt = new DateTime(2025, 9, 9, 9, 9, 9, DateTimeKind.Local),
         });
 
-        // Two on the same instant, so the order the sort leaves equals in is compared as well.
         await h.SeedAsync(new Note { Title = "Tied first", CreatedAt = shared, ModifiedAt = shared });
         await h.SeedAsync(new Note { Title = "Tied second", CreatedAt = shared, ModifiedAt = shared });
 
-        // A body, to prove the projection is reading past one rather than being handed simple rows.
         await h.SeedAsync(new Note
         {
             Title = "With a body",
@@ -226,10 +193,6 @@ public sealed class NoteSummaryProjectionTests
         });
     }
 
-    /// <summary>
-    /// Plants a note row exactly as written, for the shapes no current writer produces: a row from an
-    /// older build, or one carrying a field the model does not have.
-    /// </summary>
     private static async Task SeedRawAsync(NoteSidMigrationHarness h, string noteId, string json)
     {
         using var document = JsonDocument.Parse(json);
@@ -240,10 +203,6 @@ public sealed class NoteSummaryProjectionTests
         await h.Storage.SaveAsync("notes_index", index);
     }
 
-    /// <summary>
-    /// Every field of a summary as one line, with the kind of each timestamp spelled out, so a
-    /// comparison catches a value that moved as well as one that changed.
-    /// </summary>
     private static string Describe(NoteSummary summary) => string.Join(
         " | ",
         summary.NoteId,

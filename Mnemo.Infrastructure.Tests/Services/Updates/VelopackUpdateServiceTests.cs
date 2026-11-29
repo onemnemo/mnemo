@@ -7,9 +7,6 @@ using Velopack;
 
 namespace Mnemo.Infrastructure.Tests.Services.Updates;
 
-/// <summary>
-/// Checks channel initialization and download guards without contacting an update feed.
-/// </summary>
 public sealed class VelopackUpdateServiceTests
 {
     private const string ChannelKey = "Updates.Channel";
@@ -22,7 +19,6 @@ public sealed class VelopackUpdateServiceTests
 
         Assert.True(await service.SeedChannelIfAbsentAsync(() => UpdateChannels.Nightly));
 
-        // The bare token the setting holds, not the feed name the package reports.
         Assert.Equal(UpdateChannels.Nightly, await settings.GetAsync<string?>(ChannelKey));
     }
 
@@ -52,7 +48,6 @@ public sealed class VelopackUpdateServiceTests
 
         Assert.False(await service.SeedChannelIfAbsentAsync(() => null));
 
-        // Leave unknown channels unset so a later launch can detect them.
         Assert.False(await settings.ExistsAsync(ChannelKey));
     }
 
@@ -71,14 +66,10 @@ public sealed class VelopackUpdateServiceTests
             return UpdateChannels.Nightly;
         }));
 
-        // A failed read must leave the existing setting unchanged.
         Assert.False(asked);
         Assert.Equal("{ not valid json", storage.Raw[ChannelKey]);
     }
 
-    /// <summary>
-    /// Downloading requires an update object resolved by this service instance.
-    /// </summary>
     [Fact]
     public async Task ADownloadWithoutACheckIsRefusedBeforeTheNetwork()
     {
@@ -103,9 +94,6 @@ public sealed class VelopackUpdateServiceTests
         Assert.Contains("different version", result.ErrorMessage);
     }
 
-    /// <summary>
-    /// A failed apply must return a result so the caller can remove its restart marker.
-    /// </summary>
     [Fact]
     public void AnApplyWithNothingPendingReportsFailureRatherThanReturningQuietly()
     {
@@ -114,7 +102,6 @@ public sealed class VelopackUpdateServiceTests
         Assert.False(service.ApplyUpdatesAndRestart().IsSuccess);
     }
 
-    /// <summary>The shape a check resolves, built by hand because no feed is reachable here.</summary>
     private static Velopack.UpdateInfo PendingUpdate(string version)
     {
         var asset = new VelopackAsset
@@ -124,7 +111,6 @@ public sealed class VelopackUpdateServiceTests
             FileName = $"Mnemo-{version}-full.nupkg",
         };
 
-        // The target release, not a downgrade, the same asset as the base, and no deltas.
         return new Velopack.UpdateInfo(asset, false, asset, []);
     }
 }

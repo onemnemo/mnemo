@@ -8,18 +8,8 @@ using Mnemo.Infrastructure.Tests.Widgets;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Wires the flashcards payload handler over a test store, and builds the contexts an export and
-/// an import arrive in, so a test says what it is exercising rather than how the handler is built.
-/// </summary>
 internal static class FlashcardPackageFixture
 {
-    /// <summary>
-    /// Wires the handler over a test store. <paramref name="imagesDirectory"/> is where a restore
-    /// writes the image files a package carries; a test that also builds attachment paths of its
-    /// own passes the directory it built them in, so the rows and the files agree. Omitting it
-    /// mints a fresh directory, which is what a test that never looks at the files wants.
-    /// </summary>
     public static FlashcardsMnemoPayloadHandler Handler(
         FlashcardStoreHarness h,
         string? imagesDirectory = null,
@@ -42,11 +32,6 @@ internal static class FlashcardPackageFixture
         images ?? TestImages.Store(NewImagesDirectory()),
         imagesDirectory ?? NewImagesDirectory());
 
-    /// <summary>
-    /// A fresh directory for the image files a restore writes. Handing one to the handler keeps a
-    /// package test's assets in a directory it owns, rather than in the profile an installed app
-    /// reads, which is where the handler resolves them when nobody says otherwise.
-    /// </summary>
     public static string NewImagesDirectory()
     {
         var directory = Path.Combine(Path.GetTempPath(), $"mnemo-tests-package-images-{Guid.NewGuid():N}");
@@ -54,7 +39,6 @@ internal static class FlashcardPackageFixture
         return directory;
     }
 
-    /// <summary>An export of the whole collection, as a backup unless the caller says otherwise.</summary>
     public static MnemoPayloadExportContext ExportContext(string kind = MnemoPackageKinds.Backup) =>
         new() { Options = new MnemoPackageExportOptions { Kind = kind } };
 

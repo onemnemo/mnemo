@@ -41,9 +41,6 @@ public sealed class FsrsMemoryStateTests
         Assert.Equal(6.9140563d, state.Value.Difficulty, 5);
     }
 
-    // At any retention other than 0.9 the stability depends on the decay exponent, so this is the
-    // case that notices a wrong sign or a wrong slot. The values are the closed form of the fsrs-rs
-    // expression evaluated apart from the code under test.
     [Fact]
     public void Sm2_approximation_shortens_an_interval_scheduled_for_a_lower_retention()
     {

@@ -4,11 +4,6 @@ using Mnemo.Infrastructure.Services.Widgets;
 
 namespace Mnemo.Infrastructure.Tests.Widgets;
 
-/// <summary>
-/// Verifies the two flashcard stat-bucket widgets (Memory / Activity) register with
-/// distinct ids/namespaces and that the pre-existing Activity widget kept its manifest id so
-/// persisted board layouts survive the rework.
-/// </summary>
 public class FlashcardBucketWidgetManifestTests
 {
     [Fact]

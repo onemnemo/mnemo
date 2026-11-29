@@ -6,7 +6,6 @@ using Mnemo.Infrastructure.Tests.Widgets;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
-/// <summary>How a mind map package carries a folder out, and where an import puts it back.</summary>
 public sealed class MindmapFolderExportTests
 {
     [Fact]

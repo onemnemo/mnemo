@@ -17,12 +17,6 @@ using LogLevel = Mnemo.Core.Enums.LogLevel;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// The study loop over its real routes: a real store on a throwaway database, the real session
-/// engine, the real registry and study-day service, and the statistics manager over its in-memory
-/// store. Decks and cards are seeded through the services rather than mapped, because what is
-/// under test here is what one grade request writes, not the library surface.
-/// </summary>
 internal sealed class StudySessionHttpHarness : IAsyncDisposable
 {
     private readonly string _dbPath;
@@ -77,7 +71,6 @@ internal sealed class StudySessionHttpHarness : IAsyncDisposable
         var studyDay = new StudyDayService(presetService, new Proofing.ProofingHttpHarness.MemorySettings(), clock);
         var statistics = StatisticsManager.CreateInMemory(Logger);
 
-        // The study routes only read material, so the sweep to the trash is never reached.
         var materializer = new FlashcardCardMaterializer(cards, schedules, facts);
         Facts = new FlashcardFactService(Store, facts, new CardTypeRepository(), cards, materializer, clock, null!);
 
@@ -113,7 +106,6 @@ internal sealed class StudySessionHttpHarness : IAsyncDisposable
         _client = _app.GetTestClient();
     }
 
-    /// <summary>A deck holding one new card per front, in creation order.</summary>
     public async Task<(string DeckId, IReadOnlyList<Flashcard> Cards)> SeedDeckAsync(params string[] fronts)
     {
         var deck = await Library.CreateDeckAsync("Study").ConfigureAwait(false);
@@ -141,15 +133,10 @@ internal sealed class StudySessionHttpHarness : IAsyncDisposable
         foreach (var suffix in new[] { "", "-wal", "-shm" })
         {
             try { File.Delete(_dbPath + suffix); }
-            catch { /* best effort: a held WAL sidecar is not a test failure */ }
+            catch { }
         }
     }
 
-    /// <summary>
-    /// Keeps what was logged at error level. The activity recorder swallows its own failures and
-    /// logs them, so a session that ended without a record would otherwise look like one that
-    /// simply graded nothing.
-    /// </summary>
     internal sealed class RecordingLogger : ILoggerService
     {
         private readonly ConcurrentQueue<string> _errors = new();

@@ -16,11 +16,6 @@ using Mnemo.Infrastructure.Modules.Proofing;
 
 namespace Mnemo.Host.Tests.Proofing;
 
-/// <summary>
-/// The proofing routes through TestServer, over the real services and the dictionaries this build
-/// carries. Routing, model binding and the JSON shape are what these tests are about, and a stubbed
-/// service would agree with the handlers by construction.
-/// </summary>
 internal sealed class ProofingHttpHarness : IAsyncDisposable
 {
     private readonly WebApplication _app;
@@ -51,7 +46,6 @@ internal sealed class ProofingHttpHarness : IAsyncDisposable
         _app.MapProofing(loadTimeout);
     }
 
-    /// <summary>The store behind both lists, so a test can read what a request persisted.</summary>
     public MemorySettings Settings { get; }
 
     public HttpClient Client => _client ?? throw new InvalidOperationException("Call StartAsync first.");
@@ -102,7 +96,6 @@ internal sealed class ProofingHttpHarness : IAsyncDisposable
             => Task.FromResult(_values.TryGetValue(key, out var value) && value is not null);
     }
 
-    /// <summary>An engine that never finishes loading, standing in for a word list still being read.</summary>
     internal sealed class NeverReadyEngine : IProofingEngine
     {
         public string Id => "never-ready";
@@ -127,7 +120,6 @@ internal sealed class ProofingHttpHarness : IAsyncDisposable
             => ValueTask.FromResult<IReadOnlyList<ProofingFix>>([]);
     }
 
-    /// <summary>An engine whose one dictionary could not be read, which is what a broken install looks like.</summary>
     internal sealed class UnreadableEngine : IProofingEngine
     {
         public string Id => "unreadable";

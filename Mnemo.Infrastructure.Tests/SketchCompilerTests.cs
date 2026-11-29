@@ -290,10 +290,6 @@ public class SketchCompilerTests
         var previousCulture = System.Threading.Thread.CurrentThread.CurrentCulture;
         try
         {
-            // Use a culture that formats numbers with comma as the decimal separator.
-            // Without invariant formatting, SVG number attributes (and especially the
-            // polygon "points" attribute) would become invalid and the diagram would
-            // render with overlapping nodes, broken arrowheads, and mis-placed labels.
             System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
 
             var result = new SketchCompiler().CompileToSvg("""
@@ -375,23 +371,19 @@ public class SketchCompilerTests
 
         Assert.DoesNotContain(result.Diagnostics, d => d.Severity == SketchDiagnosticSeverity.Error);
 
-        // Every node must appear as a named group with a rect in the SVG.
         foreach (var node in layout.Nodes)
         {
             Assert.Contains($"node:{node.Id}", result.Svg);
         }
 
-        // Count <rect elements: 1 SVG background + 1 per node + 1 per edge with a label.
         var edgesWithLabels = layout.Edges.Count(e => !string.IsNullOrWhiteSpace(e.Label));
         var rectCount = CountSubstring(result.Svg, "<rect");
         Assert.Equal(layout.Nodes.Count + 1 + edgesWithLabels, rectCount);
 
-        // Auth and cache must be at distinct X positions (not overlapping).
         var authNode  = layout.Nodes.Single(n => n.Id == "auth");
         var cacheNode = layout.Nodes.Single(n => n.Id == "cache");
         Assert.NotEqual(authNode.X, cacheNode.X);
 
-        // All nodes should be at non-negative positions.
         foreach (var node in layout.Nodes)
         {
             Assert.True(node.X >= 0, $"Node {node.Id} has negative X={node.X}");
@@ -424,8 +416,6 @@ public class SketchCompilerTests
             """);
 
         Assert.DoesNotContain(result.Diagnostics, d => d.Severity == SketchDiagnosticSeverity.Error);
-        // Diamond renders as polygon (node polygons); arrowheads are also polygons, so just check
-        // that the SVG contains a polygon that is NOT an arrowhead (arrowheads have 3 points, diamond has 4).
         var doc = System.Xml.Linq.XDocument.Parse(result.Svg);
         var polygons = doc.Root!.Descendants()
             .Where(e => e.Name.LocalName == "polygon")
@@ -503,7 +493,6 @@ public class SketchCompilerTests
         var nodeA = layout.Nodes.Single(n => n.Id == "a");
         var nodeB = layout.Nodes.Single(n => n.Id == "b");
 
-        // Group bounding box must contain both nodes
         Assert.True(group.X <= nodeA.X, $"Group left ({group.X}) should be <= node A left ({nodeA.X})");
         Assert.True(group.Y <= nodeA.Y, $"Group top ({group.Y}) should be <= node A top ({nodeA.Y})");
         Assert.True(group.X + group.Width >= nodeB.X + nodeB.Width, "Group right should contain node B");
@@ -538,7 +527,6 @@ public class SketchCompilerTests
         var rtlA = rtl.Nodes.Single(n => n.Id == "a");
         var rtlB = rtl.Nodes.Single(n => n.Id == "b");
 
-        // In LTR: A is to the left of B. In RTL: A should be to the right of B.
         Assert.True(ltrA.X < ltrB.X, "LTR: A before B");
         Assert.True(rtlA.X > rtlB.X, "RTL: A after B (mirrored)");
     }
@@ -554,7 +542,6 @@ public class SketchCompilerTests
         var bttA = btt.Nodes.Single(n => n.Id == "a");
         var bttB = btt.Nodes.Single(n => n.Id == "b");
 
-        // In TTB: A is above B. In BTT: A should be below B.
         Assert.True(ttbA.Y < ttbB.Y, "TTB: A above B");
         Assert.True(bttA.Y > bttB.Y, "BTT: A below B (mirrored)");
     }

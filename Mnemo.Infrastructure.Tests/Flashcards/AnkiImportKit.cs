@@ -12,7 +12,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Builds a small package, imports it into a throwaway collection and hands back what landed.</summary>
 internal static class AnkiImportKit
 {
     internal sealed record Run(
@@ -80,7 +79,6 @@ internal static class AnkiImportKit
         return new Run(result, cards, facts, images);
     }
 
-    /// <summary>A real 1x1 PNG.</summary>
     internal static byte[] Png() => Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
 }

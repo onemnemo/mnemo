@@ -4,11 +4,6 @@ using System.Runtime.InteropServices;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>
-/// Locates the vendored Typst binary + mitex package and compiles source offline, so the
-/// compile-smoke tests exercise the real binary the app ships. Skips gracefully when the binary
-/// has not been restored (a fresh clone before scripts/restore-typst) or on an unsupported RID.
-/// </summary>
 internal static class NoteTypstToolchain
 {
     public static bool Available => BinaryPath != null && PackagePath != null;
@@ -16,11 +11,6 @@ internal static class NoteTypstToolchain
     public static readonly string? BinaryPath = ResolveBinaryPath();
     public static readonly string? PackagePath = ResolvePackagePath();
 
-    // Anchored on the compile-time path of this source file, so the repo is found even when a test
-    // run relocates AppContext.BaseDirectory (the /p:OutDir lock workaround does exactly that, which
-    // otherwise leaves the toolchain "unavailable" and silently no-ops every compile-smoke test).
-    // Falls back to the current directory and the base directory for any run where the source path
-    // is stale (e.g. a checkout moved after build).
     private static string? RepoRoot()
     {
         foreach (var start in new[] { Path.GetDirectoryName(ThisFilePath()), Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
@@ -89,8 +79,6 @@ internal static class NoteTypstToolchain
         return Directory.Exists(path) ? path : null;
     }
 
-    /// <summary>Compiles <paramref name="typstSource"/> to PDF in an isolated workdir with the network
-    /// disabled (empty download cache + vendored package path). Returns the exit code and stderr.</summary>
     public static (int ExitCode, string StdErr) Compile(string typstSource, IReadOnlyDictionary<string, byte[]>? workdirFiles = null)
     {
         if (!Available)

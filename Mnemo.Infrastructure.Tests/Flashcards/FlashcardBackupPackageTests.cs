@@ -18,16 +18,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// What a <c>.mnemo</c> backup has to be worth: everything a collection holds, put back exactly
-/// where it was.
-/// </summary>
-/// <remarks>
-/// The question every test here asks is whether identity survived. A restore that mints fresh ids
-/// hands somebody a copy of their collection rather than their collection, and the difference only
-/// shows up later, when their cloze cards have lost the material behind them and their decks are
-/// scheduled by a profile they never chose.
-/// </remarks>
 public sealed class FlashcardBackupPackageTests
 {
     private static readonly DateTimeOffset Now = new(2026, 3, 4, 9, 0, 0, TimeSpan.Zero);
@@ -93,9 +83,6 @@ public sealed class FlashcardBackupPackageTests
 
         var restored = await ClozeCardsAsync(target);
         Assert.Equal(2, restored.Count);
-        // One fact behind both cards, the same fact id the source had, and each card still knows
-        // which deletion it asks. Without FactId and LayoutKey in the payload these come back as
-        // two unrelated freeform cards and the material behind them is gone.
         Assert.Single(restored.Select(c => c.FactId).Distinct(StringComparer.Ordinal));
         Assert.Equal(
             sourceCards.Select(c => c.FactId).Distinct(StringComparer.Ordinal),
@@ -168,11 +155,6 @@ public sealed class FlashcardBackupPackageTests
         Assert.Equal(11, day.ReviewsDone);
     }
 
-    /// <summary>
-    /// History carried in from another app comes back still marked as carried in. A backup that
-    /// drops the marker hands those answers back as though they had been sat through here, and
-    /// nothing afterwards can tell the two apart again.
-    /// </summary>
     [Fact]
     public async Task A_backup_keeps_imported_history_apart_from_history_answered_here()
     {
@@ -203,11 +185,6 @@ public sealed class FlashcardBackupPackageTests
         Assert.Equal(FlashcardReviewGrade.Hard, restored[2].Grade);
     }
 
-    /// <summary>
-    /// A package written before a review said where it came from carries no marker at all, and the
-    /// honest reading of that silence is that the answer was given here, which is what every row in
-    /// such a package was.
-    /// </summary>
     [Fact]
     public async Task A_review_with_no_recorded_origin_comes_back_as_answered_here()
     {
@@ -233,11 +210,6 @@ public sealed class FlashcardBackupPackageTests
         Assert.Equal("session-old", review.SessionId);
     }
 
-    /// <summary>
-    /// A package somebody means to hand on carries the content and none of the reader's own record
-    /// of answering it. Otherwise a shared deck lands in the recipient's retention figures and in
-    /// the training data their scheduler fits its parameters from.
-    /// </summary>
     [Fact]
     public async Task An_export_carries_the_material_but_not_how_its_author_answered_it()
     {
@@ -252,7 +224,6 @@ public sealed class FlashcardBackupPackageTests
 
         Assert.Empty(await target.Store.ReadAsync((conn, ct) => target.Reviews.ListAllForDeckAsync(conn, "deck-1", ct)));
         Assert.Empty(await target.Store.ReadAsync((conn, ct) => target.DailyStats.ListAllForDeckAsync(conn, "deck-1", ct)));
-        // The material itself still travels, or the cloze cards would arrive with nothing behind them.
         Assert.Equal(2, (await ClozeCardsAsync(target)).Count);
     }
 
@@ -294,9 +265,6 @@ public sealed class FlashcardBackupPackageTests
         Assert.DoesNotContain(page.Items, view => view.Card.Front == "written after the backup");
     }
 
-    /// <summary>
-    /// Replace imports must preserve decks absent from the package, including their cards.
-    /// </summary>
     [Fact]
     public async Task Replacing_leaves_a_deck_the_package_never_carried_alone()
     {
@@ -315,19 +283,12 @@ public sealed class FlashcardBackupPackageTests
         var result = await FlashcardPackageFixture.Handler(h)
             .ImportAsync(FlashcardPackageFixture.ImportContext(package, ImportConflictPolicy.Replace));
 
-        // Asserted before the survival check, which an import that quietly did nothing would also
-        // satisfy.
         Assert.Equal(1, result.ImportedCount);
         var decks = await library.ListDecksAsync();
         Assert.Contains(decks, d => d.Id == foreignDeck.Id);
         Assert.Equal(before, await ReadDeckAsync(h, foreignDeck.Id));
     }
 
-    /// <summary>
-    /// Keeping both is what an import into a collection that already has this content does by
-    /// default, and it must never overwrite what is there or leave two cards fighting over one
-    /// layout of the same material.
-    /// </summary>
     [Fact]
     public async Task Keeping_both_copies_a_collection_beside_itself_without_touching_the_original()
     {
@@ -365,10 +326,6 @@ public sealed class FlashcardBackupPackageTests
         Assert.Empty(await LibraryOf(target).ListDecksAsync());
     }
 
-    /// <summary>
-    /// The layout every shipped package before this one is in. Its database has only the two
-    /// original tables, so reading it has to survive the absence of everything added since.
-    /// </summary>
     [Fact]
     public async Task A_package_in_the_previous_format_still_imports()
     {
@@ -385,8 +342,6 @@ public sealed class FlashcardBackupPackageTests
         Assert.Equal(1, result.ImportedCount);
         var deck = Assert.Single(await LibraryOf(target).ListDecksAsync());
         Assert.Equal("Legacy", deck.Name);
-        // Nothing in the old format names a profile, so the deck lands on the shared standard one
-        // rather than on a reference the deck table would refuse.
         Assert.Equal(FlashcardPreset.StandardPresetId, deck.Header.PresetId);
 
         var cards = new FlashcardCardService(target.Store, target.Cards, target.Schedules, target.Facts, target.Clock);
@@ -396,12 +351,6 @@ public sealed class FlashcardBackupPackageTests
         Assert.Equal(FlashcardFsrsState.Review, view.Schedule.FsrsState);
     }
 
-    /// <summary>
-    /// Material and the layout it was rendered through are one fact about a card, and a package is
-    /// a file somebody can edit. A card naming material with no layout would sit outside the unique
-    /// index that reserves one card per layout, and the material would not count it among the cards
-    /// it has made, which is what decides whether that material is an orphan worth destroying.
-    /// </summary>
     [Fact]
     public async Task A_card_naming_material_with_no_layout_lands_as_a_card_of_its_own()
     {
@@ -450,9 +399,6 @@ public sealed class FlashcardBackupPackageTests
         await using var source = await SeededCollectionAsync();
         var package = await FlashcardPackageFixture.Handler(source).ExportAsync(FlashcardPackageFixture.ExportContext());
 
-        // The collection the backup is being opened against is the one it was taken from, which is
-        // the case the dialog exists for. Two things have happened since: a card was written, and a
-        // deck was made that the file has never heard of.
         await using var target = new FlashcardStoreHarness(Now);
         await target.Store.InitializeAsync();
         await FlashcardPackageFixture.Handler(target).ImportAsync(FlashcardPackageFixture.ImportContext(package));
@@ -472,8 +418,6 @@ public sealed class FlashcardBackupPackageTests
         Assert.Equal(1, evidence.AlreadyHere);
         Assert.Equal(0, evidence.NewHere);
         Assert.Equal(1, evidence.MissingFromPackage);
-        // Only the card written after the backup: the four the file carries come back, and the deck
-        // it never had is not the replace's to touch.
         Assert.Equal(1, evidence.ReplaceWouldDiscard);
     }
 
@@ -492,12 +436,6 @@ public sealed class FlashcardBackupPackageTests
         Assert.Equal(0, evidence.InPackage);
     }
 
-    // ---- The collection every test above works from ------------------------------------------
-
-    /// <summary>
-    /// One deck under a custom profile, holding material of a custom card type and a cloze fact
-    /// with two deletions, with review history and a day's counters behind it.
-    /// </summary>
     private static async Task<FlashcardStoreHarness> SeededCollectionAsync()
     {
         var harness = new FlashcardStoreHarness(Now);
@@ -542,7 +480,6 @@ public sealed class FlashcardBackupPackageTests
             new Dictionary<string, string> { ["text"] = "{{c1::Amiodarone}} is {{c2::class III}}.", ["extra"] = "Antiarrhythmic" },
             new Dictionary<string, IReadOnlyList<FlashcardAttachment>>(), []));
 
-        // Use non-null scheduling fields so a dropped field cannot pass the round-trip comparison.
         var studied = terms.Cards[0];
         await harness.Store.WriteAsync(async (conn, tx, ct) =>
         {
@@ -561,15 +498,9 @@ public sealed class FlashcardBackupPackageTests
         return harness;
     }
 
-    // ---- Reading a collection back ------------------------------------------------------------
-
     private static FlashcardLibraryService LibraryOf(FlashcardStoreHarness h) =>
         new(h.Store, h.Folders, h.Decks, h.Cards, h.Facts, h.Schedules, h.Reviews, h.DailyStats, h.Presets, h.Clock);
 
-    /// <summary>
-    /// Everything a restore is supposed to bring back, as comparable text. Ids are in it on
-    /// purpose: this is the assertion that a restore is a restore rather than a copy.
-    /// </summary>
     private static Task<string> ReadCollectionAsync(FlashcardStoreHarness h) => ReadDeckAsync(h, "deck-1");
 
     private static async Task<string> ReadDeckAsync(FlashcardStoreHarness h, string deckId)
@@ -622,10 +553,6 @@ public sealed class FlashcardBackupPackageTests
             .ToList();
     }
 
-    /// <summary>
-    /// A payload database holding one deck and one review whose JSON has every field a review
-    /// carried before it recorded where the answer came from, and no origin field at all.
-    /// </summary>
     private static byte[] PayloadWithoutReviewOriginBytes()
     {
         var tempPath = Path.Combine(Path.GetTempPath(), $"mnemo-no-origin-{Guid.NewGuid():N}.db");
@@ -704,10 +631,6 @@ public sealed class FlashcardBackupPackageTests
         insert.ExecuteNonQuery();
     }
 
-    /// <summary>
-    /// A payload database in the format shipped before this one: two tables, and a card snapshot
-    /// with no material, no profile and no timestamps.
-    /// </summary>
     private static byte[] LegacyPayloadBytes()
     {
         var tempPath = Path.Combine(Path.GetTempPath(), $"mnemo-legacy-{Guid.NewGuid():N}.db");

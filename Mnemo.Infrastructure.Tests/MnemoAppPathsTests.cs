@@ -4,12 +4,6 @@ using Mnemo.Infrastructure.Common;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>
-/// Collects every test that repoints the data root. The override is a process-wide
-/// environment variable and anything resolving <see cref="MnemoAppPaths"/> reads it
-/// live, so a class in here running beside an unrelated one would hand that one a
-/// temporary profile. Members run on their own.
-/// </summary>
 [CollectionDefinition(DataRootCollection.Name, DisableParallelization = true)]
 public sealed class DataRootCollection
 {
@@ -43,8 +37,6 @@ public sealed class MnemoAppPathsTests
     [Fact]
     public void ResolveDataRoot_KeepsTheShippedLocation_WhenThereIsNoOverride()
     {
-        // Spelled out rather than derived from the accessor: an installed app has no
-        // override, and its profile has to stay at this exact path.
         Assert.Equal(Path.Combine(LocalAppData, "Mnemo"), MnemoAppPaths.ResolveDataRoot(null, LocalAppData));
     }
 

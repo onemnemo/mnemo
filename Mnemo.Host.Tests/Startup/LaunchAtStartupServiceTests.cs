@@ -6,12 +6,6 @@ using Mnemo.Host.Startup;
 
 namespace Mnemo.Host.Tests.Startup;
 
-/// <summary>
-/// Reconciling for real needs a login session to register against, which this suite
-/// does not have. What it can drive directly: where the mac and linux entries live,
-/// what they say, and how the file on disk tracks the enabled flag once a path and a
-/// composer are handed to it.
-/// </summary>
 public sealed class LaunchAtStartupServiceTests
 {
     [Fact]
@@ -36,7 +30,6 @@ public sealed class LaunchAtStartupServiceTests
         Assert.Contains("<string>/Applications/Mnemo.app/Contents/MacOS/Mnemo</string>", plist);
         Assert.Contains("<key>RunAtLoad</key>", plist);
         Assert.Contains("<true/>", plist);
-        // RunAtLoad and not KeepAlive: quitting the app should not have launchd relaunch it.
         Assert.DoesNotContain("KeepAlive", plist);
     }
 
@@ -174,8 +167,6 @@ public sealed class LaunchAtStartupServiceTests
     [Fact]
     public void ResolveAutostartExecutable_IgnoresAppImage_WhenNotLinux()
     {
-        // Mac has no AppImage runtime, and its own executable never moves out from under
-        // itself the way a squashfs mount does, so processPath is already the right answer.
         var executable = LaunchAtStartupService.ResolveAutostartExecutable(
             isLinux: false,
             appImage: "/home/user/Applications/Mnemo.AppImage",
@@ -212,8 +203,6 @@ public sealed class LaunchAtStartupServiceTests
     [Fact]
     public void ApplyToFile_DoesNotRewriteTheFile_WhenTheComposedContentIsUnchanged()
     {
-        // Reconcile runs on every boot; a file that already says the right thing should
-        // not have its timestamp churned for no change.
         using var directory = new TemporaryDirectory();
         using var service = new LaunchAtStartupService(new FakeSettings(), new FakeLogger());
         var path = Path.Combine(directory.Path, "entry.txt");
@@ -251,11 +240,6 @@ public sealed class LaunchAtStartupServiceTests
         Assert.False(File.Exists(path));
     }
 
-    /// <summary>
-    /// Sets one environment variable for the duration of a test and restores whatever
-    /// was there before on dispose. Safe without cross-test isolation: <c>XDG_CONFIG_HOME</c>
-    /// is read nowhere else in the codebase, so no other test observes the change.
-    /// </summary>
     private sealed class EnvironmentVariableScope : IDisposable
     {
         private readonly string _name;

@@ -8,10 +8,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// The count the card type editor asks for before it offers a save: how many cards the proposed
-/// type would take out of the collection, and that asking costs the collection nothing.
-/// </summary>
 public sealed class FlashcardCardTypePreflightTests
 {
     private static readonly DateTimeOffset Now = new(2026, 5, 1, 9, 0, 0, TimeSpan.Zero);
@@ -25,8 +21,6 @@ public sealed class FlashcardCardTypePreflightTests
 
         var preflight = await h.FactService.PreviewCardTypeSaveAsync(WithoutProduction(await VocabularyAsync(h)));
 
-        // Both pieces of material make a Production card. The second one's In context layout is
-        // not firing, so it has no card there to lose.
         Assert.Equal(2, preflight.RemovedCardCount);
         Assert.Equal(2, preflight.AffectedFactCount);
     }
@@ -46,8 +40,6 @@ public sealed class FlashcardCardTypePreflightTests
         };
         var preflight = await h.FactService.PreviewCardTypeSaveAsync(proposed);
 
-        // Only the material with no example loses its Production card. The layout is still listed
-        // under the same id, so a diff of layout ids would have reported nothing at all.
         Assert.Equal(1, preflight.RemovedCardCount);
         Assert.Equal(1, preflight.AffectedFactCount);
     }

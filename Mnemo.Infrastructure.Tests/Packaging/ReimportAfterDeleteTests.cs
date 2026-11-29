@@ -20,11 +20,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Packaging;
 
-/// <summary>
-/// Export an item, delete it the way the app does (into the trash), then import the package back.
-/// The deleted original is invisible to the user, so the import has to land the content as a live
-/// item rather than colliding with the held row and writing nothing.
-/// </summary>
 public sealed class ReimportAfterDeleteTests
 {
     [Theory]
@@ -57,7 +52,6 @@ public sealed class ReimportAfterDeleteTests
         Assert.Equal("gg", Assert.Single(cards).Front);
         Assert.Equal(1, result.ImportedCount);
 
-        // The deleted deck is still in the trash as it was, with its card, ready to be restored.
         Assert.Equal(1, await CountHeldAsync(h, "SELECT COUNT(*) FROM FlashcardDecks WHERE Id = 'deck-1' AND TrashId IS NOT NULL;"));
         Assert.Equal(1, await CountHeldAsync(h, "SELECT COUNT(*) FROM FlashcardCards WHERE Id = 'c1' AND DeckId = 'deck-1' AND TrashId IS NOT NULL;"));
     }
@@ -193,7 +187,6 @@ public sealed class ReimportAfterDeleteTests
         Files = new Dictionary<string, byte[]> { ["notes.db"] = packaged },
     };
 
-    /// <summary>A note service whose every save fails the way a busy or broken database would.</summary>
     private sealed class RefusingNoteService : INoteService
     {
         public List<string> Attempts { get; } = [];

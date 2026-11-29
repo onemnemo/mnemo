@@ -11,7 +11,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Search;
 
-/// <summary>When the cached note text is rebuilt and when it is trusted.</summary>
 public sealed class NoteTextIndexTests
 {
     [Fact]

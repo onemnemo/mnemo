@@ -61,7 +61,6 @@ public sealed class NoteAssetImageLocatorTests : IDisposable
     public void ResolvesBareGuidWithoutExtension()
     {
         var expected = WriteFile(_noteAssetsDir, "a1b2c3d4.png");
-        // The reference arrives without the extension; the store finds it by glob.
         Assert.Equal(expected, Locator().LocateImageFilePath("a1b2c3d4"));
     }
 
@@ -75,7 +74,6 @@ public sealed class NoteAssetImageLocatorTests : IDisposable
     [Fact]
     public void FallsBackToLegacyImagesDirectory()
     {
-        // Nothing in note-assets; the file lives in the shared images directory instead.
         var expected = WriteFile(_imagesDir, "deadbeef.png");
         Assert.Equal(expected, Locator().LocateImageFilePath("deadbeef"));
     }
@@ -97,7 +95,7 @@ public sealed class NoteAssetImageLocatorTests : IDisposable
     [Fact]
     public void RejectsAbsolutePathOutsideKnownDirectories()
     {
-        var outside = WriteFile(_root, "loose.png"); // directly under _root, not under either managed dir
+        var outside = WriteFile(_root, "loose.png");
         Assert.Null(Locator().LocateImageFilePath(outside));
     }
 
@@ -125,7 +123,6 @@ public sealed class NoteAssetImageLocatorTests : IDisposable
     [Fact]
     public void ReturnsNullForRemoteUrl()
     {
-        // A url is neither a managed id nor a rooted path; nothing on disk backs it.
         Assert.Null(Locator().LocateImageFilePath("https://example.com/x.png"));
     }
 

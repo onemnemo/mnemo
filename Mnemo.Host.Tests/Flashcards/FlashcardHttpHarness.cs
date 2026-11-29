@@ -25,13 +25,6 @@ using LogLevel = Mnemo.Core.Enums.LogLevel;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// The flashcards service stack, wired by hand over a throwaway database and mapped onto its
-/// real HTTP routes through TestServer. Built directly rather than through
-/// <c>HostComposition.AddMnemoBackend</c>, which registers the whole backend graph (notes, the single-instance lock) that nothing here exercises; a request still runs the
-/// production endpoint code, model binding included, just over a service graph scoped to
-/// flashcards and search.
-/// </summary>
 internal sealed class FlashcardHttpHarness : IAsyncDisposable
 {
     private readonly string _dbPath;
@@ -43,15 +36,10 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
 
     public FlashcardStore Store { get; }
 
-    /// <summary>The app settings the study day reads its rollover hour from.</summary>
     public Proofing.ProofingHttpHarness.MemorySettings Settings { get; } = new();
 
     public IServiceProvider Services => _app.Services;
 
-    /// <summary>
-    /// Only valid once <see cref="StartAsync"/> has run: <c>TestServer</c> refuses to hand out a
-    /// client for an application that has not been started yet.
-    /// </summary>
     public RecordingNoteTextIndex NoteIndex { get; } = new();
 
     public HttpClient Client => _client ?? throw new InvalidOperationException(
@@ -76,8 +64,6 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
         var logger = new SilentLogger();
         Store = new FlashcardStore(logger, _dbPath);
 
-        // The trash tables live in the same file the collection does, as they do in the app, so a
-        // capture and the write it interrupts cannot end up in two different transactions.
         _trashDatabase = new TrashDatabase(logger, _dbPath);
 
         var clock = new FlashcardClock(TimeProvider.System);
@@ -107,8 +93,6 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
         builder.Services.AddSingleton<IFlashcardLibraryService>(libraryService);
         builder.Services.AddSingleton<IFlashcardCardService>(cardService);
         builder.Services.AddSingleton<IFlashcardRescheduleService>(rescheduleService);
-        // Resolved rather than built above, because the material surface sweeps a card that lost
-        // its layout into the trash and the trash is registered below it.
         builder.Services.AddSingleton<IFlashcardFactService>(sp => new FlashcardFactService(
             Store, facts, cardTypes, cards, materializer, clock, sp.GetRequiredService<ITrashService>()));
         builder.Services.AddSingleton<IFlashcardPresetService>(presetService);
@@ -126,8 +110,6 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
         builder.Services.AddSingleton<IGlobalSearchService, GlobalSearchService>();
         builder.Services.AddSingleton<INoteTextIndex>(NoteIndex);
 
-        // The real trash coordinator over the four flashcard sources, so a delete route runs the
-        // production path rather than a stand in: nothing here is destroyed, it is held.
         builder.Services.AddSingleton(_trashDatabase);
         builder.Services.AddSingleton<ITrashStore>(new TrashStore(_trashDatabase));
         builder.Services.AddSingleton<IAssetCleanupStore>(new AssetCleanupStore(_trashDatabase));
@@ -166,12 +148,8 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
         _started = true;
         _client = _app.GetTestClient();
 
-        // The app initializes the flashcard store at startup, before the trash loop starts, so
-        // building it stays out of the wait for the first pass.
         await Store.InitializeAsync().ConfigureAwait(false);
 
-        // Every trash route, and so every delete route, stays closed until the first reconciliation
-        // pass finishes.
         if (!_libraryOpen)
             return;
 
@@ -179,16 +157,10 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
-    /// <summary>The material service behind the fact routes, for seeding without going through a body.</summary>
     public IFlashcardFactService Facts => _app.Services.GetRequiredService<IFlashcardFactService>();
 
-    /// <summary>The trash coordinator the delete routes run through.</summary>
     public ITrashService Trash => _app.Services.GetRequiredService<ITrashService>();
 
-    /// <summary>
-    /// The library service behind the deck routes, for reaching the outright delete the desktop app
-    /// uses. The HTTP delete route only ever moves a deck to the trash.
-    /// </summary>
     public IFlashcardLibraryService Library => _app.Services.GetRequiredService<IFlashcardLibraryService>();
 
     public async ValueTask DisposeAsync()
@@ -203,7 +175,7 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
         foreach (var suffix in new[] { "", "-wal", "-shm" })
         {
             try { File.Delete(_dbPath + suffix); }
-            catch { /* best effort: a held WAL sidecar is not a test failure */ }
+            catch { }
         }
     }
 
@@ -215,7 +187,6 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
     }
 }
 
-/// <summary>Stands in for a search group the harness has no data for, so its key is a known kind.</summary>
 internal sealed class EmptySearchProvider(string key) : ISearchProvider
 {
     public string ProviderId => key;

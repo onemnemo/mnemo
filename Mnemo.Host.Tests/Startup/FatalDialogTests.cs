@@ -2,12 +2,6 @@ using Mnemo.Host.Startup;
 
 namespace Mnemo.Host.Tests.Startup;
 
-/// <summary>
-/// Showing the dialog itself needs a real desktop, or on Windows a real user32, so
-/// nothing here drives <c>FatalDialog.Show</c>. What is worth pinning down is the
-/// text it builds: whether a person is told where the log went, and how the message
-/// reads when there was nowhere to say that resolved.
-/// </summary>
 public sealed class FatalDialogTests
 {
     private static readonly InvalidOperationException SampleError = new("The socket was already closed.");
@@ -40,8 +34,6 @@ public sealed class FatalDialogTests
     [Fact]
     public void SaysNothingAboutLogs_WhenTheDirectoryCouldNotBeResolved()
     {
-        // Resolving the data root can itself be what is broken, and the message has to
-        // stand on its own rather than claim a location that may not even exist.
         var text = FatalDialog.ComposeMessage(SampleError, "Mnemo has stopped", logsDirectory: null);
 
         Assert.DoesNotContain("written to", text);
@@ -50,8 +42,6 @@ public sealed class FatalDialogTests
     [Fact]
     public void TheStartupAndCrashTitlesReadAsDifferentSentences()
     {
-        // Worth pinning down because the two send a person to different places: one
-        // never opened, and the other was working a moment ago.
         var startup = FatalDialog.ComposeMessage(SampleError, "Mnemo could not start", logsDirectory: null);
         var crash = FatalDialog.ComposeMessage(SampleError, "Mnemo has stopped", logsDirectory: null);
 

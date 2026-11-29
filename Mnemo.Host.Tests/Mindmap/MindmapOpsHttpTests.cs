@@ -9,17 +9,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Mindmap;
 
-/// <summary>
-/// The ops endpoint against a real store, executed rather than asserted about.
-/// <para>
-/// Three things here are load-bearing and none of them can be checked by reading the handler. The
-/// batch has to survive the compact op grammar. A contended revision
-/// has to come back as a 409 the client can rebase on rather than a 400 it would treat as its own
-/// mistake. And the response has to carry a delta pair plus the document order, because the client
-/// folds the redo delta into the map it already holds instead of refetching, and sibling order lives
-/// in the edge array's order, which no set-shaped delta can express.
-/// </para>
-/// </summary>
 public sealed class MindmapOpsHttpTests
 {
     [Fact]
@@ -62,7 +51,6 @@ public sealed class MindmapOpsHttpTests
         Assert.Equal("validation_error", body.Code);
         Assert.Equal(1, body.FailedOpIndex);
 
-        // Nothing partially applied: the parse runs before the service is touched at all.
         Assert.Empty((await h.Service.GetAsync(map.Id)).Value!.Elements);
     }
 
@@ -75,8 +63,6 @@ public sealed class MindmapOpsHttpTests
             { "expectedRevision": {{map.Revision}}, "ops": [ { "op": "add", "nodes": [ { "ref": "n", "t": "one" } ] } ] }
             """), h.Service))).Body).CreatedIds["n"];
 
-        // Two sessions both edit that node from the same starting revision. The first wins; the second
-        // is contending for the same id, which is the case the rebase deliberately will not paper over.
         var first = Parse<MindmapOpsResultDto>((await Execute(await MindmapEndpoints.ApplyOpsAsync(map.Id, Body($$"""
             { "expectedRevision": 2, "ops": [ { "op": "set", "id": "{{nodeId}}", "t": "mine" } ] }
             """), h.Service))).Body);
@@ -104,17 +90,14 @@ public sealed class MindmapOpsHttpTests
             ] }
             """), h.Service))).Body);
 
-        // Redo is what the batch did: both new elements and the hierarchy edge between them.
         Assert.Equal(2, body.Redo!.Elements.Count);
         Assert.Single(body.Redo.Edges);
         Assert.Empty(body.Redo.RemoveElementIds);
 
-        // Undo is its exact inverse: remove what the batch created, restore nothing.
         Assert.Empty(body.Undo!.Elements);
         Assert.Equal(2, body.Undo.RemoveElementIds.Count);
         Assert.Single(body.Undo.RemoveEdgeIds);
 
-        // Order is the whole document's, not the delta's, since that is what the client sorts to.
         var stored = (await h.Service.GetAsync(map.Id)).Value!;
         Assert.Equal(stored.Elements.Select(e => e.Id), body.Order!.Elements);
         Assert.Equal(stored.Edges.Select(e => e.Id), body.Order.Edges);
@@ -155,8 +138,6 @@ public sealed class MindmapOpsHttpTests
             { "expectedRevision": {{seeded.Revision}}, "ops": [ { "op": "del", "ids": [ "{{seeded.CreatedIds["a"]}}" ] } ] }
             """), h.Service))).Body);
 
-        // The undo delta says where the node and its edge belong, and that has to survive the trip to
-        // the client and back: a placement lost in serialization would put A back as the last child.
         var restoreBody = JsonSerializer.Serialize(new RestoreMindmapDto(del.Revision, del.Undo!), MindmapJson.Options);
         var response = await Execute(await MindmapEndpoints.RestoreAsync(map.Id, Body(restoreBody), h.Service));
 
@@ -175,7 +156,6 @@ public sealed class MindmapOpsHttpTests
             { "expectedRevision": {{map.Revision}}, "ops": [ { "op": "add", "nodes": [ { "t": "first" } ] } ] }
             """), h.Service))).Body);
 
-        // Someone else edits, so replaying the delta verbatim would silently revert their work.
         await MindmapEndpoints.ApplyOpsAsync(map.Id, Body($$"""
             { "expectedRevision": {{edit.Revision}}, "ops": [ { "op": "add", "nodes": [ { "t": "second" } ] } ] }
             """), h.Service);
@@ -198,7 +178,6 @@ public sealed class MindmapOpsHttpTests
             """), h.Service))).Body);
         var real = added.CreatedIds["n"];
 
-        // One character off the real id, which is what a stale client or a guessing model produces.
         var typo = real[..^1] + (real[^1] == 'a' ? 'b' : 'a');
         var response = await Execute(await MindmapEndpoints.ApplyOpsAsync(map.Id, Body($$"""
             { "expectedRevision": {{added.Revision}}, "ops": [ { "op": "set", "id": "{{typo}}", "t": "x" } ] }
@@ -207,7 +186,6 @@ public sealed class MindmapOpsHttpTests
         Assert.Equal(StatusCodes.Status404NotFound, response.Status);
         var body = Parse<MindmapEditErrorDto>(response.Body);
         Assert.Equal("not_found", body.Code);
-        // Suggestions read "id: text" so a caller can tell which near-miss it meant, not just that one exists.
         Assert.Contains(body.Suggestions!, s => s.StartsWith(real, StringComparison.Ordinal));
     }
 
@@ -227,7 +205,6 @@ public sealed class MindmapOpsHttpTests
         Assert.Equal(EdgeWidthProfile.Taper, stored.Canvas.EdgeDefaults!.WidthProfile);
         Assert.Equal("palette.3", stored.Canvas.EdgeDefaults.Color);
 
-        // Merged, not replaced: picking a material must not clear the colour chosen beside it.
         await MindmapEndpoints.ApplyOpsAsync(map.Id, Body($$"""
             { "expectedRevision": {{body.Revision}}, "ops": [
               { "op": "layout", "edge_defaults": { "widthProfile": "uniform" } }
@@ -242,8 +219,6 @@ public sealed class MindmapOpsHttpTests
     [Fact]
     public void ADocumentSerializesWithItsContentDiscriminatorIntact()
     {
-        // The whole reason mindmap payloads bypass the host's default serializer: element content is
-        // polymorphic, and the default options write an interface as an empty object.
         var document = new MindmapDocument
         {
             Id = "m1",
@@ -257,8 +232,6 @@ public sealed class MindmapOpsHttpTests
         var round = JsonSerializer.Deserialize<MindmapDocument>(wire, MindmapJson.Options)!;
         Assert.Equal("do it", Assert.IsType<TaskContent>(round.Elements[0].Content).Text);
     }
-
-    // ---- Plumbing ----------------------------------------------------------------------------
 
     private static Stream Body(string json) => new MemoryStream(Encoding.UTF8.GetBytes(json));
 

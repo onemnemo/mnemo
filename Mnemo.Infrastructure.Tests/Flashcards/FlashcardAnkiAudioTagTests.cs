@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Cards hold no audio, so a sound reference must not be left on them as a file name.</summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiAudioTagTests
 {

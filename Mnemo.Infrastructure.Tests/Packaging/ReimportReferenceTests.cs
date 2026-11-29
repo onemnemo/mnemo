@@ -20,11 +20,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Packaging;
 
-/// <summary>
-/// When an item in a package comes back under a fresh id because the trash holds its old one, the
-/// other items in the package that refer to it have to follow it rather than keep pointing at the
-/// trashed original.
-/// </summary>
 public sealed class ReimportReferenceTests
 {
     [Theory]
@@ -143,7 +138,6 @@ public sealed class ReimportReferenceTests
         Assert.Equal(("deck-1", "c1"), (flashcardNode.DeckId, flashcardNode.CardId));
     }
 
-    /// <summary>One installation with notes, flashcards and maps, and the package service over all three.</summary>
     private sealed class Profile : IAsyncDisposable
     {
         public Profile()
@@ -203,7 +197,6 @@ public sealed class ReimportReferenceTests
             Assert.Empty(import.Value!.Warnings);
         }
 
-        /// <summary>The contents of type <typeparamref name="T"/> across every map the library lists.</summary>
         public async Task<IReadOnlyList<T>> LiveNodesAsync<T>() where T : IElementContent
         {
             var library = (await Maps.Service.GetLibraryAsync()).Value!;

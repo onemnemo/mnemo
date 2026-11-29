@@ -4,13 +4,6 @@ using Mnemo.Infrastructure.Services.Statistics;
 
 namespace Mnemo.Infrastructure.Tests.Statistics;
 
-/// <summary>
-/// The store the app actually persists statistics through. Every other statistics test runs the
-/// in-memory double, so nothing else opens the table, writes a tagged value and reads it back
-/// off disk. The store resolves the database from the data root, which this assembly points at
-/// a directory it owns; sitting in the data root collection keeps that root still while a store
-/// is being opened here.
-/// </summary>
 [Collection(DataRootCollection.Name)]
 public sealed class SqliteStatisticsStoreTests
 {
@@ -49,8 +42,6 @@ public sealed class SqliteStatisticsStoreTests
 
         await new SqliteStatisticsStore(logger).InsertAsync(written);
 
-        // A second instance is a fresh connection to the same file: what comes back is what is on
-        // disk, not what the first instance still held.
         var read = await new SqliteStatisticsStore(logger).GetAsync(ns, "daily.summary", "2026-05-01");
 
         Assert.NotNull(read);

@@ -5,9 +5,6 @@ using SaveLostRequest = Mnemo.Host.Lifecycle.LifecycleEndpoints.SaveLostRequest;
 
 namespace Mnemo.Host.Tests.Lifecycle;
 
-/// <summary>
-/// Checks accepted report fields and rejection of values that could inject log records.
-/// </summary>
 public sealed class SaveLostReportTests
 {
     [Fact]
@@ -58,7 +55,6 @@ public sealed class SaveLostReportTests
     [Fact]
     public void ANoteIdCarryingANewlineCannotForgeASecondLine()
     {
-        // Reject arbitrary client text rather than escaping it into the host log.
         Assert.Equal(
             SaveLostOutcome.UnusableNote,
             Resolve(new SaveLostRequest("abc\n[00:00:00] [Warning] [Mnemo.Host] fake", "failed", "close"), out var line));
@@ -90,8 +86,6 @@ public sealed class SaveLostReportTests
     [Fact]
     public void TheIdentifiersThisAppMintsGetThrough()
     {
-        // Note ids are GUID strings, so the allowlist has to cover hex and hyphens and
-        // the cap has to sit above 36.
         Assert.Equal(
             SaveLostOutcome.Recorded,
             Resolve(new SaveLostRequest(Guid.NewGuid().ToString(), "conflict", "close"), out _));

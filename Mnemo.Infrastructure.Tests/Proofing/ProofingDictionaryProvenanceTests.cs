@@ -10,19 +10,10 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Proofing;
 
-/// <summary>
-/// Dictionaries are third-party assets under their own licences, so what ships has to be exactly what
-/// was downloaded from the recorded source. These tests hash the copies in the build output, which is
-/// where the redistributed files come from, so an edited repository file fails here rather than
-/// shipping.
-/// </summary>
 public sealed class ProofingDictionaryProvenanceTests
 {
     private const string ProofingFolder = "Proofing";
 
-    // The publish step drops any file whose relative path contains this. It is an ordinal substring
-    // match, not a folder match, so a dictionary folder named anywhere below it would vanish from every
-    // packaged build with no error at all.
     private const string TrimmedPublishPath = "Dictionaries/Spellcheck";
 
     private static string Root => Path.Combine(AppContext.BaseDirectory, "Dictionaries", ProofingFolder);
@@ -91,7 +82,6 @@ public sealed class ProofingDictionaryProvenanceTests
             Assert.True(File.Exists(path), $"{id} does not ship {licenseFile}.");
             Assert.True(new FileInfo(path).Length > 0, $"{id}'s {licenseFile} is empty.");
 
-            // The licence file has to be one of the hashed files, or nothing stops it drifting.
             Assert.True(
                 language.GetProperty("files").TryGetProperty(licenseFile, out _),
                 $"{id}'s {licenseFile} is not covered by a checksum.");
@@ -111,8 +101,6 @@ public sealed class ProofingDictionaryProvenanceTests
                 .Where(line => line.StartsWith("SET ", StringComparison.Ordinal))
                 .ToArray();
 
-            // A dictionary declaring a code page the runtime cannot resolve loads with every accented
-            // word flagged and nothing else visibly wrong.
             Assert.Equal("SET UTF-8", Assert.Single(directives).TrimEnd());
         }
     }
@@ -120,10 +108,6 @@ public sealed class ProofingDictionaryProvenanceTests
     [Fact]
     public void EveryBundledDictionaryLoadsWithNoAffixWarnings()
     {
-        // CreateFromFiles is extremely lenient: it builds a usable word list out of a malformed affix
-        // file without throwing and without logging, so the warning list is the only place a broken
-        // dictionary announces itself. A code page it cannot resolve shows up here and nowhere else,
-        // and the visible symptom would be every accented word flagged.
         foreach (var language in Manifest().GetProperty("languages").EnumerateArray())
         {
             var id = language.GetProperty("id").GetString()!;
@@ -153,8 +137,6 @@ public sealed class ProofingDictionaryProvenanceTests
     [Fact]
     public void AManifestThatCannotBeParsedLeavesACatalogWithNoLanguages()
     {
-        // The catalog is a singleton that a settings route resolves, so a throw out of its constructor
-        // answered every settings write with an internal error, not only the proofing ones.
         var folder = Path.Combine(Path.GetTempPath(), $"mnemo_proofing_{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         try

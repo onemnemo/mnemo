@@ -11,9 +11,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// What the review log has to look like before a fit is allowed to learn from it.
-/// </summary>
 public sealed class FsrsTrainingSetTests
 {
     private static readonly DateTimeOffset Start = new(2026, 1, 5, 7, 0, 0, TimeSpan.Zero);
@@ -34,10 +31,6 @@ public sealed class FsrsTrainingSetTests
         Assert.Equal(new[] { 0d, 4d, 5d }, chain.Reviews.Select(r => r.ElapsedDays));
     }
 
-    /// <summary>
-    /// A first answer has no interval behind it. Rows written before the log was fixed carry the
-    /// card's age in that column, so the gap is taken from the timestamps and the first is zero.
-    /// </summary>
     [Fact]
     public void The_first_answer_has_no_elapsed_interval()
     {
@@ -117,10 +110,6 @@ public sealed class FsrsTrainingSetTests
         Assert.Equal(new[] { 0d, 4d }, chains[1].Reviews.Select(r => r.ElapsedDays));
     }
 
-    /// <summary>
-    /// A learning step comes back within the hour, where the model says recall is certain. Scoring
-    /// it would hand a lapse an unbounded loss that no parameter can answer for.
-    /// </summary>
     [Fact]
     public void A_same_day_answer_is_replayed_but_not_scored()
     {

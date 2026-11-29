@@ -9,14 +9,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// The deck and card surface through its real routes: create a deck, create a card in it, list
-/// and query cards back, and the guard rails around both (a card needs a deck that exists, a
-/// side only takes so many attachments). Mnemo.Host.Tests had no in-process HTTP harness for
-/// flashcards before this; the mindmap ops endpoints have one calling handlers directly because
-/// those are public static methods, but the flashcard handlers are inline route lambdas, so this
-/// goes through TestServer instead and hits the same routing and model binding the app does.
-/// </summary>
 public sealed class FlashcardCardHttpTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

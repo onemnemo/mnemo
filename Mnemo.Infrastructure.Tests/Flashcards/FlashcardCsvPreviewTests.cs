@@ -9,10 +9,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// The CSV preview has to say what the import will do. The transfer dialog trusts it: a file it
-/// calls importable is offered, and its counts are what the reader sees before pressing Import.
-/// </summary>
 public sealed class FlashcardCsvPreviewTests
 {
     [Fact]
@@ -68,8 +64,6 @@ public sealed class FlashcardCsvPreviewTests
         var adapter = NewAdapter(h);
 
         var csvPath = NewCsvPath();
-        // "Geo" twice, "geo" once (a different deck by exact spelling), and one row with no deck,
-        // which goes to the deck named after the file.
         await File.WriteAllTextAsync(csvPath,
             "deck,front,back\n\"Geo\",\"Q1\",\"A1\"\n\"geo\",\"Q2\",\"A2\"\n\"Geo\",\"Q3\",\"A3\"\n\"\",\"Q4\",\"A4\"\n");
         try

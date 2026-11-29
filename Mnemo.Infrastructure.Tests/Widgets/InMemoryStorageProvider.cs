@@ -4,10 +4,6 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Tests.Widgets;
 
-/// <summary>
-/// In-memory <see cref="IStorageProvider"/> that round-trips values through JSON exactly like
-/// the SQLite provider, including its "Key not found" failure sentinel for absent keys.
-/// </summary>
 internal sealed class InMemoryStorageProvider : IStorageProvider
 {
     private readonly Dictionary<string, string> _store = new(StringComparer.Ordinal);
@@ -33,7 +29,6 @@ internal sealed class InMemoryStorageProvider : IStorageProvider
         }
         catch (JsonException ex)
         {
-            // Mirrors the SQLite provider, which converts deserialization failures into Result failures.
             return Task.FromResult(Result<T?>.Failure($"Failed to load data for key: {key}", ex));
         }
     }

@@ -5,10 +5,6 @@ using Mnemo.Infrastructure.Services;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>
-/// FormatDayHeading must strip the year (and its separators/literals) from the culture's
-/// long-date pattern without disturbing word order, across structurally different cultures.
-/// </summary>
 public sealed class DateDisplayServiceDayHeadingTests
 {
     private sealed class NullLocalizationService : ILocalizationService
@@ -21,7 +17,6 @@ public sealed class DateDisplayServiceDayHeadingTests
         public Task<IEnumerable<LanguageManifest>> GetAvailableLanguagesAsync() => Task.FromResult(Enumerable.Empty<LanguageManifest>());
     }
 
-    // A fixed local date; heading formatting is date-only, so time of day is irrelevant.
     private static readonly DateTime SampleDate = new(2026, 7, 3, 12, 0, 0, DateTimeKind.Local);
 
     private static string HeadingFor(string cultureName)

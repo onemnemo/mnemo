@@ -12,7 +12,6 @@ using static Mnemo.Infrastructure.Tests.Flashcards.OcclusionTestKit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Which card an edit to an occlusion fact keeps, adds or trashes. A kept key keeps the schedule.</summary>
 public sealed class FlashcardOcclusionHistoryTests
 {
     [Fact]
@@ -214,7 +213,6 @@ public sealed class FlashcardOcclusionHistoryTests
         Assert.Single(fact!.MediaOn(FlashcardCardType.OcclusionImageFieldId));
         Assert.Equal("img1", (await LiveCardAsync(h, CardFor(first, "mbb").Id))!.Attachments.Single().Id);
 
-        // The file is still named by the collection, so the cleanup pass keeps it.
         var referenced = await FlashcardAssetReferences.CollectReferencedPathsAsync(h.Store);
         Assert.True(FlashcardAssetReferences.Contains(referenced, "C:/images/img1.png"));
     }

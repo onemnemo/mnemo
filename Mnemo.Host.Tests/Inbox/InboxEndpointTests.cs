@@ -15,7 +15,6 @@ using TemporaryDataRoot = Mnemo.Host.Tests.Flashcards.FlashcardAssetUploadHttpTe
 
 namespace Mnemo.Host.Tests.Inbox;
 
-/// <summary>The inbox routes over the real backend graph on a throwaway profile.</summary>
 [Collection(DataRootCollection.Name)]
 public sealed class InboxEndpointTests
 {

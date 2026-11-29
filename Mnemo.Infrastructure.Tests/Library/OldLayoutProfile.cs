@@ -14,11 +14,6 @@ using Mnemo.Infrastructure.Tests.Widgets;
 
 namespace Mnemo.Infrastructure.Tests.Library;
 
-/// <summary>
-/// A database in the layout before the shared tree: folders in the note key and value rows,
-/// <c>FlashcardFolders</c> and <c>MindmapFolders</c>, and decks that carry a foreign key to the deck
-/// folders. Built by letting every real store create its tables, then putting the old shape back.
-/// </summary>
 internal sealed class OldLayoutProfile : IAsyncDisposable
 {
     private static readonly DateTimeOffset Stamp = new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
@@ -54,7 +49,6 @@ internal sealed class OldLayoutProfile : IAsyncDisposable
 
     public TestLogger Logger => _logger;
 
-    /// <param name="oldLayout">False leaves the database the way a fresh profile of this build looks.</param>
     public static async Task<OldLayoutProfile> CreateAsync(bool oldLayout = true)
     {
         var profile = new OldLayoutProfile();
@@ -113,8 +107,6 @@ internal sealed class OldLayoutProfile : IAsyncDisposable
         return values;
     }
 
-    // ---- Folders -----------------------------------------------------------------------------
-
     public async Task NoteFolderAsync(string id, string name, string? parentId = null, int order = 0, string? heldBy = null)
     {
         await WriteKeyAsync($"note_folder_{id}", new NoteFolder { FolderId = id, Name = name, ParentId = parentId, Order = order });
@@ -143,8 +135,6 @@ internal sealed class OldLayoutProfile : IAsyncDisposable
             "INSERT INTO MindmapFolders (Id, ParentId, Name, SortOrder, TrashId) VALUES ($id, $parent, $name, $order, $trash);",
             ("$id", id), ("$parent", parentId), ("$name", name), ("$order", order), ("$trash", heldBy));
 
-    // ---- Items -------------------------------------------------------------------------------
-
     public async Task NoteAsync(string id, string title, string? folderId, string? heldBy = null)
     {
         await WriteKeyAsync($"note_{id}", new Note { NoteId = id, Title = title, FolderId = folderId });
@@ -160,7 +150,6 @@ internal sealed class OldLayoutProfile : IAsyncDisposable
         }
     }
 
-    /// <summary>A deck with one fact, <paramref name="cards"/> cards made from it, a schedule for each and a review for the first.</summary>
     public async Task DeckAsync(string id, string? folderId, string? heldBy = null, int cards = 0)
     {
         if (!_presetSeeded)
@@ -208,7 +197,6 @@ internal sealed class OldLayoutProfile : IAsyncDisposable
             ("$card", $"card-{id}-0"), ("$deck", id), ("$at", at));
     }
 
-    /// <summary>Creates a map and files it, returning its id.</summary>
     public async Task<string> MapAsync(string title, string? folderId, string? heldBy = null)
     {
         var service = new MindmapDocumentService(Maps, _logger);
@@ -227,8 +215,6 @@ internal sealed class OldLayoutProfile : IAsyncDisposable
             """,
             ("$id", entryId), ("$kind", kind), ("$item", itemId), ("$title", title), ("$state", state),
             ("$at", Stamp.ToString("O")), ("$expires", Stamp.AddDays(3650).ToString("O")));
-
-    // ---- Plumbing ----------------------------------------------------------------------------
 
     private async Task ApplyOldLayoutAsync()
     {

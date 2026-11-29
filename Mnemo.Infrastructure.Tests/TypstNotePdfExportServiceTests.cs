@@ -5,19 +5,13 @@ using Mnemo.Infrastructure.Services.Notes.Pdf;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>
-/// Exercises PDF export against the vendored Typst binary. Skips when the binary is absent.
-/// </summary>
 public sealed class TypstNotePdfExportServiceTests
 {
-    // 1x1 RGBA PNG with a valid IDAT CRC (Typst's decoder rejects a bad CRC).
     private const string OnePixelPngBase64 =
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4////fwAJ+wP99djxmgAAAABJRU5ErkJggg==";
 
     private static TypstBinaryProvider SourceTreeProvider()
     {
-        // The test output has no copied runtime; point the provider at the source tree, whose layout
-        // (binaries/<rid>, typst-packages) matches what the build copies beside the app.
         var runtimeRoot = Path.GetDirectoryName(NoteTypstToolchain.PackagePath!)!;
         return new TypstBinaryProvider(runtimeRoot);
     }
@@ -98,7 +92,6 @@ public sealed class TypstNotePdfExportServiceTests
             Leaf(BlockType.Text, "Body."),
             Leaf(BlockType.Image, "", new ImagePayload(Path: "Z:/does/not/exist.png", Alt: "gone", Width: 40)));
 
-        // An unresolved image must degrade to alt text, not throw or abort the compile.
         var bytes = await Service().GeneratePdfAsync(note, new NotePdfExportOptions());
         Assert.True(IsPdf(bytes));
     }
@@ -123,7 +116,6 @@ public sealed class TypstNotePdfExportServiceTests
         Directory.CreateDirectory(workDir);
         try
         {
-            // Unclosed function call: a hard parse error the binary reports on stderr with a non-zero exit.
             var ex = await Assert.ThrowsAsync<TypstCompileException>(
                 () => compiler.CompilePdfAsync("#box(", workDir));
             Assert.False(string.IsNullOrWhiteSpace(ex.StdErr), "The compile error should carry Typst's stderr.");

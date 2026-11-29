@@ -3,14 +3,6 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Tests.Search;
 
-/// <summary>
-/// The global search response as it crosses the wire. <see cref="SearchResultItem.NavigationTarget"/>
-/// carries an <c>object? Parameter</c> the desktop shell hands straight to its in-process
-/// navigation, which does not survive JSON. This is the contract that every provider's navigation
-/// need still reaches the client through a plain field instead: <c>Id</c> for deck, note and
-/// setting hits; <see cref="SearchFlashcardMetadataDto.DeckId"/> for flashcard hits; <c>Href</c> for
-/// navigation hits.
-/// </summary>
 public sealed class SearchDtoTests
 {
     [Fact]

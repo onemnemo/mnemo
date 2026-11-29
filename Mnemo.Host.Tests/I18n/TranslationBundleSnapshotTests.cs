@@ -3,13 +3,7 @@ using System.Text;
 
 namespace Mnemo.Host.Tests.I18n;
 
-/// <summary>
-/// Holds the served bundle to a recorded fingerprint, so moving where translations are
-/// registered from can be shown to have moved nothing else. The recording covers all five
-/// cultures down to the value of every string; a relocation that keeps the bundle intact
-/// leaves it untouched, and anything else names the culture and the namespace that shifted.
-/// Set MNEMO_I18N_SNAPSHOT_UPDATE to 1 to rewrite the recording instead of checking it.
-/// </summary>
+// Set MNEMO_I18N_SNAPSHOT_UPDATE to 1 to rewrite the recording.
 public sealed class TranslationBundleSnapshotTests
 {
     private const string UpdateVariable = "MNEMO_I18N_SNAPSHOT_UPDATE";
@@ -24,8 +18,6 @@ public sealed class TranslationBundleSnapshotTests
 
         if (Environment.GetEnvironmentVariable(UpdateVariable) == "1")
         {
-            // Written in the platform's own line endings, so rerecording an unchanged bundle
-            // reproduces the file a checkout put there rather than reporting it modified.
             await File.WriteAllTextAsync(
                 path, serving.Replace("\n", Environment.NewLine), new UTF8Encoding(false));
             return;
@@ -42,7 +34,6 @@ public sealed class TranslationBundleSnapshotTests
         Assert.Fail(Describe(recorded, serving, path));
     }
 
-    /// <summary>Reads line endings out of the comparison; a checkout can supply either.</summary>
     private static string Normalize(string text) => text.Replace("\r\n", "\n");
 
     private static string RecordingPath([CallerFilePath] string testFile = "")

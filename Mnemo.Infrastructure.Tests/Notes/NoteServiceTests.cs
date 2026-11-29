@@ -2,15 +2,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Tests.Notes;
 
-/// <summary>
-/// What the note library read path answers: the order it hands notes back in, what a held note is
-/// missing from, and the filing fields a new note's placement is computed against.
-/// <para>
-/// These are the observable facts the notes list endpoint and the note create endpoint are built on,
-/// so they are pinned here rather than left to be rediscovered from the implementation. Nothing here
-/// names a persistence strategy: every assertion is about what a caller sees.
-/// </para>
-/// </summary>
 public sealed class NoteServiceTests
 {
     [Fact]
@@ -26,11 +17,6 @@ public sealed class NoteServiceTests
         Assert.Equal([newest.NoteId, middle.NoteId, oldest.NoteId], listed);
     }
 
-    /// <summary>
-    /// Two notes stamped at the same instant come back in the order the index holds them, because the
-    /// sort is stable over the index walk. Anything that reproduces the ordering has to reproduce this
-    /// too, or a corpus with a shared timestamp lists in a different order than it used to.
-    /// </summary>
     [Fact]
     public async Task Notes_modified_at_the_same_instant_keep_the_order_the_index_holds()
     {
@@ -47,11 +33,6 @@ public sealed class NoteServiceTests
         Assert.Equal([first.NoteId, second.NoteId, third.NoteId], listed);
     }
 
-    /// <summary>
-    /// The library is assembled from the index and the trash map together: the held note keeps its
-    /// index entry, because the asset sweep reads that index to decide which images are still spoken
-    /// for, and is dropped by the map lookup instead.
-    /// </summary>
     [Fact]
     public async Task A_note_the_trash_holds_is_missing_from_the_library_but_not_from_the_index()
     {
@@ -83,12 +64,6 @@ public sealed class NoteServiceTests
         Assert.Equal([real.NoteId], listed);
     }
 
-    /// <summary>
-    /// Creating a note appends it after the last note filed in the same folder, and works that out
-    /// from this list. What it needs from every entry is the folder it is filed in and the position it
-    /// holds there, and it must not see a held note, or a deleted note would keep pushing new ones
-    /// down the folder.
-    /// </summary>
     [Fact]
     public async Task The_library_carries_the_filing_a_new_notes_placement_is_computed_from()
     {
@@ -116,8 +91,6 @@ public sealed class NoteServiceTests
         string? folderId = null,
         int order = 0)
     {
-        // Seeded straight into storage rather than through the writer, because every write path stamps
-        // ModifiedAt with the current instant and these tests are about a corpus with a history.
         return await h.SeedAsync(new Note
         {
             Title = title,

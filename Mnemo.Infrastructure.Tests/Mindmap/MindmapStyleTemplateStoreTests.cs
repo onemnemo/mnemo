@@ -6,9 +6,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
-/// <summary>
-/// Covers persistence of user style templates and the provider that merges them with the built-ins.
-/// </summary>
 public sealed class MindmapStyleTemplateStoreTests
 {
     [Fact]
@@ -81,8 +78,8 @@ public sealed class MindmapStyleTemplateStoreTests
 
         Assert.Equal("My Look", Assert.Single(provider.UserTemplates).Name);
         Assert.Equal(MindmapBuiltInTemplates.All.Count + 1, provider.All.Count);
-        Assert.NotNull(provider.ById("mine"));                          // user template resolves
-        Assert.NotNull(provider.ById(MindmapBuiltInTemplates.DefaultId)); // built-in still resolves
+        Assert.NotNull(provider.ById("mine"));
+        Assert.NotNull(provider.ById(MindmapBuiltInTemplates.DefaultId));
     }
 
     [Fact]

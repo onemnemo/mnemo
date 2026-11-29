@@ -3,11 +3,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>
-/// Notes travel between versions: a file written by a newer build gets opened by an older one, and
-/// a note saved on one machine syncs to another. A block this build cannot read has to survive that
-/// round trip, because the alternative is that opening a note quietly deletes part of it.
-/// </summary>
 public class BlockJsonUnknownTests
 {
     private static Block Read(string json) => JsonSerializer.Deserialize<Block>(json)!;

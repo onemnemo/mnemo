@@ -5,10 +5,6 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Tests.Trash;
 
-/// <summary>
-/// What the application does about the states an interrupted operation leaves in the database.
-/// Every test here plants such a state directly and then starts the trash over it.
-/// </summary>
 public sealed class TrashReconcileTests
 {
     [Fact]

@@ -11,10 +11,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// A day with no reviews has to reach the client as an explicit null, and a day of only failed
-/// answers as a real 0. Either one dropped from the wire reads wrong in the widget.
-/// </summary>
 public sealed class RetentionTrendWireTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

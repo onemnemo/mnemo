@@ -8,12 +8,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
-/// <summary>
-/// A stored JSON column that cannot be parsed falls back to an empty value rather than throwing, but
-/// that fallback is exactly the moment a caller most needs to know something is wrong: saving the row
-/// again writes the empty value back and the original content is gone for good. These tests prove the
-/// fallback is reported through <see cref="ILoggerService"/> when a repository is given one.
-/// </summary>
 public sealed class FlashcardSqlMapLoggingTests
 {
     [Fact]

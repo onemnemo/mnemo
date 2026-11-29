@@ -11,7 +11,6 @@ using static Mnemo.Infrastructure.Tests.Flashcards.OcclusionTestKit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Restoring an occlusion card a save swept away, and the cases where the restore must change nothing.</summary>
 public sealed class FlashcardOcclusionRestoreTests
 {
     private static async Task<(FlashcardFactSaved First, string CardB, string EntryId)> DeletedMaskAsync(

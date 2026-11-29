@@ -42,7 +42,6 @@ public sealed class ProofingMnemoPayloadHandlerTests
         var exported = await handler.ExportAsync(Export()).ConfigureAwait(false);
 
         var (target, personal, _, _) = Empty();
-        // Added since the backup was taken. A restore is not licence to take it back.
         await personal.AddAsync("debounce", null, CancellationToken.None);
         await personal.AddAsync("Ordbanken", null, CancellationToken.None);
 
@@ -88,8 +87,6 @@ public sealed class ProofingMnemoPayloadHandlerTests
     public async Task TheWarningCountsOnlyTheWordsThatWereSkipped()
     {
         var (handler, _, _, ignores) = Empty();
-        // Full, so the word this package holds for it cannot be stored either. That skip raises the
-        // running total, which is what the warning used to report.
         for (var i = 0; i < ignores.MaxWordsPerNote; i++)
             await ignores.AddAsync("note-b", $"term{i}", CancellationToken.None);
 
@@ -101,8 +98,6 @@ public sealed class ProofingMnemoPayloadHandlerTests
             }
             """)).ConfigureAwait(false);
 
-        // A run of digits is not something the checker can ever ask about, so of the two words in
-        // the file it is the only one skipped.
         Assert.Equal(2, result.SkippedCount);
         var warning = Assert.Single(result.Warnings);
         Assert.Equal("ProofingWordsSkipped", warning.Key);
@@ -176,7 +171,6 @@ public sealed class ProofingMnemoPayloadHandlerTests
         Files = exported.Files.ToDictionary(pair => pair.Key, pair => pair.Value)
     };
 
-    /// <summary>A package holding exactly the file text given, for the shapes an export never writes.</summary>
     private static MnemoPayloadImportContext Import(string json) => new()
     {
         Entry = new MnemoPackageEntry { PayloadType = "proofing", Path = "payloads/proofing" },

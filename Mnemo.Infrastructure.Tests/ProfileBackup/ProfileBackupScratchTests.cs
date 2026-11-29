@@ -59,13 +59,11 @@ public sealed class ProfileBackupScratchTests
         ProfileBackupService? service = null;
         service = profile.Service(checkpoint: _ =>
         {
-            // Wait for the backup's own sweep so no two sweeps overlap, and prove it ran.
             service!.LastSweep.GetAwaiter().GetResult();
             Assert.False(Directory.Exists(leftoverScratch));
             Assert.False(File.Exists(leftoverBuild));
             Assert.False(File.Exists(datedBuild));
             liveBuild = Directory.GetFiles(outFolder, ".profile.mnemo-backup.*.building").Single(path => path != foreignId);
-            // The finished archive is closed here, so only in-process tracking keeps it safe.
             using (new FileStream(liveBuild, FileMode.Open, FileAccess.Read, FileShare.None))
             {
             }
@@ -168,7 +166,6 @@ public sealed class ProfileBackupScratchTests
 
     private static string NewId() => Guid.NewGuid().ToString("N");
 
-    // A junction needs no privilege on Windows, where a symbolic link can.
     private static void CreateDirectoryLink(string link, string target)
     {
         if (!OperatingSystem.IsWindows())

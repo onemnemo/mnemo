@@ -129,8 +129,6 @@ public sealed class ProofingServiceTests
     [Fact]
     public async Task ALanguageWhoseWordListCouldNotBeReadDoesNotEmptyTheIntersection()
     {
-        // A failed read answers with no issues, which is indistinguishable from a clean paragraph.
-        // Counting it would turn one broken dictionary into spell checking that is quietly off.
         var (service, _, _, _, _, engine) = Build("myocyte");
         engine.Unreadable.Add("es-ES");
 
@@ -181,8 +179,6 @@ public sealed class ProofingServiceTests
     [Fact]
     public async Task AStoredEmptySetMeansNothingIsChecked()
     {
-        // Switching the last language off is a choice. Falling back here would hand back the
-        // language the user just removed, and the settings page could never show its empty state.
         var (service, settings, _, _, _, _) = Build("myocyte");
         await settings.SetAsync(ProofingService.LanguageKey, "es-ES");
         await settings.SetAsync(ProofingService.LanguagesKey, Array.Empty<string>());
@@ -245,7 +241,6 @@ public sealed class ProofingServiceTests
     [Fact]
     public async Task AnOlderEditorLanguageWithNoDictionaryFallsBackToEnglish()
     {
-        // The real profile this shipped against holds "nb", which has no bundled dictionary.
         var (service, settings, _, _, _, _) = Build();
         await settings.SetAsync(ProofingService.LegacyLanguageKey, "nb");
 
@@ -376,7 +371,6 @@ public sealed class ProofingServiceTests
         await service.GetStatusAsync(null, CancellationToken.None);
         var english = status.Languages.Single(l => l.Id == "en-US");
 
-        // Broken rather than loading, or the client would poll for a ready that never comes.
         Assert.True(english.Installed);
         Assert.Equal(ProofingLanguageState.Broken, english.State);
         Assert.Equal(0, engine.CheckCount);

@@ -11,9 +11,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Checks removal of package image tokens and preservation of unmatched bare filenames.
-/// </summary>
 public sealed class FlashcardPackageImageTokenTests
 {
     private const string AlicePath = @"C:\Users\alice\AppData\Local\Mnemo\images\9f2.png";
@@ -22,7 +19,6 @@ public sealed class FlashcardPackageImageTokenTests
     [Fact]
     public async Task Restore_PackageWrittenOnAnotherMachine_DropsTheTokenNamingItsPicture()
     {
-        // Use a literal Windows path to exercise cross-platform separator handling.
         var card = await RestoreSingleCardAsync($"Cell?\n\n![a diagram]({AlicePath})", "9f2.png");
 
         Assert.Equal("Cell?", card.Front);
@@ -31,8 +27,6 @@ public sealed class FlashcardPackageImageTokenTests
     [Fact]
     public async Task Restore_TokenWhoseNameTheGrammarCannotReach_StillLosesTheAccountItNames()
     {
-        // A closing parenthesis truncates the matched path before its filename. The unmatched
-        // suffix remains in the card text.
         var card = await RestoreSingleCardAsync($"Cell?\n\n![a diagram]({AliceParenthesisedPath})", "9f2.png");
 
         Assert.DoesNotContain("alice", card.Front, StringComparison.Ordinal);
@@ -76,15 +70,11 @@ public sealed class FlashcardPackageImageTokenTests
         var page = await targetCards.ListCardsAsync(new FlashcardCardQuery(importedDeck.Id));
         var card = Assert.Single(page.Items).Card;
 
-        // Unmatched bare filenames must remain unchanged.
         Assert.Contains("![see fig 4](fig4)", card.Front, StringComparison.Ordinal);
         Assert.DoesNotContain("diagram.png", card.Front, StringComparison.Ordinal);
         Assert.Single(card.Attachments);
     }
 
-    /// <summary>
-    /// Restores a hand-built package so the exporter cannot normalize the token under test.
-    /// </summary>
     private static async Task<Flashcard> RestoreSingleCardAsync(string front, string packagedFileName)
     {
         var snapshot = new FlashcardPayloadSnapshot();

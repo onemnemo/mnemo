@@ -14,8 +14,6 @@ namespace Mnemo.Infrastructure.Tests.Flashcards;
 
 public sealed class FlashcardServiceTests
 {
-    // --- Preset service ---
-
     [Fact]
     public async Task GetOrCreateStandard_IsIdempotent()
     {
@@ -45,8 +43,6 @@ public sealed class FlashcardServiceTests
         Assert.False(deleted);
         Assert.Single(await presetSvc.ListPresetsAsync());
     }
-
-    // --- Card service ---
 
     [Fact]
     public async Task CreateCard_InsertsContentAndInitialSchedule()
@@ -108,8 +104,6 @@ public sealed class FlashcardServiceTests
         Assert.Single(reloaded!.Tags);
     }
 
-    // --- Study service ---
-
     [Fact]
     public async Task GetDueCounts_CapsNewCardsByPresetLimit()
     {
@@ -126,7 +120,7 @@ public sealed class FlashcardServiceTests
 
         var counts = await study.GetDueCountsAsync(deck.Id);
 
-        Assert.Equal(2, counts.New); // 5 new cards, capped to NewPerDay = 2
+        Assert.Equal(2, counts.New);
     }
 
     [Fact]
@@ -193,7 +187,6 @@ public sealed class FlashcardServiceTests
         var card = await cardSvc.CreateCardAsync(Draft(deckId, "Q", "A"));
         var now = DateTimeOffset.UtcNow;
 
-        // Study service whose daily-stats write throws after the schedule + review writes.
         var study = new FlashcardStudyService(h.Store, h.Decks, h.Schedules, h.Presets, h.Reviews, new ThrowingDailyStats(), h.Cards, h.Facts, new FsrsScheduler(h.Clock), h.Clock);
         var entry = new FlashcardReviewEntry(
             new FlashcardSchedule(card.Id, now.AddDays(3), 6, 5, 1, 0, FlashcardFsrsState.Review, 0, now),
@@ -204,8 +197,8 @@ public sealed class FlashcardServiceTests
 
         var sched = await h.Store.ReadAsync((c, ct) => h.Schedules.GetAsync(c, card.Id, ct));
         var reviews = await h.Store.ReadAsync((c, ct) => h.Reviews.CountForDeckAsync(c, deckId, ct));
-        Assert.Equal(FlashcardFsrsState.New, sched!.FsrsState); // schedule write rolled back
-        Assert.Equal(0, reviews);                               // review append rolled back
+        Assert.Equal(FlashcardFsrsState.New, sched!.FsrsState);
+        Assert.Equal(0, reviews);
     }
 
     [Fact]
@@ -217,7 +210,6 @@ public sealed class FlashcardServiceTests
         var study = NewStudy(h);
         var card = await cardSvc.CreateCardAsync(Draft(deckId, "Q", "A"));
         var now = DateTimeOffset.UtcNow;
-        // The card is already in review, so undoing gives the day's review cap its slot back.
         var priorSchedule = new FlashcardSchedule(card.Id, now, 4, 5, 2, 0, FlashcardFsrsState.Review, 0, now.AddDays(-4));
         await h.Store.WriteAsync((c, tx, ct) => h.Schedules.UpsertAsync(c, tx, priorSchedule, ct));
 
@@ -240,8 +232,6 @@ public sealed class FlashcardServiceTests
         Assert.Equal(0, stat.ReviewsDone);
     }
 
-    // --- Stats service ---
-
     [Fact]
     public async Task TrueRetention_CountsNonAgainOverScheduledReviews()
     {
@@ -250,7 +240,6 @@ public sealed class FlashcardServiceTests
         var stats = new FlashcardStatsService(h.Store, h.Reviews, h.TestAttempts, h.Decks, h.Presets, h.Clock);
         var now = DateTimeOffset.UtcNow;
 
-        // 3 passed (Good/Hard/Easy) + 1 failed (Again), all in Review state.
         foreach (var (grade, i) in new[]
                  {
                      (FlashcardReviewGrade.Good, 0), (FlashcardReviewGrade.Hard, 1),
@@ -263,7 +252,7 @@ public sealed class FlashcardServiceTests
         }
 
         var retention = await stats.GetTrueRetentionAsync(deckId);
-        Assert.Equal(75, retention); // 3 of 4
+        Assert.Equal(75, retention);
     }
 
     [Fact]
@@ -273,7 +262,6 @@ public sealed class FlashcardServiceTests
         var deckId = await h.SeedDeckAsync();
         var stats = new FlashcardStatsService(h.Store, h.Reviews, h.TestAttempts, h.Decks, h.Presets, h.Clock);
 
-        // Every answer today failed, so today is a real 0%; yesterday nobody studied at all.
         await h.Store.WriteAsync((c, tx, ct) => h.Reviews.AppendAsync(c, tx, new FlashcardReviewLog(
             FlashcardReviewLog.Unassigned, "c0", deckId, "s1", FlashcardReviewGrade.Again, h.Clock.Now, 0, 1, null, null,
             FlashcardFsrsState.Review, FlashcardFsrsState.Review), ct));
@@ -307,11 +295,6 @@ public sealed class FlashcardServiceTests
         Assert.Equal(25, summary.DeltaVsPrevious);
     }
 
-    /// <summary>
-    /// Reviews and test attempts carry no foreign key to their deck, so a deleted deck's rows
-    /// stay behind. A stats read for that deck id has to answer the same way it would for one
-    /// that never existed, not with the real numbers the gone deck left on disk.
-    /// </summary>
     [Fact]
     public async Task StatsReads_TreatAGoneDeckAsOneWithNoHistory_NotTheRowsItLeftBehind()
     {
@@ -334,8 +317,6 @@ public sealed class FlashcardServiceTests
         Assert.Empty(await stats.GetTestTrendAsync(goneDeckId));
     }
 
-    // --- Library service ---
-
     [Fact]
     public async Task CreateDeck_SeedsStandardPreset_AndListsSummaryWithCounts()
     {
@@ -352,8 +333,6 @@ public sealed class FlashcardServiceTests
         Assert.Equal(2, summary.TotalCards);
         Assert.Equal(FlashcardPreset.StandardPresetId, summary.Header.PresetId);
     }
-
-    // --- helpers ---
 
     private static FlashcardCardDraft Draft(string deckId, string front, string back) =>
         new(deckId, FlashcardType.Classic, front, back, Array.Empty<string>(), Array.Empty<FlashcardAttachment>());

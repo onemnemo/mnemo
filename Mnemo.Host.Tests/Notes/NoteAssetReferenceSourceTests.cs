@@ -102,8 +102,6 @@ public sealed class NoteAssetReferenceSourceTests
     [Fact]
     public async Task CollectsAnUploadedCover()
     {
-        // The one reference a note can hold outside its blocks. Miss it and the sweep calls the
-        // cover an orphan, deleting it the first time it is past the grace window.
         AddNote("n1");
         Stored("n1").Cover = "asset:cover1.png";
 
@@ -125,9 +123,6 @@ public sealed class NoteAssetReferenceSourceTests
     [Fact]
     public async Task CollectsFilesNamedInsideAPayloadThisBuildCannotRead()
     {
-        // A block written by a newer version keeps its payload verbatim, so the file it names
-        // is still in use while being invisible to the walk over known payloads. Missing it
-        // deletes the image of a block the user can still see in the version that wrote it.
         AddNote("n1", new Block
         {
             Type = BlockType.Text,
@@ -149,7 +144,6 @@ public sealed class NoteAssetReferenceSourceTests
             UnknownPayloadJson = """{"kind":"timeline","start":1969,"source":"https://example.com/x.png"}""",
         });
 
-        // Only the shapes a stored file can take count, so a URL and a number are not references.
         Assert.DoesNotContain("https://example.com/x.png", await Source().CollectReferencedIdsAsync());
     }
 
@@ -158,16 +152,12 @@ public sealed class NoteAssetReferenceSourceTests
     {
         AddNote("n1", ImageBlock("aaaa.png"), new Block { Type = BlockType.Text, UnknownPayloadJson = "{" });
 
-        // Refusing to walk it must not cost the references the rest of the corpus does hold.
         Assert.Contains("aaaa.png", await Source().CollectReferencedIdsAsync());
     }
 
     [Fact]
     public async Task ToleratesNotesWithoutBlocksAndAMissingIndex()
     {
-        // A profile with no notes yet has no index row at all, since the first note save writes
-        // it; a profile whose only uploads belong to mind maps is one. That is a real empty
-        // corpus, not a read failure, and a sweep that refused it would never clean those uploads.
         Assert.Empty(await Source().CollectReferencedIdsAsync());
 
         AddNote("n1");
@@ -178,8 +168,6 @@ public sealed class NoteAssetReferenceSourceTests
     [Fact]
     public async Task FailsClosedWhenTheIndexCannotBeRead()
     {
-        // A sweep keyed off "no references found" must never mistake unreadable for empty:
-        // that mistake deletes every stored image in one pass.
         AddNote("n1", ImageBlock("aaaa.png"));
         _storage.FailingKeys.Add(NoteCommitStore.IndexKey);
 
@@ -205,10 +193,6 @@ public sealed class NoteAssetReferenceSourceTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => Source().CollectReferencedIdsAsync());
     }
 
-    /// <summary>
-    /// Keeps the provider's read contract: an absent key fails with no exception, an unreadable
-    /// one fails with the exception attached. The source tells the two apart on exactly that.
-    /// </summary>
     [Fact]
     public async Task AnImageSharedByTwoNotesSurvivesTheFirstDeleteAndGoesAfterTheSecondOnceNoSessionIsOpen()
     {

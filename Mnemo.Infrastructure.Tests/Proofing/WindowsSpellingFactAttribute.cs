@@ -6,10 +6,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Proofing;
 
-/// <summary>
-/// A fact that is skipped unless this is Windows and the system checker lists the language it
-/// needs, or any language when none is named.
-/// </summary>
 internal sealed class WindowsSpellingFactAttribute : FactAttribute
 {
     private static readonly Lazy<IReadOnlyList<string>> Installed = new(ReadInstalled);
@@ -34,7 +30,6 @@ internal sealed class WindowsSpellingFactAttribute : FactAttribute
     }
 }
 
-/// <summary>A fact that is skipped unless this is Windows.</summary>
 internal sealed class WindowsOnlyFactAttribute : FactAttribute
 {
     public WindowsOnlyFactAttribute()

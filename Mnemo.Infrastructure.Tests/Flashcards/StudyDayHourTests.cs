@@ -9,10 +9,8 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Whatever hour a deck's own preset holds, the study day hour decides the day.</summary>
 public sealed class StudyDayHourTests
 {
-    // Half past one in the morning UTC. Rolling over at midnight this is the 11th, at four or nine the 10th.
     private static readonly DateTimeOffset Instant = new(2026, 3, 11, 1, 30, 0, TimeSpan.Zero);
 
     private static async Task<(FlashcardStudyService Study, string DeckId)> SetUpAsync(
@@ -64,8 +62,6 @@ public sealed class StudyDayHourTests
         var session = await study.StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Review));
         await session.GradeAsync(FlashcardReviewGrade.Easy);
 
-        // Standard rolls over at four, so 01:30 on the 11th is still the 10th. The deck's nine would say the same,
-        // so the due date is what tells them apart.
         Assert.Equal(1, (await StatAsync(h, deckId, "2026-03-10")).NewIntroduced);
         var schedule = await study.GetScheduleAsync((await h.Store.ReadAsync((c, ct) => h.Cards.ListByDeckAsync(c, deckId, ct)))[0].Id);
         Assert.Equal(4, schedule!.DueDate.UtcDateTime.Hour);

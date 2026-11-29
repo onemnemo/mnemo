@@ -12,10 +12,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// A multi-deck CSV names each deck with the folders it sits in, joined by <c>::</c> the way Anki
-/// does, so two decks that share a name in different folders come back apart and in place.
-/// </summary>
 public sealed class FlashcardCsvDeckPathTests
 {
     [Fact]
@@ -84,7 +80,6 @@ public sealed class FlashcardCsvDeckPathTests
         try
         {
             var landed = await ImportAsync(csv);
-            // A cell that is nothing but separators names no folder, so it stays the deck's name.
             Assert.Equal(new[] { "::: two", "A/B: one" }, landed);
         }
         finally
@@ -101,7 +96,6 @@ public sealed class FlashcardCsvDeckPathTests
             [new FlashcardCardDraft(deck.Id, FlashcardType.Classic, front, "back", Array.Empty<string>(), Array.Empty<FlashcardAttachment>())]);
     }
 
-    /// <summary>Builds a library, exports every deck in it, and returns the file.</summary>
     private static async Task<string> ExportAsync(Func<FlashcardLibraryService, FlashcardCardService, Task> build)
     {
         await using var h = new FlashcardStoreHarness();
@@ -116,7 +110,6 @@ public sealed class FlashcardCsvDeckPathTests
         return csv;
     }
 
-    /// <summary>Imports into a clean profile and lists each card as "folder/.../deck: front", sorted.</summary>
     private static async Task<string[]> ImportAsync(string csv)
     {
         await using var h = new FlashcardStoreHarness();

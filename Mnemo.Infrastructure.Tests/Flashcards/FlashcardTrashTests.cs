@@ -13,22 +13,11 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// The flashcard collection's side of the trash: what a held row is invisible to, what it survives,
-/// what a deck or a piece of material takes with it, and where each of them comes back to.
-/// </summary>
 public sealed class FlashcardTrashTests
 {
-    /// <summary>
-    /// The directory this class treats as the managed image store. Owned here rather than
-    /// resolved from the data root, so the paths these tests build never point into the profile
-    /// an installed app reads.
-    /// </summary>
     private static readonly string ImagesDirectory = FlashcardPackageFixture.NewImagesDirectory();
 
     private static readonly DateTimeOffset Now = new(2026, 4, 1, 8, 0, 0, TimeSpan.Zero);
-
-    // ---- Decks -------------------------------------------------------------------------------
 
     [Fact]
     public async Task A_held_deck_leaves_the_library_without_leaving_the_database()
@@ -87,8 +76,6 @@ public sealed class FlashcardTrashTests
 
         await Sources(h).Decks.CaptureAsync("deck-1", "e1");
 
-        // The material's home deck is gone, so it is refiled under the deck its surviving card is in
-        // rather than left pointing at something nobody can see.
         var fact = await h.FactService.GetFactAsync(saved.Fact.Id);
         Assert.NotNull(fact);
         Assert.Equal("deck-2", fact!.DeckId);
@@ -123,8 +110,6 @@ public sealed class FlashcardTrashTests
 
         await decks.CaptureAsync("deck-1", "e1");
 
-        // Somebody files the material somewhere else while the deck is in the trash. That is a
-        // decision made after the delete, so undoing the delete must not undo it too.
         await h.FactService.SaveFactAsync(Draft(
             FlashcardCardType.BasicId,
             new() { ["front"] = "Q", ["back"] = "A" },
@@ -162,8 +147,6 @@ public sealed class FlashcardTrashTests
         var saved = await SaveMaterialAsync(h, "Q", "A");
         var sources = Sources(h);
 
-        // The card is deleted on its own first, then the whole deck. Destroying the deck now would
-        // take the card with it and leave the card's entry offering a restore of nothing.
         await sources.Cards.CaptureAsync(saved.Cards.Single().Id, "card-entry");
         await sources.Decks.CaptureAsync("deck-1", "deck-entry");
 
@@ -183,8 +166,6 @@ public sealed class FlashcardTrashTests
 
         await Sources(h).Decks.CaptureAsync("deck-2", "e1");
 
-        // The material is filed under deck-1 and has never been near deck-2, but the only card it
-        // makes went in there and has just been taken. There is nothing left of it to show.
         Assert.Null(await h.FactService.GetFactAsync(saved.Fact.Id));
     }
 
@@ -225,8 +206,6 @@ public sealed class FlashcardTrashTests
         Assert.Contains(path, await QueuedAsync(h));
     }
 
-    // ---- Deck folders ------------------------------------------------------------------------
-
     [Fact]
     public async Task A_held_folder_takes_its_subtree_and_gives_it_back()
     {
@@ -261,14 +240,11 @@ public sealed class FlashcardTrashTests
 
         await sources.Folders.CaptureAsync("f1", "folder-entry");
 
-        // Both stamp deck rows, so only the folder table tells the two kinds apart.
         Assert.True(await sources.Folders.HoldsAsync("folder-entry"));
         Assert.False(await sources.Decks.HoldsAsync("folder-entry"));
         Assert.Contains("folder-entry", await sources.Folders.HeldEntryIdsAsync());
         Assert.DoesNotContain("folder-entry", await sources.Decks.HeldEntryIdsAsync());
     }
-
-    // ---- Cards -------------------------------------------------------------------------------
 
     [Fact]
     public async Task A_held_card_keeps_its_layout_so_a_save_in_the_meantime_makes_no_second_one()
@@ -280,8 +256,6 @@ public sealed class FlashcardTrashTests
 
         await cards.CaptureAsync(cardId, "e1");
 
-        // Saving the material again must not fill the layout the held card still occupies, or the
-        // restore would put two cards in one slot.
         await h.FactService.SaveFactAsync(Draft(
             FlashcardCardType.BasicId,
             new() { ["front"] = "Q edited", ["back"] = "A" },
@@ -295,7 +269,6 @@ public sealed class FlashcardTrashTests
         var card = await h.Store.ReadAsync((conn, ct) => h.Cards.GetAsync(conn, cardId, ct));
         Assert.NotNull(card);
 
-        // The card comes back with the wording it had when it was deleted; the next save catches it up.
         Assert.Equal("Q", card!.Front);
     }
 
@@ -342,8 +315,6 @@ public sealed class FlashcardTrashTests
 
         await facts.CaptureAsync(saved.Fact.Id, "e1");
 
-        // Material records the deck it is filed under without a foreign key holding the two together,
-        // so a deck that went away before the trash existed leaves it pointing at nothing.
         await DestroyDeckRowAsync(h, "deck-1");
 
         Assert.Equal(TrashRestoreOutcome.DestinationRequired, (await facts.RestoreAsync("e1")).Outcome);
@@ -369,8 +340,6 @@ public sealed class FlashcardTrashTests
         Assert.Equal(0, await CountAsync(h, "SELECT COUNT(*) FROM FlashcardFacts WHERE Id = $p;", saved.Fact.Id));
     }
 
-    // ---- Material ----------------------------------------------------------------------------
-
     [Fact]
     public async Task Deleting_material_takes_a_card_somebody_filed_into_another_deck()
     {
@@ -394,8 +363,6 @@ public sealed class FlashcardTrashTests
         Assert.Equal("deck-2", back!.DeckId);
     }
 
-    // ---- Cascades from an outright delete -----------------------------------------------------
-
     [Fact]
     public async Task A_held_folder_whose_parent_is_deleted_outright_reads_as_the_root()
     {
@@ -412,7 +379,6 @@ public sealed class FlashcardTrashTests
             await cmd.ExecuteNonQueryAsync(ct);
         });
 
-        // The held folder is still there to restore, and reads as the root because its parent is gone.
         Assert.Equal(1, await CountAsync(h, "SELECT COUNT(*) FROM LibraryFolders WHERE Id = $p;", "child"));
         Assert.Equal(TrashRestoreOutcome.Rooted, (await Sources(h).Folders.RestoreAsync("e1")).Outcome);
     }
@@ -448,8 +414,6 @@ public sealed class FlashcardTrashTests
 
         Assert.True(await Library(h).DeleteDeckAsync("deck-1"));
 
-        // A card has to have a deck, so this one cannot be saved. Its file is accounted for and the
-        // entry is left holding nothing, which reconciliation drops.
         Assert.Equal(0, await CountAsync(h, "SELECT COUNT(*) FROM FlashcardCards WHERE Id = $p;", "c1"));
         Assert.Contains(path, await QueuedAsync(h));
         Assert.False(await Sources(h).Cards.HoldsAsync("e1"));
@@ -464,8 +428,6 @@ public sealed class FlashcardTrashTests
         Assert.False(await Library(h).DeleteDeckAsync("deck-1"));
         Assert.Equal(1, await CountAsync(h, "SELECT COUNT(*) FROM FlashcardDecks WHERE Id = $p;", "deck-1"));
     }
-
-    // ---- Writing into something the trash is holding ------------------------------------------
 
     [Fact]
     public async Task Cards_cannot_be_moved_into_a_deck_the_trash_is_holding()
@@ -494,8 +456,6 @@ public sealed class FlashcardTrashTests
         var deck = await Library(h).GetDeckAsync("deck-1");
         Assert.Null(deck!.Header.FolderId);
     }
-
-    // ---- Plumbing ----------------------------------------------------------------------------
 
     private readonly record struct TrashSources(
         LibraryFolderTrashSource Folders,
@@ -560,7 +520,6 @@ public sealed class FlashcardTrashTests
     private static Task MoveDeckAsync(FlashcardStoreHarness h, string deckId, string? folderId) =>
         h.Store.WriteAsync((conn, tx, ct) => h.Decks.MoveAsync(conn, tx, deckId, folderId, 0, Now, ct));
 
-    /// <summary>Removes a deck row outright, standing in for a delete made before the trash existed.</summary>
     private static Task DestroyDeckRowAsync(FlashcardStoreHarness h, string deckId) =>
         h.Store.WriteAsync(async (conn, tx, ct) =>
         {

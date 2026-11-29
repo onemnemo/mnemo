@@ -40,14 +40,12 @@ public sealed class HostInstanceLockTests : IDisposable
 
         second.Dispose();
         Assert.False(first.AnotherInstanceIsRunning());
-        // Delete-on-close removed the marker with the handle.
         Assert.Single(Directory.GetFiles(_directory, "host-*.lock"));
     }
 
     [Fact]
     public void AStaleUnheldMarkerIsClearedAndNotCounted()
     {
-        // What a power loss leaves behind: a marker file nobody holds.
         Directory.CreateDirectory(_directory);
         var stale = Path.Combine(_directory, "host-deadbeef.lock");
         File.WriteAllBytes(stale, [1]);

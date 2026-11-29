@@ -11,11 +11,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
-/// <summary>
-/// The global search's mindmap group, over a real store so the cross-map FTS read is the one under
-/// test: found by title, found by a node, one item per map, held maps left out, and an item that
-/// opens the map.
-/// </summary>
 public sealed class MindmapSearchProviderTests
 {
     [Fact]
@@ -51,8 +46,6 @@ public sealed class MindmapSearchProviderTests
     [Fact]
     public async Task FindsANodeByTheStartOfAWord()
     {
-        // The same read serves a find bar that runs on every keystroke, so "photo" has to reach
-        // "photosynthesis" before the whole word is typed.
         await using var h = new MindmapTestHarness();
         await SaveAsync(h, Doc("m1", "Biology", Node("n1", "photosynthesis")));
 
@@ -80,7 +73,6 @@ public sealed class MindmapSearchProviderTests
         await using var h = new MindmapTestHarness();
         await SaveAsync(h, Doc("m1", "Cell biology", Node("n1", "Mitochondria"), Node("n2", "Ribosome")));
 
-        // The other providers match any word anywhere in the item, so a map is found the same way.
         var results = await SearchAsync(h, "mitochondria ribosome");
 
         Assert.Equal("m1", Assert.Single(results).Id);
@@ -106,7 +98,6 @@ public sealed class MindmapSearchProviderTests
     public async Task PreviewsTheNodeThatSaysTheMostOfTheQuery()
     {
         await using var h = new MindmapTestHarness();
-        // The one-word node is stored first; a preview picked by storage order would show it.
         await SaveAsync(h, Doc("m1", "Geology", Node("n1", "rock"), Node("n2", "rock cycle")));
 
         var results = await SearchAsync(h, "rock cycle");

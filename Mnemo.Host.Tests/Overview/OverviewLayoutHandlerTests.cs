@@ -7,11 +7,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Overview;
 
-/// <summary>
-/// The load half of these tests is the point of the file: a stored board, a profile that never
-/// saved one, and a read that failed have to stay three answers. Fold the failure into the
-/// never-saved answer and the client seeds a starter board over a board that is still on disk.
-/// </summary>
 public sealed class OverviewLayoutHandlerTests
 {
     private readonly FakeLayoutStore _store = new();
@@ -54,8 +49,6 @@ public sealed class OverviewLayoutHandlerTests
     [Fact]
     public async Task LoadFailureIsNotReportedAsNeverSaved()
     {
-        // A corrupt payload is the real case: the row is there and readable next launch, but this
-        // read cannot make sense of it. Answering "nothing saved" invites the client to replace it.
         _store.LoadResult = Result<OverviewLayout?>.Failure("Corrupt overview layout payload.");
 
         var loaded = await OverviewLayoutHandler.LoadAsync(_store, CancellationToken.None);
@@ -128,8 +121,6 @@ public sealed class OverviewLayoutHandlerTests
     [Fact]
     public async Task UnplacedCoordinatesAreStoredAsSentNotRejected()
     {
-        // -1 means "put it wherever fits"; it is what a freshly added widget carries until the
-        // layout engine places it, so it has to reach the store intact.
         var body = BoardDto(new WidgetInstanceDto(Guid.NewGuid(), "mnemo.flashcard-stats",
             new WidgetSizeDto(2, 2), -1, -1, 0, new Dictionary<string, string>()));
 
@@ -144,9 +135,6 @@ public sealed class OverviewLayoutHandlerTests
     [Fact]
     public async Task ARowFarPastTheBoardIsMalformedRatherThanAnAllocation()
     {
-        // Placement builds one array per grid row from the top of the board down to the widget,
-        // so an unbounded row out of the request body is an allocation the sender sizes. Fifty
-        // million rows is a request that ends the process, and nothing further down bounds it.
         var body = BoardDto(new WidgetInstanceDto(Guid.NewGuid(), "mnemo.recent-notes",
             new WidgetSizeDto(1, 1), 0, 50_000_000, 0, new Dictionary<string, string>()));
 
@@ -159,8 +147,6 @@ public sealed class OverviewLayoutHandlerTests
     [Fact]
     public async Task ARowSpanFarPastTheBoardIsMalformedForTheSameReason()
     {
-        // The span reaches the same loop: a widget at row 0 that is fifty million rows tall
-        // allocates every row it claims to cover.
         var body = BoardDto(new WidgetInstanceDto(Guid.NewGuid(), "mnemo.recent-notes",
             new WidgetSizeDto(1, 50_000_000), 0, 0, 0, new Dictionary<string, string>()));
 
@@ -173,8 +159,6 @@ public sealed class OverviewLayoutHandlerTests
     [Fact]
     public async Task ATallButOrdinaryBoardStillSaves()
     {
-        // The bound has to sit clear of any board a person could build. A widget parked a couple
-        // of hundred rows down is a long dashboard, not a broken client.
         var body = BoardDto(new WidgetInstanceDto(Guid.NewGuid(), "mnemo.recent-notes",
             new WidgetSizeDto(1, 1), 0, 200, 0, new Dictionary<string, string>()));
 
@@ -220,8 +204,6 @@ public sealed class OverviewLayoutHandlerTests
     [Fact]
     public async Task AMissingWidgetListIsMalformedRatherThanAnEmptyBoard()
     {
-        // Distinct from an empty array on purpose: clearing the board is a real edit, dropping the
-        // field is a broken client, and one of the two must not silently wipe a board.
         var body = new OverviewLayoutDto(OverviewLayout.CurrentSchemaVersion, OverviewLayout.DefaultProfileId, null!);
 
         var saved = await OverviewLayoutHandler.SaveAsync(_store, body, CancellationToken.None);

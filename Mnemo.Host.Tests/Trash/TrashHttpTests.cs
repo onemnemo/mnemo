@@ -9,15 +9,6 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Host.Tests.Trash;
 
-/// <summary>
-/// The shared trash routes, executed rather than asserted about.
-/// <para>
-/// The protocol underneath is covered against the coordinator. What these tests pin is the part the
-/// recovery screen depends on: that a partly completed restore reports per entry rather than as one
-/// verdict, that a blocked destruction names what blocked it, and that the two states worth retrying
-/// arrive as their own codes instead of a generic failure.
-/// </para>
-/// </summary>
 public sealed class TrashHttpTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

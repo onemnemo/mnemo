@@ -7,7 +7,6 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Tests.Library;
 
-/// <summary>A folder in the shared tree taking notes, decks and maps with it, and giving them back.</summary>
 public sealed class LibraryFolderTrashTests : IAsyncLifetime
 {
     private OldLayoutProfile _profile = null!;

@@ -137,7 +137,6 @@ public sealed class MindmapOpParserTests
         Assert.Equal(34, reposition.Y);
         Assert.Null(reposition.Under);
 
-        // Absent means "a move claims the coordinate", which is what every caller before the flag existed meant.
         Assert.Null(reposition.Pin);
     }
 
@@ -210,7 +209,6 @@ public sealed class MindmapOpParserTests
         var op = Assert.IsType<LayoutOp>(ParseOk("""[{ "op": "layout", "background": "grid" }]""").Single());
         Assert.Equal(CanvasBackground.Grid, op.Background);
 
-        // Absent means "leave it alone", which is not the same as asking for the default.
         var untouched = Assert.IsType<LayoutOp>(ParseOk("""[{ "op": "layout", "template": "Study" }]""").Single());
         Assert.Null(untouched.Background);
     }
@@ -277,13 +275,10 @@ public sealed class MindmapOpParserTests
     [Fact]
     public void CaseInsensitive_StyleAndEnum()
     {
-        // Callers differ about casing; parsing must tolerate it.
         var set = Assert.IsType<SetOp>(ParseOk("""[{ "op": "set", "id": "n", "style": { "Fill": "accent", "FontScale": "L" } }]""").Single());
         Assert.Equal("accent", set.Style!.Fill);
         Assert.Equal(FontScale.L, set.Style.FontScale);
     }
-
-    // ---- malformed ------------------------------------------------------------------------------
 
     [Fact]
     public void UnknownOp_FailsWithIndex()

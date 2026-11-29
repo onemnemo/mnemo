@@ -16,7 +16,6 @@ using static Mnemo.Infrastructure.Tests.Flashcards.AnkiOcclusionImportKit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Packages written by Anki itself with occlusion notes, found by their header since note ids change.</summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiOcclusionImportTests
 {

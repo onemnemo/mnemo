@@ -9,14 +9,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Services;
 
-/// <summary>
-/// What a settings write does when storage refuses it.
-/// </summary>
-/// <remarks>
-/// The cache is what answers reads for the rest of the session, so a value cached for a
-/// write that never landed is a setting that looks saved right up until the next launch.
-/// The API key is the one where that costs a person real time to work out.
-/// </remarks>
 public sealed class SettingsServiceTests
 {
     [Fact]
@@ -83,9 +75,6 @@ public sealed class SettingsServiceTests
         Assert.True(await settings.ExistsAsync("Updates.Channel"));
     }
 
-    /// <summary>
-    /// A stored null must be distinguishable from a missing setting.
-    /// </summary>
     [Fact]
     public async Task A_key_written_as_null_does_not_exist()
     {
@@ -97,7 +86,6 @@ public sealed class SettingsServiceTests
         Assert.Null(await settings.GetAsync<string?>("Updates.Channel"));
     }
 
-    /// <summary>The branch a real first launch takes, with nothing in the cache yet.</summary>
     [Fact]
     public async Task A_value_only_in_storage_exists_before_anything_reads_it()
     {
@@ -107,9 +95,6 @@ public sealed class SettingsServiceTests
         Assert.True(await new SettingsService(storage).ExistsAsync("Updates.Channel"));
     }
 
-    /// <summary>
-    /// A failed read must not authorize overwriting an existing setting with a default.
-    /// </summary>
     [Fact]
     public async Task A_key_that_cannot_be_read_is_not_reported_as_absent()
     {
@@ -119,7 +104,6 @@ public sealed class SettingsServiceTests
         Assert.True(await new SettingsService(storage).ExistsAsync("Updates.Channel"));
     }
 
-    /// <summary>Storage that accepts nothing, the way a locked or broken database behaves.</summary>
     private sealed class FailingStorageProvider : IStorageProvider
     {
         public Task<Result> SaveAsync<T>(string key, T data) =>

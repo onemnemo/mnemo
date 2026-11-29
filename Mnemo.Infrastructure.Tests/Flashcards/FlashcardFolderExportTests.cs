@@ -6,7 +6,6 @@ using Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>How a flashcards package carries a deck folder out, and where an import puts it back.</summary>
 public sealed class FlashcardFolderExportTests
 {
     [Fact]
@@ -24,7 +23,6 @@ public sealed class FlashcardFolderExportTests
 
         var folders = await FoldersAsync(target);
         Assert.Equal(["empty", "es", "verbs"], folders.Keys.Order(StringComparer.Ordinal));
-        // Spanish was under Languages, which the export does not carry, so it arrives at the top.
         Assert.Null(folders["es"].ParentId);
         Assert.Equal("es", folders["verbs"].ParentId);
         Assert.Equal("es", folders["empty"].ParentId);
@@ -140,7 +138,6 @@ public sealed class FlashcardFolderExportTests
     [Fact]
     public async Task Import_AChildListedBeforeItsParent_StillNestsUnderIt()
     {
-        // Sort orders put the child ahead of its parent in the package.
         await using var source = new FlashcardStoreHarness();
         await SeedAsync(source, [Folder("top", "Top", order: 5), Folder("sub", "Sub", "top", order: 0)], [("d1", "sub")]);
         var exported = await FlashcardPackageFixture.Handler(source).ExportAsync(Selection(["d1"], ["top"]));

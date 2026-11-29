@@ -5,10 +5,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>
-/// The table's three block types on the wire. A table is three levels deep, so a field dropped on
-/// the way out is not one cell's worth of loss, it is the shape of everything under it.
-/// </summary>
 public class BlockJsonTableTests
 {
     private static Block Cell(string text, string fill = "") => new()
@@ -92,9 +88,6 @@ public class BlockJsonTableTests
     [Fact]
     public void Deserialize_LegacyHeaderBooleans_BecomeTheFirstRowAndColumn()
     {
-        // Older notes stored a single headerRow / headerCol that meant "the first
-        // one is a header". The reader lifts a true one into position 0 of the
-        // matching array, so the table still reads the same after the format change.
         var options = new JsonSerializerOptions();
         var json = """
             {"id":"a","type":"Table","order":0,"payload":{"kind":"table","headerRow":true,"headerCol":false},"meta":{}}
@@ -125,8 +118,6 @@ public class BlockJsonTableTests
     [Fact]
     public void Deserialize_TableTypeAsOrdinal_StillResolves()
     {
-        // The reader falls back to the enum's ordinal, so the declaration order is
-        // part of the format and the table types were appended for that reason.
         var options = new JsonSerializerOptions();
         var ordinal = (int)BlockType.Table;
         var json = "{\"id\":\"a\",\"type\":" + ordinal + ",\"order\":0,\"payload\":{\"kind\":\"table\"},\"meta\":{}}";

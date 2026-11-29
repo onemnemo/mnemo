@@ -13,13 +13,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// What a shared collection carries once the trash exists.
-/// </summary>
-/// <remarks>
-/// A package is content somebody chose to hand to somebody else, so deleted material has no place
-/// in it: it is excluded on the way out and cannot be quietly overwritten on the way in.
-/// </remarks>
 public sealed class FlashcardTrashPackagingTests
 {
     [Fact]
@@ -68,9 +61,6 @@ public sealed class FlashcardTrashPackagingTests
 
         var result = await Handler(target).ImportAsync(FlashcardPackageFixture.ImportContext(exported, policy));
 
-        // The held deck keeps its id, so the incoming deck is written beside it rather than into it.
-        // Its cards follow it there and never into the held deck, which would bring them back with a
-        // restore as though they had always been in it.
         Assert.Equal(1, result.ImportedCount);
         Assert.Equal(0, result.SkippedCount);
         var copyDeckId = Assert.Single(await ListDeckIdsAsync(target));
@@ -91,16 +81,11 @@ public sealed class FlashcardTrashPackagingTests
         await ScheduleAsync(h, "held", reps: 4, stability: 10, dueInDays: 3);
         var exported = await Handler(h).ExportAsync(ExportContext());
 
-        // Studied on after the backup, then deleted. The trash holds the card with the schedule it
-        // had at deletion, which is what a restore from the trash brings back.
         await ScheduleAsync(h, "held", reps: 9, stability: 40, dueInDays: 30);
         await new FlashcardCardTrashSource(h.Store).CaptureAsync("held", "e1");
 
         var result = await Handler(h).ImportAsync(FlashcardPackageFixture.ImportContext(exported, policy));
 
-        // The package's older schedule must not land on a row the package could not write. Nothing
-        // above the schedule can see a held card, and the card row itself is left alone, so the
-        // schedule has to be as well.
         var schedule = await ReadScheduleAsync(h, "held");
         Assert.Equal(9, schedule.Reps);
         Assert.Equal(40, schedule.Stability);
@@ -108,7 +93,6 @@ public sealed class FlashcardTrashPackagingTests
 
         if (policy == ImportConflictPolicy.KeepBoth)
         {
-            // A copy is a copy of the whole deck, and the package still carries this card.
             Assert.Equal(1, result.DuplicatedCount);
             var copyDeckId = Assert.Single((await ListDeckIdsAsync(h)).Where(id => id != "deck-1"));
             var copies = await ListLiveCardsAsync(h, copyDeckId);
@@ -119,8 +103,6 @@ public sealed class FlashcardTrashPackagingTests
         }
         else
         {
-            // Replacing the deck leaves the trash alone: the held card stays where the user put
-            // it, and the package's copy of it lands in the deck under an id of its own.
             Assert.Equal(0, result.SkippedCount);
             var live = await ListLiveCardsAsync(h, "deck-1");
             Assert.Equal(new[] { "held", "kept" }, live.Select(c => c.Front).OrderBy(f => f, StringComparer.Ordinal).ToArray());
@@ -145,8 +127,6 @@ public sealed class FlashcardTrashPackagingTests
 
         var result = await Handler(h).ImportAsync(FlashcardPackageFixture.ImportContext(exported, ImportConflictPolicy.KeepBoth));
 
-        // The held material keeps its id and its cards keep their layout slots, so the copy needs
-        // material of its own for its card to have a slot at all.
         Assert.Equal(1, result.DuplicatedCount);
         var copyDeckId = Assert.Single((await ListDeckIdsAsync(h)).Where(id => id != "deck-1"));
         var copy = Assert.Single(await ListLiveCardsAsync(h, copyDeckId));
@@ -158,8 +138,6 @@ public sealed class FlashcardTrashPackagingTests
         Assert.True(await IsHeldAsync(h, card.Id));
     }
 
-    // ---- Plumbing ----------------------------------------------------------------------------
-
     private static FlashcardsMnemoPayloadHandler Handler(FlashcardStoreHarness h) =>
         FlashcardPackageFixture.Handler(h);
 
@@ -168,7 +146,6 @@ public sealed class FlashcardTrashPackagingTests
     private static MnemoPayloadImportContext ImportContext(MnemoPayloadExportData exported) =>
         FlashcardPackageFixture.ImportContext(exported);
 
-    /// <summary>Reads a package back into an empty collection, so its contents can be counted.</summary>
     private static async Task<(int Decks, int Cards)> ImportIntoFreshCollectionAsync(MnemoPayloadExportData exported)
     {
         await using var target = new FlashcardStoreHarness();

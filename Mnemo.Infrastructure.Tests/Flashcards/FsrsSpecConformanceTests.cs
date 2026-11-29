@@ -5,17 +5,8 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Checks <see cref="FsrsScheduler"/> against <see cref="FsrsReferenceOracle"/>, an independently
-/// written FSRS-6. These are the tests with teeth: they fail if the scheduler drifts away from the
-/// published algorithm, which a self-referential golden-vector test cannot detect.
-///
-/// Both UIs (the Avalonia reference app and the ported Host) resolve the same
-/// <c>IFsrsScheduler</c> out of shared Infrastructure, so conformance proven here holds for both.
-/// </summary>
 public sealed class FsrsSpecConformanceTests
 {
-    /// <summary>A fixed instant, so day snapping lands the same way on every machine and every run.</summary>
     private static readonly DateTimeOffset Now = new(2026, 3, 5, 9, 30, 0, TimeSpan.Zero);
 
     private static readonly FlashcardPreset Preset = FlashcardPreset.CreateStandard(Now);
@@ -25,11 +16,6 @@ public sealed class FsrsSpecConformanceTests
 
     private readonly FsrsScheduler _scheduler = new(Clock);
 
-    /// <summary>
-    /// The interval the scheduler chose, read back as a count of study days. Day-scale due dates are
-    /// snapped to the start of a day, so elapsed time between the two instants is a partial day out
-    /// and only the day count recovers the number the scheduler actually picked.
-    /// </summary>
     private static int Days(DateTimeOffset from, DateTimeOffset to) =>
         Clock.DaysBetween(from, to, Preset.DayStartHour);
 
@@ -40,7 +26,6 @@ public sealed class FsrsSpecConformanceTests
     [Fact]
     public void Decay_IsTakenFromTheWeightVector()
     {
-        // FSRS-6 fits decay per collection as -w20, where FSRS-5 pinned it at -0.5.
         Assert.Equal(-W[20], FsrsReferenceOracle.Decay(W), Precision);
         Assert.Equal(Math.Pow(0.9d, 1d / -W[20]) - 1d, FsrsReferenceOracle.Factor(W), Precision);
     }
@@ -48,7 +33,6 @@ public sealed class FsrsSpecConformanceTests
     [Fact]
     public void Decay_AtTheFsrs5Value_ReproducesFsrs5Constants()
     {
-        // w20 = 0.5 is exactly FSRS-5's pinned decay, which makes FACTOR 19/81.
         var w = FsrsReferenceOracle.Fsrs5Defaults;
         Assert.Equal(-0.5d, FsrsReferenceOracle.Decay(w), Precision);
         Assert.Equal(19d / 81d, FsrsReferenceOracle.Factor(w), Precision);
@@ -57,7 +41,6 @@ public sealed class FsrsSpecConformanceTests
     [Fact]
     public void DesiredRetentionOfNinePercent_PutsTheIntervalAtStability()
     {
-        // FACTOR is defined so that R = 0.9 lands exactly at t = S, whatever decay is in force.
         foreach (var w in new[] { W, FsrsReferenceOracle.Fsrs5Defaults })
             Assert.Equal(10, FsrsReferenceOracle.NextInterval(10d, 0.9d, w));
     }
@@ -65,16 +48,13 @@ public sealed class FsrsSpecConformanceTests
     [Fact]
     public void MeanReversion_TargetsTheUnclampedInitialDifficulty()
     {
-        // Under the FSRS-6 defaults D_0(Easy) is about -4.77, so clamping the target to 1 would shift
-        // it by nearly six points. The shipped w7 is small enough that the difference is slight, but
-        // the optimizer is free to fit w7 up to 0.75, where the same error would be large.
         var target = FsrsReferenceOracle.RawInitialDifficulty(4, W);
         Assert.True(target < 1d, $"expected the FSRS-6 default D_0(Easy) to sit below the clamp, got {target}");
 
         var now = Now;
         var next = _scheduler.ApplyGrade(ReviewCard(10d, 5d, 8d, now), FlashcardReviewGrade.Hard, now, Preset);
 
-        var damped = 5d + W[6] * (10d - 5d) / 9d; // delta = -w6 * (2 - 3) = +w6
+        var damped = 5d + W[6] * (10d - 5d) / 9d;
         var expected = W[7] * target + (1d - W[7]) * damped;
         Assert.Equal(expected, next.Difficulty!.Value, Precision);
     }
@@ -82,8 +62,6 @@ public sealed class FsrsSpecConformanceTests
     [Fact]
     public void MeanReversion_WithALargeW7_DivergesFromTheClampedTarget()
     {
-        // Proves the unclamped target is load-bearing rather than a rounding detail: at a w7 the
-        // optimizer could legitimately produce, clamping would land somewhere visibly different.
         var w = (double[])W.Clone();
         w[7] = 0.5d;
 
@@ -100,8 +78,6 @@ public sealed class FsrsSpecConformanceTests
     }
 
     [Theory]
-    // Each grade needs enough stability for the w19 damping to push the raw multiplier under 1,
-    // which is where the floor bites. That threshold rises steeply with the grade.
     [InlineData(FlashcardReviewGrade.Hard, 1d)]
     [InlineData(FlashcardReviewGrade.Good, 100d)]
     [InlineData(FlashcardReviewGrade.Easy, 20000d)]
@@ -120,7 +96,6 @@ public sealed class FsrsSpecConformanceTests
     [Fact]
     public void ShortTermStability_StillShrinksOnAgain()
     {
-        // Again is the one same-day grade the floor does not cover.
         const double stability = 100d;
         var now = Now;
         var learning = new FlashcardSchedule("c", now, stability, 5d, 1, 0, FlashcardFsrsState.Learning, 0, now.AddHours(-2));
@@ -136,8 +111,6 @@ public sealed class FsrsSpecConformanceTests
     [InlineData(FlashcardReviewGrade.Easy)]
     public void ReviewCard_ReReviewedSameDay_UsesShortTermStability(FlashcardReviewGrade grade)
     {
-        // The short-term regime is about elapsed time, not card state, so a Review card graded again
-        // the same day takes the same path a Learning card would.
         const double stability = 20d;
         var now = Now;
         var card = new FlashcardSchedule("c", now, stability, 5d, 5, 0, FlashcardFsrsState.Review, 0, now.AddHours(-3));
@@ -164,7 +137,6 @@ public sealed class FsrsSpecConformanceTests
     [Fact]
     public void NextInterval_IsClampedToTheReferenceMaximum()
     {
-        // A very mature card at the lowest allowed retention is where the raw interval runs away.
         var now = Now;
         var card = ReviewCard(30000d, 1d, 1d, now);
 
@@ -177,13 +149,10 @@ public sealed class FsrsSpecConformanceTests
     [Fact]
     public void ShortTermStability_AppliesTheW19Damping()
     {
-        // w19 shrinks the relative move as stability grows, so the multiplier must fall with S.
-        // Again, because the passing-grade floor pins every other multiplier at 1 and hides it.
         var low = FsrsReferenceOracle.ShortTermStability(1d, 1, W) / 1d;
         var high = FsrsReferenceOracle.ShortTermStability(100d, 1, W) / 100d;
         Assert.True(high < low, $"expected w19 to damp the multiplier as stability grows, got {low} then {high}");
 
-        // Zeroing w19 is what FSRS-5 did, and removes the damping entirely.
         var w = (double[])W.Clone();
         w[19] = 0d;
         Assert.Equal(
@@ -247,7 +216,6 @@ public sealed class FsrsSpecConformanceTests
     }
 
     [Theory]
-    // Rows above the ceiling and below it, so both branches of the cap are exercised.
     [InlineData(5.0, 5.0, 60.0)]
     [InlineData(10.0, 5.0, 180.0)]
     [InlineData(30.0, 5.0, 365.0)]
@@ -266,8 +234,6 @@ public sealed class FsrsSpecConformanceTests
     }
 
     [Theory]
-    // Very weak cards left long overdue. FSRS-6's lapse weights are small enough that this is the
-    // only regime where the raw term still overshoots, so the rows sit further out than FSRS-5's did.
     [InlineData(0.1, 1.0, 120.0)]
     [InlineData(0.1, 1.0, 365.0)]
     [InlineData(0.2, 2.0, 365.0)]
@@ -281,8 +247,6 @@ public sealed class FsrsSpecConformanceTests
         var r = FsrsReferenceOracle.Retrievability(elapsedDays, stability, W);
         var cap = FsrsReferenceOracle.PostLapseCap(stability, W);
 
-        // Guards the rows themselves: if these ever stop exercising the cap, the assertion below
-        // would pass for the wrong reason.
         Assert.True(FsrsReferenceOracle.ForgetStabilityUncapped(difficulty, stability, r, W) > cap,
             "expected this row to exercise the cap regime");
         Assert.Equal(cap, next.Stability!.Value, Precision);
@@ -296,7 +260,6 @@ public sealed class FsrsSpecConformanceTests
     [InlineData(30.0, 5.0, 365.0)]
     public void ReviewCard_Lapse_NeverRaisesStabilityAboveItsPreLapseValue(double stability, double difficulty, double elapsedDays)
     {
-        // Forgetting a card must not leave it more durable than it was before the lapse.
         var now = Now;
         var next = _scheduler.ApplyGrade(ReviewCard(stability, difficulty, elapsedDays, now), FlashcardReviewGrade.Again, now, Preset);
 
@@ -310,7 +273,6 @@ public sealed class FsrsSpecConformanceTests
     public void LearningCard_SameDay_UsesSpecShortTermStability(FlashcardReviewGrade grade)
     {
         var now = Now;
-        // Learning state with elapsed < 1 day is the short-term regime.
         var learning = new FlashcardSchedule("c", now, 3.0d, 5.0d, 1, 0, FlashcardFsrsState.Learning, 0, now.AddHours(-2));
 
         var next = _scheduler.ApplyGrade(learning, grade, now, Preset);
@@ -342,8 +304,6 @@ public sealed class FsrsSpecConformanceTests
     [Fact]
     public void DesiredRetention_IsClampedToTheSchedulerRange()
     {
-        // The scheduler clamps to [0.70, 0.99] while the preset editor offers [0.80, 0.97]
-        // (PresetEndpoints), so these bounds are only reachable by an imported or seeded preset.
         var now = Now;
         var card = ReviewCard(10d, 5d, 8d, now);
 
@@ -355,7 +315,6 @@ public sealed class FsrsSpecConformanceTests
         var atCeiling = _scheduler.ApplyGrade(card, FlashcardReviewGrade.Good, now, Preset with { DesiredRetention = 0.99d });
         Assert.Equal(atCeiling.DueDate, aboveCeiling.DueDate);
 
-        // Higher retention must never mean a longer interval.
         Assert.True(atCeiling.DueDate < atFloor.DueDate);
     }
 
@@ -364,7 +323,7 @@ public sealed class FsrsSpecConformanceTests
     {
         var now = Now;
         var custom = (double[])W.Clone();
-        custom[0] = 1.5d; // initial stability for Again
+        custom[0] = 1.5d;
 
         var honoured = Preset with { Weights = custom };
         var next = _scheduler.ApplyGrade(FlashcardSchedule.NewFor("c", now), FlashcardReviewGrade.Again, now, honoured);
@@ -374,7 +333,6 @@ public sealed class FsrsSpecConformanceTests
     [Fact]
     public void CustomWeights_AreHonouredAtNineteen()
     {
-        // 19 is what the FSRS-5 optimizer emits, so a user pasting one must not be ignored.
         var now = Now;
         var nineteen = new double[19];
         Array.Copy(FsrsReferenceOracle.Fsrs5Defaults, nineteen, 19);
@@ -388,8 +346,6 @@ public sealed class FsrsSpecConformanceTests
     [Fact]
     public void PaddedNineteen_SchedulesAsFsrs5()
     {
-        // The padding has to be exact, not merely accepted: a 19-slot vector is an FSRS-5 one, and
-        // w19 = 0 with w20 = 0.5 is precisely the FSRS-5 model expressed in FSRS-6's parameterisation.
         var now = Now;
         var fsrs5 = FsrsReferenceOracle.Fsrs5Defaults;
         var nineteen = new double[19];

@@ -8,10 +8,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Readings written as <c>漢字[かんじ]</c> are only readings where the note type's template runs the
-/// field through a furigana filter. They are imported as ruby text, which the card renderer draws.
-/// </summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiFuriganaTests
 {

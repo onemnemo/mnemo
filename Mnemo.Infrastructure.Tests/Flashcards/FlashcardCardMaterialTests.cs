@@ -9,11 +9,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Cards still arrive from routes that hand over a front and a back rather than filling in a card
-/// type, chiefly an import. Every card in the collection has to have material behind it, because
-/// that is what the editor opens and what siblings are found through, so one is made on the way in.
-/// </summary>
 public sealed class FlashcardCardMaterialTests
 {
     private static FlashcardCardService Cards(FlashcardStoreHarness h) =>
@@ -93,7 +88,6 @@ public sealed class FlashcardCardMaterialTests
         var fact = await h.FactService.GetFactForCardAsync(card.Id);
         Assert.Equal(FlashcardCardType.ClozeId, fact!.TypeId);
         Assert.Equal(text, fact.Value(FlashcardCardType.ClozeTextFieldId));
-        // The card stands for the lowest deletion, and shows it the way study needs to read it.
         Assert.Equal("c1", card.LayoutKey);
         Assert.Equal("[…] is class Ib", card.Front);
         Assert.Equal("Lidocaine is class Ib\n\nShortens repolarisation.", card.Back);
@@ -109,8 +103,6 @@ public sealed class FlashcardCardMaterialTests
             Draft("nothing is deleted here", "back", FlashcardType.Cloze) with { DeckId = deckId });
 
         var fact = await h.FactService.GetFactForCardAsync(card.Id);
-        // Cloze material with no marker generates nothing, and losing a card to a classification
-        // nobody typed is not an acceptable outcome of an import.
         Assert.Equal(FlashcardCardType.BasicId, fact!.TypeId);
         Assert.Equal("nothing is deleted here", card.Front);
     }
@@ -124,8 +116,6 @@ public sealed class FlashcardCardMaterialTests
         var card = await Cards(h).CreateCardAsync(
             Draft("nothing is deleted here", "back", FlashcardType.Cloze) with { DeckId = deckId });
 
-        // The card's type follows the material it was given, the way every regenerated card's
-        // does. A cloze-typed card on basic material would show cloze chrome over a plain answer.
         Assert.Equal(FlashcardType.Classic, card.Type);
         var stored = await Cards(h).GetCardAsync(card.Id);
         Assert.NotNull(stored);
@@ -141,8 +131,6 @@ public sealed class FlashcardCardMaterialTests
         await Cards(h).CreateCardAsync(
             Draft("{{c1::a}} {{c2::b}} {{c3::c}}", "", FlashcardType.Cloze) with { DeckId = deckId });
 
-        // An import that landed three cards for a package holding one would report a count nobody
-        // could reconcile with what they imported.
         var page = await Cards(h).ListCardsAsync(new FlashcardCardQuery(deckId));
         Assert.Single(page.Items);
     }

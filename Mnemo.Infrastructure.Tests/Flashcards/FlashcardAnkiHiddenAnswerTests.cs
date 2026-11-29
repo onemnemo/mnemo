@@ -3,10 +3,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// A template can lay out the answer on the question and hide it with CSS. A field it places only
-/// inside a hidden element belongs on the back.
-/// </summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiHiddenAnswerTests
 {

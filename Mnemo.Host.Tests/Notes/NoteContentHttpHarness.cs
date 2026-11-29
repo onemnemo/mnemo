@@ -16,12 +16,6 @@ using LogLevel = Mnemo.Core.Enums.LogLevel;
 
 namespace Mnemo.Host.Tests.Notes;
 
-/// <summary>
-/// The note routes over a real commit store on a throwaway database, mapped through TestServer
-/// so a request runs the production handler, its model binding and the migration gate in front
-/// of it. The delete route needs a trash coordinator to resolve at startup; nothing here calls
-/// it, so it gets one that refuses every call.
-/// </summary>
 internal sealed class NoteContentHttpHarness : IAsyncDisposable
 {
     private readonly string _directory;
@@ -67,10 +61,6 @@ internal sealed class NoteContentHttpHarness : IAsyncDisposable
     public HttpClient Client => _client ?? throw new InvalidOperationException(
         "Call StartAsync before using Client.");
 
-    /// <summary>
-    /// Starts the application and, unless a test wants the routes still closed, runs the sid
-    /// migration that opens them.
-    /// </summary>
     public async Task StartAsync(bool migrated = true)
     {
         if (!_started)
@@ -98,7 +88,6 @@ internal sealed class NoteContentHttpHarness : IAsyncDisposable
         }
         catch (IOException)
         {
-            // A scratch directory that outlives the test run is noise, not a failure.
         }
     }
 

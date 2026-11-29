@@ -17,13 +17,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// The card attachment upload route. It runs three checks before it ever touches disk (form
-/// shape, size, extension) and a fourth once the bytes are in hand: the file has to actually be
-/// the image type its extension claims, the same signature sniff every other asset store in the
-/// host applies. This needs its own data root, so it shares <see cref="DataRootCollection"/> with
-/// <c>OpenFolderTests</c> rather than racing it.
-/// </summary>
 [Collection(DataRootCollection.Name)]
 public sealed class FlashcardAssetUploadHttpTests
 {
@@ -107,7 +100,6 @@ public sealed class FlashcardAssetUploadHttpTests
         await using var h = new FlashcardHttpHarness();
         await h.StartAsync();
 
-        // A jpeg header wearing a .png name: the extension alone would pass, the signature will not.
         byte[] jpegHeader = [0xFF, 0xD8, 0xFF, 0xE1, 0, 0, 0, 0, 0, 0, 0, 0];
 
         var response = await Upload(h, "disguised.png", "image/png", jpegHeader);
@@ -311,11 +303,6 @@ public sealed class FlashcardAssetUploadHttpTests
     private static async Task<string> ErrorCode(HttpResponseMessage response) =>
         JsonSerializer.Deserialize<ErrorDto>(await response.Content.ReadAsStringAsync(), Json)!.Error;
 
-    /// <summary>
-    /// Points the app's data root, and so the flashcard images directory, at a scratch
-    /// directory for the test's lifetime. Same shape as <c>OpenFolderTests</c>' own helper;
-    /// duplicated rather than shared because that one is private to its file.
-    /// </summary>
     internal sealed class TemporaryDataRoot : IDisposable
     {
         private readonly string? _previous;
@@ -341,7 +328,6 @@ public sealed class FlashcardAssetUploadHttpTests
             }
             catch (IOException)
             {
-                // A leftover temp directory is not worth failing a green test over.
             }
         }
     }

@@ -153,7 +153,6 @@ public sealed class WindowsSpellCheckerEngineTests : IDisposable
             new NoteLanguageService(settings),
             settings);
 
-        // The first look is what finds out the system checker cannot be created.
         await service.CheckAsync(["en-US"], null, "teh", CancellationToken.None);
         Assert.True(system.HasFailed("en-US"));
 

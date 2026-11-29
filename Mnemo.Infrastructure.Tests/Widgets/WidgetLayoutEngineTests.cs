@@ -37,8 +37,6 @@ public class WidgetLayoutEngineTests
     [Fact]
     public void Pack_Dense_FillsHolesLeftByWideWidgets()
     {
-        // A 3-wide widget leaves a 1-wide hole in row 0; the 2-wide widget wraps to row 1,
-        // and the later 1×1 must backfill the hole (grid-auto-flow: dense semantics).
         var placements = _engine.Pack([S(3, 1), S(2, 1), S(1, 1)], 4);
 
         Assert.Equal(new WidgetPlacement(0, 0, 3, 1), placements[0]);
@@ -76,7 +74,6 @@ public class WidgetLayoutEngineTests
         Assert.Equal(new WidgetPlacement(2, 0, 2, 1), before[1]);
         Assert.Equal(new WidgetPlacement(0, 1, 2, 1), before[2]);
 
-        // Moving the last widget to the front is a pure input reorder: same slots, new owners.
         var reordered = new[] { sizes[2], sizes[0], sizes[1] };
         var after = _engine.Pack(reordered, 4);
         Assert.Equal(new WidgetPlacement(0, 0, 2, 1), after[0]);
@@ -90,7 +87,6 @@ public class WidgetLayoutEngineTests
         var before = _engine.Pack([S(2, 1), S(2, 1)], 4);
         Assert.Equal(new WidgetPlacement(2, 0, 2, 1), before[1]);
 
-        // Growing the first widget to full width pushes the second to the next row.
         var after = _engine.Pack([S(4, 1), S(2, 1)], 4);
         Assert.Equal(new WidgetPlacement(0, 0, 4, 1), after[0]);
         Assert.Equal(new WidgetPlacement(0, 1, 2, 1), after[1]);
@@ -131,8 +127,6 @@ public class WidgetLayoutEngineTests
         Assert.Throws<ArgumentOutOfRangeException>(() => _engine.Pack([S(1, 1)], columnCount));
     }
 
-    // ----- Resolve (free-grid placement) -----
-
     private static WidgetDesiredPlacement D(int column, int row, int columns, int rows)
         => new(column, row, new WidgetSize(columns, rows));
 
@@ -148,7 +142,6 @@ public class WidgetLayoutEngineTests
     [Fact]
     public void Resolve_LeavesGapAbove_NoUpwardCompaction()
     {
-        // A lone tile placed in row 3 stays there; the empty rows above it are intentional.
         var placements = _engine.Resolve([D(0, 3, 1, 1)], 4);
 
         Assert.Equal(new WidgetPlacement(0, 3, 1, 1), placements[0]);
@@ -157,7 +150,6 @@ public class WidgetLayoutEngineTests
     [Fact]
     public void Resolve_Overlap_PushesLaterWidgetDown()
     {
-        // Two tiles want the same cell; the second in processing order (by row/col) yields downward.
         var placements = _engine.Resolve([D(0, 0, 2, 2), D(0, 0, 2, 1)], 4);
 
         Assert.Equal(new WidgetPlacement(0, 0, 2, 2), placements[0]);
@@ -167,7 +159,6 @@ public class WidgetLayoutEngineTests
     [Fact]
     public void Resolve_Anchor_KeepsItsCellWhileOthersYield()
     {
-        // The anchor (index 1) is dropped onto index 0's cell; the anchor wins, index 0 pushes down.
         var placements = _engine.Resolve([D(0, 0, 2, 1), D(0, 0, 2, 1)], 4, anchorIndex: 1);
 
         Assert.Equal(new WidgetPlacement(0, 0, 2, 1), placements[1]);
@@ -177,7 +168,6 @@ public class WidgetLayoutEngineTests
     [Fact]
     public void Resolve_UnassignedCoordinates_DropIntoFirstFreeCell()
     {
-        // (-1,-1) means "unassigned": placed densely after the positioned widget.
         var placements = _engine.Resolve([D(0, 0, 2, 1), D(-1, -1, 2, 1)], 4);
 
         Assert.Equal(new WidgetPlacement(0, 0, 2, 1), placements[0]);
@@ -187,7 +177,6 @@ public class WidgetLayoutEngineTests
     [Fact]
     public void Resolve_ClampsColumnAndSpanToGrid()
     {
-        // Column 3 with a 3-wide span cannot fit in a 4-column grid; the column clamps to 1.
         var placements = _engine.Resolve([D(3, 0, 3, 1)], 4);
 
         Assert.Equal(new WidgetPlacement(1, 0, 3, 1), placements[0]);

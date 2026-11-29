@@ -4,7 +4,6 @@ using System.Linq;
 
 namespace Mnemo.Infrastructure.Tests.Proofing;
 
-/// <summary>Writes small Hunspell dictionaries and scratch data folders for the tests.</summary>
 internal static class ProofingDictionaryFiles
 {
     public static string BundledRoot => Path.Combine(AppContext.BaseDirectory, "Dictionaries", "Proofing");
@@ -21,7 +20,6 @@ internal static class ProofingDictionaryFiles
     public static byte[] Words(params string[] words) =>
         System.Text.Encoding.UTF8.GetBytes($"{words.Length}\n{string.Join("\n", words)}\n");
 
-    /// <summary>Writes an imported dictionary the way the importer leaves it, under <c>Dictionaries/id</c>.</summary>
     public static string WriteImported(string dataRoot, string id, string stem, params string[] words)
     {
         var folder = Path.Combine(dataRoot, "Dictionaries", id);

@@ -6,7 +6,6 @@ using Mnemo.Infrastructure.Tests.Widgets;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
-/// <summary>Where a mind map import puts things when it is opened on a folder.</summary>
 public sealed class MindmapImportIntoFolderTests
 {
     [Fact]

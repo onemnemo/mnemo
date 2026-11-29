@@ -12,11 +12,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
-/// <summary>
-/// The mindmap store's corpus-unique short id: minted on first save, carried through the list and
-/// library reads, resolvable by either address, and backfilled into a database written before it
-/// existed.
-/// </summary>
 public sealed class MindmapSidTests
 {
     [Fact]
@@ -113,8 +108,6 @@ public sealed class MindmapSidTests
         Assert.Equal(summary.Sid, entry.Sid);
     }
 
-    // ---------------------------------------------------------------- upgrade
-
     [Fact]
     public async Task A_database_written_before_sids_existed_gets_one_per_row_on_open()
     {
@@ -141,8 +134,6 @@ public sealed class MindmapSidTests
                 Assert.True(Sid.IsWellFormedMindmapSid(summary.Sid), $"'{summary.Sid}' is not a well-formed mindmap sid.");
             Assert.Equal(summaries.Count, summaries.Select(s => s.Sid).Distinct().Count());
 
-            // The backfill only ever assigns Sid: everything else about each row, Doc and ModifiedAt
-            // included, survives the upgrade byte for byte.
             var afterM1 = await ReadRowAsync(dbPath, "m1");
             var afterM2 = await ReadRowAsync(dbPath, "m2");
             Assert.Equal(beforeM1, afterM1);
@@ -159,11 +150,6 @@ public sealed class MindmapSidTests
         }
     }
 
-    /// <summary>
-    /// Builds the schema as it stood at version 5 (every column and index up through the folder
-    /// live index, no Sid column yet), so the migration runs against rows a released build would
-    /// have written rather than rows this test writes and reads back.
-    /// </summary>
     private static async Task WriteVersionFiveDatabaseAsync(string dbPath)
     {
         await using var connection = new SqliteConnection($"Data Source={dbPath}");

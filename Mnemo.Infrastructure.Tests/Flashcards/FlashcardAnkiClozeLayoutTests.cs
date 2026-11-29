@@ -6,7 +6,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>A deletion typed in a rich editor can run over several blocks and wrap a picture.</summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiClozeLayoutTests
 {

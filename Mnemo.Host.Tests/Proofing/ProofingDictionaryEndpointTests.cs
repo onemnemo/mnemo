@@ -42,7 +42,6 @@ public sealed class ProofingDictionaryEndpointTests : IDisposable
         return form;
     }
 
-    /// <summary>An engine that serves Norwegian and English the way the Windows checker would.</summary>
     private sealed class WindowsStandIn : IProofingEngine
     {
         public string Id => "windows-stand-in";

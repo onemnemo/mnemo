@@ -7,12 +7,6 @@ using Mnemo.Host.Lifecycle;
 
 namespace Mnemo.Host.Tests.Lifecycle;
 
-/// <summary>
-/// What every route that produces a file shares: it writes to the destination the user chose, and
-/// it writes beside it rather than over it. The seam matters because the alternative it replaced
-/// sent a package out to the page and took the same bytes back, so the checks here are that the
-/// file goes straight to its place and that a failure leaves the last good export alone.
-/// </summary>
 public sealed class ExportDestinationTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("mnemo-export-destination").FullName;
@@ -27,8 +21,6 @@ public sealed class ExportDestinationTests : IDisposable
     [Fact]
     public void CarriesOnWithNoDestinationWhenNothingWasChosen()
     {
-        // A caller with nowhere to put a file is the dev server in a browser tab, and it gets the
-        // bytes in the response as before rather than an error.
         Assert.Null(ExportDestination.Claim(null, _grants, out var target));
         Assert.Null(target);
     }
@@ -48,7 +40,6 @@ public sealed class ExportDestinationTests : IDisposable
         Assert.Null(ExportDestination.Claim(token, _grants, out var first));
         Assert.Equal(Target().FullPath, first!.FullPath);
 
-        // The same token a second time is a write nobody chose.
         Assert.NotNull(ExportDestination.Claim(token, _grants, out var second));
         Assert.Null(second);
     }
@@ -62,7 +53,6 @@ public sealed class ExportDestinationTests : IDisposable
         var pending = ExportDestination.PathFor(target);
         await File.WriteAllTextAsync(pending, "half of a new one");
 
-        // Still the old file: nothing has been committed yet.
         Assert.NotEqual(target.FullPath, pending);
         Assert.Equal("the last good export", await File.ReadAllTextAsync(target.FullPath));
 

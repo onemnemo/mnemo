@@ -11,12 +11,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Mindmap;
 
-/// <summary>
-/// The one export the host produces for a map. It answers two ways from the same render: with the
-/// file, for a browser tab that has nowhere to put it, and with a path, when a grant says where it
-/// goes. The second is the one worth pinning, because it is what keeps a package off the round trip
-/// out to the page and back again.
-/// </summary>
 public sealed class MindmapOutlineHttpTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("mnemo-outline").FullName;
@@ -45,7 +39,6 @@ public sealed class MindmapOutlineHttpTests : IDisposable
         Assert.Equal(StatusCodes.Status200OK, response.Status);
         Assert.Contains(destination.Replace("\\", "\\\\"), response.Body);
 
-        // The file is on disk, and nothing half-written is beside it.
         Assert.Contains("Kanji", await File.ReadAllTextAsync(destination));
         Assert.False(File.Exists(destination + ".part"));
     }

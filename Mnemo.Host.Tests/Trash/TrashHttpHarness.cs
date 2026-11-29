@@ -11,14 +11,8 @@ using LogLevel = Mnemo.Core.Enums.LogLevel;
 
 namespace Mnemo.Host.Tests.Trash;
 
-/// <summary>
-/// The real trash coordinator over a throwaway database, mapped onto its real routes through
-/// TestServer, so a request runs the production endpoint code including its readiness and failure
-/// filters.
-/// </summary>
 internal sealed class TrashHttpHarness : IAsyncDisposable
 {
-    /// <summary>The kind the fake module owns.</summary>
     public const string NoteKind = "note";
 
     private readonly string _dbPath;
@@ -57,26 +51,17 @@ internal sealed class TrashHttpHarness : IAsyncDisposable
         _app.MapTrash();
     }
 
-    /// <summary>The shared trash tables.</summary>
     public TrashDatabase Database { get; }
 
-    /// <summary>The ledger, for planting a row no endpoint would produce.</summary>
     public TrashStore Store { get; }
 
-    /// <summary>The fake module.</summary>
     public FakeHostTrashSource Notes { get; }
 
-    /// <summary>The coordinator the routes run against.</summary>
     public ITrashService Service => _app.Services.GetRequiredService<ITrashService>();
 
-    /// <summary>Only valid once the application has been started.</summary>
     public HttpClient Client => _client ?? throw new InvalidOperationException(
         "Call StartAsync before using Client.");
 
-    /// <summary>
-    /// Starts the application and, unless a test wants the starting state, waits for the first
-    /// reconciliation to open the routes.
-    /// </summary>
     public async Task StartAsync(bool reconciled = true)
     {
         if (!_started)
@@ -93,11 +78,9 @@ internal sealed class TrashHttpHarness : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
-    /// <summary>Deletes one item of the fake module's kind, as a module endpoint would.</summary>
     public Task<TrashAction> DeleteAsync(params string[] itemIds) =>
         Service.DeleteAsync(itemIds.Select(id => new TrashDeleteRequest(NoteKind, id)).ToList());
 
-    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         _client?.Dispose();
@@ -109,7 +92,7 @@ internal sealed class TrashHttpHarness : IAsyncDisposable
         foreach (var suffix in new[] { "", "-wal", "-shm" })
         {
             try { File.Delete(_dbPath + suffix); }
-            catch { /* best effort: a held WAL sidecar is not a test failure */ }
+            catch { }
         }
     }
 

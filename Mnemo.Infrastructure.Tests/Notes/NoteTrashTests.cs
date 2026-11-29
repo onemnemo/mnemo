@@ -5,14 +5,8 @@ using Mnemo.Infrastructure.Services.Notes.Persistence;
 
 namespace Mnemo.Infrastructure.Tests.Notes;
 
-/// <summary>
-/// The note writer's side of the trash: what a held note is invisible to, what it survives, and what
-/// a folder takes with it.
-/// </summary>
 public sealed class NoteTrashTests
 {
-    // ---- Notes -----------------------------------------------------------------------------------
-
     [Fact]
     public async Task A_held_note_leaves_the_library_without_leaving_the_index()
     {
@@ -26,8 +20,6 @@ public sealed class NoteTrashTests
         Assert.Null(await h.Notes.GetNoteAsync(note.NoteId));
         Assert.Empty(await h.Notes.GetAllNotesAsync());
 
-        // The asset sweep decides which images are still spoken for by reading this index, so a held
-        // note staying in it is what keeps its pictures alive until the entry is actually purged.
         Assert.Contains(note.NoteId, await IndexAsync(h));
         Assert.NotNull((await h.Storage.LoadAsync<Note>($"note_{note.NoteId}")).Value);
     }
@@ -110,7 +102,6 @@ public sealed class NoteTrashTests
         await using var h = new NoteSidMigrationHarness();
         var note = await NoteAsync(h, "Rock cycle");
 
-        // A retried delete arrives as a second capture carrying the entry the first one wrote.
         Assert.NotNull(await h.Store.CaptureNoteAsync(note.NoteId, "e1"));
         Assert.NotNull(await h.Store.CaptureNoteAsync(note.NoteId, "e1"));
         Assert.Null(await h.Store.CaptureNoteAsync(note.NoteId, "e2"));
@@ -174,11 +165,9 @@ public sealed class NoteTrashTests
         var folder = await FolderAsync(h, "Geology");
         var note = await NoteAsync(h, "Rock cycle", folder.FolderId);
 
-        // Deleted on its own first, so the folder capture below leaves this entry alone.
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
         await h.FolderTrash.CaptureAsync(folder.FolderId, "e2");
 
-        // Rooting the note here would quietly undo an arrangement the user is about to recover.
         Assert.Equal(TrashRestoreOutcome.BlockedByContainer, (await h.Store.RestoreNoteAsync("e1")).Outcome);
         Assert.Null(await h.Notes.GetNoteAsync(note.NoteId));
 
@@ -206,8 +195,6 @@ public sealed class NoteTrashTests
         await h.Store.PurgeNoteAsync("e1");
 
         Assert.Null((await h.Storage.LoadAsync<Note>($"note_{note.NoteId}")).Value);
-        // Leaving the index is what makes the note's images unreferenced, which is the signal the
-        // asset sweep collects them on.
         Assert.DoesNotContain(note.NoteId, await IndexAsync(h));
         Assert.False(await h.Store.NoteHoldsAsync("e1"));
     }
@@ -233,15 +220,11 @@ public sealed class NoteTrashTests
         var note = await NoteAsync(h, "Rock cycle", folder.FolderId);
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
 
-        // Reconciliation undoes a capture that never became a ledger entry, so the note comes back
-        // exactly where it was rather than through the placement rules a restore applies.
         await h.Store.ReleaseNotesAsync(["e1"]);
 
         Assert.Equal(folder.FolderId, (await h.Notes.GetNoteAsync(note.NoteId))!.FolderId);
         Assert.Empty(await h.Store.HeldNoteEntryIdsAsync());
     }
-
-    // ---- Folders ---------------------------------------------------------------------------------
 
     [Fact]
     public async Task A_folder_takes_its_subtree_with_it()
@@ -299,8 +282,6 @@ public sealed class NoteTrashTests
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
         var snapshot = await h.FolderTrash.CaptureAsync(top.FolderId, "e2");
 
-        // The note was already deleted in its own right, so the folder does not count it and does not
-        // take it over. Restoring the folder must not bring back something separately deleted.
         Assert.Equal(0, snapshot!.ContainedCount);
         await h.FolderTrash.RestoreAsync("e2");
         Assert.Null(await h.Notes.GetNoteAsync(note.NoteId));
@@ -320,7 +301,6 @@ public sealed class NoteTrashTests
 
         await h.FolderTrash.RestoreAsync("e2");
 
-        // Only the folder that was deleted second comes back; the earlier entry keeps its own subtree.
         var live = (await h.Folders.GetAllFoldersAsync()).Select(f => f.FolderId).ToList();
         Assert.Equal(new[] { top.FolderId }, live);
         Assert.True(await h.FolderTrash.HoldsAsync("e1"));
@@ -422,8 +402,6 @@ public sealed class NoteTrashTests
         await h.FolderTrash.CaptureAsync(folder.FolderId, "e1");
         await h.Store.CaptureNoteAsync(loose.NoteId, "e2");
 
-        // A folder capture marks the notes inside it under the folder's own entry, so the note source
-        // has to disown any entry a folder row also carries or both sources would claim it.
         Assert.True(await h.FolderTrash.HoldsAsync("e1"));
         Assert.False(await h.Store.NoteHoldsAsync("e1"));
         Assert.False(await h.FolderTrash.HoldsAsync("e2"));
@@ -449,8 +427,6 @@ public sealed class NoteTrashTests
         Assert.Empty(await h.Store.HeldNoteEntryIdsAsync());
     }
 
-    // ---- Saved data written before the trash existed ----------------------------------------------
-
     [Fact]
     public async Task A_library_written_before_the_trash_existed_reads_as_holding_nothing()
     {
@@ -458,8 +434,6 @@ public sealed class NoteTrashTests
         var folder = await FolderAsync(h, "Geology");
         var note = await NoteAsync(h, "Granite", folder.FolderId);
 
-        // No trash map has ever been written to this database, which is what every existing install
-        // looks like on the first launch after the upgrade.
         Assert.Null((await h.Storage.LoadAsync<Dictionary<string, string>>(NoteCommitStore.NoteTrashKey)).Value);
         Assert.Empty(await h.Store.HeldNoteIdsAsync());
         Assert.Empty(await h.Store.HeldFolderIdsAsync());
@@ -468,8 +442,6 @@ public sealed class NoteTrashTests
         Assert.NotNull(await h.Notes.GetNoteAsync(note.NoteId));
         Assert.Single(await h.Folders.GetAllFoldersAsync());
     }
-
-    // ---- Helpers ---------------------------------------------------------------------------------
 
     private static List<Block> Body(string text, string sid = "aaaaa") =>
         [new Block { Type = BlockType.Text, Sid = sid, Spans = [InlineSpan.Plain(text)] }];

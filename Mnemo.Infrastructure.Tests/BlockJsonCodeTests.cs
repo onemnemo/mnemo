@@ -5,11 +5,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>
-/// The code block's display fields. The property under test is not that they
-/// survive a round trip, it is that a block which never set them is written
-/// exactly as it was before they existed.
-/// </summary>
 public class BlockJsonCodeTests
 {
     private static Block CodeBlock(CodePayload payload) => new()

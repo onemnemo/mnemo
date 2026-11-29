@@ -6,12 +6,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Statistics;
 
-/// <summary>
-/// The day-window read is what this file is really about. Its filter, its sort and the breadth of
-/// what it asks storage for all exist because the query layer can only order by UpdatedAt, and
-/// every one of them fails silently: the wrong limit returns an empty window, the missing sort
-/// returns a chart drawn out of order, and neither looks like an error from the client.
-/// </summary>
 public sealed class StatisticsHandlerTests
 {
     private readonly FakeStatisticsManager _statistics = new();
@@ -41,8 +35,6 @@ public sealed class StatisticsHandlerTests
         Assert.Equal("totals", read.Record.Kind);
         Assert.Equal("all", read.Record.Key);
 
-        // The tag travels beside the value because a reader decides whether a field is safe to read
-        // by comparing against it. A value alone cannot carry that.
         Assert.Equal("integer", read.Record.Fields["current_streak_days"].Type);
         Assert.Equal("12", read.Record.Fields["current_streak_days"].Value);
         Assert.Equal("dateTime", read.Record.Fields["last_practiced"].Type);
@@ -59,8 +51,6 @@ public sealed class StatisticsHandlerTests
         Assert.Equal(StatRecordStatus.Absent, absent.Status);
         Assert.Null(absent.ErrorMessage);
 
-        // A widget reading a stat nobody has generated yet is the ordinary first-run case and shows
-        // zeroes; a read that failed has to be able to say so instead.
         _statistics.GetResult = Result<StatisticsRecord?>.Failure("The statistics table is locked.");
         var failed = await StatisticsHandler.GetRecordAsync(_statistics, "flashcards", "totals", "all", CancellationToken.None);
         Assert.Equal(StatRecordStatus.Failed, failed.Status);
@@ -77,7 +67,6 @@ public sealed class StatisticsHandlerTests
         var read = await StatisticsHandler.GetRecordAsync(_statistics, ns, kind, key, CancellationToken.None);
 
         Assert.Equal(StatRecordStatus.Invalid, read.Status);
-        // Nothing is read on a rejected request, so a malformed URL cannot become a table scan.
         Assert.Null(_statistics.LastQuery);
     }
 
@@ -104,8 +93,6 @@ public sealed class StatisticsHandlerTests
 
         Assert.Null(_statistics.LastQuery!.Kind);
         Assert.Null(_statistics.LastQuery.KeyPrefix);
-        // Zero is the store's "use your default" value; re-deciding it here would put two answers
-        // to the same question in the codebase.
         Assert.Equal(0, _statistics.LastQuery.Limit);
         Assert.True(_statistics.LastQuery.OrderByUpdatedDescending);
     }
@@ -113,8 +100,6 @@ public sealed class StatisticsHandlerTests
     [Fact]
     public async Task DailyReturnsTheWindowInDayOrderRegardlessOfWhenEachWasWritten()
     {
-        // Written newest-first and with the middle day corrected last, which is what an UpdatedAt
-        // ordering would surface first. The response has to be in day order anyway.
         _statistics.Records =
         [
             Daily("2026-08-05", updatedAt: new DateTimeOffset(2026, 8, 5, 12, 0, 0, TimeSpan.Zero)),
@@ -143,8 +128,6 @@ public sealed class StatisticsHandlerTests
         var read = await StatisticsHandler.QueryDailyAsync(
             _statistics, "flashcards", "daily.summary", "2026-08-03", "2026-08-05", CancellationToken.None);
 
-        // Endpoints are inclusive, so the 3rd is in and the 2nd is out; a day with no record is
-        // simply absent rather than zero-filled.
         Assert.Equal(["2026-08-03"], read.Records.Select(r => r.Key));
     }
 
@@ -156,9 +139,6 @@ public sealed class StatisticsHandlerTests
         await StatisticsHandler.QueryDailyAsync(
             _statistics, "flashcards", "daily.summary", "2026-08-03", "2026-08-09", CancellationToken.None);
 
-        // A limit of seven would return the seven most recently *written* records, which are the
-        // seven requested days only while the window ends today and nothing was ever backfilled.
-        // A window in the past would come back empty.
         Assert.True(_statistics.LastQuery!.Limit > 7);
     }
 
@@ -169,13 +149,10 @@ public sealed class StatisticsHandlerTests
 
         await StatisticsHandler.QueryDailyAsync(
             _statistics, "flashcards", "daily.summary", "2026-08-03", "2026-08-09", CancellationToken.None);
-        // Day keys are fixed-width, so every key between the endpoints starts with what they share.
         Assert.Equal("2026-08-0", _statistics.LastQuery!.KeyPrefix);
 
         await StatisticsHandler.QueryDailyAsync(
             _statistics, "flashcards", "daily.summary", "2025-12-30", "2026-01-02", CancellationToken.None);
-        // A window across a year boundary keeps only what the two years share, so the narrowing
-        // degrades rather than disappearing.
         Assert.Equal("202", _statistics.LastQuery!.KeyPrefix);
     }
 
@@ -214,8 +191,6 @@ public sealed class StatisticsHandlerTests
         var read = await StatisticsHandler.QueryDailyAsync(
             _statistics, "flashcards", "daily.summary", "2026-08-03", "2026-08-09", CancellationToken.None);
 
-        // An empty window and an unreadable one draw the same blank chart, so the difference has to
-        // survive to the client.
         Assert.Equal(StatListStatus.Failed, read.Status);
         Assert.Equal("The statistics table is locked.", read.ErrorMessage);
     }
@@ -232,10 +207,6 @@ public sealed class StatisticsHandlerTests
         }
     };
 
-    /// <summary>
-    /// Only the two read methods are implemented. The rest throw rather than returning something
-    /// harmless, so a handler that starts writing statistics fails a test instead of doing it.
-    /// </summary>
     private sealed class FakeStatisticsManager : IStatisticsManager
     {
         public StatisticsRecord? Record { get; set; }

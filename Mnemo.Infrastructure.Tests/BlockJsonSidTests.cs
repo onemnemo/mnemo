@@ -51,9 +51,6 @@ public class BlockJsonSidTests
         Assert.Equal(string.Empty, JsonSerializer.Deserialize<Block>(stored)!.Sid);
     }
 
-    // The migration is the only thing that should ever add a sid to stored data. If merely loading
-    // and saving an unmigrated note introduced the key, every read path would quietly rewrite user
-    // content, and the byte-identical round-trip the read endpoints rely on would stop holding.
     [Fact]
     public void An_unassigned_sid_is_not_written_to_json()
     {

@@ -16,11 +16,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Covers the layout every current Anki build exports: a compressed collection database on the
-/// newer schema, a binary media table, and compressed media payloads. Everything Anki has shipped
-/// in years arrives this way, so a reader that only understands the older layout imports nothing.
-/// </summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiModernPackageTests
 {
@@ -45,8 +40,6 @@ public sealed class FlashcardAnkiModernPackageTests
             Assert.True(result.Success, result.ErrorMessage);
             var deck = Assert.Single(await library.ListDecksAsync());
 
-            // The newer schema blanks the column the older reader took deck names from. Reading it
-            // anyway imports every deck under a placeholder built from its numeric id.
             Assert.Equal("Pharmacology", deck.Name);
 
             var page = await cardSvc.ListCardsAsync(new FlashcardCardQuery(deck.Id));
@@ -116,8 +109,6 @@ public sealed class FlashcardAnkiModernPackageTests
             Assert.Equal("slide.png", attachment.DisplayName);
             Assert.Equal(".png", Path.GetExtension(attachment.FilePath));
 
-            // The payload is compressed inside the archive, so a copy that skipped decompression
-            // would store a file that is not a PNG at all.
             Assert.Equal(PngBytes(), await File.ReadAllBytesAsync(attachment.FilePath));
         }
         finally
@@ -148,8 +139,6 @@ public sealed class FlashcardAnkiModernPackageTests
             var deck = Assert.Single(await library.ListDecksAsync());
             var folders = await library.ListFoldersAsync();
 
-            // The newer schema separates the levels with a control character. Left as-is the name
-            // reaches the user with an unprintable box in it.
             Assert.Equal("Arrhythmias", deck.Name);
             Assert.Equal(new[] { "Cardiology", "Medicine" }, folders.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
             Assert.DoesNotContain(AnkiPackageFixture.UnitSeparator, deck.Name);
@@ -164,8 +153,6 @@ public sealed class FlashcardAnkiModernPackageTests
     [Fact]
     public async Task Extract_CompressedPayloadLargerThanTheLimit_StopsMidCopy()
     {
-        // A quarter of a megabyte of zeros compresses to a few dozen bytes, which is exactly the
-        // shape of a decompression bomb: nothing in the archive's own numbers looks large.
         var apkg = await AnkiPackageFixture.WriteAsync(
             AnkiFixtureLayout.Modern,
             [new AnkiFixtureCard("Bomb", "Front", "Back")],
@@ -206,7 +193,6 @@ public sealed class FlashcardAnkiModernPackageTests
     private static FlashcardLibraryService NewLibrary(FlashcardStoreHarness h) =>
         new(h.Store, h.Folders, h.Decks, h.Cards, h.Facts, h.Schedules, h.Reviews, h.DailyStats, h.Presets, h.Clock);
 
-    /// <summary>A real 1x1 PNG, so the import stores what the bytes actually are.</summary>
     private static byte[] PngBytes() => Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
 }

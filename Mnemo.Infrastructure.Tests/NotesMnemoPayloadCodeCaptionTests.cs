@@ -6,7 +6,6 @@ using Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>A code block's caption through a notes package: export, then import into another library.</summary>
 [Collection(DataRootCollection.Name)]
 public sealed class NotesMnemoPayloadCodeCaptionTests
 {

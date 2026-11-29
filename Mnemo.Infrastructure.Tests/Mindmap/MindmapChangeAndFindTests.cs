@@ -20,8 +20,6 @@ public sealed class MindmapChangeAndFindTests
         return (map, result.CreatedIds);
     }
 
-    // ---------------------------------------------------------------- find
-
     [Fact]
     public async Task Find_AssemblesAncestorPath()
     {
@@ -76,8 +74,6 @@ public sealed class MindmapChangeAndFindTests
         Assert.False(result.IsSuccess);
     }
 
-    // ---------------------------------------------------------------- change event
-
     [Fact]
     public async Task Changed_FiresWithKindAndRevision_ForEachMutation()
     {
@@ -125,13 +121,10 @@ public sealed class MindmapChangeAndFindTests
         await using var h = new MindmapTestHarness();
         h.Service.Changed += (_, _) => throw new System.InvalidOperationException("boom");
 
-        // The create must still succeed and persist despite a throwing subscriber.
         var created = await h.Service.CreateAsync("M");
         Assert.True(created.IsSuccess);
         Assert.NotNull((await h.Service.GetAsync(created.Value!.Id)).Value);
     }
-
-    // ---------------------------------------------------------------- suggestions
 
     [Fact]
     public async Task Apply_NotFound_SuggestsNearbyId()
@@ -165,9 +158,9 @@ public sealed class MindmapChangeAndFindTests
         var suggestions = MindmapSuggestions.NearestElementIds(elements, "ab12");
 
         Assert.NotNull(suggestions);
-        Assert.Equal(3, suggestions!.Count);                                  // capped
-        Assert.DoesNotContain(suggestions, s => s.StartsWith("zzzz"));        // far id excluded (distance > 2)
-        Assert.Contains(suggestions, s => s.Contains(": "));                  // "{id}: {text}" format
+        Assert.Equal(3, suggestions!.Count);
+        Assert.DoesNotContain(suggestions, s => s.StartsWith("zzzz"));
+        Assert.Contains(suggestions, s => s.Contains(": "));
     }
 
     [Fact]

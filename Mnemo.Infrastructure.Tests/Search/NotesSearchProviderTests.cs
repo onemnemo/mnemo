@@ -14,7 +14,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Search;
 
-/// <summary>The notes group over a real store, matching from the cached text projection.</summary>
 public sealed class NotesSearchProviderTests
 {
     [Fact]

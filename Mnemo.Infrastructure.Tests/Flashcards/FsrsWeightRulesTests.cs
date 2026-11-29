@@ -9,11 +9,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// The gate that stands between a weight vector and the scheduler. A vector that reaches the store
-/// unchecked can take a card's memory state to NaN, which SQLite cannot hold, so the card comes
-/// back as if it had never been studied.
-/// </summary>
 public sealed class FsrsWeightRulesTests
 {
     private static readonly DateTimeOffset Now = new(2026, 4, 2, 8, 0, 0, TimeSpan.Zero);
@@ -131,14 +126,9 @@ public sealed class FsrsWeightRulesTests
         Assert.Equal(FlashcardFsrsParameters.Default.Weights[20], clipped[20]);
     }
 
-    /// <summary>
-    /// Why the gate exists. The scheduler's clamp passes a NaN straight through, so a vector one
-    /// slot wide of sane is enough to leave a card with no memory state at all.
-    /// </summary>
     [Fact]
     public void An_unchecked_vector_takes_a_card_to_a_stability_of_NaN()
     {
-        // Slot 2 is the stability a card starts with when its first answer is Good.
         var weights = FsrsWeightRules.Defaults();
         weights[2] = double.NaN;
         var preset = FlashcardPreset.CreateStandard(Now) with { Weights = weights, LearningSteps = Array.Empty<int>() };

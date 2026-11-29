@@ -3,7 +3,6 @@ using Mnemo.Infrastructure.Services.Notes.Markdown;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>A code block's caption through the markdown writer and reader.</summary>
 public class NoteBlockMarkdownCodeCaptionTests
 {
     private static Block Code(string language, string source, string caption = "") => new()

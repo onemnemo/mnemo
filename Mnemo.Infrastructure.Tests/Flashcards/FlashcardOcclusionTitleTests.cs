@@ -9,7 +9,6 @@ using static Mnemo.Infrastructure.Tests.Flashcards.OcclusionTestKit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>How an occlusion card is named in the trash list and in search results.</summary>
 public sealed class FlashcardOcclusionTitleTests
 {
     private static async Task<string[]> TrashedTitlesAsync(string front, string? label)

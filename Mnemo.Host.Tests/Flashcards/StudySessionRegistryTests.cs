@@ -6,14 +6,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// The registry exists because the browser cannot hold the engine's session object the way the
-/// desktop did, and everything worth testing here follows from that: two requests for the same
-/// deck's start racing each other, two requests against one session racing each other, and the
-/// idle sweep racing a request that just touched the session it is about to expire. None of this
-/// shows up in a single-threaded call, only under real concurrency, so the tests drive the
-/// registry from several tasks at once rather than asserting on isolated calls alone.
-/// </summary>
 public sealed class StudySessionRegistryTests
 {
     [Fact]
@@ -192,8 +184,6 @@ public sealed class StudySessionRegistryTests
                 .Id)
             .ToList();
 
-        // Shutdown and an explicit end request may remove the same session. Only one may record
-        // it.
         var reported = new ConcurrentBag<string>();
         var flushes = Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
         {
@@ -270,20 +260,12 @@ public sealed class StudySessionRegistryTests
         Assert.Equal(0, entry.Graded);
     }
 
-    /// <summary>
-    /// One half of a pair of bodies that can only finish if they are inside their gates at the same
-    /// moment. Each announces itself and then waits for the other, so a gate the two wrongly share
-    /// is caught by the pair never meeting rather than by how long the pair took, which is the only
-    /// form of this assertion a loaded build machine cannot flip on its own. The wait is bounded so
-    /// a shared gate is reported as a failure instead of hanging the run.
-    /// </summary>
     private sealed class Rendezvous
     {
         private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
         private readonly TaskCompletionSource _arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        /// <summary>True when the other side was inside its gate while this one was inside its own.</summary>
         public async Task<bool> MeetAsync(Rendezvous other)
         {
             _arrived.SetResult();

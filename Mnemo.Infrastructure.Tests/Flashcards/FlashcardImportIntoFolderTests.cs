@@ -7,7 +7,6 @@ using Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Where a flashcards import puts things when it is opened on a folder.</summary>
 public sealed class FlashcardImportIntoFolderTests
 {
     [Fact]
@@ -137,7 +136,6 @@ public sealed class FlashcardImportIntoFolderTests
         var (folderId, name) = await first.ResolvePathAsync("A::B::Deck", CancellationToken.None);
         var (plainFolder, _) = await first.ResolvePathAsync("Plain", CancellationToken.None);
 
-        // A second import builds no parallel tree under the base, and never reuses the top-level "A".
         var second = await DeckFolderResolver.CreateAsync(library, CancellationToken.None, "dest");
         var (again, _) = await second.ResolvePathAsync("A::B::Other", CancellationToken.None);
 

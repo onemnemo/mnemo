@@ -4,7 +4,6 @@ using Mnemo.Infrastructure.Services.Notes.Pdf;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>What the editor draws for a block and the printed page has to draw too.</summary>
 public sealed class NoteTypstPdfParityTests
 {
     private static string Compose(Note note, NotePdfExportOptions? options = null) =>
@@ -18,8 +17,6 @@ public sealed class NoteTypstPdfParityTests
         Spans = [InlineSpan.Plain(text)],
         Payload = payload ?? new EmptyPayload()
     };
-
-    // === Callouts keep their icon ===
 
     [Fact]
     public void Callout_prints_its_emoji_beside_the_text()
@@ -87,8 +84,6 @@ public sealed class NoteTypstPdfParityTests
             Directory.Delete(root, recursive: true);
         }
     }
-
-    // === Tables keep their colours ===
 
     private static Block Cell(string text, string fill, int order) => new()
     {
@@ -159,8 +154,6 @@ public sealed class NoteTypstPdfParityTests
         Assert.True(exit == 0, $"typst compile failed (exit {exit}):\n{stderr}\n\n--- source ---\n{typ}");
     }
 
-    // === Code is highlighted by its stored language ===
-
     private static Block CodeOf(string language, bool numbers = false) =>
         Leaf(BlockType.Code, "x", new CodePayload(language, "int a = 1;", false, numbers));
 
@@ -220,8 +213,6 @@ public sealed class NoteTypstPdfParityTests
         var (exit, stderr) = NoteTypstToolchain.Compile(typ);
         Assert.True(exit == 0, $"typst compile failed (exit {exit}):\n{stderr}\n\n--- source ---\n{typ}");
     }
-
-    // === Block equations follow the editor's alignment setting ===
 
     private static Block EquationBlock() => Leaf(BlockType.Equation, "x", new EquationPayload("E = mc^2"));
 

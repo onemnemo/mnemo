@@ -9,10 +9,6 @@ using Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>
-/// The export half reads the real note assets directory, so this joins the collection that
-/// owns the data-root override rather than resolving a live profile under test.
-/// </summary>
 [Collection(DataRootCollection.Name)]
 public sealed class NotesMnemoPayloadHandlerTests
 {
@@ -102,8 +98,6 @@ public sealed class NotesMnemoPayloadHandlerTests
     [Fact]
     public async Task ExportAsync_BundlesTheImageAnUploadedCoverNames()
     {
-        // A cover is the only asset reference a note can carry outside its blocks, so an export
-        // that only walked blocks would ship a live token with no file behind it.
         using var profile = new TempDataRoot();
         var bytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x42 };
         profile.WriteNoteAsset("cover-abc.png", bytes);
@@ -139,8 +133,6 @@ public sealed class NotesMnemoPayloadHandlerTests
 
         var data = await handler.ExportAsync(ExportContext()).ConfigureAwait(false);
 
-        // A preset names a gradient, not a file. The file planted under the preset's own name
-        // is the trap: an export that read any cover as an asset id would bundle it.
         Assert.Equal(new[] { "notes.db" }, data.Files.Keys.Order(StringComparer.Ordinal).ToArray());
     }
 
@@ -215,11 +207,6 @@ public sealed class NotesMnemoPayloadHandlerTests
 
     private static MnemoPayloadExportContext ExportContext() => new() { Options = new MnemoPackageExportOptions() };
 
-    /// <summary>
-    /// A throwaway data root for the duration of a test, so an export that reads the note
-    /// assets directory never touches the real profile. Restores the override and removes
-    /// the directory on dispose.
-    /// </summary>
     private sealed class TempDataRoot : IDisposable
     {
         private readonly string? _previous;
@@ -270,9 +257,6 @@ public sealed class NotesMnemoPayloadHandlerTests
         var tempPath = Path.Combine(Path.GetTempPath(), $"test-notes-{Guid.NewGuid():N}.db");
         try
         {
-            // Pooling is off so disposing the connection releases the temp file for the read and
-            // delete below, without a process wide pool clear that would disrupt other
-            // collections' live connections.
             using (var connection = new SqliteConnection($"Data Source={tempPath};Pooling=False"))
             {
                 connection.Open();

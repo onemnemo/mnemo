@@ -8,7 +8,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>What the library's deck tiles read: each deck's own week ahead.</summary>
 public sealed class DeckLibraryTileHttpTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

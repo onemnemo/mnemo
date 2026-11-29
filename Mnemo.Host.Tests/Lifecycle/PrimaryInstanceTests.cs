@@ -77,7 +77,6 @@ public sealed class PrimaryInstanceTests : IDisposable
         var count = 0;
         primary.Listen(() => Interlocked.Increment(ref count) > 0, new RecordingLogger());
 
-        // Back to back, so each launch connects while the previous exchange is still closing.
         for (var launch = 1; launch <= 10; launch++)
             Assert.True(await PrimaryInstance.TryActivateAsync(_root, PrimaryInstance.AppRole, Wait), $"launch {launch}");
         Assert.Equal(10, Volatile.Read(ref count));
@@ -99,7 +98,6 @@ public sealed class PrimaryInstanceTests : IDisposable
     [Fact]
     public async Task APrimaryThatDeclinesIsNotAnAnswer()
     {
-        // What a primary whose window is already closing says: the launch must wait for it to go.
         using var primary = PrimaryInstance.TryClaim(_root, PrimaryInstance.AppRole)!;
         primary.Listen(() => false, new RecordingLogger());
 
@@ -145,7 +143,6 @@ public sealed class PrimaryInstanceTests : IDisposable
     [Fact]
     public async Task ALaunchWaitsForAnExitingHolderAndThenClaims()
     {
-        // The old process still holds the profile but has stopped answering.
         var exiting = PrimaryInstance.TryClaim(_root, PrimaryInstance.AppRole)!;
         _ = Task.Delay(TimeSpan.FromMilliseconds(1500)).ContinueWith(_ => exiting.Dispose(), TaskScheduler.Default);
 
@@ -173,7 +170,7 @@ public sealed class PrimaryInstanceTests : IDisposable
     [Fact]
     public async Task AListenerThatCannotServeWarnsOnceAndBacksOff()
     {
-        // Windows only: on Unix the listener clears a stale path, so there is nothing to provoke.
+        // On Unix the listener clears a stale path and there is nothing to provoke.
         if (!OperatingSystem.IsWindows())
             return;
 

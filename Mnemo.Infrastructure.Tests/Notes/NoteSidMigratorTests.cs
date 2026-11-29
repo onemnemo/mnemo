@@ -51,7 +51,6 @@ public class NoteSidMigratorTests
         var afterFirst = (await h.Notes.GetNoteAsync(seeded.NoteId))!;
         var sids = afterFirst.Blocks!.Select(b => b.Sid).ToList();
 
-        // A fresh migrator, so completion is read from the persisted marker rather than memory.
         await h.NewMigrator().MigrateAsync();
 
         var afterSecond = (await h.Notes.GetNoteAsync(seeded.NoteId))!;
@@ -87,8 +86,6 @@ public class NoteSidMigratorTests
         var first = await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
         var second = await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
 
-        // Enough sids for one note, then the generator throws, standing in for a crash part way
-        // through the corpus, after at least one note has been committed.
         var starved = new SidGeneratorOverride("aaaaaa", "bbbbb");
         await Assert.ThrowsAnyAsync<Exception>(() => h.NewMigrator(starved).MigrateAsync());
 
@@ -146,8 +143,6 @@ public class NoteSidMigratorTests
         await h.NewMigrator().MigrateAsync();
         var backup = Directory.GetFiles(h.BackupDirectory, "mnemo-pre-sid-*.db").Single();
 
-        // Reading the backup through the same storage code proves it is a usable database, not just
-        // a file of the right size.
         await using var backupStore = new NoteCommitStore(h.Logger, backup);
         var restored = new Mnemo.Infrastructure.Services.NoteService(
             new Mnemo.Infrastructure.Services.SqliteStorageProvider(h.Logger, backup), backupStore, backupStore, backupStore);
@@ -198,7 +193,6 @@ public class NoteSidMigratorTests
             NoteSidMigrationHarness.TextBlock("bad!"),
             NoteSidMigrationHarness.TextBlock("zzzzz")));
 
-        // The generator offers the sid the second block already holds before offering a free one.
         await h.NewMigrator(new SidGeneratorOverride("nnnnnn", "zzzzz", "qqqqq")).MigrateAsync();
 
         var blocks = (await h.Notes.GetNoteAsync(seeded.NoteId))!.Blocks!;
@@ -208,9 +202,9 @@ public class NoteSidMigratorTests
 
     [Theory]
     [InlineData("")]
-    [InlineData("abc")]      // too short
-    [InlineData("abcd0")]    // outside the alphabet
-    [InlineData("ABCDE")]    // wrong case
+    [InlineData("abc")]
+    [InlineData("abcd0")]
+    [InlineData("ABCDE")]
     public async Task An_unusable_block_sid_is_replaced(string stored)
     {
         await using var h = new NoteSidMigrationHarness();
@@ -263,7 +257,6 @@ public class NoteSidMigratorTests
         foreach (var path in Directory.GetFiles(h.BackupDirectory))
             File.Delete(path);
 
-        // What a restore leaves: migrated notes, no mark.
         await h.Storage.DeleteAsync(NoteSidMigrator.MarkKey);
         var migrator = h.NewMigrator();
         await migrator.MigrateAsync();
@@ -315,8 +308,6 @@ public class NoteSidMigratorTests
         await using var h = new NoteSidMigrationHarness();
         await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
 
-        // A generator that only ever produces a sid too short to validate. The backfill "succeeds"
-        // and the corpus check is the thing that has to catch it.
         var migrator = h.NewMigrator(new SidGeneratorOverride("aaaaaa", "bad", "bad", "bad"));
         await migrator.MigrateAsync();
 

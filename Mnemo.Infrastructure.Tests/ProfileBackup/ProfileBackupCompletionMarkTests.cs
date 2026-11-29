@@ -43,7 +43,6 @@ public sealed class ProfileBackupCompletionMarkTests
     [Fact]
     public async Task Restore_OfABackupWithoutTheOnboardingMarkStillSkipsOnboarding()
     {
-        // Backups leave the mark out, so the restore has to put it back.
         using var source = await TestProfile.CreateAsync("source");
         await source.SetStorageAsync("User.DisplayName", "\"Source\"");
         var archive = Path.Combine(source.Parent, "source.mnemo-backup");

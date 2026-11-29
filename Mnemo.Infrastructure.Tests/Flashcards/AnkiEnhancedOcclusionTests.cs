@@ -5,7 +5,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>The SVG masks of the Image Occlusion Enhanced add-on, in the add-on's own form and in a re-saved, minified one.</summary>
 public sealed class AnkiEnhancedOcclusionTests
 {
     private const double Tolerance = 1e-6;

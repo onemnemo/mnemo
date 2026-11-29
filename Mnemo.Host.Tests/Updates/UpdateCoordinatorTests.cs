@@ -17,16 +17,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Updates;
 
-/// <summary>
-/// The check / download / apply state machine.
-/// <para>
-/// Most of what is pinned here is the coordinator declining to do something: not checking
-/// when the user turned automatic checks off, not re-checking over a download the user is
-/// waiting on, not offering to restart into an update that was never downloaded. Those are
-/// the cases with no visible symptom when they go wrong, because the app carries on and
-/// only does the wrong amount of work.
-/// </para>
-/// </summary>
 public sealed class UpdateCoordinatorTests
 {
     [Fact]
@@ -46,8 +36,6 @@ public sealed class UpdateCoordinatorTests
     [Fact]
     public async Task ABetaBuildOnStableIsWaitingRatherThanUpToDate()
     {
-        // Saying "you have the newest version" to someone running 0.9.0-beta.1 would be a
-        // lie: Stable has nothing for them until it reaches 0.9.0.
         var world = new World();
         world.Updates.CurrentDisplayVersion = "0.9.0-beta.1+3f2a1b9";
 
@@ -60,7 +48,6 @@ public sealed class UpdateCoordinatorTests
     [Fact]
     public async Task AReleaseCandidateOnNightlyWaitsOnceACheckFindsNothingNewer()
     {
-        // Nightly only carries nightly builds, and 0.8.0-nightly.14 sorts below 0.8.0-rc.1.
         var world = new World();
         world.Updates.CurrentDisplayVersion = "0.8.0-rc.1";
         world.Updates.Channel = UpdateChannels.Nightly;
@@ -88,7 +75,6 @@ public sealed class UpdateCoordinatorTests
     [Fact]
     public async Task TheStatusNamesTheChannelTheRunningBuildCameFrom()
     {
-        // Nightly remains available for nightly builds even after selecting another channel.
         var world = new World();
         world.Updates.CurrentDisplayVersion = "0.9.0-nightly.3";
         Assert.Equal(UpdateChannels.Nightly, (await world.Coordinator.GetStatusAsync()).RunningChannel);
@@ -132,8 +118,6 @@ public sealed class UpdateCoordinatorTests
 
         Assert.Equal(UpdateStage.Failed, status.Stage);
         Assert.Equal("check_failed", status.Error);
-        // Recorded even though it failed, so a machine with no network does not retry on
-        // every launch of a long session.
         Assert.NotNull(status.LastCheckedUtc);
     }
 
@@ -214,8 +198,6 @@ public sealed class UpdateCoordinatorTests
         world.Updates.Channel = UpdateChannels.Stable;
         var status = await world.Coordinator.GetStatusAsync();
 
-        // Offering a beta build to someone who has just moved to Stable would install the
-        // one thing they asked to stop receiving.
         Assert.Equal(UpdateStage.Idle, status.Stage);
         Assert.Null(status.AvailableVersion);
     }
@@ -230,8 +212,6 @@ public sealed class UpdateCoordinatorTests
         world.Updates.Channel = UpdateChannels.Stable;
         var status = await world.Coordinator.GetStatusAsync();
 
-        // Those bytes are on disk and the user asked for them. Discarding a finished
-        // download because a dropdown moved is the worse surprise.
         Assert.Equal(UpdateStage.Ready, status.Stage);
         Assert.True(world.Coordinator.CanApply);
     }
@@ -249,7 +229,6 @@ public sealed class UpdateCoordinatorTests
         await world.Coordinator.CheckAsync(automatic: false);
 
         Assert.Equal(1, world.Updates.Downloads);
-        // Re-checking would resolve a new update object and discard the one being written.
         Assert.Equal(1, world.Updates.Checks);
     }
 
@@ -286,7 +265,6 @@ public sealed class UpdateCoordinatorTests
         world.Updates.FinishDownload(Result.Failure("Disk full."));
 
         var failed = await world.Events.WaitFor(s => s.Stage == UpdateStage.Failed);
-        // The two read differently to a user: one is worth retrying now, the other is not.
         Assert.Equal("download_failed", failed.Error);
         Assert.False(world.Coordinator.CanApply);
     }
@@ -310,7 +288,6 @@ public sealed class UpdateCoordinatorTests
 
         world.Updates.Available = new AppUpdateInfo("0.9.0", null, null, false);
         await world.Coordinator.CheckAsync(automatic: false);
-        // An update that has been found is not one that can be installed.
         Assert.False(world.Coordinator.CanApply);
 
         await world.ReachReady();
@@ -328,8 +305,6 @@ public sealed class UpdateCoordinatorTests
 
         await world.Coordinator.CheckAsync(automatic: false);
 
-        // A window that was not the one asking has to end up with the same object, so the
-        // pushes carry the state rather than a hint to go and read it.
         Assert.Equal(
             [UpdateStage.Checking, UpdateStage.Available],
             world.Events.Statuses.ConvertAll(s => s.Stage));
@@ -369,7 +344,6 @@ public sealed class UpdateCoordinatorTests
         var status = await world.Coordinator.SnoozeAsync();
 
         Assert.False(status.ShouldPrompt);
-        // The row keeps offering it. "Not now" is not "never".
         Assert.Equal(UpdateStage.Available, status.Stage);
         Assert.Equal("0.9.0", status.AvailableVersion);
     }
@@ -382,8 +356,6 @@ public sealed class UpdateCoordinatorTests
         await world.Coordinator.CheckAsync(automatic: true);
         await world.Coordinator.SnoozeAsync();
 
-        // The gate is re-read on every check, so a snooze that only lived in memory
-        // would be spent by the next one rather than by the day it asked for.
         var status = await world.Coordinator.CheckAsync(automatic: false);
 
         Assert.False(status.ShouldPrompt);
@@ -397,8 +369,6 @@ public sealed class UpdateCoordinatorTests
         await world.Coordinator.CheckAsync(automatic: true);
         await world.Coordinator.SnoozeAsync();
 
-        // One launch per process, which is why each takes its own coordinator over the
-        // same settings.
         Assert.Equal(UpdateCoordinator.SnoozeLaunches, await world.Settings.GetAsync<int?>(UpdateSettingsKeys.SnoozeLaunchesRemaining));
         await world.NextLaunch().BeginLaunchAsync();
         await world.NextLaunch().BeginLaunchAsync();
@@ -414,7 +384,6 @@ public sealed class UpdateCoordinatorTests
         await world.Settings.SetAsync(UpdateSettingsKeys.SnoozeLaunchesRemaining, 2);
 
         await world.Coordinator.BeginLaunchAsync();
-        // A reload is not a launch: the window comes back, the process does not.
         await world.Coordinator.BeginLaunchAsync();
 
         Assert.Equal(1, await world.Settings.GetAsync<int?>(UpdateSettingsKeys.SnoozeLaunchesRemaining));
@@ -441,15 +410,12 @@ public sealed class UpdateCoordinatorTests
         var world = new World();
         await world.Settings.SetAsync(UpdateSettingsKeys.SkippedVersion, "0.9.0");
 
-        // Manual checks, because the second automatic one inside six hours would be
-        // declined by the cooldown and answer with the first one's status.
         world.Updates.Available = new AppUpdateInfo("0.9.0", null, null, false);
         Assert.False((await world.Coordinator.CheckAsync(automatic: false)).ShouldPrompt);
 
         world.Updates.Available = new AppUpdateInfo("0.9.1", null, null, false);
         var status = await world.Coordinator.CheckAsync(automatic: false);
 
-        // Skipping one release is not opting out of the next one.
         Assert.True(status.ShouldPrompt);
         Assert.False(status.Skipped);
     }
@@ -473,8 +439,6 @@ public sealed class UpdateCoordinatorTests
 
         await world.Coordinator.ApplyAsync();
 
-        // The only process that knows an update was applied is the one about to stop
-        // existing, so the next build reads this rather than working it out.
         Assert.Equal("0.9.0", await world.Settings.GetAsync<string?>(UpdateSettingsKeys.PendingPostUpdateToastVersion));
     }
 
@@ -487,7 +451,6 @@ public sealed class UpdateCoordinatorTests
 
         var next = world.NextLaunch();
         Assert.Equal("0.9.0", await next.BeginLaunchAsync());
-        // Cleared as it is read: a marker left on disk would say it again every launch.
         Assert.Null(await world.NextLaunch().BeginLaunchAsync());
     }
 
@@ -523,8 +486,6 @@ public sealed class UpdateCoordinatorTests
         world.Updates.Available = new AppUpdateInfo("0.9.0", "Fixed the thing.", null, false);
         await world.Coordinator.CheckAsync(automatic: false);
 
-        // Stands in for closing the app and reopening it well inside the six hour window:
-        // a new process, over the same settings, that has never checked anything itself.
         var status = await world.NextLaunch().CheckAsync(automatic: true);
 
         Assert.Equal(UpdateStage.Available, status.Stage);
@@ -532,7 +493,6 @@ public sealed class UpdateCoordinatorTests
         Assert.Equal("Fixed the thing.", status.ReleaseNotesMarkdown);
         Assert.True(status.ShouldPrompt);
         Assert.False(status.Skipped);
-        // Resuming from disk answers the question; it does not spend a second network check.
         Assert.Equal(1, world.Updates.Checks);
     }
 
@@ -551,7 +511,6 @@ public sealed class UpdateCoordinatorTests
         world.Updates.FinishDownload(Result.Success());
         await world.Events.WaitFor(s => s.Stage == UpdateStage.Ready);
 
-        // A restored offer needs a fresh check to resolve the downloadable update object.
         Assert.Equal(2, world.Updates.Checks);
     }
 
@@ -567,8 +526,6 @@ public sealed class UpdateCoordinatorTests
 
         var status = await world.Coordinator.CheckAsync(automatic: true);
 
-        // Resumed and reported, same as a freshly found offer would be, but the skip
-        // recorded before this process ever started still holds.
         Assert.Equal(UpdateStage.Available, status.Stage);
         Assert.Equal("0.9.0", status.AvailableVersion);
         Assert.True(status.Skipped);
@@ -603,7 +560,6 @@ public sealed class UpdateCoordinatorTests
         await world.Settings.SetAsync<string?>(UpdateSettingsKeys.PendingOfferJson, "{ not valid json");
         await world.Settings.SetAsync<DateTime?>(UpdateSettingsKeys.LastCheckedUtc, DateTime.UtcNow - TimeSpan.FromMinutes(5));
 
-        // Must not throw, and must not be mistaken for a real offer.
         var status = await world.Coordinator.CheckAsync(automatic: true);
 
         Assert.Equal(UpdateStage.Idle, status.Stage);
@@ -623,8 +579,6 @@ public sealed class UpdateCoordinatorTests
         world.Updates.Available = null;
         await world.Coordinator.CheckAsync(automatic: false);
 
-        // Otherwise a restart inside the next cooldown would resume a version that is no
-        // longer the answer to "is anything available".
         Assert.Null(await world.Settings.GetAsync<string?>(UpdateSettingsKeys.PendingOfferJson));
     }
 
@@ -637,8 +591,6 @@ public sealed class UpdateCoordinatorTests
 
         var status = await world.Coordinator.SkipAvailableVersionAsync();
 
-        // Settings keeps offering it for this process, same as ever; only a later restart
-        // should stop hearing about a version the user asked to stop hearing about.
         Assert.Equal(UpdateStage.Available, status.Stage);
         Assert.Equal("0.9.0", status.AvailableVersion);
         Assert.Null(await world.Settings.GetAsync<string?>(UpdateSettingsKeys.PendingOfferJson));
@@ -652,8 +604,6 @@ public sealed class UpdateCoordinatorTests
 
         await world.Coordinator.ApplyAsync();
 
-        // Otherwise the build it restarts into would resume its own version as if it were
-        // still waiting to be installed.
         Assert.Null(await world.Settings.GetAsync<string?>(UpdateSettingsKeys.PendingOfferJson));
     }
 
@@ -668,8 +618,6 @@ public sealed class UpdateCoordinatorTests
 
         var status = await world.Events.WaitFor(s => s.Stage == UpdateStage.Failed);
         Assert.Equal("apply_failed", status.Error);
-        // Remove the pre-restart marker on failure so the next launch cannot announce an update
-        // that was not installed.
         Assert.Null(await world.Settings.GetAsync<string?>(UpdateSettingsKeys.PendingPostUpdateToastVersion));
     }
 
@@ -697,7 +645,6 @@ public sealed class UpdateCoordinatorTests
 
         await world.Coordinator.ApplyAsync();
 
-        // Restore the persisted value, not the cached offer that a skip may have cleared.
         Assert.Null(await world.Settings.GetAsync<string?>(UpdateSettingsKeys.PendingOfferJson));
     }
 
@@ -721,7 +668,6 @@ public sealed class UpdateCoordinatorTests
     [InlineData("0.9.1")]
     public async Task AResumedOfferThatIsNotNewerThanTheRunningBuildIsDeclined(string running)
     {
-        // Installed by hand inside the cooldown, from the website or the release page.
         var world = new World();
         world.Updates.Available = new AppUpdateInfo("0.9.0", null, null, false);
         await world.Coordinator.CheckAsync(automatic: false);
@@ -734,7 +680,6 @@ public sealed class UpdateCoordinatorTests
         Assert.Null(status.AvailableVersion);
         Assert.False(status.ShouldPrompt);
         Assert.Equal(1, world.Updates.Checks);
-        // Left for the next real check to replace rather than deleted on a guess.
         Assert.Equal(stored, await world.Settings.GetAsync<string?>(UpdateSettingsKeys.PendingOfferJson));
     }
 
@@ -786,7 +731,6 @@ public sealed class UpdateCoordinatorTests
     [Fact]
     public async Task AStableReleaseFoundOnBetaIsNotResumedAfterSwitchingToStable()
     {
-        // Stable reads its own feed; until it has been asked, a Beta answer is not its answer.
         var world = new World();
         world.Updates.Channel = UpdateChannels.Beta;
         world.Updates.Available = new AppUpdateInfo("0.9.0", null, null, false);
@@ -825,7 +769,6 @@ public sealed class UpdateCoordinatorTests
     [InlineData("0.9.0-nightly.1", UpdateChannels.Nightly, true)]
     public async Task AnOfferStoredWithoutAChannelResumesOnlyWhereTheFeedListsItsTrack(string offered, string selected, bool resumes)
     {
-        // Written by a build that did not record the channel.
         var world = new World();
         world.Updates.Channel = selected;
         await world.Settings.SetAsync<string?>(
@@ -1023,7 +966,6 @@ public sealed class UpdateCoordinatorTests
         await world.Logger.WaitForWarningAsync("inbox", TimeSpan.FromSeconds(5));
     }
 
-    /// <summary>Records what the coordinator puts in the inbox.</summary>
     private sealed class RecordingInbox : IInboxService
     {
         public bool Fails { get; init; }
@@ -1054,7 +996,6 @@ public sealed class UpdateCoordinatorTests
             throw new TimeoutException($"No inbox item of kind {kind} was added.");
         }
 
-        /// <summary>Lets the coordinator's queued writes land before the test looks.</summary>
         public Task Settled() => Task.Delay(300);
 
         public TaskCompletionSource<InboxItemDraft> Added { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1103,7 +1044,6 @@ public sealed class UpdateCoordinatorTests
         }
     }
 
-    /// <summary>The coordinator and the four things it talks to.</summary>
     private sealed class World
     {
         public FakeUpdates Updates { get; } = new();
@@ -1116,19 +1056,12 @@ public sealed class UpdateCoordinatorTests
         public World(bool automaticChecks = true, IInboxService? inbox = null) =>
             Coordinator = new UpdateCoordinator(Updates, Settings, Events, Logger, new UpdateCheckOptions(automaticChecks), inbox);
 
-        /// <summary>
-        /// A second coordinator over the same settings, standing in for the next run of the
-        /// app. Launch bookkeeping happens once per process, so restarting is the only way
-        /// to reach it twice.
-        /// </summary>
         public UpdateCoordinator NextLaunch()
         {
-            // A new service instance has no resolved download object.
             Updates.ForgetPendingUpdate();
             return new(Updates, Settings, Events, new SilentLogger(), new UpdateCheckOptions(AutomaticChecks: true));
         }
 
-        /// <summary>Finds an update, downloads it and waits for the staged state.</summary>
         public async Task ReachReady()
         {
             Updates.Available ??= new AppUpdateInfo("0.9.0", null, null, false);
@@ -1152,7 +1085,6 @@ public sealed class UpdateCoordinatorTests
         public int Downloads { get; private set; }
         public int Applies { get; private set; }
 
-        /// <summary>Completes when the download has been asked for, which happens off the request.</summary>
         public TaskCompletionSource<bool> DownloadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public IProgress<int>? Progress { get; private set; }
 
@@ -1163,7 +1095,6 @@ public sealed class UpdateCoordinatorTests
 
         public Task<string> GetChannelAsync(CancellationToken cancellationToken = default) => Task.FromResult(Channel);
 
-        /// <summary>Stands in for the next process: a new service instance holds no update a check resolved.</summary>
         public void ForgetPendingUpdate() => _holdsPendingUpdate = false;
 
         public Task<Result<AppUpdateInfo?>> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
@@ -1183,14 +1114,12 @@ public sealed class UpdateCoordinatorTests
             Progress = progress;
             DownloadStarted.TrySetResult(true);
 
-            // Match production: downloading requires a check in the same service instance.
             if (!_holdsPendingUpdate)
                 return Task.FromResult(Result.Failure("No pending update was resolved by a check in this instance."));
 
             return _download.Task;
         }
 
-        /// <summary>Set to make the apply report a failure instead of replacing the process.</summary>
         public string? ApplyFailure { get; set; }
 
         public Result ApplyUpdatesAndRestart()
@@ -1216,14 +1145,9 @@ public sealed class UpdateCoordinatorTests
             lock (_lock)
                 _statuses.Add(Assert.IsType<UpdateStatus>(evt.Data));
 
-            // Standing in for exactly one connected client.
             return 1;
         }
 
-        /// <summary>
-        /// Waits for a pushed status to match. The download runs detached from the request
-        /// that started it, so its transitions arrive on their own thread.
-        /// </summary>
         public async Task<UpdateStatus> WaitFor(Func<UpdateStatus, bool> predicate)
         {
             var clock = Stopwatch.StartNew();
@@ -1254,8 +1178,6 @@ public sealed class UpdateCoordinatorTests
             if (value is T typed)
                 return Task.FromResult(typed);
 
-            // A DateTime? is boxed as a plain DateTime, so a value written through the
-            // nullable overload does not match the pattern above when read back.
             var target = Nullable.GetUnderlyingType(typeof(T));
             return Task.FromResult(target is not null && target.IsInstanceOfType(value) ? (T)value : defaultValue);
         }

@@ -154,7 +154,6 @@ public sealed class TrashDeleteTests
         var entry = Assert.Single(action.Entries);
         Assert.Equal(TrashEntryState.Held, entry.State);
 
-        // The preparation snapshot is what the module ended up holding.
         Assert.Equal("Kanji", entry.Title);
         Assert.Equal("Japanese", entry.Origin);
         Assert.Equal(2, entry.ContainedCount);
@@ -188,7 +187,6 @@ public sealed class TrashDeleteTests
         Assert.NotNull(row);
         Assert.Equal(TrashEntryState.Prepared, row.State);
 
-        // A prepared row is invisible, so something has to come along and resolve it.
         Assert.Equal(0, await harness.Service.CountAsync());
         Assert.Equal(1, harness.Maintenance.ReconciliationRequests);
     }

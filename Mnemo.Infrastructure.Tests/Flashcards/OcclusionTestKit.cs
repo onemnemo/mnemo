@@ -9,7 +9,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Builds and reads image occlusion facts for the history tests.</summary>
 internal static class OcclusionTestKit
 {
     public static readonly DateTimeOffset Now = new(2026, 5, 1, 9, 0, 0, TimeSpan.Zero);
@@ -93,7 +92,6 @@ internal static class OcclusionTestKit
             return await cmd.ExecuteScalarAsync(ct) as string;
         });
 
-    /// <summary>Runs one statement; each pair is a named parameter and its value.</summary>
     internal static Task<int> ExecuteAsync(FlashcardStoreHarness h, string sql, params (string Name, object Value)[] args) =>
         h.Store.WriteAsync(async (conn, tx, ct) =>
         {

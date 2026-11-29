@@ -6,11 +6,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
-/// <summary>
-/// Command-based undo and redo exercised through the service: an edit's reversing and replaying deltas
-/// come back on its own result, and are applied via <c>RestoreAsync</c>. The delete case is the
-/// load-bearing one: undo must restore the exact elements, edges and ids, since these back real work.
-/// </summary>
 public sealed class MindmapRestoreTests
 {
     private static async Task<MindmapDocument> DocAsync(MindmapTestHarness h, string id) =>
@@ -99,25 +94,20 @@ public sealed class MindmapRestoreTests
         var before = await DocAsync(h, map.Id);
         var alphaId = before.Elements.Single(e => Text(e) == "Alpha").Id;
 
-        // Delete the Alpha subtree (Alpha + Alpha-1 + their edges cascade).
         var del = (await h.Service.ApplyAsync(map.Id, before.Revision, new MindmapEditOp[]
         {
             new DeleteOp { Ids = new[] { alphaId } },
         })).Value!;
         Assert.True(del.Success);
         var after = await DocAsync(h, map.Id);
-        Assert.Equal(2, after.Elements.Count); // Root + Beta remain
+        Assert.Equal(2, after.Elements.Count);
 
-        // Undo restores the exact deleted content.
         var undo = MindmapRestoreDelta.Between(after, before);
         Assert.True((await h.Service.RestoreAsync(map.Id, after.Revision, undo)).IsSuccess);
 
-        // Exact order, not a sorted comparison: element order is root order and edge order is sibling
-        // order, so a restore that put the subtree back at the end would be a different document.
         var reverted = await DocAsync(h, map.Id);
         Assert.Equal(before.Elements.Select(e => e.Id), reverted.Elements.Select(e => e.Id));
         Assert.Equal(before.Edges.Select(e => e.Id), reverted.Edges.Select(e => e.Id));
-        // Content survives the round-trip.
         Assert.Equal("Alpha-1", Text(reverted.Elements.Single(e => e.Id != alphaId && Text(e) == "Alpha-1")));
     }
 
@@ -135,8 +125,6 @@ public sealed class MindmapRestoreTests
 
         Assert.True((await h.Service.RestoreAsync(map.Id, del.Revision, del.Undo!)).Value!.Success);
 
-        // A branch's colour and its place in the next arrange are both its index among the siblings,
-        // so the restored node has to come back first, not last.
         var reverted = await DocAsync(h, map.Id);
         Assert.Equal(new[] { "A", "B", "C" }, ChildTexts(reverted));
         Assert.Equal(before.Elements.Select(e => e.Id), reverted.Elements.Select(e => e.Id));
@@ -190,7 +178,6 @@ public sealed class MindmapRestoreTests
         var g = before.Elements.Single(e => Text(e) == "G").Id;
         var edgesBefore = before.Edges.Select(e => (e.FromId, e.ToId)).ToList();
 
-        // Outdent G: it becomes a child of the root, between A and D.
         var move = (await h.Service.ApplyAsync(map.Id, before.Revision, new MindmapEditOp[]
         {
             new MoveOp { Id = g, Under = root, After = a },
@@ -200,8 +187,6 @@ public sealed class MindmapRestoreTests
 
         Assert.True((await h.Service.RestoreAsync(map.Id, move.Revision, move.Undo!)).Value!.Success);
 
-        // The hierarchy edge that puts G back under A has to return to where it was in the edge
-        // array, ahead of A's edge to H, or G comes back as A's last child instead of its first.
         var reverted = await DocAsync(h, map.Id);
         Assert.Equal(edgesBefore, reverted.Edges.Select(e => (e.FromId, e.ToId)));
         Assert.Equal(before.Edges.Select(e => e.Id), reverted.Edges.Select(e => e.Id));
@@ -226,7 +211,6 @@ public sealed class MindmapRestoreTests
 
         Assert.True((await h.Service.RestoreAsync(map.Id, del.Revision, del.Undo!)).Value!.Success);
 
-        // Root order is element order, so the cluster has to come back ahead of R2.
         var reverted = await DocAsync(h, map.Id);
         Assert.Equal(new[] { "R1", "R1A", "R2" }, reverted.Elements.Select(Text));
         Assert.Equal(before.Elements.Select(e => e.Id), reverted.Elements.Select(e => e.Id));
@@ -247,7 +231,6 @@ public sealed class MindmapRestoreTests
         Assert.True((await h.Service.ApplyAsync(map.Id, before.Revision, new MindmapEditOp[] { new DeleteOp { Ids = new[] { childId } } })).Value!.Success);
         var after = await DocAsync(h, map.Id);
 
-        // Undo (restore) then redo (re-delete).
         var undo = MindmapRestoreDelta.Between(after, before);
         var redo = MindmapRestoreDelta.Between(before, after);
         var reverted1 = await DocAsync(h, map.Id);
@@ -291,8 +274,6 @@ public sealed class MindmapRestoreTests
 
         Assert.True((await h.Service.RestoreAsync(map.Id, after.Revision, MindmapRestoreDelta.Between(after, before))).IsSuccess);
 
-        // The array's order is the sibling order the branch colours and the layout are read from, so an
-        // undo that reshuffled it would recolour the map instead of putting it back.
         var reverted = await DocAsync(h, map.Id);
         Assert.Equal(order, reverted.Edges.Select(e => e.Id));
         Assert.Null(reverted.Edges[0].Style);
@@ -332,14 +313,11 @@ public sealed class MindmapRestoreTests
         var map = (await h.Service.CreateAsync("M", new List<MindmapNodeSpec> { new() { Ref = "n", Text = "N" } })).Value!;
         var before = await DocAsync(h, map.Id);
 
-        // Advance the document past the revision the delta was captured at.
         Assert.True((await h.Service.ApplyAsync(map.Id, before.Revision, new MindmapEditOp[] { new SetOp { Id = before.Elements.Single().Id, Text = "N2" } })).Value!.Success);
 
         var staleDelta = MindmapRestoreDelta.Between(await DocAsync(h, map.Id), before);
         var restore = await h.Service.RestoreAsync(map.Id, before.Revision, staleDelta);
 
-        // A refusal is an answer, not a transport failure: the call succeeds and reports why it declined,
-        // so the caller can tell "your undo is stale" apart from "the store is unreachable".
         Assert.True(restore.IsSuccess);
         Assert.False(restore.Value!.Success);
         Assert.Equal(MindmapEditErrorCode.RevConflict, restore.Value.Error!.Code);
@@ -372,7 +350,6 @@ public sealed class MindmapRestoreTests
         var delta = MindmapRestoreDelta.Between(from, to);
 
         Assert.Equal(new[] { new MindmapRestorePlacement("a", "root") }, delta.ElementPlacements);
-        // The first edge has nothing before it, and null is how the delta says "first" rather than "last".
         Assert.Equal(new[] { new MindmapRestorePlacement("ra", null) }, delta.EdgePlacements);
     }
 
@@ -395,7 +372,6 @@ public sealed class MindmapRestoreTests
         new() { Text = "Root", Children = texts.Select(t => new MindmapNodeSpec { Text = t }).ToList() },
     };
 
-    /// <summary>The root's children in sibling order, which is the order of the hierarchy edges.</summary>
     private static IEnumerable<string> ChildTexts(MindmapDocument document)
     {
         var byId = document.Elements.ToDictionary(e => e.Id);

@@ -4,8 +4,6 @@ namespace Mnemo.Infrastructure.Tests;
 
 public class SidTests
 {
-    // Every persisted sid is durable, so the alphabet can never be revised without breaking ids
-    // that are already in user data. This test exists to make that change fail loudly.
     [Fact]
     public void Alphabet_omits_every_confusable_character()
     {
@@ -28,11 +26,11 @@ public class SidTests
     [Theory]
     [InlineData("abcde", true)]
     [InlineData("23456", true)]
-    [InlineData("abcdefgh", true)] // longer than the floor: a widened sid still validates
-    [InlineData("abcd", false)] // shorter than the floor
-    [InlineData("abcd0", false)] // zero is not in the alphabet
-    [InlineData("abcdi", false)] // nor is i
-    [InlineData("ABCDE", false)] // sids are lower case
+    [InlineData("abcdefgh", true)]
+    [InlineData("abcd", false)]
+    [InlineData("abcd0", false)]
+    [InlineData("abcdi", false)]
+    [InlineData("ABCDE", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
     public void IsWellFormedBlockSid_accepts_only_minted_shapes(string? value, bool expected)
@@ -88,7 +86,6 @@ public class SidTests
     [Fact]
     public void Next_never_returns_a_sid_already_in_scope()
     {
-        // Hands back a taken value three times before yielding a free one.
         var queue = new Queue<string>(["aaaaa", "aaaaa", "aaaaa", "bbbbb"]);
         var generator = new SidGenerator(_ => queue.Dequeue());
 
@@ -102,7 +99,6 @@ public class SidTests
         var generator = new SidGenerator(length =>
         {
             requestedLengths.Add(length);
-            // Every 5-character candidate collides; the first 6-character one is free.
             return length == 5 ? "aaaaa" : "bbbbbb";
         });
 

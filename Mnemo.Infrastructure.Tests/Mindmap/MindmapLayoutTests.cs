@@ -10,11 +10,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
-/// <summary>
-/// The six built-in layout providers and the dispatching service. Providers are pure functions, so
-/// these assert structural invariants (side/rank/ring placement, collapse exclusion, pin anchoring) rather
-/// than exact pixels.
-/// </summary>
 public sealed class MindmapLayoutTests
 {
     private const double W = 120;
@@ -27,7 +22,6 @@ public sealed class MindmapLayoutTests
     private static LayoutSnapshot Snapshot(string algorithm, params LayoutNode[] nodes) =>
         new() { RootId = "r", Nodes = nodes, Algorithm = algorithm, Revision = 7 };
 
-    // A small tree: root r → a, b, c; a → a1, a2.
     private static LayoutNode[] SampleTree(bool bPinned = false, bool aCollapsed = false) => new[]
     {
         Node("r", null, 0),
@@ -46,8 +40,8 @@ public sealed class MindmapLayoutTests
     {
         var pos = new TreeRightLayoutProvider().Compute(Snapshot(MindmapLayoutAlgorithms.TreeRight, SampleTree()));
 
-        Assert.True(pos["a"].X > pos["r"].X);   // depth 1 right of root
-        Assert.True(pos["a1"].X > pos["a"].X);  // depth 2 right of depth 1
+        Assert.True(pos["a"].X > pos["r"].X);
+        Assert.True(pos["a1"].X > pos["a"].X);
         Assert.True(pos["c"].X > pos["r"].X);
     }
 
@@ -68,8 +62,8 @@ public sealed class MindmapLayoutTests
         var rootCx = CenterX(pos["r"]);
         var childCentersX = new[] { "a", "b", "c" }.Select(id => CenterX(pos[id])).ToList();
 
-        Assert.Contains(childCentersX, x => x > rootCx); // at least one on the right
-        Assert.Contains(childCentersX, x => x < rootCx); // at least one on the left
+        Assert.Contains(childCentersX, x => x > rootCx);
+        Assert.Contains(childCentersX, x => x < rootCx);
     }
 
     [Fact]
@@ -90,10 +84,9 @@ public sealed class MindmapLayoutTests
     {
         var pos = new TimelineLayoutProvider().Compute(Snapshot(MindmapLayoutAlgorithms.Timeline, SampleTree()));
 
-        // Depth-1 children share the root's row; the grandchild hangs below its parent.
         Assert.Equal(pos["a"].Y, pos["c"].Y, precision: 3);
         Assert.True(pos["a1"].Y > pos["a"].Y);
-        Assert.True(pos["c"].X > pos["a"].X); // sequence advances rightward
+        Assert.True(pos["c"].X > pos["a"].X);
     }
 
     [Fact]
@@ -118,8 +111,8 @@ public sealed class MindmapLayoutTests
     {
         var pos = new TreeRightLayoutProvider().Compute(Snapshot(MindmapLayoutAlgorithms.TreeRight, SampleTree(aCollapsed: true)));
 
-        Assert.True(pos.ContainsKey("a"));       // the collapsed node itself is placed
-        Assert.False(pos.ContainsKey("a1"));     // its descendants are excluded
+        Assert.True(pos.ContainsKey("a"));
+        Assert.False(pos.ContainsKey("a1"));
         Assert.False(pos.ContainsKey("a2"));
     }
 
@@ -156,7 +149,6 @@ public sealed class MindmapLayoutTests
         Assert.True(result.IsSuccess);
         Assert.Equal(7, result.Value!.Revision);
         Assert.True(result.Value.Positions.ContainsKey("r"));
-        // Same shape as balanced: children split both sides.
         var rootCx = CenterX(result.Value.Positions["r"]);
         Assert.Contains(new[] { "a", "b", "c" }, id => CenterX(result.Value.Positions[id]) < rootCx);
         Assert.Contains(new[] { "a", "b", "c" }, id => CenterX(result.Value.Positions[id]) > rootCx);

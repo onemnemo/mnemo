@@ -10,14 +10,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Saving material, and what that does to the cards it makes.
-/// </summary>
-/// <remarks>
-/// The recurring question in here is what survives an edit. A card someone has been studying for
-/// months is matched to its layout by key, so rewording a sentence, renaming a field or adding a
-/// deletion has to leave that card and its schedule exactly where they were.
-/// </remarks>
 public sealed class FlashcardFactServiceTests
 {
     private static readonly DateTimeOffset Now = new(2026, 3, 4, 9, 0, 0, TimeSpan.Zero);
@@ -135,8 +127,6 @@ public sealed class FlashcardFactServiceTests
         Assert.Equal(keptId, second.Cards.Single().Id);
         Assert.Null(await harness.Store.ReadAsync((conn, ct) => harness.Cards.GetAsync(conn, goneId, ct)));
 
-        // Out of the collection, into the trash, with the schedule it had. Nothing an edit does to
-        // material destroys a card outright.
         Assert.NotNull(await harness.Store.ReadAsync((conn, ct) => harness.Schedules.GetAsync(conn, goneId, ct)));
         Assert.Equal(goneId, Assert.Single(await harness.HeldAsync()).ItemId);
     }
@@ -249,8 +239,6 @@ public sealed class FlashcardFactServiceTests
 
         var card = Assert.Single(saved.Cards);
         Assert.Equal(FlashcardAttachment.FrontSide, card.Attachments.Single(a => a.Id == "a1").Side);
-        // The side is decided by which template mentions the field, not by what was stored on the
-        // attachment when it was uploaded.
         Assert.Equal(FlashcardAttachment.BackSide, card.Attachments.Single(a => a.Id == "a2").Side);
     }
 
@@ -322,8 +310,6 @@ public sealed class FlashcardFactServiceTests
             Layouts = [.. type.Layouts.Where(l => l.Id != FlashcardCardType.RecallLayoutId)],
         });
 
-        // Removing a layout takes its cards out of every piece of material using the type, and the
-        // trash holds each of them with the schedule it had.
         var held = (await harness.HeldAsync()).Select(entry => entry.ItemId).ToList();
         foreach (var gone in new[] { firstRecall, secondRecall })
         {
@@ -366,7 +352,6 @@ public sealed class FlashcardFactServiceTests
         var saved = await harness.FactService.SaveFactAsync(Draft("custom", new() { ["a"] = "x", ["b"] = "y" }));
         await new FlashcardFactTrashSource(harness.Store).CaptureAsync(saved.Fact.Id, "e1");
 
-        // The live count excludes trashed material, which still needs its type when restored.
         Assert.Equal(0, await harness.FactService.CountFactsUsingTypeAsync("custom"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => harness.FactService.DeleteCardTypeAsync("custom"));
         Assert.NotNull(await harness.FactService.GetCardTypeAsync("custom"));
@@ -487,7 +472,6 @@ public sealed class FlashcardFactServiceTests
         return harness;
     }
 
-    /// <summary>Puts a card through enough reviews that keeping them is visible.</summary>
     private static Task StudyAsync(FlashcardStoreHarness harness, string cardId) =>
         harness.Store.WriteAsync((conn, tx, ct) => harness.Schedules.UpsertAsync(
             conn, tx,

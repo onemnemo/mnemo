@@ -8,13 +8,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
-/// <summary>
-/// <see cref="ICardRepository.GetPageAsync"/> generalized for the collection-wide browser: a
-/// null <see cref="FlashcardCardQuery.DeckId"/> spans every deck, the text filter runs through
-/// FTS instead of a substring scan, and <see cref="FlashcardCardQuery.CardTypeId"/> restricts to
-/// facts authored under one card type. The deck-scoped behavior these generalize is covered by
-/// <see cref="FlashcardStoreTests"/>; this file only exercises what changed.
-/// </summary>
 public sealed class FlashcardCollectionQueryTests
 {
     private static readonly DateTimeOffset Now = new(2026, 3, 4, 9, 0, 0, TimeSpan.Zero);
@@ -109,8 +102,6 @@ public sealed class FlashcardCollectionQueryTests
     [Fact]
     public async Task GetPageAsync_IncludesBuriedCards()
     {
-        // Burying is scheduler visibility, not existence: the study queue skips a buried card,
-        // but browsing and searching the collection must still find it.
         await using var h = new FlashcardStoreHarness(Now);
         var deckId = await h.SeedDeckAsync();
 
@@ -126,9 +117,6 @@ public sealed class FlashcardCollectionQueryTests
     [Fact]
     public async Task BatchOperations_ActOnCardsSelectedAcrossDecks_InOneCall()
     {
-        // The collection-wide browser selects rows from any mix of decks, then fires one batch
-        // call over the ids in the selection. The batch endpoints already key off raw card ids
-        // with no deck clause, so this is a regression guard rather than new plumbing.
         await using var h = new FlashcardStoreHarness(Now);
         var deckA = await h.SeedDeckAsync("deck-a");
         var deckB = await h.SeedDeckAsync("deck-b");

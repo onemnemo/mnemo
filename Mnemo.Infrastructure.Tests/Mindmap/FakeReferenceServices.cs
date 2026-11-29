@@ -9,8 +9,6 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
-/// <summary>An in-memory note service whose only meaningful behavior is existence: ids passed to the
-/// constructor resolve, everything else is a dangling reference.</summary>
 internal sealed class FakeNoteService : INoteService
 {
     private readonly HashSet<string> _ids;
@@ -31,8 +29,6 @@ internal sealed class FakeNoteService : INoteService
     public Task<Result> DeleteNoteAsync(string noteId) => Task.FromResult(Result.Success());
 }
 
-/// <summary>A flashcard library whose only meaningful behavior is deck existence via
-/// <see cref="GetDeckAsync"/>; all other members are inert.</summary>
 internal sealed class FakeDeckLibrary : IFlashcardLibraryService
 {
     private readonly HashSet<string> _ids;

@@ -151,8 +151,6 @@ public sealed class ManagedAssetStoreTests : IDisposable
     [InlineData("cafe 01")]
     public void BareIdLookupRefusesGlobAndForeignCharacters(string bareId)
     {
-        // `*` fed into the search pattern would match every stored file and serve back an
-        // asset the caller never named; only the minted id alphabet may reach the glob.
         var store = ImageStore();
         Directory.CreateDirectory(_directory);
         File.WriteAllBytes(Path.Combine(_directory, "cafe01.png"), PngBytes());

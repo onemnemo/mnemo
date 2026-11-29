@@ -5,14 +5,8 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// The learning/relearning step walk is Mnemo's own policy layered on FSRS, so
-/// <see cref="FsrsSpecConformanceTests"/> says nothing about it. These lock in the transitions a
-/// reader actually feels - which step a grade lands on, and when the card comes back.
-/// </summary>
 public sealed class FsrsStateMachineTests
 {
-    /// <summary>A fixed instant, so day snapping lands the same way on every machine and every run.</summary>
     private static readonly DateTimeOffset Now = new(2026, 3, 5, 9, 30, 0, TimeSpan.Zero);
 
     private static readonly FlashcardPreset Preset = FlashcardPreset.CreateStandard(Now);
@@ -22,7 +16,6 @@ public sealed class FsrsStateMachineTests
     private static int DueInMinutes(FlashcardSchedule s, DateTimeOffset now) =>
         (int)Math.Round((s.DueDate - now).TotalMinutes);
 
-    /// <summary>How many study days out a graduated card landed, which is what its interval means.</summary>
     private static int DueInDays(FlashcardSchedule s, DateTimeOffset now) =>
         Clock.DaysBetween(now, s.DueDate, Preset.DayStartHour);
 
@@ -33,7 +26,6 @@ public sealed class FsrsStateMachineTests
     public void Hard_RepeatsTheCurrentLearningStep()
     {
         var now = Now;
-        // Standard steps are 1m then 10m; sitting on the second one.
         var next = _scheduler.ApplyGrade(Learning(1, now), FlashcardReviewGrade.Hard, now, Preset);
 
         Assert.Equal(FlashcardFsrsState.Learning, next.FsrsState);
@@ -67,7 +59,6 @@ public sealed class FsrsStateMachineTests
     public void Relearning_GraduatesBackToReview_OnGood()
     {
         var now = Now;
-        // Standard relearn steps are a single 10m step, so Good graduates straight out.
         var relearning = new FlashcardSchedule("c", now, 4.0d, 6.0d, 9, 1,
             FlashcardFsrsState.Relearning, 0, now.AddMinutes(-10));
 
@@ -75,7 +66,7 @@ public sealed class FsrsStateMachineTests
 
         Assert.Equal(FlashcardFsrsState.Review, next.FsrsState);
         Assert.True(DueInDays(next, now) >= 1);
-        Assert.Equal(1, next.Lapses); // graduating does not add a lapse
+        Assert.Equal(1, next.Lapses);
     }
 
     [Fact]
@@ -88,7 +79,7 @@ public sealed class FsrsStateMachineTests
         var next = _scheduler.ApplyGrade(relearning, FlashcardReviewGrade.Again, now, Preset);
 
         Assert.Equal(FlashcardFsrsState.Relearning, next.FsrsState);
-        Assert.Equal(1, next.Lapses); // only the lapse out of Review counts
+        Assert.Equal(1, next.Lapses);
         Assert.Equal(10, DueInMinutes(next, now));
     }
 
@@ -170,8 +161,6 @@ public sealed class FsrsStateMachineTests
     [Fact]
     public void ShorteningThePresetUnderACard_ClampsInsteadOfThrowing()
     {
-        // Editing a preset re-schedules every deck bound to it, so a card can be sitting on a step
-        // index the shortened list no longer has.
         var now = Now;
         var shortened = Preset with { LearningSteps = new[] { 7 } };
 
@@ -185,8 +174,6 @@ public sealed class FsrsStateMachineTests
     }
 
     [Theory]
-    // The four strings a reader sees under the grade buttons. Asserted exactly, because the
-    // existing coverage only checks the trailing unit - "1d" and "400d" both end in "d".
     [InlineData(FlashcardReviewGrade.Again, "1m")]
     [InlineData(FlashcardReviewGrade.Hard, "1m")]
     [InlineData(FlashcardReviewGrade.Good, "1m")]

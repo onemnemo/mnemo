@@ -6,9 +6,6 @@ using LogLevel = Mnemo.Core.Enums.LogLevel;
 
 namespace Mnemo.Host.Tests.Lifecycle;
 
-/// <summary>
-/// Checks signal routing without delivering a process signal to the test runner.
-/// </summary>
 public sealed class ExitSignalsTests
 {
     private static readonly TimeSpan Bound = TimeSpan.FromSeconds(3);
@@ -22,8 +19,6 @@ public sealed class ExitSignalsTests
 
         ExitSignals.RequestClose(context, () => asked.SetResult(), logger);
 
-        // Read before anything is awaited, because the runtime reads it as delivery returns: a
-        // close asked for on another thread is no use if the default action has already run.
         Assert.True(context.Cancel);
 
         Assert.Same(asked.Task, await Task.WhenAny(asked.Task, Task.Delay(Bound)));

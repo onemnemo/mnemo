@@ -13,15 +13,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// What happens to a card when the thing that made it goes away: an edit that stops a layout
-/// firing, a layout taken off the card type, and putting either of them back.
-/// </summary>
-/// <remarks>
-/// The invariant these hold is that no ordinary save destroys a card. A card with nothing behind
-/// it is held by the trash, keeps its schedule and its history, and comes back whole once there is
-/// a layout to come back to.
-/// </remarks>
 public sealed class FlashcardCardSweepTests
 {
     private static readonly DateTimeOffset Now = new(2026, 5, 1, 9, 0, 0, TimeSpan.Zero);
@@ -154,8 +145,6 @@ public sealed class FlashcardCardSweepTests
         var entry = Assert.Single(await h.HeldAsync());
         await h.Trash.RestoreAsync([entry.Id]);
 
-        // The refused restore left the card held, so an ordinary save of the material has nothing
-        // to sweep and the card is still there to get back once the layout returns.
         await SaveVocabularyAsync(h, "Haus", "house", "Das Haus ist alt.", first.Fact.Id);
 
         Assert.Equal(entry.Id, Assert.Single(await h.HeldAsync()).Id);
@@ -179,8 +168,6 @@ public sealed class FlashcardCardSweepTests
         Assert.Null(await LiveCardAsync(h, second));
         Assert.Equal(entry.Id, Assert.Single(await h.HeldAsync()).Id);
 
-        // Putting the deletion back is itself the restore: the save takes the held card back, so
-        // the deck never holds one card fewer than the editor shows.
         var resaved = await SaveClozeAsync(h, "{{c1::Paris}} is the capital of {{c2::France}}.", first.Fact.Id);
 
         Assert.Equal(2, resaved.Cards.Count);
@@ -212,7 +199,6 @@ public sealed class FlashcardCardSweepTests
         var second = first.Cards.Single(c => c.LayoutKey == "c2").Id;
         await SaveClozeAsync(h, "{{c1::Paris}} is the capital of France.", first.Fact.Id);
         var entry = Assert.Single(await h.HeldAsync());
-        // The trash commits the purging state before the source deletes, so a save can land between.
         await SetLedgerStateAsync(h, entry.Id, "purging");
 
         var resaved = await SaveClozeAsync(h, "{{c1::Paris}} is the capital of {{c2::France}}.", first.Fact.Id);
@@ -275,7 +261,6 @@ public sealed class FlashcardCardSweepTests
         await using var h = await OpenAsync();
         var first = await SaveVocabularyAsync(h, "Haus", "house", "Das Haus ist alt.");
         await SaveVocabularyAsync(h, "Haus", "house", string.Empty, first.Fact.Id);
-        // A row no source explains, which only a full reconcile would drop.
         await h.Store.WriteAsync(async (conn, tx, ct) =>
         {
             await using var cmd = conn.CreateCommand();
@@ -333,7 +318,6 @@ public sealed class FlashcardCardSweepTests
         var first = await SaveClozeAsync(h, "{{c1::Paris}} is the capital of {{c2::France}}.");
         var second = first.Cards.Single(c => c.LayoutKey == "c2").Id;
 
-        // Filed in a second deck on its own, and that deck deleted: the card is held with the deck.
         await h.SeedDeckAsync("deck-2");
         await h.Store.WriteAsync(async (conn, tx, ct) =>
         {
@@ -369,10 +353,8 @@ public sealed class FlashcardCardSweepTests
         }
         catch (OperationCanceledException)
         {
-            // Only what the capture committed matters, not which later step saw the exit.
         }
 
-        // One edit sweeps a single card, the other two cards through the batched capture.
         var held = await h.HeldAsync();
         Assert.NotEmpty(held);
         foreach (var entry in held)
@@ -392,7 +374,6 @@ public sealed class FlashcardCardSweepTests
         await SaveClozeAsync(h, "{{c1::Paris}} is the capital of France.", first.Fact.Id);
         Assert.Single(await h.HeldAsync());
 
-        // The sweep flag must end with the sweep, so a later delete in the same flow is the person's.
         var kept = first.Cards.Single(c => c.LayoutKey == "c1").Id;
         await h.Trash.DeleteAsync([new TrashDeleteRequest(FlashcardCardTrashSource.TrashKind, kept)]);
 
@@ -428,7 +409,6 @@ public sealed class FlashcardCardSweepTests
             return await cmd.ExecuteScalarAsync(ct) as string;
         });
 
-    /// <summary>The trash, with the exit arriving the moment a delete has been captured.</summary>
     private sealed class CancelAfterDelete(ITrashService inner, CancellationTokenSource exit) : ITrashService
     {
         public IReadOnlyCollection<string> RegisteredKinds => inner.RegisteredKinds;

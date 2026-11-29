@@ -8,15 +8,12 @@ using InMemoryNoteService = Mnemo.Infrastructure.Tests.NotesMnemoPayloadHandlerT
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>How a notes package carries a folder's shape out, and where an import puts it back.</summary>
 [Collection(DataRootCollection.Name)]
 public sealed class NotesMnemoPayloadHandlerFolderTests
 {
     [Fact]
     public async Task ExportAsync_FolderSubtree_KeepsEmptyAndIntermediateFolders()
     {
-        // Notes only in the deepest folder: an export that kept just the folders holding a note
-        // would ship "Arm" alone and the import would flatten it to the root.
         var source = await Profile.CreateAsync(
             [Folder("med", "Medicine"), Folder("upper", "Upper", "med"), Folder("arm", "Arm", "upper"),
              Folder("empty", "Empty", "med"), Folder("other", "Other")],
@@ -155,7 +152,6 @@ public sealed class NotesMnemoPayloadHandlerFolderTests
         Assert.Equal("dest", notes["loose"].FolderId);
         Assert.Equal("dest", notes["orphan"].FolderId);
         Assert.Equal("sub", notes["inside"].FolderId);
-        // A child page lives inside its parent note, so it is not filed on its own.
         Assert.Null(notes["child"].FolderId);
     }
 
@@ -214,8 +210,6 @@ public sealed class NotesMnemoPayloadHandlerFolderTests
     [Fact]
     public async Task ImportAsync_ReplaceIntoAFolder_MovesNothingThatAlreadyExists()
     {
-        // The package is a folder export of "top" being brought back in under "dest". Replace must
-        // not pull the live "top" or the live note out of where they are.
         var profile = await Profile.CreateAsync(
             [Folder("home", "Home"), Folder("top", "Top", "home"), Folder("dest", "Destination")],
             [Note("n1", "top", title: "Old")]);
@@ -225,7 +219,6 @@ public sealed class NotesMnemoPayloadHandlerFolderTests
 
         await profile.Handler.ImportAsync(Context(bytes, ImportConflictPolicy.Replace, "dest"));
 
-        // The existing folder is reused where it stands, so no empty copy appears under the target.
         var folders = await profile.FolderMap();
         Assert.Equal(3, folders.Count);
         Assert.Equal("home", folders["top"].ParentId);
@@ -343,7 +336,6 @@ public sealed class NotesMnemoPayloadHandlerFolderTests
             (await Folders.GetAllFoldersAsync()).ToDictionary(f => f.FolderId, StringComparer.Ordinal);
     }
 
-    /// <summary>A trash that holds the given ids and answers nothing else; the import only asks which ids are held.</summary>
     public class HeldIdsTrash : DispatchProxy
     {
         private IReadOnlyDictionary<string, string> _folders = new Dictionary<string, string>();

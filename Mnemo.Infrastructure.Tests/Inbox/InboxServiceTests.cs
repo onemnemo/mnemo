@@ -177,7 +177,6 @@ public sealed class InboxServiceTests : IAsyncLifetime
         Assert.Equal(0, raised);
     }
 
-    /// <summary>A clock the test moves by hand.</summary>
     private sealed class Clock : TimeProvider
     {
         private DateTimeOffset _now;

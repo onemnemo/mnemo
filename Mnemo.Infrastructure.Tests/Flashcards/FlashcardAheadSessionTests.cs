@@ -9,7 +9,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>An ahead session studies what falls due on the coming days and nothing else.</summary>
 public sealed class FlashcardAheadSessionTests
 {
     private static readonly DateTimeOffset Now = new(2026, 3, 5, 9, 30, 0, TimeSpan.Zero);
@@ -108,7 +107,6 @@ public sealed class FlashcardAheadSessionTests
     public async Task The_window_starts_at_the_decks_day_start_in_a_zone_away_from_utc_and_matches_the_forecast()
     {
         var zone = TimeZoneInfo.CreateCustomTimeZone("plus2", TimeSpan.FromHours(2), "plus2", "plus2");
-        // 01:00 local on 6 March, so the study day that began at 04:00 is still the fifth.
         var night = new DateTimeOffset(2026, 3, 5, 23, 0, 0, TimeSpan.Zero);
         await using var h = new FlashcardStoreHarness(night, zone);
         var deckId = await h.SeedDeckAsync();

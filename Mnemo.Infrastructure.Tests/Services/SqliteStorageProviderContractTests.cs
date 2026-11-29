@@ -7,12 +7,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Services;
 
-/// <summary>
-/// The read contract every consumer of <c>IStorageProvider</c> leans on: a key that is not stored
-/// is a failure with no exception, and a store that could not answer attaches the one that
-/// stopped it. Consumers tell "nothing there" from "could not read" on exactly that split, so a
-/// test double has to keep it too.
-/// </summary>
 public sealed class SqliteStorageProviderContractTests
 {
     [Fact]
@@ -67,7 +61,6 @@ public sealed class SqliteStorageProviderContractTests
         }
         catch (IOException)
         {
-            // A handle the pool has not released yet; the temp directory is cleaned on its own.
         }
     }
 }

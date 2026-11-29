@@ -7,19 +7,12 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
-/// <summary>
-/// The single contract every writer answers to: revision in, write, delta out. A canvas gesture, a rename,
-/// and an import all commit through the same gate and hand back the same shape, so whoever
-/// has the map open can take any of them back without having watched it happen.
-/// </summary>
 public sealed class MindmapWriteContractTests
 {
     private static async Task<MindmapDocument> DocAsync(MindmapTestHarness h, string id) =>
         (await h.Service.GetAsync(id)).Value!;
 
     private static string Text(MindmapElement element) => element.Content is TextContent t ? t.Text : string.Empty;
-
-    // ---------------------------------------------------------------- deltas come back on the result
 
     [Fact]
     public async Task Apply_AnswersWithTheDeltaPairAndTheRevisionItAppliedAgainst()
@@ -39,7 +32,6 @@ public sealed class MindmapWriteContractTests
         Assert.NotNull(edit.Undo);
         Assert.NotNull(edit.Redo);
         Assert.NotNull(edit.Order);
-        // The order is the committed document's, and it is what a folded delta gets sorted back to.
         Assert.Equal((await DocAsync(h, map.Id)).Elements.Select(e => e.Id), edit.Order!.Elements);
     }
 
@@ -56,7 +48,6 @@ public sealed class MindmapWriteContractTests
             new AddNodesOp { Under = rootId, Nodes = new[] { new MindmapNodeSpec { Ref = "c", Text = "Child" } } },
         })).Value!;
 
-        // The caller never reads the document to undo: the write told it what to send.
         var undone = (await h.Service.RestoreAsync(map.Id, edit.Revision, edit.Undo!)).Value!;
 
         Assert.True(undone.Success);
@@ -65,24 +56,18 @@ public sealed class MindmapWriteContractTests
         Assert.Empty(reverted.Edges);
     }
 
-    // ---------------------------------------------------------------- rebase
-
     [Fact]
     public async Task Apply_RebasedBatch_ReportsTheRevisionItRebasedOntoNotTheOneAskedFor()
     {
         await using var h = new MindmapTestHarness();
         var (mapId, a, b) = await TwoNodesAsync(h);
 
-        // Somebody else writes, touching only 'a'.
         await h.Service.ApplyAsync(mapId, 2, new MindmapEditOp[] { new SetOp { Id = a, Text = "A2" } });
 
-        // A batch composed against the now-stale revision 2 that contends with nothing rebases forward.
         var rebased = (await h.Service.ApplyAsync(mapId, 2, new MindmapEditOp[] { new SetOp { Id = b, Text = "B2" } })).Value!;
 
         Assert.True(rebased.Success);
         Assert.Equal(4, rebased.Revision);
-        // The load-bearing assertion: the caller asked for 2 and got told 3. A client that folded this
-        // result into the revision-2 document it still holds would drop the other write on the floor.
         Assert.Equal(3, rebased.BaseRevision);
         Assert.NotEqual(2, rebased.BaseRevision);
     }
@@ -97,8 +82,6 @@ public sealed class MindmapWriteContractTests
         var rebased = (await h.Service.ApplyAsync(mapId, 2, new MindmapEditOp[] { new SetOp { Id = b, Text = "B2" } })).Value!;
         Assert.True((await h.Service.RestoreAsync(mapId, rebased.Revision, rebased.Undo!)).Value!.Success);
 
-        // Undoing the rebased batch takes back only its own change. The other writer's edit stays, which it
-        // would not if the delta had been computed from the document the caller thought it was editing.
         var reverted = await DocAsync(h, mapId);
         Assert.Equal("A2", Text(reverted.Elements.Single(e => e.Id == a)));
         Assert.NotEqual("B2", Text(reverted.Elements.Single(e => e.Id == b)));
@@ -111,7 +94,6 @@ public sealed class MindmapWriteContractTests
         var (mapId, a, b) = await TwoNodesAsync(h);
         var edit = (await h.Service.ApplyAsync(mapId, 2, new MindmapEditOp[] { new SetOp { Id = a, Text = "A2" } })).Value!;
 
-        // An external write lands before the user reaches for Ctrl+Z.
         await h.Service.ApplyAsync(mapId, edit.Revision, new MindmapEditOp[] { new SetOp { Id = b, Text = "B2" } });
 
         var stale = (await h.Service.RestoreAsync(mapId, edit.Revision, edit.Undo!)).Value!;
@@ -122,8 +104,6 @@ public sealed class MindmapWriteContractTests
         Assert.Equal("A2", Text(current.Elements.Single(e => e.Id == a)));
         Assert.Equal("B2", Text(current.Elements.Single(e => e.Id == b)));
     }
-
-    // ---------------------------------------------------------------- rename is an ordinary write
 
     [Fact]
     public async Task Rename_AnswersWithAnUndoThatPutsTheOldTitleBack()
@@ -140,7 +120,6 @@ public sealed class MindmapWriteContractTests
 
         var reverted = await DocAsync(h, map.Id);
         Assert.Equal("Before", reverted.Title);
-        // A title-only undo must not disturb the content it travelled with.
         Assert.Equal("N", Text(reverted.Elements.Single()));
     }
 
@@ -155,7 +134,6 @@ public sealed class MindmapWriteContractTests
         Assert.True(renamed.Success);
         Assert.Equal(map.Revision, renamed.Revision);
         Assert.Equal(renamed.Revision, renamed.BaseRevision);
-        // Pushing an entry for this would owe the user a keystroke that does nothing.
         Assert.Null(renamed.Undo);
         Assert.Null(renamed.Redo);
     }
@@ -172,8 +150,6 @@ public sealed class MindmapWriteContractTests
         Assert.Equal(MindmapEditErrorCode.NotFound, renamed.Value.Error!.Code);
     }
 
-    // ---------------------------------------------------------------- restore validates the transition
-
     [Fact]
     public async Task Restore_WithADeltaThatWouldStrandAnEdge_IsRefusedAndChangesNothing()
     {
@@ -185,14 +161,10 @@ public sealed class MindmapWriteContractTests
         var before = await DocAsync(h, map.Id);
         var childId = before.Elements.Single(e => Text(e) == "Child").Id;
 
-        // A delta the editor could never have produced but a corrupted history or an older client could:
-        // it drops the child and says nothing about the edge that still points at it.
         var broken = new MindmapRestoreDelta { RemoveElementIds = new[] { childId } };
         var refused = (await h.Service.RestoreAsync(map.Id, before.Revision, broken)).Value!;
 
         Assert.False(refused.Success);
-        // Refused at the write rather than quietly repaired on the next load, which is where a stranded
-        // edge would otherwise disappear along with the branch the user still expected to see.
         var unchanged = await DocAsync(h, map.Id);
         Assert.Equal(before.Revision, unchanged.Revision);
         Assert.Equal(2, unchanged.Elements.Count);
@@ -212,8 +184,6 @@ public sealed class MindmapWriteContractTests
         Assert.Null(restored.Undo);
     }
 
-    // ---------------------------------------------------------------- import is a write like any other
-
     [Fact]
     public async Task Replace_OverAnExistingMap_MovesTheRevisionForwardAndIsUndoable()
     {
@@ -221,8 +191,6 @@ public sealed class MindmapWriteContractTests
         var map = (await h.Service.CreateAsync("Original", new[] { new MindmapNodeSpec { Ref = "n", Text = "Keep" } })).Value!;
         var before = await DocAsync(h, map.Id);
 
-        // A package carries whatever revision the map had when it was exported, routinely behind the copy
-        // being replaced. Adopting it would make every write that follows look like it came from the future.
         var incoming = before with { Title = "Imported", Revision = 1, Elements = new List<MindmapElement>(), Edges = new List<MindmapEdge>() };
         var replaced = (await h.Service.ReplaceAsync(incoming)).Value!;
 
@@ -243,7 +211,6 @@ public sealed class MindmapWriteContractTests
         var (mapId, a, _) = await TwoNodesAsync(h);
         var before = await DocAsync(h, mapId);
 
-        // The import rewrites 'a', so it is recorded as touched and a stale batch naming it contends.
         var incoming = before with
         {
             Elements = before.Elements.Select(e => e.Id == a ? e with { Content = new TextContent { Text = "imported" } } : e).ToList(),
@@ -269,7 +236,6 @@ public sealed class MindmapWriteContractTests
 
         Assert.True(stored.Success);
         Assert.Equal(0, stored.BaseRevision);
-        // A pre-image with the same title would diff the title away and the replay would land a nameless map.
         Assert.Equal("Fresh", stored.Redo!.Title);
     }
 
@@ -292,16 +258,12 @@ public sealed class MindmapWriteContractTests
         Assert.Equal("Keep", Text(unchanged.Elements.Single()));
     }
 
-    // ---------------------------------------------------------------- delete takes the gate
-
     [Fact]
     public async Task Delete_RacingWriters_LeavesNoMapAndNoTornWrite()
     {
         await using var h = new MindmapTestHarness();
         var (mapId, a, _) = await TwoNodesAsync(h);
 
-        // Twenty edits and a delete released together. The per-map gate is what keeps the delete from
-        // landing between an edit's read and its save, which would write the row back after removing it.
         var writes = Enumerable.Range(0, 20)
             .Select(i => h.Service.ApplyAsync(mapId, 2 + i, new MindmapEditOp[] { new SetOp { Id = a, Text = $"A{i}" } }))
             .ToList();
@@ -313,7 +275,6 @@ public sealed class MindmapWriteContractTests
         foreach (var write in writes)
         {
             var result = await write;
-            // Either it committed before the delete or it was refused; never a throw, never a half write.
             Assert.True(result.IsSuccess);
             Assert.True(result.Value!.Success || result.Value.Error is not null);
         }
@@ -322,7 +283,6 @@ public sealed class MindmapWriteContractTests
         Assert.DoesNotContain((await h.Service.ListAsync()).Value!, m => m.Id == mapId);
     }
 
-    /// <summary>A map at revision 2 with two independent root nodes, so a stale batch can miss or hit.</summary>
     private static async Task<(string MapId, string A, string B)> TwoNodesAsync(MindmapTestHarness h)
     {
         var map = (await h.Service.CreateAsync("M")).Value!;

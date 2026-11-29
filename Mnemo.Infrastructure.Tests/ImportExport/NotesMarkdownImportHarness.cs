@@ -17,9 +17,6 @@ using Mnemo.Infrastructure.Tests.Notes;
 
 namespace Mnemo.Infrastructure.Tests.ImportExport;
 
-/// <summary>
-/// Runs Markdown imports against a real note store and trash ledger in one temporary database.
-/// </summary>
 internal sealed class NotesMarkdownImportHarness : IAsyncDisposable
 {
     private readonly string _directory;
@@ -55,11 +52,9 @@ internal sealed class NotesMarkdownImportHarness : IAsyncDisposable
 
     public TrashService Trash { get; }
 
-    /// <summary>The adapter under test, with either collaborator swapped for a double.</summary>
     public NotesMarkdownFormatAdapter Adapter(INoteService? notes = null, ITrashService? trash = null) =>
         new(notes ?? Notes, trash ?? Trash);
 
-    /// <summary>Writes a note through the service and reads back what was stored.</summary>
     public async Task<Note> SeedAsync(Note note)
     {
         Assert.True((await Notes.SaveNoteAsync(note)).IsSuccess);
@@ -76,7 +71,6 @@ internal sealed class NotesMarkdownImportHarness : IAsyncDisposable
         return folder;
     }
 
-    /// <summary>A file on disk for the adapter to read, named the way an upload would be.</summary>
     public async Task<string> FileAsync(string fileName, string markdown)
     {
         var path = Path.Combine(_directory, fileName);
@@ -103,16 +97,12 @@ internal sealed class NotesMarkdownImportHarness : IAsyncDisposable
         return adapter.ImportAsync(request);
     }
 
-    /// <summary>Every held entry, newest first.</summary>
     public async Task<IReadOnlyList<TrashEntry>> HeldAsync()
     {
         var page = await Trash.ListAsync(new TrashListQuery(Limit: 100));
         return [.. page.Entries.Select(listing => listing.Entry)];
     }
 
-    /// <summary>
-    /// Returns the indexed note ids used to retain referenced images.
-    /// </summary>
     public async Task<List<string>> IndexAsync() =>
         (await Storage.LoadAsync<List<string>>("notes_index")).Value ?? [];
 
@@ -130,21 +120,15 @@ internal sealed class NotesMarkdownImportHarness : IAsyncDisposable
         }
         catch (IOException)
         {
-            // A scratch directory that outlives the test run is noise, not a failure.
         }
     }
 }
 
-/// <summary>
-/// Delegates to the real trash except for an injected delete failure or empty capture.
-/// </summary>
 internal sealed class UnreachableTrashService : ITrashService
 {
     private readonly ITrashService _inner;
     private readonly Exception? _failure;
 
-    /// <param name="inner">The real trash, which every other call goes to.</param>
-    /// <param name="failure">Thrown by a delete, or null for a delete that captures nothing.</param>
     public UnreachableTrashService(ITrashService inner, Exception? failure = null)
     {
         _inner = inner;
@@ -193,17 +177,12 @@ internal sealed class UnreachableTrashService : ITrashService
         _inner.ReconcileAsync(cancellationToken);
 }
 
-/// <summary>
-/// Fails a selected save through the service result, matching the production failure contract.
-/// </summary>
 internal sealed class FailingSaveNoteService : INoteService
 {
     private readonly INoteService _inner;
     private readonly int _failingSave;
     private int _saves;
 
-    /// <param name="inner">The real note service.</param>
-    /// <param name="failingSave">Which save reports a failure, counting from one.</param>
     public FailingSaveNoteService(INoteService inner, int failingSave)
     {
         _inner = inner;

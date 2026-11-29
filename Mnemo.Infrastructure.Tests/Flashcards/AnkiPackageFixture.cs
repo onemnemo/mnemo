@@ -12,24 +12,13 @@ using ZstdSharp;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Which of Anki's package layouts a fixture should be written in.</summary>
 internal enum AnkiFixtureLayout
 {
-    /// <summary>A plain collection database beside a JSON media table.</summary>
     Legacy,
 
-    /// <summary>
-    /// The current layout: a zstd collection database on the newer schema, a zstd protobuf media
-    /// table, zstd media payloads, and a stub collection under the old name for older Anki builds.
-    /// </summary>
     Modern,
 }
 
-/// <summary>
-/// One card row's scheduling, in the columns Anki keeps it in. <paramref name="Due"/> is whole days
-/// since the collection was made for a review card, and an absolute second for one mid-session.
-/// </summary>
-/// <param name="OriginalDeckId">Non-zero when the card is parked in a filtered deck.</param>
 internal sealed record AnkiFixtureScheduling(
     int Type = 0,
     int Queue = 0,
@@ -41,19 +30,8 @@ internal sealed record AnkiFixtureScheduling(
     long OriginalDue = 0,
     long OriginalDeckId = 0);
 
-/// <summary>
-/// One of a note type's templates, in the two format strings Anki keeps a card's question and
-/// answer in. A marker naming a field prints that field, and <c>{{FrontSide}}</c> on an answer
-/// repeats the question.
-/// </summary>
 internal sealed record AnkiFixtureTemplate(string Name, string QuestionFormat, string AnswerFormat);
 
-/// <summary>
-/// A note type a fixture note is written under, for when the two sides of one
-/// <see cref="AnkiFixtureCard"/> are not the whole story: named fields, and the templates that
-/// decide what each of a note's cards shows. A note written under one lands a card row per
-/// template rather than the single row a plain fixture note lands.
-/// </summary>
 internal sealed record AnkiFixtureNoteType(
     long Id,
     string Name,
@@ -62,15 +40,6 @@ internal sealed record AnkiFixtureNoteType(
     bool IsCloze = false,
     string Css = "");
 
-/// <summary>
-/// One answer in a collection's review log, in the columns Anki keeps it in.
-/// </summary>
-/// <param name="At">When it was answered. The row's key is this instant in milliseconds.</param>
-/// <param name="Ease">The button pressed, one to four. Zero is a reschedule rather than an answer.</param>
-/// <param name="Interval">The interval it set, positive in whole days and negative in seconds.</param>
-/// <param name="LastInterval">The interval the card had waited, spelled the same way.</param>
-/// <param name="Type">Which queue it came from: learn, review, relearn, or a filtered deck.</param>
-/// <param name="Factor">The SM-2 ease or FSRS difficulty stored after the answer.</param>
 internal sealed record AnkiFixtureReview(
     DateTimeOffset At,
     int Ease,
@@ -79,15 +48,6 @@ internal sealed record AnkiFixtureReview(
     int Type = 1,
     int Factor = 2500);
 
-/// <summary>
-/// One card row of a note, for a note whose rows are not simply one per template. A cloze note
-/// makes a row per deletion, numbered from zero for the deletion written as <c>c1</c>, and each of
-/// them carries its own history.
-/// </summary>
-/// <param name="DeckName">Which deck this one row sits in, or null for the note's own deck.</param>
-/// <param name="Reviews">What the collection's review log holds against this one row.</param>
-/// <param name="Data">The row's <c>data</c> column, where Anki keeps FSRS memory as JSON.</param>
-/// <param name="Flags">The row's <c>flags</c> column: zero for none, one to seven for a color.</param>
 internal sealed record AnkiFixtureCardRow(
     int Ord,
     AnkiFixtureScheduling? Scheduling = null,
@@ -96,12 +56,6 @@ internal sealed record AnkiFixtureCardRow(
     string Data = "",
     int Flags = 0);
 
-/// <summary>
-/// One note in a fixture package, and the deck it belongs to. <paramref name="ExtraFields"/> stands
-/// in for a note type that carries more than the two sides a card here has room for,
-/// <paramref name="NoteType"/> for one whose templates decide what each card shows, and
-/// <paramref name="CardRows"/> for a note whose rows are written out one by one.
-/// </summary>
 internal sealed record AnkiFixtureCard(
     string DeckName,
     string FrontHtml,
@@ -113,33 +67,16 @@ internal sealed record AnkiFixtureCard(
     IReadOnlyList<AnkiFixtureCardRow>? CardRows = null,
     IReadOnlyList<AnkiFixtureReview>? Reviews = null);
 
-/// <summary>
-/// Writes representative Anki packages for import tests. Real packages are not checked in, so
-/// each layout is assembled here from its actual on-disk shape rather than mocked away.
-/// </summary>
 internal static class AnkiPackageFixture
 {
     public const char UnitSeparator = '';
 
-    /// <summary>
-    /// Groups the package tests into one xUnit collection. They assert on what is left behind in
-    /// the shared temp directory, which two of them running at once would make meaningless.
-    /// </summary>
     public const string TestCollection = "Anki packages";
 
-    /// <summary>
-    /// When the fixture collection was made, in the seconds Anki's <c>col.crt</c> holds. A review
-    /// card's due value is counted in whole days from here, so tests need the same anchor.
-    /// </summary>
     public const long CollectionCreatedAtUnixSeconds = 1_600_000_000L;
 
     public static DateTimeOffset CollectionCreatedAt => DateTimeOffset.FromUnixTimeSeconds(CollectionCreatedAtUnixSeconds);
 
-    /// <summary>
-    /// A fresh directory for the media an import materialises. Handing one to the image asset
-    /// service keeps a test's attachments in a directory it owns, rather than in the profile an
-    /// installed app reads, which is where the service resolves them when nobody says otherwise.
-    /// </summary>
     public static string NewImagesDirectory()
     {
         var directory = Path.Combine(Path.GetTempPath(), $"mnemo-tests-anki-images-{Guid.NewGuid():N}");
@@ -151,7 +88,6 @@ internal static class AnkiPackageFixture
     private const long BasicNotetypeId = 1608194021001L;
     private const string BasicNotetypeName = "Basic";
 
-    /// <summary>The id a fixture gives a deck, so a card can point at one it is not filed under.</summary>
     public static long DeckIdFor(IReadOnlyList<AnkiFixtureCard> cards, string deckName)
     {
         var index = DeckNames(cards).IndexOf(deckName);
@@ -160,7 +96,6 @@ internal static class AnkiPackageFixture
         return FirstDeckId + index;
     }
 
-    /// <summary>Every deck a set of fixture notes mentions, in the order the ids are handed out.</summary>
     private static List<string> DeckNames(IReadOnlyList<AnkiFixtureCard> cards)
     {
         var seen = new List<string>();
@@ -189,8 +124,6 @@ internal static class AnkiPackageFixture
         try
         {
             var collectionPath = Path.Combine(workRoot, "collection.db");
-            // No pool to clear: WriteCollectionAsync opens the collection with Pooling=False, so
-            // disposing its connection has already released the file this is about to zip.
             await WriteCollectionAsync(collectionPath, layout, cards).ConfigureAwait(false);
 
             if (layout == AnkiFixtureLayout.Legacy)
@@ -238,11 +171,8 @@ internal static class AnkiPackageFixture
         using var file = File.Create(packagePath);
         using var archive = new ZipArchive(file, ZipArchiveMode.Create);
 
-        // Field 1 of the package header is the format version; 3 is the current layout.
         WriteEntry(archive, "meta", [0x08, 0x03]);
 
-        // Older Anki builds open this one and tell the user to upgrade. Anything that reads it as
-        // the real collection imports an empty deck.
         WriteEntry(archive, "collection.anki2", File.ReadAllBytes(stubPath));
         WriteEntry(archive, "collection.anki21b", Compress(File.ReadAllBytes(collectionPath)));
 
@@ -258,10 +188,6 @@ internal static class AnkiPackageFixture
         WriteEntry(archive, "media", Compress(MediaEntriesBytes(entries)));
     }
 
-    /// <summary>
-    /// The media table of the current layout: a repeated protobuf field whose position is the name
-    /// of the file inside the archive.
-    /// </summary>
     private static byte[] MediaEntriesBytes(IReadOnlyList<byte[]> entries)
     {
         var buffer = new List<byte>();
@@ -282,7 +208,6 @@ internal static class AnkiPackageFixture
         buffer.AddRange(Varint((ulong)nameBytes.Length));
         buffer.AddRange(nameBytes);
 
-        // A field the reader has no use for, so the fixture proves it steps over one correctly.
         buffer.Add(0x10);
         buffer.AddRange(Varint((ulong)size));
         return buffer.ToArray();
@@ -307,7 +232,6 @@ internal static class AnkiPackageFixture
 
     private static void WriteEntry(ZipArchive archive, string name, byte[] bytes)
     {
-        // Anki stores rather than deflates: the payloads are already compressed.
         var entry = archive.CreateEntry(name, CompressionLevel.NoCompression);
         using var stream = entry.Open();
         stream.Write(bytes, 0, bytes.Length);
@@ -362,9 +286,6 @@ internal static class AnkiPackageFixture
                 ("@tags", card.Tags),
                 ("@flds", fields)).ConfigureAwait(false);
 
-            // A note makes one card per template, and the ordinal is how a card row says which of
-            // them it stands for. A note with no note type declared makes the single card the
-            // fixture has always written, and one that lists its rows outright gets exactly those.
             var rows = card.CardRows is { Count: > 0 } listed
                 ? listed
                 : (card.NoteType is { Templates.Count: > 0 } noteType
@@ -394,8 +315,6 @@ internal static class AnkiPackageFixture
                     ("@flags", row.Flags),
                     ("@data", row.Data)).ConfigureAwait(false);
 
-                // A note that lists its rows carries its history per row, because each deletion was
-                // answered separately. One written the short way carries the note's own list.
                 var reviews = row.Reviews ?? (card.CardRows is { Count: > 0 } ? null : card.Reviews);
                 foreach (var review in reviews ?? [])
                     await WriteReviewAsync(connection, usedReviewIds, cardId, review).ConfigureAwait(false);
@@ -407,11 +326,6 @@ internal static class AnkiPackageFixture
         }
     }
 
-    /// <summary>
-    /// Writes one answer into the collection's review log. The row's key is the instant it was
-    /// given, which is what the real table uses, so a second answer in the same millisecond takes
-    /// the next free key rather than replacing the first.
-    /// </summary>
     private static async Task WriteReviewAsync(
         SqliteConnection connection, HashSet<long> usedIds, long cardId, AnkiFixtureReview review)
     {
@@ -432,7 +346,6 @@ internal static class AnkiPackageFixture
             ("@type", review.Type)).ConfigureAwait(false);
     }
 
-    /// <summary>The note types a set of fixture notes is written under, first use winning.</summary>
     private static List<AnkiFixtureNoteType> DeclaredNoteTypes(IReadOnlyList<AnkiFixtureCard> cards)
     {
         var declared = new List<AnkiFixtureNoteType>();
@@ -445,10 +358,6 @@ internal static class AnkiPackageFixture
         return declared;
     }
 
-    /// <summary>
-    /// One note type as the legacy models column holds it: ordered field and template names, and
-    /// the format strings a card is rendered through.
-    /// </summary>
     private static Dictionary<string, object?> ModelJson(AnkiFixtureNoteType noteType)
     {
         var fields = new List<object?>();
@@ -506,10 +415,6 @@ internal static class AnkiPackageFixture
             ("@decks", JsonSerializer.Serialize(decks))).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// The current schema keeps the two name columns present but empty and moves the names into
-    /// tables of their own, with a unit separator between the levels of a deck's hierarchy.
-    /// </summary>
     private static async Task WriteModernNameTablesAsync(
         SqliteConnection connection,
         IReadOnlyDictionary<string, long> deckIds,
@@ -543,8 +448,6 @@ internal static class AnkiPackageFixture
             ("@id", BasicNotetypeId),
             ("@name", BasicNotetypeName)).ConfigureAwait(false);
 
-        // The current layout keeps a note type's fields and templates in an encoded config rather
-        // than as text, so only the name is written here and a reader gets no templates from it.
         foreach (var noteType in DeclaredNoteTypes(cards))
         {
             if (noteType.Id == BasicNotetypeId)

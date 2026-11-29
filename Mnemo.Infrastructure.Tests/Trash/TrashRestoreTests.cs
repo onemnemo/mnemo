@@ -42,8 +42,6 @@ public sealed class TrashRestoreTests
         harness.Notes.AddLive("n1", "Kanji");
         var entry = Assert.Single((await harness.DeleteNoteAsync("n1")).Entries);
 
-        // The module let the item go without the coordinator knowing, which is what an interrupted
-        // restore leaves behind.
         await harness.Notes.ReleaseAsync([entry.Id]);
 
         var result = Assert.Single(await harness.Service.RestoreAsync([entry.Id]));
@@ -72,7 +70,6 @@ public sealed class TrashRestoreTests
         Assert.Equal(TrashRestoreOutcome.DestinationRequired, note.Outcome);
         Assert.Equal(TrashRestoreOutcome.Restored, deck.Outcome);
 
-        // Partial completion: the note is still recoverable and still counted.
         Assert.Equal(1, await harness.Service.CountAsync());
         Assert.True(harness.Decks.IsLive("d1"));
         Assert.False(harness.Notes.IsLive("n1"));

@@ -29,7 +29,6 @@ public sealed class AssetSweeperTests : IDisposable
     private AssetSweeper Sweeper(TimeSpan? grace = null, Func<string?>? standDown = null) =>
         new(_store, [_references], _sessions, new ImageFileLocks(), new NullLogger(), grace ?? TimeSpan.FromMinutes(30), standDown: standDown);
 
-    /// <summary>A file old enough to be outside any grace window.</summary>
     private string WriteOldFile(string name)
     {
         Directory.CreateDirectory(_directory);
@@ -76,7 +75,6 @@ public sealed class AssetSweeperTests : IDisposable
     [Fact]
     public async Task KeepsAnAssetReferencedByBareId()
     {
-        // The shape an `attachment:{guid}:{name}` reference reports: the guid, no extension.
         var referenced = WriteOldFile("cafe01.png");
         _references.Ids.Add("cafe01");
 
@@ -89,7 +87,6 @@ public sealed class AssetSweeperTests : IDisposable
     [Fact]
     public async Task KeepsAFreshUnreferencedAsset()
     {
-        // An upload can exist before the document referencing it is saved.
         var fresh = WriteFreshFile("bbbb.png");
 
         var result = await Sweeper().SweepAsync();
@@ -160,8 +157,6 @@ public sealed class AssetSweeperTests : IDisposable
     public async Task AbortsDeletionWhenASessionOpensMidSweep()
     {
         var orphan = WriteOldFile("abcd.png");
-        // The registry gets a session between the readiness check and the delete phase; the
-        // collector callback is the seam that models "an editor opened while we were scanning".
         _references.OnCollect = () => _sessions.Open();
 
         var result = await Sweeper().SweepAsync();
@@ -175,8 +170,6 @@ public sealed class AssetSweeperTests : IDisposable
     [Fact]
     public async Task StandsDownWhileTheExternalHoldIsRaised()
     {
-        // The notes wiring raises this while another app instance runs: its editor sessions
-        // are invisible to this process, so nothing may be deleted under it.
         var orphan = WriteOldFile("0a0a.png");
 
         var result = await Sweeper(standDown: () => "another app instance is running").SweepAsync();
@@ -202,8 +195,6 @@ public sealed class AssetSweeperTests : IDisposable
     [Fact]
     public async Task PropagatesAReferenceSourceFailureWithoutDeleting()
     {
-        // Fail closed: a corpus that cannot be fully read must abort the sweep, not read as
-        // "nothing is referenced".
         var referenced = WriteOldFile("0c0c.png");
         _references.OnCollect = () => throw new InvalidOperationException("corpus unreadable");
 

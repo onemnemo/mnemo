@@ -9,7 +9,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>The masks document and the cards it makes, from a fixture the web tests read too.</summary>
 public sealed class FlashcardOcclusionTests
 {
     private static readonly JsonElement Fixture = LoadFixture();

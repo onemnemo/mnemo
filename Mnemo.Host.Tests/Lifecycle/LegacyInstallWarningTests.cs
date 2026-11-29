@@ -61,7 +61,6 @@ public sealed class LegacyInstallWarningTests
         var first = new LegacyInstallWarning(settings, isLegacyInstallPresent: () => true);
         Assert.True(await first.ShouldWarnAsync());
 
-        // A fresh instance sharing the same settings store, standing in for the next launch.
         var second = new LegacyInstallWarning(settings, isLegacyInstallPresent: () => true);
         Assert.False(await second.ShouldWarnAsync());
     }

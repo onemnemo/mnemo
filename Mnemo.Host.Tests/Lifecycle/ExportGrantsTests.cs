@@ -6,10 +6,6 @@ using Mnemo.Host.Lifecycle;
 
 namespace Mnemo.Host.Tests.Lifecycle;
 
-/// <summary>
-/// What stands between a page and an arbitrary write. The rules are narrow on purpose: a token is
-/// good once, only for the destination it was minted against, and only for a while.
-/// </summary>
 public sealed class ExportGrantsTests
 {
     private static ExportTarget Target(string name = "deck.mnemo") =>
@@ -87,8 +83,6 @@ public sealed class ExportGrantsTests
     [Fact]
     public async Task DoesNotAccumulateGrantsNobodySpent()
     {
-        // Issuing is the only thing that grows the collection, so it is the only place a sweep can
-        // run without a timer. A session of abandoned exports must not pile up destinations.
         var grants = new ExportGrants(TimeSpan.FromMilliseconds(20));
         var stale = Enumerable.Range(0, 5).Select(_ => grants.Issue(Target())).ToArray();
 

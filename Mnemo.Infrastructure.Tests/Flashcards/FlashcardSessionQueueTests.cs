@@ -8,10 +8,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// How the session queue behaves between grades: when a card waiting on a step comes back, when it
-/// stops being this session's problem, and what a shuffle is allowed to reorder.
-/// </summary>
 public sealed class FlashcardSessionQueueTests
 {
     private static readonly DateTimeOffset Now = new(2026, 3, 5, 9, 30, 0, TimeSpan.Zero);
@@ -24,8 +20,6 @@ public sealed class FlashcardSessionQueueTests
         await AddNewCardsAsync(h, deckId, 5);
         var session = await Study(h).StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Review));
 
-        // The first card steps out to ten minutes from now, so everything still answerable comes
-        // first rather than the card reappearing a fixed number of positions along.
         Assert.Equal("c1", session.Current!.Card.Id);
         await session.GradeAsync(FlashcardReviewGrade.Good);
 
@@ -39,7 +33,6 @@ public sealed class FlashcardSessionQueueTests
     }
 
     [Theory]
-    // Twenty minutes is the window, so a ten minute step is a wait and an hour is a later sitting.
     [InlineData(10, false)]
     [InlineData(60, true)]
     public async Task AStepPastTheLearnAheadWindow_EndsTheCardsSession(int stepMinutes, bool leaves)
@@ -60,16 +53,14 @@ public sealed class FlashcardSessionQueueTests
         await using var h = new FlashcardStoreHarness(Now);
         var deckId = await SeedAsync(h, new[] { 1, 10 });
 
-        // Both are already in learning, one on the one minute step and one on the ten minute step,
-        // so grading each Hard repeats its own step and the two land at different times.
         await AddScheduledAsync(h, deckId, "slow", FlashcardFsrsState.Learning, stepIndex: 1);
         await AddScheduledAsync(h, deckId, "quick", FlashcardFsrsState.Learning, stepIndex: 0);
         var session = await Study(h).StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Review));
 
         Assert.Equal("quick", session.Current!.Card.Id);
-        await session.GradeAsync(FlashcardReviewGrade.Hard); // back in one minute
+        await session.GradeAsync(FlashcardReviewGrade.Hard);
         Assert.Equal("slow", session.Current!.Card.Id);
-        await session.GradeAsync(FlashcardReviewGrade.Hard); // back in ten
+        await session.GradeAsync(FlashcardReviewGrade.Hard);
 
         Assert.Equal("quick", session.Current!.Card.Id);
     }
@@ -88,8 +79,6 @@ public sealed class FlashcardSessionQueueTests
 
         var session = await Study(h).StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Review));
 
-        // Easy graduates whatever it is given, so every card is answered once and the queue drains
-        // in the order it was built.
         var seen = new List<FlashcardFsrsState>();
         while (!session.IsFinished)
         {
@@ -106,8 +95,6 @@ public sealed class FlashcardSessionQueueTests
             },
             seen);
     }
-
-    // --- helpers ---
 
     private static async Task<string> SeedAsync(FlashcardStoreHarness h, int[] steps, bool shuffle = false)
     {

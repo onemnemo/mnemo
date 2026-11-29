@@ -13,7 +13,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>Image occlusion cards over the real routes: wire tokens, the one-card payload and the masks length limit.</summary>
 public sealed class OcclusionHttpTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -155,7 +154,6 @@ public sealed class OcclusionHttpTests
         var tooLong = await PostFactAsync(h, deck, masks: new string(' ', FlashcardOcclusion.MaxFieldLength) + Masks, front: "Q");
         var longFront = await PostFactAsync(h, deck, masks: Masks, front: new string('x', 25_000));
 
-        // No image was sent, so the roomy one is refused for making no cards, after the length check.
         Assert.Equal("invalid_fact", await ErrorCodeAsync(roomy));
         Assert.Equal("invalid_value", await ErrorCodeAsync(tooLong));
         Assert.Equal("invalid_value", await ErrorCodeAsync(longFront));

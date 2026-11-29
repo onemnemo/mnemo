@@ -10,7 +10,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
-/// <summary>The image occlusion card type reaching fresh and existing collections.</summary>
 public sealed class FlashcardOcclusionTypeSeedTests
 {
     [Fact]

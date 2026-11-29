@@ -8,12 +8,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// Presets and the weight vector bound to them. The vector is checked twice in production, once
-/// at the route so a bad request reads as one, and once again on the way into the preset service
-/// because the route is not the only caller; this exercises the route's own check, which is the
-/// half nothing else in the suite reaches through an HTTP request.
-/// </summary>
 public sealed class FlashcardPresetHttpTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -47,7 +41,6 @@ public sealed class FlashcardPresetHttpTests
         var error = Parse<ErrorDto>(await response.Content.ReadAsStringAsync());
         Assert.Equal("invalid_weights", error.Error);
 
-        // Refused before it reached the store: the preset still schedules on the defaults.
         var reloaded = await h.Client.GetAsync("/api/presets");
         var stored = Parse<List<PresetDto>>(await reloaded.Content.ReadAsStringAsync())
             .Single(p => p.Id == presetId);
@@ -61,7 +54,7 @@ public sealed class FlashcardPresetHttpTests
         await h.StartAsync();
         var presetId = await CreatePresetAsync(h);
         var weights = Enumerable.Repeat(1.0, 21).ToArray();
-        weights[4] = 0.0001; // w4 (the initial stability floor) must be at least 1.0.
+        weights[4] = 0.0001;
 
         var response = await h.Client.PutAsync($"/api/presets/{presetId}/weights", JsonBody(new { weights }));
 
@@ -89,7 +82,7 @@ public sealed class FlashcardPresetHttpTests
     {
         await using var h = new FlashcardHttpHarness();
         await h.StartAsync();
-        await h.Client.GetAsync("/api/presets"); // seeds Standard
+        await h.Client.GetAsync("/api/presets");
 
         var response = await h.Client.DeleteAsync("/api/presets/preset-standard");
 
@@ -126,10 +119,6 @@ public sealed class FlashcardPresetHttpTests
         return Parse<PresetDto>(await response.Content.ReadAsStringAsync()).Id;
     }
 
-    /// <summary>
-    /// A 21 slot vector inside every bound, so the accept-path test proves the route's own check
-    /// lets a real vector through rather than proving nothing by never reaching it.
-    /// </summary>
     private static double[] FlashcardDefaultWeights() =>
     [
         0.2172, 1.1771, 3.2602, 16.1507, 7.0114, 0.57, 2.0966,

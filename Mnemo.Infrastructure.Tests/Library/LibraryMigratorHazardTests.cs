@@ -7,7 +7,6 @@ using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Tests.Library;
 
-/// <summary>Layouts the move must carry over without losing anything, or refuse without changing anything.</summary>
 public sealed class LibraryMigratorHazardTests
 {
     private static async Task<LibraryMigrator> MigrateAsync(OldLayoutProfile p)
@@ -20,8 +19,6 @@ public sealed class LibraryMigratorHazardTests
 
     private static Task<string?> FolderIdByNameAsync(OldLayoutProfile p, string name) =>
         p.TextAsync("SELECT Id FROM LibraryFolders WHERE Name = $n;", ("$n", name));
-
-    // ---- Ids two modules both used -----------------------------------------------------------
 
     [Fact]
     public async Task A_folder_id_used_by_two_modules_gives_the_later_folder_a_new_id_and_every_reference_follows()
@@ -105,8 +102,6 @@ public sealed class LibraryMigratorHazardTests
         Assert.Equal("X", await p.TextAsync("SELECT FolderId FROM FlashcardDecks WHERE Id = 'deck';"));
     }
 
-    // ---- Merge shapes ----------------------------------------------------------------------------
-
     [Fact]
     public async Task A_trashed_child_of_a_merged_away_folder_moves_to_the_winner_and_stays_trashed()
     {
@@ -142,8 +137,6 @@ public sealed class LibraryMigratorHazardTests
             "SELECT Id || ':' || SortOrder FROM LibraryFolders WHERE ParentId = 'n1' ORDER BY SortOrder;"));
     }
 
-    // ---- The ledger ---------------------------------------------------------------------------------
-
     [Fact]
     public async Task Prepared_and_purging_folder_entries_keep_their_state_and_move_to_the_new_kind()
     {
@@ -161,8 +154,6 @@ public sealed class LibraryMigratorHazardTests
         Assert.Equal(["D1|", "D2|E2"], await p.ListAsync(
             "SELECT Id || '|' || COALESCE(TrashId, '') FROM LibraryFolders ORDER BY Id;"));
     }
-
-    // ---- Refusing --------------------------------------------------------------------------------------
 
     [Fact]
     public async Task A_note_folder_row_that_cannot_be_read_stops_the_move_and_changes_nothing()
@@ -216,8 +207,6 @@ public sealed class LibraryMigratorHazardTests
             "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'IX_Decks_Custom' AND tbl_name = 'FlashcardDecks';"));
         Assert.Equal(1, await p.CountAsync("SELECT COUNT(*) FROM sqlite_master WHERE name = 'IX_Decks_Live';"));
     }
-
-    // ---- The snapshot ----------------------------------------------------------------------------------
 
     [Fact]
     public async Task Failing_twice_in_a_row_reuses_the_snapshot_instead_of_writing_another()

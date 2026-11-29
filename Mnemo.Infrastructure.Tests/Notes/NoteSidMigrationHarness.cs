@@ -8,10 +8,6 @@ using Mnemo.Infrastructure.Services.Notes.Persistence;
 
 namespace Mnemo.Infrastructure.Tests.Notes;
 
-/// <summary>
-/// A real SQLite database in a scratch directory. These tests exercise transaction and crash
-/// behaviour, so an in-memory fake would prove nothing about the thing under test.
-/// </summary>
 internal sealed class NoteSidMigrationHarness : IAsyncDisposable
 {
     private readonly string _directory;
@@ -40,7 +36,6 @@ internal sealed class NoteSidMigrationHarness : IAsyncDisposable
     public LibraryStore LibraryStore { get; }
     public LibraryFolderTrashSource FolderTrash { get; }
 
-    /// <summary>A folder's name whether or not the trash holds it, or null when no row exists.</summary>
     public async Task<string?> FolderNameAsync(string folderId) =>
         await LibraryStore.ReadAsync(async (conn, ct) =>
         {
@@ -55,7 +50,6 @@ internal sealed class NoteSidMigrationHarness : IAsyncDisposable
     public NoteSidMigrator NewMigrator(SidGeneratorOverride? sids = null) =>
         new(Storage, Notes, Store, Logger, DatabasePath, sids?.Generator);
 
-    /// <summary>Writes a note straight to storage, bypassing the commit store, as pre-migration data.</summary>
     public async Task<Note> SeedAsync(Note note)
     {
         await Storage.SaveAsync($"note_{note.NoteId}", note);
@@ -87,7 +81,6 @@ internal sealed class NoteSidMigrationHarness : IAsyncDisposable
         }
         catch (IOException)
         {
-            // A scratch directory that outlives the test run is noise, not a failure.
         }
     }
 }

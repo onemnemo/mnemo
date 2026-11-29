@@ -2,7 +2,6 @@ using Mnemo.Host.Transfer;
 
 namespace Mnemo.Host.Tests.Transfer;
 
-/// <summary>What a failed file in an import batch sends to the client and what it keeps for the log.</summary>
 public sealed class ImportErrorsTests
 {
     [Fact]

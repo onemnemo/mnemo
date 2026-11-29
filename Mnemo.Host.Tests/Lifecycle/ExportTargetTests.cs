@@ -4,11 +4,6 @@ using Mnemo.Host.Lifecycle;
 
 namespace Mnemo.Host.Tests.Lifecycle;
 
-/// <summary>
-/// The destination every save route runs through. It takes a path the client supplies, which is the
-/// point of the feature, so what it refuses is the whole of the protection, and what it appends is
-/// what stops a chooser's bare name from producing a file nothing can open.
-/// </summary>
 public sealed class ExportTargetTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("mnemo-export-target").FullName;
@@ -101,8 +96,6 @@ public sealed class ExportTargetTests : IDisposable
     [Fact]
     public void AcceptsAFolderThatDoesNotExistYetWhenItsParentDoes()
     {
-        // The write route creates it. One level is a folder the user named in a chooser; a whole
-        // tree is a typo nobody meant to conjure.
         var fresh = Path.Combine(_folder, "Exports");
 
         Assert.True(ExportTarget.TryResolvePath(Path.Combine(fresh, "deck.mnemo"), ".mnemo", out var target, out _));
@@ -113,8 +106,6 @@ public sealed class ExportTargetTests : IDisposable
     [Fact]
     public void NormalizesTraversalOutOfTheFolderItLandsIn()
     {
-        // The traversal resolves rather than escaping a check: what matters is that the answer is
-        // one normalized path, so the folder that gets remembered is the folder written to.
         var winding = Path.Combine(_folder, "sub", "..", "deck.mnemo");
 
         Assert.True(ExportTarget.TryResolvePath(winding, ".mnemo", out var target, out _));

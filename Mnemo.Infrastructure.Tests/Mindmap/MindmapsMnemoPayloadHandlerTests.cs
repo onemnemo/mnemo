@@ -134,7 +134,7 @@ public sealed class MindmapsMnemoPayloadHandlerTests
         var files = (await ExportHandler(source).ExportAsync(Context())).Files;
 
         var first = await ImportAsync(target, files);
-        var second = await ImportAsync(target, files); // identical map id → collision
+        var second = await ImportAsync(target, files);
 
         Assert.Equal(1, first.ImportedCount);
         Assert.Equal(1, second.DuplicatedCount);
@@ -149,7 +149,6 @@ public sealed class MindmapsMnemoPayloadHandlerTests
             original.Elements.Select(e => e.Id).OrderBy(x => x, StringComparer.Ordinal),
             duplicate.Elements.Select(e => e.Id).OrderBy(x => x, StringComparer.Ordinal));
 
-        // The duplicate is renamed "Alpha (2)"-style so the library never shows two identical titles.
         Assert.Equal("Alpha", original.Title);
         Assert.Equal("Alpha (2)", duplicate.Title);
     }
@@ -162,7 +161,6 @@ public sealed class MindmapsMnemoPayloadHandlerTests
         var map = (await source.Service.CreateAsync("Alpha", new[] { new MindmapNodeSpec { Text = "Imported" } })).Value!;
         var files = (await ExportHandler(source).ExportAsync(Context())).Files;
 
-        // The target already holds a map of the same id, as it would after an export and a round trip back.
         await ImportAsync(target, files);
         var before = (await target.Service.GetAsync(map.Id)).Value!;
 
@@ -171,8 +169,6 @@ public sealed class MindmapsMnemoPayloadHandlerTests
         var result = await ImportAsync(target, files, ImportConflictPolicy.Replace);
 
         Assert.Equal(1, result.ImportedCount);
-        // An import is a write, not a store poke: the revision has to move so an editor open on the map
-        // notices, and the notice has to carry enough for that editor to take the import back.
         var after = (await target.Service.GetAsync(map.Id)).Value!;
         Assert.True(after.Revision > before.Revision);
         Assert.NotNull(seen);
@@ -190,7 +186,6 @@ public sealed class MindmapsMnemoPayloadHandlerTests
         var files = (await ExportHandler(source).ExportAsync(Context())).Files;
         await ImportAsync(target, files);
 
-        // The user has been editing their copy, so the incoming package genuinely disagrees with it.
         var imported = (await target.Service.GetAsync(map.Id)).Value!;
         var rootId = imported.Elements.Single().Id;
         await target.Service.ApplyAsync(map.Id, imported.Revision, new MindmapEditOp[] { new SetOp { Id = rootId, Text = "user typed this" } });
@@ -198,8 +193,6 @@ public sealed class MindmapsMnemoPayloadHandlerTests
 
         await ImportAsync(target, files, ImportConflictPolicy.Replace);
 
-        // The batch the user was composing when the import landed names an element the import rewrote, so
-        // it is refused rather than rebased onto a document that no longer resembles the one it was for.
         var stale = (await target.Service.ApplyAsync(map.Id, before.Revision, new MindmapEditOp[]
         {
             new SetOp { Id = rootId, Text = "and then this" },
@@ -310,7 +303,6 @@ public sealed class MindmapsMnemoPayloadHandlerTests
         await source.Service.SaveFolderAsync(new MindmapFolder("f3", "Igneous", "f2", 0));
         var map = (await source.Service.CreateAsync("Alpha", folderId: "f3")).Value!;
 
-        // A selective export walks each map's folder upward, so the package lists the chain child first.
         var options = new MnemoPackageExportOptions();
         options.PayloadOptions["mindmaps.mapIds"] = new[] { map.Id };
         var export = await ExportHandler(source).ExportAsync(new MnemoPayloadExportContext { Options = options });
@@ -333,13 +325,12 @@ public sealed class MindmapsMnemoPayloadHandlerTests
         var files = (await ExportHandler(source).ExportAsync(Context())).Files;
 
         await ImportAsync(target, files);
-        await ImportAsync(target, files); // same folder ids as the first import, so every one exists
+        await ImportAsync(target, files);
 
         var folders = (await target.Service.GetFoldersAsync()).Value!;
         Assert.Equal(2, folders.Count);
         Assert.Equal("f1", folders.Single(f => f.Id == "f2").ParentId);
 
-        // The map that came with the second import joins the folder that was already there.
         var copiedMap = (await target.Service.ListAsync()).Value!.Single(m => m.Id != map.Id);
         var entry = (await target.Service.GetLibraryAsync()).Value!.Single(e => e.Document.Id == copiedMap.Id);
         Assert.Equal("f2", entry.FolderId);
@@ -355,8 +346,6 @@ public sealed class MindmapsMnemoPayloadHandlerTests
 
         var result = await ImportAsync(target, export.Files, schemaVersion: export.SchemaVersion + 1);
 
-        // Reading a layout this build has never seen imports whatever happens to line up and drops the
-        // rest, which leaves the user with maps that look restored and are not.
         Assert.Equal(0, result.ImportedCount);
         Assert.Empty((await target.Service.ListAsync()).Value!);
         Assert.Contains(result.Warnings, w => w.Key == "MindmapPackageTooNew");
@@ -409,7 +398,6 @@ public sealed class MindmapsMnemoPayloadHandlerTests
 
         var result = await ImportAsync(target, files);
 
-        // The package holds decks and notes beside the mindmaps, and they are still perfectly readable.
         Assert.Equal(0, result.ImportedCount);
         Assert.NotEmpty(result.Warnings);
     }
@@ -449,7 +437,6 @@ public sealed class MindmapsMnemoPayloadHandlerTests
             Files = files,
         });
 
-    /// <summary>Replaces every stored document except one with json that does not parse.</summary>
     private static byte[] DamageOneMap(byte[] database, string keepId)
     {
         var path = Path.Combine(Path.GetTempPath(), $"mnemo-mm-damage-{Guid.NewGuid():N}.db");

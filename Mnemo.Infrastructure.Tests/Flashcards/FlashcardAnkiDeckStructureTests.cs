@@ -15,10 +15,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Covers the shape of an imported collection: the deck tree, what a partly broken package leaves
-/// behind, and the parts of a note the two sides of a card have no room for.
-/// </summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiDeckStructureTests
 {
@@ -40,8 +36,6 @@ public sealed class FlashcardAnkiDeckStructureTests
             var result = await adapter.ImportAsync(new ImportExportRequest { FilePath = apkg });
             Assert.True(result.Success, result.ErrorMessage);
 
-            // A flat deck literally named "Medicine::Cardiology::Arrhythmias" is what the user sees
-            // when the separator is carried through instead of read.
             var deck = Assert.Single(await library.ListDecksAsync());
             Assert.Equal("Arrhythmias", deck.Name);
 
@@ -83,8 +77,6 @@ public sealed class FlashcardAnkiDeckStructureTests
             Assert.True((await adapter.ImportAsync(new ImportExportRequest { FilePath = apkg })).Success);
             Assert.True((await adapter.ImportAsync(new ImportExportRequest { FilePath = apkg })).Success);
 
-            // Two decks per import, but one "Medicine" for all of them. Building the chain blindly
-            // grows a parallel tree on every re-import.
             var folders = await library.ListFoldersAsync();
             Assert.Single(folders);
             Assert.Equal("Medicine", folders[0].Name);
@@ -169,14 +161,11 @@ public sealed class FlashcardAnkiDeckStructureTests
 
             var result = await adapter.ImportAsync(new ImportExportRequest { FilePath = apkg });
 
-            // The whole import used to fail on the first bad deck, so a retry duplicated everything
-            // that had already landed.
             Assert.True(result.Success, result.ErrorMessage);
             Assert.Equal(1, result.ProcessedCounts["decks"]);
             Assert.Equal(1, result.ProcessedCounts["flashcards"]);
             Assert.Contains(result.Warnings, w => w.Key == "AnkiDeckImportFailed" && w.Params["deckName"] == "Bad");
 
-            // The half-made deck is rolled back rather than left for the user to find and delete.
             var deck = Assert.Single(await library.ListDecksAsync());
             Assert.Equal("Good", deck.Name);
         }
@@ -208,8 +197,6 @@ public sealed class FlashcardAnkiDeckStructureTests
 
             var result = await adapter.ImportAsync(new ImportExportRequest { FilePath = apkg });
 
-            // Row-building failures must remain within the affected deck so earlier imports can be
-            // reported as successful.
             Assert.True(result.Success, result.ErrorMessage);
             Assert.Equal(1, result.ProcessedCounts["decks"]);
             Assert.Contains(result.Warnings, w => w.Key == "AnkiDeckImportFailed" && w.Params["deckName"] == "Bad");
@@ -245,7 +232,6 @@ public sealed class FlashcardAnkiDeckStructureTests
             var result = await adapter.ImportAsync(new ImportExportRequest { FilePath = apkg });
             Assert.True(result.Success, result.ErrorMessage);
 
-            // Dropping the third and later fields silently reads as an import that worked.
             var warning = Assert.Single(result.Warnings, w => w.Key == "AnkiExtraFieldsDropped");
             Assert.Contains("Basic", warning.Params["noteTypes"], StringComparison.Ordinal);
         }
@@ -284,8 +270,6 @@ public sealed class FlashcardAnkiDeckStructureTests
             var result = await adapter.ImportAsync(new ImportExportRequest { FilePath = apkg });
             Assert.True(result.Success, result.ErrorMessage);
 
-            // Both card rows used to render the note's first two fields, so a reversed note landed
-            // the recognition card twice and the recall direction it was written for never arrived.
             var deck = Assert.Single(await library.ListDecksAsync());
             var page = await cardService.ListCardsAsync(new FlashcardCardQuery(deck.Id));
             var sides = page.Items.Select(i => (i.Card.Front, i.Card.Back)).ToArray();
@@ -338,12 +322,9 @@ public sealed class FlashcardAnkiDeckStructureTests
             var deck = Assert.Single(await library.ListDecksAsync());
             var card = Assert.Single((await cardService.ListCardsAsync(new FlashcardCardQuery(deck.Id))).Items).Card;
 
-            // The question a template asks can be a field the note keeps well past the second one.
             Assert.Equal("dog", card.Front);
             Assert.Equal("犬\n\n犬を飼っています", card.Back);
 
-            // Nothing the template asked for was dropped, so warning that fields were lost would
-            // send the user looking for a problem that is not there.
             Assert.DoesNotContain(result.Warnings, w => w.Key == "AnkiExtraFieldsDropped");
         }
         finally
@@ -374,10 +355,8 @@ public sealed class FlashcardAnkiDeckStructureTests
             var result = await adapter.ImportAsync(new ImportExportRequest { FilePath = apkg });
             Assert.True(result.Success, result.ErrorMessage);
 
-            // Leaving the reference on the card with nothing said reads as a rendering bug.
             var warning = Assert.Single(result.Warnings, w => w.Key == "AnkiAudioNotImportedMany");
             Assert.Equal("1", warning.Params["count"]);
-            // One card reads the singular, not "1 card(s)".
             Assert.Equal("AnkiAudioNotImportedOne", warning.OneKey);
             Assert.Equal(1, warning.Count);
         }
@@ -414,7 +393,6 @@ public sealed class FlashcardAnkiDeckStructureTests
             var deck = Assert.Single(await library.ListDecksAsync());
             var card = Assert.Single((await cardService.ListCardsAsync(new FlashcardCardQuery(deck.Id))).Items).Card;
 
-            // Stripping the tags without turning them into breaks runs a list into "onetwo".
             Assert.Equal("one\ntwo", card.Front);
             Assert.Equal(new[] { "a b", "c d" }, card.Back.Split('\n').Select(line => line.Trim()).ToArray());
         }
@@ -437,20 +415,12 @@ public sealed class FlashcardAnkiDeckStructureTests
     private static FlashcardLibraryService NewLibrary(FlashcardStoreHarness h) =>
         new(h.Store, h.Folders, h.Decks, h.Cards, h.Facts, h.Schedules, h.Reviews, h.DailyStats, h.Presets, h.Clock);
 
-    /// <summary>
-    /// Injects an exception during deck row construction. Normal image storage failures use the
-    /// result contract.
-    /// </summary>
     private sealed class FailingImageAssetService : IImageAssetService
     {
         public Task<Result<string>> ImportAndCopyAsync(string sourcePath, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("this picture cannot be stored");
     }
 
-    /// <summary>
-    /// Refuses one deck's worth of cards so a package can be partly broken. A real package fails the
-    /// same way when a single note carries something the store rejects.
-    /// </summary>
     private sealed class FailingCardService : IFlashcardCardService
     {
         public const string Poison = "refuse this deck";

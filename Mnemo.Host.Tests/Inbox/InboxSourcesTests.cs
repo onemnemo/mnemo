@@ -5,7 +5,6 @@ using Mnemo.Host.Inbox;
 
 namespace Mnemo.Host.Tests.Inbox;
 
-/// <summary>What a source puts in a row and what it keeps for the log.</summary>
 public sealed class InboxSourcesTests
 {
     [Fact]

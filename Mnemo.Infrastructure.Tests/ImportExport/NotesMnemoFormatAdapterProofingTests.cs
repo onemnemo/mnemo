@@ -17,10 +17,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.ImportExport;
 
-/// <summary>
-/// The notes package is the only route a user has to a file that holds notes, so what it does not
-/// carry is lost. These cover the proofing half of that round trip.
-/// </summary>
 public sealed class NotesMnemoFormatAdapterProofingTests
 {
     [Fact]
@@ -104,8 +100,6 @@ public sealed class NotesMnemoFormatAdapterProofingTests
         using var package = new PackageFile();
         await source.Adapter.ExportAsync(new ImportExportRequest { FilePath = package.Path });
 
-        // An unrelated note already holds the id the package uses, so the import mints a new one.
-        // Following it is what keeps the incoming choices off the note that was already here.
         var target = new Profile();
         await target.AddNoteAsync("note-a", "Something else entirely");
         await target.Adapter.ImportAsync(new ImportExportRequest
@@ -124,7 +118,6 @@ public sealed class NotesMnemoFormatAdapterProofingTests
     [Fact]
     public async Task APackageWithoutProofingStillImportsItsNotes()
     {
-        // What every package written before proofing had a payload looks like.
         var source = new Profile(carryProofing: false);
         await source.AddNoteAsync("note-a", "Older package");
 
@@ -139,7 +132,6 @@ public sealed class NotesMnemoFormatAdapterProofingTests
         Assert.Equal("Older package", (await target.Notes.GetNoteAsync("note-a"))!.Title);
     }
 
-    /// <summary>One installation: its notes, its proofing stores, and the adapter over both.</summary>
     private sealed class Profile
     {
         public Profile(bool carryProofing = true)

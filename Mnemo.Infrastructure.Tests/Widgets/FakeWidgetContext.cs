@@ -6,11 +6,6 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Tests.Widgets;
 
-/// <summary>
-/// Minimal <see cref="IWidgetContext"/> for widget ViewModel tests: notes, decks, statistics
-/// records, and the three flashcard stat buckets (<see cref="Stats"/>) are all seedable;
-/// localization echoes keys; UI affordances are inert no-ops.
-/// </summary>
 internal sealed class FakeWidgetContext : IWidgetContext
 {
     public FakeNoteService NoteService { get; } = new();
@@ -30,10 +25,6 @@ internal sealed class FakeWidgetContext : IWidgetContext
     public IDateDisplayService DateDisplay { get; } = new InvariantDateDisplayService();
     public ILoggerService Logger { get; } = new TestLogger();
 
-    /// <summary>
-    /// A study day the test picks. <see cref="Today"/> is what a widget asking for today gets, and
-    /// <see cref="TodayKey"/> is the key a test seeds a day-keyed record under.
-    /// </summary>
     internal sealed class FakeStudyDayService : IStudyDayService
     {
         public DateOnly Today { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -115,7 +106,6 @@ internal sealed class FakeWidgetContext : IWidgetContext
             => Task.FromResult<string?>(null);
     }
 
-    /// <summary>Seedable <see cref="IFlashcardLibraryService"/>: <see cref="DecksToReturn"/> backs <see cref="ListDecksAsync"/>.</summary>
     internal sealed class FakeDeckLibraryService : IFlashcardLibraryService
     {
         public List<FlashcardDeckSummary> DecksToReturn { get; } = new();
@@ -134,10 +124,6 @@ internal sealed class FakeWidgetContext : IWidgetContext
         public Task<bool> DeleteDeckAsync(string deckId, CancellationToken cancellationToken = default) => Task.FromResult(false);
     }
 
-    /// <summary>
-    /// Seedable <see cref="IFlashcardStatsService"/> for widget VM tests: retention/trend/test data
-    /// per deck id, defaulting to "no data" when a deck was never seeded.
-    /// </summary>
     internal sealed class FakeFlashcardStatsService : IFlashcardStatsService
     {
         public Dictionary<string, int> RetentionByDeck { get; } = new(StringComparer.Ordinal);
@@ -165,11 +151,6 @@ internal sealed class FakeWidgetContext : IWidgetContext
             => Task.FromResult(TestTrendByDeck.TryGetValue(deckId, out var v) ? v : (IReadOnlyList<FlashcardTestAttempt>)[]);
     }
 
-    /// <summary>
-    /// Seedable <see cref="IStatisticsManager"/>: <see cref="Seed"/> stores a record's fields so
-    /// <see cref="GetAsync"/> can return it; everything else behaves as an inert no-op, matching
-    /// widget tests that only ever read (never write) through this surface.
-    /// </summary>
     internal sealed class FakeStatisticsManager : IStatisticsManager
     {
         private readonly Dictionary<(string Ns, string Kind, string Key), StatisticsRecord> _records = new();

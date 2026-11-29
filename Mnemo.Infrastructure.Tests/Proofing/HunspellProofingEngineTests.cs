@@ -10,11 +10,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Proofing;
 
-/// <summary>
-/// The engine against the dictionaries this build actually carries, not a stand-in. A stub would
-/// agree with the tokenizer by construction and would prove nothing about whether the shipped word
-/// lists load or answer.
-/// </summary>
 public sealed class HunspellProofingEngineTests
 {
     private static HunspellProofingEngine Engine() =>
@@ -53,9 +48,6 @@ public sealed class HunspellProofingEngineTests
     [Fact]
     public async Task SpanishAcceptsAWordWithANonAsciiLetterInEitherUnicodeForm()
     {
-        // Precomposed, then the same sentence decomposed. macOS hands out decomposed text on several
-        // paste paths, and a word list holds only composed forms, so without normalising the lookup
-        // every accented word is flagged and nothing else looks wrong.
         const string precomposed = "La ni\u00F1a peque\u00F1a compr\u00F3 pan.";
         const string decomposed = "La nin\u0303a peque\u00F1a compr\u00F3 pan.";
 
@@ -66,8 +58,6 @@ public sealed class HunspellProofingEngineTests
     [Fact]
     public async Task OffsetsSurviveNormalisingTheLookup()
     {
-        // Only the looked-up copy is composed. Composing the text itself would shorten it and move
-        // every offset after the first accent.
         const string text = "La nin\u0303a casaa.";
 
         var issue = Assert.Single(await Engine().CheckAsync("es-ES", text, CancellationToken.None));
@@ -153,9 +143,6 @@ public sealed class HunspellProofingEngineTests
     [Fact]
     public async Task ARangeThatSplitsASurrogatePairIsSuggestedForRatherThanThrowing()
     {
-        // A suggest request carries the current text with an earlier check's offsets, so an edit in
-        // between can leave them describing half an astral character. Normalising such a slice throws,
-        // and the throw used to escape as an internal error.
         var engine = Engine();
         const string text = "\U0001F600speling";
 

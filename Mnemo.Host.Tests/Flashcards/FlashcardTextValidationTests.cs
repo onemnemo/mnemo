@@ -5,11 +5,6 @@ using Mnemo.Host.Flashcards;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// The length caps shared by every flashcards endpoint that takes free text. The endpoints
-/// themselves have no HTTP test harness in this project, so this pins the one piece of the check
-/// that is testable without one: whether a value trips the cap, and what a tag normalizes to.
-/// </summary>
 public class FlashcardTextValidationTests
 {
     [Fact]

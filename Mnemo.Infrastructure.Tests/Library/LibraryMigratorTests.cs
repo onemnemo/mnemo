@@ -34,8 +34,6 @@ public sealed class LibraryMigratorTests
     private static Task<string?> MapFolderOfAsync(OldLayoutProfile p, string mapId) =>
         p.TextAsync("SELECT COALESCE(FolderId, '') FROM Mindmaps WHERE Id = $id;", ("$id", mapId));
 
-    // ---- Markers and versions ------------------------------------------------------------------
-
     [Fact]
     public async Task A_fresh_profile_migrates_without_a_snapshot_and_ends_at_version_two()
     {
@@ -91,8 +89,6 @@ public sealed class LibraryMigratorTests
         Assert.Equal(2, await p.CountAsync("SELECT MAX(Version) FROM DbVersion;"));
         Assert.Equal(2, await p.CountAsync("SELECT COUNT(*) FROM DbVersion;"));
     }
-
-    // ---- Copying and merging --------------------------------------------------------------------
 
     [Fact]
     public async Task Folders_from_all_three_modules_move_with_their_ids_and_items_unchanged()
@@ -247,8 +243,6 @@ public sealed class LibraryMigratorTests
         Assert.Equal(["n1", "d1", "d2", "m1"], await p.ListAsync("SELECT Id FROM LibraryFolders ORDER BY SortOrder;"));
     }
 
-    // ---- Cycles ---------------------------------------------------------------------------------
-
     [Fact]
     public async Task A_loop_in_the_deck_folders_is_cut_at_the_lowest_id_and_everything_stays_reachable()
     {
@@ -267,8 +261,6 @@ public sealed class LibraryMigratorTests
             await p.ListAsync("SELECT Id || '>' || COALESCE(ParentId, '') FROM LibraryFolders ORDER BY Id;"));
         Assert.Equal("c", await DeckFolderOfAsync(p, "deck"));
     }
-
-    // ---- The decks table rebuild ---------------------------------------------------------------
 
     [Fact]
     public async Task Rebuilding_the_decks_table_keeps_every_fact_card_schedule_and_review()
@@ -319,8 +311,6 @@ public sealed class LibraryMigratorTests
         Assert.Equal(await fresh.ListAsync(columns), await old.ListAsync(columns));
     }
 
-    // ---- Failure ---------------------------------------------------------------------------------
-
     [Fact]
     public async Task A_failure_rolls_everything_back_leaves_the_old_layout_and_keeps_the_gate_closed()
     {
@@ -364,7 +354,6 @@ public sealed class LibraryMigratorTests
         var first = await MigrateAsync(p);
         var snapshot = first.SnapshotPath!;
 
-        // What a restore of an old backup does: the file is replaced by a copy from before.
         await using (var source = new SqliteConnection($"Data Source={snapshot};Pooling=False"))
         {
             await source.OpenAsync();
@@ -384,8 +373,6 @@ public sealed class LibraryMigratorTests
         Assert.Equal(2, (await FoldersAsync(p)).Count);
         Assert.False(await p.TableExistsAsync("FlashcardFolders"));
     }
-
-    // ---- The trash ---------------------------------------------------------------------------------
 
     [Fact]
     public async Task Folders_in_the_trash_before_the_move_stay_in_the_trash_and_restore_into_the_right_folder()

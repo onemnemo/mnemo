@@ -3,12 +3,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Mindmap;
 
-/// <summary>
-/// The outline export's download name, one of the host's five title-to-filename builders. It shares
-/// Mnemo.Host.Lifecycle.ReservedFileNames with the other four, so a map titled "NUL" falls back to
-/// the generic name rather than reaching a save dialog pre-filled with a name Windows refuses to
-/// create.
-/// </summary>
 public sealed class MindmapOutlineFileNameTests
 {
     [Theory]
@@ -29,8 +23,6 @@ public sealed class MindmapOutlineFileNameTests
     [Fact]
     public void FallsBackOnATitleThatSanitizesToNothingButWhitespace()
     {
-        // Sanitizing ". ." strips the leading and trailing dots and leaves a single space, which the
-        // old name.Length == 0 check let through as " .md" instead of falling back.
         Assert.Equal("mindmap.md", MindmapEndpoints.OutlineFileName(". ."));
     }
 }

@@ -46,7 +46,7 @@ public sealed class FlashcardStoreTests
             var page = await h.Cards.GetPageAsync(conn, new FlashcardCardQuery(deckId), DateTimeOffset.UtcNow, ct);
             return page.TotalCount;
         });
-        Assert.Equal(0, count); // nothing from the failed transaction persisted
+        Assert.Equal(0, count);
     }
 
     [Fact]
@@ -59,7 +59,6 @@ public sealed class FlashcardStoreTests
         var writes = Enumerable.Range(0, 40).Select(i => h.AddCardAsync(
             FlashcardStoreHarness.Card($"c{i}", deckId, $"Front {i}", $"Back {i}"),
             FlashcardSchedule.NewFor($"c{i}", now)));
-        // Interleave reads to exercise concurrent readers under WAL.
         var reads = Enumerable.Range(0, 20).Select(_ =>
             h.Store.ReadAsync((conn, ct) => h.Cards.GetCountsAsync(conn, deckId, ct)));
 
@@ -89,9 +88,9 @@ public sealed class FlashcardStoreTests
 
         var counts = await h.Store.ReadAsync((conn, ct) => h.Schedules.GetRawDueCountsAsync(conn, deckId, now, ct));
 
-        Assert.Equal(1, counts.New);       // suspended new card excluded
+        Assert.Equal(1, counts.New);
         Assert.Equal(1, counts.Learning);
-        Assert.Equal(1, counts.Due);       // future review not counted
+        Assert.Equal(1, counts.Due);
     }
 
     [Fact]
@@ -221,7 +220,6 @@ public sealed class FlashcardStoreTests
         await using var h = new FlashcardStoreHarness();
         var deckId = await h.SeedDeckAsync();
 
-        // Simulate reviews recorded under an Oslo local day, then a Tokyo local day.
         await h.Store.WriteAsync((conn, tx, ct) => h.DailyStats.IncrementAsync(conn, tx, deckId, "2026-07-06", 3, 10, ct));
         await h.Store.WriteAsync((conn, tx, ct) => h.DailyStats.IncrementAsync(conn, tx, deckId, "2026-07-06", 2, 5, ct));
         await h.Store.WriteAsync((conn, tx, ct) => h.DailyStats.IncrementAsync(conn, tx, deckId, "2026-07-07", 1, 1, ct));
@@ -246,7 +244,7 @@ public sealed class FlashcardStoreTests
 
         var card = await h.Store.ReadAsync((conn, ct) => h.Cards.GetAsync(conn, "c1", ct));
         var sched = await h.Store.ReadAsync((conn, ct) => h.Schedules.GetAsync(conn, "c1", ct));
-        Assert.Null(card);   // ON DELETE CASCADE fired (foreign_keys=ON)
+        Assert.Null(card);
         Assert.Null(sched);
     }
 
@@ -256,8 +254,6 @@ public sealed class FlashcardStoreTests
         await using var h = new FlashcardStoreHarness();
         var deckId = await h.SeedDeckAsync();
 
-        // A negative delta larger than the row (or a row that does not exist yet) must land at
-        // zero rather than negative: a negative count would inflate the next day's review budget.
         await h.Store.WriteAsync((conn, tx, ct) => h.DailyStats.IncrementAsync(conn, tx, deckId, "2026-07-06", -1, -3, ct));
         var floored = await h.Store.ReadAsync((conn, ct) => h.DailyStats.GetAsync(conn, deckId, "2026-07-06", ct));
         Assert.Equal(0, floored.NewIntroduced);

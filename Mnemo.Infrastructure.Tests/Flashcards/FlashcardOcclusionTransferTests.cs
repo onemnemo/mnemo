@@ -13,7 +13,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Formats that cannot hold masks leave occlusion cards out and say so, and a backup carries them whole.</summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardOcclusionTransferTests
 {

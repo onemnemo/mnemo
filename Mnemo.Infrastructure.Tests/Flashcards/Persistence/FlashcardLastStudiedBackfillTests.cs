@@ -8,10 +8,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
-/// <summary>
-/// Opening a collection whose decks were imported with review history before imports set the last
-/// studied time.
-/// </summary>
 public sealed class FlashcardLastStudiedBackfillTests
 {
     private static readonly DateTimeOffset Seeded = new(2026, 3, 4, 9, 0, 0, TimeSpan.Zero);
@@ -66,7 +62,7 @@ public sealed class FlashcardLastStudiedBackfillTests
             foreach (var suffix in new[] { "", "-wal", "-shm" })
             {
                 try { File.Delete(path + suffix); }
-                catch (IOException) { /* best effort, as the store harness does */ }
+                catch (IOException) { }
             }
         }
     }

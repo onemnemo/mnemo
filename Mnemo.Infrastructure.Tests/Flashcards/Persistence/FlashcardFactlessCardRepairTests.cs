@@ -10,14 +10,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
-/// <summary>
-/// Repairing a collection an earlier build imported without giving any of its cards material.
-/// </summary>
-/// <remarks>
-/// The damage is written the way that build wrote it: a card row with no fact behind it, next to the
-/// backup the legacy import leaves. Everything interesting is about what the sweep is allowed to
-/// touch, so the trash cases carry as much weight here as the plain one.
-/// </remarks>
 public sealed class FlashcardFactlessCardRepairTests
 {
     private const string BackupKey = "flashcards.state.v2.migrated-backup";
@@ -57,15 +49,12 @@ public sealed class FlashcardFactlessCardRepairTests
         await repair.RepairAsync();
 
         Assert.Equal(first, await ShapeAsync(h));
-        Assert.Equal(3, first.Count); // the cloze card became two, the plain one stayed one
+        Assert.Equal(3, first.Count);
     }
 
     [Fact]
     public async Task Repair_LeavesTheCollectionAlone_WhenNoLegacyImportEverRan()
     {
-        // Off that population a card with no material is one the app made that way: cutting a card
-        // in the trash loose from material somebody deleted is what leaves it carrying only its own
-        // wording, and handing it fresh material back would overrule that.
         await using var h = await DamagedStoreAsync();
         await AddFactlessCardAsync(h, "card-1", "Amiodarone", "Class III");
         var storage = new InMemoryStorageProvider();
@@ -86,14 +75,10 @@ public sealed class FlashcardFactlessCardRepairTests
 
         await Repair(h, storage).RepairAsync();
 
-        // Both deletions belong to the entry: one of them turning up live in the deck would be the
-        // collection growing a card out of something the user deleted.
         var cards = await ShapeAsync(h);
         Assert.Equal(2, cards.Count);
         Assert.All(cards, c => Assert.Equal("e1", c.TrashId));
 
-        // Material sits above cards in the trash, so a card entry that also held its material would
-        // stop reading as a card entry at all.
         var factId = cards[0].FactId;
         Assert.NotNull(factId);
         Assert.Null(await TrashIdOfFactAsync(h, factId!));
@@ -128,8 +113,6 @@ public sealed class FlashcardFactlessCardRepairTests
 
         await Repair(h, storage).RepairAsync();
 
-        // Material with no live card under a held deck is held by the same entry, which is what keeps
-        // anything the library can still see from pointing at a deck nobody can reach.
         var factId = (await ShapeAsync(h)).Single().FactId;
         Assert.Equal("e1", await TrashIdOfFactAsync(h, factId!));
 
@@ -139,12 +122,9 @@ public sealed class FlashcardFactlessCardRepairTests
         Assert.NotNull(await h.Store.ReadAsync((c, ct) => h.Facts.GetAsync(c, restored!.FactId!, ct)));
     }
 
-    // ---- Setup -----------------------------------------------------------------------------------
-
     private static FlashcardFactlessCardRepair Repair(FlashcardStoreHarness h, InMemoryStorageProvider storage) =>
         new(h.Store, storage, new TestLogger(), h.Time);
 
-    /// <summary>Storage carrying the backup the legacy import leaves, which is what proves it ran.</summary>
     private static InMemoryStorageProvider ImportedStorage()
     {
         var storage = new InMemoryStorageProvider();
@@ -159,7 +139,6 @@ public sealed class FlashcardFactlessCardRepairTests
         return harness;
     }
 
-    /// <summary>Writes a card the way the build with the defect wrote one: no material behind it.</summary>
     private static Task AddFactlessCardAsync(
         FlashcardStoreHarness h, string id, string front, string back,
         FlashcardType type = FlashcardType.Classic) =>
@@ -169,7 +148,6 @@ public sealed class FlashcardFactlessCardRepairTests
                 false, Array.Empty<FlashcardAttachment>(), null, null, null, Now, Now),
             FlashcardSchedule.NewFor(id, Now));
 
-    /// <summary>Every card row, held ones included, which is the only way to see what the sweep did.</summary>
     private static Task<IReadOnlyList<CardRow>> ShapeAsync(FlashcardStoreHarness h) =>
         h.Store.ReadAsync(async (conn, ct) =>
         {

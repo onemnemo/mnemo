@@ -14,7 +14,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Image Occlusion Enhanced notes whose fields were renamed, imported end to end.</summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiEnhancedOcclusionImportTests
 {

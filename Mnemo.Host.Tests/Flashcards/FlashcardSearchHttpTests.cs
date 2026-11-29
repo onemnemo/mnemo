@@ -6,11 +6,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// The global search route with the flashcards provider and empty stand-ins for the other groups.
-/// What matters here is that a card actually comes back, grouped under the flashcards key, with
-/// the deck it belongs to attached.
-/// </summary>
 public sealed class FlashcardSearchHttpTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

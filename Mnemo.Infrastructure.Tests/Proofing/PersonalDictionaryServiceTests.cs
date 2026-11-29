@@ -60,8 +60,6 @@ public sealed class PersonalDictionaryServiceTests
     [Fact]
     public async Task AnAccentedWordMatchesWhicheverWayItWasEncoded()
     {
-        // The editor sends what the user typed and a dictionary answers with what it read, so the two
-        // can disagree on whether an accent is one character or a letter with a combining mark.
         const string composed = "r\u00e9sum\u00e9";
         const string decomposed = "re\u0301sume\u0301";
 
@@ -71,7 +69,6 @@ public sealed class PersonalDictionaryServiceTests
 
         Assert.True(lookup.Accepts(composed, ["en-US"]));
 
-        // And the removal aimed at the other spelling still finds it.
         await service.RemoveAsync(composed, null, CancellationToken.None);
         Assert.Empty(await service.ListAsync(CancellationToken.None));
     }
@@ -133,8 +130,6 @@ public sealed class PersonalDictionaryServiceTests
     [Fact]
     public async Task ParallelAddsAllSurvive()
     {
-        // The gate is the point of this test. A settings write replaces the whole value, so without
-        // one every one of these reads the same empty list and only the last write survives.
         var settings = new MemorySettings { WriteDelay = TimeSpan.FromMilliseconds(5) };
         var service = new PersonalDictionaryService(settings);
 
@@ -159,7 +154,6 @@ public sealed class PersonalDictionaryServiceTests
         Assert.Equal(["glycolysis", "myocyte"], seeded.Select(w => w.Word).Order());
         Assert.All(seeded, w => Assert.Equal("en", w.Language));
 
-        // The old key is left alone: it is the only copy of that data.
         var legacy = await settings.GetAsync<Dictionary<string, string[]>?>(
             PersonalDictionaryService.LegacyStorageKey, null);
         Assert.NotNull(legacy);
@@ -181,7 +175,6 @@ public sealed class PersonalDictionaryServiceTests
         Assert.Equal(["debounce"], (await second.ListAsync(CancellationToken.None)).Select(w => w.Word));
     }
 
-    /// <summary>A distinct all-letter suffix. Anything with a digit in it is not a storable word.</summary>
     private static string Stem(int index) =>
         $"{(char)('a' + index / 26 % 26)}{(char)('a' + index % 26)}";
 }

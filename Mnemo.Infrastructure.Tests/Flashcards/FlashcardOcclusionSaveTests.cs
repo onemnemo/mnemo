@@ -7,7 +7,6 @@ using static Mnemo.Infrastructure.Tests.Flashcards.OcclusionTestKit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>What a save does with a Masks value it cannot store exactly as sent.</summary>
 public sealed class FlashcardOcclusionSaveTests
 {
     [Fact]

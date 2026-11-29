@@ -29,7 +29,6 @@ public sealed class FlashcardStoreMigratorTests
         var migrator = CreateMigrator(h, storage);
         await migrator.MigrateAsync();
 
-        // Standard preset seeded and decks attached to it.
         var preset = await h.Store.ReadAsync((c, ct) => h.Presets.GetAsync(c, FlashcardPreset.StandardPresetId, ct));
         Assert.NotNull(preset);
 
@@ -44,7 +43,6 @@ public sealed class FlashcardStoreMigratorTests
         Assert.Equal(3, fsrsCard.Reps);
         Assert.Equal(5, fsrsCard.Stability);
 
-        // SM2-origin card reset to New, due now.
         var sm2Card = await h.Store.ReadAsync((c, ct) => h.Schedules.GetAsync(c, "c3", ct));
         Assert.NotNull(sm2Card);
         Assert.Equal(FlashcardFsrsState.New, sm2Card!.FsrsState);
@@ -60,7 +58,7 @@ public sealed class FlashcardStoreMigratorTests
         await CreateMigrator(h, storage).MigrateAsync();
 
         var reviewCount = await h.Store.ReadAsync((c, ct) => h.Reviews.CountForDeckAsync(c, "d1", ct));
-        Assert.Equal(1, reviewCount); // the Cram session is ignored, only the single Review card result lands
+        Assert.Equal(1, reviewCount);
     }
 
     [Fact]
@@ -85,20 +83,17 @@ public sealed class FlashcardStoreMigratorTests
 
         var migrator = CreateMigrator(h, storage);
         await migrator.MigrateAsync();
-        await migrator.MigrateAsync(); // second run must be a no-op
+        await migrator.MigrateAsync();
 
         var decks = await h.Store.ReadAsync((c, ct) => h.Decks.ListHeadersAsync(c, ct));
         var reviewCount = await h.Store.ReadAsync((c, ct) => h.Reviews.CountForDeckAsync(c, "d1", ct));
         Assert.Equal(2, decks.Count);
-        Assert.Equal(1, reviewCount); // not doubled
+        Assert.Equal(1, reviewCount);
     }
 
     [Fact]
     public async Task Migrate_GivesEveryImportedCard_TheMaterialItCameFrom()
     {
-        // The import used to run after the upgrade step that gives a card its fact, so an imported
-        // collection stayed without material for good: nothing to bury a sibling of, and nothing for
-        // the material editor to open.
         await using var h = new FlashcardStoreHarness();
         var storage = new InMemoryStorageProvider();
         await storage.SaveAsync(LegacyKey, BuildLegacyBlob(DateTimeOffset.UtcNow));
@@ -135,7 +130,7 @@ public sealed class FlashcardStoreMigratorTests
 
         var first = cards.Single(c => c.LayoutKey == "c1");
         var second = cards.Single(c => c.LayoutKey == "c2");
-        Assert.Equal("card-1", first.Id); // the one that was already there keeps its schedule
+        Assert.Equal("card-1", first.Id);
         Assert.Equal(first.FactId, second.FactId);
         Assert.Equal("[…] is a class III antiarrhythmic.", first.Front);
 
@@ -165,9 +160,6 @@ public sealed class FlashcardStoreMigratorTests
     [Fact]
     public async Task Applying_the_material_step_again_after_an_import_adds_nothing()
     {
-        // The import invokes the step inside its own write, and the repair invokes the same step on
-        // a collection that may already be part-way healed, so being safe to reapply is not an
-        // assumption either of them is allowed to make.
         await using var h = new FlashcardStoreHarness();
         var storage = new InMemoryStorageProvider();
         await storage.SaveAsync(LegacyKey, BuildLegacyClozeBlob(DateTimeOffset.UtcNow));
@@ -181,7 +173,6 @@ public sealed class FlashcardStoreMigratorTests
         Assert.Equal(before, await MaterialShapeAsync(h));
     }
 
-    /// <summary>Every card in the imported deck with the material and layout it ended up on.</summary>
     private static async Task<IReadOnlyList<string>> MaterialShapeAsync(FlashcardStoreHarness h)
     {
         var cards = await h.Store.ReadAsync((c, ct) => h.Cards.ListByDeckAsync(c, "d1", ct));
@@ -197,8 +188,6 @@ public sealed class FlashcardStoreMigratorTests
         await storage.SaveAsync(LegacyKey, blob);
         await CreateMigrator(h, storage).MigrateAsync();
 
-        // The user tunes Standard, edits a card and studies, then a backup of that state is
-        // restored: the blob is back and the marker is not.
         var tuned = (await h.Store.ReadAsync((c, ct) => h.Presets.GetAsync(c, FlashcardPreset.StandardPresetId, ct)))!
             with { NewPerDay = 7, BuryRelated = !FlashcardPreset.CreateStandard(DateTimeOffset.UtcNow).BuryRelated };
         var edited = (await h.Store.ReadAsync((c, ct) => h.Cards.GetAsync(c, "c1", ct)))! with { Front = "Edited front" };
@@ -322,7 +311,6 @@ public sealed class FlashcardStoreMigratorTests
             Assert.NotNull(card);
             Assert.DoesNotContain("![", card!.Front);
             Assert.Equal("What is this cell?", card.Front);
-            // Missing-file token stays inline on the back.
             Assert.Contains("![alt](" + missingPath + ")", card.Back);
 
             var attachment = Assert.Single(card.Attachments);
@@ -335,12 +323,10 @@ public sealed class FlashcardStoreMigratorTests
         }
         finally
         {
-            try { Directory.Delete(tempDir, recursive: true); } catch { /* best effort */ }
+            try { Directory.Delete(tempDir, recursive: true); } catch { }
         }
     }
 
-    // One deck holding one cloze card with two deletions, which is the shape that has to become two
-    // cards rather than stay one.
     private static object BuildLegacyClozeBlob(DateTimeOffset now)
     {
         var card = new
@@ -404,8 +390,6 @@ public sealed class FlashcardStoreMigratorTests
     private static FlashcardStoreMigrator CreateMigrator(FlashcardStoreHarness h, InMemoryStorageProvider storage) =>
         new(h.Store, storage, h.Presets, h.Folders, h.Decks, h.Cards, h.Schedules, h.Reviews, new TestLogger());
 
-    // Builds the legacy blob as anonymous objects matching the old JSON shape (PascalCase names,
-    // enums as ints), so this test carries no dependency on the retired model records.
     private static object BuildLegacyBlob(DateTimeOffset now)
     {
         var c1 = new
@@ -413,7 +397,7 @@ public sealed class FlashcardStoreMigratorTests
             Id = "c1", DeckId = "d1", Front = "F1", Back = "B1", Type = 0, Tags = Array.Empty<string>(),
             DueDate = now, Stability = (double?)5, Difficulty = (double?)5,
             ReviewCount = (int?)3, LapseCount = (int?)1, LastReviewedAt = (DateTimeOffset?)now.AddDays(-2),
-            FsrsState = (int?)2 // Review
+            FsrsState = (int?)2
         };
         var c2 = new
         {
@@ -436,13 +420,13 @@ public sealed class FlashcardStoreMigratorTests
         var reviewSession = new
         {
             DeckId = "d1",
-            SessionConfig = new { SessionType = 0 }, // Review
+            SessionConfig = new { SessionType = 0 },
             CardResults = new[] { new { CardId = "c1", Grade = 3, ReviewedAt = now.AddMinutes(-6) } }
         };
         var cramSession = new
         {
             DeckId = "d1",
-            SessionConfig = new { SessionType = 3 }, // Cram
+            SessionConfig = new { SessionType = 3 },
             CardResults = new[] { new { CardId = "c2", Grade = 1, ReviewedAt = now.AddMinutes(-16) } }
         };
 

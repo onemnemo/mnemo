@@ -13,7 +13,6 @@ using TemporaryDataRoot = Mnemo.Host.Tests.Flashcards.FlashcardAssetUploadHttpTe
 
 namespace Mnemo.Host.Tests.Assets;
 
-/// <summary>The real sweep over the real modules, so a dropped source or a missed reference shape fails here.</summary>
 [Collection(DataRootCollection.Name)]
 public sealed class StartupAssetSweepWiringTests
 {

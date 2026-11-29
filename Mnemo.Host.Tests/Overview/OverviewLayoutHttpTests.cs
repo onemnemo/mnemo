@@ -8,16 +8,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Overview;
 
-/// <summary>
-/// The bytes each outcome puts on the wire, executed rather than assumed.
-/// <para>
-/// The never-saved answer is the reason this file exists. It has to be a 200 with a literal
-/// <c>null</c> body: the SPA parses every response body it receives, so an empty one throws a
-/// parse error rather than the typed error the client classifies, and "no board yet" would stop
-/// being distinguishable from "the read failed". A framework helper that quietly drops a null
-/// value would break that without breaking anything that only inspects the IResult's type.
-/// </para>
-/// </summary>
 public sealed class OverviewLayoutHttpTests
 {
     [Fact]
@@ -44,7 +34,6 @@ public sealed class OverviewLayoutHttpTests
         Assert.Equal(StatusCodes.Status200OK, response.Status);
         Assert.Equal("null", response.Body);
         Assert.StartsWith("application/json", response.ContentType);
-        // The failure this guards against is an empty body, which parses as nothing at all.
         Assert.NotEqual(string.Empty, response.Body);
         Assert.Null(JsonSerializer.Deserialize<OverviewLayoutDto>(response.Body, WireJson));
     }
@@ -64,8 +53,6 @@ public sealed class OverviewLayoutHttpTests
     [Fact]
     public async Task ASavedBoardIsA204()
     {
-        // 204 is safe here and only here: the client's write path discards empty bodies, unlike
-        // its read path.
         var response = await Execute(OverviewLayoutSaveResult.Saved().ToHttpResult());
 
         Assert.Equal(StatusCodes.Status204NoContent, response.Status);
@@ -93,10 +80,6 @@ public sealed class OverviewLayoutHttpTests
     [Fact]
     public void ARequestBodyBindsFromTheCamelCaseJsonTheClientSends()
     {
-        // The read DTOs declare their collections as interfaces, which the serializer has to be
-        // able to construct on the way in as well as read on the way out. Nothing else here
-        // deserializes a request body, so a shape it cannot bind would first surface as a 400 on
-        // every board save.
         const string wire = """
             {
               "schemaVersion": 3,
@@ -140,7 +123,6 @@ public sealed class OverviewLayoutHttpTests
 
         var wire = JsonSerializer.Serialize(layout, WireJson);
 
-        // Hand-mirrored types in mnemo-web/src/api/types.ts read these exact names.
         Assert.Contains("\"schemaVersion\":", wire);
         Assert.Contains("\"profileId\":", wire);
         Assert.Contains("\"instanceId\":", wire);
@@ -149,15 +131,10 @@ public sealed class OverviewLayoutHttpTests
         Assert.Contains("\"settings\":", wire);
     }
 
-    /// <summary>Matches what the minimal API emits: camelCase names, case-insensitive on read.</summary>
     private static readonly JsonSerializerOptions WireJson = new(JsonSerializerDefaults.Web);
 
     private sealed record Response(int Status, string Body, string? ContentType);
 
-    /// <summary>
-    /// Runs a result against a bare HttpContext and reports what reached the socket. The result
-    /// implementations log through the request's services, so a logger has to be there.
-    /// </summary>
     private static async Task<Response> Execute(IResult result)
     {
         var services = new ServiceCollection();

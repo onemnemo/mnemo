@@ -9,15 +9,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
-/// <summary>
-/// Opening a database written by an older build.
-/// </summary>
-/// <remarks>
-/// The schema is created with CREATE TABLE IF NOT EXISTS, which does nothing at all to a
-/// table that is already there. A column added later therefore reaches new installs and
-/// no existing one, and the failure is not a crash at startup but every deck in the
-/// library reading back without it.
-/// </remarks>
 public sealed class FlashcardStoreUpgradeTests
 {
     [Fact]
@@ -86,9 +77,6 @@ public sealed class FlashcardStoreUpgradeTests
             await using var store = new FlashcardStore(new TestLogger(), path);
             await store.InitializeAsync();
 
-            // Each column arrives with a default rather than a null, so a collection that predates
-            // the setting keeps the day it always had instead of quietly moving to midnight, and
-            // gets the same lapse handling a fresh install would.
             var before = await store.ReadAsync((conn, ct) => presets.GetAsync(conn, FlashcardPreset.StandardPresetId, ct));
             Assert.NotNull(before);
             Assert.Equal(FlashcardPreset.DefaultNextDayStartsAtHour, before!.NextDayStartsAtHour);
@@ -130,8 +118,6 @@ public sealed class FlashcardStoreUpgradeTests
             Assert.True(await TableExistsAsync(store, "FlashcardTrashFactHomes"));
             Assert.True(await IndexExistsAsync(store, "IX_Cards_Trash"));
 
-            // Nothing in an existing collection was ever deleted, so every row has to come back as
-            // something the library can still see rather than something held out of it.
             var deck = await store.ReadAsync((conn, ct) => decks.GetHeaderAsync(conn, "deck-1", ct));
             Assert.NotNull(deck);
             var card = await store.ReadAsync((conn, ct) => cards.GetAsync(conn, "c1", ct));
@@ -162,9 +148,6 @@ public sealed class FlashcardStoreUpgradeTests
                 await ColumnExistsAsync(store, "FlashcardReviews", "Origin"),
                 "FlashcardReviews.Origin is missing after opening a collection written before it.");
 
-            // A review already in the file was answered here, which is what the column's default
-            // says, so no backfill is needed and none is done. Reading one back as imported would
-            // put somebody's own study under another app's name.
             var review = Assert.Single(await store.ReadAsync((conn, ct) => reviews.ListForCardsAsync(conn, ["c1"], ct)));
             Assert.Equal(FlashcardReviewOrigin.Studied, review.Origin);
             Assert.Equal(FlashcardReviewGrade.Good, review.Grade);
@@ -183,8 +166,6 @@ public sealed class FlashcardStoreUpgradeTests
         {
             await WriteRealCollectionAsync(path, "deck-1", "c1");
             await AddSecondDeckAsync(path, "deck-2");
-            // A profile written before deck deletion refiled its material: the fact still names the
-            // deck that was deleted, while the card it makes was moved somewhere else and survived.
             await AddFactAsync(path, "fact-1", factDeckId: "deck-gone", cardId: "c1", cardDeckId: "deck-2");
             await SetVersionAsync(path, 8);
 
@@ -216,8 +197,6 @@ public sealed class FlashcardStoreUpgradeTests
             await using var store = new FlashcardStore(new TestLogger(), path);
             await store.InitializeAsync();
 
-            // There is nothing to point it at. A row that is honestly stranded is better than one
-            // filed somewhere nobody chose.
             var fact = await store.ReadAsync((conn, ct) => facts.GetAsync(conn, "fact-1", ct));
             Assert.NotNull(fact);
             Assert.Equal("deck-gone", fact!.DeckId);
@@ -245,8 +224,6 @@ public sealed class FlashcardStoreUpgradeTests
 
             Assert.True(await IndexExistsAsync(store, "IX_Decks_Live"), "IX_Decks_Live is missing after opening a collection written before it.");
 
-            // Nothing in an existing collection was ever deleted, so the deck and the folder both
-            // come back exactly as they were before the index was added.
             var deck = await store.ReadAsync((conn, ct) => decks.GetHeaderAsync(conn, "deck-1", ct));
             Assert.NotNull(deck);
             Assert.Equal("Deck", deck!.Name);
@@ -259,9 +236,6 @@ public sealed class FlashcardStoreUpgradeTests
         }
     }
 
-    /// <summary>Writes a collection with the current build, so the file has the full real shape.</summary>
-    /// <remarks>Internal rather than private: <see cref="FlashcardStoreVersionMatrixTests"/> composes
-    /// with this rather than rebuilding its own copy of a real collection.</remarks>
     internal static async Task WriteRealCollectionAsync(string path, string deckId, string cardId)
     {
         var now = DateTimeOffset.UtcNow;
@@ -308,10 +282,6 @@ public sealed class FlashcardStoreUpgradeTests
             FlashcardFsrsState.Review, FlashcardFsrsState.Review), ct));
     }
 
-    /// <summary>
-    /// Attaches a fact to the collection, optionally handing an existing card to it, so a database
-    /// carrying the shape an older deck delete left behind can be built by hand.
-    /// </summary>
     private static async Task AddFactAsync(string path, string factId, string factDeckId, string? cardId, string? cardDeckId)
     {
         var stamp = DateTimeOffset.UtcNow.ToString("O");
@@ -342,10 +312,6 @@ public sealed class FlashcardStoreUpgradeTests
         await card.ExecuteNonQueryAsync();
     }
 
-    /// <summary>
-    /// Takes the file back to what the build before the origin marker left behind: the column is
-    /// removed and the stamp is moved back, so reopening has real work to do.
-    /// </summary>
     private static async Task StripTheOriginAsync(string path)
     {
         SqliteTestPools.ClearPoolFor(path);
@@ -370,10 +336,6 @@ public sealed class FlashcardStoreUpgradeTests
         await cmd.ExecuteNonQueryAsync();
     }
 
-    /// <summary>
-    /// Takes the file back to what the build before the live-row indexes left behind: the two
-    /// indexes are dropped and the stamp is moved back, so reopening has real work to do.
-    /// </summary>
     private static async Task StripTheLiveIndexesAsync(string path)
     {
         SqliteTestPools.ClearPoolFor(path);
@@ -388,15 +350,6 @@ public sealed class FlashcardStoreUpgradeTests
         await cmd.ExecuteNonQueryAsync();
     }
 
-    /// <summary>
-    /// Takes the file back to what the build before the trash left behind: the columns, indexes and
-    /// table the trash added are removed and the stamp is moved back, so reopening has real work to do.
-    /// </summary>
-    /// <remarks>
-    /// IX_Decks_Live and IX_Folders_Live are a later, v10 addition, but they index TrashId too, so
-    /// SQLite refuses to drop the column while either still references it; they come out here for
-    /// that reason, not because they are part of what v8 itself added.
-    /// </remarks>
     private static async Task StripTheTrashAsync(string path)
     {
         SqliteTestPools.ClearPoolFor(path);
@@ -421,10 +374,6 @@ public sealed class FlashcardStoreUpgradeTests
         await cmd.ExecuteNonQueryAsync();
     }
 
-    /// <summary>
-    /// The v1 shape, written by hand: the decks table without Icon, plus the version stamp
-    /// that stops a plain version check from doing any work.
-    /// </summary>
     private static async Task WriteVersionOneAsync(string path)
     {
         await using var conn = new SqliteConnection($"Data Source={path}");
@@ -513,7 +462,6 @@ public sealed class FlashcardStoreUpgradeTests
             }
             catch (IOException)
             {
-                // A leftover temp file is not worth failing a green run over.
             }
         }
     }

@@ -5,11 +5,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Mindmap;
 
-/// <summary>
-/// Depth-band capture: turning a styled subtree into a <see cref="StyleTemplate"/> whose root style plus
-/// per-depth rules reproduce the look level by level. Pure over the document, so these assert which
-/// overrides land in which band rather than any rendering.
-/// </summary>
 public sealed class MindmapTemplateCaptureTests
 {
     private static readonly ElementStyle Pill = new() { NodeShape = NodeShape.Pill };
@@ -48,7 +43,6 @@ public sealed class MindmapTemplateCaptureTests
     [Fact]
     public void AvailableLevels_CountsToDeepestOverriddenDepth()
     {
-        // depth 1 is unstyled, but depth 2 carries an override, so all three levels are available.
         var doc = Doc(
             new[] { Node("r", Accent), Node("a"), Node("b", Pill) },
             ("r", "a"), ("a", "b"));
@@ -91,7 +85,6 @@ public sealed class MindmapTemplateCaptureTests
 
         var template = MindmapTemplateCapture.Capture(doc, "r", "user-1", "T", levels: 2);
 
-        // Two levels means root plus depth 1 only; the depth-2 override is left out.
         var rule = Assert.Single(template.DepthRules);
         Assert.Equal(1, rule.MinDepth);
         Assert.Equal(Pill, rule.Style);
@@ -100,7 +93,6 @@ public sealed class MindmapTemplateCaptureTests
     [Fact]
     public void Capture_UsesMostCommonOverridePerDepth()
     {
-        // Two depth-1 siblings share Pill, one uses Outline, so the band captures Pill.
         var doc = Doc(
             new[] { Node("r", Accent), Node("a", Pill), Node("b", Pill), Node("c", Outline) },
             ("r", "a"), ("r", "b"), ("r", "c"));
@@ -114,7 +106,6 @@ public sealed class MindmapTemplateCaptureTests
     [Fact]
     public void Capture_SkipsDepthsWithNoOverrides()
     {
-        // depth 1 is unstyled; only the depth-2 override should produce a rule.
         var doc = Doc(
             new[] { Node("r", Accent), Node("a"), Node("b", Outline) },
             ("r", "a"), ("a", "b"));
@@ -140,7 +131,6 @@ public sealed class MindmapTemplateCaptureTests
     [Fact]
     public void Capture_DepthsAreRelativeToTheSelectedNode()
     {
-        // Selecting a mid-tree node makes it depth 0; the branch above and to the side is ignored.
         var doc = Doc(
             new[] { Node("r", Accent), Node("mid", Pill), Node("leaf", Outline), Node("other", Accent) },
             ("r", "mid"), ("mid", "leaf"), ("r", "other"));

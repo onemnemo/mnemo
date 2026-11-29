@@ -11,13 +11,8 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Proofing;
 
-/// <summary>
-/// The proofing keys as the generic settings endpoint sees them: exposed, and with the languages
-/// checked against the dictionaries this build actually carries.
-/// </summary>
 public sealed class ProofingSettingsKeyTests
 {
-    /// <summary>A provider holding what the two proofing guards resolve, and nothing else.</summary>
     private static IServiceProvider Proofing() => Proofing(out _);
 
     private static IServiceProvider Proofing(out ProofingHttpHarness.MemorySettings settings)
@@ -51,8 +46,6 @@ public sealed class ProofingSettingsKeyTests
         Assert.True(SettingsKeyRegistry.TryGet("Proofing.Languages", out var languages));
         Assert.Equal(SettingValueKind.StringList, languages.Kind);
 
-        // The older single choice keeps its row: nothing writes it any more, and a downgrade to a
-        // build that only knows that key still reads it.
         Assert.True(SettingsKeyRegistry.TryGet("Proofing.Language", out var language));
         Assert.Equal(SettingValueKind.Text, language.Kind);
     }
@@ -60,8 +53,6 @@ public sealed class ProofingSettingsKeyTests
     [Fact]
     public void NoStoreBehindTheProofingEndpointsIsExposed()
     {
-        // All three hold structured JSON the generic endpoint could not serve, and all three are
-        // keyed by note or carry text the user typed, so the proofing routes are the only way in.
         Assert.False(SettingsKeyRegistry.TryGet(PersonalDictionaryService.StorageKey, out _));
         Assert.False(SettingsKeyRegistry.TryGet(NoteIgnoreService.StorageKey, out _));
         Assert.False(SettingsKeyRegistry.TryGet(NoteLanguageService.StorageKey, out _));
@@ -77,8 +68,6 @@ public sealed class ProofingSettingsKeyTests
     [Theory]
     [InlineData("de-DE")]
     [InlineData("nb-NO")]
-    // Listed by the status endpoint so the settings page can explain it, and refused here for the
-    // same reason as the other two: nothing can check it.
     [InlineData("ja-JP")]
     [InlineData("qq-QQ")]
     public void ALanguageWithNoDictionaryIsRefused(string language)
@@ -87,7 +76,6 @@ public sealed class ProofingSettingsKeyTests
 
         var result = Assert.IsAssignableFrom<IStatusCodeHttpResult>(rejected);
         Assert.Equal(StatusCodes.Status400BadRequest, result.StatusCode);
-        // The same code the note language route answers with for the same condition.
         var error = Assert.IsType<ErrorDto>(Assert.IsAssignableFrom<IValueHttpResult>(rejected).Value);
         Assert.Equal("proofing_language_unknown", error.Error);
     }

@@ -5,33 +5,16 @@ using Mnemo.Infrastructure.Services;
 
 namespace Mnemo.Infrastructure.Tests.Localization;
 
-/// <summary>
-/// Guards the translation bundles. Every string a user reads comes from these files, the web UI
-/// included, so a key present only in English, or a value whose placeholders drifted, is a defect
-/// that shows up for one audience and nobody else. Nothing else checks them, and English copy has
-/// already reached a release carrying punctuation the style rules forbid.
-///
-/// The bundles are read back out of the assembly manifest rather than off disk, so a file that
-/// exists in the tree but never made it into an EmbeddedResource glob fails here as well.
-/// Families are discovered rather than listed, so a new module or widget is covered the moment it
-/// ships a Translations folder.
-/// </summary>
 public class TranslationBundleTests
 {
     private const string English = "en";
 
-    /// <summary>
-    /// Figure dash, en dash, em dash and horizontal bar, none of which belong in copy. Spelled as
-    /// escapes so the rule survives a tool that mangles this file's encoding.
-    /// </summary>
     private static readonly Regex Dashes = new("[\u2012\u2013\u2014\u2015]", RegexOptions.Compiled);
 
     private static readonly Regex Placeholders = new(@"\{[^}]*\}", RegexOptions.Compiled);
 
-    /// <summary>A count string is written as <c>Key_one</c>, <c>Key_other</c> and so on.</summary>
     private static readonly Regex PluralKey = new("^(.+)_(zero|one|two|few|many|other)$", RegexOptions.Compiled);
 
-    /// <summary>The forms each language's plural rules use. A language only needs those.</summary>
     private static readonly Dictionary<string, string[]> PluralForms = new()
     {
         ["en"] = ["one", "other"],
@@ -41,7 +24,6 @@ public class TranslationBundleTests
         ["nb"] = ["one", "other"],
     };
 
-    /// <summary>One culture's file, named the way the translation loaders name it.</summary>
     private sealed record Bundle(string Family, string Language, string Resource, Assembly Assembly)
     {
         public override string ToString() => Family + "." + Language;
@@ -181,10 +163,6 @@ public class TranslationBundleTests
         Assert.True(wrong.Count == 0, Explain("The loaders read one level of namespaces holding strings", wrong));
     }
 
-    /// <summary>
-    /// Runs a check over every non-English bundle against the English one beside it. Families with
-    /// no English bundle are left alone, since that is its own test's finding to report.
-    /// </summary>
     private static List<string> CompareWithEnglish(
         Func<Bundle, Dictionary<string, string>, Dictionary<string, string>, string?> check)
     {
@@ -212,7 +190,6 @@ public class TranslationBundleTests
 
     private static List<Bundle> Discover()
     {
-        // Both the built-in bundle and every module and widget bundle are embedded here.
         var assembly = typeof(EmbeddedBuiltInTranslationSource).Assembly;
 
         var bundles = new List<Bundle>();
@@ -224,7 +201,6 @@ public class TranslationBundleTests
                 && !resource.Contains(".Translations.", StringComparison.Ordinal))
                 continue;
 
-            // Both loaders build the name as family + "." + culture + ".json".
             var stem = resource[..^".json".Length];
             var split = stem.LastIndexOf('.');
             if (split <= 0)
@@ -244,10 +220,6 @@ public class TranslationBundleTests
         return JsonDocument.Parse(stream);
     }
 
-    /// <summary>
-    /// Flattens to "Namespace/Key". Non-string leaves are skipped rather than guessed at, so the
-    /// shape test is the one that reports them.
-    /// </summary>
     private static List<KeyValuePair<string, string>> Entries(Bundle bundle)
     {
         using var document = Parse(bundle);
@@ -267,7 +239,6 @@ public class TranslationBundleTests
         return map;
     }
 
-    /// <summary>Compared as a set, because a translation may reorder or repeat what it fills in.</summary>
     private static HashSet<string> NamesIn(string value) =>
         Placeholders.Matches(value).Select(match => match.Value).ToHashSet(StringComparer.Ordinal);
 

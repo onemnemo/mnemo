@@ -19,10 +19,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Assets;
 
-/// <summary>
-/// A stored SVG is served by more than one route. Each of them has to send the lockdown headers,
-/// because a file opened as a page would otherwise run with the host's origin.
-/// </summary>
 [Collection(DataRootCollection.Name)]
 public sealed class StoredSvgServingHttpTests : IAsyncLifetime
 {

@@ -15,10 +15,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Proofing;
 
-/// <summary>
-/// The wire contract the editor is written against: the shapes, the offsets, the limits and the two
-/// refusals.
-/// </summary>
 public sealed class ProofingEndpointTests
 {
     private static readonly string NoteA = Guid.NewGuid().ToString();
@@ -56,12 +52,10 @@ public sealed class ProofingEndpointTests
     {
         await using var host = await new ProofingHttpHarness().StartAsync();
 
-        // Even with the older editor setting naming it, the effective set falls through.
         host.Settings.Seed(ProofingService.LegacyLanguageKey, "ja");
         var status = await host.Client.GetFromJsonAsync<ProofingStatusDto>("/api/proofing/status");
         Assert.Equal(["en-US"], status!.Active);
 
-        // And a check that asks for it answers in the effective set rather than emptily.
         var check = await host.Client.PostAsJsonAsync("/api/proofing/check", new
         {
             languages = new[] { "ja-JP" },
@@ -108,8 +102,6 @@ public sealed class ProofingEndpointTests
     [Fact]
     public async Task SwitchingEveryLanguageOffLeavesNothingChecked()
     {
-        // The settings page stores an empty list when the last language is removed, and it has an
-        // empty state to render. Resolving a default here would put that language straight back.
         await using var host = await new ProofingHttpHarness().StartAsync();
         host.Settings.Seed(ProofingService.LanguagesKey, Array.Empty<string>());
 
@@ -151,8 +143,6 @@ public sealed class ProofingEndpointTests
     [Fact]
     public async Task TheWireUsesCamelCaseAndSpellsAnAbsentFieldAsNull()
     {
-        // The client is written against these exact names. An issue with nothing to say still carries
-        // the optional fields as null rather than dropping them, so a reader can use them unguarded.
         await using var host = await new ProofingHttpHarness().StartAsync();
 
         var response = await host.Client.PostAsJsonAsync("/api/proofing/check", Paragraphs(("a", "a speling mistake")));
@@ -176,8 +166,6 @@ public sealed class ProofingEndpointTests
     {
         await using var host = await new ProofingHttpHarness().StartAsync();
 
-        // A check waits for the word list, so after one the language is genuinely loaded. Asking for
-        // status first would report "loading", which is the honest answer while the read is in flight.
         await host.Client.PostAsJsonAsync("/api/proofing/check", Paragraphs(("a", "ok")));
 
         using var json = JsonDocument.Parse(await host.Client.GetStringAsync("/api/proofing/status"));
@@ -301,8 +289,6 @@ public sealed class ProofingEndpointTests
     [Fact]
     public async Task ASuggestRangeThatSplitsASurrogatePairIs400RatherThan500()
     {
-        // The offsets come from an earlier check while the text is current, so an edit in between can
-        // leave them pointing inside an astral character. Each of these answered 500 before.
         await using var host = await new ProofingHttpHarness().StartAsync();
         const string text = "\U0001F600speling";
 
@@ -334,7 +320,6 @@ public sealed class ProofingEndpointTests
     [Fact]
     public async Task AParagraphIdLongerThanTheCapIs400AndIdsCountTowardTheCharacterBound()
     {
-        // The bound counted text only, so ids were an unbounded channel and were echoed back verbatim.
         await using var host = await new ProofingHttpHarness().StartAsync();
 
         var longId = await host.Client.PostAsJsonAsync(
@@ -348,8 +333,6 @@ public sealed class ProofingEndpointTests
             Paragraphs((new string('a', ProofingEndpoints.MaxParagraphIdLength), "ok")));
         Assert.Equal(HttpStatusCode.OK, atCap.StatusCode);
 
-        // Ids plus text now share the one budget, so a batch that is under the bound on text alone
-        // still trips it.
         var body = new string('a', (ProofingEndpoints.MaxCharacters / 2) - 4);
         var both = await host.Client.PostAsJsonAsync(
             "/api/proofing/check",
@@ -382,8 +365,6 @@ public sealed class ProofingEndpointTests
     [Fact]
     public async Task AWordWithAnAccentAndAnApostropheRoundTripsThroughTheRemoveBody()
     {
-        // The reason removal is a POST body rather than a route segment: these characters are exactly
-        // the ones a dictionary lacks, and exactly the ones a path segment mangles.
         await using var host = await new ProofingHttpHarness().StartAsync();
         const string word = "Bj\u00F8rn's";
 
@@ -449,8 +430,6 @@ public sealed class ProofingEndpointTests
     [Fact]
     public async Task ANullParagraphEntryIs400RatherThanAnInternalError()
     {
-        // A JSON null in the array binds to a null entry, and reading through one used to escape the
-        // handler as a NullReferenceException, which the host reports as an internal error.
         await using var host = await new ProofingHttpHarness().StartAsync();
 
         foreach (var payload in new[]
@@ -503,8 +482,6 @@ public sealed class ProofingEndpointTests
     [Fact]
     public async Task AWordLongerThanTheCapIs400()
     {
-        // Both stores are one settings value rewritten in full per write, so an unbounded word is an
-        // unbounded row.
         await using var host = await new ProofingHttpHarness().StartAsync();
         var tooLong = new string('a', ProofingEndpoints.MaxWordLength + 1);
 
@@ -577,8 +554,6 @@ public sealed class ProofingEndpointTests
     [Fact]
     public async Task AClientMayNarrowTheSetButNotReachOutsideIt()
     {
-        // The editor checks with the dictionaries it has watched become ready while another is
-        // still loading, and the answer names the set that was used so a stale one can be dropped.
         await using var host = await new ProofingHttpHarness().StartAsync();
         host.Settings.Seed(ProofingService.LanguagesKey, new[] { "en-US", "es-ES" });
 
@@ -603,9 +578,6 @@ public sealed class ProofingEndpointTests
     [Fact]
     public async Task AnHonouredHintIsEchoedExactlyAsItWasSent()
     {
-        // The client keeps one identity per scheduler, the languages it sent joined by commas, and
-        // compares the answer to it character for character. Anything reordered or recased there
-        // makes every batch look like it belongs to a set the client is no longer using.
         await using var host = await new ProofingHttpHarness().StartAsync();
         host.Settings.Seed(ProofingService.LanguagesKey, new[] { "en-US", "es-ES" });
 
@@ -621,7 +593,6 @@ public sealed class ProofingEndpointTests
             Assert.Equal(hint, body!.Languages);
         }
 
-        // And a hint that names the same languages in another spelling comes back in the catalog's.
         var recased = await host.Client.PostAsJsonAsync("/api/proofing/check", new
         {
             languages = new[] { "ES-es", "en-us" },
@@ -682,7 +653,6 @@ public sealed class ProofingEndpointTests
         var read = await host.Client.GetFromJsonAsync<NoteProofingDto>(LanguagesUrl(note));
         Assert.Equal(["es-ES"], read!.Effective);
 
-        // The note's own set is what a check runs in, whatever settings say.
         var check = await host.Client.PostAsJsonAsync("/api/proofing/check", new
         {
             noteId = note,
@@ -754,7 +724,6 @@ public sealed class ProofingEndpointTests
             Assert.Equal(code, (await response.Content.ReadFromJsonAsync<ErrorDto>())!.Error);
         }
 
-        // A refusal stores nothing, so the note is still on the defaults.
         var read = await host.Client.GetFromJsonAsync<NoteProofingDto>(LanguagesUrl(note));
         Assert.Equal("default", read!.Mode);
     }
@@ -776,8 +745,6 @@ public sealed class ProofingEndpointTests
     [Fact]
     public async Task ANoteBeyondTheMapCapIs409()
     {
-        // Seeded rather than written five hundred times, which also pins the stored shape: the
-        // service reads the map back as the type it writes, and a mismatch reads as an empty map.
         await using var host = await new ProofingHttpHarness().StartAsync();
         var stored = Enumerable.Range(0, 500).Select(_ => Guid.NewGuid().ToString()).ToArray();
         host.Settings.Seed(
@@ -791,7 +758,6 @@ public sealed class ProofingEndpointTests
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("proofing_note_language_limit", (await response.Content.ReadFromJsonAsync<ErrorDto>())!.Error);
 
-        // A note already in the map cannot grow it, so it can still be rewritten and cleared.
         var existing = await host.Client.PutAsJsonAsync(
             LanguagesUrl(stored[0]),
             new { mode = "custom", languages = new[] { "es-ES" } });
@@ -801,7 +767,6 @@ public sealed class ProofingEndpointTests
         var cleared = await host.Client.PutAsJsonAsync(LanguagesUrl(stored[1]), new { mode = "default" });
         Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
 
-        // And clearing one made room for a new note.
         var admitted = await host.Client.PutAsJsonAsync(
             LanguagesUrl(Guid.NewGuid().ToString()),
             new { mode = "custom", languages = new[] { "es-ES" } });
@@ -811,8 +776,6 @@ public sealed class ProofingEndpointTests
     [Fact]
     public async Task ANoteIdThatIsNotAGuidIs400OnEveryRouteThatTakesOne()
     {
-        // The note id now selects which languages a request runs in, so an unchecked one is a way
-        // to be checked in something nobody chose.
         await using var host = await new ProofingHttpHarness().StartAsync();
 
         foreach (var noteId in new[] { "not-a-guid", "..%2F..%2Fetc" })

@@ -4,7 +4,6 @@ using Mnemo.Host.Contracts;
 
 namespace Mnemo.Host.Tests.Transfer;
 
-/// <summary>What a warning puts on the wire for the client to render.</summary>
 public sealed class TransferWarningDtoTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

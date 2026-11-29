@@ -13,11 +13,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// A cloze note is one piece of material that makes one card per deletion. Importing it as a card
-/// per row instead cost the collection everything material is for: every sibling showed the same
-/// deletion, and answering one held none of the others back.
-/// </summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiClozeImportTests
 {
@@ -32,7 +27,6 @@ public sealed class FlashcardAnkiClozeImportTests
         Templates: [new AnkiFixtureTemplate("Cloze", "{{cloze:Text}}", "{{cloze:Text}}<br>{{Extra}}")],
         IsCloze: true);
 
-    /// <summary>Days from the fixture collection's creation to a date comfortably in the future.</summary>
     private static int DaysToFuture(int extraDays) =>
         (int)Math.Ceiling((DateTimeOffset.UtcNow - AnkiPackageFixture.CollectionCreatedAt).TotalDays) + extraDays;
 
@@ -47,8 +41,6 @@ public sealed class FlashcardAnkiClozeImportTests
             var cards = world.Cards.OrderBy(c => c.LayoutKey, StringComparer.Ordinal).ToArray();
             Assert.Equal(new[] { "c1", "c2", "c3" }, cards.Select(c => c.LayoutKey).ToArray());
 
-            // One fact behind all three is what makes them siblings: it is what the editor opens,
-            // what burying acts on, and what a later edit regenerates every one of them from.
             var factId = Assert.Single(cards.Select(c => c.FactId).Distinct(StringComparer.Ordinal));
             Assert.NotNull(factId);
 
@@ -58,8 +50,6 @@ public sealed class FlashcardAnkiClozeImportTests
             Assert.Equal(ClozeText, fact.Value(FlashcardCardType.ClozeTextFieldId));
             Assert.Equal("Shortens repolarisation.", fact.Value(FlashcardCardType.ClozeExtraFieldId));
 
-            // Each card hides its own deletion and shows the others, which is the context that makes
-            // the question answerable. Three cards reading the same way is the defect this covers.
             Assert.Equal("[…] is class Ib and blocks sodium channels", cards[0].Front);
             Assert.Equal("Lidocaine is class […] and blocks sodium channels", cards[1].Front);
             Assert.Equal("Lidocaine is class Ib and blocks […] channels", cards[2].Front);
@@ -81,8 +71,6 @@ public sealed class FlashcardAnkiClozeImportTests
     [Fact]
     public async Task Import_MultiDeletionNote_GivesEachCardTheHistoryItsOwnRowCarried()
     {
-        // Three deletions studied to three different points. Handing them one schedule between them,
-        // or resetting them all, is what carrying a history across is meant to avoid.
         var first = DaysToFuture(10);
         var second = DaysToFuture(40);
         var third = DaysToFuture(90);
@@ -105,8 +93,6 @@ public sealed class FlashcardAnkiClozeImportTests
             Assert.Equal(new[] { 4, 9, 12 }, new[] { "c1", "c2", "c3" }.Select(k => views[k].Schedule.Reps).ToArray());
             Assert.Equal(new[] { 1, 2, 3 }, new[] { "c1", "c2", "c3" }.Select(k => views[k].Schedule.Lapses).ToArray());
 
-            // Suspension is per card in the other app too, and silently un-suspending puts a card
-            // somebody deliberately set aside back in the queue.
             Assert.Equal(FlashcardCardState.Active, views["c1"].Card.State);
             Assert.Equal(FlashcardCardState.Active, views["c2"].Card.State);
             Assert.Equal(FlashcardCardState.Suspended, views["c3"].Card.State);
@@ -120,8 +106,6 @@ public sealed class FlashcardAnkiClozeImportTests
     [Fact]
     public async Task Import_DeletionThePackageHadNoCardFor_StartsNewRatherThanBorrowingASiblingsSchedule()
     {
-        // Anki lost the row for the second deletion. The card the text still asks for is made, and
-        // it starts new rather than inheriting whichever sibling happened to sit next to it.
         var due = DaysToFuture(30);
         var apkg = await WriteAsync(ClozeNote("Pharmacology", ClozeText, "Extra",
         [
@@ -160,8 +144,6 @@ public sealed class FlashcardAnkiClozeImportTests
 
             await session.GradeAsync(FlashcardReviewGrade.Easy);
 
-            // Sharing one piece of material is exactly what lets this happen. Under a fact per card
-            // the run carried on through two more views of the same sentence.
             Assert.True(session.IsFinished);
             Assert.Equal(1, session.Progress.Total);
         }
@@ -174,8 +156,6 @@ public sealed class FlashcardAnkiClozeImportTests
     [Fact]
     public async Task Import_ClozeNoteWithNoDeletionInIt_StillLandsAsACard()
     {
-        // A note type says cloze, the text says nothing of the kind. Losing the card to a
-        // classification nobody typed is not an acceptable outcome of an import.
         var apkg = await WriteAsync(ClozeNote("Pharmacology", "Nothing is deleted here", "Extra", Rows(0)));
         try
         {
@@ -217,8 +197,6 @@ public sealed class FlashcardAnkiClozeImportTests
                 .ImportAsync(new ImportExportRequest { FilePath = apkg });
             Assert.True(result.Success, result.ErrorMessage);
 
-            // Material cannot be split, so the whole note goes to the deck holding most of it. The
-            // deck that lost a card is left with none rather than with a second copy of the note.
             var deck = Assert.Single(await library.ListDecksAsync());
             Assert.Equal("Pharmacology", deck.Name);
 
@@ -235,8 +213,6 @@ public sealed class FlashcardAnkiClozeImportTests
     [Fact]
     public async Task Import_NoteWhoseRowsAreTemplates_IsNotReadAsDeletions()
     {
-        // The reversed pair is what a cloze note is not: its rows name templates, so they land on
-        // the layouts those templates stand for rather than on deletions.
         var reversed = new AnkiFixtureNoteType(
             Id: 1700000000002L,
             Name: "Basic (and reversed card)",
@@ -270,8 +246,6 @@ public sealed class FlashcardAnkiClozeImportTests
         }
     }
 
-    // --- helpers ---
-
     private static AnkiFixtureCard ClozeNote(
         string deckName, string text, string extra, IReadOnlyList<AnkiFixtureCardRow> rows) =>
         new(deckName, text, extra, NoteType: ClozeNoteType, CardRows: rows);
@@ -282,7 +256,6 @@ public sealed class FlashcardAnkiClozeImportTests
     private static Task<string> WriteAsync(AnkiFixtureCard note) =>
         AnkiPackageFixture.WriteAsync(AnkiFixtureLayout.Legacy, [note], new Dictionary<string, byte[]>());
 
-    /// <summary>An imported package, with the services that read what it landed.</summary>
     private sealed class ImportedWorld : IAsyncDisposable
     {
         public required FlashcardStoreHarness Harness { get; init; }

@@ -2,10 +2,6 @@ using System.Buffers.Binary;
 
 namespace Mnemo.Host.Tests.Branding;
 
-/// <summary>
-/// The smallest files that pass as PNG and ICO: a signature and header chunk, since the host
-/// reads nothing past the dimensions.
-/// </summary>
 internal static class BrandIconFixtures
 {
     public static byte[] Png(int width, int height)
@@ -22,7 +18,6 @@ internal static class BrandIconFixtures
         return png;
     }
 
-    /// <summary>An ICO with one PNG entry per size, each entry declaring the size it holds.</summary>
     public static byte[] Ico(params int[] sizes) => Ico(sizes.Select(size => (size, Png(size, size))).ToArray());
 
     public static byte[] Ico(params (int Declared, byte[] Payload)[] entries)

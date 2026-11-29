@@ -3,7 +3,6 @@ using Mnemo.Host.Startup;
 
 namespace Mnemo.Host.Tests.Startup;
 
-/// <summary>The text of the dialogs shown before the app is up.</summary>
 public sealed class StartupTextTests
 {
     [Theory]

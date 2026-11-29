@@ -4,10 +4,8 @@ using Mnemo.Infrastructure.Services.Notes.Markdown;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>An inline line break tag reads like a markdown hard break.</summary>
 public class NoteBlockMarkdownLineBreakTagTests
 {
-    // The web parser reads the same vectors.
     public static IEnumerable<object[]> Vectors()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Notes", "inline-line-breaks.json");

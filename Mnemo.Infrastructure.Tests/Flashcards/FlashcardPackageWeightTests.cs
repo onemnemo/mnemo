@@ -8,12 +8,6 @@ using Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// A package is a zip anyone can edit, and the scheduling profiles it carries go straight into
-/// the store. The weight vector is the one field there the engine cannot survive being wrong:
-/// a vector of the wrong length throws the moment a session starts, and a slot out of range
-/// schedules every deck under the profile on numbers the app's own gate refuses.
-/// </summary>
 public sealed class FlashcardPackageWeightTests
 {
     private static readonly DateTimeOffset Now = new(2026, 3, 4, 9, 0, 0, TimeSpan.Zero);
@@ -36,7 +30,6 @@ public sealed class FlashcardPackageWeightTests
         Assert.Contains(logger.Warnings, w => w.Contains("preset-fitted", StringComparison.Ordinal));
         Assert.Empty(logger.Errors);
 
-        // The deck under it must still be studyable: resolving the profile is what a session start does.
         Assert.Equal(FlashcardFsrsParameters.Default.Weights, FsrsWeightRules.Resolve(preset));
     }
 
@@ -86,8 +79,6 @@ public sealed class FlashcardPackageWeightTests
         await harness.Store.InitializeAsync();
         await harness.Store.WriteAsync(async (conn, tx, ct) =>
         {
-            // Straight through the repository: this is the one write that skips the gate, which
-            // is exactly how a package comes to carry a vector the gate would refuse.
             await harness.Presets.UpsertAsync(conn, tx, FlashcardPreset.CreateStandard(Now) with
             {
                 Id = "preset-fitted",

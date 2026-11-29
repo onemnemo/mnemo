@@ -11,12 +11,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// The study session through its real routes. The card id on a grade is the one thing standing
-/// between a retried request and a grade landing on the wrong card's schedule, so the tests here
-/// read the review log and the schedules back off the database after every call rather than
-/// trusting the state the response reports.
-/// </summary>
 public sealed class StudySessionHttpTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -86,11 +80,6 @@ public sealed class StudySessionHttpTests
         Assert.Null(other.LastReviewedAt);
     }
 
-    /// <summary>
-    /// A grade that was applied but never acknowledged comes back a second time naming the card
-    /// that has since left the head of the queue. It must be answered with the live state and
-    /// must not be written again.
-    /// </summary>
     [Fact]
     public async Task ReplayingAGradeForACardNoLongerAtTheHeadIsA409ThatWritesNothing()
     {
@@ -124,11 +113,6 @@ public sealed class StudySessionHttpTests
         Assert.Equal(scheduleAfterFirst, await h.ReadScheduleAsync(gradedId));
     }
 
-    /// <summary>
-    /// Undo over the route reverses the stored review and puts the card back at the head, so a
-    /// misclick costs nothing. The counters follow the engine: after the undo there is nothing
-    /// further to undo.
-    /// </summary>
     [Fact]
     public async Task UndoingAGradeDeletesItsReviewAndRestoresTheSchedule()
     {
@@ -356,8 +340,6 @@ public sealed class StudySessionHttpTests
         var gone = await h.Client.GetAsync($"/api/study/sessions/{session.SessionId}");
         Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
 
-        // The recorder logs its own failures instead of throwing, so an empty record would
-        // otherwise be indistinguishable from a session that graded nothing.
         Assert.Empty(h.Logger.Errors);
     }
 

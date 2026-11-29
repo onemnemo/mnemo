@@ -38,7 +38,6 @@ public sealed class DuplicateImageFoldTests : IDisposable
 
     private bool Marked => File.Exists(Marker) && File.ReadAllText(Marker).Length == 0;
 
-    // Only a hard link shows a write through one name in the other.
     private static bool Linked(string first, string second)
     {
         File.WriteAllBytes(first, [42]);

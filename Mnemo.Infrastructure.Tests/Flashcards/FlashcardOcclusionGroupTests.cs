@@ -10,7 +10,6 @@ using static Mnemo.Infrastructure.Tests.Flashcards.OcclusionTestKit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>Grouping and ungrouping masks: a group is one card keyed by an opaque label.</summary>
 public sealed class FlashcardOcclusionGroupTests
 {
     [Fact]
@@ -120,7 +119,6 @@ public sealed class FlashcardOcclusionGroupTests
         await StudyAsync(h, card, reps: 2);
         var shrunk = await SaveAsync(h, Doc(Mask("bb", 1, group: "aa"), Mask("cc", 2, group: "aa")), first.Fact.Id);
 
-        // The editor renames the lowest member to the old label as it clears the group.
         var ungrouped = await SaveAsync(h, Doc(Mask("aa", 1), Mask("cc", 2)), shrunk.Fact.Id);
 
         Assert.Equal(card, CardFor(ungrouped, "maa").Id);

@@ -13,9 +13,6 @@ using LogLevel = Mnemo.Core.Enums.LogLevel;
 
 namespace Mnemo.Host.Tests.Flashcards;
 
-/// <summary>
-/// Checks activity recording for sessions left open at host shutdown.
-/// </summary>
 public sealed class StudySessionFlushTests
 {
     [Fact]
@@ -41,14 +38,9 @@ public sealed class StudySessionFlushTests
         var deck = Assert.Single(statistics.Writes, w => w.Kind == FlashcardStatKinds.DeckSummary);
         Assert.Equal("Deck A", deck.Fields["deck_name"].AsString());
 
-        // The recorder swallows and logs its own failures, so an incomplete fake would otherwise
-        // let this test pass having written nothing.
         Assert.Empty(logger.Errors);
     }
 
-    /// <summary>
-    /// Shutdown must record abandoned sessions as well as recently active ones.
-    /// </summary>
     [Fact]
     public async Task StoppingTheHostDatesTheRecordFromTheLastRequestTheSessionMade()
     {
@@ -88,9 +80,6 @@ public sealed class StudySessionFlushTests
         Assert.Empty(logger.Errors);
     }
 
-    /// <summary>
-    /// A blocked session gate must respect the host shutdown deadline.
-    /// </summary>
     [Fact]
     public async Task StoppingGivesUpOnASessionWhoseGateNobodyLetsGoOf()
     {
@@ -150,9 +139,6 @@ public sealed class StudySessionFlushTests
         return builder.Build();
     }
 
-    /// <summary>
-    /// Records writes and reports missing rows on reads. Unexpected operations throw.
-    /// </summary>
     private sealed class RecordingStatistics : IStatisticsManager
     {
         private readonly ConcurrentQueue<StatisticsRecordWrite> _writes = new();
@@ -209,7 +195,6 @@ public sealed class StudySessionFlushTests
             => throw new NotSupportedException();
     }
 
-    /// <summary>Every instant belongs to one fixed day, so a run near a boundary cannot flip.</summary>
     private sealed class FixedStudyDay : IStudyDayService
     {
         private static readonly DateOnly Day = new(2026, 5, 1);

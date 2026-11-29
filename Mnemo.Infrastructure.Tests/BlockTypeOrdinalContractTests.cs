@@ -4,14 +4,8 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>
-/// Pins persisted block and flashcard type ordinals. New members must be appended to preserve
-/// stored numeric values.
-/// </summary>
 public class BlockTypeOrdinalContractTests
 {
-    // BlockJsonConverter falls back to the ordinal when a saved block's type arrives as a
-    // number, so this declaration order is part of the note file format.
     [Fact]
     public void BlockType_OrdinalsMatchTheStoredFormat()
     {
@@ -41,12 +35,9 @@ public class BlockTypeOrdinalContractTests
     [Fact]
     public void BlockType_HasExactlyTheMembersListedAbove()
     {
-        // Require an explicit contract update when a member is added.
         Assert.Equal(21, Enum.GetValues<BlockType>().Length);
     }
 
-    // CardRepository reads this column back with a cast from a stored integer, so this
-    // declaration order is part of the flashcard database schema.
     [Fact]
     public void FlashcardType_OrdinalsMatchTheStoredFormat()
     {

@@ -46,7 +46,6 @@ public sealed class MindmapMarkdownExporterTests
     [Fact]
     public void ChildOrder_FollowsHierarchyEdgeOrder()
     {
-        // Edges add B before A, so B must render first regardless of element order.
         var doc = new MindmapDocument
         {
             Id = "d",
@@ -168,7 +167,7 @@ public sealed class MindmapMarkdownExporterTests
         Assert.Contains("- B[^2]", md);
         Assert.Contains("[^1]: → B (rel)", md);
         Assert.Contains("[^2]: → C", md);
-        Assert.DoesNotContain("[^2]: → C (", md); // no label parenthesis
+        Assert.DoesNotContain("[^2]: → C (", md);
     }
 
     [Fact]
@@ -195,7 +194,6 @@ public sealed class MindmapMarkdownExporterTests
         Assert.Contains("- note", md);
         Assert.Contains("- ![](img.png)", md);
         Assert.Contains("### Group", md);
-        // The empty-text shape is skipped (no bullet with an empty label).
         Assert.DoesNotContain("- \n", md);
         Assert.DoesNotContain("-  ", md);
     }

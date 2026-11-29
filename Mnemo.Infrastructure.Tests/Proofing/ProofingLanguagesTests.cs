@@ -3,10 +3,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Proofing;
 
-/// <summary>
-/// Every list of languages that crosses a boundary comes through here, and everything above it
-/// compares ids exactly, so this is where a caller's spelling is replaced by the registry's.
-/// </summary>
 public sealed class ProofingLanguagesTests
 {
     private static readonly ProofingEngineRegistry Registry =

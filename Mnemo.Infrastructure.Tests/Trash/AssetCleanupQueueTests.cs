@@ -8,10 +8,6 @@ using Mnemo.Infrastructure.Tests.Widgets;
 
 namespace Mnemo.Infrastructure.Tests.Trash;
 
-/// <summary>
-/// The handover between a module destroying rows and the application removing the files those rows
-/// were the last owners of.
-/// </summary>
 public sealed class AssetCleanupQueueTests
 {
     private static readonly DateTimeOffset Origin = new(2026, 3, 1, 9, 0, 0, TimeSpan.Zero);
@@ -152,12 +148,10 @@ public sealed class AssetCleanupQueueTests
             }
             catch
             {
-                // Best effort: a leftover temp file is not worth failing a test over.
             }
         }
     }
 
-    /// <summary>An initialized set of trash tables in a throwaway database.</summary>
     private sealed class CleanupFixture : IAsyncDisposable
     {
         private readonly string _path = TempDatabasePath();
@@ -172,7 +166,6 @@ public sealed class AssetCleanupQueueTests
 
         public AssetCleanupStore Store { get; }
 
-        /// <summary>A second connection, standing in for the one a module purges through.</summary>
         public async Task<SqliteConnection> OpenAsync()
         {
             await Database.InitializeAsync();

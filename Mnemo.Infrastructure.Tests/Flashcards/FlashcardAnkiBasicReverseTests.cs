@@ -15,17 +15,11 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// Basic and reverse material travels as one note of Anki's "Basic (and reversed card)" type, two
-/// cards off it. Written as two unrelated basic notes, each card came back as material of its own.
-/// </summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiBasicReverseTests
 {
     private static readonly DateTimeOffset Now = new(2026, 3, 5, 9, 30, 0, TimeSpan.Zero);
 
-    // The note type as Anki ships it, under its own id and a translated name: the shape is what
-    // identifies it, not the name.
     private static readonly AnkiFixtureNoteType ReversedType = new(
         Id: 1342697561419L,
         Name: "Einfach (mit umgedrehter Karte)",
@@ -215,7 +209,6 @@ public sealed class FlashcardAnkiBasicReverseTests
         }
     }
 
-    /// <summary>Imports into a clean profile and returns every card that landed in its one deck.</summary>
     private static async Task<IReadOnlyList<FlashcardView>> ImportAsync(
         string apkg, Func<FlashcardStoreHarness, string, Task>? inspectFact = null)
     {

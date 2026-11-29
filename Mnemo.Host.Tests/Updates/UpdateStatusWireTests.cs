@@ -5,19 +5,8 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Updates;
 
-/// <summary>
-/// What <c>/api/updates/*</c> puts on the wire.
-/// <para>
-/// The stage is the reason this file exists. Nothing in the SPA reads a number: it branches
-/// on the stage name to decide whether the button offers a check, a download or a restart,
-/// so an enum serialized as an ordinal leaves every branch unmatched and the row stuck on
-/// "Check now" forever. That failure is silent on both sides, because a valid response
-/// arrives and the page renders.
-/// </para>
-/// </summary>
 public sealed class UpdateStatusWireTests
 {
-    /// <summary>Matches what the minimal API emits: camelCase names, case-insensitive on read.</summary>
     private static readonly JsonSerializerOptions WireJson = new(JsonSerializerDefaults.Web);
 
     [Theory]
@@ -30,15 +19,12 @@ public sealed class UpdateStatusWireTests
     [InlineData(UpdateStage.Failed, "Failed")]
     public void EveryStageIsWrittenByName(UpdateStage stage, string expected)
     {
-        // The literals in mnemo-web/src/updates/types.ts, spelled out rather than derived,
-        // so renaming a member here fails this instead of the app.
         Assert.Equal($"\"{expected}\"", JsonSerializer.Serialize(stage, WireJson));
     }
 
     [Fact]
     public void NoStageIsLeftOut()
     {
-        // The theory above is the contract; this catches a value added without one.
         Assert.Equal(7, Enum.GetValues<UpdateStage>().Length);
     }
 
@@ -63,7 +49,6 @@ public sealed class UpdateStatusWireTests
         var wire = JsonSerializer.Serialize(status, WireJson);
 
         Assert.Contains("\"stage\":\"Available\"", wire);
-        // Hand-mirrored in mnemo-web/src/updates/types.ts, which reads these exact names.
         Assert.Contains("\"runningChannel\":\"nightly\"", wire);
         Assert.Contains("\"supportsInAppApply\":true", wire);
         Assert.Contains("\"awaitingChannelCatchUp\":false", wire);

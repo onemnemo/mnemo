@@ -5,7 +5,6 @@ using LogLevel = Mnemo.Core.Enums.LogLevel;
 
 namespace Mnemo.Host.Tests.Transfer;
 
-/// <summary>Logs the full warning list as one entry per import.</summary>
 public sealed class TransferWarningLogTests
 {
     [Fact]
@@ -98,14 +97,12 @@ public sealed class TransferWarningLogTests
     }
 
     [Theory]
-    // Still redacted: a real, rooted filesystem path.
     [InlineData(@"C:\Users\shado\AppData\Local\Temp\a.svg", "a.svg")]
     [InlineData(@"Failed reading \\server\share\deck.apkg", @"Failed reading deck.apkg")]
     [InlineData("/home/shado/notes/note.md", "note.md")]
     [InlineData(@"C:\Users\shado\a.svg.", "a.svg.")]
     [InlineData("a.svg", "a.svg")]
     [InlineData("File is not a supported image (PNG, JPEG, GIF, WebP or BMP).", "File is not a supported image (PNG, JPEG, GIF, WebP or BMP).")]
-    // Left alone: a slash that is not a rooted path.
     [InlineData("supported formats are PNG/JPEG only", "supported formats are PNG/JPEG only")]
     [InlineData("keep and/or discard the file", "keep and/or discard the file")]
     [InlineData("scored 1/2 on the check", "scored 1/2 on the check")]
@@ -118,7 +115,6 @@ public sealed class TransferWarningLogTests
     [Fact]
     public void ASlashInAnItemName_IsNeverRedacted()
     {
-        // Names are never redacted; a slash in a name is not a path.
         var logger = new RecordingLogger();
         var warnings = new List<TransferWarningDto>
         {

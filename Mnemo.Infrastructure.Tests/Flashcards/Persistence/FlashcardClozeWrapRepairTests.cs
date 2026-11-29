@@ -11,22 +11,11 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards.Persistence;
 
-/// <summary>
-/// Opening a collection whose cloze material holds a deletion that wraps a line.
-/// </summary>
-/// <remarks>
-/// Each case seeds the cards the old line-bound pattern would have written, stamps the collection at
-/// the version before the repair, and opens it. What matters is not only that the markup goes: a card
-/// that was already there has to come out the other side with its own id and its own history, and
-/// material the repair cannot fix without losing a card has to be left alone rather than rebuilt.
-/// </remarks>
 public sealed class FlashcardClozeWrapRepairTests
 {
     private const string WrappedText =
         "The heart has {{c1::four}} chambers and the {{c2::left\nventricle}} is thickest";
 
-    // What the old pattern made of it: one card, with the deletion it could not read left verbatim
-    // on both sides.
     private const string StaleFront =
         "The heart has […] chambers and the {{c2::left\nventricle}} is thickest";
 
@@ -78,8 +67,6 @@ public sealed class FlashcardClozeWrapRepairTests
 
         await db.OpenAsync();
 
-        // Rewritten in place rather than replaced, which is the whole point: the card matched its
-        // deletion by key, so the schedule it had been building is still the one it has.
         var card = await db.CardAsync("card-1");
         Assert.DoesNotContain("{{c2::", card.Front, StringComparison.Ordinal);
 
@@ -91,9 +78,6 @@ public sealed class FlashcardClozeWrapRepairTests
     [Fact]
     public async Task Material_the_widened_pattern_reads_no_differently_is_left_untouched()
     {
-        // A marker with no closing braces is not a deletion under either pattern, so this material
-        // carries a literal one and is still exactly what generation makes of it. Rewriting it would
-        // report every card in the collection as freshly edited for no gain.
         const string text = "The heart has {{c1::four}} chambers {{c2::unclosed";
         const string front = "The heart has […] chambers {{c2::unclosed";
         const string back = "The heart has four chambers {{c2::unclosed";
@@ -111,10 +95,6 @@ public sealed class FlashcardClozeWrapRepairTests
     [Fact]
     public async Task Material_that_could_only_be_rebuilt_by_losing_a_card_is_left_alone()
     {
-        // Reading the inner marker as the deletion is the better answer, but it costs the card the
-        // outer one made, and an upgrade running before anyone has opened the app does not get to
-        // delete a review history. The next ordinary save reconciles it, with the editor saying so
-        // first.
         const string text = "The heart has {{c1::four {{c2::chambers}}";
         Assert.Equal([2], FlashcardGeneration.ClozeOrdinals(text));
 
@@ -136,13 +116,8 @@ public sealed class FlashcardClozeWrapRepairTests
 
     private sealed record ScheduleRow(int Reps, int Lapses);
 
-    /// <summary>
-    /// A collection on the version before the repair, holding whatever the old pattern would have
-    /// written. Opening it is what runs the upgrade.
-    /// </summary>
     private sealed class Collection : IAsyncDisposable
     {
-        /// <summary>The version the repair steps up from.</summary>
         private const int VersionBeforeTheRepair = 10;
 
         private const string DeckId = "deck-1";
@@ -151,7 +126,6 @@ public sealed class FlashcardClozeWrapRepairTests
         private static readonly DateTimeOffset Seeded = new(2026, 3, 4, 9, 0, 0, TimeSpan.Zero);
         private static readonly DateTimeOffset Opened = new(2026, 8, 22, 9, 0, 0, TimeSpan.Zero);
 
-        /// <summary>The stamp a card keeps when the repair decides it has nothing to do.</summary>
         public static string SeededAt => FlashcardSqlMap.Ts(Seeded);
 
         private readonly string _path = Path.Combine(Path.GetTempPath(), $"mnemo_clozewrap_{Guid.NewGuid():N}.db");
@@ -190,8 +164,6 @@ public sealed class FlashcardClozeWrapRepairTests
                 });
             }
 
-            // Creating the file stamps it at the current version, so the stamp is wound back to leave
-            // the repair as the one step a reopen still has to run.
             await ExecuteAsync(
                 "DELETE FROM FlashcardSchemaVersion; INSERT INTO FlashcardSchemaVersion (Version, AppliedAt) VALUES ($v, $at);",
                 ("$v", VersionBeforeTheRepair), ("$at", SeededAt));
@@ -202,7 +174,6 @@ public sealed class FlashcardClozeWrapRepairTests
                 "UPDATE FlashcardScheduling SET Reps = $reps, Lapses = $lapses, FsrsState = 2 WHERE CardId = $id;",
                 ("$id", cardId), ("$reps", reps), ("$lapses", lapses));
 
-        /// <summary>Runs the store's initialization, which is where the upgrade happens.</summary>
         public async Task OpenAsync()
         {
             await using var store = new FlashcardStore(new TestLogger(), _path, new TestTimeProvider(Opened));
@@ -280,7 +251,7 @@ public sealed class FlashcardClozeWrapRepairTests
             foreach (var suffix in new[] { "", "-wal", "-shm" })
             {
                 try { File.Delete(_path + suffix); }
-                catch { /* best effort */ }
+                catch { }
             }
 
             return ValueTask.CompletedTask;

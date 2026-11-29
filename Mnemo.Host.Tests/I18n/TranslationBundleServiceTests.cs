@@ -5,11 +5,6 @@ using Mnemo.Host.I18n;
 
 namespace Mnemo.Host.Tests.I18n;
 
-/// <summary>
-/// Covers the bundle the SPA is actually served, and in particular the English
-/// floor under every other culture: a key nobody has translated must reach the
-/// screen as English words, never as its own identifier.
-/// </summary>
 public sealed class TranslationBundleServiceTests
 {
     [Fact]
@@ -65,7 +60,6 @@ public sealed class TranslationBundleServiceTests
 
         await service.GetBundleAsync("en");
 
-        // One request, not two: English asking English for a floor would recurse.
         Assert.Equal(["en"], source.Requested);
     }
 
@@ -95,8 +89,6 @@ public sealed class TranslationBundleServiceTests
         await service.GetBundleAsync("nb");
         var english = await service.GetBundleAsync("en");
 
-        // The English bundle is cached and handed to every other culture as its
-        // base. Overlaying in place would rewrite it for whoever asks next.
         Assert.Equal("Notes", english["Notes"]["Title"]);
     }
 

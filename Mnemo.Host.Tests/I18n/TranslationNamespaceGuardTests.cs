@@ -5,14 +5,6 @@ using Xunit.Sdk;
 
 namespace Mnemo.Host.Tests.I18n;
 
-/// <summary>
-/// Pins the translation namespaces the host serves. Every module source is registered by
-/// reflection, so losing one is silent: nothing fails to compile, the endpoint still answers,
-/// and the only symptom is screens rendering identifiers where words belong. Moving a
-/// registration is on the near horizon, so the inventory below is checked in rather than
-/// derived, and a namespace leaving it is a regression. A namespace joining it is a new
-/// surface and needs the list extended by hand.
-/// </summary>
 public sealed class TranslationNamespaceGuardTests
 {
     private static readonly string[] ServedNamespaces =
@@ -70,9 +62,6 @@ public sealed class TranslationNamespaceGuardTests
     [Fact]
     public async Task TheGuardCatchesTheModuleSourcesGoingAway()
     {
-        // The module namespaces reach the SPA only because the host can still see the
-        // assembly the modules live in. Keeping the built-in source alone is what that
-        // assembly going away looks like from here.
         var builtInOnly = ServedTranslationBundle.RegisteredSources
             .Where(source => source is EmbeddedBuiltInTranslationSource)
             .ToList();
@@ -85,7 +74,6 @@ public sealed class TranslationNamespaceGuardTests
         var failure = Assert.ThrowsAny<XunitException>(
             () => AssertNothingLost("en", served, bundle.SourceFailures));
 
-        // The namespaces with no second source to fall back on.
         string[] moduleOnly =
         [
             "FlashcardMemory", "FlashcardStats", "Flashcards",
@@ -99,9 +87,6 @@ public sealed class TranslationNamespaceGuardTests
     [Fact]
     public async Task NoRegisteredSourceIsRedundant()
     {
-        // A namespace two sources both fill survives one of them being dropped, so the
-        // inventory above cannot speak for those. Every source has to change the bundle it
-        // is part of, or the guard is blind to whichever one does not.
         var all = ServedTranslationBundle.RegisteredSources;
         var whole = TranslationBundleFingerprint.Hash(
             await ServedTranslationBundle.FromHostComposition().LoadAsync("en"));

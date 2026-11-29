@@ -9,7 +9,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>An SVG in an Anki package is kept as an SVG, cleaned on the way in.</summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiSvgTests
 {

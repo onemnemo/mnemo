@@ -5,11 +5,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>
-/// A numeric field that arrives as a JSON string (a historic writer, an import, a hand edit) reads
-/// as the field's default, the same way the web reader treats it. The block, and the note around
-/// it, still load. Each case also goes back out and in again to show the fallback is stable.
-/// </summary>
 public class BlockJsonStringTypedNumberTests
 {
     private static readonly JsonSerializerOptions Options = new();

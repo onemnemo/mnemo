@@ -11,18 +11,14 @@ namespace Mnemo.Infrastructure.Tests.Flashcards;
 
 public sealed class FlashcardEngineTests
 {
-    /// <summary>A fixed instant, so day snapping lands the same way on every machine and every run.</summary>
     private static readonly DateTimeOffset Now = new(2026, 3, 5, 9, 30, 0, TimeSpan.Zero);
 
     private static readonly FlashcardPreset Preset = FlashcardPreset.CreateStandard(Now);
     private static readonly FlashcardClock Clock = new(new TestTimeProvider(Now));
     private readonly FsrsScheduler _scheduler = new(Clock);
 
-    /// <summary>How many study days out a graduated card landed, which is what its interval means.</summary>
     private static int DueInDays(FlashcardSchedule s, DateTimeOffset now) =>
         Clock.DaysBetween(now, s.DueDate, Preset.DayStartHour);
-
-    // --- Scheduler ---
 
     [Fact]
     public void NewCard_Good_EntersLearning_AtFirstStep()
@@ -32,7 +28,7 @@ public sealed class FlashcardEngineTests
 
         Assert.Equal(FlashcardFsrsState.Learning, next.FsrsState);
         Assert.Equal(0, next.LearningStepIndex);
-        Assert.Equal(1, Math.Round((next.DueDate - now).TotalMinutes)); // first learning step = 1m
+        Assert.Equal(1, Math.Round((next.DueDate - now).TotalMinutes));
     }
 
     [Fact]
@@ -53,7 +49,7 @@ public sealed class FlashcardEngineTests
         var step1 = _scheduler.ApplyGrade(step0, FlashcardReviewGrade.Good, now, Preset);
         Assert.Equal(FlashcardFsrsState.Learning, step1.FsrsState);
         Assert.Equal(1, step1.LearningStepIndex);
-        Assert.Equal(10, Math.Round((step1.DueDate - now).TotalMinutes)); // second step = 10m
+        Assert.Equal(10, Math.Round((step1.DueDate - now).TotalMinutes));
 
         var graduated = _scheduler.ApplyGrade(step1, FlashcardReviewGrade.Good, now, Preset);
         Assert.Equal(FlashcardFsrsState.Review, graduated.FsrsState);
@@ -69,7 +65,7 @@ public sealed class FlashcardEngineTests
 
         Assert.Equal(FlashcardFsrsState.Relearning, next.FsrsState);
         Assert.Equal(1, next.Lapses);
-        Assert.Equal(10, Math.Round((next.DueDate - now).TotalMinutes)); // relearn step = 10m
+        Assert.Equal(10, Math.Round((next.DueDate - now).TotalMinutes));
     }
 
     [Fact]
@@ -80,8 +76,6 @@ public sealed class FlashcardEngineTests
         Assert.EndsWith("m", _scheduler.DescribeInterval(sched, FlashcardReviewGrade.Good, now, Preset));
         Assert.EndsWith("d", _scheduler.DescribeInterval(sched, FlashcardReviewGrade.Easy, now, Preset));
     }
-
-    // --- Session ---
 
     [Fact]
     public async Task Review_Again_RequeuesSameCardInSession()
@@ -95,10 +89,10 @@ public sealed class FlashcardEngineTests
         Assert.Equal("a", session.Current!.Card.Id);
 
         await session.GradeAsync(FlashcardReviewGrade.Again);
-        Assert.False(session.IsFinished);                 // card came back, not gone
+        Assert.False(session.IsFinished);
         Assert.Equal("a", session.Current!.Card.Id);
 
-        await session.GradeAsync(FlashcardReviewGrade.Good); // relearn step completes → graduates
+        await session.GradeAsync(FlashcardReviewGrade.Good);
         Assert.True(session.IsFinished);
     }
 
@@ -118,9 +112,8 @@ public sealed class FlashcardEngineTests
             .Select(i => new FlashcardCardDraft(deck.Id, FlashcardType.Classic, $"Q{i}", "A", Array.Empty<string>(), Array.Empty<FlashcardAttachment>())).ToArray());
 
         var session = await study.StartSessionAsync(new FlashcardSessionRequest(deck.Id, FlashcardSessionMode.Review));
-        Assert.Equal(2, session.Progress.Total);           // only 2 of 5 new cards introduced today
+        Assert.Equal(2, session.Progress.Total);
 
-        // Graduate both with Easy so each new card is introduced exactly once.
         while (!session.IsFinished)
             await session.GradeAsync(FlashcardReviewGrade.Easy);
 
@@ -136,7 +129,6 @@ public sealed class FlashcardEngineTests
         var lib = new FlashcardLibraryService(h.Store, h.Folders, h.Decks, h.Cards, h.Facts, h.Schedules, h.Reviews, h.DailyStats, h.Presets, h.Clock);
         var study = Study(h);
 
-        // NewPerDay 0 keeps new cards out, so only the review budget shapes the queue.
         var preset = await presetSvc.SavePresetAsync(FlashcardPreset.CreateStandard(DateTimeOffset.UtcNow)
             with { Id = "p3", Name = "Cap3", NewPerDay = 0, MaxReviewsPerDay = 3 });
         var deck = await lib.CreateDeckAsync("Caps", null, preset.Id);
@@ -145,7 +137,7 @@ public sealed class FlashcardEngineTests
 
         var session = await study.StartSessionAsync(new FlashcardSessionRequest(deck.Id, FlashcardSessionMode.Review));
 
-        Assert.Equal(3, session.Progress.Total); // 3 of 6 due cards, not all 6
+        Assert.Equal(3, session.Progress.Total);
     }
 
     [Fact]
@@ -157,7 +149,6 @@ public sealed class FlashcardEngineTests
         var now = DateTimeOffset.UtcNow;
 
         await AddReviewCardAsync(h, deckId, "due");
-        // A learning card due sooner than the review card; learning is drawn first regardless.
         await h.AddCardAsync(
             FlashcardStoreHarness.Card("learn", deckId, "Front learn", "Back learn"),
             new FlashcardSchedule("learn", now.AddMinutes(-1), 2d, 5d, 1, 0,
@@ -185,9 +176,9 @@ public sealed class FlashcardEngineTests
 
         var after = (await h.Store.ReadAsync((c, ct) => h.Schedules.GetAsync(c, "a", ct)))!;
         var reviews = await h.Store.ReadAsync((c, ct) => h.Reviews.CountForDeckAsync(c, deckId, ct));
-        Assert.Equal(before.DueDate, after.DueDate);  // schedule untouched
+        Assert.Equal(before.DueDate, after.DueDate);
         Assert.Equal(before.Reps, after.Reps);
-        Assert.Equal(0, reviews);                     // review log untouched
+        Assert.Equal(0, reviews);
     }
 
     [Fact]
@@ -199,7 +190,7 @@ public sealed class FlashcardEngineTests
         await AddReviewCardAsync(h, deckId, "a");
 
         var session = await study.StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Review));
-        await session.GradeAsync(FlashcardReviewGrade.Good); // graduates → finished
+        await session.GradeAsync(FlashcardReviewGrade.Good);
         Assert.True(session.IsFinished);
 
         var undone = await session.UndoAsync();
@@ -207,7 +198,7 @@ public sealed class FlashcardEngineTests
         Assert.False(session.IsFinished);
         Assert.Equal("a", session.Current!.Card.Id);
         var reviews = await h.Store.ReadAsync((c, ct) => h.Reviews.CountForDeckAsync(c, deckId, ct));
-        Assert.Equal(0, reviews); // review row removed
+        Assert.Equal(0, reviews);
     }
 
     [Fact]
@@ -216,7 +207,6 @@ public sealed class FlashcardEngineTests
         await using var h = new FlashcardStoreHarness();
         var deckId = await h.SeedDeckAsync();
         var study = Study(h);
-        // The card was created six days ago but never reviewed; its age is not a review gap.
         var createdAt = DateTimeOffset.UtcNow.AddDays(-6);
         await h.AddCardAsync(FlashcardStoreHarness.Card("a", deckId, "Front a", "Back a"), FlashcardSchedule.NewFor("a", createdAt));
 
@@ -232,7 +222,7 @@ public sealed class FlashcardEngineTests
         await using var h = new FlashcardStoreHarness();
         var deckId = await h.SeedDeckAsync();
         var study = Study(h);
-        await AddReviewCardAsync(h, deckId, "a"); // LastReviewedAt = 8 days ago
+        await AddReviewCardAsync(h, deckId, "a");
 
         var session = await study.StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Review));
         await session.GradeAsync(FlashcardReviewGrade.Good);
@@ -248,7 +238,6 @@ public sealed class FlashcardEngineTests
         var deckId = await h.SeedDeckAsync();
         var study = Study(h);
 
-        // Test drives its own typed-practice queue; the FSRS session must refuse it.
         await Assert.ThrowsAsync<ArgumentException>(() =>
             study.StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Test)));
     }
@@ -265,14 +254,12 @@ public sealed class FlashcardEngineTests
 
         var stats = new FlashcardStatsService(h.Store, h.Reviews, h.TestAttempts, h.Decks, h.Presets, h.Clock);
         var startedAt = DateTimeOffset.UtcNow.AddMinutes(-3);
-        // (GotIt*1 + Close*0.5) / CardsTested * 100 = (2 + 0.5) / 4 * 100 = 62.5
         var attempt = new FlashcardTestAttempt(
             Guid.NewGuid().ToString("N"), deckId, startedAt, DateTimeOffset.UtcNow,
             CardsTested: 4, GotItCount: 2, CloseCount: 1, MissedCount: 1, ScorePct: 62.5);
 
         await stats.RecordTestAttemptAsync(attempt);
 
-        // FSRS state is byte-for-byte untouched.
         var scheduleAfter = (await h.Store.ReadAsync((c, ct) => h.Schedules.GetAsync(c, "a", ct)))!;
         var reviewsAfter = await h.Store.ReadAsync((c, ct) => h.Reviews.CountForDeckAsync(c, deckId, ct));
         Assert.Equal(scheduleBefore.DueDate, scheduleAfter.DueDate);
@@ -281,12 +268,10 @@ public sealed class FlashcardEngineTests
         Assert.Equal(scheduleBefore.FsrsState, scheduleAfter.FsrsState);
         Assert.Equal(reviewsBefore, reviewsAfter);
 
-        // Exactly one test-attempt row, with the score preserved.
         var recorded = await h.Store.ReadAsync((c, ct) => h.TestAttempts.GetRecentAsync(c, deckId, 50, ct));
         Assert.Single(recorded);
         Assert.Equal(62.5, recorded[0].ScorePct, 3);
 
-        // The summary reflects the single attempt (first attempt → no previous).
         var summary = await stats.GetTestSummaryAsync(deckId);
         Assert.True(summary.HasAttempts);
         Assert.Equal(1, summary.AttemptCount);
@@ -314,7 +299,6 @@ public sealed class FlashcardEngineTests
         Assert.Equal(25.0, summary.DeltaVsPrevious!.Value, 3);
         Assert.Equal(75.0, summary.BestScorePct, 3);
 
-        // Trend is chronological (oldest first) for the sparkline.
         var trend = await stats.GetTestTrendAsync(deckId, 10);
         Assert.Equal(new[] { 50.0, 75.0 }, trend.Select(a => a.ScorePct));
     }
@@ -336,8 +320,6 @@ public sealed class FlashcardEngineTests
 
         var logged = await h.Store.ReadAsync((c, ct) => h.Reviews.CountForDeckAsync(c, deckId, ct));
         var stat = await h.Store.ReadAsync((c, ct) => h.DailyStats.GetAsync(c, deckId, h.Clock.TodayKey(FlashcardPreset.DefaultNextDayStartsAtHour), ct));
-        // The new card is answered three times on its way through the learning steps, so the
-        // session logs four answers in all. Only the card that arrived in review spends the cap.
         Assert.Equal(4, logged);
         Assert.Equal(1, stat.ReviewsDone);
         Assert.Equal(1, stat.NewIntroduced);
@@ -354,8 +336,8 @@ public sealed class FlashcardEngineTests
             FlashcardSchedule.NewFor("c1", h.Clock.Now));
 
         var session = await study.StartSessionAsync(new FlashcardSessionRequest(deckId, FlashcardSessionMode.Review));
-        await session.GradeAsync(FlashcardReviewGrade.Good); // new card enters the first learning step
-        await session.GradeAsync(FlashcardReviewGrade.Good); // and advances to the second
+        await session.GradeAsync(FlashcardReviewGrade.Good);
+        await session.GradeAsync(FlashcardReviewGrade.Good);
 
         var pairs = await ReadStatePairsAsync(h, "c1");
         Assert.Equal(

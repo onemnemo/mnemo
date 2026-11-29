@@ -13,10 +13,6 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-/// <summary>
-/// A flag is a card marked for attention, and Anki keeps it per card as one of seven colors. A card
-/// here has a single flag, so it leaves as red and any color comes back as flagged.
-/// </summary>
 [Collection(AnkiPackageFixture.TestCollection)]
 public sealed class FlashcardAnkiFlagTests
 {
@@ -92,7 +88,6 @@ public sealed class FlashcardAnkiFlagTests
         }
     }
 
-    /// <summary>Imports a package into a clean profile and reports each card's flag by its front.</summary>
     private static async Task<Dictionary<string, bool>> ImportAsync(string apkg)
     {
         await using var target = new FlashcardStoreHarness();

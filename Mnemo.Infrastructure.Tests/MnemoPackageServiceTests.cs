@@ -169,9 +169,6 @@ public sealed class MnemoPackageServiceTests
             var collectionId = export.Value.CollectionId;
             Assert.False(string.IsNullOrWhiteSpace(collectionId));
 
-            // The id is the collection's, not the package's: a second export from the same
-            // installation carries the same one, which is what lets a reader say "this came from
-            // here" rather than "this came from some export".
             var second = await service.ExportAsync(tempFile, new MnemoPackageExportOptions());
             Assert.Equal(collectionId, second.Value!.CollectionId);
             Assert.Equal(MnemoPackageKinds.Export, second.Value.Kind);
@@ -198,7 +195,6 @@ public sealed class MnemoPackageServiceTests
             Assert.Equal(MnemoPackageKinds.Backup, mine.Value!.Kind);
             Assert.True(mine.Value.FromThisCollection);
 
-            // The same file read on another installation is a package from somewhere else.
             var elsewhere = new MnemoPackageService([new StaticPayloadHandler("notes", 1)], new MemorySettings(), new NullLogger());
             var theirs = await elsewhere.InspectAsync(tempFile);
             Assert.True(theirs.IsSuccess);
@@ -264,7 +260,6 @@ public sealed class MnemoPackageServiceTests
 
         public string PayloadType { get; }
 
-        /// <summary>The manifest kind the last import handed this handler, for asserting on.</summary>
         public string? LastImportedKind { get; private set; }
 
         public Task<MnemoPayloadExportData> ExportAsync(MnemoPayloadExportContext context, CancellationToken cancellationToken = default)
@@ -291,7 +286,6 @@ public sealed class MnemoPackageServiceTests
         public void Log(Mnemo.Core.Enums.LogLevel level, string category, string message, Exception? exception = null) { }
     }
 
-    /// <summary>Settings that live only for one test, so a collection id is minted per instance.</summary>
     private sealed class MemorySettings : ISettingsService
     {
         private readonly Dictionary<string, object?> _values = new(StringComparer.OrdinalIgnoreCase);

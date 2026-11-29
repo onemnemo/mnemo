@@ -4,10 +4,6 @@ using Mnemo.Infrastructure.Services.Notes.Pdf;
 
 namespace Mnemo.Infrastructure.Tests;
 
-/// <summary>
-/// The composer against the shapes the editor actually saves, rather than one plain span per
-/// block, and against the editor's own layout where the page is meant to read like the screen.
-/// </summary>
 public sealed class NoteTypstEditorParityTests
 {
     private static string Compose(Note note, NotePdfExportOptions? options = null) =>
@@ -34,8 +30,6 @@ public sealed class NoteTypstEditorParityTests
     private static int Occurrences(string text, string needle) =>
         (text.Length - text.Replace(needle, string.Empty, StringComparison.Ordinal).Length) / needle.Length;
 
-    // === A table's children are its own structure ===
-
     [Fact]
     public void Table_cells_print_once()
     {
@@ -47,8 +41,6 @@ public sealed class NoteTypstEditorParityTests
             Assert.Equal(1, Occurrences(typ, cell));
         Assert.True(typ.IndexOf("#table(", StringComparison.Ordinal) < typ.IndexOf("after", StringComparison.Ordinal));
     }
-
-    // === An embedded expression ends before the next span ===
 
     [Fact]
     public void Bold_run_before_a_parenthesis_is_terminated()
@@ -92,8 +84,6 @@ public sealed class NoteTypstEditorParityTests
         Assert.Contains("a #emph[b]; c\n\n", typ);
     }
 
-    // === A newline inside a line is the soft break the editor shows ===
-
     [Fact]
     public void Newline_before_an_inline_equation_breaks_the_line()
     {
@@ -129,13 +119,10 @@ public sealed class NoteTypstEditorParityTests
         Assert.DoesNotContain("\r", typ);
     }
 
-    // === The page's rhythm is the editor's ===
-
     [Fact]
     public void Preamble_sets_the_editor_rhythm()
     {
         var typ = Compose(NoteWith(), new NotePdfExportOptions { BaseFontSizePt = 11f });
-        // A 1.65 line height over a 0.71em cap height, and a 6px gap between blocks on a 16px body.
         Assert.Contains("#set par(leading: 0.94em, spacing: 14.465pt)\n#set block(spacing: 14.465pt)\n", typ);
         Assert.Contains("#show heading: set strong(delta: 0)\n", typ);
     }
@@ -180,15 +167,12 @@ public sealed class NoteTypstEditorParityTests
     [Fact]
     public void Quote_and_callout_stand_off_their_neighbours_as_on_screen()
     {
-        // A 10px margin and the padding the editor gives each, with the line box's slack inside.
         var typ = Compose(NoteWith(
             Leaf(BlockType.Quote, InlineSpan.Plain("a voice")),
             Leaf(BlockType.Callout, InlineSpan.Plain("an aside"))), new NotePdfExportOptions { BaseFontSizePt = 11f });
         Assert.Contains("#block(above: 12.045pt, below: 12.045pt, inset: (top: 6.545pt, bottom: 6.545pt, left: 11pt), stroke: (left: 3pt + rgb(\"#9e9e9e\")))[#emph[a voice]]", typ);
         Assert.Contains("#block(width: 100%, above: 12.045pt, below: 12.045pt, inset: (top: 13.42pt, bottom: 13.42pt, x: 11pt), radius: 3pt, fill: rgb(\"#f2f2f3\"))[an aside]", typ);
     }
-
-    // === Numbered items count as the editor counts them ===
 
     [Fact]
     public void Numbered_items_count_up_in_document_order()
@@ -253,8 +237,6 @@ public sealed class NoteTypstEditorParityTests
             "][second]\n\n",
             typ);
     }
-
-    // === The composer's own output parses ===
 
     [TypstFact]
     public void Editor_shapes_compile_with_vendored_typst()

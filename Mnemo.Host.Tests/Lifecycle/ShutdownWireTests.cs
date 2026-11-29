@@ -5,12 +5,6 @@ using Xunit;
 
 namespace Mnemo.Host.Tests.Lifecycle;
 
-/// <summary>
-/// The closing handler and the SPA agree on one event name, and nothing but this binds them: a
-/// rename on either side takes the exit prompt and the closing save away without a compile
-/// error anywhere. The client's constant is read out of its source so the two sides are held to
-/// each other rather than each to its own copy.
-/// </summary>
 public sealed class ShutdownWireTests
 {
     private const string ClientTypesFile = "mnemo-web/src/events/types.ts";
