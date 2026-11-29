@@ -20,7 +20,6 @@ export interface ZoomMenuProps {
   ref?: Ref<HTMLDivElement>
 }
 
-/** The zoom commands and the minimap switch, opened from the percentage in the map card's place. */
 export function ZoomMenu({ open, onZoomIn, onZoomOut, onZoomReset, onFit, mode, onMode, ref }: ZoomMenuProps) {
   const t = useT()
   const zoomIn = useShortcutLabel("mindmap.zoom-in")

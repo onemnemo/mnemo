@@ -1,7 +1,3 @@
-/**
- * The projector end to end: a stored document in, a scene the renderer can draw without asking
- * anything else out.
- */
 
 import { describe, expect, it, vi } from "vitest"
 
@@ -50,7 +46,6 @@ const branch = (from: string, to: string, over: Partial<MindmapEdge> = {}): Mind
   ...over,
 })
 
-/** Root, two branches, one grandchild under the second. */
 const SAMPLE: MindmapDocument = {
   id: "m",
   elements: [node("r"), node("a"), node("b"), node("deep")],
@@ -120,7 +115,6 @@ describe("a projected element", () => {
 })
 
 describe("the ink on a root", () => {
-  /** The root, styled by a template that pairs the solid fill with the ink that reads on it. */
   const inkOn = (own: MindmapElement["style"]): string | undefined =>
     projectScene({ ...SAMPLE, elements: [node("r", { style: own }), node("a")] }, options()).elements.find(
       (element) => element.id === "r",
@@ -176,8 +170,6 @@ describe("branch colour", () => {
   })
 
   it("reaches the branches themselves, not only the nodes", () => {
-    // The defect that made a coloured map draw entirely in slate grey: the edge has to carry the
-    // colour, and it has to be the child's, so a branch reads as one thing from its first segment.
     const document = { ...SAMPLE, canvas: { defaultTemplateId: RAINBOW.id } }
     const scene = projectScene(document, options())
 
@@ -279,8 +271,6 @@ describe("the document as a whole", () => {
   })
 
   it("falls back to the shipped default when a map names a template that is gone", () => {
-    // A deleted template must not strip a map back to bare theme defaults; the desktop resolves the
-    // same way, so the two apps agree about what a map with a dangling reference looks like.
     const scene = projectScene({ ...SAMPLE, canvas: { defaultTemplateId: "gone" } }, options())
 
     expect(scene.elements).toHaveLength(4)
@@ -325,8 +315,6 @@ describe("frames", () => {
         id: "f",
         kind: "frame",
         content: { $type: "frame", title: "Group", childIds },
-        // Deliberately nowhere near its members: a frame is wherever they are, and a stored box that
-        // still decided anything would put this one somewhere else.
         x: 0,
         y: 0,
         width: 10,
@@ -340,7 +328,6 @@ describe("frames", () => {
     projectScene(document, options()).elements.find((e) => e.id === "f")!
 
   it("takes their bounds from their members, not from what was stored", () => {
-    // Members span 100,100 to 400,250, and the frame stands 18 off that with a 22 strip on top.
     expect(frameOf(withFrame(["s1", "s2"]))).toMatchObject({
       x: 82,
       y: 60,
@@ -354,7 +341,6 @@ describe("frames", () => {
   })
 
   it("keep their stored box when nothing is left to derive one from", () => {
-    // A group with no area is one nobody could see to drop anything back into.
     expect(frameOf(withFrame([]))).toMatchObject({ x: 0, y: 0, width: 10, height: 10, childCount: 0 })
   })
 
@@ -365,31 +351,16 @@ describe("frames", () => {
   })
 })
 
-/**
- * What an edit costs the renderer.
- *
- * Every committed edit folds into a whole new document and reprojects it, and the canvas is a
- * memoized component per element. So whether an edit costs one render or five thousand comes down
- * entirely to whether the elements nobody touched come back as the objects they already were. Both
- * directions are the assertion: shared where nothing changed, and fresh wherever anything did,
- * including the several things that change an element without touching the element.
- *
- * Every test here holds one measurer set across its calls, because a different set is a different
- * box for the same words and is treated as a change like any other. The fixtures are built per test
- * rather than shared at module scope, so nothing depends on the order the file runs in.
- */
 describe("projecting the same element twice", () => {
   const shared = (over: Partial<ProjectOptions> = {}): ProjectOptions =>
     options({ measurers: measurersFrom(estimateWidth), ...over })
 
-  /** Root, two branches, one grandchild under the second, in objects nobody else has seen. */
   const fresh = (): MindmapDocument => ({
     id: "m",
     elements: [node("r"), node("a"), node("b"), node("deep")],
     edges: [branch("r", "a"), branch("r", "b"), branch("b", "deep")],
   })
 
-  /** One committed edit, folded the way `applyDelta` folds one: touched ids replaced, the rest left. */
   const edit = (document: MindmapDocument, id: string, over: Partial<MindmapElement>): MindmapDocument => ({
     ...document,
     elements: document.elements!.map((element) => (element.id === id ? { ...element, ...over } : element)),
@@ -421,9 +392,6 @@ describe("projecting the same element twice", () => {
   })
 
   it("hands back what a projection with nothing cached would have produced", () => {
-    // The whole risk of a memo is that it is right about identity and wrong about content, which no
-    // identity assertion can catch. A second measurer set misses every entry, so this is the same
-    // document projected with the memo cold.
     const document = fresh()
     const opts = shared()
 
@@ -438,7 +406,6 @@ describe("projecting the same element twice", () => {
     const opts = shared()
 
     const before = projectScene(document, opts)
-    // The elements are the same objects; only the template the map resolves against changed.
     const after = projectScene({ ...document, canvas: { defaultTemplateId: RAINBOW.id } }, opts)
 
     expect(find(after, "a")).not.toBe(find(before, "a"))
@@ -475,7 +442,6 @@ describe("projecting the same element twice", () => {
 
     expect(find(after, "a")).not.toBe(find(before, "a"))
     expect(find(after, "a").childCount).toBe(1)
-    // Its sibling gained nothing and is the object it already was.
     expect(find(after, "b")).toBe(find(before, "b"))
   })
 
@@ -519,8 +485,6 @@ describe("projecting the same element twice", () => {
 
     const pending = projectScene(document, opts(undefined, measurers))
     const arrived = projectScene(document, opts(new Map([["note:n1", { label: "Kidneys" }]]), measurers))
-    // The resolution map is rebuilt on every document change, so this is a different object saying
-    // the same thing, which is what a reference node sees on every unrelated edit.
     const again = projectScene(document, opts(new Map([["note:n1", { label: "Kidneys" }]]), measurers))
 
     expect(find(arrived, "n")).not.toBe(find(pending, "n"))
@@ -558,9 +522,7 @@ describe("projecting the same element twice", () => {
     expect(find(moved, "s2")).toBe(find(before, "s2"))
   })
 
-  it("shares nothing at all across a reload, which parses a whole new document", () => {
-    // A reload and an import both replace every element object, identical content or not. Sharing
-    // across one would mean a scene element outliving the document it was projected from.
+  it("shares nothing across a reload", () => {
     const document = fresh()
     const opts = shared()
 

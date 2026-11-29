@@ -12,22 +12,10 @@ import { useMindmapCaptureInfo, useSaveMindmapTemplate } from "../api"
 
 export interface SaveTemplateDialogProps {
   mapId: string
-  /** The node the capture starts at, or null when the dialog is shut. */
   rootId: string | null
   onClose: () => void
 }
 
-/**
- * Turns a styled branch into a template other maps can wear.
- *
- * How deep it can go is asked of the server rather than counted here, for the same reason the
- * capture itself happens there: the walk that decides which style stands for a depth band has a
- * tie-break in it, and a picker counting levels its own way would offer one the capture then skips.
- *
- * The count arrives after the dialog is already up, so the level row is the last thing to settle.
- * That is the right way round: the name is what the user came to type, and making them wait on a
- * request before they can start typing it would be a spinner in front of a text field.
- */
 export function SaveTemplateDialog({ mapId, rootId, onClose }: SaveTemplateDialogProps) {
   const t = useT()
   const mm = (key: string) => t("Mindmap", key)
@@ -38,12 +26,10 @@ export function SaveTemplateDialog({ mapId, rootId, onClose }: SaveTemplateDialo
   const [name, setName] = useState("")
   const [levels, setLevels] = useState(1)
 
-  // A fresh node is a fresh capture: whatever was typed for the last one is not a starting point.
   useEffect(() => {
     setName("")
   }, [rootId])
 
-  // Everything by default, since a branch styled three deep was styled three deep on purpose.
   const available = info.data?.availableLevels ?? 0
   useEffect(() => {
     setLevels(Math.max(1, available))

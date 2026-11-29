@@ -113,43 +113,25 @@ import { useImageMenu } from "./useImageMenu"
 import { useRadialRing } from "./useRadialRing"
 import { useMindmapRefs } from "../scene/useRefs"
 
-/** No rules at all: every node falls through to the theme. Stable, so it does not reproject a scene. */
+/** Stable so it does not reproject a scene. */
 const EMPTY_TEMPLATES: MindmapTemplates = { defaultId: "", templates: [], builtInIds: [] }
 
 const NO_SUBTREE: readonly string[] = []
 
-/** How far a duplicate sits from what it was copied from. Far enough to be two nodes, near enough to be a pair. */
 const DUPLICATE_STEP = 48
 
-/**
- * What a node is assumed to be before anything has measured it.
- *
- * A brand new node has no text, so this is the empty-label box the measurer would produce anyway. It
- * only has to be close: it decides where the node is put, and the projector measures it properly on
- * the very next frame.
- */
+/** Assumed size of a new node until the projector measures it on the next frame. */
 const NEW_NODE_SIZE = { width: 68, height: 30 }
 
-/**
- * One open map.
- *
- * The document and the templates are two queries because they change on completely different clocks:
- * a map changes on every edit, the template library changes when someone saves a template. Projecting
- * them together is memoized on both, so an edit reprojects and a theme flip does not.
- *
- * Selection lives here rather than in the canvas because it is what every piece of chrome is about.
- * The canvas writes the ring straight to the DOM; this only ever hears about it once per gesture.
- */
+// Selection lives here since every piece of chrome depends on it.
 export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
   const t = useT()
   const map = useMindmap(mapId ?? null)
   const templates = useMindmapTemplates()
-  // The loaded revision goes in, or a fresh editor believes it holds revision zero and reads the
-  // first notice for its own map as somebody else's write.
+  // Without the loaded revision a fresh editor reads its own first notice as someone else's write.
   const editor = useMindmapEditor(mapId ?? null, map.data?.revision)
   useDrainOnExit(editor)
   const actionFor = useLocalActions("mindmap")
-  // A map made a moment ago opens with its title ready to type over.
   const [newlyMade] = useState(() => isFresh(mapId))
   useEffect(() => () => forgetFresh(mapId), [mapId])
   const rename = useMapRename(mapId, map.data?.title, newlyMade)
@@ -163,45 +145,34 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
   const [shape, setShape] = useState<ShapeType>("rectangle")
   const [selectMode, setSelectMode] = useState<SelectMode>("box")
   const toolbar = useRef<ToolbarCommands>(null)
-  /** Where the ring is and which key is holding it open, while it is open. Null when it is not. */
-  // Tracked continuously rather than sampled when the key goes down, because a key event carries no
-  // position of its own and the ring has to open where the hand already is.
+  // Tracked continuously because a key event has no position of its own.
   const pointer = useRef<Point | null>(null)
   const stage = useRef<HTMLDivElement>(null)
   const corner = useRef<HTMLDivElement>(null)
   const presets = useToolPresets()
   const [docked, setDocked] = useState<DockEdge>("bottom")
-  // The canvas writes the camera here on every frame and the view dock reads it, so a pan repaints the
-  // minimap without re-rendering the route. A ref rather than state for exactly that reason.
+  // The canvas writes the camera here each frame so the minimap repaints without a route render.
   const minimapCamera = useRef<MinimapSink["current"]>(null)
-  /** The node this edit created. Abandoning the edit takes it away again. */
   const blank = useRef<string | null>(null)
-  /** Bumped when a label opens, so a commit that comes back late does not close the field that replaced it. */
+  /** Bumped when a label opens so a late commit cannot close the field that replaced it. */
   const editSession = useRef(0)
-  /** The node whose branch is being saved as a template, for as long as the dialog is up. */
   const [capturing, setCapturing] = useState<string | null>(null)
   const closeCapture = useCallback(() => {
     setCapturing(null)
-    // After the modal has put focus back on its opener.
+    // Runs after the modal has put focus back on its opener.
     setTimeout(() => focusCanvas(stage.current), 0)
   }, [])
-  /** The node waiting on a reference to point at, and which library it is being picked from. */
   const [picking, setPicking] = useState<
     { id: string; target: RefTarget } | { id: null; target: RefTarget; at: Point } | null
   >(null)
 
-  // Waits for the templates to settle, not to succeed. They style a map rather than make one, so a
-  // library that cannot be read costs the map its template rules and nothing else; refusing to draw
-  // until they arrive turns a styling problem into a blank page that says "Loading" forever.
+  // Waits for the templates to settle and does not need them to succeed.
   const styling = templates.isPending ? null : (templates.data ?? EMPTY_TEMPLATES)
 
-  // What the map's note and deck nodes point at, resolved before the projector runs so a reference
-  // is laid out around the title it reads as rather than around a blank that arrives late.
+  // Note and deck references are resolved before projection. Each is laid out around its title.
   const refs = useMindmapRefs(map.data)
 
-  // Boxes are measured in the page's own faces, so the first projection waits for them and every
-  // later batch of fonts projects again. A map measured in the fallback face would overlap
-  // itself for as long as the page stayed open.
+  // Projection waits for the fonts because a box measured in the fallback face would overlap other nodes.
   const fontEpoch = useFontEpoch()
 
   const scene = useMemo(() => {
@@ -221,11 +192,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
 
   const { open: starter, close: closeStarter, placement: starterAt } = useStarter(newlyMade, scene, runtime, stage)
 
-  /**
-   * Descendants from the document rather than the scene, so a collapsed subtree still travels with
-   * the node it hangs off. Memoized per node because a drag asks once per gesture and a big branch
-   * is not free to walk.
-   */
   const subtreeOf = useMemo(() => {
     if (!hierarchy) {
       return () => NO_SUBTREE
@@ -242,13 +208,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     }
   }, [hierarchy])
 
-  /**
-   * The map was deleted while it was open.
-   *
-   * Walked out of rather than left up. Everything on this page acts on a document that is not there
-   * any more: the canvas draws the last copy the cache happens to hold, and every control on it
-   * would send a write to a map id the server has forgotten.
-   */
+  // Controls would otherwise write to a map id the server no longer has.
   useEffect(() => {
     if (!editor.closed) {
       return
@@ -257,7 +217,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     navigate("mindmap", { replace: true })
   }, [editor.closed, t])
 
-  // An edit, an undo or another session's change can all take something out from under a selection.
   useEffect(() => {
     if (!scene) {
       return
@@ -280,9 +239,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
       }
       void editor.apply(moveOps(scene, moves), { label: t("Mindmap", "Move") })
 
-      // A second batch, so joining or leaving a group is its own undo. Dragging a node onto a frame
-      // is one action to the hand but two to the document, and someone who only wanted the node back
-      // where it was should not have to un-join it first.
+      // A second batch so joining or leaving a group is its own undo step.
       const regroup = scene ? regroupOps(scene, moves) : []
       if (regroup.length > 0) {
         void editor.apply(regroup, {
@@ -308,11 +265,9 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
 
   const commitResize = useCallback(
     (id: string, box: ResizeBox) => {
-      // Rounded for the same reason a move is: a stored size is a number someone will read back, and
-      // the fractional part of it is the pointer's noise rather than anything anyone meant.
+      // Rounded because a stored size is a whole number.
       const ops: MindmapOp[] = [op.set(id, { wh: [Math.round(box.width), Math.round(box.height)] })]
-      // Every grip but the bottom-right one moves the anchor too, and a size committed without its
-      // position would slide the box out from under the corner that was not being held.
+      // Every grip except bottom-right also moves the anchor. Size and position commit together.
       const before = boxes.get(id)
       if (
         !before ||
@@ -364,13 +319,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, t],
   )
 
-  /**
-   * Where a new child of this node goes.
-   *
-   * Worked out here rather than left to the server, because layout is freeform until Arrange and a
-   * node the server places at no position lands on the origin, on top of the root. Both of the ways
-   * to gain a child, typing one and pasting one, ask this.
-   */
+  // Layout is freeform until Arrange so a node placed at no position ends up on the origin.
   const childSpot = useCallback(
     (parentId: string, size: { width: number; height: number } = NEW_NODE_SIZE): Point | null => {
       const parent = hierarchy && boxes.get(parentId)
@@ -395,7 +344,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [boxes, hierarchy],
   )
 
-  /** The pointer in canvas coordinates, or null when it is not over the map. */
   const pointerOnCanvas = useCallback((): Point | null => {
     const at = pointer.current
     const bounds = stage.current?.getBoundingClientRect()
@@ -406,7 +354,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     return canvas.toCanvas(bounds.left + at.x, bounds.top + at.y)
   }, [])
 
-  /** The middle of what is on screen, in canvas coordinates. Where something with nothing to hang off goes. */
   const viewportCentre = useCallback((): Point => {
     const bounds = stage.current?.getBoundingClientRect()
     const canvas = runtime.current
@@ -423,7 +370,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
   const imageMenuOpen = imageMenu.isOpen
   const openImageMenuFromPill = imageMenu.openFromPill
 
-  /** Adds a child and puts the caret in it. */
   const addChild = useCallback(
     async (parentId: string) => {
       const at = childSpot(parentId)
@@ -431,8 +377,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
         return
       }
       const result = await editor.apply(
-        // Unpinned: the spot is only there so the node does not land on the origin, and a guess
-        // should not outrank the layout the way a position someone dragged it to does.
+        // Unpinned so an Arrange can still move the new node.
         [op.addNodes([{ ref: "n", t: "", xy: [at.x, at.y], pin: false }], parentId)],
         { label: t("Mindmap", "AddNode") },
       )
@@ -447,7 +392,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [childSpot, editor, t],
   )
 
-  /** A sibling is a child of the same parent. A node with no parent gets a child instead. */
   const addSibling = useCallback(
     (id: string) => {
       const parentId = hierarchy?.byId.get(id)?.parentId ?? null
@@ -456,7 +400,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [addChild, hierarchy],
   )
 
-  // Require a promise so shutdown callers can await persistence instead of discarding the write.
+  // Returns a promise. Shutdown can await the save.
   const endEdit = useCallback(
     (id: string, result: FieldResult): Promise<unknown> => {
       const wasBlank = blank.current === id
@@ -471,13 +415,11 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
           return Promise.resolve()
         case "delete":
           setEditing(null)
-          // Taking the box away retracts the step that made it, so the pair costs no undo presses.
+          // Removing the box retracts the step that created it. The pair is one undo step.
           return editor.apply([op.del([id])], { label: t("Mindmap", "Delete"), retracts: id })
         case "set": {
-          // The field stays up until the document carries what it committed. Closed first, the node
-          // would draw its old label for the round trip and then snap to the new one, a flicker on
-          // every commit; the field already shows the new one, so it is the thing to keep on screen.
-          // Only this field is closed: a label opened on another node meanwhile stays open.
+          // The field stays up until the document holds the committed value. The label does not flash.
+          // Only this field closes. A label opened on another node stays open.
           const session = editSession.current
           return editor.apply([op.set(id, commit.patch)], { label: t("Mindmap", "Rename") }).finally(() => {
             if (editSession.current === session) {
@@ -490,24 +432,12 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, scene, t],
   )
 
-  /**
-   * Opens a node's label for typing, unless it has no label of its own.
-   *
-   * A note or deck reference reads as its target's title, which is the target's to change; and the
-   * edit protocol's text slot for those two kinds is a plain-text conversion, so committing one
-   * would quietly replace the reference with the words it happened to be showing. They are not
-   * editable here at all. A link, which does have a title of its own, still is.
-   *
-   * A picture is not editable either, for a plainer reason: there is nothing to type. Opening a field
-   * over one would put a caret on a photo and commit an empty string over the file it points at.
-   */
   const beginEdit = useCallback(
     (id: string) => {
       const content = scene?.elements.find((candidate) => candidate.id === id)?.content
       if (!content || !labelEditable(content)) {
         return
       }
-      // An equation asked for by a field that never opened is not a thing this edit wants.
       forgetOpenIntent(id)
       editSession.current += 1
       setEditing(id)
@@ -515,10 +445,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [scene],
   )
 
-  /**
-   * A double click, which is how a label asks to be edited, except on a reference: there it opens
-   * what the node points at, which is the thing anyone double clicking one is after.
-   */
   const activate = useCallback(
     (id: string) => {
       const content = scene?.elements.find((candidate) => candidate.id === id)?.content
@@ -535,14 +461,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [beginEdit, pickImage, scene],
   )
 
-  /**
-   * A press on a node's own chrome rather than on the node.
-   *
-   * Every part acts at once and leaves the selection alone. Ticking a box is not selecting the node
-   * the box is on, a reference's mark is a way to leave the map rather than a way to pick something
-   * on it, and letting a pin go is a thing you do to a node you can already see. A picture's options
-   * pill is the exception: its menu acts on the picture, so the picture is selected as it opens.
-   */
+  // A picture's options pill selects the picture because its menu acts on it.
   const pressChrome = useCallback(
     (id: string, part: NodeChrome) => {
       const content = scene?.elements.find((candidate) => candidate.id === id)?.content
@@ -574,17 +493,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, openImageMenuFromPill, pickImage, scene, t],
   )
 
-  /**
-   * Turns the selected node into a different kind of node.
-   *
-   * The words come with it, because they are what is on screen and nobody converting a line into a
-   * task meant to lose the line. Four kinds are made of nothing else and land straight away. The
-   * other three point at something, which is a question rather than a conversion: a link is asked
-   * for as an address, and the two reference kinds open the picker on their own library.
-   *
-   * An address that will not open is refused rather than stored. The gate is the same function that
-   * follows a link, so a link node that exists is a link node that goes somewhere.
-   */
+  // An address that will not open is refused by the same check that follows a link.
   const changeKind = useCallback(
     async (kind: NodeKind, on?: string) => {
       const id = on ?? (selection.primary?.kind === "element" ? selection.primary.id : null)
@@ -608,8 +517,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
       const typed = await dialog.prompt({
         title: t("Mindmap", "LinkUrlTitle"),
         message: t("Mindmap", "LinkUrlDescription"),
-        // Only when the node is already showing an address, which is the paste-then-convert route.
-        // Anything looser guesses, and a guess here becomes the stored destination.
+        // Shown only when the node already holds an address so a guess is never filled in.
         defaultValue: /^https?:\/\//i.test(carried) ? carried : "",
         placeholder: "https://",
         confirmLabel: t("Mindmap", "Save"),
@@ -631,7 +539,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, refs, scene, selection, t],
   )
 
-  /** What the picker came back with. It lands on the node the picker was opened for. */
   const pickRef = useCallback(
     (targetId: string) => {
       if (!picking) {
@@ -646,7 +553,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
         void editor.apply([op.set(picking.id, { content })], { label: t("Mindmap", "ChangeType") })
         return
       }
-      // Asked for before the node existed, so a picker closed with nothing picked leaves nothing behind.
+      // Asked for before the node exists. A closed picker leaves nothing behind.
       const xy: [number, number] = [Math.round(picking.at.x), Math.round(picking.at.y)]
       const style = presets.nodeStyle ? { nodeShape: presets.nodeStyle } : undefined
       void editor
@@ -663,12 +570,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, picking, presets.nodeStyle, t],
   )
 
-  /**
-   * Puts a new element where the pointer said, and hands the map back to the select tool.
-   *
-   * A planted element belongs to nothing: it is its own cluster with no parent, which is what makes
-   * it different from Tab's child. Its position is the click, so nothing has to be worked out.
-   */
+  // The element is its own cluster and has no parent. A Tab child has one.
   const plant = useCallback(
     async (armed: MindmapTool, at: Point, extra?: { opens?: "equation"; shape?: ShapeType }) => {
       setTool("select")
@@ -680,13 +582,11 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
 
       const created = result?.createdIds?.n
       if (created && armed === "image") {
-        // Nothing to type into: the empty image is selected and waits for a file.
         setSelection(selectOnly("element", created))
         return
       }
       if (created) {
-        // A shape with no label is still a shape someone meant to draw, so it is not taken back the
-        // way an unlabelled node is.
+        // A shape with no label is kept. An unlabelled node is not.
         blank.current = armed === "shape" ? null : created
         if (extra?.opens === "equation") {
           openWithEquation(created)
@@ -698,21 +598,14 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, shape, presets.nodeStyle, t],
   )
 
-  /**
-   * Puts a frame around whatever the sweep caught.
-   *
-   * The box is worked out here rather than left to the server, with the helper the projector uses,
-   * because a frame's drawn bounds come from its members: a stored box that disagreed would jump the
-   * first time anything inside it moved.
-   */
+  // The box comes from the projector's helper so the frame does not jump when a member moves.
   const group = useCallback(
     async (ids: readonly string[]) => {
       setTool("select")
       const caught = new Set(ids)
       const members: string[] = []
       const memberBoxes: FrameMemberBox[] = []
-      // Walked in document order rather than in the order the sweep found them, so the membership
-      // list reads the same way the map does.
+      // Walked in document order. The member list matches the map.
       for (const element of scene?.elements ?? []) {
         if (caught.has(element.id)) {
           members.push(element.id)
@@ -739,8 +632,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
 
       const created = result?.createdIds?.n
       if (created) {
-        // Straight into the title, since a group is a thing someone made in order to call it
-        // something. Left unnamed it is still a group, so this edit is not one that takes it back.
+        // An unnamed group stays a group so no step is retracted.
         setSelection(selectOnly("element", created))
         setEditing(created)
       }
@@ -748,14 +640,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, scene, t],
   )
 
-  /**
-   * Joins two elements as a branch where one can go under the other, or as a link otherwise, and
-   * takes the connector away if they are already joined.
-   *
-   * The prototype's connect gesture could only add, and taking a connector away meant selecting the
-   * line and pressing Delete. Drawing the same connector twice is not a thing anyone means, so the
-   * second draw is the natural place to put the undo.
-   */
   const connect = useCallback(
     (fromId: string, toId: string, link: boolean) => {
       setTool("select")
@@ -777,15 +661,8 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, map.data, presets.connector, t],
   )
 
-  /**
-   * Hands the whole map to the layout engine.
-   *
-   * The sizes go with it. Every node is as wide as its rendered text and the server has never seen
-   * the font, so the measurements the projector already made are the only honest ones there are.
-   *
-   * A named arrangement is chosen and applied in one step: the server writes it onto every cluster
-   * in the same batch as the moves it produced, so one undo puts back both.
-   */
+  // The server has never seen the font so the projector's measurements are the only accurate ones.
+  // A named arrangement is one batch so one undo reverts both.
   const arrange = useCallback(
     (algorithm?: LayoutAlgorithm) => {
       void editor.arrange(arrangeSizes(scene), { label: t("Mindmap", "Layout") }, algorithm)
@@ -793,13 +670,11 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, scene, t],
   )
 
-  /** Whether Arrange now would move anything, measured exactly as the arrange it stands for. */
   const countArrange = useCallback(
     (signal: AbortSignal) => editor.countArrange(arrangeSizes(scene), signal),
     [editor, scene],
   )
 
-  /** What the whole map looks like, as opposed to what one selected thing looks like. */
   const mapStyle = useCallback(
     (patch: Parameters<typeof op.layout>[0]) => {
       void editor.apply([op.layout(patch)], { label: t("Mindmap", "StyleMap") })
@@ -807,12 +682,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, t],
   )
 
-  /**
-   * The map's palette, on the document and on every cluster that pinned one of its own.
-   *
-   * A cluster's template outranks the document's, so a document-only write leaves a map carrying one
-   * unchanged. `palettePlan` has the rest.
-   */
+  // A cluster's template outranks the document's so a document-only write leaves the map unchanged.
   const setPalette = useCallback(
     (id: string) => {
       void editor.apply(palettePlan(id, map.data?.clusters ?? []), { label: t("Mindmap", "StyleMap") })
@@ -820,13 +690,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, map.data, t],
   )
 
-  /**
-   * The arrangement to show as chosen.
-   *
-   * Null when the clusters disagree, which they can: arrangement is a per-cluster setting and a map
-   * with two trees can genuinely have one of each. Lighting the first one found would say something
-   * untrue about the other.
-   */
+  // Arrangement is set per cluster so lighting the first one found would misstate the others.
   const algorithm = useMemo((): LayoutAlgorithm | null => {
     const clusters = map.data?.clusters ?? []
     const named = new Set(clusters.map((cluster) => cluster.layoutAlgorithm).filter(Boolean))
@@ -836,7 +700,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
       : null
   }, [map.data])
 
-  /** What a copy or a cut would carry off, with each node's subtree under it. */
   const capture = useCallback(
     (placeAt?: Parameters<typeof captureSelection>[3], lookOf?: Parameters<typeof captureSelection>[4]) =>
       map.data && hierarchy
@@ -845,7 +708,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [hierarchy, map.data, selection],
   )
 
-  /** Selects the copies of the nodes that were selected. */
   const selectCreated = useCallback((result: MindmapOpsResult | null | undefined) => {
     const created = pastedSelection(result?.createdIds ?? {})
     if (created.length > 0) {
@@ -853,7 +715,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     }
   }, [])
 
-  /** Says when a copy, cut or duplicate had to leave shapes, text, frames, images or lines out. */
   const reportShortfall = useCallback(
     (taken: Capture) => {
       const shortfall = hierarchy
@@ -866,16 +727,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [hierarchy, selection, t],
   )
 
-  /**
-   * Holds a copy of the selection. An empty selection leaves the last copy alone rather than clearing it.
-   *
-   * Captured where it is drawn, which a paste then moves as one piece. The absolute coordinates are
-   * meaningless anywhere else, but the distances between them are the shape of the branch, and that is
-   * what a paste has to arrive with.
-   *
-   * Each node keeps the style it is drawn with, so a copy pasted at another depth or into another
-   * map still looks the same.
-   */
+  // Positions are kept relative to each other so a paste keeps the branch shape.
   const copySelection = useCallback(() => {
     const taken = capture(
       map.data ? offsetPlacement(map.data, scene?.elements ?? [], 0, 0) : undefined,
@@ -894,7 +746,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     return taken
   }, [boxes, capture, hierarchy, map.data, reportShortfall, scene, styling])
 
-  /** Includes collapsed descendants removed by the server cascade. */
   const withDescendants = useCallback(
     (ids: readonly string[]): ReadonlySet<string> => {
       const reached = new Set(ids)
@@ -912,25 +763,14 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
 
   const cutSelection = useCallback(() => {
     const taken = copySelection()
-    // Only what the copy actually carried. A selection can hold a shape the capture left behind, and
-    // a cut that took it away would be removing something nothing is holding on to.
+    // A shape the capture left out is not held anywhere so it stays.
     if (taken.ids.length > 0) {
       const detach = scene ? detachOps(scene, withDescendants(taken.ids)) : []
       void editor.apply([...detach, op.del(taken.ids)], { label: t("Mindmap", "Cut") })
     }
   }, [copySelection, editor, scene, t, withDescendants])
 
-  /**
-   * Puts the held copy down, under the selected node.
-   *
-   * Under rather than beside, because a mindmap is written by hanging things off other things and the
-   * node you have selected is the one you are working on. With nothing selected it is centred on the
-   * pointer, or on the middle of the screen when the pointer is not over the map.
-   *
-   * Placed here rather than left to the server for the reason a new child is, and moved as one piece
-   * so the branch keeps its shape. One op for the whole thing however deep it is: the add op plants a
-   * nested subtree in a single step, so a paste of forty nodes is one undo.
-   */
+  // One op covers the whole paste so it is one undo step.
   const pasteCopy = useCallback(async () => {
     const { specs: held, links, size: heldSize, footprint } = heldCopy()
     if (held.length === 0) {
@@ -947,7 +787,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
       y: Math.round(centre.y - size.height / 2),
     }
 
-    // Moved down as one piece until no node of it lands on a node already there.
     const anchor = captureAnchor(held)
     let placed = held
     if (anchor) {
@@ -967,17 +806,8 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     selectCreated(result)
   }, [childSpot, editor, pointerOnCanvas, scene, selectCreated, selection, t, viewportCentre])
 
-  /**
-   * A second copy of the selection, a step down and to the right of the first.
-   *
-   * Each one is planted under the parent of what it was copied from, so a duplicated child is a
-   * sibling rather than a child of itself. One op per top and one batch, because a selection can span
-   * parents and an add op plants under one.
-   *
-   * The step is what makes it visible as a second thing. A copy sent with no coordinates would land
-   * on the origin rather than beside what it came from, and one sent with the same coordinates would
-   * sit exactly on top of it, which reads as nothing having happened.
-   */
+  // Each copy goes under the parent of its original so a duplicated child stays a sibling.
+  // At the same spot the copy would look as if nothing happened.
   const duplicateSelection = useCallback(async () => {
     if (!map.data) {
       return
@@ -1000,7 +830,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
   const deleteSelection = useCallback(() => {
     const ops: MindmapOp[] = []
     if (selection.elements.size > 0) {
-      // Detach ends before deletion so the change remains one undo step.
+      // Detach ends before deleting. The whole change is one undo step.
       if (scene) {
         ops.push(...detachOps(scene, withDescendants([...selection.elements])))
       }
@@ -1014,14 +844,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     }
   }, [editor, scene, selection, t, withDescendants])
 
-  /**
-   * Moves a node out one level, taking its place right after the parent it just left.
-   *
-   * Only a grandparent makes this a `reparent` the server can take: the op needs either an `under`
-   * or an `xy`, never neither, so a depth-one node has nowhere to go without inventing a new root
-   * position. The grandparent is always a strict ancestor of the node it is adopting, so this can
-   * never fold a node under its own descendant.
-   */
+  // A grandparent is the target so a depth-one node cannot be outdented.
   const outdent = useCallback(
     (id: string) => {
       const grandparentId = grandparentOf(hierarchy, id)
@@ -1034,17 +857,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, hierarchy, t],
   )
 
-  /**
-   * Restyles every selected edge in one step, and everything below it when asked.
-   *
-   * One op per edge, since an edge style is written to one edge at a time, but one batch: pressing
-   * Dashed with four edges selected is one decision and has to be one undo, and so is pressing it
-   * with a branch of forty.
-   *
-   * Taking a style away is a different op from setting one. The protocol merges a patch member by
-   * member and reads a missing member as "leave it alone", so there is no value for "unset this";
-   * clearing means sending what the edge should keep with the cleared member left out.
-   */
+  // Clearing sends the style that remains because a missing member is left alone.
   const styleEdges = useCallback(
     (patch: EdgeStyle, deep = false) => {
       const ids = new Set(selection.edges)
@@ -1079,7 +892,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, hierarchy, map.data, selection, t],
   )
 
-  /** Restyles every selected node. The bulk form exists, so more than one is still a single op. */
   const styleNodes = useCallback(
     (patch: ElementStyle) => {
       const ids = [...selection.elements]
@@ -1110,13 +922,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, scene, selection, t],
   )
 
-  /**
-   * Holds every selected node where it is, or hands them all back to the layout.
-   *
-   * One op per node rather than a bulk form, because there is no bulk form for a pin: it is not a
-   * style, and the subtree op only carries styles. A selection is what someone can point at, so the
-   * batch is small even when the map is not.
-   */
+  // One op per node since there is no bulk form for a pin.
   const pinNodes = useCallback(
     (pinned: boolean) => {
       const ids = [...selection.elements]
@@ -1131,14 +937,8 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, selection, t],
   )
 
-  /**
-   * The align controls, or null when this selection is not something to line up.
-   *
-   * Free elements only, and two or more of them. A node's position is the layout's to decide, so a
-   * branch lined up against a shape would come apart at the next arrange and the control would read
-   * as broken. A selection mixing the two gets no bar rather than a bar that only moves half of what
-   * is highlighted.
-   */
+  // Only free elements can be aligned since a node's position belongs to the layout.
+  // A mixed selection gets no bar since the bar would move only part of it.
   const align = useMemo((): AlignControl | null => {
     if (!scene || selection.elements.size < ALIGN_MIN) {
       return null
@@ -1163,8 +963,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     return {
       canDistribute: canDistribute(selected),
       apply: (which) => {
-        // One batch, so lining six things up is one press and one Ctrl+Z. Rounded for the same reason
-        // a drag is: a stored coordinate is where the user put something, not a float.
+        // One batch so the whole alignment is one undo step. Rounded because a stored coordinate is whole.
         const moves = planAlign(which, selected, (id) => boxes.get(id))
         void editor.apply(moveOps(scene, moves), {
           label: t("Mindmap", which.startsWith("distribute") ? "Distribute" : "Align"),
@@ -1173,19 +972,8 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     }
   }, [boxes, editor, scene, selection, t])
 
-  /**
-   * The colour control, or null when nothing coloured is selected.
-   *
-   * It sets the colour of what is highlighted, and nothing else. Writing every pick down the whole
-   * branch a node sits in repaints its parent, its grandparent and every cousin hanging off them.
-   * The subtree is reachable as an option inside the panel, and it starts at the selected node
-   * rather than at the top of its branch.
-   *
-   * Clearing is a different op from setting. The protocol merges a patch member by member and reads
-   * a missing member as "leave it alone", so there is no value meaning "unset this"; handing a node
-   * back to its branch means sending what it should keep with the stroke left out. `style_subtree`
-   * carries no such flag, so a deep reset is written one node at a time.
-   */
+  // It sets the selected nodes only since a whole branch would repaint its parent and cousins too.
+  // The subtree op has no clear flag so a deep reset is per node.
   const color = useMemo((): ColorControl | null => {
     const ids = [...selection.elements]
     if (!scene || ids.length === 0) {
@@ -1198,9 +986,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     }
 
     const children = hierarchy ? childrenIds(hierarchy, primaryId) : []
-    // Read off the stored document: the scene's stroke is already resolved through the cascade, so it
-    // cannot tell a colour somebody chose from one the node inherited. Auto only while every selected
-    // node inherits.
+    // Read from the stored document. The scene's stroke is already resolved and hides inherited colours.
     const stored = new Map(map.data?.elements?.map((candidate) => [candidate.id, candidate]))
     const inherited = ids.every((id) => stored.get(id)?.style?.stroke == null)
     return {
@@ -1208,8 +994,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
       color: accentOf(element),
       inherited,
       inheritedColor: inherited ? accentOf(element) : element.branchColor,
-      // Only when one node is selected and there is something under it. A multi-selection can span
-      // several branches, and "and everything under all of these" is not one thing to picture.
       hasSubtree: ids.length === 1 && children.length > 0,
       below: ids.length === 1 && hierarchy ? descendantsOf(hierarchy, primaryId).length : 0,
       branching: element.branchColor !== undefined,
@@ -1240,34 +1024,17 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     }
   }, [editor, hierarchy, map.data, scene, selection, t])
 
-  /** Whether an edge has no colour of its own, read off the stored document for the same reason. */
   const edgeInherits = useCallback(
     (edgeId: string) => map.data?.edges?.find((candidate) => candidate.id === edgeId)?.style?.color == null,
     [map.data],
   )
 
-  /**
-   * The one selected node, or null when there is not exactly one.
-   *
-   * Two controls hang off this, for the same reason the branch swatch does. A capture reads a
-   * subtree from one root, and a kind change rewrites one node's content and may have to ask what
-   * it should point at; a selection spanning several has no single answer to either.
-   */
   const soleNode =
     selection.elements.size === 1 && selection.primary?.kind === "element" ? selection.primary.id : null
 
-  /**
-   * Everything the node bar's overflow menu offers.
-   *
-   * These are things a node is told to do rather than ways it can be styled, which is why they are
-   * gathered here and not next to the style controls. Collapsing and saving a template both ask for
-   * one node with something under it; the rest work on the whole selection.
-   */
   const nodeActions = useMemo((): NodeActions => {
     const branchy = soleNode && hierarchy && childrenIds(hierarchy, soleNode).length > 0 ? soleNode : null
-    // What a delete actually removes: the selection, plus every descendant each selected node takes
-    // with it. Collapsed descendants are absent from the scene but not from the document, and a
-    // delete reaches those too, so this reads the hierarchy rather than what happens to be drawn.
+    // The delete count includes collapsed descendants. They exist only in the document.
     const reached = reachedBySelection(hierarchy, selection.elements)
     return {
       onPin: pinNodes,
@@ -1321,8 +1088,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
       }
       const typed = text.trim()
       const edge = scene?.edges.find((candidate) => candidate.id === id)
-      // An unchanged label costs no revision and no undo step. An emptied one is sent, because an
-      // empty string is how the edit protocol says to take a label away.
+      // An emptied label is sent because an empty string removes it.
       if (!edge || (edge.label ?? "") === typed) {
         return Promise.resolve()
       }
@@ -1358,8 +1124,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
   })
   const openRing = radial.openRing
 
-  // Selecting the match is what marks it: the ring is the canvas's one way of pointing at a node,
-  // and a found node left unselected would be centred and then indistinguishable from its neighbours.
   const find = useMindmapFind({
     mapId: mapId ?? null,
     revision: map.data?.revision,
@@ -1369,25 +1133,18 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     onReveal: (id) => setSelection(selectElements([id])),
   })
 
-  /**
-   * The keyboard, as the catalog defines it.
-   *
-   * Nothing here decides which key does what. The press is resolved to one of the module's actions
-   * first and this only says what each action does, which is what makes every one of them
-   * rebindable from Settings and what keeps the map's shortcuts in the one list the app shows.
-   */
+  // Each press resolves to a catalog action so every shortcut stays rebindable from Settings.
   const onKeyDown = useCallback(
     (event: KeyboardEvent) => {
       if (isTyping(event.target)) {
         return
       }
 
-      // The ring owns the keyboard while it is up. It reads its own release from the window, and
-      // everything else the map answers to would be a second thing happening inside one gesture.
+      // The ring reads its own release from the window. The map ignores keys while it is open.
       if (radial.open) {
         return
       }
-      // So does an open image menu, including the moment before it has taken the focus.
+      // An open image menu also takes the keys even before it has focus.
       if (imageMenuOpen) {
         return
       }
@@ -1404,7 +1161,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
         return
       }
 
-      // Checked before the tools, since V is both the select tool and its box.
+      // Checked before the tools. V is both the select tool and its box.
       const mode = SELECT_MODE_OF_ACTION[hit.actionId]
       if (mode) {
         event.preventDefault()
@@ -1416,7 +1173,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
       const tooled = TOOL_OF_ACTION[hit.actionId]
       if (tooled) {
         event.preventDefault()
-        // A held key repeats, and a press that toggles a group would flicker it open and shut.
+        // Repeats are ignored since a toggling key would flicker on and off.
         if (event.repeat) {
           return
         }
@@ -1428,17 +1185,13 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
 
       switch (hit.actionId) {
         case "mindmap.radial":
-          // Hold, flick, release. Guarded on the repeat because holding a key fires it about thirty
-          // times a second, and each one would reopen the ring around a pointer that had moved on.
+          // Repeats are ignored since a held key would reopen the ring.
           if (!event.repeat) {
             event.preventDefault()
             openRing(parseChord(hit.chord).key)
           }
           return
 
-        // Tab and Enter are the outliner's two moves, and they are why a mindmap is faster to write
-        // than a diagram. Both are only reached when nothing is being typed into, since the guard
-        // above hands every key to the field while one is open.
         case "mindmap.add-child":
           event.preventDefault()
           if (primary) void addChild(primary)
@@ -1457,9 +1210,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
           return
         case "mindmap.edit-edge-label":
           event.preventDefault()
-          // A selected edge is what the label belongs to; with a node selected it is the node's own
-          // text. Below the label threshold the pill is display: none, so an editor opened there
-          // could never blur.
+          // Below the label threshold the pill is hidden so an editor opened there could never lose focus.
           if (selection.primary?.kind === "edge" && bandForZoom(zoom) !== "bare") {
             setEditingEdge(selection.primary.id)
           } else if (primary) {
@@ -1534,13 +1285,8 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
             closeStarter()
             return
           }
-          // A gesture in progress first: Escape means "never mind this", and a drag, resize, marquee
-          // or connect line half finished is the most recent thing the user asked for, same as an
-          // armed tool below. Cancelling it also puts every moved element back, so the selection it
-          // leaves behind is the one from before the gesture, not a half-committed one.
+          // A gesture in progress is cancelled first so the elements it moved are restored.
           runtime.current?.cancelGesture()
-          // An armed tool next: Escape is "never mind", and the thing most recently asked for is
-          // the thing it should take back.
           if (isOneShot(tool)) {
             setTool("select")
             return
@@ -1628,8 +1374,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
         }}
       />
 
-      {/* The toolbar and the ring float inside this, not under it, so the map keeps the whole pane. The
-          mark is what a flyout measures itself against before deciding which way to open. */}
       <div
         ref={stage}
         data-mm-pane
@@ -1641,7 +1385,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
           }
         }}
         onPointerLeave={(event) => {
-          // Chrome portalled over the map counts as leaving; the pointer is still over the pane.
+          // Chrome portalled over the map is not a leave. Check whether the pointer is still inside.
           const bounds = stage.current?.getBoundingClientRect()
           const inside =
             bounds &&
@@ -1691,8 +1435,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
           />
         </ImageSlotMap.Provider>
 
-        {/* Not while a label is being typed: the bar would sit over the field, and none of what it
-            offers is a thing anyone reaches for mid-word. */}
         {editing === null && editingEdge === null && !imageMenu.isOpen ? (
           <DockedEdgeContext.Provider value={docked}>
             <MindmapSelectionBar
@@ -1737,8 +1479,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
           ref={corner}
           zoom={zoom}
           onZoomBy={(factor) => runtime.current?.zoomBy(factor)}
-          // Through the same anchored arithmetic every other zoom uses, so a reset lands on exactly 1
-          // and leaves the middle of the view where it was.
           onZoomReset={() => runtime.current?.zoomBy(1 / (runtime.current?.viewport().zoom ?? 1))}
           onFit={() => runtime.current?.fit()}
           scene={scene}
@@ -1773,8 +1513,6 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
       </div>
 
       {scene.elements.length === 0 ? (
-        // Reachable by emptying a map, and it has to say so: an empty canvas and a broken one look
-        // identical, and the one thing the user cannot tell from the outside is which they have.
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <div className="flex flex-col items-center gap-2 text-ink-3">
             <AppIcon name="common/sitemap" size={22} />
@@ -1788,23 +1526,18 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
       <RefPicker target={picking?.target ?? null} onPick={pickRef} onClose={() => setPicking(null)} />
 
       {editor.reloaded ? (
-        // Said rather than swallowed, because a reload costs the undo stack. Someone who reaches for
-        // Ctrl+Z after one and finds nothing there has no way to tell a lost history from a broken
-        // button.
+        // Shown because a reload clears the undo stack. An empty Ctrl+Z needs an explanation.
         <Pill>{t("Mindmap", "MapChangedElsewhere")}</Pill>
       ) : editor.rejected ? (
         <Pill>{t("Mindmap", "EditRejected")}</Pill>
       ) : templates.isError ? (
-        // Said rather than swallowed. The map is drawn, but every node is a neutral card and every
-        // branch is grey, and a map that looks like that for a reason nobody mentioned reads as a
-        // rendering fault rather than as a library that could not be read.
+        // Shown because the map draws unstyled without its templates. That would look like a fault.
         <Pill>{t("Mindmap", "TemplatesUnavailable")}</Pill>
       ) : null}
     </div>
   )
 }
 
-/** Every element's rendered size, as an arrange hands them to the server. */
 function arrangeSizes(scene: Scene | null): Record<string, [number, number]> {
   const sizes: Record<string, [number, number]> = {}
   for (const element of scene?.elements ?? []) {
@@ -1830,20 +1563,11 @@ function Notice({ icon, title, spinning }: { icon: string; title: string; spinni
   )
 }
 
-/** Whether this node is already collapsed, so the ring's one control toggles rather than only closes. */
 function collapsed(scene: { elements: readonly { id: string; collapsed?: boolean }[] } | null, id: string): boolean {
   return scene?.elements.find((element) => element.id === id)?.collapsed === true
 }
 
-/**
- * Who changed hands in a drag: what was dropped into a frame, and what was taken out of one.
- *
- * Joining asks for the whole element to be inside the frame and leaving asks for none of it to be,
- * so a member left straddling the edge stays a member and a stranger overlapping a corner does not
- * become one. Both are measured against the frame as it was drawn when the drop happened, since its
- * box comes from its members and would otherwise already have grown around whatever was let go
- * beside it.
- */
+// Leaving needs none of the element inside. Measure against the frame as drawn before the drop.
 function regroupOps(scene: Scene, moves: readonly MovedElement[]): FrameOp[] {
   const frames = scene.elements.filter((element) => element.kind === "frame")
   if (frames.length === 0) {
@@ -1878,7 +1602,7 @@ function regroupOps(scene: Scene, moves: readonly MovedElement[]): FrameOp[] {
       continue
     }
     const was = memberOf.get(move.id) ?? null
-    // Its frame travelled with it, which is the group being moved rather than anything leaving it.
+    // Its frame moved with it. The member is not leaving the frame.
     if (was && moved.has(was)) {
       continue
     }
@@ -1886,8 +1610,7 @@ function regroupOps(scene: Scene, moves: readonly MovedElement[]): FrameOp[] {
     const dropped = { x: move.x, y: move.y, width: element.width, height: element.height }
     let home: SceneElement | null = null
     for (const frame of frames) {
-      // Frames do not nest, so overlapping ones are the only way an element sits inside two. The
-      // smaller is the one someone aimed at; the larger is the one that happens to be behind it.
+      // Frames do not nest. An element can sit inside two only where they overlap.
       if (moved.has(frame.id) || !contains(frame, dropped)) {
         continue
       }

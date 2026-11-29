@@ -17,7 +17,6 @@ function transfer(data: Record<string, string>): Pick<DataTransfer, "getData"> {
   return { getData: (type: string) => data[type] ?? "" }
 }
 
-/** A PNG header claiming this size, padded out past the placeholder byte floor. */
 function pngDataUri(width: number, height: number): string {
   const bytes = new Uint8Array(96)
   bytes.set(PNG_HEAD)

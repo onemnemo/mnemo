@@ -31,7 +31,6 @@ describe("clampBar", () => {
   it("keeps a bar over something near the left edge fully on the pane", () => {
     const placed = clampBar({ x: 10, y: 400 }, BAR, PANE)
 
-    // The anchor is the bar's centre, so the left edge is half a bar to the left of it.
     expect(placed.x - BAR.width / 2).toBeGreaterThanOrEqual(0)
   })
 
@@ -44,7 +43,6 @@ describe("clampBar", () => {
   it("drops a bar over something at the top down far enough to be seen", () => {
     const placed = clampBar({ x: 500, y: 4 }, BAR, PANE)
 
-    // The anchor is the bar's bottom, so a bar at the very top needs a whole bar's height below it.
     expect(placed.y).toBe(BAR.height + BAR_GAP)
   })
 
@@ -63,9 +61,7 @@ describe("clampBar", () => {
     expect(clampBar({ x: 500, y: 4 }, BAR, PANE, top).y).toBe(top.top + BAR.height + BAR_GAP)
   })
 
-  it("puts the bar on the pane rather than off it when the pane is smaller than the bar", () => {
-    // A window dragged short has no position that satisfies both limits. Being visible at the top
-    // beats being correct about the toolbar and gone.
+  it("puts the bar on the pane when the pane is smaller than the bar", () => {
     const placed = clampBar({ x: 40, y: 30 }, BAR, { width: 120, height: 80 })
 
     expect(placed).toEqual({ x: BAR.width / 2 + BAR_GAP, y: BAR.height + BAR_GAP })
@@ -98,8 +94,6 @@ describe("nextPlacement", () => {
   })
 
   it("does not measure on a frame it is not going to write", () => {
-    // The whole idle cost of following a map that is sitting still. Reading a size is a layout read,
-    // and the great majority of frames are frames where nothing moved.
     let measured = 0
     const measure = () => {
       measured += 1
@@ -113,10 +107,7 @@ describe("nextPlacement", () => {
     expect(measured).toBe(1)
   })
 
-  it("compares the unclamped anchor, not where the bar ended up", () => {
-    // A bar pinned against the top of the pane has the same position for a range of anchors. If the
-    // clamped value were what got remembered, the bar would stay stuck there after the map moved
-    // back down, because the comparison would keep saying nothing changed.
+  it("compares the unclamped anchor", () => {
     const first = nextPlacement({ world: { x: 100, y: 1 }, toPane, measure: () => sizes, last: null })
     const second = nextPlacement({ world: { x: 100, y: 4 }, toPane, measure: () => sizes, last: first!.anchor })
 
@@ -126,7 +117,6 @@ describe("nextPlacement", () => {
 })
 
 describe("flyoutSide", () => {
-  // The pane, offset the way a real one is: the map starts below the app's header.
   const PANE_SPAN = { top: 120, bottom: 820 }
 
   it("opens above a control with room over it", () => {
@@ -140,24 +130,19 @@ describe("flyoutSide", () => {
   })
 
   it("flips below a bar clamped against the top of the pane", () => {
-    // Where the old panel went behind the header: a node near the top of the map has its bar pushed
-    // down to the pane's edge, and there is nothing above it to open into.
     const control = { top: PANE_SPAN.top + BAR_GAP, bottom: PANE_SPAN.top + BAR_GAP + 40 }
 
     expect(flyoutSide(control, PANE_SPAN, 200)).toBe("below")
   })
 
   it("takes the roomier side when the pane is too short for either", () => {
-    // A window dragged short has no side that fits. Losing the bottom of a panel beats losing its top.
     const short = { top: 0, bottom: 300 }
 
     expect(flyoutSide({ top: 80, bottom: 120 }, short, 400)).toBe("below")
     expect(flyoutSide({ top: 200, bottom: 240 }, short, 400)).toBe("above")
   })
 
-  it("measures against the pane rather than the window", () => {
-    // The same control, judged twice. Against the window it has 300 pixels over it and stays above;
-    // against the pane it has 60 and has to flip, because the rest of that space is the header.
+  it("measures against the pane's bounds", () => {
     const control = { top: 300, bottom: 340 }
 
     expect(flyoutSide(control, { top: 0, bottom: 900 }, 220)).toBe("above")
@@ -190,9 +175,6 @@ describe("edgeAnchor", () => {
   })
 
   it("puts every routing where that routing's own label goes", () => {
-    // All three agree today, which is a property of the geometry rather than a coincidence: a
-    // symmetric cubic's midpoint and an elbow's bend both land on the mean of the anchors. The bar
-    // asks the shape anyway, so it stays on the label if the geometry ever stops agreeing.
     for (const routing of ["curve", "straight", "orthogonal"] as const) {
       const anchor = edgeAnchor(routing, from, to)
       expect(anchor).toEqual(edgeShape(routing, anchorsFor(from, to)).label)
@@ -213,7 +195,6 @@ describe("barScale", () => {
   it("clamps a shrunk bar by the size it is drawn at", () => {
     const toPane = (point: { x: number; y: number }) => point
     const measure = () => ({ bar: BAR, pane: PANE })
-    // Near the right edge: a full-size bar is pushed further in than the same bar drawn at 70%.
     const full = nextPlacement({ world: { x: 990, y: 400 }, toPane, measure, last: null })!
     const shrunk = nextPlacement({ world: { x: 990, y: 400 }, toPane, measure, last: null, scale: 0.7 })!
     expect(shrunk.at.x).toBeGreaterThan(full.at.x)

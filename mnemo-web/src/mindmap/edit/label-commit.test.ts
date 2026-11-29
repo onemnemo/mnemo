@@ -1,9 +1,3 @@
-/**
- * What closing a field writes: nothing for an edit that changed nothing, a delete for a node made
- * for the edit and left blank, the text slot for a title or source, and the content with its runs
- * and their plain projection for a label that is its own to format.
- */
-
 import { describe, expect, it } from "vitest"
 
 import { defaultTextStyle, type InlineSpan } from "@/notes/model/types"

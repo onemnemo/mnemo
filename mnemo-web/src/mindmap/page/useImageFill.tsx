@@ -15,7 +15,6 @@ import { fileFromImageUrl, imageUrlOf, mayCarryImage } from "./dropped-image"
 import { isImageSlot, refitImage, slotAt, type Box } from "./image-fill"
 import { isTyping } from "./route-guards"
 
-/** The gap between pictures placed together, so a handful of them arrives as a row and not as a pile. */
 const IMAGE_STEP = 16
 
 interface ImageFillHost {
@@ -28,24 +27,16 @@ interface ImageFillHost {
   readonly viewportCentre: () => Point
 }
 
-/**
- * Every way a picture reaches the canvas: the picker behind an empty image, a drop, and a paste.
- *
- * A drop or paste aimed at an empty image fills it and places any further files beside it; one aimed
- * anywhere else places new images, as it always has.
- */
 export function useImageFill({ mapId, editor, scene, selection, setSelection, runtime, viewportCentre }: ImageFillHost) {
   const t = useT()
   const input = useRef<HTMLInputElement>(null)
-  /** The empty image the open picker is for. */
   const pickingFor = useRef<string | null>(null)
-  // An upload takes seconds, and the placeholder it lands in is read again from the scene as it is then.
+  // Read again when an upload ends because the placeholder may have changed.
   const latest = useRef(scene)
   useEffect(() => {
     latest.current = scene
   }, [scene])
 
-  // An upload state belongs to an empty image that is still there. Deleted, undone or filled, it goes.
   useEffect(() => {
     if (!scene) {
       return
@@ -63,13 +54,6 @@ export function useImageFill({ mapId, editor, scene, selection, setSelection, ru
     [t],
   )
 
-  /**
-   * Puts pictures on the canvas in a row, centred on a point or starting at a left edge.
-   *
-   * One edit each rather than one batch, so a drop of ten is ten undo steps: each upload can fail on
-   * its own, and a batch would have to either hold the finished ones hostage to the last or claim an
-   * edit that never happened.
-   */
   const placeImages = useCallback(
     async (files: readonly File[], at: Point, from: "centre" | "left" = "centre") => {
       let left: number | null = from === "left" ? at.x : null
@@ -95,8 +79,7 @@ export function useImageFill({ mapId, editor, scene, selection, setSelection, ru
           }
           left = x + width + IMAGE_STEP
         } catch (error) {
-          // The rest are abandoned: whatever stopped this one is likely to stop the next, and a toast
-          // per file is not a report.
+          // The rest are skipped because the same error would likely stop them too.
           failed(error)
           return
         }
@@ -105,14 +88,6 @@ export function useImageFill({ mapId, editor, scene, selection, setSelection, ru
     [editor, failed, setSelection, t],
   )
 
-  /**
-   * Fills an empty image with the first file, as one undoable edit that refits the box about its
-   * centre, and lines the rest up to its right.
-   *
-   * The files may still be on their way from a web page, and the placeholder says so meanwhile. A
-   * placeholder already uploading ignores the new files. When the fill does not happen (the fetch or
-   * upload failed, or the placeholder went away meanwhile) the rest are not placed either.
-   */
   const fillWith = useCallback(
     async (id: string, files: () => Promise<readonly File[]>) => {
       if (!isImageSlot(latest.current?.elements.find((element) => element.id === id))) {
@@ -162,7 +137,6 @@ export function useImageFill({ mapId, editor, scene, selection, setSelection, ru
     [editor, failed, mapId, placeImages, t],
   )
 
-  /** Opens the picker for an empty image. What it brings back is settled when it arrives. */
   const pick = useCallback(
     (id: string) => {
       if (imageSlotOf(mapId, id) === "uploading") {
@@ -175,8 +149,7 @@ export function useImageFill({ mapId, editor, scene, selection, setSelection, ru
   )
 
   const onDragOver = useCallback((event: DragEvent) => {
-    // A dragged link that turns out not to be a picture is still refused on drop, with a reason, which
-    // beats the webview navigating away to it. A label being typed into keeps its own text drags.
+    // A dropped link that is not a picture is refused here. The webview must not navigate to it.
     if (!event.defaultPrevented && !inLabelField(event.target) && mayCarryImage([...event.dataTransfer.types])) {
       event.preventDefault()
       event.dataTransfer.dropEffect = "copy"
@@ -195,7 +168,7 @@ export function useImageFill({ mapId, editor, scene, selection, setSelection, ru
         return
       }
 
-      // Read now: a drag's data is gone once the drop event returns.
+      // Read at once. Drag data is gone after the drop event returns.
       const dropped = imageFilesOf(event.dataTransfer)
       const url = dropped.length > 0 ? null : imageUrlOf(event.dataTransfer)
       if (dropped.length === 0 && !url) {
@@ -218,8 +191,6 @@ export function useImageFill({ mapId, editor, scene, selection, setSelection, ru
 
   const onPaste = useCallback(
     (event: ClipboardEvent) => {
-      // Only a picture is taken here. Text on the clipboard belongs to whatever is being typed into,
-      // and the map's own copy of a branch never went to the system clipboard at all.
       if (isTyping(event.target)) {
         return
       }
@@ -246,7 +217,7 @@ export function useImageFill({ mapId, editor, scene, selection, setSelection, ru
         const files = Array.from(event.target.files ?? [])
         const id = pickingFor.current
         pickingFor.current = null
-        // Cleared first, or choosing the same file twice in a row would be no change and no event.
+        // Cleared first. Picking the same file again still fires a change event.
         event.target.value = ""
         if (id && files.length > 0) {
           void fillWith(id, async () => files)
@@ -258,7 +229,6 @@ export function useImageFill({ mapId, editor, scene, selection, setSelection, ru
   return { picker, pick, onDragOver, onDrop, onPaste }
 }
 
-/** Inside a field being typed into, including the label editor's own atoms, which are not editable. */
 function inLabelField(target: EventTarget | null): boolean {
   return isTyping(target) || (target as Element | null)?.closest?.("[data-mm-editor]") != null
 }

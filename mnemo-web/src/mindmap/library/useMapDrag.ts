@@ -8,9 +8,7 @@ import type { Box, TreeDragHandle, TreeDropTarget } from "@/library/tree/geometr
 import type { TreeDrag } from "@/library/useLibraryDrag"
 import { toast } from "@/stores/toast"
 
-/** Marks a folder card, row or crumb a map or folder can be dropped on. An empty value is the root. */
 export const DROP_ATTRIBUTE = "data-drop-folder"
-/** Marks what inside a draggable surface keeps its own pointer, such as the overflow button. */
 export const NO_DRAG_ATTRIBUTE = "data-no-drag"
 
 export function mapHandle(id: string, label: string): TreeDragHandle {
@@ -41,7 +39,6 @@ function sameTarget(a: TreeDropTarget | null, b: TreeDropTarget | null): boolean
   )
 }
 
-/** The drop zone drawn at the pointer, so a hidden or scrolled out one never matches. */
 function resolve(pointer: Point): TreeDropTarget | null {
   for (const hit of document.elementsFromPoint(pointer.x, pointer.y)) {
     const element = hit.closest(`[${DROP_ATTRIBUTE}]`)
@@ -55,7 +52,6 @@ function resolve(pointer: Point): TreeDropTarget | null {
   return null
 }
 
-/** The pointer drag of the maps home, dropping a map or folder on a folder card, row or crumb. */
 export function useMapDrag(): TreeDrag {
   const t = useT()
   const { folders, items } = useLibraryData()

@@ -45,7 +45,6 @@ const MAP_FORMAT_CAPTIONS: Record<string, string> = {
   "mindmaps.mnemo": "TransferFormatCaptionMnemo",
 }
 
-/** Mounted once in the library; renders only while the store holds a target. */
 export function MindmapTransferOverlay() {
   const target = useMindmapTransfer((state) => state.target)
   const close = useMindmapTransfer((state) => state.close)
@@ -117,7 +116,7 @@ function MindmapTransfer({ target, onClose }: { target: MindmapTransferTarget; o
     const outcome = await imports.importReady((rows) =>
       runMindmapImport({ uploadIds: rows.map((row) => row.uploadId!), conflictPolicy: policy, targetFolderId }),
     )
-    // An import can restore maps, folders and templates, so the whole key is stale.
+    // An import can restore maps and templates. The whole key is then stale.
     await client.invalidateQueries({ queryKey: mindmapKey })
     invalidateLibrary(client)
     setBusy(false)
@@ -145,8 +144,7 @@ function MindmapTransfer({ target, onClose }: { target: MindmapTransferTarget; o
         title: common("ExportCompleteTitle"),
         downloaded: common("TransferExportFinished"),
       })
-      // A dismissed chooser leaves the dialog where it was, with the format still picked. Closing
-      // it would read as "done" for a file that does not exist.
+      // Closing would read as "done" for a file that was never picked.
       if (!told) return
 
       onClose()

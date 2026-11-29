@@ -1,5 +1,3 @@
-/** Line edits atomically rebox absolute points into relative stored geometry. */
-
 import type { MovedElement } from "../interaction/controller"
 import type { ShapeContent } from "../model/document"
 import { op, type MindmapOp } from "../model/ops"
@@ -151,7 +149,6 @@ function elementsOf(scene: Scene): Map<string, SceneElement> {
   return built
 }
 
-/** Detaches ends before deletion so the change remains one undo step. */
 export function detachOps(scene: Scene, deleted: ReadonlySet<string>): MindmapOp[] {
   const elements = elementsOf(scene)
   const boxAt = (id: string): Box | undefined => elements.get(id)

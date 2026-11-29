@@ -7,7 +7,6 @@ import { FindField, findCountText } from "./FindField"
 import { FindSteps } from "./FindSteps"
 import type { MindmapFind } from "./useMindmapFind"
 
-/** Find in the page bar: the field takes the place of the map's tools until Escape brings them back. */
 export function FindPageBarField({ find }: { find: MindmapFind }) {
   const t = useT()
   return (

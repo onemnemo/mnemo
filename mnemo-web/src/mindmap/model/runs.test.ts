@@ -11,7 +11,7 @@ const text = (value: string, style: Partial<InlineSpan["style"]> = {}): InlineSp
 })
 
 describe("flattenRuns", () => {
-  // These four are the server's projection rule; a change on one side has to land on the other.
+  // These four match the server projection rule. Change both sides together.
   it("spells text as itself, an equation as its source, a fraction as n over d", () => {
     const runs: InlineSpan[] = [
       text("a"),

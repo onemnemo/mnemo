@@ -17,13 +17,6 @@ import { useFolderMenuEntries, useMapMenuEntries } from "./useLibraryMenuEntries
 const ROW_CLASS =
   "flex w-full items-center gap-3 rounded-xl bg-canvas px-3 py-2.5 text-left transition-shadow shadow-[0_0_0_1px_var(--line-soft)] hover:shadow-[0_0_0_1px_var(--line)]"
 
-/**
- * The list view.
- *
- * Same subjects and same verbs as the grid, in a shape that trades the thumbnail for a scannable
- * column of names. The overflow lives at the end of the row rather than floating over art, which is
- * why it is always visible here and hover-only on a card.
- */
 export function FolderRow({
   folder,
   actions,
@@ -63,8 +56,6 @@ export function FolderRow({
             <span className="block truncate text-[13px] font-medium text-ink">{folder.folder.name}</span>
             <span className="mt-0.5 block truncate text-[11.5px] text-ink-3">{meta}</span>
           </span>
-          {/* Space held for the menu, which is positioned over it. Without the gap the name could run
-              under the button on a narrow window. */}
           <span className="size-7 shrink-0" />
         </button>
 
@@ -132,6 +123,5 @@ export function MapRow({
   )
 }
 
-/** Always visible in a row: there is no thumbnail behind it to keep clean. */
 const MENU_CLASS =
   "grid size-7 place-items-center rounded-md text-ink-3 transition-colors hover:bg-frame-active hover:text-ink"

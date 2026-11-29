@@ -16,14 +16,6 @@ import { useDeleteMindmap, useDuplicateMindmap, useRenameMindmap } from "../api"
 import { useLibraryView } from "./store"
 import { useNewMap } from "./useNewMap"
 
-/**
- * The library's verbs, in one place because the grid and the list offer the same ones and a card and
- * a row must not disagree about what "delete" asks first.
- *
- * Each verb owns whatever it has to ask or offer afterwards. A menu item that opens a dialog and a
- * menu item that acts immediately look identical, so the decision belongs with the action rather
- * than with whichever surface happened to render the row.
- */
 export function useLibraryActions() {
   const t = useT()
   const mm = (key: string) => t("Mindmap", key)
@@ -58,7 +50,6 @@ export function useLibraryActions() {
   }
 
   return {
-    /** True while any of them is in flight, which is what disables the New button. */
     busy:
       creating ||
       rename.isPending ||
@@ -68,7 +59,6 @@ export function useLibraryActions() {
       renameLibraryFolder.isPending ||
       move.isPending,
 
-    /** Makes a map in the folder on screen and opens it, so there is nothing to answer first. */
     createMapHere: () => newMap(folderId),
 
     createFolderHere: () => createFolder(folderId),
@@ -120,7 +110,6 @@ export function useLibraryActions() {
     },
 
     async deleteFolder(folder: LibraryFolder, leaving: boolean) {
-      // Walk out of the folder being deleted once it is gone, so the view never shows a dead folder.
       const removed = await removeLibraryFolder(folder)
       if (removed && leaving) openFolder(folder.parentId)
     },

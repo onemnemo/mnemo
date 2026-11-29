@@ -12,12 +12,6 @@ import type { LibraryActions } from "../useLibraryActions"
 import { LibraryContextMenu } from "./LibraryMenu"
 import { useMapMenuEntries } from "./useLibraryMenuEntries"
 
-/**
- * The three most recently touched maps, wherever they are filed.
- *
- * Deliberately not folder-scoped: this is the row that gets you back to what you were doing, and a
- * map two folders down is exactly the one that is hard to find again by browsing.
- */
 export function RecentStrip({
   maps,
   folderNames,
@@ -56,10 +50,6 @@ export function RecentStrip({
   )
 }
 
-/**
- * One recent map. No overflow button, since the tile is too small to carry one over its art, but
- * a right-click offers the same verbs the map's card does, so the strip is not a second-class copy.
- */
 function RecentTile({
   map,
   folderName,

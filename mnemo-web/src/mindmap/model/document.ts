@@ -1,31 +1,12 @@
-/**
- * The map document, as it is stored and as it crosses the wire.
- *
- * These are hand mirrors of `Mnemo.Core/Models/Mindmap/*.cs`, not of a host DTO: mindmap payloads
- * are serialized with the storage serializer, so the JSON here is the JSON on disk. That serializer
- * omits default-valued properties, which is why almost everything below is optional even where the
- * C# record has a non-nullable field with a default. Read a missing value as its default, never as
- * an error.
- */
+// The storage serializer omits default values. Read a missing field as its default.
 
 import type { ImageCrop } from "@/components/ui/image-editor/geometry"
 import type { InlineSpan } from "@/notes/model/types"
 
-/** What an element *is*. Only `node` participates in the hierarchy. */
 export type ElementKind = "node" | "shape" | "text" | "image" | "frame"
 
 export type EdgeKind = "hierarchy" | "link"
 
-/* -------------------------------------------------------------------------- */
-/* Content                                                                    */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Element content is a discriminated union over `$type`, carrying the same discriminator strings
- * storage uses. An unknown `$type` round-trips through the server as a placeholder rather than
- * failing the load, so the client has to expect a kind it does not know about and render it as
- * plain text rather than crash.
- */
 export type ElementContent =
   | TextContent
   | TaskContent
@@ -41,15 +22,6 @@ export type ElementContent =
   | FrameContent
   | UnknownContent
 
-/**
- * A label with formatting carries it as `runs`, the notes inline span model, and `text` is then the
- * plain projection the server rewrites from the runs on every write. Read `runs` when it is there
- * and `text` otherwise; never write one without the other.
- *
- * On the wire a run's style is sparse, the way the storage serializer writes it: a field at its
- * default is left out. Read the runs through `runsOf` in the scene module, which fills them in, and
- * never straight off the content.
- */
 export interface TextContent {
   $type: "text"
   text?: string
@@ -70,11 +42,7 @@ export interface CodeContent {
   source?: string
 }
 
-/**
- * Retired. The server reads a stored `math` row as a text node holding one equation run, so no
- * document this build loads carries one; the type stays so a row that somehow does is drawn rather
- * than crashed on.
- */
+/** Retired. The type stays so an old stored math row still draws. */
 export interface MathContent {
   $type: "math"
   latex?: string
@@ -114,7 +82,6 @@ export type ShapeType =
   | "arrow"
   | "blob"
 
-/** Sparse persisted point; omitted coordinates are zero. */
 export interface StoredPoint {
   x?: number
   y?: number
@@ -122,13 +89,11 @@ export interface StoredPoint {
 
 export type AnchorSide = "top" | "right" | "bottom" | "left"
 
-/** A line end attached to an element side. An omitted side means top. */
 export interface LineAttachment {
   elementId: string
   side?: AnchorSide
 }
 
-/** Line points relative to the element's origin. Attached ends may resolve outside its box. */
 export interface LineGeometry {
   start?: StoredPoint | null
   end?: StoredPoint | null
@@ -142,15 +107,10 @@ export interface ShapeContent {
   shape?: ShapeType
   text?: string | null
   runs?: InlineSpan[]
-  /** Clockwise degrees about the box centre. */
   rotation?: number
-  /** Missing legacy geometry resolves to the former box diagonal. */
   line?: LineGeometry | null
-  /** Null uses the shape's default start cap. */
   startCap?: ArrowCap | null
-  /** Null uses the shape's default end cap. */
   endCap?: ArrowCap | null
-  /** Null uses the default shape outline weight. */
   thickness?: number | null
 }
 
@@ -164,42 +124,27 @@ export interface FreeTextContent {
   runs?: InlineSpan[]
 }
 
-/** An empty `assetId` is a placeholder waiting for a picture. */
 export interface CanvasImageContent {
   $type: "canvasImage"
   assetId: string
-  /** The window of the source that is shown, in the notes image's shape. Absent shows all of it. */
   crop?: ImageCrop
 }
 
-/** Membership is an explicit id list, so a frame is wherever its members are. */
 export interface FrameContent {
   $type: "frame"
   title?: string
   childIds?: string[]
 }
 
-/** A `$type` this build does not know. Preserved, never edited. */
 export interface UnknownContent {
   $type: string
   [key: string]: unknown
 }
 
-/* -------------------------------------------------------------------------- */
-/* Style                                                                      */
-/* -------------------------------------------------------------------------- */
-
 export type FontScale = "s" | "m" | "l" | "xl"
 
-/** How a node is drawn. A ladder of loudness: no chrome, a tint, a card, an outline. */
 export type NodeShape = "card" | "pill" | "plain" | "outline"
 
-/**
- * A per-element override. Every member is optional because the cascade resolves each property
- * independently: element override, then the template chain, then the theme default.
- *
- * Colours are either a theme token name (`accent`, `palette.3`) or a raw `#RRGGBB` literal.
- */
 export interface ElementStyle {
   fill?: string | null
   stroke?: string | null
@@ -209,20 +154,12 @@ export interface ElementStyle {
   icon?: string | null
 }
 
-/** How a line is drawn along its length. */
 export type LineStyle = "solid" | "dashed" | "dotted" | "double"
 
-/** How it gets from one end to the other. */
 export type EdgeRouting = "curve" | "straight" | "orthogonal"
 
-/** What sits on an end. Start and end are independent, which is what gives arrow-left vs arrow-right. */
 export type ArrowCap = "none" | "arrow" | "dot"
 
-/**
- * How the weight behaves along the length. A taper is a filled ribbon, thick where it leaves the
- * parent and thin where it meets the child; it is the mindmap material rather than a diagramming
- * one. Deliberately not a routing value, since a taper can follow any of the three routes.
- */
 export type EdgeWidthProfile = "uniform" | "taper"
 
 export interface EdgeStyle {
@@ -234,10 +171,6 @@ export interface EdgeStyle {
   color?: string | null
   thickness?: number | null
 }
-
-/* -------------------------------------------------------------------------- */
-/* The document                                                               */
-/* -------------------------------------------------------------------------- */
 
 export interface MindmapElement {
   id: string
@@ -268,7 +201,6 @@ export interface LayoutOptions {
   edgeLength?: number | null
 }
 
-/** Per-cluster (per root) layout and template choice. */
 export interface ClusterSettings {
   rootId: string
   layoutAlgorithm?: string
@@ -281,7 +213,6 @@ export type CanvasBackground = "dots" | "grid" | "plain"
 export interface MindmapCanvasOptions {
   background?: CanvasBackground
   defaultTemplateId?: string | null
-  /** How this map's edges are drawn when neither the edge nor its template says otherwise. */
   edgeDefaults?: EdgeStyle | null
 }
 
@@ -311,10 +242,6 @@ export interface MindmapLibraryEntry {
   linkedDeckIds?: string[]
 }
 
-/* -------------------------------------------------------------------------- */
-/* Styling templates                                                          */
-/* -------------------------------------------------------------------------- */
-
 export type BranchColorMode = "none" | "byBranch"
 
 export interface DepthRule {
@@ -333,16 +260,10 @@ export interface StyleTemplate {
   layoutDefaults?: LayoutOptions | null
 }
 
-/** The layout algorithms the server ships. */
 export const LAYOUT_ALGORITHMS = ["balanced", "treeRight", "treeDown", "radial", "timeline", "free"] as const
 
 export type LayoutAlgorithm = (typeof LAYOUT_ALGORITHMS)[number]
 
-/* -------------------------------------------------------------------------- */
-/* Convenience                                                                */
-/* -------------------------------------------------------------------------- */
-
-/** The text slot for a content kind, or null when the kind carries no text. */
 export function contentText(content: ElementContent): string | null {
   switch (content.$type) {
     case "text":
@@ -360,7 +281,6 @@ export function contentText(content: ElementContent): string | null {
     case "frame":
       return (content as FrameContent).title ?? ""
     default:
-      // Refs and images carry a target, not a label; their caption comes from resolving that target.
       return null
   }
 }

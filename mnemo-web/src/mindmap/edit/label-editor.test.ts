@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * A node label open in the notes editor: what the keys mean, what a paste becomes, what the chrome
- * anchored to the caret does when the map moves under it, and that closing it leaves nothing on the
- * page. Typed one character at a time through the same hooks a real keystroke reaches, so the
- * symbol palette and the script shortcuts see what a user's would.
- */
-
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { Slice } from "prosemirror-model"
 import type { EditorView } from "prosemirror-view"
@@ -26,11 +19,8 @@ const text = (value: string, style: Partial<InlineSpan["style"]> = {}): InlineSp
 })
 
 beforeAll(() => {
-  // jsdom lays nothing out and ships neither of these; ProseMirror's mouse path asks the document
-  // what is under the pointer, and the palette scrolls its current row into view.
   ;(document as Document & { elementFromPoint: () => Element | null }).elementFromPoint = () => null
   Element.prototype.scrollIntoView = function scrollIntoView(): void {
-    // no layout to scroll
   }
 })
 
@@ -54,7 +44,6 @@ function mount(runs: InlineSpan[], over: Partial<LabelEditorOptions> = {}) {
   return { editor, view: editor.view, onChange, onFinish }
 }
 
-/** Types `value` one character at a time, the way the triggers really see it. */
 function type(view: EditorView, value: string): void {
   for (const character of value) {
     const { from, to } = view.state.selection
@@ -193,7 +182,7 @@ describe("the keys", () => {
     expect(view.state.doc.textContent).toBe("angle α")
   })
 
-  it("a list marker stays the words it is, since a label has no blocks to become", () => {
+  it("keeps a list marker as plain words in a label", () => {
     const { view, onFinish } = mount([text("")])
     type(view, "1. First")
     press(view, "Enter")
@@ -237,7 +226,7 @@ describe("a paste", () => {
     expect(flattenRuns(editor.runs())).toBe("hello\na\nb")
   })
 
-  it("a one-line paste still lands at the caret as text", () => {
+  it("a one-line paste goes in at the caret as text", () => {
     const { view, editor } = mount([text("hello ")], { caret: "end" })
     expect(paste(view, { "text/plain": "world" })).toBe(true)
     expect(flattenRuns(editor.runs())).toBe("hello world")

@@ -1,20 +1,3 @@
-/**
- * The map as a picture.
- *
- * Drawn from the scene rather than from the DOM, so an export goes through the same projector the
- * canvas does and cannot show a different layout, a different branch colour or a different edge from
- * the map it was taken of. It is also why this is a browser-side job in the first place: a box's size
- * is the width its label came out at, and only the machine with the fonts on it knows that.
- *
- * Pure. Everything that needs a document, resolving a colour and measuring a chip, arrives as a
- * function, which is what lets the whole emitter be tested without one.
- *
- * Two things on the canvas are deliberately not here. Icons need the app's sprite, and a wrong glyph
- * is worse than none, so the space a node reserved for one is left blank. An equation falls back to
- * its own source in italics, since a rendered equation is a KaTeX subtree carrying KaTeX's stylesheet
- * and neither survives leaving the app. The desktop exporter makes both of the same calls.
- */
-
 import { drawingFor } from "../canvas/edge-drawing"
 import { anchorsFor, boxOf, edgeShape, isFilled, strokeToPathData } from "../canvas/edge-paths"
 import { dashAttribute, strokeStyleFor } from "../canvas/edge-style"
@@ -30,28 +13,15 @@ import { boundsOf, type Scene, type SceneEdge, type SceneElement, type SceneLine
 import type { CanvasImageContent, CodeContent, FrameContent, ShapeContent, ShapeType } from "../model/document"
 import { sliceRuns, type Fragment } from "./rich-text"
 
-/** Room around the drawing, the same as the desktop leaves. */
 export const EXPORT_MARGIN = 48
 
 export interface SvgOptions {
-  /** Every colour leaves through here, turned from theme language into a literal. */
   readonly color: (css: string) => string
-  /** Measures the chrome the projector never sized a box around: chips, badges, frame titles. */
   readonly measure: TextMeasurer
-  /** The same, for the one chip set in the mono face. */
   readonly measureMono: TextMeasurer
-  /** The paper. Null leaves the picture transparent. */
   readonly background: string | null
   readonly margin?: number
-  /** CSS put in the file's own stylesheet, which is how the raster path carries its fonts. */
   readonly style?: string
-  /**
-   * An asset id turned into something the file can carry, which in practice is a data URI.
-   *
-   * Resolved by the caller rather than here because this stays pure and synchronous, and bytes have
-   * to be fetched. Null for a picture that could not be read, and absent when the caller does not
-   * deal in pictures at all; both draw the same empty box.
-   */
   readonly image?: (assetId: string) => string | null
 }
 
@@ -68,10 +38,6 @@ interface Paint {
   readonly image?: (assetId: string) => string | null
 }
 
-/**
- * The scene without its empty images. One still waiting for a picture is a prompt on the canvas
- * rather than part of the map, so it takes no room in an export and draws nothing.
- */
 function withoutEmptyImages(scene: Scene): Scene {
   const kept = scene.elements.filter(
     (element) => element.content.$type !== "canvasImage" || !!(element.content as CanvasImageContent).assetId,
@@ -89,7 +55,6 @@ function frameOf(scene: Scene, margin: number) {
   }
 }
 
-/** The size the picture will come out at, without drawing it. Null when there is nothing to draw. */
 export function pictureSize(drawn: Scene, margin = EXPORT_MARGIN): { width: number; height: number } | null {
   const scene = withoutEmptyImages(drawn)
   if (scene.elements.length === 0) {
@@ -117,8 +82,7 @@ export function emitSvg(drawn: Scene, options: SvgOptions): SvgPicture | null {
   const boxes = new Map(scene.elements.map((element) => [element.id, element]))
 
   const body: string[] = []
-  // Edges first, for the same reason the canvas puts its edge layer under the nodes: a branch runs to
-  // the middle of the box it joins, and drawn last it would run over the label there.
+  // Edges are drawn first. Otherwise a branch would cover the label.
   for (const edge of scene.edges) {
     const from = boxes.get(edge.fromId)
     const to = boxes.get(edge.toId)
@@ -134,8 +98,6 @@ export function emitSvg(drawn: Scene, options: SvgOptions): SvgPicture | null {
   if (options.style) {
     defs.push(`<style>${options.style}</style>`)
   }
-  // Only a root on the card rung is drawn with it, and a map whose root is a rule or a pill would
-  // otherwise carry a filter nothing references.
   if (scene.elements.some((element) => element.isRoot && element.nodeShape === "card")) {
     defs.push(ROOT_SHADOW)
   }
@@ -159,10 +121,6 @@ const ROOT_SHADOW =
   '<filter id="mm-root-shadow" x="-25%" y="-25%" width="150%" height="150%">' +
   '<feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.14"/></filter>'
 
-/* -------------------------------------------------------------------------- */
-/* Edges                                                                      */
-/* -------------------------------------------------------------------------- */
-
 function emitEdge(edge: SceneEdge, from: SceneElement, to: SceneElement, paint: Paint): string {
   const anchors = anchorsFor(boxOf(from), boxOf(to))
   const { stroke, caps } = drawingFor(edge, anchors)
@@ -170,8 +128,6 @@ function emitEdge(edge: SceneEdge, from: SceneElement, to: SceneElement, paint: 
   const color = paint.color(style.color)
   const out: string[] = []
 
-  // A ribbon is a closed shape, so it is filled and never stroked; stroking one outlines it instead
-  // of filling it, and filling an open curve closes it into a lens.
   if (stroke && isFilled(stroke)) {
     out.push(`<path d="${strokeToPathData(stroke)}" fill="${color}"/>`)
   } else {
@@ -183,8 +139,7 @@ function emitEdge(edge: SceneEdge, from: SceneElement, to: SceneElement, paint: 
       )
     }
 
-    // Caps as geometry rather than as markers, so a file opened in a drawing tool gets arrowheads in
-    // the branch colour without depending on how that tool resolves markers.
+    // Caps are drawn as geometry. Arrowheads then keep the branch colour in any viewer.
     for (const cap of caps) out.push(emitCap(cap, style.width, color))
   }
 
@@ -206,10 +161,6 @@ function emitCap(cap: CapDraw, width: number, color: string): string {
   return `<circle cx="${n(cap.x)}" cy="${n(cap.y)}" r="${n(dotRadius(width))}" fill="${color}"/>`
 }
 
-/* -------------------------------------------------------------------------- */
-/* Elements                                                                   */
-/* -------------------------------------------------------------------------- */
-
 function emitElement(element: SceneElement, paint: Paint): string {
   if (element.kind === "frame") {
     return emitFrame(element, paint)
@@ -230,8 +181,6 @@ function emitStraight(element: SceneElement, paint: Paint): string {
     out.push(emitCheckbox(element, accent, paint))
   }
 
-  // A picture stands in for the body rather than sitting beside it, which is what the canvas does
-  // too: the box was sized to the picture, so there is no room for both.
   const image = imageRefOf(element.content)
   out.push(image ? emitImage(element, image, paint) : emitBody(element, paint))
 
@@ -243,8 +192,6 @@ function emitStraight(element: SceneElement, paint: Paint): string {
 
   const language = codeLanguage(element)
   if (language) {
-    // Over the source rather than beside it, painting the body's own colour behind itself, so the
-    // line it covers ends rather than runs under it.
     out.push(
       emitPill(
         language,
@@ -273,34 +220,20 @@ function emitStraight(element: SceneElement, paint: Paint): string {
   return out.filter(Boolean).join("")
 }
 
-/**
- * The chrome a node wears, which is the shape ladder made literal.
- *
- * A ring the canvas draws as an inset box shadow is a stroke half a pixel inside the box here, since
- * SVG centres a stroke on the path it is given and a rectangle stroked on its own edge would sit half
- * outside the box it belongs to.
- */
 function emitBox(element: SceneElement, accent: string | undefined, paint: Paint): string {
   const { x, y, width, height } = element
 
   if (element.kind === "shape") {
     return emitShape(element, accent, paint)
   }
-  // A caption is words on the canvas rather than a node on it. Giving it a card would make every
-  // annotation look like something the map connects to. A picture is its own box, and a card behind
-  // one is a rim nobody asked for around every photo.
   if (element.kind === "text" || element.kind === "image") {
     return ""
   }
 
-  // A root is a bigger box and takes a bigger radius, which is the only thing about its corners that
-  // is its own rather than the rung's.
   const radius = element.isRoot ? 14 : 10
 
   switch (element.nodeShape) {
     case "plain": {
-      // A plain node has no box at all: its rule is its whole chrome, and the branch that arrives
-      // lands on that rule rather than on an invisible bounding box.
       const weight = element.underline ?? 2
       const line = y + height - weight / 2
       return (
@@ -316,8 +249,6 @@ function emitBox(element: SceneElement, accent: string | undefined, paint: Paint
     case "outline":
       return rect(x, y, width, height, radius, { ring: paint.color(accent ?? "var(--line)") })
     default:
-      // A root's card is the same rung read louder: it is the one box everything else on the map
-      // hangs off, so it is lifted off the canvas as well as ringed against it.
       if (element.isRoot) {
         return rect(x, y, width, height, radius, {
           fill: fillOf(element, paint),
@@ -357,12 +288,6 @@ function emitLine(element: SceneElement, line: SceneLine, accent: string | undef
   return `<g transform="translate(${n(element.x)}, ${n(element.y)})">${path}${caps}</g>`
 }
 
-/**
- * A frame: a dashed region around the things it holds.
- *
- * The dash is written out because a browser picks its own pattern for a one pixel dashed border and
- * a file cannot ask for "whatever the browser would have done".
- */
 function emitFrame(element: SceneElement, paint: Paint): string {
   const hue = accentOf(element)
   const title = (element.content as FrameContent).title ?? ""
@@ -394,7 +319,6 @@ function emitFrame(element: SceneElement, paint: Paint): string {
   return border + text
 }
 
-/** The box a task is ticked in, and the tick when it has been. */
 function emitCheckbox(element: SceneElement, accent: string | undefined, paint: Paint): string {
   const color = paint.color(accent ?? "var(--line)")
   const x = element.x + 8
@@ -405,7 +329,6 @@ function emitCheckbox(element: SceneElement, accent: string | undefined, paint: 
     return box
   }
 
-  // The app's own check, at the size the node draws it: a twenty four unit glyph shown at nine.
   return (
     box +
     `<g transform="translate(${n(x + 2)}, ${n(y + 2)}) scale(0.375)">` +
@@ -414,12 +337,6 @@ function emitCheckbox(element: SceneElement, accent: string | undefined, paint: 
   )
 }
 
-/**
- * What a node draws in the space its box was measured around.
- *
- * The lines are the projector's, never re-wrapped: the box was measured against exactly this break
- * decision, and a second opinion about where a line ends is a label that no longer fits its box.
- */
 function emitBody(element: SceneElement, paint: Paint): string {
   const { text } = element
   if (text.lines.length === 0) {
@@ -433,7 +350,6 @@ function emitBody(element: SceneElement, paint: Paint): string {
   const centred = element.isRoot || element.kind === "shape"
   const lineLabel = element.line ? lineLabelPoint(element.line) : null
 
-  // The rule a plain node draws sits inside its box, so the text is centred in what is left above it.
   const inner = element.nodeShape === "plain" ? element.height - (element.underline ?? 2) : element.height
   const top = lineLabel
     ? element.y + lineLabel.y - text.lines.length * text.lineHeight / 2
@@ -456,7 +372,6 @@ function emitBody(element: SceneElement, paint: Paint): string {
       ? element.x + element.width / 2
       : element.x + element.padding.x + leadInset(element)
 
-  // A formatted label is its runs cut along the same lines, one styled span per piece.
   const runs = body === "rich" ? runsOf(element.content) : null
   const pieces = runs ? sliceRuns(runs, text.lines) : null
   const lines = text.lines
@@ -466,8 +381,6 @@ function emitBody(element: SceneElement, paint: Paint): string {
     })
     .join("")
 
-  // Source is not wrapped, so a line wider than the box has to be cut off at the edge the way the
-  // canvas cuts it off, rather than running out across the map.
   if (body !== "code") {
     return lines
   }
@@ -479,16 +392,6 @@ function emitBody(element: SceneElement, paint: Paint): string {
   )
 }
 
-/**
- * A picture, stretched to the box it was given.
- *
- * The bytes travel inside the file. An exported map is read without the app's token and often without
- * the app running, so a picture that was only an address would be a broken image everywhere except
- * here, and the raster path refuses anything but a data URI outright.
- *
- * One that could not be read leaves a dashed box behind rather than nothing. A picture missing from
- * an export should look like the gap it is, not like a place where the map happened to be empty.
- */
 function emitImage(element: SceneElement, image: ImageRef, paint: Paint): string {
   const { x, y, width, height } = element
   const href = paint.image?.(image.assetId) ?? null
@@ -500,11 +403,7 @@ function emitImage(element: SceneElement, image: ImageRef, paint: Paint): string
     })
   }
 
-  // Clipped rather than rounded, since an image has no radius of its own, and stretched rather than
-  // fitted so a box someone dragged out of proportion stays the shape they dragged it to.
   const clip = `mm-img-${safeId(element.id)}`
-  // A crop draws the whole source scaled up and shifted so only its window lands in the box, which
-  // the clip then trims: the same arithmetic the canvas uses.
   const crop = image.crop
   const source = crop
     ? {
@@ -521,10 +420,6 @@ function emitImage(element: SceneElement, image: ImageRef, paint: Paint): string
     rect(x, y, width, height, 6, { ring: paint.color("var(--line-soft)") })
   )
 }
-
-/* -------------------------------------------------------------------------- */
-/* Primitives                                                                 */
-/* -------------------------------------------------------------------------- */
 
 interface RectStyle {
   readonly fill?: string
@@ -559,12 +454,6 @@ interface TextStyle {
   readonly italic?: boolean
 }
 
-/**
- * One line, centred on the y it is given.
- *
- * On the central baseline rather than on the alphabetic one, so the caller can hand over the middle
- * of the line box it laid out instead of working out where a font's baseline sits inside it.
- */
 function emitText(
   text: string,
   x: number,
@@ -592,11 +481,6 @@ function openText(x: number, y: number, style: TextStyle, anchor: "start" | "mid
   )
 }
 
-/**
- * One line of a formatted label: a span per piece, each saying only what sets it apart from the
- * line's own style. A highlight has no ink of its own in a text element and is left out; a chosen
- * colour and a link keep the ink the canvas gives them.
- */
 function emitFragments(
   fragments: readonly Fragment[],
   x: number,
@@ -622,8 +506,7 @@ function fragmentAttributes(piece: Fragment, base: TextStyle, paint: Paint): str
   if (piece.italic && !base.italic) {
     out += ' font-style="italic"'
   }
-  // A span's decoration replaces the line's rather than adding to it, so a piece that adds one
-  // restates the strike a finished task already carries.
+  // A strike is restated when a line lacks one. A span decoration replaces the line decoration.
   if (piece.underline || (piece.strike && !base.strike)) {
     const decoration = [piece.underline ? "underline" : "", piece.strike || base.strike ? "line-through" : ""]
     out += ` text-decoration="${decoration.filter(Boolean).join(" ")}"`
@@ -634,7 +517,6 @@ function fragmentAttributes(piece: Fragment, base: TextStyle, paint: Paint): str
   if (piece.superscript || piece.subscript) {
     out += ` baseline-shift="${piece.superscript ? "super" : "sub"}" font-size="${n(base.size * 0.75)}"`
   }
-  // The swatch token names the ink token the mark stylesheet paints it with.
   const ink = piece.swatch ? swatchInk(piece.swatch) : piece.link ? "var(--text-color-swatch-3)" : null
   if (ink) {
     out += ` fill="${paint.color(ink)}"`
@@ -659,13 +541,6 @@ interface PillStyle {
   readonly mono?: boolean
 }
 
-/**
- * A chip: text in a rounded box sized around it.
- *
- * Sized here rather than by the projector because none of these are part of the box a node was
- * measured to, they are chrome that hangs off it, so nothing downstream depends on the width coming
- * out to a particular number.
- */
 function emitPill(
   text: string,
   x: number,
@@ -733,17 +608,6 @@ function badgeStyle(accent: string | undefined, size = 9.5, height = 14): PillSt
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/* Element facts                                                              */
-/* -------------------------------------------------------------------------- */
-
-/**
- * How far the label starts in from the padding, which is the room the glyph and the checkbox take.
- *
- * Read off what the canvas lays out rather than off what the measurement reserved, because those two
- * differ for an icon: a style can put one on any node without the box being widened for it, and the
- * text still moves over to make room.
- */
 function leadInset(element: SceneElement): number {
   const refGlyph = refGlyphOf(element.content)
   let lead = refGlyph ? 20 : element.icon ? 21 : 0
@@ -753,7 +617,6 @@ function leadInset(element: SceneElement): number {
   return lead
 }
 
-/** What a body is painted, or nothing at all when it was never given a colour of its own. */
 function fillOf(element: SceneElement, paint: Paint): string {
   const wash = washOf(accentOf(element))
   if (element.nodeShape === "pill" && wash) {
@@ -762,7 +625,6 @@ function fillOf(element: SceneElement, paint: Paint): string {
   return element.fill ? paint.color(element.fill) : "none"
 }
 
-/** The colour the body was painted, which is also what a chip sitting on top of it paints behind. */
 function surfaceOf(element: SceneElement): string {
   const wash = washOf(accentOf(element))
   if (element.nodeShape === "pill" && wash) {
@@ -786,10 +648,6 @@ function shapeOf(element: SceneElement): ShapeType {
   return (element.content as ShapeContent).shape ?? "rectangle"
 }
 
-/* -------------------------------------------------------------------------- */
-/* Text                                                                       */
-/* -------------------------------------------------------------------------- */
-
 const ESCAPES: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
@@ -802,7 +660,6 @@ function escape(text: string): string {
   return text.replace(/[&<>"']/g, (character) => ESCAPES[character])
 }
 
-/** An id an XML document will accept, since a scene's ids are only ever a map's own business. */
 function safeId(id: string): string {
   return id.replace(/[^A-Za-z0-9_-]/g, "_")
 }

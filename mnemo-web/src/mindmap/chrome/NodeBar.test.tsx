@@ -175,7 +175,6 @@ describe("opening and closing panels", () => {
     press(button("More"))
     render({ element: element({ id: "b" }), selectionKey: "b" })
     expect(openPanel()).toBeNull()
-    // And stays shut when the selection comes back to where the panel was opened.
     render()
     expect(openPanel()).toBeNull()
   })

@@ -31,9 +31,6 @@ const WORLD: World = {
 
 describe('planDrag', () => {
   it('drags only the pressed element when it is not selected', () => {
-    // Pressing outside the selection is how a user says "just this one". Consulting the
-    // selection anyway would turn every single-node drag into whatever the last gesture left
-    // behind.
     expect(plannerFor(WORLD)('loner', ['other']).ids).toEqual(['loner'])
   })
 
@@ -47,8 +44,6 @@ describe('planDrag', () => {
   })
 
   it('writes an element that is both a member and independently selected exactly once', () => {
-    // The positions would agree either way. What must not happen is one element appearing
-    // twice in the operation list, because that list is what a server receives.
     const plan = plannerFor(WORLD)('frame', ['frame', 'a'])
     expect(plan.ids.filter((id) => id === 'a')).toHaveLength(1)
     expect(new Set(plan.ids).size).toBe(plan.ids.length)
@@ -72,9 +67,6 @@ describe('planDrag', () => {
     const mutable: World = { positions: { n: { x: 5, y: 5 } }, members: {} }
     const plan = plannerFor(mutable)('n')
     mutable.positions.n = { x: 500, y: 500 }
-    // Origin plus TOTAL delta, every frame, from a snapshot taken once. Re-reading the live
-    // position and adding a per-event delta is what drifts a member away from its frame over a
-    // long gesture.
     expect(positionAt(plan, 'n', 3, 4)).toEqual({ x: 8, y: 9 })
   })
 })

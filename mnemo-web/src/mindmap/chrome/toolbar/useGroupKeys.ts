@@ -5,14 +5,6 @@ import { isPageKey } from "../../page/usePageKeys"
 import type { GroupBinding } from "./binding"
 import { optionForKey, type ToolbarGroup } from "./groups"
 
-/**
- * The keyboard while a group is open: its option keys pick, Escape closes it, and a group that
- * says so closes behind a pick.
- *
- * Heard on the window's capture phase and stopped there, so a key the group answers never also
- * reaches the map. Only keys aimed inside the map pane count, or at the page when nothing has the
- * focus. A menu or dialog keeps its own Escape, and a field or a modifier chord is left alone.
- */
 export function useGroupKeys(
   group: ToolbarGroup | null,
   binding: GroupBinding | null,

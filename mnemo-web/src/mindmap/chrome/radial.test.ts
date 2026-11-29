@@ -23,7 +23,6 @@ import {
   type RingState,
 } from "./radial"
 
-/** A pointer `degrees` clockwise from straight up, `radius` out. */
 function offset(degrees: number, radius: number): [number, number] {
   const angle = (degrees * Math.PI) / 180
   return [Math.sin(angle) * radius, -Math.cos(angle) * radius]
@@ -35,10 +34,6 @@ function mainAt(degrees: number, count: number) {
   return stepRing(RING_START, ...offset(degrees, 90), 0, plain(count)).hit.hot
 }
 
-/**
- * Moves the pointer along a straight line from where it is to a polar point at a constant speed,
- * one event every 8 ms, the rate a real pointer reports at.
- */
 function travel(state: RingState, to: [number, number], speed: number, slots: readonly RingSlot[]): RingState {
   const from = state.last ?? { x: 0, y: 0, t: 0 }
   const [x, y] = offset(...to)
@@ -51,7 +46,6 @@ function travel(state: RingState, to: [number, number], speed: number, slots: re
   return next
 }
 
-/** Holds the pointer still for `ms`, which reports as tiny moves on the same spot. */
 function rest(state: RingState, ms: number, slots: readonly RingSlot[]): RingState {
   let next = state
   const at = state.last ?? { x: 0, y: 0, t: 0 }
@@ -61,7 +55,6 @@ function rest(state: RingState, ms: number, slots: readonly RingSlot[]): RingSta
   return next
 }
 
-// The element ring: Colour (8 swatches), Node shape (4), Connect, Link (2), Collapse, Frame, Align (8), Pin.
 const ELEMENT: RingSlot[] = [{ subs: 8 }, { subs: 4 }, { subs: 0 }, { subs: 2 }, { subs: 0 }, { subs: 0 }, { subs: 8 }, { subs: 0 }]
 
 describe("stepRing on the main ring", () => {
@@ -162,8 +155,6 @@ describe("stepRing past the rim", () => {
   })
 
   it("keeps a two item sub-ring latched well off its axis", () => {
-    // Link sits at 135 degrees. The chips only span about 8 degrees either side, but a pointer
-    // overshooting to 160 degrees has not left the sector's reach.
     let state = travel(stepRing(RING_START, ...offset(135, 60), 0, ELEMENT), [135, 170], 1.5, ELEMENT)
     state = travel(state, [160, 170], 0.3, ELEMENT)
     expect(state.hit.hot).toBe(3)
@@ -215,7 +206,6 @@ describe("clampRing", () => {
   })
 })
 
-/** The points of a petal's outline that stray farthest from its axis: the edge middles and each rounded corner's far point. */
 function petalExtremes(centre: { x: number; y: number }) {
   const hw = PETAL_WIDTH / 2
   const hh = PETAL_HEIGHT / 2

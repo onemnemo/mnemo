@@ -1,19 +1,12 @@
 // @vitest-environment jsdom
 
-/**
- * The rules a picture goes through on its way onto a map, without a server or a decoder involved.
- *
- * The sizing rule is the desktop's, and it is asserted rather than described because a photo dropped
- * on a map made in either app has to arrive the same size.
- */
-
 import { describe, expect, it } from "vitest"
 
 import { fitImageBox, IMAGE_FIT, imageFilesOf, mindmapImagePath } from "./assets"
 
 const file = (name: string, type: string): File => new File([new Uint8Array([1])], name, { type })
 
-/** Only `files` is read, and a real DataTransfer cannot be given any outside a live drag. */
+// Tests cannot build a real DataTransfer. Only files is read.
 const carrying = (...files: File[]): DataTransfer => ({ files }) as unknown as DataTransfer
 
 describe("the box a placed picture gets", () => {
@@ -35,7 +28,7 @@ describe("the box a placed picture gets", () => {
     expect(fitImageBox(64, 64)).toEqual([64, 64])
   })
 
-  it("never draws a picture at nothing, however thin it is", () => {
+  it("keeps a minimum size for a very thin picture", () => {
     const [width, height] = fitImageBox(4000, 2)
 
     expect(width).toBeGreaterThanOrEqual(IMAGE_FIT.minSize)
@@ -54,11 +47,11 @@ describe("where an asset is served from", () => {
     expect(mindmapImagePath("/var/data/a.png")).toBe("/api/mindmaps/assets/a.png")
   })
 
-  it("escapes a name rather than letting it become more of the address", () => {
+  it("escapes characters in the name", () => {
     expect(mindmapImagePath("a b?.png")).toBe("/api/mindmaps/assets/a%20b%3F.png")
   })
 
-  it("is nowhere for an element pointing at nothing", () => {
+  it("is null for an element with no name", () => {
     expect(mindmapImagePath("")).toBeNull()
     expect(mindmapImagePath(null)).toBeNull()
     expect(mindmapImagePath("   ")).toBeNull()

@@ -1,16 +1,3 @@
-/**
- * Aligning and distributing a handful of free elements, as geometry alone.
- *
- * Nothing here knows about the document, the scene or React: it takes boxes and returns the new
- * top-left of the ones that actually move. That is what lets the caller turn the answer straight into
- * a batch of `move` ops, and it is why re-pressing the same button is a no-op rather than a second
- * undo step with nothing in it.
- *
- * Align snaps an edge or a centre to the extent of the whole selection. Distribute equalises the gaps
- * between the sorted boxes with the outer two held where they are, which is the only reading of
- * "spread these out evenly" that does not also move the thing you lined them up against.
- */
-
 export type AlignOp =
   | "left"
   | "centerHorizontal"
@@ -21,7 +8,6 @@ export type AlignOp =
   | "distributeHorizontal"
   | "distributeVertical"
 
-/** An element's axis-aligned box, which is the only thing the maths needs to know about it. */
 export interface AlignBox {
   readonly id: string
   readonly x: number
@@ -30,20 +16,16 @@ export interface AlignBox {
   readonly height: number
 }
 
-/** Where an element the operation moved should end up. */
 export interface AlignMove {
   readonly id: string
   readonly x: number
   readonly y: number
 }
 
-/** Below this a box counts as already in place, so floating-point noise does not become an edit. */
 const EPSILON = 1e-6
 
-/** Nothing to line up against with fewer than two. */
 export const ALIGN_MIN = 2
 
-/** With two there is nothing between the anchors to space out. */
 export const DISTRIBUTE_MIN = 3
 
 export function computeAlign(op: AlignOp, boxes: readonly AlignBox[]): AlignMove[] {
@@ -105,12 +87,6 @@ function alignVertical(boxes: readonly AlignBox[], to: (box: AlignBox) => number
   return moves
 }
 
-/**
- * The one axis a distribute works along, so the horizontal and vertical cases are the same walk.
- *
- * They differ only in which coordinate is the one being spread and which is left alone, and writing
- * that walk twice is how the two versions end up disagreeing about a tie.
- */
 interface Axis {
   readonly start: (box: AlignBox) => number
   readonly extent: (box: AlignBox) => number
@@ -129,20 +105,12 @@ const VERTICAL: Axis = {
   moved: (box, position) => ({ id: box.id, x: box.x, y: position }),
 }
 
-/**
- * Even gaps between the sorted boxes, with the first and last left where they are.
- *
- * The gap can come out negative when the middle boxes are wider than the space between the anchors.
- * That is allowed: overlapping them evenly is still the answer to what was asked, and refusing would
- * leave the button dead for a selection that looks no different from one it works on.
- */
 function distribute(boxes: readonly AlignBox[], axis: Axis): AlignMove[] {
   if (boxes.length < DISTRIBUTE_MIN) {
     return []
   }
 
-  // The tie-break is by id so that two boxes at the same coordinate order the same way every time.
-  // Without it the result would depend on the selection order, and pressing twice could shuffle them.
+  // Ties break by id. The order then does not follow the selection order.
   const sorted = [...boxes].sort((a, b) => axis.start(a) - axis.start(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   const first = sorted[0]
   const last = sorted[sorted.length - 1]

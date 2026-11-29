@@ -27,8 +27,6 @@ describe("token to CSS", () => {
   })
 
   it("returns nothing for a name it does not know", () => {
-    // Nothing rather than a guess: the caller has a better default than this does, and an invalid
-    // value would take the whole style attribute down instead of just this property.
     expect(cssColor("chartreuse-ish")).toBeUndefined()
     expect(cssColor("palette.9")).toBeUndefined()
     expect(cssColor(null)).toBeUndefined()
@@ -58,8 +56,6 @@ describe("the branch ramp", () => {
 
 describe("partial strength", () => {
   it("mixes rather than appending an alpha suffix", () => {
-    // The colour is a var(); appending "33" to it produces a string CSS silently discards, and the
-    // element renders with no ring at all rather than with a wrong one.
     expect(mixColor("var(--branch-3)", 16)).toBe("color-mix(in oklab, var(--branch-3) 16%, transparent)")
   })
 })

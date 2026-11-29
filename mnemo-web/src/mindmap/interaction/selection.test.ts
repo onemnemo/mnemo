@@ -40,7 +40,6 @@ describe("toggling", () => {
   })
 
   it("hands the primary to a survivor when the primary itself is removed", () => {
-    // Otherwise a contextual bar keeps reading values off something no longer selected.
     const two = toggle(selectOnly("element", "a"), "element", "b")
     const back = toggle(two, "element", "b")
 
@@ -81,7 +80,7 @@ describe("a marquee's release", () => {
     expect(removeElements(first, ["b"])).toBe(first)
   })
 
-  it("catches nothing without clearing the primary out from under an empty result", () => {
+  it("has no primary when nothing is caught", () => {
     expect(selectElements([]).primary).toBeNull()
   })
 })
@@ -100,8 +99,6 @@ describe("retaining across a document change", () => {
   })
 
   it("returns the same value when nothing was dropped", () => {
-    // Identity matters: this runs on every scene change, and a fresh object would restart the
-    // effects that depend on the selection.
     const before = selectElements(["a", "b"])
     expect(
       retain(

@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The culler's grid is built from where things were, and a label being typed into grows its box
- * without reindexing. A camera move during the edit consults that stale grid, so the node under
- * the caret can be hidden while its grown box is squarely on screen. The edit holds it rendered.
- */
-
 import { act, createRef, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -42,7 +36,6 @@ function node(id: string, over: Partial<SceneElement> = {}): SceneElement {
   }
 }
 
-/** One node inside the first grid cell, one far enough away that culling is visibly at work. */
 const SCENE: Scene = {
   id: "m",
   elements: [node("a", { x: 900 }), node("far", { x: 400_000, y: 400_000 })],
@@ -50,10 +43,7 @@ const SCENE: Scene = {
   background: "plain",
 }
 
-/**
- * The camera starts at 1:1, which is the canvas substrate, and jsdom ships no 2D context. The text
- * measurer reaches for the same context, so it answers a width too.
- */
+// jsdom has no 2D context so this stub also answers the text measurer width.
 const noop = () => {}
 const CONTEXT = {
   strokeStyle: "",
@@ -103,7 +93,7 @@ beforeEach(() => {
   runtime = createRef<CanvasRuntime | null>()
   render(null)
 
-  // The pane has no size under jsdom, and the culler reads the view from it on every camera move.
+  // jsdom gives the pane no size.
   const pane = container.firstElementChild as HTMLElement
   Object.defineProperty(pane, "clientWidth", { value: 800, configurable: true })
   Object.defineProperty(pane, "clientHeight", { value: 600, configurable: true })
@@ -118,13 +108,10 @@ describe("a label being typed into", () => {
   it("stays rendered when the camera moves onto its grown box", () => {
     render("a")
 
-    // What every keystroke does: the box grows through the substrate while the grid still holds
-    // the hundred pixels it opened at.
     act(() => {
       runtime.current!.index().writeBox("a", { x: 900, y: 0, width: 2300, height: 40 })
     })
 
-    // A view over the grown box only, two cells away from the one the grid registered it in.
     act(() => {
       runtime.current!.setViewport({ x: 2100, y: 0, zoom: 1 })
     })
@@ -133,7 +120,7 @@ describe("a label being typed into", () => {
     expect(host("far").style.display).toBe("none")
   })
 
-  it("is let go of when the field closes, so the culler is back in charge", () => {
+  it("releases the hold when the field closes", () => {
     render("a")
     act(() => {
       runtime.current!.index().writeBox("a", { x: 900, y: 0, width: 2300, height: 40 })
@@ -143,7 +130,6 @@ describe("a label being typed into", () => {
 
     render(null)
 
-    // Closing writes the opening box back, which sits two cells behind the camera.
     expect(host("a").style.display).toBe("none")
   })
 })
@@ -173,7 +159,6 @@ describe("double clicking an edge", () => {
       runtime.current!.setViewport({ x: 0, y: 0, zoom: 1 })
     })
 
-    // Both boxes are 40 tall at y = 0, so the straight edge runs at y = 20 between x = 100 and 300.
     act(() => {
       pane.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: 200, clientY: 20 }))
     })

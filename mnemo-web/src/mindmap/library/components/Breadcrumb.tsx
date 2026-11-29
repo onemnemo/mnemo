@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils"
 import type { Crumb } from "../shelf"
 import { DROP_ATTRIBUTE } from "../useMapDrag"
 
-/** The trail back out of a folder. Every crumb, root included, takes a dropped map or folder. */
 export function Breadcrumb({
   crumbs,
   onOpen,

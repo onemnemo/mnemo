@@ -1,13 +1,10 @@
 import type { StyleTemplate } from "../model/document"
 import { branchColor, cssColor } from "../scene/tokens"
 
-/** What a template looks like as a handful of colours, read from the template itself. */
 export interface TemplateLook {
   root: string
   rootInk: string
-  /** Four branch colours: the theme's hues when the template colours by branch, one neutral otherwise. */
   branches: readonly [string, string, string, string]
-  /** Right-angled links, which the preview draws as a chart. */
   chart: boolean
   dashed: boolean
 }
@@ -27,7 +24,6 @@ export function templateLook(template: StyleTemplate): TemplateLook {
   }
 }
 
-/** Four dots that tell one template from another: the root, then the first three branch colours. */
 export function TemplateDots({ template, size = 9 }: { template: StyleTemplate; size?: number }) {
   const look = templateLook(template)
   return (
@@ -43,7 +39,6 @@ export function TemplateDots({ template, size = 9 }: { template: StyleTemplate; 
   )
 }
 
-/** A small map drawn in the template's own colours. */
 export function TemplatePreview({ template, width = 128, height = 52 }: { template: StyleTemplate; width?: number; height?: number }) {
   const look = templateLook(template)
   const w = width

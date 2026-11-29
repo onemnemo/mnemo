@@ -1,15 +1,6 @@
-/**
- * The free-hand loop, in canvas space. It catches anything it touches, the same rule the rectangle
- * uses, and is closed from its last point back to its first for a let-go that falls short.
- */
-
 import type { Point } from "../model/scene"
 import type { Rect } from "./marquee"
 
-/**
- * Nonzero winding rather than even-odd, so a node circled twice is inside twice rather than outside,
- * and so the hit test agrees with the loop as it is drawn.
- */
 export function pointInLoop(point: Point, loop: readonly Point[]): boolean {
   let winding = 0
   for (let i = 0; i < loop.length; i++) {
@@ -29,7 +20,6 @@ const turn = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.y - a.y) - (b.y 
 
 const within = (value: number, a: number, b: number) => value >= Math.min(a, b) && value <= Math.max(a, b)
 
-/** Touching counts, a shared end or a stretch run along the same line included. */
 function segmentsMeet(p: Point, q: Point, r: Point, s: Point): boolean {
   const d1 = turn(r, s, p)
   const d2 = turn(r, s, q)
@@ -90,7 +80,6 @@ export function elementsInLoop<T extends { readonly id: string } & Rect>(
   elements: readonly T[],
   boundsOf: (element: T) => Rect = (element) => element,
 ): string[] {
-  // Most of a large map is nowhere near the loop, and a box outside its bounds cannot touch it.
   const reach = loopBounds(loop)
   return elements
     .filter((element) => {

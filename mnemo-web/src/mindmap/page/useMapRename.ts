@@ -3,7 +3,6 @@ import { useCallback, useState } from "react"
 import { useRenameMindmap } from "../api"
 import { focusCanvas } from "./route-guards"
 
-/** Renaming the open map from the page bar: the state, and what committing or leaving it does. */
 export function useMapRename(mapId: string | undefined, title: string | undefined, initial: boolean) {
   const [renaming, setRenaming] = useState(initial)
   const rename = useRenameMindmap()

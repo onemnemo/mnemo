@@ -7,32 +7,25 @@ import { flyoutSide } from "../anchor"
 import { useDockedEdge } from "../toolbar/docked-edge"
 import { dockClearance } from "../toolbar/placement"
 
-/** Space between a bar and the panel stacked on it. */
 const PANEL_GAP = 8
 
 export interface BarPanel<K extends string> {
   key: K
-  /** The dialog's accessible name. */
   label: string
   content: ReactNode
 }
 
 export interface PanelBarProps<K extends string> {
-  /** The toolbar's accessible name. */
   label: string
-  /** The bar's fixed width, which every panel shares. */
   width: number
   open: K | null
   onClose: () => void
   panels: readonly BarPanel<K>[]
-  /** The bar's buttons. A button that opens a panel carries `data-panel-opener` with its key. */
+  // A button that opens a panel carries data-panel-opener with its key.
   children: ReactNode
 }
 
-/**
- * A selection bar with its option panels stacked on it at the bar's own width. Every panel stays
- * mounted, shut ones inert and see-through, so moving between buttons cross-fades.
- */
+// Every panel stays mounted so moving between buttons cross-fades.
 export function PanelBar<K extends string>({ label, width, open, onClose, panels, children }: PanelBarProps<K>) {
   const frame = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
@@ -45,15 +38,13 @@ export function PanelBar<K extends string>({ label, width, open, onClose, panels
   const keepOff = useRef(clearance)
   keepOff.current = clearance
 
-  // Before paint, so a panel near the top of the pane opens below instead of flashing above first.
-  // Again whenever the bar is moved or rescaled, which a pan or a zoom does without a press.
+  // Runs before paint so a panel near the top opens below.
   useLayoutEffect(() => {
     if (open === null) {
       return
     }
     let frameId = 0
     let placed = ""
-    // Checked again when the window, the panel or the bar's pop-in changes what fits, with the bar still.
     let stale = false
     const restale = () => {
       stale = true
@@ -78,10 +69,10 @@ export function PanelBar<K extends string>({ label, width, open, onClose, panels
       placed = at
       stale = false
       const pane = node.closest("[data-mm-pane]")?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight }
-      // The docked toolbar is off limits to the panel as it is to the bar.
+      // The docked toolbar is off limits to the panel.
       const room = { top: pane.top + keepOff.current.top, bottom: pane.bottom - keepOff.current.bottom }
       const rect = node.getBoundingClientRect()
-      // The bar can be drawn shrunk at low zoom, and the panel with it.
+      // A bar drawn shrunk at low zoom shrinks its panel with it.
       const scale = node.offsetHeight > 0 ? rect.height / node.offsetHeight : 1
       setSide(flyoutSide(rect, room, sheet.offsetHeight * scale, PANEL_GAP * scale))
     }
@@ -95,8 +86,7 @@ export function PanelBar<K extends string>({ label, width, open, onClose, panels
     }
   }, [open])
 
-  // A row that closes its own panel, such as a kind or a More item, would leave a keyboard user's
-  // focus inside a panel that is now inert. Hand it back to the button that opened it.
+  // Focus returns to the opener so it is not left in an inert panel.
   const shown = useRef<K | null>(null)
   useLayoutEffect(() => {
     const was = shown.current
@@ -116,15 +106,15 @@ export function PanelBar<K extends string>({ label, width, open, onClose, panels
       }
     }
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      // A field being typed into, such as the label editor, keeps its own Escape.
+      // Typing fields keep their own Escape.
       if (event.key !== "Escape" || isEditableTarget(event.target)) {
         return
       }
-      // Taken before the canvas hears it, which would otherwise clear the selection the panel is about.
+      // Taken before the canvas. The canvas would clear the selection.
       event.stopPropagation()
       close.current()
     }
-    // Capture, so a press that only dismisses the panel lands before the canvas starts a marquee with it.
+    // Capture phase so a dismissing press runs before a marquee starts.
     window.addEventListener("pointerdown", onPointerDown, true)
     window.addEventListener("keydown", onKeyDown, true)
     return () => {
@@ -133,7 +123,6 @@ export function PanelBar<K extends string>({ label, width, open, onClose, panels
     }
   }, [open])
 
-  // One tab stop for the whole bar: the button last focused, or the first that can take the focus.
   useLayoutEffect(() => {
     const buttons = [...(bar.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])]
     const stop =
@@ -150,11 +139,9 @@ export function PanelBar<K extends string>({ label, width, open, onClose, panels
       ref={frame}
       className="relative"
       style={{ width }}
-      // The canvas treats a press on empty space as the start of a marquee, which would clear the
-      // selection the bar is about.
+      // Stops presses starting a marquee. A marquee would clear the selection.
       onPointerDown={(event) => event.stopPropagation()}
-      // A press leaves the focus where it was, so the map keeps answering its keys after a mouse user
-      // picks something here. Keyboard users still reach every control with Tab.
+      // Presses keep focus so the map keeps its keys.
       onMouseDown={(event) => event.preventDefault()}
     >
       <div
@@ -212,7 +199,6 @@ export function PanelBar<K extends string>({ label, width, open, onClose, panels
   )
 }
 
-/** Arrow keys walk the bar's enabled buttons, Home and End jump to either end. */
 function rove(event: KeyboardEvent<HTMLDivElement>) {
   const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")]
   const at = buttons.indexOf(document.activeElement as HTMLButtonElement)

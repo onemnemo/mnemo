@@ -37,7 +37,6 @@ describe("cap geometry", () => {
     const length = tip.x - left.x
     const halfWidthAt = (fromTip: number): number => (Math.abs(left.y) * fromTip) / length
 
-    // Behind the base would leave a seam, and near the tip the head is narrower than the stroke.
     expect(inset).toBeLessThan(length)
     expect(inset).toBeGreaterThan(length / 2)
     expect(halfWidthAt(inset - width / 2)).toBeGreaterThan(width / 2)

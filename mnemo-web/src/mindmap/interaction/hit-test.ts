@@ -1,40 +1,17 @@
-/**
- * Finding the edge under the pointer.
- *
- * Elements need nothing like this: they are real DOM, so the browser's own hit test already found
- * one before the event was dispatched, and `closest('.mm-node')` reads the answer. Edges have no DOM
- * at readable zoom, where they are drawn to a canvas, so they are found geometrically. Doing it
- * geometrically in both substrates rather than only in the one that needs it is what stops an edge
- * from becoming unclickable at exactly the zoom people work at.
- *
- * A click is not a frame. This walks the edge list, which is the one place in the module allowed to
- * be proportional to the document, and it still rejects almost all of it on a bounding-box test
- * before measuring anything.
- */
-
 import { anchorsFor, edgeShape, type ElementBox } from "../canvas/edge-paths"
 import type { Point, SceneEdge } from "../model/scene"
 
-/** How many straight pieces a curve is measured as. Sub-pixel at any zoom a human clicks at. */
 const CURVE_SAMPLES = 24
 
-/** Click target around an edge's centreline, in screen pixels. Callers divide by zoom to reach canvas. */
 export const EDGE_HIT_PIXELS = 7
 
 export interface EdgeHitInput {
   readonly edges: readonly SceneEdge[]
   readonly boxOf: (id: string) => ElementBox | undefined
   readonly point: Point
-  /** Canvas-space slack. The caller divides its pixel target by the zoom. */
   readonly tolerance: number
 }
 
-/**
- * The nearest edge within tolerance, or null.
- *
- * Nearest rather than first, because edges leaving one parent fan out from the same point and a
- * first-match would hand back whichever happened to be earlier in the document every time.
- */
 export function hitEdge(input: EdgeHitInput): string | null {
   const { edges, boxOf, point, tolerance } = input
   let best: string | null = null
@@ -60,7 +37,6 @@ export function hitEdge(input: EdgeHitInput): string | null {
   return best
 }
 
-/** The union of both endpoint boxes, grown by the tolerance. Every routing stays inside it. */
 function nearBounds(point: Point, from: ElementBox, to: ElementBox, tolerance: number): boolean {
   const minX = Math.min(from.x, to.x) - tolerance
   const minY = Math.min(from.y, to.y) - tolerance
@@ -70,8 +46,6 @@ function nearBounds(point: Point, from: ElementBox, to: ElementBox, tolerance: n
 }
 
 function distanceToEdge(edge: SceneEdge, from: ElementBox, to: ElementBox, point: Point): number {
-  // The centreline, not the drawn shape: a taper is a ribbon around this same curve, and measuring
-  // to the ribbon would make a thick branch easier to hit at the trunk than at the twig.
   const shape = edgeShape(edge.routing ?? "curve", anchorsFor(from, to))
   const stroke = shape.stroke
 
@@ -87,8 +61,7 @@ function distanceToEdge(edge: SceneEdge, from: ElementBox, to: ElementBox, point
       point,
     )
   }
-  // A ribbon is never produced by `edgeShape`, only by `branchShape`, so this is unreachable in
-  // practice and is here so a future routing cannot make the function silently return zero.
+  // Not reached by any routing today. A future routing must not silently return zero.
   return Number.POSITIVE_INFINITY
 }
 

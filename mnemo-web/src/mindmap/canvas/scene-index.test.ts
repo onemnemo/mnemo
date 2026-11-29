@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The index had no tests of its own in the spike: its behaviour was only ever checked through the
- * measurement harness, which is not moving. These pin the properties the harness was implicitly
- * relying on, and the one the whole performance argument rests on: every entry point costs what the
- * caller named, never what the document holds.
- */
-
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Scene, SceneEdge, SceneElement } from "../model/scene"
@@ -54,7 +47,6 @@ const SCENE: Scene = {
   background: "dots",
 }
 
-/** The DOM the renderer is contracted to produce: one host per element, one path per edge. */
 function mountPane(): HTMLElement {
   const pane = document.createElement("div")
   for (const e of SCENE.elements) {
@@ -146,8 +138,6 @@ describe("incident edges", () => {
   })
 
   it("deduplicates an edge whose both ends are moving", () => {
-    // A frame drag moves both endpoints; repainting the edge twice a frame is not a rounding
-    // error at a hundred members.
     expect([...index.incidentEdges(["a", "b"])].sort()).toEqual(["ab", "ac"])
   })
 
@@ -194,7 +184,6 @@ describe("cull targets", () => {
 
     index.writePositions(["a"], () => ({ x: 700, y: 700 }))
 
-    // Live rather than captured: a re-index after a drag has to place the element where it is now.
     expect(target.bounds()).toEqual({ x: 700, y: 700, width: 100, height: 40 })
   })
 
@@ -216,7 +205,6 @@ describe("cull targets", () => {
     const withoutLabel = canvas.cullTargets().find((t) => t.key === edgeCullKey("ac"))!
 
     expect(withLabel.nodes).toHaveLength(1)
-    // Nothing for the culler to hide; the renderer culls it by not drawing it.
     expect(withoutLabel.nodes).toHaveLength(0)
   })
 })
@@ -228,7 +216,6 @@ describe("rebinding after a substrate swap", () => {
 
     canvas.rebindEdgeDom("svg")
 
-    // The gesture installer was handed this object at mount, so a swap cannot hand back a new one.
     expect(canvas.cullTargets().find((t) => t.key === edgeCullKey("ac"))!.nodes).toHaveLength(1)
   })
 })
@@ -270,7 +257,7 @@ describe("writeBox", () => {
     expect(host.style.height).toBe("60px")
   })
 
-  it("reports the new box, so an edge meeting it lands on the border that is there now", () => {
+  it("reports the new box, so an edge meets the new border", () => {
     index.writeBox("a", { x: 10, y: 20, width: 150, height: 60 })
 
     expect(index.boxOf("a")).toMatchObject({ x: 10, y: 20, width: 150, height: 60 })
@@ -585,7 +572,6 @@ describe("caps during a drag", () => {
 
     const host = pane.querySelector<HTMLElement>('[data-mm-id="arrowed"]')!
     expect(host.querySelector("[data-mm-line-caps]")!.getAttribute("d")).toMatch(/^M200,8 /)
-    // The stroke stops under the head rather than at the tip.
     expect(host.querySelector("[data-mm-line-stroke]")!.getAttribute("d")).toBe(
       `M8,8 L${200 - capInset("arrow", 2)},8`,
     )

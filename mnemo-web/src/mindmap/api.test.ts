@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The rule that decides whether a write can be patched into the open document instead of refetched.
- *
- * Worth its own tests because the failure mode is silent. A delta names ids and rewrites them
- * verbatim; folded into a document it was not computed from it does not throw, it produces a map
- * that renders perfectly and is wrong. Every case below is an interleave where that would happen.
- */
-
 import { QueryClient } from "@tanstack/react-query"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -65,9 +57,6 @@ describe("folding an accepted edit", () => {
   })
 
   it("refuses a batch the server rebased onto a revision we never saw", () => {
-    // A stale but non-contending batch is rebased server-side, so it lands on a document that has
-    // somebody else's write in it. The revision still moves by one, which is why the old "did it
-    // advance by one" check passed here and folded a delta describing a document we do not hold.
     client.setQueryData(mapKey(ID), document(2))
 
     expect(foldEditIntoCache(client, ID, opsResult({ baseRevision: 4, revision: 5 }))).toBe(false)
@@ -77,7 +66,6 @@ describe("folding an accepted edit", () => {
 
   it("refuses when somebody committed between our write leaving and its answer coming back", () => {
     client.setQueryData(mapKey(ID), document(4))
-    // The notice for the other write landed first and moved the cache on.
     client.setQueryData(mapKey(ID), document(5))
 
     expect(foldEditIntoCache(client, ID, opsResult({ baseRevision: 4, revision: 5 }))).toBe(false)
@@ -153,9 +141,6 @@ describe("asking the server to replay a delta", () => {
   })
 
   it("reads a delta the server would not accept as a refusal, not a thrown request", async () => {
-    // An undo composed against a document the server has since moved past can name an edge whose
-    // endpoint is gone. That comes back 400, and treating it as a transport failure would leave the
-    // editor counting a write that is never going to land.
     answering(400, { code: "validation_error", message: "edge would be stranded", revision: 9 })
 
     const outcome = await restoreMindmap("m", 4, {})
@@ -213,8 +198,6 @@ describe("counting an arrange", () => {
 
 describe("folding somebody else's write", () => {
   it("absorbs it when we hold exactly the revision it landed on", () => {
-    // The assistant or an import editing the map that is open. Absorbing it is what leaves the
-    // person reviewing that rewrite with one Ctrl+Z rather than an emptied stack.
     client.setQueryData(mapKey(ID), document(4))
 
     const folded = foldNoticeIntoCache(client, ID, { elements: [node("b")] }, 4, 5, {

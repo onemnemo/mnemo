@@ -4,13 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { createCuller, type CullTarget } from './culler'
 
-/**
- * The culler is load-bearing rather than an optimization: without it the engine's own paint walk
- * is proportional to how many boxes exist, and a pan showing one element measured 50ms a frame.
- * These tests weight the two properties that would fail silently: a target that is visible but
- * hidden, and per-frame work that quietly becomes proportional to the document.
- */
-
 interface Fake {
   readonly target: CullTarget
   readonly node: { style: { display: string } }
@@ -24,7 +17,6 @@ function fake(key: string, x: number, y: number, width = 100, height = 40): Fake
   }
 }
 
-/** 1600x900 at zoom 1 is a little under two cells wide, which is the common case. */
 const VIEW = { width: 1600, height: 900 }
 
 function visible(f: Fake): boolean {
@@ -63,8 +55,6 @@ describe('createCuller', () => {
   })
 
   it('does no work at all while the camera stays inside the same cells', () => {
-    // The property the whole design rests on: most frames of a slow pan must cost nothing. If
-    // this regresses, per-frame work silently becomes proportional to what is on screen.
     let boundsReads = 0
     const counted: CullTarget = {
       key: 'counted',
@@ -84,8 +74,6 @@ describe('createCuller', () => {
   })
 
   it('keeps a target visible while any of its cells is still in view', () => {
-    // A frame is far larger than a cell and an edge can be longer still. Hiding one because the
-    // first of its cells left the view would be a visible bug, not a saving.
     const wide = fake('wide', 0, 0, 6000, 40)
     const culler = createCuller([wide.target], true)
 
@@ -124,7 +112,6 @@ describe('createCuller', () => {
   })
 
   it('does not hide a pinned target that is also genuinely in view', () => {
-    // Reference counting rather than a boolean: unpinning must not override the camera.
     const culler = createCuller(targets, true)
     culler.update({ x: 0, y: 0, zoom: 1 }, VIEW.width, VIEW.height)
 
@@ -135,8 +122,6 @@ describe('createCuller', () => {
   })
 
   it('keeps a held target rendered until its own release, whatever the gesture pin does', () => {
-    // A press that starts a drag is what closes the label being typed into, so the edit's release
-    // arrives while the drag's pin is up. Neither lifetime may take the other's target with it.
     const culler = createCuller(targets, true)
     culler.update({ x: 0, y: 0, zoom: 1 }, VIEW.width, VIEW.height)
     const release = culler.hold(['a'])
@@ -167,7 +152,7 @@ describe('createCuller', () => {
     expect(visible(origin)).toBe(true)
   })
 
-  it('carries pins and holds across a rebuild, which happens mid-edit on a substrate swap', () => {
+  it('keeps pins and holds across a rebuild', () => {
     const culler = createCuller(targets, true)
     culler.update({ x: 0, y: 0, zoom: 1 }, VIEW.width, VIEW.height)
     const release = culler.hold(['a'])
@@ -202,9 +187,6 @@ describe('createCuller', () => {
   })
 
   it('tracks visible edge ids so the canvas draw list costs nothing to read', () => {
-    // The canvas mode reads this every frame. Deriving it instead (walk the rendered keys, slice
-    // an id out of each) would cost the visible NODE count too and allocate per edge per frame,
-    // which is work the SVG mode never does and would show up as canvas being slower than it is.
     const nearEdge: CullTarget = {
       key: 'e:near',
       edgeId: 'near',
@@ -222,7 +204,6 @@ describe('createCuller', () => {
 
     const visible = culler.renderedEdgeIds()
     expect([...visible]).toEqual(['near'])
-    // Elements are not edges: a node must never leak into the draw list.
     expect(visible.has('a')).toBe(false)
   })
 
@@ -244,8 +225,6 @@ describe('createCuller', () => {
   })
 
   it('reports every edge as visible when culling is disabled', () => {
-    // Otherwise the canvas mode would read an empty set and draw nothing, which is the single
-    // most flattering way this arm could fail: a blank layer posts the best frame times there are.
     const edge: CullTarget = {
       key: 'e:1',
       edgeId: '1',

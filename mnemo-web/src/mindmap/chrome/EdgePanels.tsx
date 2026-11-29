@@ -15,14 +15,12 @@ import { TileGrid } from "./panel/TileGrid"
 
 type Style = (patch: EdgeStyle) => void
 
-/** The "branches below" switch, shared by every panel whose choice it qualifies. */
 export interface Reach {
   branching: boolean
   on: boolean
   onToggle: (on: boolean) => void
 }
 
-/** Bar heights for the three weights, exaggerated enough to tell apart at this size. */
 const WEIGHT_BAR: Record<number, number> = { 1: 1, 1.5: 2, 2.5: 3.5 }
 
 function ReachSwitch({ reach }: { reach: Reach }) {
@@ -30,8 +28,6 @@ function ReachSwitch({ reach }: { reach: Reach }) {
   return (
     <>
       <PanelRule />
-      {/* Off for a link edge rather than hidden, so a panel keeps the same rows whichever kind of
-          edge is selected. */}
       <SwitchRow
         title={t("Mindmap", "BranchesBelow")}
         detail={t("Mindmap", "ApplyBelowDetail")}
@@ -112,7 +108,7 @@ export function EdgeEndsPanel({
 }: {
   start: ArrowCap
   end: ArrowCap
-  /** Off for several edges, since swapping this edge's two caps would copy them onto all the others. */
+  // Off for several edges since a swap would copy this edge's caps onto the rest.
   canSwap: boolean
   style: Style
 }) {

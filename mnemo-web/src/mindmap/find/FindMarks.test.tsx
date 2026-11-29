@@ -48,7 +48,6 @@ afterEach(() => act(() => root.unmount()))
 it("rings every match the scene holds and the current one hardest", () => {
   show()
   const rects = container.querySelectorAll("rect")
-  // Two matches, and a third rect for the current one's halo. The match with no box is skipped.
   expect(rects).toHaveLength(3)
 })
 

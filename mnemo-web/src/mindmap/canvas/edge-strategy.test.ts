@@ -10,7 +10,7 @@ import {
 } from './edge-strategy'
 
 describe('strategyForEngine', () => {
-  it('keeps WebKit off the canvas, whose layer blurs the nodes painted over it', () => {
+  it('keeps WebKit on SVG', () => {
     expect(strategyForEngine('webkit')).toBe('svg')
   })
 
@@ -33,7 +33,7 @@ describe('initialMode', () => {
 })
 
 describe('initialHybridMode', () => {
-  it('starts on the substrate the starting zoom was measured to need', () => {
+  it('starts on the substrate for the starting zoom', () => {
     expect(initialHybridMode(1)).toBe('canvas')
     expect(initialHybridMode(0.5)).toBe('canvas')
     expect(initialHybridMode(HYBRID_ENTER_OVERVIEW_ZOOM)).toBe('canvas')
@@ -66,16 +66,11 @@ describe('createEdgeStrategySelector', () => {
     expect(sel.current()).toBe('canvas')
   })
 
-  /**
-   * The failure this guards is not subtle: without the gap, a camera resting on the threshold
-   * tears both layers down and rebuilds them on every jittered frame of a zoom gesture.
-   */
   it('does not flap when the zoom oscillates inside the hysteresis gap', () => {
     const sel = createEdgeStrategySelector('hybrid', 1)
     sel.update(0.1)
     expect(sel.current()).toBe('svg')
 
-    // Above the entry threshold but below the exit threshold: still svg, every time.
     for (const zoom of [0.151, 0.16, 0.169, 0.155, 0.16]) {
       expect(sel.update(zoom)).toBeNull()
       expect(sel.current()).toBe('svg')
@@ -91,7 +86,7 @@ describe('createEdgeStrategySelector', () => {
     expect(sel.update(0.3)).toBeNull()
   })
 
-  it('keeps the entry threshold on the level-of-detail boundary so the two never disagree', () => {
+  it('keeps the entry threshold on the level-of-detail boundary', () => {
     expect(HYBRID_ENTER_OVERVIEW_ZOOM).toBe(0.15)
     expect(HYBRID_LEAVE_OVERVIEW_ZOOM).toBeGreaterThan(HYBRID_ENTER_OVERVIEW_ZOOM)
   })

@@ -10,7 +10,6 @@ describe("a resize", () => {
   })
 
   it("takes the position with it when the handle is on the far side", () => {
-    // The right and bottom edges are where they were: 300 and 200.
     expect(resizeBox(ORIGIN, "nw", 40, 20)).toEqual({ x: 140, y: 120, width: 160, height: 80 })
   })
 
@@ -27,8 +26,6 @@ describe("a resize", () => {
   })
 
   it("keeps the anchor edge in place at the floor, dragging the other way", () => {
-    // Pulled far past its own right edge from the left handle: the box stops, and it stops with its
-    // right edge still at 300 rather than sliding on with the pointer.
     const box = resizeBox(ORIGIN, "w", 400, 0)
 
     expect(box.width).toBe(MIN_ELEMENT_SIZE)
@@ -38,7 +35,6 @@ describe("a resize", () => {
 
 describe("holding the aspect", () => {
   it("scales both axes from a corner, by whichever one was pulled harder", () => {
-    // The width doubles, so the height does too, rather than the box growing 200x120.
     expect(resizeBox(ORIGIN, "se", 200, 20, true)).toEqual({ x: 100, y: 100, width: 400, height: 200 })
   })
 

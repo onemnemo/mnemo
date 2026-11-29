@@ -1,24 +1,14 @@
 // @vitest-environment jsdom
 
-/**
- * Which presses pan the canvas rather than changing the selection.
- *
- * `isMac` is decided once, when @/keybinds/chord loads, so a suite that imports it plainly pins
- * whichever machine happens to run it. The non-Mac case is the static import below; the Mac case
- * gets its own copy of the module, matching the pattern in keybinds/chord.test.ts.
- */
-
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
-// Hoisted above the import below, which is the only window in which `navigator` can be set for
-// a module that reads it as it loads.
+// Hoisted above the import because navigator must be set while the module loads.
 vi.hoisted(() => {
   vi.stubGlobal("navigator", { platform: "Win32", userAgent: "" })
 })
 
 import { onNode, panModifier } from "./pan-gesture"
 
-/** A press event stand-in; only the two modifier flags panModifier reads. */
 function press(over: Partial<{ ctrlKey: boolean; metaKey: boolean }> = {}) {
   return { ctrlKey: false, metaKey: false, ...over }
 }
@@ -28,7 +18,7 @@ describe("panModifier off macOS", () => {
     expect(panModifier(press({ ctrlKey: true }))).toBe(true)
   })
 
-  it("does not pan on the bare Cmd/Meta key, which is not the platform's secondary click here", () => {
+  it("does not pan on the bare Meta key", () => {
     expect(panModifier(press({ metaKey: true }))).toBe(false)
   })
 
@@ -38,8 +28,7 @@ describe("panModifier off macOS", () => {
 })
 
 describe("panModifier on macOS", () => {
-  // Its own copy of the module: one process can only see one platform per instance, and the
-  // static import above is already the Windows one.
+  // A separate module copy since the static import already loaded the Windows platform.
   let mac: typeof import("./pan-gesture")
 
   beforeAll(async () => {

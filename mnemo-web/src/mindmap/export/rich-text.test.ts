@@ -10,7 +10,6 @@ const text = (value: string, style: Partial<TextStyle> = {}): InlineSpan => ({
   style: { ...defaultTextStyle, ...style },
 })
 
-/** The pieces of a line as text with the one flag that matters to the case. */
 const flat = (line: Fragment[], flag: keyof Omit<Fragment, "text">) => line.map((piece) => [piece.text, piece[flag]])
 
 describe("sliceRuns", () => {

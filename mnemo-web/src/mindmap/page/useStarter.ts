@@ -4,19 +4,13 @@ import { cameraSignal } from "../canvas/camera-signal"
 import type { CanvasRuntime } from "../canvas/runtime"
 import type { Point, Scene } from "../model/scene"
 
-/** Where the card sits, in the map pane's own pixels, and the pane's size so the card can stay inside it. */
 export interface StarterPlacement {
   at: Point
   pane: { width: number; height: number }
 }
 
-/** Space between the root's bottom edge and the card. */
 const GAP_BELOW_ROOT = 28
 
-/**
- * The starter card for a new map: up until the map holds more than it opened with, or it is closed,
- * and placed under the root node wherever the camera has taken it.
- */
 export function useStarter(
   initial: boolean,
   scene: Scene | null,

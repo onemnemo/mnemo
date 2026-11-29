@@ -16,8 +16,6 @@ describe("the band", () => {
 
 describe("what it catches", () => {
   it("catches what it touches rather than only what it surrounds", () => {
-    // A sweep across a row of siblings is shorter than the nodes in it, and containment would
-    // return nothing with no way to tell why.
     const rect = { x: 0, y: 20, width: 400, height: 4 }
     expect(elementsInRect(rect, [box("a", 0, 0), box("b", 200, 0)])).toEqual(["a", "b"])
   })
@@ -32,7 +30,7 @@ describe("what it catches", () => {
 })
 
 describe("what is on screen rather than what is stored", () => {
-  it("sweeps against the bounds a caller gives, so a turned shape or a reaching line is caught where it is drawn", () => {
+  it("sweeps against the bounds a caller gives", () => {
     const rect = { x: 150, y: 0, width: 50, height: 50 }
     const stored = [box("a", 0, 0)]
     const drawnAt = () => ({ x: 140, y: 0, width: 100, height: 40 })

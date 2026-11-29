@@ -11,13 +11,6 @@ import { pictureSize } from "../export/svg"
 import type { Scene } from "../model/scene"
 import { useMindmapTransfer } from "../transfer/store"
 
-/**
- * Taking the map out as a file or a picture.
- *
- * The scene rather than the document, because a picture of a map is a picture of what is on the
- * screen: a collapsed branch is not in it, and a box is the size its label came out at here. The
- * outline ignores all of that and is fetched from the server instead.
- */
 export function useMapExport(
   mapId: string | undefined,
   title: string | undefined,
@@ -39,7 +32,7 @@ export function useMapExport(
       if (!request) return
       try {
         const outcome = await exportMap(format, request, scale)
-        // Dismissing the chooser is a decision, not a result, so nothing is said about it.
+        // Dismissing the chooser is not a result. Nothing is announced.
         announceExport(outcome, {
           title: t("Common", "ExportCompleteTitle"),
           downloaded: t("Common", "TransferExportFinished"),

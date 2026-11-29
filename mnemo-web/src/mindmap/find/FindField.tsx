@@ -5,19 +5,16 @@ import { useT } from "@/i18n/useT"
 
 import type { MindmapFind } from "./useMindmapFind"
 
-/** What the walk is on, as words: nothing until there is a query, then the place or that nothing matched. */
 export function findCountText(find: Pick<MindmapFind, "query" | "count" | "index" | "settled">, t: TranslateFn): string {
   if (find.query.trim().length === 0 || !find.settled) return ""
   if (find.count === 0) return t("Mindmap", "FindNoMatches")
   return t("Mindmap", "FindCountFormat", { 0: find.index + 1, 1: find.count })
 }
 
-/** The page bar's query field. */
 export function FindField({ find }: { find: MindmapFind }) {
   const t = useT()
   const input = useRef<HTMLInputElement>(null)
 
-  // Focus and select on open and on every further Ctrl+F.
   useEffect(() => {
     if (find.open) {
       input.current?.focus()
@@ -25,7 +22,7 @@ export function FindField({ find }: { find: MindmapFind }) {
     }
   }, [find.open, find.opened])
 
-  // Handled keys still bubble, so app chords keep working while typing.
+  // Keys still bubble. App chords keep working while typing.
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
       event.preventDefault()
@@ -39,7 +36,6 @@ export function FindField({ find }: { find: MindmapFind }) {
       return
     }
     if ((event.ctrlKey || event.metaKey) && (event.key === "f" || event.key === "F")) {
-      // Ours, not the browser's own bar.
       event.preventDefault()
       input.current?.select()
     }

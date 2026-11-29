@@ -12,10 +12,7 @@ import type {
 
 const formatsKey = ["mindmap", "transfer", "formats"] as const
 
-/**
- * The mindmap formats this build can read and write. Fixed for the life of the process, since they
- * come from the adapters registered at startup, so it is fetched once and never refetched.
- */
+// Fetched once because the adapters are fixed at startup.
 export function useMindmapTransferFormatsQuery(enabled: boolean) {
   return useQuery<TransferFormatDto[], ApiError>({
     queryKey: formatsKey,
@@ -25,18 +22,14 @@ export function useMindmapTransferFormatsQuery(enabled: boolean) {
   })
 }
 
-/** Stages a file server-side and reports what reading it turned up. */
 export function uploadMindmapTransferFile(file: File): Promise<MindmapTransferUploadDto> {
   const form = new FormData()
   form.append("file", file)
-  // No Content-Type header: the browser has to set the multipart boundary itself.
+  // Sends no Content-Type header because the browser must set the multipart boundary itself.
   return apiFetch<MindmapTransferUploadDto>("/mindmaps/transfer/uploads", { method: "POST", body: form })
 }
 
-/**
- * Gives back a staged file the user removed or abandoned. Failures are swallowed: this is
- * housekeeping the server also does on a timer, and it is never the reason to interrupt someone.
- */
+// Failures are ignored because the server also clears staged files on a timer.
 export function discardMindmapUpload(uploadId: string): Promise<void> {
   return apiSend(`/mindmaps/transfer/uploads/${encodeURIComponent(uploadId)}`, { method: "DELETE" }).catch(() => {})
 }
@@ -49,7 +42,6 @@ export function runMindmapImport(body: MindmapTransferImportDto): Promise<Mindma
   })
 }
 
-/** Exports the selected maps, straight to wherever the user says. */
 export function runMindmapExport(body: MindmapTransferExportDto, save: ExportRequest): Promise<ExportOutcome> {
   return saveServerExport(save, (grant) =>
     exportRequest("/mindmaps/transfer/export", {

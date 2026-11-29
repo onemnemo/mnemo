@@ -2,7 +2,6 @@ import type { ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 
-/** A preview over its own name. Every choice in the style panel is a picture of what it does. */
 export function StyleTile({
   label,
   active,

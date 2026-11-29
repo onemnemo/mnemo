@@ -2,8 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-// Pinned rather than read from the runner: isMac is settled at module load from the host's
-// navigator, so an unpinned assertion about the pan modifier tests whichever machine ran it.
+// Pinned since isMac is set on load and would follow the host machine.
 vi.mock("@/keybinds/chord", async (original) => ({
   ...(await original<typeof import("@/keybinds/chord")>()),
   isMac: false,
@@ -34,10 +33,7 @@ function element(id: string, over: Partial<SceneElement> = {}): SceneElement {
   }
 }
 
-/**
- * A runtime over a pane sized like a real one, on the SVG edge substrate so nothing here ever
- * touches a canvas 2D context, which jsdom does not implement.
- */
+// jsdom has no 2D canvas so the runtime runs on the SVG substrate here.
 function mount(scene: Scene, over: Partial<CanvasRuntimeOptions> = {}) {
   const pane = document.createElement("div")
   document.body.append(pane)
@@ -70,8 +66,6 @@ describe("backgroundStep", () => {
   })
 
   it("never lets the tile fall below a readable size, right down to the camera floor", () => {
-    // The reported failure: a fixed tile lands at 0.48px at the floor, which crowds, then washes the
-    // whole pane in line colour, then beats against the pixel grid, then vanishes.
     for (let zoom = MIN_SCALE; zoom <= MAX_SCALE; zoom *= 1.05) {
       expect(backgroundStep(zoom)).toBeGreaterThanOrEqual(18)
     }
@@ -85,8 +79,6 @@ describe("backgroundStep", () => {
   })
 
   it("only ever coarsens by whole doublings, so lines stay on the positions they marked", () => {
-    // Every coarser tile has to be a multiple of the base one in world units, or zooming out slides
-    // the grid off the map it was drawn under.
     for (let zoom = MIN_SCALE; zoom <= MAX_SCALE; zoom *= 1.05) {
       const doublings = Math.log2(backgroundStep(zoom) / zoom / 24)
       expect(Math.abs(doublings - Math.round(doublings))).toBeLessThan(1e-9)
@@ -181,24 +173,20 @@ describe("the wheel", () => {
 
     const after = runtime.viewport()
     expect(after.zoom).toBeGreaterThan(before.zoom)
-    // Anchored on the point under the cursor, which sat at the pane's own top-left corner here, so
-    // that point does not slide.
     expect(after.x).toBe(before.x)
     expect(after.y).toBe(before.y)
     dispose()
   })
 })
 
-/** A pointer event jsdom will carry a button and a pointer id on. */
 function pointer(type: string, init: PointerEventInit = {}): Event {
   const event = new Event(type, { bubbles: true, cancelable: true })
-  // movementX stays zero, as WebKit reports it on pointer events; the travel is in the client position.
   Object.assign(event, { pointerId: 1, button: 0, clientX: 0, clientY: 0, movementX: 0, movementY: 0, ...init })
   return event
 }
 
 describe("panning the map", () => {
-  /** jsdom has no pointer capture, and the runtime takes one on every pan. */
+  // jsdom has no pointer capture.
   const stubCapture = (pane: HTMLElement) => {
     pane.setPointerCapture = () => {}
     pane.releasePointerCapture = () => {}
@@ -236,8 +224,6 @@ describe("panning the map", () => {
   it("keeps the browser's own middle click scrolling from running alongside it", () => {
     const { pane, dispose } = mount(EMPTY_SCENE)
 
-    // The autoscroll starts on the mouse event, so a prevented pointerdown never reaches it and the
-    // map would pan while the page slid the other way.
     const event = new MouseEvent("mousedown", { button: 1, cancelable: true, bubbles: true })
     pane.dispatchEvent(event)
 
@@ -284,7 +270,6 @@ describe("panning the map", () => {
     const { runtime, pane, dispose } = mount(EMPTY_SCENE)
     stubCapture(pane)
 
-    // Held over the map, released with the focus in a dialog: the key-up never reaches the pane.
     pane.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", bubbles: true, cancelable: true }))
     window.dispatchEvent(new KeyboardEvent("keyup", { code: "Space" }))
     dragBy(pane, { button: 0 }, 15, 5)
@@ -299,8 +284,6 @@ describe("panning the map", () => {
     const field = document.createElement("input")
     pane.append(field)
 
-    // The edge-label editor lives outside any node, so without the field guard this press would
-    // read as the modifier over empty canvas and pan instead of placing the caret.
     field.dispatchEvent(pointer("pointerdown", { button: 0, ctrlKey: true }))
     pane.dispatchEvent(pointer("pointermove", { pointerId: 1, clientX: 25, clientY: 25 }))
 
@@ -431,20 +414,12 @@ describe("fit", () => {
   })
 })
 
-/**
- * The device pixel ratio, on the substrate that has to be told about it.
- *
- * The SVG layer scales itself and never asks. The canvas one holds a backing store sized in device
- * pixels, and the only thing that ever sized it was the observer on the pane's CSS box. A window
- * dragged from a laptop panel to an external monitor changes the ratio and not that box, so the
- * observer never fires and the map keeps drawing into a surface built for the density it left.
- */
 describe("the device pixel ratio", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  /** Records only what these tests read back; jsdom ships no 2D context to record from. */
+  // jsdom has no 2D context so the recorder keeps only what these tests read.
   function recorder(): { context: EdgeCanvasContext; transforms: number[][] } {
     const transforms: number[][] = []
     const noop = () => {}
@@ -476,7 +451,6 @@ describe("the device pixel ratio", () => {
     background: "dots",
   }
 
-  /** A runtime pinned to the canvas substrate, over a pane whose CSS size never changes. */
   function mountCanvas() {
     const pane = document.createElement("div")
     document.body.append(pane)
@@ -521,9 +495,6 @@ describe("the device pixel ratio", () => {
   })
 
   it("picks up a density change on the next camera move, with no resize to prompt it", () => {
-    // The reported failure: a monitor-to-monitor move. The pane's CSS box is fixed above and the
-    // observer stubbed out for the whole suite never fires, so a camera change is the only thing
-    // that happens here between the two densities.
     vi.stubGlobal("devicePixelRatio", 1)
     const { runtime, edgeCanvas, transforms, dispose } = mountCanvas()
 
@@ -535,14 +506,12 @@ describe("the device pixel ratio", () => {
 
     expect(edgeCanvas.width).toBe(1600)
     expect(edgeCanvas.height).toBe(1200)
-    // And the camera drawn under it is the new ratio's, not a surface enlarged behind a stale scale.
+    // The camera transform uses the new ratio too.
     expect(transforms.at(-1)?.[0]).toBe(2)
     dispose()
   })
 
   it("leaves the backing store alone when the density did not move", () => {
-    // The guard is what makes the fresh read affordable: this runs on every frame of a pan, and an
-    // unguarded resize would clear and reallocate the surface each time.
     vi.stubGlobal("devicePixelRatio", 2)
     const { runtime, edgeCanvas, dispose } = mountCanvas()
 

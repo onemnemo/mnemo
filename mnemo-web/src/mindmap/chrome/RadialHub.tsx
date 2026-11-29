@@ -6,20 +6,13 @@ import { cn } from "@/lib/utils"
 import type { RingHit } from "./radial"
 import type { RingItem, RingSector } from "./sectors"
 
-/** Whether the ring shows the key hint along the bottom of the pane. One line to drop it. */
 export const SHOW_RING_HINT = true
 
-/** Clear of the toolbar along the pane's bottom, and the room the pill takes from there up. */
 export const HINT_BOTTOM = 84
 export const HINT_CLEARANCE = HINT_BOTTOM + 32
 
 const CHIP = "grid place-items-center rounded-[5px] bg-canvas-sunken font-semibold text-ink-2 shadow-[inset_0_0_0_1px_var(--line)]"
 
-/**
- * The disc in the middle, which names what a release would do. At rest it names what the ring acts
- * on. With a sub item hot, or a sector that repeats one, the sector moves up and the item takes the
- * bottom line, so that line is always what a release picks. Anything a release would not do is muted.
- */
 export function RadialHub({
   sectors,
   inert,
@@ -71,11 +64,10 @@ export function RadialHub({
 }
 
 function itemName(t: ReturnType<typeof useT>, item: RingItem): string {
-  // Numbered the way the node bar's swatch row names them, since a hue has no name of its own.
+  // Swatches are numbered. A hue has no name of its own.
   return item.glyph.kind === "swatch" ? `${t("Mindmap", item.nameKey)} ${item.glyph.index + 1}` : t("Mindmap", item.nameKey)
 }
 
-/** The two things there are to know while the ring is up: let go to pick, or Escape to call it off. */
 export function RadialHint({ holdKey }: { holdKey: string }) {
   const t = useT()
   return (

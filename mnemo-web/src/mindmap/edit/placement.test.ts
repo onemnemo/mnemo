@@ -21,8 +21,6 @@ describe("placing a child", () => {
   })
 
   it("keeps growing the way the branch already grows", () => {
-    // A child that jumps to the other side of its parent crosses every line in the branch to get
-    // there, so the side is inherited rather than fixed.
     const parent = box(-400, 0)
     const at = placeChild(parent, box(0, 0), [], SIZE)
 
@@ -30,7 +28,6 @@ describe("placing a child", () => {
   })
 
   it("grows rightward when the parent sits square above its own parent", () => {
-    // Zero offset is a real arrangement, not an impossible one, and it has to resolve to a side.
     expect(placeChild(box(0, -200), box(0, 0), [], SIZE).x).toBe(100 + PLACEMENT_GAP_X)
   })
 })
@@ -54,15 +51,13 @@ describe("moving a paste clear of what is already there", () => {
     expect(stepDownClear([box(0, 0)], [box(20, 10)])).toBe(50 + PLACEMENT_GAP_Y)
   })
 
-  it("keeps going past a node the first step lands it on", () => {
-    // Clear of the first node, the paste would sit on the second, so it goes below that one too.
+  it("keeps going past a second node in the way", () => {
     const dy = stepDownClear([box(0, 0)], [box(0, 0), box(0, 60)])
 
     expect(dy).toBe(100 + PLACEMENT_GAP_Y)
   })
 
   it("moves the group by the most any one of its boxes needs", () => {
-    // The lower box of the group is the one in the way, and the whole group moves with it.
     const dy = stepDownClear([box(0, 0), box(150, 100)], [box(160, 110)])
 
     expect(dy).toBe(110 + 40 + PLACEMENT_GAP_Y - 100)

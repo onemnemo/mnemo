@@ -1,8 +1,3 @@
-/**
- * What each group's options mean against the choices the map editor holds, kept apart from the
- * markup because the three groups pick differently.
- */
-
 import type { SelectMode } from "../../interaction/tool"
 import type { EdgeRouting, NodeShape, ShapeType } from "../../model/document"
 import { toggleArrow, toggleBoth, toggleDashed, type ConnectorPick } from "./connector"
@@ -10,9 +5,7 @@ import type { GroupId } from "./groups"
 
 export interface GroupBinding {
   isPicked(id: string): boolean
-  /** The option the shelf names when nothing is pointed at, or null for the group's own name. */
   readonly captionId: string | null
-  /** The option the tool wears as its face, when it wears one. */
   readonly faceId: string | null
   pick(id: string): void
 }
@@ -54,7 +47,6 @@ export function bindGroup(group: GroupId, choices: ToolChoices, set: ToolChoiceS
         isPicked: (id) => id === choices.nodeStyle,
         captionId: choices.nodeStyle,
         faceId: null,
-        // Pressing the picked style again hands new nodes back to the map's template.
         pick: (id) => set.onNodeStyle(id === choices.nodeStyle ? null : (id as NodeShape)),
       }
     case "connect": {

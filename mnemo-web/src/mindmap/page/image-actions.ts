@@ -1,10 +1,3 @@
-/**
- * What an image element's menu does.
- *
- * Every action reads the element again once its dialog or upload has finished, since the map can be
- * edited while one is open, and commits against the element as it is then. Each change is one edit.
- */
-
 import { describeError } from "@/api/error-copy"
 import { announceExport, exportSaveOptions, saveExport } from "@/api/export-file"
 import { fetchAssetBlobUrl } from "@/api/asset-blob"
@@ -26,14 +19,12 @@ import { IMAGE_SLOT_SIZE } from "./plant"
 
 export interface ImageActionHost {
   readonly editor: MindmapEditor
-  /** The scene as it is now, not as it was when the menu opened. */
   readonly scene: () => Scene | null
   readonly t: TranslateFn
 }
 
 export type ImageAction = "replace" | "crop" | "copy" | "download" | "remove" | "delete"
 
-/** The crop as it is stored: nothing at all when it keeps the whole picture. */
 function storedCrop(crop: ImageCrop): ImageCrop | null {
   return isWholeCrop(crop) ? null : crop
 }
@@ -57,7 +48,6 @@ async function commit(host: ImageActionHost, id: string, content: CanvasImageCon
   }
 }
 
-/** The picture's bytes with its crop applied, which is what leaves the map on a copy or a download. */
 async function baked(content: CanvasImageContent): Promise<Blob> {
   const path = mindmapImagePath(content.assetId)
   if (!path) {
@@ -115,8 +105,7 @@ export async function runImageAction(host: ImageActionHost, id: string, action: 
       const before = readCrop(found.content.crop)
       let picked
       try {
-        // The stored window rather than the drawn one, so a second pass reframes the original instead
-        // of cropping the crop.
+        // The stored window. A second pass reframes the original instead of cropping the crop.
         picked = await editImage({ src: url, crop: before, title: t("Mindmap", "ImageCrop"), confirm: t("Mindmap", "ImageApply") })
       } finally {
         URL.revokeObjectURL(url)
@@ -138,7 +127,6 @@ export async function runImageAction(host: ImageActionHost, id: string, action: 
         return
       }
       const next = storedCrop(picked.crop)
-      // Confirming without moving anything must not spend an undo step.
       if (assetId === now.content.assetId && cropsEqual(readCrop(now.content.crop), next)) {
         return
       }

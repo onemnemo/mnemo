@@ -5,7 +5,6 @@ import { adoptPlan, connectOps, forestOf, planConnect } from "./connect-plan"
 
 const el = (id: string, kind: ElementKind = "node") => ({ id, kind, content: {} }) as unknown as MindmapElement
 
-/** Every id is a node unless named in `shapes`; `branches` are parent to child. */
 function doc(ids: string[], branches: [string, string][] = [], shapes: string[] = []) {
   const edges: MindmapEdge[] = branches.map(([fromId, toId], index) => ({ id: `e${index}`, fromId, toId }))
   return {
@@ -14,7 +13,6 @@ function doc(ids: string[], branches: [string, string][] = [], shapes: string[] 
   } satisfies Pick<MindmapDocument, "elements" | "edges">
 }
 
-// r has a, a has a1; b and c are free, c has one child c1.
 const MAP = doc(["r", "a", "a1", "b", "c", "c1", "d"], [["r", "a"], ["a", "a1"], ["c", "c1"]], ["s"])
 
 describe("planConnect", () => {
@@ -95,7 +93,6 @@ describe("connectOps", () => {
       { op: "set", id: "p", collapsed: false },
     ])
     adoptPlan(forest, plan)
-    // Adopted, so a second pair in the same batch does not open or unpin them again.
     expect(forest.collapsed.has("p")).toBe(false)
     expect(forest.pinned.has("c")).toBe(false)
   })
@@ -105,7 +102,6 @@ describe("connectOps", () => {
     const first = planConnect(forest, "p", "q")
     expect(first).toEqual({ kind: "branch", child: "q", parent: "p" })
     adoptPlan(forest, first)
-    // p now has a child, so the free x goes under it rather than the other way round.
     expect(planConnect(forest, "x", "p")).toEqual({ kind: "branch", child: "x", parent: "p" })
   })
 })

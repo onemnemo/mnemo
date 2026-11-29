@@ -16,13 +16,10 @@ const HANDLES = [
 
 const UNSCALE = "scale(calc(1 / var(--mm-zoom, 1)))"
 
-/** How far above the top edge the rotate knob's centre sits, in screen pixels. */
+// Screen pixels above the top edge.
 const KNOB_LIFT = 26
 
-/**
- * An SVG stroke over the zoom: a border rounds up under 1px, and non-scaling-stroke misses the
- * camera's CSS scale. Sized by CSS so it follows a box a live resize wrote to the host.
- */
+// A border rounds up under 1px and non-scaling-stroke misses the camera's CSS scale.
 export function SelectionBox({ editing, hover }: { editing?: boolean; hover: boolean }) {
   return (
     <svg className="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden>
@@ -93,7 +90,7 @@ export function RotateHandle({ label, value }: { label: string; value: number })
         "group-data-[selected=one]:grid",
       )}
       style={{
-        // Scaled first, so the lift and the centring are screen pixels.
+        // Scaled first so the lift and centring are screen pixels.
         transformOrigin: "0 0",
         transform: `${UNSCALE} translate(-50%, calc(-50% - ${KNOB_LIFT}px))`,
       }}

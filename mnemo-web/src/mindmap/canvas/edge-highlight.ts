@@ -1,10 +1,4 @@
-/**
- * The geometry behind a selected edge's highlight, and the hand-written repaint that moves it.
- *
- * Separate from the component because it is used from both sides of the same drawing: React writes
- * it when the selection changes, and a drag rewrites the same attributes at pointer rate without
- * going near React. Keeping one geometry function is what stops those two from disagreeing.
- */
+// Shared by React and the drag so the two cannot disagree.
 
 import { centreStrokeFor } from "./edge-drawing"
 import { anchorsFor, edgeShape, strokeToPathData, type ElementBox } from "./edge-paths"
@@ -26,8 +20,7 @@ export function highlightGeometry(edge: SceneEdge, boxOf: BoxLookup): HighlightG
   }
 
   const anchors = anchorsFor(from, to)
-  // Traces the line as drawn, stopped under any arrowhead; a ribbon or a line its heads cover is
-  // traced along its untrimmed centre instead.
+  // A ribbon or a fully covered line falls back to its untrimmed centre.
   const drawn = centreStrokeFor(edge, anchors)
   const traced = drawn && drawn.kind !== "ribbon" ? drawn : edgeShape(edge.routing ?? "curve", anchors).stroke
   return {
@@ -37,15 +30,7 @@ export function highlightGeometry(edge: SceneEdge, boxOf: BoxLookup): HighlightG
   }
 }
 
-/**
- * A repaint bound to one scene.
- *
- * Bound rather than free so the edge lookup is built once per scene instead of once per frame of a
- * drag, and it takes `boxOf` rather than reading the scene's own coordinates, because during a drag
- * the live position of a moving element is in the index while the scene still holds where it began.
- *
- * Reads the ids out of the DOM rather than taking a list, so it cannot disagree with what is drawn.
- */
+// Takes boxOf since a dragged element's live position is not yet in the scene.
 export function createSelectionRepainter(
   scene: Scene,
   boxOf: BoxLookup,

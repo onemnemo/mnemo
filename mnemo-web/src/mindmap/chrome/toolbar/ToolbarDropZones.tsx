@@ -17,7 +17,6 @@ export interface DropSpot {
   readonly size: Size
 }
 
-/** Where the bar can land while it is being carried, and which of them it will land on. */
 export function ToolbarDropZones({ spots, target }: { spots: readonly DropSpot[]; target: DockEdge }) {
   const t = useT()
 

@@ -22,7 +22,7 @@ const scene = (): Scene =>
   projectScene(DOCUMENT, { templates: [], defaultTemplateId: "", measurers: measurersFrom(estimateWidth) })
 
 describe("finding an empty image", () => {
-  it("knows an empty image from a filled one and from a node", () => {
+  it("tells an empty image from a filled one and from a node", () => {
     const s = scene()
     expect(s.elements.filter(isImageSlot).map((element) => element.id)).toEqual(["slot"])
   })
@@ -56,7 +56,6 @@ describe("finding an empty image", () => {
     }
     const s = projectScene(rotated, { templates: [], defaultTemplateId: "", measurers: measurersFrom(estimateWidth) })
 
-    // Upright the bar covers the middle column; turned a quarter, it covers the middle row instead.
     expect(slotAt(s, { x: 100, y: 20 })?.id).toBe("slot")
     expect(slotAt(s, { x: 20, y: 100 })).toBeNull()
   })

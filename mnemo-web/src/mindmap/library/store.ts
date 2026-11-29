@@ -2,7 +2,6 @@ import { create } from "zustand"
 
 import type { LibraryView, SortMode } from "./shelf"
 
-/** Session-only: the folder being viewed and how the gallery is laid out. */
 interface LibraryViewState {
   folderId: string | null
   search: string

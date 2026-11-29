@@ -1,7 +1,3 @@
-/**
- * The cascade is a mirror of the desktop's resolver, so these pin the rules rather than the output of
- * this implementation. A map opened in both apps has to look the same in both.
- */
 
 import { describe, expect, it } from "vitest"
 
@@ -35,7 +31,6 @@ describe("what wins", () => {
     const specific: StyleTemplate = { id: "s", name: "S", rootStyle: { fill: "surfaceAlt" } }
     const style = resolveStyle(null, at(0), [specific, plainAtDepthOne])
 
-    // Fill from the cluster template, text colour from the document one underneath it.
     expect(style.fill).toBe("surfaceAlt")
     expect(style.textColor).toBe("onAccent")
   })
@@ -59,12 +54,10 @@ describe("a colour chosen for the root", () => {
 
     expect(style.fill).toBe("palette.3")
     expect(style.stroke).toBe("palette.3")
-    // The ink stays the accent's, since the fill is still a full colour under it.
     expect(style.textColor).toBe("onAccent")
   })
 
-  it("replaces a colour the root element names itself, which is how an assistant-written map arrives", () => {
-    // Every element of such a map carries `fill: accent` on the element, not on a template.
+  it("replaces a colour the root element names itself", () => {
     expect(resolveStyle({ stroke: "palette.3", fill: "accent" }, at(0), [plainAtDepthOne]).fill).toBe("palette.3")
     expect(resolveStyle({ stroke: "palette.3", fill: "palette.5" }, at(0), [plainAtDepthOne]).fill).toBe("palette.3")
     expect(resolveStyle({ stroke: "palette.3", fill: "#112233" }, at(0), []).fill).toBe("palette.3")
@@ -75,16 +68,15 @@ describe("a colour chosen for the root", () => {
 
     const neutral: StyleTemplate = { ...plainAtDepthOne, rootStyle: { fill: "surfaceAlt" } }
     expect(resolveStyle({ stroke: "palette.3" }, at(0), [neutral]).fill).toBe("surfaceAlt")
-    // No template at all is the same answer: the theme's surface is paper.
     expect(resolveStyle({ stroke: "palette.3" }, at(0), []).fill).toBe("surface")
   })
 
-  it("stays the template's accent on a pill, which washes over its fill and keeps the paired ink", () => {
+  it("keeps the template accent on a pill", () => {
     expect(resolveStyle({ stroke: "palette.3", nodeShape: "pill" }, at(0), [plainAtDepthOne]).fill).toBe("accent")
     expect(resolveStyle({ stroke: "palette.3", nodeShape: "outline" }, at(0), [plainAtDepthOne]).fill).toBe("accent")
   })
 
-  it("does not reach a child, whose stroke is a ring on its own card", () => {
+  it("does not reach a child", () => {
     const style = resolveStyle({ stroke: "palette.3" }, at(1, 0), [plainAtDepthOne])
 
     expect(style.fill).toBe("surface")
@@ -112,8 +104,6 @@ describe("depth rules", () => {
   })
 
   it("do not reach a free element, which has no depth to band", () => {
-    // A caption or a shape keeps its own style over the theme; a template describes a tree it is
-    // not in, and applying one would restyle loose canvas furniture as if it were a node.
     expect(resolveStyle(null, FREE_CONTEXT, [plainAtDepthOne]).nodeShape).toBe("card")
   })
 })
@@ -147,7 +137,6 @@ describe("branch colour", () => {
     }
 
     expect(resolveStyle(null, at(1, 1), [strict]).stroke).toBe("stroke")
-    // Still reported, because the edges take their colour from it even when the node does not.
     expect(resolveStyle(null, at(1, 1), [strict]).branchColor).toBe("palette.2")
   })
 

@@ -2,7 +2,6 @@ import { folderChain } from "@/library/tree-model"
 import type { LibraryFolder, LibraryItem } from "@/library/types"
 import type { Crumb } from "@/nav/trail"
 
-/** The module, the folders down to the map, then the map, whose crumb renames in place. */
 export function mapTrailCrumbs({
   mapId,
   title,

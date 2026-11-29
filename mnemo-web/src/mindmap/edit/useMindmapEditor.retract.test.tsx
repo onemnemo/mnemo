@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * A blank node abandoned as soon as it was made.
- *
- * Tab adds a child with the caret in it; Escape takes the untitled child away again. Recorded as
- * two steps, the next Ctrl+Z would bring an empty box back, and the edit made before the Tab would
- * be three presses away. The delete of a node the previous step created retracts that step instead.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
@@ -56,7 +48,6 @@ const RENAME: MindmapOp = { op: "set", id: "root", t: "renamed" }
 
 let revision = 5
 
-/** The server's answer to a batch that landed: the next revision and the delta pair the batch made. */
 function landed(undo: MindmapOpsResult["undo"], redo: MindmapOpsResult["redo"], elements: string[]): EditOutcome {
   revision += 1
   const result: MindmapOpsResult = {

@@ -8,12 +8,11 @@ import { PanelBar } from "./PanelBar"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-// jsdom lays nothing out, so the pane, the bar and the panel are given the geometry under test.
+// jsdom lays nothing out so the geometry is mocked.
 const PANE = { top: 0, bottom: 600 }
 const PANEL_HEIGHT = 200
 
 let barTop = 0
-/** How much smaller the bar is drawn than it is laid out, as zooming out makes it. */
 let barScale = 1
 let container: HTMLElement
 let root: Root
@@ -47,7 +46,6 @@ afterEach(() => {
 function openAt(top: number, scale = 1) {
   barTop = top
   barScale = scale
-  // A fresh mount, since a panel is only measured again once the bar moves.
   act(() => root.render(null))
   act(() =>
     root.render(
@@ -70,12 +68,10 @@ describe("where a panel opens", () => {
     const panel = openAt(40)
     expect(panel.style.top).not.toBe("")
     expect(panel.style.bottom).toBe("")
-    // A panel below grows from its top edge, the one against the bar.
     expect(panel.style.transformOrigin).toBe("50% 0%")
   })
 
   it("measures the panel at the size it is drawn when the bar is shrunk", () => {
-    // 170px above the bar fits a 200px panel drawn at 70%, but not the same panel at full size.
     expect(openAt(170, 0.7).style.bottom).not.toBe("")
     expect(openAt(170, 1).style.top).not.toBe("")
   })

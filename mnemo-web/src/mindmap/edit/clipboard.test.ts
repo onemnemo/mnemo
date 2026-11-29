@@ -33,7 +33,6 @@ const link = (from: string, to: string): MindmapEdge => ({
 
 const doc = (elements: MindmapElement[], edges: MindmapEdge[]): MindmapDocument => ({ id: "m", elements, edges })
 
-/** r > a > deep, r > b, and a shape sitting beside all of it. */
 const TREE = doc(
   [
     node("r"),
@@ -63,7 +62,7 @@ describe("what a selection can carry off", () => {
     ])
   })
 
-  it("carries no id, so what lands is a copy and not the same node again", () => {
+  it("has no id, so a paste is a copy", () => {
     const { specs } = captureSelection(TREE, H, ["a"])
 
     expect(Object.keys(specs[0]!).sort()).toEqual(["c", "content", "ref"])
@@ -282,7 +281,6 @@ describe("the lines inside a copy", () => {
 })
 
 describe("moving a copy to where it was asked for", () => {
-  /** A branch drawn as a shape: the child sits above and left of its parent. */
   const SHAPED = doc(
     [node("p", { x: 100, y: 100 }), node("c", { x: 40, y: 60 })],
     [link("p", "c")],
@@ -310,7 +308,7 @@ describe("moving a copy to where it was asked for", () => {
     expect(placed[0].xy).toEqual([100, 100])
   })
 
-  it("lands the copied node exactly where a paste asks for, with its child kept beside it", () => {
+  it("puts the copied node where a paste asks for, with its child beside it", () => {
     const anchor = captureAnchor(placed)!
     const moved = translated(placed, 300 - anchor.x, 400 - anchor.y)
     expect(moved[0].xy).toEqual([300, 400])
@@ -348,7 +346,6 @@ describe("which of a copy's coordinates were chosen and which were guessed", () 
 })
 
 describe("link lines inside a copy", () => {
-  /** r > a, r > b, a free line from a to b, and one from b out to a node outside the copy. */
   const LINKED = doc(
     [node("r"), node("a"), node("b"), node("out")],
     [

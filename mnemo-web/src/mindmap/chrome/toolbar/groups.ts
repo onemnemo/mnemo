@@ -1,8 +1,3 @@
-/**
- * What the toolbar holds: its tools in order, and the groups of choices some of them own. A group is
- * described once here and placed by the rule in `placement.ts`, so a new one is a new entry.
- */
-
 import { SELECT_MODE_ACTIONS, type MindmapTool } from "../../interaction/tool"
 import type { Placeable } from "./placement"
 
@@ -10,11 +5,8 @@ export type GroupId = "select" | "node" | "shape" | "connect"
 
 export interface GroupOption {
   readonly id: string
-  /** Translation key in the Mindmap namespace. */
   readonly label: string
-  /** The key that picks it while its group is open. */
   readonly key?: string
-  /** Or the catalog action that picks it from anywhere, whose chord the option shows instead. */
   readonly action?: string
 }
 
@@ -22,7 +14,7 @@ export interface ToolbarGroup extends Placeable {
   readonly id: GroupId
   readonly label: string
   readonly options: readonly GroupOption[]
-  /** Put away once a key has picked, so the next digit is not taken as a second pick. */
+  /** Closes after a pick. The next digit must not count as a second pick. */
   readonly closesOnKey?: boolean
 }
 
@@ -41,7 +33,6 @@ export const GROUPS: Readonly<Record<GroupId, ToolbarGroup>> = {
   node: {
     id: "node",
     label: "GroupNodeStyle",
-    // Each style is told apart by its name, which only the shelf's caption has room to show.
     alwaysShelf: true,
     options: numbered([
       { id: "card", label: "ShapeCard" },
@@ -82,7 +73,6 @@ export const GROUPS: Readonly<Record<GroupId, ToolbarGroup>> = {
 export interface ToolEntry {
   readonly id: MindmapTool
   readonly label: string
-  /** A second tooltip line, for a tool whose name does not say what it writes. */
   readonly detail?: string
   readonly icon?: string
   readonly group?: GroupId
@@ -101,13 +91,11 @@ export const TOOLBAR: readonly (ToolEntry | "sep")[] = [
   { id: "image", label: "ToolImage", icon: "common/image" },
 ]
 
-/** The group a tool owns, if it owns one. */
 export function groupOfTool(tool: MindmapTool): ToolbarGroup | null {
   const entry = TOOLBAR.find((item) => item !== "sep" && item.id === tool)
   return entry && entry !== "sep" && entry.group ? GROUPS[entry.group] : null
 }
 
-/** The option a key press picks in an open group. */
 export function optionForKey(group: ToolbarGroup, key: string): GroupOption | undefined {
   if (key.length !== 1) {
     return undefined

@@ -14,7 +14,6 @@ const ALL: readonly ShapeType[] = [
   "blob",
 ]
 
-/** A wide, short box, which is the shape a measured label actually produces. */
 const W = 160
 const H = 80
 
@@ -23,17 +22,6 @@ interface Vertex {
   y: number
 }
 
-/**
- * The points a `d` string actually visits.
- *
- * Reading every number out of the string would count an arc's radii and flags as coordinates and
- * pass a path that overhangs its box, so the commands are walked properly: only the last pair of an
- * arc is a point on the outline.
- *
- * A cubic hands back all three of its pairs, control points included. They are not on the outline,
- * but a curve stays inside the convex hull of its four points, so bounding the controls bounds the
- * curve. Checking only the endpoints would pass a bulge that left the box entirely.
- */
 function vertices(d: string): Vertex[] {
   const tokens = d.match(/[A-Za-z]|-?\d*\.?\d+/g) ?? []
   const out: Vertex[] = []
@@ -74,8 +62,6 @@ describe("every shape", () => {
     })
 
     it(`${shape} keeps every coordinate inside its own box`, () => {
-      // A shape that overhangs its bounds is a shape whose selection outline and hit test both lie,
-      // so this holds at every aspect ratio, not just the comfortable one.
       for (const [w, h] of [
         [W, H],
         [40, 40],
@@ -93,8 +79,6 @@ describe("every shape", () => {
     })
 
     it(`${shape} closes its path only when it encloses something`, () => {
-      // An unclosed region fills to a straight line across its mouth, and a closed line draws a
-      // return stroke back over itself.
       expect(shapePath(shape, W, H).endsWith("Z")).toBe(!isOpenShape(shape))
     })
 
@@ -130,13 +114,6 @@ describe("open shapes", () => {
   })
 })
 
-/**
- * The blob's outline as a polygon.
- *
- * Its `d` is four cubics laid end to end, and `vertices` hands them back as a flat list where every
- * fourth point is both the end of one and the start of the next, so walking it in threes rebuilds
- * the segments.
- */
 function blobOutline(w: number, h: number): Vertex[] {
   const points = vertices(shapePath("blob", w, h))
   const out: Vertex[] = []
@@ -155,7 +132,6 @@ function blobOutline(w: number, h: number): Vertex[] {
   return out
 }
 
-/** Crossing count of a ray cast east from the point. Odd means inside. */
 function encloses(polygon: readonly Vertex[], point: Vertex): boolean {
   let inside = false
 
@@ -183,20 +159,18 @@ describe("the blob", () => {
     expect(points.some((point) => point.x === 0)).toBe(true)
   })
 
-  it("puts none of its anchors on a midpoint, which is all that separates it from an ellipse", () => {
+  it("puts no anchor on a midpoint", () => {
     const points = vertices(shapePath("blob", W, H))
     const onTop = points.filter((point) => point.y === 0).map((point) => point.x)
 
     expect(onTop).not.toContain(W / 2)
   })
 
-  it("draws the same curve every time, since a sampled wobble is a different shape per render", () => {
+  it("draws the same curve on every render", () => {
     expect(shapePath("blob", W, H)).toBe(shapePath("blob", W, H))
   })
 
   it("keeps its text inset clear of the curve at every shape of box", () => {
-    // The inset is a chosen fraction rather than a derived one, so the thing it promises has to be
-    // checked: too generous and the outline runs through the label.
     for (const [w, h] of [
       [W, H],
       [140, 140],
@@ -234,9 +208,6 @@ describe("the text inset", () => {
   })
 
   it("costs a diamond a quarter of its box on every side", () => {
-    // The diamond boundary is |x| + |y| = 1 normalised, so a centred rectangle can only be half the
-    // box in each direction. This is the number that says a diamond has to be sized clear of its
-    // text rather than measured tight around it.
     expect(shapeTextInset("diamond", W, H)).toEqual({ x: W / 4, y: H / 4 })
   })
 
@@ -264,8 +235,6 @@ describe("the text inset", () => {
 
 describe("proportions taken off the height", () => {
   it("keeps the hexagon's bevel the same size however long the label is", () => {
-    // A width fraction would flatten into a rectangle with clipped corners as the label grows, so the
-    // same shape around one word and around six would not look like the same shape.
     expect(shapePath("hexagon", 400, H)).toBe("M40,0 L360,0 L400,40 L360,80 L40,80 L0,40 Z")
   })
 
@@ -279,7 +248,6 @@ describe("proportions taken off the height", () => {
 })
 
 describe("the exact outlines", () => {
-  // Pinned so that a change to any of this geometry is a change someone had to mean.
   const PINNED: Record<ShapeType, string> = {
     rectangle:
       "M10,0 L150,0 A10,10 0 0 1 160,10 L160,70 A10,10 0 0 1 150,80 L10,80 A10,10 0 0 1 0,70 L0,10 A10,10 0 0 1 10,0 Z",
@@ -301,8 +269,6 @@ describe("the exact outlines", () => {
   }
 
   it("rounds a rectangle's corners to match the card a node draws", () => {
-    // The one absolute number in the file. A sharp cornered rectangle would be the only box on the
-    // canvas reading as a different visual family from every node beside it.
     expect(shapePath("rectangle", W, H)).toContain("A10,10")
   })
 

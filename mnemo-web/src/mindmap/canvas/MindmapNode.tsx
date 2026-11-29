@@ -25,47 +25,23 @@ import { useFieldFlush } from "./useFieldFlush"
 
 export interface MindmapNodeProps {
   element: SceneElement
-  /** This node's label is being typed into. Only ever true for one node at a time. */
   editing?: boolean
-  /**
-   * How the field closed: a label's runs, a title's or a source's text, or null when the edit was
-   * abandoned. Any promise it returns is the write.
-   */
   onEditEnd?: (id: string, result: FieldResult) => void | Promise<unknown>
-  /** The box this node is taking while it is typed into, so the branches meeting it can follow. */
   onEditResize?: (id: string, box: ElementBox) => void
 }
 
-/**
- * One element on the canvas.
- *
- * The shape ladder is a ladder of loudness, not a shape picker: no chrome, a tint, a card, an
- * outline. Diamonds and hexagons are flowchart vocabulary, and in a mindmap nobody can say what a
- * hexagon means. Which rung a node lands on is the cascade's answer, already resolved before this
- * component sees it, so there is no styling logic here beyond turning that answer into CSS.
- *
- * The host carries the class and data attribute the scene index looks for, and its transform is the
- * only thing that moves during a drag. React renders this once per scene; the camera and every
- * position after the first are written straight to the DOM, because a position that lives in a
- * component is a position that costs a render to change.
- *
- * Hover, selection and editing are all drawn without touching the box, either as decorative spans
- * bled outside it or, for the editor, as a field standing exactly where the label stood. Anything
- * that changed the box would move the node the moment you pointed at it.
- */
 export const MindmapNode = memo(function MindmapNode({ element, editing, onEditEnd, onEditResize }: MindmapNodeProps) {
   const t = useT()
   const { nodeShape, isRoot } = element
   const accentLine = accentOf(element)
   const wash = washOf(accentLine)
 
-  // A frame is a region rather than a thing with a label in the middle, so none of what follows
-  // applies to it: no card, no halo bled around the box, and a hit target that is not the whole area.
+  // A frame is a region so the node body below does not apply.
   if (element.kind === "frame") {
     return <FrameBody element={element} editing={editing} onEditEnd={onEditEnd} />
   }
 
-  // Rotation stays inside the host so scene-index translations remain axis aligned.
+  // Rotation sits inside the host. The scene index keeps translations axis aligned.
   const rotor = element.kind === "shape" && !element.line
   const line = element.line
   const lineLabel = line ? lineLabelPoint(line) : null
@@ -73,7 +49,6 @@ export const MindmapNode = memo(function MindmapNode({ element, editing, onEditE
 
   const body = (
     <>
-      {/* Separate spans keep hover and DOM-driven selection from competing for one property. */}
       {line || resizable ? null : (
         <>
           <span
@@ -113,8 +88,6 @@ export const MindmapNode = memo(function MindmapNode({ element, editing, onEditE
           line && !editing && "pointer-events-none [&_.mm-label]:pointer-events-auto",
           line && editing && "pointer-events-auto",
           nodeShape === "pill" && "rounded-full",
-          // A root is a bigger box and takes a bigger radius, which is the only thing about its
-          // corners that is its own rather than the rung's.
           (nodeShape === "card" || nodeShape === "outline") && (isRoot ? "rounded-[14px]" : "rounded-[10px]"),
         )}
         style={{
@@ -160,10 +133,7 @@ export const MindmapNode = memo(function MindmapNode({ element, editing, onEditE
           </span>
         ) : null}
 
-        {/* Over the source rather than beside it, because the box was measured around the code and
-            a chip that took room of its own would widen every code node by the length of the word
-            "javascript". It paints the body's own colour behind itself so the line it covers ends
-            rather than runs under it. */}
+        {/* Over the source so the language name does not widen the box. */}
         {codeLanguage(element) ? (
           <span
             className="mm-chrome pointer-events-none absolute rounded-[3px] px-1 font-mono text-[9.5px] leading-[13px] text-ink-3"
@@ -178,17 +148,14 @@ export const MindmapNode = memo(function MindmapNode({ element, editing, onEditE
         ) : null}
       </div>
 
-      {/* After the body, so an image or a filled label cannot paint over the inner half of the line
-          or the grips. */}
+      {/* After the body so the grips paint over it. */}
       {resizable ? <SelectionBox editing={editing} hover={element.kind !== "shape"} /> : null}
       {resizable && !editing ? <ResizeHandles /> : null}
       {rotor && !editing ? <RotateHandle label={t("Mindmap", "RotateHandle")} value={element.rotation ?? 0} /> : null}
 
       {line ? <ShapeLineHandles element={element} line={line} hidden={editing} /> : null}
 
-      {/* A dot in the corner, and pressing it lets go. A node that will sit out the next arrange says
-          so where it stands rather than only once you have selected it, since the difference is
-          invisible until the arrange runs and then looks like the arrange missed one. */}
+      {/* The next arrange skips a pinned node. */}
       {element.kind === "node" && element.pinned ? (
         <span
           data-mm-chrome="pin"
@@ -240,16 +207,6 @@ export const MindmapNode = memo(function MindmapNode({ element, editing, onEditE
   )
 })
 
-/**
- * The mark before the text.
- *
- * One slot, two sources. A style can put any icon on any node, and a reference brings a mark of its
- * own saying what it points at; when both are there the style wins, because that one was asked for.
- *
- * A reference's mark is also its handle: pressing it follows the reference, which is the one gesture
- * on a node that does something other than select it. That is why it carries the chrome attribute
- * even when the glyph on it came from a style, and why a node that is not a reference never does.
- */
 function NodeGlyph({
   element,
   accent,
@@ -286,7 +243,6 @@ function NodeGlyph({
   )
 }
 
-/** What a node draws in the space its box was measured around. */
 function NodeBody({ element }: { element: SceneElement }) {
   const image = imageRefOf(element.content)
   if (image) {
@@ -307,20 +263,10 @@ function NodeBody({ element }: { element: SceneElement }) {
   }
 }
 
-/**
- * The label: the lines the projector wrapped, set with the metrics it wrapped them at.
- *
- * Never re-wrapped. The projector already decided where the lines break, and the box was measured
- * against that decision; letting CSS wrap again means a label one pixel wider than measured spills
- * onto a second line inside a box built for one. Every single-word label hides this, and every label
- * with a space in it finds it.
- */
+// CSS does not wrap again because the box was measured against these breaks.
 function NodeLabel({ element }: { element: SceneElement }) {
   const { text } = element
   const done = isDone(element)
-  // A finished task and a reference to something deleted are both text that is still there and no
-  // longer current. Said with weight rather than with a colour of their own, so a node that was
-  // given a colour keeps reading as that colour.
   const faded = done || element.refMissing === true
 
   return (
@@ -352,13 +298,6 @@ function NodeLabel({ element }: { element: SceneElement }) {
   )
 }
 
-/**
- * Source, as typed.
- *
- * Not wrapped and not re-indented: indentation is what makes code readable, and a wrap loses it. A
- * line wider than the box is cut off at the edge instead, which is the same call the measurement
- * makes when it caps the box at eight lines.
- */
 function CodeBody({ element }: { element: SceneElement }) {
   const { text } = element
 
@@ -387,7 +326,6 @@ function isDone(element: SceneElement): boolean {
   return element.content.$type === "task" && (element.content as { done?: boolean }).done === true
 }
 
-/** The chip a code node wears, or nothing when its language was never said. */
 function codeLanguage(element: SceneElement): string | null {
   if (element.content.$type !== "code") {
     return null
@@ -395,10 +333,6 @@ function codeLanguage(element: SceneElement): string | null {
   return (element.content as CodeContent).language?.trim() || null
 }
 
-/**
- * The colour the body was painted, for the chrome that has to sit on top of the text rather than
- * beside it. Falls back to the canvas, which is what a node with no fill of its own is showing.
- */
 function surfaceOf(element: SceneElement, wash: string | null): string {
   if (element.nodeShape === "pill" && wash) {
     return wash
@@ -406,21 +340,11 @@ function surfaceOf(element: SceneElement, wash: string | null): string {
   return element.fill ?? "var(--canvas)"
 }
 
-/**
- * The one colour an element reads as when it is a few pixels across.
- *
- * Below the label threshold every box inside a node is taken out of the layout, so the host is the
- * only thing left to paint and it has to stand for whatever the node would have drawn: a card's
- * fill, a plain node's rule, a shape's outline, a caption's ink. Falling back to the line colour
- * keeps an element with no colour of its own from disappearing into the canvas.
- */
 function markerFill(
   element: SceneElement,
   wash: string | null,
   accentLine: string | undefined,
 ): string {
-  // A picture is gone at this size and there is nothing sensible to average it to, so it marks its
-  // place the way anything else without a colour does.
   if (element.kind === "image") {
     return "var(--line)"
   }
@@ -434,9 +358,7 @@ function markerFill(
   switch (element.nodeShape) {
     case "pill":
       return wash ?? element.fill ?? accentLine ?? "var(--line)"
-    // Both draw their whole chrome as a line, so the line is what they are. A root on either rung
-    // included: it stopped painting a fill at readable zoom, so a filled block down here would be
-    // the map changing shape as it zooms out.
+    // Plain and outline draw their chrome as a line. The line is the marker for root too.
     case "plain":
     case "outline":
       return accentLine ?? "var(--line)"
@@ -445,14 +367,6 @@ function markerFill(
   }
 }
 
-/**
- * Which elements can be dragged to a size.
- *
- * The free ones, and only those. A node's box is measured around its wrapped label, so a stored
- * width would be a box that no longer says anything about the text inside it; a frame's box is
- * derived from its members, so a handle on one would be a number the next member to move overwrites.
- * Both of those are things to say with a different gesture, not with a grip on a corner.
- */
 function isResizable(element: SceneElement): boolean {
   if (element.line) {
     return false
@@ -460,20 +374,8 @@ function isResizable(element: SceneElement): boolean {
   return element.kind === "shape" || element.kind === "text" || element.kind === "image"
 }
 
-/** How wide a band along a frame's border can be grabbed, on top of its title strip. */
 const FRAME_GRIP = 12
 
-/**
- * A frame: a dashed region around the things it holds.
- *
- * It takes pointer events on its title strip and on a band just inside its border, and nowhere else.
- * A frame is mostly empty space with other people's nodes in it, and one that swallowed presses over
- * its whole area would be a region you could not start a marquee inside, could not click through to
- * the canvas in, and would drag every time you meant to catch two of its members.
- *
- * Nothing here is sized: the box arrives already derived from the members, so what this draws is
- * always around what the frame actually holds rather than around wherever a stored rectangle was left.
- */
 function FrameBody({ element, editing, onEditEnd }: MindmapNodeProps) {
   const hue = accentOf(element)
   const title = (element.content as FrameContent).title ?? ""
@@ -488,9 +390,7 @@ function FrameBody({ element, editing, onEditEnd }: MindmapNodeProps) {
         height: element.height,
       }}
     >
-      {/* Two borders rather than one, for the same reason a node has two halos: the selected state is
-          a DOM attribute the scene index writes, so it cannot be branched on here, and an inline
-          colour would win over whatever class tried to change it. */}
+      {/* Two borders because an inline colour would override a class that changes on selection. */}
       <span
         className="absolute inset-0 rounded-2xl border border-dashed border-line group-data-[selected]:hidden"
         style={{ borderColor: hue ? mixColor(hue, 55) : undefined }}
@@ -501,9 +401,7 @@ function FrameBody({ element, editing, onEditEnd }: MindmapNodeProps) {
         aria-hidden
       />
 
-      {/* The grips. Bands rather than the whole box, and siblings rather than one padded element,
-          because a child that turns pointer events off does not hand them back to the canvas behind
-          it, it hands them to its own parent. */}
+      {/* Bands rather than one padded element because a child with pointer events off hands them to its parent. */}
       <span className="pointer-events-auto absolute inset-x-0 top-0" style={{ height: FRAME_HEAD }} />
       <span className="pointer-events-auto absolute bottom-0 left-0 top-0" style={{ width: FRAME_GRIP }} />
       <span className="pointer-events-auto absolute bottom-0 right-0 top-0" style={{ width: FRAME_GRIP }} />
@@ -524,12 +422,6 @@ function FrameBody({ element, editing, onEditEnd }: MindmapNodeProps) {
   )
 }
 
-/**
- * The title, as a field.
- *
- * Its own rather than the node editor, because a frame's label is chrome at a fixed size in a corner
- * of the region, not text the box was measured around, and there is no second line to grow onto.
- */
 function FrameTitle({
   element,
   title,
@@ -553,7 +445,7 @@ function FrameTitle({
       onChange={(event) => track(event.currentTarget.value)}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
-          // A composing Enter confirms the IME's candidate, not the title; let the IME answer it.
+          // A composing Enter confirms the IME candidate so it must be left alone.
           if (event.nativeEvent.isComposing) {
             return
           }
@@ -573,14 +465,6 @@ function FrameTitle({
   )
 }
 
-/**
- * A free shape's outline.
- *
- * Drawn as one path in its own SVG sized to the box rather than as a div with a border, because five
- * of the seven are not rectangles and CSS has no honest way to say diamond. It sits behind the label
- * and takes no pointer events, so the host div stays the only thing a gesture can land on and the
- * hit target is the box rather than the outline's own irregular area.
- */
 function ShapeOutline({
   element,
   stroke,
@@ -601,8 +485,7 @@ function ShapeOutline({
       aria-hidden
     >
       <path
-        // Named so a live resize can redraw the path from the DOM. The outline is drawn to the box
-        // rather than scaled into it, so it cannot simply follow a size the gesture wrote.
+        // Named so a live resize can redraw it.
         data-mm-shape={shape}
         d={d}
         fill={element.fill ?? "var(--canvas)"}
@@ -610,8 +493,6 @@ function ShapeOutline({
         strokeWidth={1.5}
         strokeLinejoin="round"
       />
-      {/* Hover lights the outline itself, since any box around a shape that is not a box would be a
-          second, wrong silhouette. */}
       <path
         data-mm-shape={shape}
         data-mm-shape-hover=""
@@ -629,16 +510,8 @@ function ShapeOutline({
   )
 }
 
-/** What a shape is when its content never said. Every other kind has a real default of its own. */
 const DEFAULT_SHAPE: ShapeType = "rectangle"
 
-/**
- * How far a label has to come in from the box before the outline stops cutting through it.
- *
- * Zero for everything but a shape, where the box is a bounding box rather than the drawn area: a
- * diamond's corners are the only part of its box that reaches the edge, and text set to the box would
- * run straight out through its sides.
- */
 function labelInset(element: SceneElement): number {
   if (element.kind !== "shape") {
     return 0
@@ -647,21 +520,13 @@ function labelInset(element: SceneElement): number {
   return shapeTextInset(shape, element.width, element.height).x
 }
 
-/** What holds the root above the rest of the map. Every other box sits flat on the canvas. */
 const ROOT_LIFT = "0 1px 2px oklch(0 0 0 / 0.12), 0 4px 12px -4px oklch(0 0 0 / 0.18)"
 
-/**
- * A plain node has no box at all: its rule is its whole chrome, and the branch that arrives lands on
- * that rule rather than on an invisible bounding box.
- */
 function bodyStyle(
   element: SceneElement,
   wash: string | null,
   accentLine: string | undefined,
 ): React.CSSProperties {
-  // A caption is words on the canvas rather than a node on it. Giving it a card would make every
-  // annotation look like something the map connects to. A shape has already drawn its own outline,
-  // and a picture is its own box: a card behind one is a rim nobody asked for around every photo.
   if (element.kind === "text" || element.kind === "shape" || element.kind === "image") {
     return {}
   }
@@ -677,9 +542,6 @@ function bodyStyle(
     case "outline":
       return { boxShadow: `inset 0 0 0 1px ${accentLine ?? "var(--line)"}` }
     default:
-      // A root's card is the same rung read louder: it is the one box everything else on the map
-      // hangs off, so it is lifted off the canvas as well as ringed against it. The ring belongs to
-      // the rung and the lift to the root, and a root without the ring cannot show its own colour.
       if (element.isRoot) {
         return {
           background: element.fill,

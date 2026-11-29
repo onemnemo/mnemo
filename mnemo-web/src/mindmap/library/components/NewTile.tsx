@@ -1,6 +1,5 @@
 import { AppIcon } from "@/components/icon/AppIcon"
 
-/** The dashed tile after the last card inside a folder. */
 export function NewTile({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button

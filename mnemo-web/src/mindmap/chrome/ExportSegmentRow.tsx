@@ -6,13 +6,7 @@ import { useT } from "@/i18n/useT"
 
 import { Segmented, type Segment } from "./panel/Segmented"
 
-/**
- * A setting inside a menu: the label and a segmented switch on one row.
- *
- * The row is a menu item so the arrow keys reach it, and Left and Right change the pick from there
- * because Radix keeps focus on items rather than on the buttons inside them. Enter and Space do nothing. Choosing never closes
- * the menu, since the setting is for the format that gets picked next.
- */
+// Left and Right change the pick because Radix keeps focus on the row.
 export function ExportSegmentRow<T extends string | number>({
   label,
   segments,

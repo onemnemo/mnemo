@@ -19,7 +19,6 @@ interface Mark {
   current: boolean
 }
 
-/** Rings every match over the map, the current one hardest, and veils the rest. */
 export function FindMarks({
   find,
   runtime,

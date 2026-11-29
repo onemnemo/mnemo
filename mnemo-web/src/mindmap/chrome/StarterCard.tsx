@@ -13,16 +13,13 @@ export interface StarterCardProps {
   currentId: string | null
   onPick: (id: string) => void
   onClose: () => void
-  /** Pixels from the top left of the map's pane, at the middle of the card's top edge. */
   at: { x: number; y: number }
-  /** The pane's size, which the card keeps inside. */
   pane: { width: number; height: number }
 }
 
 const WIDTH = 470
 const MARGIN = 8
 
-/** The styles a new map can start from, each drawn as a small map, under its first node. */
 export function StarterCard({ templates, currentId, onPick, onClose, at, pane }: StarterCardProps) {
   const t = useT()
   const card = useRef<HTMLElement>(null)

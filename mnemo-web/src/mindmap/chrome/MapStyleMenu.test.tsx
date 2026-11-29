@@ -27,7 +27,6 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-/** A count the test answers by hand, so replies can land late and out of order. */
 function pending() {
   const asks: { resolve: (reply: ArrangeCount | null) => void; signal: AbortSignal }[] = []
   const countArrange = vi.fn(
@@ -92,7 +91,6 @@ describe("MapStyleMenu's Arrange now", () => {
 
     settle()
     expect(countArrange).toHaveBeenCalledTimes(1)
-    // Unknown is usable, so a slow or failed count never locks the button out.
     expect(arrangeNow().disabled).toBe(false)
 
     await answer(asks[0].resolve, { revision: 3, moves: 0 })
@@ -141,7 +139,6 @@ describe("MapStyleMenu's Arrange now", () => {
     await answer(asks[0].resolve, { revision: 3, moves: 0 })
     expect(arrangeNow().disabled).toBe(true)
 
-    // A font load or a restyle: same revision, different measurements, so the old count no longer holds.
     render({ ...all, sizesKey: {} })
     expect(arrangeNow().disabled).toBe(false)
     settle()
@@ -160,7 +157,7 @@ describe("MapStyleMenu's Arrange now", () => {
     expect(countArrange).toHaveBeenCalledTimes(1)
   })
 
-  it("never asks about an empty map, and names what the button does rather than calling it arranged", () => {
+  it("never asks about an empty map, and names what the button does", () => {
     const { countArrange } = pending()
     render(props({ countArrange, canArrange: false }))
     open()

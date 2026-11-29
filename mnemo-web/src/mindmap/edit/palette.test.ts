@@ -1,7 +1,3 @@
-/**
- * The palette batch, which has to reach past a cluster that pinned a template of its own.
- */
-
 import { describe, expect, it } from "vitest"
 
 import type { ClusterSettings } from "../model/document"
@@ -14,15 +10,13 @@ describe("choosing a palette", () => {
     ])
   })
 
-  it("clears the cluster that pinned one, which would otherwise answer the cascade first", () => {
+  it("clears the cluster that pinned its own template", () => {
     const clusters: ClusterSettings[] = [
       { rootId: "r", templateId: "rainbow-branches" },
       { rootId: "s" },
       { rootId: "t", templateId: "blueprint" },
     ]
 
-    // Cleared, not rewritten: a pin copied forward would go on shadowing every document-wide
-    // write after this one.
     expect(palettePlan("study", clusters)).toEqual([
       { op: "layout", template: "study" },
       { op: "layout", root: "r", template: "" },
@@ -30,7 +24,7 @@ describe("choosing a palette", () => {
     ])
   })
 
-  it("leaves a cluster already on the chosen palette alone, so the batch stays the edit it is", () => {
+  it("leaves a cluster already on the chosen palette alone", () => {
     expect(palettePlan("study", [{ rootId: "r", templateId: "study" }])).toEqual([
       { op: "layout", template: "study" },
     ])

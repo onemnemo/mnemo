@@ -18,7 +18,6 @@ export interface Outline {
   readonly title: string
   readonly icon: string | undefined
   readonly count: number
-  /** Pre-order, so a list indented by depth reads as the tree. */
   readonly topics: readonly OutlineTopic[]
 }
 
@@ -49,7 +48,7 @@ export function buildOutline(
   const stack: { id: string; depth: number; inherited: string | undefined }[] = []
   let heading: { title: string; icon: string | undefined } | null = null
 
-  // The first root is the map's heading. Any other root is a topic of its own.
+  // The first root is the heading. Other roots are topics of their own.
   const rootIds = hierarchy.rootIds.filter((id) => elementKind(elements.get(id)!) === "node")
   for (let index = rootIds.length - 1; index >= 0; index--) {
     stack.push({ id: rootIds[index], depth: index === 0 ? -1 : 0, inherited: undefined })

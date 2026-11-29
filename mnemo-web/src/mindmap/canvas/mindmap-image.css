@@ -1,4 +1,3 @@
-/* The notes image card's import pulse. */
 .mm-image-busy {
   animation: mm-image-busy 1.2s ease-in-out infinite;
 }
@@ -9,8 +8,6 @@
   }
 }
 
-/* The picture's options pill, pinned to the top right corner at screen size. An open menu keeps it
- * up, since a menu whose trigger vanished from under the pointer is one you cannot get back to. */
 .mm-image-pill {
   position: absolute;
   top: 0;

@@ -9,7 +9,6 @@ const square = [
   { x: 0, y: 100 },
 ]
 
-/** A U shape: two arms joined along the bottom, open at the top. */
 const cup = [
   { x: 0, y: 0 },
   { x: 20, y: 0 },
@@ -24,7 +23,7 @@ const cup = [
 const box = (x: number, y: number, width = 10, height = 10) => ({ x, y, width, height })
 
 describe("the lasso", () => {
-  it("knows inside from outside", () => {
+  it("tells inside from outside", () => {
     expect(pointInLoop({ x: 50, y: 50 }, square)).toBe(true)
     expect(pointInLoop({ x: 150, y: 50 }, square)).toBe(false)
   })

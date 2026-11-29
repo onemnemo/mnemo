@@ -1,16 +1,4 @@
-/**
- * What an edge is made of, once every layer that has an opinion has been asked.
- *
- * Four layers, most specific first: the edge's own style, then this map's canvas defaults, then each
- * template in the cluster's chain, then what the kind means. The canvas layer sits above the templates
- * on purpose. It is the map's own choice of branch material, made from the toolbar and stored in the
- * document, and a template that also names an edge style is a shared preset the map has since
- * overruled. Below it and the choice would silently fail to stick on exactly the templates that care.
- *
- * The kind layer is the last word, and it is where a branch and a cross-link become different things:
- * a branch is structure and does not point anywhere, a cross-link is a remark about two nodes and
- * does. Everything above it can override that; nothing else defines it.
- */
+// The canvas defaults sit above the templates so a toolbar branch style sticks on templates that set one.
 
 import { branchWidth } from "./branch-width"
 import type {
@@ -29,7 +17,6 @@ export interface ResolvedEdgeStyle {
   readonly routing: EdgeRouting
   readonly startCap: ArrowCap
   readonly endCap: ArrowCap
-  /** A token, or null when nothing named one and the renderer's own material stands. */
   readonly color: string | null
   readonly thickness: number | null
 }
@@ -97,13 +84,7 @@ export interface RibbonWidths {
   readonly toWidth: number
 }
 
-/**
- * The weights at each end of a tapering branch.
- *
- * The depth table sets the ratio; an explicit thickness renames the trunk end and the ratio carries to
- * the tip. Left to only scale the table, a thickness control would appear to do nothing on the one
- * edge style people reach for it on.
- */
+// A thickness scales both ends so the taper stays.
 export function ribbonWidths(fromDepth: number, toDepth: number, thickness: number | null): RibbonWidths {
   const from = branchWidth(fromDepth)
   const to = branchWidth(toDepth)

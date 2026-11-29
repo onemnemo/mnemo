@@ -7,32 +7,16 @@ import { useMindmapImage } from "../assets"
 import type { ImageRef } from "../scene/content"
 import { useImageSlot } from "./image-slots"
 
-/**
- * A picture, drawn to the box it was given, or the empty slot an image element starts as.
- *
- * `slot` is only ever true for an image element with no file yet. A node that carries a picture and
- * names no file is a broken reference rather than something waiting to be filled, so it keeps the
- * missing box. `menu` puts the options button on a picture, which only an image element has.
- */
+// The menu flag is set only for an image element.
 export function ImageBody({ id, image, slot, menu }: { id: string; image: ImageRef; slot: boolean; menu: boolean }) {
   return slot ? <ImageSlot id={id} /> : <Picture image={image} menu={menu} />
 }
 
-/**
- * Stretched rather than fitted, which is what the desktop does: the box arrives at the picture's own
- * proportions, so the only way to distort one is to drag a corner and ask for it.
- *
- * The bytes sit behind the API's token, so they arrive as a blob URL. Nothing is drawn while they are
- * in flight and a placeholder once the answer comes back empty, because an image element drawing
- * nothing at all is indistinguishable from a blank one.
- */
 function Picture({ image, menu }: { image: ImageRef; menu: boolean }) {
   const t = useT()
   const { url, missing } = useMindmapImage(image.assetId)
 
   if (url && image.crop) {
-    // Filling both axes switches off the crop's own aspect, so the window stretches with the box the
-    // way an uncropped picture does.
     return (
       <>
         <CroppedImage
@@ -52,7 +36,6 @@ function Picture({ image, menu }: { image: ImageRef; menu: boolean }) {
         <img
           src={url}
           alt={image.caption ?? ""}
-          // Or the browser's own image drag would start instead of the gesture the canvas is running.
           draggable={false}
           className="pointer-events-none block h-full w-full rounded-[6px] border border-line-soft object-fill"
         />
@@ -74,11 +57,6 @@ function Picture({ image, menu }: { image: ImageRef; menu: boolean }) {
   )
 }
 
-/**
- * The notes picture pill, less the alignment a canvas has no use for: nothing until the pointer is on
- * the picture, then a kebab that opens the same menu a right click does. Held at screen size, so it
- * reads the same at any zoom.
- */
 function OptionsPill() {
   const t = useT()
   return (
@@ -99,10 +77,6 @@ function OptionsPill() {
   )
 }
 
-/**
- * The notes image card, drawn the same way: the whole card asks for a file. The controller only
- * answers it on a release that stayed put, so grabbing the card to move it is still a drag.
- */
 function ImageSlot({ id }: { id: string }) {
   const t = useT()
   const state = useImageSlot(id)
@@ -126,7 +100,6 @@ function ImageSlot({ id }: { id: string }) {
   )
 }
 
-/** The notes card's picture-in-a-frame glyph, path for path. */
 function ImageGlyph() {
   return (
     <svg

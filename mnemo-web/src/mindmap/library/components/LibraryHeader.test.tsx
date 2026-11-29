@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** The maps home head: its menu, its totals and the flows Import and Export open. */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

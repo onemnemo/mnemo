@@ -35,7 +35,6 @@ import type { Point, Scene } from "../model/scene"
 import type { NodeKind, RefInfo } from "../scene/content"
 import { branchToken } from "../scene/tokens"
 
-/** What the hub calls a single element that has no words of its own. */
 const UNLABELLED: Record<ElementKind, string> = {
   node: "RadialNode",
   shape: "Shape",
@@ -44,7 +43,6 @@ const UNLABELLED: Record<ElementKind, string> = {
   frame: "NewFrame",
 }
 
-/** The things the route already does that the ring hands picks to. */
 export interface RingActions {
   plant(tool: MindmapTool, at: Point, extra?: { opens?: "equation"; shape?: ShapeType }): void
   pickRef(target: RefTarget, at: Point): void
@@ -56,7 +54,6 @@ export interface RingActions {
 export interface RingHost {
   readonly stage: Held<HTMLElement>
   readonly runtime: Held<CanvasRuntime>
-  /** The pointer in pane pixels, or null once it has left the pane. */
   readonly pointer: { readonly current: Point | null }
   readonly scene: Scene | null
   readonly document: MindmapDocument | undefined
@@ -64,7 +61,6 @@ export interface RingHost {
   readonly setSelection: (next: Selection) => void
   readonly refs: ReadonlyMap<string, RefInfo>
   readonly boxes: ReadonlyMap<string, PlacedBox>
-  /** Lines the selection up; null when the selection is not loose elements. */
   readonly align: AlignControl | null
   readonly hasChildren: (id: string) => boolean
   readonly shape: ShapeType
@@ -80,7 +76,6 @@ interface OpenRing {
   at: Point
   key: string
   targets: RingTarget[]
-  /** The element under the pointer, which a many-target Connect links the rest to. */
   primary: string | null
   cutouts: PaneBox[]
   sectors: readonly RingSector[]
@@ -88,14 +83,9 @@ interface OpenRing {
   subject: string
 }
 
-/**
- * The hold-Q ring, acting on the element under the pointer (with the selection if it is part of it)
- * or on empty canvas. Fixed when the ring opens; the selection only changes on a pick.
- */
 export function useRadialRing(host: RingHost): { open: boolean; openRing: (key: string) => void; menu: ReactNode } {
   const t = useT()
   const [ring, setRing] = useState<OpenRing | null>(null)
-  /** The item last picked from each sector's sub-ring, which a release on the sector repeats. */
   const memory = useRef(new Map<string, string>())
   const live = useRef({ host, ring, t })
   live.current = { host, ring, t }
@@ -161,14 +151,12 @@ export function useRadialRing(host: RingHost): { open: boolean; openRing: (key: 
   return { open: ring !== null, openRing, menu }
 }
 
-/** The element under a pane point, if the canvas is what is there rather than chrome over it. */
 function under(pane: HTMLElement, bounds: DOMRect, point: Point): string | null {
   const hit = document.elementFromPoint(bounds.left + point.x, bounds.top + point.y)
   const node = hit instanceof HTMLElement ? hit.closest<HTMLElement>(".mm-node") : null
   return node && pane.contains(node) ? (node.dataset.mmId ?? null) : null
 }
 
-/** The element under the pointer, with the rest of the selection when it is part of it. */
 function targetsAt(host: RingHost, id: string | null): { targets: RingTarget[]; primary: string | null } {
   const { scene, selection } = host
   const element = id ? scene?.elements.find((candidate) => candidate.id === id) : undefined
@@ -194,7 +182,6 @@ function targetsAt(host: RingHost, id: string | null): { targets: RingTarget[]; 
   return { targets, primary }
 }
 
-/** The ring's centre on the canvas, which is where anything the canvas ring makes goes. */
 function centreOf(host: RingHost, open: OpenRing): Point | null {
   const bounds = host.stage.current?.getBoundingClientRect()
   return bounds && host.runtime.current
@@ -228,7 +215,7 @@ function pickOnCanvas(host: RingHost, open: OpenRing, picked: string): void {
       if (at) act.plant("node", at, { opens: "equation" })
       return
     case "frame":
-      // A frame is drawn around what it holds, so the sweep is still the way to say what that is.
+      // A frame is drawn by sweeping because it wraps whatever is inside it.
       host.setTool("frame")
       return
     case "layout":
@@ -241,7 +228,7 @@ function pickOnCanvas(host: RingHost, open: OpenRing, picked: string): void {
       runtime.current?.fit()
       return
     case "actual-size":
-      // The anchored arithmetic every other zoom uses, as the view dock's reset does.
+      // Anchored like the view dock reset so the zoom stays on the same point.
       runtime.current?.zoomBy(1 / (runtime.current?.viewport().zoom ?? 1))
       return
     case "minimap":
@@ -261,8 +248,7 @@ function pickOnElements(host: RingHost, open: OpenRing, picked: string, t: Trans
     if (ops.length > 0) void editor.apply(ops, { label: t("Mindmap", label) })
   }
 
-  // Acting on something unselected selects it, so what just changed is what the bars now show. Not
-  // for a link, whose picker can still be cancelled.
+  // Selects unselected targets first so the bars show the change. Links skip this because their picker can be cancelled.
   if (id !== "link" && (selection.elements.size !== ids.length || !ids.every((target) => selection.elements.has(target)))) {
     host.setSelection(selectElements(ids))
   }
@@ -303,12 +289,10 @@ function pickOnElements(host: RingHost, open: OpenRing, picked: string, t: Trans
   }
 }
 
-/** Without frames, which do not nest and are not linked. */
 function framable({ scene }: RingHost, ids: readonly string[]): string[] {
   return ids.filter((id) => scene?.elements.find((candidate) => candidate.id === id)?.kind !== "frame")
 }
 
-/** The targets' boxes on screen, for the scrim to leave clear. */
 function cutoutsOf({ runtime, boxes }: RingHost, targets: readonly RingTarget[]): PaneBox[] {
   const canvas = runtime.current
   if (!canvas || targets.length > MOST_CUTOUTS) {
@@ -363,7 +347,7 @@ function elementRing(host: RingHost, targets: readonly RingTarget[], primary: st
   if (framable(host, targets.map((target) => target.id)).length === 0) {
     inert.add("group")
   }
-  // The align control is built for the selection, so it applies only when the targets are the selection.
+  // The align control only applies when the targets are the selection.
   const onSelection =
     targets.length === selection.elements.size && targets.every((target) => selection.elements.has(target.id))
   if (!align || !onSelection) {

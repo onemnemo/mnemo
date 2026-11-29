@@ -1,12 +1,3 @@
-/**
- * The plain words a run of inline spans spells.
- *
- * The same projection the server writes into `text` when it stores runs, kept in step by test so a
- * label the client flattens for a comparison or a thumbnail reads the way the stored text does: an
- * equation as its LaTeX, a fraction as `n/d`, text as itself. Not the caret arithmetic flatten, which
- * stands an atom in for one placeholder character.
- */
-
 import type { InlineSpan } from "@/notes/model/types"
 
 import type { ElementContent } from "./document"
@@ -29,15 +20,10 @@ export function flattenRuns(runs: readonly InlineSpan[]): string {
   return out
 }
 
-/** One unstyled run holding the words, for a label that has never been formatted. */
 export function plainRuns(text: string): InlineSpan[] {
   return [{ kind: "text", text, style: { ...defaultStyle } }]
 }
 
-/**
- * Whether two labels spell the same runs, which is what decides that an edit changed nothing.
- * Structural rather than by reference: the editor hands back fresh objects on every read.
- */
 export function sameRuns(a: readonly InlineSpan[], b: readonly InlineSpan[]): boolean {
   if (a.length !== b.length) {
     return false
@@ -50,11 +36,6 @@ export function sameRuns(a: readonly InlineSpan[], b: readonly InlineSpan[]): bo
   return true
 }
 
-/**
- * One string per distinct run list, for a cache or an effect keyed on the runs rather than on their
- * object identity. Field by field in a fixed order, so two lists that spell the same runs key the
- * same whatever order their fields were written in and whichever fields were left at the default.
- */
 export function runsKey(runs: readonly InlineSpan[]): string {
   let out = ""
   for (const run of runs) {
@@ -118,10 +99,6 @@ const defaultStyle: InlineSpan["style"] = {
   superscript: false,
 }
 
-/**
- * The runs without the whitespace a label opens and closes on, the way a plain label is trimmed
- * when it is committed. A run that was only whitespace goes; an atom is never touched.
- */
 export function trimRuns(runs: readonly InlineSpan[]): InlineSpan[] {
   const out = runs.map((run) => ({ ...run }))
   while (out.length > 0) {
@@ -149,7 +126,6 @@ export function trimRuns(runs: readonly InlineSpan[]): InlineSpan[] {
   return out
 }
 
-/** Whether a kind's label is its own to format. A link's title and a code node's source are not. */
 export function canHoldRuns(content: ElementContent): boolean {
   switch (content.$type) {
     case "text":
@@ -163,14 +139,6 @@ export function canHoldRuns(content: ElementContent): boolean {
   }
 }
 
-/**
- * The content to write for a label edited as runs, or null for a kind that cannot hold them, which
- * keeps writing plain text.
- *
- * The text goes along with the runs even though the server recomputes it, so a reader of the op
- * that only knows text still sees the words. A stored math row, which reads as one equation run,
- * is written back as the text node it has become.
- */
 export function withRuns(content: ElementContent, runs: InlineSpan[]): ElementContent | null {
   switch (content.$type) {
     case "text":

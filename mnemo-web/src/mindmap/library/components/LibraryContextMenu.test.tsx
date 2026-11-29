@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-/** A real contextmenu event on a map card and a folder card opens the same list as the overflow button. */
-
 import { act, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -80,7 +78,6 @@ function actions(): LibraryActions {
   } as unknown as LibraryActions
 }
 
-/** Every menu row currently on screen, by its label. */
 function rowLabels(): string[] {
   return [...document.querySelectorAll("[role='menuitem']")].map((el) => el.textContent?.trim() ?? "")
 }
@@ -98,7 +95,7 @@ function choose(label: string): void {
 }
 
 describe("a map card", () => {
-  it("opens the map's verbs on a right click and runs the one chosen", () => {
+  it("opens the map actions on a right click and runs the one chosen", () => {
     const on = actions()
     mount(
       <MapCard map={map} templates={[]} defaultTemplateId="" due={0} actions={on} drag={IDLE_DRAG} onOpen={() => {}} />,
@@ -139,7 +136,6 @@ describe("a folder card", () => {
 
     rightClick(container.querySelector("button")!)
     choose("Delete")
-    // Not the open folder, so the delete has nowhere to walk out of.
     expect(on.deleteFolder).toHaveBeenCalledWith(folder.folder, false)
   })
 })

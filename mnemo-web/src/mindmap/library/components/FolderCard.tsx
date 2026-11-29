@@ -11,7 +11,6 @@ import { DROP_ATTRIBUTE, NO_DRAG_ATTRIBUTE, folderHandle, type useMapDrag } from
 import { LibraryContextMenu, LibraryMenuButton } from "./LibraryMenu"
 import { useFolderMenuEntries } from "./useLibraryMenuEntries"
 
-/** A folder card drawn as an album of the newest maps inside it. An empty folder shows four empty slots. */
 export function FolderCard({
   folder,
   templates,
@@ -68,7 +67,6 @@ export function FolderCard({
 
 const SLOTS = [0, 1, 2, 3]
 
-/** Up to four of the newest maps in a 2 by 2 album. Slots with no map are drawn as faint dashed outlines. */
 function FolderAlbum({
   previews,
   templates,

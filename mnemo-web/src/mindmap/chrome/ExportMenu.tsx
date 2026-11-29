@@ -18,22 +18,14 @@ export interface ExportMenuProps {
   onExport: (format: MapExportFormat, transparent: boolean, scale: ExportScale) => void
   onCopyImage: (transparent: boolean, scale: ExportScale) => void
   onMoreFormats: () => void
-  /** The picture's size before scaling. Read when the menu opens, so it costs nothing while closed. */
+  // Read when the menu opens so it costs nothing while closed.
   pictureSize?: () => { width: number; height: number } | null
-  /** False for a map with nothing on it, which there is no picture of to take. */
   canExport: boolean
 }
 
 const SCALES: readonly ExportScale[] = [1, 2, 3]
 
-/**
- * Taking the map out of the app.
- *
- * The settings sit on top because they apply to the formats under them. The paper is a property of
- * the export rather than of the map, so it is asked here and kept only while the map page is open.
- * A map dropped into a document usually wants no background and the same map saved to look at
- * usually does, and neither is a thing to have decided in advance.
- */
+// The paper choice is kept only while the map page is open.
 export function ExportMenu({ onExport, onCopyImage, onMoreFormats, pictureSize, canExport }: ExportMenuProps) {
   const t = useT()
   const locale = useI18nStore((state) => state.language)

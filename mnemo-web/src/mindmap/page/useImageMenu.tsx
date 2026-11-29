@@ -19,7 +19,6 @@ export type ImageMenuRow =
 
 const DELETE_ROW: ImageMenuRow = { id: "delete", label: "Delete", icon: "common/trash", danger: true }
 
-/** What the menu offers: the full set on a picture, and only a way in or out on an empty one. */
 export function imageMenuRows(filled: boolean): readonly ImageMenuRow[] {
   if (!filled) {
     return [{ id: "choose", label: "ImageChoose", icon: "image-plus" }, "separator", DELETE_ROW]
@@ -56,11 +55,6 @@ interface ImageMenuHost {
   readonly pick: (id: string) => void
 }
 
-/**
- * The menu on an image element. A right click or the menu key hangs it from the element's box, and the
- * options pill from the pill, the way the notes pill does. It closes when the camera moves, since what
- * it hangs from has moved.
- */
 export function useImageMenu({ stage, scene, selection, setSelection, editor, pick }: ImageMenuHost) {
   const t = useT()
   const [open, setOpen] = useState<{ id: string; box: Box; fromPill: boolean } | null>(null)
@@ -77,7 +71,7 @@ export function useImageMenu({ stage, scene, selection, setSelection, editor, pi
       if (!pane || !host) {
         return false
       }
-      // Clamped to the pane, so a picture larger than the view still gets its menu on screen.
+      // Clamped to the pane so a large picture still gets a menu on screen.
       const bounds = pane.getBoundingClientRect()
       const rect = host.getBoundingClientRect()
       const left = Math.max(rect.left, bounds.left)
@@ -99,7 +93,6 @@ export function useImageMenu({ stage, scene, selection, setSelection, editor, pi
     [stage],
   )
 
-  /** Opens the menu on the one selected image, for the menu key and Shift+F10. False when there is none. */
   const openOnSelection = useCallback((): boolean => {
     const only = selection.elements.size === 1 ? [...selection.elements][0] : null
     const element = only ? scene?.elements.find((candidate) => candidate.id === only) : null
@@ -124,8 +117,7 @@ export function useImageMenu({ stage, scene, selection, setSelection, editor, pi
         openFor(element.id)
         return
       }
-      // The menu key arrives as a context menu on the focused canvas, with no pointer behind it. A
-      // long press with a finger or pen on empty canvas has one, and is not asking about the selection.
+      // The menu key sends a context menu with no pointer and a long press with a finger or pen sends one too. Only the first should open the menu.
       const pointerType = (event.nativeEvent as Partial<PointerEvent>).pointerType
       if (!id && !pointerType && event.button !== 2 && openOnSelection()) {
         event.preventDefault()
@@ -141,7 +133,6 @@ export function useImageMenu({ stage, scene, selection, setSelection, editor, pi
     return cameraSignal.subscribe(() => setOpen(null))
   }, [open])
 
-  /** The options pill on a picture: the same menu, hung from the pill rather than the picture. */
   const openFromPill = useCallback(
     (id: string) => {
       setSelection(selectOnly("element", id))
@@ -150,7 +141,6 @@ export function useImageMenu({ stage, scene, selection, setSelection, editor, pi
     [openFor, setSelection],
   )
 
-  // Keeps the pill up while its menu is, which the node cannot know for itself: it renders once per element.
   const openId = open?.id ?? null
   useEffect(() => {
     const node = openId ? nodeOf(stage.current, openId) : null
@@ -163,7 +153,6 @@ export function useImageMenu({ stage, scene, selection, setSelection, editor, pi
     }
   }, [openId, stage])
 
-  // Undo, or an edit from elsewhere, can take the element away while its menu is up.
   useEffect(() => {
     if (openId && !scene?.elements.some((element) => element.id === openId)) {
       setOpen(null)
@@ -198,7 +187,7 @@ export function useImageMenu({ stage, scene, selection, setSelection, editor, pi
           collisionPadding={8}
           aria-label={t("Mindmap", "ImageOptions")}
           className={CONTENT_CLASS}
-          // Back to the map rather than to the invisible anchor, which is not something that hears keys.
+          // Returns focus to the canvas. The hidden anchor takes no key events.
           onCloseAutoFocus={(event) => {
             event.preventDefault()
             focusCanvas(stage.current)

@@ -61,8 +61,6 @@ describe("applying a delta", () => {
   })
 
   it("puts an inserted sibling where the order says, not last", () => {
-    // The case the order companion exists for: the server inserted e3 between the two existing
-    // hierarchy edges, and sibling order IS that array's order. Folding the delta alone appends.
     const next = applyDelta(
       base,
       { elements: [node("d")], edges: [edge("e3", "a", "d")] },
@@ -77,7 +75,6 @@ describe("applying a delta", () => {
   it("keeps an element the order forgot rather than dropping it", () => {
     const next = applyDelta(base, {}, 5, { elements: ["c", "a"], edges: [] })
 
-    // "b" is unmentioned; it lands at the end and still renders, which beats vanishing.
     expect(next.elements!.map((e) => e.id)).toEqual(["c", "a", "b"])
   })
 
@@ -108,9 +105,6 @@ describe("isEmptyDelta", () => {
   })
 
   it("counts a canvas, which touches no row at all", () => {
-    // The map's own settings hang off the document rather than off any element, so a delta that only
-    // changed them has nothing in any of the lists. Reading that as empty is what made choosing a
-    // background or a template an edit nothing could undo.
     expect(isEmptyDelta({ canvas: { background: "grid" } })).toBe(false)
   })
 
@@ -121,14 +115,13 @@ describe("isEmptyDelta", () => {
 })
 
 describe("a title in a delta", () => {
-  it("renames the document, which is what makes a rename undoable like any other edit", () => {
+  it("renames the document", () => {
     const named: MindmapDocument = { ...base, title: "Draft" }
 
     expect(applyDelta(named, { title: "Final" }, 5).title).toBe("Final")
   })
 
   it("restores an empty title rather than reading it as no title at all", () => {
-    // A map can be renamed to nothing, and undoing back to that has to reach the empty string.
     const named: MindmapDocument = { ...base, title: "Draft" }
 
     expect(applyDelta(named, { title: "" }, 5).title).toBe("")
@@ -147,8 +140,6 @@ describe("a canvas in a delta", () => {
 
     const next = applyDelta(styled, { canvas: { background: "grid" } }, 5)
 
-    // Whole, not merged: the delta says what the canvas should be, and keeping a field from the state
-    // being undone would leave the map half in each.
     expect(next.canvas).toEqual({ background: "grid" })
   })
 

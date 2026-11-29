@@ -48,8 +48,6 @@ describe("recording a step", () => {
   })
 
   it("still adopts the revision of a step that changed nothing", () => {
-    // Setting a node to the text it already has is a real commit with an empty delta. A stack left
-    // pointing at the revision before it would have every later undo refused as stale.
     const state = record(record(emptyHistory(), entry(), 4), entry({ undo: {}, redo: {} }), 5)
 
     expect(state.revision).toBe(5)
@@ -79,10 +77,8 @@ describe("recording a step", () => {
     )
 
     expect(second.past).toHaveLength(1)
-    // One press reaches back past the whole group, not to the middle of the word.
     expect(second.past[0].undo.elements![0].content).toEqual({ $type: "text", text: "" })
     expect(second.past[0].redo.elements![0].content).toEqual({ $type: "text", text: "hi" })
-    // The folded entry undoes back past the group, but from the newest revision, not the group's.
     expect(second.revision).toBe(2)
   })
 
@@ -106,8 +102,6 @@ describe("the revision the stack is replayable against", () => {
   })
 
   it("moves to whatever a landed replay reported, without touching the entries", () => {
-    // A replay is itself a write, so the deltas still describe the same document but the server
-    // knows that document by a new number.
     const state = record(record(emptyHistory(3), entry(), 4), entry({ label: "Rename" }), 5)
     const step = undo(state)!
     const settled = settle(step.next, 6)
@@ -124,14 +118,12 @@ describe("undo and redo", () => {
 
     const step = undo(state)!
     expect(step.entry.label).toBe("Add node")
-    // The original is untouched, which is what lets the caller leave the entry on the stack when a
-    // restore is refused for a stale revision.
     expect(canUndo(state)).toBe(true)
     expect(canUndo(step.next)).toBe(false)
     expect(canRedo(step.next)).toBe(true)
   })
 
-  it("carry the stack revision through, so a refused replay does not lose the basis", () => {
+  it("keeps the stack revision through undo and redo", () => {
     const state = record(emptyHistory(3), entry(), 4)
 
     expect(undo(state)!.next.revision).toBe(4)
@@ -154,7 +146,6 @@ describe("undo and redo", () => {
 })
 
 describe("retracting the step on top", () => {
-  /** What the server answers for a batch that created node `id` under `parent`. */
   function added(id: string): HistoryEntry {
     return {
       undo: { removeElementIds: [id], removeEdgeIds: [`e-${id}`] },
@@ -172,8 +163,6 @@ describe("retracting the step on top", () => {
   })
 
   it("does not mistake a step that only changed the element for the one that created it", () => {
-    // An outside fold that renamed the blank node carries it as an upsert, not a creation, so a
-    // delete after that is a step of its own.
     const renamed: HistoryEntry = {
       undo: { elements: [node("n1", "")] },
       redo: { elements: [node("n1", "assistant")] },
@@ -190,7 +179,6 @@ describe("retracting the step on top", () => {
 
     const retracted = retract(state, 6)
 
-    // Tab then Escape is no undo steps, not two: the next Ctrl+Z reaches the rename.
     expect(retracted.past).toEqual(before.past)
     expect(undoLabel(retracted)).toBe("Rename")
     expect(canRedo(retracted)).toBe(false)
@@ -199,7 +187,7 @@ describe("retracting the step on top", () => {
 })
 
 describe("merging deltas", () => {
-  it("lets the later value win on an overlap", () => {
+  it("uses the later value on an overlap", () => {
     const merged = mergeDeltas({ elements: [node("a", "old")] }, { elements: [node("a", "new")] })
 
     expect(merged.elements).toHaveLength(1)
@@ -230,8 +218,6 @@ describe("merging deltas", () => {
   })
 
   it("keeps the document-level fields, taking the later one where both name it", () => {
-    // A coalesced group used to drop these, which lost the title or the background it was undoing
-    // back to while keeping every element it touched.
     const merged = mergeDeltas({ title: "before" }, { canvas: { background: "grid" } })
 
     expect(merged.title).toBe("before")
@@ -240,8 +226,6 @@ describe("merging deltas", () => {
   })
 
   it("carries a restored row's placement through the group, dropping it with the row", () => {
-    // The server reads placements to put a row back where it was, so a coalesced group that lost
-    // them would undo a delete by appending the node as the last sibling.
     const first: MindmapRestoreDelta = {
       elements: [node("a", "one"), node("b", "two")],
       elementPlacements: [

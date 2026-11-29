@@ -78,7 +78,6 @@ describe("MotionHint", () => {
     expect(world.hasAttribute("data-mm-motion")).toBe(false)
     expect(hint.active()).toBe(false)
 
-    // The pending timer must be gone too, or it fires against a torn-down runtime.
     vi.advanceTimersByTime(MOTION_IDLE * 4)
     expect(world.hasAttribute("data-mm-motion")).toBe(false)
   })

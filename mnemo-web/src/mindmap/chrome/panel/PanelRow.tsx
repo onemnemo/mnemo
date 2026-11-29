@@ -5,10 +5,6 @@ import type { IconName } from "@/components/icon/icon-registry"
 import { useShortcutLabel } from "@/keybinds/store"
 import { cn } from "@/lib/utils"
 
-/**
- * One row of a list panel: icon, label, and whatever sits on the right. `shortcut` names a keybind
- * action rather than a key, so the row shows the user's binding, or nothing once unbound.
- */
 export function PanelRow({
   icon,
   label,
@@ -23,7 +19,6 @@ export function PanelRow({
   shortcut?: string
   trailing?: ReactNode
   danger?: boolean
-  /** For a row that picks a value: the current one wears the hover wash and says so. */
   pressed?: boolean
   onClick: () => void
 }) {

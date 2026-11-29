@@ -44,14 +44,12 @@ const folder = (id: string, name: string): FolderCardModel =>
 const map = (id: string, title: string): MapCardModel =>
   ({ id, title, nodeCount: 1, modifiedAt: "2026-01-01", document: {} }) as unknown as MapCardModel
 
-/** Where each drop zone sits, since jsdom lays nothing out. The root crumb is keyed by an empty string. */
 const BOXES: Record<string, { left: number; top: number }> = {
   f1: { left: 0, top: 200 },
   f2: { left: 300, top: 200 },
   "": { left: 0, top: 0 },
 }
 
-/** Drop zones the page does not draw at the pointer, whatever their rectangle says. */
 const hidden = new Set<string>()
 
 const onOpenMap = vi.fn()

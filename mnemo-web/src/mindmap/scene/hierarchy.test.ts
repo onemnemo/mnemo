@@ -82,7 +82,6 @@ describe("branch assignment", () => {
   })
 
   it("follows the edge array's order, because that order is the sibling order", () => {
-    // Reversing the edges reverses the branches: nothing else stores which child comes first.
     const h = analyzeHierarchy(doc([node("r"), node("a"), node("b")], [link("r", "b"), link("r", "a")]))
 
     expect(h.byId.get("b")!.branch).toBe(0)
@@ -98,7 +97,6 @@ describe("what is not hierarchy", () => {
   })
 
   it("ignores a branch to something that is not a node", () => {
-    // A shape cannot parent a node, whatever an edge claims, so the node stays a root.
     const h = analyzeHierarchy(
       doc([{ id: "s", kind: "shape", content: { $type: "shape" } }, node("a")], [link("s", "a")]),
     )
@@ -117,7 +115,6 @@ describe("what is not hierarchy", () => {
   })
 
   it("terminates on a cycle rather than walking it forever", () => {
-    // The server refuses to write one. A file on disk is not the server.
     const h = analyzeHierarchy(
       doc([node("r"), node("a"), node("b")], [link("r", "a"), link("a", "b"), link("b", "a")]),
     )

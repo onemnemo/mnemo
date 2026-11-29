@@ -14,11 +14,6 @@ import { NO_DRAG_ATTRIBUTE, mapHandle, type useMapDrag } from "../useMapDrag"
 import { LibraryContextMenu, LibraryMenuButton } from "./LibraryMenu"
 import { useMapMenuEntries } from "./useLibraryMenuEntries"
 
-/**
- * One map in the gallery, drawn as itself.
- *
- * Draggable onto a folder card, row or crumb. A press that stays put still opens the map.
- */
 export function MapCard({
   map,
   templates,
@@ -81,7 +76,6 @@ export function MapCard({
   )
 }
 
-/** Cards waiting in the decks a map links to, which is the one number worth pulling in from study. */
 export function DueBadge({ due, className }: { due: number; className?: string }) {
   const t = useT()
 

@@ -1,4 +1,3 @@
-/** Separate SVG layers keep the stroke below captions and handles above them during live rewrites. */
 
 import { useLayoutEffect, useRef } from "react"
 
@@ -43,7 +42,7 @@ export function ShapeLine({
         strokeWidth={line.thickness}
         strokeLinecap="round"
       />
-      {/* Always mounted, so a live drag can rewrite it without waiting for React. */}
+      {/* Always mounted so a live drag can rewrite it without waiting for React. */}
       <path data-mm-line-caps="" d={capsPathData(drawing.caps, line.thickness)} style={{ fill: color }} />
       <path
         data-mm-line-select=""
@@ -55,7 +54,6 @@ export function ShapeLine({
         strokeLinecap="round"
         style={{ strokeWidth: screen(1.5) }}
       />
-      {/* Round caps keep zero-length lines hittable. */}
       <path
         data-mm-line-hit=""
         d={d}
@@ -89,8 +87,7 @@ export function ShapeLineHandles({
       svg.querySelector(`[data-mm-handle="${handle}"]`)?.setAttribute("transform", `translate(${at.x} ${at.y})`)
     }
 
-    // Pointer drags write these transforms directly. React compares a commit with its prior props,
-    // so an unchanged box-relative point would otherwise retain coordinates from the old line box.
+    // Pointer drags write these transforms directly. React would keep old coordinates for an unchanged point.
     place("start", line.start)
     place("end", line.end)
     place("bend", bend)
@@ -128,7 +125,6 @@ function LineHandles({
 
   return (
     <g data-mm-line-handles="" className="mm-line-handles">
-      {/* Kept mounted so a live bend drag does not wait for React. */}
       <Tangent from={bend} to={line.start} which="start" shown={line.bend !== null} />
       <Tangent from={bend} to={line.end} which="end" shown={line.bend !== null} />
       <Ring at={line.start} handle="start" label={labels.start} />

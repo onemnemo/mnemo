@@ -1,12 +1,3 @@
-/**
- * The align and distribute geometry.
- *
- * The numbers are the desktop's, asserted rather than described, because two boxes lined up in either
- * app have to end up in the same place. The idempotence cases matter as much as the arithmetic: a
- * button that returned a move for something already in position would put an empty step on the undo
- * stack every time it was pressed.
- */
-
 import { describe, expect, it } from "vitest"
 
 import { computeAlign, type AlignBox, type AlignMove } from "./align"
@@ -31,7 +22,6 @@ describe("lining up against an edge", () => {
   })
 
   it("puts right edges flush, which is a different move per width", () => {
-    // The rightmost edge is c's, at 110. Each box lands at 110 minus its own width.
     const moves = computeAlign("right", [box("a", 0, 0, 20), box("b", 50, 0, 40), box("c", 100, 0, 10)])
 
     expect(at(moves, "a").x).toBe(90)
@@ -57,10 +47,9 @@ describe("lining up against an edge", () => {
 })
 
 describe("centring on the selection", () => {
-  it("centres across the whole extent, not on any one box", () => {
+  it("centres across the whole extent", () => {
     const moves = computeAlign("centerHorizontal", [box("a", 0, 0, 20), box("b", 80, 0, 20)])
 
-    // Extent 0..100, so the midline is 50 and each 20-wide box starts 10 short of it.
     expect(at(moves, "a").x).toBe(40)
     expect(at(moves, "b").x).toBe(40)
   })
@@ -82,7 +71,6 @@ describe("spreading a row out evenly", () => {
       box("d", 200, 0, 20),
     ])
 
-    // 180 of space between the anchors, 50 of it taken by the two interior boxes.
     const gap = (180 - 50) / 3
     expect(at(moves, "b").x).toBeCloseTo(20 + gap, 6)
     expect(at(moves, "c").x).toBeCloseTo(20 + gap + 40 + gap, 6)

@@ -4,14 +4,6 @@ import { useDecksQuery } from "@/flashcards/api"
 
 import type { MindmapLibraryEntry } from "../model/document"
 
-/**
- * Cards waiting in the decks each map links to, by map id.
- *
- * Read off the deck list the rest of the app already holds rather than asked for per map: the
- * counts are on every deck summary, so a second round trip would buy nothing but a second cache to
- * go stale. A map with no links is absent from the result rather than present with a zero, so a
- * card can ask "is there a badge" with one lookup.
- */
 export function useDueByMap(entries: readonly MindmapLibraryEntry[]): Map<string, number> {
   const decks = useDecksQuery()
 

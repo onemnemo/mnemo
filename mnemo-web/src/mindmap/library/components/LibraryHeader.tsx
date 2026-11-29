@@ -13,7 +13,6 @@ import type { LibraryActions } from "../useLibraryActions"
 import { LibraryMenuItems } from "./LibraryMenu"
 import { useFolderMenuEntries } from "./useLibraryMenuEntries"
 
-/** The page head for the root and for a folder. */
 export function LibraryHeader({
   folder,
   mapCount,
@@ -22,12 +21,10 @@ export function LibraryHeader({
   allMapIds,
   actions,
 }: {
-  /** Null at the root, where the header names the module instead of a folder. */
   folder: FolderCardModel | null
   mapCount: number
   folderCount: number
   dueCount: number
-  /** Every map in the library, which is what the root's export offers. */
   allMapIds: readonly string[]
   actions: LibraryActions
 }) {
@@ -107,7 +104,6 @@ export function LibraryHeader({
   )
 }
 
-/** The open folder's verbs. Deleting the open folder walks out of it first. */
 function FolderHeaderMenu({ folder, actions }: { folder: FolderCardModel; actions: LibraryActions }) {
   const t = useT()
   const label = t("Mindmap", "FolderActions")

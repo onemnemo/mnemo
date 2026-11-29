@@ -1,45 +1,31 @@
-/**
- * The radial ring's arithmetic. It hit-tests by angle rather than by the DOM, so what a release picks
- * is decided here. Angles are degrees clockwise from straight up, so sector 0 is where the eye starts.
- */
-
-/** The hub's radius, which is also the dead zone: a release over it picks nothing. */
 export const HUB_RADIUS = 44
 
-/** The circle the petals' centres sit on, and each petal's size. */
 export const PETAL_RADIUS = 104
 export const PETAL_WIDTH = 64
 export const PETAL_HEIGHT = 54
 export const PETAL_ROUND = 14
 
-/** The farthest a petal's corner reaches, which the pane clamp keeps inside. */
 export const RING_OUTER = 146
 
-/** Past this the pointer is in sub-ring territory, between the petals' reach and the chips' inner edge. */
 export const RING_EDGE = 150
 
-/** The chips' circle, and a chip's radius. */
 export const SUB_RADIUS = 178
 export const CHIP_RADIUS = 20
 export const SUB_INNER = SUB_RADIUS - CHIP_RADIUS
 export const SUB_OUTER = SUB_RADIUS + CHIP_RADIUS
 
-/** How close to the pane's edge the main ring may come. Sub-rings may run off; the hub still names what they pick. */
+// Sub-rings may run past this edge. The hub still names their picks.
 const PANE_MARGIN = 8
 
-/** Past this many selected, the scrim cuts nothing out: the dimmed canvas alone reads fine. */
 export const MOST_CUTOUTS = 20
 
-/** A sector as the hit test sees it: how many items its sub-ring holds, and whether it is off. */
 export interface RingSlot {
   readonly subs: number
   readonly inert?: boolean
 }
 
 export interface RingHit {
-  /** The main sector under the pointer, or null over the hub. A dimmed one is hot only to be named. */
   readonly hot: number | null
-  /** The item in that sector's sub-ring, or null while the pointer is on the main ring. */
   readonly sub: number | null
 }
 
@@ -49,12 +35,11 @@ function angleOf(dx: number, dy: number): number {
   return ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360
 }
 
-/** The signed turn from `b` to `a`, in [-180, 180). */
+// Degrees within [-180, 180).
 function turn(a: number, b: number): number {
   return ((((a - b + 180) % 360) + 360) % 360) - 180
 }
 
-/** The angle one sub item spans. Short rings keep a fixed step; long ones share an arc. */
 export function subStep(items: number): number {
   return Math.min(16, 135 / items)
 }
@@ -67,20 +52,17 @@ export function subAngle(index: number, count: number, item: number, items: numb
   return sectorAngle(index, count) + (item - (items - 1) / 2) * subStep(items)
 }
 
-/** The main sector at an angle. Sectors are centred on their angle, so each spans half a step either side. */
 export function sectorAt(angle: number, count: number): number {
   const step = 360 / count
   const normal = ((angle % 360) + 360) % 360
   return Math.floor((normal + step / 2) / step) % count
 }
 
-/** How far off its own axis a sector's sub-ring still claims the pointer: its band plus half an item. Kept at the original spacing so a short list is as forgiving as it always was. */
 function reach(items: number): number {
   const step = Math.min(30, 135 / items)
   return (items * step) / 2 + step / 2
 }
 
-/** The item at an angle in sector `index`'s sub-ring, clamped to its ends. */
 function subAt(angle: number, index: number, slots: readonly RingSlot[]): number {
   const items = slots[index].subs
   const step = subStep(items)
@@ -88,27 +70,20 @@ function subAt(angle: number, index: number, slots: readonly RingSlot[]): number
   return Math.max(0, Math.min(items - 1, Math.round(offset / step + (items - 1) / 2)))
 }
 
-/** A sector keeps the pointer after this long hot, if it has a sub-ring to keep it for. */
 export const LATCH_DWELL = 120
-/** A latched sector lets go when the pointer comes back this close to the hub. */
 const LATCH_DROP_RADIUS = 60
-/** Below this speed (px/ms) the pointer is choosing, not travelling, so a neighbour takes over at once. */
 const SLOW = 0.35
-/** Above this the pointer is travelling, so a neighbour it passes through never takes over. */
 const FAST = 0.6
-/** Between the two, a neighbour takes over once the pointer has been in it this long. */
 export const HANDOVER_DWELL = 60
 
-/** What the hit test carries between pointer events: the latched parent, handover and speed. */
 export interface RingState {
   readonly hit: RingHit
   readonly latched: number | null
   readonly hotSince: number
-  /** The sector hot before this one, which a fast throw may only be passing out of. */
   readonly before: number | null
   readonly candidate: number | null
   readonly candidateSince: number
-  /** Smoothed pointer speed, px/ms. */
+  // Pointer speed in px/ms and smoothed.
   readonly speed: number
   readonly last: { readonly x: number; readonly y: number; readonly t: number } | null
 }
@@ -124,7 +99,6 @@ export const RING_START: RingState = {
   last: null,
 }
 
-/** The next state after the pointer moves to `dx`,`dy` from the centre at time `t` (ms). */
 export function stepRing(state: RingState, dx: number, dy: number, t: number, slots: readonly RingSlot[]): RingState {
   const last = { x: dx, y: dy, t }
   const dt = state.last ? t - state.last.t : 0
@@ -174,8 +148,7 @@ export function stepRing(state: RingState, dx: number, dy: number, t: number, sl
   }
 
   if (latched === null && radius > RING_EDGE) {
-    // Crossing the rim moments after leaving a sector, still inside its sub-ring's arc, is a throw
-    // at one of its far items rather than a move to the neighbour.
+    // A fast pointer crossing the rim into a sub-ring arc picks a far item.
     const hotFor = hot === previous ? t - state.hotSince : 0
     const before = state.before
     if (
@@ -206,7 +179,6 @@ export function stepRing(state: RingState, dx: number, dy: number, t: number, sl
   }
 }
 
-/** Where the ring's centre goes so the main ring and its margin fit the pane, with `bottom` more kept clear along the bottom edge. A pane too small for it gets the ring centred. */
 export function clampRing(
   at: { x: number; y: number },
   pane: { width: number; height: number },
@@ -222,7 +194,6 @@ export function clampRing(
   }
 }
 
-/** A point on the ring, centred on 0,0 with y growing downward. */
 export function polar(degrees: number, radius: number): { x: number; y: number } {
   const angle = (degrees * Math.PI) / 180
   return { x: Math.sin(angle) * radius, y: -Math.cos(angle) * radius }

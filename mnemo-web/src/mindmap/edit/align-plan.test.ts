@@ -1,8 +1,3 @@
-/**
- * What a selection turns into when it is lined up: which elements the maths sees, and what a frame
- * drags along behind it.
- */
-
 import { describe, expect, it } from "vitest"
 
 import { alignTargets, canDistribute, planAlign, type AlignCandidate } from "./align-plan"
@@ -37,7 +32,6 @@ describe("what an align acts on", () => {
   })
 
   it("counts what is left when deciding whether there is anything to spread out", () => {
-    // Three selected, but the frame is holding two of them, so only two boxes really move.
     expect(canDistribute([frame("f", 0, 0, ["a", "b"]), box("a", 5, 5), box("b", 20, 5)])).toBe(false)
     expect(canDistribute([box("a", 0, 0), box("b", 50, 0), box("c", 100, 0)])).toBe(true)
   })
@@ -51,7 +45,6 @@ describe("a frame being lined up", () => {
       world({ a: { x: 110, y: 10 }, b: { x: 140, y: 25 } }),
     )
 
-    // The frame goes from 100 to 20, so everything it holds goes 80 to the left with it.
     expect(moves).toEqual([
       { id: "f", x: 20, y: 0 },
       { id: "a", x: 30, y: 10 },

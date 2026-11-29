@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * What a Tab or Enter on the map's own chrome must not do.
- *
- * Before these guards, the route treated every keydown on the canvas div as the map's: Tab always
- * added a child and Enter always added a sibling, even when focus was sitting on a toolbar button or
- * a flyout menu item. A keyboard user who tabbed onto that chrome lost the browser's own Tab/Enter the
- * moment they landed on it. Pinned here against a bare DOM tree, with none of the canvas or stores the
- * route itself needs.
- */
 import { describe, expect, it } from "vitest"
 
 import { focusCanvas, isChromeControl, isTyping, keyBelongsToMap } from "./route-guards"

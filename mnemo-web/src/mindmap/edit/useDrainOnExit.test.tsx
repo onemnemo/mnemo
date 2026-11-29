@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * What the exit does about a map write that is already in the air.
- *
- * The host closes the window as soon as the handshake answers, so a write still in flight at that
- * point is lost with nothing on screen to say it was: the canvas shows the edit and the map reopens
- * without it. Every gesture sends its write and moves on, so this is the ordinary case rather than a
- * rare one.
- */
-
 import { StrictMode, act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
@@ -83,14 +74,12 @@ function Harness() {
   return null
 }
 
-/** Past the microtasks the queue and the handshake are chained on, and past a macrotask as well. */
 async function settle(): Promise<void> {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 }
 
-/** A write the test decides when to land, standing in for one still crossing the wire at exit. */
 function heldWrite(): { land: () => void; fail: (error: Error) => void } {
   let land!: () => void
   let fail!: (error: Error) => void
@@ -104,7 +93,6 @@ function heldWrite(): { land: () => void; fail: (error: Error) => void } {
   return { land, fail }
 }
 
-/** Whether the handshake has answered, which is the moment the host closes the window. */
 function watch(exit: Promise<void>): { done: () => boolean; settled: Promise<void> } {
   let done = false
   const settled = exit.then(() => {
@@ -165,8 +153,6 @@ describe("closing the window with a map open", () => {
 
   it("is not wedged by a write the request never completed", async () => {
     const write = heldWrite()
-    // Caught here because the caller's handle is what reports a failure, and an uncaught rejection
-    // in a test is a failure of its own.
     void editor.apply([RENAME], { label: "Rename" }).catch(() => undefined)
 
     const exit = watch(runShutdown())
@@ -179,8 +165,6 @@ describe("closing the window with a map open", () => {
   })
 
   it("waits for a write that joined the queue after it had started waiting", async () => {
-    // Exit steps all run at once, so a step that sends a write sends it after this one has read the
-    // queue. This one keeps its promise to itself, the way every gesture on the canvas does.
     const write = heldWrite()
     onShutdown(async () => {
       void editor.apply([RENAME], { label: "Rename" })
@@ -199,8 +183,6 @@ describe("closing the window with a map open", () => {
   })
 
   it("leaves a field's own exit step to finish the write that step started", async () => {
-    // An open label flushes as its own step and awaits what it sends, so the two steps cover the
-    // whole of the queue between them whichever order they were registered in.
     const write = heldWrite()
     onShutdown(() => editor.apply([RENAME], { label: "Rename" }))
 

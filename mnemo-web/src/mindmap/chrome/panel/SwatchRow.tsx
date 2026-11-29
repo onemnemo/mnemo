@@ -4,19 +4,13 @@ import { cn } from "@/lib/utils"
 import { BRANCH_COUNT, branchColor, branchToken } from "../../scene/tokens"
 
 export interface SwatchRowProps {
-  /** Names the hues, as "{label} 3". */
   label: string
-  /** What Auto is called here, and the colour it would hand back. */
   auto: { label: string; color: string }
-  /** Whether nothing of its own is set, which is what lights Auto. */
   inherited: boolean
-  /** Whether hue `index` is the one set, asked only when something is. */
   picked: (index: number) => boolean
-  /** A branch token, or null for Auto. */
   onPick: (token: string | null) => void
 }
 
-/** Auto, then the eight branch hues, in one row. */
 export function SwatchRow({ label, auto, inherited, picked, onPick }: SwatchRowProps) {
   return (
     <div className="grid grid-cols-9 gap-px">
@@ -44,7 +38,6 @@ function Swatch({
   label: string
   on: boolean
   color: string
-  /** Auto: a ring with a dot, rather than a filled disc. */
   hollow?: boolean
   onPick: () => void
 }) {

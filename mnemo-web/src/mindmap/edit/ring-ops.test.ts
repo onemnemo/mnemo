@@ -65,7 +65,7 @@ describe("pinOps", () => {
 describe("connectManyOps", () => {
   const el = (id: string, kind = "node") => ({ id, kind, content: {} }) as unknown as MindmapElement
 
-  it("links the primary to each other target it cannot branch, skipping pairs already joined either way", () => {
+  it("links the primary to targets it cannot branch, skipping joined pairs", () => {
     const document = {
       elements: [el("p"), el("a", "shape"), el("b"), el("c", "shape")],
       edges: [{ id: "e", fromId: "b", toId: "p", kind: "link" as const }],
@@ -78,7 +78,6 @@ describe("connectManyOps", () => {
   })
 
   it("branches each free target under the primary, planning every pair on top of the last", () => {
-    // p and a are both free and equal, so a goes under p; after that p is the larger tree for b too.
     const document = { elements: [el("p"), el("a"), el("b"), el("t"), el("t1")], edges: [
       { id: "h", fromId: "t", toId: "t1" },
     ] }

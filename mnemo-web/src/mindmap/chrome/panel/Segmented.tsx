@@ -6,15 +6,10 @@ const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -
 
 export interface Segment<T> {
   value: T
-  /** The accessible name. */
   label: string
   face: ReactNode
 }
 
-/**
- * A sunken track with a raised chip that slides to the picked segment. A value that matches no
- * segment shows no chip rather than pretending to be the nearest one.
- */
 export function Segmented<T extends string | number>({
   label,
   segments,
@@ -27,15 +22,12 @@ export function Segmented<T extends string | number>({
   segments: readonly Segment<T>[]
   value: T
   onPick: (value: T) => void
-  /** Extra classes for each segment's button. */
   className?: string
-  /** A 26 px track with equal segments as wide as the longest face, for a switch in a menu row. */
   compact?: boolean
 }) {
   const track = useRef<HTMLDivElement>(null)
   const at = segments.findIndex((segment) => segment.value === value)
 
-  // Radio semantics: the arrows move the pick, and the focus goes with it.
   const onKeyDown = (event: KeyboardEvent) => {
     const step = STEP[event.key] ?? 0
     if (step === 0) {

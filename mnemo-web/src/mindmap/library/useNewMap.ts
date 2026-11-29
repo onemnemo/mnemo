@@ -8,10 +8,9 @@ import { toast } from "@/stores/toast"
 import { useCreateMindmap } from "../api"
 import { markFresh } from "../page/fresh"
 
-// Shared by every entry point, so a second press while one map is being made makes no second map.
+// A second press while a map is being made must not make a second map.
 let inFlight = false
 
-/** Makes a map at once with the default style in the given folder, then opens it ready to name. */
 export function useNewMap(): { newMap: (folderId: string | null) => Promise<void>; pending: boolean } {
   const t = useT()
   const { mutateAsync, isPending } = useCreateMindmap()

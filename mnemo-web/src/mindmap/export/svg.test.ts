@@ -1,12 +1,3 @@
-/**
- * The emitter, driven by the real projector.
- *
- * A fixture scene written by hand would be a scene nothing else produces, so these go through
- * `projectScene` the way the canvas does: what is asserted here is what an export of that document
- * actually contains. Measurement is the estimator rather than a canvas, which is what lets the whole
- * thing run without a browser.
- */
-
 import { describe, expect, it } from "vitest"
 
 import { defaultTextStyle, type InlineSpan } from "@/notes/model/types"
@@ -56,7 +47,6 @@ const document = (over: Partial<MindmapDocument> = {}): MindmapDocument => ({
   ...over,
 })
 
-/** Every colour comes back as the same literal, so anything unflattened stands out in the markup. */
 const options = (over: Partial<SvgOptions> = {}): SvgOptions => ({
   color: () => "#abcdef",
   measure: estimateWidth,
@@ -96,8 +86,6 @@ describe("the picture", () => {
       }),
     )
 
-    // A theme token resolves to nothing outside the app, and a marker painted from `context-stroke`
-    // draws colourless in anything that is not a browser.
     expect(picture!.markup).not.toContain("var(--")
     expect(picture!.markup).not.toContain("color-mix")
     expect(picture!.markup).not.toContain("marker-end")
@@ -140,8 +128,6 @@ describe("what a node is drawn as", () => {
   it("rings the root card with the colour it was given, the way the canvas does", () => {
     const { picture } = draw(document({ elements: [node("r", { style: { stroke: "palette.3" } }), node("a")] }))
 
-    // The ring and the lift belong to one rect, so this reads the element rather than the markup
-    // around it. A lifted root with no ring is the one box on a map that cannot show its own colour.
     const lifted = /<rect\b[^>]*mm-root-shadow[^>]*>/.exec(picture!.markup)?.[0] ?? ""
     expect(lifted).toContain("stroke=")
     expect(lifted).toContain('stroke-width="1"')
@@ -151,8 +137,6 @@ describe("what a node is drawn as", () => {
     const rung = (nodeShape: NodeShape) =>
       draw(document({ elements: [node("r", { style: { nodeShape } }), node("a")] })).picture!.markup
 
-    // The plain rung is a rule and no box at all, so a root on it is a line rather than a lifted
-    // card, and the filter goes with the card that rung does not draw.
     expect(rung("plain")).toContain("<line")
     expect(rung("plain")).not.toContain("mm-root-shadow")
     expect(rung("pill")).not.toContain("mm-root-shadow")
@@ -212,7 +196,7 @@ describe("what a node is drawn as", () => {
     expect(seen).toContain("typescript")
   })
 
-  it("carries a picture's bytes, since a file opened outside the app cannot fetch them", () => {
+  it("embeds a picture's bytes in the file", () => {
     const { picture } = draw(
       document({ elements: [node("r"), photo("i", "a.png")], edges: [] }),
       { image: () => "data:image/png;base64,AAA" },
@@ -220,7 +204,6 @@ describe("what a node is drawn as", () => {
 
     expect(picture!.markup).toContain('href="data:image/png;base64,AAA"')
     expect(picture!.markup).toContain('clip-path="url(#mm-img-i)"')
-    // Stretched to the box, which is the one the picture was placed at its own proportions in.
     expect(picture!.markup).toContain('preserveAspectRatio="none"')
   })
 
@@ -247,7 +230,7 @@ describe("what a node is drawn as", () => {
     expect(picture!.markup).toContain('stroke-dasharray="4 3"')
   })
 
-  it("says what an equation was, since a rendered one cannot leave the app", () => {
+  it("writes an equation as its source in italics", () => {
     const { picture } = draw(
       document({
         elements: [node("r"), node("m", { content: { $type: "math", latex: "a^2 + b^2" } })],
@@ -279,14 +262,13 @@ describe("what a node is drawn as", () => {
   })
 
   it("cuts a formatted label along the lines the projector wrapped it into", () => {
-    // Two words the estimating measurer cannot fit on one line at the child rung.
+    // The estimating measurer does not fit these two words on one line at the child rung.
     const words = "aaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbb"
     const runs: InlineSpan[] = [{ kind: "text", text: words, style: { ...defaultTextStyle, bold: true } }]
     const { picture } = draw(
       document({ elements: [node("r"), node("f", { content: { $type: "text", text: words, runs } })], edges: [edge("r", "f")] }),
     )
 
-    // Two text elements, one per line, each carrying the run's weight.
     const lines = picture!.markup.match(/<tspan font-weight="700">[^<]*<\/tspan>/g)
     expect(lines).toEqual([
       '<tspan font-weight="700">aaaaaaaaaaaaaaaaaaaa</tspan>',
@@ -357,7 +339,6 @@ describe("a free shape", () => {
       }),
     )
 
-    // The arrow end stops short under its head, whose tip is where the line ends; the dot end does not.
     const stroke = /<path d="M8,8 C[^"]* ([\d.]+),([\d.]+)" fill="none" stroke="#abcdef" stroke-width="3"/.exec(picture!.markup)
     expect(stroke).not.toBeNull()
     expect(Math.hypot(108 - Number(stroke![1]), 8 - Number(stroke![2]))).toBeCloseTo(3 * (7 * 5) / 8, 2)

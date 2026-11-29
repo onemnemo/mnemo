@@ -14,23 +14,13 @@ import { PanelBar } from "./panel/PanelBar"
 import { usePanel } from "./panel/usePanel"
 
 export interface EdgeBarProps {
-  /** The edge the controls read their current values from. */
   edge: SceneEdge
-  /** How many edges a press will land on. */
   count: number
-  /**
-   * A null member means take this away rather than set it, which is what the colour reset is.
-   *
-   * `deep` asks for the same style on every edge below this one as well. It rides along with the
-   * patch rather than being a mode the caller has to remember, so one press is still one decision
-   * and one undo however far down it reaches.
-   */
+  // A null member removes the value. deep applies the style to every edge below in the same undo step.
   onStyle: (patch: EdgeStyle, deep: boolean) => void
-  /** Start typing this edge's label, wherever the label itself lives. */
   onLabel: () => void
-  /** Whether the edge has no colour of its own, and what Auto would give it back. */
   inherit: { inherited: boolean; color: string | undefined }
-  /** Changes whenever the selection does, which closes any open panel. */
+  // Changing it closes any open panel.
   selectionKey: string
 }
 
@@ -38,12 +28,6 @@ type EdgePanel = "line" | "route" | "ends" | "color"
 
 const WIDTH = 296
 
-/**
- * What a selected edge can be.
- *
- * One button per decision, each showing the edge as it is now, and the label filling the rest.
- * How far a choice reaches is a switch inside the panels it qualifies rather than a button of its own.
- */
 export function EdgeBar({ edge, count, onStyle, onLabel, inherit, selectionKey }: EdgeBarProps) {
   const t = useT()
   const panel = usePanel<EdgePanel>(selectionKey)
@@ -54,8 +38,7 @@ export function EdgeBar({ edge, count, onStyle, onLabel, inherit, selectionKey }
   const endCap = edge.endCap ?? "none"
   const opens = (key: EdgePanel) => ({ key, open: panel.open === key })
 
-  // A link edge has nothing below it, so the switch cannot be honoured on one however it was left by
-  // the last edge that was selected.
+  // A link has nothing below it so the switch is ignored there.
   const branching = edge.kind === "hierarchy"
   const deep = cascade && branching
   const style = (patch: EdgeStyle) => onStyle(patch, deep)
@@ -75,7 +58,7 @@ export function EdgeBar({ edge, count, onStyle, onLabel, inherit, selectionKey }
     {
       key: "ends" as const,
       label: t("Mindmap", "Ends"),
-      // No switch here, so a cap never goes down the branch however another panel left it.
+      // No switch here so a cap never goes down the branch.
       content: (
         <EdgeEndsPanel start={startCap} end={endCap} canSwap={count === 1} style={(patch) => onStyle(patch, false)} />
       ),
@@ -129,11 +112,8 @@ export function EdgeBar({ edge, count, onStyle, onLabel, inherit, selectionKey }
       <BarDivider />
 
       <BarButton
-        // Named after what it shows, so a spoken name and the words on screen agree.
         label={edge.label ? `${t("Mindmap", "EditLabel")}: ${edge.label}` : t("Mindmap", "AddLabel")}
         labelled
-        // One edge at a time. A label belongs to one edge, and there is no sensible thing for typing
-        // into a selection of four of them to mean.
         disabled={count > 1}
         onClick={() => {
           panel.close()

@@ -1,17 +1,6 @@
-/**
- * What drawing a connector between two elements writes: a branch that puts one node under the
- * other, or a plain link.
- *
- * A branch is what makes the joined node part of the tree, and so part of every arrange after it.
- * A link joins two things without saying either belongs to the other, which is all it can say when
- * both already have a place in a tree, when either end is not a node, when the branch would loop, or
- * when the node that would move sits in a frame, since arrange leaves framed nodes where they are.
- */
-
 import { edgeKind, elementKind, type EdgeStyle, type FrameContent, type MindmapDocument } from "../model/document"
 import { op, type MindmapOp } from "../model/ops"
 
-/** The hierarchy as connecting needs it. Mutable, so a batch can plan each pair on top of the last. */
 export interface ConnectForest {
   readonly nodes: ReadonlySet<string>
   readonly parent: Map<string, string>
@@ -52,7 +41,7 @@ export function forestOf(document: Pick<MindmapDocument, "elements" | "edges"> |
   return { nodes, parent, children, collapsed, pinned, framed }
 }
 
-/** How many nodes hang below `id`. Guarded, since a document from elsewhere can hold a loop. */
+/** How many nodes are below `id`. Guards against loops. A file from elsewhere can contain one. */
 function descendants(forest: ConnectForest, id: string): number {
   const seen = new Set<string>([id])
   const stack = [...(forest.children.get(id) ?? [])]
@@ -65,7 +54,6 @@ function descendants(forest: ConnectForest, id: string): number {
   return seen.size - 1
 }
 
-/** Whether `id` is `ancestor` or sits somewhere under it. */
 function within(forest: ConnectForest, id: string, ancestor: string): boolean {
   const seen = new Set<string>()
   for (let at: string | undefined = id; at !== undefined && !seen.has(at); at = forest.parent.get(at)) {
@@ -75,10 +63,6 @@ function within(forest: ConnectForest, id: string, ancestor: string): boolean {
   return false
 }
 
-/**
- * The end without a parent goes under the other. When both are free the smaller tree goes under
- * the larger, and a tie puts `to` under `from`, the direction the drag was drawn in.
- */
 export function planConnect(
   forest: ConnectForest,
   from: string,
@@ -105,7 +89,6 @@ export function planConnect(
   return { kind: "branch", child, parent }
 }
 
-/** Records a planned branch and the ops it writes, so the next pair in the same batch is planned against it. */
 export function adoptPlan(forest: ConnectForest, plan: ConnectPlan): void {
   if (plan.kind !== "branch") return
   forest.collapsed.delete(plan.parent)
@@ -116,11 +99,6 @@ export function adoptPlan(forest: ConnectForest, plan: ConnectPlan): void {
   else forest.children.set(plan.parent, [plan.child])
 }
 
-/**
- * The ops a plan writes, read against the forest before `adoptPlan`. A branch opens a folded parent
- * so the new child is seen, and unpins the child so the next arrange lays it out with its tree. The
- * connector preset styles links only; a branch takes the branch style.
- */
 export function connectOps(
   forest: ConnectForest,
   plan: ConnectPlan,

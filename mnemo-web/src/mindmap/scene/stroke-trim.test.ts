@@ -45,7 +45,6 @@ describe("trimCubic", () => {
     const trimmed = trimCubic(CURVE, 9, 9)!
 
     expect([trimmed.c1x, trimmed.c1y, trimmed.c2x, trimmed.c2y]).toEqual([CURVE.c1x, CURVE.c1y, CURVE.c2x, CURVE.c2y])
-    // Only the ends move, so the middle stays on the original curve and the rest within a fifth of the trim.
     expect(nearestOn(CURVE, on(trimmed, 0.5))).toBeLessThan(0.05)
     for (const t of [0.1, 0.25, 0.75, 0.9]) {
       expect(nearestOn(CURVE, on(trimmed, t))).toBeLessThan(9 / 4)
@@ -69,7 +68,7 @@ describe("trimCubic", () => {
     expect(Math.atan2(flat.ty - trimmed.ty, flat.tx - trimmed.tx)).toBeCloseTo(Math.atan2(cap.y, cap.x), 9)
   })
 
-  it("leaves nothing to stroke when the trims use up the curve, rather than turning it inside out", () => {
+  it("returns null when the trims use up the curve", () => {
     const short: Cubic = { sx: 0, sy: 0, c1x: 2, c1y: 0, c2x: 4, c2y: 0, tx: 6, ty: 0 }
 
     expect(trimCubic(short, 10, 10)).toBeNull()
@@ -117,7 +116,6 @@ describe("trimPolyline", () => {
     ]
     const trimmed = trimPolyline(elbow, 5, 10)!
 
-    // The used-up last leg is dropped rather than left as a zero-length segment at the corner.
     expect(trimmed).toEqual([{ x: 5, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 40 }])
   })
 

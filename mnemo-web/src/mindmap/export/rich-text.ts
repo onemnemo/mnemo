@@ -1,17 +1,3 @@
-/**
- * A formatted label's runs, cut along the lines the projector wrapped its plain words into.
- *
- * The export draws text a line at a time, and the lines it has are the greedy wrap of the flattened
- * text: whitespace collapsed, words joined by single spaces, a word too long for the ceiling broken
- * mid-word. The runs know nothing about lines. So this walks the two together, one character at a
- * time, handing each character of a line the style of the run it came from, and folds neighbours of
- * one style back into fragments. The picture is an approximation of the browser's wrap, as it
- * already is for a plain label.
- *
- * An atom is spelled as its plain projection, an equation as its source and a fraction as `n/d`,
- * since a rendering cannot leave the app, and marked as one so the export can set it apart.
- */
-
 import type { InlineSpan, TextStyle } from "@/notes/model/types"
 
 export interface Fragment {
@@ -23,7 +9,6 @@ export interface Fragment {
   readonly code: boolean
   readonly subscript: boolean
   readonly superscript: boolean
-  /** The swatch token a colour was chosen from, when one was. */
   readonly swatch: string | null
   readonly link: boolean
 }
@@ -41,7 +26,6 @@ export function sliceRuns(runs: readonly InlineSpan[], lines: readonly string[])
     const chars: StyledChar[] = []
     for (const char of line) {
       if (isSpace(char)) {
-        // One space in a line stands for a whole run of whitespace in the source.
         const style = at < source.length ? source[at].style : PLAIN
         while (at < source.length && isSpace(source[at].char)) {
           at += 1
@@ -52,8 +36,6 @@ export function sliceRuns(runs: readonly InlineSpan[], lines: readonly string[])
       while (at < source.length && isSpace(source[at].char)) {
         at += 1
       }
-      // Every word character of a line is a character of the source, in order. Anything else is a
-      // line that did not come from these runs, drawn plain rather than dropped.
       const next = at < source.length ? source[at] : null
       if (next && next.char === char) {
         at += 1
@@ -95,7 +77,6 @@ function charsOf(runs: readonly InlineSpan[]): StyledChar[] {
   return out
 }
 
-/** An atom reads in italic, the way a math node always exported. */
 function styleOf(style: TextStyle, atom: boolean): Omit<Fragment, "text"> {
   return {
     bold: style.bold,

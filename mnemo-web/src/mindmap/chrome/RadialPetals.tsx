@@ -20,13 +20,11 @@ import {
 } from "./radial"
 import type { RingGlyph, RingSector } from "./sectors"
 
-/** Half the box the ring is drawn in: the chips' outer edge plus room for their shadow. */
 export const RING_BOX = SUB_RADIUS + CHIP_RADIUS + 10
 
 const INK = "color var(--duration-petal) ease"
 const PAINT = "background-color var(--duration-petal) ease, box-shadow var(--duration-petal) ease"
 
-/** A sub item's entrance: a quick fade and a settle outward, each item a beat after the last. `from` is where the ring's centre sits relative to the item's own centre. */
 function subring(shown: boolean, item: number, from?: { x: number; y: number }): CSSProperties {
   const delay = shown ? `calc(var(--stagger-subring) * ${item})` : "0ms"
   return {
@@ -43,10 +41,6 @@ interface PetalsProps {
   hit: RingHit
 }
 
-/**
- * The ring itself: a faint guide circle, one petal per sector on it, and each sector's chips on an
- * outer arc. Every sub-ring stays mounted and only the hot one is shown, so opening one is a transition.
- */
 export function RadialPetals({ sectors, inert, hit }: PetalsProps) {
   const count = sectors.length
   const box = RING_BOX * 2
@@ -146,7 +140,6 @@ function Petal({ sector, angle, state }: { sector: RingSector; angle: number; st
   )
 }
 
-/** One sector's or sub item's picture, in the colour its petal or chip sets. */
 function GlyphView({ glyph, hot }: { glyph: RingGlyph; hot: boolean }) {
   switch (glyph.kind) {
     case "icon":

@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The DOM a run list is drawn as: every mark as the element the notes schema renders it as, nested
- * in the schema's rank order, the atoms as the notes atoms, and a link that only carries an address
- * the notes rule would let through.
- */
-
 import { describe, expect, it, vi } from "vitest"
 
 import { defaultTextStyle, type InlineSpan, type TextStyle } from "@/notes/model/types"

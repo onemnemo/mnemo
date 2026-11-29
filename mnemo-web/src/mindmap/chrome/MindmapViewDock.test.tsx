@@ -23,7 +23,7 @@ let container: HTMLElement
 let root: Root
 
 beforeEach(() => {
-  // jsdom has no 2D context; the minimap draws nothing without one.
+  // jsdom has no 2D context so the minimap draws nothing.
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null)
   container = document.createElement("div")
   document.body.appendChild(container)
@@ -179,7 +179,7 @@ describe("the view dock", () => {
     expect(button("Minimap: Auto").dataset.tooltipDetail).toBe("Click for Off")
   })
 
-  it("reserves the card's height for the toolbar except when Off, and not more for the menu", () => {
+  it("reserves the card's height for the toolbar except when Off, and the menu adds none", () => {
     mount("Auto")
     const dock = container.firstElementChild as HTMLElement
     expect(dock.style.height).toBe("178px")

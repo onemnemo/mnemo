@@ -4,7 +4,6 @@ import type { EdgeRouting, NodeShape, ShapeType } from "../../model/document"
 import { EndsGlyph, LineGlyph, NodeShapeGlyph, RouteGlyph, ShapeGlyph } from "../glyphs"
 import type { GroupId } from "./groups"
 
-/** The sample an option is drawn as, from the same glyphs the edge and node bars use. */
 export function OptionGlyph({ group, id, picked }: { group: GroupId; id: string; picked?: boolean }) {
   switch (group) {
     case "select":

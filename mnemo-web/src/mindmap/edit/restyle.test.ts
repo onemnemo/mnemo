@@ -14,13 +14,12 @@ describe("restyling", () => {
     expect(next?.thickness).toBe(2.5)
   })
 
-  it("sets and clears in the same patch, since a control may do both at once", () => {
+  it("sets and clears in the same patch", () => {
     expect(restyled({ color: "palette.3" }, { color: null, line: "dotted" })).toEqual({ line: "dotted" })
   })
 
   it("reports nothing left rather than an empty style", () => {
-    // An edge with an empty style still has one, and a style is what the cascade stops at. The
-    // reset has to hand the edge back to its branch, which means having no style at all.
+    // An empty style still stops the cascade.
     expect(restyled({ color: "palette.3" }, { color: null })).toBeUndefined()
   })
 
@@ -30,8 +29,6 @@ describe("restyling", () => {
   })
 
   it("does the same arithmetic for an element, which clears its colour the same way", () => {
-    // Handing a node's colour back to its branch means having no stroke at all, and the shape and
-    // size it was also given have to survive that.
     expect(restyled({ stroke: "palette.4", nodeShape: "pill" }, { stroke: null })).toEqual({
       nodeShape: "pill",
     })

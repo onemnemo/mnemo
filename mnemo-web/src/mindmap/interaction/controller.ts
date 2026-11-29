@@ -1,16 +1,3 @@
-/**
- * The pointer state machine: what a press on the map turns into.
- *
- * It lives outside React for the same reason the camera does. A drag writes positions at pointer
- * rate, and a position that lives in a component is a position that costs a render to change; the
- * only things that reach React from here are the discrete ones, a selection changing and a gesture
- * committing, which happen once per gesture rather than once per frame.
- *
- * A gesture is decided on the first move, not on the press. Press on a node and hold still and it is
- * a click; press and move three pixels and the same press was the start of a drag. Deciding on the
- * press instead means either no marquee or no drag, since both begin identically.
- */
-
 import { planDrag, positionAt, type DragPlan } from "../canvas/drag-plan"
 import { bandForZoom } from "../canvas/lod"
 import { panModifier } from "../canvas/pan-gesture"
@@ -60,7 +47,6 @@ import {
 
 type MarqueeIntent = "replace" | "add" | "subtract"
 
-/** Client pixels of slack, summed across both axes, before a press becomes a drag. */
 const DRAG_THRESHOLD = 4
 
 export interface MovedElement {
@@ -73,57 +59,29 @@ export interface InteractionSurface {
   readonly pane: HTMLElement
   readonly index: SceneIndex
   readonly scene: Scene
-  /**
-   * Every descendant of a node in the hierarchy, collapsed ones included.
-   *
-   * Read from the document rather than the scene, because a collapsed subtree is absent from the
-   * scene and still has stored coordinates that have to travel with the parent.
-   */
   subtreeOf(id: string): readonly string[]
   toCanvas(clientX: number, clientY: number): Point
-  /** The inverse, in pixels from the pane's top-left. What a preview drawn over the map needs. */
   toPane(point: Point): Point
   zoom(): number
-  /**
-   * Redraws whatever the substrate owns after positions moved under it, naming the edges that
-   * moved with them. Naming matters: the canvas substrate caches an edge as a flattened curve and
-   * has no way to notice that an endpoint went somewhere else.
-   */
   redraw(movedEdgeIds?: readonly string[]): void
-  /** Holds these elements and edges rendered wherever the gesture takes them. */
   pin(elementIds: readonly string[], edgeIds: readonly string[]): void
   unpin(): void
-  /** Whether a held space has claimed the next left press for the runtime's pan. */
   spacePan?(): boolean
 }
 
 export interface InteractionHandlers {
-  /** Read rather than passed, because the controller outlives any one selection. */
   selection(): Selection
   setSelection(next: Selection): void
-  /** Which tool is armed. Read at press time for the same reason the selection is. */
   tool(): MindmapTool
-  /** A drag finished, with every moved element's final position. One gesture, one call. */
   commitMove(moves: readonly MovedElement[]): void
-  /** A double click, which is how a label asks to be edited. */
   activate(id: string): void
-  /** A double click on an edge or its label pill, which is how an edge label asks to be edited. */
   activateEdge(id: string): void
-  /** An armed creation tool was used on empty canvas. */
   plant(tool: MindmapTool, at: Point): void
-  /** A sweep with the frame tool armed. Never called with nothing caught. */
   group(ids: readonly string[]): void
-  /** A grip was dragged, and let go somewhere that means a different box. One gesture, one call. */
   commitResize(id: string, box: ResizeBox): void
-  /**
-   * A connect drag landed on a node. What it writes is the caller's to decide; `link` says Alt was
-   * held on release, which asks for a plain link.
-   */
   connect(fromId: string, toId: string, link: boolean): void
-  /** A piece of a node's own chrome was pressed rather than the node itself. */
   chrome(id: string, part: NodeChrome): void
   armedShape(): ShapeType
-  /** How a sweep on empty canvas selects with the select tool: a rectangle, or a free-hand loop. */
   selectMode(): SelectMode
   commitRotate(id: string, degrees: number): void
   commitLine(id: string, line: AbsoluteLine): void
@@ -139,17 +97,6 @@ function isResizeDir(handle: Handle): handle is ResizeDir {
   return RESIZE_DIRS.has(handle)
 }
 
-/**
- * The parts of a node that answer a press themselves.
- *
- * A task's box, which is how done gets set without opening anything; a reference's mark, which is how
- * you get to what it points at; a pin badge, which is how a node is handed back to the layout it was
- * taken out of; an empty image's card, which asks for a picture; and a picture's options button, which
- * opens its menu. Each is a thing you can only
- * do to that one element, which is why none of them are on the selection bar. They are read off the
- * DOM the way the resize grips are, so a node stays a thing React renders once and never a thing the
- * controller has to be told the inside of.
- */
 export type NodeChrome = "task" | "ref" | "pin" | "image" | "imageMenu"
 
 type Gesture =
@@ -157,16 +104,13 @@ type Gesture =
   | {
       readonly kind: "press"
       readonly pointerId: number
-      /** Null when the press landed on empty canvas, which is where a marquee starts. */
       readonly elementId: string | null
       readonly startClient: Point
       readonly startCanvas: Point
-      /** Deferred until the press turns out to be a click, so a multi-drag keeps its selection. */
       readonly selectOnUp: boolean
       readonly additive: boolean
       readonly marqueeIntent: MarqueeIntent
       readonly draws: ShapeType | null
-      /** Chrome that answers on release, if the press never became a drag. */
       readonly chromeOnUp?: NodeChrome
     }
   | {
@@ -184,7 +128,6 @@ type Gesture =
       readonly startClient: Point
       readonly startCanvas: Point
       readonly intent: MarqueeIntent
-      /** What the sweep is for. Decided when it starts, so a tool change mid-gesture cannot rewrite it. */
       readonly groups: boolean
       readonly box: HTMLElement
     }
@@ -201,12 +144,10 @@ type Gesture =
       readonly id: string
       readonly dir: ResizeDir
       readonly startCanvas: Point
-      /** The box the grip was taken from. Every frame is measured off this, never off the last one. */
       readonly origin: ResizeBox
       readonly incident: readonly string[]
       readonly lines: readonly string[]
       readonly rotation: number
-      /** Where the box currently is, which is what a release commits. */
       box: ResizeBox
       readonly grip: Element | null
       readonly chip: HTMLElement
@@ -215,14 +156,7 @@ type Gesture =
   | LineDrag
 
 export interface InstalledInteraction {
-  /** Removes every listener this attached. Does not touch a gesture in progress; call `cancel` first. */
   uninstall(): void
-  /**
-   * Aborts whatever gesture is active right now: a drag, resize, marquee, or connect line reverts as
-   * if the pointer had gone away. A no-op when nothing is active. This is what lets a keyboard cancel
-   * a gesture a pointer started, since Escape carries no pointer id to match against a real
-   * `pointercancel`.
-   */
   cancel(): void
 }
 
@@ -232,8 +166,6 @@ export function installInteraction(
 ): InstalledInteraction {
   const { pane, index, scene } = surface
 
-  // Membership is an explicit id list rather than derived containment, so a frame is wherever its
-  // members are and dragging one takes them along without a containment query per frame.
   const frameMembers = new Map<string, readonly string[]>()
   for (const element of scene.elements) {
     if (element.content.$type === "frame") {
@@ -244,17 +176,6 @@ export function installInteraction(
     }
   }
 
-  /**
-   * What travels with an element: a frame's members, or a node's whole subtree.
-   *
-   * A branch is a thing rather than an arrangement of things, and dragging a topic away from its
-   * children would stretch the branches rather than move the idea. This is the one place the port
-   * needs it explicitly, because layout here is freeform until Arrange: there is no engine that will
-   * quietly reflow the children afterwards the way the desktop's does.
-   *
-   * A frame's list is expanded through the same rule before it is handed over, since the drag plan
-   * expands one level only by design and a member that is a topic still owns its branch.
-   */
   const travellingWith = (id: string): readonly string[] | undefined => {
     const members = frameMembers.get(id)
     if (!members) {
@@ -300,26 +221,18 @@ export function installInteraction(
       tolerance: EDGE_HIT_PIXELS / surface.zoom(),
     })
 
-  // The label pill has its own DOM, so it is found by target rather than geometrically.
   const edgeLabelAt = (target: EventTarget | null): string | null =>
     (target as HTMLElement | null)?.closest?.<HTMLElement>("[data-mm-edge-label]")?.dataset.mmEdgeLabel ??
     null
 
-  // The open label editor's mount. An equation or a fraction atom inside it is a span that is not
-  // editable, so a press on one is not an editable target, and it would otherwise start a drag of
-  // the node being typed into.
   const inLabelEditor = (target: EventTarget | null): boolean =>
     (target as HTMLElement | null)?.closest?.("[data-mm-editor]") != null
 
   const onPointerDown = (event: PointerEvent): void => {
-    // A press inside an open label field is the caret's, placing it or dragging a selection.
-    // Taking the focus below would close the field on the very click that meant to edit in it,
-    // and the field's own stop runs at React's root, after this listener has already had the event.
+    // A press inside an open label field belongs to the caret and must not take focus.
     if (isEditableTarget(event.target) || inLabelEditor(event.target)) {
       return
     }
-    // Middle, alt-left, space-left and every press under the hand are the runtime's pan, and a
-    // secondary click opens a menu rather than moving anything. None of them are this module's business.
     if (
       event.button !== 0 ||
       event.altKey ||
@@ -330,12 +243,8 @@ export function installInteraction(
       return
     }
 
-    // Nothing here calls preventDefault. Cancelling a pointerdown suppresses the compatibility
-    // mouse events it would have produced, and dblclick is one of them, so a node press that
-    // prevented its default was a node that could never be double clicked into edit. Text
-    // selection is held off by the pane's own select-none instead.
+    // Does not call preventDefault because that would suppress dblclick.
 
-    // So the map answers the keyboard without needing a second click somewhere neutral.
     pane.focus({ preventScroll: true })
 
     const subtractive = event.ctrlKey || event.metaKey
@@ -350,13 +259,10 @@ export function installInteraction(
     const elementId = elementAt(event.target)
     const tool = handlers.tool()
 
-    // The runtime may pan with the primary modifier only when there is no selection to subtract
-    // from. Asked here rather than at the top so nodes and edges keep their additive click.
     if (panModifier(event) && isEmpty(handlers.selection()) && !elementId && !edgeAt(startCanvas)) {
       return
     }
 
-    // Handles claim the press before tools and selection.
     const handle = handleAt(event.target)
     const grabbed = handle && elementId ? index.boxOf(elementId) : undefined
     if (handle && elementId && grabbed) {
@@ -391,22 +297,12 @@ export function installInteraction(
       return
     }
 
-    // A node's own chrome, which answers for itself. Only with the select tool armed: with anything
-    // else the press means what that tool means, and a connect drag has to be able to start on a
-    // task node like it does on any other. The selection is deliberately left alone, because ticking
-    // a box is not selecting the thing the box is on.
     const part = elementId && tool === "select" ? chromeAt(event.target) : null
-    // The image card and a picture's options button wait for the release. Grabbing the card to move it
-    // is a drag, and only a press that stays put asks for a file; a menu opened on the press would be
-    // closed again by the focus the rest of the press hands to the canvas.
     if (part && elementId && part !== "image" && part !== "imageMenu") {
       handlers.chrome(elementId, part)
       return
     }
 
-    // A connect drag is a drag by definition, so it needs no threshold and takes the capture at
-    // once. It starts on a node and nowhere else; pressing empty canvas with it armed still clears
-    // the selection below, which is the only sensible reading of that press.
     if (tool === "connect" && elementId) {
       pane.setPointerCapture(event.pointerId)
       const line = openConnectLine(pane)
@@ -433,8 +329,6 @@ export function installInteraction(
       return
     }
 
-    // Planting reads the press rather than the release: the point under the pointer is where the
-    // element goes, and waiting for the release would let a twitch move it.
     if ((tool === "node" || tool === "text" || tool === "shape" || tool === "image") && !elementId) {
       handlers.plant(tool, startCanvas)
       return
@@ -448,8 +342,6 @@ export function installInteraction(
         handlers.setSelection(toggle(selection, "element", elementId))
         return
       }
-      // Pressing something already selected must not collapse the selection, or dragging a group
-      // would drag one member of it. The collapse happens on release, if there was no drag.
       if (!already) {
         handlers.setSelection(selectOnly("element", elementId))
       }
@@ -493,14 +385,7 @@ export function installInteraction(
     }
   }
 
-  /**
-   * Capture is taken here rather than on the press.
-   *
-   * A captured pointer retargets the compatibility mouse events it produces, click and dblclick
-   * included, to whatever holds the capture. Capturing on the press therefore made every node
-   * undoubleclickable: the dblclick arrived at the pane with the node nowhere in its path. A gesture
-   * that turns out to be a drag needs the capture; one that turns out to be a click never does.
-   */
+  // Capture waits for the first move. Capturing on press would stop a node receiving dblclick.
   const beginDrag = (press: Extract<Gesture, { kind: "press" }>): Gesture => {
     const plan = planDrag({
       pressedId: press.elementId!,
@@ -508,8 +393,6 @@ export function installInteraction(
       membersOf: travellingWith,
       positionOf: (id) => index.positionOf(id),
     })
-    // Once per gesture, not once per frame: which edges touch the moving set cannot change while
-    // the set is moving.
     const incident = index.incidentEdges(plan.ids)
     const lines = index.linesToRepaint(plan.ids)
     pane.setPointerCapture(press.pointerId)
@@ -557,8 +440,7 @@ export function installInteraction(
 
     if (gesture.kind === "resize") {
       const at = surface.toCanvas(event.clientX, event.clientY)
-      // Off the origin and the total delta, for the same reason a drag is: an accumulated delta
-      // drifts, and here it would drift against the grip the pointer is still holding.
+      // Measured from the origin and the total delta. An accumulated delta drifts.
       gesture.box = resizeRotated(
         gesture.origin,
         gesture.dir,
@@ -607,12 +489,9 @@ export function installInteraction(
       return
     }
 
-
     if (gesture.kind === "drag") {
       const drag = gesture
       const at = surface.toCanvas(event.clientX, event.clientY)
-      // Origin plus TOTAL delta rather than an accumulated per-event one. Accumulation drifts over a
-      // long gesture, and members drifting apart from their frame is the failure this prevents.
       const dx = at.x - drag.startCanvas.x
       const dy = at.y - drag.startCanvas.y
 
@@ -653,9 +532,6 @@ export function installInteraction(
     releaseCapture(pane, event.pointerId)
 
     if (finished.kind === "press") {
-      // A press that never moved is a click, and this is where a click on an already-selected member
-      // of a group finally collapses the selection onto it. A press on empty canvas that never moved
-      // is just a click on empty canvas, which the press already answered by clearing the selection.
       if (finished.selectOnUp && finished.elementId) {
         handlers.setSelection(selectOnly("element", finished.elementId))
       }
@@ -689,8 +565,6 @@ export function installInteraction(
     if (finished.kind === "resize") {
       dropResizeReadout(finished)
       surface.unpin()
-      // A grip pressed and let go without moving is a click on a grip, which is not an edit. Left
-      // unchecked it would put a no-op on the undo stack for every miss.
       if (boxChanged(finished.origin, finished.box)) {
         handlers.commitResize(finished.id, finished.box)
       }
@@ -699,8 +573,6 @@ export function installInteraction(
 
     if (finished.kind === "connect") {
       finished.line.remove()
-      // Capture retargets the release to the pane, so the node under the pointer has to be looked
-      // up by position rather than read off the event.
       const landed = elementAt(document.elementFromPoint(event.clientX, event.clientY))
       if (landed && landed !== finished.fromId) {
         handlers.connect(finished.fromId, landed, event.altKey)
@@ -718,16 +590,13 @@ export function installInteraction(
 
     finished.box.remove()
     const rect = rectBetween(finished.startCanvas, surface.toCanvas(event.clientX, event.clientY))
-    // A band this small is a click that wobbled, and treating it as a sweep would clear the
-    // selection the press just made. Measured in screen pixels so it means the same at every zoom.
+    // A band under 4 screen pixels is a click and keeps the selection.
     const zoom = surface.zoom()
     if (rect.width * zoom < 4 && rect.height * zoom < 4) {
       return
     }
     const hits = elementsInRect(rect, sweepable(scene), sweepBounds)
 
-    // The frame tool sweeps the same way selection does, and for the same reason: what a frame holds
-    // is a set of elements, and a rectangle dragged around them is how anyone says which.
     if (finished.groups) {
       if (hits.length > 0) {
         handlers.group(hits)
@@ -749,11 +618,6 @@ export function installInteraction(
     )
   }
 
-  /**
-   * Puts whatever is active back where it started and drops it. Shared by a real `pointercancel`,
-   * which names the pointer that lost its gesture, and an external cancel, which does not: both mean
-   * the same thing to a gesture that only ever tracks one pointer at a time.
-   */
   const resetGesture = (): void => {
     if (gesture.kind === "none") {
       return
@@ -769,8 +633,6 @@ export function installInteraction(
       gesture.line.remove()
     }
     if (gesture.kind === "drag") {
-      // Put everything back. A cancelled gesture that leaves the nodes where the pointer left them
-      // is an edit nobody asked for and nothing recorded.
       const plan = gesture.plan
       index.writePositions(plan.ids, (id) => plan.origins.get(id))
       index.repaintEdges(gesture.incident)
@@ -804,8 +666,6 @@ export function installInteraction(
   }
 
   const onDoubleClick = (event: MouseEvent): void => {
-    // A double click inside an open field, the label included, belongs to the caret. Under the hand
-    // both presses were pans, and opening the node they landed on would be a surprise.
     if (isEditableTarget(event.target) || handlers.tool() === "pan") {
       return
     }
@@ -817,18 +677,15 @@ export function installInteraction(
       return
     }
 
-    // Other tools already claimed the press under this double click.
     if (handlers.tool() !== "select") {
       return
     }
 
-    // Below the label threshold the pill and its field are display: none, see mindmap-lod.css.
-    // Opening one there would set editingEdge on a field nobody can see, focus, or blur.
+    // mindmap-lod.css hides the pill below the label threshold. Skip it.
     if (bandForZoom(surface.zoom()) === "bare") {
       return
     }
 
-    // Node first, then the label pill, then the edge found geometrically as a press finds it.
     const labelId = edgeLabelAt(event.target)
     if (labelId) {
       event.preventDefault()
@@ -896,8 +753,6 @@ export function installInteraction(
     handlers.commitLine(elementId, next)
   }
 
-  // A wheel zoom or pan moves the map under a pointer that may not move at all, and the loop is
-  // redrawn from the frame after the camera has taken it.
   let wheelFrame = 0
   const onWheel = (): void => {
     if (gesture.kind !== "lasso") return
@@ -957,32 +812,12 @@ function selectionCount(selection: Selection): number {
   return selection.elements.size + selection.edges.size
 }
 
-/**
- * The scene's boxes, minus the frames.
- *
- * A frame is a background, and a marquee dragged across the canvas inevitably crosses one; catching
- * it would move the frame and every member with it when the user meant to catch two of the members.
- */
 function sweepable(scene: Scene): readonly SceneElement[] {
   return scene.elements.filter((element) => element.kind !== "frame")
 }
 
-/* -------------------------------------------------------------------------- */
-/* The rubber band                                                            */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Written to the DOM directly rather than rendered.
- *
- * It changes on every pointer move, and it is one absolutely positioned rectangle. Routing that
- * through React would cost a render of the whole canvas subtree per frame of the gesture, to move
- * four numbers on one element.
- */
 function openMarquee(pane: HTMLElement): HTMLElement {
   const box = document.createElement("div")
-  // Styled here rather than in a stylesheet because it is the only element this module owns, and a
-  // rule in a global sheet for one node created and destroyed inside one gesture is a rule nobody
-  // will find. The colours are still tokens, so it follows the theme.
   box.style.cssText = [
     "position:absolute",
     "left:0",
@@ -1007,17 +842,6 @@ function drawMarquee(box: HTMLElement, pane: HTMLElement, from: Point, to: Point
   box.style.height = `${rect.height}px`
 }
 
-/* -------------------------------------------------------------------------- */
-/* The connect preview                                                        */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Drawn in pane pixels rather than canvas ones.
- *
- * One end of this line is a node and the other is the pointer, and the pointer is only ever known
- * in screen coordinates. Projecting the node forward is one multiplication; projecting the pointer
- * back would have to be undone again to draw it.
- */
 function openConnectLine(pane: HTMLElement): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, "svg")
   svg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:30"
@@ -1042,7 +866,6 @@ function drawConnectLine(svg: SVGSVGElement, from: Point, to: Point): void {
   line.setAttribute("y2", String(to.y))
 }
 
-/** The middle of an element, in pane pixels. Where a connector is drawn from. */
 function anchorOf(surface: InteractionSurface, id: string): Point {
   const box = surface.index.boxOf(id)
   if (!box) {

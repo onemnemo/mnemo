@@ -1,8 +1,3 @@
-/**
- * Two rings of eight: one over an element (the same for one target or many), one over empty canvas.
- * A sector that does not apply is dimmed, never removed, so a direction always means one thing.
- */
-
 import { BRANCH_COUNT } from "../scene/tokens"
 import type { LayoutAlgorithm, NodeShape, ShapeType } from "../model/document"
 import { ALIGNS, DISTRIBUTES, LAYOUT_KEY, SHAPES } from "./choices"
@@ -17,21 +12,13 @@ export type RingGlyph =
   | { readonly kind: "swatch"; readonly index: number }
 
 export interface RingItem {
-  /** What the caller is handed back when this is picked. */
   readonly id: string
-  /** The name the hub shows, in the Mindmap namespace. A swatch is named by its number instead. */
   readonly nameKey: string
   readonly glyph: RingGlyph
-  /** The catalog action that does the same thing, whose chord the hub shows. */
   readonly action?: string
 }
 
-/**
- * A sector with a sub-ring does not act on its own: releasing on it repeats the last item picked
- * from that sub-ring, and does nothing until one has been.
- */
 export interface RingSector extends RingItem {
-  /** The short label drawn on the wedge. */
   readonly labelKey: string
   readonly sub?: readonly RingItem[]
 }
@@ -47,7 +34,7 @@ export const ON_CANVAS: readonly RingSector[] = [
     labelKey: "ToolShape",
     nameKey: "ToolShape",
     glyph: icon("shapes"),
-    // The toolbar's own list, so the flyout and the ring cannot offer different shapes.
+    // Shared with the toolbar. The flyout and the ring offer the same shapes.
     sub: GROUPS.shape.options.map((option) => ({
       id: `shape:${option.id}`,
       nameKey: option.label,
@@ -93,11 +80,8 @@ export const ON_CANVAS: readonly RingSector[] = [
   },
 ]
 
-/** How the element ring names the two sectors that toggle. */
 export interface ElementRingState {
-  /** Every target with children is already collapsed, so the sector expands. */
   readonly collapsed: boolean
-  /** Every target node is already pinned, so the sector unpins. */
   readonly pinned: boolean
 }
 
@@ -152,7 +136,6 @@ function elementSectors({ collapsed, pinned }: ElementRingState): readonly RingS
 
 const ELEMENT_RINGS = new Map<string, readonly RingSector[]>()
 
-/** The element ring, named for the state of its targets. Cached so a ring keeps its identity between renders. */
 export function onElements(state: ElementRingState): readonly RingSector[] {
   const key = `${state.collapsed}:${state.pinned}`
   let ring = ELEMENT_RINGS.get(key)
@@ -163,10 +146,6 @@ export function onElements(state: ElementRingState): readonly RingSector[] {
   return ring
 }
 
-/**
- * What a release over `hit` picks: a sub item, a sector with no sub-ring, or the item last picked
- * from a sector's sub-ring. Nothing for a dimmed sector or item, or a sub-ring never picked from.
- */
 export function pickOf(
   sectors: readonly RingSector[],
   hit: RingHit,
@@ -181,7 +160,6 @@ export function pickOf(
   return picked !== null && inert.has(picked) ? null : picked
 }
 
-/** A pick as its sector id and the value a sub item carries after the colon: "shape:ellipse". */
 export function splitPick(picked: string): [id: string, value: string] {
   const colon = picked.indexOf(":")
   return colon < 0 ? [picked, ""] : [picked.slice(0, colon), picked.slice(colon + 1)]

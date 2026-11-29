@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import { createFontEpoch, type FontLoading } from "./fonts"
 
-/** A font set whose loading periods a test ends by hand. */
 function fontSet(status: FontLoading["status"]): FontLoading & { settle: () => void } {
   const done: (() => void)[] = []
   return {

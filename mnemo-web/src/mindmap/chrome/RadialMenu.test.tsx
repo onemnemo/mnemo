@@ -45,7 +45,6 @@ function mount(props: Partial<RadialMenuProps> = {}) {
   return handlers
 }
 
-/** Moves the pointer `radius` out from the ring's centre at `degrees` clockwise from straight up. */
 function point(degrees: number, radius: number) {
   const angle = (degrees * Math.PI) / 180
   act(() => {

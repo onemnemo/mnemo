@@ -2,10 +2,6 @@ import type { TranslateFn } from "@/i18n/types"
 
 import type { StyleTemplate } from "../model/document"
 
-/**
- * The templates the app ships, by id, with the English name they are stored under. A template the
- * user renamed no longer matches that name and is shown as typed.
- */
 const BUILT_IN: Readonly<Record<string, { name: string; key: string }>> = {
   "dawn-classic": { name: "Dawn Classic", key: "BuiltInTemplateDawnClassic" },
   "rainbow-branches": { name: "Rainbow Branches", key: "BuiltInTemplateRainbowBranches" },

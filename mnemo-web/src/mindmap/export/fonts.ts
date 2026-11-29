@@ -1,25 +1,5 @@
-/**
- * The app's faces, carried into the picture.
- *
- * Only the raster path needs this. An SVG handed to an `<img>` to be drawn onto a canvas is loaded as
- * an isolated document with no network of its own, so the page's fonts are not there: the boxes were
- * measured in Inter and the PNG would come out set in whatever the system falls back to, text wider
- * or narrower than the box built for it. Fonts embedded as data go with it.
- *
- * Read from the stylesheet rather than from a list here, so a face added to the app is a face an
- * export gets. Best effort throughout: a font that cannot be read is left out and the picture falls
- * back the way any document with a missing font does.
- */
-
 const files = new Map<string, Promise<string | null>>()
 
-/**
- * `@font-face` rules for the named families, with the font files inlined.
- *
- * Every matching face, not just the one a label happens to need. The subsets are split by script, so
- * dropping all but the first would set a Greek label in a fallback while the Latin one beside it came
- * out right.
- */
 export async function inlineFonts(families: readonly string[]): Promise<string> {
   const wanted = new Set(families.map((family) => family.toLowerCase()))
   const rules: string[] = []
@@ -29,8 +9,7 @@ export async function inlineFonts(families: readonly string[]): Promise<string> 
     try {
       list = sheet.cssRules
     } catch {
-      // A stylesheet from another origin refuses to be read at all, which is not something to
-      // recover from, only something to walk past.
+      // A stylesheet from another origin cannot be read. Skip it.
       continue
     }
 
@@ -56,7 +35,6 @@ function isFontFace(rule: CSSRule): rule is CSSFontFaceRule {
 
 const URL_IN_SRC = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/
 
-/** One rule with its file turned into data, or nothing when the file could not be fetched. */
 async function embed(cssText: string): Promise<string | null> {
   const match = URL_IN_SRC.exec(cssText)
   const href = match?.[1] ?? match?.[2] ?? match?.[3]

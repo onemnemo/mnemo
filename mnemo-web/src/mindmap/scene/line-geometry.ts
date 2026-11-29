@@ -35,7 +35,7 @@ export interface AbsoluteLine {
 
 export const DEFAULT_THICKNESS = 1.5
 
-// Fixed padding keeps zero-height lines hostable without moving their origin when weight changes.
+// Fixed padding lets zero-height lines be hit. It also keeps the origin fixed when weight changes.
 export const LINE_PAD = 8
 
 export const ANCHOR_SIDES: readonly AnchorSide[] = ["top", "right", "bottom", "left"]
@@ -110,7 +110,7 @@ export function nearestAnchor(
   return best
 }
 
-/** Missing legacy geometry resolves to the former bottom-left to top-right diagonal. */
+/** Lines without stored geometry run from the bottom-left to the top-right corner. */
 export function resolveLine(
   content: ShapeContent,
   box: Box,
@@ -232,7 +232,6 @@ export function linePath(start: Point, end: Point, bend: Point | null): string {
   return `M${n(start.x)},${n(start.y)} L${n(end.x)},${n(end.y)}`
 }
 
-/** A line's stroke, stopped short under any arrowhead, and the caps drawn over its ends. */
 export function lineDrawing(line: SceneLine): { readonly stroke: string; readonly caps: readonly CapDraw[] } {
   const caps: CapDraw[] = []
   const inward = (other: Point) => (line.bend ? [line.bend, other] : [other])
@@ -244,7 +243,7 @@ export function lineDrawing(line: SceneLine): { readonly stroke: string; readonl
   if (fromStart === 0 && fromEnd === 0) {
     return { stroke: linePath(line.start, line.end, line.bend), caps }
   }
-  // An empty stroke when the heads cover the whole line, or its round cap paints a dot under them.
+  // The stroke is empty when the heads cover the line. A round cap would paint a dot under them.
   if (!line.bend) {
     const ends = trimPolyline([line.start, line.end], fromStart, fromEnd)
     return { stroke: ends ? linePath(ends[0], ends[1], null) : "", caps }
@@ -278,7 +277,7 @@ export function chordDistance(point: Point, a: Point, b: Point): number {
   return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy))
 }
 
-/** Returns counter-clockwise degrees from the positive x axis despite the downward canvas y axis. */
+/** Canvas y points down. The angle runs counter-clockwise from the positive x axis. */
 export function lengthAndAngle(from: Point, to: Point): { length: number; angle: number } {
   const dx = to.x - from.x
   const dy = to.y - from.y

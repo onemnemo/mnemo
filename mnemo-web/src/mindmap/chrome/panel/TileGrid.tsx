@@ -8,7 +8,6 @@ export interface Tile<T> {
   preview: ReactNode
 }
 
-/** Labelled preview tiles, one per value, the picked one pressed. */
 export function TileGrid<T extends string>({
   tiles,
   value,

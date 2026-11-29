@@ -26,7 +26,6 @@ import { keepCanvasFocus } from "../chrome/keep-canvas-focus"
 import { useLibraryActions } from "../library/useLibraryActions"
 import { returnFocusToMap } from "./route-guards"
 
-/** The map's actions menu in the page bar: rename, find, move, duplicate, trash and the counts. */
 export function MapMenu({
   mapId,
   modifiedAt,
@@ -66,7 +65,7 @@ export function MapMenu({
   }
 
   const trash = async () => {
-    // Out of the map before the request, so the page never shows itself going missing.
+    // Leave the map first so the page never shows a missing map.
     tabs.forgetRoute(`mindmap/${mapId}`)
     try {
       await deleteMap(mapId)
@@ -96,7 +95,6 @@ export function MapMenu({
           className="w-[248px]"
           onCloseAutoFocus={(event) => (moveTo.opensDialog() ? event.preventDefault() : returnFocusToMap(event))}
         >
-          {/* F2 is the edit-label chord, which renames the map when nothing is selected. */}
           <MenuItem icon="flyout/rename" hint={renameChord ?? undefined} onSelect={onRename}>
             {mm("Rename")}
           </MenuItem>

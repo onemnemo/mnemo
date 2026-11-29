@@ -1,13 +1,3 @@
-/**
- * The little diagrams the style controls are made of.
- *
- * None of these are icons, which is why none of them go through the icon registry: each one is a
- * sample of the thing it sets, drawn by the same rules the canvas draws it by. That is the only way a
- * picker can be trusted to show what you are about to get, and it is why they live in one file rather
- * than being redrawn inside each control that needs them. The flyout that arms a tool and the bar
- * that restyles a finished edge show the identical picture for the identical value.
- */
-
 import type { ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
@@ -46,12 +36,6 @@ export function LineGlyph({ line }: { line: LineStyle }) {
   )
 }
 
-/**
- * A stroke at the weight it sets, on the same rule the line styles are drawn on.
- *
- * The real number rather than an exaggerated one. Three lines a pixel apart is a small difference to
- * look at, and it is exactly the difference the map will show.
- */
 export function ThicknessGlyph({ thickness }: { thickness: number }) {
   return (
     <svg width={22} height={12} aria-hidden>
@@ -74,13 +58,6 @@ export function RouteGlyph({ routing }: { routing: EdgeRouting }) {
   )
 }
 
-/**
- * Both ends of an edge on one stub of line, for the slot that collapses the two of them.
- *
- * Drawn together rather than as two mirrored halves, because what someone is choosing here is a
- * direction: which way the edge points is the shape of the whole picture, not a property of each
- * end read separately.
- */
 export function EndsGlyph({ start, end }: { start: ArrowCap; end: ArrowCap }) {
   return (
     <svg width={22} height={12} aria-hidden>
@@ -93,13 +70,6 @@ export function EndsGlyph({ start, end }: { start: ArrowCap; end: ArrowCap }) {
   )
 }
 
-/**
- * One rung of the loudness ladder.
- *
- * Card and outline are the same box with and without a fill, because that is the whole difference
- * between them on the canvas too. Plain is drawn as words over a rule rather than as an empty box,
- * since a plain node has no box at all and showing one would be the wrong promise.
- */
 export function NodeShapeGlyph({ shape }: { shape: NodeShape }) {
   if (shape === "plain") {
     return (
@@ -196,7 +166,6 @@ const LAYOUT_BODY: Record<LayoutAlgorithm, ReactNode> = {
   ),
 }
 
-/** A shape of map: the root, its children and the branches between them, drawn 34 by 22 and scaled to `width`. */
 export function LayoutGlyph({ algorithm, width = 34 }: { algorithm: LayoutAlgorithm; width?: number }) {
   return (
     <svg width={width} height={(width * 22) / 34} viewBox="0 0 34 22" fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -205,7 +174,6 @@ export function LayoutGlyph({ algorithm, width = 34 }: { algorithm: LayoutAlgori
   )
 }
 
-/** How a branch is drawn along its length: a stroke, a tapering ribbon, or a right-angle run. */
 export function BranchGlyph({ material }: { material: BranchMaterial }) {
   return (
     <svg width={34} height={22} viewBox="0 0 34 22" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -218,7 +186,6 @@ export function BranchGlyph({ material }: { material: BranchMaterial }) {
   )
 }
 
-/** What the map sits on. */
 export function BackgroundGlyph({ background }: { background: CanvasBackground }) {
   return (
     <svg width={34} height={22} viewBox="0 0 34 22" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -237,7 +204,6 @@ export function BackgroundGlyph({ background }: { background: CanvasBackground }
   )
 }
 
-/** One branch hue, as the ring it will actually draw with. */
 export function SwatchGlyph({ color, active }: { color: string; active: boolean }) {
   return (
     <span

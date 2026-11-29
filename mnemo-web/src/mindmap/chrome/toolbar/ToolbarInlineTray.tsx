@@ -17,10 +17,6 @@ export interface ToolbarInlineTrayProps {
   readonly tip: TooltipSide | null
 }
 
-/**
- * A small group's options on a sunken strip inside the bar, after the tool that owns it. Always
- * mounted, at no length while closed, so opening it pushes the tools after it along.
- */
 export function ToolbarInlineTray({ group, binding, open, vertical, tip }: ToolbarInlineTrayProps) {
   const t = useT()
   const chordOf = useOptionChord()

@@ -72,7 +72,7 @@ describe("the find field in the page bar", () => {
     expect(document.activeElement).toBe(input())
   })
 
-  it("counts the walk as position of total, and says so plainly when nothing matched", () => {
+  it("shows the position and total, or no matches", () => {
     render(bar())
     expect(container.textContent).toContain("FindCountFormat")
 
@@ -109,8 +109,6 @@ describe("the find field in the page bar", () => {
   })
 
   it("lets a chord the app allows while typing reach the window", () => {
-    // The palette and the assistant listen on the window; a bar that stopped every key would
-    // make Ctrl+K dead exactly where a user is typing a query.
     render(bar())
     const seen = vi.fn()
     window.addEventListener("keydown", seen)
@@ -123,7 +121,7 @@ describe("the find field in the page bar", () => {
     }
   })
 
-  it("keeps a second Ctrl+F for itself rather than letting the browser's bar open", () => {
+  it("prevents the browser's find bar on a second Ctrl+F", () => {
     render(bar())
     const event = new KeyboardEvent("keydown", { key: "f", ctrlKey: true, bubbles: true, cancelable: true })
 

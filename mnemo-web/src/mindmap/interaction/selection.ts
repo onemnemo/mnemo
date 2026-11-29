@@ -1,15 +1,3 @@
-/**
- * What is selected, as a value.
- *
- * Elements and edges are kept in separate sets rather than in one bag of ids, because almost
- * everything that reads a selection wants one or the other: the drag planner moves elements, the
- * edge bar styles edges, and a set that mixes them makes every reader filter first. They share a
- * primary, because there is only ever one thing a contextual bar can take its current values from.
- *
- * Pure, so the interesting cases (toggling the primary off, replacing a selection that already
- * holds the pressed element) are unit tests rather than things to click through.
- */
-
 export type SelectionKind = "element" | "edge"
 
 export interface SelectionRef {
@@ -20,7 +8,6 @@ export interface SelectionRef {
 export interface Selection {
   readonly elements: ReadonlySet<string>
   readonly edges: ReadonlySet<string>
-  /** The one a contextual bar reads. Null when nothing is selected. */
   readonly primary: SelectionRef | null
 }
 
@@ -40,7 +27,6 @@ export function isSelected(selection: Selection, kind: SelectionKind, id: string
   return setFor(selection, kind).has(id)
 }
 
-/** Everything else drops away. What a plain click does. */
 export function selectOnly(kind: SelectionKind, id: string): Selection {
   const ids: ReadonlySet<string> = new Set([id])
   return kind === "element"
@@ -48,16 +34,11 @@ export function selectOnly(kind: SelectionKind, id: string): Selection {
     : { elements: NO_IDS, edges: ids, primary: { kind, id } }
 }
 
-/** What a marquee release commits, and what select-all builds. */
 export function selectElements(ids: Iterable<string>): Selection {
   const elements = new Set(ids)
   return { elements, edges: NO_IDS, primary: lastOf(elements, "element") }
 }
 
-/**
- * Adds when absent, removes when present. The primary follows the addition, so shift-clicking a
- * second node points the bar at the one just clicked rather than at the one before it.
- */
 export function toggle(selection: Selection, kind: SelectionKind, id: string): Selection {
   const next = new Set(setFor(selection, kind))
   const removing = next.delete(id)
@@ -73,14 +54,11 @@ export function toggle(selection: Selection, kind: SelectionKind, id: string): S
   if (!removing) {
     return { ...merged, primary: { kind, id } }
   }
-  // Removing the primary leaves the bar pointing at something that is no longer selected, so it
-  // falls back to whatever is still there rather than to nothing.
   return merged.primary?.id === id && merged.primary.kind === kind
     ? { ...merged, primary: fallbackPrimary(merged) }
     : merged
 }
 
-/** Union, for a shift-dragged marquee. Elements only: a marquee cannot sweep up an edge. */
 export function addElements(selection: Selection, ids: Iterable<string>): Selection {
   const elements = new Set(selection.elements)
   let last: string | null = null
@@ -95,7 +73,6 @@ export function addElements(selection: Selection, ids: Iterable<string>): Select
   }
 }
 
-/** Difference, for a Ctrl-dragged marquee. Elements only, like every marquee operation. */
 export function removeElements(selection: Selection, ids: Iterable<string>): Selection {
   const elements = new Set(selection.elements)
   let changed = false
@@ -112,7 +89,6 @@ export function removeElements(selection: Selection, ids: Iterable<string>): Sel
   return primaryLives ? next : { ...next, primary: fallbackPrimary(next) }
 }
 
-/** Drops ids that are no longer in the document, after a delete or a reload. */
 export function retain(
   selection: Selection,
   hasElement: (id: string) => boolean,

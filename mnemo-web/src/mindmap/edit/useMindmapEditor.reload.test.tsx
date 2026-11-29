@@ -1,15 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * What the editor does with an answer that lands after the map moved under it.
- *
- * A write is in the air, an outside writer commits right behind it, and the notice for that commit
- * reaches the editor before the write's own HTTP response does. The notice drops the undo stack
- * and starts a refetch. The response then arrives applied, against the revision it was sent from,
- * and the only right thing to do with it is nothing: the refetch is bringing the document, and a
- * step recorded on a fresh stack would offer an undo for a revision the server has left behind.
- */
-
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
@@ -52,7 +42,6 @@ function document(revision: number, text: string): MindmapDocument {
 
 const MOVE: MindmapOp = { op: "set", id: "a", t: "renamed" }
 
-/** A promise handed out now and settled by the test when the ordering calls for it. */
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((r) => {
@@ -87,7 +76,6 @@ let client: QueryClient
 let container: HTMLElement
 let root: Root
 let editor: MindmapEditor
-/** Every fetch after the first waits here, so the test decides when the refetch lands. */
 let refetch: ReturnType<typeof deferred<MindmapDocument>>
 let fetches: number
 
@@ -141,7 +129,6 @@ afterEach(() => {
   resetSubscribersForTests()
 })
 
-/** Sends a write and holds its answer, so notices can arrive while it is in the air. */
 async function sendHeldWrite(): Promise<ReturnType<typeof deferred<EditOutcome>>> {
   const answer = deferred<EditOutcome>()
   mocks.applyMindmapOps.mockReturnValue(answer.promise)
@@ -153,7 +140,6 @@ async function sendHeldWrite(): Promise<ReturnType<typeof deferred<EditOutcome>>
   return answer
 }
 
-/** Our commit's echo, then a stranger's commit right behind it, both before our answer. */
 async function overtake(): Promise<void> {
   await act(async () => {
     notice(6)
@@ -176,8 +162,6 @@ describe("a write whose answer lands after the map was reloaded", () => {
     })
     await settle()
 
-    // The refetch is bringing revision 7; folding this answer into the copy it is replacing and
-    // recording a step against a stack that was dropped would offer an undo the server refuses.
     expect(editor.reloaded).toBe(true)
     expect(editor.canUndo).toBe(false)
     expect(cached()!.revision).toBe(5)
@@ -192,7 +176,7 @@ describe("a write whose answer lands after the map was reloaded", () => {
     expect(editor.reloaded).toBe(true)
   })
 
-  it("is refused on the fold when the refetch lands first, as before", async () => {
+  it("is refused when the refetch arrives first", async () => {
     const answer = await sendHeldWrite()
     await overtake()
 
@@ -213,7 +197,6 @@ describe("a write whose answer lands after the map was reloaded", () => {
   })
 
   it("does not put the dropped stack back when the overtaken write was an undo", async () => {
-    // Land one write cleanly, so there is a step to undo.
     mocks.applyMindmapOps.mockResolvedValue(applied(6, 5))
     await act(async () => {
       await editor.apply([MOVE], { label: "Move" })
@@ -222,7 +205,6 @@ describe("a write whose answer lands after the map was reloaded", () => {
     expect(editor.canUndo).toBe(true)
     expect(cached()!.revision).toBe(6)
 
-    // Press undo and hold the answer while a stranger commits behind it.
     const answer = deferred<ReturnType<typeof restored>>()
     mocks.restoreMindmap.mockReturnValue(answer.promise)
     await act(async () => {
@@ -245,8 +227,6 @@ describe("a write whose answer lands after the map was reloaded", () => {
     })
     await settle()
 
-    // Settling the popped stack would put the step back on the redo branch at revision 7, and the
-    // server is at 8.
     expect(editor.canRedo).toBe(false)
     expect(editor.canUndo).toBe(false)
     expect(editor.reloaded).toBe(true)

@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-/** What the map publishes into the page bar: the trail with a renamable title, the meta and the controls. */
 
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -94,7 +93,6 @@ function Shell({ all }: { all: MapPageBarProps }) {
 
 function show(all: MapPageBarProps) {
   act(() => root.render(<Shell all={all} />))
-  // The slots fill once the bar has mounted its targets.
   act(() => root.render(<Shell all={all} />))
 }
 

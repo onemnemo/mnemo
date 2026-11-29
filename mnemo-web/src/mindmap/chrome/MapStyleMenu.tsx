@@ -34,43 +34,24 @@ const BACKGROUNDS: readonly { value: CanvasBackground; key: string }[] = [
 ]
 
 export interface MapStyleMenuProps {
-  /** The arrangement every cluster agrees on, or null when they disagree or none was chosen. */
   algorithm: LayoutAlgorithm | null
   onAlgorithm: (algorithm: LayoutAlgorithm) => void
-  /** Lay the map out again under the arrangement it already has. */
   onArrange: () => void
-  /** False for a map with nothing in it to arrange. */
   canArrange: boolean
-  /** The revision the map is at, so a count asked for an older one is not shown. */
   revision: number
-  /** Changes whenever the sizes an arrange would send may have, so the count is asked again. */
   sizesKey: unknown
-  /** How many nodes Arrange now would move, asked each time the menu opens. */
   countArrange: (signal: AbortSignal) => Promise<ArrangeCount | null>
   material: BranchMaterial
   onMaterial: (material: BranchMaterial) => void
   templates: readonly StyleTemplate[]
   templateId: string | null
   onTemplate: (id: string) => void
-  /** Which templates ship in the build. Everything else is the user's, and can be thrown away. */
   builtInIds: readonly string[]
   onDeleteTemplate: (template: StyleTemplate) => void
   background: CanvasBackground
   onBackground: (background: CanvasBackground) => void
 }
 
-/**
- * One control for everything about how the map looks.
- *
- * One rather than several, because the alternative is what the desktop has: an arrangement row in
- * the header and a Layout section in an inspector, free to disagree about which arrangement is on.
- * Everything here is a document-wide or per-cluster property, which is exactly what does not belong
- * on a bar that only appears when something is selected.
- *
- * Every choice is an ordinary edit. Picking an arrangement lays the map out and remembers the
- * choice in the same step, so one undo puts back both. Laying out again is here too, under the
- * arrangement it uses, since a header button for it reads as a second control for the same thing.
- */
 export function MapStyleMenu({
   algorithm,
   onAlgorithm,
@@ -106,7 +87,7 @@ export function MapStyleMenu({
       <PopoverContent
         align="end"
         className="w-[288px] p-1.5"
-        // Focus the panel, not its first button, so Tidy up gets no ring or tooltip on a click.
+        // Focus the panel so Tidy up shows no ring on a click.
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           if (event.target instanceof HTMLElement) event.target.focus({ preventScroll: true })
@@ -140,9 +121,7 @@ export function MapStyleMenu({
         <PopoverGroupLabel>{t("Mindmap", "Style")}</PopoverGroupLabel>
         <div className="px-1">
           {templates.map((template) => {
-            // A built-in lives in the build, not the store, so there is nothing about it to throw
-            // away. Which is which is told by the server rather than read off the id, so an
-            // imported template is not mistaken for a shipped one by the shape of its name.
+            // Built-in templates ship in the build so only the others can be deleted.
             const mine = !builtInIds.includes(template.id)
             return (
               <div key={template.id} className="group relative flex items-center">

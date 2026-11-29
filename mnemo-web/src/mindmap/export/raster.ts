@@ -1,25 +1,10 @@
-/**
- * The picture, as pixels.
- *
- * Through an `<img>` and a canvas rather than through a second renderer, so a PNG is by construction
- * the SVG that was just emitted rather than another drawing of the same map that could disagree with
- * it. The blob URL is same origin, which is what keeps the canvas readable.
- */
-
 import { KeyedError } from "@/i18n/keyed-error"
 
 import type { SvgPicture } from "./svg"
 
-/**
- * How far the longest side may run.
- *
- * The same ceiling the desktop uses. It is not arithmetic: past a few thousand pixels a side, canvas
- * allocation starts failing outright on some machines, and a big map at two times scale reaches that
- * quickly.
- */
+// Canvas allocation fails on some machines past a few thousand pixels a side.
 export const MAX_DIMENSION = 8000
 
-/** The pixels a picture comes out at once the scale has been held to the ceiling. */
 export function rasterSize(picture: { width: number; height: number }, scale = 2): { width: number; height: number } {
   const capped = Math.min(scale, MAX_DIMENSION / Math.max(picture.width, picture.height))
   return {

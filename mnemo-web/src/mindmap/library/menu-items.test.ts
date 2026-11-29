@@ -1,5 +1,3 @@
-/** What a map and a folder offer, in order, with every label resolving against the real bundle. */
-
 import { describe, expect, it, vi } from "vitest"
 
 import { mergedEnglishBundle, resolves } from "@/i18n/test-bundle"

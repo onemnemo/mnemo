@@ -33,34 +33,25 @@ import { ToolbarShelf } from "./ToolbarShelf"
 import { useGroupKeys } from "./useGroupKeys"
 import { useToolbarDock } from "./useToolbarDock"
 
-/** What the map's keyboard asks of the bar. */
 export interface ToolbarCommands {
-  /** Exactly what a click on the tool does, so a tool's key opens its group the way a click does. */
   press(id: ToolEntry["id"]): void
-  /** Moves the focus onto the bar, for F6. */
   focus(): void
 }
 
 export interface MindmapToolbarProps extends ToolChoices, ToolChoiceSetters {
   readonly tool: MindmapTool
   readonly onTool: (tool: MindmapTool) => void
-  /** The pane the bar floats over and docks to the edges of. */
   readonly stage: RefObject<HTMLElement | null>
-  /** The chrome in the pane's bottom-right corner, which the bar keeps clear of. */
   readonly corner: RefObject<HTMLElement | null>
-  /** The edge the person last docked to. */
   readonly edge: DockEdge
   readonly onEdge: (edge: DockEdge) => void
-  /** Told the edge the bar actually sits on, which is the bottom when the stored one has no room. */
   readonly onDocked?: (edge: DockEdge) => void
-  /** While something else owns the keyboard, the radial ring for one, an open group's keys stand down. */
   readonly keysSuspended?: boolean
   readonly commands?: RefObject<ToolbarCommands | null>
 }
 
 const TIP_SIDE: Record<DockEdge, TooltipSide> = { bottom: "top", top: "bottom", left: "right", right: "left" }
 
-/** The grip's centre from the bar's corner, which is where the carried bar hangs from the pointer. */
 const GRIP_CENTER = BAR_PADDING + GRIP_LENGTH / 2
 
 const ITEMS: readonly BarItem[] = [
@@ -79,7 +70,6 @@ const ITEMS: readonly BarItem[] = [
 
 const RESTING_LENGTH = barLayout(ITEMS, null).length
 
-/** Where a shelf goes when its place beside the bar would run off the pane: back inside it. */
 function keepInside(at: Point, shelf: Size, pane: Size): Point {
   if (pane.width === 0) {
     return at
@@ -91,10 +81,6 @@ function keepInside(at: Point, shelf: Size, pane: Size): Point {
 
 const SHELF_MARGIN = 8
 
-/**
- * The map editor's tools, on a bar that docks to any edge of the pane. A tool that owns a group opens
- * it inside the bar when the group is small, on a shelf beside it when it is not.
- */
 export function MindmapToolbar(props: MindmapToolbarProps) {
   const { tool, onTool, stage, corner, edge: stored, onEdge, onDocked, keysSuspended, commands } = props
   const t = useT()
@@ -102,7 +88,6 @@ export function MindmapToolbar(props: MindmapToolbarProps) {
   const tools = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState<GroupId | null>(null)
 
-  // Sync during render, so a tool armed from the keyboard or the ring never paints its predecessor's group.
   const [seenTool, setSeenTool] = useState(tool)
   if (seenTool !== tool) {
     setSeenTool(tool)
@@ -139,9 +124,7 @@ export function MindmapToolbar(props: MindmapToolbarProps) {
 
   const closeGroup = () => setOpen(null)
 
-  // Focus stranded in a group that closed, which is inert by then, goes to the armed tool rather than
-  // falling to the page, where the map hears none of its keys. The last focus seen covers a browser
-  // that has already dropped it.
+  // The last focus seen covers a browser that has already dropped focus.
   const lastFocus = useRef<Element | null>(null)
   const shown = useRef(open)
   useLayoutEffect(() => {
@@ -164,7 +147,6 @@ export function MindmapToolbar(props: MindmapToolbarProps) {
     onDocked?.(dock.edge)
   }, [dock.edge, onDocked])
 
-  // A press anywhere outside the toolbar puts an open group away: the canvas, the header, a menu.
   useEffect(() => {
     if (!open) {
       return
@@ -178,7 +160,6 @@ export function MindmapToolbar(props: MindmapToolbarProps) {
     return () => document.removeEventListener("pointerdown", onPress, true)
   }, [open])
 
-  // A vertical bar is one control per row, so its up and down keys are the ones that walk it.
   const axis = useRef(vertical)
   const roving = useMemo(
     () =>
@@ -200,7 +181,6 @@ export function MindmapToolbar(props: MindmapToolbarProps) {
       return
     }
     onTool(entry.id)
-    // Select is the tool everyone returns to, so arming it never opens its tray; pressing it again does.
     setOpen(group === "select" ? null : group)
   }
 
@@ -214,7 +194,7 @@ export function MindmapToolbar(props: MindmapToolbarProps) {
     focus: () => void roving.focus(),
   }))
 
-  // After the bar in the document, so Tab from an opened tool lands in its shelf.
+  // Rendered after the bar. Tab from an open tool then reaches its shelf.
   const shelves = (Object.keys(GROUPS) as GroupId[])
     .filter((id) => placementOf(GROUPS[id]) === "shelf")
     .map((id) => {
@@ -238,7 +218,7 @@ export function MindmapToolbar(props: MindmapToolbarProps) {
   const chipAt = chipIndex >= 0 ? layout.offsets[chipIndex] + 1 : BAR_PADDING
 
   return (
-    // Clipped to the pane, so a bar carried past its edge never gives the page a scrollbar to flash.
+    // Clipped to the pane. A dragged bar must not cause a page scrollbar.
     <div
       ref={root}
       data-mm-toolbar=""
@@ -246,7 +226,6 @@ export function MindmapToolbar(props: MindmapToolbarProps) {
       onFocus={(event) => {
         lastFocus.current = event.target
       }}
-      // An open group has already taken its Escape, so one reaching here leaves the bar for the map.
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey) {
           event.preventDefault()
@@ -279,12 +258,8 @@ export function MindmapToolbar(props: MindmapToolbarProps) {
           top: origin.y,
           width: size.width,
           height: size.height,
-          // Until the pane has been measured there is nowhere to dock to.
           visibility: dock.pane.width > 0 ? undefined : "hidden",
           transform: dock.drag ? "scale(1.03) rotate(-1.2deg)" : "none",
-          // The size keeps easing while the bar is carried, so crossing into a side edge morphs it from
-          // a row into a column. Nothing eases before the first placement, so a bar docked on a side
-          // does not turn into place from the unmeasured default.
           transition: dock.settling
             ? [
                 "transform var(--duration-lift) var(--ease-settle)",

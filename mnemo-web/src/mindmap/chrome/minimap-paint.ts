@@ -1,24 +1,11 @@
-/**
- * The minimap's geometry, and the two things drawn on it.
- *
- * DOM-free, and driven through a structural context rather than a `CanvasRenderingContext2D`, for the
- * same reason the edge canvas is: jsdom ships no 2D context, so geometry that can only be exercised
- * in a browser is geometry whose only check is somebody looking at it.
- *
- * The two halves are separate because they change at completely different rates. The swatches move
- * when the document does, which is a handful of times a minute; the viewport rectangle moves on every
- * frame of a pan. The component draws the swatches once into a bitmap and re-strokes only the
- * rectangle over it.
- */
-
 import { markColor } from "../scene/branch"
 import { boxFromBounds, drawnBoundsOf } from "../scene/element-geometry"
 import { boundsOf, type SceneElement, type Point, type Viewport } from "../model/scene"
 
-/** World units of air kept around the content, so the outermost nodes are not against the frame. */
+// World units of air around the content so the outer nodes are not against the frame.
 const CONTENT_PADDING = 80
 
-/** A swatch never goes below this, or a large map is a field of invisible sub-pixel marks. */
+// Pixels. Keeps a large map from becoming a field of invisible marks.
 const MIN_SWATCH = 2
 
 const SWATCH_RADIUS = 1.5
@@ -28,16 +15,13 @@ const RING_WEIGHT = 1.25
 const RING_GAP = 2
 const RING_RADIUS = 3
 
-// The view is called out by fading everything outside it rather than tinting what is inside, so the
-// part of the map on screen keeps its own colours. The wash inside only appears while it is handled.
 const SURROUND = "var(--canvas)"
 const SURROUND_ALPHA = 0.6
 const VIEWPORT_WASH = "var(--sel-lasso)"
 const ACCENT = "var(--accent)"
 
-/** Only the parts of a 2D context the minimap touches. */
 export interface MinimapContext {
-  /** Widened to the real context's type so a live `CanvasRenderingContext2D` still satisfies it. */
+  // Widened so a live CanvasRenderingContext2D still satisfies it.
   fillStyle: string | CanvasGradient | CanvasPattern
   strokeStyle: string | CanvasGradient | CanvasPattern
   lineWidth: number
@@ -56,19 +40,13 @@ export interface MinimapContext {
   stroke(): void
 }
 
-/** Content to minimap, as `point * scale + offset`. */
 export interface MinimapProjection {
   readonly scale: number
   readonly offsetX: number
   readonly offsetY: number
 }
 
-/**
- * How the whole map fits in a box this size, or null when there is nothing to fit.
- *
- * Fits the content rather than the camera, deliberately: the minimap is the answer to "where am I",
- * and a frame that moved with the camera would make every pan look like the map itself had moved.
- */
+// Fits the content not the camera so panning never looks like the map moved.
 export function projectMinimap(
   elements: readonly SceneElement[],
   width: number,
@@ -92,7 +70,6 @@ export function projectMinimap(
   }
 }
 
-/** The inverse: where on the map a press on the minimap landed. */
 export function minimapToWorld(point: Point, projection: MinimapProjection): Point {
   return {
     x: (point.x - projection.offsetX) / projection.scale,
@@ -100,7 +77,6 @@ export function minimapToWorld(point: Point, projection: MinimapProjection): Poi
   }
 }
 
-/** Omits edges because dense branch pixels obscure the map at minimap scale. */
 export function paintSwatches(
   context: MinimapContext,
   elements: readonly SceneElement[],
@@ -120,9 +96,7 @@ export function paintSwatches(
     context.beginPath()
     context.roundRect(x, y, width, height, SWATCH_RADIUS)
 
-    // A frame reads as a container: outline only, so the members inside it stay visible. Filled, it
-    // would hide the part of the map it is there to group. Its fill is left out of the question for
-    // the same reason: a container is coloured by the line around it.
+    // Frames are outlined so the members inside stay visible.
     if (element.kind === "frame") {
       context.strokeStyle = resolve(markColor({ stroke: element.stroke, branchColor: element.branchColor }))
       context.lineWidth = 1
@@ -135,7 +109,6 @@ export function paintSwatches(
   }
 }
 
-/** A line element's path on the minimap, ready to stroke. */
 function traceLine(
   context: MinimapContext,
   element: SceneElement,
@@ -162,7 +135,6 @@ function lineWeight(line: NonNullable<SceneElement["line"]>, projection: Minimap
   return Math.max(1, line.thickness * projection.scale)
 }
 
-/** Where an element's swatch lands on the minimap. */
 function swatchRect(element: SceneElement, projection: MinimapProjection) {
   const drawn = boxFromBounds(drawnBoundsOf(element))
   return {
@@ -173,10 +145,6 @@ function swatchRect(element: SceneElement, projection: MinimapProjection) {
   }
 }
 
-/**
- * The camera's view: everything outside it faded, then its outline in the accent. `lit` adds a wash
- * inside it, for while the pointer is over the minimap or dragging the view.
- */
 export function paintViewport(
   context: MinimapContext,
   viewport: Viewport,
@@ -204,8 +172,7 @@ export function paintViewport(
   context.fill("evenodd")
   context.globalAlpha = 1
 
-  // Clipped, because the camera can hold more than the map: zoomed far enough out, the rectangle is
-  // larger than the panel, and an unclipped stroke would run over the panel's rounded corners.
+  // Clipped since a zoomed-out camera can hold more than the panel.
   const inset = VIEWPORT_WEIGHT / 2
   context.beginPath()
   context.rect(inset, inset, box.width - inset * 2, box.height - inset * 2)
@@ -223,7 +190,7 @@ export function paintViewport(
   context.restore()
 }
 
-/** A ring just outside each selected element's swatch. Painted under the view, so the fade dims it too. */
+// Painted under the view so the fade dims it too.
 export function paintSelection(
   context: MinimapContext,
   selected: readonly SceneElement[],
@@ -234,8 +201,7 @@ export function paintSelection(
     return
   }
   for (const element of selected) {
-    // A line's box is mostly empty space, so it is haloed along its own path instead, then redrawn in
-    // its colour on top so the halo reads as an outline.
+    // A line's box is mostly empty so the halo follows its path.
     if (element.line) {
       const weight = lineWeight(element.line, projection)
       context.save()

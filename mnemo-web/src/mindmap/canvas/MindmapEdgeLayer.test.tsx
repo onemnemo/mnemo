@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Checks that edge label edits flush on blur, unmount, and window shutdown, and that opening one
- * does not close it.
- */
-
 import { StrictMode, act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -86,8 +81,6 @@ describe("an edge label being edited", () => {
   })
 
   it("stays open when React tears the mount effect down and sets it back up", async () => {
-    // StrictMode does this in development to prove an effect's teardown is something its setup
-    // undoes. The flush is not, so running it there closes the field in the frame it opens.
     const onEditEnd = vi.fn()
     act(() =>
       root.render(
@@ -96,8 +89,6 @@ describe("an edge label being edited", () => {
         </StrictMode>,
       ),
     )
-    // Past the tick the teardown's flush was queued on, or this passes against a flush that was
-    // only deferred and never called off.
     await act(async () => {})
 
     expect(onEditEnd).not.toHaveBeenCalled()

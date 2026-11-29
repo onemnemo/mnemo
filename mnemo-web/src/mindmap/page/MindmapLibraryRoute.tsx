@@ -28,13 +28,6 @@ import { useMapDrag } from "../library/useMapDrag"
 
 const RECENT_COUNT = 3
 
-/**
- * The gallery.
- *
- * Each card draws the map it stands for rather than a generic tile, which is why the library
- * endpoint serves whole documents and not headers: a mindmap is recognised by its shape long before
- * its title is read, and a wall of identical rectangles makes a user open three maps to find one.
- */
 export function MindmapLibraryRoute() {
   const t = useT()
   const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)
@@ -63,8 +56,7 @@ export function MindmapLibraryRoute() {
     [entries, folders, requestedFolderId, sort, search],
   )
 
-  // Asked for again rather than read off the shelf, because a folder deleted in another window
-  // resolves back to the root and the header has to agree with the shelf about where we are.
+  // Resolved again because a folder deleted elsewhere falls back to the root.
   const folderId = resolveFolderId(folders, requestedFolderId)
   const atRoot = folderId === null
 
@@ -78,7 +70,6 @@ export function MindmapLibraryRoute() {
   const openMap = (id: string) => navigate("mindmap", id)
   const searching = search.trim().length > 0
 
-  // The folder being shown as a card, for the header's menu and counts.
   const currentFolder = useMemo(() => {
     if (folderId === null) {
       return null
@@ -106,9 +97,7 @@ export function MindmapLibraryRoute() {
   const showEmpty = loaded && !hasAnything
   const showNoResults = loaded && hasAnything && nothingHere && searching
 
-  // A failed fetch and an empty library render the same list (nothing), so without this
-  // branch a backend outage reads as "you have no mindmaps" rather than as the fetch it
-  // actually was.
+  // A failed fetch and an empty library both render nothing so the failure needs its own branch.
   if (library.isError || shared.failed) {
     return (
       <div className="min-h-full bg-canvas-sunken">
@@ -199,8 +188,6 @@ export function MindmapLibraryRoute() {
                     onOpen={openMap}
                   />
                 ))}
-                {/* Inside a folder only: at the root the header's New button is already in view, and a
-                    create tile mixed into filtered results reads as a result that matched. */}
                 {!atRoot && !searching ? (
                   <NewTile
                     label={mm("NewMapInFolder", { 0: currentFolder?.folder.name ?? "" })}

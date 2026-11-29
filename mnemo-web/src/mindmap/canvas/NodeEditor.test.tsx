@@ -1,15 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The field a node opens as: the notes editor for a label that is its own to format, the textarea
- * for source and for a title, and the textarea standing in for the editor until its chunk arrives.
- * Under StrictMode, whose deliberate mount, unmount and mount again is exactly the teardown this
- * has to survive: an editor left behind would be a second toolbar on the page.
- *
- * The first test renders before the chunk has been awaited, which is the only moment the stand-in
- * can be seen in this file; every test after it finds the chunk already in memory.
- */
-
 import { StrictMode, act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -54,7 +44,6 @@ function node(content: ElementContent, over: Partial<SceneElement> = {}): SceneE
   }
 }
 
-/** A node whose box is exactly what its own label measures to, which is how the projector makes one. */
 function autoNode(content: ElementContent): SceneElement {
   const seed = node(content)
   const measured = measureFor(seed, { text: "hello" })
@@ -111,7 +100,7 @@ function type(field: HTMLTextAreaElement, value: string): void {
 }
 
 describe("before the editor chunk is here", () => {
-  it("shows the textarea, carries what was typed into the editor, and finishes with it as one run", async () => {
+  it("shows the textarea, keeps what was typed in the editor, and finishes as one run", async () => {
     const onEditEnd = vi.fn()
     act(() => root.render(<MindmapNode element={node({ $type: "text", text: "hello" })} editing onEditEnd={onEditEnd} />))
 
@@ -130,7 +119,6 @@ describe("before the editor chunk is here", () => {
 
     key(editorDom(), "Enter")
     expect(onEditEnd).toHaveBeenCalledWith("a", { runs: plainRuns("typed") })
-    // The chunk is the whole notes editor, and its first load in a fresh worker is a compile.
   }, 60_000)
 })
 
@@ -178,14 +166,13 @@ describe("a label that is its own to format", () => {
     expect(onEditEnd).toHaveBeenCalledWith("a", null)
   })
 
-  it("carries the label's metrics on the words and the attribute the controller leaves alone on the field", async () => {
+  it("sets the label's metrics on the editor field", async () => {
     const element = node({ $type: "text", text: "hello" }, { isRoot: true, textColor: "var(--ink)" })
     await act(async () => {
       root.render(<MindmapNode element={element} editing onEditEnd={vi.fn()} />)
     })
     const field = container.querySelector<HTMLElement>("[data-mm-editor]")!
     const mount = field.querySelector<HTMLElement>(".mm-editor")!
-    // The field is the label's whole column, the node's padding included.
     expect(field.className).toContain("flex-1")
     expect(field.className).toContain("self-stretch")
     expect(field.style.padding).toBe("7px 11px")
@@ -205,7 +192,6 @@ describe("a label that is its own to format", () => {
       root.render(<MindmapNode element={element} editing onEditEnd={vi.fn()} />)
     })
     const field = container.querySelector<HTMLElement>("[data-mm-editor]")!
-    // The label opens selected whole; a press beside it collapses that to a caret.
     expect(window.getSelection()?.toString()).toBe("hello")
 
     const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: 500, clientY: 5 })
@@ -218,19 +204,16 @@ describe("a label that is its own to format", () => {
     expect(window.getSelection()?.isCollapsed).toBe(true)
   })
 
-  it("sizes the box from the measurement of what the field holds, so the commit lands on it", async () => {
+  it("sizes the box from the measured runs, so the commit matches", async () => {
     const element = autoNode({ $type: "text", text: "hello" })
     const onEditResize = vi.fn()
     await act(async () => {
       root.render(<MindmapNode element={element} editing onEditEnd={vi.fn()} onEditResize={onEditResize} />)
     })
     const mount = container.querySelector<HTMLElement>("[data-mm-editor]")!
-    // The field's own height is not what a formatted label is sized by: the measurer renders the
-    // same runs into the same box, so its answer is the one the commit will land on.
     Object.defineProperty(mount, "scrollHeight", { configurable: true, get: () => 999 })
     onEditResize.mockClear()
 
-    // The label opens selected whole, so the break replaces it: the box is now a blank line's.
     key(editorDom(), "Enter", { shiftKey: true })
 
     const expected = measureFor(element, { text: "\n", runs: plainRuns("\n") })

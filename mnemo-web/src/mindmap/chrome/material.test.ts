@@ -16,9 +16,6 @@ describe("branch material", () => {
   })
 
   it("writes both fields whichever material is picked", () => {
-    // Defaults are merged onto whatever the canvas already carries, so a material that only named
-    // the field it changed would leave the other one behind from the material before it and produce
-    // a combination nobody picked.
     for (const entry of BRANCH_MATERIALS) {
       const written = edgeDefaultsFor(entry.value)
       expect(written.widthProfile).toBeDefined()
@@ -27,7 +24,6 @@ describe("branch material", () => {
   })
 
   it("keeps a taper a taper whatever it is routed along", () => {
-    // A taper can follow any of the three routes, so the width profile is what names it.
     expect(materialOf({ widthProfile: "taper", routing: "orthogonal" })).toBe("taper")
   })
 })

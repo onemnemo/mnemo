@@ -24,7 +24,6 @@ const edge = (id: string, fromId: string, toId: string, extra: Partial<SceneEdge
 describe("finding the edge under a point", () => {
   it("finds a straight edge along its length", () => {
     const straight = edge("s", "a", "b", { routing: "straight" })
-    // Both boxes are 40 tall at y = 0, so the line runs at y = 20 between them.
     expect(hitEdge({ edges: [straight], boxOf, point: { x: 200, y: 20 }, tolerance: 6 })).toBe("s")
   })
 
@@ -34,10 +33,6 @@ describe("finding the edge under a point", () => {
   })
 
   it("follows a curve rather than the chord between its ends", () => {
-    // Leaves a's right edge at (100, 20) and enters c's left edge at (300, 220), bowing flat before
-    // it turns. A quarter of the way along the chord is (150, 70); the curve is up at about y = 41
-    // there, which is a miss at a click's tolerance and a hit at the curve's own height. The
-    // midpoints are deliberately not used: the S is symmetric and passes through the chord's.
     const curved = edge("c", "a", "c", { routing: "curve" })
 
     expect(hitEdge({ edges: [curved], boxOf, point: { x: 150, y: 70 }, tolerance: 6 })).toBeNull()
@@ -45,8 +40,6 @@ describe("finding the edge under a point", () => {
   })
 
   it("takes the nearest when several are in range", () => {
-    // Edges leaving one parent share a start point, so first-match would always answer with
-    // whichever happened to be earlier in the document.
     const up = edge("up", "a", "b", { routing: "straight" })
     const down = edge("down", "a", "c", { routing: "straight" })
 

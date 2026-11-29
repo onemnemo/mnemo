@@ -1,8 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Exercises replacement consent through the overlay that owns the import call.
- */
 
 import { act, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -59,7 +56,6 @@ const api = vi.hoisted(() => {
   }
 })
 
-// Keep query keys real while replacing the hook that needs a provider.
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
@@ -198,8 +194,6 @@ describe("the mindmap transfer overlay's conflict choice", () => {
 })
 
 describe("the mindmap transfer overlay's post-import warnings", () => {
-  // Only a .mnemo package's import adapter ever attaches a post-import warning; the
-  // mocked format list here is already .mnemo-only, matching that.
   it("folds a warning into the completion toast and flips it to a warning tone", async () => {
     openImportDialog()
     await chooseFiles("Study.mnemo")

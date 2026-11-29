@@ -1,4 +1,3 @@
-/** Maps made this session that are not opened yet, so only a new map gets the rename and the starter card. */
 const fresh = new Set<string>()
 
 export const markFresh = (id: string): void => void fresh.add(id)

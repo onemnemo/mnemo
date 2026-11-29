@@ -1,9 +1,3 @@
-/**
- * What is inside the line bar's flyouts: a heading, a row of samples, and each end's caps.
- *
- * The node and edge bars stack full-width panels instead; their pieces live in ./panel.
- */
-
 import type { ReactNode } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
@@ -16,14 +10,7 @@ import { CAPS } from "./choices"
 import { FlyoutPanel } from "./FlyoutPanel"
 import { EndsGlyph } from "./glyphs"
 
-/**
- * A slot whose choices are too many to lay out on the bar.
- *
- * The face is the value the selection holds now, so an unopened control still says what the thing
- * is, and the caret says there is more behind it. The wrapper is `relative` because the panel
- * positions against the nearest positioned ancestor, and the control that owns a flyout is the one
- * that has to be it.
- */
+// The wrapper is relative because the flyout positions against it.
 export function Popped({
   label,
   face,
@@ -36,7 +23,6 @@ export function Popped({
   face: ReactNode
   open: boolean
   onOpen: (open: boolean) => void
-  /** A fixed width for the panel, for one whose rows should not set it themselves. */
   width?: string
   children: ReactNode
 }) {
@@ -57,7 +43,6 @@ export function Popped({
   )
 }
 
-/** One family of values inside a panel, under its name. */
 export function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className="px-1 pb-1.5 last:pb-0.5">
@@ -69,12 +54,7 @@ export function Group({ label, children }: { label: string; children: ReactNode 
   )
 }
 
-/**
- * One value inside a panel.
- *
- * It grows to fill its row rather than being the bar's fixed square, so a row of three and a row of
- * four still line up down both edges of the panel.
- */
+// Fills its row so rows still line up.
 export function Cell({
   label,
   active,
@@ -103,14 +83,7 @@ export function Cell({
   )
 }
 
-/**
- * One end of an edge, and the three things it can be.
- *
- * The end's name is on the row rather than only in a tooltip, because two rows of the same three
- * glyphs are otherwise told apart only by which way they point, and at twenty pixels that is a
- * detail to squint at rather than a label to read. Each choice is drawn as the whole edge with the
- * cap on the end being set, so a picked value and the slot's face show the same picture.
- */
+// The name sits on the row since the two rows differ only by direction.
 export function CapRow({
   label,
   end,

@@ -16,15 +16,11 @@ import { useMinimapAuto } from "./useMinimapAuto"
 import { NEXT_MODE, useMinimapShown, type MinimapMode } from "./useMinimapShown"
 import { ZoomMenu } from "./ZoomMenu"
 
-/**
- * The strip, and the strip with the map card over it. The zoom menu is left to overlap rather than
- * growing the box, which would move a toolbar docked on the right.
- */
+// The zoom menu overlaps the card. Growing the box would move a docked toolbar.
 const STRIP = 40
 const WITH_CARD = STRIP + 6 + 132
 
 export interface MindmapViewDockProps {
-  /** The live camera scale, for the readout. Settled rather than per frame. */
   zoom: number
   onZoomBy: (factor: number) => void
   onZoomReset: () => void
@@ -32,14 +28,11 @@ export interface MindmapViewDockProps {
   scene: Scene
   runtime: Held<CanvasRuntime>
   pane: Held<HTMLElement>
-  /** Where the canvas hands every camera change. The dock feeds the minimap and the Auto rule from it. */
   sink: MinimapSink
   selected: ReadonlySet<string>
-  /** The dock's box, which a docked toolbar keeps clear of. */
   ref?: Ref<HTMLDivElement>
 }
 
-/** The bottom-right corner: the minimap card over a strip of view controls, and the zoom menu. */
 export function MindmapViewDock({
   zoom,
   onZoomBy,
@@ -54,8 +47,7 @@ export function MindmapViewDock({
 }: MindmapViewDockProps) {
   const t = useT()
   const fitChord = useShortcutChord("mindmap.recenter")
-  // While the view is dragged on the minimap, Auto waits: the drag can bring the whole map into view,
-  // and the card must not leave from under the pointer holding it.
+  // Auto waits during a minimap drag because the drag can bring the map into view.
   const held = useRef(false)
   const { offScreen, onCamera: checkAuto } = useMinimapAuto(scene, runtime, pane, held)
   const { mode, shown: wanted, setMode } = useMinimapShown(offScreen)
@@ -66,8 +58,7 @@ export function MindmapViewDock({
   const panel = useRef<HTMLDivElement>(null)
   const readout = useRef<HTMLButtonElement>(null)
 
-  // Placed without motion until the camera has first settled, so a map that opens zoomed in does not
-  // show the card rising in.
+  // No motion until the camera settles so a map opened zoomed in does not animate the card.
   const [settled, setSettled] = useState(false)
   const heard = useRef(false)
 
@@ -126,8 +117,7 @@ export function MindmapViewDock({
       if (event.key !== "Escape" || isEditableTarget(event.target)) {
         return
       }
-      // Taken before the canvas hears it, which would otherwise clear the selection, and before an open
-      // selection panel's own window listener, so one Escape closes one thing.
+      // Taken before the canvas so one Escape closes one thing.
       event.stopImmediatePropagation()
       setMenu(false)
     }
@@ -139,8 +129,6 @@ export function MindmapViewDock({
     }
   }, [menu])
 
-  // Opened from the keyboard, the focus moves into the menu; closed with it inside, it comes back to
-  // the readout rather than being stranded in an inert panel.
   useLayoutEffect(() => {
     const button = readout.current
     if (menu && button && document.activeElement === button && button.matches(":focus-visible")) {
@@ -254,7 +242,6 @@ export function MindmapViewDock({
   )
 }
 
-/** On, Auto or Off, one press to the next. On is pressed, Auto wears a badge, Off is struck through. */
 function MapButton({ mode, next, onClick }: { mode: MinimapMode; next: MinimapMode; onClick: () => void }) {
   const t = useT()
   const auto = mode === "Auto"

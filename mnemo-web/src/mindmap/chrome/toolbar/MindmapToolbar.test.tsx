@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The toolbar, mounted. The stores are left as they are: with no bundle loaded a translation is its
- * own key, which is what the labels below are, and with no catalog loaded a tool has no chord.
- */
-
 import { act, createRef } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -147,7 +142,6 @@ describe("the toolbar", () => {
     key({ key: "4" })
 
     expect(all.onShape).toHaveBeenCalledWith("hexagon")
-    // Left open, the shelf would take the next digit as another shape.
     expect(isOpen("ToolShape")).toBe(false)
     expect(reachedMap).not.toHaveBeenCalled()
   })
@@ -383,7 +377,7 @@ describe("the toolbar", () => {
     expect(document.activeElement).toBe(button("ToolPan"))
   })
 
-  it("wears the lasso while the select tool is set to it", () => {
+  it("shows the lasso icon while the select tool is set to it", () => {
     mount({ selectMode: "lasso" })
 
     const tray = stage.querySelector('[role="group"][aria-label="ToolSelect"]')!
@@ -392,7 +386,7 @@ describe("the toolbar", () => {
     expect(tool.querySelector("path")?.getAttribute("d")).toContain("M10.89 13.82")
   })
 
-  it("wears the shape it will plant", () => {
+  it("shows the shape it will plant", () => {
     mount({ shape: "hexagon" })
 
     expect(button("ToolShape").querySelector("svg[data-shape]")?.getAttribute("data-shape")).toBe("hexagon")
@@ -413,7 +407,7 @@ describe("the toolbar", () => {
     expect(all.onEdge).toHaveBeenCalledWith("left")
   })
 
-  it("carries the bar on a capture held by the pane, and docks where it is let go", () => {
+  it("moves the bar on a capture held by the pane, and docks where it is let go", () => {
     const all = mount()
     const capture = vi.fn()
     stage.setPointerCapture = capture

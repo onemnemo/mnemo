@@ -13,7 +13,6 @@ const VIEWS: readonly { id: LibraryView; icon: IconName; labelKey: string }[] = 
   { id: "list", icon: "list", labelKey: "ViewList" },
 ]
 
-/** The shared toolbar with the map sort and the grid or list switch. */
 export function LibraryToolbar({ label, searchPlaceholder }: { label: string; searchPlaceholder: string }) {
   const t = useT()
   const mm = (key: string, params?: Record<string, string | number>) => t("Mindmap", key, params)

@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * Checks that node and frame edits flush on blur, unmount, and window shutdown, that opening one
- * does not close it, and that a root is drawn as the rung it resolved to.
- *
- * A node label here is the textarea that stands in until the editor chunk arrives, which is what a
- * synchronous render sees; the editor itself is NodeEditor.test.tsx's.
- */
-
 import { StrictMode, act, useState } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -135,8 +127,6 @@ describe("a node label being edited", () => {
   })
 
   it("stays open when React tears the mount effect down and sets it back up", async () => {
-    // StrictMode does this in development to prove an effect's teardown is something its setup
-    // undoes. The flush is not, so running it there closes the field in the frame it opens.
     const onEditEnd = vi.fn()
     act(() =>
       root.render(
@@ -145,8 +135,6 @@ describe("a node label being edited", () => {
         </StrictMode>,
       ),
     )
-    // Past the tick the teardown's flush was queued on, or this passes against a flush that was
-    // only deferred and never called off.
     await act(async () => {})
 
     expect(onEditEnd).not.toHaveBeenCalled()
@@ -202,14 +190,11 @@ describe("a node label being edited", () => {
     const draining = runShutdown().then(() => {
       drained = true
     })
-    // Wait a macrotask so the assertion does not depend on how far act drains the handshake
-    // promise chain.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
 
     expect(onEditEnd).toHaveBeenCalled()
-    // The handshake must wait for the write before allowing the host to close.
     expect(drained).toBe(false)
 
     land()
@@ -358,7 +343,6 @@ describe("a line label", () => {
 describe("the box under a label being typed into", () => {
   const hostBox = (): HTMLElement => container.querySelector<HTMLElement>(".mm-node")!
 
-  /** A node whose box is exactly what its own label measures to, which is how the projector makes one. */
   const autoNode = (text: string) => {
     const seed = node({ content: { $type: "text", text }, text: { lines: [text], fontSize: 14, fontWeight: 500, lineHeight: 19, letterSpacing: "-0.005em" } })
     const measured = measureFor(seed, { text })
@@ -384,9 +368,6 @@ describe("the box under a label being typed into", () => {
     const box = hostBox()
     const opened = box.style.width
 
-    // A field that answers for the width it has right now, which is what a real one does. Asked
-    // before the new width is written it reports the line count of the box a keystroke ago, and the
-    // box and the text it holds spent every keystroke disagreeing by a line.
     Object.defineProperty(field, "scrollHeight", {
       configurable: true,
       get: () => (box.style.width === opened ? 38 : 19),
@@ -441,7 +422,6 @@ describe("the box under a label being typed into", () => {
     const before = hostBox().style.width
 
     type(container.querySelector("textarea")!, "a much longer label")
-    // Escape leaves the document alone, so this node re-renders on the size it always had.
     act(() => root.render(<MindmapNode element={element} onEditEnd={vi.fn()} />))
 
     expect(hostBox().style.width).toBe(before)
@@ -451,7 +431,6 @@ describe("the box under a label being typed into", () => {
     const opened = autoNode("Io")
     const label = "Ganymede, the largest moon"
     const committed = autoNode(label)
-    // Wraps to a second line, so the height the commit lands on differs from the one it opened on.
     expect(committed.height).toBeGreaterThan(opened.height)
 
     function Route() {
@@ -491,7 +470,6 @@ describe("the box under a label being typed into", () => {
 })
 
 describe("a root's box", () => {
-  /** The body, which is the one child of the host that carries the rung's own look. */
   const bodyOfNode = (): HTMLElement => container.querySelector<HTMLElement>(".mm-node > div.relative")!
 
   it("is the lifted card on the rung it resolves to by default", () => {

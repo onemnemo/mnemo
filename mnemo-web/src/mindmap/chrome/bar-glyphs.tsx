@@ -1,8 +1,3 @@
-/**
- * The previews on the selection bars and their panels, drawn at the sizes the bars are designed at.
- * The flyouts that arm a tool keep the smaller ones in glyphs.tsx.
- */
-
 import type { ArrowCap, EdgeRouting, LineStyle } from "../model/document"
 
 const DASH: Record<LineStyle, string | undefined> = {
@@ -12,7 +7,6 @@ const DASH: Record<LineStyle, string | undefined> = {
   double: undefined,
 }
 
-/** A line pattern `width` wide, at the given stroke weight. */
 export function PatternGlyph({ line, width, weight }: { line: LineStyle; width: number; weight: number }) {
   const end = width - 3
   return (
@@ -48,7 +42,6 @@ function RoutePath({ routing, width }: { routing: EdgeRouting; width: number }) 
   )
 }
 
-/** How an edge travels between two nodes, drawn between two dots. */
 export function RoutePreview({ routing }: { routing: EdgeRouting }) {
   return (
     <svg width={44} height={26} viewBox="0 0 44 26" aria-hidden>
@@ -59,7 +52,6 @@ export function RoutePreview({ routing }: { routing: EdgeRouting }) {
   )
 }
 
-/** The route alone, small enough for the bar. */
 export function RouteFace({ routing }: { routing: EdgeRouting }) {
   return (
     <svg width={22} height={14} viewBox="0 0 44 26" aria-hidden>
@@ -68,7 +60,6 @@ export function RouteFace({ routing }: { routing: EdgeRouting }) {
   )
 }
 
-/** A cap drawn at x = 8 pointing left; mirrored for the far end. */
 function Cap({ cap }: { cap: ArrowCap }) {
   if (cap === "arrow") {
     return <path d="M13 2 8 7l5 5" fill="none" />
@@ -79,7 +70,6 @@ function Cap({ cap }: { cap: ArrowCap }) {
   return null
 }
 
-/** One end's choice, on a stub of line; `end` mirrors it to point right. */
 export function CapPreview({ cap, end }: { cap: ArrowCap; end: boolean }) {
   return (
     <svg
@@ -99,7 +89,6 @@ export function CapPreview({ cap, end }: { cap: ArrowCap; end: boolean }) {
   )
 }
 
-/** Both ends on one stub, for the bar. */
 export function EndsFace({ start, end }: { start: ArrowCap; end: ArrowCap }) {
   return (
     <svg

@@ -1,15 +1,6 @@
 import type { IconName } from "@/components/icon/icon-registry"
 import type { TranslateFn } from "@/i18n/types"
 
-/**
- * The library's verbs, described once.
- *
- * A card's overflow button and its right-click menu are two Radix families that cannot
- * share components, so they share this instead: one list, rendered twice. Every handler
- * is injected, which keeps the list free of React, of the router and of the transfer
- * store, and lets a test read the whole menu without a DOM.
- */
-
 export interface LibraryMenuItem {
   readonly kind: "item"
   readonly id: string
@@ -42,7 +33,6 @@ export interface FolderMenuHandlers {
   readonly remove: () => void
 }
 
-/** A map offers the same four verbs wherever it is drawn: card, row, or recent strip. */
 export function mapMenuItems({ t, on }: { t: TranslateFn; on: MapMenuHandlers }): readonly LibraryMenuEntry[] {
   const mm = (key: string) => t("Mindmap", key)
 
@@ -56,14 +46,12 @@ export function mapMenuItems({ t, on }: { t: TranslateFn; on: MapMenuHandlers })
   ]
 }
 
-/** Filing happens by drag, not from a menu. Export is offered only when there are maps under the folder. */
 export function folderMenuItems({
   t,
   mapCount,
   on,
 }: {
   t: TranslateFn
-  /** Maps anywhere beneath the folder. */
   mapCount: number
   on: FolderMenuHandlers
 }): readonly LibraryMenuEntry[] {

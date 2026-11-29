@@ -1,14 +1,8 @@
-/**
- * The lasso gesture: a loop recorded in canvas space and drawn over the pane as it grows, so a wheel
- * zoom or pan mid-loop moves it with the map.
- */
-
 import type { Point } from "../model/scene"
 import { loopBounds } from "./lasso"
 
 export const SVG_NS = "http://www.w3.org/2000/svg"
 
-/** Pane pixels between recorded points. As smooth as the eye can tell, and cheap to test. */
 const STEP = 3
 
 export interface LassoSurface {
@@ -24,10 +18,8 @@ export interface LassoDrag<Intent> {
   readonly intent: Intent
   readonly points: Point[]
   readonly overlay: SVGPathElement
-  /** The path drawn so far, and where its first point sat when it was, to tell whether the camera moved. */
   drawn: string
   anchor: Point
-  /** The pointer's last client position, to redraw from when the camera moves under a still pointer. */
   client: { x: number; y: number }
 }
 
@@ -59,7 +51,6 @@ export function moveLasso<Intent>(surface: LassoSurface, drag: LassoDrag<Intent>
   const step = Math.hypot(at.x - last.x, at.y - last.y) * surface.zoom() >= STEP
   const anchor = surface.toPane(drag.points[0])
   if (anchor.x !== drag.anchor.x || anchor.y !== drag.anchor.y) {
-    // The camera moved under the loop, so every point sits somewhere new on screen.
     if (step) {
       drag.points.push(at)
     }
@@ -80,7 +71,6 @@ export function moveLasso<Intent>(surface: LassoSurface, drag: LassoDrag<Intent>
   drag.overlay.setAttribute("d", `${drag.drawn}Z`)
 }
 
-/** The finished loop, or null when it was only a wobble, which is a click. A straight stroke is kept. */
 export function endLasso<Intent>(
   surface: LassoSurface,
   drag: LassoDrag<Intent>,

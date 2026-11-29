@@ -14,7 +14,6 @@ import {
 
 const box = (x: number, y: number, width = 100, height = 40): ElementBox => ({ x, y, width, height })
 
-/** A plain node: text with a coloured rule under it, and almost no box around it. */
 const plain = (x: number, y: number, underline = 3.5): ElementBox => ({
   x,
   y,
@@ -33,9 +32,7 @@ describe('choosing where an edge attaches', () => {
     expect(a.tx).toBe(400)
   })
 
-  it('mirrors when the target is to the left, which a balanced map needs on half its branches', () => {
-    // The spike anchored right-to-left always, which is correct for a left-to-right flow chart and
-    // wrong for a map that fans both ways from its root.
+  it('mirrors when the target is to the left', () => {
     const a = anchorsFor(box(400, 0), box(0, 0))
 
     expect(a.axis).toBe('x')
@@ -45,22 +42,18 @@ describe('choosing where an edge attaches', () => {
   })
 
   it('attaches sideways only when the horizontal gap clearly dominates', () => {
-    // The horizontal offset is discounted before the comparison, so a merely-larger horizontal gap
-    // is not enough: a diagonal child sprouts from underneath rather than from the flank.
     expect(anchorsFor(box(0, 0), box(400, 60)).axis).toBe('x')
     expect(anchorsFor(box(0, 0), box(300, 300)).axis).toBe('y')
     expect(anchorsFor(box(0, 0), box(100, 400)).axis).toBe('y')
   })
 
   it('needs the horizontal gap to beat the vertical one by about a third', () => {
-    // Pinning the threshold itself: at exactly 4:3 it is still sideways, just past it is not.
     const centred = (x: number, y: number): ElementBox => ({ x, y, width: 0, height: 0 })
     expect(anchorsFor(centred(0, 0), centred(400, 300)).axis).toBe('x')
     expect(anchorsFor(centred(0, 0), centred(400, 301)).axis).toBe('y')
   })
 
   it('gives both ends the same axis', () => {
-    // An edge that leaves sideways and arrives from above is a corner, not a curve.
     for (const target of [box(400, 30), box(-400, 30), box(20, 500), box(20, -500)]) {
       const a = anchorsFor(box(0, 0), target)
       expect(a.axis).toBe(a.axis)
@@ -113,9 +106,6 @@ describe('a plain node', () => {
   })
 
   it('is met at its rule when the edge comes in vertically too', () => {
-    // The defect this file was rewritten for: the correction was applied on the horizontal branch
-    // and skipped on the vertical one, so a child stacked under its parent had its branch stop at
-    // the invisible top of a text box, leaving a seam between the line and the word.
     const target = plain(20, 500)
     const a = anchorsFor(box(0, 0), target)
 
@@ -147,8 +137,6 @@ describe('routings', () => {
 
     expect(shape.stroke.kind).toBe('cubic')
     if (shape.stroke.kind !== 'cubic') return
-    // Horizontal attachment, so the control points share their endpoint's y and the curve leaves
-    // and arrives level.
     expect(shape.stroke.c1y).toBe(a.sy)
     expect(shape.stroke.c2y).toBe(a.ty)
   })
@@ -180,7 +168,6 @@ describe('routings', () => {
 
     expect(shape.stroke.kind).toBe('polyline')
     if (shape.stroke.kind !== 'polyline') return
-    // A bend here would be a wiggle rather than a corner.
     expect(shape.stroke.points).toHaveLength(2)
   })
 
@@ -198,7 +185,6 @@ describe('routings', () => {
     const shape = edgeShape('curve', a)
     const chordMid = { x: (a.sx + a.tx) / 2, y: (a.sy + a.ty) / 2 }
 
-    // Only y coincides here; a curve pulls its midpoint off the chord along the free axis.
     expect(shape.label.y).toBeCloseTo(chordMid.y, 6)
     expect(shape.label.x).toBeCloseTo(chordMid.x, 6)
   })
@@ -232,8 +218,6 @@ describe('a branch', () => {
 
     expect(shape.stroke.kind).toBe('ribbon')
     if (shape.stroke.kind !== 'ribbon') return
-    // Horizontal attachment, so the ribbon thickens vertically: the two source-side points sit 8
-    // apart and the two target-side points 2 apart.
     const sourceSpread = Math.abs(shape.stroke.outbound[0].y - shape.stroke.inbound[3].y)
     const targetSpread = Math.abs(shape.stroke.outbound[3].y - shape.stroke.inbound[0].y)
     expect(sourceSpread).toBeCloseTo(8, 6)
@@ -256,7 +240,6 @@ describe('a branch', () => {
     expect(stroke.stroke.kind).toBe('cubic')
     expect(widened.stroke.kind).toBe('ribbon')
     if (stroke.stroke.kind !== 'cubic' || widened.stroke.kind !== 'ribbon') return
-    // The ribbon's two edges straddle the stroke, so their mean is the stroke itself.
     expect((widened.stroke.outbound[0].y + widened.stroke.inbound[3].y) / 2).toBeCloseTo(stroke.stroke.sy, 6)
   })
 })
@@ -279,7 +262,6 @@ describe('path data', () => {
     const path = strokeToPathData(branchShape('curve', a, 7, 2).stroke)
 
     expect(path.endsWith('Z')).toBe(true)
-    // Out along one edge and back along the other: two curves, not one.
     expect(path.split('C')).toHaveLength(3)
   })
 })
@@ -295,8 +277,6 @@ describe('cap placement', () => {
   })
 
   it('takes its direction from the curve, not from the chord between the boxes', () => {
-    // The attachment is horizontal, so the curve arrives level however far apart the ends are
-    // vertically. An arrowhead following the chord would come in at a visible angle to its own line.
     const caps = capsOf(edgeShape('curve', a).stroke)!
 
     expect(Math.sin(caps.end.angle)).toBeCloseTo(0, 6)
@@ -313,7 +293,6 @@ describe('cap placement', () => {
     const vertical = anchorsFor(box(0, 0), box(20, 500))
     const caps = capsOf(edgeShape('orthogonal', vertical).stroke)!
 
-    // The final leg of a vertically attached elbow runs down, so the cap points down.
     expect(Math.abs(Math.cos(caps.end.angle))).toBeCloseTo(0, 6)
   })
 
@@ -344,7 +323,6 @@ describe('railsFor', () => {
   })
 
   it('straddles the line it was offset from, rather than sitting to one side of it', () => {
-    // Both boxes are level here, so the curve between them runs flat and the rails land either side.
     const [one, other] = railsOf(6)
     const centre = edgeShape('curve', straight).stroke
 
@@ -369,7 +347,7 @@ describe('railsFor', () => {
     expect(isFilled(railsFor(edgeShape('curve', straight).stroke, 4))).toBe(false)
   })
 
-  it('leaves a ribbon alone, because a taper doubled is a shape with a hole in it', () => {
+  it('leaves a ribbon alone', () => {
     const ribbon = branchShape('curve', straight, 7, 2).stroke
 
     expect(railsFor(ribbon, 4)).toBe(ribbon)
@@ -380,7 +358,6 @@ describe('railsFor', () => {
     const stroke = railsFor(edgeShape('orthogonal', corner).stroke, 5)
     if (stroke.kind !== 'rails') throw new Error('expected rails')
 
-    // A normal taken from the segment before each point would pinch the inside of the turn.
     const [left, right] = stroke.rails
     for (let i = 0; i < left.length; i++) {
       expect(Math.hypot(left[i].x - right[i].x, left[i].y - right[i].y)).toBeCloseTo(5, 6)

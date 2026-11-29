@@ -1,16 +1,3 @@
-/**
- * Taking a piece of a map away with you, and putting it down again.
- *
- * A copy is a spec rather than a list of ids. The add op already knows how to plant a nested subtree
- * and hand back the ids it made, so a paste of a forty-node branch is one op and one undo step, and
- * nothing has to walk the tree a second time on the way back in. No id crosses over, which is what
- * makes a paste a copy and not a second name for the same node.
- *
- * A spec holds content, position, style, collapsed state and a ref for each selected node, and the
- * style and label of the line to each copied child. Link lines between two copied nodes travel beside the specs, naming
- * their ends by ref, because the add op is the only place those nodes have a name before they exist.
- */
-
 import { edgeKind, type ElementContent, type ElementStyle, type MindmapDocument, type MindmapEdge } from "../model/document"
 import type { DrawnLook } from "../scene/project"
 import type { LinkSpec, NodeSpec } from "../model/ops"
@@ -22,7 +9,6 @@ export interface Placement {
   y: number
 }
 
-/** A capture, and the nodes it was taken from, so a cut removes exactly what it carried off. */
 export interface Capture {
   ids: string[]
   specs: NodeSpec[]
@@ -31,33 +17,15 @@ export interface Capture {
 
 export const EMPTY_CAPTURE: Capture = { ids: [], specs: [], links: [] }
 
-/** Refs on selected nodes start with this. The others name only the end of a copied link line. */
 const SELECTED_REF = "n"
 const LINK_END_REF = "l"
 
-/** The ids a paste made for the nodes that were selected when the copy was taken. */
 export function pastedSelection(createdIds: Readonly<Record<string, string>>): string[] {
   return Object.entries(createdIds)
     .filter(([ref]) => ref.startsWith(SELECTED_REF))
     .map(([, id]) => id)
 }
 
-/**
- * Everything worth copying out of a selection.
- *
- * Only nodes: a shape, a caption or a frame has no place in a spec, since `add` builds nodes and
- * nothing else. And only the ones nothing else selected already holds, because a subtree brings its
- * children along; without that, selecting a branch and its child would plant the child twice.
- *
- * `placeAt` puts each node where it says. Left out, the copy has no coordinates at all, and since
- * layout here is freeform until an arrange is asked for, that means the whole thing lands on the
- * origin in a heap. So every caller passes one: a duplicate offsets from the original, and a copy
- * records where it was so a later paste can move it somewhere as a piece.
- *
- * `lookOf` gives each node the style it is drawn with and the colour of the line into it. Without it
- * a node and its line keep only what is stored on them, and whatever the template or the branch gave
- * them is worked out again where they land.
- */
 export function captureSelection(
   document: MindmapDocument,
   hierarchy: Hierarchy,
@@ -134,11 +102,6 @@ export function captureSelection(
   return capture
 }
 
-/**
- * What a copy of this selection says about the part it leaves behind: nothing when every selected
- * element is a node and no line is selected, "nodes-only" when some came along, and "nothing" when
- * none could.
- */
 export function copyShortfall(
   hierarchy: Hierarchy,
   ids: Iterable<string>,
@@ -158,7 +121,6 @@ export function copyShortfall(
   return captured.specs.length > 0 ? "nodes-only" : "nothing"
 }
 
-/** The ones with no selected ancestor above them, in the order they were given. */
 export function topLevelIds(hierarchy: Hierarchy, ids: readonly string[]): string[] {
   const within = new Set(ids)
   return ids.filter((id) => {
@@ -173,14 +135,6 @@ export function topLevelIds(hierarchy: Hierarchy, ids: readonly string[]): strin
   })
 }
 
-/**
- * Where each node of a duplicate lands, a fixed step from where its original is drawn.
- *
- * Drawn position first and stored position second, because an unpinned node's stored coordinates are
- * whatever the last layout left there and the copy has to appear beside what is on screen. A node
- * inside a collapsed branch is drawn nowhere at all, so for those the stored pair is the only answer
- * there is, and it is the right one: they are invisible either way and the next expand lays them out.
- */
 export function offsetPlacement(
   document: MindmapDocument,
   drawn: Iterable<{ id: string; x: number; y: number }>,
@@ -202,24 +156,11 @@ export function offsetPlacement(
   }
 }
 
-/**
- * Where the first copied node was, or null when it was not placed.
- *
- * A paste puts this node on the spot it was given and moves the rest with it. Its children can sit to
- * the left of it or above it, so lining up the corner of the whole copy instead would put the node
- * itself somewhere else, sometimes on top of its new parent.
- */
 export function captureAnchor(specs: readonly NodeSpec[]): Placement | null {
   const xy = specs[0]?.xy
   return xy ? { x: xy[0], y: xy[1] } : null
 }
 
-/**
- * The same copy, moved.
- *
- * As one piece, so a pasted branch arrives looking like the branch it was taken from rather than as a
- * fan the layout has to be asked to sort out.
- */
 export function translated(specs: readonly NodeSpec[], dx: number, dy: number): NodeSpec[] {
   return specs.map((spec) => ({
     ...spec,
@@ -228,14 +169,6 @@ export function translated(specs: readonly NodeSpec[], dx: number, dy: number): 
   }))
 }
 
-/**
- * The same copy, with the app's guesses at position marked as guesses.
- *
- * The coordinates inside a copy are the shape it was taken from rather than a spot anyone pointed at,
- * so an arrange should be free to flow them. Whether that goes for the tops as well is the caller's to
- * say: a branch put into a tree belongs to that tree, but one put down on open canvas is a cluster of
- * its own, and where it landed is the whole of what was chosen about it.
- */
 export function unpinned(specs: readonly NodeSpec[], tops = true): NodeSpec[] {
   return specs.map((spec) => ({
     ...spec,
@@ -244,32 +177,15 @@ export function unpinned(specs: readonly NodeSpec[], tops = true): NodeSpec[] {
   }))
 }
 
-/* -------------------------------------------------------------------------- */
-/* What is being held                                                         */
-/* -------------------------------------------------------------------------- */
-
-/** What the clipboard holds. `size` is the drawn size of the first copied node, if it was drawn. */
 export interface HeldCopy {
   specs: readonly NodeSpec[]
   links: readonly LinkSpec[]
   size: { width: number; height: number } | null
-  /** Where each copied node was drawn, in the frame of the copy's own coordinates. */
   footprint: readonly PlacedBox[]
 }
 
 let held: HeldCopy = { specs: [], links: [], size: null, footprint: [] }
 
-/**
- * The last copy, kept for the session.
- *
- * Outside React, so a copy survives leaving the map: taking a branch out of one map and putting it
- * into another is the reason to have a clipboard at all, and a copy that emptied itself on the way
- * between them would only ever work within one document. Not the system clipboard, because a subtree
- * is not text and the shape of it would not survive the trip.
- *
- * A paste lines the copy up beside a parent on either side and centres it on the pointer by `size`,
- * and tells what it would land on by `footprint`.
- */
 export function holdCopy(copy: HeldCopy): void {
   held = copy
 }
@@ -278,7 +194,6 @@ export function heldCopy(): HeldCopy {
   return held
 }
 
-/** The boxes the copied nodes and everything beneath them were drawn in. */
 export function footprintOf(
   ids: readonly string[],
   hierarchy: Hierarchy,
@@ -294,7 +209,6 @@ export function footprintOf(
   return footprint
 }
 
-/** What a capture reads about each node, looked up once for the whole document. */
 interface NodeFacts {
   contents: ReadonlyMap<string, ElementContent>
   styles: ReadonlyMap<string, ElementStyle>

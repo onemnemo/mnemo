@@ -42,7 +42,6 @@ interface Drawn {
   readonly color: string
   readonly weight: number
   readonly clipped: boolean
-  /** How many rectangles the path held, and the fill rule it was filled with. */
   readonly parts: number
   readonly rule?: CanvasFillRule
   readonly alpha: number
@@ -70,7 +69,7 @@ const line = () =>
     },
   })
 
-/** Records what a real context would have painted, since jsdom has no 2D context to ask. */
+// jsdom has no 2D context so this records the calls instead.
 function recorder(): MinimapContext & { drawn: Drawn[] } {
   const drawn: Drawn[] = []
   let pending = { x: 0, y: 0, width: 0, height: 0 }
@@ -141,12 +140,10 @@ function recorder(): MinimapContext & { drawn: Drawn[] } {
   return context
 }
 
-/** Colours come back tagged, so anything unresolved stands out in an assertion. */
 const resolve = (color: string) => `[${color}]`
 
 describe("the projection", () => {
   it("centres the map in the box with air around it", () => {
-    // Square content in a wider box: the height is the binding side, and the spare width is split.
     const map = projectMinimap([element({ width: 200, height: 200 })], BOX.width, BOX.height)!
 
     const left = map.offsetX
@@ -154,7 +151,6 @@ describe("the projection", () => {
     expect(left).toBeGreaterThan(0)
     expect(right).toBeLessThan(BOX.width)
     expect(left - 0).toBeCloseTo(BOX.width - right, 6)
-    // The padding is content, not a margin on the panel, so the map itself never touches the frame.
     expect(minimapToWorld({ x: 0, y: 0 }, map).y).toBeCloseTo(-80, 6)
   })
 
@@ -175,7 +171,7 @@ describe("the projection", () => {
 })
 
 describe("the swatches", () => {
-  it("draws a line as a stroke instead of filling its bounding rectangle", () => {
+  it("draws a line as a stroke", () => {
     const context = recorder()
     const elements = [
       line(),
@@ -191,7 +187,6 @@ describe("the swatches", () => {
   })
 
   it("keeps a swatch visible however large the map is", () => {
-    // Two nodes a hundred thousand units apart: at that scale a node is a thousandth of a pixel.
     const context = recorder()
     const elements = [element({ id: "a" }), element({ id: "b", x: 100_000, y: 100_000 })]
     const map = projectMinimap(elements, BOX.width, BOX.height)!
@@ -205,7 +200,7 @@ describe("the swatches", () => {
     }
   })
 
-  it("outlines a frame rather than filling it over its own members", () => {
+  it("outlines a frame so its members stay visible", () => {
     const context = recorder()
     const elements = [element({ id: "f", kind: "frame", width: 400, height: 300 }), element({ id: "n", x: 40, y: 40 })]
     const map = projectMinimap(elements, BOX.width, BOX.height)!
@@ -219,8 +214,6 @@ describe("the swatches", () => {
     const context = recorder()
     const elements = [
       element({ id: "a", fill: "var(--accent)", stroke: "var(--line)" }),
-      // What the cascade produces for a branch coloured node: the hue is on the stroke, and the fill
-      // is still the canvas's own paper.
       element({ id: "b", fill: "var(--canvas)", stroke: "var(--branch-3)" }),
       element({ id: "c", fill: "var(--canvas)", stroke: "var(--line)" }),
     ]
@@ -235,8 +228,7 @@ describe("the swatches", () => {
     ])
   })
 
-  it("marks a node nobody has coloured, rather than painting it in the panel's own paper", () => {
-    // The whole of the defect: a map of ordinary nodes showed its coloured roots and nothing else.
+  it("marks a node nobody has coloured in the muted ink", () => {
     const context = recorder()
     const elements = [
       element({ id: "root", fill: "var(--accent)" }),
@@ -273,7 +265,7 @@ describe("the swatches", () => {
     expect(context.drawn.map((swatch) => swatch.color)).toEqual(["[var(--branch-5)]", "[var(--ink-3)]"])
   })
 
-  it("colours a frame by its line rather than by whatever is washed inside it", () => {
+  it("colours a frame by its line", () => {
     const context = recorder()
     const elements = [
       element({ id: "f", kind: "frame", width: 400, height: 300, fill: "var(--branch-2-wash)", stroke: "var(--branch-2)" }),
@@ -297,7 +289,6 @@ describe("the view", () => {
     paintViewport(context, camera, pane, map, BOX, resolve)
 
     const [surround, outline] = context.drawn
-    // The fade covers the whole panel, out to its edge, so it is laid down before the clip.
     expect(surround).toMatchObject({ op: "fill", rule: "evenodd", parts: 2, color: "[var(--canvas)]", alpha: 0.6, clipped: false })
     expect(outline).toMatchObject({ op: "stroke", color: "[var(--accent)]", weight: 1.5, clipped: true, alpha: 1 })
     expect(outline.x).toBeCloseTo(100 * map.scale + map.offsetX, 6)
@@ -361,7 +352,7 @@ describe("the selection rings", () => {
     })
   })
 
-  it("haloes a selected line along its own path rather than boxing it", () => {
+  it("haloes a selected line along its own path", () => {
     const elements = [line()]
     const map = projectMinimap(elements, BOX.width, BOX.height)!
     const rings = recorder()

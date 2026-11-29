@@ -13,16 +13,10 @@ export interface ToolbarShelfProps {
   readonly group: ToolbarGroup
   readonly binding: GroupBinding
   readonly open: boolean
-  /** Top-left in pane pixels. */
   readonly at: Point
-  /** Which way it slides away: toward the bar. */
   readonly travel: Point
 }
 
-/**
- * A group's options on a strip beside the bar, with a caption naming the one pointed at or picked.
- * The caption does the tooltips' job. Mounted while closed so it can slide away, and inert then.
- */
 export function ToolbarShelf({ group, binding, open, at, travel }: ToolbarShelfProps) {
   const t = useT()
   const [pointed, setPointed] = useState<string | null>(null)

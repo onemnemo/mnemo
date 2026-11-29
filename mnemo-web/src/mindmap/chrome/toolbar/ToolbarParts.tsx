@@ -33,7 +33,6 @@ export function ToolButtonWithTray({
 }) {
   const t = useT()
   const group = entry.group ? GROUPS[entry.group] : null
-  // Select's tooltip names the mode it sweeps in, and the key that arms that mode.
   const mode = entry.group === "select" ? (binding?.faceId as SelectMode | undefined) : undefined
   const modeOption = mode ? group?.options.find((option) => option.id === mode) : undefined
   const chord = useShortcutChord(mode ? SELECT_MODE_ACTIONS[mode] : TOOL_ACTIONS[entry.id])
@@ -61,7 +60,6 @@ export function ToolButtonWithTray({
   )
 }
 
-/** What a tool shows: its icon, or for Shapes and Connect, the option it will use next. */
 function ToolFace({ entry, binding, armed }: { entry: ToolEntry; binding: GroupBinding | null; armed: boolean }) {
   if (entry.group === "select" && binding?.faceId === "lasso") {
     return <AppIcon name="lasso" size={18} strokeWidth={1.7} />
@@ -127,7 +125,6 @@ export function Divider({ vertical }: { vertical: boolean }) {
   )
 }
 
-/** The solid square that slides under the armed tool; `at` is its offset along the bar's axis. */
 export function ToolChip({
   at,
   vertical,
@@ -137,7 +134,6 @@ export function ToolChip({
   at: number
   vertical: boolean
   shown: boolean
-  /** False while the bar has not been placed yet, so the chip does not slide in from its default. */
   eased: boolean
 }) {
   return (

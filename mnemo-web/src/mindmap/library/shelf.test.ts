@@ -23,7 +23,6 @@ function map(
   }
 }
 
-/** Root holds "loose"; "work" holds "brief" and nests "deep", which holds "spec". */
 const folders: LibraryFolder[] = [
   { id: "work", name: "Work", parentId: null, order: 0 },
   { id: "deep", name: "Deep", parentId: "work", order: 0 },

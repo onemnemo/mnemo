@@ -18,8 +18,6 @@ describe("what an edge is made of", () => {
   })
 
   it("lets the map's own defaults beat a template's", () => {
-    // The point of the canvas layer. Picking a branch style from the toolbar has to stick even on the
-    // templates that state one, or the control silently fails on exactly the maps that care.
     const style = resolveEdgeStyle(null, "hierarchy", { routing: "curve" }, [orthogonal])
 
     expect(style.routing).toBe("curve")
@@ -77,8 +75,6 @@ describe("ribbon widths", () => {
   })
 
   it("let an explicit thickness name the trunk end and keep the taper", () => {
-    // Scaling rather than replacing: a thickness control that did nothing on the one edge style
-    // people reach for it on is a control that looks broken.
     const plain = ribbonWidths(0, 2, null)
     const thick = ribbonWidths(0, 2, plain.fromWidth * 2)
 

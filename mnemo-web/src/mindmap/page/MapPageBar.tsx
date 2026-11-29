@@ -44,7 +44,6 @@ export interface MapPageBarProps {
   find: MindmapFind
 }
 
-/** The map's chrome in the page bar, the way a note draws its own. */
 export function MapPageBar({
   mapId,
   title,
@@ -119,7 +118,6 @@ export function MapPageBar({
               aria-label={mm("Redo")}
               className={barIconButton()}
             >
-              {/* Redo is undo the other way round, so one drawing serves both. */}
               <AppIcon name="common/undo" size={16} className="-scale-x-100" />
             </button>
             <Hairline />

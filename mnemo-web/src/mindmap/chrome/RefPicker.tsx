@@ -7,11 +7,9 @@ import { useDecksQuery } from "@/flashcards/api"
 import { useT } from "@/i18n/useT"
 import { useNotesQuery } from "@/notes/api"
 
-/** Which library is being picked from. The two reference kinds a node can point at. */
 export type RefTarget = "note" | "flashcard"
 
 export interface RefPickerProps {
-  /** The library to pick from, or null when the picker is shut. */
   target: RefTarget | null
   onPick: (id: string) => void
   onClose: () => void
@@ -20,20 +18,9 @@ export interface RefPickerProps {
 interface Row {
   id: string
   label: string
-  /** What the target has waiting, such as a deck's due count. */
   badge?: string
 }
 
-/**
- * Choosing what a reference node points at.
- *
- * The whole library, filtered as you type, rather than a search that has to come back before it
- * shows anything: both lists are already fetched and cached for the map's existing references, and
- * a map with a handful of notes should not make anyone type to see them.
- *
- * The list is not fetched until the picker opens. A map with no references pays for neither library
- * while it is shut, which is the same rule the resolver on the canvas follows.
- */
 export function RefPicker({ target, onPick, onClose }: RefPickerProps) {
   const t = useT()
   const mm = (key: string) => t("Mindmap", key)
@@ -42,7 +29,6 @@ export function RefPicker({ target, onPick, onClose }: RefPickerProps) {
   const notes = useNotesQuery(target === "note")
   const decks = useDecksQuery(target === "flashcard")
 
-  // A fresh pick starts on the whole list. Whatever narrowed the last one was about that node.
   useEffect(() => {
     setQuery("")
   }, [target])
@@ -51,7 +37,6 @@ export function RefPicker({ target, onPick, onClose }: RefPickerProps) {
     if (target === "note") {
       return (notes.data ?? []).map((note) => ({
         id: note.id,
-        // Untitled is a state a note can be left in, and it still has to be pickable.
         label: note.title.trim() || t("Mindmap", "RefUntitled"),
       }))
     }
@@ -85,7 +70,6 @@ export function RefPicker({ target, onPick, onClose }: RefPickerProps) {
             onChange={(event) => setQuery(event.target.value)}
             placeholder={mm("RefSearchPlaceholder")}
             onKeyDown={(event) => {
-              // Enter takes the first match, so a name typed in full never needs the mouse.
               if (event.key === "Enter" && shown[0]) {
                 onPick(shown[0].id)
               }

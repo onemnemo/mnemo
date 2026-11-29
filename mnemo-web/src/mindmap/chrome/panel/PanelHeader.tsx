@@ -2,7 +2,6 @@ import type { ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 
-/** A panel section's name, with an optional text button on the right. */
 export function PanelHeader({ label, spaced, action }: { label: string; spaced?: boolean; action?: ReactNode }) {
   return (
     <div className={cn("flex h-6 items-center justify-between px-1 pb-1", spaced && "mt-1.5")}>
@@ -12,7 +11,6 @@ export function PanelHeader({ label, spaced, action }: { label: string; spaced?:
   )
 }
 
-/** The small text button a header can carry. */
 export function HeaderAction({
   label,
   disabled,
@@ -41,7 +39,6 @@ export function HeaderAction({
   )
 }
 
-/** A hairline across a panel. */
 export function PanelRule({ tight }: { tight?: boolean }) {
   return <div aria-hidden className={cn("h-px bg-line-soft", tight ? "m-1" : "mx-1 my-2")} />
 }

@@ -1,30 +1,15 @@
-/**
- * The file behind a picture dragged out of a web page.
- *
- * Fetched by the app itself, so the address is held to what a page could fairly hand over: https or
- * a data URI, never a host on this machine or its network, read up to the upload cap and no further,
- * and kept only when its first bytes say it is a picture the map can store.
- */
-
 import { MAX_IMAGE_BYTES } from "@/components/ui/image-editor/source"
 
-/** How long a page's server gets before the drop gives up on it. */
 const FETCH_TIMEOUT_MS = 15_000
 
-/** Under this, a data URI is a tracking pixel or a lazy-load stand-in rather than the picture. */
+// Below this a data URI is a tracking pixel or a lazy-load stand-in.
 const PLACEHOLDER_BYTES = 64
 
-/** Whether a drag over the map may carry a picture, read from the types alone as dragover allows. */
 export function mayCarryImage(types: readonly string[]): boolean {
   return types.includes("Files") || types.includes("text/uri-list") || types.includes("text/html")
 }
 
-/**
- * The address of a picture dragged out of a web page, or null when the drag carries none.
- *
- * The page's own `<img src>` first, since a picture inside a link carries the link's page as its URI.
- * A stand-in image is passed over for the URI, which is where a lazy-loading page keeps the real one.
- */
+// The img src comes first. A picture in a link holds the link URL.
 export function imageUrlOf(data: Pick<DataTransfer, "getData">): string | null {
   const html = data.getData("text/html")
   const src = html
@@ -43,7 +28,6 @@ export function imageUrlOf(data: Pick<DataTransfer, "getData">): string | null {
   return listed ?? src
 }
 
-/** A data URI too small to be a real picture: a few dozen bytes, or two pixels a side or less. */
 export function isPlaceholderDataUri(url: string): boolean {
   const bytes = dataUriBytes(url)
   if (!bytes) {
@@ -69,7 +53,6 @@ function dataUriBytes(url: string): Uint8Array | null {
   }
 }
 
-/** Width and height from a PNG or GIF header, or null for anything else. */
 function pixelSize(bytes: Uint8Array): [number, number] | null {
   if (sniffImageType(bytes) === "image/png" && bytes.length >= 24) {
     const view = new DataView(bytes.buffer, bytes.byteOffset)
@@ -82,7 +65,6 @@ function pixelSize(bytes: Uint8Array): [number, number] | null {
   return null
 }
 
-/** The type a file's first bytes declare, among the ones the map stores, or null. */
 export function sniffImageType(bytes: Uint8Array): string | null {
   const starts = (...signature: number[]) => signature.every((value, index) => bytes[index] === value)
   if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png"
@@ -95,10 +77,6 @@ export function sniffImageType(bytes: Uint8Array): string | null {
   return null
 }
 
-/**
- * Whether the app may fetch this address for a drop: https to a public host, or a data URI. A name
- * with no dot, an address on this machine and a private or link-local one are all refused.
- */
 export function isFetchableImageUrl(url: string): boolean {
   let parsed: URL
   try {
@@ -152,14 +130,12 @@ function isPublicIpv6(host: string): boolean {
   if (host === "::" || host === "::1") {
     return false
   }
-  // An IPv4 address carried inside IPv6 is judged as the IPv4 address it is.
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(host)?.[1] ?? hexMappedIpv4(host)
   if (mapped) {
     const ipv4 = parseIpv4(mapped)
     return ipv4 !== null && isPublicIpv4(ipv4)
   }
   const first = parseInt(host.split(":")[0] || "0", 16)
-  // Unique local (fc00::/7) and link-local (fe80::/10).
   return !((first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80)
 }
 
@@ -174,11 +150,6 @@ function hexMappedIpv4(host: string): string | null {
   return `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`
 }
 
-/**
- * The picture behind an address, as a file the store will take. Rejects an address the app may not
- * fetch, a server that does not answer in time or allow the read, anything over the upload cap, and
- * bytes that are not a stored image type whatever their label says.
- */
 export async function fileFromImageUrl(url: string, fallbackName: string): Promise<File> {
   if (!isFetchableImageUrl(url)) {
     throw new Error("The address is not one the map fetches pictures from.")

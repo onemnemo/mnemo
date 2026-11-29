@@ -11,7 +11,6 @@ export interface LayoutSectionProps extends TidyButtonProps {
   onAlgorithm: (algorithm: LayoutAlgorithm) => void
 }
 
-/** The Layout section of the map style menu: its name with Tidy up beside it, then the arrangements. */
 export function LayoutSection(props: LayoutSectionProps) {
   const t = useT()
 

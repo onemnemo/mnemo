@@ -6,9 +6,7 @@ import type { ElementContent } from "../model/document"
 import { bodyOf, runsOf } from "./content"
 
 describe("runsOf", () => {
-  it("fills in the style fields the wire leaves out, so a mark module never sees a missing colour", () => {
-    // The storage serializer omits a colour that is null and a flag that is false; only what the
-    // notes parser hands back can be turned into marks.
+  it("fills in style fields the wire leaves out", () => {
     const sparse = {
       $type: "text",
       text: "bold",

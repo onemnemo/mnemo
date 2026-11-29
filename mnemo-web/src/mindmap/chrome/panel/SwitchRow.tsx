@@ -1,9 +1,6 @@
 import { cn } from "@/lib/utils"
 
-/**
- * A title, an optional subline, and a switch. The whole row is the control, which is why the track
- * and knob are drawn here rather than by the app's switch, itself a button a button cannot hold.
- */
+// Drawn here because the app switch is itself a button.
 export function SwitchRow({
   title,
   detail,

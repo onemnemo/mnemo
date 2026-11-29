@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * A formatted label on the canvas: it draws its runs as marked-up DOM, it keeps the chrome a plain
- * label gets, and it is the same box the measurer laid the runs out in.
- */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -128,7 +123,7 @@ describe("a formatted label", () => {
     expect(label().querySelector(".notes-equation")?.getAttribute("aria-label")).toBe("e^x")
   })
 
-  it("carries the label class the scene index and the detail bands look for", () => {
+  it("has the label class the scene index looks for", () => {
     act(() => root.render(<MindmapNode element={node()} />))
 
     expect(label().classList.contains("mm-label")).toBe(true)

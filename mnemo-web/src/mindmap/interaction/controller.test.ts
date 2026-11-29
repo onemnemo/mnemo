@@ -1,13 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The gesture layer at the level a user meets it: press, move, let go.
- *
- * The pieces underneath are covered on their own, and they were all correct while the gesture built
- * out of them was not. What is pinned here is the wiring between them, which is where every fault
- * this module has had actually lived.
- */
-
 import { describe, expect, it, vi } from "vitest"
 
 import type { ElementBox } from "../canvas/edge-paths"
@@ -45,7 +37,6 @@ function edge(id: string, fromId: string, toId: string): SceneEdge {
   return { id, fromId, toId, kind: "hierarchy" }
 }
 
-/** A root with two children, one of which has a child of its own, plus one unrelated node. */
 const SCENE: Scene = {
   id: "m",
   elements: [
@@ -80,13 +71,9 @@ function harness(scene: Scene = SCENE, options: { zoom?: number } = {}) {
     const host = document.createElement("div")
     host.className = "mm-node"
     host.dataset.mmId = item.id
-    // One grip, whose direction each test sets before it presses. The real element renders eight,
-    // and which of them was pressed is the only thing the controller reads off any of them.
     const grip = document.createElement("span")
     grip.dataset.mmHandle = "se"
     host.append(grip)
-    // Likewise one piece of chrome, whose part each test sets before it presses. A real node wears at
-    // most one, and the mark inside it is what a press actually lands on.
     const chrome = document.createElement("span")
     chrome.dataset.mmChrome = "task"
     chrome.append(document.createElement("i"))
@@ -97,8 +84,7 @@ function harness(scene: Scene = SCENE, options: { zoom?: number } = {}) {
     chromes.set(item.id, chrome)
   }
 
-  // jsdom implements none of the pointer capture API, and the controller's whole reason for taking
-  // capture where it does depends on it being called at the right moment rather than on what it does.
+  // jsdom has no pointer capture. These stubs record when the controller takes it.
   let captured: number | null = null
   Object.assign(pane, {
     setPointerCapture: (id: number) => {
@@ -188,8 +174,6 @@ function harness(scene: Scene = SCENE, options: { zoom?: number } = {}) {
       index,
       scene,
       subtreeOf: (id) => SUBTREES[id] ?? [],
-      // The camera is the runtime's business, and an identity one keeps the arithmetic here about
-      // the gesture rather than about a projection.
       toCanvas: (x, y) => ({ x: x + panned, y }),
       toPane: (point) => ({ x: point.x - panned, y: point.y }),
       zoom: () => zoomLevel,
@@ -230,8 +214,7 @@ function harness(scene: Scene = SCENE, options: { zoom?: number } = {}) {
     target.dispatchEvent(event)
   }
 
-  // A captured pointer retargets its release to the pane, so a connect drag has to look up what is
-  // under the pointer. jsdom has no hit testing at all, and this stands in for it.
+  // jsdom has no hit testing. This stands in for it.
   let under: Element | null = null
   document.elementFromPoint = () => under
 
@@ -295,8 +278,6 @@ function harness(scene: Scene = SCENE, options: { zoom?: number } = {}) {
     pressChrome: (id: string, part: NodeChrome, at: Point) => {
       const chrome = chromes.get(id)!
       chrome.dataset.mmChrome = part
-      // On the mark inside rather than on the span itself, because that is where a click on a real
-      // one lands: the attribute is on what holds the glyph, not on the glyph.
       send("pointerdown", at, chrome.firstElementChild!)
     },
     move: (at: Point, init?: MouseEventInit) => send("pointermove", at, pane, init),
@@ -314,7 +295,6 @@ describe("installInteraction", () => {
 
     expect([...h.selection().elements]).toEqual(["a"])
     expect(h.commits).toHaveLength(0)
-    // Nothing was pinned and nothing was captured, because nothing moved.
     expect(h.pins).toHaveLength(0)
     h.uninstall()
   })
@@ -338,12 +318,11 @@ describe("installInteraction", () => {
 
     expect(h.positions.get("a")).toEqual({ x: 300, y: 30 })
     expect(h.positions.get("a1")).toEqual({ x: 500, y: 30 })
-    // The unrelated node is not in the plan and must not have been written at all.
     expect(h.positions.get("loose")).toEqual({ x: 200, y: 400 })
     h.uninstall()
   })
 
-  it("writes a total delta rather than accumulating one, so a wandering drag lands exactly", () => {
+  it("writes a total delta, so a wandering drag ends exactly", () => {
     const h = harness()
     h.press("a", { x: 0, y: 0 })
     for (let step = 1; step <= 40; step++) {
@@ -360,8 +339,6 @@ describe("installInteraction", () => {
     h.press("a", { x: 210, y: -50 })
     h.move({ x: 260, y: -20 })
 
-    // Both of a's edges, because a1 is travelling with it. Without this the canvas substrate
-    // repaints the curve each edge had when the drag started and the edges only catch up on release.
     expect(h.redraws).toHaveLength(1)
     expect([...h.redraws[0]!].sort()).toEqual(["a-a1", "r-a"])
     expect([...h.repainted[0]!].sort()).toEqual(["a-a1", "r-a"])
@@ -458,8 +435,6 @@ describe("installInteraction", () => {
     h.move({ x: 450, y: 20 })
     h.release({ x: 450, y: 20 })
 
-    // a is swallowed whole and a1 is only clipped down its left edge, which is the point: a band
-    // catches what it touches. b starts at y 60 and loose at y 400, so the band reaches neither.
     expect([...h.selection().elements].sort()).toEqual(["a", "a1"])
     h.uninstall()
   })
@@ -467,7 +442,6 @@ describe("installInteraction", () => {
   it("sweeps a free-hand loop in lasso mode, catching only what the loop itself touches", () => {
     const h = harness()
     h.lasso()
-    // A triangle whose bounding box covers b as well as a. A rectangle of that size would take both.
     h.press(null, { x: 150, y: -120 })
     for (let x = 160; x <= 360; x += 20) h.move({ x, y: -120 })
     for (let y = -100; y <= 120; y += 20) h.move({ x: 360, y })
@@ -510,8 +484,6 @@ describe("installInteraction", () => {
     const draw = (zoom: number) => {
       const h = harness(SCENE, { zoom })
       h.lasso()
-      // Down onto a's top edge, clear of its connectors, whose hit band widens as the map zooms out.
-      // A 12 unit square: every step is recorded at a quarter, yet the loop spans only 3 pixels.
       h.press(null, { x: 245, y: -72 })
       h.move({ x: 257, y: -72 })
       h.move({ x: 257, y: -60 })
@@ -592,8 +564,6 @@ describe("installInteraction", () => {
     h.release({ x: 450, y: 20 })
 
     expect(h.grouped.map((ids) => [...ids].sort())).toEqual([["a", "a1"]])
-    // The band said what to group, not what to select, and leaving the new frame's members ringed
-    // would say the sweep had done both.
     expect(h.selection().elements.size).toBe(0)
     h.uninstall()
   })
@@ -654,7 +624,6 @@ describe("installInteraction", () => {
     h.release({ x: 210, y: -50 })
 
     expect(h.planted).toHaveLength(0)
-    // The press still reads as an ordinary one, since a plant that missed is not a plant.
     expect([...h.selection().elements]).toEqual(["a"])
     h.uninstall()
   })
@@ -730,9 +699,6 @@ describe("installInteraction", () => {
   })
 
   it("leaves a press inside an open label field to the caret", () => {
-    // The field is a textarea inside the node's host. Its own stop runs at React's root, after
-    // the pane's listener, so the pane has to recognise the field itself or it takes the focus
-    // and the field closes on the click that meant to place the caret.
     const h = harness()
     let focused = 0
     h.pane.focus = () => {
@@ -755,9 +721,6 @@ describe("installInteraction", () => {
   })
 
   it("leaves a press on an atom inside the open label editor alone too", () => {
-    // An equation or a fraction inside the editor is a span that is not editable, so it is not an
-    // editable target; without the mount's own attribute the press would start a drag of the node
-    // being typed into.
     const h = harness()
     let focused = 0
     h.pane.focus = () => {
@@ -918,7 +881,7 @@ describe("a resize grip", () => {
     h.uninstall()
   })
 
-  it("resizes whatever tool is armed, since a grip is only there because it was selected", () => {
+  it("resizes whatever tool is armed", () => {
     const h = harness()
     h.arm("connect")
     h.pressGrip("a", "se", { x: 300, y: -20 })
@@ -932,10 +895,6 @@ describe("a resize grip", () => {
 })
 
 describe("cancelGesture, the Escape path", () => {
-  // Escape does not send a pointercancel; it calls the same revert through a second door. Each
-  // gesture kind already proves its revert is correct against the native pointercancel path above,
-  // so what is worth pinning here is only that the door itself is wired: cancelGesture() reaches the
-  // same resetGesture() and leaves the same gesture-free state behind.
   it("puts a drag back where it started", () => {
     const h = harness()
     h.press("a", { x: 210, y: -50 })
@@ -1009,7 +968,7 @@ describe("a node's own chrome", () => {
     h.uninstall()
   })
 
-  it("carries the pin badge too, which is a third thing a node answers for itself", () => {
+  it("handles the pin badge too", () => {
     const h = harness()
     h.pressChrome("a", "pin", { x: 215, y: -50 })
 
@@ -1059,7 +1018,7 @@ describe("a node's own chrome", () => {
     h.uninstall()
   })
 
-  it("means what the armed tool means instead, so a connect drag can start on one", () => {
+  it("lets a connect drag start on chrome", () => {
     const h = harness()
     h.arm("connect")
     h.pressChrome("a", "task", { x: 215, y: -50 })
@@ -1399,7 +1358,6 @@ describe("the line tool", () => {
   })
 })
 
-/** Two nodes a straight edge apart. */
 function edgeScene(): Scene {
   return {
     id: "edges",
@@ -1430,7 +1388,6 @@ describe("double clicking", () => {
 
   it("activates an edge found geometrically, with no DOM target of its own", () => {
     const h = harness(edgeScene())
-    // Both boxes are 40 tall at y = 0, so the straight edge runs at y = 20 between x = 100 and 300.
     h.doubleClick({ x: 200, y: 20 })
 
     expect(h.activatedEdges).toEqual(["p-q"])
@@ -1470,7 +1427,6 @@ describe("double clicking", () => {
   })
 
   it("does nothing below the label threshold, where the pill is display: none", () => {
-    // Under LABEL_ZOOM_THRESHOLD (0.15), where the geometric hit alone would still succeed.
     const h = harness(edgeScene(), { zoom: 0.1 })
     h.doubleClick({ x: 200, y: 20 })
 

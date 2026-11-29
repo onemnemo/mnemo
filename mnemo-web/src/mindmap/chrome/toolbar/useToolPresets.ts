@@ -11,14 +11,12 @@ const NODE_STYLES: readonly NodeShape[] = ["card", "pill", "outline", "plain"]
 export interface ToolPresets {
   readonly edge: DockEdge
   readonly setEdge: (edge: DockEdge) => void
-  /** Null leaves new nodes to the map's template. */
   readonly nodeStyle: NodeShape | null
   readonly setNodeStyle: (style: NodeShape | null) => void
   readonly connector: ConnectorPick
   readonly setConnector: (pick: ConnectorPick) => void
 }
 
-/** The toolbar's choices, kept per person rather than per map, as app settings. */
 export function useToolPresets(): ToolPresets {
   const storedEdge = useSettingValue("Mindmap.ToolbarEdge", "bottom")
   const storedStyle = useSettingValue("Mindmap.ToolNodeStyle", "")

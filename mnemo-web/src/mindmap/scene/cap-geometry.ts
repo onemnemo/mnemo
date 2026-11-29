@@ -1,13 +1,6 @@
 import type { ArrowCap } from "../model/document"
 import type { Point } from "../model/scene"
 
-/**
- * The arrowhead in its own units, tip at 8,4 pointing along +x, scaled by the line's weight.
- *
- * The tip is the reference point, so it lands exactly on the line's endpoint. The stroke itself stops
- * short under the head (see `capInset`), because the head narrows to nothing and a stroke running on
- * to the tip shows beside and past it.
- */
 export const ARROW_MARKER = {
   refX: 8,
   refY: 4,
@@ -24,10 +17,9 @@ export const DOT_MARKER = {
   scale: 4 / 8,
 } as const
 
-/** How far, in arrowhead units, the stroke runs on past the head's base so no seam shows there. */
+/** Arrowhead units. The stroke runs this far past the head base so no seam shows. */
 const ARROW_OVERLAP = 1
 
-/** One drawn cap: where the end is and which way the line travels there. */
 export interface CapDraw {
   readonly kind: "arrow" | "dot"
   readonly x: number
@@ -49,7 +41,6 @@ export function hasCap(cap: ArrowCap | undefined): cap is "arrow" | "dot" {
   return cap === "arrow" || cap === "dot"
 }
 
-/** How far back from its end a stroke of this weight stops for this cap. */
 export function capInset(cap: ArrowCap | undefined, width: number): number {
   if (cap !== "arrow") return 0
   return (ARROW_MARKER.refX - ARROW_OVERLAP) * ARROW_MARKER.scale * width
@@ -59,7 +50,6 @@ export function dotRadius(width: number): number {
   return DOT_MARKER.radius * DOT_MARKER.scale * width
 }
 
-/** Base corner, tip, base corner. */
 export function arrowCapPoints(at: Point & { readonly angle: number }, width: number): readonly Point[] {
   const scale = width * ARROW_MARKER.scale
   const cosine = Math.cos(at.angle)
@@ -74,7 +64,6 @@ export function arrowCapPoints(at: Point & { readonly angle: number }, width: nu
   })
 }
 
-/** Every cap of one line as one filled SVG path, so a line owns at most one extra element. */
 export function capsPathData(caps: readonly CapDraw[], width: number): string {
   return caps
     .map((cap) => {

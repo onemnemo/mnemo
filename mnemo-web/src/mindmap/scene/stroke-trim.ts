@@ -1,13 +1,4 @@
-/**
- * Shortening a stroke at its ends, so it stops under an arrowhead instead of running on to the tip.
- *
- * Distances are straight-line distances from the original end, which is what an arrowhead's base
- * sits at. A line too short for its trims comes back as null rather than turning inside out.
- *
- * A curve's trimmed end slides straight back along the way it arrives, towards its handle, rather than
- * being cut where the curve crosses that distance: a curve still bending there would meet the head off
- * its axis, and turning the head to meet it skews the arrow.
- */
+// A curve's trimmed end moves back along its arriving direction so the head sits on that axis.
 
 import type { Point } from "../model/scene"
 
@@ -35,7 +26,6 @@ export function quadAsCubic(start: Point, bend: Point, end: Point): Cubic {
   }
 }
 
-/** Null when the trims use up the whole curve, which then has nothing left to stroke. */
 export function trimCubic(curve: Cubic, fromStart: number, fromEnd: number): Cubic | null {
   const start = Math.max(0, fromStart)
   const end = Math.max(0, fromEnd)
@@ -55,10 +45,7 @@ export function trimCubic(curve: Cubic, fromStart: number, fromEnd: number): Cub
   return { sx: s2.x, sy: s2.y, c1x: h1.x, c1y: h1.y, c2x: h2.x, c2y: h2.y, tx: t2.x, ty: t2.y }
 }
 
-/**
- * The unit direction a curve points in at `end`, from the nearest control point that is not on it, and
- * +x when there is none. Caps take their angle from this too, so a head and its stroke share one axis.
- */
+// Caps take their angle from this too so a head and its stroke share one axis.
 export function heading(end: Point, inward: readonly Point[]): Point {
   const from = inward.find((point) => distance(point, end) > 1e-9)
   if (!from) return { x: 1, y: 0 }
@@ -70,15 +57,13 @@ function back(end: Point, direction: Point, by: number): Point {
   return { x: end.x - direction.x * by, y: end.y - direction.y * by }
 }
 
-// A handle longer than the trim stays where it is, so the rest of the curve keeps its shape; a shorter
-// one is kept a third of its length behind the moved end, still on the axis.
+// A handle longer than the trim stays put so the curve keeps its shape.
 function handle(control: Point, end: Point, moved: Point, direction: Point, by: number): Point {
   if (by === 0) return control
   const reach = distance(control, end)
   return back(moved, direction, Math.max(reach - by, reach / 3))
 }
 
-/** Null when the trims use up a straight line; an elbow keeps at least its middle legs. */
 export function trimPolyline(points: readonly Point[], fromStart: number, fromEnd: number): readonly Point[] | null {
   const start = Math.max(0, fromStart)
   const end = Math.max(0, fromEnd)
@@ -91,12 +76,11 @@ export function trimPolyline(points: readonly Point[], fromStart: number, fromEn
     return [toward(points[0], points[1], start), toward(points[1], points[0], end)]
   }
 
-  // Each trim stays on its own end leg: an arrowhead longer than an elbow's last leg sits over the
-  // corner, and cutting round the corner would leave the other leg poking out beside it.
+  // An arrowhead longer than an elbow's last leg would sit over the corner.
   const out = points.slice()
   out[0] = toward(points[0], points[1], Math.min(start, distance(points[0], points[1])))
   out[last] = toward(points[last], points[last - 1], Math.min(end, distance(points[last], points[last - 1])))
-  // A used-up end leg would leave a zero-length segment for the rail offset to take a normal from.
+  // A used-up end leg would leave a zero-length segment with no normal for the rail offset.
   if (samePoint(out[last], out[last - 1])) out.pop()
   if (samePoint(out[0], out[1])) out.shift()
   return out.length < 2 ? null : out

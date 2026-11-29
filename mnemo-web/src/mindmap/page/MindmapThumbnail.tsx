@@ -14,17 +14,6 @@ const WIDTH = 232
 const HEIGHT = 132
 const MARGIN = 12
 
-/**
- * A card that draws the map it stands for.
- *
- * Through the same projector the canvas uses, so a thumbnail cannot show a different branch colour or
- * a different edge style from the map it opens into. Text is measured by estimate rather than by
- * canvas: at this scale a label is a few pixels wide and the difference is invisible, while a real
- * measurement per node across a whole gallery is not.
- *
- * Nodes are drawn as blocks. At three pixels a line, type is a smudge, and the shape of a map is
- * carried by where its branches go.
- */
 export const MindmapThumbnail = memo(function MindmapThumbnail({
   document,
   templates,
@@ -96,9 +85,6 @@ export const MindmapThumbnail = memo(function MindmapThumbnail({
               strokeWidth={element.line.thickness}
             />
           ) : element.nodeShape === "plain" ? (
-            // A plain node is a label with a rule under it and no box at all, and at this size the
-            // label is not drawn either. Leaving the rule out too left an ordinary map showing its
-            // coloured roots, a few hairline edges, and nothing where most of its nodes are.
             <rect
               key={element.id}
               x={element.x}
@@ -131,7 +117,7 @@ export const MindmapThumbnail = memo(function MindmapThumbnail({
   )
 })
 
-/** The weight the canvas draws a plain node's rule at, fallback included, so the two stay in step. */
+/** Matches the canvas so the two draw the same rule. */
 function underlineOf(element: SceneElement): number {
   return element.underline ?? 2
 }

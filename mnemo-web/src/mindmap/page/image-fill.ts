@@ -1,7 +1,3 @@
-/**
- * Putting a picture into an image element, as data: which element a drop lands on, and the edit
- * that swaps the file and refits the box.
- */
 
 import { resizeLineOps } from "../edit/line-ops"
 import type { CanvasImageContent } from "../model/document"
@@ -16,7 +12,6 @@ export interface Box {
   readonly height: number
 }
 
-/** An image element still waiting for its picture. */
 export function isImageSlot(element: SceneElement | null | undefined): element is SceneElement {
   return (
     element?.kind === "image" &&
@@ -25,10 +20,6 @@ export function isImageSlot(element: SceneElement | null | undefined): element i
   )
 }
 
-/**
- * The empty image a drop at this point lands on: the topmost element there, when that is one. Frames
- * and lines are passed over, since a press goes through a frame's middle and beside a line.
- */
 export function slotAt(scene: Scene, point: Point): SceneElement | null {
   for (let index = scene.elements.length - 1; index >= 0; index -= 1) {
     const element = scene.elements[index]
@@ -46,12 +37,6 @@ function contains(element: SceneElement, point: Point): boolean {
   return Math.abs(local.x) <= element.width / 2 && Math.abs(local.y) <= element.height / 2
 }
 
-/**
- * One edit that gives an image element new content and a new size about the same centre.
- *
- * Null when the element is gone, which after an upload is an answer rather than a fault: the
- * placeholder was deleted or undone while the file was on its way.
- */
 export function refitImage(
   scene: Scene,
   id: string,
@@ -77,7 +62,6 @@ export function refitImage(
   return { ops, box }
 }
 
-/** A box of the crop's shape at the width the picture already has. */
 export function croppedSize(width: number, aspect: number): [number, number] {
   return [Math.round(width), Math.max(1, Math.round(width / aspect))]
 }

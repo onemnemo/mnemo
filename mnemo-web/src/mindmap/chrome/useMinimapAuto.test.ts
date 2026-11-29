@@ -8,7 +8,6 @@ import type { CanvasRuntime } from "../canvas/runtime"
 import type { Scene, SceneElement } from "../model/scene"
 import { offScreenAfter, useMinimapAuto } from "./useMinimapAuto"
 
-// A map from (0, 0) to (1000, 500) in a 1000 x 500 pane.
 const MAP = { minX: 0, minY: 0, maxX: 1000, maxY: 500 }
 const PANE = { width: 1000, height: 500 }
 
@@ -37,13 +36,11 @@ describe("the Auto rule", () => {
   })
 
   it("hides after a fit on a pane too small for eight pixels of spare", () => {
-    // Fit leaves 2.5% a side: five pixels on a 200 pixel pane.
     const small = { width: 400, height: 200 }
     expect(offScreenAfter({ minX: 0, minY: 0, maxX: 380, maxY: 190 }, { x: -10, y: -5, zoom: 1 }, small, true)).toBe(false)
   })
 
-  it("measures the tolerance in screen pixels, not map units", () => {
-    // Four map units past the left edge is eight screen pixels at 2x, which is not yet past it.
+  it("measures the tolerance in screen pixels", () => {
     expect(offScreenAfter(MAP, { x: 4, y: 0, zoom: 2 }, { width: 2000, height: 1000 }, false)).toBe(false)
     expect(offScreenAfter(MAP, { x: 5, y: 0, zoom: 2 }, { width: 2000, height: 1000 }, false)).toBe(true)
   })

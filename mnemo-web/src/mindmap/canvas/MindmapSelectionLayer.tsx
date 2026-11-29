@@ -1,22 +1,9 @@
-/**
- * What a selected edge looks like.
- *
- * Its own layer rather than a state on the edge itself, because an edge has two substrates and only
- * one of them is DOM: at readable zoom the edges are pixels on a canvas, with nothing to put a class
- * on. A separate overlay draws the same highlight in both bands, and it stays cheap because it draws
- * what is selected rather than what exists.
- *
- * Unmounted when nothing is selected, which is why the runtime holds its camera group in a box
- * rather than as a value.
- */
-
 import { useMemo, type Ref } from "react"
 
 import { highlightGeometry } from "./edge-highlight"
 import { boxOf, type ElementBox } from "./edge-paths"
 import type { Scene } from "../model/scene"
 
-/** Canvas units. Scales with the map, which is what makes it read as attached to the line. */
 const END_RADIUS = 4
 
 export function MindmapSelectionLayer({

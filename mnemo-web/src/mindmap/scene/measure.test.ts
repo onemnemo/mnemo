@@ -13,10 +13,8 @@ import {
   type TextMeasurer,
 } from "./measure"
 
-/** One unit per character, so an expected width is arithmetic rather than a font's opinion. */
 const perChar: TextMeasurer = (text) => text.length
 
-/** The same one for text and for source, so a code box is arithmetic too. */
 const unit = measurersFrom(perChar)
 
 describe("wrapping", () => {
@@ -41,7 +39,6 @@ describe("wrapping", () => {
   })
 
   it("breaks inside a word too long to fit on any line", () => {
-    // One long chemical name should not shove an entire branch sideways.
     const wrapped = wrapText("dichlorodiphenyl", { ...FONTS.m, maxWidth: 5 }, perChar)
 
     expect(wrapped.lines).toEqual(["dichl", "orodi", "pheny", "l"])
@@ -71,15 +68,13 @@ describe("node boxes", () => {
   const box = (text: string, over: Partial<Parameters<typeof measureNode>[0]> = {}) =>
     measureNode({ text, shape: "card", fontScale: "m", isRoot: false, ...over }, unit)
 
-  // Long enough that the minimum-width floor is not what is being measured.
   const long = "abcdefghijklmnopqrstuvwxyz1234"
 
   it("is the text plus its shape's padding", () => {
-    // card padding is 11 either side.
     expect(box(long).width).toBe(30 + 22)
   })
 
-  it("gives a plain node almost no padding, because the words are the node", () => {
+  it("gives a plain node almost no padding", () => {
     expect(box(long, { shape: "plain" }).width).toBe(30 + 6)
   })
 
@@ -88,7 +83,6 @@ describe("node boxes", () => {
   })
 
   it("floors an empty node at a width that reads as a node", () => {
-    // A fresh caret in a ten-pixel box reads as a rendering fault, not as an invitation to type.
     expect(box("").width).toBe(68)
   })
 
@@ -127,7 +121,6 @@ describe("a formatted label's box", () => {
     style: { ...defaultTextStyle, ...style },
   })
 
-  /** A rich measurer that answers a fixed box, so what the node adds around it is arithmetic. */
   const stub = (width: number, height: number): Measurers => ({
     text: perChar,
     mono: perChar,
@@ -183,7 +176,6 @@ describe("a formatted label's box", () => {
 
 describe("the fallback measurer", () => {
   it("grows with the text and with the type size", () => {
-    // Not accurate, and not trying to be: it exists so a canvas-less environment still lays out.
     expect(estimateWidth("abcd", 14, 500)).toBeGreaterThan(estimateWidth("ab", 14, 500))
     expect(estimateWidth("abcd", 20, 500)).toBeGreaterThan(estimateWidth("abcd", 14, 500))
   })

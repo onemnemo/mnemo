@@ -49,7 +49,6 @@ export function NodeColorPanel({
         onPick={(token) => color.onPick(token, deep)}
       />
       <PanelRule />
-      {/* Off by default, and only offered when there is something under the node to reach. */}
       <SwitchRow
         title={t("Mindmap", "WholeBranch")}
         detail={color.hasSubtree ? below : undefined}
@@ -61,7 +60,7 @@ export function NodeColorPanel({
   )
 }
 
-/** Type sizes of the "Aa" samples, stepping the way the canvas steps. */
+// Type sizes in px for the Aa samples.
 const SAMPLE_PX: Record<FontScale, number> = { s: 11, m: 13, l: 15, xl: 17 }
 
 export function NodeShapePanel({
@@ -70,7 +69,6 @@ export function NodeShapePanel({
   onStyle,
 }: {
   element: SceneElement
-  /** The colour the node is drawn in, which the previews are drawn in too. */
   tint: string
   onStyle: (patch: ElementStyle) => void
 }) {
@@ -106,7 +104,6 @@ export function NodeShapePanel({
   )
 }
 
-/** A node in miniature, in the colour it is drawn in: filled, stroked or underlined as the shape is. */
 function ShapeSample({ shape, tint, wash }: { shape: NodeShape; tint: string; wash: string }) {
   const style: CSSProperties =
     shape === "card"

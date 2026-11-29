@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * What the find walk does with the server's answer: one request per settled query, matches in scene
- * order, the camera on the first of them, a walk that wraps, and a refresh after an edit that keeps
- * the place rather than yanking the camera back to the top.
- */
-
 import { act, createRef, StrictMode, type RefObject } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -85,7 +79,6 @@ function render(revision = 1): void {
   })
 }
 
-/** Lets the debounce fire and the answer land. */
 async function settle(): Promise<void> {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(200)
@@ -144,7 +137,6 @@ describe("a query typed into the find bar", () => {
     expect(find.count).toBe(2)
     expect(find.index).toBe(0)
     expect(revealed).toEqual(["a"])
-    // Centred: the box's middle sits in the middle of the 800 by 600 pane at zoom 1.
     expect(cameras.at(-1)).toEqual({ x: 50 - 400, y: 20 - 300, zoom: 1 })
   })
 
@@ -201,7 +193,6 @@ describe("a query typed into the find bar", () => {
     expect(find.index).toBe(2)
     const moved = cameras.length
 
-    // The node on screen was renamed away: the place moves to the nearest match that is left.
     mocks.findInMindmap.mockResolvedValue(hits("a", "b"))
     render(2)
     await settle()
@@ -209,7 +200,6 @@ describe("a query typed into the find bar", () => {
     expect(cameras.length).toBe(moved)
     expect(revealed.at(-1)).toBe("c")
 
-    // Nothing matched, then an edit made something match: it is counted, not shown.
     mocks.findInMindmap.mockResolvedValue(hits())
     render(3)
     await settle()

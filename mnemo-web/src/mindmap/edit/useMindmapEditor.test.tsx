@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * What the editor does with a write the server would not take.
- *
- * The canvas paints a batch as the gesture ends and the answer arrives afterwards, so anything the
- * server refuses has to be taken back off the screen. A conflict always was. A plain refusal, a
- * cycle or a validation error, was not: the edit stayed on the canvas, and the next write was
- * composed against a document the server does not have.
- */
-
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
@@ -45,7 +36,6 @@ function node(id: string): MindmapElement {
   return { id, kind: "node", content: { $type: "text", text: id } }
 }
 
-/** What the server holds, and what a refetch is therefore going to bring back. */
 const SERVED: MindmapDocument = {
   id: ID,
   title: "Draft",
@@ -87,7 +77,6 @@ let root: Root
 let editor: MindmapEditor
 
 function Harness() {
-  // An active observer, so invalidating the map actually refetches it the way the open canvas does.
   const document = useQuery({ queryKey: mapKey(ID), queryFn: () => Promise.resolve(SERVED) })
   editor = useMindmapEditor(ID, document.data?.revision)
   return null
@@ -97,14 +86,12 @@ function cached(): MindmapDocument | undefined {
   return client.getQueryData<MindmapDocument>(mapKey(ID))
 }
 
-/** Lets react-query's refetch settle; a rollback is one request away, not one microtask. */
 async function settle(): Promise<void> {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 }
 
-/** The canvas showing a batch it has sent but not yet had an answer for. */
 function paintOptimistically(): void {
   client.setQueryData<MindmapDocument>(mapKey(ID), { ...SERVED, elements: [node("a"), node("ghost")] })
 }
@@ -147,7 +134,6 @@ describe("a write the server refuses", () => {
     })
     await settle()
 
-    // The refused edit is gone and the document on screen is the one the server actually holds.
     expect(elementIds()).toEqual(["a"])
     expect(editor.rejected?.code).toBe("would_cycle")
     expect(editor.reloaded).toBe(true)
@@ -167,7 +153,7 @@ describe("a write the server refuses", () => {
     }
   })
 
-  it("still rolls back a conflict, which is the case that already worked", async () => {
+  it("still rolls back a conflict", async () => {
     paintOptimistically()
     mocks.applyMindmapOps.mockResolvedValue(refusal("rev_conflict"))
 
@@ -180,7 +166,7 @@ describe("a write the server refuses", () => {
     expect(editor.reloaded).toBe(true)
   })
 
-  it("leaves an accepted write alone, so a landing edit is not refetched away", async () => {
+  it("leaves an accepted write alone", async () => {
     mocks.applyMindmapOps.mockResolvedValue(applied())
 
     await act(async () => {

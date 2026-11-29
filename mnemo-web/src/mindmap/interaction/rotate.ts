@@ -1,5 +1,3 @@
-/** Degrees are clockwise on screen, matching CSS rotation. */
-
 import type { Point } from "../model/scene"
 import { centreOf, rotateVector } from "../scene/element-geometry"
 import { resizeBox, type ResizeBox, type ResizeDir } from "./resize"
@@ -20,7 +18,6 @@ export function snapDeg(degrees: number, step = 15): number {
   return normalizeDeg(Math.round(degrees / step) * step)
 }
 
-/** Resizes in local axes, then restores the opposite anchor in canvas space. */
 export function resizeRotated(
   origin: ResizeBox,
   dir: ResizeDir,

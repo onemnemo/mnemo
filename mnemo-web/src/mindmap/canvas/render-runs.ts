@@ -1,20 +1,5 @@
 /**
- * A run list, written into a host as the DOM the notes editor draws the same runs as.
- *
- * The marks nest in the order the notes schema ranks them, outermost first, so a run that is bold and
- * a link is `strong > a` here as it is in a note, and the mark stylesheet the two share lands on the
- * same tree. Neighbouring runs share the wrappers they have in common.
- *
- * An equation and a fraction are the atoms the notes views draw, filled by the same KaTeX call, so a
- * map and a note typeset one formula identically.
- *
- * Display only. A link is an anchor so the link rule colours it, but nothing here follows one: the
- * canvas owns every press on a node. An address that fails the notes safety rule gets no `href` at
- * all, which is the same gate the notes link mark renders through.
- *
- * Framework free on purpose. The measurer renders runs into an offscreen host to read their box and
- * the label renders them onto the canvas, and the box read is the box drawn only if both go through
- * one function.
+ * Atoms use the notes KaTeX call. A map and a note typeset one formula the same way.
  */
 
 import { renderMath } from "@/notes/editor/atoms/katex"
@@ -23,7 +8,7 @@ import type { InlineSpan, TextStyle } from "@/notes/model/types"
 
 export function renderRuns(host: HTMLElement, runs: readonly InlineSpan[]): void {
   host.replaceChildren()
-  // Wrappers still open from the previous run, reused by a run with the same outer marks.
+  // Wrappers still open from the previous run are reused when the outer marks match.
   const open: { key: string; element: HTMLElement }[] = []
   for (const run of runs) {
     const marks = marksOf(run.style)
@@ -53,7 +38,7 @@ function leafOf(run: InlineSpan): Node {
     case "fraction": {
       const atom = document.createElement("span")
       atom.className = "notes-atom notes-fraction"
-      // A denominator at or below zero has no rendering; the notes view clamps it the same way.
+      // The notes view clamps a denominator at or below zero to one. This does too.
       const numerator = Number(run.numerator) || 0
       const denominator = run.denominator > 0 ? run.denominator : 1
       renderMath(atom, `\\frac{${String(numerator)}}{${String(denominator)}}`, `${String(numerator)}/${String(denominator)}`)
@@ -68,7 +53,7 @@ interface Mark {
   make: () => HTMLElement
 }
 
-/** The run's marks in the schema's rank order, outermost first. */
+/** The run's marks in schema rank order. Outermost first. */
 function marksOf(style: TextStyle): Mark[] {
   const marks: Mark[] = []
   const tag = (name: string): Mark => ({ key: name, make: () => document.createElement(name) })
@@ -98,8 +83,7 @@ function marksOf(style: TextStyle): Mark[] {
           anchor.setAttribute("href", url)
         }
         anchor.setAttribute("rel", "noopener noreferrer")
-        // An anchor is natively draggable, and a press on a linked word has to start the node's drag,
-        // not a drag of its address.
+        // Anchors are draggable by default. A press on a link then starts the node drag.
         anchor.setAttribute("draggable", "false")
         return anchor
       },

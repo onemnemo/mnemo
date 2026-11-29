@@ -67,7 +67,7 @@ const editor = {
   }),
 } as unknown as MindmapEditor
 
-// Canvas and client coordinates are the same thing here.
+// Canvas and client coordinates match in these tests.
 const runtime = { current: { toCanvas: (x: number, y: number) => ({ x, y }) } as unknown as CanvasRuntime }
 
 let shown: { scene: Scene | null; selection: Selection } = { scene: null, selection: EMPTY_SELECTION }
@@ -85,7 +85,6 @@ function Probe() {
   return fill.picker
 }
 
-/** Renders, or re-renders the same hook with a new scene, the way the route does after an edit. */
 function mount(scene: Scene | null, selection: Selection = EMPTY_SELECTION): void {
   shown = { scene, selection }
   act(() => root.render(<Probe />))
