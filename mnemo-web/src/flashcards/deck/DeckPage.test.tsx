@@ -38,6 +38,7 @@ let capturedBar: SelectionBarProps | null = null
 
 vi.mock("../api", () => ({
   useDecksQuery: () => ({ data: [] }),
+  useFoldersQuery: () => ({ data: [] }),
 }))
 
 vi.mock("./api", () => ({

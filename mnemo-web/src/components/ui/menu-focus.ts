@@ -1,3 +1,5 @@
+import { useLayoutEffect, useMemo, useRef } from "react"
+
 /**
  * Closing a menu normally hands focus back to its trigger. An item that puts a caret on
  * screen, a dialog or an inline editor, needs that suppressed: the restore lands a moment
@@ -15,4 +17,31 @@ export function closeFocusHandler(opensDialog: OpensDialog | undefined): ((event
   return (event) => {
     if (opensDialog === true || opensDialog()) event.preventDefault()
   }
+}
+
+/**
+ * For a menu item that opens a picker: `choose` from the item's `onSelect`, `opensDialog` to the
+ * menu. The picker opens once the menu has fully closed. Opened sooner, the fading menu takes the
+ * focus back under the pointer and the picker closes again.
+ */
+export function useOpenAfterMenu(open: () => void): { choose: () => void; opensDialog: () => boolean } {
+  const pending = useRef(false)
+  const latest = useRef(open)
+  useLayoutEffect(() => {
+    latest.current = open
+  })
+  return useMemo(
+    () => ({
+      choose: () => {
+        pending.current = true
+      },
+      opensDialog: () => {
+        if (!pending.current) return false
+        pending.current = false
+        latest.current()
+        return true
+      },
+    }),
+    [],
+  )
 }

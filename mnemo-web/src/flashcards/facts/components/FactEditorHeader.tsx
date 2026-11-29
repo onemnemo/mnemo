@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
 import { Menu, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSectionLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
 import { Tooltip } from "@/components/ui/tooltip"
+import type { DeckOption } from "@/flashcards/editor/deck-options"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
 import { useCardTypeManager } from "../../cardtypes/store"
-import { DeckPicker, type DeckChoice } from "./DeckPicker"
+import { DeckPicker } from "./DeckPicker"
 
 export interface TypeChoice {
   value: string
@@ -22,7 +23,7 @@ export interface TypeChoice {
 export interface FactEditorHeaderProps {
   title: string
   deckId: string
-  deckChoices: DeckChoice[]
+  deckOptions: DeckOption[]
   onDeck: (deckId: string) => void
   typeId: string
   typeChoices: TypeChoice[]
@@ -47,7 +48,7 @@ export function FactEditorHeader(props: FactEditorHeaderProps) {
     <div className={cn("flex flex-none items-center gap-0.5 py-3 pr-3 pl-5", props.className)}>
       <Dialog.Title className="mr-1.5 text-[15px] font-[650] text-ink">{props.title}</Dialog.Title>
 
-      <DeckPicker value={props.deckId} choices={props.deckChoices} onChange={props.onDeck} triggerClass={QUIET} />
+      <DeckPicker value={props.deckId} options={props.deckOptions} onChange={props.onDeck} triggerClass={QUIET} />
 
       <div className="flex-1" />
 

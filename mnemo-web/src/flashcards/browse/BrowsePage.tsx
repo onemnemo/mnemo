@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 
 import type { CardViewDto } from "@/api/types"
 import { navigate } from "@/app/router"
@@ -11,6 +11,7 @@ import { toast } from "@/stores/toast"
 import { useUndoDelete } from "@/trash/undo"
 
 import { useDecksQuery, useFoldersQuery } from "../api"
+import { CardMovePicker, type MoveChoice } from "../components/CardMovePicker"
 import { deckOptions as buildDeckOptions } from "../editor/deck-options"
 import { useCardEditor } from "../editor/store"
 import { useCardTypesQuery } from "../facts/api"
@@ -60,6 +61,9 @@ export function BrowsePage() {
   const [peekId, setPeekId] = useState<string | null>(null)
   // The cards the reschedule dialog is open for, or null while it is closed.
   const [rescheduling, setRescheduling] = useState<CardViewDto[] | null>(null)
+  // The card whose deck picker is open from its context menu, and where the menu was.
+  const [choosing, setChoosing] = useState<MoveChoice | null>(null)
+  const closePicker = useCallback(() => setChoosing(null), [])
 
   // Debounced so a fast typist issues one request, not one per keystroke.
   useEffect(() => {
@@ -93,10 +97,6 @@ export function BrowsePage() {
   const tagCards = useBrowseTagCards()
 
   const decksById = useMemo(() => new Map((decks.data ?? []).map((deck) => [deck.id, deck])), [decks.data])
-  const moveTargets = useMemo(
-    () => [...(decks.data ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
-    [decks.data],
-  )
   const deckOptionList = useMemo(
     () => buildDeckOptions(decks.data ?? [], folders.data ?? []),
     [decks.data, folders.data],
@@ -191,7 +191,6 @@ export function BrowsePage() {
             <BrowseTable
               page={page}
               decksById={decksById}
-              moveTargets={moveTargets}
               now={now}
               actions={{
                 onPeek: (cardId) => setPeekId(cardId),
@@ -202,8 +201,10 @@ export function BrowsePage() {
                 onFlag: (cardId, value) => void run([cardId], flagCards.mutateAsync({ cardIds: [cardId], value })),
                 onSuspend: (cardId, value) =>
                   void run([cardId], suspendCards.mutateAsync({ cardIds: [cardId], value })),
-                onMove: (cardId, targetDeckId) =>
-                  void run([cardId], moveCards.mutateAsync({ cardIds: [cardId], targetDeckId })),
+                onChooseDeck: (cardId, at) => {
+                  const deckId = page.items.find((item) => item.card.id === cardId)?.card.deckId
+                  if (deckId) setChoosing({ cardId, deckId, at })
+                },
                 onReschedule: rescheduleRow,
                 onDelete: (cardId) => void removeCards([cardId]),
               }}
@@ -247,7 +248,7 @@ export function BrowsePage() {
           count={selectedIds.length}
           allSuspended={selectedViews.every((item) => item.card.state === "suspended")}
           allFlagged={selectedViews.every((item) => item.card.isFlagged)}
-          moveTargets={moveTargets}
+          moveTargets={deckOptionList}
           onMove={(targetDeckId) =>
             void run(selectedIds, moveCards.mutateAsync({ cardIds: selectedIds, targetDeckId }))
           }
@@ -259,6 +260,15 @@ export function BrowsePage() {
           onClear={clearSelection}
         />
       ) : null}
+
+      <CardMovePicker
+        choosing={choosing}
+        cards={page?.items}
+        options={deckOptionList}
+        label={fc("MoveToDeck")}
+        onClose={closePicker}
+        onMove={(cardId, targetDeckId) => void run([cardId], moveCards.mutateAsync({ cardIds: [cardId], targetDeckId }))}
+      />
 
       {rescheduling ? (
         <RescheduleDialog views={rescheduling} onClose={() => setRescheduling(null)} onApplied={rescheduled} />

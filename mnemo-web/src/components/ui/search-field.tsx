@@ -11,6 +11,8 @@ export function SearchField({
   autoFocus,
   spellCheck,
   className,
+  activeDescendant,
+  controls,
 }: {
   value: string
   onChange: (next: string) => void
@@ -22,6 +24,10 @@ export function SearchField({
   autoFocus?: boolean
   spellCheck?: boolean
   className?: string
+  /** The id of the highlighted option in a list the field drives from the keyboard. */
+  activeDescendant?: string
+  /** The id of that list. Makes the field a combobox over it. */
+  controls?: string
 }) {
   return (
     <label
@@ -47,6 +53,11 @@ export function SearchField({
         }}
         placeholder={placeholder}
         aria-label={placeholder}
+        role={controls ? "combobox" : undefined}
+        aria-expanded={controls ? true : undefined}
+        aria-autocomplete={controls ? "list" : undefined}
+        aria-activedescendant={activeDescendant}
+        aria-controls={controls}
         spellCheck={spellCheck}
         className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
       />

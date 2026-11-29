@@ -8,6 +8,8 @@ export interface DeckOption {
   name: string
   /** The folder it sits in, empty at the library root. */
   parent: string
+  /** The deck's chosen mark, or null for the neutral fallback. */
+  icon: string | null
 }
 
 /**
@@ -26,6 +28,7 @@ export function deckOptions(decks: DeckSummaryDto[], folders: FolderDto[]): Deck
         pathLabel: folder ? `${folder} / ${deck.name}` : deck.name,
         folder: folder ?? "",
         name: deck.name,
+        icon: deck.icon,
         atRoot: deck.folderId === null,
       }
     })
@@ -35,5 +38,30 @@ export function deckOptions(decks: DeckSummaryDto[], folders: FolderDto[]): Deck
         a.folder.localeCompare(b.folder, undefined, { sensitivity: "accent" }) ||
         a.name.localeCompare(b.name, undefined, { sensitivity: "accent" }),
     )
-    .map(({ id, pathLabel, name, folder }) => ({ id, pathLabel, name, parent: folder }))
+    .map(({ id, pathLabel, name, folder, icon }) => ({ id, pathLabel, name, parent: folder, icon }))
+}
+
+export interface DeckOptionGroup {
+  /** The folder name, empty for the decks at the library root. */
+  parent: string
+  options: DeckOption[]
+}
+
+/**
+ * Groups options already ordered by `deckOptions` under their folder. A search returns one
+ * ungrouped list of the options whose folder or name contains the query.
+ */
+export function groupDeckOptions(options: DeckOption[], query: string): DeckOptionGroup[] {
+  const needle = query.trim().toLowerCase()
+  if (needle) {
+    const hits = options.filter((option) => option.pathLabel.toLowerCase().includes(needle))
+    return hits.length ? [{ parent: "", options: hits }] : []
+  }
+  const groups: DeckOptionGroup[] = []
+  for (const option of options) {
+    const last = groups.at(-1)
+    if (last && last.parent === option.parent) last.options.push(option)
+    else groups.push({ parent: option.parent, options: [option] })
+  }
+  return groups
 }

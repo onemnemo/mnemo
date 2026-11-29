@@ -1,4 +1,4 @@
-import type { CardPageDto, DeckSummaryDto } from "@/api/types"
+import type { CardPageDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Checkbox } from "@/components/ui/checkbox"
 import { formatCount } from "@/i18n/plural"
@@ -16,7 +16,7 @@ import { BACK_CELL, ROW_GRID } from "./rowLayout"
 export function CardTable({
   page,
   deckTotal,
-  moveTargets,
+  canMove,
   actions,
   now,
   introDays,
@@ -24,7 +24,7 @@ export function CardTable({
   page: CardPageDto
   /** Cards in the deck, which is not the same as cards the filter matched. */
   deckTotal: number
-  moveTargets: DeckSummaryDto[]
+  canMove: boolean
   actions: CardRowActions
   now: number
   /** The day each new card is introduced, by card id. */
@@ -82,7 +82,7 @@ export function CardTable({
             view={view}
             selected={selected.has(view.card.id)}
             onToggleSelect={toggleCard}
-            moveTargets={moveTargets}
+            canMove={canMove}
             actions={actions}
             now={now}
             introDay={introDays.get(view.card.id)}

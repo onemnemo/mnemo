@@ -9,7 +9,7 @@ import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { CardViewDto, DeckSummaryDto } from "@/api/types"
+import type { CardViewDto } from "@/api/types"
 import { BrowseRow, type BrowseRowActions } from "@/flashcards/browse/components/BrowseRow"
 
 import { usePeekStore } from "./store"
@@ -72,7 +72,7 @@ describe("a card from the browse table", () => {
       onEdit: () => {},
       onFlag: () => {},
       onSuspend: () => {},
-      onMove: () => {},
+      onChooseDeck: () => {},
       onReschedule: () => {},
       onDelete: () => {},
     } satisfies BrowseRowActions
@@ -83,7 +83,7 @@ describe("a card from the browse table", () => {
         deckName="Anatomy"
         selected={false}
         onToggleSelect={() => {}}
-        moveTargets={[] as DeckSummaryDto[]}
+        canMove={false}
         actions={actions}
         now={Date.parse("2026-01-01T00:00:00Z")}
       />,
