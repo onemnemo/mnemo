@@ -1,6 +1,5 @@
 namespace Mnemo.Core.Models.Keybinds;
 
-/// <summary>One chord step: logical modifiers + key token (e.g. <c>K</c>, <c>G</c>, <c>OemQuestion</c>).</summary>
 public readonly struct LogicalChord : IEquatable<LogicalChord>
 {
     public LogicalChord(KeybindModifierMask modifiers, string keyToken)

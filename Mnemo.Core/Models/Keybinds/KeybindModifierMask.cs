@@ -7,6 +7,6 @@ public enum KeybindModifierMask : byte
     Shift = 1,
     Alt = 2,
     Ctrl = 4,
-    /// <summary>Command-primary (⌘ on macOS, Ctrl on Windows/Linux after UI normalization).</summary>
+    /// <summary>Command on macOS and Ctrl elsewhere. The UI normalizes to this first.</summary>
     Primary = 8
 }

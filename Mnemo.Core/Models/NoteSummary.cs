@@ -4,19 +4,7 @@ using System.Linq;
 
 namespace Mnemo.Core.Models;
 
-/// <summary>
-/// A note without its body: what a list of notes shows, and nothing that needs the blocks read.
-/// <para>
-/// It exists so listing the library can be answered without materialising every note's content. A
-/// caller that only ever reads these fields is asking a much smaller question than <see cref="Note"/>
-/// answers, and this type is what lets a storage layer notice that.
-/// </para>
-/// <para>
-/// Timestamps carry the kind they were stored with, exactly as <see cref="Note"/> does, and are not
-/// normalised here. Relabelling them belongs to whatever is about to present them; doing it early
-/// would shift a value that was written without a kind.
-/// </para>
-/// </summary>
+/// <summary>Timestamps keep their stored kind. Relabelling is left to the presenter.</summary>
 public sealed record NoteSummary(
     string NoteId,
     string Sid,
@@ -33,10 +21,7 @@ public sealed record NoteSummary(
     string? CoverCrop,
     IReadOnlyList<string> Tags)
 {
-    /// <summary>
-    /// The summary of a note already in hand. This is the definition of what the fields mean: any
-    /// other way of producing a summary has to agree with it field for field.
-    /// </summary>
+    /// <summary>Any other way of producing a summary must agree with it field for field.</summary>
     public static NoteSummary FromNote(Note note)
     {
         ArgumentNullException.ThrowIfNull(note);

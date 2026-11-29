@@ -2,7 +2,6 @@ using System;
 
 namespace Mnemo.Core.Models;
 
-/// <summary>One persisted notification for the history flyout (includes every spawned toast).</summary>
 public sealed class NotificationHistoryEntry
 {
     public Guid Id { get; init; }

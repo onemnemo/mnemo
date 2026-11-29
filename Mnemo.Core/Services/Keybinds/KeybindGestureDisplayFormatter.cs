@@ -5,7 +5,7 @@ using Mnemo.Core.Models.Keybinds;
 
 namespace Mnemo.Core.Services.Keybinds;
 
-/// <summary>Human- and platform-friendly chord labels (storage still uses <see cref="CanonicalKeyGestureCodec"/>).</summary>
+/// <summary>Storage keeps the canonical form.</summary>
 public static class KeybindGestureDisplayFormatter
 {
     public static string FormatChord(LogicalChord chord)
@@ -81,7 +81,6 @@ public static class KeybindGestureDisplayFormatter
         return "?";
     }
 
-    /// <summary>Modifier keys and key token as separate labels for kbd-style pills (sequences include <see cref="KeybindDisplayPill.IsThenSeparator"/> steps).</summary>
     public static IReadOnlyList<KeybindDisplayPill> FormatBindingDisplayPills(KeybindBindingEntry b)
     {
         if (b.Kind == KeybindBindingKind.Chord && b.Chord is { } ch)

@@ -1,10 +1,6 @@
 namespace Mnemo.Core.Models.Flashcards;
 
-/// <summary>
-/// Navigation payload for opening the study session shell, shared by Review and Cram. The
-/// <see cref="Scope"/> is only meaningful for <see cref="FlashcardSessionMode.Cram"/> (Due vs All);
-/// Review always draws the scheduled queue and ignores it. Test is a later slice.
-/// </summary>
+/// <summary>Scope applies only to Cram. Review always uses the scheduled queue.</summary>
 public sealed record FlashcardSessionNavigationParameter(
     string DeckId,
     FlashcardSessionMode Mode,

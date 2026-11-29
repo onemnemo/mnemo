@@ -12,8 +12,8 @@ public enum InlineFormatKind
     Code,
     Subscript,
     Superscript,
-    /// <summary>Hyperlink; set URL via apply with string parameter, or null to remove.</summary>
+    /// <summary>Pass the URL as the color argument. Pass null to remove the link.</summary>
     Link,
-    /// <summary>Inline equation; set LaTeX source via apply with string parameter, or null to remove.</summary>
+    /// <summary>Pass the LaTeX source as the color argument. Pass null to remove the equation.</summary>
     Equation
 }

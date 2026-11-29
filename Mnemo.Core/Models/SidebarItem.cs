@@ -16,9 +16,6 @@ public partial class SidebarItem : ObservableObject
     public string IconPath => Icon;
     public int Order { get; }
 
-    /// <summary>
-    /// Additional routes (sub-pages) that should also highlight this sidebar item as active.
-    /// </summary>
     public IReadOnlySet<string> ChildRoutes { get; }
 
     [ObservableProperty]
@@ -27,11 +24,10 @@ public partial class SidebarItem : ObservableObject
     [ObservableProperty]
     private bool _isVisible = true;
 
-    /// <summary>Small indicator on the sidebar row (e.g. update available after prompt cap).</summary>
     [ObservableProperty]
     private bool _showUpdateBadge;
 
-    /// <summary>Optional count/label pill on the sidebar row (e.g. flashcards due count). Hidden when null/empty.</summary>
+    /// <summary>Hidden when null or empty.</summary>
     [ObservableProperty]
     private string? _badgeText;
 
@@ -55,11 +51,6 @@ public partial class SidebarCategory : ObservableObject
     public int Order { get; }
     public ObservableCollection<SidebarItem> Items { get; } = new();
 
-    /// <summary>
-    /// When true, this category renders in the sidebar footer (bottom, no section header),
-    /// alongside the Quick actions button (e.g. Settings). Otherwise it renders in the
-    /// main scrollable nav list with a section header.
-    /// </summary>
     public bool IsFooter { get; }
 
     public SidebarCategory(string name, int order = int.MaxValue, bool isFooter = false)

@@ -4,18 +4,8 @@ using System.Linq;
 
 namespace Mnemo.Core.Models;
 
-/// <summary>
-/// One warning surfaced by a transfer operation (an import, an export, or a preview of either),
-/// carried as a translation key plus the values a locale needs to render it. Never holds English
-/// prose: a count, a name or inner error text travels in <see cref="Params"/> so every caller
-/// renders the same warning in the reader's own language.
-/// </summary>
-/// <remarks>
-/// Keys resolve against the shared <c>TransferWarnings</c> translation namespace in
-/// <c>Mnemo.Infrastructure/Languages</c>. The namespace is not specific to today's adapters: a
-/// warning a later feature adds, such as a backup restore evidence dialog or an Anki
-/// review-history import, is just another key in the same place.
-/// </remarks>
+/// <summary>It holds a translation key and params. Never English prose.</summary>
+/// <remarks>Keys resolve in the shared TransferWarnings namespace in Mnemo.Infrastructure/Languages.</remarks>
 public sealed record TransferWarning
 {
     private static readonly IReadOnlyDictionary<string, string> EmptyParams =
@@ -25,32 +15,23 @@ public sealed record TransferWarning
 
     public IReadOnlyDictionary<string, string> Params { get; init; } = EmptyParams;
 
-    /// <summary>
-    /// The singular key of a counted warning, read when <see cref="Count"/> takes the "one" form
-    /// in the reader's language; <see cref="Key"/> is then the plural key. Null for a warning that
-    /// carries no count to agree with.
-    /// </summary>
+    /// <summary>Null for a warning with no count to agree with.</summary>
     public string? OneKey { get; init; }
 
-    /// <summary>The count the wording agrees with, also sent as the <c>count</c> param. Without a <see cref="OneKey"/>, <see cref="Key"/> is a base name the client reads the plural forms of.</summary>
+    /// <summary>Also sent as the count param. Without OneKey the Key is a base name for plural forms.</summary>
     public int? Count { get; init; }
 
-    /// <summary>
-    /// How the line is presented: a problem, or news such as how many cards came across. Defaults
-    /// to a warning, so only a caller that opts in renders without the warning treatment.
-    /// </summary>
+    /// <summary>Defaults to a warning. Only a caller that opts in renders without the warning treatment.</summary>
     public TransferWarningSeverity Severity { get; init; } = TransferWarningSeverity.Warning;
 
-    /// <summary>The exception text or message behind a reason code. Logged by the host and never sent to the client.</summary>
+    /// <summary>Logged by the host and never sent to the client.</summary>
     public string? Detail { get; init; }
 
     public static TransferWarning Of(string key) => new() { Key = key };
 
-    /// <summary>A warning for an exception. The client gets a reason code and the exception message stays in <see cref="Detail"/>.</summary>
     public static TransferWarning Failed(string key, Exception ex, params (string Name, string Value)[] parameters) =>
         Build(key, TransferReason.Of(ex), ex.Message, parameters);
 
-    /// <summary>A warning for a failure that only has English text. The text stays in <see cref="Detail"/>.</summary>
     public static TransferWarning Failed(string key, string? detail, params (string Name, string Value)[] parameters) =>
         Build(key, TransferReason.Unknown, detail, parameters);
 
@@ -67,11 +48,7 @@ public sealed record TransferWarning
             Params = parameters.ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal)
         };
 
-    /// <summary>
-    /// A warning whose wording agrees with <paramref name="count"/>: the client picks
-    /// <paramref name="oneKey"/> or <paramref name="manyKey"/> by the reader's plural rules, since
-    /// only it knows the language. Both keys are literals so a search finds this call.
-    /// </summary>
+    /// <summary>The client picks the key by plural rules. Both keys are literals so a search finds this call.</summary>
     public static TransferWarning Counted(
         string oneKey,
         string manyKey,
@@ -83,10 +60,7 @@ public sealed record TransferWarning
         return new TransferWarning { Key = manyKey, OneKey = oneKey, Count = count, Params = merged };
     }
 
-    /// <summary>
-    /// A warning whose wording agrees with <paramref name="count"/>, with the form picked by the client
-    /// from <c>Key_one</c>, <c>Key_few</c>, <c>Key_other</c> and so on in the reader's language.
-    /// </summary>
+    /// <summary>The client picks the form from the Key_one and Key_other keys and so on.</summary>
     public static TransferWarning Plural(
         string key,
         int count,
@@ -97,11 +71,9 @@ public sealed record TransferWarning
         return new TransferWarning { Key = key, Count = count, Params = merged };
     }
 
-    /// <summary>The same line reported as information, such as how many cards came across.</summary>
     public TransferWarning AsInfo() => this with { Severity = TransferWarningSeverity.Info };
 }
 
-/// <summary>How a transfer line is presented: a problem to look at, or plain information.</summary>
 public enum TransferWarningSeverity
 {
     Warning,

@@ -1,10 +1,6 @@
 namespace Mnemo.Core.Models.Flashcards;
 
-/// <summary>
-/// Per-deck, per-day counters that enforce the new/day and reviews/day caps without scanning the
-/// review log. <see cref="Date"/> is the LOCAL day (yyyy-MM-dd) captured at review time and never
-/// recomputed if the time zone later changes.
-/// </summary>
+/// <summary>Date is the local day in yyyy-MM-dd format. It is captured at review time and never recomputed.</summary>
 public sealed record FlashcardDailyStat(
     string DeckId,
     string Date,

@@ -5,9 +5,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Core.Services;
 
-/// <summary>
-/// Resolves import/export adapters and executes content format operations.
-/// </summary>
 public interface IImportExportCoordinator
 {
     IReadOnlyList<ImportExportCapability> GetCapabilities(string? contentType = null);

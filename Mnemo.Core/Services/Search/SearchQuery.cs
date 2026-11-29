@@ -13,7 +13,7 @@ public sealed class SearchQuery
     public bool Fuzzy { get; init; } = true;
     public bool MatchAllTokens { get; init; }
 
-    /// <summary>The group keys to search. Null runs every provider.</summary>
+    /// <summary>Null runs every provider.</summary>
     public IReadOnlySet<string>? Kinds { get; init; }
 
     public bool Includes(string groupKey) => Kinds is null || Kinds.Contains(groupKey);

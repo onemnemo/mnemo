@@ -4,22 +4,15 @@ using System.Linq;
 
 namespace Mnemo.Core.Models.Flashcards;
 
-/// <summary>The masks that are asked together as one card, and the key that card is stored under.</summary>
 public sealed record OcclusionUnit(string Key, IReadOnlyList<OcclusionMask> Members);
 
-/// <summary>What <see cref="FlashcardOcclusionUnits.Build"/> found in a document.</summary>
-/// <param name="Collisions">Keys a later unit claimed after an earlier one already held them.</param>
 public sealed record OcclusionUnitSet(IReadOnlyList<OcclusionUnit> Units, IReadOnlyList<string> Collisions);
 
-/// <summary>Turns a document into its cards: one per ungrouped mask and one per group.</summary>
 public static class FlashcardOcclusionUnits
 {
-    /// <summary>The key a card made from a mask id or a group label is stored under.</summary>
     public static string KeyFor(string idOrGroup) => $"m{idOrGroup}";
 
-    /// <summary>
-    /// A group is one unit placed where its first member sits. A unit that reuses a key is dropped and reported.
-    /// </summary>
+    /// <summary>A group is one unit placed where its first member sits. A unit that reuses a key is dropped and reported.</summary>
     public static OcclusionUnitSet Build(OcclusionDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -59,11 +52,9 @@ public static class FlashcardOcclusionUnits
         return new OcclusionUnitSet(units, collisions);
     }
 
-    /// <summary>The answer text of a unit: its labels in member order, blanks skipped, joined by commas.</summary>
     public static string LabelOf(OcclusionUnit unit) =>
         string.Join(", ", unit.Members.Select(m => m.Label?.Trim()).Where(l => !string.IsNullOrEmpty(l)));
 
-    /// <summary>The heading a list shows for a card: question and label, or the type's name when both are blank.</summary>
     public static string TitleOf(string? front, string? back)
     {
         var question = front?.Trim() ?? string.Empty;

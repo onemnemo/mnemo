@@ -9,8 +9,7 @@ namespace Mnemo.Core.Sketch;
 
 public sealed class SketchSvgRenderer
 {
-    // SVG numbers must use '.' as the decimal separator regardless of host culture
-    // (otherwise polygon "points" attributes, coordinates, and stroke widths become invalid).
+    // SVG numbers need '.' as the decimal separator whatever the host culture.
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     public SketchSvgRenderResult Render(LaidOutSketchDiagram diagram)
@@ -20,7 +19,6 @@ public sealed class SketchSvgRenderer
         sb.AppendLine();
         sb.AppendLine("<rect width=\"100%\" height=\"100%\" fill=\"transparent\" />");
 
-        // Groups are rendered first so they appear behind edges and nodes
         foreach (var group in diagram.Groups)
             RenderGroup(sb, group);
 
@@ -98,7 +96,7 @@ public sealed class SketchSvgRenderer
                     sb.Append(Inv, $"""<rect x="{node.X:0.##}" y="{node.Y:0.##}" width="{node.Width:0.##}" height="{node.Height:0.##}" rx="2" fill="{fill}" stroke="{stroke}" stroke-width="{strokeWidth:0.##}" />""");
                     sb.AppendLine();
                     break;
-                default: // rounded-rect and anything unknown
+                default:
                     sb.Append(Inv, $"""<rect x="{node.X:0.##}" y="{node.Y:0.##}" width="{node.Width:0.##}" height="{node.Height:0.##}" rx="10" fill="{fill}" stroke="{stroke}" stroke-width="{strokeWidth:0.##}" />""");
                     sb.AppendLine();
                     break;
@@ -147,7 +145,6 @@ public sealed class SketchSvgRenderer
 
     private static Dictionary<string, LabelPlacement> BuildLabelPlacements(IReadOnlyList<LaidOutSketchEdge> edges)
     {
-        // Build a fast lookup so later steps don't scan the list.
         var labeled = new Dictionary<string, LaidOutSketchEdge>(StringComparer.Ordinal);
         foreach (var edge in edges)
         {
@@ -158,13 +155,7 @@ public sealed class SketchSvgRenderer
         if (labeled.Count == 0)
             return new Dictionary<string, LabelPlacement>(StringComparer.Ordinal);
 
-        // Assign a symmetric Y offset to each labeled edge by grouping edges that share
-        // a node (fan-out from the same source, or fan-in to the same target).  Within
-        // each group, edges are sorted left-to-right by their midpoint X so that the
-        // assignment is stable regardless of parse order; the resulting offsets are
-        // centered around zero: e.g. for a 2-edge fan, −SlotStep/2 and +SlotStep/2.
-        // An edge that belongs to two groups (fan-out and fan-in simultaneously) takes
-        // the offset with the larger magnitude.
+        // An edge in two groups takes the offset with the larger magnitude.
         const double slotStep = 18;
         var yOffsets = new Dictionary<string, double>(labeled.Count, StringComparer.Ordinal);
         foreach (var id in labeled.Keys)
@@ -186,7 +177,6 @@ public sealed class SketchSvgRenderer
         double slotStep,
         Func<LaidOutSketchEdge, string> groupKeySelector)
     {
-        // Collect edges into groups keyed by the shared node id.
         var groups = new Dictionary<string, List<LaidOutSketchEdge>>(StringComparer.Ordinal);
         foreach (var edge in labeled.Values)
         {
@@ -201,13 +191,11 @@ public sealed class SketchSvgRenderer
             if (group.Count < 2)
                 continue;
 
-            // Sort by midpoint X for a stable, visually natural left-to-right order.
             group.Sort((a, b) => ((a.X1 + a.X2) / 2).CompareTo((b.X1 + b.X2) / 2));
 
             var n = group.Count;
             for (var i = 0; i < n; i++)
             {
-                // Symmetric distribution centred on 0: e.g. n=2 → -9, +9; n=3 → -18, 0, +18.
                 var offset = (i - (n - 1) / 2.0) * slotStep;
                 var existing = yOffsets[group[i].Id];
                 if (Math.Abs(offset) > Math.Abs(existing))
@@ -221,7 +209,6 @@ public sealed class SketchSvgRenderer
         const double labelHeight = 15;
         var textX = (edge.X1 + edge.X2) / 2;
         var textY = (edge.Y1 + edge.Y2) / 2 - 2 + verticalOffset;
-        // Approximate label width for a readable pill-shaped background.
         var width = edge.Label!.Length * 7.6 + 12;
         return new LabelPlacement(textX - width / 2, textY - 12, width, labelHeight, textX, textY);
     }
@@ -273,7 +260,7 @@ public sealed class SketchSvgRenderer
         };
     }
 
-    // FrozenDictionary: built once, lookup is faster than Dictionary; OrdinalIgnoreCase avoids per-call ToLowerInvariant alloc.
+    // OrdinalIgnoreCase avoids a ToLowerInvariant allocation per call.
     private static readonly FrozenDictionary<string, string> NamedColors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["transparent"] = "transparent",
@@ -299,7 +286,6 @@ public sealed class SketchSvgRenderer
         ["fuchsia"] = "#d946ef",
         ["pink"] = "#ec4899",
         ["rose"] = "#f43f5e",
-        // Slate scale
         ["slate-50"] = "#f8fafc",
         ["slate-100"] = "#f1f5f9",
         ["slate-200"] = "#e2e8f0",
@@ -310,7 +296,6 @@ public sealed class SketchSvgRenderer
         ["slate-700"] = "#334155",
         ["slate-800"] = "#1e293b",
         ["slate-900"] = "#0f172a",
-        // Gray scale
         ["gray-50"] = "#f9fafb",
         ["gray-100"] = "#f3f4f6",
         ["gray-200"] = "#e5e7eb",
@@ -321,7 +306,6 @@ public sealed class SketchSvgRenderer
         ["gray-700"] = "#374151",
         ["gray-800"] = "#1f2937",
         ["gray-900"] = "#111827",
-        // Blue scale
         ["blue-50"] = "#eff6ff",
         ["blue-100"] = "#dbeafe",
         ["blue-200"] = "#bfdbfe",
@@ -332,7 +316,6 @@ public sealed class SketchSvgRenderer
         ["blue-700"] = "#1d4ed8",
         ["blue-800"] = "#1e40af",
         ["blue-900"] = "#1e3a8a",
-        // Green scale
         ["green-50"] = "#f0fdf4",
         ["green-100"] = "#dcfce7",
         ["green-200"] = "#bbf7d0",
@@ -343,7 +326,6 @@ public sealed class SketchSvgRenderer
         ["green-700"] = "#15803d",
         ["green-800"] = "#166534",
         ["green-900"] = "#14532d",
-        // Red scale
         ["red-50"] = "#fef2f2",
         ["red-100"] = "#fee2e2",
         ["red-200"] = "#fecaca",
@@ -354,7 +336,6 @@ public sealed class SketchSvgRenderer
         ["red-700"] = "#b91c1c",
         ["red-800"] = "#991b1b",
         ["red-900"] = "#7f1d1d",
-        // Yellow scale
         ["yellow-50"] = "#fefce8",
         ["yellow-100"] = "#fef9c3",
         ["yellow-200"] = "#fef08a",
@@ -365,7 +346,6 @@ public sealed class SketchSvgRenderer
         ["yellow-700"] = "#a16207",
         ["yellow-800"] = "#854d0e",
         ["yellow-900"] = "#713f12",
-        // Purple scale
         ["purple-50"] = "#faf5ff",
         ["purple-100"] = "#f3e8ff",
         ["purple-200"] = "#e9d5ff",
@@ -376,7 +356,6 @@ public sealed class SketchSvgRenderer
         ["purple-700"] = "#7e22ce",
         ["purple-800"] = "#6b21a8",
         ["purple-900"] = "#581c87",
-        // Pink scale
         ["pink-50"] = "#fdf2f8",
         ["pink-100"] = "#fce7f3",
         ["pink-200"] = "#fbcfe8",
@@ -387,7 +366,6 @@ public sealed class SketchSvgRenderer
         ["pink-700"] = "#be185d",
         ["pink-800"] = "#9d174d",
         ["pink-900"] = "#831843",
-        // Indigo scale
         ["indigo-50"] = "#eef2ff",
         ["indigo-100"] = "#e0e7ff",
         ["indigo-200"] = "#c7d2fe",
@@ -398,7 +376,6 @@ public sealed class SketchSvgRenderer
         ["indigo-700"] = "#4338ca",
         ["indigo-800"] = "#3730a3",
         ["indigo-900"] = "#312e81",
-        // Teal scale
         ["teal-50"] = "#f0fdfa",
         ["teal-100"] = "#ccfbf1",
         ["teal-200"] = "#99f6e4",
@@ -409,7 +386,6 @@ public sealed class SketchSvgRenderer
         ["teal-700"] = "#0f766e",
         ["teal-800"] = "#115e59",
         ["teal-900"] = "#134e4a",
-        // Orange scale
         ["orange-50"] = "#fff7ed",
         ["orange-100"] = "#ffedd5",
         ["orange-200"] = "#fed7aa",

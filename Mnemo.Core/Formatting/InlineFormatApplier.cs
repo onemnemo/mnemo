@@ -2,10 +2,6 @@ using System;
 
 namespace Mnemo.Core.Formatting;
 
-/// <summary>
-/// Pure-logic applier for inline formatting using markdown-style delimiters.
-/// Wrap/unwrap is based on simple string checks, no regex.
-/// </summary>
 public static class InlineFormatApplier
 {
     public static (string NewContent, int NewSelectionStart, int NewSelectionEnd) Apply(

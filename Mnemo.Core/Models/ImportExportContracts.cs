@@ -3,19 +3,13 @@ using Mnemo.Core.Enums;
 
 namespace Mnemo.Core.Models;
 
-/// <summary>
-/// Well-known keys and parsing for <see cref="ImportExportRequest.Options"/>.
-/// </summary>
 public static class ImportExportOptionKeys
 {
     public const string ConflictPolicy = "ConflictPolicy";
 
     public const string TargetFolderId = "TargetFolderId";
 
-    /// <summary>
-    /// What an export is for: <c>backup</c> or <c>export</c>. See <see cref="MnemoPackageKinds"/>.
-    /// A caller that does not say leaves the adapter to work it out from what was selected.
-    /// </summary>
+    /// <summary>The adapter infers it from the selection when unset.</summary>
     public const string PackageKind = "PackageKind";
 
     public static ImportConflictPolicy GetConflictPolicy(IReadOnlyDictionary<string, object?> options)
@@ -49,10 +43,7 @@ public sealed class ImportExportCapability
 
     public bool SupportsExport { get; set; }
 
-    /// <summary>
-    /// Whether importing this format reads <see cref="ImportExportOptionKeys.ConflictPolicy"/>.
-    /// False means every import of it is new content whatever the caller asked for.
-    /// </summary>
+    /// <summary>False means every import is new content no matter what the caller asks for.</summary>
     public bool SupportsConflictPolicy { get; set; } = true;
 }
 
@@ -79,10 +70,7 @@ public sealed class ImportExportPreview
 
     public Dictionary<string, int> DiscoveredCounts { get; set; } = new(System.StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// What importing this file would mean, for a format that can work it out ahead of time. Null
-    /// for a format that reads no manifest and can say nothing beyond its counts.
-    /// </summary>
+    /// <summary>Null for a format that reads no manifest.</summary>
     public MnemoPackageEvidence? Evidence { get; set; }
 
     public List<TransferWarning> Warnings { get; set; } = new();
@@ -102,6 +90,6 @@ public sealed class ImportExportResult
 
     public string? ErrorMessage { get; set; }
 
-    /// <summary>A translation key under TransferWarnings for a failure the reader can act on. Null when the failure has no wording of its own.</summary>
+    /// <summary>Translation key under TransferWarnings. Null when there is no wording for it.</summary>
     public string? ErrorKey { get; set; }
 }

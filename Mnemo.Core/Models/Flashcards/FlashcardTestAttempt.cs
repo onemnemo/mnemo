@@ -1,9 +1,6 @@
 namespace Mnemo.Core.Models.Flashcards;
 
-/// <summary>
-/// One completed Test attempt. Test is isolated from FSRS. It writes only here and never touches
-/// scheduling or retention. Feeds the Test stats bucket (score, "better than last time", trend).
-/// </summary>
+/// <summary>Test writes only here and never changes scheduling or retention.</summary>
 public sealed record FlashcardTestAttempt(
     string Id,
     string DeckId,

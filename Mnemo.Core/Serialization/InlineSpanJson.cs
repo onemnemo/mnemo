@@ -7,11 +7,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Core.Serialization;
 
-/// <summary>
-/// The JSON shape of one <see cref="InlineSpan"/>: <c>{ kind, text | latex | numerator+denominator, style }</c>.
-/// Shared by the block converter and by every other model that carries a run of inline spans, so a span
-/// reads and writes the same bytes whichever document it sits in.
-/// </summary>
 public static class InlineSpanJson
 {
     public static bool TryGetPropertyCaseInsensitive(JsonElement element, string propertyName, out JsonElement value)
@@ -32,7 +27,6 @@ public static class InlineSpanJson
         return false;
     }
 
-    /// <summary>One span from its object, or null for a value that is not an object.</summary>
     public static InlineSpan? ReadSpan(JsonElement el)
     {
         if (el.ValueKind != JsonValueKind.Object)
@@ -57,7 +51,6 @@ public static class InlineSpanJson
         return new TextSpan(text, ReadStyle(el));
     }
 
-    /// <summary>Every readable span in the array; anything that is not an object is skipped.</summary>
     public static List<InlineSpan> ReadSpans(JsonElement arr)
     {
         var list = new List<InlineSpan>();
@@ -110,7 +103,6 @@ public static class InlineSpanJson
         writer.WriteEndArray();
     }
 
-    /// <summary>The span's <c>style</c> member, or the default when it is absent or not an object.</summary>
     public static TextStyle ReadStyle(JsonElement spanEl)
     {
         if (!TryGetPropertyCaseInsensitive(spanEl, "style", out var st) || st.ValueKind != JsonValueKind.Object)
@@ -118,10 +110,7 @@ public static class InlineSpanJson
         return ReadStyleObject(st, out _);
     }
 
-    /// <summary>
-    /// A style object. The out parameter carries the pre-atom <c>equationLatex</c> flag some legacy note
-    /// runs stored on their style, which the block converter turns into an equation span.
-    /// </summary>
+    /// <summary>Legacy runs may store equationLatex on the style. The block converter turns it into an equation span.</summary>
     public static TextStyle ReadStyleObject(JsonElement st, out string? equationLatex)
     {
         equationLatex = null;
@@ -146,7 +135,7 @@ public static class InlineSpanJson
 
         var highlight = B("highlight");
         var backgroundColor = S("backgroundColor");
-        // Backward compatibility: earlier builds persisted highlight by only storing a themed backgroundColor.
+        // Earlier builds stored highlight as a themed backgroundColor.
         if (!highlight && backgroundColor is not null
             && (string.Equals(backgroundColor, "#FFD7AA", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(backgroundColor, "#5B3717", StringComparison.OrdinalIgnoreCase)
@@ -204,17 +193,11 @@ public static class InlineSpanJson
     }
 }
 
-/// <summary>
-/// System.Text.Json converter for a single <see cref="InlineSpan"/>, so a model that declares a list of
-/// spans serializes without a converter of its own. Registered on the type, so it applies under any
-/// options; the block converter writes its spans through the same helpers and never sees this one.
-/// </summary>
 public sealed class InlineSpanJsonConverter : JsonConverter<InlineSpan>
 {
     public override bool HandleNull => true;
 
-    // A value that is not a span object reads as an empty run, the way the block reader skips one,
-    // so a single damaged entry never keeps the whole document from loading.
+    // A value that is not a span object reads as an empty run.
     public override InlineSpan Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         using var doc = JsonDocument.ParseValue(ref reader);

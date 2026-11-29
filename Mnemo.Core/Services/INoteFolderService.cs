@@ -4,9 +4,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Core.Services;
 
-/// <summary>
-/// Service for loading and persisting note folders (tree structure).
-/// </summary>
 public interface INoteFolderService
 {
     Task<IEnumerable<NoteFolder>> GetAllFoldersAsync();

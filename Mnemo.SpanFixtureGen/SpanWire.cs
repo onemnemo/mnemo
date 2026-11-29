@@ -3,12 +3,7 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.SpanFixtureGen;
 
-/// <summary>
-/// Writes InlineSpan lists in the exact JSON shape mnemo-web's wire.ts parses
-/// (mirrors BlockJsonConverter's field-presence rules), so the TS differential
-/// test can feed fixture spans straight through its own `parseSpans` instead
-/// of a second, hand-rolled parser.
-/// </summary>
+/// <summary>Field presence follows BlockJsonConverter because wire.ts relies on it.</summary>
 public static class SpanWire
 {
     public static JsonArray WriteSpans(IReadOnlyList<InlineSpan> spans)

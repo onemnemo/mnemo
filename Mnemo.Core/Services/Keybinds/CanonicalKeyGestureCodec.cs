@@ -2,7 +2,6 @@ using Mnemo.Core.Models.Keybinds;
 
 namespace Mnemo.Core.Services.Keybinds;
 
-/// <summary>Parses and serializes canonical chord strings (logical modifiers + key token).</summary>
 public static class CanonicalKeyGestureCodec
 {
     public static LogicalChord ParseChord(string canonical)

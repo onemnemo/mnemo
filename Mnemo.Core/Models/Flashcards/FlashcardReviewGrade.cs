@@ -1,8 +1,5 @@
 namespace Mnemo.Core.Models.Flashcards;
 
-/// <summary>
-/// Normalized flashcard review grades used by the scheduler.
-/// </summary>
 public enum FlashcardReviewGrade
 {
     Again = 1,

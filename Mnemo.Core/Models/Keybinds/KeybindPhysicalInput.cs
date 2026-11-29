@@ -1,6 +1,6 @@
 namespace Mnemo.Core.Models.Keybinds;
 
-/// <summary>Platform-neutral key down after UI normalization (Meta → Primary where applicable).</summary>
+/// <summary>Meta is mapped to Primary where applicable.</summary>
 public readonly struct KeybindPhysicalInput : IEquatable<KeybindPhysicalInput>
 {
     public KeybindPhysicalInput(KeybindModifierMask modifiers, string keyToken)

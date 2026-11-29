@@ -4,16 +4,10 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Core.Services;
 
-/// <summary>
-/// An <see cref="IMnemoPayloadHandler"/> that can also say what importing its payload would mean,
-/// without writing anything. Implemented alongside the handler interface rather than folded into
-/// it, so a payload with nothing useful to compare simply does not offer the answer.
-/// </summary>
+/// <summary>Separate so a payload with nothing to compare does not offer this.</summary>
 public interface IMnemoPayloadInspector
 {
-    /// <summary>
-    /// Compares the payload against what this collection already holds. Must not write.
-    /// </summary>
+    /// <summary>Must not write.</summary>
     Task<MnemoPayloadEvidence> InspectAsync(
         MnemoPayloadImportContext context,
         CancellationToken cancellationToken = default);

@@ -5,10 +5,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Core.Formatting;
 
-/// <summary>
-/// Detects URL-like substrings in plain text and applies <see cref="InlineFormatKind.Link"/> spans.
-/// Skips code runs, suppressed spans, and ranges already linked with the same href.
-/// </summary>
 public static class InlineAutoLink
 {
     private static readonly Regex UrlRegex = new(

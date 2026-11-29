@@ -7,34 +7,14 @@ using Mnemo.Core.Formatting;
 
 namespace Mnemo.Core.Models.Mindmap;
 
-/// <summary>
-/// Renders a <see cref="MindmapDocument"/> as a plain Markdown outline: the title as an H1, each hierarchy
-/// tree as a nested bullet list, free elements and frames under trailing sections, and link edges as
-/// footnotes. Pure and deterministic. A given document always produces the same text. Collapse state and
-/// styling are ignored (the whole map is exported). It doubles as a flat export and a "read the
-/// whole map as text" path.
-/// </summary>
-/// <remarks>
-/// Reference nodes (note/flashcard) render their target id plus a marker, because a title resolves lazily
-/// against the referenced entity and is not present in the document; a pure projection cannot look it up.
-/// Child ordering follows hierarchy-edge order and roots follow element order, matching the tool outline
-/// projection so the two agree.
-/// </remarks>
+/// <remarks>Collapse state and styling are ignored. The whole map is exported.</remarks>
 public static class MindmapMarkdownExporter
 {
-    // Section headings are fixed English: this lives in Core, which has no localization, and the output is a
-    // plain-text export artifact (comparable to the verbatim adapter display names).
+    // Core has no localization so these headings stay English.
     private const string FreeElementsHeading = "Canvas elements";
     private const string UntitledFrameHeading = "Frame";
 
-    /// <summary>
-    /// The outline as Markdown.
-    /// </summary>
-    /// <param name="inline">
-    /// How a formatted label's runs become inline Markdown. Core has no Markdown writer of its own, so the
-    /// caller that has one passes it; without one the runs are flattened, with an equation kept in its
-    /// dollar fences so the export reads the way a math node always exported.
-    /// </param>
+    /// <param name="inline">Without it the runs are flattened.</param>
     public static string ExportOutline(MindmapDocument document, Func<IReadOnlyList<InlineSpan>, string>? inline = null)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -58,8 +38,7 @@ public static class MindmapMarkdownExporter
             hasParent.Add(edge.ToId);
         }
 
-        // Link edges become numbered footnotes, numbered in document edge order over edges whose endpoints
-        // both exist, so every reference marker has a matching definition and vice versa.
+        // Numbered over edges whose endpoints both exist. Every marker then has a definition.
         var markersByElement = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         var footnotes = new List<(int Number, string TargetId, string? Label)>();
         var next = 0;
@@ -69,7 +48,7 @@ public static class MindmapMarkdownExporter
                 continue;
             if (!byId.TryGetValue(edge.FromId, out var source) || !byId.TryGetValue(edge.ToId, out var target))
                 continue;
-            // An empty image is left out of the outline, so a footnote to or from one would point at nothing.
+            // An empty image is left out of the outline. A footnote to or from one would point at nothing.
             if (IsEmptyImage(source.Content) || IsEmptyImage(target.Content))
                 continue;
             next++;
@@ -81,7 +60,6 @@ public static class MindmapMarkdownExporter
 
         var blocks = new List<string> { "# " + SingleLine(document.Title) };
 
-        // Trees: roots are nodes with no hierarchy parent, in element order.
         var treeLines = new List<string>();
         var visited = new HashSet<string>(StringComparer.Ordinal);
         foreach (var element in document.Elements)
@@ -93,8 +71,7 @@ public static class MindmapMarkdownExporter
         if (treeLines.Count > 0)
             blocks.Add(string.Join("\n", treeLines));
 
-        // Free elements (shapes, free text, images) in one trailing section. Empty-text elements are skipped
-        // unless they are a link source, so their footnote marker keeps a home.
+        // Empty elements are skipped unless they are a link source. Otherwise their footnote marker would have no line.
         var freeLines = new List<string>();
         foreach (var element in document.Elements)
         {
@@ -109,12 +86,11 @@ public static class MindmapMarkdownExporter
         if (freeLines.Count > 0)
             blocks.Add("## " + FreeElementsHeading + "\n" + string.Join("\n", freeLines));
 
-        // Frames: each is its own grouping listing members by a short label, in element order.
         foreach (var element in document.Elements)
         {
             if (element.Content is not FrameContent frame)
                 continue;
-            // An image still waiting for a picture has nothing to name, so it is left out rather than listed by id.
+            // An empty image has nothing to name. It is left out rather than listed by id.
             var members = frame.ChildIds.Where(id => byId.TryGetValue(id, out var member) && !IsEmptyImage(member.Content)).ToList();
             var title = SingleLine(frame.Title);
             if (title.Length == 0 && members.Count == 0)
@@ -184,8 +160,7 @@ public static class MindmapMarkdownExporter
                 WriteNode(lines, child, depth + 1, byId, childrenOf, markersByElement, visited, inline);
     }
 
-    // The Markdown rendering of an element's content, for a primary list line. `continuation` is the
-    // indent a second line of the same item takes, for a label with a hard break in it.
+    // The continuation indent keeps a label with a hard break inside its list item.
     private static string InlineContent(MindmapElement element, Func<IReadOnlyList<InlineSpan>, string> inline, string continuation) => element.Content switch
     {
         TextContent text => Label(text.Text, text.Runs, inline, continuation),
@@ -203,10 +178,6 @@ public static class MindmapMarkdownExporter
         _ => string.Empty,
     };
 
-    // A label: its runs as inline Markdown when it has them, else its text as typed. A line break
-    // is kept as one, spelled the way the inline writer spells a hard break (a backslash before the
-    // newline) and followed by the item's continuation indent, so the second line still belongs to
-    // the list item above it.
     private static string Label(string text, IReadOnlyList<InlineSpan>? runs, Func<IReadOnlyList<InlineSpan>, string> inline, string continuation)
     {
         var rendered = runs is null
@@ -215,8 +186,7 @@ public static class MindmapMarkdownExporter
         return rendered.Replace("\n", "\n" + continuation);
     }
 
-    // Breaks with nothing after them, or nothing between them, are dropped: a hard break at the end
-    // of an item is a dangling backslash, and two in a row is a line holding only one.
+    // A trailing hard break would leave a dangling backslash.
     private static string Lines(string value)
     {
         var lines = value.Replace("\r\n", "\n").Replace('\r', '\n').Trim().Split('\n');
@@ -225,8 +195,6 @@ public static class MindmapMarkdownExporter
         return joined.EndsWith('\\') ? joined[..^1].TrimEnd() : joined;
     }
 
-    // The fallback renderer for runs: the words, a hard break the way the inline writer spells one,
-    // and an equation in the fences a math node exported in.
     private static string FlattenRuns(IReadOnlyList<InlineSpan> runs) =>
         string.Concat(runs.Select(static run => run switch
         {
@@ -235,8 +203,7 @@ public static class MindmapMarkdownExporter
             _ => InlineSpanText.FlattenDisplay(new[] { run }),
         }));
 
-    // A plain single-line label (no Markdown decoration) for footnote targets and frame members; falls back
-    // to the element id so a label is never blank.
+    // Falls back to the element id so a label is never blank.
     private static string ShortLabel(MindmapElement element)
     {
         var label = element.Content switch
@@ -292,7 +259,7 @@ public static class MindmapMarkdownExporter
         return lines;
     }
 
-    // Collapses a value to a single line so it never breaks list/footnote structure.
+    // Keeps list and footnote structure intact.
     private static string SingleLine(string? value)
     {
         if (string.IsNullOrEmpty(value))

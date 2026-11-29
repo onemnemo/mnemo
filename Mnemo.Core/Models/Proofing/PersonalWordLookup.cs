@@ -4,22 +4,9 @@ using System.Text;
 
 namespace Mnemo.Core.Models.Proofing;
 
-/// <summary>
-/// A snapshot of the personal dictionary, shaped for answering many words at once.
-/// <para>
-/// A paragraph is checked in every contributing language and each flagged word is then asked about
-/// once per language, so walking the stored list per question made filtering cost more than the
-/// checking that produced the questions. One of these is built per check and answers from sets.
-/// </para>
-/// <para>
-/// Words are compared in composed form. A dictionary and an editor can encode the same accented
-/// letter two ways, and without this a word the user added would go on being flagged while looking
-/// identical to the one they added.
-/// </para>
-/// </summary>
+/// <summary>Words compare in composed form. A dictionary and an editor can encode the same accented letter two ways.</summary>
 public sealed class PersonalWordLookup
 {
-    /// <summary>The lookup for a user who has added nothing.</summary>
     public static readonly PersonalWordLookup Empty = new([]);
 
     private readonly HashSet<string> _everywhere = new(StringComparer.OrdinalIgnoreCase);
@@ -50,11 +37,7 @@ public sealed class PersonalWordLookup
         }
     }
 
-    /// <summary>
-    /// The form two spellings have to share before they can be compared: trimmed and composed. Text
-    /// that is not valid Unicode is returned trimmed, because a lone surrogate has no composed form
-    /// and refusing to answer about it would flag it forever.
-    /// </summary>
+    /// <summary>Invalid Unicode is returned trimmed only. A lone surrogate has no composed form.</summary>
     public static string Normalize(string? word)
     {
         var trimmed = (word ?? string.Empty).Trim();
@@ -71,11 +54,7 @@ public sealed class PersonalWordLookup
         }
     }
 
-    /// <summary>
-    /// Whether the user has vouched for this word in any of these languages. A word added with no
-    /// scope counts everywhere; a scoped one counts for every language sharing its primary subtag,
-    /// so a word vouched for in English is not a mistake in American English.
-    /// </summary>
+    /// <summary>A word added with no scope counts everywhere. A scoped word counts for every language sharing its primary subtag.</summary>
     public bool Accepts(string word, IReadOnlyList<string> languages)
     {
         var probe = Normalize(word);
@@ -97,7 +76,6 @@ public sealed class PersonalWordLookup
         return false;
     }
 
-    /// <summary>The part of a language tag before its first separator, which is what scopes compare on.</summary>
     public static string PrimarySubtag(string? tag)
     {
         var value = tag ?? string.Empty;

@@ -1,18 +1,10 @@
 namespace Mnemo.Core.Models.Flashcards;
 
-/// <summary>
-/// User-facing and model parameters used by the FSRS scheduler.
-/// </summary>
 public sealed record FlashcardFsrsParameters(
     double DesiredRetention,
     double[] Weights)
 {
-    /// <summary>
-    /// The published FSRS-6 defaults, as retrained in June 2025. All twenty-one slots are live under
-    /// FSRS-6: w19 damps the same-day stability bump as stability grows, and w20 is the forgetting
-    /// curve's decay exponent, which FSRS-6 fits per collection instead of pinning it at FSRS-5's
-    /// -0.5. Replacing these wholesale changes scheduling for every card that has not stored its own.
-    /// </summary>
+    /// <summary>Changing these changes scheduling for every card without stored weights.</summary>
     public static FlashcardFsrsParameters Default { get; } = new(
         0.9d,
         new[]

@@ -4,18 +4,9 @@ using System.Linq;
 
 namespace Mnemo.Core.Models.Mindmap;
 
-/// <summary>
-/// Turns a styled subtree into a reusable <see cref="StyleTemplate"/>. Walking down from a chosen node
-/// (treated as the template root), each depth band records a representative style drawn from the node
-/// overrides actually present at that depth, so a saved template reproduces the look level by level rather
-/// than only cloning the root.
-/// </summary>
 public static class MindmapTemplateCapture
 {
-    /// <summary>
-    /// How many depth levels under <paramref name="rootId"/> are worth capturing: one past the deepest node
-    /// that carries a style override (the root itself is level 1). Zero when nothing in the subtree is styled.
-    /// </summary>
+    /// <summary>One past the deepest styled depth. Zero when nothing in the subtree is styled.</summary>
     public static int AvailableLevels(MindmapDocument document, string rootId)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -23,13 +14,7 @@ public static class MindmapTemplateCapture
         return byDepth.Count == 0 ? 0 : byDepth.Keys.Max() + 1;
     }
 
-    /// <summary>
-    /// Captures the first <paramref name="levels"/> depth bands of the subtree rooted at
-    /// <paramref name="rootId"/> into a template. The root's override becomes the root style; each deeper
-    /// level contributes a single-depth <see cref="DepthRule"/> holding the most common override seen at that
-    /// depth. Levels with no overrides are skipped. A single-depth band (rather than an open-ended one) keeps
-    /// the restore faithful: a deeper target map only receives the styles that were actually captured.
-    /// </summary>
+    /// <summary>Levels with no overrides are skipped. Single-depth bands keep a restore faithful.</summary>
     public static StyleTemplate Capture(MindmapDocument document, string rootId, string id, string name, int levels)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -40,7 +25,7 @@ public static class MindmapTemplateCapture
         var available = byDepth.Count == 0 ? 0 : byDepth.Keys.Max() + 1;
         levels = Math.Clamp(levels, 1, Math.Max(1, available));
 
-        // The root is the single selected node, so at most one override sits at depth 0.
+        // At most one override sits at depth 0. The root is the single selected node.
         var rootStyle = byDepth.TryGetValue(0, out var atRoot) ? atRoot[0] : null;
 
         var rules = new List<DepthRule>();
@@ -59,8 +44,7 @@ public static class MindmapTemplateCapture
         };
     }
 
-    // Collects the non-null node overrides at each depth relative to rootId (root = 0), in pre-order so
-    // ties in MostCommon fall to the style seen first.
+    // Pre-order makes ties in MostCommon go to the style seen first.
     private static Dictionary<int, List<ElementStyle>> OverridesByDepth(MindmapDocument document, string rootId)
     {
         var result = new Dictionary<int, List<ElementStyle>>();
@@ -102,8 +86,7 @@ public static class MindmapTemplateCapture
         return result;
     }
 
-    // Value equality on the immutable ElementStyle groups identical overrides; the most frequent wins, and
-    // OrderByDescending is stable so an earliest-seen tie holds.
+    // OrderByDescending is stable. A tie keeps its earliest-seen order.
     private static ElementStyle MostCommon(List<ElementStyle> styles) =>
         styles.GroupBy(s => s)
             .OrderByDescending(g => g.Count())

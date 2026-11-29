@@ -28,7 +28,6 @@ public sealed class SketchLayoutEngine
             ? LayoutTopToBottom(diagram.Nodes, byRank, nodeSizes, direction)
             : LayoutLeftToRight(diagram.Nodes, byRank, nodeSizes, direction);
 
-        // Mirror positions for reversed directions
         if (direction is SketchLayoutDirection.RightToLeft)
             laidOutNodes = MirrorHorizontal(laidOutNodes);
         else if (direction is SketchLayoutDirection.BottomToTop)
@@ -61,8 +60,6 @@ public sealed class SketchLayoutEngine
         return new LaidOutSketchDiagram(direction, laidOutNodes, laidOutEdges, laidOutGroups, new SketchBounds(maxRight, maxBottom), diagram.Diagnostics);
     }
 
-    // ── Sizing ─────────────────────────────────────────────────────────────
-
     private static Dictionary<string, NodeSize> ComputeNodeSizes(IReadOnlyList<ResolvedSketchNode> nodes)
     {
         var sizes = new Dictionary<string, NodeSize>(nodes.Count, StringComparer.Ordinal);
@@ -88,8 +85,6 @@ public sealed class SketchLayoutEngine
         return sizes;
     }
 
-    // ── Rank grouping ───────────────────────────────────────────────────────
-
     private static Dictionary<int, List<string>> GroupByRank(
         IReadOnlyList<ResolvedSketchNode> nodes,
         IReadOnlyDictionary<string, int> ranks)
@@ -108,15 +103,12 @@ public sealed class SketchLayoutEngine
         return byRank;
     }
 
-    // ── Left-to-right layout ────────────────────────────────────────────────
-
     private static List<LaidOutSketchNode> LayoutLeftToRight(
         IReadOnlyList<ResolvedSketchNode> nodes,
         Dictionary<int, List<string>> byRank,
         Dictionary<string, NodeSize> nodeSizes,
         SketchLayoutDirection direction)
     {
-        // Per-rank metrics: max width for column spacing, total height for vertical centering
         var rankMaxWidth = new Dictionary<int, double>();
         var rankTotalHeight = new Dictionary<int, double>();
         foreach (var (rank, ids) in byRank)
@@ -134,10 +126,8 @@ public sealed class SketchLayoutEngine
             rankTotalHeight[rank] = totalH;
         }
 
-        // Cumulative X offset per rank
         var rankX = BuildCumulativeOffsets(rankMaxWidth, HorizontalGap);
 
-        // Tallest total height across all ranks (for centering shorter ranks)
         var maxTotalHeight = rankTotalHeight.Values.DefaultIfEmpty(0).Max();
 
         var result = new Dictionary<string, LaidOutSketchNode>(nodes.Count, StringComparer.Ordinal);
@@ -154,7 +144,6 @@ public sealed class SketchLayoutEngine
             }
         }
 
-        // Reconstruct in original node order, attaching style and label
         return nodes
             .Where(n => result.ContainsKey(n.Id))
             .Select(n =>
@@ -165,15 +154,12 @@ public sealed class SketchLayoutEngine
             .ToList();
     }
 
-    // ── Top-to-bottom layout ────────────────────────────────────────────────
-
     private static List<LaidOutSketchNode> LayoutTopToBottom(
         IReadOnlyList<ResolvedSketchNode> nodes,
         Dictionary<int, List<string>> byRank,
         Dictionary<string, NodeSize> nodeSizes,
         SketchLayoutDirection direction)
     {
-        // Per-rank metrics: max height for row spacing, total width for horizontal centering
         var rankMaxHeight = new Dictionary<int, double>();
         var rankTotalWidth = new Dictionary<int, double>();
         foreach (var (rank, ids) in byRank)
@@ -191,10 +177,8 @@ public sealed class SketchLayoutEngine
             rankTotalWidth[rank] = totalW;
         }
 
-        // Cumulative Y offset per rank
         var rankY = BuildCumulativeOffsets(rankMaxHeight, VerticalGap);
 
-        // Widest total width across all ranks (for centering narrower ranks)
         var maxTotalWidth = rankTotalWidth.Values.DefaultIfEmpty(0).Max();
 
         var result = new Dictionary<string, LaidOutSketchNode>(nodes.Count, StringComparer.Ordinal);
@@ -220,8 +204,6 @@ public sealed class SketchLayoutEngine
             })
             .ToList();
     }
-
-    // ── Edge endpoint calculation ──────────────────────────────────────────
 
     private static List<LaidOutSketchEdge> BuildEdges(
         IReadOnlyList<ResolvedSketchEdge> edges,
@@ -255,8 +237,6 @@ public sealed class SketchLayoutEngine
         return result;
     }
 
-    // ── Rank computation ───────────────────────────────────────────────────
-
     private static Dictionary<string, int> ComputeRanks(ResolvedSketchDiagram diagram)
     {
         var ranks = new Dictionary<string, int>(diagram.Nodes.Count, StringComparer.Ordinal);
@@ -286,15 +266,10 @@ public sealed class SketchLayoutEngine
         return ranks;
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────
-
     private static bool IsSquareNodeShape(string? shape) =>
         string.Equals(shape, "circle", StringComparison.OrdinalIgnoreCase)
         || string.Equals(shape, "diamond", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Builds a cumulative offset map: rank → sum of sizes of all earlier ranks plus gaps.
-    /// </summary>
     private static Dictionary<int, double> BuildCumulativeOffsets(
         Dictionary<int, double> rankSizes,
         double gap)
@@ -314,8 +289,6 @@ public sealed class SketchLayoutEngine
         return offsets;
     }
 
-    // ── Direction mirroring ────────────────────────────────────────────────
-
     private static List<LaidOutSketchNode> MirrorHorizontal(List<LaidOutSketchNode> nodes)
     {
         if (nodes.Count == 0) return nodes;
@@ -329,8 +302,6 @@ public sealed class SketchLayoutEngine
         var maxBottom = nodes.Max(n => n.Y + n.Height);
         return nodes.Select(n => n with { Y = maxBottom - n.Y - n.Height }).ToList();
     }
-
-    // ── Group bounds ──────────────────────────────────────────────────────
 
     private static List<LaidOutSketchGroup> BuildGroups(
         IReadOnlyList<ResolvedSketchGroup> groups,

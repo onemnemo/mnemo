@@ -1,8 +1,5 @@
 namespace Mnemo.Core.Models.Flashcards;
 
-/// <summary>
-/// FSRS learning state for a flashcard.
-/// </summary>
 public enum FlashcardFsrsState
 {
     New = 0,

@@ -2,16 +2,11 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Core.Services;
 
-/// <summary>
-/// Library-level operations for the flashcard home: folders and deck headers/summaries.
-/// Deck listings return counts only, never the full card list.
-/// </summary>
 public interface IFlashcardLibraryService
 {
     Task<IReadOnlyList<FlashcardFolder>> ListFoldersAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<FlashcardDeckSummary>> ListDecksAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>The deck headers alone, without the counts and due numbers a summary computes.</summary>
     async Task<IReadOnlyList<FlashcardDeckHeader>> ListDeckHeadersAsync(CancellationToken cancellationToken = default) =>
         (await ListDecksAsync(cancellationToken).ConfigureAwait(false)).Select(d => d.Header).ToList();
 

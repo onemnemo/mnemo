@@ -2,9 +2,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Core.Services;
 
-/// <summary>
-/// Lightweight in-memory performance ring buffer for developer diagnostics.
-/// </summary>
 public interface IPerfDiagnostics
 {
     const string EnabledSettingKey = "App.PerformanceDiagnostics";

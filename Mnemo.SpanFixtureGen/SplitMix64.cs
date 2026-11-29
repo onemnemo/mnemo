@@ -1,11 +1,6 @@
 namespace Mnemo.SpanFixtureGen;
 
-/// <summary>
-/// Deterministic PRNG so the fixture is reproducible across machines and .NET
-/// versions. System.Random's algorithm is not documented/stable across
-/// runtimes, so it can't be used for a fixture that has to stay byte-identical
-/// on regeneration; SplitMix64 is a fixed, well-known algorithm instead.
-/// </summary>
+/// <summary>Used instead of System.Random because its output changes across runtimes.</summary>
 public struct SplitMix64
 {
     private ulong _state;
@@ -24,7 +19,7 @@ public struct SplitMix64
         return z ^ (z >> 31);
     }
 
-    /// <summary>Uniform in [minInclusive, maxExclusive). Returns minInclusive if the range is empty.</summary>
+    /// <summary>Returns minInclusive when the range is empty.</summary>
     public int NextInt(int minInclusive, int maxExclusive)
     {
         if (maxExclusive <= minInclusive) return minInclusive;

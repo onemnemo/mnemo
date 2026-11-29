@@ -5,10 +5,7 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Core.Formatting;
 
-/// <summary>
-/// Flattened string for caret indices / text diff:
-/// one atom char per non-text inline span.
-/// </summary>
+/// <summary>Each non-text span takes one character position.</summary>
 public static class InlineSpanText
 {
     public static int LogicalLength(IReadOnlyList<InlineSpan> spans)

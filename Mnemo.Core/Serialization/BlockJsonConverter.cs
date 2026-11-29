@@ -105,11 +105,7 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
         return string.Empty;
     }
 
-    /// <summary>
-    /// Reads a payload. A kind this build does not know is handed back through
-    /// <paramref name="unknownJson"/> rather than rejected: refusing it failed the whole note, so a
-    /// single block from a newer version made every note holding it unreadable.
-    /// </summary>
+    /// <summary>An unknown kind is kept as raw JSON so a newer block does not make its note unreadable.</summary>
     private static BlockPayload ReadPayload(JsonElement el, out string? unknownJson)
     {
         unknownJson = null;
@@ -170,15 +166,9 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
         };
     }
 
-    /// <summary>The optional crop on an image payload, read by <see cref="ImageCropJson"/>.</summary>
     private static ImageCrop? ReadCrop(JsonElement el) =>
         TryGetPropertyCaseInsensitive(el, "crop", out var crop) ? ImageCropJson.Read(crop) : null;
 
-    /// <summary>
-    /// A numeric property, or the fallback when it is absent or not a JSON number. A string-typed
-    /// number falls back rather than being parsed, matching the web reader, and never throws: one
-    /// mistyped field must not make the note unreadable.
-    /// </summary>
     private static double ReadDouble(JsonElement el, string propertyName, double fallback)
     {
         return TryGetPropertyCaseInsensitive(el, propertyName, out var value)
@@ -188,7 +178,6 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
             : fallback;
     }
 
-    /// <summary>The integer counterpart of <see cref="ReadDouble"/>, with the same fallback rule.</summary>
     private static int ReadInt32(JsonElement el, string propertyName, int fallback)
     {
         return TryGetPropertyCaseInsensitive(el, propertyName, out var value)
@@ -198,7 +187,6 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
             : fallback;
     }
 
-    /// <summary>Reads a numeric array, skipping anything in it that is not a number.</summary>
     private static List<double> ReadDoubleArray(JsonElement el, string propertyName)
     {
         var list = new List<double>();
@@ -213,10 +201,7 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
         return list;
     }
 
-    /// <summary>
-    /// The header flags for one axis, reading the modern array or, when it is absent, the legacy
-    /// single boolean that meant "the first one is a header" (which becomes a header in position 0).
-    /// </summary>
+    /// <summary>The legacy single flag means the first one is a header.</summary>
     private static List<bool> ReadHeaderFlags(JsonElement el, string arrayName, string legacyName)
     {
         if (TryGetPropertyCaseInsensitive(el, arrayName, out var arr) && arr.ValueKind == JsonValueKind.Array)
@@ -251,7 +236,6 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
         writer.WriteEndArray();
     }
 
-    /// <summary>Property order matches the web serializer's, which is what keeps the two writers byte-identical.</summary>
     private static void WriteCrop(Utf8JsonWriter writer, ImageCrop crop)
     {
         writer.WritePropertyName("crop");
@@ -276,9 +260,7 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
                 writer.WriteString("alt", img.Alt);
                 writer.WriteNumber("width", img.Width);
                 writer.WriteString("align", img.Align);
-                // Written only when set, and last, so every image stored before crops existed
-                // still round-trips to the exact bytes it was saved as, and a cropped one comes
-                // out of both writers in the same order.
+                // Written only when set so older images keep the same bytes.
                 if (img.Crop is { } crop)
                     WriteCrop(writer, crop);
                 break;
@@ -286,8 +268,7 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
                 writer.WriteString("kind", "code");
                 writer.WriteString("language", code.Language);
                 writer.WriteString("source", code.Source);
-                // Written only when set, so every code block stored before these
-                // existed still round-trips to the exact bytes it was saved as.
+                // Written only when set so older code blocks keep the same bytes.
                 if (code.Wrap)
                     writer.WriteBoolean("wrap", true);
                 if (code.Numbers)
@@ -428,13 +409,11 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
         writer.WriteStartObject();
         writer.WriteString("id", value.Id);
 
-        // Written only once assigned, so a note that has not been through the sid migration still
-        // round-trips to the exact bytes it was stored as.
+        // Written only once assigned so unmigrated notes keep their bytes.
         if (!string.IsNullOrEmpty(value.Sid))
             writer.WriteString("sid", value.Sid);
 
-        // A type or payload this build could not read goes back exactly as it arrived, so opening a
-        // note in an older version and saving it does not strip the blocks it did not understand.
+        // An unreadable type or payload is written back as it arrived.
         writer.WriteString("type", value.UnknownType ?? value.Type.ToString());
         writer.WriteNumber("order", value.Order);
 

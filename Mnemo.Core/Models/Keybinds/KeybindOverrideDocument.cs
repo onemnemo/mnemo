@@ -2,7 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace Mnemo.Core.Models.Keybinds;
 
-/// <summary>JSON shape for SQLite override row (System.Text.Json).</summary>
 public sealed class KeybindOverrideDocument
 {
     [JsonPropertyName("enabled")]
@@ -17,7 +16,7 @@ public sealed class KeybindOverrideBindingDto
     [JsonPropertyName("kind")]
     public string Kind { get; set; } = "chord";
 
-    /// <summary>Canonical chord string e.g. <c>Primary+K</c>.</summary>
+    /// <summary>Canonical chord string such as Primary+K.</summary>
     [JsonPropertyName("gesture")]
     public string? Gesture { get; set; }
 

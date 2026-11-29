@@ -5,7 +5,6 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Core.Formatting;
 
-/// <summary>Formatting and text edits on <see cref="InlineSpan"/> lists.</summary>
 public static class InlineSpanFormatApplier
 {
     private static int SpanLen(InlineSpan s) =>
@@ -123,11 +122,7 @@ public static class InlineSpanFormatApplier
         return result;
     }
 
-    /// <summary>
-    /// Unconditionally forces <paramref name="subscript"/> and <paramref name="superscript"/> flags
-    /// on all spans within [<paramref name="start"/>, <paramref name="end"/>) without toggling.
-    /// Used to enforce the sticky-typing-mode override on newly inserted characters.
-    /// </summary>
+    /// <summary>Sets the flags instead of toggling them.</summary>
     public static List<InlineSpan> ForceSubSup(
         IReadOnlyList<InlineSpan> spans, int start, int end, bool subscript, bool superscript)
     {

@@ -10,21 +10,15 @@ public enum NotePdfHeaderPosition
     Right
 }
 
-/// <summary>One piece of free text printed at the top of every page, at one of the three positions.</summary>
 public sealed record NotePdfHeaderField(NotePdfHeaderPosition Position, string Text);
 
-/// <summary>The header of an exported note: up to three fields, one per position.</summary>
 public sealed record NotePdfHeader(IReadOnlyList<NotePdfHeaderField> Fields, bool SkipFirstPage)
 {
-    /// <summary>The longest text one field keeps.</summary>
     public const int MaxTextLength = 120;
 
     public static NotePdfHeader Empty { get; } = new([], false);
 
-    /// <summary>
-    /// Trims each text, drops empty ones, cuts long ones to <see cref="MaxTextLength"/> and keeps only
-    /// the first field for each position, in left, centre, right order.
-    /// </summary>
+    /// <summary>Keeps only the first field for each position. Fields come out in the order left then center then right.</summary>
     public static NotePdfHeader Clean(IEnumerable<NotePdfHeaderField>? fields, bool skipFirstPage)
     {
         var byPosition = new Dictionary<NotePdfHeaderPosition, string>();
@@ -49,7 +43,7 @@ public sealed record NotePdfHeader(IReadOnlyList<NotePdfHeaderField> Fields, boo
         return new NotePdfHeader(clean, skipFirstPage);
     }
 
-    /// <summary>A header is one line, so a newline, a tab or any other control character becomes a space.</summary>
+    /// <summary>Headers are one line. Control characters become spaces.</summary>
     private static string FlattenControls(string text)
     {
         var chars = text.ToCharArray();

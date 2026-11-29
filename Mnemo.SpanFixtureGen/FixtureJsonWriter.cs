@@ -4,21 +4,7 @@ using System.Text.Json.Nodes;
 
 namespace Mnemo.SpanFixtureGen;
 
-/// <summary>
-/// Serializes a JsonNode tree without going through JsonNode.ToJsonString().
-/// System.Text.Json's writer transcodes strings to UTF-8 bytes for output,
-/// and an unpaired UTF-16 surrogate -- which SliceRuns/ApplyTextEdit can
-/// legitimately produce when a range or edit boundary lands inside a
-/// surrogate pair, exactly the case SpanSamples' surrogate-pair shapes are
-/// designed to hit -- has no valid UTF-8 encoding, so the built-in writer
-/// silently replaces it with U+FFFD. That would corrupt the fixture's
-/// "expected" values for every such case without ever touching the span
-/// algorithm under test. JSON's \uXXXX escape works at the UTF-16 code-unit
-/// level and has no such restriction, so escaping every surrogate code unit
-/// (paired or not) sidesteps the transcoding step and keeps the fixture
-/// byte-exact. TryGetValue reads the CLR value straight back with no
-/// intermediate JsonElement round trip, so it never re-triggers the loss.
-/// </summary>
+/// <summary>JsonNode.ToJsonString replaces unpaired surrogates. Surrogates are therefore escaped by hand.</summary>
 public static class FixtureJsonWriter
 {
     public static string Serialize(JsonNode node)

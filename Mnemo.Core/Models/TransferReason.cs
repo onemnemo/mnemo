@@ -4,10 +4,7 @@ using System.Text.Json;
 
 namespace Mnemo.Core.Models;
 
-/// <summary>
-/// The reason codes a transfer warning sends in its <c>error</c> parameter. The client words each
-/// one in the reader's language. The exception or message behind it stays in the log.
-/// </summary>
+/// <summary>The client words each code. The exception or message behind it stays in the log.</summary>
 public static class TransferReason
 {
     public const string Missing = "Missing";

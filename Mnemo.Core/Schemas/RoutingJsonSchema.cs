@@ -1,8 +1,6 @@
 namespace Mnemo.Core.Schemas;
 
-/// <summary>
-/// Documents the expected routing JSON shape. Routing uses prompt-trained output only (no response_format).
-/// </summary>
+/// <summary>Routing uses prompt-trained output only and sends no response_format.</summary>
 public static class RoutingJsonSchema
 {
     private static readonly object CachedSchema = CreateSchema();
@@ -28,6 +26,5 @@ public static class RoutingJsonSchema
         }
     };
 
-    /// <summary>Returns the schema object (e.g. tests, docs, or optional constrained generation).</summary>
     public static object GetSchema() => CachedSchema;
 }

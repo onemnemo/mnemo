@@ -1,9 +1,6 @@
 namespace Mnemo.Core.Models.Statistics;
 
-/// <summary>
-/// The supported scalar types for a <see cref="StatValue"/>. Restricted set to keep storage,
-/// JSON serialization, and validation predictable for both internal modules and extensions.
-/// </summary>
+/// <summary>Restricted set so storage and validation stay predictable.</summary>
 public enum StatValueType
 {
     Boolean = 0,

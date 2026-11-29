@@ -25,7 +25,7 @@ public sealed class ProfileBackupContentSummary
     public int Mindmaps { get; set; }
     public int MindmapFolders { get; set; }
 
-    /// <summary>Folders in the shared library tree. Absent in backups made before the tree was shared, and then not compared.</summary>
+    /// <summary>Absent in backups made before the tree was shared. Such backups are not compared.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? LibraryFolders { get; set; }
     public int TrashEntries { get; set; }
@@ -40,10 +40,7 @@ public sealed class ProfileBackupEntry
     public long Size { get; set; }
     public string Sha256 { get; set; } = string.Empty;
 
-    /// <summary>
-    /// The path of another entry with the same bytes. A referencing entry has no file of its own
-    /// in the archive, and a restore writes the same content at this path.
-    /// </summary>
+    /// <summary>A referencing entry has no file of its own in the archive. A restore writes the same content at this path.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SameAs { get; set; }
 }

@@ -20,7 +20,6 @@ internal static class SketchTextWrapping
         if (rawWords.Length == 0)
             return [string.Empty];
 
-        // Estimate: most words pass through; chunked-word split adds at most label.Length / MaxLineCharacters extras.
         var capacity = rawWords.Length + label.Length / MaxLineCharacters;
         var buffer = new List<string>(capacity);
         foreach (var w in rawWords)
@@ -29,7 +28,6 @@ internal static class SketchTextWrapping
         if (buffer.Count == 0)
             return [string.Empty];
 
-        // Materialize once so we can use string.Join(char, string[], int, int) which doesn't allocate a sub-array.
         var words = buffer.Count == buffer.Capacity ? buffer.ToArray() : buffer.ToArray();
         var lines = new List<string>(Math.Max(1, words.Length / 4));
         var start = 0;
@@ -37,7 +35,7 @@ internal static class SketchTextWrapping
 
         for (var i = 1; i < words.Length; i++)
         {
-            var candidateLength = currentLength + 1 + words[i].Length; // +1 for joining space
+            var candidateLength = currentLength + 1 + words[i].Length;
             if (candidateLength <= MaxLineCharacters)
             {
                 currentLength = candidateLength;

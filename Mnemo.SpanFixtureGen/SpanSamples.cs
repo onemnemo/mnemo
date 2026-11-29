@@ -4,11 +4,7 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.SpanFixtureGen;
 
-/// <summary>
-/// Pool of adversarial and random span-list / text / style shapes, all driven
-/// off one SplitMix64 stream so a whole generation run is reproducible from
-/// its seed alone.
-/// </summary>
+/// <summary>Adversarial and random span, text and style shapes, all from one seeded stream.</summary>
 public static class SpanSamples
 {
     private static readonly string[] Palette = { "#FF0000", "#00FF00", "#0000FF", "#FFD7AA" };
@@ -58,8 +54,7 @@ public static class SpanSamples
         return sb.ToString();
     }
 
-    // Astral codepoints (emoji + math-alphanumeric blocks) require a UTF-16
-    // surrogate pair -- this is the exact case the port must not mis-slice.
+    // The port must not mis-slice surrogate pairs.
     private static string RandomAstral(ref SplitMix64 rng, int count)
     {
         var sb = new StringBuilder();
@@ -71,8 +66,6 @@ public static class SpanSamples
         return sb.ToString();
     }
 
-    // Combining acute/grave/diaeresis/cedilla/tilde -- escaped rather than
-    // written as literal combining characters so the source stays readable.
     private static readonly char[] CombiningMarks = { '\u0301', '\u0300', '\u0308', '\u0327', '\u0303' };
 
     private static string RandomCombining(ref SplitMix64 rng, int count)
@@ -94,7 +87,6 @@ public static class SpanSamples
         "backgroundColor", "foregroundColor", "linkUrl", "suppressAutoLink", "subscript", "superscript",
     };
 
-    /// <summary>flavor 0 = TextStyle.Default; 1 = exactly one field flipped from default; else = fully random combination.</summary>
     public static TextStyle RandomStyle(ref SplitMix64 rng, int flavor)
     {
         if (flavor == 0) return TextStyle.Default;
@@ -148,7 +140,7 @@ public static class SpanSamples
             InlineFormatKind.BackgroundColor or InlineFormatKind.ForegroundColor => rng.NextBool(0.75) ? rng.Pick(Palette) : null,
             InlineFormatKind.Link => rng.NextBool(0.75) ? rng.Pick(Urls) : null,
             InlineFormatKind.Equation => rng.NextBool(0.5) ? "x^2 + " + rng.NextInt(0, 99) : null,
-            // Ignored by the applier for boolean marks, but exercise it as noise anyway.
+            // Boolean marks ignore this color and it acts as noise.
             _ => rng.NextBool(0.1) ? rng.Pick(Palette) : null,
         };
         return (kind, color);
@@ -181,19 +173,12 @@ public static class SpanSamples
     private static InlineSpan RandomEquation(ref SplitMix64 rng) =>
         new EquationSpan(RandomText(ref rng, PickTextFlavor(ref rng)), RandomStyle(ref rng, rng.NextInt(0, 3)));
 
-    // Denominator is always >= 1: wire.ts's parseSpan clamps a non-positive
-    // denominator to 1 on parse, and the fixture's input spans must survive
-    // that round trip unchanged for the C# and TS sides to agree on the input.
+    // Denominator stays at least 1 because wire.ts clamps a non-positive one to 1.
     private static InlineSpan RandomFraction(ref SplitMix64 rng) =>
         new FractionSpan(rng.NextInt(-50, 51), rng.NextInt(1, 13), RandomStyle(ref rng, rng.NextInt(0, 3)));
 
     private const int PoolSize = 21;
 
-    /// <summary>
-    /// The adversarial span-list pool. `seedIndex` rotates through every shape
-    /// in turn so a full generation run visits each one many times over,
-    /// rather than leaving pool coverage to chance.
-    /// </summary>
     public static List<InlineSpan> BuildSpanList(ref SplitMix64 rng, int seedIndex)
     {
         int shape = ((seedIndex % PoolSize) + PoolSize) % PoolSize;
@@ -264,7 +249,7 @@ public static class SpanSamples
     private static List<InlineSpan> AlreadyLinked(ref SplitMix64 rng)
     {
         var url = rng.Pick(Urls);
-        var existing = rng.NextBool() ? url : rng.Pick(Urls); // same href vs a different one, edge to edge
+        var existing = rng.NextBool() ? url : rng.Pick(Urls);
         return new List<InlineSpan> { new TextSpan(url, TextStyle.Default with { LinkUrl = existing }) };
     }
 
@@ -284,35 +269,36 @@ public static class SpanSamples
         return list;
     }
 
-    /// <summary>Generates an (oldText, newText) pair for ApplyTextEdit, weighted toward realistic single edits.</summary>
+    /// <summary>Weights realistic single edits above other pairs.</summary>
     public static (string oldText, string newText) RandomTextEditPair(ref SplitMix64 rng, IReadOnlyList<InlineSpan> spans)
     {
         string flat = InlineSpanText.FlattenEditing(spans);
         switch (rng.NextInt(0, 5))
         {
-            case 0: // no-op
+            case 0:
                 return (flat, flat);
-            case 1: // pure insertion at a random offset (may land inside a surrogate pair)
+            case 1:
             {
+                // Insertion may split a surrogate pair.
                 int pos = rng.NextInt(0, flat.Length + 1);
                 string ins = RandomText(ref rng, PickTextFlavor(ref rng));
                 return (flat, flat[..pos] + ins + flat[pos..]);
             }
-            case 2: // pure deletion of a random range
+            case 2:
             {
                 if (flat.Length == 0) return (flat, flat);
                 int a = rng.NextInt(0, flat.Length);
                 int b = rng.NextInt(a, flat.Length + 1);
                 return (flat, flat[..a] + flat[b..]);
             }
-            case 3: // replace a random range
+            case 3:
             {
                 int a = rng.NextInt(0, flat.Length + 1);
                 int b = rng.NextInt(a, flat.Length + 1);
                 string ins = RandomText(ref rng, PickTextFlavor(ref rng));
                 return (flat, flat[..a] + ins + flat[b..]);
             }
-            default: // fully unrelated pair -- adversarial, ignores the spans' own text entirely
+            default:
             {
                 string a = RandomText(ref rng, PickTextFlavor(ref rng));
                 string b = RandomText(ref rng, PickTextFlavor(ref rng));

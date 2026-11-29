@@ -168,10 +168,7 @@ public sealed class SketchResolver
         return style;
     }
 
-    /// <summary>
-    /// Merges an accumulated class style with a new (later) class style.
-    /// The new class's non-null properties take priority, falling back to the accumulated values.
-    /// </summary>
+    /// <summary>Non-null properties of the later class win.</summary>
     private static ResolvedSketchStyle MergeStyles(ResolvedSketchStyle accumulated, ResolvedSketchStyle newClass) =>
         new(
             newClass.Fill ?? accumulated.Fill,
@@ -190,10 +187,6 @@ public sealed class SketchResolver
             _ => null
         };
 
-    /// <summary>
-    /// Parses a class value that may be a single name like <c>service</c>
-    /// or a bracket-list like <c>[service,critical]</c>.
-    /// </summary>
     private static IReadOnlyList<string> ParseClassNames(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))

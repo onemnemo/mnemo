@@ -175,7 +175,6 @@ public sealed class SketchParser
             if (Check(SketchTokenKind.RightBrace) || Check(SketchTokenKind.EndOfFile))
                 break;
 
-            // Node ref: [id]
             if (Check(SketchTokenKind.LeftBracket))
             {
                 var nodeRef = ParseNodeRef();
@@ -187,7 +186,6 @@ public sealed class SketchParser
                 continue;
             }
 
-            // Property: key: value
             if (MatchPropertyKey(out var key))
             {
                 if (!Match(SketchTokenKind.Colon, out _))
@@ -221,7 +219,6 @@ public sealed class SketchParser
                 continue;
             }
 
-            // Unknown token, skip to next line
             end = Advance().Span.End;
             SynchronizeToNextLine();
         }

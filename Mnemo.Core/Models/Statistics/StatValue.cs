@@ -3,14 +3,9 @@ using System.Globalization;
 
 namespace Mnemo.Core.Models.Statistics;
 
-/// <summary>
-/// A typed scalar value stored on a <see cref="StatisticsRecord"/>. Backed by a
-/// discriminated representation so callers (including extensions over the tool API)
-/// cannot smuggle arbitrary objects through the field bag.
-/// </summary>
+/// <summary>Only these scalar types can be stored. No arbitrary objects reach the field bag.</summary>
 public readonly struct StatValue : IEquatable<StatValue>
 {
-    /// <summary>The runtime type of the contained scalar.</summary>
     public StatValueType Type { get; }
 
     private readonly bool _bool;
@@ -44,32 +39,26 @@ public readonly struct StatValue : IEquatable<StatValue>
     public static StatValue FromDateTime(DateTimeOffset value)
         => new(StatValueType.DateTime, false, 0, 0d, null, value);
 
-    /// <summary>Returns the contained <see cref="bool"/> value, or throws when the type does not match.</summary>
     public bool AsBool() => Type == StatValueType.Boolean
         ? _bool
         : throw new InvalidOperationException($"StatValue is {Type}, not Boolean.");
 
-    /// <summary>Returns the contained <see cref="long"/> value, or throws when the type does not match.</summary>
     public long AsInt() => Type == StatValueType.Integer
         ? _int
         : throw new InvalidOperationException($"StatValue is {Type}, not Integer.");
 
-    /// <summary>Returns the contained <see cref="double"/> value, or throws when the type does not match.</summary>
     public double AsDecimal() => Type == StatValueType.Decimal
         ? _decimal
         : throw new InvalidOperationException($"StatValue is {Type}, not Decimal.");
 
-    /// <summary>Returns the contained <see cref="string"/> value, or throws when the type does not match.</summary>
     public string AsString() => Type == StatValueType.String
         ? _string ?? string.Empty
         : throw new InvalidOperationException($"StatValue is {Type}, not String.");
 
-    /// <summary>Returns the contained <see cref="DateTimeOffset"/> value, or throws when the type does not match.</summary>
     public DateTimeOffset AsDateTime() => Type == StatValueType.DateTime
         ? _dateTime
         : throw new InvalidOperationException($"StatValue is {Type}, not DateTime.");
 
-    /// <summary>Returns the value as a boxed CLR object (used by serializers and tool adapters).</summary>
     public object ToBoxed() => Type switch
     {
         StatValueType.Boolean => _bool,

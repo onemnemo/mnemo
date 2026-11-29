@@ -4,18 +4,7 @@ using System.Linq;
 
 namespace Mnemo.Core.Models.Mindmap;
 
-/// <summary>
-/// A verbatim sub-document delta: the elements, edges and clusters to upsert (restore exactly, by id) and
-/// the ids to remove, so that applying it to one document state produces another. It is the transport for
-/// command-based undo and redo: each write records the delta that reverses it and the delta that replays
-/// it, both scoped to only what the write touched, so history memory is proportional to the size of the
-/// change rather than to the document.
-/// </summary>
-/// <remarks>
-/// A deleted element drops its own cluster settings and <c>Materialize</c> prunes clusters whose root no
-/// longer exists, so <see cref="RemoveClusterRootIds"/> only names clusters whose root survives, which is
-/// a root reparented under another node.
-/// </remarks>
+/// <remarks>Names only clusters whose root survives. A deleted root is already pruned.</remarks>
 public sealed record MindmapRestoreDelta
 {
     public IReadOnlyList<MindmapElement> Elements { get; init; } = Array.Empty<MindmapElement>();
@@ -28,42 +17,18 @@ public sealed record MindmapRestoreDelta
 
     public IReadOnlyList<string> RemoveEdgeIds { get; init; } = Array.Empty<string>();
 
-    /// <summary>Roots whose cluster settings go while the root itself stays.</summary>
     public IReadOnlyList<string> RemoveClusterRootIds { get; init; } = Array.Empty<string>();
 
-    /// <summary>
-    /// Where each element in <see cref="Elements"/> that the target does not already hold goes. A row
-    /// with no placement is appended, which is also where a changed row that is still present stays.
-    /// Ordered so that a placement's anchor is either already in the document or placed earlier in this
-    /// list, so applying them in order never meets an anchor that is not there yet.
-    /// </summary>
+    /// <summary>A row with no placement is appended. Each anchor is already in the document or placed earlier in this list.</summary>
     public IReadOnlyList<MindmapRestorePlacement> ElementPlacements { get; init; } = Array.Empty<MindmapRestorePlacement>();
 
-    /// <summary>
-    /// The same for <see cref="Edges"/>. Edge order is sibling order, so this is what puts a deleted
-    /// first child back first.
-    /// </summary>
+    /// <summary>Edge order is sibling order. This puts a deleted first child back first.</summary>
     public IReadOnlyList<MindmapRestorePlacement> EdgePlacements { get; init; } = Array.Empty<MindmapRestorePlacement>();
 
-    /// <summary>
-    /// The whole canvas, when the batch changed any part of it; null when it did not.
-    /// <para>
-    /// Whole rather than per-property because it is one small record and there is nothing to save by
-    /// splitting it. It is carried at all because the map's own settings, its background, its default
-    /// template and its edge defaults, are not attached to any element, so a delta made only of touched
-    /// rows would come back empty for them and an undo would restore nothing.
-    /// </para>
-    /// </summary>
+    /// <summary>Sent whole. Canvas settings belong to no element, so an undo would otherwise restore nothing.</summary>
     public MindmapCanvasOptions? Canvas { get; init; }
 
-    /// <summary>
-    /// The document title, when the write changed it; null when it did not.
-    /// <para>
-    /// Carried for the same reason the canvas is: a title belongs to the document rather than to any
-    /// element, so a delta made only of touched rows comes back empty for a rename and undoing one would
-    /// restore nothing. It is what lets a rename be an ordinary write rather than a second kind.
-    /// </para>
-    /// </summary>
+    /// <summary>A rename is an ordinary write because the title belongs to the document.</summary>
     public string? Title { get; init; }
 
     public bool IsEmpty =>
@@ -71,13 +36,7 @@ public sealed record MindmapRestoreDelta
         RemoveElementIds.Count == 0 && RemoveEdgeIds.Count == 0 && RemoveClusterRootIds.Count == 0 &&
         Canvas is null && Title is null;
 
-    /// <summary>
-    /// Builds the delta that, applied to <paramref name="from"/>, reproduces <paramref name="to"/>: every
-    /// element/edge/cluster present-and-changed or added in <paramref name="to"/> is captured verbatim, and
-    /// every id dropped between the two is queued for removal. Value equality on the immutable records means
-    /// unchanged rows are skipped (record list members may over-capture, which is safe, never missed).
-    /// A row <paramref name="from"/> lacks is placed after the row before it in <paramref name="to"/>.
-    /// </summary>
+    /// <summary>Unchanged rows are skipped by value equality. A new row is placed after the row before it.</summary>
     public static MindmapRestoreDelta Between(MindmapDocument from, MindmapDocument to)
     {
         ArgumentNullException.ThrowIfNull(from);
@@ -111,10 +70,7 @@ public sealed record MindmapRestoreDelta
         };
     }
 
-    /// <summary>
-    /// Walks <paramref name="to"/> in its own order, so the changed rows come out in target order and each
-    /// added row's anchor is a row that is either untouched or listed before it.
-    /// </summary>
+    /// <summary>Each added row's anchor is an untouched row or one listed before it.</summary>
     private static (List<T> Changed, List<MindmapRestorePlacement> Placements, List<string> Removed) Diff<T>(
         IReadOnlyList<T> from, IReadOnlyList<T> to, Func<T, string> id)
         where T : IEquatable<T>

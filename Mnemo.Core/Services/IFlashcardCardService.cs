@@ -2,10 +2,6 @@ using Mnemo.Core.Models.Flashcards;
 
 namespace Mnemo.Core.Services;
 
-/// <summary>
-/// Content CRUD for cards (the surface callers use). Every mutation is a small,
-/// addressable, single-row or bounded-batch operation; no whole-deck rewrites.
-/// </summary>
 public interface IFlashcardCardService
 {
     Task<FlashcardCardPage> ListCardsAsync(FlashcardCardQuery query, CancellationToken cancellationToken = default);
@@ -21,9 +17,8 @@ public interface IFlashcardCardService
     Task SetFlaggedAsync(IReadOnlyList<string> cardIds, bool flagged, CancellationToken cancellationToken = default);
     Task AddTagAsync(IReadOnlyList<string> cardIds, string tag, CancellationToken cancellationToken = default);
 
-    /// <summary>FTS5 search ranked by relevance then recency; suspended excluded unless the scope asks.</summary>
+    /// <summary>Suspended cards are excluded unless the scope asks for them.</summary>
     Task<IReadOnlyList<Flashcard>> SearchAsync(string query, FlashcardSearchScope scope, CancellationToken cancellationToken = default);
 
-    /// <summary>Maximum image attachments allowed per side of a card.</summary>
     const int MaxAttachmentsPerSide = 3;
 }

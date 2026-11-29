@@ -2,7 +2,7 @@ using System.Linq;
 
 namespace Mnemo.Core.Services.Keybinds;
 
-/// <summary>Compact shortcut text for UI badges from merged keymap state (respects user overrides).</summary>
+/// <summary>Uses the merged keymap and user overrides apply.</summary>
 public static class KeybindActionShortcutLabel
 {
     public static string ForAction(IKeyMap keyMap, string actionId)

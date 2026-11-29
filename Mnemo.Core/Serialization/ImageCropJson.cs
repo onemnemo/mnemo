@@ -5,21 +5,12 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Core.Serialization;
 
-/// <summary>
-/// The one reading of a stored <see cref="ImageCrop"/>, shared by the note block reader and the mindmap
-/// store. Anything absent, mistyped, out of range or degenerate reads as no crop, because the five
-/// numbers are a window and mean nothing apart.
-/// </summary>
+/// <summary>Anything malformed reads as no crop because the five numbers only make sense together.</summary>
 public static class ImageCropJson
 {
-    /// <summary>
-    /// The floor below which <c>w</c>, <c>h</c> or <c>aspect</c> stops being a real crop. The Typst
-    /// emitter divides by all three and rounds anything under 5e-7 to a literal zero. Matches the web
-    /// reader's floor.
-    /// </summary>
+    /// <summary>The Typst emitter divides by these and rounds values under 5e-7 to zero.</summary>
     public const double MinFraction = 1e-6;
 
-    /// <summary>A crop out of a JSON object, or null when it is not a usable one. Never throws.</summary>
     public static ImageCrop? Read(JsonElement crop)
     {
         if (crop.ValueKind != JsonValueKind.Object)
@@ -45,7 +36,7 @@ public static class ImageCropJson
         return new ImageCrop(x, y, w, h, aspect);
     }
 
-    /// <summary>Writes the crop as an object. Property order matches the web serializer's.</summary>
+    /// <summary>Property order must match the web serializer.</summary>
     public static void Write(Utf8JsonWriter writer, ImageCrop crop)
     {
         writer.WriteStartObject();
@@ -73,10 +64,6 @@ public static class ImageCropJson
     }
 }
 
-/// <summary>
-/// <see cref="ImageCrop"/> through <see cref="ImageCropJson"/>, for documents serialized as a whole. A
-/// crop that does not check out is read as null instead of failing the document it sits in.
-/// </summary>
 public sealed class ImageCropJsonConverter : JsonConverter<ImageCrop>
 {
     public override ImageCrop? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)

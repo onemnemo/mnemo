@@ -6,14 +6,6 @@ namespace Mnemo.Core.Services;
 
 public interface IImageAssetService
 {
-    /// <remarks>
-    /// The extension comes from the content, not from the source filename, because import
-    /// sources such as an Anki package store media under numbered names carrying no extension
-    /// at all. Fails when the file is larger than 20 MB or is not a supported image type, so a
-    /// stored asset is always servable and always what it claims to be.
-    /// </remarks>
-    /// <param name="sourcePath">Full path to the source image file.</param>
-    /// <param name="cancellationToken">Optional cancellation token.</param>
-    /// <returns>A <see cref="Result{T}"/> containing the absolute stored path on success.</returns>
+    /// <remarks>The extension is read from the content and not the file name. Files over 20 MB or of an unsupported type fail.</remarks>
     Task<Result<string>> ImportAndCopyAsync(string sourcePath, CancellationToken cancellationToken = default);
 }

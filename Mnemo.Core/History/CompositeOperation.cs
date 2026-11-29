@@ -4,10 +4,6 @@ using System.Threading.Tasks;
 
 namespace Mnemo.Core.History;
 
-/// <summary>
-/// Groups multiple operations into a single undo/redo entry.
-/// Apply replays in order; Rollback reverses in reverse order.
-/// </summary>
 public class CompositeOperation : IHistoryOperation
 {
     private readonly List<IHistoryOperation> _operations;

@@ -8,9 +8,9 @@ using System.Text.RegularExpressions;
 
 namespace Mnemo.Core.Models.Flashcards;
 
-/// <summary>One covered region of an image, in fractions of the image (0 to 1).</summary>
-/// <param name="Id">Never reused within a fact, since an ungrouped mask's card key comes from it.</param>
-/// <param name="Group">Opaque label shared by masks asked as one card, so membership changes keep the card key.</param>
+/// <summary>Coordinates are fractions of the image from 0 to 1.</summary>
+/// <param name="Id">Never reused within a fact. An ungrouped mask's card key comes from it.</param>
+/// <param name="Group">Opaque label. Masks sharing it are asked as one card. The card key survives membership changes.</param>
 public sealed record OcclusionMask(
     string Id,
     string Shape,
@@ -23,14 +23,12 @@ public sealed record OcclusionMask(
     string? Group,
     int Order);
 
-/// <summary>The masks of one fact and whether a card hides every mask or only the asked one.</summary>
 public sealed record OcclusionDocument(string Mode, IReadOnlyList<OcclusionMask> Masks)
 {
-    /// <summary>A document with no masks, which is what unreadable content parses to.</summary>
     public static OcclusionDocument Empty { get; } = new(FlashcardOcclusion.HideAll, []);
 }
 
-/// <summary>The stored form of a fact's masks: one JSON document in the Masks field. The web keeps a matching copy.</summary>
+/// <summary>The web app keeps a matching copy of this format.</summary>
 public static class FlashcardOcclusion
 {
     public const string HideAll = "hideAll";
@@ -40,23 +38,20 @@ public static class FlashcardOcclusion
     public const string Ellipse = "ellipse";
     public const string Polygon = "polygon";
 
-    /// <summary>The only schema version this build reads or writes.</summary>
     public const int Version = 1;
 
-    /// <summary>Masks beyond this many in a document are ignored on read.</summary>
     public const int MaxMasks = 300;
 
-    /// <summary>Polygon vertices beyond this many are ignored on read.</summary>
     public const int MaxPoints = 100;
 
-    /// <summary>Longest Masks field value a save accepts, in characters.</summary>
+    /// <summary>Measured in characters.</summary>
     public const int MaxFieldLength = 200_000;
 
     private const int IdMaxLength = 16;
     private static readonly Regex ControlChars = new(@"\p{Cc}", RegexOptions.Compiled);
     private const double Scale = 10_000d;
 
-    /// <summary>Reads a Masks field value. Anything unreadable gives fewer masks, never an exception.</summary>
+    /// <summary>Unreadable input gives fewer masks and never an exception.</summary>
     public static OcclusionDocument Parse(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
@@ -101,7 +96,7 @@ public static class FlashcardOcclusion
         }
     }
 
-    /// <summary>How many entries the masks array holds before any is read, so a caller can tell when <see cref="Parse"/> dropped some.</summary>
+    /// <summary>Lets a caller tell when Parse dropped some masks.</summary>
     public static int CountWritten(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
@@ -121,8 +116,7 @@ public static class FlashcardOcclusion
         }
     }
 
-    /// <summary>Writes a document in the canonical form <see cref="Parse"/> reads back unchanged.</summary>
-    /// <remarks>Byte for byte what the web's JSON.stringify writes for the same document.</remarks>
+    /// <summary>Matches the web's JSON.stringify output byte for byte.</summary>
     public static string Serialize(OcclusionDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -142,7 +136,7 @@ public static class FlashcardOcclusion
         return sb.Append("]}").ToString();
     }
 
-    /// <summary>Whether a string can be a mask id or a group label, which become part of a card key.</summary>
+    /// <summary>Mask ids and group labels become part of a card key. Only lowercase letters and digits are allowed.</summary>
     public static bool IsValidId(string? value)
     {
         if (string.IsNullOrEmpty(value) || value.Length > IdMaxLength)
@@ -195,11 +189,11 @@ public static class FlashcardOcclusion
         sb.Append(",\"order\":").Append(mask.Order.ToString(CultureInfo.InvariantCulture)).Append('}');
     }
 
-    /// <summary>A rounded number as JSON.stringify writes it; adding zero turns -0 into 0.</summary>
+    /// <summary>Adding zero turns -0 into 0.</summary>
     private static string Format(double value) =>
         (Round(value) + 0d).ToString("R", CultureInfo.InvariantCulture);
 
-    /// <summary>Escapes only what JSON.stringify does, so text such as emoji stays raw.</summary>
+    /// <summary>Escapes only what JSON.stringify does. Emoji stay raw.</summary>
     private static void AppendString(StringBuilder sb, string value)
     {
         sb.Append('"');
@@ -232,7 +226,7 @@ public static class FlashcardOcclusion
             ? i + 1 < value.Length && char.IsLowSurrogate(value[i + 1])
             : i > 0 && char.IsHighSurrogate(value[i - 1]);
 
-    /// <summary>Trims what a script's trim does, which also takes the byte order mark.</summary>
+    /// <summary>Trims like JavaScript trim. It also removes the byte order mark.</summary>
     private static string TrimText(string value)
     {
         var start = 0;
@@ -343,6 +337,6 @@ public static class FlashcardOcclusion
 
     private static double Clamp(double value) => double.IsFinite(value) ? Math.Clamp(value, 0, 1) : 0;
 
-    /// <summary>Rounds to four decimals, the precision a stored coordinate keeps.</summary>
+    /// <summary>Keeps four decimals. That is the precision stored coordinates use.</summary>
     public static double Round(double value) => Math.Round(value * Scale, MidpointRounding.AwayFromZero) / Scale;
 }

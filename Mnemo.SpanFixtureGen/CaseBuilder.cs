@@ -5,21 +5,7 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.SpanFixtureGen;
 
-/// <summary>
-/// Drives every ported operation through the real Mnemo.Core implementation
-/// and records input/args/output as one fixture case per call. Two of the
-/// operations exported from the TS port (splitAt, rangeHasFormat) correspond
-/// to *private* helpers on InlineSpanFormatApplier -- reflection reaches them
-/// without changing their accessibility, so Mnemo.Core stays untouched.
-///
-/// Reflection is used, rather than widening those methods to internal/public,
-/// because Mnemo.Core is behavior-frozen for the duration of this port: its
-/// public surface is not to be touched just to make a test harness's job
-/// easier. The two MethodInfo lookups below run once, at class load (i.e.
-/// before CaseBuilder.BuildAll's loop starts), specifically so a rename of
-/// either private method fails fast here with the missing member's name
-/// instead of surfacing as a null-reference deep inside the generation loop.
-/// </summary>
+/// <summary>Reads private helpers by reflection so Mnemo.Core keeps its public surface.</summary>
 public static class CaseBuilder
 {
     private static readonly MethodInfo SplitAtBoundariesMethod =
@@ -124,7 +110,7 @@ public static class CaseBuilder
             case "replaceRange":
             {
                 var (start, end) = RangeSamples.PickRange(ref rng, total, spans);
-                // Offset the pool index so the insertion list is an independent draw, not a copy of `spans`.
+                // The offset shifts the pool shape so insertions differ from the spans.
                 var insertion = SpanSamples.BuildSpanList(ref rng, index + 1_000_000);
                 record["args"] = new JsonObject { ["start"] = start, ["end"] = end, ["insertion"] = SpanWire.WriteSpans(insertion) };
                 record["expected"] = Spans(InlineSpanFormatApplier.ReplaceRange(spans, start, end, insertion));
