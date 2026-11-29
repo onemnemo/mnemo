@@ -1,6 +1,5 @@
 import type { WidgetManifest } from "../manifest"
 
-/** Lifetime launches and notes, plus per-area screen time over a configurable period. */
 export const usageSummaryManifest: WidgetManifest = {
   widgetId: "mnemo.usage-summary",
   ns: "UsageSummary",
@@ -14,8 +13,7 @@ export const usageSummaryManifest: WidgetManifest = {
   ],
   defaultSize: { columns: 1, rows: 2 },
   settings: [
-    // A Choice rather than a Range, so the period is one of four values and never an arbitrary day
-    // count. The stored value is still the number of days, as a string.
+    // The stored period is still a day count as text.
     {
       key: "period_days",
       labelKey: "SettingPeriod",

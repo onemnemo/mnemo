@@ -1,20 +1,8 @@
 import { Skeleton } from "@/components/ui/skeleton"
 import { useT } from "@/i18n/useT"
 
-/**
- * The two widget states the desktop does not have.
- *
- * Neither is decoration. The desktop has no loading state at all, so a widget paints its "has
- * data" layout with zeroes and blanks for the length of its first fetch and then snaps; and it has
- * no error state, so a database failure resets the widget to zeroes and is indistinguishable from
- * "you have not studied yet" except in the log. A user cannot tell a broken widget from an idle
- * one, which is the worse of the two failures by a distance.
- */
-
-/** Placeholder bars sized to the shape the widget is about to render. */
+// The desktop has no loading or error states. A broken tile would otherwise show zeroes.
 export function WidgetLoading({ rows = 3 }: { rows?: number }) {
-  // Widths vary so the placeholder reads as text rather than as a progress bar. They are decorative
-  // and deliberately not derived from the real content, which is not known yet.
   const widths = ["w-2/5", "w-3/5", "w-1/3", "w-1/2", "w-2/3"]
 
   return (
@@ -26,12 +14,6 @@ export function WidgetLoading({ rows = 3 }: { rows?: number }) {
   )
 }
 
-/**
- * A widget whose data could not be read, with a way back.
- *
- * Compact rather than a full error panel: a tile is 120px tall at its smallest, and the board has
- * to stay readable when one widget of five is broken.
- */
 export function WidgetError({ onRetry }: { onRetry: () => void }) {
   const t = useT()
 

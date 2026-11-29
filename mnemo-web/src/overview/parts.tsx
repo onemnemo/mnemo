@@ -8,29 +8,11 @@ import { cn } from "@/lib/utils"
 
 import { widgetName, type WidgetManifest } from "./widgets/manifest"
 
-/** The widget's own display name. Every widget draws its own heading, so every widget needs this. */
 export function useWidgetTitle(manifest: WidgetManifest): string {
   return widgetName(useT(), manifest)
 }
 
-/**
- * The pieces every widget is built from.
- *
- * The tile frame deliberately owns none of this. A fixed title row forced every
- * widget to wear a header whether or not it had anything to put in one, and gave
- * none of them anywhere to put a control. These are shared parts instead: the
- * consistency comes from widgets composing the same pieces, not from a frame
- * imposing them.
- */
-
-/**
- * Every widget's outer padding. Kept in one place because a board where one tile
- * is padded 14px and its neighbour 16px reads as sloppy long before anyone can
- * say why.
- *
- * The activity heatmap sizes its squares from this padding (28px of height) and from the head
- * (18px plus its 8px margin). Change either and its budget has to follow.
- */
+// The activity heatmap sizes its squares from this padding and Head. Change them together.
 export function Body({
   children,
   className,
@@ -39,7 +21,6 @@ export function Body({
 }: {
   children: ReactNode
   className?: string
-  /** Makes the whole body one destination. Widgets that are a single place to go use this. */
   href?: string
   title?: string
 }) {
@@ -59,13 +40,6 @@ export function Body({
   )
 }
 
-/**
- * The widget's own title.
- *
- * Small and grey on purpose. Set in bold ink, four widgets shout their own names
- * and the data, the only reason any of them exist, comes second. A label should
- * be findable, not loud.
- */
 export function Head({
   title,
   icon,
@@ -86,7 +60,6 @@ export function Head({
   )
 }
 
-/** A number that is meant to be read across the room. */
 export function Stat({
   value,
   unit,
@@ -96,9 +69,7 @@ export function Stat({
 }: {
   value: ReactNode
   unit?: string
-  /** 1 is the standard 28px. Smaller for cramped tiles, larger for a hero. */
   scale?: number
-  /** The quiet tone for a figure that has nothing behind it yet. */
   faint?: boolean
   className?: string
 }) {
@@ -115,17 +86,14 @@ export function Stat({
   )
 }
 
-/** A short bar standing in for a figure that does not exist yet. */
 export function Dash({ className }: { className?: string }) {
   return <span aria-hidden className={cn("inline-block h-[3px] w-4 rounded-full bg-current align-middle", className)} />
 }
 
-/** The quiet line under a number: what it measures. Sits at the foot of the tile. */
 export function Foot({ children, className }: { children: ReactNode; className?: string }) {
   return <p className={cn("mt-auto truncate text-[12.5px] text-ink-3", className)}>{children}</p>
 }
 
-/** The line a widget shows when it genuinely has nothing to report. `ok` marks it as good news. */
 export function Empty({ children, ok }: { children: ReactNode; ok?: boolean }) {
   return (
     <div className="flex flex-1 flex-col items-start justify-end gap-2.5">
@@ -137,7 +105,6 @@ export function Empty({ children, ok }: { children: ReactNode; ok?: boolean }) {
   )
 }
 
-/** The mix of work waiting, as one bar. */
 export function MixBar({
   counts,
   className,
@@ -170,7 +137,6 @@ export function Legend({
 }: {
   items: Array<{ label: string; dot: string }>
   className?: string
-  /** A trailing note in the quieter tone, such as how long the work will take. */
   children?: ReactNode
 }) {
   return (
@@ -186,7 +152,6 @@ export function Legend({
   )
 }
 
-/** A flat progress track: 6px, soft corners, filled in ink. */
 export function Meter({ percent, className }: { percent: number; className?: string }) {
   return (
     <span
@@ -204,10 +169,6 @@ export function Meter({ percent, className }: { percent: number; className?: str
   )
 }
 
-/**
- * One line of a list widget. The meta column is fixed to the right and never
- * wraps, so five rows read as a table rather than five ragged sentences.
- */
 export function ItemRow({
   glyph,
   title,
@@ -241,10 +202,6 @@ export function ItemRow({
   return <div className={className}>{content}</div>
 }
 
-/**
- * A page or deck as its own card: a mark, a title that wraps to two lines, and when it was
- * touched. Cards sit side by side on the board with nothing behind them.
- */
 export function ItemCard({
   glyph,
   title,
@@ -274,7 +231,6 @@ export function ItemCard({
   )
 }
 
-/** The row of {@link ItemCard}s. The widget draws its own heading above it, with no panel behind. */
 export function CardRow({ columns, children }: { columns: number; children: ReactNode }) {
   return (
     <div className="grid min-h-0 flex-1 gap-3.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>

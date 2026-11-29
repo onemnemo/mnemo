@@ -16,11 +16,8 @@ import { useTileResize } from "./useTileResize"
 interface WidgetTileProps {
   instance: WidgetInstanceDto
   isEditMode: boolean
-  /** This tile is the one under the pointer, so it is raised and its chrome is suppressed. */
   isDragging: boolean
-  /** The columns the board is laid out in, which the resize gesture snaps against. */
   columnCount: number
-  /** The width the widget composes for, which the one-column grid widens. */
   renderColumns: number
   onRemove: (instanceId: string) => void
   onResize: (instanceId: string, size: WidgetSizeDto) => void
@@ -29,23 +26,11 @@ interface WidgetTileProps {
   onTileKeyDown: (event: KeyboardEvent<HTMLElement>, instanceId: string) => void
 }
 
-/** Shown on hover and while focus is inside the tile. */
 const REVEAL = "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
 
-/** A tile in flight is chrome nobody can hit and something to read while aiming. */
 const HIDE_WHILE_DRAGGING = "opacity-0 group-focus-within:opacity-0 group-hover:opacity-0"
 
-/**
- * The frame around a widget, and everything edit mode adds to it.
- *
- * Chrome is hover-only and lives on one tile at a time: a minus at the top left removes, a gear at
- * the top right opens settings and a corner at the bottom right resizes. Stamping controls onto
- * every tile at once would make editing feel like filling in a form, so the resting board in edit
- * mode looks very nearly like the board you were just reading.
- *
- * The whole tile is the drag handle, which is why there is no grip: a 16px grip is not a target
- * anyone hits, and the controls that must not start a drag stop the press themselves.
- */
+// The whole tile is the drag handle and the controls stop their own presses.
 export function WidgetTile({
   instance,
   isEditMode,
@@ -81,8 +66,7 @@ export function WidgetTile({
     <div
       data-tile=""
       data-instance-id={instance.instanceId}
-      // Plain tab stops, one per tile, rather than a roving index: the controls on a tile are
-      // tab stops already, so the board is walked tile by tile in the same way.
+      // One tab stop per tile because the controls are tab stops already.
       role={isEditMode ? "listitem" : undefined}
       tabIndex={isEditMode ? 0 : undefined}
       aria-label={isEditMode ? name : undefined}
@@ -92,8 +76,6 @@ export function WidgetTile({
         "group relative rounded-xl",
         isEditMode && FOCUS,
         isEditMode && (isDragging ? "cursor-grabbing" : "cursor-grab"),
-        // On release the box eases from where the pointer left it to the size it picked. The
-        // duration is the app's own, so reduced motion turns it off.
         !preview && "transition-[width,height,left] duration-[var(--duration-slow)] ease-[cubic-bezier(0.215,0.61,0.355,1)]",
       )}
       style={{ width: preview ? preview.width : "100%", height: preview ? preview.height : "100%", left: preview ? preview.shiftX : 0 }}
@@ -104,15 +86,11 @@ export function WidgetTile({
         className={cn(
           "relative h-full w-full overflow-hidden rounded-xl transition-shadow",
           !frameless && "bg-frame",
-          // Lifted while it is held, so the gesture reads as carrying the widget rather than as
-          // sliding it. At rest the tile is a plain fill; the hairline appears only while
-          // customizing, and is what says every tile is manipulable before anything is hovered.
           isDragging && "shadow-raised",
           "duration-[var(--duration-normal)]",
         )}
       >
-        {/* Inert while arranging: a tile you are dragging should not also be following its own
-            links, and `inert` takes the content out of the tab order too. */}
+        {/* Inert while arranging so inner links and tab stops are skipped. */}
         <div className="h-full w-full" inert={isEditMode}>
           <TileContent instance={instance} renderColumns={renderColumns} />
         </div>
@@ -131,7 +109,6 @@ export function WidgetTile({
         )}
       </div>
 
-      {/* Outside the clipped card so the badges sit on the corners instead of inside them. */}
       {isEditMode && (
         <button
           type="button"

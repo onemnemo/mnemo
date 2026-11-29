@@ -16,13 +16,7 @@ export interface RecentNotesData {
   retry: () => void
 }
 
-/**
- * The most recent notes inside a rolling window, as configured on the instance.
- *
- * Reuses the notes module's own list and folder queries rather than adding overview-scoped ones, so
- * a user who has just come from Notes pays for no second fetch and the two surfaces cannot disagree
- * about what exists.
- */
+// Reuses the notes module queries so the two agree.
 export function useRecentNotes(instance: WidgetInstanceDto, manifest: WidgetManifest): RecentNotesData {
   const t = useT()
   const language = useI18nStore((state) => state.language)
@@ -52,8 +46,7 @@ export function useRecentNotes(instance: WidgetInstanceDto, manifest: WidgetMani
             days,
             limit,
             sortBy,
-            // Read once per rebuild rather than per row, so every row in one render measures its
-            // window and its wording against the same instant.
+            // Read once per rebuild. Every row in a render uses the same instant.
             now: Date.now(),
             formatDate: (timestamp, now) => formatSmart(timestamp, now, t, language),
             untitled: t("RecentNotes", "Untitled"),

@@ -1,11 +1,6 @@
 import type { WidgetManifest } from "../manifest"
 
-/**
- * Targets for cards, sessions and minutes over a daily or weekly window.
- *
- * The targets are per day whichever window is shown. A weekly window is seven of each, so one set
- * of three serves both and a person who switches windows keeps the goals they set.
- */
+// Targets are per day whichever window is shown.
 export const studyGoalsManifest: WidgetManifest = {
   widgetId: "mnemo.study-goals",
   ns: "WidgetGoals",

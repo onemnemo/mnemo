@@ -63,8 +63,6 @@ describe("buildRecentRows", () => {
   })
 
   it("drops a record whose deck no longer exists", () => {
-    // The statistics store keeps its rows after a deck is deleted, and a row naming a deck that
-    // cannot be opened is worse than one row fewer.
     expect(buildRecentRows([], [deckRecord("gone", "2026-08-10T09:00:00+00:00")], [], OPTIONS)).toEqual([])
   })
 

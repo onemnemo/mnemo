@@ -8,10 +8,8 @@ import { fetchRetentionTrend, useDecksQuery } from "@/flashcards/api"
 import { deckFanOutKey, deckFanOutRoot } from "../../api"
 import { trendDelta, weightedRetention, type DeckRetention } from "./memory"
 
-/** The window the retention figure and the weights are measured over. */
 export const RETENTION_DAYS = 30
 
-/** The shorter window the trend sentence measures, so it reads as recent movement. */
 const TREND_DAYS = 14
 
 export const RETENTION_FAN_OUT = "retention"
@@ -20,9 +18,7 @@ export interface FlashcardMemoryData {
   state: "loading" | "error" | "empty" | "ready"
   retentionPercent: number
   trendDeckName: string
-  /** How far the trend has moved across its window, in percentage points. */
   trendDelta: number
-  /** The window the delta is measured over, so the widget can name it without hardcoding it. */
   trendDays: number
   retry: () => void
 }
@@ -33,17 +29,10 @@ interface MemoryResult {
   trendDeckName: string
 }
 
-/**
- * Loads every deck's review volume, then the trend line for whichever deck was busiest.
- *
- * One fan-out and one follow-up inside a single query rather than two chained ones. The follow-up
- * depends on an answer the fan-out produces, and splitting them would put a second loading state
- * in the middle of a widget that has one number to show.
- */
+// Both run in one query so the widget has a single loading state.
 async function loadMemory(decks: readonly DeckSummaryDto[]): Promise<MemoryResult | null> {
   const volumes = await Promise.all(
-    // Retention itself is not fetched: the deck list already carries it over the same 30-day
-    // window, computed from the same review sample. Only the volume needs the trend call.
+    // Retention comes from the deck list. Only volume is fetched.
     decks.map(async (deck): Promise<DeckRetention> => {
       const trend = await fetchRetentionTrend(deck.id, RETENTION_DAYS)
       return {
@@ -67,7 +56,6 @@ async function loadMemory(decks: readonly DeckSummaryDto[]): Promise<MemoryResul
   }
 }
 
-/** True retention across the library, weighted by how much of each deck was actually reviewed. */
 export function useFlashcardMemory(): FlashcardMemoryData {
   const decks = useDecksQuery()
   const deckList = decks.data
@@ -79,7 +67,7 @@ export function useFlashcardMemory(): FlashcardMemoryData {
 
   const client = useQueryClient()
   const refetchDecks = decks.refetch
-  // Invalidated by prefix, so a retry does not have to reconstruct the deck-id half of the key.
+  // Invalidated by prefix. A retry then does not rebuild the deck-id half of the key.
   const retry = useCallback(() => {
     void client.invalidateQueries({ queryKey: deckFanOutRoot(RETENTION_FAN_OUT) })
     void refetchDecks()

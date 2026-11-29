@@ -12,7 +12,6 @@ import { estimateMinutes, useToday } from "./useToday"
 
 const NS = "WidgetToday"
 
-/** What the box says while the library holds no card at all, with the two ways to make some. */
 function NoCards({ wide, title }: { wide: boolean; title: string }) {
   const t = useT()
   const { run } = useCommandRunner()
@@ -45,13 +44,6 @@ function NoCards({ wide, title }: { wide: boolean; title: string }) {
   )
 }
 
-/**
- * Today's queue.
- *
- * Wide tiles are the strip: the count, the mix and the legend on the left, the button on the right.
- * A one-column tile stacks the same facts under a heading. A tall tile adds the deck breakdown
- * underneath either way, so the extra height carries something rather than empty space.
- */
 export function TodayWidget({ instance, manifest, renderColumns }: WidgetProps) {
   const t = useT()
   const title = useWidgetTitle(manifest)

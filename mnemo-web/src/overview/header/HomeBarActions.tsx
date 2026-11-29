@@ -6,13 +6,6 @@ import { useT } from "@/i18n/useT"
 
 import { useOverviewStore } from "../store"
 
-/**
- * Home's actions in the page bar. At rest one quiet Customize. While customizing, Add widget stays
- * quiet and Done is the one solid button that ends it. Reset lives in the widget library.
- *
- * Absent while the board is not ready: Done would have no board to write, and the store refuses to
- * enter edit mode over one anyway.
- */
 export function HomeBarActions() {
   const t = useT()
   const boardState = useOverviewStore((state) => state.boardState)

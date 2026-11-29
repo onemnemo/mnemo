@@ -10,7 +10,6 @@ const SIZES = [
   { columns: 2, rows: 2 },
 ]
 
-// A 906px board: four columns of 216 with GAP gaps, and ROW_HEIGHT rows.
 const CELL = 216
 
 describe("sizeInPixels", () => {
@@ -44,7 +43,6 @@ describe("snapSize", () => {
   })
 
   it("holds the current size on an exact tie", () => {
-    // Halfway between 1x1 (216 wide) and 2x1 (446 wide).
     expect(snap(331, ROW_HEIGHT, SIZES[1])).toEqual({ columns: 2, rows: 1 })
     expect(snap(331, ROW_HEIGHT, SIZES[0])).toEqual({ columns: 1, rows: 1 })
   })

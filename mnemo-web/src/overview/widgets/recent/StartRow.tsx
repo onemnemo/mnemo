@@ -8,14 +8,11 @@ import { StartButton } from "./StartButton"
 const NS = "WidgetRecent"
 
 export interface StartRowProps {
-  /** Tiles and compact rows carry a title and an icon. */
   variant: "tiles" | "compact"
   columns: number
-  /** Sitting on a panel, so the buttons take a sunken tone to show against it. */
   framed?: boolean
 }
 
-/** Four ways to begin, shown in place of the recent items while there are none. */
 export function StartRow({ variant, columns, framed = false }: StartRowProps) {
   const t = useT()
   const { run } = useCommandRunner()

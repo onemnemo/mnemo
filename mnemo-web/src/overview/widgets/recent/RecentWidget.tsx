@@ -15,14 +15,12 @@ import { StartRow } from "./StartRow"
 import { useRecent } from "./useRecent"
 import type { RecentRow } from "./rows"
 
-/** A deck's own mark, an emoji a note carries, or the neutral glyph for the kind. */
 function glyphFor(row: RecentRow, size: number): ReactNode {
   return (
     row.icon ?? <AppIcon name={row.kind === "note" ? "file-text" : "square-stack"} size={size} strokeWidth={1.6} />
   )
 }
 
-/** Notes and decks in one list, newest first. Rows open the thing they name. */
 export function RecentWidget({ instance, manifest, renderColumns }: WidgetProps) {
   const t = useT()
   const language = useI18nStore((state) => state.language)
@@ -30,8 +28,7 @@ export function RecentWidget({ instance, manifest, renderColumns }: WidgetProps)
 
   const cards = stripFrameless(instance.size, renderColumns)
   const setting = settingInt(manifest, instance.settings, "count")
-  // The fetch is bounded by the room as well as by the choice. Asking for six and drawing three is
-  // wasted work.
+  // Fetch no more than the room allows. Extra rows are never drawn.
   const room = cards ? STRIP_CARDS : instance.size.rows >= 2 ? 6 : 4
   const limit = Math.min(room, setting)
   const recent = useRecent(limit)

@@ -8,21 +8,12 @@ import type { WidgetManifest, WidgetSettingSchema } from "../widgets/manifest"
 import type { FieldValue } from "./fields"
 
 interface ConfigFieldProps {
-  /** Resolves the label and, for a choice, its option labels, in the widget's own namespace. */
   manifest: WidgetManifest
   schema: WidgetSettingSchema
   value: FieldValue
   onChange: (next: FieldValue) => void
 }
 
-/**
- * The options a choice offers, whether the manifest names them or points at the user's own data.
- *
- * A hook rather than a prop, because only one setting in the catalogue needs live options and
- * threading a deck list through every field would put the flashcard library in the type of a form
- * row that mostly has nothing to do with it. The query is the library's own, so it is already
- * cached by whatever is behind the dialog.
- */
 function useChoices(manifest: WidgetManifest, schema: WidgetSettingSchema) {
   const t = useT()
   const decks = useDecksQuery()
@@ -33,13 +24,6 @@ function useChoices(manifest: WidgetManifest, schema: WidgetSettingSchema) {
   return (schema.options ?? []).map((option) => ({ value: option.value, label: t(manifest.ns, option.labelKey) }))
 }
 
-/**
- * One config row.
- *
- * A range's value sits beside its own label and the track spans the row underneath, because a
- * number at the end of a slider is read as the maximum at least as often as it is read as the
- * current value. A toggle or a choice sits to the right of its label, where it fits.
- */
 export function ConfigField({ manifest, schema, value, onChange }: ConfigFieldProps) {
   const t = useT()
   const label = t(manifest.ns, schema.labelKey)

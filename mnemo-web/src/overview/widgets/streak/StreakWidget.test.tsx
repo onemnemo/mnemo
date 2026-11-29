@@ -12,7 +12,6 @@ vi.mock("../../data/useDailyActivity", async (importOriginal) => ({
   useDailyActivity: () => state.data,
 }))
 
-/** Thirty days ending 2026-11-18, the last twelve studied. */
 const days: ActivityDay[] = Array.from({ length: 30 }, (_, index) => {
   const date = new Date(Date.UTC(2026, 10, 18 - (29 - index)))
   return { day: date.toISOString().slice(0, 10), reviews: index >= 18 ? 10 : 0, minutes: 0, sessions: 0 }

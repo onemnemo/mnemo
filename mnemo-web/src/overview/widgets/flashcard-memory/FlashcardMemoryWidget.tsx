@@ -8,12 +8,6 @@ import { RETENTION_DAYS, useFlashcardMemory } from "./useFlashcardMemory"
 
 const NS = "WidgetRetention"
 
-/**
- * How much of what gets reviewed is actually recalled, across the library.
- *
- * The number leads, with the window it covers underneath. From two columns the recent trend sits
- * beside it as a sentence, and a tall tile names the deck it follows.
- */
 export function FlashcardMemoryWidget({ instance, manifest, renderColumns }: WidgetProps) {
   const t = useT()
   const title = useWidgetTitle(manifest)

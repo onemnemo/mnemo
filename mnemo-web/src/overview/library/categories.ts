@@ -2,23 +2,17 @@ import type { IconName } from "@/components/icon/icon-registry"
 
 import type { WidgetCategory } from "../widgets/manifest"
 
-/** "all" is not a category a widget can declare; it is the rail's own first row. */
+// All is not a category a widget can declare.
 export type LibraryFilter = WidgetCategory | "all"
 
 export interface LibraryCategory {
   id: LibraryFilter
-  /** Resolved against the WidgetLibrary namespace. */
+  // Resolved against the WidgetLibrary namespace.
   labelKey: string
   icon: IconName
 }
 
-/**
- * The rail, in order.
- *
- * Community sits last and is empty on purpose: it is where widgets other people have written will
- * appear once the extension store opens, and a rail that only grows a row on that day gives the
- * reader no idea it is coming.
- */
+// Community is empty until the extension store opens.
 export const LIBRARY_CATEGORIES: readonly LibraryCategory[] = [
   { id: "all", labelKey: "CategoryAll", icon: "layout-grid" },
   { id: "study", labelKey: "CategoryStudy", icon: "graduation-cap" },

@@ -20,15 +20,6 @@ import { removeWithUndo } from "../removal"
 import { useOverviewStore } from "../store"
 import { lookupManifest } from "../widgets/registry"
 
-/**
- * The Overview page: header, page bar actions, board, and the three states a board can be in instead of a board.
- *
- * The load is mirrored into the store rather than read straight out of the query, because what the
- * board may *do* depends on how it was loaded, not just on what came back. A board that was never
- * saved gets seeded and written; a board that failed to read gets neither, and the store is what
- * enforces that. Reading the query directly in the render would put that rule in the renderer,
- * where every future caller would have to remember it.
- */
 export function OverviewRoute() {
   const t = useT()
   usePublishTrail([{ label: t("Sidebar", "ModeHome"), icon: "house" }])
@@ -44,25 +35,19 @@ export function OverviewRoute() {
 
   useFocusAddedTile()
 
-  // `mutate` is referentially stable, so the store is configured once and the sink it holds stays
-  // valid for the life of the page.
+  // mutate is referentially stable so the sink configured here stays valid for the life of the page.
   useEffect(() => {
     useOverviewStore.getState().configure({
       manifest: lookupManifest,
       save: (layout, sessionId) => {
-        // Before the request, not after it. The board being written is the board this profile has
-        // from this moment, and the load answer it replaces is the one that would seed a duplicate.
+        // Publish before the request. A stale load answer then cannot seed a duplicate.
         publish(layout)
         saveLayout(layout, {
           onError: (error) => {
-            // A write issued by a visit the user has already left cannot be retried into a board
-            // that no longer exists, and reporting it would attach a failure to whatever they are
-            // looking at now.
+            // Failures from a visit that has ended would show on the current page.
             if (useOverviewStore.getState().sessionId !== sessionId) return
             console.error("[overview] the board could not be saved", error)
-            // Read fresh rather than closing over the component's `t`: this sink is built once for
-            // the life of the page (see above), so a closed-over translate function would go stale
-            // on a language change made after this effect ran.
+            // Read the bundle fresh because this sink is built once. A captured `t` would go stale.
             const translate = createTranslate(useI18nStore.getState().bundle)
             reportError("layout-save-failed", translate("Overview", "LayoutSaveFailed"), { detail: errorText(error) })
           },
@@ -86,31 +71,22 @@ export function OverviewRoute() {
         store.layoutMissing()
         return
       case "error":
-        // Only a board that was never read at all becomes the error state. A refetch that fails
-        // under a board already on screen leaves it there: blanking a readable board because a
-        // background re-read failed is the behaviour this state exists to avoid, not a milder
-        // version of it.
+        // Only a board never read becomes the error state. A failed refetch keeps the board on screen.
         if (store.boardState === "loading") store.layoutFailed()
         return
     }
-    // settledAt moves on every settled fetch, which is what makes a retry that fails identically
-    // to the first attempt still count as a new answer.
+    // settledAt moves on every settled fetch so an identical retry failure still counts.
   }, [kind, layout, settledAt])
 
-  // Leaving Overview ends the visit: any edit in progress is discarded and a write still in flight
-  // is marked as belonging to a session nobody is looking at.
   useEffect(() => () => useOverviewStore.getState().leaveOverview(), [])
 
-  // Escape's precedence, top to bottom: the settings dialog (the Modal owns its own Escape and
-  // isModalOpen() then suppresses this handler entirely), a live drag, the non-modal library panel,
-  // and only then the edit session. Bound only while editing, so it cannot shadow whatever else on
-  // the page answers Escape the rest of the time.
+  // Escape closes the settings dialog first and then works outward through the drag, the library and the edit session.
   useEffect(() => {
     if (!isEditMode) return
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return
-      // The settings dialog is a real modal; let it close and do nothing else this press.
+      // The settings dialog handles this press itself.
       if (isModalOpen()) return
 
       const store = useOverviewStore.getState()
@@ -129,8 +105,6 @@ export function OverviewRoute() {
   }
 
   return (
-    // The page is the canvas and the tiles are the frame tone on it. min-h-full, not h-full: the
-    // shell owns the scrolling, and a fixed height would stop the background at the fold.
     <div className="min-h-full bg-canvas">
       <div className="mx-auto flex max-w-[1136px] flex-col px-12 pb-[120px] pt-16">
         <HomeBarActions />
@@ -152,10 +126,7 @@ export function OverviewRoute() {
             </Button>
           </div>
         ) : widgets.length === 0 && !isEditMode ? (
-          // Reachable only by removing every tile. A first visit seeds the starter board instead,
-          // and a failed read renders the error above, so this never stands in for either. Never in
-          // edit mode: emptying the board there has to leave the hint grid standing, or there is
-          // nothing left on screen to add a widget back onto.
+          // Shown only when every tile is removed outside edit mode. Edit mode keeps the drop grid.
           <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line py-20">
             <AppIcon name="layout-grid" size={24} strokeWidth={1.4} className="text-ink-icon" />
             <div className="text-center">

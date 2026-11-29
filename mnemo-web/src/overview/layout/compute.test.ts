@@ -16,7 +16,7 @@ function child(column: number, row: number, columns: number, rows: number): Chil
 }
 
 describe("computePlacements", () => {
-  it("honours stored coordinates at the widest grid and lets a stored gap fall away", () => {
+  it("respects stored coordinates at the widest grid and lets a stored gap fall away", () => {
     const placements = computePlacements([child(0, 0, 1, 3), child(3, 0, 1, 1), child(3, 3, 1, 1)], 4, -1)
 
     expect(placements[0]).toEqual({ column: 0, row: 0, columnSpan: 1, rowSpan: 3 })
@@ -31,7 +31,7 @@ describe("computePlacements", () => {
     expect(placements[2].columnSpan).toBe(2)
   })
 
-  it("carries the drag anchor through at the widest grid only", () => {
+  it("keeps the drag anchor at the widest grid only", () => {
     const pinned = [child(0, 0, 2, 1), child(0, 0, 2, 1)]
 
     expect(computePlacements(pinned, 4, 1)[1]).toEqual({ column: 0, row: 0, columnSpan: 2, rowSpan: 1 })
@@ -63,7 +63,7 @@ describe("reading order and reflow", () => {
     expect(readingOrder(board, computePlacements(board, 4, -1))).toEqual(["c", "a", "b"])
   })
 
-  it("lays a packed order out unchanged at the widest grid, so release keeps what the drag showed", () => {
+  it("lays a packed order out unchanged at the widest grid", () => {
     const sizes = [
       { columns: 1, rows: 1 },
       { columns: 2, rows: 2 },
@@ -137,7 +137,6 @@ describe("what a release commits", () => {
   })
 
   it("never stores a hole, whatever order a narrow drag asked for", () => {
-    // A 2x1, a 1x1 and a 4x1: dropping the small one below the wide one at two columns.
     const board = [sized("a", 2), sized("b", 4), sized("c", 1)]
 
     const settled = settleOrder(board, ["a", "b", "c"])

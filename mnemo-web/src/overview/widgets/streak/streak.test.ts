@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import { summarizeStreak } from "./streak"
 
-/** Oldest first, as the activity window is. `1` means the day was studied. */
 const days = (pattern: number[]) =>
   pattern.map((reviews, index) => ({ day: `d${index}`, reviews, minutes: 0, sessions: 0 }))
 
@@ -12,8 +11,6 @@ describe("summarizeStreak", () => {
   })
 
   it("keeps a streak alive on a day that has not been studied yet", () => {
-    // 08:00 with nothing done: the three days behind today are still three days in a row, and
-    // reporting 0 here is what makes the counter useless every morning.
     expect(summarizeStreak(days([1, 1, 1, 0])).current).toBe(3)
   })
 

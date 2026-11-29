@@ -5,13 +5,6 @@ import { useOverviewStore } from "../store"
 import { findWidget } from "../widgets/registry"
 import { WidgetConfigOverlay } from "./WidgetConfigOverlay"
 
-/**
- * The settings window for whichever tile the store names. The board opens it with
- * `useOverviewStore.getState().openSettings(instanceId)`, from a gear, a badge or a key.
- *
- * Every widget with a manifest gets it, with or without options. A tile whose widget is missing
- * has nothing to show and gets nothing.
- */
 export function WidgetSettingsWindow() {
   const settingsId = useOverviewStore((state) => state.settingsId)
   const instance = useOverviewStore((state) => state.draft.find((widget) => widget.instanceId === settingsId))

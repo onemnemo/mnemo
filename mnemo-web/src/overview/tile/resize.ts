@@ -3,20 +3,13 @@ import type { WidgetSizeDto } from "@/api/types"
 import { spanHeight, spanWidth } from "../layout/metrics"
 import { sameSize } from "../widgets/manifest"
 
-/** The pixel size a span draws at on a board of this column count and cell width. */
 export function sizeInPixels(size: WidgetSizeDto, cellWidth: number, columnCount: number): { width: number; height: number } {
-  // A narrow board clamps every span to its own width, so a wide size is no wider than a narrow one.
+  // A narrow board clamps every span to its own width.
   const columns = Math.min(size.columns, columnCount)
   return { width: spanWidth(columns, cellWidth), height: spanHeight(size.rows) }
 }
 
-/**
- * The supported size closest to where the corner is being dragged, by distance across both axes.
- *
- * Ties keep the current size, so a pointer that sits between two equally good answers does not make
- * the tile flicker between them. Sizes that draw the same box, as on a narrow board, fall to the
- * one with the fewest columns, and any other tie to declaration order.
- */
+// Sizes that draw the same box take the fewest columns.
 export function snapSize(
   sizes: readonly WidgetSizeDto[],
   current: WidgetSizeDto,
@@ -49,7 +42,6 @@ export function snapSize(
   return best
 }
 
-/** One step through the sizes ordered smallest to largest, for the keyboard. Stops at the ends. */
 export function stepSize(sizes: readonly WidgetSizeDto[], current: WidgetSizeDto, direction: 1 | -1): WidgetSizeDto {
   const ordered = sizesInOrder(sizes)
   const index = ordered.findIndex((size) => sameSize(size, current))
@@ -57,17 +49,12 @@ export function stepSize(sizes: readonly WidgetSizeDto[], current: WidgetSizeDto
   return ordered[Math.min(ordered.length - 1, Math.max(0, index + direction))]
 }
 
-/** A size the widget allows, as the box it would draw, for the guides shown while resizing. */
 export interface Footprint {
   size: WidgetSizeDto
   width: number
   height: number
 }
 
-/**
- * One footprint per distinct box. On a narrow board several spans clamp to the same width, and two
- * outlines on top of each other would read as one that cannot be told apart from the other.
- */
 export function footprintsOf(sizes: readonly WidgetSizeDto[], cellWidth: number, columnCount: number): Footprint[] {
   const seen = new Set<string>()
   const result: Footprint[] = []
@@ -81,10 +68,6 @@ export function footprintsOf(sizes: readonly WidgetSizeDto[], cellWidth: number,
   return result
 }
 
-/**
- * The box the tile may be drawn at while the corner is held: free between half the smallest allowed
- * box and the largest one, so it follows the pointer without ever outgrowing what it could become.
- */
 export function clampToFootprints(
   want: { width: number; height: number },
   footprints: readonly Footprint[],
@@ -98,7 +81,6 @@ export function clampToFootprints(
   }
 }
 
-/** The sizes smallest to largest, for the tooltip. */
 export function sizesInOrder(sizes: readonly WidgetSizeDto[]): WidgetSizeDto[] {
   return [...sizes].sort((a, b) => a.columns * a.rows - b.columns * b.rows || a.columns - b.columns)
 }

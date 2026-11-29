@@ -5,7 +5,6 @@ import { compact, resolve, type DesiredPlacement, type WidgetPlacement } from ".
 const d = (column: number, row: number, columns = 1, rows = 1): DesiredPlacement => ({ column, row, size: { columns, rows } })
 const p = (column: number, row: number, columnSpan = 1, rowSpan = 1): WidgetPlacement => ({ column, row, columnSpan, rowSpan })
 
-/** What the board draws for a list of desired cells, anchor included. */
 const settle = (desired: DesiredPlacement[], anchor = -1) => compact(resolve(desired, 4, anchor), 4, anchor)
 
 describe("compact", () => {
@@ -31,7 +30,6 @@ describe("compact", () => {
   })
 
   it("swaps a tile dropped below a neighbour that can rise over it", () => {
-    // A column of three: drag the first onto the second's cell.
     expect(settle([d(0, 1), d(0, 1), d(0, 2)], 0)).toEqual([p(0, 1), p(0, 0), p(0, 2)])
   })
 })

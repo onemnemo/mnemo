@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The three load outcomes, asserted where they finally become visible.
- *
- * `api.test.ts` proves the three are distinguishable on the wire and `store.test.ts` proves the
- * store refuses to write in the wrong one. This is the join: the page is the only place that can
- * get the wiring backwards while both of those stay green, and the failure it would produce, a
- * starter board written over a board that merely failed to read, is silent and permanent.
- */
-
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
@@ -34,14 +25,6 @@ let calls: Call[]
 let container: HTMLElement
 let root: Root
 
-/**
- * Answers every GET with the same body; records the PUTs so a save can be counted, not guessed.
- *
- * `persistWrites` makes it behave like the endpoint rather than like a fixture: a PUT becomes what
- * the next GET returns. Tests about what happens *after* a write need that, because a stub that
- * keeps answering "this profile has never saved a board" to a profile that just saved one is
- * describing a server that does not exist.
- */
 function serve(status: number, body: string, persistWrites = false): void {
   let stored = body
 
@@ -63,21 +46,12 @@ function serve(status: number, body: string, persistWrites = false): void {
   )
 }
 
-// No retries: a failed load has to reach the page on the first answer, or the test is measuring
-// React Query's backoff instead of the page.
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
 function withClient(node: ReactNode, client: QueryClient): ReactNode {
   return <QueryClientProvider client={client}>{node}</QueryClientProvider>
 }
 
-/**
- * Drains the task queue.
- *
- * A single flush is not enough: the fetch resolves, then the query notifies, then an effect mirrors
- * it into the store, and a seed adds a write and a refetch on top of that. Each hop is its own
- * turn, so this pumps until the page stops producing work.
- */
 async function settle(turns = 8): Promise<void> {
   for (let turn = 0; turn < turns; turn++) {
     await act(async () => {
@@ -86,17 +60,7 @@ async function settle(turns = 8): Promise<void> {
   }
 }
 
-/**
- * Mounts and lets every queued promise settle, which is when the query has reached the store.
- *
- * `strict` is off only where StrictMode's replay would drown out what is being measured. It
- * deliberately re-runs mount effects against the render that produced them, so an effect that
- * reads a value the previous pass has since changed still sees the old one. That is a faithful
- * model of development, and a poor model of a real remount, which re-renders first.
- */
 async function render(client: QueryClient = newClient(), strict = true): Promise<void> {
-  // The page bar is mounted by the shell, not by the route, so the tests stand one up for the
-  // route's actions to land in.
   const tree = withClient(
     <>
       <PageBar crumbs={[]} />
@@ -117,15 +81,11 @@ beforeEach(() => {
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
-  // The board measures itself on mount. The default no-op ResizeObserver never firing is the right
-  // stand-in here: the hook is specified to hold its bucket until something reports a usable width.
 })
 
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
-  // The store is a module singleton, so a test that left a board behind would seed the next one's
-  // starting state.
   act(() => useOverviewStore.getState().leaveOverview())
   act(() => useToastStore.setState({ toasts: [] }))
   vi.unstubAllGlobals()
@@ -147,8 +107,6 @@ describe("OverviewRoute", () => {
       "mnemo.activity",
       "mnemo.recent-notes",
     ])
-    // The template's coordinates are literal placements, not -1, so the board is placed before the
-    // engine ever runs and both apps agree on what first run produced.
     expect(layout.widgets.map((widget) => [widget.column, widget.row])).toEqual([
       [0, 0],
       [0, 1],
@@ -162,19 +120,12 @@ describe("OverviewRoute", () => {
   })
 
   it("seeds once across a visit that leaves Overview and comes back", async () => {
-    // Leaving and returning re-runs the mount against a cache that still remembers the load. If
-    // what it remembers is the never-saved answer, the second visit seeds a second starter board
-    // and writes it over the first, with different instance ids. The seeded board is published as
-    // the write goes out precisely so the cache stops saying "never saved" the moment it stops
-    // being true.
     serve(200, "null", true)
     const client = newClient()
 
     await render(client, false)
     expect(saves()).toHaveLength(1)
 
-    // A real remount, not a re-render: root.render on a live root updates in place and never runs
-    // a mount effect again, which is exactly the thing under test.
     act(() => root.unmount())
     act(() => useOverviewStore.getState().leaveOverview())
     root = createRoot(container)
@@ -189,8 +140,6 @@ describe("OverviewRoute", () => {
     await render()
 
     expect(container.textContent).toContain("LayoutLoadFailed")
-    // The desktop routes this through the empty state, whose action ends in a one-widget board
-    // written over the one that failed to read. Both halves of that have to be absent.
     expect(container.textContent).not.toContain("DashboardEmpty")
     expect(container.textContent).not.toContain("AddFirstWidget")
     expect(saves()).toHaveLength(0)
@@ -257,19 +206,10 @@ describe("OverviewRoute", () => {
 
     expect(useOverviewStore.getState().boardState).toBe("ready")
     expect(useOverviewStore.getState().draft).toHaveLength(1)
-    // A load is not a change. Reading a board and immediately writing it back would make every
-    // visit a write, and would overwrite a board the user edited on the desktop meanwhile.
     expect(saves()).toHaveLength(0)
   })
 })
 
-/**
- * Edit mode, asserted through the page rather than the store.
- *
- * `store.test.ts` already holds the whole transition table, so what is left to get wrong is the
- * wiring: a chip that calls nothing, a Done that is not the store's Done, an Escape nobody
- * listens for. Each of those leaves every store test green and the feature broken.
- */
 describe("OverviewRoute edit mode", () => {
   const STORED: OverviewLayoutDto = {
     schemaVersion: 3,
@@ -287,11 +227,9 @@ describe("OverviewRoute edit mode", () => {
     ],
   }
 
-  // Trimmed, because an inlined icon leaves whitespace text nodes beside the label.
   const label = (node: Element) => node.textContent?.trim() ?? ""
   const resizer = () => container.querySelector<HTMLButtonElement>('button[aria-label="ResizeWidget"]')
   const settings = () => container.querySelector<HTMLButtonElement>('button[aria-label="ConfigureWidget"]')
-  // The corner is the keyboard route to a size as well: each arrow steps to the next one.
   async function resizeBy(key: string, times = 1): Promise<void> {
     for (let step = 0; step < times; step++) {
       await act(async () => {
@@ -300,7 +238,6 @@ describe("OverviewRoute edit mode", () => {
     }
   }
   const button = (text: string) => [...container.querySelectorAll("button")].find((b) => label(b) === text)
-  // The remove x carries no text; its accessible name is the only thing that names it.
   const removeTile = () => container.querySelector<HTMLButtonElement>('button[aria-label="RemoveWidget"]')
 
   async function customize(): Promise<void> {
@@ -321,11 +258,9 @@ describe("OverviewRoute edit mode", () => {
     expect(button("ResetLayout")).toBeUndefined()
     expect(removeTile()).not.toBeNull()
     expect(resizer()).not.toBeNull()
-    // Every widget opens its settings window, whether or not it has options of its own.
     expect(settings()).not.toBeNull()
     expect(container.textContent).not.toMatch(/\d×\d/)
 
-    // Editing a board is not saving it. Nothing is owed until Done.
     expect(saves()).toHaveLength(0)
   })
 
@@ -336,7 +271,6 @@ describe("OverviewRoute edit mode", () => {
 
   it("persists exactly the resized board on Done", async () => {
     await customize()
-    // 1x2 steps to 2x1 and then to 2x2.
     await resizeBy("ArrowRight", 2)
     expect(saves()).toHaveLength(0)
 
@@ -346,10 +280,8 @@ describe("OverviewRoute edit mode", () => {
     const layout = saves()[0].body as OverviewLayoutDto
     expect(layout.widgets).toHaveLength(1)
     expect(layout.widgets[0].size).toEqual({ columns: 2, rows: 2 })
-    // The rest of the row is untouched: Done writes the board that was edited, not a new one.
     expect(layout.widgets[0].instanceId).toBe(STORED.widgets[0].instanceId)
     expect(layout.widgets[0].column).toBe(0)
-    // The stored row had a gap, and the board is settled to the dense pack when editing begins.
     expect(layout.widgets[0].row).toBe(0)
     expect(container.textContent).not.toContain("EditingHint")
   })
@@ -364,8 +296,6 @@ describe("OverviewRoute edit mode", () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
     })
 
-    // Byte for byte, on the DTO rather than on pixels: the resize and the removal revert together,
-    // because Cancel throws the whole draft away rather than undoing steps.
     expect(buildLayout(useOverviewStore.getState())).toEqual(STORED)
     expect(saves()).toHaveLength(0)
     expect(container.textContent).not.toContain("EditingHint")
@@ -375,8 +305,6 @@ describe("OverviewRoute edit mode", () => {
     await customize()
     await act(async () => removeTile()?.click())
 
-    // The desktop hides the empty state in edit mode for this reason. Showing it here would replace
-    // the drop grid with a call to action whose own button is the one that opens the library.
     expect(container.textContent).not.toContain("DashboardEmpty")
   })
 
@@ -408,7 +336,6 @@ describe("OverviewRoute edit mode", () => {
   })
 })
 
-/** The keyboard route through customize mode: focus, move, settings, remove and what is announced. */
 describe("OverviewRoute keyboard customize", () => {
   const widget = (instanceId: string, widgetId: string, size: { columns: number; rows: number }, column: number) => ({
     instanceId,
@@ -508,7 +435,7 @@ describe("OverviewRoute keyboard customize", () => {
     expect(document.querySelector('[role="dialog"]')).not.toBeNull()
   })
 
-  it("removes on Delete with Undo, left to the toast to say, and moves focus to a neighbour", async () => {
+  it("removes on Delete with Undo and moves focus to a neighbour", async () => {
     await customize()
     const tile = tiles()[0]
     tile.focus()
@@ -582,7 +509,6 @@ describe("OverviewRoute keyboard customize", () => {
 
     expect(useOverviewStore.getState().draft).toHaveLength(2)
     expect(toasts()[0].title).toBe("WidgetRemovedFormat")
-    // Focus moves on the next animation frame, which slow runners reach after settle().
     await vi.waitFor(() => expect(tiles().includes(document.activeElement as HTMLElement)).toBe(true))
   })
 

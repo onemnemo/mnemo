@@ -5,7 +5,6 @@ import { useOverviewStore } from "./store"
 import { findTileElement } from "./tile/find-tile"
 import { widgetNameOf } from "./widgets/registry"
 
-/** The Undo toasts still on screen, so they can be taken down when their offer stops being valid. */
 const pending = new Set<string>()
 
 useOverviewStore.subscribe((state, previous) => {
@@ -14,7 +13,6 @@ useOverviewStore.subscribe((state, previous) => {
   pending.clear()
 })
 
-/** Says what just happened and offers one Undo, which goes away with the edit session. */
 export function offerUndo(t: TranslateFn, title: string, onUndo: () => void): void {
   const id = toast.info(title, {
     primary: { label: t("Common", "Undo"), onClick: onUndo },
@@ -23,11 +21,6 @@ export function offerUndo(t: TranslateFn, title: string, onUndo: () => void): vo
   pending.add(id)
 }
 
-/**
- * Removes a tile and offers to put it back. The toast is what speaks the removal, and focus moves
- * to a neighbouring tile, or to the add slot when none is left, since the tile that had it is gone.
- * A caller that keeps its own focus, the library, says so.
- */
 export function removeWithUndo(t: TranslateFn, instanceId: string, options: { moveFocus?: boolean } = {}): void {
   const store = useOverviewStore.getState()
   const index = store.draft.findIndex((widget) => widget.instanceId === instanceId)

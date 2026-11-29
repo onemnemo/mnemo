@@ -25,7 +25,6 @@ const manifestOf = (widgetId: string): WidgetManifest => ({
   defaultSize: { columns: 2, rows: 1 },
 })
 
-// A board nothing like the starter one: a different set, odd sizes and a setting.
 const STORED: OverviewLayoutDto = {
   schemaVersion: 3,
   profileId: "default",
@@ -116,7 +115,6 @@ describe("resetWithUndo", () => {
     store().done()
 
     expect(undo()).toBeUndefined()
-    // Even a handler somebody kept cannot reach back into a session that is over.
     store().enterEdit()
     offered?.onClick()
     expect(store().draft).toEqual(reset)

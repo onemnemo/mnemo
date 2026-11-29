@@ -29,13 +29,6 @@ function Rows({ rows, className }: { rows: UsageRow[]; className?: string }) {
   )
 }
 
-/**
- * One headline and five counters: launches, notes created and three per-area timers.
- *
- * One column is the six as a list. Two columns lead with the headline as a number, with the other
- * five beside it, or under it when the tile is tall. Only the headline is a number: it is the row
- * the widget is configured around.
- */
 export function UsageSummaryWidget({ instance, manifest, renderColumns }: WidgetProps) {
   const t = useT()
   const title = useWidgetTitle(manifest)
@@ -51,8 +44,7 @@ export function UsageSummaryWidget({ instance, manifest, renderColumns }: Widget
     )
   }
 
-  // Only the four period-scoped labels carry the day count. Saying "lifetime launches, last 7
-  // days" would describe a number that is neither.
+  // Only the four period-scoped labels show the day count. Launches and notes are lifetime totals.
   const scoped = (key: string) => t(NS, "LabelWithPeriod", { 0: t(NS, key), 1: usage.periodDays })
   const duration = (seconds: number) => formatDuration(seconds, t)
 

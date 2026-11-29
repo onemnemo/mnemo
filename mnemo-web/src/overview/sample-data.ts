@@ -18,9 +18,7 @@ import { usageSummaryManifest } from "./widgets/usage-summary/manifest"
 const periodOptions = usageSummaryManifest.settings?.find((setting) => setting.key === "period_days")?.options ?? []
 const forecastDays = forecastManifest.settings?.find((setting) => setting.key === "days")
 
-/** The windows the widgets ask for: a day, the goal week, the usage periods and the activity history. */
 const SPANS = [...new Set([1, WEEK_DAYS, ...periodOptions.map((option) => Number(option.value)), HISTORY_DAYS])]
-/** The forecast horizons seeded: both ends of the setting and one between. */
 const FORECAST_DAYS = [forecastDays?.minimum ?? 7, 14, forecastDays?.maximum ?? 30]
 const HOUR = 3_600_000
 
@@ -31,7 +29,6 @@ function record(ns: string, kind: string, key: string, fields: Record<string, St
   return { ns, kind, key, updatedAt: new Date(at).toISOString(), fields }
 }
 
-/** A year of study that ends in a twelve day run, with ordinary gaps before it. */
 function studyYear(today: string): { day: string; fields: Record<string, StatValueDto> }[] {
   const days: { day: string; fields: Record<string, StatValueDto> }[] = []
   for (let back = 363; back >= 0; back--) {
@@ -101,7 +98,6 @@ function sampleNotes(t: TranslateFn, now: number): NoteSummaryDto[] {
   return [make(1, "SampleNoteOne", 3), make(2, "SampleNoteTwo", 26), make(3, "SampleNoteThree", 75)]
 }
 
-/** A query client of invented answers for the library previews, kept apart from the app's. */
 export function createSampleClient(t: TranslateFn): QueryClient {
   const client = new QueryClient({
     defaultOptions: {

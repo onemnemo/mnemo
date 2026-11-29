@@ -19,8 +19,6 @@ describe("weightedRetention", () => {
   })
 
   it("weights each deck by how much of it was reviewed", () => {
-    // A deck reviewed twice at 100% must not pull as hard as one reviewed 400 times at 80%. The
-    // plain mean of these two is 90, which is not what the user's month looked like.
     const result = weightedRetention([deck("light", 100, 2), deck("heavy", 80, 400)])
 
     expect(result?.retentionPercent).toBe(80)
@@ -33,7 +31,6 @@ describe("weightedRetention", () => {
   })
 
   it("rounds the mean half away from zero", () => {
-    // 100*1 + 0*1 over 2 is exactly 50; 75*1 + 100*2 over 3 is 91.67.
     expect(weightedRetention([deck("a", 100, 1), deck("b", 0, 1)])?.retentionPercent).toBe(50)
     expect(weightedRetention([deck("a", 75, 1), deck("b", 100, 2)])?.retentionPercent).toBe(92)
   })

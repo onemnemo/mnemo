@@ -14,8 +14,7 @@ const record = (key: string, reviews: number, minutes = 0, sessions = 0) =>
     },
   }) as unknown as StatRecordDto
 
-// Built from local parts, not parsed from a UTC string: a study day is a local day, so the
-// expectations have to mean the same thing whatever zone the suite runs in.
+// Built from local parts. The expectations hold in any time zone.
 const NOW = new Date(2026, 7, 10, 9, 30)
 const HOUR = 4
 
@@ -40,12 +39,10 @@ describe("fillActivityWindow", () => {
   })
 
   it("counts today as the first day of the window, not an extra one", () => {
-    // A window of N covers today plus the previous N-1 days. Asking for `today - N` instead pulls
-    // one extra day and inflates every windowed total by a day's worth of activity.
     expect(fillActivityWindow([], 1, NOW, HOUR).map((day) => day.day)).toEqual(["2026-08-10"])
   })
 
-  it("ends the window on the study day, so the small hours still read the evening's row", () => {
+  it("ends the window on the study day", () => {
     const beforeRollover = new Date(2026, 7, 10, 2, 30)
 
     expect(fillActivityWindow([], 1, beforeRollover, HOUR).map((day) => day.day)).toEqual(["2026-08-09"])

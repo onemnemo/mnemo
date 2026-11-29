@@ -1,8 +1,3 @@
-/**
- * The snapping rule, which is the port's alone: the Host has no manifests, so a size that is no
- * longer offered is only ever repaired here.
- */
-
 import { describe, expect, it } from "vitest"
 
 import { createDefaultSettings, nearestSupportedSize, type WidgetManifest } from "./manifest"
@@ -30,7 +25,6 @@ describe("nearestSupportedSize", () => {
   })
 
   it("decides on column distance before row distance", () => {
-    // 3x9 is far away on rows and one column off; 1x1 is two columns off and closer on rows.
     const manifest = manifestOf([
       { columns: 1, rows: 1 },
       { columns: 3, rows: 9 },

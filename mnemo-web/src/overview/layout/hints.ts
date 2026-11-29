@@ -1,26 +1,11 @@
-/**
- * Free-cell derivation for the edit-mode hint layer.
- */
-
 import type { WidgetPlacement } from "./engine"
 
-/** A free cell, in grid coordinates. Always one column by one row. */
 export interface HintCell {
   column: number
   row: number
 }
 
-/**
- * Every free cell across the packed rows plus one growth row below them.
- *
- * Adjacent free cells are never merged into a wider rectangle: the hint layer draws a dashed "1x1"
- * square per cell, so a two-wide gap is two squares. Whether hints are shown at all is the caller's
- * decision, this only derives them.
- *
- * Grid coordinates rather than pixels, for the same reason tile placement is: the renderer sizes
- * its columns in CSS, and a hint layer asking for a pixel width would have to invent one that then
- * disagrees with the columns the tiles are drawn in.
- */
+// Adjacent cells are not merged because each hint is a 1x1 square.
 export function freeCells(placements: readonly WidgetPlacement[], columnCount: number): HintCell[] {
   const usedRows = Math.max(0, ...placements.map((p) => p.row + p.rowSpan))
   // The growth row is why an empty board still shows a full row of hints.
@@ -28,8 +13,7 @@ export function freeCells(placements: readonly WidgetPlacement[], columnCount: n
 
   const occupied = Array.from({ length: hintRows }, () => new Array<boolean>(columnCount).fill(false))
   for (const p of placements) {
-    // Clipped on both axes: a placement is never expected to overhang the grid, and
-    // the hint layer is not the place to find out that one did.
+    // Clipped on both axes because this layer does not check placements.
     for (let r = p.row; r < Math.min(p.row + p.rowSpan, hintRows); r++) {
       for (let c = p.column; c < Math.min(p.column + p.columnSpan, columnCount); c++) occupied[r][c] = true
     }

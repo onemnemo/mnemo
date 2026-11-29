@@ -5,10 +5,7 @@ import { offerUndo } from "../removal"
 import { useOverviewStore } from "../store"
 import { findTileElement } from "../tile/find-tile"
 
-/**
- * Asks first, then puts the starter board back and offers one Undo that returns the board exactly
- * as it was. Both live in the edit session only, like every other edit: Done ends the offer.
- */
+// The offer lasts only for the edit session. Done ends it.
 export async function resetWithUndo(t: TranslateFn): Promise<void> {
   const confirmed = await dialog.confirm({
     title: t("Overview", "ResetConfirmTitle"),
@@ -25,11 +22,11 @@ export async function resetWithUndo(t: TranslateFn): Promise<void> {
   before.resetLayout()
 
   const after = useOverviewStore.getState()
-  // The store declines a reset it cannot seed, and says nothing was reset by leaving the epoch alone.
+  // The store declines a reset it cannot seed. The epoch stays unchanged.
   if (after.undoEpoch === before.undoEpoch) return
 
   after.closeLibrary()
-  // The library's trigger is gone, so focus goes to the first tile of the new board.
+  // The library's trigger is gone. Focus moves to the first tile.
   const first = after.draft[0]
   if (first) requestAnimationFrame(() => findTileElement(first.instanceId)?.focus())
   const epoch = after.undoEpoch

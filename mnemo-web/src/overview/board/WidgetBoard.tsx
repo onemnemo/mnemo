@@ -33,22 +33,10 @@ const ARROWS: Record<string, MoveDirection> = {
   ArrowDown: "down",
 }
 
-/**
- * The tile grid: runs the layout engine, then positions every tile absolutely.
- *
- * Absolute rather than CSS Grid because the engine is not expressing a grid. Tiles carry stored
- * coordinates that a dense pack may override, an in-flight drag repacks the whole board in its new
- * order, and the dragged tile is not in a cell at all while the pointer holds it. Grid
- * auto-placement decides all of that itself and cannot be told the answer.
- *
- * Column widths stay in CSS. The engine needs the column *count*, and only the count changes which
- * cell a tile lands in, so a width that moves inside its bucket repaints without re-running
- * placement or re-rendering a single tile.
- */
+// Tiles are absolutely positioned because a dense pack can override stored coordinates and a held tile sits outside any cell.
 export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigure, onAdd }: WidgetBoardProps) {
   const t = useT()
   const moveWidget = useOverviewStore((state) => state.moveWidget)
-  // The one polite live region: every move, resize and removal on the board is said here.
   const [said, setSaid] = useState("")
   // Cleared first so a repeat of the same sentence is read again.
   const say = (text: string) => {
@@ -56,14 +44,11 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
     window.setTimeout(() => setSaid(text), 0)
   }
   const { ref, columnCount } = useBoardWidth<HTMLDivElement>()
-  // Drag substate is read here rather than threaded down from the route: the order is an input to
-  // the layout pass, and the layout pass is this component.
+  // Read here because the drag order is an input to the layout pass.
   const dragged = useOverviewStore((state) => state.dragged)
   const dragOrder = useOverviewStore((state) => state.dragOrder)
   const dragPosition = useOverviewStore((state) => state.dragPosition)
 
-  // While a tile is held the board is the packed arrangement of its current order, so every tile
-  // that is not held slides to the place the packer gives it. Outside a drag it is the stored one.
   const placements =
     dragged !== null && dragOrder !== null
       ? placementsInOrder(widgets, dragOrder, columnCount)
@@ -78,7 +63,7 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
     return widget ? widgetNameOf(t, widget.widgetId) : ""
   }
 
-  // The tile node can be re-parented by a reorder, which drops focus, so it is put back next frame.
+  // A reorder re-parents the tile node and drops focus. Focus is restored on the next frame.
   const focusTile = (instanceId: string) =>
     requestAnimationFrame(() => findTileElement(instanceId)?.focus())
 
@@ -89,10 +74,9 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
 
   const onTileKeyDown = (event: KeyboardEvent<HTMLElement>, instanceId: string) => {
     const direction = ARROWS[event.key]
-    // Alt and an arrow is the browser's history shortcut, which would leave Home and drop the draft,
-    // so it is claimed wherever in the tile it is pressed. Only the tile itself moves.
+    // Alt plus an arrow is browser history. The key is claimed anywhere in the tile.
     if (event.altKey && direction) event.preventDefault()
-    // The other keys belong to the buttons inside the tile when they have focus.
+    // Other keys belong to buttons inside the tile when they have focus.
     if (event.target !== event.currentTarget) return
 
     if (event.altKey && direction) {
@@ -113,23 +97,16 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
     }
   }
 
-  // The offer to add a tile goes in the first free cell, including the growth row, and only when
-  // nothing is in the air: a dashed square under a moving tile is two answers to the same question.
   const firstFree = isEditMode && dragged === null ? freeCells(placements, columnCount)[0] : undefined
   const draggedIndex = dragged === null ? -1 : widgets.findIndex((widget) => widget.instanceId === dragged)
   const draggedPlacement = draggedIndex < 0 ? undefined : placements[draggedIndex]
 
-  // Below two columns every tile spans the board, so nothing should draw its narrow composition
-  // however few cells it nominally owns.
   const renderColumnsFor = (widget: WidgetInstanceDto) =>
     columnCount === 1 ? Math.max(2, widget.size.columns) : widget.size.columns
 
   const cell: CSSProperties = {
-    // One column's width, gaps already taken out. Declared once so every tile's left and width
-    // derive from the same expression instead of each repeating the subtraction.
     "--overview-cell": `calc((100% - ${(columnCount - 1) * GAP}px) / ${columnCount})`,
-    // Edit mode reserves a row below the content, so there is always a free cell to drop onto and
-    // the board can grow downwards without the user having to make room first.
+    // Edit mode reserves a row below the content. A free cell is always available to drop onto.
     height: isEditMode ? contentHeight + (contentHeight > 0 ? GAP : 0) + ROW_HEIGHT : contentHeight,
   } as CSSProperties
 
@@ -141,8 +118,6 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
         {widgets.map((widget, index) => {
           const placement = placements[index]
           const isDragging = widget.instanceId === dragged
-          // Free of the grid while the pointer holds it, and only once the gesture has reported a
-          // position; before that it stays in its placed cell rather than jumping to a corner.
           const floating = isDragging && dragPosition !== null
 
           return (
@@ -150,9 +125,7 @@ export function WidgetBoard({ widgets, isEditMode, onRemove, onResize, onConfigu
               key={widget.instanceId}
               className={cn(
                 "absolute",
-                // The tile whose corner is held is raised too, so its outlines cover the neighbours.
                 isDragging ? "z-30" : "z-[1] has-[[data-resizing]]:z-30",
-                // Tiles slide to their packed place, the held one only scales so it stays under the pointer.
                 "transition-[left,top,transform] duration-[var(--duration-normal)] ease-[cubic-bezier(0.215,0.61,0.355,1)]",
                 isDragging && "transition-[transform] duration-[var(--duration-fast)]",
               )}

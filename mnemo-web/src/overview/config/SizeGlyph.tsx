@@ -1,7 +1,6 @@
 import type { WidgetSizeDto } from "@/api/types"
 import { cn } from "@/lib/utils"
 
-/** The size picker draws every size on one 4 by 2 grid, so the widest and tallest read against each other. */
 const GLYPH_COLUMNS = 4
 const GLYPH_ROWS = 2
 

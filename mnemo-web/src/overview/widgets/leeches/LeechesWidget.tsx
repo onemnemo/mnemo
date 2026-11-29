@@ -10,7 +10,6 @@ import { useLeeches } from "./useLeeches"
 
 const NS = "WidgetLeeches"
 
-/** The cards that keep getting failed, worst first. Rows open the deck the card lives in. */
 export function LeechesWidget({ instance, manifest, renderColumns }: WidgetProps) {
   const t = useT()
   const title = useWidgetTitle(manifest)

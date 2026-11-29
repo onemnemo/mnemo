@@ -79,7 +79,7 @@ describe("ForecastWidget", () => {
     const bars = [...view.querySelectorAll<HTMLElement>("div[title]")]
     expect(bars[0].style.height).toBe("100%")
     expect(bars[0].title).toContain("582")
-    // 22 against a cap of 44 is half the chart, not a hairline under 582.
+    // 22 against a cap of 44 draws half the chart.
     expect(bars[1].style.height).toBe("50%")
     expect(view.textContent).toContain("TotalInWindow")
   })

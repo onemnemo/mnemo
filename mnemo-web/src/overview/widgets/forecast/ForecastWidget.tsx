@@ -11,7 +11,6 @@ import { barFraction, chartScale } from "./scale"
 
 const NS = "WidgetForecast"
 
-/** A short window gets weekday initials; a long one gets day-of-month numbers. */
 function columnLabel(dayKey: string, locale: string, short: boolean): string {
   const date = new Date(`${dayKey}T00:00:00Z`)
   return short
@@ -19,27 +18,17 @@ function columnLabel(dayKey: string, locale: string, short: boolean): string {
     : String(date.getUTCDate())
 }
 
-/** One label every nth column: thirty labels is noise, seven is a week. */
 function labelEveryFor(days: number): number {
   if (days <= 7) return 1
   return days <= 14 ? 2 : 5
 }
 
-/** The gap between columns shrinks as there are more of them. */
 const barGap = (count: number): number => (count > 14 ? 3 : count > 7 ? 6 : 10)
 
-/** A day with reviews keeps a bar this tall, and a day with none a thin stub, so the two never look alike. */
 const MIN_BAR = 8
 const EMPTY_STUB = 2
 
-/**
- * The coming days as columns, today first and in ink.
- *
- * The rest of the columns stay quiet, so the chart reads as one bright day against a week of
- * smaller ones. One huge day does not set the scale, or it would flatten the rest to hairlines: it
- * fills the chart and the head and tooltip keep its true number. A tall tile adds the three
- * numbers the chart is hardest to read them from: today, tomorrow and the week.
- */
+// A capped day fills the chart. Its tooltip keeps the true number.
 export function ForecastWidget({ instance, manifest }: WidgetProps) {
   const t = useT()
   const locale = useI18nStore((state) => state.language)

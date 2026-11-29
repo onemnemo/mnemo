@@ -1,14 +1,3 @@
-/**
- * The edit-mode transition table, one test per row, asserted on the layout DTO.
- *
- * The DTO is what gets written and what a later refactor must not change, so these tests read the
- * board through buildLayout rather than through the store's fields: how the draft is held is an
- * implementation detail, what it serialises to is the contract.
- *
- * Writes are recorded through the injected sink instead of going anywhere, which is the only way
- * "this mutation persisted immediately" and "this one waited for Done" are distinguishable at all.
- */
-
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { OverviewLayoutDto } from "@/api/types"
@@ -17,7 +6,6 @@ import { computePlacements, placementsInOrder } from "./layout/compute"
 import { buildLayout, useOverviewStore } from "./store"
 import type { ManifestLookup, WidgetManifest } from "./widgets/manifest"
 
-/** Moves the held tile to `index` among the others, which is what the pointer's hit test amounts to. */
 function moveDragTo(index: number): void {
   const state = useOverviewStore.getState()
   const others = (state.dragOrder ?? []).filter((id) => id !== state.dragged)
@@ -38,7 +26,6 @@ function manifestOf(widgetId: string, supportedSizes: WidgetManifest["supportedS
 }
 
 const MANIFESTS: Record<string, WidgetManifest> = {
-  // The starter template's seven, so a seed in these tests produces the board the app would seed.
   "mnemo.today": manifestOf("mnemo.today", [
     { columns: 2, rows: 1 },
     { columns: 4, rows: 1 },
@@ -65,8 +52,6 @@ const MANIFESTS: Record<string, WidgetManifest> = {
     { columns: 2, rows: 2 },
   ]),
 
-  // Two more to add from the library, one of which carries a settings schema so the seeded bag
-  // and the config merge have something to act on.
   "mnemo.recent-notes": {
     ...manifestOf("mnemo.recent-notes", [
       { columns: 2, rows: 2 },
@@ -82,10 +67,6 @@ const MANIFESTS: Record<string, WidgetManifest> = {
 
 const lookup: ManifestLookup = (widgetId) => MANIFESTS[widgetId]
 
-/**
- * A stored board with two things wrong with it on purpose: the widgets arrive in the wrong array
- * order for their `order` fields, and the second one carries a 3x1 its manifest stopped offering.
- */
 const STORED: OverviewLayoutDto = {
   schemaVersion: 3,
   profileId: "default",
@@ -122,7 +103,6 @@ let ids: number
 const store = () => useOverviewStore.getState()
 const dto = () => buildLayout(useOverviewStore.getState())
 
-/** Puts the store on a loaded board with nothing recorded yet, the starting point for most rows. */
 function loadStored(): void {
   store().layoutLoaded(STORED)
   saves = []
@@ -131,7 +111,6 @@ function loadStored(): void {
 beforeEach(() => {
   saves = []
   ids = 0
-  // The store is a singleton; leaving Overview is the reset the module already has to have.
   store().leaveOverview()
   store().configure({
     manifest: lookup,
@@ -141,7 +120,6 @@ beforeEach(() => {
 })
 
 describe("transition table", () => {
-  // Row 1 | loading -> view
   it("layout GET resolves a board", () => {
     store().layoutLoaded(STORED)
 
@@ -160,7 +138,6 @@ describe("transition table", () => {
           settings: { range: "week" },
         },
         {
-          // Snapped client-side from the stored 3x1: the Host has no manifest to do it with.
           instanceId: "recent",
           widgetId: "mnemo.recent",
           size: { columns: 2, rows: 1 },
@@ -171,7 +148,6 @@ describe("transition table", () => {
         },
       ],
     })
-    // Snapping is not worth a write of its own; it rides along on the next real save.
     expect(saves).toEqual([])
   })
 
@@ -262,7 +238,6 @@ describe("transition table", () => {
     expect(saves.at(-1)?.layout.widgets.map((widget) => [widget.instanceId, widget.settings])).toEqual([["later", { mode: "long" }]])
   })
 
-  // Row 2 | loading -> view
   it("layout GET resolves null", () => {
     store().layoutMissing()
 
@@ -276,27 +251,21 @@ describe("transition table", () => {
       ["mnemo.activity", 0, 3, 5],
       ["mnemo.recent-notes", 2, 3, 6],
     ])
-    // The one load path that writes: the starter board must exist on disk after the first visit.
     expect(saves).toHaveLength(1)
     expect(saves[0].layout).toEqual(dto())
 
-    // The same answer arriving a second time is not a second starter board: the board is no longer
-    // loading, so there is nothing left for a seed to be the answer to.
     const seeded = dto()
     store().layoutMissing()
     expect(dto()).toEqual(seeded)
     expect(saves).toHaveLength(1)
   })
 
-  // Row 2, second half: a never-saved profile in a store whose manifest lookup is not wired up.
   it("layout GET resolves null with nothing registered to seed from", () => {
     const reported = vi.spyOn(console, "error").mockImplementation(() => {})
     store().configure({ manifest: () => undefined })
 
     store().layoutMissing()
 
-    // An empty board on screen is recoverable; an empty row on disk is not, because it reads back
-    // as a board the user cleared and the real starter board would never seed again.
     expect(store().boardState).toBe("ready")
     expect(dto().widgets).toEqual([])
     expect(saves).toEqual([])
@@ -304,7 +273,6 @@ describe("transition table", () => {
     reported.mockRestore()
   })
 
-  // Row 3 | loading -> error
   it("layout GET fails", () => {
     store().layoutFailed()
 
@@ -313,7 +281,6 @@ describe("transition table", () => {
     expect(saves).toEqual([])
   })
 
-  // Row 4 | error -> loading
   it("retry", () => {
     store().layoutFailed()
     store().retryLoad()
@@ -323,7 +290,6 @@ describe("transition table", () => {
     expect(saves).toEqual([])
   })
 
-  // Row 5 | view -> edit
   it("Customize button", () => {
     loadStored()
     const committed = dto()
@@ -331,15 +297,12 @@ describe("transition table", () => {
     store().enterEdit()
 
     expect(store().isEditMode).toBe(true)
-    // The snapshot is the committed board, deep cloned, with order re-derived from list position.
     expect(store().snapshot).toEqual(committed)
     expect(store().snapshot).not.toBe(committed)
     expect(saves).toEqual([])
   })
 
-  // Row 6 | view -> edit
   it("EmptyState Add First Widget", () => {
-    // The empty state only renders outside edit mode, so this is a view-mode way into the library.
     store().layoutLoaded({ ...STORED, widgets: [] })
     saves = []
 
@@ -351,7 +314,6 @@ describe("transition table", () => {
     expect(saves).toEqual([])
   })
 
-  // Row 7 | view/edit -> edit
   it("Add widget button", () => {
     loadStored()
 
@@ -359,8 +321,6 @@ describe("transition table", () => {
     expect(store().isEditMode).toBe(true)
     expect(store().isLibraryOpen).toBe(true)
 
-    // From inside an edit session it must not re-snapshot, or a second Add would make the draft
-    // so far uncancellable.
     const snapshot = store().snapshot
     store().removeWidget("recent")
     store().closeLibrary()
@@ -371,7 +331,6 @@ describe("transition table", () => {
     expect(saves).toEqual([])
   })
 
-  // Row 8 | edit -> edit
   it("size chip click", () => {
     loadStored()
     store().enterEdit()
@@ -379,14 +338,12 @@ describe("transition table", () => {
     store().resizeWidget("today", { columns: 4, rows: 1 })
     expect(dto().widgets[0].size).toEqual({ columns: 4, rows: 1 })
 
-    // Not in supportedSizes: a silent no-op, not a clamp and not a throw.
     store().resizeWidget("today", { columns: 3, rows: 3 })
     expect(dto().widgets[0].size).toEqual({ columns: 4, rows: 1 })
 
     expect(saves).toEqual([])
   })
 
-  // Row 9 | edit -> edit
   it("remove (x)", () => {
     loadStored()
     store().enterEdit()
@@ -531,7 +488,6 @@ describe("transition table", () => {
     expect(saves[0].layout.widgets.map((w) => w.instanceId)).toEqual(["today", "recent"])
   })
 
-  // Row 10 | edit -> edit
   it("library Add", () => {
     loadStored()
     store().enterEdit()
@@ -542,8 +498,7 @@ describe("transition table", () => {
       instanceId: "added-1",
       widgetId: "mnemo.recent-notes",
       size: { columns: 2, rows: 2 },
-      // Placed in the first free cell, under the row that holds the other two.
-      column: 0,
+        column: 0,
       row: 1,
       order: 2,
       settings: { limit: "5" },
@@ -551,7 +506,6 @@ describe("transition table", () => {
     expect(saves).toEqual([])
   })
 
-  // Row 11 | edit -> edit
   it("gear -> Save in config modal", () => {
     loadStored()
     store().enterEdit()
@@ -562,11 +516,9 @@ describe("transition table", () => {
     expect(saves).toEqual([])
   })
 
-  // Row 12 | edit -> edit (dragging)
   it("drag press on a tile", () => {
     loadStored()
 
-    // Drag substate exists only inside an edit session, so the same press in view mode is nothing.
     store().beginDrag("recent")
     expect(store().dragged).toBeNull()
     expect(store().dragPosition).toBeNull()
@@ -577,12 +529,8 @@ describe("transition table", () => {
     store().beginDrag("recent")
 
     expect(store().dragged).toBe("recent")
-    // The order the board reads in now, which is the order the drag moves the tile within.
     expect(store().dragOrder).toEqual(["today", "recent"])
-    // Position stays null until the gesture reports one, so the tile keeps its placed rect for
-    // that first frame rather than jumping to a corner nobody grabbed it by.
     expect(store().dragPosition).toBeNull()
-    // Pressing the tile has not moved anything yet.
     expect(dto()).toEqual(before)
     expect(saves).toEqual([])
   })
@@ -599,7 +547,6 @@ describe("transition table", () => {
     expect(store().dragOrder).toEqual(["today", "recent"])
   })
 
-  // Row 13 | edit (dragging) -> edit (dragging)
   it("pointer move", () => {
     loadStored()
     store().enterEdit()
@@ -609,8 +556,6 @@ describe("transition table", () => {
     store().updateDragPosition(120, 48)
     moveDragTo(0)
 
-    // The tile takes the slot in the order and the draft stays as it was, which is what lets
-    // Escape put everything back by doing nothing.
     expect(store().dragOrder).toEqual(["recent", "today"])
     expect(store().dragPosition).toEqual({ x: 120, y: 48 })
     expect(dto()).toEqual(before)
@@ -629,7 +574,6 @@ describe("transition table", () => {
     expect(store().dragOrder).toEqual(["today", "recent"])
   })
 
-  // Row 14 | edit (dragging) -> edit
   it("pointer release", () => {
     loadStored()
     store().enterEdit()
@@ -638,8 +582,6 @@ describe("transition table", () => {
 
     store().completeDrag()
 
-    // The list takes the order and every tile the cell the pack gave it, so what was on screen
-    // when the pointer came up is what is stored.
     expect(dto().widgets.map((widget) => [widget.instanceId, widget.column, widget.row])).toEqual([
       ["recent", 0, 0],
       ["today", 2, 0],
@@ -647,7 +589,6 @@ describe("transition table", () => {
     expect(store().dragged).toBeNull()
     expect(store().dragOrder).toBeNull()
     expect(store().dragPosition).toBeNull()
-    // A dropped tile is still only a draft; Done is what writes the cell it landed on.
     expect(saves).toEqual([])
   })
 
@@ -665,7 +606,6 @@ describe("transition table", () => {
     expect(store().dragged).toBeNull()
   })
 
-  // Row 15 | edit (dragging) -> edit
   it("Escape, or pointer capture lost", () => {
     loadStored()
     store().enterEdit()
@@ -682,7 +622,6 @@ describe("transition table", () => {
     expect(saves).toEqual([])
   })
 
-  // Row 16 | edit -> view
   it("Done", () => {
     loadStored()
     store().enterEdit()
@@ -697,13 +636,10 @@ describe("transition table", () => {
     expect(store().isEditMode).toBe(false)
     expect(store().snapshot).toBeNull()
     expect(store().isLibraryOpen).toBe(false)
-    // Done cancels a drag still in flight rather than committing a slot nobody released on.
     expect(store().dragged).toBeNull()
 
     expect(saves).toHaveLength(1)
     expect(saves[0].layout).toEqual(dto())
-    // `order` comes from list position, never from the value the instance was carrying: `decks`
-    // arrived as order 1 and is now the first widget on the board.
     expect(saves[0].layout.widgets.map((w) => [w.instanceId, w.order])).toEqual([
       ["recent", 0],
       ["added-1", 1],
@@ -711,14 +647,11 @@ describe("transition table", () => {
     expect(saves[0].layout.widgets[0]).toMatchObject({ column: 0, row: 0 })
   })
 
-  // Row 17 | edit -> view
   it("Escape (not dragging)", () => {
     loadStored()
     const committed = dto()
 
     store().enterEdit()
-    // Every mutation class at once, because Cancel is not an undo stack: it throws the whole draft
-    // away, so a partial revert would show up here and nowhere else.
     store().addWidget(MANIFESTS["mnemo.usage-summary"])
     store().removeWidget("today")
     store().resizeWidget("recent", { columns: 2, rows: 2 })
@@ -735,11 +668,9 @@ describe("transition table", () => {
     expect(store().isLibraryOpen).toBe(false)
     expect(dto()).toEqual(committed)
     expect(JSON.stringify(dto())).toBe(JSON.stringify(committed))
-    // The persisted board was never touched during the session, so there is nothing to undo on it.
     expect(saves).toEqual([])
   })
 
-  // Row 18 | edit -> (destroyed)
   it("navigate away", () => {
     loadStored()
     store().enterEdit()
@@ -753,12 +684,9 @@ describe("transition table", () => {
     expect(store().snapshot).toBeNull()
     expect(dto().widgets).toEqual([])
     expect(saves).toEqual([])
-    // A write the abandoned session managed to queue is identifiable by the id it carries, so a
-    // response landing after this point can be dropped instead of applied.
     expect(store().sessionId).not.toBe(abandonedSession)
   })
 
-  // Row 19 | view -> view
   it("resize / remove / add / config-save outside edit mode", () => {
     loadStored()
 
@@ -769,7 +697,6 @@ describe("transition table", () => {
 
     expect(store().isEditMode).toBe(false)
     expect(saves).toHaveLength(4)
-    // Each write carries the board as of that mutation, not just the last one.
     expect(saves[0].layout.widgets[0].size).toEqual({ columns: 4, rows: 1 })
     expect(saves[1].layout.widgets[0].settings).toEqual({ range: "month" })
     expect(saves[2].layout.widgets.map((w) => w.instanceId)).toEqual(["today", "recent", "added-1"])
@@ -780,11 +707,6 @@ describe("transition table", () => {
   })
 })
 
-/**
- * Not a row on the desktop's table: there the board is repopulated only by the one-shot load and by
- * Cancel. On the web every immediate write invalidates the layout query, so a refetch can answer
- * while the user is mid-edit, and pressing Customize first is all it takes.
- */
 describe("a load landing mid-edit", () => {
   it("leaves the edit session holding the board", () => {
     loadStored()
@@ -797,8 +719,6 @@ describe("a load landing mid-edit", () => {
 
     expect(store().isEditMode).toBe(true)
     expect(dto()).toEqual(editing)
-    // The snapshot has to keep describing the board the session started from, or Cancel would
-    // restore something the user never saw.
     expect(store().snapshot).toEqual(snapshot)
 
     store().done()
@@ -820,8 +740,6 @@ describe("a load landing mid-edit", () => {
 })
 
 describe("an unreadable board", () => {
-  // The stored row is intact and unknown to us. Writing the empty draft over it is the one
-  // outcome that turns a transient read failure into permanent data loss.
   beforeEach(() => {
     store().layoutFailed()
   })
@@ -861,9 +779,6 @@ describe("an unreadable board", () => {
   })
 
   it("does not seed defaults over the board it failed to read", () => {
-    // Seeding is the never-saved answer's response, and a read that failed did not give it. The
-    // store is what has to refuse this, because nothing outside it knows that the row it could not
-    // read is still there.
     store().layoutMissing()
 
     expect(store().boardState).toBe("error")
@@ -883,8 +798,6 @@ describe("an unreadable board", () => {
 
 describe("a store with no save sink", () => {
   it("reports the dropped write instead of swallowing it", async () => {
-    // A fresh module instance: the singleton every other test uses is configured in beforeEach and
-    // there is no way back to the defaults from outside.
     vi.resetModules()
     const { useOverviewStore: unconfigured } = await import("./store")
     unconfigured.getState().configure({ manifest: lookup, newInstanceId: () => "seeded" })
@@ -900,9 +813,6 @@ describe("a store with no save sink", () => {
 
 describe("the write itself", () => {
   it("refuses a board that is not the one we read", () => {
-    // Forced into a state no transition produces, because that is the point: every mutation
-    // already refuses to run on an unreadable board, and this is what still has to hold if some
-    // later action forgets to. The guard belongs at the write, not only at the entrances.
     loadStored()
     store().enterEdit()
     store().removeWidget("today")
@@ -970,7 +880,6 @@ describe("moving a tile one step", () => {
     })
     store().enterEdit()
 
-    // s goes below, the pack puts it back beside a, and the move still counts: the order it reads in changed.
     expect(store().moveWidget("s", "down", 4)).toBe("blocked")
     expect(store().moveWidget("w", "up", 4)).toBe(1)
     expect(cells()).toEqual(["w:0,0", "a:0,1", "s:2,1"])
@@ -984,7 +893,6 @@ describe("moving a tile one step", () => {
     })
     store().enterEdit()
 
-    // The small tile already sits in the hole beside the first, so stepping past the wide one shows nothing new.
     expect(store().moveWidget("s", "right", 4)).toBe("blocked")
     expect(store().moveWidget("a", "right", 4)).toBe(2)
     expect(cells()).toEqual(["s:0,0", "a:1,0", "w:0,1"])
@@ -1009,7 +917,6 @@ describe("moving a tile one step", () => {
   it("moves in flow order on a narrow board", () => {
     edit()
 
-    // Packed at two columns the moved tile slides in beside b. What is stored is the dense four column pack.
     expect(store().moveWidget("a", "down", 2)).toBe(2)
     expect(store().draft.map((w) => w.instanceId)).toEqual(["b", "c", "a"])
     expect(store().moveWidget("a", "left", 2)).toBe(1)
@@ -1078,7 +985,6 @@ describe("gravity", () => {
     order,
     settings: {},
   })
-  // A column of three with a wide tile beside the top one.
   const COLUMN: OverviewLayoutDto = {
     schemaVersion: 3,
     profileId: "default",
@@ -1092,7 +998,6 @@ describe("gravity", () => {
     saves = []
   }
 
-  /** One drag the way the board does it: pick up, move through the order, release. */
   function drag(instanceId: string, ...slots: number[]): void {
     store().beginDrag(instanceId)
     for (const slot of slots) moveDragTo(slot)
@@ -1147,7 +1052,6 @@ describe("gravity", () => {
 
     drag("x", 3)
 
-    // The tile asked for the end and the packer put it in the hole, so the stored order is what is shown.
     expect(store().draft.map((w) => w.instanceId)).toEqual(["a", "s", "x", "w"])
     expect(cells()).toEqual(["a:0,0", "s:1,0", "x:2,0", "w:0,1"])
   })
@@ -1185,7 +1089,6 @@ describe("gravity", () => {
   })
 
   it("puts a removed tile back where it was", () => {
-    // Two widget kinds, because a widget that allows only one is not restored beside another.
     const widgets = COLUMN.widgets.map((w) => (w.instanceId === "b" ? { ...w, widgetId: "mnemo.flashcard-memory" } : w))
     edit({ ...COLUMN, widgets })
     const removed = store().draft.find((w) => w.instanceId === "b") as (typeof COLUMN.widgets)[number]

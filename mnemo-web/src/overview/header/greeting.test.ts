@@ -4,18 +4,15 @@ import type { TranslateFn } from "@/i18n/types"
 
 import { greetingKeyForHour, greetingText } from "./greeting"
 
-/** Echoes what was asked for, so a test can assert on the key and the argument, not on English. */
 const t: TranslateFn = (ns, key, params) =>
   params === undefined ? `${ns}/${key}` : `${ns}/${key}(${Object.values(params).join(",")})`
 
-/** Local time, because the greeting buckets on the local hour and the test must not depend on TZ. */
+// Local time so the test does not depend on the time zone.
 function at(hour: number, minute: number): Date {
   return new Date(2026, 6, 3, hour, minute, 0)
 }
 
 describe("greetingKeyForHour", () => {
-  // The buckets are only ever wrong at their edges, and only for the one hour a day that lands
-  // there, so the boundaries are the test.
   it.each([
     [4, "GreetingEvening"],
     [5, "GreetingMorning"],
@@ -44,8 +41,6 @@ describe("greetingText", () => {
     expect(greetingText(at(9, 0), "  Ada  ", t)).toBe("Overview/GreetingMorning(Ada)")
   })
 
-  // The Short variants are a separate key rather than the same key with an empty argument, so a
-  // nameless greeting has to resolve a different string and pass nothing at all.
   it.each([
     ["", "empty"],
     ["   ", "whitespace"],

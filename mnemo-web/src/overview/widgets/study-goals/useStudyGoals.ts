@@ -19,13 +19,7 @@ export interface StudyGoalsData {
   retry: () => void
 }
 
-/**
- * Practice against the daily or weekly targets.
- *
- * One day-range read where the desktop issues a separate record read per day in the window. Same
- * rows, same sums: the range is inclusive at both ends and days nobody studied were never written,
- * so summing what came back is summing the same records the loop would have found.
- */
+// One day range read replaces the desktop's per-day reads. Sums still match because days with no study have no record.
 export function useStudyGoals(instance: WidgetInstanceDto, manifest: WidgetManifest): StudyGoalsData {
   const weekly = settingString(manifest, instance.settings, "goal_type") === "weekly"
   const minutesFirst = settingString(manifest, instance.settings, "metric") === "minutes"
@@ -35,8 +29,7 @@ export function useStudyGoals(instance: WidgetInstanceDto, manifest: WidgetManif
     minutes: settingInt(manifest, instance.settings, "target_minutes"),
   }
 
-  // Derived on render rather than pinned at mount, so a board left open across the rollover hour
-  // moves to the new window instead of reporting yesterday's for as long as the page stays up.
+  // Derived on each render. A board left open past the rollover hour moves to the new window.
   const { from, to } = studyDayWindow(weekly ? WEEK_DAYS : 1, new Date(), useDayStartHour())
   const daily = useStatDaily(NS, DAILY, from, to)
 
@@ -54,8 +47,7 @@ export function useStudyGoals(instance: WidgetInstanceDto, manifest: WidgetManif
   }
 
   return {
-    // No empty state: a window nobody studied is three bars at zero, which is the whole point of a
-    // goal widget. Only a read that failed is allowed to look like anything else.
+    // Only a failed read is an error. A window nobody studied shows zero bars.
     state: daily.isError ? "error" : daily.isPending ? "loading" : "ready",
     goals: buildStudyGoals(totals, { weekly, minutesFirst, targets }),
     retry,

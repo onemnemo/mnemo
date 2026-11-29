@@ -12,7 +12,6 @@ import { LEVELS } from "./levels"
 
 const NS = "WidgetActivity"
 
-/** A year of study days, one square each. A four wide tile has room for all of them. */
 export function ActivityWidget({ instance, manifest }: WidgetProps) {
   const t = useT()
   const locale = useI18nStore((state) => state.language)
@@ -40,7 +39,6 @@ export function ActivityWidget({ instance, manifest }: WidgetProps) {
         <WidgetError onRetry={activity.retry} />
       ) : (
         <>
-          {/* On a tall tile the squares sit in the middle of the room rather than hugging the head. */}
           <div className={cn("flex min-h-0 flex-col", rowSpan >= 2 ? "flex-1 justify-center" : "mt-auto")}>
             <Heatmap days={activity.days} rowSpan={rowSpan} />
           </div>

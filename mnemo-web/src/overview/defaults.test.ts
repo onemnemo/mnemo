@@ -1,9 +1,3 @@
-/**
- * The board a fresh profile gets, and the two things about it that are easy to lose: the template
- * asks for sizes rather than dictating them, and an entry this build has no widget for is dropped
- * rather than seeded as a tile that cannot render.
- */
-
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { DEFAULT_BOARD_TEMPLATE, seedDefaultLayout } from "./defaults"
@@ -21,7 +15,6 @@ function manifestOf(widgetId: string, supportedSizes: WidgetManifest["supportedS
   }
 }
 
-// Sized exactly as the template asks, which is the real registry's situation today.
 const MANIFESTS: Record<string, WidgetManifest> = {
   "mnemo.today": manifestOf("mnemo.today", [
     { columns: 2, rows: 1 },
@@ -86,7 +79,6 @@ describe("seedDefaultLayout", () => {
   })
 
   it("places the tiles rather than leaving them unassigned", () => {
-    // -1 is what a freshly added widget carries; a seeded board is placed before the engine runs.
     const seeded = seedDefaultLayout(lookup, nextId)
 
     expect(seeded.widgets.map((w) => [w.column, w.row])).toEqual([
@@ -101,8 +93,6 @@ describe("seedDefaultLayout", () => {
   })
 
   it("snaps a template size the manifest no longer offers", () => {
-    // recent asks for 4x1. Offer 3x1 and 1x2 instead: 3x1 is one column away and in the same row,
-    // so it wins.
     const narrowed: ManifestLookup = (widgetId) =>
       widgetId === "mnemo.recent"
         ? manifestOf("mnemo.recent", [
@@ -130,8 +120,6 @@ describe("seedDefaultLayout", () => {
       "mnemo.activity",
       "mnemo.recent-notes",
     ])
-    // Order is position among the widgets that seeded, not the template index, so nothing has to
-    // cope with a hole at 0.
     expect(seeded.widgets.map((w) => w.order)).toEqual([0, 1, 2, 3, 4, 5])
   })
 

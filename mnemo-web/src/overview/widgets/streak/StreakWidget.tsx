@@ -11,22 +11,11 @@ import { summarizeStreak } from "./streak"
 
 const NS = "WidgetStreak"
 
-/** Narrow weekday initial for a UTC day key, in the reader's own language. */
 function weekdayInitial(dayKey: string, locale: string): string {
   return new Date(`${dayKey}T00:00:00Z`).toLocaleDateString(locale, { weekday: "narrow", timeZone: "UTC" })
 }
 
-/**
- * The streak, with the last days beside it as dots.
- *
- * Both the run and the dots are derived from the same day series the heatmap reads rather than
- * from the lifetime totals record, which only moves when a session is written: a stored streak
- * counter has no way to notice a day nobody studied, so it keeps reporting the run that was true
- * the last time the user practised.
- *
- * One column shows the week under the number. Two columns put the week beside it with weekday
- * initials, and four columns show a fortnight.
- */
+// The run and the dots come from the daily series. A day nobody studied breaks the streak.
 export function StreakWidget({ manifest, renderColumns }: WidgetProps) {
   const t = useT()
   const locale = useI18nStore((state) => state.language)
@@ -64,7 +53,7 @@ export function StreakWidget({ manifest, renderColumns }: WidgetProps) {
               "rounded-full",
               wide ? "size-[10px]" : "size-[9px]",
               day.reviews > 0 ? "bg-tone-amber" : "bg-frame-active",
-              // Today is the only one that needs an outline: it is the day still open to change.
+              // Today gets the outline because it is still open to change.
               index === recent.length - 1 && "ring-2 ring-ink-3/30 ring-offset-1 ring-offset-frame",
             )}
           />
@@ -90,8 +79,6 @@ export function StreakWidget({ manifest, renderColumns }: WidgetProps) {
       <div className="flex flex-1 items-center gap-5">
         <div className="shrink-0">
           <Stat value={streak.current} unit={t(NS, "Days")} scale={34 / 28} />
-          {/* Only worth saying when it is something to beat. "Best 21" under a current streak of
-              21 is a fact about nothing. */}
           {streak.best > streak.current && (
             <p className="mt-1.5 text-[12.5px] text-ink-3">{t(NS, "BestFormat", { 0: streak.best })}</p>
           )}

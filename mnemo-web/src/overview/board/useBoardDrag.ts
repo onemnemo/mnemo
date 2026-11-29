@@ -1,5 +1,3 @@
-/** The tile drag gesture: the held tile follows the pointer and its place in the packed reading order follows where it is. */
-
 import { useCallback, useEffect, useRef } from "react"
 import type { PointerEvent as ReactPointerEvent, RefObject } from "react"
 
@@ -9,14 +7,7 @@ import { cellWidthFor, GAP, ROW_HEIGHT, spanHeight, spanWidth } from "../layout/
 import { useOverviewStore } from "../store"
 import { insertionIndexAt, resolveCellWidth } from "./targeting"
 
-/**
- * Pointer travel that turns a press on a tile into a drag. Compared per axis and exclusively,
- * which is not the same as a radius: a (4.5, 0) move starts a drag and a (4, 4) move does not.
- *
- * There is deliberately no commit distance. A commit distance exists to stop a nudge from
- * registering as a drop, but here the tile is already under the pointer by then, so all a dead
- * zone would buy is a stretch where the board visibly refuses to follow the cursor.
- */
+// Compared per axis.
 export const DRAG_START_THRESHOLD = 4
 
 export interface BoardDragMetrics {
@@ -24,7 +15,6 @@ export interface BoardDragMetrics {
 }
 
 export interface BoardDrag {
-  /** Attach to a tile. The whole tile is the handle; controls that must not drag stop the press. */
   onTilePointerDown: (event: ReactPointerEvent, instanceId: string) => void
 }
 
@@ -32,10 +22,8 @@ interface Press {
   pointerId: number
   instanceId: string
   columnSpan: number
-  /** Where inside the tile the pointer grabbed it, so the tile does not jump under the cursor. */
   grabX: number
   grabY: number
-  /** Where the press landed, in client coordinates, for the threshold comparison. */
   x: number
   y: number
 }
@@ -46,8 +34,7 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
   const pointer = useRef({ x: 0, y: 0 })
   const teardown = useRef<(() => void) | null>(null)
 
-  // Read when the pointer moves rather than when the listener was created: a window resize or a
-  // reflow can land mid-drag, and the gesture has to aim at the grid that is on screen now.
+  // Read on each move so a reflow mid-drag aims at the grid on screen.
   const latest = useRef(metrics)
   useEffect(() => {
     latest.current = metrics
@@ -62,9 +49,6 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
     document.body.style.cursor = ""
   }, [])
 
-  // A drag outlives a render but not the page. Unmounting mid-gesture must strand neither the
-  // window listeners nor the suppressed text selection, which is set on the body and would
-  // otherwise leave the app unselectable until a reload.
   useEffect(() => finish, [finish])
 
   const syncToPointer = useCallback(() => {
@@ -76,7 +60,6 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
     const { columnCount } = latest.current
     const cellWidth = resolveCellWidth(cellWidthFor(rect.width, columnCount), columnCount)
 
-    // The tile's own top-left, free of the grid, which is where it is drawn.
     const span = Math.min(press.columnSpan, columnCount)
     const maxX = Math.max(0, rect.width - spanWidth(span, cellWidth))
     const x = Math.min(maxX, Math.max(0, pointer.current.x - rect.left - press.grabX))
@@ -85,7 +68,6 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
     const store = useOverviewStore.getState()
     store.updateDragPosition(x, y)
 
-    // The tiles as they read on screen now, which is not always the order the list holds.
     const { draft, dragOrder } = store
     if (dragOrder === null) return
     const placements = placementsInOrder(draft, dragOrder, columnCount)
@@ -112,9 +94,7 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
   const onTilePointerDown = useCallback(
     (event: ReactPointerEvent, instanceId: string) => {
       if (event.button !== 0 || teardown.current !== null) return
-      // Touch is left to the browser, as it is everywhere else in the port: a finger crosses a 4px
-      // threshold well inside the scroll slop, so a touch drag would raise the tile and then have
-      // the gesture taken away as a page scroll a few pixels later.
+      // Touch is left to the browser because a finger crosses the threshold inside scroll slop.
       if (event.pointerType !== "mouse" && event.pointerType !== "pen") return
 
       const board = boardRef.current
@@ -147,7 +127,6 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
           if (movedX <= DRAG_START_THRESHOLD && movedY <= DRAG_START_THRESHOLD) return
 
           dragging.current = true
-          // Dragging across the page would otherwise sweep a text selection along with it.
           suppressTextSelection()
           document.body.style.cursor = "grabbing"
           const begun = useOverviewStore.getState()
@@ -158,8 +137,7 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
         syncToPointer()
       }
 
-      // Wheel-scrolling with the button held moves the board out from under a pointer that is not
-      // going to send another move event to correct the target.
+      // Scrolling moves the board under a still pointer.
       const onScroll = () => {
         if (dragging.current) syncToPointer()
       }
@@ -171,7 +149,6 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
         const wasDragging = dragging.current
         finish()
 
-        // A press that never crossed the threshold does nothing at all, not even a same-slot drop.
         if (wasDragging) useOverviewStore.getState().completeDrag()
       }
 
@@ -179,16 +156,12 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
         if (cancelEvent.pointerId !== pressed.current?.pointerId) return
         const wasDragging = dragging.current
         finish()
-        // The capture-loss path: the gesture was taken away rather than released, so the tile goes
-        // back to where it was picked up from rather than landing wherever it happened to be.
         if (wasDragging) useOverviewStore.getState().cancelDrag()
       }
 
       const onKeyDown = (keyEvent: KeyboardEvent) => {
         if (!dragging.current) return
-        // A live drag owns the keyboard, so an app shortcut cannot navigate out from under it. It
-        // is also what stops the page's own Escape from ending the whole edit session: this runs in
-        // the capture phase, before any bubble-phase listener on the window.
+        // Capture phase so this runs before the page Escape handling.
         keyEvent.preventDefault()
         keyEvent.stopPropagation()
         if (keyEvent.key !== "Escape") return
@@ -197,14 +170,10 @@ export function useBoardDrag(boardRef: RefObject<HTMLElement | null>, metrics: B
         finish()
       }
 
-      // Right-clicking mid-drag would drop a menu over the tile with no way to finish the gesture.
       const onContextMenu = (menuEvent: Event) => {
         if (dragging.current) menuEvent.preventDefault()
       }
 
-      // On the window, and no explicit pointer capture, which is what every other drag in the app
-      // does. Capture on the board would buy only the release-outside-the-window case, and a mouse
-      // button pressed inside the page already has that from the browser.
       window.addEventListener("pointermove", onMove)
       window.addEventListener("pointerup", onUp)
       window.addEventListener("pointercancel", onCancel)

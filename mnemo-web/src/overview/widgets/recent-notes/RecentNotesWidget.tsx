@@ -9,17 +9,9 @@ import type { WidgetProps } from "../registry"
 import { WidgetError, WidgetLoading } from "../states"
 import { useRecentNotes } from "./useRecentNotes"
 
-/** A page's own emoji, or the neutral page glyph. */
 const glyph = (emoji: string | null, size: number): ReactNode =>
   emoji ?? <AppIcon name="file-text" size={size} strokeWidth={1.6} />
 
-/**
- * Recently touched notes, each opening the note.
- *
- * A four wide short tile lays them out as cards, as Pick up where you left off does. Every other
- * size is a list: four rows when one tall, as many as the setting allows when taller. The folder
- * path shows only where there is a wide row to put it in.
- */
 export function RecentNotesWidget({ instance, manifest, renderColumns }: WidgetProps) {
   const title = useWidgetTitle(manifest)
   const notes = useRecentNotes(instance, manifest)

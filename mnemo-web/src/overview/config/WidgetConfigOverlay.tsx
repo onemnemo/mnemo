@@ -19,42 +19,26 @@ import { SizeGlyph } from "./SizeGlyph"
 interface WidgetConfigOverlayProps {
   instance: WidgetInstanceDto
   manifest: WidgetManifest
-  /** Writes the encoded bag back onto the instance. The store merges it into the draft. */
   onApply: (values: Record<string, string>) => void
-  /** Called on Save with a size other than the current one. */
   onResize: (size: WidgetSizeDto) => void
   onRemove: () => void
   onClose: () => void
 }
 
-/**
- * Per-tile settings: the tile above, then its size, then its own options.
- *
- * The preview is the point. "Days ahead: 8" means nothing until you watch the chart get denser as
- * you drag it, and a settings dialog that makes you press Save and then go and look is a settings
- * dialog you have to open twice. Size previews the same way.
- *
- * It edits a decoded copy, not the persisted row, and only Save writes it back. Cancel drops the
- * copy and applies nothing. In edit mode the writes land in the board's draft like every other
- * change, so the board is not saved until Done. Remove sits apart on the left.
- */
+// The board saves only on Done. Cancel drops this draft.
 export function WidgetConfigOverlay({ instance, manifest, onApply, onResize, onRemove, onClose }: WidgetConfigOverlayProps) {
   const t = useT()
-  // Read off the manifest once. `settings ?? []` is a fresh array every render, which would make
-  // the memo below a memo in name only.
+  // Memoized because `settings ?? []` is a new array on every render.
   const schemas = useMemo(() => manifest.settings ?? [], [manifest])
 
   const [fields, setFields] = useState<Record<string, FieldValue>>(() => decodeAll(schemas, instance.settings))
   const [size, setSize] = useState<WidgetSizeDto>(instance.size)
 
-  // What the preview above the fields is rendered with, so it moves as the controls do rather than
-  // showing the tile as it was when the dialog opened.
   const draft = useMemo(() => encodeAll(schemas, fields), [schemas, fields])
 
   const title = widgetName(t, manifest)
   const sizes = manifest.supportedSizes
 
-  // The radio pattern: one tab stop, and the arrows move the choice and select it.
   function onSizeKey(event: KeyboardEvent<HTMLElement>, position: number) {
     const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0
     if (step === 0) return
@@ -114,7 +98,7 @@ export function WidgetConfigOverlay({ instance, manifest, onApply, onResize, onR
                       aria-checked={checked}
                       tabIndex={checked || (position === 0 && !sizes.some((s) => sameSize(s, size))) ? 0 : -1}
                       onKeyDown={(event) => onSizeKey(event, position)}
-                      // Takes the dialog's first focus, so the close button does not.
+                      // Takes the dialog's first focus. The close button does not.
                       autoFocus={sameSize(candidate, instance.size)}
                       onClick={() => setSize(candidate)}
                       className={cn(

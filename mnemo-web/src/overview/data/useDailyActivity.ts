@@ -1,13 +1,3 @@
-/**
- * Study effort day by day, off the analytics store's flashcard daily summaries.
- *
- * Three widgets need the same rows over different windows (the streak counts back from today, the
- * heatmap draws a year, the goals widget sums one day), so the read lives here rather than three
- * times over. The store's rows are sparse, because nothing writes a summary for a day nobody
- * studied, and every one of those widgets wants a dense series: a heatmap with holes in it is not
- * a heatmap, and a streak walked over a sparse array counts gaps as studied days.
- */
-
 import { useCallback, useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 
@@ -20,19 +10,11 @@ import { useDayStartHour } from "./useDayStartHour"
 const NS = "flashcards"
 const DAILY = "daily.summary"
 
-/**
- * The window the heatmap and the streak both read.
- *
- * Fifty-two weeks is not a round number picked for tidiness, it is what the heatmap's shape asks
- * for: seven rows of squares in a tile whose content area is roughly eight to one works out at
- * about fifty columns. Sharing it with the streak is deliberate. Both widgets then hit one query
- * key, so a board carrying the pair costs a single request.
- */
+// Shared by the heatmap and the streak so they read one query key.
 export const HISTORY_DAYS = 364
 
-/** One study day of effort. `reviews` is cards graded; `minutes` is time spent. */
 export interface ActivityDay {
-  /** The study day key, `yyyy-MM-dd`. */
+  // Study day key in yyyy-MM-dd form.
   day: string
   reviews: number
   minutes: number
@@ -41,19 +23,13 @@ export interface ActivityDay {
 
 export interface DailyActivityData {
   state: "loading" | "error" | "ready"
-  /** Exactly `days` entries, oldest first, zero-filled. The last entry is always today. */
+  // Always days entries, oldest first. Today is last.
   days: ActivityDay[]
   retry: () => void
 }
 
 const EMPTY_DAY = (day: string): ActivityDay => ({ day, reviews: 0, minutes: 0, sessions: 0 })
 
-/**
- * Fills the window from the sparse rows the store returned.
- *
- * Split out and pure so the fill can be tested without a fetch: this is the part with an
- * off-by-one in it, and the endpoint's range is inclusive at both ends.
- */
 export function fillActivityWindow(
   records: readonly Pick<StatRecordDto, "key" | "fields">[],
   days: number,
@@ -80,13 +56,7 @@ export function fillActivityWindow(
   return filled
 }
 
-/**
- * The last `days` study days of effort, oldest first and always exactly that many entries.
- *
- * The window is derived on render rather than pinned at mount, so a board left open across the
- * rollover hour moves to the new window instead of reporting yesterday's until the page is
- * reloaded.
- */
+// Derived on each render so a board open across the rollover hour moves to the new day.
 export function useDailyActivity(days: number): DailyActivityData {
   const dayStartHour = useDayStartHour()
   const { from, to } = studyDayWindow(days, new Date(), dayStartHour)
@@ -105,8 +75,7 @@ export function useDailyActivity(days: number): DailyActivityData {
   )
 
   return {
-    // No empty state: a window nobody studied is a row of zeroes, which every one of these widgets
-    // draws honestly. Only a read that actually failed looks like anything else.
+    // Only a failed read is an error. A window with no study is zeroes.
     state: daily.isError ? "error" : daily.isPending ? "loading" : "ready",
     days: filled,
     retry,

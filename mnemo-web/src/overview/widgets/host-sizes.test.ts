@@ -1,8 +1,3 @@
-/**
- * The Host snaps a stored board to the sizes its own manifests list, so a size only the web offers
- * would not survive a reload. This reads the Host's manifests and compares them with the web's.
- */
-
 import { readFileSync } from "node:fs"
 
 import { describe, expect, it } from "vitest"

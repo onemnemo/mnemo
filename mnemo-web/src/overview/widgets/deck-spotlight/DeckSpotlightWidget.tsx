@@ -10,16 +10,7 @@ import { WidgetError, WidgetLoading } from "../states"
 
 const NS = "WidgetDeck"
 
-/**
- * One deck, its queue and a way in.
- *
- * The configured deck is looked up in the library list rather than fetched by id, so a tile
- * pointed at a deleted deck is a lookup that misses instead of a 404 dressed up as a broken
- * widget. An unset or missing deck falls back to the first in the library, which is what makes a
- * freshly added tile show something rather than an instruction to go and configure it.
- *
- * The whole tile is the link. A tall tile adds the legend and the size of the deck.
- */
+// A missing deck falls back to the first one so a new tile shows something.
 export function DeckSpotlightWidget({ instance, manifest, renderColumns }: WidgetProps) {
   const t = useT()
   const title = useWidgetTitle(manifest)

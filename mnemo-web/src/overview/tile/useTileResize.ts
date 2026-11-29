@@ -12,26 +12,20 @@ interface Options {
   size: WidgetSizeDto
   sizes: readonly WidgetSizeDto[]
   columnCount: number
-  /** A resize that is finished: the pointer released on a new size, or one keyboard step. */
   onResize: (instanceId: string, size: WidgetSizeDto) => void
 }
 
-/** One allowed size as an outline anchored at the tile's top left. `x` is its shift off the board edge. */
 export interface ResizeGuide extends Footprint {
   x: number
   picked: boolean
 }
 
-/** What the tile draws while the corner is held. */
 export interface ResizePreview {
-  /** The tile's own box, following the pointer. */
   width: number
   height: number
-  /** How far the box is moved left so it stays on the board. Zero or negative. */
   shiftX: number
   guides: ResizeGuide[]
   picked: WidgetSizeDto
-  /** The pointer, relative to the tile's top left as it was when the gesture began. */
   pointerX: number
   pointerY: number
 }
@@ -43,7 +37,6 @@ interface Gesture {
   startHeight: number
   tileLeft: number
   tileTop: number
-  /** The tile's left edge inside the board, for keeping a grown tile on it. */
   tileX: number
   boardWidth: number
   cellWidth: number
@@ -52,14 +45,7 @@ interface Gesture {
   footprints: Footprint[]
 }
 
-/**
- * The corner resize gesture.
- *
- * The tile follows the pointer freely and the draft is not touched until release, which picks the
- * allowed size closest to the box the pointer made. Escape and a cancelled pointer therefore have
- * nothing to put back. Escape is caught in the capture phase, ahead of the page's own handler that
- * would end the whole edit session.
- */
+// Escape is caught in the capture phase before the page ends the edit session.
 export function useTileResize({ instanceId, size, sizes, columnCount, onResize }: Options) {
   const [preview, setPreview] = useState<ResizePreview | null>(null)
   const gesture = useRef<Gesture | null>(null)
@@ -157,7 +143,6 @@ export function useTileResize({ instanceId, size, sizes, columnCount, onResize }
   }
 }
 
-/** Updates the pick for a pointer position and returns what to draw. */
 function previewFor(
   active: Gesture,
   clientX: number,
@@ -171,7 +156,6 @@ function previewFor(
   )
   active.picked = snapSize(sizes, active.picked, want, active.cellWidth, columnCount)
 
-  // A grown tile that would run off the board moves left, which is what the board does with it.
   const shiftOf = (width: number) => Math.min(0, active.boardWidth - active.tileX - width)
   const pickedBox = sizeInPixels(active.picked, active.cellWidth, columnCount)
   const guides = active.footprints.map((f) => ({

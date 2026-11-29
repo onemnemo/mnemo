@@ -44,8 +44,6 @@ describe("decodeField", () => {
   })
 
   it("falls a range that will not parse back to the minimum, not the default", () => {
-    // The distinguishing case: the default is 7, the minimum is 1, and a garbage value takes the
-    // minimum. A ladder that degraded to the default would answer 7 here.
     expect(decodeField(range, { days_to_show: "abc" })).toEqual({ type: "range", value: 1 })
     expect(decodeField(range, { days_to_show: "" })).toEqual({ type: "range", value: 1 })
   })
@@ -87,8 +85,6 @@ describe("decodeAll / encodeAll", () => {
   })
 
   it("emits every key on save, not just the ones present in the bag", () => {
-    // A save writes the complete set, so a widget that opened with a partial bag closes with a full
-    // one, the defaults made explicit.
     expect(encodeAll(schemas, decodeAll(schemas, { sort_by: "study_count" }))).toEqual({
       days_to_show: "7",
       sort_by: "study_count",

@@ -1,6 +1,5 @@
 import type { WidgetManifest } from "../manifest"
 
-/** How much the scheduler will hand back over the coming days. */
 export const forecastManifest: WidgetManifest = {
   widgetId: "mnemo.forecast",
   ns: "WidgetForecast",

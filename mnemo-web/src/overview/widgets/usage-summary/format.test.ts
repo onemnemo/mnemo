@@ -4,8 +4,6 @@ import { createTranslate } from "@/i18n/translate"
 
 import { formatCount, formatDuration } from "./format"
 
-// The shipped English strings, so a change to the wording fails here rather than silently
-// reformatting every duration on the board.
 const t = createTranslate({
   UsageSummary: {
     DurationSeconds: "{0}s",
@@ -17,7 +15,6 @@ const t = createTranslate({
 
 describe("formatDuration", () => {
   it("renders nothing at all as a bare zero", () => {
-    // Not "0s": a row nobody has touched should not read as a row touched for no time.
     expect(formatDuration(0, t)).toBe("0")
     expect(formatDuration(-30, t)).toBe("0")
   })
@@ -41,7 +38,6 @@ describe("formatDuration", () => {
   it("keeps the leftover minutes when there are any", () => {
     expect(formatDuration(3660, t)).toBe("1h 1m")
     expect(formatDuration(9000, t)).toBe("2h 30m")
-    // Seconds past the last whole minute are dropped rather than rounding the minute up.
     expect(formatDuration(3719, t)).toBe("1h 1m")
   })
 })

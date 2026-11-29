@@ -36,8 +36,6 @@ describe("buildStudyGoals", () => {
   })
 
   it("caps the bar at the target but reports what the user actually did", () => {
-    // The desktop caps both, so a 400-card week reads "350/350" and beating the target looks
-    // identical to meeting it. Only the geometry needs the cap.
     const goals = buildStudyGoals({ cards: 400, sessions: 0, minutes: 0 }, { ...DAILY, weekly: true })
 
     expect(goals[0]).toMatchObject({ completed: 400, target: 350, percent: 100 })

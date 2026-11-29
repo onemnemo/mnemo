@@ -1,13 +1,7 @@
 import type { WidgetManifest } from "../manifest"
 import { stripFrameless } from "../card-strip"
 
-/**
- * The most recently created or edited notes. The one widget whose default is not its smallest size.
- *
- * It keeps its three settings (window, ordering, count) where the design draws one. That is a
- * superset rather than a shortcut, and dropping two of them would take working configuration off
- * boards that already use it.
- */
+// It keeps three settings because dropping any would break boards that already use them.
 export const recentNotesManifest: WidgetManifest = {
   widgetId: "mnemo.recent-notes",
   ns: "RecentNotes",

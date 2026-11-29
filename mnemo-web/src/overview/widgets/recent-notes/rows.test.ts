@@ -32,8 +32,6 @@ function options(overrides: Partial<RecentNoteOptions> = {}): RecentNoteOptions 
     limit: 5,
     sortBy: "modified",
     now: NOW,
-    // Identity-ish, so a test can assert which timestamp reached the row without also asserting
-    // how it was worded.
     formatDate: (timestamp) => timestamp,
     untitled: "Untitled",
     ...overrides,
@@ -112,8 +110,6 @@ describe("buildRecentNoteRows", () => {
     expect(buildRecentNoteRows(notes, [], options({ sortBy: "modified" })).map((r) => r.noteId)).toEqual([
       "recently-edited",
     ])
-    // Anything unrecognized behaves as "modified", matching the desktop's ordinal comparison
-    // against the single literal rather than a validation of the stored choice.
     expect(buildRecentNoteRows(notes, [], options({ sortBy: "whatever" })).map((r) => r.noteId)).toEqual([
       "recently-edited",
     ])
@@ -128,8 +124,6 @@ describe("buildRecentNoteRows", () => {
       options({ sortBy: "date" }),
     )
 
-    // The desktop shows the modified date here, so a note surfaced for being new is labelled with
-    // an edit from a month ago. The port shows the field that put it in the list.
     expect(rows[0].meta).toBe(created)
   })
 
@@ -157,8 +151,6 @@ describe("buildRecentNoteRows", () => {
   it("does not reorder the array it was given", () => {
     const notes = [note({ id: "a" }), note({ id: "b", modifiedAt: new Date(NOW - 1 * DAY).toISOString() })]
     buildRecentNoteRows(notes, [], options())
-    // The list comes straight from the query cache; sorting it in place would reorder what every
-    // other reader of that cache sees.
     expect(notes.map((n) => n.id)).toEqual(["a", "b"])
   })
 })

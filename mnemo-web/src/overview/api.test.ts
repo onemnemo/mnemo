@@ -1,14 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The client half of the three-outcome load contract.
- *
- * The server spends an enum, a hand-written literal-`null` body and a byte-level test keeping
- * "this profile never saved a board" apart from "the board could not be read". This is the last
- * hop, and the only one where folding the two back together would go unnoticed: both arrive at
- * the caller as an absent board, and only one of them may lead to a write.
- */
-
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/api/client"
@@ -32,7 +23,6 @@ const BOARD: OverviewLayoutDto = {
   ],
 }
 
-/** Answers the next fetch with a raw body, so the literal `null` reaches the parser as sent. */
 function respondWith(status: number, body: string): void {
   vi.stubGlobal(
     "fetch",
@@ -48,8 +38,6 @@ afterEach(() => {
 
 describe("loadOverviewLayout", () => {
   it("reads the never-saved answer as null", async () => {
-    // A 200 carrying the four bytes `null`, which is what OverviewEndpoints writes by hand
-    // precisely so this parses instead of throwing.
     respondWith(200, "null")
     await expect(loadOverviewLayout()).resolves.toBeNull()
   })
@@ -76,13 +64,11 @@ describe("toOverviewBoard", () => {
     expect(toOverviewBoard({ status: "success", data: BOARD })).toEqual({ kind: "loaded", layout: BOARD })
   })
 
-  it("reports a profile that never saved as empty, the one state that may be seeded over", () => {
+  it("reports a never-saved profile as empty", () => {
     expect(toOverviewBoard({ status: "success", data: null })).toEqual({ kind: "empty" })
   })
 
   it("keeps a failed read out of the empty state", () => {
-    // The collapse this file exists for: an error and a fresh profile both leave the caller
-    // without a board, and seeding on the error path overwrites a board that is still on disk.
     const board = toOverviewBoard({ status: "error", error: failed })
 
     expect(board).toEqual({ kind: "error", error: failed })

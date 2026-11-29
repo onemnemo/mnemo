@@ -1,7 +1,6 @@
 import type { WidgetPlacement } from "../layout/engine"
 import { placementStyle } from "../layout/metrics"
 
-/** The quiet accent outline of the cell the held tile will land in. */
 export function DragSlot({ placement }: { placement: WidgetPlacement }) {
   return (
     <div

@@ -4,13 +4,6 @@ import { useT } from "@/i18n/useT"
 import type { HintCell } from "../layout/hints"
 import { placementStyle } from "../layout/metrics"
 
-/**
- * One dashed square, in the first free cell, offering to add a widget there.
- *
- * One rather than a dashed square in every free cell. A board wearing a placeholder everywhere it
- * could hold something is graph paper: it reads as broken rather than as editable, and it competes
- * with the tiles the reader is trying to rearrange. One is an offer; twelve are a texture.
- */
 export function AddHereSlot({ cell, onAdd }: { cell: HintCell; onAdd: () => void }) {
   const t = useT()
 

@@ -12,7 +12,6 @@ export interface Mounted {
   unmount: () => void
 }
 
-/** Renders a registered widget at a size, the way the tile does, for the widgets' own tests. */
 export function mountWidget(
   widgetId: string,
   size: WidgetSizeDto,

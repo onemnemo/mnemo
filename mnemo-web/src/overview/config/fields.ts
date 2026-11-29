@@ -1,19 +1,6 @@
-/**
- * Decoding and encoding one config-dialog field.
- *
- * This is a *different* ladder from the widget-read one in encode.ts, and the difference is on
- * purpose: it mirrors WidgetConfigViewModel, not WidgetSettingValues. When a stored value will not
- * parse, a Range falls back to its Minimum and a Choice to its first option, where the read path
- * would fall back to the schema default. The two disagree in the desktop too; the dialog copies the
- * dialog.
- *
- * The dialog edits native values (a number, a boolean, an option id), so decode turns the stored
- * strings into those and encode turns them back into the culture-invariant strings the bag holds.
- */
-
 import type { WidgetSettingSchema } from "../widgets/manifest"
 
-/** What .NET double.TryParse accepts with NumberStyles.Float, invariant: sign, decimal, exponent. */
+// Matches .NET double.TryParse with NumberStyles.Float.
 const FLOAT = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/
 
 export interface ToggleFieldValue {
@@ -26,7 +13,7 @@ export interface RangeFieldValue {
 }
 export interface ChoiceFieldValue {
   type: "choice"
-  /** An option id, or "" only when the schema declares no options at all. */
+  // Empty only when the schema declares no options.
   value: string
 }
 
@@ -36,26 +23,19 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
-/**
- * The value a field opens on. An absent key reads as the schema default first, and only then runs
- * through the per-type parse, so a default that is itself unparseable lands where an unparseable
- * stored value would.
- */
 export function decodeField(schema: WidgetSettingSchema, bag: Record<string, string> | undefined): FieldValue {
   const current = bag?.[schema.key] ?? schema.defaultValue
 
   switch (schema.type) {
     case "toggle":
-      // Anything that is not "true" (trimmed, case-insensitive, as .NET bool.TryParse reads it) is
-      // false. Not the schema default: an unparseable toggle is off, full stop.
+      // Anything other than true is false. The schema default does not apply.
       return { type: "toggle", value: current.trim().toLowerCase() === "true" }
 
     case "range": {
       const min = schema.minimum ?? 0
       const max = schema.maximum ?? min
       const text = current.trim()
-      // A value that will not parse falls back to the minimum, which is the one place this ladder
-      // deviates from "degrade to the default".
+      // Falls back to the minimum. The read path uses the default instead.
       if (!FLOAT.test(text)) return { type: "range", value: min }
       return { type: "range", value: clamp(Number(text), min, max) }
     }
@@ -63,14 +43,12 @@ export function decodeField(schema: WidgetSettingSchema, bag: Record<string, str
     case "choice": {
       const options = schema.options ?? []
       const match = options.find((option) => option.value === current)
-      // No match falls to the first option, and no options at all leaves it empty for encode to
-      // turn back into the default.
+      // With no options at all the value stays empty and encode writes the default.
       return { type: "choice", value: match?.value ?? options[0]?.value ?? "" }
     }
   }
 }
 
-/** The string the bag stores for a field. Range always persists an integer, whatever the step. */
 export function encodeField(schema: WidgetSettingSchema, value: FieldValue): string {
   switch (value.type) {
     case "toggle":
@@ -82,7 +60,6 @@ export function encodeField(schema: WidgetSettingSchema, value: FieldValue): str
   }
 }
 
-/** Every field the manifest declares, decoded from the instance's bag, keyed by setting key. */
 export function decodeAll(
   schemas: readonly WidgetSettingSchema[],
   bag: Record<string, string> | undefined,
@@ -92,10 +69,7 @@ export function decodeAll(
   return fields
 }
 
-/**
- * The full bag to write on Save. Every key is emitted, not just the ones the user touched, matching
- * the desktop, so a widget's stored settings are always a complete set after a save.
- */
+// Every key is written so the stored set stays complete.
 export function encodeAll(
   schemas: readonly WidgetSettingSchema[],
   fields: Record<string, FieldValue>,

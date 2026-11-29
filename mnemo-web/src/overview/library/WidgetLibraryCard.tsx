@@ -12,21 +12,12 @@ import { WidgetPreview } from "./WidgetPreview"
 interface WidgetLibraryCardProps {
   manifest: WidgetManifest
   title: string
-  /** How many of this widget are already on the board. */
   count: number
   onAdd: () => void
-  /** Takes the widget off the board, the last one in board order when there are several. */
   onRemove: () => void
 }
 
-/**
- * One widget in the library: the live widget at its smallest narrow size, and its name.
- *
- * The body is a div rather than a button, because a button cannot hold the controls some widgets
- * draw. A widget on the board looks like any other card. It shows a tick, or a count when there
- * are several, and the tick turns into a minus that removes it. Pressing the body adds another,
- * except for a widget that allows only one, which has nothing to add.
- */
+// The body is a div because a button cannot hold a widget's controls.
 export function WidgetLibraryCard({ manifest, title, count, onAdd, onRemove }: WidgetLibraryCardProps) {
   const t = useT()
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -46,7 +37,7 @@ export function WidgetLibraryCard({ manifest, title, count, onAdd, onRemove }: W
 
   function remove() {
     onRemove()
-    // The minus is about to go, and focus on a removed control would fall out of the dialog.
+    // The minus is about to go. Focus moves to the body.
     if (count === 1) bodyRef.current?.focus()
   }
 

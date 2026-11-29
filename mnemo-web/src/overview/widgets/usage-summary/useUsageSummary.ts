@@ -17,9 +17,7 @@ const DAILY = "daily.summary"
 
 export interface UsageSummaryData {
   state: "loading" | "error" | "ready"
-  /** Suffixed onto the four period-scoped labels; the two lifetime rows never carry it. */
   periodDays: number
-  /** The headline counts cards when true and screen time when false. */
   reviewMetric: boolean
   cardsReviewed: number
   launches: number
@@ -36,15 +34,7 @@ function sum(records: StatRecordDto[] | undefined, field: string): number {
   return total
 }
 
-/**
- * Two lifetime counters and three per-area timers over a configurable window.
- *
- * The windowed reads are day-range queries. The desktop asks for the 120 most recently written
- * daily records and filters them by parsed day key, which is exact only while nothing rewrites an
- * old day's record and while fewer than 120 newer ones exist. At a 90-day period that leaves 30
- * records of slack, and the failure is silent: the widget simply reports less time than the user
- * spent.
- */
+// Day range queries match the desktop's 120-record read only while fewer than 120 newer records exist.
 export function useUsageSummary(instance: WidgetInstanceDto, manifest: WidgetManifest): UsageSummaryData {
   const periodDays = Math.max(1, settingInt(manifest, instance.settings, "period_days"))
   const reviewMetric = settingString(manifest, instance.settings, "metric") !== "time_spent"
@@ -54,8 +44,7 @@ export function useUsageSummary(instance: WidgetInstanceDto, manifest: WidgetMan
   const appTotals = useStatRecord(APP, TOTALS, "all")
   const notesTotals = useStatRecord(NOTES, TOTALS, "all")
   const appDaily = useStatDaily(APP, DAILY, from, to)
-  // Only the card headline needs the flashcard window, and a disabled query never resolves, so it
-  // is kept out of the loading rule below rather than being allowed to hold the widget pending.
+  // Only the card headline needs this window. A disabled query never resolves and stays out of the loading rule.
   const flashcardDaily = useStatDaily(FLASHCARDS, DAILY, from, to, reviewMetric)
 
   const client = useQueryClient()

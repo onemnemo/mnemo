@@ -1,7 +1,6 @@
 import type { WidgetManifest } from "../manifest"
 import { stripFrameless } from "../card-strip"
 
-/** The last notes and decks touched, in one list. */
 export const recentManifest: WidgetManifest = {
   widgetId: "mnemo.recent",
   ns: "WidgetRecent",

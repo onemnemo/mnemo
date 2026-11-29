@@ -36,10 +36,6 @@ beforeEach(() => {
   resizeObserver = installControllableResizeObserver()
 })
 
-// Not StrictMode: the double-invoked render would push each bucket twice and the last-value
-// assertions below would stop saying anything about how often the hook actually re-renders.
-// Mounting per test rather than in beforeEach, because the hook measures once on mount and a test
-// that wants a different starting width has to set it before that mount, not after.
 function mount(): void {
   act(() => root.render(<Probe />))
 }
@@ -52,7 +48,7 @@ afterEach(() => {
 
 const latest = () => reported[reported.length - 1]
 
-/** jsdom lays nothing out, so clientWidth is always 0 unless a test says otherwise. */
+// jsdom lays nothing out. clientWidth is 0 unless a test sets it.
 function withClientWidth(width: number, body: () => void): void {
   const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth")
   Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => width })
@@ -71,8 +67,6 @@ describe("useBoardWidth", () => {
   })
 
   it("corrects the bucket from the element itself, without waiting for an observer callback", () => {
-    // The observer's first callback is a frame away. A narrow board that waited for it would paint
-    // four columns and snap, which is the same flash the fallback width exists to prevent.
     withClientWidth(600, mount)
 
     expect(resizeObserver.observedCount).toBe(1)
@@ -100,8 +94,6 @@ describe("useBoardWidth", () => {
     resizeTo(800)
     resizeTo(720)
 
-    // Same bucket every time, so the identity React sees never changes and no tile is re-rendered
-    // for a width that CSS already handled.
     expect(reported.length).toBe(renders)
     expect(latest()).toBe(4)
   })
@@ -109,8 +101,6 @@ describe("useBoardWidth", () => {
   it("holds the last bucket when the board reports no width at all", () => {
     mount()
     resizeTo(600)
-    // A detached or display:none board measures 0, which is not a one-column board. Re-bucketing
-    // on it would reflow the whole grid on the way back to a route that never changed size.
     resizeTo(0)
 
     expect(latest()).toBe(2)

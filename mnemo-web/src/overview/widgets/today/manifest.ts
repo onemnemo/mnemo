@@ -1,6 +1,5 @@
 import type { WidgetManifest } from "../manifest"
 
-/** What is waiting right now across every deck, and the button that starts it. */
 export const todayManifest: WidgetManifest = {
   widgetId: "mnemo.today",
   ns: "WidgetToday",

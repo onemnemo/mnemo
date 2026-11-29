@@ -1,17 +1,10 @@
-/**
- * Pointer position to a place in the board's order. Pure so the drag layer has nothing to reason
- * about beyond the rects the board is showing.
- */
-
 import { fallbackCellWidth } from "../layout/metrics"
 
-/** A pointer position in board coordinates. */
 export interface Point {
   x: number
   y: number
 }
 
-/** A tile's box in board coordinates. */
 export interface Rect {
   x: number
   y: number
@@ -22,7 +15,7 @@ export interface Rect {
 const holds = (rect: Rect, point: Point) =>
   point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height
 
-/** Where in the on-screen reading order the held tile belongs, given the pointer. `rects` follow that order. */
+// The rects are in on-screen reading order.
 export function insertionIndexAt(pointer: Point, rects: readonly Rect[], current: number): number {
   const slot = rects[current]
   if (slot === undefined || holds(slot, pointer)) return current
@@ -47,12 +40,7 @@ export function insertionIndexAt(pointer: Point, rects: readonly Rect[], current
   return hit > current ? Math.max(...row.filter((index) => index > current)) : Math.min(...row.filter((index) => index < current))
 }
 
-/**
- * Cell width to measure against, given the last width the board measured. A drag can begin before
- * the first layout pass has recorded one, and the fallback substitutes for it rather than dividing
- * by zero. It has to be the SAME fallback the layout pass uses, or the drag reads a grid that is
- * not the one on screen.
- */
+// A drag can start before the first layout pass. The fallback must match the layout pass or the drag reads a different grid.
 export function resolveCellWidth(lastCellWidth: number, columnCount: number): number {
   if (lastCellWidth > 0) return lastCellWidth
   return fallbackCellWidth(columnCount)

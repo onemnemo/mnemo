@@ -10,8 +10,6 @@ describe("levelFor", () => {
   })
 
   it("puts any studied day above the empty rung, however quiet", () => {
-    // One review out of a hundred must not paint the same square as no reviews at all: the whole
-    // point of the ramp is telling a light day from a missed one.
     expect(levelFor(1, 100)).toBe(1)
   })
 
@@ -37,7 +35,6 @@ describe("LEVELS", () => {
 
 describe("toWeeks", () => {
   it("pads the first column so a row always means one weekday", () => {
-    // 2026-08-06 is a Thursday, so four leading blanks put it on the fifth row.
     const weeks = toWeeks([day("2026-08-06"), day("2026-08-07")])
 
     expect(weeks[0].slice(0, 4)).toEqual([null, null, null, null])
@@ -47,7 +44,6 @@ describe("toWeeks", () => {
   it("starts a new column every seven days", () => {
     const days = Array.from({ length: 21 }, (_, i) => day(`2026-08-${String(2 + i).padStart(2, "0")}`))
 
-    // 2026-08-02 is a Sunday, so there is no pad and the weeks divide evenly.
     expect(toWeeks(days)).toHaveLength(3)
   })
 

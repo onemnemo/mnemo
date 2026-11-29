@@ -1,17 +1,7 @@
-/**
- * Notes and decks in one list, most recent first.
- *
- * Running "Recent decks" and "Recent notes" as separate panels is what produced the pair of empty
- * boxes on the old board: split in half, neither has enough to say and both read as broken.
- * Interleaved, the list is full from the first session, and it answers the question the reader
- * actually arrived with, which is what was I doing.
- */
-
 import type { DeckSummaryDto, NoteSummaryDto, StatRecordDto } from "@/api/types"
 
 import { readDateTime } from "../../stats"
 
-/** Deck summary records are keyed by the deck they describe, with this in front of the id. */
 const DECK_KEY_PREFIX = "deck:"
 
 export type RecentKind = "note" | "deck"
@@ -20,17 +10,13 @@ export interface RecentRow {
   kind: RecentKind
   id: string
   title: string
-  /** The deck's own mark or the note's emoji, or null for the neutral glyph. */
   icon: string | null
-  /** When it was last touched, as epoch milliseconds. */
   touchedAt: number
   href: string
 }
 
 export interface RecentOptions {
-  /** Most rows to return. */
   limit: number
-  /** The localized fallback for a note with no title. */
   untitled: string
 }
 
@@ -40,14 +26,8 @@ function parseDate(timestamp: string | null): number | undefined {
   return Number.isNaN(parsed) ? undefined : parsed
 }
 
-/**
- * Every note and every practised deck, interleaved by when it was last touched.
- *
- * A deck's timestamp comes from its statistics record first and its own `lastStudied` second: the
- * record is written on every session, and the field covers decks practised before the per-deck
- * record existed. A deck with neither has never been practised and does not belong in a list about
- * what you were doing.
- */
+// The statistics record gives a deck's time first and lastStudied second.
+// A deck with neither has never been practised and is left out.
 export function buildRecentRows(
   notes: readonly NoteSummaryDto[],
   deckRecords: readonly StatRecordDto[],
@@ -78,8 +58,7 @@ export function buildRecentRows(
   }
 
   for (const deck of decks) {
-    // The record outlives the deck it describes, so the deck list is what decides a row exists at
-    // all: a row naming a deck that cannot be opened is worse than one row fewer.
+    // The record can outlive its deck. The deck list decides whether a row exists.
     const touchedAt = stamps.get(deck.id) ?? parseDate(deck.lastStudied)
     if (touchedAt === undefined) continue
     rows.push({

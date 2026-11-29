@@ -68,7 +68,6 @@ beforeEach(() => {
   pageEscapes = 0
   commits = []
   allowed = SIZES
-  // A 906px board of four 216px columns, and a 1x1 tile at the start of the gesture.
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(906)
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 216, height: ROW_HEIGHT } as DOMRect)
   container = document.createElement("div")
@@ -156,7 +155,6 @@ describe("useTileResize", () => {
     expect(preview).toBeNull()
     expect(pageEscapes).toBe(0)
 
-    // The gesture is over, so a later move or release changes nothing and Escape belongs to the page.
     pointer("pointermove", 230, 4)
     pointer("pointerup", 230, 4)
     expect(current).toEqual({ columns: 1, rows: 1 })

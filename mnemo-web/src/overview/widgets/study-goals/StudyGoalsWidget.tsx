@@ -9,13 +9,6 @@ import { useStudyGoals } from "./useStudyGoals"
 
 const NS = "WidgetGoals"
 
-/**
- * Today's targets for cards, sessions and minutes.
- *
- * The same three goals, composed to the room. One column and one row is the lead goal alone, as a
- * number and a bar. A short wide tile sets the three side by side. A tall tile stacks them with
- * their full names, which is the only shape with room to say what each number counts.
- */
 export function StudyGoalsWidget({ instance, manifest, renderColumns }: WidgetProps) {
   const t = useT()
   const locale = useI18nStore((state) => state.language)

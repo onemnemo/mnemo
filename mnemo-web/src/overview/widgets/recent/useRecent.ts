@@ -11,7 +11,7 @@ import { buildRecentRows, type RecentRow } from "./rows"
 const NS = "flashcards"
 const DECK_SUMMARY = "deck.summary"
 
-/** How many deck records to consider. A user with more decks than this loses the quietest ones. */
+// Decks beyond this ceiling lose the quietest ones.
 export const RECORD_CEILING = 64
 
 export interface RecentData {
@@ -20,14 +20,6 @@ export interface RecentData {
   retry: () => void
 }
 
-/**
- * The last things touched, notes and decks together.
- *
- * Three reads that have to be joined: the notes list, the per-deck statistics record that says
- * when a deck was last practised, and the deck list that says it still exists. All three come from
- * queries the rest of the app already owns, so a reader who has just come from Notes or the
- * library pays for no second fetch.
- */
 export function useRecent(limit: number): RecentData {
   const t = useT()
   const notes = useNotesQuery()

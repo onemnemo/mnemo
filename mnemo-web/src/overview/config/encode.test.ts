@@ -38,8 +38,6 @@ describe("getString", () => {
   it.each<Record<string, string> | undefined>([undefined, {}, { sort_by: "" }, { sort_by: "   " }])(
     "falls back to the schema default when the bag says nothing (%j)",
     (bag) => {
-      // Whitespace counts as absent, which is the desktop's rule. Treating "   " as a stored value
-      // would make a widget configured on one app read blank on the other.
       expect(getString(bag, sortBy)).toBe("date")
     },
   )
@@ -55,8 +53,6 @@ describe("getInt", () => {
   it.each(["3.5", "1e3", "0x10", "seven", "  "])(
     "falls back to the schema default for %s, which int.TryParse also rejects",
     (stored) => {
-      // Number() would accept every one of these. The desktop parses with NumberStyles.Integer and
-      // gets 7; matching that is the whole point of the regex.
       expect(getInt({ days_to_show: stored }, days)).toBe(7)
     },
   )
@@ -99,8 +95,6 @@ describe("settings read through a manifest", () => {
   })
 
   it("yields the empty value for a setting the widget does not declare", () => {
-    // There is no schema to take a default from, so this matches the desktop rather than inventing
-    // one. A widget asking for a setting it never declared is a bug in the widget.
     expect(settingInt(manifest, { limit: "5" }, "limit")).toBe(0)
     expect(settingString(manifest, { limit: "5" }, "limit")).toBe("")
   })

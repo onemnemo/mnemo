@@ -18,16 +18,6 @@ import { matches, searchBlob } from "./search"
 import { resetWithUndo } from "./reset"
 import { WidgetLibraryCard } from "./WidgetLibraryCard"
 
-/**
- * The gallery.
- *
- * A real modal. The board behind it is not meant to be operable while it is open, and
- * `isModalOpen()` reads the `role="dialog"` the Modal stamps, so every window shortcut is suppressed
- * for as long as it is up. Escape belongs to the Modal for the same reason;
- * the route's edit-mode handler sees the press stopped before it can end the session.
- *
- * Picking a widget adds it at its default size and closes the library. Size is set on the board.
- */
 export function WidgetLibraryPanel() {
   const t = useT()
   const bundle = useI18nStore((state) => state.bundle)
@@ -36,13 +26,12 @@ export function WidgetLibraryPanel() {
   const addWidget = useOverviewStore((state) => state.addWidget)
   const draft = useOverviewStore((state) => state.draft)
 
-  // Rebuilt on every open, so the sample days follow the clock.
+  // Rebuilt on each open. The sample days match the current time.
   const sampleClient = useMemo(() => (isOpen ? createSampleClient(t) : null), [isOpen, t])
 
   const [filter, setFilter] = useState<LibraryFilter>("all")
   const [query, setQuery] = useState("")
 
-  // Live per-type count off the draft, recomputed as tiles are added or removed behind the dialog.
   const counts = useMemo(() => {
     const byId = new Map<string, number>()
     for (const widget of draft) byId.set(widget.widgetId, (byId.get(widget.widgetId) ?? 0) + 1)
@@ -53,7 +42,7 @@ export function WidgetLibraryPanel() {
     return allWidgets().map(({ manifest }) => {
       const title = widgetName(t, manifest)
       const description = t(manifest.ns, manifest.descriptionKey ?? "Description")
-      // The gallery description is only authored for some widgets; it feeds the search but is not printed.
+      // Only some widgets author a gallery description. It feeds search but is not printed.
       const gallery = bundle[manifest.ns]?.["GalleryDescription"] ?? ""
       return { manifest, title, blob: searchBlob({ title, description, gallery, author: manifest.author }) }
     })

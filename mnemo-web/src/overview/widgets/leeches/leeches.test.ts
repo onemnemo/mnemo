@@ -39,7 +39,6 @@ describe("rankLeeches", () => {
   })
 
   it("drops cards below the threshold", () => {
-    // "b" has one lapse: that is a card that went wrong once, not a card that keeps slipping.
     expect(rankLeeches(decks, 10).some((row) => row.cardId === "b")).toBe(false)
   })
 
