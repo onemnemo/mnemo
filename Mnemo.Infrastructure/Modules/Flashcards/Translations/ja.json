@@ -89,7 +89,7 @@
     "ExportFormatUnavailableTitle": "エクスポート不可",
     "ExportFormatUnavailableMessage": "この形式は現在利用できません。",
     "Export": "エクスポート",
-    "ImportHere": "ここにデッキをインポート",
+    "ImportHere": "ここにインポート",
     "ExportFormatMnemo": "Mnemo (.mnemo)",
     "ExportFormatAnki": "Anki (.apkg)",
     "ExportFormatCsv": "CSV (.csv)",
