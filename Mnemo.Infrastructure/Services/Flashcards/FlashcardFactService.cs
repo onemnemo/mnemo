@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models.Flashcards;
 using Mnemo.Core.Models.Trash;
@@ -163,6 +165,81 @@ public sealed class FlashcardFactService : IFlashcardFactService
     public Task<FlashcardFact?> GetFactForCardAsync(string cardId, CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) => _facts.GetByCardAsync(conn, cardId, ct), cancellationToken);
 
+    public Task<IReadOnlyDictionary<string, string>> GetSyncConflictsAsync(string factId, CancellationToken cancellationToken = default) =>
+        _store.ReadAsync<IReadOnlyDictionary<string, string>>(async (conn, ct) =>
+        {
+            var found = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (field, mark) in Conflicts(await ReadExtraAsync(conn, null, factId, ct).ConfigureAwait(false)) ?? [])
+            {
+                if (mark is JsonValue value && value.TryGetValue<string>(out var text))
+                    found[field] = text;
+            }
+            return found;
+        }, cancellationToken);
+
+    public Task<bool> ClearSyncConflictAsync(string factId, string fieldId, CancellationToken cancellationToken = default) =>
+        _store.WriteAsync(async (conn, tx, ct) =>
+        {
+            var extra = await ReadExtraAsync(conn, tx, factId, ct).ConfigureAwait(false);
+            if (extra is null || Conflicts(extra) is not { } conflicts || !conflicts.Remove(fieldId))
+                return false;
+            return await WriteConflictsAsync(conn, tx, factId, extra, conflicts, ct).ConfigureAwait(false);
+        }, cancellationToken);
+
+    // A save settles a mark when it changes the field, or when the field now holds the other text.
+    private static async Task SettleSyncConflictsAsync(
+        SqliteConnection conn, SqliteTransaction tx, FlashcardFact before, FlashcardFact after, CancellationToken ct)
+    {
+        var extra = await ReadExtraAsync(conn, tx, after.Id, ct).ConfigureAwait(false);
+        if (extra is null || Conflicts(extra) is not { } conflicts)
+            return;
+        var settled = conflicts
+            .Where(c => after.Value(c.Key) != before.Value(c.Key)
+                || (c.Value is JsonValue mark && mark.TryGetValue<string>(out var text) && after.Value(c.Key) == text))
+            .Select(c => c.Key)
+            .ToList();
+        if (settled.Count == 0)
+            return;
+        foreach (var field in settled)
+            conflicts.Remove(field);
+        await WriteConflictsAsync(conn, tx, after.Id, extra, conflicts, ct).ConfigureAwait(false);
+    }
+
+    private static async Task<bool> WriteConflictsAsync(
+        SqliteConnection conn, SqliteTransaction tx, string factId, JsonObject extra, JsonObject conflicts, CancellationToken ct)
+    {
+        if (conflicts.Count == 0)
+            extra.Remove(FlashcardFact.SyncConflictsKey);
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "UPDATE FlashcardFacts SET ExtraJson = $extra WHERE Id = $id AND TrashId IS NULL;";
+        cmd.Parameters.AddWithValue("$id", factId);
+        cmd.Parameters.AddWithValue("$extra", extra.Count == 0 ? DBNull.Value : extra.ToJsonString());
+        return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
+    }
+
+    // Sync keeps the marks in the fact's extra data, which no other part of the app reads or writes.
+    private static async Task<JsonObject?> ReadExtraAsync(SqliteConnection conn, SqliteTransaction? tx, string factId, CancellationToken ct)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT ExtraJson FROM FlashcardFacts WHERE Id = $id AND TrashId IS NULL;";
+        cmd.Parameters.AddWithValue("$id", factId);
+        if (await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not string text)
+            return null;
+        try
+        {
+            return JsonNode.Parse(text) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static JsonObject? Conflicts(JsonObject? extra) =>
+        extra?[FlashcardFact.SyncConflictsKey] as JsonObject;
+
     public async Task<FlashcardFactSaved> SaveFactAsync(FlashcardFactDraft draft, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
@@ -257,6 +334,8 @@ public sealed class FlashcardFactService : IFlashcardFactService
             : await GeneratedKeysAsync(conn, existing, types, ct).ConfigureAwait(false);
 
         await _facts.UpsertAsync(conn, tx, fact, ct).ConfigureAwait(false);
+        if (existing is not null)
+            await SettleSyncConflictsAsync(conn, tx, existing, fact, ct).ConfigureAwait(false);
         var result = await _materializer
             .ApplyAsync(conn, tx, type, fact, existing?.DeckId, draft.Cards, now, generatedBefore, ct)
             .ConfigureAwait(false);

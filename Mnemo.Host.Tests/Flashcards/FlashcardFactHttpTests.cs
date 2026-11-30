@@ -199,6 +199,43 @@ public sealed class FlashcardFactHttpTests
         Assert.Equal("unknown_card_type", Parse<ErrorDto>(await response.Content.ReadAsStringAsync()).Error);
     }
 
+    [Fact]
+    public async Task MaterialShowsTheOtherVersionOfAFieldAndForgetsItOnceSettled()
+    {
+        await using var h = new FlashcardHttpHarness();
+        await h.StartAsync();
+        var deckId = await CreateDeckAsync(h, "Facts");
+        var typeId = await CreateCardTypeAsync(h);
+        var response = await h.Client.PostAsync("/api/facts", JsonBody(new
+        {
+            deckId,
+            typeId,
+            values = new Dictionary<string, string> { ["front"] = "capital of Norway", ["back"] = "Oslo" },
+        }));
+        var saved = Parse<FactSavedDto>(await response.Content.ReadAsStringAsync());
+        var factId = saved.Fact.Id;
+        await h.Store.WriteAsync(async (conn, tx, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "UPDATE FlashcardFacts SET ExtraJson = $extra WHERE Id = $id;";
+            cmd.Parameters.AddWithValue("$id", factId);
+            cmd.Parameters.AddWithValue("$extra", """{"syncConflicts":{"back":"Oslo, the capital"}}""");
+            await cmd.ExecuteNonQueryAsync(ct);
+        });
+
+        var fact = await h.Client.GetFromJsonAsync<FactDto>($"/api/facts/{factId}", Json);
+        Assert.Equal("Oslo, the capital", fact!.SyncConflicts!["back"]);
+        var byCard = await h.Client.GetFromJsonAsync<FactDto>($"/api/cards/{saved.Cards[0].Id}/fact", Json);
+        Assert.Equal("Oslo, the capital", byCard!.SyncConflicts!["back"]);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await h.Client.DeleteAsync($"/api/facts/{factId}/sync-conflicts/back")).StatusCode);
+        var again = await h.Client.DeleteAsync($"/api/facts/{factId}/sync-conflicts/back");
+        Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+        Assert.Equal("unknown_sync_conflict", Parse<ErrorDto>(await again.Content.ReadAsStringAsync()).Error);
+        Assert.Null((await h.Client.GetFromJsonAsync<FactDto>($"/api/facts/{factId}", Json))!.SyncConflicts);
+    }
+
     private static async Task<string> CreateDeckAsync(FlashcardHttpHarness h, string name)
     {
         var response = await h.Client.PostAsync("/api/decks", JsonBody(new { name, folderId = (string?)null, presetId = (string?)null }));

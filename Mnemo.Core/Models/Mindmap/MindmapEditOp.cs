@@ -77,6 +77,9 @@ public sealed record SetOp : MindmapEditOp
 
     public bool ClearStyle { get; init; }
 
+    /// <summary>Drop the mark sync left when two devices changed the element's text at once.</summary>
+    public bool ClearSyncConflict { get; init; }
+
     public bool? Collapsed { get; init; }
 
     public bool? Pinned { get; init; }

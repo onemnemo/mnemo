@@ -134,15 +134,21 @@ public static class FactEndpoints
             var fact = await facts.GetFactAsync(id, cancellationToken).ConfigureAwait(false);
             return fact is null
                 ? Results.NotFound(new ErrorDto("unknown_fact", $"No material '{id}'."))
-                : Results.Ok(FactDto.FromModel(fact));
+                : Results.Ok(FactDto.FromModel(fact, await facts.GetSyncConflictsAsync(fact.Id, cancellationToken).ConfigureAwait(false)));
         });
+
+        // Someone picked between the two versions of a field that sync kept.
+        endpoints.MapDelete("/api/facts/{id}/sync-conflicts/{fieldId}", async (string id, string fieldId, IFlashcardFactService facts, CancellationToken cancellationToken) =>
+            await facts.ClearSyncConflictAsync(id, fieldId, cancellationToken).ConfigureAwait(false)
+                ? Results.NoContent()
+                : Results.NotFound(new ErrorDto("unknown_sync_conflict", $"Material '{id}' has no second version of '{fieldId}'.")));
 
         endpoints.MapGet("/api/cards/{id}/fact", async (string id, IFlashcardFactService facts, CancellationToken cancellationToken) =>
         {
             var fact = await facts.GetFactForCardAsync(id, cancellationToken).ConfigureAwait(false);
             return fact is null
                 ? Results.NotFound(new ErrorDto("unknown_fact", $"Card '{id}' has no material behind it."))
-                : Results.Ok(FactDto.FromModel(fact));
+                : Results.Ok(FactDto.FromModel(fact, await facts.GetSyncConflictsAsync(fact.Id, cancellationToken).ConfigureAwait(false)));
         });
 
         endpoints.MapPost("/api/facts", (

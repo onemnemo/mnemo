@@ -77,9 +77,10 @@ public sealed record FactDto(
     IReadOnlyList<string> Tags,
     bool IsFlagged,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    IReadOnlyDictionary<string, string>? SyncConflicts = null)
 {
-    public static FactDto FromModel(FlashcardFact model) => new(
+    public static FactDto FromModel(FlashcardFact model, IReadOnlyDictionary<string, string>? syncConflicts = null) => new(
         model.Id,
         model.DeckId,
         model.TypeId,
@@ -90,7 +91,8 @@ public sealed record FactDto(
         model.Tags,
         model.IsFlagged,
         model.CreatedAt,
-        model.UpdatedAt);
+        model.UpdatedAt,
+        syncConflicts is { Count: > 0 } ? syncConflicts : null);
 }
 
 public sealed record FactMediaInputDto(string FieldId, IReadOnlyList<CardAttachmentInputDto>? Attachments);

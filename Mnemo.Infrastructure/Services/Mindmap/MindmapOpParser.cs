@@ -151,6 +151,7 @@ public static class MindmapOpParser
             Content = content,
             Style = style,
             ClearStyle = OptBool(el, "clear_style") ?? false,
+            ClearSyncConflict = OptBool(el, "clear_sync_conflict") ?? false,
             Collapsed = OptBool(el, "collapsed"),
             Pinned = OptBool(el, "pinned"),
             Width = width,

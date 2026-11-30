@@ -46,4 +46,10 @@ public sealed record MindmapElement
 
     /// <summary>Core code never reads it. A field the core needs becomes a schema property.</summary>
     public IReadOnlyDictionary<string, string>? Meta { get; init; }
+
+    /// <summary>
+    /// Set by sync on an element whose text two devices changed at once. The value is the text the
+    /// other device wrote, which lost to the newer edit. The map shows it until someone picks one.
+    /// </summary>
+    public const string SyncConflictMetaKey = "sync.conflict";
 }
