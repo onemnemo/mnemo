@@ -10,9 +10,9 @@ public sealed class SyncQuietRunTests
     private static int SyncingShown(SyncRig rig) =>
         rig.Events.Events.Count(e => e.Type == SyncCoordinator.StatusEvent && e.Data is SyncStatusDto { State: SyncWire.Syncing });
 
-    /// <summary>Every whole run reads the library header, so header reads count whole runs.</summary>
-    private static int HeaderReads(SyncRig rig) =>
-        ((FakeSyncTransport)rig.Transport).Gets.Count(n => n.StartsWith("library/", StringComparison.Ordinal));
+    /// <summary>Every whole run that ends logs one line with its time and counts.</summary>
+    private static int WholeRuns(SyncRig rig) =>
+        rig.Logger.Lines.Count(l => l.StartsWith("Sync run ", StringComparison.Ordinal) && l.Contains(" took ", StringComparison.Ordinal));
 
     private static async Task<(FakeSyncStore Remote, SyncRig A, SyncRig B)> PairAsync()
     {
@@ -31,7 +31,7 @@ public sealed class SyncQuietRunTests
         await using var _a = a;
         await using var _b = b;
         b.Events.Events.Clear();
-        var reads = HeaderReads(b);
+        var reads = WholeRuns(b);
         b.Time.Advance(SyncPlanner.RemoteInterval);
         await b.SettleAsync();
         var lists = remote.ListCalls;
@@ -39,7 +39,7 @@ public sealed class SyncQuietRunTests
         b.Time.Advance(SyncPlanner.RemoteInterval);
         await b.SettleAsync();
         Assert.Equal(0, SyncingShown(b));
-        Assert.Equal(reads, HeaderReads(b));
+        Assert.Equal(reads, WholeRuns(b));
         Assert.Equal(lists + 2, remote.ListCalls);
         Assert.Equal(SyncWire.Idle, b.Coordinator.GetStatus().State);
 
@@ -51,7 +51,7 @@ public sealed class SyncQuietRunTests
 
         Assert.Equal("""{"v":1}""", b.Rows.Items["r1"]);
         Assert.True(SyncingShown(b) >= 1);
-        Assert.Equal(reads + 1, HeaderReads(b));
+        Assert.Equal(reads + 1, WholeRuns(b));
         Assert.Equal(SyncWire.Idle, b.Coordinator.GetStatus().State);
     }
 
@@ -69,13 +69,13 @@ public sealed class SyncQuietRunTests
         b.Time.Advance(SyncPlanner.RemoteInterval);
         await b.SettleAsync();
         Assert.True(b.Rows.Items.ContainsKey("r1"));
-        var reads = HeaderReads(b);
+        var reads = WholeRuns(b);
         b.Events.Events.Clear();
 
         b.Time.Advance(SyncPlanner.ChangeDelay);
         await b.SettleAsync();
 
-        Assert.Equal(reads, HeaderReads(b));
+        Assert.Equal(reads, WholeRuns(b));
         Assert.Equal(0, SyncingShown(b));
     }
 
@@ -134,15 +134,15 @@ public sealed class SyncQuietRunTests
         var (_, a, b) = await PairAsync();
         await using var _a = a;
         await using var _b = b;
-        var reads = HeaderReads(b);
+        var reads = WholeRuns(b);
 
         b.Coordinator.SyncNow();
         await b.SettleAsync();
-        Assert.Equal(reads + 1, HeaderReads(b));
+        Assert.Equal(reads + 1, WholeRuns(b));
 
         b.Time.Advance(SyncPlanner.FullInterval);
         await b.SettleAsync();
-        Assert.True(HeaderReads(b) >= reads + 2);
+        Assert.True(WholeRuns(b) >= reads + 2);
     }
 
     [Fact]
