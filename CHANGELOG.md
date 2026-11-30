@@ -16,14 +16,6 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
-### Changed
-
-- **Settings.** Pages no longer show a line under their title. Settings whose description only repeated their name now show the name alone.
-
-### Fixed
-
-- **Flashcards.** The Move to menu opens inside the window and can be searched. Moving a deck or map to a folder uses the same searchable picker.
-
 ## 0.9.0
 
 Mnemo 0.9.0 is the first UI pass with our new designer. Every page, menu and dialog has been redrawn, every page opens as a tab, and notes, decks and maps share one library. Mnemo is licensed under AGPLv3 from this release.
@@ -65,6 +57,7 @@ Mnemo 0.9.0 is the first UI pass with our new designer. Every page, menu and dia
 - **Trash.** The trash is a table that can be filtered by kind. Several rows can be restored or deleted at once.
 - **Onboarding.** Setup is shorter, starts in the system language and ends on your name and three shortcuts.
 - **Licence.** Mnemo is licensed under AGPLv3.
+- **Settings.** Pages no longer show a line under their title. Settings whose description only repeated their name now show the name alone.
 
 ### Fixed
 
@@ -79,6 +72,7 @@ Mnemo 0.9.0 is the first UI pass with our new designer. Every page, menu and dia
 - **App.** Ctrl+wheel and pinch no longer zoom the whole window.
 - **App.** A page keeps its scroll position when you go back to it.
 - **Linux.** Start at login works when the install path has spaces or other special characters.
+- **Flashcards.** The Move to menu opens inside the window and can be searched. Moving a deck or map to a folder uses the same searchable picker.
 
 ## 0.8.2
 
