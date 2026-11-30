@@ -127,7 +127,7 @@ public sealed class SyncPartialScanAdapterTests
             });
         }
         await h.Notes.DeleteNoteAsync("n3");
-        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, null!, h.Storage, h.Store);
+        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, null!, h.Storage, h.Store, h.Store);
 
         await AssertMatchesFullAsync(adapter, "n1", "n3", "missing");
         Assert.Equal(new[] { "n1" }, (await adapter.ScanAsync(new HashSet<string> { "n1", "n3", "missing" }, default)).Select(e => e.Id));
@@ -148,7 +148,7 @@ public sealed class SyncPartialScanAdapterTests
             });
         }
         await h.Storage.SaveAsync("notes_index", new List<string> { "n1" });
-        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, null!, h.Storage, h.Store);
+        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, null!, h.Storage, h.Store, h.Store);
 
         await AssertMatchesFullAsync(adapter, "n1", "n2");
         Assert.Equal(new[] { "n1" }, (await adapter.ScanAsync(new HashSet<string> { "n1", "n2" }, default)).Select(e => e.Id));
@@ -273,7 +273,7 @@ public sealed class SyncPartialScanAdapterTests
         var kept = await h.SeedNoteAsync("Kept");
         var trashed = await h.SeedNoteAsync("Trashed");
         await h.Trash.DeleteAsync(new[] { new TrashDeleteRequest("note", trashed.NoteId) });
-        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, h.Trash, h.Storage, h.Store);
+        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, h.Trash, h.Storage, h.Store, h.Store);
 
         await AssertMatchesFullAsync(adapter, kept.NoteId, trashed.NoteId);
         Assert.Equal(new[] { kept.NoteId }, (await adapter.ScanAsync(new HashSet<string> { kept.NoteId, trashed.NoteId }, default)).Select(e => e.Id));

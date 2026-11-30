@@ -22,11 +22,14 @@ public sealed class LibraryStore(ILoggerService logger, string? databasePath = n
             _pendingKinds.Add(kind);
     }
 
-    protected override void OnWriteEnded(bool committed)
+    protected override void OnWriteEnded(bool committed, bool changed)
     {
         if (committed)
         {
-            hints.TryChanged(NoteFolderSyncAdapter.KindName);
+            // A refused move commits having written nothing. Hinting it would start a sync run
+            // that retries the same refused write, and so on every few seconds.
+            if (changed)
+                hints.TryChanged(NoteFolderSyncAdapter.KindName);
             foreach (var kind in _pendingKinds)
                 hints.TryChanged(kind);
             try

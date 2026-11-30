@@ -183,6 +183,22 @@ public class NoteCommitStoreTests
     }
 
     [Fact]
+    public async Task A_conditional_put_writes_nothing_once_an_edit_moved_the_note_on()
+    {
+        var (h, note) = await MigratedNoteAsync();
+        await using var _ = h;
+        var seen = note.Ver;
+        var committed = await h.Store.CommitAsync(note.NoteId, Body("typed meanwhile"), note.Ver, "req-1");
+
+        var stale = await h.Store.PutIfUnchangedAsync(new Note { NoteId = note.NoteId, Title = note.Title, Blocks = Body("from sync") }, seen);
+        var fresh = await h.Store.PutIfUnchangedAsync(new Note { NoteId = note.NoteId, Title = note.Title, Blocks = Body("from sync") }, committed.Ver);
+
+        Assert.Equal(NoteCommitOutcome.Stale, stale.Outcome);
+        Assert.Equal(NoteCommitOutcome.Applied, fresh.Outcome);
+        Assert.Equal(committed.Ver + 1, fresh.Ver);
+    }
+
+    [Fact]
     public async Task Put_never_lets_the_version_go_backwards()
     {
         var (h, note) = await MigratedNoteAsync();

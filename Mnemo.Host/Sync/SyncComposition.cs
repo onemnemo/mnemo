@@ -95,8 +95,8 @@ public static class SyncComposition
         var adapters = new List<ISyncEntityAdapter>
         {
             new NoteFolderSyncAdapter(folders, trash),
-            new NoteSyncAdapter(sp.GetRequiredService<INoteService>(), folders, trash, storage, sp.GetRequiredService<INoteTrashStore>()),
-            new MindmapSyncAdapter(sp.GetRequiredService<IMindmapStore>()),
+            new NoteSyncAdapter(sp.GetRequiredService<INoteService>(), folders, trash, storage, sp.GetRequiredService<INoteTrashStore>(), sp.GetRequiredService<INoteCommitStore>()),
+            new MindmapSyncAdapter(sp.GetRequiredService<IMindmapStore>(), trash),
             new SettingsSyncAdapter(storage, (ISettingsCacheInvalidator)sp.GetRequiredService<ISettingsService>()),
         };
         adapters.AddRange(FlashcardSyncAdapters.Create(sp.GetRequiredService<IFlashcardStore>(), trash));

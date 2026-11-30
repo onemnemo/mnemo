@@ -109,5 +109,13 @@ public interface INoteCommitStore
     /// <summary>Unlike CommitAsync this does not check the version.</summary>
     Task<NoteCommitResult> PutAsync(Note note, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// <see cref="PutAsync"/> that writes only while the stored note is still at
+    /// <paramref name="expectedVer"/>, 0 meaning it must not exist yet. Otherwise nothing is written
+    /// and the outcome is <see cref="NoteCommitOutcome.Stale"/>. Sync uses it so an edit that lands
+    /// between its check and its write is never overwritten.
+    /// </summary>
+    Task<NoteCommitResult> PutIfUnchangedAsync(Note note, long expectedVer, CancellationToken cancellationToken = default);
+
     Task<bool> DeleteAsync(string noteId, CancellationToken cancellationToken = default);
 }

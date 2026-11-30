@@ -1,8 +1,11 @@
 using System.Text.Json.Nodes;
 using Mnemo.Core.Models.Mindmap;
+using Mnemo.Core.Models.Trash;
+using Mnemo.Core.Services;
 using Mnemo.Sync;
 using Mnemo.Infrastructure.Services.Mindmap;
 using Mnemo.Infrastructure.Services.Mindmap.Persistence;
+using Mnemo.Infrastructure.Services.Mindmap.Trash;
 using Mnemo.Sync.Merge;
 
 namespace Mnemo.Infrastructure.Services.Sync.Adapters;
@@ -23,8 +26,13 @@ public sealed class MindmapSyncAdapter : ISyncPartialScanAdapter
     };
 
     private readonly IMindmapStore _store;
+    private readonly ITrashService _trash;
 
-    public MindmapSyncAdapter(IMindmapStore store) => _store = store;
+    public MindmapSyncAdapter(IMindmapStore store, ITrashService trash)
+    {
+        _store = store;
+        _trash = trash;
+    }
 
     public string Kind => KindName;
 
@@ -35,10 +43,20 @@ public sealed class MindmapSyncAdapter : ISyncPartialScanAdapter
     public async Task<IReadOnlyList<SyncEntity>> ScanAsync(CancellationToken cancellationToken)
     {
         var library = await _store.GetLibraryAsync(cancellationToken).ConfigureAwait(false);
-        return library
-            .Select(entry => new SyncEntity(entry.Document.Id, Project(entry.Document)))
-            .OrderBy(e => e.Id, StringComparer.Ordinal)
-            .ToList();
+        var found = library.Select(entry => new SyncEntity(entry.Document.Id, Project(entry.Document))).ToList();
+
+        // The library leaves out a map it cannot read. Loading that map fails the scan.
+        var read = found.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var summary in await _store.ListAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (read.Contains(summary.Id))
+                continue;
+            var document = await LoadAsync(summary.Id, cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidOperationException($"Could not read the mind map '{summary.Id}'.");
+            if (document.Id == summary.Id)
+                found.Add(new SyncEntity(document.Id, Project(document)));
+        }
+        return found.OrderBy(e => e.Id, StringComparer.Ordinal).ToList();
     }
 
     public async Task<IReadOnlyList<SyncEntity>> ScanAsync(IReadOnlySet<string> entityIds, CancellationToken cancellationToken)
@@ -46,14 +64,17 @@ public sealed class MindmapSyncAdapter : ISyncPartialScanAdapter
         var found = new List<SyncEntity>();
         foreach (var id in entityIds.Order(StringComparer.Ordinal))
         {
-            if (await TryLoadAsync(id, cancellationToken).ConfigureAwait(false) is { } document && document.Id == id)
+            if (await LoadAsync(id, cancellationToken).ConfigureAwait(false) is { } document && document.Id == id)
                 found.Add(new SyncEntity(id, Project(document)));
         }
         return found;
     }
 
-    /// <summary>The live map, or null for one the library leaves out as unreadable, so both scans agree.</summary>
-    private async Task<MindmapDocument?> TryLoadAsync(string id, CancellationToken cancellationToken)
+    /// <summary>
+    /// The live map, or null when there is none. A map the scan leaves out is sent as deleted, so one that cannot be
+    /// read fails the scan.
+    /// </summary>
+    private async Task<MindmapDocument?> LoadAsync(string id, CancellationToken cancellationToken)
     {
         try
         {
@@ -61,7 +82,7 @@ public sealed class MindmapSyncAdapter : ISyncPartialScanAdapter
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or NotSupportedException)
         {
-            return null;
+            throw new InvalidOperationException($"Could not read the mind map '{id}'.", ex);
         }
     }
 
@@ -74,35 +95,50 @@ public sealed class MindmapSyncAdapter : ISyncPartialScanAdapter
         if (body is null)
         {
             if (existing is not null)
-                await _store.DeleteAsync(entityId, cancellationToken).ConfigureAwait(false);
+                await _trash.DeleteAsync(new[] { new TrashDeleteRequest(MindmapTrashSource.TrashKind, entityId) }, cancellationToken).ConfigureAwait(false);
             return new SyncApplyResult(SyncApplyStatus.Applied);
         }
 
         var incoming = Repair(Read(body) with { Id = entityId });
-        var now = DateTime.UtcNow;
-        var document = incoming with
-        {
-            Revision = (existing?.Revision ?? 0) + 1,
-            CreatedAt = incoming.CreatedAt == default ? now : incoming.CreatedAt,
-            ModifiedAt = now,
-        };
-        if (MindmapDocumentService.Validate(document) is { } error)
+        if (MindmapDocumentService.Validate(Stamp(incoming, existing)) is { } error)
             throw new InvalidOperationException($"A synced mind map '{entityId}' broke an invariant: {error.Message}");
 
-        // The store refuses a write while the trash holds a map under this id. The entity then reads
-        // as absent next run, so the engine reports the conflict instead of spinning on it.
-        if (!await _store.SaveAsync(document, MindmapDocumentService.FullSearchDelta(document), cancellationToken).ConfigureAwait(false))
-            return new SyncApplyResult(SyncApplyStatus.Stale);
+        // The store refuses a write while the trash holds a map under this id. Only then is the trash
+        // read, so a new map costs nothing extra.
+        if (!await SaveAsync(Stamp(incoming, existing), existing, cancellationToken).ConfigureAwait(false))
+        {
+            if (existing is not null
+                || !await SyncTrashRevival.RestoreOwnAsync(_trash, MindmapTrashSource.TrashKind, entityId, cancellationToken).ConfigureAwait(false))
+                return new SyncApplyResult(SyncApplyStatus.Stale);
+            existing = await _store.LoadAsync(entityId, cancellationToken).ConfigureAwait(false);
+            if (existing is null || !await SaveAsync(Stamp(incoming, existing), existing, cancellationToken).ConfigureAwait(false))
+                return new SyncApplyResult(SyncApplyStatus.Stale);
+        }
 
         var stored = await _store.LoadAsync(entityId, cancellationToken).ConfigureAwait(false);
         return new SyncApplyResult(SyncApplyStatus.Applied, stored is null ? null : Project(stored));
     }
 
+    private static MindmapDocument Stamp(MindmapDocument incoming, MindmapDocument? existing)
+    {
+        var now = DateTime.UtcNow;
+        return incoming with
+        {
+            Revision = (existing?.Revision ?? 0) + 1,
+            CreatedAt = incoming.CreatedAt == default ? now : incoming.CreatedAt,
+            ModifiedAt = now,
+        };
+    }
+
+    // Checked against the revision read before, so an edit made since is never overwritten.
+    private Task<bool> SaveAsync(MindmapDocument document, MindmapDocument? existing, CancellationToken cancellationToken) =>
+        _store.SaveIfUnchangedAsync(document, MindmapDocumentService.FullSearchDelta(document), existing?.Revision ?? 0, cancellationToken);
+
     public string Merge(SyncMergeInput input)
     {
         var merged = JsonMerge.MergeKeyedDocument(
             Object(input.BaseBody), Object(input.LocalBody), input.LocalHlc,
-            Object(input.RemoteBody), input.RemoteHlc, Keyed, keepBothOnClash: false);
+            Object(input.RemoteBody), input.RemoteHlc, Keyed, keepBothOnClash: false, input.OlderBaseBodies);
         var document = Repair(Read(JsonMerge.Canonical(merged)) with { Id = input.EntityId });
         if (MindmapDocumentService.Validate(document) is not null)
             return Hlc.Compare(input.LocalHlc, input.RemoteHlc) > 0 ? input.LocalBody : input.RemoteBody;

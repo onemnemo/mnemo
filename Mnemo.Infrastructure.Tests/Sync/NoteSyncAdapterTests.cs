@@ -44,7 +44,8 @@ public sealed class NoteSyncAdapterTests
             return new TrashAction("batch", Array.Empty<TrashEntry>(), 0);
         }
 
-        public Task<TrashPage> ListAsync(TrashListQuery query, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<TrashPage> ListAsync(TrashListQuery query, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new TrashPage(Array.Empty<TrashListing>(), null));
 
         public Task<int> CountAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
@@ -78,11 +79,11 @@ public sealed class NoteSyncAdapterTests
     private static (NoteSyncAdapter Notes, NoteFolderSyncAdapter Folders, DeletingTrash Trash) Adapters(NoteSidMigrationHarness h)
     {
         var trash = new DeletingTrash(h.Notes, h.Folders);
-        return (new NoteSyncAdapter(h.Notes, h.Folders, trash, h.Storage, h.Store), new NoteFolderSyncAdapter(h.Folders, trash), trash);
+        return (new NoteSyncAdapter(h.Notes, h.Folders, trash, h.Storage, h.Store, h.Store), new NoteFolderSyncAdapter(h.Folders, trash), trash);
     }
 
     private static string Merge(string? baseBody, string local, string localHlc, string remote, string remoteHlc) =>
-        new NoteSyncAdapter(null!, null!, null!, null!, null!).Merge(new SyncMergeInput("n1", baseBody, local, localHlc, remote, remoteHlc));
+        new NoteSyncAdapter(null!, null!, null!, null!, null!, null!).Merge(new SyncMergeInput("n1", baseBody, local, localHlc, remote, remoteHlc));
 
     [Fact]
     public async Task A_scan_leaves_out_the_sid_version_and_modified_time()
@@ -158,6 +159,25 @@ public sealed class NoteSyncAdapterTests
     }
 
     [Fact]
+    public async Task An_edit_that_wins_over_a_delete_brings_the_note_back_out_of_the_trash()
+    {
+        await using var h = new Mnemo.Infrastructure.Tests.ImportExport.NotesMarkdownImportHarness();
+        var note = await h.SeedAsync(NoteOf("Cells", Para("b1", "x")));
+        await h.Trash.DeleteAsync([new TrashDeleteRequest("note", note.NoteId)]);
+        Assert.Null(await h.Notes.GetNoteAsync(note.NoteId));
+        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, h.Trash, h.Storage, h.Store, h.Store);
+
+        var edited = NoteOf("Cells", Para("b1", "x"), Para("b2", "added elsewhere"));
+        var result = await adapter.ApplyAsync(note.NoteId, Body(edited), null, default);
+
+        Assert.Equal(SyncApplyStatus.Applied, result.Status);
+        var stored = await h.Notes.GetNoteAsync(note.NoteId);
+        Assert.Equal(2, stored!.Blocks.Count);
+        Assert.Equal(0, await h.Trash.CountAsync());
+        Assert.Equal(result.StoredBody, Assert.Single(await adapter.ScanAsync(default)).Body);
+    }
+
+    [Fact]
     public async Task A_note_filed_in_a_folder_that_has_not_arrived_waits()
     {
         await using var h = new NoteSidMigrationHarness();
@@ -184,6 +204,26 @@ public sealed class NoteSyncAdapterTests
         var applied = await folders.ApplyAsync("p", parentBody, null, default);
         Assert.Equal(parentBody, applied.StoredBody);
         Assert.Equal(SyncApplyStatus.Applied, (await folders.ApplyAsync("c", childBody, null, default)).Status);
+    }
+
+    [Fact]
+    public async Task A_move_that_would_put_a_folder_inside_itself_keeps_it_in_place_and_says_so()
+    {
+        await using var h = new NoteSidMigrationHarness();
+        var folders = Adapters(h).Folders;
+        await h.Folders.SaveFolderAsync(new NoteFolder { FolderId = "x", Name = "X" });
+        await h.Folders.SaveFolderAsync(new NoteFolder { FolderId = "y", Name = "Y", ParentId = "x" });
+        var current = (await folders.ScanAsync(default)).Single(e => e.Id == "x").Body;
+        var moved = await Project(folders, new NoteFolder { FolderId = "x", Name = "X renamed", ParentId = "y" });
+
+        var result = await folders.ApplyAsync("x", moved, current, default);
+
+        Assert.Equal(SyncApplyStatus.Applied, result.Status);
+        Assert.True(result.Corrected);
+        var stored = await h.Folders.GetFolderAsync("x");
+        Assert.Null(stored!.ParentId);
+        Assert.Equal("X renamed", stored.Name);
+        Assert.Equal("x", (await h.Folders.GetFolderAsync("y"))!.ParentId);
     }
 
     private static async Task<string> Project(NoteFolderSyncAdapter adapter, NoteFolder folder)

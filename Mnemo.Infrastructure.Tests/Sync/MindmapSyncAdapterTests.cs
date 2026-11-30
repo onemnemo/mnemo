@@ -40,10 +40,16 @@ public sealed class MindmapSyncAdapterTests
         await h.Store.SaveAsync(document, MindmapDocumentService.FullSearchDelta(document));
 
     private static string Merge(string? baseBody, string local, string localHlc, string remote, string remoteHlc) =>
-        new MindmapSyncAdapter(null!).Merge(new SyncMergeInput("m1", baseBody, local, localHlc, remote, remoteHlc));
+        new MindmapSyncAdapter(null!, null!).Merge(new SyncMergeInput("m1", baseBody, local, localHlc, remote, remoteHlc));
+
+    private static Mnemo.Infrastructure.Services.Trash.TrashService NewTrash(Mnemo.Infrastructure.Tests.Library.OldLayoutProfile profile) =>
+        new(
+            new Mnemo.Infrastructure.Services.Trash.TrashStore(profile.TrashDatabase),
+            new Mnemo.Infrastructure.Services.Trash.TrashSourceRegistry([new Mnemo.Infrastructure.Services.Mindmap.Trash.MindmapTrashSource(profile.Maps)]),
+            profile.Logger);
 
     private static string Body(MindmapDocument document) =>
-        new MindmapSyncAdapter(new FixedStore(document)).ScanAsync(default).GetAwaiter().GetResult().Single().Body;
+        new MindmapSyncAdapter(new FixedStore(document), null!).ScanAsync(default).GetAwaiter().GetResult().Single().Body;
 
     private sealed class FixedStore : Mnemo.Infrastructure.Services.Mindmap.Persistence.IMindmapStore
     {
@@ -58,11 +64,14 @@ public sealed class MindmapSyncAdapterTests
 
         public Task<MindmapDocument?> LoadAsync(string id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task<IReadOnlyList<MindmapDocumentSummary>> ListAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<MindmapDocumentSummary>> ListAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<MindmapDocumentSummary>>([]);
 
         public Task<MindmapIdentity?> ResolveAsync(string sidOrId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<bool> SaveAsync(MindmapDocument document, Mnemo.Infrastructure.Services.Mindmap.Persistence.MindmapSearchDelta searchDelta, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<bool> SaveIfUnchangedAsync(MindmapDocument document, Mnemo.Infrastructure.Services.Mindmap.Persistence.MindmapSearchDelta searchDelta, long expectedRevision, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task DeleteAsync(string id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
@@ -95,7 +104,7 @@ public sealed class MindmapSyncAdapterTests
         await using var h = new MindmapTestHarness();
         await SaveAsync(h, Doc("m1", "Rocks", 7, new[] { Text("a", "igneous") }));
 
-        var body = Assert.Single(await new MindmapSyncAdapter(h.Store).ScanAsync(default)).Body;
+        var body = Assert.Single(await new MindmapSyncAdapter(h.Store, null!).ScanAsync(default)).Body;
 
         var node = (JsonObject)JsonNode.Parse(body)!;
         Assert.False(node.ContainsKey("revision"));
@@ -104,10 +113,24 @@ public sealed class MindmapSyncAdapterTests
     }
 
     [Fact]
+    public async Task A_map_that_cannot_be_read_fails_the_scan_instead_of_looking_deleted()
+    {
+        await using var h = new MindmapTestHarness();
+        await SaveAsync(h, Doc("m1", "Rocks", 1, new[] { Text("a", "x") }));
+        await SaveAsync(h, Doc("m2", "Sand", 1, new[] { Text("a", "x") }));
+        await h.DamageAsync("UPDATE Mindmaps SET Doc = '{' WHERE Id = $id;", "m1");
+        var adapter = new MindmapSyncAdapter(h.Store, null!);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => adapter.ScanAsync(default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => adapter.ScanAsync(new HashSet<string> { "m1" }, default));
+        Assert.Equal("m2", Assert.Single(await adapter.ScanAsync(new HashSet<string> { "m2" }, default)).Id);
+    }
+
+    [Fact]
     public async Task A_revision_bump_alone_does_not_change_the_body()
     {
         await using var h = new MindmapTestHarness();
-        var adapter = new MindmapSyncAdapter(h.Store);
+        var adapter = new MindmapSyncAdapter(h.Store, null!);
         await SaveAsync(h, Doc("m1", "Rocks", 1, new[] { Text("a", "igneous") }));
         var first = (await adapter.ScanAsync(default)).Single().Body;
 
@@ -121,9 +144,9 @@ public sealed class MindmapSyncAdapterTests
     {
         await using var source = new MindmapTestHarness();
         await SaveAsync(source, Doc("m1", "Rocks", 3, new[] { Text("a", "igneous"), Text("b", "basalt") }, new[] { Edge("e1", "a", "b") }));
-        var body = (await new MindmapSyncAdapter(source.Store).ScanAsync(default)).Single().Body;
+        var body = (await new MindmapSyncAdapter(source.Store, null!).ScanAsync(default)).Single().Body;
         await using var target = new MindmapTestHarness();
-        var adapter = new MindmapSyncAdapter(target.Store);
+        var adapter = new MindmapSyncAdapter(target.Store, null!);
 
         var result = await adapter.ApplyAsync("m1", body, null, default);
 
@@ -134,10 +157,42 @@ public sealed class MindmapSyncAdapterTests
     }
 
     [Fact]
+    public async Task An_edit_that_wins_over_a_delete_brings_the_map_back_out_of_the_trash()
+    {
+        await using var profile = await Mnemo.Infrastructure.Tests.Library.OldLayoutProfile.CreateAsync(oldLayout: false);
+        using var trash = NewTrash(profile);
+        var map = Doc("m1", "Rocks", 1, new[] { Text("a", "igneous") });
+        await profile.Maps.SaveAsync(map, MindmapDocumentService.FullSearchDelta(map));
+        await trash.DeleteAsync([new Mnemo.Core.Models.Trash.TrashDeleteRequest("mindmap", "m1")]);
+        Assert.Null(await profile.Maps.LoadAsync("m1"));
+        var adapter = new MindmapSyncAdapter(profile.Maps, trash);
+
+        var edited = Body(Doc("m1", "Rocks", 1, new[] { Text("a", "igneous"), Text("b", "added elsewhere") }));
+        var result = await adapter.ApplyAsync("m1", edited, null, default);
+
+        Assert.Equal(SyncApplyStatus.Applied, result.Status);
+        Assert.Equal(2, (await profile.Maps.LoadAsync("m1"))!.Elements.Count);
+        Assert.Equal(0, await trash.CountAsync());
+    }
+
+    [Fact]
+    public async Task A_conditional_save_writes_nothing_once_an_edit_moved_the_map_on()
+    {
+        await using var h = new MindmapTestHarness();
+        await SaveAsync(h, Doc("m1", "Rocks", 3, new[] { Text("a", "igneous") }));
+        var synced = Doc("m1", "Rocks", 4, new[] { Text("a", "from sync") });
+
+        Assert.False(await h.Store.SaveIfUnchangedAsync(synced, MindmapDocumentService.FullSearchDelta(synced), 2));
+        Assert.Equal("igneous", ((FreeTextContent)(await h.Store.LoadAsync("m1"))!.Elements[0].Content).Text);
+        Assert.False(await h.Store.SaveIfUnchangedAsync(Doc("m1", "Rocks", 1, new[] { Text("a", "new") }), new(), 0));
+        Assert.True(await h.Store.SaveIfUnchangedAsync(synced, MindmapDocumentService.FullSearchDelta(synced), 3));
+    }
+
+    [Fact]
     public async Task Applying_over_an_existing_map_raises_its_revision()
     {
         await using var h = new MindmapTestHarness();
-        var adapter = new MindmapSyncAdapter(h.Store);
+        var adapter = new MindmapSyncAdapter(h.Store, null!);
         await SaveAsync(h, Doc("m1", "Rocks", 5, new[] { Text("a", "igneous") }));
         var current = (await adapter.ScanAsync(default)).Single().Body;
         var incoming = Body(Doc("m1", "Rocks and minerals", 1, new[] { Text("a", "igneous") }));
@@ -153,7 +208,7 @@ public sealed class MindmapSyncAdapterTests
     public async Task A_map_edited_since_the_scan_is_not_overwritten()
     {
         await using var h = new MindmapTestHarness();
-        var adapter = new MindmapSyncAdapter(h.Store);
+        var adapter = new MindmapSyncAdapter(h.Store, null!);
         await SaveAsync(h, Doc("m1", "Mine", 1, new[] { Text("a", "x") }));
 
         var result = await adapter.ApplyAsync("m1", Body(Doc("m1", "Theirs", 1, new[] { Text("a", "x") })), "not the current body", default);
@@ -163,18 +218,21 @@ public sealed class MindmapSyncAdapterTests
     }
 
     [Fact]
-    public async Task Applying_a_delete_removes_the_map()
+    public async Task Applying_a_delete_moves_the_map_to_the_trash()
     {
-        await using var h = new MindmapTestHarness();
-        var adapter = new MindmapSyncAdapter(h.Store);
-        await SaveAsync(h, Doc("m1", "Rocks", 1, new[] { Text("a", "x") }));
+        await using var profile = await Mnemo.Infrastructure.Tests.Library.OldLayoutProfile.CreateAsync(oldLayout: false);
+        using var trash = NewTrash(profile);
+        var adapter = new MindmapSyncAdapter(profile.Maps, trash);
+        var map = Doc("m1", "Rocks", 1, new[] { Text("a", "x") });
+        await profile.Maps.SaveAsync(map, MindmapDocumentService.FullSearchDelta(map));
         var current = (await adapter.ScanAsync(default)).Single().Body;
 
         var result = await adapter.ApplyAsync("m1", null, current, default);
 
         Assert.Equal(SyncApplyStatus.Applied, result.Status);
         Assert.Null(result.StoredBody);
-        Assert.Null(await h.Store.LoadAsync("m1"));
+        Assert.Null(await profile.Maps.LoadAsync("m1"));
+        Assert.Equal(1, await trash.CountAsync());
     }
 
     [Fact]

@@ -35,16 +35,19 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
     private readonly ITrashService _trash;
     private readonly IStorageProvider _storage;
     private readonly INoteTrashStore _held;
+    private readonly INoteCommitStore _commits;
 
-    /// <param name="storage">The store the note service keeps its index and bodies in.</param>
+    /// <param name="storage">The store the note service keeps its index in.</param>
     /// <param name="held">The note service's trash store, which says which notes are held.</param>
-    public NoteSyncAdapter(INoteService notes, INoteFolderService folders, ITrashService trash, IStorageProvider storage, INoteTrashStore held)
+    /// <param name="commits">Writes a note only if nobody edited it since it was read.</param>
+    public NoteSyncAdapter(INoteService notes, INoteFolderService folders, ITrashService trash, IStorageProvider storage, INoteTrashStore held, INoteCommitStore commits)
     {
         _notes = notes;
         _folders = folders;
         _trash = trash;
         _storage = storage;
         _held = held;
+        _commits = commits;
     }
 
     public string Kind => KindName;
@@ -69,6 +72,9 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
         if (only is { Count: 0 })
             return Array.Empty<SyncEntity>();
         var index = await _storage.LoadAsync<List<string>>(IndexKey).ConfigureAwait(false);
+        ThrowIfUnreadable(index, IndexKey);
+        if (index.IsSuccess && index.Value is null)
+            throw new InvalidOperationException("The list of notes could not be read.");
         if (!index.IsSuccess || index.Value is null)
             return Array.Empty<SyncEntity>();
         var held = await _held.HeldNoteIdsAsync(cancellationToken).ConfigureAwait(false);
@@ -79,11 +85,20 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
             if ((only is not null && !only.Contains(id)) || held.ContainsKey(id))
                 continue;
             cancellationToken.ThrowIfCancellationRequested();
-            var note = await _storage.LoadAsync<Note>($"note_{id}").ConfigureAwait(false);
+            // Read through the note store. A note kept as block rows has no blocks under its own key.
+            var note = await _commits.LoadAsync(id, cancellationToken).ConfigureAwait(false);
+            ThrowIfUnreadable(note, $"note_{id}");
             if (note.IsSuccess && note.Value is { } value)
                 found.Add(new SyncEntity(value.NoteId, Project(value)));
         }
         return found.OrderBy(e => e.Id, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>A note the scan leaves out is sent as deleted, so a store that could not answer fails the scan.</summary>
+    private static void ThrowIfUnreadable(Result result, string key)
+    {
+        if (!result.IsSuccess && result.Exception is not null)
+            throw new InvalidOperationException($"Could not read '{key}'.", result.Exception);
     }
 
     public async Task<SyncApplyResult> ApplyAsync(string entityId, string? body, string? expectedLocalBody, CancellationToken cancellationToken)
@@ -104,6 +119,25 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
         if (note.FolderId is { } folderId && await _folders.GetFolderAsync(folderId).ConfigureAwait(false) is null)
             return new SyncApplyResult(SyncApplyStatus.MissingDependency);
 
+        // The store refuses a note the trash holds. Only then is the trash read, so a new note costs
+        // nothing extra.
+        if (!await PutAsync(note, existing, cancellationToken).ConfigureAwait(false))
+        {
+            if (existing is not null
+                || !(await _held.HeldNoteIdsAsync(cancellationToken).ConfigureAwait(false)).ContainsKey(entityId)
+                || !await SyncTrashRevival.RestoreOwnAsync(_trash, NoteTrashSource.TrashKind, entityId, cancellationToken).ConfigureAwait(false))
+                return new SyncApplyResult(SyncApplyStatus.Stale);
+            existing = await _notes.GetNoteAsync(entityId).ConfigureAwait(false);
+            if (existing is null || !await PutAsync(note, existing, cancellationToken).ConfigureAwait(false))
+                return new SyncApplyResult(SyncApplyStatus.Stale);
+        }
+
+        var stored = await _notes.GetNoteAsync(entityId).ConfigureAwait(false);
+        return new SyncApplyResult(SyncApplyStatus.Applied, stored is null ? null : Project(stored));
+    }
+
+    private async Task<bool> PutAsync(Note note, Note? existing, CancellationToken cancellationToken)
+    {
         if (existing is not null)
         {
             // Identity and counters stay with the stored row, the store advances the version.
@@ -112,18 +146,16 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
             note.CreatedAt = existing.CreatedAt;
             KeepBlockSids(existing.Blocks, note.Blocks);
         }
-        var saved = await _notes.SaveNoteAsync(note).ConfigureAwait(false);
-        if (!saved.IsSuccess)
-            return new SyncApplyResult(SyncApplyStatus.Stale);
-
-        var stored = await _notes.GetNoteAsync(entityId).ConfigureAwait(false);
-        return new SyncApplyResult(SyncApplyStatus.Applied, stored is null ? null : Project(stored));
+        // The check in ApplyAsync and this write are apart, so the write checks the version again.
+        var put = await _commits.PutIfUnchangedAsync(note, existing?.Ver ?? 0, cancellationToken).ConfigureAwait(false);
+        return put.Outcome == NoteCommitOutcome.Applied;
     }
 
     public string Merge(SyncMergeInput input)
     {
         var merged = JsonMerge.MergeBlockDocument(
-            input.BaseBody, input.LocalBody, input.LocalHlc, input.RemoteBody, input.RemoteHlc);
+            input.BaseBody, input.LocalBody, input.LocalHlc, input.RemoteBody, input.RemoteHlc,
+            olderBases: input.OlderBaseBodies);
         var node = (JsonObject)JsonNode.Parse(merged)!;
         MarkConflictCopies(node["blocks"] as JsonArray);
         return Project(Read(node.ToJsonString()));
