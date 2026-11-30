@@ -26,6 +26,11 @@ public sealed partial class GoogleDriveTransport : ISyncTransport, ISyncTranspor
     private readonly ISyncCacheStore? _cache;
     private readonly DriveIndex _index = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
+
+    // Downloads run outside the gate, a few at a time, so a device that is behind reads in parallel
+    // while lists, creates and deletes stay one at a time.
+    private const int ParallelDownloads = 4;
+    private readonly SemaphoreSlim _downloads = new(ParallelDownloads, ParallelDownloads);
     private readonly Queue<string> _ids = new();
 
     /// <param name="cache">Keeps the index between runs, so a start reads only the changes feed. Without it every start walks the folder.</param>
@@ -41,7 +46,7 @@ public sealed partial class GoogleDriveTransport : ISyncTransport, ISyncTranspor
         _cache = cache;
     }
 
-    public TransportCapabilities Capabilities => new(32L * 1024 * 1024);
+    public TransportCapabilities Capabilities => new(32L * 1024 * 1024) { MaxParallelReads = ParallelDownloads };
 
     public SyncTally TakeUsage() => _api.TakeUsage();
 
@@ -70,31 +75,34 @@ public sealed partial class GoogleDriveTransport : ISyncTransport, ISyncTranspor
             await RefreshAsync(cancellationToken).ConfigureAwait(false);
             return _index.Listed(prefix, afterName)
                 .OrderBy(f => f.Name, StringComparer.Ordinal)
-                .Select(f => new SyncObjectInfo(f.Name, f.Size) { Tag = f.Id })
+                .Select(f => new SyncObjectInfo(f.Name, f.Size) { Tag = f.Id, Created = CreatedTime(f) })
                 .ToList();
         });
 
-    public Task<byte[]> GetAsync(string name, CancellationToken cancellationToken) =>
-        LockedAsync(async () =>
+    public async Task<byte[]> GetAsync(string name, CancellationToken cancellationToken)
+    {
+        var (file, listed) = await LockedAsync(async () =>
         {
             await RefreshAsync(cancellationToken).ConfigureAwait(false);
             var listed = _index.Named(name).Count > 0;
             var file = (await FindAsync(name, cancellationToken).ConfigureAwait(false)).FirstOrDefault()
                 ?? throw new SyncTransportException(SyncTransportFailure.NotFound, "The object is not in Google Drive.");
-            try
-            {
-                return await DownloadAsync(file, cancellationToken).ConfigureAwait(false);
-            }
-            catch (SyncTransportException ex) when (ex.Failure == SyncTransportFailure.NotFound && listed)
-            {
-                // Listed but not there: Drive may not have caught up with a write yet, so it gets one more look.
-                await _api.DelayAsync(LagWait, cancellationToken).ConfigureAwait(false);
-                var again = (await LookupAsync(name, cancellationToken).ConfigureAwait(false)).FirstOrDefault();
-                if (again is null)
-                    throw;
-                return await DownloadAsync(again, cancellationToken).ConfigureAwait(false);
-            }
-        });
+            return (file, listed);
+        }).ConfigureAwait(false);
+        try
+        {
+            return await DownloadAsync(file, cancellationToken).ConfigureAwait(false);
+        }
+        catch (SyncTransportException ex) when (ex.Failure == SyncTransportFailure.NotFound && listed)
+        {
+            // Listed but not there: Drive may not have caught up with a write yet, so it gets one more look.
+            await _api.DelayAsync(LagWait, cancellationToken).ConfigureAwait(false);
+            var again = await LockedAsync(async () => (await LookupAsync(name, cancellationToken).ConfigureAwait(false)).FirstOrDefault()).ConfigureAwait(false);
+            if (again is null)
+                throw;
+            return await DownloadAsync(again, cancellationToken).ConfigureAwait(false);
+        }
+    }
 
     public Task<bool> PutNewAsync(string name, ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
@@ -145,6 +153,29 @@ public sealed partial class GoogleDriveTransport : ISyncTransport, ISyncTranspor
             return true;
         });
 
+    /// <summary>
+    /// Deletes objects written a while ago, such as old changesets, in one pass: one refresh, and a
+    /// lookup only for a name the index does not know. No pause for a late listing, which only a
+    /// fresh write needs.
+    /// </summary>
+    public Task DeleteManyAsync(IReadOnlyList<string> names, CancellationToken cancellationToken) =>
+        LockedAsync(async () =>
+        {
+            await RefreshAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var name in names)
+            {
+                var known = _index.Named(name).ToList();
+                var files = known.Count > 0 ? known : await LookupAsync(name, cancellationToken).ConfigureAwait(false);
+                foreach (var file in files)
+                    await DeleteFileAsync(file.Id, cancellationToken).ConfigureAwait(false);
+            }
+            await SaveCacheAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        });
+
+    private static DateTimeOffset? CreatedTime(DriveFile file) =>
+        DateTimeOffset.TryParse(file.Created, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var created) ? created : null;
+
     private async Task<T> LockedAsync<T>(Func<Task<T>> body)
     {
         await _gate.WaitAsync().ConfigureAwait(false);
@@ -165,11 +196,23 @@ public sealed partial class GoogleDriveTransport : ISyncTransport, ISyncTranspor
     // A 404 leaves the index alone: right after a write it can be lag, and a real delete reaches the index through the feed.
     private async Task<byte[]> DownloadAsync(DriveFile file, CancellationToken cancellationToken)
     {
-        using var response = await _api.SendAsync(
-            () => new HttpRequestMessage(HttpMethod.Get, $"{Files}/{Uri.EscapeDataString(file.Id)}?alt=media"),
-            cancellationToken,
-            DriveApi.UploadTimeout).ConfigureAwait(false);
-        return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        await _downloads.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var response = await _api.SendAsync(
+                () => new HttpRequestMessage(HttpMethod.Get, $"{Files}/{Uri.EscapeDataString(file.Id)}?alt=media"),
+                cancellationToken,
+                DriveApi.UploadTimeout).ConfigureAwait(false);
+            return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException)
+        {
+            throw new SyncTransportException(SyncTransportFailure.Transient, "Google Drive answered with something unexpected.", inner: ex);
+        }
+        finally
+        {
+            _downloads.Release();
+        }
     }
 
     /// <summary>The index's files for the name, or an exact lookup when the index has none. Refresh first.</summary>

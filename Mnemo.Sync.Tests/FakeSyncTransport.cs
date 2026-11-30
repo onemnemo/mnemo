@@ -11,6 +11,13 @@ public sealed class FakeSyncStore
 
     public long ListCalls { get; set; }
 
+    /// <summary>When set, objects carry the time they were written, as a real store reports it.</summary>
+    public Func<DateTimeOffset>? Clock { get; set; }
+
+    public Dictionary<string, DateTimeOffset> CreatedAt { get; } = new(StringComparer.Ordinal);
+
+    public int Deletes { get; set; }
+
     /// <summary>Names of the objects in the order they were written.</summary>
     public List<string> WriteOrder { get; } = new();
 }
@@ -30,7 +37,12 @@ public sealed class FakeSyncTransport : ISyncTransport
 
     public long MaxObjectBytes { get; set; } = 20 * 1024 * 1024;
 
-    public TransportCapabilities Capabilities => new(MaxObjectBytes);
+    public TransportCapabilities Capabilities => new(MaxObjectBytes) { MaxParallelReads = MaxParallelReads };
+
+    public int MaxParallelReads { get; set; } = 1;
+
+    /// <summary>Each read waits this long, as a real store's round trip does.</summary>
+    public TimeSpan ReadDelay { get; set; }
 
     /// <summary>A new object stays out of listings for this many list calls.</summary>
     public int ListLag { get; set; }
@@ -68,20 +80,30 @@ public sealed class FakeSyncTransport : ISyncTransport
             .Where(o => afterName is null || string.CompareOrdinal(o.Key, afterName) > 0)
             .Where(o => _store.ListCalls - _store.WrittenAt[o.Key] >= ListLag)
             .Where(o => HideFromListings?.Invoke(o.Key) != true)
-            .Select(o => new SyncObjectInfo(o.Key, o.Value.Length) { Tag = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o.Value).ToString(System.Globalization.CultureInfo.InvariantCulture) })
+            .Select(o => new SyncObjectInfo(o.Key, o.Value.Length)
+            {
+                Tag = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o.Value).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                Created = _store.CreatedAt.TryGetValue(o.Key, out var created) ? created : null,
+            })
             .ToList();
         return Task.FromResult(result);
     }
 
-    public Task<byte[]> GetAsync(string name, CancellationToken cancellationToken)
+    public async Task<byte[]> GetAsync(string name, CancellationToken cancellationToken)
     {
         Fail();
-        Gets.Add(name);
+        lock (Gets)
+            Gets.Add(name);
+        if (ReadDelay > TimeSpan.Zero)
+            await Task.Delay(ReadDelay, cancellationToken);
         if (FailGetFor?.Invoke(name) == true)
             throw new SyncTransportException(SyncTransportFailure.Transient, "The read timed out.");
-        return _store.Objects.TryGetValue(name, out var bytes)
-            ? Task.FromResult((byte[])bytes.Clone())
-            : throw new SyncTransportException(SyncTransportFailure.NotFound, name);
+        lock (_store)
+        {
+            return _store.Objects.TryGetValue(name, out var bytes)
+                ? (byte[])bytes.Clone()
+                : throw new SyncTransportException(SyncTransportFailure.NotFound, name);
+        }
     }
 
     public Task<bool> PutNewAsync(string name, ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
@@ -97,6 +119,8 @@ public sealed class FakeSyncTransport : ISyncTransport
         _store.Objects[name] = data.ToArray();
         _store.WriteOrder.Add(name);
         _store.WrittenAt[name] = _store.ListCalls;
+        if (_store.Clock is { } clock)
+            _store.CreatedAt[name] = clock();
         if (LoseNextPutReply)
         {
             LoseNextPutReply = false;
@@ -108,7 +132,8 @@ public sealed class FakeSyncTransport : ISyncTransport
     public Task DeleteAsync(string name, CancellationToken cancellationToken)
     {
         Fail();
-        _store.Objects.Remove(name);
+        if (_store.Objects.Remove(name))
+            _store.Deletes++;
         return Task.CompletedTask;
     }
 
