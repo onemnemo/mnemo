@@ -98,6 +98,9 @@ internal sealed partial class SyncRun
             .ToHashSet(StringComparer.Ordinal);
     }
 
+    /// <summary>How many ancestors beyond its base a record carries for later merges.</summary>
+    internal const int MaxOlderBases = 4;
+
     /// <summary>
     /// Records a local edit. The new record descends from every head the device holds, so it
     /// replaces them all, and the value it started from is its merge base.
@@ -113,9 +116,17 @@ internal sealed partial class SyncRun
             known = VersionVector.Join(known, head.Vv);
         var newest = state.Heads.OrderByDescending(h => h.Hlc, StringComparer.Ordinal).FirstOrDefault();
         var older = new List<SyncAncestor>();
+        // The heads this edit replaces are its ancestors too. After a merge they are what the other
+        // devices last sent, which is the closest base a later merge with them can find.
+        foreach (var head in state.Heads.OrderByDescending(h => h.Hlc, StringComparer.Ordinal))
+        {
+            if (state.Heads.Count > 1 && head.Body is not null)
+                older.Add(new SyncAncestor(head.Vv, head.Body));
+        }
         if (newest?.BaseVv is not null && newest.BaseBody is not null)
             older.Add(new SyncAncestor(newest.BaseVv, newest.BaseBody));
         older.AddRange(newest?.OlderBases ?? new List<SyncAncestor>());
+        older = older.DistinctBy(o => string.Join(",", o.Vv.OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => v.Key + ":" + v.Value))).ToList();
 
         var record = new SyncRecord(
             adapter.Kind,
@@ -127,7 +138,7 @@ internal sealed partial class SyncRun
             body,
             known.Count > 0 && state.Body is not null ? known : null,
             state.Body,
-            older.Take(2).ToList());
+            older.Take(MaxOlderBases).ToList());
         state.Heads = new List<SyncRecord> { record };
         state.Body = body;
         state.Deleted = body is null;

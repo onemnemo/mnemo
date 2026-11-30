@@ -21,7 +21,15 @@ public enum SyncApplyStatus
 
 /// <param name="Status">What happened.</param>
 /// <param name="StoredBody">The projection read back after the write, null when the entity is now deleted.</param>
-public sealed record SyncApplyResult(SyncApplyStatus Status, string? StoredBody = null);
+public sealed record SyncApplyResult(SyncApplyStatus Status, string? StoredBody = null)
+{
+    /// <summary>
+    /// The adapter could not store the body as given and stored <see cref="StoredBody"/> instead, for
+    /// example a folder move that would close a loop. The engine sends the stored body as a local
+    /// edit, so the other devices end up with it too.
+    /// </summary>
+    public bool Corrected { get; init; }
+}
 
 /// <summary>Inputs of a three-way merge of two live versions.</summary>
 /// <param name="BaseBody">The nearest common ancestor, null when none is known.</param>
@@ -31,7 +39,14 @@ public sealed record SyncMergeInput(
     string LocalBody,
     string LocalHlc,
     string RemoteBody,
-    string RemoteHlc);
+    string RemoteHlc)
+{
+    /// <summary>
+    /// Older common ancestors than <see cref="BaseBody"/>, newest first. A part of an entity that one
+    /// side still holds as it was in any of them is unchanged on that side.
+    /// </summary>
+    public IReadOnlyList<string> OlderBaseBodies { get; init; } = Array.Empty<string>();
+}
 
 /// <summary>
 /// Owns one kind of entity: reads it out of the local stores and writes remote versions back

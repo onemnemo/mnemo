@@ -31,10 +31,10 @@ internal static class SyncResolver
         if (heads.Count == 1)
             return heads[0].Body;
 
-        // Live edits merge with each other first. A delete is only weighed against the result, so
-        // a delete that sorts between two edits cannot swallow one of them.
+        // Heads never contain one another, so a delete among them was made without seeing the
+        // live edits. The edits win whatever the stamps say: a delete never removes words it did
+        // not see.
         var live = heads.Where(h => !h.Deleted).OrderBy(h => h.Hlc, StringComparer.Ordinal).ToList();
-        var newestDelete = heads.Where(h => h.Deleted).Select(h => h.Hlc).DefaultIfEmpty(null).Max(StringComparer.Ordinal);
         if (live.Count == 0)
             return null;
 
@@ -44,36 +44,33 @@ internal static class SyncResolver
         for (var i = 1; i < live.Count; i++)
         {
             var next = live[i];
-            body = adapter.Merge(new SyncMergeInput(entityId, ChooseBase(heads, vv, next.Vv), body, hlc, next.Body!, next.Hlc));
+            var bases = CommonBases(heads, vv, next.Vv);
+            body = adapter.Merge(new SyncMergeInput(entityId, bases.FirstOrDefault(), body, hlc, next.Body!, next.Hlc)
+            {
+                OlderBaseBodies = bases.Skip(1).ToList(),
+            });
             hlc = next.Hlc;
             vv = VersionVector.Join(vv, next.Vv);
         }
-
-        // The newer stamp wins, so a later edit revives a deleted entity.
-        return newestDelete is not null && Hlc.Compare(newestDelete, hlc) > 0 ? null : body;
+        return body;
     }
 
     /// <summary>
-    /// The merge base is the newest recorded ancestor of both sides. The candidates are the bases
-    /// the heads carry, so every device picks the same one.
+    /// The recorded ancestors of both sides. The first is the merge base, the newest of them. The rest
+    /// are only those the base does not contain: common ancestors from a criss-cross history. An ancestor
+    /// of the base itself is left out, because a side that matches it reverted to it, and that revert is
+    /// an edit. The candidates are the bases the heads carry, so every device finds the same ones in the
+    /// same order.
     /// </summary>
-    private static string? ChooseBase(List<SyncRecord> heads, Dictionary<string, long> left, Dictionary<string, long> right)
+    private static List<string> CommonBases(List<SyncRecord> heads, Dictionary<string, long> left, Dictionary<string, long> right)
     {
-        Dictionary<string, long>? bestVv = null;
-        string? bestBody = null;
+        var found = new List<(Dictionary<string, long> Vv, string Body)>();
 
         void Consider(Dictionary<string, long>? vv, string? body)
         {
             if (vv is null || body is null || !VersionVector.IsCommonAncestor(vv, left, right))
                 return;
-            var total = VersionVector.Total(vv);
-            if (bestVv is null
-                || total > VersionVector.Total(bestVv)
-                || (total == VersionVector.Total(bestVv) && string.CompareOrdinal(body, bestBody) > 0))
-            {
-                bestVv = vv;
-                bestBody = body;
-            }
+            found.Add((vv, body));
         }
 
         foreach (var head in heads)
@@ -82,6 +79,21 @@ internal static class SyncResolver
             foreach (var older in head.OlderBases ?? new List<SyncAncestor>())
                 Consider(older.Vv, older.Body);
         }
-        return bestBody;
+        var ordered = found
+            .OrderByDescending(f => VersionVector.Total(f.Vv))
+            .ThenByDescending(f => f.Body, StringComparer.Ordinal)
+            .ToList();
+        if (ordered.Count == 0)
+            return new List<string>();
+        var chosen = ordered[0];
+        var result = new List<string> { chosen.Body };
+        foreach (var candidate in ordered.Skip(1))
+        {
+            if (VersionVector.Compare(candidate.Vv, chosen.Vv) is VersionOrder.Before or VersionOrder.Equal)
+                continue;
+            if (!result.Contains(candidate.Body, StringComparer.Ordinal))
+                result.Add(candidate.Body);
+        }
+        return result;
     }
 }

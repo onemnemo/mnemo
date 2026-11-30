@@ -20,8 +20,9 @@ public sealed record SyncAncestor(Dictionary<string, long> Vv, string Body);
 /// ancestor, and the writer's own previous version is a real ancestor it can merge against.
 /// </param>
 /// <param name="OlderBases">
-/// The two versions before the base. Two quick edits on each of two devices leave no single base
-/// that both sides contain, and a longer chain gives the merge one that they do.
+/// Earlier versions than the base, newest first: the versions before it and the heads it merged.
+/// Two quick edits on each of two devices leave no single base that both sides contain, and a
+/// longer chain gives the merge one that they do.
 /// </param>
 public sealed record SyncRecord(
     string Kind,

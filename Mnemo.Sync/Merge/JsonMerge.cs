@@ -37,10 +37,11 @@ public static class JsonMerge
         string remoteJson,
         string remoteHlc,
         string blocksProperty = "blocks",
-        string idProperty = "id") =>
+        string idProperty = "id",
+        IReadOnlyList<string>? olderBases = null) =>
         Canonical(MergeKeyedDocument(
             AsObject(baseJson), AsObject(localJson), localHlc, AsObject(remoteJson), remoteHlc,
-            new[] { new KeyedArray(blocksProperty, idProperty) }, keepBothOnClash: true));
+            new[] { new KeyedArray(blocksProperty, idProperty) }, keepBothOnClash: true, olderBases));
 
     /// <summary>An array of objects that are told apart by one id property.</summary>
     public readonly record struct KeyedArray(string Property, string IdProperty);
@@ -50,6 +51,8 @@ public static class JsonMerge
     /// and edges of a mind map. Items merge by id. With <paramref name="keepBothOnClash"/> false an
     /// item changed differently on both sides takes the newer stamp, which suits items whose ids are
     /// validated elsewhere and cannot carry a copy. An edit beats a delete either way.
+    /// <paramref name="olderBases"/> are older common ancestors, newest first. An item one side still
+    /// holds as it was in one of them is unchanged on that side, so the other side's version wins whole.
     /// </summary>
     public static JsonObject MergeKeyedDocument(
         JsonObject b,
@@ -58,8 +61,10 @@ public static class JsonMerge
         JsonObject r,
         string remoteHlc,
         IReadOnlyList<KeyedArray> arrays,
-        bool keepBothOnClash)
+        bool keepBothOnClash,
+        IReadOnlyList<string>? olderBases = null)
     {
+        var older = (olderBases ?? Array.Empty<string>()).Select(AsObject).ToList();
         var result = MergeFields(b, l, localHlc, r, remoteHlc, skip: null, skipMany: arrays.Select(a => a.Property).ToHashSet(StringComparer.Ordinal));
         var stamps = Hlc.Compare(localHlc, remoteHlc);
 
@@ -68,14 +73,18 @@ public static class JsonMerge
             if (l[blocksProperty] is null && r[blocksProperty] is null
                 && Index(b[blocksProperty] as JsonArray, idProperty).Count == 0)
                 continue;
+            var history = new List<Dictionary<string, JsonNode>> { Index(b[blocksProperty] as JsonArray, idProperty) };
+            history.AddRange(older.Select(o => Index(o[blocksProperty] as JsonArray, idProperty)));
             result[blocksProperty] = MergeArray(
                 b[blocksProperty] as JsonArray, l[blocksProperty] as JsonArray, r[blocksProperty] as JsonArray,
-                idProperty, stamps, keepBothOnClash);
+                idProperty, stamps, keepBothOnClash, history);
         }
         return result;
     }
 
-    private static JsonArray MergeArray(JsonArray? b, JsonArray? l, JsonArray? r, string idProperty, int stamps, bool keepBothOnClash)
+    private static JsonArray MergeArray(
+        JsonArray? b, JsonArray? l, JsonArray? r, string idProperty, int stamps, bool keepBothOnClash,
+        List<Dictionary<string, JsonNode>>? history = null)
     {
         var localWins = stamps > 0;
         var baseBlocks = Index(b, idProperty);
@@ -107,6 +116,10 @@ public static class JsonMerge
             {
                 Add(chosen, id, lb ?? rb);
             }
+            else if (Stale(history, id, lb, rb) is { } stale)
+            {
+                Add(chosen, id, stale == 0 ? rb : lb);
+            }
             else if (!keepBothOnClash)
             {
                 Add(chosen, id, localWins ? lb : rb);
@@ -134,6 +147,33 @@ public static class JsonMerge
         foreach (var id in order)
             array.Add(chosen[id].DeepClone());
         return array;
+    }
+
+    /// <summary>
+    /// Which side still holds an item as some common ancestor had it: 0 for local, 1 for remote, null
+    /// when neither does. When both do, the side that matches the older ancestor is the stale one, so
+    /// the answer does not depend on which side is called local.
+    /// </summary>
+    private static int? Stale(List<Dictionary<string, JsonNode>>? history, string id, JsonNode lb, JsonNode rb)
+    {
+        if (history is null)
+            return null;
+        int Age(JsonNode side)
+        {
+            for (var i = 0; i < history.Count; i++)
+            {
+                if (history[i].TryGetValue(id, out var past) && JsonNode.DeepEquals(past, side))
+                    return i;
+            }
+            return -1;
+        }
+        var local = Age(lb);
+        var remote = Age(rb);
+        if (local < 0 && remote < 0)
+            return null;
+        if (remote < 0 || (local >= 0 && local > remote))
+            return 0;
+        return 1;
     }
 
     /// <summary>
