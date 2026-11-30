@@ -368,8 +368,9 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
     section: "app",
     page: "sync",
     groups: [],
-    // Hidden where the host cannot keep the sign-in safe, since nothing on the page would work.
-    visible: (context) => context.syncAvailable,
+    // Hidden where the host cannot keep the sign-in safe, since nothing on the page would work. Sync does
+    // not include databases, so it is a developer mode feature, but a library with sync on keeps the page.
+    visible: (context) => context.syncAvailable && (context.developerMode || context.syncOn === true),
   },
 
   {

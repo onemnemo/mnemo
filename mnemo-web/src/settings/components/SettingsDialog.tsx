@@ -9,7 +9,7 @@ import { visibleCategories } from "@/settings/schema"
 import { searchCategories, searchSettings } from "@/settings/search"
 import { useSettingsStore, useSettingValue } from "@/settings/store"
 import type { SettingsPageId } from "@/settings/types"
-import { syncAvailable as isSyncAvailable } from "@/sync/presentation"
+import { syncAvailable as isSyncAvailable, syncTurnedOn } from "@/sync/presentation"
 import { useSyncStore } from "@/sync/store"
 
 import { SelectControl } from "./controls/SelectControl"
@@ -50,9 +50,10 @@ export function SettingsDialog() {
   const developerGateUnlocked = useSettingValue("App.DeveloperModeGateUnlocked", false)
   const developerMode = useSettingValue("App.DeveloperMode", false)
   const syncAvailable = useSyncStore((state) => isSyncAvailable(state.status))
+  const syncOn = useSyncStore((state) => syncTurnedOn(state.status))
   const context = useMemo(
-    () => ({ developerGateUnlocked, developerMode, syncAvailable }),
-    [developerGateUnlocked, developerMode, syncAvailable],
+    () => ({ developerGateUnlocked, developerMode, syncAvailable, syncOn }),
+    [developerGateUnlocked, developerMode, syncAvailable, syncOn],
   )
 
   const categories = visibleCategories(context)
@@ -86,6 +87,8 @@ export function SettingsDialog() {
 
   const title = selected ? t("Settings", selected.title) : ""
   const Page = selected?.page ? CATEGORY_PAGES[selected.page] : null
+  // Sync's steps replace the page title with their own under a Back link.
+  const ownsHeader = selected?.page === "sync"
 
   return (
     <Modal
@@ -139,7 +142,7 @@ export function SettingsDialog() {
               {selected.section === "modules" ? (
                 <ModuleHead icon={selected.icon} title={title} />
               ) : null}
-              <SettingsPageShell title={selected.section === "modules" ? undefined : title}>
+              <SettingsPageShell title={selected.section === "modules" || ownsHeader ? undefined : title}>
                 {Page ? (
                   <Page />
                 ) : (

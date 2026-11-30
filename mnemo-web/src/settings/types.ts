@@ -8,6 +8,8 @@ export interface SettingsSchemaContext {
   developerMode: boolean
   /** The host can sync on this platform, revealing the Sync category. */
   syncAvailable: boolean
+  /** Sync is turned on for this library, so its page stays reachable to turn it off. */
+  syncOn?: boolean
 }
 
 export interface Labelled {

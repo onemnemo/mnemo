@@ -34,6 +34,8 @@ import {
   Captions,
   ClipboardPaste,
   Clock,
+  Cloud,
+  CloudOff,
   Columns3,
   Copy,
   CopyPlus,
@@ -247,6 +249,8 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
 
   play: Play,
   clock: Clock,
+  cloud: Cloud,
+  "cloud-off": CloudOff,
   flame: Flame,
   "calendar-days": CalendarDays,
   "calendar-clock": CalendarClock,
