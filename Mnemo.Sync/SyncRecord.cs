@@ -38,3 +38,21 @@ public sealed record SyncRecord(
 
 /// <summary>All records one device wrote in one sync run, stored as one remote object.</summary>
 public sealed record SyncChangeset(string DeviceId, long Seq, List<SyncRecord> Records);
+
+/// <summary>
+/// Everything one device held at the end of a run, so a device that is far behind can start from it
+/// instead of reading every changeset. It covers each device's changesets up to <paramref name="Cursors"/>,
+/// and its own up to <paramref name="OwnSeq"/>.
+/// </summary>
+/// <param name="Format">Raised when the layout changes. A reader skips a format it does not know.</param>
+/// <param name="Records">Every entity's heads and every record still waiting to apply.</param>
+public sealed record SyncSnapshot(
+    int Format,
+    string DeviceId,
+    long N,
+    Dictionary<string, long> Cursors,
+    long OwnSeq,
+    List<SyncRecord> Records)
+{
+    public const int CurrentFormat = 1;
+}

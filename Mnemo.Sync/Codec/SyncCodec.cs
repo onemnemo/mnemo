@@ -18,9 +18,33 @@ public static class SyncCodec
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public static byte[] Pack(SyncChangeset changeset)
+    public static byte[] Pack(SyncChangeset changeset) => PackJson(changeset);
+
+    public static byte[] PackSnapshot(SyncSnapshot snapshot) => PackJson(snapshot);
+
+    /// <summary>The snapshot, or null when it is in a format this version does not know.</summary>
+    public static SyncSnapshot? UnpackSnapshot(ReadOnlySpan<byte> packed)
     {
-        var json = JsonSerializer.SerializeToUtf8Bytes(changeset, Json);
+        try
+        {
+            var json = Expand(packed);
+            using (var document = JsonDocument.Parse(json))
+            {
+                if (!document.RootElement.TryGetProperty("format", out var format) || format.GetInt32() != SyncSnapshot.CurrentFormat)
+                    return null;
+            }
+            return JsonSerializer.Deserialize<SyncSnapshot>(json, Json)
+                ?? throw new SyncIntegrityException("The snapshot is empty.");
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException or InvalidOperationException or FormatException)
+        {
+            throw new SyncIntegrityException("The snapshot is malformed.", ex);
+        }
+    }
+
+    private static byte[] PackJson<T>(T value)
+    {
+        var json = JsonSerializer.SerializeToUtf8Bytes(value, Json);
         using var compressed = new MemoryStream();
         using (var brotli = new BrotliStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
             brotli.Write(json);
@@ -44,7 +68,11 @@ public static class SyncCodec
         }
     }
 
-    private static SyncChangeset UnpackCore(ReadOnlySpan<byte> packed)
+    private static SyncChangeset UnpackCore(ReadOnlySpan<byte> packed) =>
+        JsonSerializer.Deserialize<SyncChangeset>(Expand(packed), Json)
+            ?? throw new SyncIntegrityException("The changeset is empty.");
+
+    private static byte[] Expand(ReadOnlySpan<byte> packed)
     {
         if (packed.Length < 4)
             throw new SyncIntegrityException("The changeset is too short.");
@@ -64,8 +92,7 @@ public static class SyncCodec
                 throw new SyncIntegrityException("The changeset expands past the size limit.");
             json.Write(buffer, 0, read);
         }
-        return JsonSerializer.Deserialize<SyncChangeset>(json.ToArray(), Json)
-            ?? throw new SyncIntegrityException("The changeset is empty.");
+        return json.ToArray();
     }
 
     /// <summary>An asset's bytes behind a length prefix, padded like a changeset. Images are not recompressed.</summary>

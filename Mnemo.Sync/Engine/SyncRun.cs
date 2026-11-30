@@ -99,6 +99,8 @@ internal sealed partial class SyncRun
         await Profile.TimeAsync("blobs.download", () => DownloadWantedAsync(ct)).ConfigureAwait(false);
 
         await Profile.TimeAsync("upload", () => UploadAsync(ct)).ConfigureAwait(false);
+        await Profile.TimeAsync("snapshot", () => WriteSnapshotAsync(ct)).ConfigureAwait(false);
+        await Profile.TimeAsync("cleanup", () => CleanupAsync(ct)).ConfigureAwait(false);
         return new SyncRunResult(
             _emitted, _fetched, _applied, _merged, _state.Pending.Count, _state.Quarantined.Count, _failed,
             _blobsUploaded, _blobsDownloaded, _state.WantedBlobs.Count, _blobsRejected, _blobsSkipped)
@@ -149,10 +151,24 @@ internal sealed partial class SyncRun
     /// </summary>
     private async Task CheckIdentityAsync(CancellationToken ct)
     {
-        var own = await _transport.ListAsync($"devices/{_state.DeviceId}/c/", null, ct).ConfigureAwait(false);
+        // The newest changeset always stays, so it is usually what shows this. A listing can trail a
+        // write, so old changesets deleted past this copy's next number, or a snapshot that covers
+        // it, show it too.
+        var own = await _transport.ListAsync($"devices/{_state.DeviceId}/", null, ct).ConfigureAwait(false);
+        var lowest = long.MaxValue;
         foreach (var info in own)
         {
-            if (TryParseSeq(info.Name, out var seq) && seq >= _state.NextSeq)
+            var ahead = false;
+            if (TryParseChangeset(info.Name, out _, out var seq))
+            {
+                ahead = seq >= _state.NextSeq;
+                lowest = Math.Min(lowest, seq);
+            }
+            else if (TryParseSnapshot(info.Name, out _, out _, out var covered))
+            {
+                ahead = covered >= _state.NextSeq;
+            }
+            if (ahead || (lowest != long.MaxValue && lowest > _state.NextSeq))
             {
                 throw new SyncPausedException(
                     SyncPauseReason.DeviceIdentityConflict,
