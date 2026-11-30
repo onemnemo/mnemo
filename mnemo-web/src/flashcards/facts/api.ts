@@ -45,6 +45,11 @@ export function saveFact(body: SaveFactDto): Promise<FactSavedDto> {
     : apiFetch<FactSavedDto>("/facts", json(body))
 }
 
+/** Drops the second version sync kept of one field, once someone has picked between the two. */
+export function clearSyncConflict(factId: string, fieldId: string): Promise<void> {
+  return apiSend(`/facts/${encodeURIComponent(factId)}/sync-conflicts/${encodeURIComponent(fieldId)}`, { method: "DELETE" })
+}
+
 export function deleteFacts(factIds: string[]): Promise<TrashActionDto> {
   return apiFetch<TrashActionDto>("/facts/delete", json({ factIds }))
 }

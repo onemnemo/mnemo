@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Dialog } from "radix-ui"
 
+import { ApiError } from "@/api/client"
 import { describeError } from "@/api/error-copy"
 import { onDirtyCheck } from "@/app/shutdown"
 import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
@@ -20,7 +21,7 @@ import type { CardEditorTarget } from "../editor/store"
 import { removalMessage } from "../occlusion/editor/chrome/removal"
 import { OcclusionLayout } from "../occlusion/editor/chrome/OcclusionLayout"
 import { useDiscardGuard } from "../useDiscardGuard"
-import { saveFact, useCardTypesQuery, useFactForCardQuery, useRefreshAfterFactWrite } from "./api"
+import { clearSyncConflict, saveFact, useCardTypesQuery, useFactForCardQuery, useRefreshAfterFactWrite } from "./api"
 import { CardCount } from "./components/CardCount"
 import { FactEditorHeader } from "./components/FactEditorHeader"
 import { FieldEditor } from "./components/FieldEditor"
@@ -69,12 +70,16 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
   // Hydrates once. A background refetch must not overwrite typed text.
   const loaded = fact.data
   const hydrated = useRef<string | null>(null)
+  const [conflicts, setConflicts] = useState<Record<string, string>>({})
   const baseline = useRef(snapshotFactDraft(emptyDraft(target.deckId, DEFAULT_TYPE_ID)))
   useEffect(() => {
     if (!loaded || hydrated.current === loaded.id) return
     hydrated.current = loaded.id
     const next = draftFromFact(loaded)
     setDraft(next)
+    // The marks belong to the values the draft starts from. Marks a later sync adds wait for the
+    // editor to open again, so they are never shown beside text they were not about.
+    setConflicts(loaded.syncConflicts ?? {})
     setHydratedOnce(true)
     baseline.current = snapshotFactDraft(next)
   }, [loaded])
@@ -117,6 +122,25 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
 
   const setValue = (fieldId: string, value: string) =>
     setDraft((current) => ({ ...current, values: { ...current.values, [fieldId]: value } }))
+
+  // Fields whose text two devices changed at once. Keeping the shown text settles one straight away.
+  // Taking the other text puts it in the field, and the server drops the mark when that is saved, so
+  // closing without saving leaves both versions where they were.
+  const settleConflict = (fieldId: string, choice: "other" | "keep") => {
+    const other = conflicts[fieldId]
+    if (other === undefined || !loaded) return
+    setConflicts(({ [fieldId]: _settled, ...rest }) => rest)
+    if (choice === "other") {
+      setValue(fieldId, other)
+      return
+    }
+    clearSyncConflict(loaded.id, fieldId).then(refresh, (error: unknown) => {
+      // Gone already, settled on another device or by a sync that arrived meanwhile.
+      if (error instanceof ApiError && error.status === 404) return refresh()
+      setConflicts((current) => ({ ...current, [fieldId]: other }))
+      toast.warning(fc("CardEditorSaveErrorTitle"), { description: describeError(t, error) })
+    })
+  }
 
   const attachFiles = async (fieldId: string, files: File[]) => {
     // Trimmed up front so no file uploads without room. The cap is enforced again in the updater.
@@ -361,6 +385,8 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
                     waiting={waiting.get(field.id)}
                     optional={optional.has(field.id)}
                     attachments={draft.media[field.id] ?? []}
+                    conflict={conflicts[field.id]}
+                    onConflict={(choice) => settleConflict(field.id, choice)}
                     onChange={(value) => setValue(field.id, value)}
                     onAttachFiles={(fieldId, files) => void attachFiles(fieldId, files)}
                     onRemoveAttachment={removeAttachment}

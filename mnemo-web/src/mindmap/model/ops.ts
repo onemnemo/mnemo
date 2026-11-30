@@ -58,6 +58,8 @@ export interface SetOp {
   collapsed?: boolean
   pinned?: boolean
   wh?: [number, number]
+  /** Drops the mark sync left when two devices changed the element's text at once. */
+  clear_sync_conflict?: boolean
 }
 
 export interface MoveOp {

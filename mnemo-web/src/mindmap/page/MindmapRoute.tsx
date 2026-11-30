@@ -493,7 +493,19 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
     [editor, openImageMenuFromPill, pickImage, scene, t],
   )
 
-  // An address that will not open is refused by the same check that follows a link.
+  const settleSyncConflict = useCallback(
+    (id: string, choice: "other" | "keep") => {
+      const other = scene?.elements.find((candidate) => candidate.id === id)?.syncConflict
+      if (other === undefined) {
+        return
+      }
+      const patch = choice === "other" ? { t: other, clear_sync_conflict: true } : { clear_sync_conflict: true }
+      const label = t("Mindmap", choice === "other" ? "SyncConflictUseOther" : "SyncConflictKeep")
+      void editor.apply([op.set(id, patch)], { label })
+    },
+    [editor, scene, t],
+  )
+
   const changeKind = useCallback(
     async (kind: NodeKind, on?: string) => {
       const id = on ?? (selection.primary?.kind === "element" ? selection.primary.id : null)
@@ -1451,6 +1463,7 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
               align={align}
               onKind={soleNode ? (kind) => void changeKind(kind) : null}
               actions={nodeActions}
+              onSyncConflict={settleSyncConflict}
             />
           </DockedEdgeContext.Provider>
         ) : null}
