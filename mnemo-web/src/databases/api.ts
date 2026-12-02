@@ -4,6 +4,9 @@ import { apiFetch, apiSend, ApiError } from "@/api/client"
 import type {
   AddDatabaseOptionDto,
   AddDatabasePropertyDto,
+  AddDatabaseViewDto,
+  AddViewFilterDto,
+  AddViewSortDto,
   CreateDatabaseDto,
   CreateDatabaseRowDto,
   DatabaseCreatedDto,
@@ -11,8 +14,12 @@ import type {
   DatabaseRowDto,
   EditDatabaseOptionDto,
   EditDatabasePropertyDto,
+  EditDatabaseViewDto,
+  EditViewFilterDto,
+  EditViewSortDto,
   MoveDatabaseOptionDto,
   MoveDatabaseRowDto,
+  MoveViewSortDto,
   SetDatabaseCellsDto,
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
@@ -236,6 +243,82 @@ export function moveDatabaseOption(
   return apiFetch<DatabaseDto>(`${optionPath(id, propertyId, optionId)}/position`, put(body))
 }
 
+// ---- Views, filters and sorts ---------------------------------------------------------------------
+
+const viewPath = (id: string, viewId: string) => `${path(id)}/views/${encodeURIComponent(viewId)}`
+const filterPath = (id: string, viewId: string, filterId: string) =>
+  `${viewPath(id, viewId)}/filters/${encodeURIComponent(filterId)}`
+const sortPath = (id: string, viewId: string, sortId: string) => `${viewPath(id, viewId)}/sorts/${encodeURIComponent(sortId)}`
+
+const del: RequestInit = { method: "DELETE" }
+
+/** Adds a view after the others. */
+export function addDatabaseView(id: string, request: AddDatabaseViewDto): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(`${path(id)}/views`, post({ name: request.name, layout: request.layout }))
+}
+
+/**
+ * Changes the keys named in `set` and removes the keys named in `clear`. `widths` merges into the stored
+ * widths and `group` replaces the whole group.
+ */
+export function editDatabaseView(id: string, viewId: string, change: EditDatabaseViewDto): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(viewPath(id, viewId), put({ set: change.set, clear: change.clear }))
+}
+
+/** Removes a view. The host refuses with 409 `database_last_view` when no other view this build can show would remain. */
+export function deleteDatabaseView(id: string, viewId: string): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(viewPath(id, viewId), del)
+}
+
+/** Copies a view, its filters and its sorts to the end of the view list. */
+export function duplicateDatabaseView(id: string, viewId: string): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(`${viewPath(id, viewId)}/duplicate`, post({}))
+}
+
+/** Adds a filter after the view's others. A condition that needs no value leaves `value` out. */
+export function addViewFilter(id: string, viewId: string, request: AddViewFilterDto): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(
+    `${viewPath(id, viewId)}/filters`,
+    post({ propertyId: request.propertyId, condition: request.condition, value: request.value }),
+  )
+}
+
+/** Changes the keys named in `set`, and removes the value when `clear` names it. */
+export function editViewFilter(id: string, viewId: string, filterId: string, change: EditViewFilterDto): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(filterPath(id, viewId, filterId), put({ set: change.set, clear: change.clear }))
+}
+
+export function deleteViewFilter(id: string, viewId: string, filterId: string): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(filterPath(id, viewId, filterId), del)
+}
+
+/** Adds a sort after the view's others. */
+export function addViewSort(id: string, viewId: string, request: AddViewSortDto): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(
+    `${viewPath(id, viewId)}/sorts`,
+    post({ propertyId: request.propertyId, direction: request.direction }),
+  )
+}
+
+export function editViewSort(id: string, viewId: string, sortId: string, change: EditViewSortDto): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(sortPath(id, viewId, sortId), put({ set: change.set, clear: change.clear }))
+}
+
+/** Moves a sort right after `afterSortId`, or to the start when it is absent. */
+export function moveViewSort(
+  id: string,
+  viewId: string,
+  sortId: string,
+  place: { afterSortId?: string } = {},
+): Promise<DatabaseDto> {
+  const body: MoveViewSortDto = { afterSortId: place.afterSortId ?? null }
+  return apiFetch<DatabaseDto>(`${sortPath(id, viewId, sortId)}/position`, put(body))
+}
+
+export function deleteViewSort(id: string, viewId: string, sortId: string): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(sortPath(id, viewId, sortId), del)
+}
+
 // ---- Queries --------------------------------------------------------------------------------------
 
 // A database or row that is gone will not come back on a retry.
@@ -423,5 +506,77 @@ export function useMoveDatabaseOption() {
   return useSchemaMutation(
     ({ databaseId, propertyId, optionId, ...place }: { databaseId: string; propertyId: string; optionId: string; afterOptionId?: string }) =>
       moveDatabaseOption(databaseId, propertyId, optionId, place),
+  )
+}
+
+export function useAddDatabaseView() {
+  return useSchemaMutation(({ databaseId, ...request }: { databaseId: string } & AddDatabaseViewDto) =>
+    addDatabaseView(databaseId, request),
+  )
+}
+
+export function useEditDatabaseView() {
+  return useSchemaMutation(
+    ({ databaseId, viewId, ...change }: { databaseId: string; viewId: string } & EditDatabaseViewDto) =>
+      editDatabaseView(databaseId, viewId, change),
+  )
+}
+
+export function useDeleteDatabaseView() {
+  return useSchemaMutation(({ databaseId, viewId }: { databaseId: string; viewId: string }) =>
+    deleteDatabaseView(databaseId, viewId),
+  )
+}
+
+export function useDuplicateDatabaseView() {
+  return useSchemaMutation(({ databaseId, viewId }: { databaseId: string; viewId: string }) =>
+    duplicateDatabaseView(databaseId, viewId),
+  )
+}
+
+export function useAddViewFilter() {
+  return useSchemaMutation(
+    ({ databaseId, viewId, ...request }: { databaseId: string; viewId: string } & AddViewFilterDto) =>
+      addViewFilter(databaseId, viewId, request),
+  )
+}
+
+export function useEditViewFilter() {
+  return useSchemaMutation(
+    ({ databaseId, viewId, filterId, ...change }: { databaseId: string; viewId: string; filterId: string } & EditViewFilterDto) =>
+      editViewFilter(databaseId, viewId, filterId, change),
+  )
+}
+
+export function useDeleteViewFilter() {
+  return useSchemaMutation(({ databaseId, viewId, filterId }: { databaseId: string; viewId: string; filterId: string }) =>
+    deleteViewFilter(databaseId, viewId, filterId),
+  )
+}
+
+export function useAddViewSort() {
+  return useSchemaMutation(
+    ({ databaseId, viewId, ...request }: { databaseId: string; viewId: string } & AddViewSortDto) =>
+      addViewSort(databaseId, viewId, request),
+  )
+}
+
+export function useEditViewSort() {
+  return useSchemaMutation(
+    ({ databaseId, viewId, sortId, ...change }: { databaseId: string; viewId: string; sortId: string } & EditViewSortDto) =>
+      editViewSort(databaseId, viewId, sortId, change),
+  )
+}
+
+export function useMoveViewSort() {
+  return useSchemaMutation(
+    ({ databaseId, viewId, sortId, ...place }: { databaseId: string; viewId: string; sortId: string; afterSortId?: string }) =>
+      moveViewSort(databaseId, viewId, sortId, place),
+  )
+}
+
+export function useDeleteViewSort() {
+  return useSchemaMutation(({ databaseId, viewId, sortId }: { databaseId: string; viewId: string; sortId: string }) =>
+    deleteViewSort(databaseId, viewId, sortId),
   )
 }

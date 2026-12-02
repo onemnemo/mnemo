@@ -16,6 +16,7 @@ namespace Mnemo.Host.Tests.Databases;
 /// siblings and unknown keys surviving as parsed JSON, minted ids, the view list a new property joins, and
 /// the Name property's protection.
 /// </summary>
+[Collection("Database id candidate source")]
 public sealed class DatabaseSchemaEndpointTests
 {
     private const string Properties =

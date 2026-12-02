@@ -23,7 +23,7 @@ namespace Mnemo.Host.Databases;
 /// changes: <c>set</c> for values and <c>clear</c> for keys to remove. Every route answers with the whole
 /// database.
 /// </summary>
-public static class DatabaseSchemaEndpoints
+public static partial class DatabaseSchemaEndpoints
 {
     private const int MaxName = 200;
     private const int MaxColor = 32;
@@ -46,6 +46,7 @@ public static class DatabaseSchemaEndpoints
             .RequireNotesMigrated().RequireLibraryReady();
         endpoints.MapPut("/api/databases/{id}/properties/{propertyId}/options/{optionId}/position", MoveOptionAsync)
             .RequireNotesMigrated().RequireLibraryReady();
+        endpoints.MapDatabaseViews();
     }
 
     // ---- Finding elements --------------------------------------------------------------------------

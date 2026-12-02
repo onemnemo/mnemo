@@ -956,3 +956,52 @@ export interface EditDatabaseOptionDto {
 export interface MoveDatabaseOptionDto {
   afterOptionId?: string | null
 }
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseViewDto.cs AddDatabaseViewDto. */
+export interface AddDatabaseViewDto {
+  name: string
+  layout: "table" | "board" | "list"
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseViewDto.cs EditDatabaseViewDto. `widths` merges, `group` replaces the whole group. */
+export interface EditDatabaseViewDto {
+  set?: {
+    name?: string
+    layout?: "table" | "board" | "list"
+    openIn?: "peek" | "page"
+    visible?: string[]
+    widths?: Record<string, number>
+    group?: { propertyId: string; hideEmpty?: boolean }
+  }
+  clear?: ("visible" | "widths" | "group")[]
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseViewDto.cs AddViewFilterDto. `value` is any JSON value except null. */
+export interface AddViewFilterDto {
+  propertyId: string
+  condition: string
+  value?: NonNullable<unknown>
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseViewDto.cs EditViewFilterDto. */
+export interface EditViewFilterDto {
+  set?: { propertyId?: string; condition?: string; value?: NonNullable<unknown> }
+  clear?: "value"[]
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseViewDto.cs AddViewSortDto. */
+export interface AddViewSortDto {
+  propertyId: string
+  direction: "asc" | "desc"
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseViewDto.cs EditViewSortDto. There are no `clear` keys. */
+export interface EditViewSortDto {
+  set?: { propertyId?: string; direction?: "asc" | "desc" }
+  clear?: never[]
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseViewDto.cs MoveViewSortDto. */
+export interface MoveViewSortDto {
+  afterSortId?: string | null
+}

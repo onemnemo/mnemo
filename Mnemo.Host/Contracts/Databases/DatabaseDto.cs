@@ -79,7 +79,9 @@ public sealed record CreateDatabaseRowDto(
 /// <summary>
 /// Cell changes for one row. <c>Set</c> maps property id to the new cell and replaces what is stored;
 /// <c>Clear</c> lists property ids to empty. A property named in both ends up set. Cells of other
-/// properties are untouched.
+/// properties are untouched. The edit bodies in this folder take <c>Set</c> and <c>Clear</c> like this
+/// instead of the whole object, so a key a change leaves out keeps its stored value, also one written by
+/// a newer build or another window.
 /// </summary>
 public sealed record SetDatabaseCellsDto(
     Dictionary<string, JsonElement>? Set,
