@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query"
+import { QueryClient, onlineManager } from "@tanstack/react-query"
 import { describe, expect, it } from "vitest"
 
 import type { NoteDto, NoteSummaryDto } from "@/api/types"
@@ -96,6 +96,26 @@ describe("syncNoteMetadata", () => {
 
     expect(syncNoteMetadata(queries, listKey, noteKey, "n1")).toBe(false)
     expect(queries.getQueryData<NoteDto>(noteKey)?.title).toBe("Title")
+  })
+
+  it("reports failure while the first read of the body is on its way, so it is read again", () => {
+    const queries = client([summary({ title: "Renamed" })], undefined)
+    void queries.fetchQuery({ queryKey: noteKey, queryFn: () => new Promise<NoteDto>(() => {}), staleTime: 0 })
+
+    expect(syncNoteMetadata(queries, listKey, noteKey, "n1")).toBe(false)
+  })
+
+  it("reports failure while a read of the body is paused, as when the window is offline", () => {
+    const queries = client([summary({ title: "Renamed" })], undefined)
+    onlineManager.setOnline(false)
+    try {
+      void queries.fetchQuery({ queryKey: noteKey, queryFn: () => Promise.resolve(open()), staleTime: 0 })
+      expect(queries.getQueryState(noteKey)?.fetchStatus).toBe("paused")
+
+      expect(syncNoteMetadata(queries, listKey, noteKey, "n1")).toBe(false)
+    } finally {
+      onlineManager.setOnline(true)
+    }
   })
 
   it("has nothing to do when the note is not cached", () => {

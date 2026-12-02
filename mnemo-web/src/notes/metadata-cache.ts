@@ -47,9 +47,10 @@ export function syncNoteMetadata(
   id: string,
 ): boolean {
   const body = client.getQueryState<NoteDto>(bodyKey)
-  if (body?.data === undefined) return true
-  // A body read in flight may have read the row before the write and would overwrite the copy.
-  if (body.fetchStatus === "fetching") return false
+  if (!body) return true
+  // A body read in flight or paused may have read the row before the write and would overwrite the copy.
+  if (body.fetchStatus !== "idle") return false
+  if (body.data === undefined) return true
   // Copying now would cancel the fresh read that an earlier write asked for.
   if (body.isInvalidated) return false
   // A list nobody watches is only marked stale by the invalidation and still holds the old rows.
