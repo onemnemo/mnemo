@@ -26,7 +26,7 @@ perf(notes): mint identity for a pasted run in one grouped step
   build and dependencies, `ci` is the workflows, and `revert` undoes an earlier commit.
 - Scope is the feature area: `notes`, `flashcards`, `mindmap`, `overview`, `settings`,
   `onboarding`, `host`, `web`, `chrome`, `i18n`, `dnd`, `stats`, `release`, `repo`, `transfer`,
-  `backup`, `pdf`, `proofing`, `keybinds`, `trash`, `app`, `sync`.
+  `backup`, `pdf`, `proofing`, `keybinds`, `trash`, `app`, `sync`, `databases`.
 - A new feature area may use a new scope. Add it to the scope list in the same pull request.
 - The subject says what changed for a user, not which function was edited.
 

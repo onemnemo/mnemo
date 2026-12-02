@@ -1,0 +1,1239 @@
+{
+  "note": "Shared by the C# and web tests. Cell and date json are compared as the source of truth for both codecs.",
+  "cells": [
+    {
+      "name": "text",
+      "json": "{\"t\":\"text\",\"v\":\"hello\"}",
+      "valid": true,
+      "canonical": "{\"t\":\"text\",\"v\":\"hello\"}"
+    },
+    {
+      "name": "text with unicode and quote",
+      "json": "{\"t\":\"text\",\"v\":\"caf\\u00e9 \\\"x\\\"\"}",
+      "valid": true,
+      "canonical": "{\"t\":\"text\",\"v\":\"café \\\"x\\\"\"}"
+    },
+    {
+      "name": "text with an emoji, a no-break space and a line separator",
+      "json": "{\"t\":\"text\",\"v\":\"a\\ud83d\\ude00\\u00a0b\\u2028c\"}",
+      "valid": true,
+      "canonical": "{\"t\":\"text\",\"v\":\"a\\uD83D\\uDE00\\u00A0b\\u2028c\"}",
+      "hostOnly": true
+    },
+    {
+      "name": "url",
+      "json": "{\"t\":\"url\",\"v\":\"https://example.com/a?b=1\"}",
+      "valid": true,
+      "canonical": "{\"t\":\"url\",\"v\":\"https://example.com/a?b=1\"}"
+    },
+    {
+      "name": "email",
+      "json": "{\"t\":\"email\",\"v\":\"a@b.co\"}",
+      "valid": true,
+      "canonical": "{\"t\":\"email\",\"v\":\"a@b.co\"}"
+    },
+    {
+      "name": "phone",
+      "json": "{\"t\":\"phone\",\"v\":\"+47 123 45 678\"}",
+      "valid": true,
+      "canonical": "{\"t\":\"phone\",\"v\":\"+47 123 45 678\"}"
+    },
+    {
+      "name": "empty text is valid and kept",
+      "json": "{\"t\":\"text\",\"v\":\"\"}",
+      "valid": true,
+      "canonical": "{\"t\":\"text\",\"v\":\"\"}"
+    },
+    {
+      "name": "key order is normalised",
+      "json": "{\"v\":\"x\",\"t\":\"text\"}",
+      "valid": true,
+      "canonical": "{\"t\":\"text\",\"v\":\"x\"}"
+    },
+    {
+      "name": "unknown keys beside t and v are kept",
+      "json": "{\"t\":\"text\",\"v\":\"x\",\"future\":{\"a\":[1,2]}}",
+      "valid": true,
+      "canonical": "{\"t\":\"text\",\"v\":\"x\",\"future\":{\"a\":[1,2]}}"
+    },
+    {
+      "name": "number",
+      "json": "{\"t\":\"number\",\"v\":1.5}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":1.5}"
+    },
+    {
+      "name": "integer",
+      "json": "{\"t\":\"number\",\"v\":42}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":42}"
+    },
+    {
+      "name": "negative",
+      "json": "{\"t\":\"number\",\"v\":-12.5}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":-12.5}"
+    },
+    {
+      "name": "zero",
+      "json": "{\"t\":\"number\",\"v\":0}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":0}"
+    },
+    {
+      "name": "negative zero becomes zero",
+      "json": "{\"t\":\"number\",\"v\":-0}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":0}"
+    },
+    {
+      "name": "negative zero with fraction spelling",
+      "json": "{\"t\":\"number\",\"v\":-0.0}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":0}"
+    },
+    {
+      "name": "trailing zero fraction",
+      "json": "{\"t\":\"number\",\"v\":1.0}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":1}"
+    },
+    {
+      "name": "exponent 21 has a plus",
+      "json": "{\"t\":\"number\",\"v\":1e+21}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":1e+21}"
+    },
+    {
+      "name": "exponent without a plus",
+      "json": "{\"t\":\"number\",\"v\":1e21}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":1e+21}"
+    },
+    {
+      "name": "exponent with plus and capital",
+      "json": "{\"t\":\"number\",\"v\":1E+21}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":1e+21}"
+    },
+    {
+      "name": "largest plain integer form",
+      "json": "{\"t\":\"number\",\"v\":123456789012345680000}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":123456789012345680000}"
+    },
+    {
+      "name": "written out below 1e21",
+      "json": "{\"t\":\"number\",\"v\":1e20}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":100000000000000000000}"
+    },
+    {
+      "name": "small exponent",
+      "json": "{\"t\":\"number\",\"v\":1e-7}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":1e-7}"
+    },
+    {
+      "name": "smallest plain decimal",
+      "json": "{\"t\":\"number\",\"v\":0.000001}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":0.000001}"
+    },
+    {
+      "name": "small written as decimal",
+      "json": "{\"t\":\"number\",\"v\":1e-6}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":0.000001}"
+    },
+    {
+      "name": "largest double",
+      "json": "{\"t\":\"number\",\"v\":1.7976931348623157e308}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":1.7976931348623157e+308}"
+    },
+    {
+      "name": "mantissa and exponent",
+      "json": "{\"t\":\"number\",\"v\":1.5e300}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":1.5e+300}"
+    },
+    {
+      "name": "smallest double",
+      "json": "{\"t\":\"number\",\"v\":5e-324}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":5e-324}"
+    },
+    {
+      "name": "2^53+1 rounds to a double",
+      "json": "{\"t\":\"number\",\"v\":9007199254740993}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":9007199254740992}"
+    },
+    {
+      "name": "shortest round trip digits",
+      "json": "{\"t\":\"number\",\"v\":0.30000000000000004}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":0.30000000000000004}"
+    },
+    {
+      "name": "longer than shortest",
+      "json": "{\"t\":\"number\",\"v\":0.10000000000000000001}",
+      "valid": true,
+      "canonical": "{\"t\":\"number\",\"v\":0.1}"
+    },
+    {
+      "name": "select",
+      "json": "{\"t\":\"select\",\"v\":\"k3m9x2ab\"}",
+      "valid": true,
+      "canonical": "{\"t\":\"select\",\"v\":\"k3m9x2ab\"}"
+    },
+    {
+      "name": "status",
+      "json": "{\"t\":\"status\",\"v\":\"k3m9x2ab\"}",
+      "valid": true,
+      "canonical": "{\"t\":\"status\",\"v\":\"k3m9x2ab\"}"
+    },
+    {
+      "name": "empty select is valid and kept",
+      "json": "{\"t\":\"select\",\"v\":\"\"}",
+      "valid": true,
+      "canonical": "{\"t\":\"select\",\"v\":\"\"}"
+    },
+    {
+      "name": "multi",
+      "json": "{\"t\":\"multi\",\"v\":[\"a\",\"b\",\"c\"]}",
+      "valid": true,
+      "canonical": "{\"t\":\"multi\",\"v\":[\"a\",\"b\",\"c\"]}"
+    },
+    {
+      "name": "multi order is kept",
+      "json": "{\"t\":\"multi\",\"v\":[\"z\",\"a\"]}",
+      "valid": true,
+      "canonical": "{\"t\":\"multi\",\"v\":[\"z\",\"a\"]}"
+    },
+    {
+      "name": "empty multi is valid and kept",
+      "json": "{\"t\":\"multi\",\"v\":[]}",
+      "valid": true,
+      "canonical": "{\"t\":\"multi\",\"v\":[]}"
+    },
+    {
+      "name": "check",
+      "json": "{\"t\":\"check\",\"v\":true}",
+      "valid": true,
+      "canonical": "{\"t\":\"check\",\"v\":true}"
+    },
+    {
+      "name": "unchecked is valid and kept",
+      "json": "{\"t\":\"check\",\"v\":false}",
+      "valid": true,
+      "canonical": "{\"t\":\"check\",\"v\":false}"
+    },
+    {
+      "name": "ref",
+      "json": "{\"t\":\"ref\",\"v\":[\"n1\",\"n2\"]}",
+      "valid": true,
+      "canonical": "{\"t\":\"ref\",\"v\":[\"n1\",\"n2\"]}"
+    },
+    {
+      "name": "date",
+      "json": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01\"}}",
+      "valid": true,
+      "canonical": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01\"}}"
+    },
+    {
+      "name": "date range with time and zone",
+      "json": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01T09:00\",\"end\":\"2026-03-01T17:30\",\"tz\":\"Europe/Oslo\"}}",
+      "valid": true,
+      "canonical": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01T09:00\",\"end\":\"2026-03-01T17:30\",\"tz\":\"Europe/Oslo\"}}"
+    },
+    {
+      "name": "date keys are ordered",
+      "json": "{\"t\":\"date\",\"v\":{\"tz\":\"Europe/Oslo\",\"end\":\"2026-03-02T10:00\",\"start\":\"2026-03-01T09:00\"}}",
+      "valid": true,
+      "canonical": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01T09:00\",\"end\":\"2026-03-02T10:00\",\"tz\":\"Europe/Oslo\"}}"
+    },
+    {
+      "name": "unknown keys inside a date are kept",
+      "json": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01\",\"future\":{\"a\":[1,2]},\"x\":null}}",
+      "valid": true,
+      "canonical": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01\",\"future\":{\"a\":[1,2]},\"x\":null}}"
+    },
+    {
+      "name": "unknown tag",
+      "json": "{\"t\":\"emoji\",\"v\":\"x\"}",
+      "valid": false,
+      "canonical": "{\"t\":\"emoji\",\"v\":\"x\"}"
+    },
+    {
+      "name": "unknown tag with unknown value shape",
+      "json": "{\"t\":\"formula\",\"v\":{\"expr\":\"a+b\"}}",
+      "valid": false,
+      "canonical": "{\"t\":\"formula\",\"v\":{\"expr\":\"a+b\"}}"
+    },
+    {
+      "name": "text with a number",
+      "json": "{\"t\":\"text\",\"v\":5}",
+      "valid": false,
+      "canonical": "{\"t\":\"text\",\"v\":5}"
+    },
+    {
+      "name": "text with null",
+      "json": "{\"t\":\"text\",\"v\":null}",
+      "valid": false,
+      "canonical": "{\"t\":\"text\",\"v\":null}"
+    },
+    {
+      "name": "url with a list",
+      "json": "{\"t\":\"url\",\"v\":[\"x\"]}",
+      "valid": false,
+      "canonical": "{\"t\":\"url\",\"v\":[\"x\"]}"
+    },
+    {
+      "name": "number as a string",
+      "json": "{\"t\":\"number\",\"v\":\"5\"}",
+      "valid": false,
+      "canonical": "{\"t\":\"number\",\"v\":\"5\"}"
+    },
+    {
+      "name": "number too large for a double",
+      "json": "{\"t\":\"number\",\"v\":1e400}",
+      "valid": false,
+      "canonical": null
+    },
+    {
+      "name": "select with a number",
+      "json": "{\"t\":\"select\",\"v\":3}",
+      "valid": false,
+      "canonical": "{\"t\":\"select\",\"v\":3}"
+    },
+    {
+      "name": "status with a list",
+      "json": "{\"t\":\"status\",\"v\":[\"a\"]}",
+      "valid": false,
+      "canonical": "{\"t\":\"status\",\"v\":[\"a\"]}"
+    },
+    {
+      "name": "multi with a repeated id",
+      "json": "{\"t\":\"multi\",\"v\":[\"a\",\"b\",\"a\"]}",
+      "valid": false,
+      "canonical": "{\"t\":\"multi\",\"v\":[\"a\",\"b\",\"a\"]}"
+    },
+    {
+      "name": "multi with a non-string",
+      "json": "{\"t\":\"multi\",\"v\":[\"a\",2]}",
+      "valid": false,
+      "canonical": "{\"t\":\"multi\",\"v\":[\"a\",2]}"
+    },
+    {
+      "name": "multi that is not a list",
+      "json": "{\"t\":\"multi\",\"v\":\"a\"}",
+      "valid": false,
+      "canonical": "{\"t\":\"multi\",\"v\":\"a\"}"
+    },
+    {
+      "name": "check as a string",
+      "json": "{\"t\":\"check\",\"v\":\"true\"}",
+      "valid": false,
+      "canonical": "{\"t\":\"check\",\"v\":\"true\"}"
+    },
+    {
+      "name": "check as a number",
+      "json": "{\"t\":\"check\",\"v\":1}",
+      "valid": false,
+      "canonical": "{\"t\":\"check\",\"v\":1}"
+    },
+    {
+      "name": "ref with a non-string",
+      "json": "{\"t\":\"ref\",\"v\":[1]}",
+      "valid": false,
+      "canonical": "{\"t\":\"ref\",\"v\":[1]}"
+    },
+    {
+      "name": "date end before start",
+      "json": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-02\",\"end\":\"2026-03-01\"}}",
+      "valid": false,
+      "canonical": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-02\",\"end\":\"2026-03-01\"}}"
+    },
+    {
+      "name": "date with seconds",
+      "json": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01T10:00:00\"}}",
+      "valid": false,
+      "canonical": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01T10:00:00\"}}"
+    },
+    {
+      "name": "date with an offset",
+      "json": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01T10:00+01:00\"}}",
+      "valid": false,
+      "canonical": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01T10:00+01:00\"}}"
+    },
+    {
+      "name": "date with a zone on a whole day",
+      "json": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01\",\"tz\":\"Europe/Oslo\"}}",
+      "valid": false,
+      "canonical": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01\",\"tz\":\"Europe/Oslo\"}}"
+    },
+    {
+      "name": "date without start",
+      "json": "{\"t\":\"date\",\"v\":{\"end\":\"2026-03-01\"}}",
+      "valid": false,
+      "canonical": "{\"t\":\"date\",\"v\":{\"end\":\"2026-03-01\"}}"
+    },
+    {
+      "name": "date start of the wrong type",
+      "json": "{\"t\":\"date\",\"v\":{\"start\":20260301}}",
+      "valid": false,
+      "canonical": "{\"t\":\"date\",\"v\":{\"start\":20260301}}"
+    },
+    {
+      "name": "date as a string",
+      "json": "{\"t\":\"date\",\"v\":\"2026-03-01\"}",
+      "valid": false,
+      "canonical": "{\"t\":\"date\",\"v\":\"2026-03-01\"}"
+    },
+    {
+      "name": "date with a key of the wrong type",
+      "json": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01\",\"tz\":5}}",
+      "valid": false,
+      "canonical": "{\"t\":\"date\",\"v\":{\"start\":\"2026-03-01\",\"tz\":5}}"
+    },
+    {
+      "name": "missing t",
+      "json": "{\"v\":\"x\"}",
+      "valid": false,
+      "canonical": "{\"v\":\"x\"}"
+    },
+    {
+      "name": "t of the wrong type",
+      "json": "{\"t\":5,\"v\":\"x\"}",
+      "valid": false,
+      "canonical": "{\"t\":5,\"v\":\"x\"}"
+    },
+    {
+      "name": "missing v",
+      "json": "{\"t\":\"text\"}",
+      "valid": false,
+      "canonical": "{\"t\":\"text\"}"
+    },
+    {
+      "name": "not an object",
+      "json": "\"text\"",
+      "valid": false,
+      "canonical": "\"text\""
+    },
+    {
+      "name": "null",
+      "json": "null",
+      "valid": false,
+      "canonical": "null"
+    },
+    {
+      "name": "a list",
+      "json": "[1,2]",
+      "valid": false,
+      "canonical": "[1,2]"
+    }
+  ],
+  "dates": [
+    {
+      "name": "day",
+      "json": {
+        "start": "2026-03-01"
+      },
+      "valid": true
+    },
+    {
+      "name": "wall time",
+      "json": {
+        "start": "2026-03-01T09:05"
+      },
+      "valid": true
+    },
+    {
+      "name": "day range",
+      "json": {
+        "start": "2026-03-01",
+        "end": "2026-03-04"
+      },
+      "valid": true
+    },
+    {
+      "name": "same start and end",
+      "json": {
+        "start": "2026-03-01T09:00",
+        "end": "2026-03-01T09:00"
+      },
+      "valid": true
+    },
+    {
+      "name": "wall range with a zone",
+      "json": {
+        "start": "2026-03-01T09:00",
+        "end": "2026-03-01T10:00",
+        "tz": "America/New_York"
+      },
+      "valid": true
+    },
+    {
+      "name": "a zone this machine may not know is kept",
+      "json": {
+        "start": "2026-03-01T09:00",
+        "tz": "Nowhere/Land"
+      },
+      "valid": true
+    },
+    {
+      "name": "leap day",
+      "json": {
+        "start": "2024-02-29"
+      },
+      "valid": true
+    },
+    {
+      "name": "year 0001",
+      "json": {
+        "start": "0001-01-01"
+      },
+      "valid": true
+    },
+    {
+      "name": "year 9999",
+      "json": {
+        "start": "9999-12-31T23:59"
+      },
+      "valid": true
+    },
+    {
+      "name": "midnight",
+      "json": {
+        "start": "2026-03-01T00:00"
+      },
+      "valid": true
+    },
+    {
+      "name": "last minute",
+      "json": {
+        "start": "2026-03-01T23:59"
+      },
+      "valid": true
+    },
+    {
+      "name": "unknown keys",
+      "json": {
+        "start": "2026-03-01",
+        "future": [
+          1,
+          2
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "February 30",
+      "json": {
+        "start": "2026-02-30"
+      },
+      "valid": false
+    },
+    {
+      "name": "29 February in a common year",
+      "json": {
+        "start": "2023-02-29"
+      },
+      "valid": false
+    },
+    {
+      "name": "month 13",
+      "json": {
+        "start": "2026-13-01"
+      },
+      "valid": false
+    },
+    {
+      "name": "year 0000",
+      "json": {
+        "start": "0000-01-01"
+      },
+      "valid": false
+    },
+    {
+      "name": "hour 24",
+      "json": {
+        "start": "2026-03-01T24:00"
+      },
+      "valid": false
+    },
+    {
+      "name": "minute 60",
+      "json": {
+        "start": "2026-03-01T10:60"
+      },
+      "valid": false
+    },
+    {
+      "name": "seconds",
+      "json": {
+        "start": "2026-03-01T10:00:00"
+      },
+      "valid": false
+    },
+    {
+      "name": "seconds on the end",
+      "json": {
+        "start": "2026-03-01T10:00",
+        "end": "2026-03-01T11:00:30"
+      },
+      "valid": false
+    },
+    {
+      "name": "Z suffix",
+      "json": {
+        "start": "2026-03-01T10:00Z"
+      },
+      "valid": false
+    },
+    {
+      "name": "offset suffix",
+      "json": {
+        "start": "2026-03-01T10:00+01:00"
+      },
+      "valid": false
+    },
+    {
+      "name": "short month",
+      "json": {
+        "start": "2026-3-01"
+      },
+      "valid": false
+    },
+    {
+      "name": "lowercase t",
+      "json": {
+        "start": "2026-03-01t10:00"
+      },
+      "valid": false
+    },
+    {
+      "name": "space instead of T",
+      "json": {
+        "start": "2026-03-01 10:00"
+      },
+      "valid": false
+    },
+    {
+      "name": "fullwidth digits",
+      "json": {
+        "start": "２０２６-03-01"
+      },
+      "valid": false
+    },
+    {
+      "name": "start day and end wall",
+      "json": {
+        "start": "2026-03-01",
+        "end": "2026-03-01T10:00"
+      },
+      "valid": false
+    },
+    {
+      "name": "start wall and end day",
+      "json": {
+        "start": "2026-03-01T10:00",
+        "end": "2026-03-02"
+      },
+      "valid": false
+    },
+    {
+      "name": "end before start",
+      "json": {
+        "start": "2026-03-02",
+        "end": "2026-03-01"
+      },
+      "valid": false
+    },
+    {
+      "name": "end minutes before start",
+      "json": {
+        "start": "2026-03-01T10:00",
+        "end": "2026-03-01T09:59"
+      },
+      "valid": false
+    },
+    {
+      "name": "zone on a day",
+      "json": {
+        "start": "2026-03-01",
+        "tz": "Europe/Oslo"
+      },
+      "valid": false
+    },
+    {
+      "name": "empty zone",
+      "json": {
+        "start": "2026-03-01T10:00",
+        "tz": ""
+      },
+      "valid": false
+    },
+    {
+      "name": "zone of the wrong type",
+      "json": {
+        "start": "2026-03-01T10:00",
+        "tz": 5
+      },
+      "valid": false
+    },
+    {
+      "name": "end of the wrong type",
+      "json": {
+        "start": "2026-03-01",
+        "end": 5
+      },
+      "valid": false
+    },
+    {
+      "name": "end null",
+      "json": {
+        "start": "2026-03-01",
+        "end": null
+      },
+      "valid": false
+    },
+    {
+      "name": "missing start",
+      "json": {
+        "end": "2026-03-01"
+      },
+      "valid": false
+    },
+    {
+      "name": "start of the wrong type",
+      "json": {
+        "start": 20260301
+      },
+      "valid": false
+    },
+    {
+      "name": "empty object",
+      "json": {},
+      "valid": false
+    },
+    {
+      "name": "a string",
+      "json": "2026-03-01",
+      "valid": false
+    },
+    {
+      "name": "null",
+      "json": null,
+      "valid": false
+    }
+  ],
+  "dateOrder": [
+    {
+      "name": "earlier day first",
+      "a": {
+        "start": "2026-03-01"
+      },
+      "b": {
+        "start": "2026-03-02"
+      },
+      "zone": "UTC",
+      "expected": -1
+    },
+    {
+      "name": "later day second",
+      "a": {
+        "start": "2026-03-02"
+      },
+      "b": {
+        "start": "2026-03-01"
+      },
+      "zone": "UTC",
+      "expected": 1
+    },
+    {
+      "name": "same day",
+      "a": {
+        "start": "2026-03-01"
+      },
+      "b": {
+        "start": "2026-03-01"
+      },
+      "zone": "UTC",
+      "expected": 0
+    },
+    {
+      "name": "a day before a wall time at the same instant",
+      "a": {
+        "start": "2026-03-01"
+      },
+      "b": {
+        "start": "2026-03-01T00:00",
+        "tz": "UTC"
+      },
+      "zone": "UTC",
+      "expected": -1
+    },
+    {
+      "name": "a wall time after a day at the same instant",
+      "a": {
+        "start": "2026-03-01T00:00",
+        "tz": "UTC"
+      },
+      "b": {
+        "start": "2026-03-01"
+      },
+      "zone": "UTC",
+      "expected": 1
+    },
+    {
+      "name": "no end before an end",
+      "a": {
+        "start": "2026-03-01"
+      },
+      "b": {
+        "start": "2026-03-01",
+        "end": "2026-03-02"
+      },
+      "zone": "UTC",
+      "expected": -1
+    },
+    {
+      "name": "an end after no end",
+      "a": {
+        "start": "2026-03-01",
+        "end": "2026-03-02"
+      },
+      "b": {
+        "start": "2026-03-01"
+      },
+      "zone": "UTC",
+      "expected": 1
+    },
+    {
+      "name": "shorter range first",
+      "a": {
+        "start": "2026-03-01",
+        "end": "2026-03-02"
+      },
+      "b": {
+        "start": "2026-03-01",
+        "end": "2026-03-05"
+      },
+      "zone": "UTC",
+      "expected": -1
+    },
+    {
+      "name": "same range",
+      "a": {
+        "start": "2026-03-01",
+        "end": "2026-03-02"
+      },
+      "b": {
+        "start": "2026-03-01",
+        "end": "2026-03-02"
+      },
+      "zone": "UTC",
+      "expected": 0
+    },
+    {
+      "name": "start wins over end",
+      "a": {
+        "start": "2026-03-02"
+      },
+      "b": {
+        "start": "2026-03-01",
+        "end": "2026-03-30"
+      },
+      "zone": "UTC",
+      "expected": 1
+    },
+    {
+      "name": "Oslo spring gap equals the time after it",
+      "a": {
+        "start": "2026-03-29T02:30",
+        "tz": "Europe/Oslo"
+      },
+      "b": {
+        "start": "2026-03-29T03:30",
+        "tz": "Europe/Oslo"
+      },
+      "zone": "UTC",
+      "expected": 0
+    },
+    {
+      "name": "Oslo spring gap is not before the hour that exists",
+      "a": {
+        "start": "2026-03-29T02:30",
+        "tz": "Europe/Oslo"
+      },
+      "b": {
+        "start": "2026-03-29T03:00",
+        "tz": "Europe/Oslo"
+      },
+      "zone": "UTC",
+      "expected": 1
+    },
+    {
+      "name": "Oslo autumn overlap takes the earlier instant",
+      "a": {
+        "start": "2026-10-25T02:30",
+        "tz": "Europe/Oslo"
+      },
+      "b": {
+        "start": "2026-10-25T00:30",
+        "tz": "UTC"
+      },
+      "zone": "UTC",
+      "expected": 0
+    },
+    {
+      "name": "Oslo autumn overlap is before the later one",
+      "a": {
+        "start": "2026-10-25T02:30",
+        "tz": "Europe/Oslo"
+      },
+      "b": {
+        "start": "2026-10-25T01:30",
+        "tz": "UTC"
+      },
+      "zone": "UTC",
+      "expected": -1
+    },
+    {
+      "name": "New York spring gap",
+      "a": {
+        "start": "2026-03-08T02:30",
+        "tz": "America/New_York"
+      },
+      "b": {
+        "start": "2026-03-08T07:30",
+        "tz": "UTC"
+      },
+      "zone": "UTC",
+      "expected": 0
+    },
+    {
+      "name": "New York autumn overlap takes the earlier instant",
+      "a": {
+        "start": "2026-11-01T01:30",
+        "tz": "America/New_York"
+      },
+      "b": {
+        "start": "2026-11-01T05:30",
+        "tz": "UTC"
+      },
+      "zone": "UTC",
+      "expected": 0
+    },
+    {
+      "name": "a day in Auckland starts the evening before in UTC",
+      "a": {
+        "start": "2026-06-15"
+      },
+      "b": {
+        "start": "2026-06-14T12:00",
+        "tz": "UTC"
+      },
+      "zone": "Pacific/Auckland",
+      "expected": -1
+    },
+    {
+      "name": "a day in Auckland is after the minute before it starts",
+      "a": {
+        "start": "2026-06-15"
+      },
+      "b": {
+        "start": "2026-06-14T11:59",
+        "tz": "UTC"
+      },
+      "zone": "Pacific/Auckland",
+      "expected": 1
+    },
+    {
+      "name": "a day in New York starts after UTC midnight",
+      "a": {
+        "start": "2026-06-15"
+      },
+      "b": {
+        "start": "2026-06-15T04:00",
+        "tz": "UTC"
+      },
+      "zone": "America/New_York",
+      "expected": -1
+    },
+    {
+      "name": "an unknown viewer zone is UTC",
+      "a": {
+        "start": "2026-06-15"
+      },
+      "b": {
+        "start": "2026-06-15T00:00",
+        "tz": "UTC"
+      },
+      "zone": "Nowhere/Land",
+      "expected": -1
+    },
+    {
+      "name": "an unknown value zone uses the viewer zone",
+      "a": {
+        "start": "2026-06-15T00:00",
+        "tz": "Nowhere/Land"
+      },
+      "b": {
+        "start": "2026-06-14T22:00",
+        "tz": "UTC"
+      },
+      "zone": "Europe/Oslo",
+      "expected": 0
+    },
+    {
+      "name": "year 0001 in a plus 14 zone clamps to the first instant",
+      "a": {
+        "start": "0001-01-01"
+      },
+      "b": {
+        "start": "0001-01-01T00:00",
+        "tz": "UTC"
+      },
+      "zone": "Etc/GMT-14",
+      "expected": -1
+    },
+    {
+      "name": "a range after a single day at the clamped instant",
+      "a": {
+        "start": "0001-01-01",
+        "end": "0001-01-01"
+      },
+      "b": {
+        "start": "0001-01-01"
+      },
+      "zone": "Etc/GMT-14",
+      "expected": 1
+    },
+    {
+      "name": "two times that both clamp to the last instant are equal",
+      "a": {
+        "start": "9999-12-31T23:59",
+        "tz": "Etc/GMT+12"
+      },
+      "b": {
+        "start": "9999-12-31T23:58",
+        "tz": "Etc/GMT+12"
+      },
+      "zone": "UTC",
+      "expected": 0
+    }
+  ],
+  "instants": [
+    {
+      "name": "day in UTC",
+      "value": {
+        "start": "2026-03-01"
+      },
+      "zone": "UTC",
+      "utc": "2026-03-01T00:00:00.000Z"
+    },
+    {
+      "name": "wall time in UTC",
+      "value": {
+        "start": "2026-03-01T09:05"
+      },
+      "zone": "UTC",
+      "utc": "2026-03-01T09:05:00.000Z"
+    },
+    {
+      "name": "day in Oslo in winter",
+      "value": {
+        "start": "2026-01-15"
+      },
+      "zone": "Europe/Oslo",
+      "utc": "2026-01-14T23:00:00.000Z"
+    },
+    {
+      "name": "day in Oslo in summer",
+      "value": {
+        "start": "2026-07-15"
+      },
+      "zone": "Europe/Oslo",
+      "utc": "2026-07-14T22:00:00.000Z"
+    },
+    {
+      "name": "wall time with its own zone",
+      "value": {
+        "start": "2026-07-15T12:00",
+        "tz": "America/New_York"
+      },
+      "zone": "Europe/Oslo",
+      "utc": "2026-07-15T16:00:00.000Z"
+    },
+    {
+      "name": "half hour zone",
+      "value": {
+        "start": "2026-01-01T00:00",
+        "tz": "Asia/Kolkata"
+      },
+      "zone": "UTC",
+      "utc": "2025-12-31T18:30:00.000Z"
+    },
+    {
+      "name": "Oslo spring gap moves forward",
+      "value": {
+        "start": "2026-03-29T02:30",
+        "tz": "Europe/Oslo"
+      },
+      "zone": "UTC",
+      "utc": "2026-03-29T01:30:00.000Z"
+    },
+    {
+      "name": "Oslo autumn overlap takes the earlier",
+      "value": {
+        "start": "2026-10-25T02:30",
+        "tz": "Europe/Oslo"
+      },
+      "zone": "UTC",
+      "utc": "2026-10-25T00:30:00.000Z"
+    },
+    {
+      "name": "Oslo just before the gap",
+      "value": {
+        "start": "2026-03-29T01:59",
+        "tz": "Europe/Oslo"
+      },
+      "zone": "UTC",
+      "utc": "2026-03-29T00:59:00.000Z"
+    },
+    {
+      "name": "Oslo at the end of the gap",
+      "value": {
+        "start": "2026-03-29T03:00",
+        "tz": "Europe/Oslo"
+      },
+      "zone": "UTC",
+      "utc": "2026-03-29T01:00:00.000Z"
+    },
+    {
+      "name": "Oslo after the overlap",
+      "value": {
+        "start": "2026-10-25T03:00",
+        "tz": "Europe/Oslo"
+      },
+      "zone": "UTC",
+      "utc": "2026-10-25T02:00:00.000Z"
+    },
+    {
+      "name": "New York spring gap moves forward",
+      "value": {
+        "start": "2026-03-08T02:30",
+        "tz": "America/New_York"
+      },
+      "zone": "UTC",
+      "utc": "2026-03-08T07:30:00.000Z"
+    },
+    {
+      "name": "New York autumn overlap takes the earlier",
+      "value": {
+        "start": "2026-11-01T01:30",
+        "tz": "America/New_York"
+      },
+      "zone": "UTC",
+      "utc": "2026-11-01T05:30:00.000Z"
+    },
+    {
+      "name": "New York after the overlap",
+      "value": {
+        "start": "2026-11-01T02:00",
+        "tz": "America/New_York"
+      },
+      "zone": "UTC",
+      "utc": "2026-11-01T07:00:00.000Z"
+    },
+    {
+      "name": "day in Auckland",
+      "value": {
+        "start": "2026-06-15"
+      },
+      "zone": "Pacific/Auckland",
+      "utc": "2026-06-14T12:00:00.000Z"
+    },
+    {
+      "name": "an unknown value zone uses the viewer zone",
+      "value": {
+        "start": "2026-01-15T12:00",
+        "tz": "Nope/Nope"
+      },
+      "zone": "Europe/Oslo",
+      "utc": "2026-01-15T11:00:00.000Z"
+    },
+    {
+      "name": "an unknown viewer zone is UTC",
+      "value": {
+        "start": "2026-01-15"
+      },
+      "zone": "Nope/Nope",
+      "utc": "2026-01-15T00:00:00.000Z"
+    },
+    {
+      "name": "year 0001 in a plus 14 zone clamps up",
+      "value": {
+        "start": "0001-01-01"
+      },
+      "zone": "Etc/GMT-14",
+      "utc": "0001-01-01T00:00:00.000Z"
+    },
+    {
+      "name": "year 0001 in UTC is the first instant",
+      "value": {
+        "start": "0001-01-01T00:00",
+        "tz": "UTC"
+      },
+      "zone": "UTC",
+      "utc": "0001-01-01T00:00:00.000Z"
+    },
+    {
+      "name": "year 0001 later in the day in a plus 14 zone",
+      "value": {
+        "start": "0001-01-02"
+      },
+      "zone": "Etc/GMT-14",
+      "utc": "0001-01-01T10:00:00.000Z"
+    },
+    {
+      "name": "year 0001 in a zone behind UTC",
+      "value": {
+        "start": "0001-01-01T03:00",
+        "tz": "Etc/GMT+5"
+      },
+      "zone": "UTC",
+      "utc": "0001-01-01T08:00:00.000Z"
+    },
+    {
+      "name": "year 0001 day in a zone behind UTC",
+      "value": {
+        "start": "0001-01-01"
+      },
+      "zone": "Etc/GMT+5",
+      "utc": "0001-01-01T05:00:00.000Z"
+    },
+    {
+      "name": "year 9999 in a minus 12 zone clamps down",
+      "value": {
+        "start": "9999-12-31T23:59",
+        "tz": "Etc/GMT+12"
+      },
+      "zone": "UTC",
+      "utc": "9999-12-31T23:59:59.999Z"
+    },
+    {
+      "name": "year 9999 in UTC",
+      "value": {
+        "start": "9999-12-31T23:59",
+        "tz": "UTC"
+      },
+      "zone": "UTC",
+      "utc": "9999-12-31T23:59:00.000Z"
+    }
+  ]
+}
