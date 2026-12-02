@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs } from '@/components/ui/tabs';
 import { tPlural } from '@/i18n/plural';
 import { useT } from '@/i18n/useT';
 import { cn } from '@/lib/utils';
@@ -13,6 +14,8 @@ export const DATABASE_BLOCK_ROW_LIMIT = 50;
 
 /** The one layout this build draws. Any other layout shows the Name column and a note. */
 const TABLE_LAYOUT = 'table';
+
+const BOARD_LAYOUT = 'board';
 
 type Load =
   | { readonly phase: 'loading' }
@@ -101,7 +104,7 @@ export function DatabaseHeader({
   if (title === null && viewTabs == null) return null;
   const untitled = title !== null && title.trim() === '';
   return (
-    <div className="mb-1.5">
+    <div className={viewTabs != null ? 'mb-2.5' : 'mb-1.5'}>
       {title !== null && (
         <div className={cn('min-h-7 text-[17px] leading-7 font-semibold', untitled ? 'text-ink-3' : 'text-ink')}>
           {untitled ? t('NotesEditor', 'DatabaseUntitled') : title}
@@ -112,7 +115,16 @@ export function DatabaseHeader({
   );
 }
 
-function RowsTable({ rows, nameColumn }: { rows: readonly DatabaseRowSummary[]; nameColumn: string }) {
+function RowsTable({
+  rows,
+  nameColumn,
+  underBar,
+}: {
+  rows: readonly DatabaseRowSummary[];
+  nameColumn: string;
+  /** The view tab bar already draws a rule above the table, so the header row keeps only its own bottom line. */
+  underBar: boolean;
+}) {
   const t = useT();
   return (
     <table className="w-full border-collapse text-left text-[15px] leading-6">
@@ -120,7 +132,7 @@ function RowsTable({ rows, nameColumn }: { rows: readonly DatabaseRowSummary[]; 
         <tr>
           <th
             scope="col"
-            className="border-y border-line px-1 py-1 text-[13px] leading-5 font-medium text-ink-3"
+            className={cn('border-line px-1 py-1 text-[13px] leading-5 font-medium text-ink-3', underBar ? 'border-b' : 'border-y')}
           >
             {nameColumn}
           </th>
@@ -144,26 +156,22 @@ function RowsTable({ rows, nameColumn }: { rows: readonly DatabaseRowSummary[]; 
 }
 
 /**
- * A database inside a note: its title, a slot for the view tabs, and a read-only table of the Name
+ * A database inside a note: its title, a tab for each view, and a read-only table of the Name
  * column. This block is a window onto the database and writes nothing, so it renders the same in an
  * editable note, a read-only one and the peek.
  */
-export function DatabaseBlock({
-  services,
-  databaseId,
-  viewTabs,
-}: {
-  services: DatabaseReadServices;
-  databaseId: string;
-  viewTabs?: ReactNode;
-}) {
+export function DatabaseBlock({ services, databaseId }: { services: DatabaseReadServices; databaseId: string }) {
   const t = useT();
   const { load, retry } = useDatabaseLoad(services, databaseId);
+  // Which view is shown is this block's own state and writes nothing.
+  const [selectedViewId, setSelectedViewId] = useState<string | null>(null);
+  const panelId = useId();
 
   if (load.phase === 'loading') {
     return (
       <div data-database-state="loading" role="status" aria-busy="true" aria-label={t('NotesEditor', 'DatabaseLoading')}>
         <Skeleton className="mb-2 h-5 w-40" />
+        <Skeleton data-database-tabs-placeholder className="mb-2.5 h-9 w-56" />
         <Skeleton className="h-6 w-full" />
         <Skeleton className="mt-1.5 h-6 w-full" />
         <Skeleton className="mt-1.5 h-6 w-full" />
@@ -191,22 +199,50 @@ export function DatabaseBlock({
   }
 
   const { database } = load;
+  const views = database.views;
+  const defaultViewName = (viewLayout: string): string =>
+    t(
+      'NotesEditor',
+      viewLayout === TABLE_LAYOUT ? 'DatabaseViewTable' : viewLayout === BOARD_LAYOUT ? 'DatabaseViewBoard' : 'DatabaseViewUntitled',
+    );
+  const selected = views.find((view) => view.id === selectedViewId) ?? views[0];
+  const layout = selected?.layout ?? '';
+  const selectedLabel = selected && (selected.name.trim() === '' ? defaultViewName(selected.layout) : selected.name);
   const shown = load.rows.slice(0, DATABASE_BLOCK_ROW_LIMIT);
   const more = Math.max(0, load.total - shown.length);
   return (
-    <div data-database-state="ready" data-database-layout={database.layout}>
-      <DatabaseHeader title={database.placement === 'page' ? null : database.title} viewTabs={viewTabs} />
-      <RowsTable rows={shown} nameColumn={t('NotesEditor', 'DatabaseNameColumn')} />
-      {more > 0 && (
-        <p data-database-more className="pt-1.5 text-[13px] text-ink-3">
-          {tPlural(t, 'NotesEditor', 'DatabaseMoreRows', more)}
-        </p>
-      )}
-      {database.layout !== TABLE_LAYOUT && (
-        <p data-database-layout-note className="pt-1.5 text-[13px] text-ink-3">
-          {t('NotesEditor', 'DatabaseLayoutNote')}
-        </p>
-      )}
+    <div data-database-state="ready" data-database-layout={layout}>
+      <DatabaseHeader
+        title={database.placement === 'page' ? null : database.title}
+        viewTabs={
+          selected && (
+            <Tabs
+              label={t('NotesEditor', 'DatabaseViews')}
+              value={selected.id}
+              onChange={setSelectedViewId}
+              panelId={panelId}
+              items={views.map((view) => ({
+                value: view.id,
+                label: view.name.trim() === '' ? defaultViewName(view.layout) : view.name,
+                icon: view.layout === TABLE_LAYOUT ? 'notes/table' : view.layout === BOARD_LAYOUT ? 'notes/database-board' : undefined,
+              }))}
+            />
+          )
+        }
+      />
+      <div {...(selected ? { role: 'tabpanel', id: panelId, 'aria-label': selectedLabel } : {})}>
+        <RowsTable rows={shown} nameColumn={t('NotesEditor', 'DatabaseNameColumn')} underBar={selected !== undefined} />
+        {more > 0 && (
+          <p data-database-more className="pt-1.5 text-[13px] text-ink-3">
+            {tPlural(t, 'NotesEditor', 'DatabaseMoreRows', more)}
+          </p>
+        )}
+        {layout !== TABLE_LAYOUT && (
+          <p data-database-layout-note className="pt-1.5 text-[13px] text-ink-3">
+            {t('NotesEditor', 'DatabaseLayoutNote')}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

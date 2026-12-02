@@ -47,6 +47,7 @@ export const LUCIDE_ALIASES: Readonly<Record<string, string>> = {
   "notes/bullet-list": "list",
   "notes/code": "code",
   "notes/database": "table-2",
+  "notes/database-board": "square-kanban",
   "notes/database-page": "file-spreadsheet",
   "notes/divider": "minus",
   "notes/equation": "sigma",

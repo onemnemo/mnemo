@@ -109,6 +109,7 @@ import {
   Sparkles,
   Spline,
   Square,
+  SquareKanban,
   SquarePlus,
   SquareStack,
   Star,
@@ -283,6 +284,7 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   table: Table,
   "table-2": Table2,
   "file-spreadsheet": FileSpreadsheet,
+  "square-kanban": SquareKanban,
   "rows-3": Rows3,
   "columns-3": Columns3,
 

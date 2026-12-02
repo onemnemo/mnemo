@@ -51,6 +51,7 @@ import { __iconNode as n_sigma } from "lucide-react/dist/esm/icons/sigma.mjs"
 import { __iconNode as n_smile } from "lucide-react/dist/esm/icons/face-slightly-smiling.mjs"
 import { __iconNode as n_spell_check } from "lucide-react/dist/esm/icons/spell-check.mjs"
 import { __iconNode as n_square_check } from "lucide-react/dist/esm/icons/square-check.mjs"
+import { __iconNode as n_square_kanban } from "lucide-react/dist/esm/icons/square-kanban.mjs"
 import { __iconNode as n_star } from "lucide-react/dist/esm/icons/star.mjs"
 import { __iconNode as n_strikethrough } from "lucide-react/dist/esm/icons/strikethrough.mjs"
 import { __iconNode as n_table } from "lucide-react/dist/esm/icons/table.mjs"
@@ -117,6 +118,7 @@ export const LUCIDE_NODES: Readonly<Record<string, IconNode>> = {
   "smile": n_smile,
   "spell-check": n_spell_check,
   "square-check": n_square_check,
+  "square-kanban": n_square_kanban,
   "star": n_star,
   "strikethrough": n_strikethrough,
   "table": n_table,

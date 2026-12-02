@@ -32,8 +32,8 @@ import { insertDatabaseInline, insertDatabasePage } from './slash-insert';
 
 const ROOT = 'notes-database-block';
 
-/** The loading skeleton: the title, the header row and two rows. Like the other estimates it is the block's own box, without its margins. The stylesheet reserves the same height. */
-const ESTIMATED_HEIGHT = 112;
+/** A ready inline block: the title line (28), the view tab bar (36) and its gap (10), the header row (29) and two rows (35 each). Like the other estimates it is the block's own box, without its margins. The stylesheet reserves the same height while loading. */
+const ESTIMATED_HEIGHT = 173;
 
 function databaseIdOf(node: PMNode): string {
   return String(node.attrs.databaseId ?? '');

@@ -13,6 +13,7 @@ import type {
   DatabaseCreateServices,
   DatabaseReadServices,
   DatabaseSnapshot,
+  DatabaseViewSummary,
 } from "@/notes/editor/registry/types"
 import { getSettingValue } from "@/settings/store"
 import { toast } from "@/stores/toast"
@@ -21,13 +22,21 @@ import { createDatabase, databaseListKey, databaseQueryOptions, databaseRowsPage
 
 const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404
 
-/** The layout of the first view, or an empty string when the view is not something this build can read. */
-function firstLayout(views: readonly unknown[]): string {
-  const first = views[0]
-  if (typeof first === "object" && first !== null && "layout" in first && typeof first.layout === "string") {
-    return first.layout
+/** The host sends each stored view as it was stored, so one that is not an object with an id is left out. */
+function readViews(views: readonly unknown[]): DatabaseViewSummary[] {
+  const read: DatabaseViewSummary[] = []
+  const seen = new Set<string>()
+  for (const view of views) {
+    if (typeof view !== "object" || view === null || !("id" in view) || typeof view.id !== "string") continue
+    if (seen.has(view.id)) continue
+    seen.add(view.id)
+    read.push({
+      id: view.id,
+      name: "name" in view && typeof view.name === "string" ? view.name : "",
+      layout: "layout" in view && typeof view.layout === "string" ? view.layout : "",
+    })
   }
-  return ""
+  return read
 }
 
 export const databaseReadServices: DatabaseReadServices = {
@@ -40,7 +49,7 @@ export const databaseReadServices: DatabaseReadServices = {
         id: dto.id,
         title: dto.title,
         placement: dto.placement,
-        layout: firstLayout(dto.views),
+        views: readViews(dto.views),
       }
       return snapshot
     } catch (error) {

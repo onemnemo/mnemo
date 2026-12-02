@@ -25,6 +25,10 @@ const EN = {
   DatabaseMissing: 'This database is not on this device',
   DatabaseLoadFailed: 'This database could not be loaded',
   DatabaseRetry: 'Try again',
+  DatabaseViews: 'Views',
+  DatabaseViewUntitled: 'Untitled view',
+  DatabaseViewTable: 'Table',
+  DatabaseViewBoard: 'Board',
   DatabaseLayoutNote: 'This layout is not shown here, so only the Name column appears.',
   DatabaseMoreRows_one: '{count} more row',
   DatabaseMoreRows_other: '{count} more rows',
@@ -46,7 +50,13 @@ afterEach(() => {
 });
 
 function snapshot(overrides: Partial<DatabaseSnapshot> = {}): DatabaseSnapshot {
-  return { id: 'db', title: 'Reading list', placement: 'inline', layout: 'table', ...overrides };
+  return {
+    id: 'db',
+    title: 'Reading list',
+    placement: 'inline',
+    views: [{ id: 'v1', name: 'Table', layout: 'table' }],
+    ...overrides,
+  };
 }
 
 function names(count: number, from = 0): DatabaseRowSummary[] {
@@ -120,6 +130,7 @@ describe('the database block island', () => {
     expect(state(host)).toBe('loading');
     expect(host.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe('Loading database');
     expect(host.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThanOrEqual(3);
+    expect(host.querySelector('[data-database-tabs-placeholder]')?.className).toContain('h-9');
     expect(host.querySelector('table')).toBeNull();
   });
 
@@ -204,7 +215,7 @@ describe('the database block island', () => {
   });
 
   it('shows the Name column and a note for a layout it cannot draw', async () => {
-    const services = fake({ get: () => Promise.resolve(snapshot({ layout: 'timeline' })) });
+    const services = fake({ get: () => Promise.resolve(snapshot({ views: [{ id: 'v1', name: 'Timeline', layout: 'timeline' }] })) });
     const host = await render(<DatabaseBlock services={services} databaseId="db" />);
     expect(state(host)).toBe('ready');
     expect(cells(host)).toEqual(['Row 0', 'Row 1']);
@@ -213,8 +224,8 @@ describe('the database block island', () => {
     );
   });
 
-  it('shows the Name column and the note for a view that could not be read at all', async () => {
-    const services = fake({ get: () => Promise.resolve(snapshot({ layout: '' })) });
+  it('shows the Name column and the note for a view whose layout could not be read', async () => {
+    const services = fake({ get: () => Promise.resolve(snapshot({ views: [{ id: 'v1', name: 'Odd', layout: '' }] })) });
     const host = await render(<DatabaseBlock services={services} databaseId="db" />);
     expect(host.querySelector('[data-database-layout-note]')).not.toBeNull();
   });
@@ -316,16 +327,133 @@ describe('reads and refetches', () => {
   });
 });
 
-describe('the view tab slot', () => {
-  it('has nothing under the title when no tabs are given', async () => {
-    const host = await render(<DatabaseBlock services={fake()} databaseId="db" />);
-    expect(host.querySelector('[data-slot="database-view-tabs"]')).toBeNull();
-    expect(host.querySelector('[role="tablist"]')).toBeNull();
+function tabs(host: HTMLElement): HTMLButtonElement[] {
+  return [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+}
+
+function selectedTab(host: HTMLElement): string | null {
+  return tabs(host).find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent ?? null;
+}
+
+const VIEWS = [
+  { id: 'v1', name: 'All books', layout: 'table' },
+  { id: 'v2', name: 'Shelf', layout: 'board' },
+  { id: 'v3', name: 'Backlog', layout: 'table' },
+];
+
+describe('the view tabs', () => {
+  it('draws a tab for each view in stored order, the first selected, under the title', async () => {
+    const services = fake({ get: () => Promise.resolve(snapshot({ views: VIEWS })) });
+    const host = await render(<DatabaseBlock services={services} databaseId="db" />);
+    expect(host.querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe('Views');
+    expect(tabs(host).map((tab) => tab.textContent)).toEqual(['All books', 'Shelf', 'Backlog']);
+    expect(selectedTab(host)).toBe('All books');
+    expect(host.querySelector('[data-slot="database-view-tabs"] [role="tablist"]')).not.toBeNull();
   });
 
-  it('draws whatever is given under the title', async () => {
-    const host = await render(<DatabaseBlock services={fake()} databaseId="db" viewTabs={<div data-testid="bar">tabs</div>} />);
-    const slot = host.querySelector('[data-slot="database-view-tabs"]');
-    expect(slot?.querySelector('[data-testid="bar"]')).not.toBeNull();
+  it('ties every tab to one panel named after the selected view', async () => {
+    const services = fake({ get: () => Promise.resolve(snapshot({ views: VIEWS })) });
+    const host = await render(<DatabaseBlock services={services} databaseId="db" />);
+    const panel = host.querySelector('[role="tabpanel"]');
+    expect(panel?.getAttribute('aria-label')).toBe('All books');
+    expect(panel?.querySelector('table')).not.toBeNull();
+    expect(tabs(host).every((tab) => tab.getAttribute('aria-controls') === panel?.id)).toBe(true);
+  });
+
+  it('draws a glyph on a table or board tab and none on another layout', async () => {
+    const views = [...VIEWS, { id: 'v4', name: 'Plan', layout: 'timeline' }];
+    const services = fake({ get: () => Promise.resolve(snapshot({ views })) });
+    const host = await render(<DatabaseBlock services={services} databaseId="db" />);
+    expect(tabs(host).map((tab) => tab.querySelector('svg') !== null)).toEqual([true, true, true, false]);
+    expect(tabs(host)[0]!.querySelector('svg')?.outerHTML).not.toBe(tabs(host)[1]!.querySelector('svg')?.outerHTML);
+  });
+
+  it('shows the bar for a single view and for a page database, which has no title line', async () => {
+    const one = await render(<DatabaseBlock services={fake()} databaseId="db" />);
+    expect(tabs(one)).toHaveLength(1);
+    const page = await render(
+      <DatabaseBlock services={fake({ get: () => Promise.resolve(snapshot({ placement: 'page' })) })} databaseId="db" />,
+    );
+    expect(tabs(page)).toHaveLength(1);
+    expect(page.textContent).not.toContain('Reading list');
+  });
+
+  it('draws no bar and keeps the full header rule for a database with no readable views', async () => {
+    const host = await render(<DatabaseBlock services={fake({ get: () => Promise.resolve(snapshot({ views: [] })) })} databaseId="db" />);
+    expect(host.querySelector('[role="tablist"]')).toBeNull();
+    expect(host.querySelector('thead th')?.className).toContain('border-y');
+  });
+
+  it('leaves the header row with only its bottom line under the bar', async () => {
+    const host = await render(<DatabaseBlock services={fake()} databaseId="db" />);
+    const header = host.querySelector('thead th')?.className ?? '';
+    expect(header).toContain('border-b');
+    expect(header).not.toContain('border-y');
+  });
+
+  it('shows the layout note for a view that is not a table, and not for a table, as the tabs are clicked', async () => {
+    const services = fake({ get: () => Promise.resolve(snapshot({ views: VIEWS })) });
+    const host = await render(<DatabaseBlock services={services} databaseId="db" />);
+    expect(host.querySelector('[data-database-layout-note]')).toBeNull();
+
+    await act(async () => tabs(host)[1]!.click());
+    expect(selectedTab(host)).toBe('Shelf');
+    expect(host.querySelector('[data-database-layout-note]')).not.toBeNull();
+    expect(host.querySelector('[data-database-state]')?.getAttribute('data-database-layout')).toBe('board');
+    expect(cells(host)).toEqual(['Row 0', 'Row 1']);
+
+    await act(async () => tabs(host)[2]!.click());
+    expect(selectedTab(host)).toBe('Backlog');
+    expect(host.querySelector('[data-database-layout-note]')).toBeNull();
+  });
+
+  it('switching a view reads nothing again', async () => {
+    const services = fake({ get: () => Promise.resolve(snapshot({ views: VIEWS })) });
+    const host = await render(<DatabaseBlock services={services} databaseId="db" />);
+    const reads = services.gets.length;
+    await act(async () => tabs(host)[1]!.click());
+    await settle();
+    expect(services.gets.length).toBe(reads);
+  });
+
+  it('falls back to the first view when a re-read drops the selected one', async () => {
+    let views = VIEWS;
+    const services = fake({ get: () => Promise.resolve(snapshot({ views })) });
+    const host = await render(<DatabaseBlock services={services} databaseId="db" />);
+    await act(async () => tabs(host)[1]!.click());
+    expect(selectedTab(host)).toBe('Shelf');
+
+    views = [VIEWS[0]!, VIEWS[2]!];
+    await act(async () => services.fire());
+    await settle();
+    expect(tabs(host).map((tab) => tab.textContent)).toEqual(['All books', 'Backlog']);
+    expect(selectedTab(host)).toBe('All books');
+  });
+
+  it('keeps the selected view across a re-read that still has it', async () => {
+    const services = fake({ get: () => Promise.resolve(snapshot({ views: VIEWS })) });
+    const host = await render(<DatabaseBlock services={services} databaseId="db" />);
+    await act(async () => tabs(host)[2]!.click());
+    await act(async () => services.fire());
+    await settle();
+    expect(selectedTab(host)).toBe('Backlog');
+  });
+
+  it('names a view nobody named after its layout, and keeps the untitled name for any other layout', async () => {
+    const services = fake({
+      get: () =>
+        Promise.resolve(
+          snapshot({
+            views: [
+              { id: 'v1', name: '', layout: 'board' },
+              { id: 'v2', name: '  ', layout: 'table' },
+              { id: 'v3', name: '', layout: 'timeline' },
+              { id: 'v4', name: 'Mine', layout: 'table' },
+            ],
+          }),
+        ),
+    });
+    const host = await render(<DatabaseBlock services={services} databaseId="db" />);
+    expect(tabs(host).map((tab) => tab.textContent)).toEqual(['Board', 'Table', 'Untitled view', 'Mine']);
   });
 });

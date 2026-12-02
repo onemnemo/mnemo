@@ -8,6 +8,7 @@
 
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { NodeSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -33,7 +34,18 @@ beforeAll(() => {
 beforeEach(() => {
   useI18nStore.setState({
     language: 'en',
-    bundle: { NotesEditor: { Database: 'Database', DatabaseNameColumn: 'Name', DatabaseRowUntitled: 'Untitled' } },
+    bundle: {
+      NotesEditor: {
+        Database: 'Database',
+        DatabaseNameColumn: 'Name',
+        DatabaseRowUntitled: 'Untitled',
+        DatabaseViews: 'Views',
+        DatabaseViewUntitled: 'Untitled view',
+        DatabaseViewTable: 'Table',
+        DatabaseViewBoard: 'Board',
+        DatabaseLayoutNote: 'Layout note',
+      },
+    },
   });
 });
 
@@ -46,12 +58,22 @@ afterEach(() => {
   useI18nStore.setState({ bundle: {} });
 });
 
-function reads(): DatabaseReadServices & { gets: number } {
+const TWO_VIEWS = [
+  { id: 'v1', name: 'All', layout: 'table' },
+  { id: 'v2', name: 'Shelf', layout: 'board' },
+];
+
+function reads(views = TWO_VIEWS): DatabaseReadServices & { gets: number } {
   const counter = { gets: 0 };
   return Object.assign(counter, {
     get: () => {
       counter.gets += 1;
-      return Promise.resolve({ id: 'db-1', title: 'Reading list', placement: 'inline', layout: 'table' });
+      return Promise.resolve({
+        id: 'db-1',
+        title: 'Reading list',
+        placement: 'inline',
+        views,
+      });
     },
     firstRows: () => Promise.resolve({ rows: [{ noteId: 'r1', title: 'Dune' }], total: 1 }),
     subscribe: () => () => {},
@@ -145,6 +167,25 @@ describe('the database block in an editor', () => {
     expect(document.querySelectorAll('.notes-database-block')).toHaveLength(1);
   });
 
+  it('takes a click on a view tab without moving the editor selection or rebuilding the node view', async () => {
+    const { view: mounted, constructions } = await mount({ editable: true, databases: reads() });
+    const selection = mounted.state.selection;
+    const first = blockDom();
+    const second = first.querySelectorAll<HTMLElement>('[role="tab"]')[1]!;
+
+    await act(async () => {
+      second.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      second.click();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(second.getAttribute('aria-selected')).toBe('true');
+    expect(mounted.state.selection.eq(selection)).toBe(true);
+    expect(constructions.database).toBe(1);
+    expect(blockDom()).toBe(first);
+    expect(first.querySelector('[data-database-layout-note]')).not.toBeNull();
+  });
+
   it('releases the portal when the block leaves the document', async () => {
     const { view: mounted, portals } = await mount({ editable: true, databases: reads() });
     expect(portals.size).toBe(1);
@@ -179,6 +220,52 @@ describe('the database block view contract', () => {
     expect(view.ignoreMutation?.({ type: 'childList', target: inner } as unknown as MutationRecord)).toBe(true);
     expect(view.ignoreMutation?.({ type: 'attributes', target: view.dom } as unknown as MutationRecord)).toBe(true);
     expect(view.ignoreMutation?.({ type: 'selection', target: inner } as never)).toBe(false);
+  });
+
+  describe('keys on a focused view tab', () => {
+    const THREE_VIEWS = [...TWO_VIEWS, { id: 'v3', name: 'Later', layout: 'table' }];
+
+    function press(tab: HTMLElement, key: string): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      act(() => void tab.dispatchEvent(event));
+      return event;
+    }
+
+    async function mountThree() {
+      const { view: mounted } = await mount({ editable: true, databases: reads(THREE_VIEWS) });
+      const tabs = [...blockDom().querySelectorAll<HTMLElement>('[role="tab"]')];
+      expect(tabs).toHaveLength(3);
+      // With the block node-selected, a key that leaked to the editor would move or delete it.
+      const at = mounted.state.doc.child(0).nodeSize;
+      act(() => mounted.dispatch(mounted.state.tr.setSelection(NodeSelection.create(mounted.state.doc, at))));
+      tabs[0]!.focus();
+      return { mounted, tabs, doc: mounted.state.doc, selection: mounted.state.selection };
+    }
+
+    it('moves focus with an arrow and leaves the document and selection alone', async () => {
+      const { mounted, tabs, doc, selection } = await mountThree();
+      const event = press(tabs[0]!, 'ArrowRight');
+      expect(document.activeElement).toBe(tabs[1]);
+      expect(event.defaultPrevented).toBe(true);
+      expect(mounted.state.doc).toBe(doc);
+      expect(mounted.state.selection.eq(selection)).toBe(true);
+    });
+
+    it('chooses a tab with Enter and leaves the document alone', async () => {
+      const { mounted, tabs, doc } = await mountThree();
+      const enter = press(tabs[1]!, 'Enter');
+      await act(async () => tabs[1]!.click());
+      expect(enter.defaultPrevented).toBe(false);
+      expect(tabs[1]!.getAttribute('aria-selected')).toBe('true');
+      expect(mounted.state.doc).toBe(doc);
+    });
+
+    it('does not delete the block on Backspace', async () => {
+      const { mounted, tabs, doc } = await mountThree();
+      press(tabs[0]!, 'Backspace');
+      expect(mounted.state.doc).toBe(doc);
+      expect(blockDom()).not.toBeNull();
+    });
   });
 
   it('stops events from its controls and from nothing else', () => {

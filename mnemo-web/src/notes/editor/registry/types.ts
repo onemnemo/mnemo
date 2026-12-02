@@ -105,7 +105,16 @@ export interface DatabaseSnapshot {
   /** An inline database's own title, or the note title of a page database. Empty when unnamed. */
   readonly title: string;
   readonly placement: 'inline' | 'page' | (string & {});
-  /** The first view's layout, or an empty string when no view could be read. */
+  /** The views in the order the database stores them. A view that could not be read is left out. */
+  readonly views: readonly DatabaseViewSummary[];
+}
+
+/** One view of a database as a block draws it. */
+export interface DatabaseViewSummary {
+  readonly id: string;
+  /** Empty for a view nobody has named. */
+  readonly name: string;
+  /** The stored layout, or an empty string when it could not be read. A newer build may add layouts. */
   readonly layout: string;
 }
 

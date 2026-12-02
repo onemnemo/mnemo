@@ -151,14 +151,31 @@ describe("a refused create through the slash row", () => {
 })
 
 describe("reads", () => {
-  it("gives the database with the layout of its first view", async () => {
-    vi.mocked(apiFetch).mockResolvedValue(databaseDto())
-    expect(await databaseReadServices.get("db-1")).toEqual({ id: "db-1", title: "Books", placement: "inline", layout: "board" })
+  it("gives the database with its views in stored order", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(
+      databaseDto({ views: [{ id: "v", name: "Shelf", layout: "board" }, { id: "w", name: "All", layout: "table" }] }),
+    )
+    expect(await databaseReadServices.get("db-1")).toEqual({
+      id: "db-1",
+      title: "Books",
+      placement: "inline",
+      views: [
+        { id: "v", name: "Shelf", layout: "board" },
+        { id: "w", name: "All", layout: "table" },
+      ],
+    })
   })
 
-  it("reads a view it cannot make sense of as no layout", async () => {
-    vi.mocked(apiFetch).mockResolvedValue(databaseDto({ views: ["not a view"] }))
-    expect((await databaseReadServices.get("db-1"))?.layout).toBe("")
+  it("reads a view with no name or layout as empty strings, and leaves out one it cannot make sense of", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(databaseDto({ views: ["not a view", { name: "no id" }, { id: "v" }] }))
+    expect((await databaseReadServices.get("db-1"))?.views).toEqual([{ id: "v", name: "", layout: "" }])
+  })
+
+  it("keeps the first of two views that share an id", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(
+      databaseDto({ views: [{ id: "v", name: "First", layout: "table" }, { id: "v", name: "Second", layout: "board" }] }),
+    )
+    expect((await databaseReadServices.get("db-1"))?.views).toEqual([{ id: "v", name: "First", layout: "table" }])
   })
 
   it("gives null for a database this device does not have, and rethrows any other failure", async () => {
