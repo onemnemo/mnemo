@@ -18,7 +18,7 @@ release takes in the sections of its own betas and release candidates.
 
 ## 0.9.1
 
-Mnemo 0.9.1 makes opening pages and switching tabs faster, and fixes a slow card list and a slow deck delete in large decks. Nothing in your data changes, so a profile opened in 0.9.1 still opens in 0.9.0.
+Mnemo 0.9.1 makes opening pages and switching tabs faster. It fixes a slow card list and a slow deck delete in large decks. It also fixes notes that kept their old text after an import replaced them. Nothing in your data changes, so a profile opened in 0.9.1 still opens in 0.9.0.
 
 ### Changed
 
@@ -30,6 +30,7 @@ Mnemo 0.9.1 makes opening pages and switching tabs faster, and fixes a slow card
 
 - **Flashcards.** In a deck of 5,000 cards, each page of the card list took about two seconds to load. It now takes under 40 ms.
 - **Flashcards.** Deleting a large deck, or a folder that holds one, could take several seconds. It now takes a fraction of a second.
+- **Notes.** When a Markdown or .mnemo import replaced a note, opening it again could show the old text. It now shows the imported text, and an open note with no unsaved changes switches to it.
 
 ## 0.9.0
 
