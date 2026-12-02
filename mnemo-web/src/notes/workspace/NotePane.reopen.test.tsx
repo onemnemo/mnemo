@@ -284,6 +284,29 @@ describe('a save that ends badly while its note is being reopened', () => {
   });
 });
 
+describe('a read that fails after the cached text was marked stale', () => {
+  it('opens the host text after a retry, not the old cache', async () => {
+    seed('n1', 'old text');
+    seed('n2', 'other');
+    render('n2');
+    await settle();
+    await client.invalidateQueries({ queryKey: noteKey('n1'), refetchType: 'none' });
+    failReads = true;
+    render('n1');
+    await settle();
+    expect(shown()).toBeNull();
+    expect(reads.n1).toBe(1);
+
+    failReads = false;
+    serverText.n1 = 'text from the host';
+    const retry = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes('Retry'));
+    act(() => retry?.click());
+    await settle();
+
+    expect(shown()).toBe('text from the host');
+  });
+});
+
 function reload(): void {
   const button = container.querySelector<HTMLButtonElement>('[data-testid="reload"]');
   act(() => button?.click());

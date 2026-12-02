@@ -40,10 +40,13 @@ export function NotePane({ noteId }: { noteId: string }) {
   useEffect(() => {
     if (needsRead) void refetch();
   }, [needsRead, refetch]);
+  // A failed read keeps the old text in the cache. Opening from it would save that text over the host's.
+  const failed = query.isError;
+
   // Current bytes come through a ref so a refetch after autosave does not rebuild the document under the caret.
   const loaded = useMemo(() => {
     const current = latest.current;
-    if (!current || behind) return null;
+    if (!current || behind || failed) return null;
     builtFor.current = openKey;
     const cached = readBuilt(current.id, current.blocks, current.ver);
     if (cached) return { services: cached.services, legacyOnly: false, edit: cached.edit };
@@ -56,7 +59,7 @@ export function NotePane({ noteId }: { noteId: string }) {
     }
     return { services, legacyOnly, edit };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note?.id, reloadNonce, behind]);
+  }, [note?.id, reloadNonce, behind, failed]);
 
   if (query.isPending || behind) {
     return (
