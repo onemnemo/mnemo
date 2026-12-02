@@ -1,5 +1,6 @@
 // Block modules never import a store or client. This file supplies app data to them.
 
+import { createHoverWarm } from "@/app/hover-warm"
 import { useI18nStore } from "@/i18n/store"
 import { createTranslate } from "@/i18n/translate"
 import { toast } from "@/stores/toast"
@@ -27,6 +28,11 @@ export function createNoteAssetServices(hostNoteId?: string): Partial<EditorServ
     notes: {
       isLoaded: noteListLoaded,
       subscribe: subscribeToNoteList,
+      warmOnHover: (noteId) =>
+        createHoverWarm(() => {
+          const id = noteId()
+          return id ? `notes/${id}` : null
+        }),
       createChild: async () => {
         try {
           return await createChildNote(host)

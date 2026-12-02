@@ -26,6 +26,8 @@ function library(titles: Record<string, string> | null, emoji: Record<string, st
   const listeners = new Set<() => void>();
   let current = titles;
   let marks = emoji;
+  const warmed: string[] = [];
+  let warmTarget: () => string | null = () => null;
   const notes: NoteReferenceServices = {
     isLoaded: () => current !== null,
     subscribe: (listener) => {
@@ -33,9 +35,15 @@ function library(titles: Record<string, string> | null, emoji: Record<string, st
       return () => listeners.delete(listener);
     },
     createChild: () => Promise.resolve('new-note'),
+    warmOnHover: (noteId) => {
+      warmTarget = noteId;
+      const record = (how: string) => () => void warmed.push(`${how}:${String(warmTarget())}`);
+      return { enter: record('enter'), leave: record('leave'), press: record('press'), dispose: record('dispose') };
+    },
   };
   return {
     notes,
+    warmed,
     resolve: (id: string) => current?.[id],
     resolveEmoji: (id: string) => marks[id],
     arrive(next: Record<string, string>, nextEmoji: Record<string, string> = {}) {
@@ -219,5 +227,27 @@ describe('page block NodeView', () => {
     const selection = { type: 'selection', target: realized.dom } as const;
     expect(realized.ignoreMutation!(attrs)).toBe(true);
     expect(realized.ignoreMutation!(selection)).toBe(false);
+  });
+
+  it('warms the linked note when the pointer rests on the row or presses it', () => {
+    const { realized, lib } = mount('note-1', { 'note-1': 'Chapter one' });
+    realized.dom.dispatchEvent(new PointerEvent('pointerenter'));
+    realized.dom.dispatchEvent(new PointerEvent('pointerleave'));
+    realized.dom.dispatchEvent(new PointerEvent('pointerdown', { button: 0 }));
+    realized.dom.dispatchEvent(new PointerEvent('pointerdown', { button: 2 }));
+    expect(lib.warmed).toEqual(['enter:note-1', 'leave:note-1', 'press:note-1']);
+  });
+
+  it('warms nothing for a missing card', () => {
+    const { realized, lib } = mount('gone', { other: 'Other' });
+    realized.dom.dispatchEvent(new PointerEvent('pointerdown', { button: 0 }));
+    expect(lib.warmed).toEqual(['press:null']);
+  });
+
+  it('stops warming once the view is destroyed', () => {
+    const { realized, lib } = mount('note-1', { 'note-1': 'Chapter one' });
+    realized.destroy?.();
+    realized.dom.dispatchEvent(new PointerEvent('pointerenter'));
+    expect(lib.warmed).toEqual(['dispose:note-1']);
   });
 });

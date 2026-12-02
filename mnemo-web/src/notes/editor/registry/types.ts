@@ -85,6 +85,15 @@ export interface NoteReferenceServices {
   isLoaded(): boolean;
   subscribe(listener: () => void): () => void;
   createChild(): Promise<string>;
+  // Warms a linked note before a click. A resting pointer warms its data and a press warms its code too.
+  warmOnHover?(noteId: () => string | null): LinkWarm;
+}
+
+export interface LinkWarm {
+  enter(): void;
+  leave(): void;
+  press(): void;
+  dispose(): void;
 }
 
 // A write under view.dom outside a transaction makes ProseMirror rebuild nearby NodeViews.

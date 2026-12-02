@@ -1,6 +1,7 @@
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react"
 
 import { tabs } from "@/app/tabs/store"
+import { useWarmOnHover } from "@/app/useWarmOnHover"
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { FOCUS_INSET } from "@/components/ui/interaction"
 import { cn } from "@/lib/utils"
@@ -61,6 +62,7 @@ export function Row({
 }) {
   const tabIndex = useTabStop(treeKey)
   const route = rowKind !== "folder" && itemKind ? routeOfItem(itemKind, id).join("/") : null
+  const warm = useWarmOnHover(editing ? null : route)
 
   return (
     <ContextMenu>
@@ -79,7 +81,12 @@ export function Row({
           data-row-id={id}
           data-row-depth={depth}
           data-row-folder={folderId ?? ""}
-          onPointerDown={(event) => handle && !editing && drag.press(event, handle)}
+          onPointerEnter={warm.onPointerEnter}
+          onPointerLeave={warm.onPointerLeave}
+          onPointerDown={(event) => {
+            warm.onPointerDown(event)
+            if (handle && !editing) drag.press(event, handle)
+          }}
           onClick={(event) => {
             if (editing || (handle && drag.suppressClick(treeKey))) return
             onActivate(event)

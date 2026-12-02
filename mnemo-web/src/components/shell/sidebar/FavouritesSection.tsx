@@ -2,6 +2,7 @@ import { useState } from "react"
 
 import { navigate, useHashRoute } from "@/app/router"
 import { middleClickOpens } from "@/app/tabs/middle-click"
+import { useWarmOnHover } from "@/app/useWarmOnHover"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { NewTabMenu } from "@/components/shell/sidebar/NewTabMenu"
 import { SidebarSection } from "@/components/shell/sidebar/SidebarParts"
@@ -47,20 +48,7 @@ export function FavouritesSection() {
                 current ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover",
               )}
             >
-              <NewTabMenu route={`notes/${note.id}`}>
-                <button
-                  type="button"
-                  onClick={() => navigate("notes", note.id)}
-                  {...middleClickOpens(`notes/${note.id}`)}
-                  aria-current={current ? "page" : undefined}
-                  className={cn("flex h-full min-w-0 flex-1 items-center gap-[9px] rounded-md text-left", FOCUS_INSET)}
-                >
-                  <span className="grid size-4 shrink-0 place-items-center text-ink-3">
-                    <NoteMark icon={note.emoji} />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{note.title.trim() || nt("Untitled")}</span>
-                </button>
-              </NewTabMenu>
+              <FavouriteOpen note={note} current={current} label={note.title.trim() || nt("Untitled")} />
               <button
                 type="button"
                 aria-label={nt("Unfavourite")}
@@ -87,5 +75,29 @@ export function FavouritesSection() {
         ) : null}
       </div>
     </SidebarSection>
+  )
+}
+
+// A separate component so each row gets its own warm-up hook.
+function FavouriteOpen({ note, current, label }: { note: NoteSummaryDto; current: boolean; label: string }) {
+  const route = `notes/${note.id}`
+  const warm = useWarmOnHover(route)
+
+  return (
+    <NewTabMenu route={route}>
+      <button
+        type="button"
+        onClick={() => navigate("notes", note.id)}
+        {...warm}
+        {...middleClickOpens(route)}
+        aria-current={current ? "page" : undefined}
+        className={cn("flex h-full min-w-0 flex-1 items-center gap-[9px] rounded-md text-left", FOCUS_INSET)}
+      >
+        <span className="grid size-4 shrink-0 place-items-center text-ink-3">
+          <NoteMark icon={note.emoji} />
+        </span>
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+      </button>
+    </NewTabMenu>
   )
 }

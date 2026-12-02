@@ -100,8 +100,21 @@ export function pageBlockView(
     open(event);
   }
 
+  const warm = services.notes?.warmOnHover?.(() => {
+    const reference = referenceOf(nodeAtPos() ?? args.node);
+    return reference.length > 0 && dom.getAttribute('data-page-state') !== 'missing' ? reference : null;
+  });
+  function onPointerDown(event: PointerEvent): void {
+    if (event.button === 0) warm?.press();
+  }
+
   dom.addEventListener('click', open);
   dom.addEventListener('keydown', onKeyDown);
+  if (warm) {
+    dom.addEventListener('pointerenter', warm.enter);
+    dom.addEventListener('pointerleave', warm.leave);
+    dom.addEventListener('pointerdown', onPointerDown);
+  }
 
   // Redraws on library load so a row does not report a note as deleted while loading.
   const unsubscribe = services.notes?.subscribe(() => {
@@ -121,6 +134,12 @@ export function pageBlockView(
     destroy() {
       dom.removeEventListener('click', open);
       dom.removeEventListener('keydown', onKeyDown);
+      if (warm) {
+        dom.removeEventListener('pointerenter', warm.enter);
+        dom.removeEventListener('pointerleave', warm.leave);
+        dom.removeEventListener('pointerdown', onPointerDown);
+        warm.dispose();
+      }
       unsubscribe?.();
     },
   };
