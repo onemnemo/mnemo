@@ -63,7 +63,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
             writer = new SqliteConnection(_connectionString);
             await writer.OpenAsync(cancellationToken).ConfigureAwait(false);
             await ApplyPragmasAsync(writer, isWriter: true, cancellationToken).ConfigureAwait(false);
-            await NewerSchemaException.ThrowIfNewerAsync(writer, "MindmapSchemaVersion", MindmapStoreSchema.TargetVersion, cancellationToken).ConfigureAwait(false);
+            await NewerSchemaException.ThrowIfNewerAsync(writer, null, "MindmapSchemaVersion", MindmapStoreSchema.TargetVersion, cancellationToken).ConfigureAwait(false);
 
             await using (var cmd = writer.CreateCommand())
             {

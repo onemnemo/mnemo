@@ -14,6 +14,7 @@ using Mnemo.Host.Trash;
 using Mnemo.Infrastructure.History;
 using Mnemo.Infrastructure.Modules.Core;
 using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Flashcards;
 using Mnemo.Infrastructure.Services.Flashcards.Generation;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
@@ -152,6 +153,7 @@ public static class HostComposition
         services.AddSingleton<INoteBlockHeightStore>(sp => sp.GetRequiredService<NoteCommitStore>());
         services.AddSingleton<INoteSummaryStore>(sp => sp.GetRequiredService<NoteCommitStore>());
         services.AddSingleton<INoteSearchSource>(sp => sp.GetRequiredService<NoteCommitStore>());
+        services.AddSingleton<IDatabaseStore, DatabaseStore>();
         services.AddSingleton<INoteSidMigrator, NoteSidMigrator>();
         services.AddSingleton<INoteService, NoteService>();
         services.AddSingleton<INoteFolderService, NoteFolderService>();
@@ -405,6 +407,18 @@ public static class HostComposition
             // Data saved by a newer build stops startup with its message instead of opening without flashcards.
             // One corrupt or locked flashcards table must not take Notes and Settings down with it.
             logger.Error("Mnemo.Host", "Flashcard store initialization failed during startup.", ex);
+        }
+
+        try
+        {
+            await services.GetRequiredService<IDatabaseStore>()
+                .InitializeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not NewerSchemaException)
+        {
+            // Same policy as the flashcard store: the store logs and rethrows, and a table that will
+            // not open must not take Notes down with it. Every call retries the open.
+            logger.Error("Mnemo.Host", "Database store initialization failed during startup.", ex);
         }
 
         _ = await services.GetRequiredService<IStorageProvider>()

@@ -13,6 +13,7 @@ public sealed class NewerDataStartupTests
     [Theory]
     [InlineData("FlashcardSchemaVersion")]
     [InlineData("MindmapSchemaVersion")]
+    [InlineData("DatabaseSchemaVersion")]
     public async Task A_database_from_a_newer_build_stops_startup(string versionTable)
     {
         using var root = new TemporaryDataRoot();

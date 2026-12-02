@@ -1,0 +1,92 @@
+using Mnemo.Core.Models;
+using Mnemo.Infrastructure.Services.Databases.Model;
+
+namespace Mnemo.Infrastructure.Services.Databases.Persistence;
+
+/// <summary>
+/// Storage for databases and their rows. Every write goes through the note store's gate and
+/// transaction, so a database, its notes and the note index commit together or not at all.
+/// </summary>
+public interface IDatabaseStore
+{
+    /// <summary>
+    /// Creates the tables and brings them to the current version. Safe to call again and from several
+    /// places at once. Throws when the file cannot be opened, and a later call tries again.
+    /// </summary>
+    Task InitializeAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The database with this id, or null when there is none.</summary>
+    Task<DatabaseRecord?> GetAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>Every database hosted by the note, in id order. Empty when there are none.</summary>
+    Task<IReadOnlyList<DatabaseRecord>> ListByHostAsync(string hostNoteId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads a database, passes it to <paramref name="change"/> and stores what comes back, in one
+    /// transaction. Returns the stored record, which is the current one when <paramref name="change"/>
+    /// returns null or changes nothing, and null when there is no such database. A change stamps
+    /// <see cref="DatabaseRecord.UpdatedAt"/>; the id and creation time cannot be changed. The callback
+    /// runs inside the write gate, so it must not call back into a store.
+    /// </summary>
+    Task<DatabaseRecord?> UpdateAsync(string id, Func<DatabaseRecord, DatabaseRecord?> change, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Creates a database, optionally its host note, and its first rows in one transaction. With
+    /// <paramref name="newHostNote"/> the database is hosted by that note and
+    /// <see cref="DatabaseRecord.HostNoteId"/> is set to its id; without one the host must exist and
+    /// not be held by the trash. Fails, with nothing written, when the database id is taken, the host
+    /// is missing or held, a note id is taken, held or repeated, or a note id already has a row. The
+    /// store stamps the database's times and sets each row note's parent and folder from the host.
+    /// A cell that holds nothing is not stored. A <c>ref</c> or raw cell throws
+    /// <see cref="ArgumentException"/> before anything is written. The passed <see cref="Note"/>
+    /// objects are changed (parent, folder, sid, version, times) even when the create is refused or
+    /// rolled back.
+    /// </summary>
+    Task<Result<DatabaseCreated>> CreateAsync(
+        DatabaseRecord database,
+        Note? newHostNote,
+        IReadOnlyList<NewRow> rows,
+        IProgress<int>? progress = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adds rows to a database after the row <paramref name="afterRowId"/>, or at the end when it is
+    /// null. Each row note becomes a child of the database's host, in the host's folder. Fails, with
+    /// nothing written, when the database is missing, the host is missing or held, the row to follow is
+    /// not in this database, a note id is taken, held or repeated, or a note id already has a row.
+    /// Cancelling rolls everything back. A cell that holds nothing is not stored. A <c>ref</c> or raw
+    /// cell throws <see cref="ArgumentException"/> before anything is written. The passed
+    /// <see cref="Note"/> objects are changed (parent, folder, sid, version, times) even when the
+    /// create is refused or rolled back.
+    /// </summary>
+    Task<Result<IReadOnlyList<DatabaseRow>>> CreateRowsAsync(
+        string databaseId,
+        IReadOnlyList<NewRow> rows,
+        string? afterRowId,
+        IProgress<int>? progress = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The rows of a database in sort key order, ties by note id. Leaves out a row whose note is not on
+    /// this device and a row whose note the trash holds.
+    /// </summary>
+    Task<IReadOnlyList<DatabaseRow>> ListRowsAsync(string databaseId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// One row, or null when there is none. It does not check whether the note is here or held, because
+    /// values may arrive for a row before its note does.
+    /// </summary>
+    Task<DatabaseRow?> GetRowAsync(string noteId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads a row, passes it to <paramref name="change"/> and stores what comes back, in one
+    /// transaction. Returns the stored row, the current one when <paramref name="change"/> returns null
+    /// or changes nothing, and null when there is no such row. <see cref="DatabaseRow.UpdatedAt"/> is
+    /// stamped only when the values change, so reordering a row does not count as an edit. The note id
+    /// and database id cannot be changed. Does not check whether the note is held. A proposed cell that
+    /// holds nothing clears its key, unless it equals the stored cell. A stored <c>ref</c> or raw cell
+    /// must stay present and unchanged, and a new one cannot be added: otherwise the change is refused
+    /// with an <see cref="ArgumentException"/> naming the property id. The callback runs inside the write gate, so it must not call back into a store.
+    /// </summary>
+    Task<DatabaseRow?> UpdateRowAsync(string noteId, Func<DatabaseRow, DatabaseRow?> change, CancellationToken cancellationToken = default);
+}
