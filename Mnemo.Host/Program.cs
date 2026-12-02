@@ -19,6 +19,7 @@ using Mnemo.Host.Branding;
 using Mnemo.Host.Chrome;
 using Mnemo.Host.Composition;
 using Mnemo.Host.Contracts;
+using Mnemo.Host.Databases;
 using Mnemo.Host.Events;
 using Mnemo.Host.Flashcards;
 using Mnemo.Host.I18n;
@@ -354,6 +355,7 @@ public static class Program
         app.MapFlashcardTransfer();
         app.MapProofing();
         app.MapNotes();
+        app.MapDatabases();
         app.MapNoteFolders();
         app.MapLibraryTree();
         app.MapInbox();

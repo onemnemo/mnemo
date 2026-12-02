@@ -100,7 +100,8 @@ public interface INoteCommitStore
     /// <summary>Does not advance the version. Otherwise every open editor's next save would conflict.</summary>
     Task<NoteCommitResult> UpdateMetadataAsync(string noteId, NoteMetadata metadata, CancellationToken cancellationToken = default);
 
-    /// <summary>Tags match case-insensitively.</summary>
+    Task<NoteCommitResult> RenameAsync(string noteId, string title, CancellationToken cancellationToken = default);
+
     Task<NoteCommitResult> EditTagsAsync(string noteId, IReadOnlyList<string> add, IReadOnlyList<string> remove, CancellationToken cancellationToken = default);
 
     /// <summary>If the new name already exists the old tag is dropped. The existing one keeps its place.</summary>

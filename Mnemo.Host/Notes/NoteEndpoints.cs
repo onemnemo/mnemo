@@ -8,6 +8,7 @@ using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Trash;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Trash;
 using static Mnemo.Host.Contracts.Input;
 
@@ -71,7 +72,9 @@ public static class NoteEndpoints
             UpdateNoteMetadataDto body,
             INoteService notes,
             INoteFolderService folderService,
-            INoteCommitStore commits) =>
+            INoteCommitStore commits,
+            [FromServices] IDatabaseStore? databases,
+            CancellationToken cancellationToken) =>
         {
             if (await notes.GetNoteAsync(id).ConfigureAwait(false) is null)
                 return Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
@@ -116,6 +119,28 @@ public static class NoteEndpoints
                 NoteCommitOutcome.NotFound => Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'.")),
                 _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
             };
+        }).RequireNotesMigrated();
+
+        // Writes the title alone, read fresh inside the transaction, so a row title edit cannot undo a
+        // metadata change made from another window. Only a database row may have an empty title.
+        endpoints.MapPut("/api/notes/{id}/title", async (
+            string id,
+            RenameNoteDto body,
+            INoteCommitStore commits,
+            [FromServices] IDatabaseStore? databases,
+            CancellationToken cancellationToken) =>
+        {
+            if (body.Title is null)
+                return Results.BadRequest(new ErrorDto("invalid_name", "A note title is required."));
+
+            var title = body.Title.Trim();
+            if (title.Length == 0 && !await IsDatabaseRowAsync(databases, id, cancellationToken).ConfigureAwait(false))
+                return Results.BadRequest(new ErrorDto("invalid_name", "A note title is required."));
+
+            var result = await commits.RenameAsync(id, title).ConfigureAwait(false);
+            return result.Outcome == NoteCommitOutcome.Applied
+                ? Results.NoContent()
+                : Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
         }).RequireNotesMigrated();
 
         // Tags are read fresh inside the transaction so a stale snapshot cannot undo a rename.
@@ -197,7 +222,10 @@ public static class NoteEndpoints
         };
     }
 
-    // Walks up the parent chain so a move cannot form a ring that no root walk reaches.
+    private static async Task<bool> IsDatabaseRowAsync(IDatabaseStore? databases, string noteId, CancellationToken cancellationToken) =>
+        databases is not null
+        && await databases.GetRowDatabaseIdAsync(noteId, cancellationToken).ConfigureAwait(false) is not null;
+
     private static async Task<bool> WouldCycleAsync(INoteService notes, string noteId, string parentNoteId)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);

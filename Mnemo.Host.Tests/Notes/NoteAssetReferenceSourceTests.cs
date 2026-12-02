@@ -310,6 +310,7 @@ public sealed class NoteAssetReferenceSourceTests
         public Task<NoteCommitResult> CommitChangeAsync(string noteId, NoteContentChange change, long baseVer, string requestId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<NoteCommitResult> UpdateMetadataAsync(string noteId, NoteMetadata metadata, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<NoteCommitResult> RenameAsync(string noteId, string title, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<NoteCommitResult> EditTagsAsync(string noteId, IReadOnlyList<string> add, IReadOnlyList<string> remove, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 

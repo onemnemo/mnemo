@@ -109,7 +109,7 @@ public sealed class DatabaseStoreTests
         Assert.True((await kit.Databases.CreateAsync(NewDatabase("host", "db-1"), null, [])).IsSuccess);
         var progress = new List<int>();
 
-        var result = await kit.Databases.CreateRowsAsync("db-1", NewRows(2000), null, new SynchronousProgress(progress.Add));
+        var result = await kit.Databases.CreateRowsAsync("db-1", NewRows(2000), null, progress: new SynchronousProgress(progress.Add));
 
         Assert.True(result.IsSuccess, result.ErrorMessage);
         var stored = await kit.StoredNotesAsync();
@@ -282,12 +282,12 @@ public sealed class DatabaseStoreTests
             "db-1",
             NewRows(2000, "b"),
             null,
-            new SynchronousProgress(done =>
+            progress: new SynchronousProgress(done =>
             {
                 if (done == 100)
                     cts.Cancel();
             }),
-            cts.Token));
+            cancellationToken: cts.Token));
 
         Assert.Equal(before, await CountsAsync(kit));
         Assert.Equal(changes, kit.Changes.Count);

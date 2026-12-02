@@ -1,0 +1,221 @@
+// @vitest-environment jsdom
+
+/** The pure parts of the database client, and the requests it makes, against a stubbed fetch. */
+
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import { ApiError } from "@/api/client"
+import type { DatabaseRowDto } from "@/api/types"
+
+import {
+  cellsToWire,
+  createDatabaseRow,
+  databaseKey,
+  databaseRowKey,
+  databaseRowsKey,
+  fetchDatabase,
+  fetchDatabaseRow,
+  fetchDatabaseRows,
+  moveDatabaseRow,
+  renameDatabase,
+  rowFromDto,
+  setDatabaseCells,
+  setNoteTitle,
+  type WritableCell,
+} from "./api"
+
+function rowDto(overrides: Partial<DatabaseRowDto> = {}): DatabaseRowDto {
+  return {
+    noteId: "n1",
+    title: "",
+    emoji: null,
+    createdAt: "2026-12-02T08:00:00+00:00",
+    modifiedAt: null,
+    sortKey: "hzz8m",
+    values: {},
+    held: false,
+    ...overrides,
+  }
+}
+
+function respondWith(status: number, body: unknown): void {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() =>
+      Promise.resolve(
+        new Response(status === 204 ? null : JSON.stringify(body), {
+          status,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    ),
+  )
+}
+
+function lastRequest(): { url: string; init: RequestInit; body: unknown } {
+  const mock = globalThis.fetch as unknown as { mock: { calls: [string, RequestInit][] } }
+  const [url, init] = mock.mock.calls[mock.mock.calls.length - 1]
+  return { url, init, body: typeof init.body === "string" ? JSON.parse(init.body) : undefined }
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  delete window.__MNEMO_TOKEN__
+})
+
+describe("keys", () => {
+  it("nest the rows and each row under the database", () => {
+    expect(databaseRowsKey("d1").slice(0, databaseKey("d1").length)).toEqual(databaseKey("d1"))
+    expect(databaseRowKey("d1", "n1").slice(0, databaseKey("d1").length)).toEqual(databaseKey("d1"))
+    expect(databaseKey("d1")).not.toEqual(databaseKey("d2"))
+  })
+})
+
+describe("rowFromDto", () => {
+  it("decodes each cell and keeps the note fields", () => {
+    const row = rowFromDto(
+      rowDto({
+        title: "First",
+        emoji: "x",
+        held: true,
+        values: {
+          a: { t: "text", v: "hi" },
+          b: { t: "number", v: 2.5 },
+          c: { t: "multi", v: ["o1", "o2"] },
+          d: { t: "check", v: true },
+        },
+      }),
+    )
+
+    expect(row).toMatchObject({ noteId: "n1", title: "First", emoji: "x", held: true, sortKey: "hzz8m" })
+    expect(row.values.a).toEqual({ kind: "text", tag: "text", value: "hi" })
+    expect(row.values.b).toEqual({ kind: "number", value: 2.5 })
+    expect(row.values.c).toEqual({ kind: "multi", optionIds: ["o1", "o2"] })
+    expect(row.values.d).toEqual({ kind: "check", value: true })
+  })
+
+  it("keeps a cell it cannot read as raw and a ref as a ref", () => {
+    const row = rowFromDto(rowDto({ values: { a: { t: "mystery", v: 1 }, b: { t: "ref", v: ["n2"] }, c: "junk" } }))
+
+    expect(row.values.a).toEqual({ kind: "raw", json: { t: "mystery", v: 1 } })
+    expect(row.values.b).toEqual({ kind: "ref", noteIds: ["n2"] })
+    expect(row.values.c).toEqual({ kind: "raw", json: "junk" })
+  })
+
+  it("reads a row with no values", () => {
+    expect(rowFromDto(rowDto({ values: undefined as unknown as Record<string, unknown> })).values).toEqual({})
+  })
+})
+
+describe("cellsToWire", () => {
+  it("writes each cell as t and v", () => {
+    expect(
+      cellsToWire({
+        a: { kind: "text", tag: "text", value: "hi" },
+        b: { kind: "option", tag: "status", optionId: "o1" },
+        c: { kind: "number", value: 3 },
+      }),
+    ).toEqual({ a: { t: "text", v: "hi" }, b: { t: "status", v: "o1" }, c: { t: "number", v: 3 } })
+  })
+
+  it("refuses a raw or ref cell that got past the types", () => {
+    expect(() => cellsToWire({ a: { kind: "raw", json: {} } as unknown as WritableCell })).toThrow(/read only/)
+    expect(() => cellsToWire({ a: { kind: "ref", noteIds: [] } as unknown as WritableCell })).toThrow(/read only/)
+  })
+})
+
+describe("requests", () => {
+  it("reads a database from its own path", async () => {
+    respondWith(200, { id: "d 1", title: "T" })
+
+    await fetchDatabase("d 1")
+
+    expect(lastRequest().url).toBe("/api/databases/d%201")
+  })
+
+  it("reads the rows decoded and in the order the host sends them", async () => {
+    respondWith(200, [rowDto({ noteId: "a", values: { p: { t: "check", v: true } } }), rowDto({ noteId: "b" })])
+
+    const rows = await fetchDatabaseRows("d1")
+
+    expect(lastRequest().url).toBe("/api/databases/d1/rows")
+    expect(rows.map((row) => row.noteId)).toEqual(["a", "b"])
+    expect(rows[0].values.p).toEqual({ kind: "check", value: true })
+  })
+
+  it("reads one row", async () => {
+    respondWith(200, rowDto({ noteId: "a", held: true }))
+
+    const row = await fetchDatabaseRow("d1", "a")
+
+    expect(lastRequest().url).toBe("/api/databases/d1/rows/a")
+    expect(row.held).toBe(true)
+  })
+
+  it("creates a row with a place and encoded cells", async () => {
+    respondWith(200, rowDto({ noteId: "new" }))
+
+    const row = await createDatabaseRow("d1", { afterRowId: "a", cells: { p: { kind: "text", tag: "text", value: "x" } } })
+
+    const { url, init, body } = lastRequest()
+    expect(url).toBe("/api/databases/d1/rows")
+    expect(init.method).toBe("POST")
+    expect(body).toEqual({ afterRowId: "a", beforeRowId: null, cells: { p: { t: "text", v: "x" } } })
+    expect(row.noteId).toBe("new")
+  })
+
+  it("creates a row at the end with neither neighbour", async () => {
+    respondWith(200, rowDto())
+
+    await createDatabaseRow("d1")
+
+    expect(lastRequest().body).toEqual({ afterRowId: null, beforeRowId: null })
+  })
+
+  it("sends only the cells it sets and clears", async () => {
+    respondWith(200, rowDto({ values: { p: { t: "number", v: 4 } } }))
+
+    const row = await setDatabaseCells("d1", "n1", { set: { p: { kind: "number", value: 4 } }, clear: ["q"] })
+
+    const { url, init, body } = lastRequest()
+    expect(url).toBe("/api/databases/d1/rows/n1/cells")
+    expect(init.method).toBe("PUT")
+    expect(body).toEqual({ set: { p: { t: "number", v: 4 } }, clear: ["q"] })
+    expect(row.values.p).toEqual({ kind: "number", value: 4 })
+  })
+
+  it("moves a row", async () => {
+    respondWith(200, rowDto({ sortKey: "k" }))
+
+    const row = await moveDatabaseRow("d1", "n1", { beforeRowId: "n0" })
+
+    const { url, init, body } = lastRequest()
+    expect(url).toBe("/api/databases/d1/rows/n1/position")
+    expect(init.method).toBe("PUT")
+    expect(body).toEqual({ afterRowId: null, beforeRowId: "n0" })
+    expect(row.sortKey).toBe("k")
+  })
+
+  it("renames a database and a note", async () => {
+    respondWith(200, { id: "d1", title: "New" })
+    await renameDatabase("d1", "New")
+    expect(lastRequest().url).toBe("/api/databases/d1/title")
+    expect(lastRequest().body).toEqual({ title: "New" })
+
+    respondWith(204, null)
+    await setNoteTitle("n1", "")
+    expect(lastRequest().url).toBe("/api/notes/n1/title")
+    expect(lastRequest().init.method).toBe("PUT")
+    expect(lastRequest().body).toEqual({ title: "" })
+  })
+
+  it("surfaces the host's error code", async () => {
+    respondWith(400, { error: "database_cell_readonly", message: "No." })
+
+    const failure = await setDatabaseCells("d1", "n1", { clear: ["title"] }).catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(ApiError)
+    expect((failure as ApiError).code).toBe("database_cell_readonly")
+    expect((failure as ApiError).status).toBe(400)
+  })
+})

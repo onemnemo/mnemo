@@ -121,6 +121,8 @@ public sealed class DatabaseLifecycleTests
         var stored = (await kit.Notes.LoadAsync("host")).Value!;
         await kit.Notes.UpdateMetadataAsync("host", NoteMetadata.FromNote(stored) with { Title = "Renamed" });
         await kit.Notes.EditTagsAsync("host", ["tag"], []);
+        Assert.Equal(NoteCommitOutcome.Applied, (await kit.Notes.RenameAsync("host", "Named")).Outcome);
+        Assert.Equal(3, (await kit.Notes.LoadAsync("host")).Value!.Blocks!.Count);
         await ChangeAsync(0, 1, b => [TextBlock("a edited")]);
         Assert.Equal(1, await InHostBodyAsync(kit, "db-1"));
         Assert.Equal("host", await kit.TextAsync("SELECT HostNoteId FROM Databases WHERE Id = 'db-1'"));

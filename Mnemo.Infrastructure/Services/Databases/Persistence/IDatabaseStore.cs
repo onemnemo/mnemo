@@ -50,20 +50,36 @@ public interface IDatabaseStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Adds rows to a database after the row <paramref name="afterRowId"/>, or at the end when it is
-    /// null. Each row note becomes a child of the database's host, in the host's folder. Fails, with
-    /// nothing written, when the database is missing, the host is missing or held, the row to follow is
-    /// not in this database, a note id is taken, held or repeated, or a note id already has a row.
-    /// Cancelling rolls everything back. A cell that holds nothing is not stored. A <c>ref</c> or raw
-    /// cell throws <see cref="ArgumentException"/> before anything is written. The passed
-    /// <see cref="Note"/> objects are changed (parent, folder, sid, version, times) even when the
+    /// Adds rows to a database. With <paramref name="afterRowId"/> they go right after that row, with
+    /// <paramref name="beforeRowId"/> right before that row, with both between the two (which are refused
+    /// unless the first sorts before the second), and with neither at the end. Each row note becomes a
+    /// child of the database's host, in the host's folder. Fails, with nothing written and a kind on the
+    /// result, when the database is missing, the host is missing or held, a neighbour is not in this
+    /// database or the neighbours are out of order, a note id is taken, held or repeated, or a note id
+    /// already has a row. Cancelling rolls everything back. A cell that holds nothing is not stored. A
+    /// <c>ref</c> or raw cell throws <see cref="ArgumentException"/> before anything is written. The
+    /// passed <see cref="Note"/> objects are changed (parent, folder, sid, version, times) even when the
     /// create is refused or rolled back.
     /// </summary>
-    Task<Result<IReadOnlyList<DatabaseRow>>> CreateRowsAsync(
+    Task<DatabaseResult<IReadOnlyList<DatabaseRow>>> CreateRowsAsync(
         string databaseId,
         IReadOnlyList<NewRow> rows,
         string? afterRowId,
+        string? beforeRowId = null,
         IProgress<int>? progress = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Moves a row to a new place in its database, with the neighbour rules of
+    /// <see cref="CreateRowsAsync"/> except that the row never counts as its own neighbour. Mints a key
+    /// between the neighbours and leaves <see cref="DatabaseRow.UpdatedAt"/> alone. Fails, with nothing
+    /// written, when the row is missing, a neighbour is not in the row's database, the neighbours are out
+    /// of order or the row is named as its own neighbour.
+    /// </summary>
+    Task<DatabaseResult<DatabaseRow>> MoveRowAsync(
+        string noteId,
+        string? afterRowId,
+        string? beforeRowId,
         CancellationToken cancellationToken = default);
 
     /// <summary>

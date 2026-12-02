@@ -1,0 +1,92 @@
+using System.Text.Json;
+using Mnemo.Infrastructure.Services.Databases.Model;
+
+namespace Mnemo.Host.Contracts.Databases;
+
+/// <summary>
+/// A database as the web reads it. <c>Properties</c> and <c>Views</c> are the stored JSON arrays, sent as
+/// JSON and not as text, so an element this build could not read reaches the client as it was stored.
+/// For a <c>page</c> database <c>Title</c> is the host note's title. Hand-mirrored in
+/// <c>mnemo-web/src/api/types.ts</c>; the C# side is authoritative.
+/// </summary>
+public sealed record DatabaseDto(
+    string Id,
+    string Title,
+    string Placement,
+    string HostNoteId,
+    bool IsLive,
+    JsonElement Properties,
+    JsonElement Views,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt)
+{
+    /// <summary>The wire shape of a stored database.</summary>
+    public static DatabaseDto FromModel(DatabaseRecord record, string title, bool isLive) => new(
+        record.Id,
+        title,
+        record.Placement,
+        record.HostNoteId,
+        isLive,
+        ParseJson(DatabaseSchemaCodec.EncodeProperties(record.Properties)),
+        ParseJson(DatabaseSchemaCodec.EncodeViews(record.Views)),
+        record.CreatedAt,
+        record.UpdatedAt);
+
+    internal static JsonElement ParseJson(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+}
+
+/// <summary>
+/// One row: the fields of its note a table shows, its place, and its cells as the stored JSON object
+/// keyed by property id. <c>Held</c> is true when the trash holds the row's note. Hand-mirrored in
+/// <c>mnemo-web/src/api/types.ts</c>; the C# side is authoritative.
+/// </summary>
+public sealed record DatabaseRowDto(
+    string NoteId,
+    string Title,
+    string? Emoji,
+    DateTimeOffset? CreatedAt,
+    DateTimeOffset? ModifiedAt,
+    string SortKey,
+    JsonElement Values,
+    bool Held)
+{
+    /// <summary>The wire shape of a stored row.</summary>
+    public static DatabaseRowDto FromModel(DatabaseRow row, bool held) => new(
+        row.NoteId,
+        row.Title,
+        row.Emoji,
+        row.CreatedAt,
+        row.ModifiedAt,
+        row.SortKey,
+        DatabaseDto.ParseJson(CellValueCodec.EncodeValues(row.Values)),
+        held);
+}
+
+/// <summary>
+/// A new row. With <c>AfterRowId</c> it goes right after that row, with <c>BeforeRowId</c> right before
+/// that row, with both between them, and with neither at the end. <c>Cells</c> maps property id to a
+/// cell, <c>{"t": tag, "v": value}</c>.
+/// </summary>
+public sealed record CreateDatabaseRowDto(
+    string? AfterRowId,
+    string? BeforeRowId,
+    Dictionary<string, JsonElement>? Cells);
+
+/// <summary>
+/// Cell changes for one row. <c>Set</c> maps property id to the new cell and replaces what is stored;
+/// <c>Clear</c> lists property ids to empty. A property named in both ends up set. Cells of other
+/// properties are untouched.
+/// </summary>
+public sealed record SetDatabaseCellsDto(
+    Dictionary<string, JsonElement>? Set,
+    IReadOnlyList<string>? Clear);
+
+/// <summary>A new place for a row, with the same meaning as on <see cref="CreateDatabaseRowDto"/>.</summary>
+public sealed record MoveDatabaseRowDto(string? AfterRowId, string? BeforeRowId);
+
+/// <summary>A new title for a database.</summary>
+public sealed record RenameDatabaseDto(string? Title);

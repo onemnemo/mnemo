@@ -844,3 +844,55 @@ export interface SearchResultGroupDto {
 export interface GlobalSearchResponseDto {
   groups: SearchResultGroupDto[]
 }
+
+/**
+ * Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs DatabaseDto. `properties` and `views` are the
+ * stored JSON arrays; an element the host could not read is sent as it was stored, so read each one
+ * defensively. For a `page` database `title` is the host note's title.
+ */
+export interface DatabaseDto {
+  id: string
+  title: string
+  placement: "inline" | "page" | (string & {})
+  hostNoteId: string
+  isLive: boolean
+  properties: unknown[]
+  views: unknown[]
+  createdAt: string
+  updatedAt: string
+}
+
+/**
+ * Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs DatabaseRowDto. `values` is the stored object
+ * of cells keyed by property id, each `{ t, v }`; decode them with `decodeCell`. `held` is true when
+ * the trash holds the row's note.
+ */
+export interface DatabaseRowDto {
+  noteId: string
+  title: string
+  emoji: string | null
+  createdAt: string | null
+  modifiedAt: string | null
+  sortKey: string
+  values: Record<string, unknown>
+  held: boolean
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs CreateDatabaseRowDto. */
+export interface CreateDatabaseRowDto {
+  afterRowId?: string | null
+  beforeRowId?: string | null
+  cells?: Record<string, unknown>
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs SetDatabaseCellsDto. */
+export interface SetDatabaseCellsDto {
+  set?: Record<string, unknown>
+  clear?: string[]
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs MoveDatabaseRowDto. */
+export interface MoveDatabaseRowDto {
+  afterRowId?: string | null
+  beforeRowId?: string | null
+}

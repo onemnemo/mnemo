@@ -95,6 +95,9 @@ public sealed record UpdateNoteMetadataDto(
     string? CoverCrop,
     IReadOnlyList<string>? Tags);
 
+/// <summary>A new title for one note. It replaces the title and touches nothing else.</summary>
+public sealed record RenameNoteDto(string? Title);
+
 public sealed record EditNoteTagsDto(IReadOnlyList<string>? Add, IReadOnlyList<string>? Remove);
 
 public sealed record RenameNoteTagDto(string From, string To);
