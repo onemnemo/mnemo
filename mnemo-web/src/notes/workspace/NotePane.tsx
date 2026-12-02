@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -30,12 +30,16 @@ export function NotePane({ noteId }: { noteId: string }) {
   const saving = useNoteSaving(noteId);
   const openKey = `${noteId}:${String(reloadNonce)}`;
   const builtFor = useRef<string | null>(null);
-  // Only before the document is built: the cached text may be older than a save or a read on its way.
+  // Only before the document is built: the cached text may be older than a save on its way or a stale mark.
   // A note already on screen keeps its document through its own autosaves.
-  const behind =
-    builtFor.current !== openKey &&
-    (saving || (client.getQueryState(noteKey(noteId))?.isInvalidated === true && query.isFetching));
-
+  const unbuilt = builtFor.current !== openKey;
+  const invalidated = client.getQueryState(noteKey(noteId))?.isInvalidated === true;
+  const behind = unbuilt && (saving || (invalidated && !query.isError));
+  const refetch = query.refetch;
+  const needsRead = unbuilt && invalidated && !saving && !query.isFetching && !query.isError;
+  useEffect(() => {
+    if (needsRead) void refetch();
+  }, [needsRead, refetch]);
   // Current bytes come through a ref so a refetch after autosave does not rebuild the document under the caret.
   const loaded = useMemo(() => {
     const current = latest.current;

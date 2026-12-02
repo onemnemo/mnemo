@@ -47,7 +47,8 @@ let commit: ReturnType<typeof useNoteContentCommitter> | null;
 let serverText: Record<string, string>;
 let pendingRead: { resolve: () => void } | null;
 let holdReads: boolean;
-let pendingSave: { resolve: (result: NoteCommitResultDto) => void } | null;
+let pendingSave: { resolve: (result: NoteCommitResultDto) => void; reject: () => void } | null;
+let failReads: boolean;
 let reads: Record<string, number>;
 let serverVer: Record<string, number>;
 
@@ -128,6 +129,7 @@ beforeEach(() => {
   serverText = {};
   pendingRead = null;
   holdReads = false;
+  failReads = false;
   pendingSave = null;
   reads = {};
   serverVer = {};
@@ -139,12 +141,13 @@ beforeEach(() => {
     const json = (body: unknown) =>
       new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
     if (init?.method === 'PUT' && url.endsWith('/content')) {
-      return new Promise<Response>((resolve) => {
-        pendingSave = { resolve: (result) => resolve(json(result)) };
+      return new Promise<Response>((resolve, reject) => {
+        pendingSave = { resolve: (result) => resolve(json(result)), reject: () => reject(new Error('offline')) };
       });
     }
     const id = url.split('/').pop() ?? '';
     reads[id] = (reads[id] ?? 0) + 1;
+    if (failReads) return new Response('{}', { status: 404 });
     if (holdReads) {
       await new Promise<void>((resolve) => {
         pendingRead = { resolve };
@@ -239,6 +242,45 @@ describe('opening a note that was just left', () => {
 
     expect(shown()).toBe('cached');
     expect(reads.n1 ?? 0).toBe(0);
+  });
+});
+
+describe('a save that ends badly while its note is being reopened', () => {
+  async function reopenDuringSave(): Promise<{ saving: Promise<unknown> }> {
+    seed('n1', 'before the edit');
+    seed('n2', 'other');
+    render('n2');
+    await settle();
+    const saving = commit!('n1', { baseVer: 1, requestId: 'r1', blocks: textBlocks('after the edit') as never });
+    render('n1');
+    await settle();
+    expect(shown()).toBeNull();
+    serverText.n1 = 'text from the host';
+    return { saving };
+  }
+
+  it('reads the note again when the save fails', async () => {
+    const { saving } = await reopenDuringSave();
+
+    await act(async () => {
+      pendingSave?.reject();
+      await saving.catch(() => undefined);
+    });
+    await settle();
+
+    expect(shown()).toBe('text from the host');
+  });
+
+  it('reads the note again when the save comes back stale', async () => {
+    const { saving } = await reopenDuringSave();
+
+    await act(async () => {
+      pendingSave?.resolve({ outcome: 'Stale', ver: 2 });
+      await saving;
+    });
+    await settle();
+
+    expect(shown()).toBe('text from the host');
   });
 });
 
