@@ -261,18 +261,19 @@ public sealed class DatabaseLifecycleTests
     }
 
     [Fact]
-    public async Task A_block_naming_a_database_another_note_hosts_changes_nothing()
+    public async Task A_block_naming_a_database_another_note_hosts_changes_nothing_while_the_host_holds_it()
     {
         await using var kit = new NoteStoreKit();
         await kit.Notes.PutAsync(HostWith("host", TextBlock()));
         await kit.Notes.PutAsync(HostWith("other", TextBlock()));
         await CreateInlineAsync(kit, "host", "db-1");
 
-        await CommitBodyAsync(kit, "other", DatabaseBlock("db-1"));
-        Assert.Equal(0, await InHostBodyAsync(kit, "db-1"));
-
         await CommitBodyAsync(kit, "host", DatabaseBlock("db-1"));
         Assert.Equal(1, await InHostBodyAsync(kit, "db-1"));
+
+        await CommitBodyAsync(kit, "other", DatabaseBlock("db-1"));
+        Assert.Equal(1, await InHostBodyAsync(kit, "db-1"));
+        Assert.Equal("host", await kit.TextAsync("SELECT HostNoteId FROM Databases WHERE Id = 'db-1'"));
 
         await CommitBodyAsync(kit, "other", TextBlock());
         Assert.Equal(1, await InHostBodyAsync(kit, "db-1"));
@@ -346,7 +347,7 @@ public sealed class DatabaseLifecycleTests
         var created = await kit.Databases.CreateAsync(NewDatabase("ignored", "db-1"), HostWith("host", DatabaseBlock("db-1")), []);
         Assert.True(created.IsSuccess);
 
-        Assert.True(await kit.Notes.DeleteAsync("host"));
+        await kit.ExecAsync("DELETE FROM Storage WHERE Key = 'note_host'");
 
         Assert.Equal(1, await InHostBodyAsync(kit, "db-1"));
         Assert.False(await kit.Databases.IsLiveAsync("db-1"));
@@ -511,6 +512,15 @@ public sealed class DatabaseLifecycleTests
             Told.Add(note.NoteId);
             return Task.CompletedTask;
         }
+
+        public Task<DestroyExpansion> ExpandDestroySetAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<string> ids, string? purgingEntryId, CancellationToken cancellationToken) =>
+            Task.FromResult(new DestroyExpansion([.. ids], [], []));
+
+        public Task OnNotesDestroyedAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<string> destroyed, IReadOnlyCollection<string> detached, IReadOnlyCollection<string> databases, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task<IReadOnlySet<string>> FindOwnedNotesAsync(SqliteConnection connection, SqliteTransaction? transaction, IReadOnlyCollection<string> noteIds, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
     }
 
     [Fact]
@@ -576,6 +586,15 @@ public sealed class DatabaseLifecycleTests
 
             throw make();
         }
+
+        public Task<DestroyExpansion> ExpandDestroySetAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<string> ids, string? purgingEntryId, CancellationToken cancellationToken) =>
+            Task.FromResult(new DestroyExpansion([.. ids], [], []));
+
+        public Task OnNotesDestroyedAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<string> destroyed, IReadOnlyCollection<string> detached, IReadOnlyCollection<string> databases, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task<IReadOnlySet<string>> FindOwnedNotesAsync(SqliteConnection connection, SqliteTransaction? transaction, IReadOnlyCollection<string> noteIds, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
     }
 
     [Fact]

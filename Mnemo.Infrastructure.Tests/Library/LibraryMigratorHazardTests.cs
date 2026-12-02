@@ -76,7 +76,7 @@ public sealed class LibraryMigratorHazardTests
                 new FlashcardFactTrashSource(p.Flashcards),
                 new FlashcardCardTrashSource(p.Flashcards),
                 new MindmapTrashSource(p.Maps),
-                new LibraryFolderTrashSource(library),
+                new LibraryFolderTrashSource(library, p.Notes),
             ]),
             p.Logger);
         await trash.ReconcileAsync();

@@ -25,7 +25,7 @@ internal sealed class NoteSidMigrationHarness : IAsyncDisposable
         Notes = new NoteService(Storage, Store, Store, Store);
         LibraryStore = new LibraryStore(Logger, DatabasePath);
         Folders = new NoteFolderService(LibraryStore);
-        FolderTrash = new LibraryFolderTrashSource(LibraryStore, Logger);
+        FolderTrash = new LibraryFolderTrashSource(LibraryStore, Store, Logger);
     }
 
     /// <summary>Builds the harness with a database participant attached, as the Host does.</summary>

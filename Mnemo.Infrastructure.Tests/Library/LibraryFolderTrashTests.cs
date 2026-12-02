@@ -22,7 +22,7 @@ public sealed class LibraryFolderTrashTests : IAsyncLifetime
         _profile = await OldLayoutProfile.CreateAsync(oldLayout: false);
         _library = new LibraryStore(_profile.Logger, _profile.Path);
         _folders = new LibraryFolderService(_library);
-        _source = new LibraryFolderTrashSource(_library);
+        _source = new LibraryFolderTrashSource(_library, _profile.Notes);
         _trash = new TrashService(
             new TrashStore(_profile.TrashDatabase),
             new TrashSourceRegistry([

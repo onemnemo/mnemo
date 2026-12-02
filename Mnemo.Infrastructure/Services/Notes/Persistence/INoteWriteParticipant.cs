@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
@@ -30,4 +31,46 @@ internal interface INoteWriteParticipant
     /// <summary>Whether the next write of <paramref name="noteId"/> must come with its blocks. Only reads.</summary>
     Task<bool> NeedsBodyAsync(SqliteConnection connection, SqliteTransaction transaction, string noteId, CancellationToken cancellationToken) =>
         Task.FromResult(true);
+
+    /// <summary>
+    /// Answers every note a purge of <paramref name="ids"/> has to destroy with them, and the notes it
+    /// must leave in the trash instead. Runs with no savepoint: a failure fails the whole purge.
+    /// </summary>
+    /// <param name="ids">The notes the purge was asked to destroy.</param>
+    /// <param name="purgingEntryId">The trash entry being purged, or null for a hard delete.</param>
+    Task<DestroyExpansion> ExpandDestroySetAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        IReadOnlyCollection<string> ids,
+        string? purgingEntryId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Called after the notes in <paramref name="destroyed"/> are gone, to drop the records that belonged
+    /// to them and to the <paramref name="detached"/> notes, and the <paramref name="databases"/> the
+    /// expansion named. Runs with no savepoint.
+    /// </summary>
+    Task OnNotesDestroyedAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        IReadOnlyCollection<string> destroyed,
+        IReadOnlyCollection<string> detached,
+        IReadOnlyCollection<string> databases,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The notes among <paramref name="noteIds"/> that the participant owns, which a folder capture must
+    /// not hold. Only reads, and takes no savepoint.
+    /// </summary>
+    Task<IReadOnlySet<string>> FindOwnedNotesAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        IReadOnlyCollection<string> noteIds,
+        CancellationToken cancellationToken);
 }
+
+/// <summary>What a purge destroys and what it detaches instead.</summary>
+/// <param name="Destroy">Every note to destroy, the requested ones first.</param>
+/// <param name="Detached">Notes a purge reached but another trash entry holds, which stay in that entry.</param>
+/// <param name="Databases">The databases to delete with their rows. A database whose block lives on in another note is not among them.</param>
+internal sealed record DestroyExpansion(IReadOnlyList<string> Destroy, IReadOnlyList<string> Detached, IReadOnlyList<string> Databases);

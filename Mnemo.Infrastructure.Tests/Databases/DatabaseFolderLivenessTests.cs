@@ -33,7 +33,7 @@ public sealed class DatabaseFolderLivenessTests : IAsyncLifetime
                 new FlashcardFactTrashSource(_profile.Flashcards),
                 new FlashcardCardTrashSource(_profile.Flashcards),
                 new MindmapTrashSource(_profile.Maps),
-                new LibraryFolderTrashSource(_library),
+                new LibraryFolderTrashSource(_library, _profile.Notes),
             ]),
             _profile.Logger);
     }

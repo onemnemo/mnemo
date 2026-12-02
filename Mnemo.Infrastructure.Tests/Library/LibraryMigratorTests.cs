@@ -401,7 +401,7 @@ public sealed class LibraryMigratorTests
                 new FlashcardFactTrashSource(p.Flashcards),
                 new FlashcardCardTrashSource(p.Flashcards),
                 new MindmapTrashSource(p.Maps),
-                new LibraryFolderTrashSource(library),
+                new LibraryFolderTrashSource(library, p.Notes),
             ]),
             p.Logger);
 

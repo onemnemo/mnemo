@@ -17,11 +17,15 @@ public sealed class LibraryFolderTrashSource : ITrashSource
     public const string TrashKind = "library-folder";
 
     private readonly LibraryStore _store;
+    private readonly NoteCommitStore _notes;
     private readonly ILoggerService? _logger;
 
-    public LibraryFolderTrashSource(LibraryStore store, ILoggerService? logger = null)
+    /// <param name="store">The library the folders live in.</param>
+    /// <param name="notes">The note store, asked for its participant on every call because it is attached after start-up.</param>
+    public LibraryFolderTrashSource(LibraryStore store, NoteCommitStore notes, ILoggerService? logger = null)
     {
         _store = store;
+        _notes = notes;
         _logger = logger;
     }
 
@@ -49,7 +53,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
 
             var subtree = await ReadSubtreeAsync(conn, null, itemId, entryId: null, ct).ConfigureAwait(false);
             var contained =
-                await NoteCommitStore.CountLiveNotesInAsync(conn, null, subtree, ct).ConfigureAwait(false)
+                await NoteCommitStore.CountLiveNotesInAsync(conn, null, _notes.Participant, subtree, ct).ConfigureAwait(false)
                 + await FlashcardFolderTrash.CountLiveDecksInAsync(conn, null, itemId, ct).ConfigureAwait(false)
                 + await MindmapStore.CountLiveMapsInAsync(conn, null, itemId, ct).ConfigureAwait(false);
 
@@ -73,7 +77,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
 
             var held = await LibraryFolderSql.FolderIdsHeldByAsync(conn, tx, entryId, ct).ConfigureAwait(false);
             var contained =
-                await NoteCommitStore.HoldNotesInAsync(conn, tx, held, entryId, ct).ConfigureAwait(false)
+                await NoteCommitStore.HoldNotesInAsync(conn, tx, _notes.Participant, held, entryId, ct).ConfigureAwait(false)
                 + await FlashcardFolderTrash.HoldDecksAsync(conn, tx, entryId, ct).ConfigureAwait(false)
                 + await MindmapStore.HoldMapsAsync(conn, tx, entryId, ct).ConfigureAwait(false);
 
@@ -146,8 +150,10 @@ public sealed class LibraryFolderTrashSource : ITrashSource
         }, cancellationToken);
 
     /// <inheritdoc />
-    public Task<TrashPurge> PurgeAsync(string entryId, CancellationToken cancellationToken = default) =>
-        _store.WriteAsync(async (conn, tx, ct) =>
+    public async Task<TrashPurge> PurgeAsync(string entryId, CancellationToken cancellationToken = default)
+    {
+        NoteCommitStore.NoteDestruction? destruction = null;
+        var purge = await _store.WriteAsync(async (conn, tx, ct) =>
         {
             HintItems();
             List<string> blocking;
@@ -183,14 +189,18 @@ public sealed class LibraryFolderTrashSource : ITrashSource
                 entryId,
                 ct).ConfigureAwait(false);
 
-            await NoteCommitStore.PurgeNotesAsync(conn, tx, entryId, ct).ConfigureAwait(false);
+            destruction = await NoteCommitStore.PurgeNotesAsync(conn, tx, _notes.Participant, entryId, ct).ConfigureAwait(false);
             await FlashcardFolderTrash.PurgeDecksAsync(conn, tx, entryId, _logger, ct).ConfigureAwait(false);
             await MindmapStore.PurgeMapsAsync(conn, tx, entryId, ct).ConfigureAwait(false);
             await TrashSql.ExecuteForEntryAsync(
                 conn, tx, "DELETE FROM LibraryFolders WHERE TrashId = $entry;", entryId, ct).ConfigureAwait(false);
 
             return TrashPurge.Done();
-        }, cancellationToken);
+        }, cancellationToken).ConfigureAwait(false);
+
+        _notes.AnnouncePurge(destruction);
+        return purge;
+    }
 
     /// <inheritdoc />
     public Task<bool> HoldsAsync(string entryId, CancellationToken cancellationToken = default) =>

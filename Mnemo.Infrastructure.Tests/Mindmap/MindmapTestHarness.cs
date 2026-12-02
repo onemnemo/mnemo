@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Mindmap;
 using Mnemo.Infrastructure.Services.Mindmap.Persistence;
@@ -42,7 +43,7 @@ internal sealed class MindmapTestHarness : IAsyncDisposable
         Store = new MindmapStore(new TestLogger(), _dbPath, hints: hints);
         Service = new MindmapDocumentService(Store, new TestLogger(), idGenerator);
         LibraryStore = new LibraryStore(new TestLogger(), _dbPath);
-        FolderTrash = new LibraryFolderTrashSource(LibraryStore);
+        FolderTrash = new LibraryFolderTrashSource(LibraryStore, new NoteCommitStore(new TestLogger(), _dbPath));
     }
 
     public async ValueTask DisposeAsync()

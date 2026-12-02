@@ -50,14 +50,7 @@ public sealed partial class NoteCommitStore
         ArgumentNullException.ThrowIfNull(read);
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using (var pragma = connection.CreateCommand())
-        {
-            pragma.CommandText = "PRAGMA busy_timeout=5000;";
-            await pragma.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        }
-
+        await using var connection = await OpenReaderAsync(cancellationToken).ConfigureAwait(false);
         return await read(connection, cancellationToken).ConfigureAwait(false);
     }
 
