@@ -375,7 +375,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
     // ---- Creates ---------------------------------------------------------------------------------
 
     /// <inheritdoc />
-    public async Task<Result<DatabaseCreated>> CreateAsync(
+    public async Task<DatabaseResult<DatabaseCreated>> CreateAsync(
         DatabaseRecord database,
         Note? newHostNote,
         IReadOnlyList<NewRow> rows,
@@ -391,14 +391,14 @@ public sealed partial class DatabaseStore : IDatabaseStore
         {
             var ct = write.CancellationToken;
             if (await ReadDatabaseAsync(write.Connection, write.Transaction, database.Id, ct).ConfigureAwait(false) is not null)
-                return Result<DatabaseCreated>.Failure($"Database {database.Id} already exists.");
+                return DatabaseResult<DatabaseCreated>.Fail(DatabaseFailureKind.IdTaken, $"Database {database.Id} already exists.");
 
             var host = newHostNote;
             if (host is null)
             {
                 host = await write.GetNoteAsync(database.HostNoteId).ConfigureAwait(false);
                 if (host is null || await write.IsNoteHeldAsync(host.NoteId).ConfigureAwait(false))
-                    return Result<DatabaseCreated>.Failure($"Host note {database.HostNoteId} is not available.");
+                    return DatabaseResult<DatabaseCreated>.Fail(DatabaseFailureKind.HostUnavailable, $"Host note {database.HostNoteId} is not available.");
             }
 
             var notes = new List<Note>(rows.Count + 1);
@@ -407,11 +407,11 @@ public sealed partial class DatabaseStore : IDatabaseStore
             SettleNewRows(rows);
             Adopt(host, rows, notes);
             if (await FirstRowOfAsync(write, rows).ConfigureAwait(false) is { } taken)
-                return Result<DatabaseCreated>.Failure($"Note {taken} already has a row.");
+                return DatabaseResult<DatabaseCreated>.Fail(DatabaseFailureKind.RowTaken, $"Note {taken} already has a row.");
 
             var created = await write.CreateNotesAsync(notes, progress).ConfigureAwait(false);
             if (!created.IsSuccess)
-                return Result<DatabaseCreated>.Failure(created.ErrorMessage ?? "The notes could not be created.");
+                return DatabaseResult<DatabaseCreated>.Fail(DatabaseFailureKind.Other, created.ErrorMessage ?? "The notes could not be created.");
 
             var now = _time.GetUtcNow();
             var record = database with { HostNoteId = host.NoteId, CreatedAt = now, UpdatedAt = now };
@@ -431,7 +431,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
 
             await RecomputeInHostBodyAsync(write, record.Id, record.HostNoteId).ConfigureAwait(false);
             var made = await InsertRowsAsync(write, record.Id, rows, before: null, after: null, now).ConfigureAwait(false);
-            return Result<DatabaseCreated>.Success(new DatabaseCreated(record, made));
+            return DatabaseResult<DatabaseCreated>.Success(new DatabaseCreated(record, made));
         }, cancellationToken).ConfigureAwait(false);
     }
 

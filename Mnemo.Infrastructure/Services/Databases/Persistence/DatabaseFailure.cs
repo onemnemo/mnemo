@@ -9,6 +9,9 @@ public enum DatabaseFailureKind
     /// <summary>The database's host note is not stored or the trash holds it.</summary>
     HostUnavailable,
 
+    /// <summary>A database with the id to create already exists.</summary>
+    IdTaken,
+
     /// <summary>A note that was to become a row already has a row.</summary>
     RowTaken,
 

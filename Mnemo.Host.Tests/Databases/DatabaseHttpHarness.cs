@@ -10,10 +10,12 @@ using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Databases;
 using Mnemo.Host.Notes;
+using Mnemo.Host.Tests.Proofing;
 using Mnemo.Infrastructure.Services;
 using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
+using Mnemo.Sync.Setup;
 using LogLevel = Mnemo.Core.Enums.LogLevel;
 
 namespace Mnemo.Host.Tests.Databases;
@@ -32,7 +34,12 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
     private bool _started;
     private HttpClient? _client;
 
-    public DatabaseHttpHarness()
+    /// <param name="settings">The settings the creation gate reads. Default has developer mode on.</param>
+    /// <param name="storedSync">
+    /// Reads the sync flag through the production seam from a config file in the harness folder, instead
+    /// of the in-memory <see cref="SyncState"/>.
+    /// </param>
+    public DatabaseHttpHarness(bool storedSync = false, ProofingHttpHarness.MemorySettings? settings = null)
     {
         _directory = Path.Combine(Path.GetTempPath(), "mnemo-host-databases", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
@@ -58,6 +65,13 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
         builder.Services.AddSingleton<IDatabaseStore>(Databases);
         builder.Services.AddSingleton<INoteSidMigrator>(Migrator);
         builder.Services.AddSingleton<ITrashService>(new UnreachableTrashService());
+        Settings = settings ?? new ProofingHttpHarness.MemorySettings().Seed(DatabaseCreationGate.DeveloperModeKey, true);
+        builder.Services.AddSingleton<ISettingsService>(Settings);
+        SyncStore = new SyncConfigStore(Path.Combine(_directory, "sync"));
+        if (storedSync)
+            builder.Services.AddSingleton<ISyncEnabled>(new StoredSyncEnabled(SyncStore));
+        else
+            builder.Services.AddSingleton<ISyncEnabled>(SyncState);
 
         _app = builder.Build();
         _app.MapNotes();
@@ -65,6 +79,15 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
     }
 
     public string DatabasePath { get; }
+
+    /// <summary>The settings the creation gate reads. Developer mode starts on.</summary>
+    public ProofingHttpHarness.MemorySettings Settings { get; }
+
+    /// <summary>What the creation gate sees of sync. Starts off.</summary>
+    public FakeSyncEnabled SyncState { get; } = new();
+
+    /// <summary>The stored sync configuration the production seam reads when <c>storedSync</c> is set.</summary>
+    public SyncConfigStore SyncStore { get; }
 
     public RecordingLogger Logger { get; } = new();
 
@@ -126,6 +149,11 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
             if (level >= LogLevel.Error)
                 _errors.Enqueue($"{category}: {message} {exception}");
         }
+    }
+
+    internal sealed class FakeSyncEnabled : ISyncEnabled
+    {
+        public bool IsEnabled { get; set; }
     }
 
     private sealed class UnreachableTrashService : ITrashService

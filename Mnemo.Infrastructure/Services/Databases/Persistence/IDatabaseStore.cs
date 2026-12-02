@@ -34,15 +34,15 @@ public interface IDatabaseStore
     /// Creates a database, optionally its host note, and its first rows in one transaction. With
     /// <paramref name="newHostNote"/> the database is hosted by that note and
     /// <see cref="DatabaseRecord.HostNoteId"/> is set to its id; without one the host must exist and
-    /// not be held by the trash. Fails, with nothing written, when the database id is taken, the host
-    /// is missing or held, a note id is taken, held or repeated, or a note id already has a row. The
-    /// store stamps the database's times and sets each row note's parent and folder from the host.
+    /// not be held by the trash. Fails, with nothing written and a kind on the result, when the database
+    /// id is taken, the host is missing or held, a note id is taken, held or repeated, or a note id
+    /// already has a row. The store stamps the database's times and sets each row note's parent and folder from the host.
     /// A cell that holds nothing is not stored. A <c>ref</c> or raw cell throws
     /// <see cref="ArgumentException"/> before anything is written. The passed <see cref="Note"/>
     /// objects are changed (parent, folder, sid, version, times) even when the create is refused or
     /// rolled back.
     /// </summary>
-    Task<Result<DatabaseCreated>> CreateAsync(
+    Task<DatabaseResult<DatabaseCreated>> CreateAsync(
         DatabaseRecord database,
         Note? newHostNote,
         IReadOnlyList<NewRow> rows,

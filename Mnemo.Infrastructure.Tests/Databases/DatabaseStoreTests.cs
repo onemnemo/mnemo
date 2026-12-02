@@ -3,6 +3,7 @@ using System.Text.Json;
 using Mnemo.Core.Identity;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Databases.Model;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Sync.Adapters;
 using static Mnemo.Infrastructure.Tests.Databases.NoteStoreKit;
 
@@ -63,6 +64,7 @@ public sealed class DatabaseStoreTests
 
         Assert.True(created.IsSuccess);
         Assert.False(missing.IsSuccess);
+        Assert.Equal(DatabaseFailureKind.HostUnavailable, missing.Failure!.Kind);
         Assert.Null(await kit.Databases.GetAsync("db-2"));
         Assert.Equal(3, (await kit.StoredNotesAsync()).Count);
     }
@@ -96,7 +98,35 @@ public sealed class DatabaseStoreTests
         var again = await kit.Databases.CreateAsync(NewDatabase("h2", "db-1"), NewNote("h2"), NewRows(1));
 
         Assert.False(again.IsSuccess);
+        Assert.Equal(DatabaseFailureKind.IdTaken, again.Failure!.Kind);
         Assert.Single(await kit.StoredNotesAsync());
+    }
+
+    [Fact]
+    public async Task A_host_that_is_held_by_the_trash_is_refused_as_unavailable()
+    {
+        await using var kit = new NoteStoreKit();
+        await kit.Notes.PutAsync(NewNote("host"));
+        await kit.Databases.InitializeAsync();
+        await kit.Notes.CaptureNoteAsync("host", "entry-1");
+
+        var refused = await kit.Databases.CreateAsync(NewDatabase("host", "db-1"), null, []);
+
+        Assert.Equal(DatabaseFailureKind.HostUnavailable, refused.Failure!.Kind);
+        Assert.Null(await kit.Databases.GetAsync("db-1"));
+    }
+
+    [Fact]
+    public async Task A_note_that_is_already_a_row_is_refused_as_taken()
+    {
+        await using var kit = new NoteStoreKit();
+        await kit.Notes.PutAsync(NewNote("host"));
+        Assert.True((await kit.Databases.CreateAsync(NewDatabase("host", "db-1"), null, NewRows(1))).IsSuccess);
+
+        var refused = await kit.Databases.CreateAsync(NewDatabase("host", "db-2"), null, NewRows(1));
+
+        Assert.Equal(DatabaseFailureKind.RowTaken, refused.Failure!.Kind);
+        Assert.Null(await kit.Databases.GetAsync("db-2"));
     }
 
     [Fact]

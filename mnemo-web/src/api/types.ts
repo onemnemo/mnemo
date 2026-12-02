@@ -878,6 +878,25 @@ export interface DatabaseRowDto {
   held: boolean
 }
 
+/**
+ * Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs CreateDatabaseDto. A `page` database is a note
+ * of its own, filed in `folderId` and named `title`. An `inline` database belongs to the note
+ * `hostNoteId`, and `title` names the database.
+ */
+export interface CreateDatabaseDto {
+  placement: "inline" | "page"
+  hostNoteId?: string | null
+  folderId?: string | null
+  title?: string | null
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs DatabaseCreatedDto. */
+export interface DatabaseCreatedDto {
+  database: DatabaseDto
+  hostNoteId: string
+  rows: DatabaseRowDto[]
+}
+
 /** Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs CreateDatabaseRowDto. */
 export interface CreateDatabaseRowDto {
   afterRowId?: string | null

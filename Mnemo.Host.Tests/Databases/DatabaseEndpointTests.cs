@@ -469,7 +469,7 @@ public sealed class DatabaseEndpointTests
     }
 
     [Fact]
-    public async Task An_empty_note_title_is_accepted_for_a_row_only()
+    public async Task An_empty_note_title_is_accepted_and_a_missing_one_is_not()
     {
         await using var h = await SeedAsync();
         await h.Notes.SaveNoteAsync(new Note { NoteId = "plain", Title = "Plain" });
@@ -479,9 +479,25 @@ public sealed class DatabaseEndpointTests
         Assert.Equal(string.Empty, (await h.Notes.GetNoteAsync("r0"))!.Title);
         Assert.Equal(string.Empty, (await h.Databases.GetRowAsync("r0"))!.Title);
 
-        await AssertErrorAsync(await h.Client.PutAsync("/api/notes/plain/title", Body("""{"title":""}""")), HttpStatusCode.BadRequest, "invalid_name");
         await AssertErrorAsync(await h.Client.PutAsync("/api/notes/plain/title", Body("{}")), HttpStatusCode.BadRequest, "invalid_name");
         Assert.Equal("Plain", (await h.Notes.GetNoteAsync("plain"))!.Title);
+        Assert.Equal(HttpStatusCode.NoContent, (await h.Client.PutAsync("/api/notes/plain/title", Body("""{"title":""}"""))).StatusCode);
+        Assert.Equal(string.Empty, (await h.Notes.GetNoteAsync("plain"))!.Title);
+    }
+
+    [Fact]
+    public async Task An_untitled_page_database_host_keeps_an_empty_title_through_metadata_and_title()
+    {
+        await using var h = await SeedAsync();
+        var created = await h.Client.PostAsync("/api/databases", Body("""{"placement":"page"}"""));
+        using var document = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var hostId = document.RootElement.GetProperty("hostNoteId").GetString()!;
+
+        Assert.Equal(HttpStatusCode.NoContent, (await h.Client.PutAsync($"/api/notes/{hostId}/metadata", Body("""{"title":"","folderId":null,"parentNoteId":"host","order":2,"isFavorite":false}"""))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await h.Client.PutAsync($"/api/notes/{hostId}/title", Body("""{"title":" "}"""))).StatusCode);
+        var host = await h.Notes.GetNoteAsync(hostId);
+        Assert.Equal(string.Empty, host!.Title);
+        Assert.Equal("host", host.ParentNoteId);
     }
 
     [Fact]

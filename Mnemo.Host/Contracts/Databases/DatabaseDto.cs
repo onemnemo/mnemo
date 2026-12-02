@@ -90,3 +90,24 @@ public sealed record MoveDatabaseRowDto(string? AfterRowId, string? BeforeRowId)
 
 /// <summary>A new title for a database.</summary>
 public sealed record RenameDatabaseDto(string? Title);
+
+/// <summary>
+/// A new database. <c>Placement</c> is <c>page</c> (the database is a note of its own, in
+/// <c>FolderId</c> and named <c>Title</c>) or <c>inline</c> (it belongs to the existing note
+/// <c>HostNoteId</c>, which sets the folder, and <c>Title</c> names the database). A field the placement
+/// does not use is ignored.
+/// </summary>
+public sealed record CreateDatabaseDto(
+    string? Placement,
+    string? HostNoteId,
+    string? FolderId,
+    string? Title);
+
+/// <summary>
+/// What creating a database made: the database, the note that hosts it and the rows it starts with.
+/// Hand-mirrored in <c>mnemo-web/src/api/types.ts</c>; the C# side is authoritative.
+/// </summary>
+public sealed record DatabaseCreatedDto(
+    DatabaseDto Database,
+    string HostNoteId,
+    IReadOnlyList<DatabaseRowDto> Rows);

@@ -2,7 +2,9 @@ import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient }
 
 import { apiFetch, apiSend, ApiError } from "@/api/client"
 import type {
+  CreateDatabaseDto,
   CreateDatabaseRowDto,
+  DatabaseCreatedDto,
   DatabaseDto,
   DatabaseRowDto,
   MoveDatabaseRowDto,
@@ -100,6 +102,27 @@ export async function fetchDatabaseRows(id: string): Promise<DatabaseRow[]> {
 
 export async function fetchDatabaseRow(id: string, noteId: string): Promise<DatabaseRow> {
   return rowFromDto(await apiFetch<DatabaseRowDto>(rowPath(id, noteId)))
+}
+
+/**
+ * Makes a database with one Table view, the Name property and one empty row. A `page` database also
+ * makes its note, so `title` and `folderId` apply to the note; an `inline` database needs `hostNoteId`
+ * and is not live until the editor puts its block in that note. The host refuses with 403
+ * `databases_creation_off` while creation is closed.
+ */
+export function createDatabase(options: {
+  placement: "inline" | "page"
+  hostNoteId?: string
+  folderId?: string
+  title?: string
+}): Promise<DatabaseCreatedDto> {
+  const body: CreateDatabaseDto = {
+    placement: options.placement,
+    hostNoteId: options.hostNoteId ?? null,
+    folderId: options.folderId ?? null,
+    title: options.title ?? null,
+  }
+  return apiFetch<DatabaseCreatedDto>("/databases", post(body))
 }
 
 /** Adds one row with an empty title. With no neighbour it goes at the end. */
@@ -214,6 +237,19 @@ function useDatabaseMutation<TArgs extends { databaseId: string }, TResult = unk
       }
       if (options.noteId) void invalidateNote(client, options.noteId(args))
       await invalidateDatabase(client, args.databaseId)
+    },
+  })
+}
+
+/** Makes a database. The library follows, since a page database is a note and its row is one too. */
+export function useCreateDatabase() {
+  const client = useQueryClient()
+  return useMutation<DatabaseCreatedDto, ApiError, Parameters<typeof createDatabase>[0]>({
+    mutationFn: createDatabase,
+    onSuccess: async (created) => {
+      invalidateLibrary(client)
+      void invalidateNoteLibrary(client)
+      await invalidateDatabase(client, created.database.id)
     },
   })
 }

@@ -8,6 +8,7 @@ using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Trash;
+using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Trash;
 using static Mnemo.Host.Contracts.Input;
@@ -72,9 +73,7 @@ public static class NoteEndpoints
             UpdateNoteMetadataDto body,
             INoteService notes,
             INoteFolderService folderService,
-            INoteCommitStore commits,
-            [FromServices] IDatabaseStore? databases,
-            CancellationToken cancellationToken) =>
+            INoteCommitStore commits) =>
         {
             if (await notes.GetNoteAsync(id).ConfigureAwait(false) is null)
                 return Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
@@ -122,22 +121,13 @@ public static class NoteEndpoints
         }).RequireNotesMigrated();
 
         // Writes the title alone, read fresh inside the transaction, so a row title edit cannot undo a
-        // metadata change made from another window. Only a database row may have an empty title.
-        endpoints.MapPut("/api/notes/{id}/title", async (
-            string id,
-            RenameNoteDto body,
-            INoteCommitStore commits,
-            [FromServices] IDatabaseStore? databases,
-            CancellationToken cancellationToken) =>
+        // metadata change made from another window. An empty title is allowed here too.
+        endpoints.MapPut("/api/notes/{id}/title", async (string id, RenameNoteDto body, INoteCommitStore commits) =>
         {
             if (body.Title is null)
                 return Results.BadRequest(new ErrorDto("invalid_name", "A note title is required."));
 
-            var title = body.Title.Trim();
-            if (title.Length == 0 && !await IsDatabaseRowAsync(databases, id, cancellationToken).ConfigureAwait(false))
-                return Results.BadRequest(new ErrorDto("invalid_name", "A note title is required."));
-
-            var result = await commits.RenameAsync(id, title).ConfigureAwait(false);
+            var result = await commits.RenameAsync(id, body.Title.Trim()).ConfigureAwait(false);
             return result.Outcome == NoteCommitOutcome.Applied
                 ? Results.NoContent()
                 : Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
@@ -221,10 +211,6 @@ public static class NoteEndpoints
             _ => Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'.")),
         };
     }
-
-    private static async Task<bool> IsDatabaseRowAsync(IDatabaseStore? databases, string noteId, CancellationToken cancellationToken) =>
-        databases is not null
-        && await databases.GetRowDatabaseIdAsync(noteId, cancellationToken).ConfigureAwait(false) is not null;
 
     private static async Task<bool> WouldCycleAsync(INoteService notes, string noteId, string parentNoteId)
     {

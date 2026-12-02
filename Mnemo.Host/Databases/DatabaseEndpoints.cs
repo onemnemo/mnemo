@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Mnemo.Core.Identity;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
@@ -17,8 +18,8 @@ using static Mnemo.Infrastructure.Services.Databases.Model.DatabaseNames;
 namespace Mnemo.Host.Databases;
 
 /// <summary>
-/// Reading a database and its rows, adding a row, setting its cells, moving it and renaming the
-/// database. A row is a note, so its content, favourite flag, emoji and deletion go through the note
+/// Creating a database, reading it and its rows, adding a row, setting its cells, moving it and renaming
+/// the database. A row is a note, so its content, favourite flag, emoji and deletion go through the note
 /// routes; these routes own what the database adds: the cells and the place.
 /// <para>
 /// A cell write names the cells it changes and nothing else, so a cell or a property this build cannot
@@ -30,6 +31,11 @@ public static class DatabaseEndpoints
 {
     public static void MapDatabases(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapPost("/api/databases", CreateAsync)
+            .RequireNotesMigrated()
+            .RequireLibraryReady()
+            .RequireDatabaseCreation();
+
         endpoints.MapGet("/api/databases/{id}", async (
             string id,
             IDatabaseStore databases,
@@ -202,6 +208,103 @@ public static class DatabaseEndpoints
         }).RequireNotesMigrated().RequireLibraryReady();
     }
 
+    /// <summary>
+    /// Makes a database with one Table view, the Name property and one row with an empty title. A
+    /// <c>page</c> database also makes its host note, holding a single database block, so it is live at
+    /// once. An <c>inline</c> database leaves its host's body alone: the editor adds the block, and the
+    /// database is not live until then. The view's name and the Name property's name are stored empty and
+    /// the web shows its translated default for each.
+    /// </summary>
+    private static async Task<IResult> CreateAsync(
+        CreateDatabaseDto body,
+        IDatabaseStore databases,
+        INoteService notes,
+        INoteFolderService folderService,
+        CancellationToken cancellationToken)
+    {
+        var placement = Blank(body.Placement);
+        if (placement is not (PlacementPage or PlacementInline))
+            return Results.BadRequest(new ErrorDto("database_placement_invalid", "The placement must be 'page' or 'inline'."));
+
+        var databaseId = Guid.NewGuid().ToString();
+        Note? newHost = null;
+        string hostNoteId;
+        if (placement == PlacementPage)
+        {
+            var folderId = Blank(body.FolderId);
+            if (folderId is not null)
+            {
+                var folders = await folderService.GetAllFoldersAsync().ConfigureAwait(false);
+                if (!folders.Any(f => f.FolderId == folderId))
+                    return Results.BadRequest(new ErrorDto("unknown_folder", $"No note folder '{folderId}'."));
+            }
+
+            var existing = await notes.GetAllNoteSummariesAsync().ConfigureAwait(false);
+            newHost = new Note
+            {
+                Title = Blank(body.Title) ?? string.Empty,
+                FolderId = folderId,
+                Order = NoteTree.NextNoteOrder(existing, folderId),
+                Blocks =
+                [
+                    new Block
+                    {
+                        Type = BlockType.Database,
+                        Payload = new DatabasePayload(databaseId),
+                        Spans = [InlineSpan.Plain(string.Empty)],
+                    },
+                ],
+            };
+            hostNoteId = newHost.NoteId;
+        }
+        else
+        {
+            if (Blank(body.HostNoteId) is not { } requestedHost)
+                return Results.BadRequest(new ErrorDto("database_host_required", "An inline database needs the note that holds it."));
+            hostNoteId = requestedHost;
+        }
+
+        var record = NewDatabase(databaseId, hostNoteId, placement, placement == PlacementPage ? string.Empty : Blank(body.Title) ?? string.Empty);
+        var result = await databases
+            .CreateAsync(record, newHost, [new NewRow(new Note { Title = string.Empty })], cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        if (!result.IsSuccess)
+            return Refuse(result.Failure!, databaseId);
+
+        var created = result.Value!;
+        return Results.Ok(new DatabaseCreatedDto(
+            await ToDtoAsync(created.Database, databases, notes, cancellationToken).ConfigureAwait(false),
+            created.Database.HostNoteId,
+            created.Rows.Select(row => DatabaseRowDto.FromModel(row, held: false)).ToList()));
+    }
+
+    /// <summary>
+    /// The record for a new database: the Name property under its reserved id and one Table view showing
+    /// it. Names are left empty for the web to fill with its own words.
+    /// </summary>
+    private static DatabaseRecord NewDatabase(string id, string hostNoteId, string placement, string title)
+    {
+        var viewId = new SidGenerator().Next(new HashSet<string>(StringComparer.Ordinal) { TitlePropertyId }, ItemIdLength);
+        var view = new DatabaseView(viewId)
+        {
+            Name = string.Empty,
+            Layout = Layouts.Table,
+            Order = SortKeys.Between(null, null),
+            Filters = [],
+            Sorts = [],
+            Visible = [TitlePropertyId],
+            Widths = new Dictionary<string, double>(),
+            OpenIn = OpenModes.Peek,
+        };
+        var name = new DatabaseProperty(TitlePropertyId)
+        {
+            Name = string.Empty,
+            Type = PropertyTypes.Title,
+            Config = new PropertyConfig(),
+        };
+        return new DatabaseRecord(id, hostNoteId, placement, title, [Element<DatabaseProperty>.Of(name)], [Element<DatabaseView>.Of(view)], default, default);
+    }
+
     private static IResult UnknownDatabase(string id) =>
         Results.NotFound(new ErrorDto("unknown_database", $"No database '{id}'."));
 
@@ -216,6 +319,7 @@ public static class DatabaseEndpoints
     {
         DatabaseFailureKind.DatabaseMissing => UnknownDatabase(databaseId),
         DatabaseFailureKind.RowMissing => Results.NotFound(new ErrorDto("unknown_row", failure.Message)),
+        DatabaseFailureKind.IdTaken => Results.Conflict(new ErrorDto("database_exists", failure.Message)),
         DatabaseFailureKind.HostUnavailable => Results.Conflict(new ErrorDto("database_host_unavailable", "The page that holds this database is missing or in the trash.")),
         DatabaseFailureKind.NeighbourNotInDatabase => Results.BadRequest(new ErrorDto("database_neighbour_missing", failure.Message)),
         DatabaseFailureKind.NeighboursOutOfOrder => Results.BadRequest(new ErrorDto("database_position_invalid", failure.Message)),

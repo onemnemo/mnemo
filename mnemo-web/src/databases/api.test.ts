@@ -9,6 +9,7 @@ import type { DatabaseRowDto } from "@/api/types"
 
 import {
   cellsToWire,
+  createDatabase,
   createDatabaseRow,
   databaseKey,
   databaseRowKey,
@@ -150,6 +151,33 @@ describe("requests", () => {
 
     expect(lastRequest().url).toBe("/api/databases/d1/rows/a")
     expect(row.held).toBe(true)
+  })
+
+  it("creates a page database with the note's title and folder", async () => {
+    respondWith(200, { database: { id: "d9" }, hostNoteId: "h9", rows: [rowDto({ noteId: "r9" })] })
+
+    const created = await createDatabase({ placement: "page", title: "Projects", folderId: "f1" })
+
+    const { url, init, body } = lastRequest()
+    expect(url).toBe("/api/databases")
+    expect(init.method).toBe("POST")
+    expect(body).toEqual({ placement: "page", hostNoteId: null, folderId: "f1", title: "Projects" })
+    expect(created.hostNoteId).toBe("h9")
+    expect(created.rows[0].noteId).toBe("r9")
+  })
+
+  it("creates an inline database in a host note", async () => {
+    respondWith(200, { database: { id: "d9" }, hostNoteId: "h1", rows: [] })
+
+    await createDatabase({ placement: "inline", hostNoteId: "h1" })
+
+    expect(lastRequest().body).toEqual({ placement: "inline", hostNoteId: "h1", folderId: null, title: null })
+  })
+
+  it("reports the closed gate as an api error", async () => {
+    respondWith(403, { error: "databases_creation_off", message: "Creating databases is not available." })
+
+    await expect(createDatabase({ placement: "page" })).rejects.toMatchObject({ status: 403 })
   })
 
   it("creates a row with a place and encoded cells", async () => {

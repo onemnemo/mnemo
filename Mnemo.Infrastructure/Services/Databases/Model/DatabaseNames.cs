@@ -64,6 +64,13 @@ public static class DatabaseNames
         public const string List = "list";
     }
 
+    /// <summary>Where a row opens from a view.</summary>
+    public static class OpenModes
+    {
+        public const string Peek = "peek";
+        public const string Page = "page";
+    }
+
     public static class StatusGroups
     {
         public const string Todo = "todo";
