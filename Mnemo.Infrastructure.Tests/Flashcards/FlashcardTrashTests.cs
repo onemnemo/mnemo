@@ -170,6 +170,52 @@ public sealed class FlashcardTrashTests
     }
 
     [Fact]
+    public async Task A_held_deck_takes_only_material_with_no_live_card_left_elsewhere()
+    {
+        await using var h = await OpenAsync();
+        await h.SeedDeckAsync("deck-2");
+        var moved = await SaveMaterialAsync(h, "Q", "A");
+        var split = await SaveMaterialAsync(h, "{{c1::one}} and {{c2::two}}", null, typeId: FlashcardCardType.ClozeId);
+        var untouched = await SaveMaterialAsync(h, "Q2", "A2");
+        var heldElsewhere = await SaveMaterialAsync(h, "Q3", "A3");
+        Assert.Equal(2, split.Cards.Count);
+        await Cards(h).MoveCardsAsync([moved.Cards.Single().Id, split.Cards[0].Id], "deck-2");
+        await h.AddCardAsync(FlashcardStoreHarness.Card("factless", "deck-2", "F", "B"), FlashcardSchedule.NewFor("factless", Now));
+        // A card with no material puts a null in the held card list. This test checks that the null does not
+        // match any material.
+        await Sql(h, $"""
+            UPDATE FlashcardCards SET FactId = NULL WHERE Id = 'factless';
+            UPDATE FlashcardCards SET TrashId = 'other' WHERE Id = '{heldElsewhere.Cards.Single().Id}';
+            """);
+        var decks = Sources(h).Decks;
+
+        await decks.CaptureAsync("deck-2", "e1");
+
+        Assert.Null(await h.FactService.GetFactAsync(moved.Fact.Id));
+        var kept = await h.FactService.GetFactAsync(split.Fact.Id);
+        Assert.Equal("deck-1", kept!.DeckId);
+        var other = await h.FactService.GetFactAsync(untouched.Fact.Id);
+        Assert.Equal("deck-1", other!.DeckId);
+        Assert.Null(await h.Store.ReadAsync((conn, ct) => h.Cards.GetAsync(conn, "factless", ct)));
+        var heldTrash = await h.Store.ReadAsync(async (conn, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"SELECT TrashId FROM FlashcardFacts WHERE Id = '{heldElsewhere.Fact.Id}';";
+            return await cmd.ExecuteScalarAsync(ct);
+        });
+        Assert.Equal(DBNull.Value, heldTrash);
+    }
+
+    private static Task Sql(FlashcardStoreHarness h, string sql) =>
+        h.Store.WriteAsync(async (conn, tx, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = sql;
+            await cmd.ExecuteNonQueryAsync(ct);
+        });
+
+    [Fact]
     public async Task Restoring_the_deck_gives_back_material_it_took_that_way()
     {
         await using var h = await OpenAsync();

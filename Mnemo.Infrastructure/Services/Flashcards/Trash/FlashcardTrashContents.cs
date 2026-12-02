@@ -31,7 +31,9 @@ internal static class FlashcardTrashContents
             entryId,
             cancellationToken).ConfigureAwait(false);
 
-        // Cards this entry holds count even when the material names another deck.
+        // Material goes with its held cards unless a live card still uses it. This holds even when the material
+        // names another deck. Held cards are read as one list because a correlated EXISTS made SQLite walk every
+        // held card for each fact.
         await TrashSql.ExecuteForEntryAsync(
             writer,
             tx,
@@ -39,9 +41,7 @@ internal static class FlashcardTrashContents
             UPDATE FlashcardFacts SET TrashId = $entry
             WHERE TrashId IS NULL
               AND (DeckId IN ({HeldDecks})
-                   OR EXISTS (
-                       SELECT 1 FROM FlashcardCards c
-                       WHERE c.FactId = FlashcardFacts.Id AND c.TrashId = $entry))
+                   OR Id IN (SELECT FactId FROM FlashcardCards WHERE TrashId = $entry))
               AND NOT EXISTS (
                   SELECT 1 FROM FlashcardCards c WHERE c.FactId = FlashcardFacts.Id AND c.TrashId IS NULL);
             """,
