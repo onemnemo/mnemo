@@ -71,6 +71,18 @@ async function fail(response: Response): Promise<never> {
   throw new ApiError(message, response.status, body?.error)
 }
 
+/** Like {@link apiFetch}, but returns the successful Response so the caller can read its headers. */
+export async function apiFetchResponse(path: string, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers)
+  headers.set("Accept", "application/json")
+
+  const response = await apiRequest(path, { ...init, headers })
+  if (!response.ok) {
+    await fail(response)
+  }
+  return response
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers)
   headers.set("Accept", "application/json")

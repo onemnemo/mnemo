@@ -28,9 +28,10 @@ public static class DatabaseCreationGate
     public const string DeveloperModeKey = "App.DeveloperMode";
 
     /// <summary>
-    /// Closes a route that makes a new database unless developer mode is on and sync is off. Databases
-    /// that already exist are read and edited whatever this says. Sync does not turn on or run while a
-    /// database exists, so the two stay apart.
+    /// Closes a route that makes a new database unless developer mode is on and sync is off. Developer
+    /// mode off answers <c>databases_creation_off</c> and wins over sync on, which answers
+    /// <c>databases_sync_on</c>. Databases that already exist are read and edited whatever this says. Sync
+    /// does not turn on or run while a database exists, so the two stay apart.
     /// </summary>
     public static RouteHandlerBuilder RequireDatabaseCreation(this RouteHandlerBuilder builder) =>
         builder.AddEndpointFilter(async (context, next) =>
@@ -39,11 +40,20 @@ public static class DatabaseCreationGate
             var developerMode = await services.GetRequiredService<ISettingsService>()
                 .GetAsync(DeveloperModeKey, false)
                 .ConfigureAwait(false);
-            if (developerMode && !services.GetRequiredService<ISyncEnabled>().IsEnabled)
-                return await next(context).ConfigureAwait(false);
+            if (!developerMode)
+            {
+                return Results.Json(
+                    new ErrorDto("databases_creation_off", "Creating databases is not available."),
+                    statusCode: StatusCodes.Status403Forbidden);
+            }
 
-            return Results.Json(
-                new ErrorDto("databases_creation_off", "Creating databases is not available."),
-                statusCode: StatusCodes.Status403Forbidden);
+            if (services.GetRequiredService<ISyncEnabled>().IsEnabled)
+            {
+                return Results.Json(
+                    new ErrorDto("databases_sync_on", "Databases cannot be created while sync is on."),
+                    statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            return await next(context).ConfigureAwait(false);
         });
 }

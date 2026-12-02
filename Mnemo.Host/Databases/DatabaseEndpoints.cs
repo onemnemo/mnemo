@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -82,14 +83,23 @@ public static class DatabaseEndpoints
 
         endpoints.MapGet("/api/databases/{id}/rows", async (
             string id,
+            HttpContext http,
             IDatabaseStore databases,
             CancellationToken cancellationToken) =>
         {
+            var limit = int.MaxValue;
+            if (http.Request.Query.TryGetValue("limit", out var raw)
+                && (!int.TryParse(raw.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out limit) || limit is < 1 or > MaxRowLimit))
+            {
+                return Results.BadRequest(new ErrorDto("invalid_limit", $"The limit must be a whole number from 1 to {MaxRowLimit}."));
+            }
+
             if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
                 return UnknownDatabase(id);
 
             var rows = await databases.ListRowsAsync(id, cancellationToken).ConfigureAwait(false);
-            return Results.Ok(rows.Select(row => DatabaseRowDto.FromModel(row, held: false)).ToList());
+            http.Response.Headers[TotalCountHeader] = rows.Count.ToString(CultureInfo.InvariantCulture);
+            return Results.Ok(rows.Take(limit).Select(row => DatabaseRowDto.FromModel(row, held: false)).ToList());
         }).RequireNotesMigrated().RequireLibraryReady();
 
         endpoints.MapGet("/api/databases/{id}/rows/{noteId}", async (
@@ -228,6 +238,15 @@ public static class DatabaseEndpoints
     /// </summary>
     internal const int MaxTrashRows = 1000;
 
+    /// <summary>The most rows one read of a database's rows may ask for with <c>limit</c>.</summary>
+    internal const int MaxRowLimit = 1000;
+
+    /// <summary>
+    /// Carries the number of rows the database has, whatever <c>limit</c> cut the body to. The body stays
+    /// a plain array so a caller that sends no limit reads what it always did.
+    /// </summary>
+    internal const string TotalCountHeader = "X-Total-Count";
+
     private static async Task<IResult> ListAsync(
         IDatabaseStore databases,
         INoteService notes,
@@ -308,13 +327,29 @@ public static class DatabaseEndpoints
         if (placement is not (PlacementPage or PlacementInline))
             return Results.BadRequest(new ErrorDto("database_placement_invalid", "The placement must be 'page' or 'inline'."));
 
+        var parentNoteId = Blank(body.ParentNoteId);
+        if (parentNoteId is not null)
+        {
+            if (placement != PlacementPage)
+                return Results.BadRequest(new ErrorDto("database_parent_page_only", "Only a page database can go under a parent note."));
+            if (Blank(body.FolderId) is not null)
+                return Results.BadRequest(new ErrorDto("database_parent_and_folder", "Name a parent note or a folder, not both."));
+        }
+
         var databaseId = Guid.NewGuid().ToString();
         Note? newHost = null;
         string hostNoteId;
         if (placement == PlacementPage)
         {
             var folderId = Blank(body.FolderId);
-            if (folderId is not null)
+            if (parentNoteId is not null)
+            {
+                // The write checks the parent again inside its transaction; this read supplies the folder.
+                if (await notes.GetNoteAsync(parentNoteId).ConfigureAwait(false) is not { } parent)
+                    return Results.BadRequest(new ErrorDto("unknown_note", $"No note '{parentNoteId}'."));
+                folderId = parent.FolderId;
+            }
+            else if (folderId is not null)
             {
                 var folders = await folderService.GetAllFoldersAsync().ConfigureAwait(false);
                 if (!folders.Any(f => f.FolderId == folderId))
@@ -326,6 +361,7 @@ public static class DatabaseEndpoints
             {
                 Title = Blank(body.Title) ?? string.Empty,
                 FolderId = folderId,
+                ParentNoteId = parentNoteId,
                 Order = NoteTree.NextNoteOrder(existing, folderId),
                 Blocks =
                 [
@@ -402,6 +438,7 @@ public static class DatabaseEndpoints
         DatabaseFailureKind.DatabaseMissing => UnknownDatabase(databaseId),
         DatabaseFailureKind.RowMissing => Results.NotFound(new ErrorDto("unknown_row", failure.Message)),
         DatabaseFailureKind.IdTaken => Results.Conflict(new ErrorDto("database_exists", failure.Message)),
+        DatabaseFailureKind.ParentUnavailable => Results.BadRequest(new ErrorDto("unknown_note", failure.Message)),
         DatabaseFailureKind.HostUnavailable => Results.Conflict(new ErrorDto("database_host_unavailable", "The page that holds this database is missing or in the trash.")),
         DatabaseFailureKind.NeighbourNotInDatabase => Results.BadRequest(new ErrorDto("database_neighbour_missing", failure.Message)),
         DatabaseFailureKind.NeighboursOutOfOrder => Results.BadRequest(new ErrorDto("database_position_invalid", failure.Message)),

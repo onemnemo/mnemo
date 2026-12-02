@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
-import { apiFetch, apiSend, ApiError } from "@/api/client"
+import { apiFetch, apiFetchResponse, apiSend, ApiError } from "@/api/client"
 import type {
   AddDatabaseOptionDto,
   AddDatabasePropertyDto,
@@ -134,6 +134,20 @@ export async function fetchDatabaseRows(id: string): Promise<DatabaseRow[]> {
   return rows.map(rowFromDto)
 }
 
+/**
+ * The first `limit` rows in order (1 to 1,000, else the host answers 400 `invalid_limit`) and how many
+ * rows the database has in all, which is more than `rows.length` when the limit cut the list.
+ */
+export async function fetchDatabaseRowsPage(id: string, limit: number): Promise<{ rows: DatabaseRow[]; total: number }> {
+  const response = await apiFetchResponse(`${path(id)}/rows?limit=${limit}`)
+  const header = response.headers.get("X-Total-Count")
+  const total = header === null ? Number.NaN : Number(header)
+  if (!Number.isFinite(total)) throw new Error("The host sent no usable X-Total-Count header.")
+
+  const rows = ((await response.json()) as DatabaseRowDto[]).map(rowFromDto)
+  return { rows, total }
+}
+
 export async function fetchDatabaseRow(id: string, noteId: string): Promise<DatabaseRow> {
   return rowFromDto(await apiFetch<DatabaseRowDto>(rowPath(id, noteId)))
 }
@@ -141,20 +155,25 @@ export async function fetchDatabaseRow(id: string, noteId: string): Promise<Data
 /**
  * Makes a database with one Table view, the Name property and one empty row. A `page` database also
  * makes its note, so `title` and `folderId` apply to the note; an `inline` database needs `hostNoteId`
- * and is not live until the editor puts its block in that note. The host refuses with 403
- * `databases_creation_off` while creation is closed.
+ * and is not live until the editor puts its block in that note. A `page` database can instead go under
+ * `parentNoteId`, taking that note's folder; it is refused with 400 beside `folderId` or an `inline`
+ * placement, and with 400 `unknown_note` when the parent is missing or in the trash. The host refuses
+ * with 403 `databases_creation_off` while developer mode is off, and with 403 `databases_sync_on` while
+ * sync is on.
  */
 export function createDatabase(options: {
   placement: "inline" | "page"
   hostNoteId?: string
   folderId?: string
   title?: string
+  parentNoteId?: string
 }): Promise<DatabaseCreatedDto> {
   const body: CreateDatabaseDto = {
     placement: options.placement,
     hostNoteId: options.hostNoteId ?? null,
     folderId: options.folderId ?? null,
     title: options.title ?? null,
+    parentNoteId: options.parentNoteId,
   }
   return apiFetch<DatabaseCreatedDto>("/databases", post(body))
 }

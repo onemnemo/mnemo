@@ -34,6 +34,7 @@ import {
   fetchDatabases,
   fetchDatabaseRow,
   fetchDatabaseRows,
+  fetchDatabaseRowsPage,
   moveDatabaseOption,
   moveDatabaseRow,
   moveViewSort,
@@ -165,6 +166,43 @@ describe("requests", () => {
     expect(rows[0].values.p).toEqual({ kind: "check", value: true })
   })
 
+  it("reads a limited page of rows with the total from the header", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify([rowDto({ noteId: "a" })]), {
+            status: 200,
+            headers: { "Content-Type": "application/json", "X-Total-Count": "7" },
+          }),
+        ),
+      ),
+    )
+
+    const page = await fetchDatabaseRowsPage("d1", 50)
+
+    expect(lastRequest().url).toBe("/api/databases/d1/rows?limit=50")
+    expect(page.rows.map((row) => row.noteId)).toEqual(["a"])
+    expect(page.total).toBe(7)
+  })
+
+  it("rejects a page whose total header is missing or not a number", async () => {
+    respondWith(200, [rowDto({ noteId: "a" })])
+    await expect(fetchDatabaseRowsPage("d1", 50)).rejects.toThrow("X-Total-Count")
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response("[]", { status: 200, headers: { "X-Total-Count": "many" } }))),
+    )
+    await expect(fetchDatabaseRowsPage("d1", 50)).rejects.toThrow("X-Total-Count")
+  })
+
+  it("reports a bad limit as an api error with the host's code", async () => {
+    respondWith(400, { error: "invalid_limit", message: "The limit must be a whole number from 1 to 1000." })
+
+    await expect(fetchDatabaseRowsPage("d1", 0)).rejects.toMatchObject({ status: 400, code: "invalid_limit" })
+  })
+
   it("reads one row", async () => {
     respondWith(200, rowDto({ noteId: "a", held: true }))
 
@@ -193,6 +231,14 @@ describe("requests", () => {
     await createDatabase({ placement: "inline", hostNoteId: "h1" })
 
     expect(lastRequest().body).toEqual({ placement: "inline", hostNoteId: "h1", folderId: null, title: null })
+  })
+
+  it("creates a page database under a parent note", async () => {
+    respondWith(200, { database: { id: "d9" }, hostNoteId: "h9", rows: [] })
+
+    await createDatabase({ placement: "page", parentNoteId: "p1" })
+
+    expect(lastRequest().body).toEqual({ placement: "page", hostNoteId: null, folderId: null, title: null, parentNoteId: "p1" })
   })
 
   it("reports the closed gate as an api error", async () => {

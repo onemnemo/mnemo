@@ -177,6 +177,45 @@ public sealed class DatabaseEndpointTests
     }
 
     [Fact]
+    public async Task Rows_with_a_limit_return_the_first_rows_in_order_and_the_total_in_a_header()
+    {
+        await using var h = await SeedAsync();
+        await h.Store.CaptureNoteAsync("r1", "entry-1");
+
+        var limited = await h.Client.GetAsync("/api/databases/db-1/rows?limit=1");
+        var all = await h.Client.GetAsync("/api/databases/db-1/rows?limit=1000");
+
+        Assert.Equal(["r0"], (await ReadAsync(limited)).EnumerateArray().Select(r => r.GetProperty("noteId").GetString()));
+        Assert.Equal("2", limited.Headers.GetValues("X-Total-Count").Single());
+        Assert.Equal(["r0", "r2"], (await ReadAsync(all)).EnumerateArray().Select(r => r.GetProperty("noteId").GetString()));
+        Assert.Equal("2", all.Headers.GetValues("X-Total-Count").Single());
+    }
+
+    [Fact]
+    public async Task Rows_without_a_limit_return_every_row_and_the_total()
+    {
+        await using var h = await SeedAsync();
+
+        var response = await h.Client.GetAsync("/api/databases/db-1/rows");
+
+        Assert.Equal(3, (await ReadAsync(response)).GetArrayLength());
+        Assert.Equal("3", response.Headers.GetValues("X-Total-Count").Single());
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("abc")]
+    [InlineData("1001")]
+    [InlineData("")]
+    public async Task A_row_limit_that_is_not_a_whole_number_from_1_to_1000_is_refused(string limit)
+    {
+        await using var h = await SeedAsync();
+
+        await AssertErrorAsync(await h.Client.GetAsync($"/api/databases/db-1/rows?limit={limit}"), HttpStatusCode.BadRequest, "invalid_limit");
+    }
+
+    [Fact]
     public async Task A_held_row_reads_with_held_true()
     {
         await using var h = await SeedAsync();

@@ -488,6 +488,10 @@ public sealed partial class DatabaseStore : IDatabaseStore
                 return DatabaseResult<DatabaseCreated>.Fail(DatabaseFailureKind.IdTaken, $"Database {database.Id} already exists.");
 
             var host = newHostNote;
+            if (host?.ParentNoteId is { } parentId
+                && (await write.GetNoteAsync(parentId).ConfigureAwait(false) is null || await write.IsNoteHeldAsync(parentId).ConfigureAwait(false)))
+                return DatabaseResult<DatabaseCreated>.Fail(DatabaseFailureKind.ParentUnavailable, $"Parent note {parentId} is not available.");
+
             if (host is null)
             {
                 host = await write.GetNoteAsync(database.HostNoteId).ConfigureAwait(false);
