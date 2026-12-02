@@ -26,6 +26,30 @@ const NOTE_STALE_MS = 5 * 60_000
 // Long enough that a background tab is still cached when the user comes back.
 const NOTE_GC_MS = 30 * 60_000
 
+const importListeners = new Set<(client: QueryClient) => void>()
+
+export function onNotesImported(listener: (client: QueryClient) => void): () => void {
+  importListeners.add(listener)
+  return () => {
+    importListeners.delete(listener)
+  }
+}
+
+// An import can overwrite notes this window holds. Closed bodies are dropped so a reopen reads the new
+// text. Open editors are told after the refetch.
+export async function refreshNotesAfterImport(client: QueryClient): Promise<void> {
+  // A predicate rather than type "inactive" because a disabled observer still holds its query.
+  client.removeQueries({ queryKey: [...notesKey, "note"], predicate: (query) => query.getObserversCount() === 0 })
+  await client.invalidateQueries({ queryKey: notesKey })
+  for (const listener of [...importListeners]) {
+    try {
+      listener(client)
+    } catch (error) {
+      console.error("[notes] an import listener failed", error)
+    }
+  }
+}
+
 function json(body: unknown): RequestInit {
   return {
     method: "POST",

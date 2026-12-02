@@ -29,6 +29,7 @@ import type { BlockRegistry } from '../editor/registry/build';
 import type { EditorServices } from '../editor/registry/types';
 import { documentWordCount } from '../editor/projection/word-count';
 import { useNoteSession } from '../edit/useNoteSession';
+import { useReloadAfterImport } from '../edit/useReloadAfterImport';
 import { useSpellcheck } from '../edit/useSpellcheck';
 import { useEquationAlign } from '../page/useEquationAlign';
 import { useProofing } from '../proofing/useProofing';
@@ -61,6 +62,7 @@ export function NoteSurface({
   mapper,
   services,
   onReload,
+  onRemount,
   note,
 }: {
   noteId: string;
@@ -71,6 +73,7 @@ export function NoteSurface({
   mapper: DocumentMapper;
   services?: Partial<EditorServices>;
   onReload: () => void;
+  onRemount: () => void;
   note: NoteSummaryDto;
 }) {
   const t = useT();
@@ -101,7 +104,7 @@ export function NoteSurface({
   const portals = useMemo(() => createPortalRegistry(), []);
   const viewServices = { ...services, portals };
 
-  const { ref, saveState, view, save } = useNoteSession({
+  const { ref, saveState, view, save, status } = useNoteSession({
     noteId,
     sid,
     ver,
@@ -110,6 +113,8 @@ export function NoteSurface({
     persist,
     services: viewServices,
   });
+
+  useReloadAfterImport({ noteId, status, onRemount });
 
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {

@@ -37,7 +37,7 @@ const api = vi.hoisted(() => {
 
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useQueryClient: () => ({ invalidateQueries: vi.fn(), removeQueries: vi.fn() }),
 }))
 
 const library = vi.hoisted(() => ({ notes: [] as { title: string; folderId: null; parentNoteId: null }[] }))

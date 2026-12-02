@@ -3,12 +3,14 @@
 import { StrictMode, act } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { NoteSummaryDto } from '@/api/types';
+import type { NoteDto, NoteSummaryDto } from '@/api/types';
+import { queryClient } from '@/app/query-client';
 import { useImageEditorStore } from '@/components/ui/image-editor/store';
 import { useSettingsStore } from '@/settings/store';
+import { noteKey, refreshNotesAfterImport } from '../api';
 import { buildNoteEditState, type NoteEditState } from '../edit/build-edit-state';
 import { block, span } from '../editor/mapper/fixtures';
 import { proofingStatusOf } from '../proofing/fixtures';
@@ -37,6 +39,8 @@ const note: NoteSummaryDto = {
   emoji: null, cover: null, coverCrop: null, tags: [],
 };
 
+const remount = vi.fn();
+
 function surfaceOf(over: Partial<NoteSummaryDto>, blocks: Parameters<typeof buildNoteEditState>[0]): ReactNode {
   const built = editStateOf(...blocks);
   return (
@@ -48,6 +52,7 @@ function surfaceOf(over: Partial<NoteSummaryDto>, blocks: Parameters<typeof buil
       registry={built.registry}
       mapper={built.mapper}
       onReload={() => undefined}
+      onRemount={remount}
       note={{ ...note, ...over }}
     />
   );
@@ -66,6 +71,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   disposed = false;
+  remount.mockClear();
   useSettingsStore.setState({ values: {}, loaded: true });
   useImageEditorStore.setState({ pending: null });
 });
@@ -307,5 +313,37 @@ describe('the cover editor aspect', () => {
 
       expect(useImageEditorStore.getState().pending?.aspect).toBeCloseTo(860 / COVER_BANNER_HEIGHT);
     });
+  });
+});
+
+describe('an import over the open note', () => {
+  /** The pane observes its note, so the import refetch stores the version the file wrote. */
+  async function importWrites(ver: number): Promise<void> {
+    const observer = new QueryObserver(queryClient, {
+      queryKey: noteKey('n1'),
+      queryFn: async () => ({ id: 'n1', ver }) as NoteDto,
+      staleTime: Infinity,
+    });
+    const stop = observer.subscribe(() => undefined);
+    await act(async () => {
+      await refreshNotesAfterImport(queryClient);
+    });
+    stop();
+  }
+
+  afterEach(() => queryClient.clear());
+
+  it('asks for a remount once when the note is clean', async () => {
+    render(surface(block('Text', [span('x')])));
+    await importWrites(2);
+    expect(remount).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a note with unsaved text alone', async () => {
+    autosave(false);
+    render(surface(block('Text', [span('x')])));
+    edit();
+    await importWrites(2);
+    expect(remount).not.toHaveBeenCalled();
   });
 });

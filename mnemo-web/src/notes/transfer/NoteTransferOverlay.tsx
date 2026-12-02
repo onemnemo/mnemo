@@ -31,7 +31,7 @@ import { useConflictChoice, useExportFormat, useFormatsErrorToast, useItemPhrase
 import { useT } from "@/i18n/useT"
 import { invalidateLibrary } from "@/library/keys"
 import { useFileDropCount } from "@/lib/useFileDrop"
-import { notesKey, useNoteFoldersQuery, useNotesQuery } from "@/notes/api"
+import { refreshNotesAfterImport, useNoteFoldersQuery, useNotesQuery } from "@/notes/api"
 import { toast } from "@/stores/toast"
 
 import {
@@ -143,8 +143,7 @@ function NoteTransfer({ target, onClose }: { target: NoteTransferTarget; onClose
         folderPaths: paths.length > 0 ? Object.fromEntries(paths) : undefined,
       })
     })
-    // An import creates folders and notes so the whole key goes stale.
-    await client.invalidateQueries({ queryKey: notesKey })
+    await refreshNotesAfterImport(client)
     invalidateLibrary(client)
     setBusy(false)
     if (!announceImport(t, outcome, (result) => itemPhrase(result.importedNotes))) return

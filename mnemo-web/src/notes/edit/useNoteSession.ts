@@ -5,7 +5,7 @@ import type { RefObject } from 'react';
 import type { EditorView } from 'prosemirror-view';
 import { onDirtyCheck, onShutdown } from '@/app/shutdown';
 import { whenIdle } from '@/lib/idle';
-import type { SaveState } from '../authority/authority';
+import type { NoteStatus, SaveState } from '../authority/authority';
 import { closeNoteAssetSession, openNoteAssetSession } from '../assets/api';
 import { flushForExit, reportLostSave } from '../save/lost-exit';
 import { createNoteSession, type NoteSession, type NoteSessionOptions } from './session';
@@ -17,6 +17,7 @@ export interface UseNoteSessionResult {
   readonly saveState: SaveState;
   readonly view: EditorView | null;
   readonly save: () => void;
+  readonly status: () => NoteStatus | null;
 }
 
 export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionResult {
@@ -95,5 +96,7 @@ export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionRe
     void sessionRef.current?.flush().catch(() => undefined);
   }, []);
 
-  return { ref, saveState, view, save };
+  const status = useCallback(() => sessionRef.current?.authority.status() ?? null, []);
+
+  return { ref, saveState, view, save, status };
 }

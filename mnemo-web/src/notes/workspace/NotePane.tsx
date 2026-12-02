@@ -118,6 +118,7 @@ export function NotePane({ noteId }: { noteId: string }) {
       mapper={loaded.edit.mapper}
       services={loaded.services}
       onReload={reload}
+      onRemount={() => setReloadNonce((n) => n + 1)}
       note={note}
     />
   ) : null;
