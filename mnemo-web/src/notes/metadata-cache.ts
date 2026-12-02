@@ -1,0 +1,65 @@
+import type { QueryClient } from "@tanstack/react-query"
+
+import type { NoteDto, NoteSummaryDto, UpdateNoteMetadataDto } from "@/api/types"
+
+// The fields a metadata write can change. Ver, sid and the body are left out because a metadata write
+// keeps the version and autosave edits against the body it holds.
+type MetadataFields = Pick<
+  NoteSummaryDto,
+  "title" | "emoji" | "cover" | "coverCrop" | "tags" | "isFavorite" | "folderId" | "parentNoteId" | "order" | "modifiedAt"
+>
+
+function metadataOf(summary: NoteSummaryDto): MetadataFields {
+  return {
+    title: summary.title,
+    emoji: summary.emoji,
+    cover: summary.cover,
+    coverCrop: summary.coverCrop,
+    tags: summary.tags,
+    isFavorite: summary.isFavorite,
+    folderId: summary.folderId,
+    parentNoteId: summary.parentNoteId,
+    order: summary.order,
+    modifiedAt: summary.modifiedAt,
+  }
+}
+
+/** Whether a metadata write moves the note. A move reshapes folders, order and breadcrumbs. */
+export function movesNote(cached: NoteSummaryDto | undefined, write: UpdateNoteMetadataDto): boolean {
+  if (!cached) return true
+  return (
+    (write.folderId ?? null) !== cached.folderId ||
+    (write.parentNoteId ?? null) !== cached.parentNoteId ||
+    write.order !== cached.order
+  )
+}
+
+/**
+ * Copies one note's metadata from the refreshed list onto its cached body. The open page then shows
+ * the new metadata without downloading the body again.
+ *
+ * Returns false when the list or the cached body may be out of date. The caller then refetches the body.
+ */
+export function syncNoteMetadata(
+  client: QueryClient,
+  listKey: readonly unknown[],
+  bodyKey: readonly unknown[],
+  id: string,
+): boolean {
+  const body = client.getQueryState<NoteDto>(bodyKey)
+  if (body?.data === undefined) return true
+  // A body read in flight may have read the row before the write and would overwrite the copy.
+  if (body.fetchStatus === "fetching") return false
+  // Copying now would cancel the fresh read that an earlier write asked for.
+  if (body.isInvalidated) return false
+  // A list nobody watches is only marked stale by the invalidation and still holds the old rows.
+  const list = client.getQueryState(listKey)
+  if (list?.status !== "success" || list.isInvalidated || list.fetchStatus === "fetching") return false
+  const summary = client.getQueryData<NoteSummaryDto[]>(listKey)?.find((note) => note.id === id)
+  if (!summary) return false
+  // Keeps the body's own read time so an old body does not look newly read.
+  client.setQueryData<NoteDto>(bodyKey, (previous) => (previous ? { ...previous, ...metadataOf(summary) } : previous), {
+    updatedAt: body.dataUpdatedAt,
+  })
+  return true
+}

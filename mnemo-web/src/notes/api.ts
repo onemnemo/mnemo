@@ -12,9 +12,10 @@ import type {
   UpdateNoteMetadataDto,
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
+import { movesNote, syncNoteMetadata } from "@/notes/metadata-cache"
 import type { TrashActionDto } from "@/trash/types"
 
-// A move changes the order and breadcrumbs below it. Mutations therefore invalidate the whole tree.
+// A move changes the order and breadcrumbs below it, so most writes invalidate the whole tree.
 export const notesKey = ["notes"] as const
 const LIST_STALE_MS = 5_000
 export const noteListKey = [...notesKey, "list"] as const
@@ -81,6 +82,27 @@ function useNotesMutation<TArgs, TResult = unknown>(mutationFn: (args: TArgs) =>
   })
 }
 
+// For writes that change only the lists and the page header. The refreshed list entry is copied onto
+// the open note instead of downloading its body again. A move refreshes everything.
+function useNoteMetadataMutation<TArgs extends { id: string }>(
+  mutationFn: (args: TArgs) => Promise<unknown>,
+  moves: (cached: NoteSummaryDto | undefined, args: TArgs) => boolean = () => false,
+) {
+  const client = useQueryClient()
+  return useMutation<unknown, ApiError, TArgs>({
+    mutationFn,
+    onSuccess: async (_result, args) => {
+      invalidateLibrary(client)
+      const cached = client.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === args.id)
+      if (moves(cached, args)) return client.invalidateQueries({ queryKey: notesKey })
+      await client.invalidateQueries({ queryKey: noteListKey })
+      if (!syncNoteMetadata(client, noteListKey, noteKey(args.id), args.id)) {
+        await client.invalidateQueries({ queryKey: noteKey(args.id) })
+      }
+    },
+  })
+}
+
 export async function readNoteSummary(id: string): Promise<NoteSummaryDto | undefined> {
   const list = await queryClient.fetchQuery(noteListQueryOptions())
   return list.find((note) => note.id === id)
@@ -125,20 +147,22 @@ export async function createChildNote(parentNoteId: string): Promise<string> {
 
 // The endpoint replaces all metadata. Send the whole summary.
 export function useUpdateNoteMetadata() {
-  return useNotesMutation(({ id, ...body }: UpdateNoteMetadataDto & { id: string }) =>
-    apiSend(`/notes/${id}/metadata`, { ...json(body), method: "PUT" }),
+  return useNoteMetadataMutation(
+    ({ id, ...body }: UpdateNoteMetadataDto & { id: string }) =>
+      apiSend(`/notes/${id}/metadata`, { ...json(body), method: "PUT" }),
+    movesNote,
   )
 }
 
 // The host applies tag changes to stored tags. A slightly old snapshot is safe.
 export function useEditNoteTags() {
-  return useNotesMutation(({ id, ...body }: { id: string; add?: string[]; remove?: string[] }) =>
+  return useNoteMetadataMutation(({ id, ...body }: { id: string; add?: string[]; remove?: string[] }) =>
     apiSend(`/notes/${id}/tags`, json(body)),
   )
 }
 
 export function useRenameNoteTag() {
-  return useNotesMutation(({ id, ...body }: { id: string; from: string; to: string }) =>
+  return useNoteMetadataMutation(({ id, ...body }: { id: string; from: string; to: string }) =>
     apiSend(`/notes/${id}/tags/rename`, json(body)),
   )
 }
