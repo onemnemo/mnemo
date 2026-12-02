@@ -16,6 +16,12 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+### Changed
+
+- **Tabs.** Going back to a note, map or Home board you had open in the last few minutes shows it from memory instead of loading it again. Decks still refresh after half a minute, so due counts stay current.
+- **Tabs.** A note, deck or map starts loading when you hover its row or link, press it, or use a tab shortcut, before the page opens.
+- **Notes.** Renaming, starring or tagging the open note no longer downloads the whole note again.
+
 ## 0.9.0
 
 Mnemo 0.9.0 is the first UI pass with our new designer. Every page, menu and dialog has been redrawn, every page opens as a tab, and notes, decks and maps share one library. Mnemo is licensed under AGPLv3 from this release.
