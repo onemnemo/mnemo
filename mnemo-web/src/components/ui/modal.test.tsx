@@ -182,6 +182,35 @@ describe("Modal escape", () => {
     expect(closed).toBe(1)
   })
 
+  // The note editor keeps its slash menu mounted while hidden, and a hidden layer is not open.
+  it("ignores a layer elsewhere in the document that is not visible", () => {
+    let closed = 0
+    act(() =>
+      root.render(
+        <StrictMode>
+          <Modal open onClose={() => (closed += 1)} title="Export" closeLabel="Close">
+            content
+          </Modal>
+        </StrictMode>,
+      ),
+    )
+
+    const listbox = document.createElement("div")
+    listbox.setAttribute("role", "listbox")
+    let visible = false
+    listbox.checkVisibility = () => visible
+    document.body.appendChild(listbox)
+
+    escape()
+    expect(closed).toBe(1)
+
+    visible = true
+    escape()
+    expect(closed).toBe(1)
+
+    listbox.remove()
+  })
+
   it("lets a queued confirmation consume Escape without closing the modal underneath", async () => {
     let closed = 0
     let answer: boolean | undefined
