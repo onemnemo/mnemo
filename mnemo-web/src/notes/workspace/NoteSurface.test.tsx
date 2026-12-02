@@ -347,3 +347,84 @@ describe('an import over the open note', () => {
     expect(remount).not.toHaveBeenCalled();
   });
 });
+
+describe('the chrome around the document', () => {
+  let frames: Map<number, FrameRequestCallback>;
+  let nextFrame: number;
+
+  beforeEach(() => {
+    frames = new Map();
+    nextFrame = 1;
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      const id = nextFrame++;
+      frames.set(id, callback);
+      return id;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+  });
+
+  afterEach(() => {
+    dispose();
+    vi.unstubAllGlobals();
+  });
+
+  // The block gutter and the selection announcer each carry a polite live region.
+  function overlayRegions(): number {
+    return container.ownerDocument.querySelectorAll('.sr-only[role="status"]').length;
+  }
+
+  async function paintFrame(): Promise<void> {
+    const due = [...frames.values()];
+    frames.clear();
+    await act(async () => {
+      due.forEach((callback) => callback(performance.now()));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+  }
+
+  it('draws the gutter and the selection overlays only after a frame has painted', async () => {
+    render(surface(block('Text', [span('hello')])));
+    expect(proseMirror()).not.toBeNull();
+    const before = overlayRegions();
+
+    await paintFrame();
+
+    expect(overlayRegions() - before).toBeGreaterThanOrEqual(2);
+  });
+
+  it('does not release them on a timer before a frame has painted', async () => {
+    render(surface(block('Text', [span('hello')])));
+    const before = overlayRegions();
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    });
+    expect(overlayRegions()).toBe(before);
+
+    await paintFrame();
+    expect(overlayRegions() - before).toBeGreaterThanOrEqual(2);
+  });
+
+  it('opens find from a keystroke made before the first frame', () => {
+    render(surface(block('Text', [span('hello')])));
+    const before = overlayRegions();
+
+    act(() => {
+      proseMirror().dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'f', code: 'KeyF', ctrlKey: true }),
+      );
+    });
+
+    expect(overlayRegions()).toBe(before);
+    expect(container.querySelector('.notes-find-chip')).not.toBeNull();
+  });
+
+  it('leaves no frame waiting when the note is left before it paints', () => {
+    render(surface(block('Text', [span('hello')])));
+    expect(frames.size).toBeGreaterThan(0);
+
+    dispose();
+
+    expect(frames.size).toBe(0);
+  });
+});

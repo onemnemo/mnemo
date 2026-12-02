@@ -16,6 +16,10 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+### Changed
+
+- **Notes.** Going back to a note you opened a moment ago and didn't change no longer sets it up again from the start. The block handles and selection overlays appear just after the text.
+
 ### Fixed
 
 - **Notes.** Opening a note again while its last save was still running, or after a failed read, could show older text and later save it over the newer text. The note now waits for its latest text.

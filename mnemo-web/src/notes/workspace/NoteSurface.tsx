@@ -10,6 +10,7 @@ import { useTabScroll } from '@/app/tabs/scroll';
 import { useT } from '@/i18n/useT';
 import { PageBarSlot } from '@/components/shell/pagebar/page-bar-slots';
 import { whenIdle } from '@/lib/idle';
+import { useAfterPaint } from '@/lib/useAfterPaint';
 import { cn } from '@/lib/utils';
 import { formatRelative } from '@/lib/relative-date';
 import { useSettingValue } from '@/settings/store';
@@ -116,6 +117,9 @@ export function NoteSurface({
 
   useReloadAfterImport({ noteId, status, onRemount });
 
+  // Pointer chrome can wait a frame. Find, proofing and the context menu take the view at once.
+  const chromeView = useAfterPaint(view);
+
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (!view) return;
@@ -221,13 +225,17 @@ export function NoteSurface({
       </div>
       {view ? (
         <>
-          <IndexChip view={view} registry={registry} scrollRef={scrollRef} />
-          <BlockSelectionOverlay view={view} registry={registry} paneRef={paneRef} scrollRef={scrollRef} />
-          <SelectionBands view={view} registry={registry} scrollRef={scrollRef} />
-          <BlockSelectionAnnouncer view={view} />
-          <BlockGutter view={view} registry={registry} scrollRef={scrollRef} />
           <CalloutIconPicker view={view} registry={registry} />
           <FindReplaceOverlay view={view} registry={registry} />
+        </>
+      ) : null}
+      {chromeView ? (
+        <>
+          <IndexChip view={chromeView} registry={registry} scrollRef={scrollRef} />
+          <BlockSelectionOverlay view={chromeView} registry={registry} paneRef={paneRef} scrollRef={scrollRef} />
+          <SelectionBands view={chromeView} registry={registry} scrollRef={scrollRef} />
+          <BlockSelectionAnnouncer view={chromeView} />
+          <BlockGutter view={chromeView} registry={registry} scrollRef={scrollRef} />
         </>
       ) : null}
       <NodeViewPortals registry={portals} />
