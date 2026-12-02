@@ -211,23 +211,15 @@ public sealed class CardRepository : ICardRepository
             ? $"CASE WHEN c.State = 1 THEN 3 WHEN s.FsrsState = 0 THEN 1 WHEN s.DueDate > $now THEN 2 ELSE 0 END {direction}, s.DueDate {direction}"
             : $"{orderColumn} {direction}";
 
+        var queue = string.IsNullOrWhiteSpace(query.DeckId)
+            ? null
+            : await GetIntroQueueAsync(conn, query.DeckId, now, cancellationToken).ConfigureAwait(false);
+
         var items = new List<FlashcardView>();
         await using (var pageCmd = conn.CreateCommand())
         {
-            var ranked = !string.IsNullOrWhiteSpace(query.DeckId);
-            var rankCte = ranked
-                ? """
-                  WITH q AS (
-                      SELECT s2.CardId AS CardId, ROW_NUMBER() OVER (ORDER BY s2.DueDate, c2.Id) - 1 AS Rk
-                      FROM FlashcardScheduling s2 JOIN FlashcardCards c2 ON c2.Id = s2.CardId
-                      WHERE c2.DeckId = $deck AND c2.State = 0 AND c2.TrashId IS NULL AND s2.FsrsState = 0
-                        AND (s2.BuriedUntil IS NULL OR s2.BuriedUntil <= $now))
-                  """
-                : "";
-            var rankColumn = ranked ? ", q.Rk" : ", NULL";
-            var rankJoin = ranked ? " LEFT JOIN q ON q.CardId = c.Id" : "";
             pageCmd.CommandText =
-                $"{rankCte} SELECT {SelectColumns}, {ScheduleColumns}{rankColumn} {from}{rankJoin} {where} ORDER BY {orderBy}, c.Id LIMIT $limit OFFSET $offset;";
+                $"SELECT {SelectColumns}, {ScheduleColumns} {from} {where} ORDER BY {orderBy}, c.Id LIMIT $limit OFFSET $offset;";
             Bind(pageCmd);
             pageCmd.Parameters.AddWithValue("$limit", Math.Max(1, query.Limit));
             pageCmd.Parameters.AddWithValue("$offset", Math.Max(0, query.Offset));
@@ -236,12 +228,41 @@ public sealed class CardRepository : ICardRepository
             {
                 var card = ReadCard(reader, 0);
                 var schedule = ReadSchedule(reader, CardColumnCount);
-                var position = reader.IsDBNull(CardColumnCount + 10) ? (int?)null : reader.GetInt32(CardColumnCount + 10);
+                // The queue comes from a separate read. A card answered or suspended between the two reads gets no position.
+                int? position = queue is not null
+                    && card.State == FlashcardCardState.Active
+                    && schedule.FsrsState == FlashcardFsrsState.New
+                    && queue.TryGetValue(card.Id, out var rank)
+                        ? rank
+                        : null;
                 items.Add(new FlashcardView(card, schedule, position));
             }
         }
 
         return new FlashcardCardPage(items, total, query.Offset, query.Limit);
+    }
+
+    /// <summary>
+    /// Maps each of the deck's unburied active new cards to its introduction order. Read once per page because
+    /// joining a ranked subquery to every card row took quadratic time.
+    /// </summary>
+    private static async Task<Dictionary<string, int>> GetIntroQueueAsync(SqliteConnection conn, string deckId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT s.CardId
+            FROM FlashcardScheduling s JOIN FlashcardCards c ON c.Id = s.CardId
+            WHERE c.DeckId = $deck AND c.State = 0 AND c.TrashId IS NULL AND s.FsrsState = 0
+              AND (s.BuriedUntil IS NULL OR s.BuriedUntil <= $now)
+            ORDER BY s.DueDate, c.Id;
+            """;
+        cmd.Parameters.AddWithValue("$deck", deckId);
+        cmd.Parameters.AddWithValue("$now", FlashcardSqlMap.Ts(now));
+        var queue = new Dictionary<string, int>(StringComparer.Ordinal);
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            queue[reader.GetString(0)] = queue.Count;
+        return queue;
     }
 
     public async Task<IReadOnlyList<FlashcardView>> GetActiveViewsAsync(SqliteConnection conn, string deckId, IReadOnlyList<int>? fsrsStates, DateTimeOffset? dueOnOrBefore, int limit, DateTimeOffset? notBuriedAt, CancellationToken cancellationToken)

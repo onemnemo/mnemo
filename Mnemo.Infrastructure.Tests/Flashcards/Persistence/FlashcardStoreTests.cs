@@ -215,6 +215,56 @@ public sealed class FlashcardStoreTests
     }
 
     [Fact]
+    public async Task PagedQuery_IntroPosition_IgnoresOtherDecksTrashAndPageFilters()
+    {
+        await using var h = new FlashcardStoreHarness();
+        var deckId = await h.SeedDeckAsync();
+        var otherDeck = await h.SeedDeckAsync("deck-2");
+        var now = DateTimeOffset.UtcNow;
+        var sameDay = now.AddDays(-50);
+
+        async Task Add(string id, string deck, DateTimeOffset due, FlashcardFsrsState state = FlashcardFsrsState.New)
+        {
+            await h.AddCardAsync(FlashcardStoreHarness.Card(id, deck, id, "x"),
+                FlashcardSchedule.NewFor(id, due) with { FsrsState = state });
+        }
+
+        await Add("b-tie", deckId, sameDay);
+        await Add("a-tie", deckId, sameDay);
+        await Add("first", deckId, now.AddDays(-90));
+        await Add("trashed", deckId, now.AddDays(-80));
+        await Add("other", otherDeck, now.AddDays(-95));
+        await Add("review", deckId, now.AddDays(-1), FlashcardFsrsState.Review);
+        await Add("last", deckId, now.AddDays(-10));
+        await h.Store.WriteAsync(async (conn, tx, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "UPDATE FlashcardCards SET TrashId = 'trash-1' WHERE Id = 'trashed';";
+            await cmd.ExecuteNonQueryAsync(ct);
+        });
+
+        async Task<Dictionary<string, int?>> Positions(FlashcardCardQuery query)
+        {
+            var page = await h.Store.ReadAsync((conn, ct) => h.Cards.GetPageAsync(conn, query, now, ct));
+            return page.Items.ToDictionary(i => i.Card.Id, i => i.IntroPosition);
+        }
+
+        var all = await Positions(new FlashcardCardQuery(deckId));
+        Assert.Equal(new Dictionary<string, int?>
+        {
+            ["first"] = 0, ["a-tie"] = 1, ["b-tie"] = 2, ["last"] = 3, ["review"] = null,
+        }, all);
+
+        var newOnly = await Positions(new FlashcardCardQuery(deckId, State: FlashcardCardStateFilter.New, Sort: FlashcardCardSort.Front));
+        Assert.Equal(new Dictionary<string, int?> { ["first"] = 0, ["a-tie"] = 1, ["b-tie"] = 2, ["last"] = 3 }, newOnly);
+
+        var tail = await Positions(new FlashcardCardQuery(deckId, Sort: FlashcardCardSort.Created, SortDescending: true, Offset: 3, Limit: 2));
+        Assert.Equal(2, tail.Count);
+        Assert.All(tail, pair => Assert.Equal(all[pair.Key], pair.Value));
+    }
+
+    [Fact]
     public async Task DailyStats_UsesCallerFrozenDayKey_AndAccumulates()
     {
         await using var h = new FlashcardStoreHarness();
