@@ -2,6 +2,7 @@ import { matchQuery, MutationCache, QueryClient } from "@tanstack/react-query"
 
 import { useI18nStore } from "@/i18n/store"
 import { createTranslate } from "@/i18n/translate"
+import { dropBuiltWhenReadIsRemoved } from "@/notes/edit/built-note-cache"
 import { errorText, reportError } from "@/stores/report-error"
 
 declare module "@tanstack/react-query" {
@@ -52,3 +53,4 @@ export function dropReadsOvertakenByWrites(client: QueryClient): () => void {
 }
 
 dropReadsOvertakenByWrites(queryClient)
+dropBuiltWhenReadIsRemoved(queryClient)

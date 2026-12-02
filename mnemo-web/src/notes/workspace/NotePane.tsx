@@ -10,6 +10,7 @@ import { noteKey, useNoteQuery, useNoteSaving } from '../api';
 import { createNoteAssetServices } from '../assets/services';
 import { parseBlocks } from '../model/wire';
 import { buildNoteEditState } from '../edit/build-edit-state';
+import { dropBuilt, readBuilt, writeBuilt } from '../edit/built-note-cache';
 import { NoteSurface } from './NoteSurface';
 import { useEditorMeasure } from './useEditorMeasure';
 
@@ -40,15 +41,16 @@ export function NotePane({ noteId }: { noteId: string }) {
     const current = latest.current;
     if (!current || behind) return null;
     builtFor.current = openKey;
+    const cached = readBuilt(current.id, current.blocks, current.ver);
+    if (cached) return { services: cached.services, legacyOnly: false, edit: cached.edit };
     const blocks = parseBlocks(current.blocks ?? []);
     const services = createNoteAssetServices(current.id);
     const legacyOnly = blocks.length === 0 && current.content.trim().length > 0;
-    return {
-      blocks,
-      services,
-      legacyOnly,
-      edit: legacyOnly ? null : buildNoteEditState(blocks, services),
-    };
+    const edit = legacyOnly ? null : buildNoteEditState(blocks, services);
+    if (edit?.ok && Array.isArray(current.blocks) && blocks.length > 0) {
+      writeBuilt(current.id, { ver: current.ver, blocks: current.blocks, edit, services, weight: blocks.length });
+    }
+    return { services, legacyOnly, edit };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note?.id, reloadNonce, behind]);
 
@@ -115,7 +117,11 @@ export function NotePane({ noteId }: { noteId: string }) {
   }
 
   const reload = () => {
-    void query.refetch().then(() => setReloadNonce((previous) => previous + 1));
+    void query.refetch().then(() => {
+      // A reload rebuilds from the stored text, even when the read returns the same blocks.
+      dropBuilt(note.id);
+      setReloadNonce((previous) => previous + 1);
+    });
   };
 
   return loaded.edit?.ok ? (
