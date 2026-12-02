@@ -16,6 +16,10 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+### Fixed
+
+- **Notes.** Opening a note again while its last save was still running, or after a failed read, could show older text and later save it over the newer text. The note now waits for its latest text.
+
 ## 0.9.1
 
 Mnemo 0.9.1 makes opening pages and switching tabs faster. It fixes a slow card list and a slow deck delete in large decks. It also fixes notes that kept their old text after an import replaced them. Nothing in your data changes, so a profile opened in 0.9.1 still opens in 0.9.0.

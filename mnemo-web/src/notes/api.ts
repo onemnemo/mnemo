@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react"
+
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
 import { apiFetch, apiFetchExpecting, apiSend, ApiError } from "@/api/client"
@@ -205,16 +207,33 @@ export function commitNoteContent(id: string, body: CommitNoteContentDto): Promi
 }
 
 const savingNotes = new Set<string>()
+const savingListeners = new Set<() => void>()
+
+function setNoteSaving(id: string, saving: boolean): void {
+  if (saving === savingNotes.has(id)) return
+  if (saving) savingNotes.add(id)
+  else savingNotes.delete(id)
+  savingListeners.forEach((listener) => listener())
+}
 
 export function isNoteSaving(id: string): boolean {
   return savingNotes.has(id)
+}
+
+function subscribeNoteSaving(listener: () => void): () => void {
+  savingListeners.add(listener)
+  return () => savingListeners.delete(listener)
+}
+
+export function useNoteSaving(id: string): boolean {
+  return useSyncExternalStore(subscribeNoteSaving, () => savingNotes.has(id))
 }
 
 // Reopening the note reads this cache. It must hold the latest text.
 export function useNoteContentCommitter() {
   const client = useQueryClient()
   return async (id: string, body: CommitNoteContentDto): Promise<NoteCommitResultDto> => {
-    savingNotes.add(id)
+    setNoteSaving(id, true)
     let result: NoteCommitResultDto
     try {
       result = await commitNoteContent(id, body)
@@ -223,7 +242,7 @@ export function useNoteContentCommitter() {
       markNoteStale(client, id)
       throw error
     } finally {
-      savingNotes.delete(id)
+      setNoteSaving(id, false)
     }
     if (result.outcome === "Applied" || result.outcome === "AlreadyApplied") {
       const before = client.getQueryState(noteKey(id))

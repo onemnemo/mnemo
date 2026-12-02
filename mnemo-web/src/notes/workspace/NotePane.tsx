@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -5,7 +6,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useT } from '@/i18n/useT';
 
-import { useNoteQuery } from '../api';
+import { noteKey, useNoteQuery, useNoteSaving } from '../api';
 import { createNoteAssetServices } from '../assets/services';
 import { parseBlocks } from '../model/wire';
 import { buildNoteEditState } from '../edit/build-edit-state';
@@ -24,10 +25,21 @@ export function NotePane({ noteId }: { noteId: string }) {
   const latest = useRef(note);
   latest.current = note;
 
+  const client = useQueryClient();
+  const saving = useNoteSaving(noteId);
+  const openKey = `${noteId}:${String(reloadNonce)}`;
+  const builtFor = useRef<string | null>(null);
+  // Only before the document is built: the cached text may be older than a save or a read on its way.
+  // A note already on screen keeps its document through its own autosaves.
+  const behind =
+    builtFor.current !== openKey &&
+    (saving || (client.getQueryState(noteKey(noteId))?.isInvalidated === true && query.isFetching));
+
   // Current bytes come through a ref so a refetch after autosave does not rebuild the document under the caret.
   const loaded = useMemo(() => {
     const current = latest.current;
-    if (!current) return null;
+    if (!current || behind) return null;
+    builtFor.current = openKey;
     const blocks = parseBlocks(current.blocks ?? []);
     const services = createNoteAssetServices(current.id);
     const legacyOnly = blocks.length === 0 && current.content.trim().length > 0;
@@ -38,9 +50,9 @@ export function NotePane({ noteId }: { noteId: string }) {
       edit: legacyOnly ? null : buildNoteEditState(blocks, services),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note?.id, reloadNonce]);
+  }, [note?.id, reloadNonce, behind]);
 
-  if (query.isPending) {
+  if (query.isPending || behind) {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <div className="mx-auto w-full px-14 pt-9" style={{ maxWidth }}>
