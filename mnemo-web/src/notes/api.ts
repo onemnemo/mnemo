@@ -22,6 +22,8 @@ export const noteFoldersKey = [...notesKey, "folders"] as const
 export const noteKey = (id: string) => [...notesKey, "note", id] as const
 // Every note write patches or invalidates this cache, so a remount within this time can skip the read.
 const NOTE_STALE_MS = 5 * 60_000
+// Long enough that a background tab is still cached when the user comes back.
+const NOTE_GC_MS = 30 * 60_000
 
 function json(body: unknown): RequestInit {
   return {
@@ -58,6 +60,7 @@ export function noteQueryOptions(id: string | undefined) {
     queryFn: () => apiFetch<NoteDto>(`/notes/${id!}`),
     enabled: Boolean(id),
     staleTime: NOTE_STALE_MS,
+    gcTime: NOTE_GC_MS,
     // A missing note does not come back on retry so the error shows at once.
     retry: (_count, error) => error.status !== 404,
   })
