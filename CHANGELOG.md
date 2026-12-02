@@ -16,11 +16,20 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+## 0.9.1
+
+Mnemo 0.9.1 makes opening pages and switching tabs faster, and fixes a slow card list and a slow deck delete in large decks. Nothing in your data changes, so a profile opened in 0.9.1 still opens in 0.9.0.
+
 ### Changed
 
-- **Tabs.** Going back to a note, map or Home board you had open in the last few minutes shows it from memory instead of loading it again. Decks still refresh after half a minute, so due counts stay current.
-- **Tabs.** A note, deck or map starts loading when you hover its row or link, press it, or use a tab shortcut, before the page opens.
+- **Tabs.** Going back to a note, map or Home you had open in the last five minutes shows it from memory instead of loading it again. Decks are reused for half a minute, so due counts stay current.
+- **Tabs.** A note, deck or map starts loading before it opens, when you hover its row or link, press it or use a tab shortcut.
 - **Notes.** Renaming, starring or tagging the open note no longer downloads the whole note again.
+
+### Fixed
+
+- **Flashcards.** In a deck of 5,000 cards, each page of the card list took about two seconds to load. It now takes under 40 ms.
+- **Flashcards.** Deleting a large deck, or a folder that holds one, could take several seconds. It now takes a fraction of a second.
 
 ## 0.9.0
 
