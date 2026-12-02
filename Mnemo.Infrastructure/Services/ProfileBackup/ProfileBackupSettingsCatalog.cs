@@ -1,3 +1,5 @@
+using Mnemo.Infrastructure.Services.Notes.Persistence;
+
 namespace Mnemo.Infrastructure.Services.ProfileBackup;
 
 internal enum ProfileSettingClassification
@@ -107,6 +109,7 @@ internal static class ProfileBackupSettingsCatalog
             ["Notes.Windowing"] = ProfileSettingClassification.MachineSpecific,
             ["App.ExportFolders"] = ProfileSettingClassification.MachineSpecific,
             ["App.LegacyInstallWarningShown"] = ProfileSettingClassification.MachineSpecific,
+            [NoteCommitStore.DatabasesRepairNeededKey] = ProfileSettingClassification.MachineSpecific,
         };
 
     public static ProfileSettingClassification Classify(string key)

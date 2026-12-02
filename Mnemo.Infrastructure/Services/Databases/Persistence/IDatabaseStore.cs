@@ -101,4 +101,12 @@ public interface IDatabaseStore
     /// with an <see cref="ArgumentException"/> naming the property id. The callback runs inside the write gate, so it must not call back into a store.
     /// </summary>
     Task<DatabaseRow?> UpdateRowAsync(string noteId, Func<DatabaseRow, DatabaseRow?> change, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Brings <c>InHostBody</c> and every row's projection back in step with the stored notes, in batches
+    /// of 500, writing only what differs. A database whose host is gone is left as it is. When it finishes
+    /// the repair flag is cleared. A failure is logged and ends the pass, to be tried again at the next
+    /// start; only cancellation is thrown.
+    /// </summary>
+    Task RepairAsync(CancellationToken cancellationToken = default);
 }
