@@ -7,6 +7,7 @@ using Mnemo.Core.Models;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
+using Mnemo.Host.Databases;
 using Mnemo.Host.Trash;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
@@ -25,10 +26,15 @@ public static class NoteEndpoints
     public static void MapNotes(this IEndpointRouteBuilder endpoints)
     {
         // Summaries are read because bodies would be parsed and then dropped.
-        endpoints.MapGet("/api/notes", async (INoteService notes) =>
+        endpoints.MapGet("/api/notes", async (
+            INoteService notes,
+            [FromServices] IDatabaseStore? databases,
+            [FromServices] ILoggerService? logger,
+            CancellationToken cancellationToken) =>
         {
             var all = await notes.GetAllNoteSummariesAsync().ConfigureAwait(false);
-            return all.Select(NoteSummaryDto.FromSummary).ToList();
+            var rowDatabases = await DatabaseRowIds.ReadAsync(databases, logger, cancellationToken).ConfigureAwait(false);
+            return all.Select(note => NoteSummaryDto.FromSummary(note) with { DatabaseId = rowDatabases.GetValueOrDefault(note.NoteId) }).ToList();
         }).RequireNotesMigrated();
 
         endpoints.MapGet("/api/notes/{id}", async (string id, INoteService notes) =>

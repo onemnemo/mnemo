@@ -19,6 +19,7 @@ public sealed partial class DatabaseStore
     /// </summary>
     internal async Task RepairAsync(IProgress<int>? progress, CancellationToken cancellationToken)
     {
+        var wrote = false;
         try
         {
             await InitializeAsync(cancellationToken).ConfigureAwait(false);
@@ -35,7 +36,12 @@ public sealed partial class DatabaseStore
             while (true)
             {
                 var cursor = last;
-                var (count, next, bad) = await _notes.WriteSharedAsync(write => RepairDatabaseBatchAsync(write, cursor), cancellationToken).ConfigureAwait(false);
+                var (count, next, bad) = await _notes.WriteSharedAsync(async write =>
+                {
+                    var (result, changed) = await CountChangesAsync(write, () => RepairDatabaseBatchAsync(write, cursor)).ConfigureAwait(false);
+                    wrote |= changed;
+                    return result;
+                }, cancellationToken).ConfigureAwait(false);
                 skipped += bad;
                 if (count == 0)
                     break;
@@ -49,7 +55,12 @@ public sealed partial class DatabaseStore
             while (true)
             {
                 var cursor = last;
-                var (count, next, bad) = await _notes.WriteSharedAsync(write => RepairRowBatchAsync(write, cursor), cancellationToken).ConfigureAwait(false);
+                var (count, next, bad) = await _notes.WriteSharedAsync(async write =>
+                {
+                    var (result, changed) = await CountChangesAsync(write, () => RepairRowBatchAsync(write, cursor)).ConfigureAwait(false);
+                    wrote |= changed;
+                    return result;
+                }, cancellationToken).ConfigureAwait(false);
                 skipped += bad;
                 if (count == 0)
                     break;
@@ -80,7 +91,21 @@ public sealed partial class DatabaseStore
         {
             _logger.Error("Databases", "The database repair failed and will run again at the next start.", ex);
         }
+
+        if (wrote)
+            RaiseCommitted();
     }
+
+    /// <summary>Runs a repair batch and reports whether it changed any row, by the connection's change counter.</summary>
+    private static async Task<(T Result, bool Changed)> CountChangesAsync<T>(NoteCommitStore.SharedWrite write, Func<Task<T>> batch)
+    {
+        var before = await TotalChangesAsync(write).ConfigureAwait(false);
+        var result = await batch().ConfigureAwait(false);
+        return (result, await TotalChangesAsync(write).ConfigureAwait(false) != before);
+    }
+
+    private static async Task<long> TotalChangesAsync(NoteCommitStore.SharedWrite write) =>
+        Convert.ToInt64(await SqliteCommands.ScalarAsync(write.Connection, write.Transaction, "SELECT total_changes();", write.CancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture);
 
     /// <summary>Sets <c>InHostBody</c> from the host's stored body for the next batch of databases after <paramref name="after"/>.</summary>
     private static async Task<(int Count, string? Last, int Skipped)> RepairDatabaseBatchAsync(NoteCommitStore.SharedWrite write, string? after)

@@ -11,6 +11,7 @@ import type {
   CreateDatabaseRowDto,
   DatabaseCreatedDto,
   DatabaseDto,
+  DatabaseListItemDto,
   DatabaseRowDto,
   EditDatabaseOptionDto,
   EditDatabasePropertyDto,
@@ -21,6 +22,8 @@ import type {
   MoveDatabaseRowDto,
   MoveViewSortDto,
   SetDatabaseCellsDto,
+  TrashDatabaseRowsDto,
+  TrashDatabaseRowsResultDto,
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
 import { invalidateNote, invalidateNoteLibrary } from "@/notes/api"
@@ -30,6 +33,8 @@ import { decodeCell, encodeCell, type CellValue } from "./model/cell"
 // Query keys for one database and what hangs off it. A write invalidates the database's whole key, so
 // its record, its row list and every cached row refetch together.
 export const databasesKey = ["databases"] as const
+/** The list of every database. It sits under {@link databasesKey}, apart from any one database's key. */
+export const databaseListKey = [...databasesKey, "list"] as const
 export const databaseKey = (id: string) => [...databasesKey, "database", id] as const
 export const databaseRowsKey = (id: string) => [...databaseKey(id), "rows"] as const
 export const databaseRowKey = (id: string, noteId: string) => [...databaseKey(id), "row", noteId] as const
@@ -104,6 +109,23 @@ const rowPath = (id: string, noteId: string) => `${path(id)}/rows/${encodeURICom
 
 export function fetchDatabase(id: string): Promise<DatabaseDto> {
   return apiFetch<DatabaseDto>(path(id))
+}
+
+/** Every database, newest edit first, without its properties or views. */
+export function fetchDatabases(): Promise<DatabaseListItemDto[]> {
+  return apiFetch<DatabaseListItemDto[]>("/databases")
+}
+
+/**
+ * Moves rows of one database to the trash in one action, so one Undo restores them all. Up to 1,000 rows.
+ * The host answers 404 `unknown_row` and trashes nothing when an id is not a row of this database. A row
+ * the trash already holds comes back in `skipped`. Callers raise the Undo toast only when
+ * `action.entries.length > 0`, and rows already in the trash are listed in `skipped`, not counted in
+ * `action.skippedCount`.
+ */
+export function trashDatabaseRows(databaseId: string, noteIds: readonly string[]): Promise<TrashDatabaseRowsResultDto> {
+  const body: TrashDatabaseRowsDto = { noteIds: [...noteIds] }
+  return apiFetch<TrashDatabaseRowsResultDto>(`${path(databaseId)}/rows/trash`, post(body))
 }
 
 /** The rows in order. The host leaves out a row whose note is in the trash. */
@@ -337,6 +359,17 @@ export function useDatabaseQuery(id: string | undefined) {
   return useQuery(databaseQueryOptions(id))
 }
 
+export function databaseListQueryOptions() {
+  return queryOptions<DatabaseListItemDto[], ApiError>({
+    queryKey: databaseListKey,
+    queryFn: fetchDatabases,
+  })
+}
+
+export function useDatabaseListQuery() {
+  return useQuery(databaseListQueryOptions())
+}
+
 export function databaseRowsQueryOptions(id: string | undefined) {
   return queryOptions<DatabaseRow[], ApiError>({
     queryKey: databaseRowsKey(id ?? ""),
@@ -372,7 +405,7 @@ export function invalidateDatabase(client: QueryClient, id: string): Promise<voi
 
 function useDatabaseMutation<TArgs extends { databaseId: string }, TResult = unknown>(
   mutationFn: (args: TArgs) => Promise<TResult>,
-  options: { notes?: boolean; noteId?: (args: TArgs) => string } = {},
+  options: { notes?: boolean; list?: boolean; noteId?: (args: TArgs) => string } = {},
 ) {
   const client = useQueryClient()
   return useMutation<TResult, ApiError, TArgs>({
@@ -384,6 +417,7 @@ function useDatabaseMutation<TArgs extends { databaseId: string }, TResult = unk
         void invalidateNoteLibrary(client)
       }
       if (options.noteId) void invalidateNote(client, options.noteId(args))
+      if (options.list) void client.invalidateQueries({ queryKey: databaseListKey })
       await invalidateDatabase(client, args.databaseId)
     },
   })
@@ -397,6 +431,7 @@ export function useCreateDatabase() {
     onSuccess: async (created) => {
       invalidateLibrary(client)
       void invalidateNoteLibrary(client)
+      void client.invalidateQueries({ queryKey: databaseListKey })
       await invalidateDatabase(client, created.database.id)
     },
   })
@@ -425,7 +460,21 @@ export function useMoveDatabaseRow() {
 }
 
 export function useRenameDatabase() {
-  return useDatabaseMutation(({ databaseId, title }: { databaseId: string; title: string }) => renameDatabase(databaseId, title))
+  return useDatabaseMutation(({ databaseId, title }: { databaseId: string; title: string }) => renameDatabase(databaseId, title), {
+    list: true,
+  })
+}
+
+/**
+ * Moves rows to the trash. The rows, the database list and the note lists follow, and the caller raises
+ * the Undo toast. Callers raise it only when `action.entries.length > 0`. Rows already in the trash are
+ * listed in `skipped`, not counted in `action.skippedCount`.
+ */
+export function useTrashDatabaseRows() {
+  return useDatabaseMutation(
+    ({ databaseId, noteIds }: { databaseId: string; noteIds: readonly string[] }) => trashDatabaseRows(databaseId, noteIds),
+    { notes: true, list: true },
+  )
 }
 
 /** Sets a row's title, the one cell that lives on the note. */

@@ -1,5 +1,7 @@
 // ASP.NET Core emits these field names in camelCase.
 
+import type { TrashActionDto } from "@/trash/types"
+
 export interface DueCountsDto {
   "new": number
   learning: number
@@ -672,6 +674,8 @@ export interface NoteSummaryDto {
   tags: string[]
   // Only the list sends it. A note body answers for itself.
   isEmpty?: boolean
+  /** The database this note is a row of. Absent for any other note, which reads as null. */
+  databaseId?: string | null
 }
 
 export interface NoteDto extends NoteSummaryDto {
@@ -888,6 +892,33 @@ export interface CreateDatabaseDto {
   hostNoteId?: string | null
   folderId?: string | null
   title?: string | null
+}
+
+/**
+ * Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs DatabaseListItemDto. For a `page` database
+ * `title` is the host note's title.
+ */
+export interface DatabaseListItemDto {
+  id: string
+  title: string
+  placement: "inline" | "page" | (string & {})
+  hostNoteId: string
+  isLive: boolean
+  updatedAt: string
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs TrashDatabaseRowsDto. */
+export interface TrashDatabaseRowsDto {
+  noteIds: string[]
+}
+
+/**
+ * Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs TrashDatabaseRowsResultDto. `skipped` lists the
+ * requested rows the trash already held, which are not in `action`.
+ */
+export interface TrashDatabaseRowsResultDto {
+  action: TrashActionDto
+  skipped: string[]
 }
 
 /** Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs DatabaseCreatedDto. */

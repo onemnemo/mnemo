@@ -18,6 +18,8 @@ export interface LibraryItem {
   parentNoteId: string | null
   icon?: string | null
   isEmpty?: boolean
+  /** The database a note is a row of. Absent for any other item, which reads as null. */
+  databaseId?: string | null
 }
 
 export type LibraryFilter = "all" | LibraryKind | readonly LibraryKind[]

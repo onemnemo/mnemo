@@ -18,16 +18,35 @@ public sealed partial class DatabaseStore : IDatabaseStore
     private readonly NoteCommitStore _notes;
     private readonly ILoggerService _logger;
     private readonly TimeProvider _time;
+    private readonly IChangeOriginAccessor? _origin;
     private readonly SemaphoreSlim _initGate = new(1, 1);
     private volatile bool _initialized;
 
     /// <param name="notes">The note store whose writer and gate every write here uses.</param>
     /// <param name="time">Clock the stamps come from. Defaults to the system clock.</param>
-    public DatabaseStore(NoteCommitStore notes, ILoggerService logger, TimeProvider? time = null)
+    /// <param name="origin">Names the writer behind each <see cref="Committed"/> notice. Optional.</param>
+    public DatabaseStore(NoteCommitStore notes, ILoggerService logger, TimeProvider? time = null, IChangeOriginAccessor? origin = null)
     {
         _notes = notes;
         _logger = logger;
         _time = time ?? TimeProvider.System;
+        _origin = origin;
+    }
+
+    /// <inheritdoc />
+    public event EventHandler<string?>? Committed;
+
+    /// <summary>Raises <see cref="Committed"/> with the current writer. A failing handler is logged and never fails the write.</summary>
+    private void RaiseCommitted()
+    {
+        try
+        {
+            Committed?.Invoke(this, _origin?.Current);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Databases", "A database commit handler failed.", ex);
+        }
     }
 
     /// <inheritdoc />
@@ -148,6 +167,37 @@ public sealed partial class DatabaseStore : IDatabaseStore
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<DatabaseRecord>> ListAsync(CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        return await _notes.ReadSharedAsync(async (conn, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"SELECT {DatabaseSqlMap.DatabaseColumns} FROM Databases ORDER BY Id";
+            var records = new List<DatabaseRecord>();
+            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                records.Add(DatabaseSqlMap.ReadDatabase(reader).Record);
+            return (IReadOnlyList<DatabaseRecord>)records;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<string, string>> ListRowDatabaseIdsAsync(CancellationToken cancellationToken = default) =>
+        // No InitializeAsync, so a failed start-up init never puts a write behind a note list read.
+        _notes.ReadSharedAsync(async (conn, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT NoteId, DatabaseId FROM DatabaseRows";
+            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                map[reader.GetString(0)] = reader.GetString(1);
+            return (IReadOnlyDictionary<string, string>)map;
+        }, cancellationToken);
+
+    /// <inheritdoc />
     public async Task<DatabaseRow?> GetRowAsync(string noteId, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
@@ -155,6 +205,29 @@ public sealed partial class DatabaseStore : IDatabaseStore
 
         var stored = await _notes.ReadSharedAsync((conn, ct) => ReadRowAsync(conn, null, noteId, ct), cancellationToken).ConfigureAwait(false);
         return stored?.Row;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlySet<string>> ListMemberRowIdsAsync(string databaseId, IReadOnlyCollection<string> noteIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(databaseId);
+        ArgumentNullException.ThrowIfNull(noteIds);
+        var members = new HashSet<string>(StringComparer.Ordinal);
+        if (noteIds.Count == 0)
+            return members;
+
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+        return await _notes.ReadSharedAsync(async (conn, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT NoteId FROM DatabaseRows WHERE DatabaseId = $db AND NoteId IN (SELECT value FROM json_each($ids))";
+            cmd.Parameters.AddWithValue("$db", databaseId);
+            cmd.Parameters.AddWithValue("$ids", JsonSerializer.Serialize(noteIds));
+            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                members.Add(reader.GetString(0));
+            return (IReadOnlySet<string>)members;
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -245,7 +318,8 @@ public sealed partial class DatabaseStore : IDatabaseStore
         ArgumentNullException.ThrowIfNull(change);
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        return await _notes.WriteSharedAsync<DatabaseRecord?>(async write =>
+        var wrote = false;
+        var result = await _notes.WriteSharedAsync<DatabaseRecord?>(async write =>
         {
             var ct = write.CancellationToken;
             var stored = await ReadDatabaseAsync(write.Connection, write.Transaction, id, ct).ConfigureAwait(false);
@@ -277,8 +351,12 @@ public sealed partial class DatabaseStore : IDatabaseStore
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             if (updated.HostNoteId != before.HostNoteId)
                 await RecomputeInHostBodyAsync(write, updated.Id, updated.HostNoteId).ConfigureAwait(false);
+            wrote = true;
             return updated;
         }, cancellationToken).ConfigureAwait(false);
+        if (wrote)
+            RaiseCommitted();
+        return result;
     }
 
     /// <summary>Sets <c>InHostBody</c> from the host's stored body, which is read inside the transaction.</summary>
@@ -296,7 +374,8 @@ public sealed partial class DatabaseStore : IDatabaseStore
         ArgumentNullException.ThrowIfNull(change);
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        return await _notes.WriteSharedAsync<DatabaseRow?>(async write =>
+        var wrote = false;
+        var result = await _notes.WriteSharedAsync<DatabaseRow?>(async write =>
         {
             var ct = write.CancellationToken;
             var stored = await ReadRowAsync(write.Connection, write.Transaction, noteId, ct).ConfigureAwait(false);
@@ -329,8 +408,12 @@ public sealed partial class DatabaseStore : IDatabaseStore
             cmd.CommandText = DatabaseSqlMap.UpdateRowSql;
             DatabaseSqlMap.BindRow(cmd, updated, values, extra, updatedAt);
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            wrote = true;
             return updated;
         }, cancellationToken).ConfigureAwait(false);
+        if (wrote)
+            RaiseCommitted();
+        return result;
     }
 
     private static readonly IReadOnlyDictionary<string, CellValue> NoCells = new Dictionary<string, CellValue>();
@@ -387,7 +470,8 @@ public sealed partial class DatabaseStore : IDatabaseStore
         ArgumentException.ThrowIfNullOrWhiteSpace(database.Id);
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        return await _notes.WriteSharedAsync(async write =>
+        var wrote = false;
+        var result = await _notes.WriteSharedAsync(async write =>
         {
             var ct = write.CancellationToken;
             if (await ReadDatabaseAsync(write.Connection, write.Transaction, database.Id, ct).ConfigureAwait(false) is not null)
@@ -431,8 +515,12 @@ public sealed partial class DatabaseStore : IDatabaseStore
 
             await RecomputeInHostBodyAsync(write, record.Id, record.HostNoteId).ConfigureAwait(false);
             var made = await InsertRowsAsync(write, record.Id, rows, before: null, after: null, now).ConfigureAwait(false);
+            wrote = true;
             return DatabaseResult<DatabaseCreated>.Success(new DatabaseCreated(record, made));
         }, cancellationToken).ConfigureAwait(false);
+        if (wrote)
+            RaiseCommitted();
+        return result;
     }
 
     /// <inheritdoc />
@@ -448,7 +536,8 @@ public sealed partial class DatabaseStore : IDatabaseStore
         ArgumentNullException.ThrowIfNull(rows);
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        return await _notes.WriteSharedAsync(async write =>
+        var wrote = false;
+        var result = await _notes.WriteSharedAsync(async write =>
         {
             var ct = write.CancellationToken;
             if (await ReadDatabaseAsync(write.Connection, write.Transaction, databaseId, ct).ConfigureAwait(false) is not { } database)
@@ -472,8 +561,12 @@ public sealed partial class DatabaseStore : IDatabaseStore
                 return DatabaseResult<IReadOnlyList<DatabaseRow>>.Fail(DatabaseFailureKind.Other, created.ErrorMessage ?? "The notes could not be created.");
 
             var made = await InsertRowsAsync(write, databaseId, rows, slot.Lower, slot.Upper, _time.GetUtcNow()).ConfigureAwait(false);
+            wrote = made.Count > 0;
             return DatabaseResult<IReadOnlyList<DatabaseRow>>.Success(made);
         }, cancellationToken).ConfigureAwait(false);
+        if (wrote)
+            RaiseCommitted();
+        return result;
     }
 
     /// <inheritdoc />
@@ -486,7 +579,8 @@ public sealed partial class DatabaseStore : IDatabaseStore
         ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        return await _notes.WriteSharedAsync(async write =>
+        var wrote = false;
+        var result = await _notes.WriteSharedAsync(async write =>
         {
             var ct = write.CancellationToken;
             if (await ReadRowAsync(write.Connection, write.Transaction, noteId, ct).ConfigureAwait(false) is not { } stored)
@@ -503,8 +597,12 @@ public sealed partial class DatabaseStore : IDatabaseStore
             cmd.Parameters.AddWithValue("$sort", key);
             cmd.Parameters.AddWithValue("$note", noteId);
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            wrote = true;
             return DatabaseResult<DatabaseRow>.Success(stored.Row with { SortKey = key });
         }, cancellationToken).ConfigureAwait(false);
+        if (wrote)
+            RaiseCommitted();
+        return result;
     }
 
     /// <summary>The keys a new or moved row goes between, or why the neighbours cannot be used.</summary>

@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Mnemo.Core.Models.Library;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
+using Mnemo.Host.Databases;
 using Mnemo.Host.Notes;
 using Mnemo.Host.Trash;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Library;
 using static Mnemo.Host.Contracts.Input;
 
@@ -86,12 +89,15 @@ public static class LibraryTreeEndpoints
             INoteService notes,
             IFlashcardLibraryService decks,
             IMindmapService maps,
+            [FromServices] IDatabaseStore? databases,
+            [FromServices] ILoggerService? logger,
             CancellationToken cancellationToken) =>
         {
             var items = new List<LibraryItemDto>();
+            var rowDatabases = await DatabaseRowIds.ReadAsync(databases, logger, cancellationToken).ConfigureAwait(false);
 
             foreach (var note in await notes.GetAllNoteSummariesAsync().ConfigureAwait(false))
-                items.Add(new LibraryItemDto(note.NoteId, "note", note.Title, note.FolderId, note.Order, note.ParentNoteId, note.Emoji, note.IsEmpty));
+                items.Add(new LibraryItemDto(note.NoteId, "note", note.Title, note.FolderId, note.Order, note.ParentNoteId, note.Emoji, note.IsEmpty, rowDatabases.GetValueOrDefault(note.NoteId)));
 
             foreach (var deck in await decks.ListDeckHeadersAsync(cancellationToken).ConfigureAwait(false))
                 items.Add(new LibraryItemDto(deck.Id, "deck", deck.Name, deck.FolderId, deck.SortOrder, null, null));

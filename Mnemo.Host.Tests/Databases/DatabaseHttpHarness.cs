@@ -10,11 +10,15 @@ using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Databases;
 using Mnemo.Host.Notes;
+using Mnemo.Host.Trash;
+using Mnemo.Host.Tests.Trash;
 using Mnemo.Host.Tests.Proofing;
 using Mnemo.Infrastructure.Services;
 using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
+using Mnemo.Infrastructure.Services.Notes.Trash;
+using Mnemo.Infrastructure.Services.Trash;
 using Mnemo.Sync.Setup;
 using LogLevel = Mnemo.Core.Enums.LogLevel;
 
@@ -39,8 +43,15 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
     /// Reads the sync flag through the production seam from a config file in the harness folder, instead
     /// of the in-memory <see cref="SyncState"/>.
     /// </param>
-    public DatabaseHttpHarness(bool storedSync = false, ProofingHttpHarness.MemorySettings? settings = null)
+    /// <param name="realTrash">
+    /// Wires the real trash service over the note store and a throwaway trash file, and opens it on
+    /// <see cref="StartAsync"/>, so a route that trashes notes can run. Off, every trash call throws.
+    /// </param>
+    /// <param name="databases">The database store the routes use. Defaults to a real one on the harness file.</param>
+    /// <param name="initialize">Whether <see cref="StartAsync"/> initializes the default database store first.</param>
+    public DatabaseHttpHarness(bool storedSync = false, ProofingHttpHarness.MemorySettings? settings = null, bool realTrash = false, IDatabaseStore? databases = null, bool initialize = true)
     {
+        _initialize = initialize;
         _directory = Path.Combine(Path.GetTempPath(), "mnemo-host-databases", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
         var databasePath = Path.Combine(_directory, "mnemo.db");
@@ -50,6 +61,7 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
         Store = new NoteCommitStore(Logger, databasePath);
         Notes = new NoteService(storage, Store, Store, Store);
         Databases = new DatabaseStore(Store, Logger);
+        var routed = databases ?? Databases;
         var folders = new NoteFolderService(new LibraryStore(Logger, databasePath));
         Migrator = new NoteSidMigrator(storage, Notes, Store, Logger, databasePath);
 
@@ -62,9 +74,29 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
         builder.Services.AddSingleton<INoteFolderService>(folders);
         builder.Services.AddSingleton<INoteCommitStore>(Store);
         builder.Services.AddSingleton<INoteTrashStore>(Store);
-        builder.Services.AddSingleton<IDatabaseStore>(Databases);
+        builder.Services.AddSingleton<IDatabaseStore>(routed);
         builder.Services.AddSingleton<INoteSidMigrator>(Migrator);
-        builder.Services.AddSingleton<ITrashService>(new UnreachableTrashService());
+        if (realTrash)
+        {
+            TrashDatabase = new TrashDatabase(Logger, Path.Combine(_directory, "trash.db"));
+            builder.Services.AddSingleton(TrashDatabase);
+            builder.Services.AddSingleton<ITrashStore>(new TrashStore(TrashDatabase));
+            builder.Services.AddSingleton<IAssetCleanupStore>(new AssetCleanupStore(TrashDatabase));
+            builder.Services.AddSingleton(new TrashSourceRegistry([new NoteTrashSource(Store)]));
+            builder.Services.AddSingleton<TrashMaintenance>();
+            builder.Services.AddSingleton<ITrashMaintenance>(sp => sp.GetRequiredService<TrashMaintenance>());
+            builder.Services.AddSingleton<AssetCleanupWorker>();
+            builder.Services.AddSingleton<ITrashService>(sp => new TrashService(
+                sp.GetRequiredService<ITrashStore>(),
+                sp.GetRequiredService<TrashSourceRegistry>(),
+                sp.GetRequiredService<ILoggerService>(),
+                sp.GetRequiredService<ITrashMaintenance>()));
+        }
+        else
+        {
+            builder.Services.AddSingleton<ITrashService>(new UnreachableTrashService());
+        }
+
         Settings = settings ?? new ProofingHttpHarness.MemorySettings().Seed(DatabaseCreationGate.DeveloperModeKey, true);
         builder.Services.AddSingleton<ISettingsService>(Settings);
         SyncStore = new SyncConfigStore(Path.Combine(_directory, "sync"));
@@ -78,7 +110,15 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
         _app.MapDatabases();
     }
 
+    private readonly bool _initialize;
+
     public string DatabasePath { get; }
+
+    /// <summary>The trash file, when the harness was built with <c>realTrash</c>.</summary>
+    public TrashDatabase? TrashDatabase { get; }
+
+    /// <summary>The real trash service, when the harness was built with <c>realTrash</c>.</summary>
+    public ITrashService Trash => _app.Services.GetRequiredService<ITrashService>();
 
     /// <summary>The settings the creation gate reads. Developer mode starts on.</summary>
     public ProofingHttpHarness.MemorySettings Settings { get; }
@@ -110,10 +150,13 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
     {
         if (!_started)
         {
-            await Databases.InitializeAsync().ConfigureAwait(false);
+            if (_initialize)
+                await Databases.InitializeAsync().ConfigureAwait(false);
             await _app.StartAsync().ConfigureAwait(false);
             _started = true;
             _client = _app.GetTestClient();
+            if (TrashDatabase is not null)
+                await TrashStartup.StartAsync(_app.Services.GetRequiredService<TrashMaintenance>(), TrashDatabase).ConfigureAwait(false);
         }
 
         if (migrated)
@@ -127,6 +170,8 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
             await _app.StopAsync().ConfigureAwait(false);
         await _app.DisposeAsync().ConfigureAwait(false);
         await Store.DisposeAsync().ConfigureAwait(false);
+        if (TrashDatabase is not null)
+            await TrashDatabase.DisposeAsync().ConfigureAwait(false);
 
         try
         {
@@ -141,13 +186,18 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
     internal sealed class RecordingLogger : ILoggerService
     {
         private readonly ConcurrentQueue<string> _errors = new();
+        private readonly ConcurrentQueue<string> _warnings = new();
 
         public IReadOnlyList<string> Errors => [.. _errors];
+
+        public IReadOnlyList<string> Warnings => [.. _warnings];
 
         public void Log(LogLevel level, string category, string message, Exception? exception = null)
         {
             if (level >= LogLevel.Error)
                 _errors.Enqueue($"{category}: {message} {exception}");
+            else if (level == LogLevel.Warning)
+                _warnings.Enqueue($"{category}: {message}");
         }
     }
 

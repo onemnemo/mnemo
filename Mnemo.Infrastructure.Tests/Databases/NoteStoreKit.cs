@@ -46,7 +46,7 @@ internal sealed class NoteStoreKit : IAsyncDisposable
 {
     private readonly string _directory;
 
-    public NoteStoreKit(Mnemo.Core.Identity.SidGenerator? sids = null, bool blockRows = false)
+    public NoteStoreKit(Mnemo.Core.Identity.SidGenerator? sids = null, IChangeOriginAccessor? origin = null, bool blockRows = false)
     {
         _directory = Path.Combine(Path.GetTempPath(), "mnemo-db-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
@@ -55,7 +55,7 @@ internal sealed class NoteStoreKit : IAsyncDisposable
         Hints = new RecordingHints();
         Notes = new NoteCommitStore(Logger, DatabasePath, sids, Hints, blockRows: blockRows);
         Time = new TestTimeProvider(new DateTimeOffset(2026, 12, 2, 8, 0, 0, TimeSpan.Zero));
-        Databases = new DatabaseStore(Notes, Logger, Time);
+        Databases = new DatabaseStore(Notes, Logger, Time, origin);
         Notes.Changed += (_, change) => Changes.Add(change);
         Notes.NotesChanged += id => NotesChangedIds.Add(id);
     }

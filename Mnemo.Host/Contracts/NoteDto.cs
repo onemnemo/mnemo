@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Mnemo.Core.Models;
 
 namespace Mnemo.Host.Contracts;
@@ -18,7 +19,8 @@ public sealed record NoteSummaryDto(
     string? Cover,
     string? CoverCrop,
     IReadOnlyList<string> Tags,
-    bool IsEmpty)
+    bool IsEmpty,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DatabaseId = null)
 {
     public static NoteSummaryDto FromSummary(NoteSummary model) => new(
         model.NoteId,

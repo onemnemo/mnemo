@@ -18,6 +18,7 @@ import {
   createDatabase,
   createDatabaseRow,
   databaseKey,
+  databaseListKey,
   databaseRowKey,
   databaseRowsKey,
   deleteDatabaseView,
@@ -30,6 +31,7 @@ import {
   editViewFilter,
   editViewSort,
   fetchDatabase,
+  fetchDatabases,
   fetchDatabaseRow,
   fetchDatabaseRows,
   moveDatabaseOption,
@@ -39,6 +41,7 @@ import {
   rowFromDto,
   setDatabaseCells,
   setNoteTitle,
+  trashDatabaseRows,
   writeDatabaseIfNewer,
   type WritableCell,
 } from "./api"
@@ -508,5 +511,44 @@ describe("writeDatabaseIfNewer", () => {
     writeDatabaseIfNewer(client, databaseDto())
 
     expect(client.getQueryData(databaseRowsKey("d1"))).toEqual(["row"])
+  })
+})
+
+describe("the database list and batch row trash", () => {
+  it("keeps the list key under the prefix and apart from every database", () => {
+    expect(databaseListKey).toEqual(["databases", "list"])
+    expect(databaseKey("list")).not.toEqual(databaseListKey)
+    expect(databaseKey("d1").slice(0, 2)).not.toEqual(databaseListKey)
+  })
+
+  it("reads the list with a plain GET", async () => {
+    const item = { id: "d1", title: "Tasks", placement: "page", hostNoteId: "h", isLive: true, updatedAt: "2026-12-02T08:00:00+00:00" }
+    respondWith(200, [item])
+
+    const list = await fetchDatabases()
+
+    const { url, init } = lastRequest()
+    expect(url).toBe("/api/databases")
+    expect(init.method ?? "GET").toBe("GET")
+    expect(list).toEqual([item])
+  })
+
+  it("posts the row ids to the database's trash route and returns the action and skipped rows", async () => {
+    const result = { action: { batchId: "b1", entries: [], skippedCount: 0 }, skipped: ["n2"] }
+    respondWith(200, result)
+
+    const answer = await trashDatabaseRows("d 1", ["n1", "n2"])
+
+    const { url, init, body } = lastRequest()
+    expect(url).toBe("/api/databases/d%201/rows/trash")
+    expect(init.method).toBe("POST")
+    expect(body).toEqual({ noteIds: ["n1", "n2"] })
+    expect(answer).toEqual(result)
+  })
+
+  it("surfaces an unknown row as an ApiError", async () => {
+    respondWith(404, { error: "unknown_row", message: "No row 'x' in that database." })
+
+    await expect(trashDatabaseRows("d1", ["x"])).rejects.toMatchObject({ status: 404 })
   })
 })

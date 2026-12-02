@@ -113,3 +113,26 @@ public sealed record DatabaseCreatedDto(
     DatabaseDto Database,
     string HostNoteId,
     IReadOnlyList<DatabaseRowDto> Rows);
+
+/// <summary>
+/// One database in the list: enough to name it in a picker and say whether it is live, without its
+/// properties or views. For a <c>page</c> database <c>Title</c> is the host note's title. Hand-mirrored in
+/// <c>mnemo-web/src/api/types.ts</c>; the C# side is authoritative.
+/// </summary>
+public sealed record DatabaseListItemDto(
+    string Id,
+    string Title,
+    string Placement,
+    string HostNoteId,
+    bool IsLive,
+    DateTimeOffset UpdatedAt);
+
+/// <summary>The notes to move to the trash, all rows of one database.</summary>
+public sealed record TrashDatabaseRowsDto(IReadOnlyList<string>? NoteIds);
+
+/// <summary>
+/// What a batch row trash did. <c>Skipped</c> lists the requested rows the trash already held, which
+/// are left out of <c>Action</c>. Hand-mirrored in <c>mnemo-web/src/api/types.ts</c>; the C# side is
+/// authoritative.
+/// </summary>
+public sealed record TrashDatabaseRowsResultDto(TrashActionDto Action, IReadOnlyList<string> Skipped);
