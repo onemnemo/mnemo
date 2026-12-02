@@ -12,6 +12,7 @@ import type {
   RetentionTrendPointDto,
   UpdateDeckDto,
 } from "@/api/types"
+import { queryClient } from "@/app/query-client"
 import { invalidateLibrary } from "@/library/keys"
 import type { TrashActionDto } from "@/trash/types"
 
@@ -80,6 +81,15 @@ export function fetchRetentionTrend(deckId: string, days: number): Promise<Reten
 // Own key. Renaming a deck then does not refetch every card page.
 export const deckKey = (deckId: string) => ["flashcards", "deck", deckId] as const
 
+/**
+ * Study and test writes change due counts and last studied dates. Marks cached flashcard reads stale
+ * without a request so the session is not slowed. It also runs on failure because the host may have
+ * saved before the error.
+ */
+export function afterStudyWrite<T>(write: Promise<T>): Promise<T> {
+  return write.finally(() => void queryClient.invalidateQueries({ queryKey: ["flashcards"], refetchType: "none" }))
+}
+
 function useLibraryMutation<TArgs, TResult = unknown>(
   mutationFn: (args: TArgs) => Promise<TResult>,
   alsoInvalidate?: (args: TArgs) => readonly (readonly unknown[])[],
@@ -108,12 +118,17 @@ export function useUpdateDeck() {
   )
 }
 
+// The deck page reads its summary outside the library key. A deleted deck must show as gone when reopened.
 export function useDeleteDeck() {
-  return useLibraryMutation((id: string) => apiFetch<TrashActionDto>(`/decks/${id}`, { method: "DELETE" }))
+  return useLibraryMutation(
+    (id: string) => apiFetch<TrashActionDto>(`/decks/${id}`, { method: "DELETE" }),
+    (id) => [deckKey(id)],
+  )
 }
 
 export function useMoveDeck() {
-  return useLibraryMutation(({ id, ...body }: MoveDeckDto & { id: string }) =>
-    apiSend(`/decks/${id}/move`, json(body)),
+  return useLibraryMutation(
+    ({ id, ...body }: MoveDeckDto & { id: string }) => apiSend(`/decks/${id}/move`, json(body)),
+    ({ id }) => [deckKey(id)],
   )
 }

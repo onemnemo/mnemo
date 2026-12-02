@@ -4,6 +4,7 @@ import { BetaNoticeHost } from "@/app/BetaNoticeHost"
 import { installExitConfirm } from "@/app/exit-confirm"
 import { LaunchChecks } from "@/app/LaunchChecks"
 import { startRoutePrefetch } from "@/app/prefetch"
+import { queryClient } from "@/app/query-client"
 import { useTabsSync } from "@/app/tabs/sync"
 import { useTabKeys } from "@/app/tabs/useTabKeys"
 import { installUnloadBackstop } from "@/app/unload-backstop"
@@ -20,6 +21,7 @@ import { ReviewSettingsOverlay } from "@/flashcards/presets/ReviewSettingsOverla
 import { TransferOverlay } from "@/flashcards/transfer/TransferOverlay"
 import { LibraryTransferOverlays } from "@/library/transfer"
 import { registerKeybindAction } from "@/keybinds/registry"
+import { watchMapChanges } from "@/mindmap/watch-map-changes"
 import { installNativeDropGuard } from "@/lib/native-drop"
 import { installNativeKeyGuard } from "@/lib/native-keys"
 import { installContextMenuGuard } from "@/lib/native-menu"
@@ -58,6 +60,8 @@ function App() {
 
   // Mounted here so the launch check runs even if settings is never opened. The listener subscribes at mount so no status is missed.
   useEffect(() => watchUpdateEvents(), [])
+
+  useEffect(() => watchMapChanges(queryClient), [])
 
   // Started in an effect rather than at import so prefetching never delays the paint.
   useEffect(() => startRoutePrefetch(), [])

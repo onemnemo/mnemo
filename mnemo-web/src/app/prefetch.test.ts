@@ -140,20 +140,20 @@ describe("warming a tab", () => {
 
     expect(warmRoute).toHaveBeenCalledWith("#/notes/n1")
     expect(prefetch).toHaveBeenCalledTimes(1)
-    expect(prefetch.mock.calls[0][0]).toMatchObject({ queryKey: ["notes", "note", "n1"], staleTime: 30_000 })
+    expect(prefetch.mock.calls[0][0]).toMatchObject({ queryKey: ["notes", "note", "n1"] })
   })
 
   it("warms the deck summary for a deck tab", () => {
     warmTabRoute("flashcard-deck/d1")
 
-    expect(prefetch.mock.calls[0][0]).toMatchObject({ queryKey: ["flashcards", "deck", "d1", "summary"], staleTime: 30_000 })
+    expect(prefetch.mock.calls[0][0]).toMatchObject({ queryKey: ["flashcards", "deck", "d1", "summary"] })
   })
 
   it("warms the map for a map tab", () => {
     warmTabRoute("mindmap/m1")
 
     expect(prefetch).toHaveBeenCalledTimes(1)
-    expect(prefetch.mock.calls[0][0]).toMatchObject({ staleTime: 30_000 })
+    expect(prefetch.mock.calls[0][0]).toMatchObject({ queryKey: ["mindmap", "map", "m1"] })
   })
 
   it("leaves the data alone when the tab shows the page already on screen", () => {
@@ -190,4 +190,5 @@ describe("warming a tab", () => {
     expect(warmRoute).toHaveBeenCalledWith("#/trash")
     expect(prefetch).not.toHaveBeenCalled()
   })
+
 })

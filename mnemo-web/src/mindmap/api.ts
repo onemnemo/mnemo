@@ -19,6 +19,7 @@ export const mindmapListKey = [...mindmapKey, "list"] as const
 export const mindmapTemplatesKey = [...mindmapKey, "templates"] as const
 
 export const mapKey = (id: string) => [...mindmapKey, "map", id] as const
+const MAP_STALE_MS = 5 * 60_000
 
 export interface MindmapOpsResult {
   revision: number
@@ -347,6 +348,8 @@ export function mindmapQueryOptions(id: string | null) {
     queryKey: mapKey(id ?? ""),
     queryFn: () => fetchMindmap(id!),
     enabled: id != null,
+    // Edits fold into this cache or invalidate it, so a remount within this time can skip the read.
+    staleTime: MAP_STALE_MS,
     retry: (_count: number, error: Error) => !("status" in error && error.status === 404),
   })
 }

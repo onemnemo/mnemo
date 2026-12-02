@@ -12,6 +12,8 @@ import type { LibraryFolder, LibraryItem } from "./types"
 
 const foldersKey = [...libraryKey, "folders"] as const
 const itemsKey = [...libraryKey, "items"] as const
+// Every write that changes how an item shows or where it sits invalidates the library key.
+const LIBRARY_STALE_MS = 5 * 60_000
 
 function json(body: unknown, method = "POST"): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
@@ -29,10 +31,12 @@ export function useLibraryData(): LibraryData {
   const folders = useQuery<LibraryFolder[], ApiError>({
     queryKey: foldersKey,
     queryFn: () => apiFetch<LibraryFolder[]>("/library/folders"),
+    staleTime: LIBRARY_STALE_MS,
   })
   const items = useQuery<LibraryItem[], ApiError>({
     queryKey: itemsKey,
     queryFn: () => apiFetch<LibraryItem[]>("/library/items"),
+    staleTime: LIBRARY_STALE_MS,
   })
   return {
     folders: folders.data ?? EMPTY_FOLDERS,

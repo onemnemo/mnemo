@@ -8,6 +8,7 @@ import type {
   TestResultDto,
   TestSummaryDto,
 } from "@/api/types"
+import { afterStudyWrite } from "@/flashcards/api"
 
 function deckPath(deckId: string, suffix: string): string {
   return `/decks/${encodeURIComponent(deckId)}/${suffix}`
@@ -28,12 +29,12 @@ export function fetchTestRetakeQueue(deckId: string, cardIds: string[]): Promise
 }
 
 export function recordAttempt(deckId: string, body: RecordTestAttemptDto): Promise<TestResultDto> {
-  return apiFetch<TestResultDto>(deckPath(deckId, "test-attempts"), post(body))
+  return afterStudyWrite(apiFetch<TestResultDto>(deckPath(deckId, "test-attempts"), post(body)))
 }
 
 /** Effort is recorded apart from the attempt. A test left halfway has no score. */
 export function recordActivity(deckId: string, body: RecordTestActivityDto): Promise<void> {
-  return apiSend(deckPath(deckId, "test-activity"), post(body))
+  return afterStudyWrite(apiSend(deckPath(deckId, "test-activity"), post(body)))
 }
 
 /** An untested or missing deck answers hasAttempts false rather than an error. */

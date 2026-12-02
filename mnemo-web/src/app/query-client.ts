@@ -1,4 +1,4 @@
-import { MutationCache, QueryClient } from "@tanstack/react-query"
+import { matchQuery, MutationCache, QueryClient } from "@tanstack/react-query"
 
 import { useI18nStore } from "@/i18n/store"
 import { createTranslate } from "@/i18n/translate"
@@ -30,3 +30,25 @@ export const queryClient = new QueryClient({
     },
   }),
 })
+
+// Reads that a page skips while they are fresh. A stale copy of one would be shown without a request.
+const GUARDED_READS = [["notes", "note"], ["flashcards", "deck"], ["mindmap", "map"], ["library"]] as const
+
+/**
+ * Invalidating an unwatched read only marks it stale. A read already in flight may have started
+ * before the write and would mark the old answer fresh. It is cancelled and marked stale again.
+ */
+export function dropReadsOvertakenByWrites(client: QueryClient): () => void {
+  return client.getQueryCache().subscribe((event) => {
+    if (event.type !== "updated" || event.action.type !== "invalidate") return
+    const query = event.query
+    // A paused read counts too because it still finishes once the network is back.
+    if (query.state.fetchStatus === "idle" || query.getObserversCount() > 0) return
+    if (!GUARDED_READS.some((queryKey) => matchQuery({ queryKey }, query))) return
+    // Reverting restores the state from before the read. That state has no stale mark yet.
+    void query.cancel({ revert: true })
+    query.invalidate()
+  })
+}
+
+dropReadsOvertakenByWrites(queryClient)

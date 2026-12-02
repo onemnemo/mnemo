@@ -13,6 +13,7 @@ export const statRecordsKey = (ns: string, kind: string, limit: number, descendi
 export const statDailyKey = (ns: string, kind: string, from: string, to: string) =>
   [...overviewKey, "daily", ns, kind, from, to] as const
 export const studyDayKeyQuery = [...overviewKey, "study-day"] as const
+const LAYOUT_STALE_MS = 5 * 60_000
 
 // Partial sets are never cached. Every deck read shares one key.
 export const deckFanOutRoot = (name: string) => [...overviewKey, "decks", name] as const
@@ -70,6 +71,8 @@ export function useOverviewBoard(): OverviewBoardResult {
   const query = useQuery<OverviewLayoutDto | null, ApiError>({
     queryKey: layoutKey,
     queryFn: loadOverviewLayout,
+    // Only this window writes the board. Every write invalidates or publishes it.
+    staleTime: LAYOUT_STALE_MS,
   })
 
   // Stable so the save sink the store installs once is not reinstalled on each render.

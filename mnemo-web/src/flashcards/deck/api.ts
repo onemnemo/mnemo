@@ -20,6 +20,7 @@ export { deckKey }
 
 // A move can change a second deck. It invalidates all of them.
 const everyDeckKey = ["flashcards", "deck"] as const
+const DECK_STALE_MS = 30_000
 
 export interface CardQuery {
   text: string
@@ -56,6 +57,8 @@ export function deckQueryOptions(deckId: string) {
   return queryOptions<DeckSummaryDto, ApiError>({
     queryKey: [...deckKey(deckId), "summary"],
     queryFn: () => apiFetch<DeckSummaryDto>(`/decks/${deckId}`),
+    // Short because due counts move with the clock. Writes and study sessions invalidate it.
+    staleTime: DECK_STALE_MS,
     // A missing deck is a navigation signal and not a transient failure.
     retry: (_count, error) => error.status !== 404,
   })

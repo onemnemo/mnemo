@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
 import { apiFetch, apiFetchExpecting, apiSend, ApiError } from "@/api/client"
 import { queryClient } from "@/app/query-client"
@@ -20,6 +20,8 @@ const LIST_STALE_MS = 5_000
 export const noteListKey = [...notesKey, "list"] as const
 export const noteFoldersKey = [...notesKey, "folders"] as const
 export const noteKey = (id: string) => [...notesKey, "note", id] as const
+// Every note write patches or invalidates this cache, so a remount within this time can skip the read.
+const NOTE_STALE_MS = 5 * 60_000
 
 function json(body: unknown): RequestInit {
   return {
@@ -55,6 +57,7 @@ export function noteQueryOptions(id: string | undefined) {
     queryKey: noteKey(id ?? ""),
     queryFn: () => apiFetch<NoteDto>(`/notes/${id!}`),
     enabled: Boolean(id),
+    staleTime: NOTE_STALE_MS,
     // A missing note does not come back on retry so the error shows at once.
     retry: (_count, error) => error.status !== 404,
   })
@@ -164,16 +167,38 @@ export function useNoteContentCommitter() {
     let result: NoteCommitResultDto
     try {
       result = await commitNoteContent(id, body)
+    } catch (error) {
+      // The host may have saved before the failure, so the cache may be out of date.
+      markNoteStale(client, id)
+      throw error
     } finally {
       savingNotes.delete(id)
     }
     if (result.outcome === "Applied" || result.outcome === "AlreadyApplied") {
+      const before = client.getQueryState(noteKey(id))
+      // Another write asked for a fresh read, so its metadata may be newer than what is cached.
+      const unsure = before?.isInvalidated === true || (before !== undefined && before.fetchStatus !== "idle")
+      // A read in flight may hold the text from before this save and would overwrite it.
+      void client.cancelQueries({ queryKey: noteKey(id), exact: true })
+      // The host runs on this machine, so its save time matches this clock.
+      const modifiedAt = new Date().toISOString()
       client.setQueryData<NoteDto>(noteKey(id), (previous) =>
-        previous ? { ...previous, blocks: body.blocks, ver: result.ver } : previous,
+        previous ? { ...previous, blocks: body.blocks, ver: result.ver, modifiedAt } : previous,
       )
+      // Setting the data cleared the stale mark. Restoring it makes an open note read again after the save.
+      if (unsure) void client.invalidateQueries({ queryKey: noteKey(id), exact: true })
+    } else {
+      // The stored note differs from the cache, so the next open reads it.
+      markNoteStale(client, id)
     }
     return result
   }
+}
+
+// Sends no request. A read already in flight is cancelled because it would clear the mark when it finishes.
+function markNoteStale(client: QueryClient, id: string): void {
+  void client.cancelQueries({ queryKey: noteKey(id), exact: true })
+  void client.invalidateQueries({ queryKey: noteKey(id), exact: true, refetchType: "none" })
 }
 
 // The body is committed before the metadata so autosave never sees an empty copy.

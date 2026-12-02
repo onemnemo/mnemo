@@ -29,8 +29,6 @@ export function startRoutePrefetch(schedule: Schedule = DEFAULT_SCHEDULE): () =>
   return schedule(warmLikelyRoutes)
 }
 
-const WARM_STALE_MS = 30_000
-
 export function warmTabRoute(route: string): void {
   warmRoute(routeHash(route))
   const item = itemOfRoute(route)
@@ -41,7 +39,7 @@ export function warmTabRoute(route: string): void {
   if (current?.kind === item.kind && current.id === item.id) return
   if (queryClient.isMutating() > 0 || (item.kind === "note" && isNoteSaving(item.id))) return
   // A failed warm is not reported because the page asks again and reports its own error.
-  if (item.kind === "note") void queryClient.prefetchQuery({ ...noteQueryOptions(item.id), staleTime: WARM_STALE_MS })
-  else if (item.kind === "deck") void queryClient.prefetchQuery({ ...deckQueryOptions(item.id), staleTime: WARM_STALE_MS })
-  else void queryClient.prefetchQuery({ ...mindmapQueryOptions(item.id), staleTime: WARM_STALE_MS })
+  if (item.kind === "note") void queryClient.prefetchQuery(noteQueryOptions(item.id))
+  else if (item.kind === "deck") void queryClient.prefetchQuery(deckQueryOptions(item.id))
+  else void queryClient.prefetchQuery(mindmapQueryOptions(item.id))
 }
