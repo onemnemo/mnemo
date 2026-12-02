@@ -7,7 +7,7 @@ import { useSettingsStore } from "@/settings/store"
 import { modelOf } from "./tabs/model"
 import { useTabs } from "./tabs/store"
 import { queryClient } from "./query-client"
-import { startRoutePrefetch, warmTabRoute } from "./prefetch"
+import { startRoutePrefetch, warmTabData, warmTabRoute } from "./prefetch"
 
 // The real routes module would pull every page into jsdom.
 const warmRoute = vi.hoisted(() => vi.fn())
@@ -191,4 +191,18 @@ describe("warming a tab", () => {
     expect(prefetch).not.toHaveBeenCalled()
   })
 
+  it("warms only the data, never the page code, for a tab that may not open", () => {
+    warmTabData("mindmap/m1")
+
+    expect(warmRoute).not.toHaveBeenCalled()
+    expect(prefetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("warms no data for the page already on screen", () => {
+    useTabs.setState({ ...modelOf(["mindmap/m1", "notes/n2"], 0), ready: true })
+
+    warmTabData("mindmap/m1")
+
+    expect(prefetch).not.toHaveBeenCalled()
+  })
 })

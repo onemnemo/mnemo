@@ -261,6 +261,7 @@ export function TabStrip({
                     if (canClose) closeVerb(tab.id, null)()
                     return
                   }
+                  if (!active && event.button === 0) warm.now(tab.id)
                   drag.press(event, { id: tab.id })
                 }}
                 onClick={() => !drag.suppressClick(tab.id) && onSelect(tab.id)}

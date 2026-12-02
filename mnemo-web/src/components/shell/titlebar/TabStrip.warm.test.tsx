@@ -102,4 +102,25 @@ describe("tab warm-up", () => {
     act(() => tab("a").focus())
     expect(warm).not.toHaveBeenCalled()
   })
+
+  it("warms an inactive tab at once when it is pressed", () => {
+    act(() => {
+      tab("b").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }))
+    })
+    expect(warm).toHaveBeenCalledExactlyOnceWith("b")
+  })
+
+  it("does not warm on a middle press, which closes the tab", () => {
+    act(() => {
+      tab("b").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 1 }))
+    })
+    expect(warm).not.toHaveBeenCalled()
+  })
+
+  it("does not warm the active tab on a press", () => {
+    act(() => {
+      tab("a").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }))
+    })
+    expect(warm).not.toHaveBeenCalled()
+  })
 })

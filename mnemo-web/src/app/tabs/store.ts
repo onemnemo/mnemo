@@ -46,13 +46,12 @@ export const tabs = {
   prune: (isLive: (route: string) => boolean) => apply((m) => model.prune(m, isLive)),
   cycle: (delta: 1 | -1) =>
     apply((m) => {
-      const index = m.tabs.findIndex((tab) => tab.key === m.activeKey)
-      const target = m.tabs[(index + delta + m.tabs.length) % m.tabs.length]
+      const target = model.cycleTarget(m, delta)
       return target ? model.activate(m, target.key) : m
     }),
   jump: (position: number | "last") =>
     apply((m) => {
-      const target = position === "last" ? m.tabs[m.tabs.length - 1] : m.tabs[position - 1]
+      const target = model.jumpTarget(m, position)
       return target ? model.activate(m, target.key) : m
     }),
 }

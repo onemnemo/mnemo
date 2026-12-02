@@ -29,8 +29,14 @@ export function startRoutePrefetch(schedule: Schedule = DEFAULT_SCHEDULE): () =>
   return schedule(warmLikelyRoutes)
 }
 
+// Code and data for a page about to open.
 export function warmTabRoute(route: string): void {
   warmRoute(routeHash(route))
+  warmTabData(route)
+}
+
+// Data only. Loading code for pages that may not open made maps open slower.
+export function warmTabData(route: string): void {
   const item = itemOfRoute(route)
   if (!item) return
   // A write in flight must not be answered with a stale read.

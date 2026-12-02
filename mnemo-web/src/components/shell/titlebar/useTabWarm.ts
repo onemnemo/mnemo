@@ -20,5 +20,14 @@ export function useTabWarm(warm: ((id: string) => void) | undefined) {
     [warm, cancel],
   )
 
-  return { rest, cancel }
+  // A press warms without the hover delay because a click follows.
+  const now = useCallback(
+    (id: string) => {
+      cancel()
+      warm?.(id)
+    },
+    [warm, cancel],
+  )
+
+  return { rest, now, cancel }
 }

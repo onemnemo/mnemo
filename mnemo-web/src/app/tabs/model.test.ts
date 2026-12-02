@@ -8,7 +8,10 @@ import {
   canStep,
   close,
   currentRoute,
+  cycleTarget,
+  jumpTarget,
   modelOf,
+  neighbourTabs,
   move,
   open,
   prune,
@@ -303,5 +306,26 @@ describe("a route whose item is gone", () => {
   it("opens Home when every restored tab is gone", () => {
     const model = prune(modelOf(["notes/dead"], 0), () => false)
     expect(routes(model)).toEqual(["overview"])
+  })
+})
+
+describe("shortcut targets", () => {
+  const four = modelOf(["overview", "notes/a", "notes/b", "mindmap/m1"], 0)
+
+  it("cycles both ways and wraps at the ends", () => {
+    expect(currentRoute(cycleTarget(four, 1)!)).toBe("notes/a")
+    expect(currentRoute(cycleTarget(four, -1)!)).toBe("mindmap/m1")
+  })
+
+  it("jumps by position and to the last tab, and finds nothing past the end", () => {
+    expect(currentRoute(jumpTarget(four, 3)!)).toBe("notes/b")
+    expect(currentRoute(jumpTarget(four, "last")!)).toBe("mindmap/m1")
+    expect(jumpTarget(four, 8)).toBeUndefined()
+  })
+
+  it("names each neighbour once and never the active tab", () => {
+    expect(neighbourTabs(four).map(currentRoute)).toEqual(["notes/a", "mindmap/m1"])
+    expect(neighbourTabs(modelOf(["overview", "notes/a"], 0)).map(currentRoute)).toEqual(["notes/a"])
+    expect(neighbourTabs(modelOf(["overview"], 0))).toEqual([])
   })
 })

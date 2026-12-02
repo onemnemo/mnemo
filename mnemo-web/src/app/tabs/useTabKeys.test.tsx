@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act } from "react"
+import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -10,9 +10,12 @@ import type { Keybind } from "@/keybinds/types"
 
 import { emptyModel, modelOf, currentRoute } from "./model"
 import { tabs, useTabs } from "./store"
-import { useTabKeys } from "./useTabKeys"
+import { NEIGHBOUR_WARM_MS, useTabKeys } from "./useTabKeys"
 
 vi.mock("@/keybinds/api", () => ({ fetchKeybinds: () => new Promise(() => {}) }))
+
+const warm = vi.hoisted(() => ({ warmTabRoute: vi.fn(), warmTabData: vi.fn() }))
+vi.mock("@/app/prefetch", () => warm)
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -56,7 +59,7 @@ beforeEach(() => {
   root = createRoot(host)
   useKeybindStore.getState().setKeybinds(CATALOG)
   useTabs.setState({ ...modelOf(["overview", "notes/a", "mindmap/m1"], 1), ready: true })
-  act(() => root.render(<KeybindProvider><Keys /></KeybindProvider>))
+  act(() => root.render(<StrictMode><KeybindProvider><Keys /></KeybindProvider></StrictMode>))
 })
 
 afterEach(() => {
@@ -200,3 +203,95 @@ describe("the mouse's side buttons", () => {
     expect(activeRoute()).toBe("notes/b")
   })
 })
+
+describe("warming ahead of a tab shortcut", () => {
+  beforeEach(() => {
+    warm.warmTabRoute.mockClear()
+    warm.warmTabData.mockClear()
+  })
+
+  afterEach(() => vi.useRealTimers())
+
+  it("warms the tab Ctrl+Tab is about to show, before it shows", () => {
+    const showing: string[] = []
+    warm.warmTabRoute.mockImplementation(() => showing.push(activeRoute()))
+
+    press({ key: "Tab", code: "Tab", ctrlKey: true })
+
+    expect(warm.warmTabRoute).toHaveBeenCalledExactlyOnceWith("mindmap/m1")
+    expect(showing).toEqual(["notes/a"])
+    warm.warmTabRoute.mockReset()
+  })
+
+  it("warms the tab Ctrl+Shift+Tab, a number or Ctrl+9 lands on", () => {
+    press({ key: "Tab", code: "Tab", ctrlKey: true, shiftKey: true })
+    press({ key: "9", code: "Digit9", ctrlKey: true })
+    press({ key: "2", code: "Digit2", ctrlKey: true })
+
+    expect(warm.warmTabRoute.mock.calls).toEqual([["overview"], ["mindmap/m1"], ["notes/a"]])
+  })
+
+  it("warms nothing for a jump to the tab already showing or to no tab", () => {
+    press({ key: "2", code: "Digit2", ctrlKey: true })
+    press({ key: "8", code: "Digit8", ctrlKey: true })
+
+    expect(warm.warmTabRoute).not.toHaveBeenCalled()
+  })
+
+  it("warms the data of the neighbours once a switch has settled, without their page code or the tab just left", () => {
+    vi.useFakeTimers()
+    useTabs.setState({ ...modelOf(["overview", "notes/a", "notes/b", "mindmap/m1"], 0), ready: true })
+
+    press({ key: "2", code: "Digit2", ctrlKey: true })
+    expect(warm.warmTabData).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(NEIGHBOUR_WARM_MS))
+
+    expect(warm.warmTabData.mock.calls).toEqual([["notes/b"]])
+    expect(warm.warmTabRoute.mock.calls).toEqual([["notes/a"]])
+  })
+
+  it("warms only for the last of several quick switches", () => {
+    vi.useFakeTimers()
+    useTabs.setState({ ...modelOf(["overview", "notes/a", "notes/b", "mindmap/m1"], 0), ready: true })
+
+    press({ key: "Tab", code: "Tab", ctrlKey: true })
+    act(() => vi.advanceTimersByTime(NEIGHBOUR_WARM_MS - 1))
+    press({ key: "Tab", code: "Tab", ctrlKey: true })
+    act(() => vi.advanceTimersByTime(NEIGHBOUR_WARM_MS))
+
+    expect(warm.warmTabData.mock.calls).toEqual([["mindmap/m1"]])
+  })
+
+  it("does not warm when the launch chooses its tabs", () => {
+    act(() => root.unmount())
+    useTabs.setState({ ...emptyModel(), ready: false })
+    root = createRoot(host)
+    act(() => root.render(<StrictMode><KeybindProvider><Keys /></KeybindProvider></StrictMode>))
+    vi.useFakeTimers()
+
+    tabs.start(modelOf(["overview", "notes/a", "notes/b"], 1))
+    act(() => vi.advanceTimersByTime(NEIGHBOUR_WARM_MS * 2))
+
+    expect(warm.warmTabData).not.toHaveBeenCalled()
+  })
+
+  it("warms nothing after the shell is gone", () => {
+    vi.useFakeTimers()
+    press({ key: "Tab", code: "Tab", ctrlKey: true })
+    act(() => root.unmount())
+    act(() => vi.advanceTimersByTime(NEIGHBOUR_WARM_MS))
+
+    expect(warm.warmTabData).not.toHaveBeenCalled()
+    root = createRoot(host)
+  })
+
+  it("does not warm when a tab is closed or dead tabs are dropped", () => {
+    vi.useFakeTimers()
+    press({ key: "w", code: "KeyW", ctrlKey: true })
+    act(() => tabs.prune((route) => route !== "mindmap/m1"))
+    act(() => vi.advanceTimersByTime(NEIGHBOUR_WARM_MS * 2))
+
+    expect(warm.warmTabData).not.toHaveBeenCalled()
+  })
+})
+

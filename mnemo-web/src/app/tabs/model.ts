@@ -39,6 +39,27 @@ export function activeTab(model: TabsModel): Tab | undefined {
   return model.tabs.find((tab) => tab.key === model.activeKey)
 }
 
+// The tab Ctrl+Tab or Ctrl+Shift+Tab lands on. Wraps at the ends.
+export function cycleTarget(model: TabsModel, delta: 1 | -1): Tab | undefined {
+  const index = model.tabs.findIndex((tab) => tab.key === model.activeKey)
+  return model.tabs[(index + delta + model.tabs.length) % model.tabs.length]
+}
+
+// The tab Ctrl+1 to 8 or Ctrl+9 lands on.
+export function jumpTarget(model: TabsModel, position: number | "last"): Tab | undefined {
+  return position === "last" ? model.tabs[model.tabs.length - 1] : model.tabs[position - 1]
+}
+
+// The tabs on each side of the active one. A shortcut most likely opens one of these next.
+export function neighbourTabs(model: TabsModel): Tab[] {
+  const found = new Map<string, Tab>()
+  for (const delta of [1, -1] as const) {
+    const tab = cycleTarget(model, delta)
+    if (tab && tab.key !== model.activeKey) found.set(tab.key, tab)
+  }
+  return [...found.values()]
+}
+
 // Closing the lone landing tab would only open it again.
 export function canCloseTabs(model: TabsModel): boolean {
   const tab = activeTab(model)
