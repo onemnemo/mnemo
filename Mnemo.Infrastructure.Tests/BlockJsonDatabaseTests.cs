@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Mnemo.Core.Formatting;
 using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Tests;
@@ -72,6 +73,16 @@ public class BlockJsonDatabaseTests
         var block = Read("""{"id":"a","type":"database","order":0,"spans":[],"payload":{"kind":"Database","DatabaseId":"x"},"meta":{}}""");
 
         Assert.Equal(BlockType.Database, block.Type);
+        Assert.Equal(new DatabasePayload("x"), block.Payload);
+    }
+
+    [Fact]
+    public void A_database_block_with_text_spans_reads_with_them_cleared()
+    {
+        var block = Read("""{"id":"a","type":"Database","order":0,"spans":[{"kind":"text","text":"stale words"}],"payload":{"kind":"database","databaseId":"x"},"meta":{}}""");
+
+        Assert.Single(block.Spans);
+        Assert.Equal(string.Empty, InlineSpanText.FlattenDisplay(block.Spans));
         Assert.Equal(new DatabasePayload("x"), block.Payload);
     }
 }

@@ -9,8 +9,10 @@ import { dividerBlock, equationBlockModule, pageBlock } from './atoms';
 import { imageBlock } from './image';
 import { columnGroupBlock, twoColumnBlock } from './columns';
 import { calloutBlock } from './callout';
+import { databaseBlock } from './database';
 import { tableBlock, tableCellBlock, tableRowBlock } from './table';
 
+/** Nineteen modules covering all twenty-two wire types; `heading` owns four. */
 export function createBlockModules(deps: BlockDeps): readonly AnyBlockModule[] {
   return [
     paragraphBlock(deps),
@@ -32,6 +34,7 @@ export function createBlockModules(deps: BlockDeps): readonly AnyBlockModule[] {
     tableCellBlock(deps),
     equationBlockModule(deps),
     pageBlock(deps),
+    databaseBlock(deps),
     sketchBlock(deps),
   ];
 }

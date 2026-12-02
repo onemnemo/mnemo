@@ -21,7 +21,8 @@ export type BlockType =
   | 'Callout'
   | 'Table'
   | 'TableRow'
-  | 'TableCell';
+  | 'TableCell'
+  | 'Database';
 
 // Declaration order matters since wire.ts reads ordinals by position.
 const blockTypeMembers = {
@@ -29,7 +30,7 @@ const blockTypeMembers = {
   BulletList: true, NumberedList: true, Checklist: true, Quote: true,
   Code: true, Divider: true, Image: true, ColumnGroup: true, TwoColumn: true,
   Equation: true, Page: true, Sketch: true, Callout: true,
-  Table: true, TableRow: true, TableCell: true,
+  Table: true, TableRow: true, TableCell: true, Database: true,
 } satisfies Record<BlockType, true>;
 
 export const allBlockTypes = Object.keys(blockTypeMembers) as readonly BlockType[];
@@ -107,6 +108,8 @@ export type BlockPayload =
   | { kind: 'twoColumn'; splitRatio: number }
   // The title is read from the referenced note and never copied.
   | { kind: 'page'; referenceNoteId: string }
+  /** Names the database this block shows. The block holds no rows, they live with the database. */
+  | { kind: 'database'; databaseId: string }
   | { kind: 'sketch'; width: number; align: string }
   | { kind: 'callout'; emoji: string; tone: string }
   | {

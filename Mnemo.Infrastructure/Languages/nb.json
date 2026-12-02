@@ -808,6 +808,8 @@
     "PageDescription": "Opprett et undernotat som åpnes fra denne blokken",
     "PageMissingTitle": "Manglende notat",
     "PageUntitled": "Uten tittel",
+    "Database": "Database",
+    "DatabaseBlock": "Databaseblokk",
     "PageBlockOpenPage": "Åpne side",
     "PageBlockNestedPageCountOne": "• {0} underside",
     "PageBlockNestedPageCountMany": "• {0} undersider",

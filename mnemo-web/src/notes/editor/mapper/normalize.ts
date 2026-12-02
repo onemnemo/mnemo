@@ -23,6 +23,7 @@ const payloadKindFor = {
   Table: 'table',
   TableRow: 'empty',
   TableCell: 'tableCell',
+  Database: 'database',
 } satisfies Record<BlockType, BlockPayload['kind']>;
 
 export interface NormalizeIssue {

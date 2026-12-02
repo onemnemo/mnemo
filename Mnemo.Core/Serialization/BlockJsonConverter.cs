@@ -94,7 +94,7 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
         if (block.Type == BlockType.Equation)
             block.Spans = new List<InlineSpan> { InlineSpan.Plain(string.Empty) };
 
-        if (block.Type == BlockType.Page)
+        if (block.Type is BlockType.Page or BlockType.Database)
             block.Spans = new List<InlineSpan> { InlineSpan.Plain(string.Empty) };
 
         block.Spans = InlineSpanFormatApplier.Normalize(block.Spans);
