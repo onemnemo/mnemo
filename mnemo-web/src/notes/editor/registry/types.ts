@@ -73,6 +73,9 @@ export interface EditorServices {
   resolveNoteTitle(noteId: string): string | undefined;
   resolveNoteEmoji?(noteId: string): string | undefined;
   readonly notes?: NoteReferenceServices;
+  readonly databases?: DatabaseReadServices;
+  /** Makes databases for the slash rows. Only the writable pane has it, so a peek never creates one. */
+  readonly databaseCreation?: DatabaseCreateServices;
   assetUrl(path: string): string | null;
   assetFault(path: string): Promise<AssetFault>;
   uploadAsset(file: File): Promise<string>;
@@ -94,6 +97,49 @@ export interface LinkWarm {
   leave(): void;
   press(): void;
   dispose(): void;
+}
+
+/** A database as a block draws it. */
+export interface DatabaseSnapshot {
+  readonly id: string;
+  /** An inline database's own title, or the note title of a page database. Empty when unnamed. */
+  readonly title: string;
+  readonly placement: 'inline' | 'page' | (string & {});
+  /** The first view's layout, or an empty string when no view could be read. */
+  readonly layout: string;
+}
+
+/** One row of a database as a block draws it. */
+export interface DatabaseRowSummary {
+  readonly noteId: string;
+  /** Empty for a row nobody has named. */
+  readonly title: string;
+}
+
+/** The reads a database block needs. */
+export interface DatabaseReadServices {
+  /** The database, or null when this device has no such database. Rejects when the read failed. */
+  get(databaseId: string): Promise<DatabaseSnapshot | null>;
+  /** The first `limit` rows in order and how many rows the database has in all. */
+  firstRows(
+    databaseId: string,
+    limit: number,
+  ): Promise<{ readonly rows: readonly DatabaseRowSummary[]; readonly total: number }>;
+  /**
+   * Calls back when a database may have changed or notices may have been missed, and when a note
+   * `isShown` accepts was renamed or trashed. Returns the unsubscribe.
+   */
+  subscribe(listener: () => void, isShown: (noteId: string) => boolean): () => void;
+}
+
+/** Making databases from the open note. A refusal is shown to the user where it is made, then rejects. */
+export interface DatabaseCreateServices {
+  /** Read live on every call, so a settings change shows at the next menu. */
+  creationAllowed(): boolean;
+  /** Makes an inline database held by the open note and resolves to its id. */
+  createInline(): Promise<string>;
+  /** Makes a database page under the open note and resolves to that new note's id. */
+  createPage(): Promise<string>;
 }
 
 // A write under view.dom outside a transaction makes ProseMirror rebuild nearby NodeViews.
@@ -136,6 +182,8 @@ export interface SlashContribution {
   readonly hint?: string;
   readonly keywords?: readonly string[];
   readonly group: SlashGroup;
+  /** Whether the row is offered. Asked each time a menu builds its rows. Absent means always. */
+  available?(services: EditorServices | undefined): boolean;
   // Async is allowed because Page must await child note creation before committing.
   insert(state: EditorState, dispatch: Dispatch, context?: SlashInsertContext): void | Promise<void>;
 }

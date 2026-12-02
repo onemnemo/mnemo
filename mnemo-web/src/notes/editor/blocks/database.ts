@@ -5,16 +5,35 @@
  * Like the page reference it carries a line on the wire, its spans are cleared
  * on read, and its view has no `contentDOM`, so nothing inside it is editable
  * text. It writes nothing to markdown and has no find text.
+ *
+ * ## The view
+ *
+ * The body is a React island mounted through the portal bridge, in editable, read-only and peek
+ * editors alike, because the block only reads. Everything inside is the island's own work, so
+ * `ignoreMutation` swallows it and `stopEvent` lets its controls take their own events. A mount with
+ * no database services or no portal layer (a test, a preview) keeps the neutral line.
  */
 
 import type { Node as PMNode } from 'prosemirror-model';
-import type { AnyBlockModule, RealizedBlockView, RealizedBlockViewArgs } from '../registry/types';
+import { createElement } from 'react';
+import type {
+  AnyBlockModule,
+  EditorServices,
+  RealizedBlockView,
+  RealizedBlockViewArgs,
+} from '../registry/types';
 import type { BlockType } from '../../model/types';
 import { plainSpan } from '../../model/spans';
 import { editorText } from '../editor-text';
-import { defineBlock, metrics, type BlockDeps } from './shared';
+import { mountPortalNodeView, type PortalNodeView } from '../view/portal-registry';
+import { DatabaseBlock } from './DatabaseBlock';
+import { defineBlock, type BlockDeps } from './shared';
+import { insertDatabaseInline, insertDatabasePage } from './slash-insert';
 
 const ROOT = 'notes-database-block';
+
+/** The loading skeleton: the title, the header row and two rows. Like the other estimates it is the block's own box, without its margins. The stylesheet reserves the same height. */
+const ESTIMATED_HEIGHT = 112;
 
 function databaseIdOf(node: PMNode): string {
   return String(node.attrs.databaseId ?? '');
@@ -23,18 +42,52 @@ function databaseIdOf(node: PMNode): string {
 export function databaseBlockView(
   args: RealizedBlockViewArgs<Record<string, unknown>>,
 ): RealizedBlockView {
+  const { services } = args;
   const dom = document.createElement('div');
   dom.className = ROOT;
   dom.setAttribute('contenteditable', 'false');
   dom.setAttribute('role', 'group');
   dom.setAttribute('aria-label', editorText('DatabaseBlock'));
-  dom.textContent = editorText('Database');
+
+  const reads = services.databases;
+  const portals = services.portals;
+  let island: PortalNodeView | null = null;
+
+  if (reads && portals) {
+    // Marks the block as drawn by the island, which is what reserves its minimum height.
+    dom.setAttribute('data-database-island', '');
+    island = mountPortalNodeView(
+      portals,
+      createElement(DatabaseBlock, { services: reads, databaseId: databaseIdOf(args.node) }),
+    );
+    dom.appendChild(island.dom);
+  } else {
+    dom.textContent = editorText('Database');
+  }
 
   return {
     dom,
-    update: (node: PMNode) => node.type === args.node.type,
+    update: (node: PMNode) => {
+      if (node.type !== args.node.type) return false;
+      if (reads && island) {
+        island.update(createElement(DatabaseBlock, { services: reads, databaseId: databaseIdOf(node) }));
+      }
+      return true;
+    },
     ignoreMutation: (mutation) => mutation.type !== 'selection',
+    stopEvent: (event) =>
+      event.target instanceof Element &&
+      dom.contains(event.target) &&
+      event.target.closest('button') !== null,
+    destroy: () => {
+      island?.destroy();
+    },
   };
+}
+
+/** Creating a database is a developer-mode feature, read live so a toggle shows at the next menu. */
+function creationAllowed(services: EditorServices | undefined): boolean {
+  return services?.databaseCreation?.creationAllowed() === true;
 }
 
 export function databaseBlock(deps: BlockDeps): AnyBlockModule {
@@ -42,6 +95,9 @@ export function databaseBlock(deps: BlockDeps): AnyBlockModule {
     {
       nodeName: 'database',
       wireTypes: ['Database'],
+      // Nothing draws a child of this block, so the schema holds none. A stored one opens as the
+      // sibling that follows (see `normalizeBlocks`).
+      content: 'line',
       attrs: { databaseId: { default: '' } },
       nodeOptions: {
         parseDOM: [
@@ -64,9 +120,30 @@ export function databaseBlock(deps: BlockDeps): AnyBlockModule {
       }),
       toMarkdown: () => '',
       segmentsFor: () => [],
-      estimate: () => metrics.bodyLineHeight + 6,
+      estimate: () => ESTIMATED_HEIGHT,
       holdsCaret: false,
       realizedView: databaseBlockView,
+      slash: [
+        // Inline first: the drag ghost and the gutter take the icon of a node's first row.
+        {
+          label: 'DatabaseInline',
+          description: 'DatabaseInlineDescription',
+          icon: 'notes/database',
+          keywords: ['table', 'rows', 'grid', 'spreadsheet', 'data'],
+          group: 'insert',
+          available: creationAllowed,
+          insert: insertDatabaseInline,
+        },
+        {
+          label: 'DatabasePage',
+          description: 'DatabasePageDescription',
+          icon: 'notes/database-page',
+          keywords: ['table', 'rows', 'grid', 'spreadsheet', 'data', 'subpage', 'nested'],
+          group: 'insert',
+          available: creationAllowed,
+          insert: insertDatabasePage,
+        },
+      ],
     },
     deps,
   );

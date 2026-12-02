@@ -227,6 +227,24 @@ describe('placeBlockRun folds into a table cell', () => {
     expect(cellNode.textContent).toBe('one\n\ntwo');
   });
 
+  it('folds a pasted database block to its separating break and inserts no database block', () => {
+    const database = schema.nodes.database.create({ sid: 'd', id: 'd', databaseId: 'db-1' }, line());
+    const slice = new Slice(Fragment.fromArray([para('one', ''), database, para('two', '')]), 0, 0);
+    const doc = docOf(table(tableRow(tableCell())));
+    const state = stateWith(doc, firstCellCaret(doc));
+    const next = state.apply(placeBlockRun(state, slice));
+
+    const cellNode = next.doc.firstChild!.child(1).child(1);
+    expect(cellNode.childCount).toBe(1);
+    expect(cellNode.textContent).toBe('one\n\ntwo');
+    let databases = 0;
+    next.doc.descendants((node) => {
+      if (node.type.name === 'database') databases += 1;
+    });
+    // The paste only drops the block. The database is the host's record, and nothing here deletes it.
+    expect(databases).toBe(0);
+  });
+
   it('carries marks on the pasted text into the cell rather than dropping them', () => {
     const strong = schema.marks.strong.create();
     const styled = schema.nodes.paragraph.create(

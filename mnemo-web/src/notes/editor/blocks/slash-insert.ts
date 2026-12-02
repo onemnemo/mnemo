@@ -9,7 +9,7 @@ import {
   landCaretAfterConversion,
   type BlockContext,
 } from '../commands/structure';
-import type { SlashContribution } from '../registry/types';
+import type { EditorServices, SlashContribution } from '../registry/types';
 import { createTable } from '../table/model';
 import { containerBlockNames, createTwoColumn } from './shared';
 
@@ -48,6 +48,46 @@ export const insertPageBlock: SlashContribution['insert'] = async (state, dispat
 
   insertAtomicBlock('page', { referenceNoteId })(context.currentState(), dispatch);
 };
+
+function insertAfterCreate(
+  creator: (services: EditorServices) => (() => Promise<string>) | undefined,
+  nodeName: string,
+  attrName: string,
+): SlashContribution['insert'] {
+  return async (state, dispatch, context) => {
+    if (!context) return;
+    const create = creator(context.services);
+    if (!create) return;
+    const ctx = blockContext(state);
+    if (!ctx || isTableScenery(ctx.block)) return;
+
+    let id: string;
+    try {
+      id = await create();
+    } catch {
+      return;
+    }
+
+    const live = context.currentState();
+    const liveCtx = blockContext(live);
+    if (!liveCtx || isTableScenery(liveCtx.block)) return;
+    insertAtomicBlock(nodeName, { [attrName]: id })(live, dispatch);
+  };
+}
+
+/** The inline database row: a database held by this note, drawn where the block lands. */
+export const insertDatabaseInline = insertAfterCreate(
+  (services) => services.databaseCreation?.createInline,
+  'database',
+  'databaseId',
+);
+
+/** The database page row: a new note under this one that is a database, with a page block pointing at it. */
+export const insertDatabasePage = insertAfterCreate(
+  (services) => services.databaseCreation?.createPage,
+  'page',
+  'referenceNoteId',
+);
 
 /**
  * Refused inside a split or a table cell since the menu only makes top-level splits.

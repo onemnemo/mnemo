@@ -1241,11 +1241,22 @@
   pointer-events: none;
 }
 
-/* Database block. A single neutral line until the block draws the database. */
+/* Database block. A single neutral line wherever nothing can draw the database. */
 .notes-database-block {
   margin: 0 0 6px;
   padding: 3px 0;
   color: var(--ink-3);
+}
+/* A block drawn by the island sets its own colours. */
+.notes-database-block[data-database-island] {
+  margin: 6px 0 12px;
+  padding: 0;
+  color: var(--ink);
+}
+/* Only the loading state reserves height, the title, the header row and two rows, so the read that
+ * follows does not move what is below. A missing database or a short table is as tall as it is. */
+.notes-database-block [data-database-state='loading'] {
+  min-height: 112px;
 }
 
 /* The page state attribute raises specificity above the inline link rule so the row does not take the link colour. */

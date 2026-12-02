@@ -35,6 +35,8 @@ export function runRow(
   let staged: Transaction | null = initial;
 
   const dispatch = (tr: Transaction): void => {
+    // A row that awaits a create can finish after the note was closed.
+    if (view.isDestroyed) return;
     if (onPickerRequest && tr.getMeta(OPEN_SYMBOL_PICKER) === true) {
       staged = null;
       onPickerRequest();

@@ -55,7 +55,7 @@ const MARKERS: readonly string[] = ['# ', '## ', '### ', '#### ', '- ', '* ', '1
 const ARROWS: readonly string[] = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 
 // `page` writes after a microtask so a check would read stale state.
-const UNFUZZED_SLASH_NODES = new Set(['page']);
+const UNFUZZED_SLASH_NODES = new Set(['page', 'database']);
 
 function typeRun(rng: Rng): FuzzOp {
   const length = 1 + rng.int(8);
