@@ -34,7 +34,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
     private SqliteConnection? _writer;
     private bool _initialized;
 
-    public NoteCommitStore(ILoggerService logger, string? databasePath = null, SidGenerator? sids = null, bool blockRows = false, ISyncChangeHints? hints = null, IChangeOriginAccessor? origin = null)
+    public NoteCommitStore(ILoggerService logger, string? databasePath = null, SidGenerator? sids = null, ISyncChangeHints? hints = null, IChangeOriginAccessor? origin = null, bool blockRows = false)
     {
         _blockRows = blockRows;
         _logger = logger;
@@ -112,7 +112,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
     }
 
     public Task<NoteCommitResult> CommitAsync(string noteId, IReadOnlyList<Block>? blocks, long baseVer, string requestId, CancellationToken cancellationToken = default) =>
-        CommitBlocksAsync(noteId, baseVer, requestId, async (conn, tx, stored, ct) =>
+        CommitBlocksAsync(noteId, baseVer, requestId, null, async (conn, tx, stored, ct) =>
         {
             stored.Note.Blocks = blocks is null ? null : [.. blocks];
             BlockSids.Repair(stored.Note.Blocks, _sids);
@@ -123,7 +123,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
     public Task<NoteCommitResult> CommitChangeAsync(string noteId, NoteContentChange change, long baseVer, string requestId, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(change);
-        return CommitBlocksAsync(noteId, baseVer, requestId, async (conn, tx, stored, ct) =>
+        return CommitBlocksAsync(noteId, baseVer, requestId, change.Blocks, async (conn, tx, stored, ct) =>
         {
             if (stored.BlockRows is { } count)
                 return await ApplyToRowsAsync(conn, tx, noteId, stored, count, change, ct).ConfigureAwait(false);
@@ -152,11 +152,13 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         return true;
     }
 
+    /// <param name="added">The blocks a change puts in, when the write does not leave the whole body in hand.</param>
     /// <param name="write">Writes the new body and the note. False when the body does not fit, with nothing written.</param>
     private Task<NoteCommitResult> CommitBlocksAsync(
         string noteId,
         long baseVer,
         string requestId,
+        IReadOnlyList<Block>? added,
         Func<SqliteConnection, SqliteTransaction, StoredNote, CancellationToken, Task<bool>> write,
         CancellationToken cancellationToken)
     {
@@ -189,6 +191,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
             await WriteValueAsync(conn, tx, CommitKey(noteId), new NoteCommitMark(requestId, ver + 1), ct).ConfigureAwait(false);
             await EnsureIndexedAsync(conn, tx, noteId, ct).ConfigureAwait(false);
+            await NotifyNoteWrittenAsync(conn, tx, stored, added, ct).ConfigureAwait(false);
 
             HintNote(noteId);
             return new NoteCommitResult(NoteCommitOutcome.Applied, ver + 1);
@@ -213,6 +216,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             // The version counts body revisions because open editors hold it as an edit token.
             await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
             await EnsureIndexedAsync(conn, tx, noteId, ct).ConfigureAwait(false);
+            await NotifyNoteWrittenAsync(conn, tx, stored, null, ct).ConfigureAwait(false);
 
             HintNote(noteId);
             return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
@@ -243,6 +247,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
                 stored.Note.Tags = tags;
                 stored.Note.ModifiedAt = DateTime.UtcNow;
                 await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
+                await NotifyNoteWrittenAsync(conn, tx, stored, null, ct).ConfigureAwait(false);
             }
 
             return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
@@ -274,6 +279,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
                 stored.Note.Tags = tags;
                 stored.Note.ModifiedAt = DateTime.UtcNow;
                 await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
+                await NotifyNoteWrittenAsync(conn, tx, stored, null, ct).ConfigureAwait(false);
             }
 
             return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
@@ -317,6 +323,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
             await WriteWholeAsync(conn, tx, note.NoteId, note, ct).ConfigureAwait(false);
             await EnsureIndexedAsync(conn, tx, note.NoteId, ct).ConfigureAwait(false);
+            await NotifyNoteWrittenAsync(conn, tx, note, ct).ConfigureAwait(false);
 
             HintNote(note.NoteId);
             return new NoteCommitResult(NoteCommitOutcome.Applied, note.Ver);
@@ -372,6 +379,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         {
             await WriteWholeAsync(conn, tx, note.NoteId, note, ct).ConfigureAwait(false);
             await EnsureIndexedAsync(conn, tx, note.NoteId, ct).ConfigureAwait(false);
+            await NotifyNoteWrittenAsync(conn, tx, note, ct).ConfigureAwait(false);
             return true;
         }, cancellationToken);
     }

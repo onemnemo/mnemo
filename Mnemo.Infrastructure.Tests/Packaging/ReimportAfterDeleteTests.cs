@@ -95,7 +95,7 @@ public sealed class ReimportAfterDeleteTests
     [InlineData(ImportConflictPolicy.Replace)]
     public async Task A_note_deleted_after_export_comes_back(ImportConflictPolicy policy)
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = new Note { NoteId = Guid.NewGuid().ToString(), Title = "Rocks", Content = "granite" };
         Assert.True((await h.Notes.SaveNoteAsync(note)).IsSuccess);
         var packaged = BuildNotesDb(note);
@@ -144,7 +144,7 @@ public sealed class ReimportAfterDeleteTests
     [Fact]
     public async Task A_note_whose_folder_was_deleted_after_export_comes_back_filed_under_a_live_folder()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var folder = new NoteFolder { FolderId = "f1", Name = "Geology" };
         Assert.True((await h.Folders.SaveFolderAsync(folder)).IsSuccess);
         var note = new Note { NoteId = Guid.NewGuid().ToString(), Title = "Rocks", FolderId = "f1" };
@@ -167,7 +167,7 @@ public sealed class ReimportAfterDeleteTests
     [Fact]
     public async Task A_note_save_that_fails_for_another_reason_is_not_retried_under_a_new_id()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var notes = new RefusingNoteService();
         var note = new Note { NoteId = Guid.NewGuid().ToString(), Title = "Rocks" };
 

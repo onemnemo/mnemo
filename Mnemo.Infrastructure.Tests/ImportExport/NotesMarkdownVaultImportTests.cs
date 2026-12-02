@@ -152,7 +152,7 @@ public sealed class NotesMarkdownVaultImportTests
     [Fact]
     public async Task AFolderImportStoresEachImageOnceAndCountsTheMissingOnes()
     {
-        await using var harness = new NotesMarkdownImportHarness();
+        await using var harness = await NotesMarkdownImportHarness.CreateAsync();
         var first = await harness.FileAsync("staged-a.png", string.Empty);
         var copy = await harness.FileAsync("staged-b.png", string.Empty);
         await File.WriteAllBytesAsync(first, Png);
@@ -178,7 +178,7 @@ public sealed class NotesMarkdownVaultImportTests
     [Fact]
     public async Task AFileThatIsNotAnImageIsReportedRatherThanStored()
     {
-        await using var harness = new NotesMarkdownImportHarness();
+        await using var harness = await NotesMarkdownImportHarness.CreateAsync();
         var fake = await harness.FileAsync("staged.png", "not an image");
         var file = await harness.FileAsync("Cells.md", "![[cell.png]]");
 

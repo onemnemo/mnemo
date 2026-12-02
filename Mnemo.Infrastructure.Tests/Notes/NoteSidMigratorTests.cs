@@ -9,7 +9,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task Migration_gives_every_note_and_block_a_sid_and_a_starting_version()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var seeded = await h.SeedAsync(NoteSidMigrationHarness.NoteWith(
             NoteSidMigrationHarness.TextBlock(),
             NoteSidMigrationHarness.TextBlock()));
@@ -26,7 +26,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task Nested_child_blocks_are_migrated_too()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var parent = NoteSidMigrationHarness.TextBlock();
         parent.Children = [NoteSidMigrationHarness.TextBlock(), NoteSidMigrationHarness.TextBlock()];
         var seeded = await h.SeedAsync(NoteSidMigrationHarness.NoteWith(parent));
@@ -42,7 +42,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task Running_twice_changes_nothing_the_second_time()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var seeded = await h.SeedAsync(NoteSidMigrationHarness.NoteWith(
             NoteSidMigrationHarness.TextBlock(),
             NoteSidMigrationHarness.TextBlock()));
@@ -62,7 +62,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task Migration_does_not_count_as_modifying_the_note()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var stamp = new DateTime(2020, 3, 4, 5, 6, 7, DateTimeKind.Utc);
         var seeded = await h.SeedAsync(new Note
         {
@@ -82,7 +82,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task An_interrupted_run_is_finished_by_the_next_one()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var first = await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
         var second = await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
 
@@ -107,7 +107,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task The_note_migrated_before_an_interruption_keeps_its_sid_when_the_run_resumes()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
         await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
 
@@ -124,7 +124,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task A_backup_of_the_database_is_taken_before_anything_is_written()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
 
         await h.NewMigrator().MigrateAsync();
@@ -137,7 +137,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task The_backup_holds_the_pre_migration_content_and_can_be_read_back()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var seeded = await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
 
         await h.NewMigrator().MigrateAsync();
@@ -157,7 +157,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task A_resumed_run_keeps_the_original_backup_rather_than_snapshotting_half_migrated_data()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
         await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
 
@@ -172,7 +172,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task Duplicate_block_sids_are_repaired_and_the_first_block_keeps_its_own()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var seeded = await h.SeedAsync(NoteSidMigrationHarness.NoteWith(
             NoteSidMigrationHarness.TextBlock("aaaaa"),
             NoteSidMigrationHarness.TextBlock("aaaaa")));
@@ -188,7 +188,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task Repairing_an_early_block_does_not_steal_a_sid_a_later_block_is_keeping()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var seeded = await h.SeedAsync(NoteSidMigrationHarness.NoteWith(
             NoteSidMigrationHarness.TextBlock("bad!"),
             NoteSidMigrationHarness.TextBlock("zzzzz")));
@@ -207,7 +207,7 @@ public class NoteSidMigratorTests
     [InlineData("ABCDE")]
     public async Task An_unusable_block_sid_is_replaced(string stored)
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var seeded = await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock(stored)));
 
         await h.NewMigrator().MigrateAsync();
@@ -220,7 +220,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task Duplicate_note_sids_are_repaired_across_the_corpus()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var a = await h.SeedAsync(new Note { Title = "A", Sid = "shared", Blocks = [NoteSidMigrationHarness.TextBlock()] });
         var b = await h.SeedAsync(new Note { Title = "B", Sid = "shared", Blocks = [NoteSidMigrationHarness.TextBlock()] });
 
@@ -236,7 +236,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task A_note_with_no_blocks_still_gets_a_sid_and_a_version()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var seeded = await h.SeedAsync(new Note { Title = "Legacy", Content = "plain text", Blocks = null });
 
         await h.NewMigrator().MigrateAsync();
@@ -250,7 +250,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task A_corpus_that_already_carries_every_sid_completes_without_a_database_copy()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
         await h.NewMigrator().MigrateAsync();
         var migrated = (await h.Notes.GetAllNotesAsync()).Single();
@@ -274,7 +274,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task A_restored_corpus_with_one_note_missing_its_sid_still_migrates_with_a_copy()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
         await h.NewMigrator().MigrateAsync();
         foreach (var path in Directory.GetFiles(h.BackupDirectory))
@@ -293,7 +293,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task An_empty_corpus_completes_without_a_note_to_migrate()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
 
         var migrator = h.NewMigrator();
         await migrator.MigrateAsync();
@@ -305,7 +305,7 @@ public class NoteSidMigratorTests
     [Fact]
     public async Task Notes_stay_closed_when_validation_cannot_pass()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
 
         var migrator = h.NewMigrator(new SidGeneratorOverride("aaaaaa", "bad", "bad", "bad"));

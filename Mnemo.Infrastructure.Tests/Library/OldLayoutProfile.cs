@@ -4,6 +4,7 @@ using Mnemo.Core.Models;
 using Mnemo.Core.Models.Flashcards;
 using Mnemo.Core.Models.Mindmap;
 using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Mindmap;
@@ -57,6 +58,7 @@ internal sealed class OldLayoutProfile : IAsyncDisposable
         await profile.Maps.InitializeAsync();
         await profile.Notes.InitializeAsync();
         await profile.TrashDatabase.InitializeAsync();
+        await new DatabaseStore(profile.Notes, profile._logger).InitializeAsync();
         if (oldLayout)
             await profile.ApplyOldLayoutAsync();
         return profile;

@@ -9,7 +9,7 @@ public sealed class NoteSummaryProjectionTests
     [Fact]
     public async Task The_summary_read_answers_what_loading_every_note_answers()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await SeedCorpusAsync(h);
 
         var whole = (await h.Notes.GetAllNotesAsync()).Select(NoteSummary.FromNote).Select(Describe).ToList();
@@ -22,7 +22,7 @@ public sealed class NoteSummaryProjectionTests
     [Fact]
     public async Task Tag_lists_survive_the_projection()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var tagged = await h.SeedAsync(new Note
         {
             Title = "Tagged",
@@ -41,7 +41,7 @@ public sealed class NoteSummaryProjectionTests
     [Fact]
     public async Task A_note_is_empty_until_its_body_holds_something()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await SeedBodyAsync("never opened", null);
         await SeedBodyAsync("no blocks", []);
         await SeedBodyAsync("one blank line", [new Block { Spans = [InlineSpan.Plain("  ")] }]);
@@ -70,7 +70,7 @@ public sealed class NoteSummaryProjectionTests
     [Fact]
     public async Task A_note_with_block_rows_is_empty_only_when_its_rows_are()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         await PutBodyAsync("one blank line", [new Block { Spans = [InlineSpan.Plain("  ")] }]);
         await PutBodyAsync("one written line", [new Block { Spans = [InlineSpan.Plain("Hello")] }]);
         await PutBodyAsync("two lines", [new Block { Spans = [InlineSpan.Plain("")] }, new Block { Spans = [InlineSpan.Plain("")] }]);
@@ -98,7 +98,7 @@ public sealed class NoteSummaryProjectionTests
     [Fact]
     public async Task A_note_whose_one_block_row_is_missing_does_not_break_the_list()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         Assert.Equal(NoteCommitOutcome.Applied, (await h.Store.PutAsync(new Note { Title = "damaged", Blocks = [new Block { Spans = [InlineSpan.Plain("Hello")] }] })).Outcome);
         Assert.Equal(NoteCommitOutcome.Applied, (await h.Store.PutAsync(new Note { Title = "fine", Blocks = [new Block { Spans = [InlineSpan.Plain("")] }] })).Outcome);
         await using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={h.DatabasePath};Pooling=False"))
@@ -117,7 +117,7 @@ public sealed class NoteSummaryProjectionTests
     [Fact]
     public async Task A_timestamp_stored_without_a_kind_comes_back_without_one_and_at_the_same_instant()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var unspecified = new DateTime(2025, 3, 4, 5, 6, 7, DateTimeKind.Unspecified);
         var note = await h.SeedAsync(new Note
         {
@@ -142,7 +142,7 @@ public sealed class NoteSummaryProjectionTests
     [Fact]
     public async Task The_id_is_read_from_the_stored_note_id_and_not_from_a_field_named_id()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await SeedRawAsync(h, "real-id", """
             {"NoteId":"real-id","Id":"decoy-id","Title":"Two names","CreatedAt":"2025-01-01T00:00:00Z","ModifiedAt":"2025-01-01T00:00:00Z"}
             """);
@@ -156,7 +156,7 @@ public sealed class NoteSummaryProjectionTests
     [Fact]
     public async Task A_row_from_before_a_field_existed_reads_as_that_fields_default()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await SeedRawAsync(h, "legacy", """
             {"NoteId":"legacy","Title":"Old","Content":"","CreatedAt":"2020-05-06T07:08:09Z","ModifiedAt":"2020-05-06T07:08:09Z"}
             """);
@@ -181,7 +181,7 @@ public sealed class NoteSummaryProjectionTests
     [Fact]
     public async Task A_note_the_trash_holds_is_missing_from_the_summary_read_too()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var kept = await h.SeedAsync(new Note { Title = "Kept", CreatedAt = Utc(2025, 1, 1), ModifiedAt = Utc(2025, 1, 1) });
         var held = await h.SeedAsync(new Note { Title = "Held", CreatedAt = Utc(2026, 1, 1), ModifiedAt = Utc(2026, 1, 1) });
 
@@ -195,7 +195,7 @@ public sealed class NoteSummaryProjectionTests
     [Fact]
     public async Task An_index_entry_with_no_stored_note_is_passed_over_by_the_summary_read()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var real = await h.SeedAsync(new Note { Title = "Real", CreatedAt = Utc(2025, 1, 1), ModifiedAt = Utc(2025, 1, 1) });
 
         var index = (await h.Storage.LoadAsync<List<string>>("notes_index")).Value ?? [];
@@ -210,7 +210,7 @@ public sealed class NoteSummaryProjectionTests
     [Fact]
     public async Task An_empty_library_reads_as_nothing_rather_than_as_a_query()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
 
         Assert.Empty(await h.Notes.GetAllNoteSummariesAsync());
     }

@@ -115,7 +115,7 @@ public sealed class SyncPartialScanAdapterTests
     [Fact]
     public async Task Note_partial_reads_match_the_full_scan()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         foreach (var id in new[] { "n1", "n2", "n3" })
         {
             await h.Notes.SaveNoteAsync(new Note
@@ -136,7 +136,7 @@ public sealed class SyncPartialScanAdapterTests
     [Fact]
     public async Task A_note_the_index_has_lost_is_absent_from_both_scans()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         foreach (var id in new[] { "n1", "n2" })
         {
             await h.Notes.SaveNoteAsync(new Note
@@ -176,7 +176,7 @@ public sealed class SyncPartialScanAdapterTests
     [Fact]
     public async Task Settings_partial_reads_match_the_full_scan()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.Storage.SaveAsync("App.Language", "nb");
         await h.Storage.SaveAsync("Appearance.Theme", "dark");
         await h.Storage.SaveAsync("AI.Key", "secret");
@@ -269,7 +269,7 @@ public sealed class SyncPartialScanAdapterTests
     [Fact]
     public async Task A_note_in_the_trash_is_absent_from_a_partial_read()
     {
-        await using var h = new NotesMarkdownImportHarness();
+        await using var h = await NotesMarkdownImportHarness.CreateAsync();
         var kept = await h.SeedNoteAsync("Kept");
         var trashed = await h.SeedNoteAsync("Trashed");
         await h.Trash.DeleteAsync(new[] { new TrashDeleteRequest("note", trashed.NoteId) });

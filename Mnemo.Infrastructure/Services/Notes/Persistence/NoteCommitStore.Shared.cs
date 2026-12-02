@@ -166,6 +166,7 @@ public sealed partial class NoteCommitStore
                 key.Value = NoteKey(note.NoteId);
                 value.Value = JsonSerializer.Serialize(note);
                 await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                await _store.NotifyNoteWrittenAsync(Connection, Transaction, note, ct).ConfigureAwait(false);
 
                 _store.HintNote(note.NoteId);
                 progress?.Report(++written);

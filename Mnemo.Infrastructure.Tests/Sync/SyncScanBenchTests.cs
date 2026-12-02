@@ -48,7 +48,7 @@ public sealed class SyncScanBenchTests
     public async Task Notes_scan_cost()
     {
         var count = Setting("SYNC_BENCH_NOTES", 10_000);
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var ids = new List<string>(count);
         var seeding = Stopwatch.StartNew();
         for (var i = 0; i < count; i++)
@@ -217,7 +217,7 @@ public sealed class SyncScanBenchTests
     public async Task Notes_partial_scan_cost()
     {
         var count = Setting("SYNC_BENCH_NOTES", 10_000);
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var ids = new List<string>(count);
         for (var i = 0; i < count; i++)
         {

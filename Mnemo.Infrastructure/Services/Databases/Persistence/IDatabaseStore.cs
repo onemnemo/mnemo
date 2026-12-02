@@ -72,6 +72,18 @@ public interface IDatabaseStore
     /// </summary>
     Task<IReadOnlyList<DatabaseRow>> ListRowsAsync(string databaseId, CancellationToken cancellationToken = default);
 
+    /// <summary>The id of the database a note is a row of, or null when it is not a row. It does not check whether the note is here or held.</summary>
+    Task<string?> GetRowDatabaseIdAsync(string noteId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether the database is live: its block is in its host note's stored body, the host is stored,
+    /// and the trash is not holding the host. False for a database that does not exist.
+    /// </summary>
+    Task<bool> IsLiveAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>The ids among <paramref name="ids"/> that are live, by the same rule as <see cref="IsLiveAsync"/>. The trash is read once.</summary>
+    Task<IReadOnlySet<string>> ListLiveAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// One row, or null when there is none. It does not check whether the note is here or held, because
     /// values may arrive for a row before its note does.

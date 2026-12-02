@@ -88,6 +88,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             {
                 stored.Note.FolderId = null;
                 await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
+                await NotifyNoteWrittenAsync(conn, tx, stored, null, ct).ConfigureAwait(false);
                 rewritten = noteId;
             }
 
@@ -348,6 +349,11 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             throw new InvalidOperationException($"The trash map '{key}' could not be read.", ex);
         }
     }
+
+    /// <summary>The held note ids as one connection and transaction see them.</summary>
+    internal static async Task<IReadOnlyDictionary<string, string>> ReadHeldNoteIdsAsync(
+        SqliteConnection conn, SqliteTransaction tx, CancellationToken ct) =>
+        await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
 
     private static async Task<bool> IsNoteHeldAsync(
         SqliteConnection conn, SqliteTransaction tx, string noteId, CancellationToken ct)

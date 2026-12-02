@@ -5,6 +5,7 @@ using Mnemo.Host.Events;
 using Mnemo.Host.Notes;
 using Mnemo.Host.Tests.Events;
 using Mnemo.Infrastructure.Services.Library;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Xunit;
 
@@ -23,15 +24,15 @@ public sealed class NoteChangeBridgeTests : IAsyncLifetime
     private NoteChangeBridge _bridge = null!;
     private ChangeEventProbe _probe = null!;
 
-    public Task InitializeAsync()
+    public async Task InitializeAsync()
     {
         Directory.CreateDirectory(_directory);
         var logger = new NoteContentHttpHarness.RecordingLogger();
         var db = Path.Combine(_directory, "mnemo.db");
         _store = new NoteCommitStore(logger, db, origin: _origin);
+        await new DatabaseStore(_store, logger).InitializeAsync();
         _bridge = new NoteChangeBridge(_store, _hub, logger, Window);
         _probe = new ChangeEventProbe(_hub);
-        return Task.CompletedTask;
     }
 
     public async Task DisposeAsync()
