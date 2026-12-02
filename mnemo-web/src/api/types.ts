@@ -915,3 +915,44 @@ export interface MoveDatabaseRowDto {
   afterRowId?: string | null
   beforeRowId?: string | null
 }
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseSchemaDto.cs NewDatabaseOptionDto. `group` is for status options only. */
+export interface NewDatabaseOptionDto {
+  name: string
+  color?: string | null
+  group?: "todo" | "doing" | "done" | null
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseSchemaDto.cs AddDatabasePropertyDto. */
+export interface AddDatabasePropertyDto {
+  name: string
+  type: string
+  viewId?: string | null
+  afterPropertyId?: string | null
+  options?: NewDatabaseOptionDto[]
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseSchemaDto.cs EditDatabasePropertyDto. There are no `clear` keys. */
+export interface EditDatabasePropertyDto {
+  set?: { name?: string; type?: string; deleted?: boolean; options?: NewDatabaseOptionDto[] }
+  clear?: never[]
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseSchemaDto.cs AddDatabaseOptionDto. */
+export interface AddDatabaseOptionDto {
+  name: string
+  color?: string | null
+  group?: "todo" | "doing" | "done" | null
+  afterOptionId?: string | null
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseSchemaDto.cs EditDatabaseOptionDto. */
+export interface EditDatabaseOptionDto {
+  set?: { name?: string; color?: string; group?: "todo" | "doing" | "done"; deleted?: boolean }
+  clear?: "color"[]
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseSchemaDto.cs MoveDatabaseOptionDto. */
+export interface MoveDatabaseOptionDto {
+  afterOptionId?: string | null
+}

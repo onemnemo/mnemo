@@ -2,11 +2,16 @@ import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient }
 
 import { apiFetch, apiSend, ApiError } from "@/api/client"
 import type {
+  AddDatabaseOptionDto,
+  AddDatabasePropertyDto,
   CreateDatabaseDto,
   CreateDatabaseRowDto,
   DatabaseCreatedDto,
   DatabaseDto,
   DatabaseRowDto,
+  EditDatabaseOptionDto,
+  EditDatabasePropertyDto,
+  MoveDatabaseOptionDto,
   MoveDatabaseRowDto,
   SetDatabaseCellsDto,
 } from "@/api/types"
@@ -171,6 +176,66 @@ export function setNoteTitle(noteId: string, title: string): Promise<void> {
   return apiSend(`/notes/${encodeURIComponent(noteId)}/title`, put({ title }))
 }
 
+// ---- Properties and options -----------------------------------------------------------------------
+
+const propertyPath = (id: string, propertyId: string) => `${path(id)}/properties/${encodeURIComponent(propertyId)}`
+const optionPath = (id: string, propertyId: string, optionId: string) =>
+  `${propertyPath(id, propertyId)}/options/${encodeURIComponent(optionId)}`
+
+/**
+ * Adds a property. It always goes at the end of the properties. With `viewId`, a view that lists its
+ * visible properties lists the new one too, after `afterPropertyId` when that id is in the list and at
+ * the end otherwise. Other views are left alone. `options` are for select, multi and status types.
+ * Answers with the whole database.
+ */
+export function addDatabaseProperty(id: string, request: AddDatabasePropertyDto): Promise<DatabaseDto> {
+  const body: AddDatabasePropertyDto = {
+    name: request.name,
+    type: request.type,
+    viewId: request.viewId ?? null,
+    afterPropertyId: request.afterPropertyId ?? null,
+    options: request.options,
+  }
+  return apiFetch<DatabaseDto>(`${path(id)}/properties`, post(body))
+}
+
+/** Changes the keys named in `set` and nothing else. A type change keeps the property's config keys. */
+export function editDatabaseProperty(id: string, propertyId: string, change: EditDatabasePropertyDto): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(propertyPath(id, propertyId), put({ set: change.set, clear: change.clear }))
+}
+
+/** Adds an option to a select, multi or status property. A status option needs a `group`. */
+export function addDatabaseOption(id: string, propertyId: string, request: AddDatabaseOptionDto): Promise<DatabaseDto> {
+  const body: AddDatabaseOptionDto = {
+    name: request.name,
+    color: request.color ?? null,
+    group: request.group ?? null,
+    afterOptionId: request.afterOptionId ?? null,
+  }
+  return apiFetch<DatabaseDto>(`${propertyPath(id, propertyId)}/options`, post(body))
+}
+
+/** Changes the keys named in `set`, and removes the keys named in `clear`. */
+export function editDatabaseOption(
+  id: string,
+  propertyId: string,
+  optionId: string,
+  change: EditDatabaseOptionDto,
+): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(optionPath(id, propertyId, optionId), put({ set: change.set, clear: change.clear }))
+}
+
+/** Moves an option right after `afterOptionId`, or to the start when it is absent. */
+export function moveDatabaseOption(
+  id: string,
+  propertyId: string,
+  optionId: string,
+  place: { afterOptionId?: string } = {},
+): Promise<DatabaseDto> {
+  const body: MoveDatabaseOptionDto = { afterOptionId: place.afterOptionId ?? null }
+  return apiFetch<DatabaseDto>(`${optionPath(id, propertyId, optionId)}/position`, put(body))
+}
+
 // ---- Queries --------------------------------------------------------------------------------------
 
 // A database or row that is gone will not come back on a retry.
@@ -285,5 +350,78 @@ export function useSetRowTitle() {
   return useDatabaseMutation(
     ({ noteId, title }: { databaseId: string; noteId: string; title: string }) => setNoteTitle(noteId, title),
     { notes: true, noteId: (args) => args.noteId },
+  )
+}
+
+const HOST_UTC_STAMP = /(Z|\+00:00)$/
+
+/**
+ * Whether the first stamp is later than the second. The host writes UTC stamps of one fixed length with
+ * seven fractional digits, so two of those compare as text. Anything else falls back to `Date.parse`,
+ * which drops digits finer than a millisecond.
+ */
+function isLaterStamp(a: string, b: string): boolean {
+  if (a.length === b.length && HOST_UTC_STAMP.test(a) && HOST_UTC_STAMP.test(b)) return a > b
+  return Date.parse(a) > Date.parse(b)
+}
+
+/**
+ * Puts a database a schema route answered with into the cache, unless the cache already holds a newer
+ * one. Responses of two edits in flight can arrive out of order. Rows are not refetched, since a schema
+ * edit changes none. Returns whether the cache took it.
+ */
+export function writeDatabaseIfNewer(client: QueryClient, database: DatabaseDto): boolean {
+  const cached = client.getQueryData<DatabaseDto>(databaseKey(database.id))
+  if (cached && isLaterStamp(cached.updatedAt, database.updatedAt)) return false
+  client.setQueryData<DatabaseDto>(databaseKey(database.id), database)
+  return true
+}
+
+function useSchemaMutation<TArgs extends { databaseId: string }>(mutationFn: (args: TArgs) => Promise<DatabaseDto>) {
+  const client = useQueryClient()
+  return useMutation<DatabaseDto, ApiError, TArgs>({
+    mutationFn,
+    onSuccess: (database) => {
+      writeDatabaseIfNewer(client, database)
+    },
+  })
+}
+
+export function useAddDatabaseProperty() {
+  return useSchemaMutation(({ databaseId, ...request }: { databaseId: string } & AddDatabasePropertyDto) =>
+    addDatabaseProperty(databaseId, request),
+  )
+}
+
+export function useEditDatabaseProperty() {
+  return useSchemaMutation(
+    ({ databaseId, propertyId, ...change }: { databaseId: string; propertyId: string } & EditDatabasePropertyDto) =>
+      editDatabaseProperty(databaseId, propertyId, change),
+  )
+}
+
+export function useAddDatabaseOption() {
+  return useSchemaMutation(
+    ({ databaseId, propertyId, ...request }: { databaseId: string; propertyId: string } & AddDatabaseOptionDto) =>
+      addDatabaseOption(databaseId, propertyId, request),
+  )
+}
+
+export function useEditDatabaseOption() {
+  return useSchemaMutation(
+    ({
+      databaseId,
+      propertyId,
+      optionId,
+      ...change
+    }: { databaseId: string; propertyId: string; optionId: string } & EditDatabaseOptionDto) =>
+      editDatabaseOption(databaseId, propertyId, optionId, change),
+  )
+}
+
+export function useMoveDatabaseOption() {
+  return useSchemaMutation(
+    ({ databaseId, propertyId, optionId, ...place }: { databaseId: string; propertyId: string; optionId: string; afterOptionId?: string }) =>
+      moveDatabaseOption(databaseId, propertyId, optionId, place),
   )
 }

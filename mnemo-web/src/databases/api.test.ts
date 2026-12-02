@@ -2,26 +2,33 @@
 
 /** The pure parts of the database client, and the requests it makes, against a stubbed fetch. */
 
+import { QueryClient } from "@tanstack/react-query"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/api/client"
-import type { DatabaseRowDto } from "@/api/types"
+import type { DatabaseDto, DatabaseRowDto } from "@/api/types"
 
 import {
+  addDatabaseOption,
+  addDatabaseProperty,
   cellsToWire,
   createDatabase,
   createDatabaseRow,
   databaseKey,
   databaseRowKey,
   databaseRowsKey,
+  editDatabaseOption,
+  editDatabaseProperty,
   fetchDatabase,
   fetchDatabaseRow,
   fetchDatabaseRows,
+  moveDatabaseOption,
   moveDatabaseRow,
   renameDatabase,
   rowFromDto,
   setDatabaseCells,
   setNoteTitle,
+  writeDatabaseIfNewer,
   type WritableCell,
 } from "./api"
 
@@ -245,5 +252,150 @@ describe("requests", () => {
     expect(failure).toBeInstanceOf(ApiError)
     expect((failure as ApiError).code).toBe("database_cell_readonly")
     expect((failure as ApiError).status).toBe(400)
+  })
+})
+
+function databaseDto(overrides: Partial<DatabaseDto> = {}): DatabaseDto {
+  return {
+    id: "d1",
+    title: "T",
+    placement: "page",
+    hostNoteId: "h1",
+    isLive: true,
+    properties: [],
+    views: [],
+    createdAt: "2026-12-02T08:00:00+00:00",
+    updatedAt: "2026-12-02T09:00:00+00:00",
+    ...overrides,
+  }
+}
+
+describe("property and option requests", () => {
+  it("adds a property with its place, view and options", async () => {
+    respondWith(200, databaseDto())
+
+    await addDatabaseProperty("d 1", {
+      name: "Stage",
+      type: "status",
+      viewId: "v1",
+      afterPropertyId: "p1",
+      options: [{ name: "Start", group: "todo" }],
+    })
+
+    const { url, init, body } = lastRequest()
+    expect(url).toBe("/api/databases/d%201/properties")
+    expect(init.method).toBe("POST")
+    expect(body).toEqual({
+      name: "Stage",
+      type: "status",
+      viewId: "v1",
+      afterPropertyId: "p1",
+      options: [{ name: "Start", group: "todo" }],
+    })
+  })
+
+  it("adds a property at the end with no view", async () => {
+    respondWith(200, databaseDto())
+
+    await addDatabaseProperty("d1", { name: "", type: "text" })
+
+    expect(lastRequest().body).toEqual({ name: "", type: "text", viewId: null, afterPropertyId: null })
+  })
+
+  it("edits a property with a set body and no other keys", async () => {
+    respondWith(200, databaseDto())
+
+    await editDatabaseProperty("d1", "p 1", { set: { name: "New", deleted: true } })
+
+    const { url, init, body } = lastRequest()
+    expect(url).toBe("/api/databases/d1/properties/p%201")
+    expect(init.method).toBe("PUT")
+    expect(body).toEqual({ set: { name: "New", deleted: true } })
+  })
+
+  it("adds an option after another", async () => {
+    respondWith(200, databaseDto())
+
+    await addDatabaseOption("d1", "p1", { name: "Four", color: "teal", afterOptionId: "o1" })
+
+    const { url, init, body } = lastRequest()
+    expect(url).toBe("/api/databases/d1/properties/p1/options")
+    expect(init.method).toBe("POST")
+    expect(body).toEqual({ name: "Four", color: "teal", group: null, afterOptionId: "o1" })
+  })
+
+  it("edits an option with set and clear", async () => {
+    respondWith(200, databaseDto())
+
+    await editDatabaseOption("d1", "p1", "o 1", { set: { name: "Uno" }, clear: ["color"] })
+
+    const { url, init, body } = lastRequest()
+    expect(url).toBe("/api/databases/d1/properties/p1/options/o%201")
+    expect(init.method).toBe("PUT")
+    expect(body).toEqual({ set: { name: "Uno" }, clear: ["color"] })
+  })
+
+  it("moves an option after another, or to the start with none", async () => {
+    respondWith(200, databaseDto())
+
+    await moveDatabaseOption("d1", "p1", "o1", { afterOptionId: "o2" })
+    expect(lastRequest().url).toBe("/api/databases/d1/properties/p1/options/o1/position")
+    expect(lastRequest().init.method).toBe("PUT")
+    expect(lastRequest().body).toEqual({ afterOptionId: "o2" })
+
+    await moveDatabaseOption("d1", "p1", "o1")
+    expect(lastRequest().body).toEqual({ afterOptionId: null })
+  })
+
+  it("passes a refusal on as an api error", async () => {
+    respondWith(400, { error: "database_property_reserved", message: "No." })
+
+    await expect(editDatabaseProperty("d1", "title", { set: { type: "text" } })).rejects.toMatchObject({ status: 400 })
+  })
+})
+
+describe("writeDatabaseIfNewer", () => {
+  it("fills an empty cache", () => {
+    const client = new QueryClient()
+
+    expect(writeDatabaseIfNewer(client, databaseDto())).toBe(true)
+    expect(client.getQueryData(databaseKey("d1"))).toEqual(databaseDto())
+  })
+
+  it("replaces an older copy and one with the same stamp", () => {
+    const client = new QueryClient()
+    client.setQueryData(databaseKey("d1"), databaseDto({ title: "old", updatedAt: "2026-12-02T08:59:00+00:00" }))
+
+    expect(writeDatabaseIfNewer(client, databaseDto({ title: "new" }))).toBe(true)
+    expect(writeDatabaseIfNewer(client, databaseDto({ title: "same stamp" }))).toBe(true)
+    expect(client.getQueryData<DatabaseDto>(databaseKey("d1"))?.title).toBe("same stamp")
+  })
+
+  it("tells apart two stamps inside the same millisecond", () => {
+    const client = new QueryClient()
+    const newer = databaseDto({ title: "newer", updatedAt: "2026-12-02T09:00:00.1234568+00:00" })
+    client.setQueryData(databaseKey("d1"), newer)
+
+    expect(writeDatabaseIfNewer(client, databaseDto({ title: "late", updatedAt: "2026-12-02T09:00:00.1234561+00:00" }))).toBe(false)
+    expect(client.getQueryData(databaseKey("d1"))).toEqual(newer)
+    expect(writeDatabaseIfNewer(client, databaseDto({ title: "later", updatedAt: "2026-12-02T09:00:00.1234569+00:00" }))).toBe(true)
+  })
+
+  it("keeps a newer copy when a late response arrives out of order", () => {
+    const client = new QueryClient()
+    const newer = databaseDto({ title: "newer", updatedAt: "2026-12-02T09:00:05+00:00" })
+    client.setQueryData(databaseKey("d1"), newer)
+
+    expect(writeDatabaseIfNewer(client, databaseDto({ title: "late", updatedAt: "2026-12-02T09:00:01+00:00" }))).toBe(false)
+    expect(client.getQueryData(databaseKey("d1"))).toEqual(newer)
+  })
+
+  it("leaves the rows cached", () => {
+    const client = new QueryClient()
+    client.setQueryData(databaseRowsKey("d1"), ["row"])
+
+    writeDatabaseIfNewer(client, databaseDto())
+
+    expect(client.getQueryData(databaseRowsKey("d1"))).toEqual(["row"])
   })
 })
