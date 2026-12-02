@@ -26,6 +26,7 @@ export type SyncPauseReason =
   | "signedOut"
   | "passphraseNeeded"
   | "cloudDamaged"
+  | "databasesExist"
 
 export interface SyncPause {
   reason: SyncPauseReason

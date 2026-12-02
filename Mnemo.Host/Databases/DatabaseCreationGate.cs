@@ -29,10 +29,8 @@ public static class DatabaseCreationGate
 
     /// <summary>
     /// Closes a route that makes a new database unless developer mode is on and sync is off. Databases
-    /// that already exist are read and edited whatever this says.
-    /// <para>
-    /// Known gap: the check runs when a database is created, so turning sync on afterwards is allowed.
-    /// </para>
+    /// that already exist are read and edited whatever this says. Sync does not turn on or run while a
+    /// database exists, so the two stay apart.
     /// </summary>
     public static RouteHandlerBuilder RequireDatabaseCreation(this RouteHandlerBuilder builder) =>
         builder.AddEndpointFilter(async (context, next) =>

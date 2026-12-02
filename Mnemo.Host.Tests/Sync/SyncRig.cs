@@ -23,7 +23,8 @@ public sealed class SyncRig : IAsyncDisposable
         bool configured = true,
         Func<bool>? anotherInstance = null,
         SyncOptions? engine = null,
-        ISyncEntityAdapter? extra = null)
+        ISyncEntityAdapter? extra = null,
+        Func<CancellationToken, Task<bool>>? databasesExist = null)
     {
         _ownsDirectory = directory is null;
         Directory = directory ?? Path.Combine(Path.GetTempPath(), "mnemo-sync-host-" + Guid.NewGuid().ToString("N"));
@@ -37,6 +38,7 @@ public sealed class SyncRig : IAsyncDisposable
                 Secrets = withSecrets ? Secrets : null,
                 Account = configured ? Account : null,
                 Adapters = () => extra is null ? new ISyncEntityAdapter[] { Rows, Docs } : new[] { Rows, Docs, extra },
+                DatabasesExist = databasesExist ?? (_ => Task.FromResult(false)),
                 Hints = Hints,
                 AnotherInstanceRunning = anotherInstance ?? (() => false),
                 OpenBrowser = uri =>

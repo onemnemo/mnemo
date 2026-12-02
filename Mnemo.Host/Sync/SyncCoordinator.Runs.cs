@@ -22,6 +22,54 @@ public sealed partial class SyncCoordinator
     /// <summary>Only the frequent remote timer may end at the cheap check. Every other trigger runs whole.</summary>
     internal static bool UsesRemoteCheck(SyncTrigger trigger) => trigger == SyncTrigger.RemoteTimer;
 
+    /// <summary>
+    /// Stops a run while the profile has a database, because the note scan would send its row notes to
+    /// other devices. Answers the outcome to return, or null when the run may go ahead. A failed look
+    /// is an ordinary retryable error and never a pause, so it cannot let a run through.
+    /// </summary>
+    private async Task<(SyncRunOutcome Outcome, TimeSpan? RetryAfter)?> DatabasesBlockRunAsync(CancellationToken cancellationToken)
+    {
+        bool exist;
+        try
+        {
+            exist = await _options.DatabasesExist(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return (SyncRunOutcome.Cancelled, null);
+        }
+        catch (Exception ex)
+        {
+            var (outcome, retryAfter, _, error) = await ClassifyAsync(ex).ConfigureAwait(false);
+            lock (_gate)
+            {
+                _running = false;
+                _error = error;
+                _revision++;
+            }
+            return (outcome, retryAfter);
+        }
+
+        lock (_gate)
+        {
+            if (!exist)
+            {
+                if (_pause?.Reason == SyncWire.DatabasesExist)
+                {
+                    _pause = null;
+                    _revision++;
+                }
+                return null;
+            }
+
+            _running = false;
+            _pause = new SyncPauseDto(SyncWire.DatabasesExist);
+            _error = null;
+            _revision++;
+        }
+        return (SyncRunOutcome.Stopped, null);
+    }
+
     private SyncEngine BuildEngine(LibrarySession session, Action? working) => new(
         Account.Transport,
         session,

@@ -184,6 +184,16 @@ public sealed partial class DatabaseStore : IDatabaseStore
     }
 
     /// <inheritdoc />
+    public Task<bool> AnyExistAsync(CancellationToken cancellationToken = default) =>
+        _notes.ReadSharedAsync(async (conn, ct) =>
+        {
+            if (!await SqliteCommands.TableExistsAsync(conn, null, "Databases", ct).ConfigureAwait(false))
+                return false;
+
+            return Convert.ToInt64(await SqliteCommands.ScalarAsync(conn, null, "SELECT EXISTS(SELECT 1 FROM Databases);", ct).ConfigureAwait(false)) != 0;
+        }, cancellationToken);
+
+    /// <inheritdoc />
     public Task<IReadOnlyDictionary<string, string>> ListRowDatabaseIdsAsync(CancellationToken cancellationToken = default) =>
         // No InitializeAsync, so a failed start-up init never puts a write behind a note list read.
         _notes.ReadSharedAsync(async (conn, ct) =>

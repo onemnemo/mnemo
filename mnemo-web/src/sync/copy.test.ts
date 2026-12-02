@@ -20,6 +20,7 @@ const HOST_CODES = [
   "cloud_damaged",
   "confirm_required",
   "invalid_request",
+  "databases_exist",
 ]
 
 describe("sync refusal wording", () => {

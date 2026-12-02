@@ -4,6 +4,7 @@ using Mnemo.Core.Services;
 using Mnemo.Sync;
 using Mnemo.Host.Events;
 using Mnemo.Infrastructure.Common;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
@@ -54,6 +55,7 @@ public static class SyncComposition
             Secrets = secrets,
             Account = secrets is null ? null : BuildAccount(sp, secrets, directory, logger),
             Adapters = () => Adapters(sp),
+            DatabasesExist = ct => sp.GetRequiredService<IDatabaseStore>().AnyExistAsync(ct),
             Hints = sp.GetRequiredService<SyncHints>(),
             Assets = sp.GetRequiredService<ISyncAssetStore>(),
             PendingAssets = sp.GetRequiredService<SyncPendingAssets>(),

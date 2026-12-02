@@ -29,6 +29,12 @@ public interface IDatabaseStore
     Task<IReadOnlyList<DatabaseRecord>> ListAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Whether any database exists, from one read. It does not initialize this store: a file with no
+    /// database table has none, and any other failure throws for the caller to decide on.
+    /// </summary>
+    Task<bool> AnyExistAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Every note that is a database row, mapped to the id of its database, from one read. Whether the
     /// database is live, or the note is held, is not looked at. It does not initialize the store, so a
     /// store that failed to start throws here and the caller decides what to do.
