@@ -23,6 +23,7 @@ release takes in the sections of its own betas and release candidates.
 ### Fixed
 
 - **Notes.** Opening a note again while its last save was still running, or after a failed read, could show older text and later save it over the newer text. The note now waits for its latest text.
+- **Notes.** Turning a line that held an equation or fraction into a code block lost the equation after the note was reopened. The code block now keeps it as text.
 
 ## 0.9.1
 

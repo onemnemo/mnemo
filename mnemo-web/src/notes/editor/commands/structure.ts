@@ -3,7 +3,8 @@ import { TextSelection, type Command, type Transaction } from 'prosemirror-state
 import { keymap } from 'prosemirror-keymap';
 import { chainCommands } from 'prosemirror-commands';
 import type { Plugin } from 'prosemirror-state';
-import { blockChildrenOf, containerBlockNames, isListItem, lineIsCaretTarget, lineOf } from '../blocks/shared';
+import { atomProjector, blockChildrenOf, containerBlockNames, isListItem, lineIsCaretTarget, lineOf } from '../blocks/shared';
+import { inlineModules } from '../schema/inlines';
 import { storedListStart, withListStart } from '../blocks/list-start';
 import { asOwnUndoStep } from '../history';
 import { blockContext, blockContextAt, type BlockContext } from './caret-block';
@@ -65,9 +66,19 @@ function emptyTextBlock(schema: NodeType['schema']): PMNode {
   return schema.nodes.paragraph.create(null, schema.nodes.line.create());
 }
 
-export function stripMarks(content: Fragment): Fragment {
+const projectAtom = atomProjector(inlineModules);
+
+// The saved source is the line text and an atom has none, so it becomes its source text here.
+export function asCodeLineContent(content: Fragment): Fragment {
   const out: PMNode[] = [];
-  content.forEach((child) => out.push(child.mark(Mark.none)));
+  content.forEach((child) => {
+    if (child.isText) {
+      out.push(child.mark(Mark.none));
+      return;
+    }
+    const text = projectAtom(child);
+    if (text.length > 0) out.push(child.type.schema.text(text));
+  });
   return Fragment.fromArray(out);
 }
 
@@ -105,7 +116,7 @@ export function convertBlockType(
   let lineContent: Fragment | null = null;
   if (preserve && oldLine) {
     lineContent =
-      targetLine === schema.nodes.codeLine ? stripMarks(oldLine.content) : oldLine.content;
+      targetLine === schema.nodes.codeLine ? asCodeLineContent(oldLine.content) : oldLine.content;
   }
   const newLine = targetLine.create(null, lineContent);
   const rebuilt = targetType.create(attrs, [newLine, ...blockChildrenOf(node)]);
@@ -401,7 +412,7 @@ function mergeIntoPrevious(
   const targetLineEnd = target.pos + 2 + targetLine.content.size;
   // A code line forbids marks so they are dropped from the appended prose.
   const content =
-    targetLine.type.name === 'codeLine' ? stripMarks(line.content) : line.content;
+    targetLine.type.name === 'codeLine' ? asCodeLineContent(line.content) : line.content;
   const children = blockChildrenOf(block);
   const isParent = target.pos < blockPos && blockPos < target.pos + target.node.nodeSize;
   const childrenAt = isParent ? blockPos : target.pos + target.node.nodeSize - 1;
@@ -477,7 +488,7 @@ export const deleteForwardStructural: Command = (state, dispatch) => {
   if (!nextLine) return true;
 
   const lineContentEnd = blockPos + 2 + line.content.size;
-  const content = line.type.name === 'codeLine' ? stripMarks(nextLine.content) : nextLine.content;
+  const content = line.type.name === 'codeLine' ? asCodeLineContent(nextLine.content) : nextLine.content;
   const children = blockChildrenOf(next);
 
   const tr = state.tr.delete(following.pos, following.pos + next.nodeSize);

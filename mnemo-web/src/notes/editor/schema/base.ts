@@ -14,7 +14,7 @@ export const lineSpec: NodeSpec = {
 };
 
 export const codeLineSpec: NodeSpec = {
-  // Atoms are allowed because text would drop an equation span in a code block.
+  // Atoms are allowed only so old saved data still loads.
   content: '(text | equationSpan | fractionSpan)*',
   marks: '',
   code: true,

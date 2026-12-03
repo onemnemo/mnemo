@@ -8,7 +8,7 @@ import {
   opaqueBlockNames,
 } from '../blocks/shared';
 import { asOwnUndoStep } from '../history';
-import { stripMarks, type BlockContext } from './structure';
+import { asCodeLineContent, type BlockContext } from './structure';
 
 export interface CellStart {
   readonly twoColumn: PMNode;
@@ -58,7 +58,7 @@ function previousContentBlock(doc: PMNode, before: number): { node: PMNode; pos:
 
 function withMergedContent(block: PMNode, content: Fragment): PMNode {
   const line = lineOf(block)!;
-  const tail = line.type.name === 'codeLine' ? stripMarks(content) : content;
+  const tail = line.type.name === 'codeLine' ? asCodeLineContent(content) : content;
   const newLine = line.type.create(line.attrs, line.content.append(tail));
   return block.type.create(block.attrs, [newLine, ...blockChildrenOf(block)]);
 }
