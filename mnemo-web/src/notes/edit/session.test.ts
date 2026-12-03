@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { CommitOutcome, NoteSnapshot } from '../authority/authority';
 import { buildNoteEditState } from './build-edit-state';
@@ -85,11 +85,24 @@ describe('the view dispatch', () => {
 });
 
 describe('opening the note', () => {
-  it('takes the keyboard and puts the caret at the start of the document', () => {
+  it('takes the keyboard after the first frame and not before', async () => {
     const h = harness();
-    expect(h.session.view.hasFocus()).toBe(true);
+    expect(h.session.view.hasFocus()).toBe(false);
+    await vi.waitFor(() => expect(h.session.view.hasFocus()).toBe(true));
     expect(h.session.view.state.selection.empty).toBe(true);
     expect(h.session.view.state.selection.$from.parentOffset).toBe(0);
+  });
+
+  it('does not touch the view when closed before the deferred focus fires', async () => {
+    const h = harness();
+    const dispatch = vi.spyOn(h.session.view, 'dispatch');
+    const focus = vi.spyOn(h.session.view, 'focus');
+    const closing = h.session.close();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await closing;
+
+    expect(focus).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it('does not call the note edited for having been opened', () => {

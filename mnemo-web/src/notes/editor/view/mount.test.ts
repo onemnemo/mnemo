@@ -357,4 +357,48 @@ describe('chunked mount for large notes', () => {
     expect(() => q.runNext()).not.toThrow();
     expect(q.pending).toBe(0);
   });
+
+  it('marks only the first append as waiting for paint', () => {
+    const built = editState(10);
+    const flags: boolean[] = [];
+    const queued: (() => void)[] = [];
+    mountEditor({
+      mount: container(),
+      state: built.state,
+      registry: built.registry,
+      chunkThreshold: 3,
+      firstChunkSize: 3,
+      chunkSize: 3,
+      schedule: (run, first) => {
+        flags.push(first);
+        queued.push(run);
+      },
+    });
+    while (queued.length > 0) queued.shift()!();
+
+    expect(flags).toEqual([true, false, false]);
+  });
+
+  it('holds the first append back until a frame has passed', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'setTimeout'] });
+    try {
+      const built = editState(10);
+      const mounted = mountEditor({
+        mount: container(),
+        state: built.state,
+        registry: built.registry,
+        chunkThreshold: 3,
+        firstChunkSize: 3,
+        chunkSize: 3,
+      });
+
+      vi.advanceTimersByTime(0);
+      expect(mounted.view.state.doc.childCount).toBe(3);
+
+      vi.advanceTimersByTime(20);
+      expect(mounted.view.state.doc.childCount).toBe(10);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

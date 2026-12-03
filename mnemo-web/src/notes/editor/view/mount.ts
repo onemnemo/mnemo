@@ -9,11 +9,12 @@ import { createViewHandle } from './handle';
 import { resolveServices, toNodeViews } from './nodeviews';
 
 const DEFAULT_CHUNK_THRESHOLD = 2000;
-const DEFAULT_FIRST_CHUNK_SIZE = 500;
-const DEFAULT_CHUNK_SIZE = 1000;
+const DEFAULT_FIRST_CHUNK_SIZE = 40;
+const DEFAULT_CHUNK_SIZE = 250;
 
-function defaultSchedule(run: () => void): void {
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+// The first append waits for the first paint and later ones yield to input between slices.
+function defaultSchedule(run: () => void, first: boolean): void {
+  if (first && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(run, 0));
   else setTimeout(run, 0);
 }
 
@@ -26,7 +27,7 @@ export interface MountEditorOptions {
   readonly chunkThreshold?: number;
   readonly firstChunkSize?: number;
   readonly chunkSize?: number;
-  readonly schedule?: (run: () => void) => void;
+  readonly schedule?: (run: () => void, first: boolean) => void;
   readonly reserveHeights?: boolean;
 }
 
@@ -132,9 +133,9 @@ export function mountEditor(options: MountEditorOptions): MountedEditor {
       const chunk = pending.shift();
       if (!chunk) return;
       appendNodes(view, chunk);
-      if (pending.length > 0) schedule(step);
+      if (pending.length > 0) schedule(step, false);
     };
-    schedule(step);
+    schedule(step, true);
   }
 
   return {

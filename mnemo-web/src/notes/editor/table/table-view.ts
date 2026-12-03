@@ -110,7 +110,10 @@ export function tableView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       chrome.update(element);
       return;
     }
-    chrome = mountPortalNodeView(services.portals, element, { className: `${ROOT}-chrome` });
+    chrome = mountPortalNodeView(services.portals, element, {
+      className: `${ROOT}-chrome`,
+      near: dom,
+    });
     frame.appendChild(chrome.dom);
   }
 
