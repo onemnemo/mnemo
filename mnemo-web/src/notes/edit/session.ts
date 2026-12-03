@@ -104,7 +104,16 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
   // streaming in: focus is one of the three events that finish that load in a
   // single synchronous call, and a note big enough to chunk is exactly the one
   // whose reader must not wait for it before seeing anything.
-  if (!mounted.chunked) focusNoteOnOpen(mounted.view);
+  let focusFrame = 0;
+  let focusTimer: ReturnType<typeof setTimeout> | undefined;
+  if (!mounted.chunked) {
+    const focusLater = () => {
+      focusTimer = setTimeout(() => focusNoteOnOpen(mounted.view), 0);
+    };
+    // After the first paint, since focusing forces a layout the first frame would otherwise wait for.
+    if (typeof requestAnimationFrame === 'function') focusFrame = requestAnimationFrame(focusLater);
+    else focusLater();
+  }
 
   return {
     authority,
@@ -122,6 +131,8 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
       // authority the first one is about to destroy. React's StrictMode makes
       // that a real sequence, not a hypothetical one.
       closing ??= (() => {
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(focusFrame);
+        clearTimeout(focusTimer);
         // Keep the scheduler alive until the closing flush completes.
         const saved = autosave.flush();
         // The editor leaves the DOM now, not when the network answers. Teardown
