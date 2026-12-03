@@ -114,6 +114,7 @@ describe("useTabScroll", () => {
     act(() => root.render(<Scroller />))
     await frames(2)
 
+    scroller.dispatchEvent(new Event("wheel"))
     scroller.scrollTop = 40
     await frames(1)
     limit = 800
@@ -121,6 +122,56 @@ describe("useTabScroll", () => {
 
     expect(scroller.scrollTop).toBe(40)
     expect(recallScroll(`${keyOf(0)}|notes/a`)).toBe(40)
+  })
+
+  it("keeps restoring when the browser moves the position while the page grows", async () => {
+    limit = 100
+    useTabs.setState({ ...modelOf(["notes/a"], 0), ready: true })
+    rememberScroll(`${keyOf(0)}|notes/a`, 500)
+    window.location.replace("#/notes/a")
+    act(() => root.render(<Scroller />))
+    await frames(2)
+
+    limit = 300
+    scroller.scrollTop = 93
+    await frames(1)
+    limit = 800
+    await frames(4)
+
+    expect(scroller.scrollTop).toBe(500)
+  })
+
+  it("stops restoring when something outside the scroller moves the page", async () => {
+    limit = 100
+    useTabs.setState({ ...modelOf(["notes/a"], 0), ready: true })
+    rememberScroll(`${keyOf(0)}|notes/a`, 500)
+    window.location.replace("#/notes/a")
+    act(() => root.render(<Scroller />))
+    await frames(2)
+
+    limit = 300
+    scroller.scrollTop = 260
+    await frames(1)
+    limit = 800
+    await frames(4)
+
+    expect(scroller.scrollTop).toBe(260)
+    expect(recallScroll(`${keyOf(0)}|notes/a`)).toBe(260)
+  })
+
+  it("stops restoring on reader input anywhere in the window", async () => {
+    limit = 100
+    useTabs.setState({ ...modelOf(["notes/a"], 0), ready: true })
+    rememberScroll(`${keyOf(0)}|notes/a`, 500)
+    window.location.replace("#/notes/a")
+    act(() => root.render(<Scroller />))
+    await frames(2)
+
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }))
+    limit = 800
+    await frames(4)
+
+    expect(scroller.scrollTop).toBe(100)
   })
 
   it("keeps two tabs on the same note apart when the page component stays mounted", async () => {

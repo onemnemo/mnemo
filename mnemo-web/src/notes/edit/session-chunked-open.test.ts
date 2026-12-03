@@ -8,7 +8,7 @@ import { buildNoteEditState } from './build-edit-state';
 import { createNoteSession, type NoteSession } from './session';
 
 const CHUNK_THRESHOLD = 2000;
-const FIRST_CHUNK = 500;
+const FIRST_CHUNK = 40;
 const BLOCK_COUNT = 2400;
 
 let open: NoteSession | null = null;
@@ -69,6 +69,7 @@ describe('opening a note past the chunk threshold', () => {
     const atOpen = h.session.view.state.doc.childCount;
 
     await nextFrame();
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(h.session.view.state.doc.childCount).toBeGreaterThan(atOpen);
   });

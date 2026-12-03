@@ -8,6 +8,8 @@ import { recallScroll, rememberScroll } from "./scroll-memory"
 import { useTabs } from "./store"
 
 const MAX_WAIT_FRAMES = 150
+const READER_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"] as const
+const FOREIGN_SCROLL_PX = 100
 
 function useScrollId(): string | null {
   const hash = useHashRoute()
@@ -25,36 +27,44 @@ export function useTabScroll(ref: RefObject<HTMLElement | null>): void {
 
     const target = recallScroll(id)
     let restoring = target > 0
-    let applied = -1
     let frame = 0
     let waited = 0
+
+    let applied = 0
 
     const restore = () => {
       frame = 0
       element.scrollTop = target
       applied = element.scrollTop
       waited += 1
-      if (applied >= target - 1 || waited >= MAX_WAIT_FRAMES) restoring = false
+      if (element.scrollTop >= target - 1 || waited >= MAX_WAIT_FRAMES) restoring = false
       else frame = requestAnimationFrame(restore)
     }
 
+    const stopRestoring = () => {
+      if (!restoring) return
+      restoring = false
+      cancelAnimationFrame(frame)
+    }
+
     const onScroll = () => {
-      if (restoring) {
-        // Our own steps arrive here too so only a different position counts as the reader.
-        if (element.scrollTop === applied) return
-        restoring = false
-        cancelAnimationFrame(frame)
-      }
+      // Content arriving nudges the position by a few pixels, so only a larger move counts as someone else scrolling.
+      if (restoring && Math.abs(element.scrollTop - applied) <= FOREIGN_SCROLL_PX) return
+      stopRestoring()
       rememberScroll(id, element.scrollTop)
     }
 
     element.addEventListener("scroll", onScroll, { passive: true })
+    // The whole document, since find and the heading index scroll the page from outside the scroller.
+    const doc = element.ownerDocument
+    for (const type of READER_EVENTS) doc.addEventListener(type, stopRestoring, { passive: true, capture: true })
     if (restoring) restore()
     // Another tab's page may be showing at a position that is not this one's.
     else if (element.scrollTop !== 0) element.scrollTop = 0
     return () => {
       cancelAnimationFrame(frame)
       element.removeEventListener("scroll", onScroll)
+      for (const type of READER_EVENTS) doc.removeEventListener(type, stopRestoring, { capture: true })
       // Saved only while the same page is showing.
       const state = useTabs.getState()
       const tabOpen = state.tabs.some((tab) => id.startsWith(`${tab.key}|`))
