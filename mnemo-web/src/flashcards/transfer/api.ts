@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 
-import { apiFetch, apiSend, ApiError } from "@/api/client"
+import { apiFetch, apiSend, ApiError, jsonBody } from "@/api/client"
 import { exportRequest, saveServerExport, type ExportOutcome, type ExportRequest } from "@/api/export-file"
 import type {
   TransferExportDto,
@@ -37,19 +37,11 @@ export function discardUpload(uploadId: string): Promise<void> {
 }
 
 export function runImport(body: TransferImportDto): Promise<TransferImportResultDto> {
-  return apiFetch<TransferImportResultDto>("/flashcards/transfer/import", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  })
+  return apiFetch<TransferImportResultDto>("/flashcards/transfer/import", jsonBody(body))
 }
 
 export function runExport(body: TransferExportDto, save: ExportRequest): Promise<ExportOutcome> {
   return saveServerExport(save, (grant) =>
-    exportRequest("/flashcards/transfer/export", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...body, grant }),
-    }),
+    exportRequest("/flashcards/transfer/export", jsonBody({ ...body, grant })),
   )
 }

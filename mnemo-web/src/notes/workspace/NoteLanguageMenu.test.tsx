@@ -17,7 +17,8 @@ import type {
 import { NoteLanguageMenu } from './NoteLanguageMenu';
 
 vi.mock('@/i18n/useT', () => ({ useT: () => (_ns: string, key: string) => key }));
-vi.mock('@/api/client', () => ({
+vi.mock('@/api/client', async (original) => ({
+  ...(await original<object>()),
   apiFetch: () => Promise.reject(new Error('no requests from this test')),
   apiSend: () => Promise.reject(new Error('no requests from this test')),
 }));

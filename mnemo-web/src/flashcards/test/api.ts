@@ -1,4 +1,4 @@
-import { apiFetch, apiSend } from "@/api/client"
+import { apiFetch, apiSend, jsonBody } from "@/api/client"
 import type {
   RecordTestActivityDto,
   RecordTestAttemptDto,
@@ -14,10 +14,6 @@ function deckPath(deckId: string, suffix: string): string {
   return `/decks/${encodeURIComponent(deckId)}/${suffix}`
 }
 
-function post(body: unknown): RequestInit {
-  return { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-}
-
 export function fetchTestQueue(deckId: string): Promise<TestQueueDto> {
   return apiFetch<TestQueueDto>(deckPath(deckId, "test-queue"))
 }
@@ -25,16 +21,16 @@ export function fetchTestQueue(deckId: string): Promise<TestQueueDto> {
 /** The server rebuilds the queue from the deck and drops suspended or deleted cards. */
 export function fetchTestRetakeQueue(deckId: string, cardIds: string[]): Promise<TestQueueDto> {
   const body: RetakeTestQueueDto = { cardIds }
-  return apiFetch<TestQueueDto>(deckPath(deckId, "test-queue/retake"), post(body))
+  return apiFetch<TestQueueDto>(deckPath(deckId, "test-queue/retake"), jsonBody(body))
 }
 
 export function recordAttempt(deckId: string, body: RecordTestAttemptDto): Promise<TestResultDto> {
-  return afterStudyWrite(apiFetch<TestResultDto>(deckPath(deckId, "test-attempts"), post(body)))
+  return afterStudyWrite(apiFetch<TestResultDto>(deckPath(deckId, "test-attempts"), jsonBody(body)))
 }
 
 /** Effort is recorded apart from the attempt. A test left halfway has no score. */
 export function recordActivity(deckId: string, body: RecordTestActivityDto): Promise<void> {
-  return afterStudyWrite(apiSend(deckPath(deckId, "test-activity"), post(body)))
+  return afterStudyWrite(apiSend(deckPath(deckId, "test-activity"), jsonBody(body)))
 }
 
 /** An untested or missing deck answers hasAttempts false rather than an error. */

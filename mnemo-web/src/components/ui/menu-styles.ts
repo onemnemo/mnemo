@@ -20,6 +20,16 @@ export function itemClass(danger?: boolean, emphasis?: boolean): string {
   )
 }
 
+export function subTriggerClass(emphasis?: boolean): string {
+  return cn(
+    ITEM_CLASS,
+    "text-ink-2 data-[highlighted]:bg-frame-hover data-[highlighted]:text-ink data-[state=open]:bg-frame-hover data-[state=open]:text-ink",
+    emphasis && "font-medium text-ink",
+  )
+}
+
+/** The square for a check mark. An empty one is kept to line up the labels. */
+export const CHECK_SLOT_CLASS = "grid size-[14px] shrink-0 place-items-center"
 export const ICON_CLASS = "text-ink-3 transition-colors duration-[var(--duration-instant)] group-data-[highlighted]/item:text-ink-2"
 export const HINT_CLASS = "text-[12px] text-ink-3 tabular-nums"
 export const SEPARATOR_CLASS = "mx-1 my-1 h-px bg-line-soft"

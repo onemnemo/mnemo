@@ -1,6 +1,6 @@
 // Offsets are UTF-16 code units local to the segment. A check answers 503 while a dictionary loads so callers skip those segments.
 
-import { apiFetch, apiSend } from '@/api/client';
+import { apiFetch, apiSend, jsonBody } from '@/api/client';
 import type {
   NoteIgnores,
   NoteProofing,
@@ -61,12 +61,7 @@ function sendJson<T>(
   body: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  return transport.json<T>(path, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal,
-  });
+  return transport.json<T>(path, { ...jsonBody(body, method), signal });
 }
 
 function noteLanguagesPath(noteId: string): string {

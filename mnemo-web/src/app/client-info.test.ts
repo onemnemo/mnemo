@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const client = vi.hoisted(() => ({ apiSend: vi.fn() }))
-vi.mock("@/api/client", () => client)
+vi.mock("@/api/client", async (original) => ({ ...(await original<object>()), ...client }))
 
 const { reportClientInfo } = await import("./client-info")
 

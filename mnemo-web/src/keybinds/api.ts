@@ -1,4 +1,4 @@
-import { apiFetch, apiSend } from "@/api/client"
+import { apiFetch, apiSend, jsonBody } from "@/api/client"
 
 import type { Keybind, KeybindBinding } from "./types"
 
@@ -12,11 +12,7 @@ export function putKeybindOverride(
   bindings: KeybindBinding[],
   enabled = true,
 ): Promise<void> {
-  return apiSend(`/keybinds/${encodeURIComponent(actionId)}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ enabled, bindings }),
-  })
+  return apiSend(`/keybinds/${encodeURIComponent(actionId)}`, jsonBody({ enabled, bindings }, "PUT"))
 }
 
 export function deleteKeybindOverride(actionId: string): Promise<void> {

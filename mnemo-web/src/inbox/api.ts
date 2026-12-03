@@ -1,7 +1,7 @@
 import { useEffect } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { apiFetch, apiSend, ApiError } from "@/api/client"
+import { apiFetch, apiSend, ApiError, jsonBody } from "@/api/client"
 import { onAppEvent } from "@/events/subscribers"
 import { EventType } from "@/events/types"
 
@@ -40,5 +40,5 @@ export const useArchiveRead = () => useInboxMutation(() => apiSend("/inbox/archi
 
 // The title and detail arrive already worded.
 export function postInboxReport(report: { kind: ReportKind; title: string; detail: string | null }): Promise<void> {
-  return apiSend("/inbox", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) })
+  return apiSend("/inbox", jsonBody(report))
 }

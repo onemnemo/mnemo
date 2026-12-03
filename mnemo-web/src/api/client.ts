@@ -19,6 +19,18 @@ export class ApiError extends Error {
   }
 }
 
+/** The host answered 404. */
+export const isMissing = (error: unknown): boolean => error instanceof ApiError && error.status === 404
+
+export function jsonBody(body: unknown, method = "POST"): RequestInit {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+}
+
+/** One retry, but none for a 404. A missing item does not come back on a retry. */
+export function retryUnlessMissing(count: number, error: Error): boolean {
+  return count < 1 && !isMissing(error)
+}
+
 interface ApiErrorBody {
   error?: string
   message?: string

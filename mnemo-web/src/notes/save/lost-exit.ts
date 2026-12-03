@@ -1,4 +1,4 @@
-import { apiSend } from '@/api/client';
+import { apiSend, jsonBody } from '@/api/client';
 import { shutdownTimeLeftMs } from '@/app/shutdown';
 import { useI18nStore } from '@/i18n/store';
 import { createTranslate } from '@/i18n/translate';
@@ -10,6 +10,8 @@ export type LostSaveTrigger = 'close' | 'shutdown';
 
 export type LostSaveVerdict = 'failed' | 'conflict' | 'incomplete';
 
+// The window waits 10 seconds for all of this (see app/shutdown.ts). The second save gets at most 3 of them and
+// the report at most 2. The margins leave time to send the report and to answer the host.
 export const EXIT_RETRY_WAIT_MS = 3_000;
 
 export const EXIT_REPORT_MARGIN_MS = 500;
@@ -88,10 +90,8 @@ export async function reportLostSave(
   try {
     await Promise.race([
       apiSend('/app/save-lost', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         // Only the identifier is sent because titles may hold private content.
-        body: JSON.stringify({ noteId, verdict, trigger }),
+        ...jsonBody({ noteId, verdict, trigger }),
         signal: abort.signal,
       }),
       expiry,

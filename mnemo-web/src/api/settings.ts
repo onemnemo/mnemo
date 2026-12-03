@@ -1,4 +1,4 @@
-import { apiFetch, apiSend } from "@/api/client"
+import { apiFetch, apiSend, jsonBody } from "@/api/client"
 
 // The backend maps this lowercase theme id to the name it stores.
 export interface AppSettings {
@@ -11,11 +11,7 @@ export function fetchAppSettings(): Promise<AppSettings> {
 }
 
 function putSetting(path: string, value: string): Promise<void> {
-  return apiSend(path, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ value }),
-  })
+  return apiSend(path, jsonBody({ value }, "PUT"))
 }
 
 export function putTheme(theme: string): Promise<void> {

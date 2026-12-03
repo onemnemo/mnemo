@@ -9,19 +9,7 @@ import { errorText, reportError, resetReportErrorForTests } from "./report-error
 import { useToastStore } from "./toast"
 
 const apiSend = vi.hoisted(() => vi.fn())
-vi.mock("@/api/client", () => ({
-  apiSend,
-  ApiError: class ApiError extends Error {
-    status: number
-    code?: string
-    constructor(message: string, status: number, code?: string) {
-      super(message)
-      this.name = "ApiError"
-      this.status = status
-      this.code = code
-    }
-  },
-}))
+vi.mock("@/api/client", async (original) => ({ ...(await original<object>()), apiSend }))
 
 beforeEach(() => {
   apiSend.mockReset()

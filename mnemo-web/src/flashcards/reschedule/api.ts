@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { apiFetch, apiSend, ApiError } from "@/api/client"
+import { apiFetch, apiSend, ApiError, jsonBody } from "@/api/client"
 import type { NewQueueDto, RepositionCardsDto, ResetCardsDto, SetCardsDueDto } from "@/api/types"
 
 import { deckKey, libraryKey } from "../api"
@@ -9,14 +9,6 @@ import type { RescheduleRequest } from "./reschedule"
 
 // Prefix of every deck's card key. A mutation reaches every open deck.
 const everyDeckKey = ["flashcards", "deck"] as const
-
-function json(body: unknown): RequestInit {
-  return {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }
-}
 
 export function rescheduleCall(request: RescheduleRequest): { path: string; body: SetCardsDueDto | ResetCardsDto | RepositionCardsDto } {
   switch (request.mode) {
@@ -41,7 +33,7 @@ export function useRescheduleCards() {
   return useMutation<unknown, ApiError, RescheduleRequest>({
     mutationFn: (request) => {
       const { path, body } = rescheduleCall(request)
-      return apiSend(path, json(body))
+      return apiSend(path, jsonBody(body))
     },
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: browseKey })

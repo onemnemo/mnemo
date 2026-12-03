@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 
-import { apiFetch, apiSend, ApiError } from "@/api/client"
+import { apiFetch, apiSend, ApiError, jsonBody } from "@/api/client"
 import { exportRequest, saveServerExport, type ExportOutcome, type ExportRequest } from "@/api/export-file"
 import type {
   MindmapTransferExportDto,
@@ -35,19 +35,11 @@ export function discardMindmapUpload(uploadId: string): Promise<void> {
 }
 
 export function runMindmapImport(body: MindmapTransferImportDto): Promise<MindmapTransferImportResultDto> {
-  return apiFetch<MindmapTransferImportResultDto>("/mindmaps/transfer/import", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  })
+  return apiFetch<MindmapTransferImportResultDto>("/mindmaps/transfer/import", jsonBody(body))
 }
 
 export function runMindmapExport(body: MindmapTransferExportDto, save: ExportRequest): Promise<ExportOutcome> {
   return saveServerExport(save, (grant) =>
-    exportRequest("/mindmaps/transfer/export", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...body, grant }),
-    }),
+    exportRequest("/mindmaps/transfer/export", jsonBody({ ...body, grant })),
   )
 }

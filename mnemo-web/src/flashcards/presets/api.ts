@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { apiFetch, apiSend, ApiError } from "@/api/client"
+import { apiFetch, apiSend, ApiError, jsonBody } from "@/api/client"
 import type { DeckSummaryDto, OptimizeWeightsDto, PresetDto, SavePresetDto } from "@/api/types"
 
 import { deckKey } from "../deck/api"
@@ -26,20 +26,12 @@ export function useDeckPresetQuery(deckId: string | null) {
   })
 }
 
-function json(body: unknown): RequestInit {
-  return {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }
-}
-
 export function createPreset(body: SavePresetDto): Promise<PresetDto> {
-  return apiFetch<PresetDto>("/presets", json(body))
+  return apiFetch<PresetDto>("/presets", jsonBody(body))
 }
 
 export function updatePreset(presetId: string, body: SavePresetDto): Promise<PresetDto> {
-  return apiFetch<PresetDto>(`/presets/${presetId}`, { ...json(body), method: "PUT" })
+  return apiFetch<PresetDto>(`/presets/${presetId}`, jsonBody(body, "PUT"))
 }
 
 export function deletePreset(presetId: string): Promise<void> {
@@ -52,14 +44,11 @@ export function optimizePreset(presetId: string, signal?: AbortSignal): Promise<
 }
 
 export function applyPresetWeights(presetId: string, weights: number[] | null): Promise<PresetDto> {
-  return apiFetch<PresetDto>(`/presets/${presetId}/weights`, {
-    ...json({ weights }),
-    method: "PUT",
-  })
+  return apiFetch<PresetDto>(`/presets/${presetId}/weights`, jsonBody({ weights }, "PUT"))
 }
 
 export function assignDeckPreset(deckId: string, presetId: string): Promise<void> {
-  return apiSend(`/decks/${deckId}/preset`, json({ presetId }))
+  return apiSend(`/decks/${deckId}/preset`, jsonBody({ presetId }))
 }
 
 // Naming the affected caches needs every bound deck. Use the root key instead.

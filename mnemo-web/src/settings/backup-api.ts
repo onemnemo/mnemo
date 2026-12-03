@@ -1,4 +1,4 @@
-import { apiFetch, apiFetchOptional, apiSend } from "@/api/client"
+import { apiFetch, apiFetchOptional, apiSend, jsonBody } from "@/api/client"
 import { exportRequest } from "@/api/export-file"
 
 export interface BackupContents {
@@ -46,35 +46,19 @@ export interface RestoreStatus {
 }
 
 export function requestBackupExport(grant: string | null): Promise<Response> {
-  return exportRequest("/backups/export", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ grant }),
-  })
+  return exportRequest("/backups/export", jsonBody({ grant }))
 }
 
 export function selectBackup(title: string): Promise<BackupSelection> {
-  return apiFetch<BackupSelection>("/backups/select", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title }),
-  })
+  return apiFetch<BackupSelection>("/backups/select", jsonBody({ title }))
 }
 
 export function stageBackupRestore(grant: string): Promise<RestoreStage> {
-  return apiFetch<RestoreStage>("/backups/restore", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ grant }),
-  })
+  return apiFetch<RestoreStage>("/backups/restore", jsonBody({ grant }))
 }
 
 export function restartForBackupRestore(operationId: string): Promise<void> {
-  return apiSend("/backups/restore/restart", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ operationId }),
-  })
+  return apiSend("/backups/restore/restart", jsonBody({ operationId }))
 }
 
 export function getBackupRestoreState(operationId: string): Promise<RestoreState> {

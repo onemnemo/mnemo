@@ -1,4 +1,4 @@
-import { apiFetch, apiSend } from "@/api/client"
+import { apiFetch, apiSend, jsonBody } from "@/api/client"
 
 import type { UpdateLaunchNotice, UpdateStatus } from "./types"
 
@@ -8,11 +8,7 @@ export function fetchUpdateStatus(): Promise<UpdateStatus> {
 
 // A check the user pressed is never declined so it passes false.
 export function requestUpdateCheck(automatic: boolean): Promise<UpdateStatus> {
-  return apiFetch<UpdateStatus>("/updates/check", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ automatic }),
-  })
+  return apiFetch<UpdateStatus>("/updates/check", jsonBody({ automatic }))
 }
 
 // A second call in the same run returns null so a reload cannot repeat a toast.
