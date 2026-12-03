@@ -328,7 +328,12 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       },
     });
     if (chrome) chrome.update(element);
-    else chrome = mountPortalNodeView(services.portals, element, { className: `${ROOT}-chrome` });
+    else {
+      chrome = mountPortalNodeView(services.portals, element, {
+        className: `${ROOT}-chrome`,
+        near: dom,
+      });
+    }
     // The frame is rebuilt on a window or reference change. The mount therefore moves onto it.
     if (chrome.dom.parentNode !== frameEl) frameEl.appendChild(chrome.dom);
   }

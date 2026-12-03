@@ -178,7 +178,10 @@ export function codeBlockView(
       chrome.update(element);
       return;
     }
-    chrome = mountPortalNodeView(services.portals, element, { className: `${ROOT}-chrome-mount` });
+    chrome = mountPortalNodeView(services.portals, element, {
+      className: `${ROOT}-chrome-mount`,
+      near: dom,
+    });
     frame.insertBefore(chrome.dom, scroll);
   }
 

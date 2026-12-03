@@ -238,6 +238,10 @@
   height: 36px;
   padding: 0 6px;
 }
+/* Holds the header height until the lazy chrome mounts. */
+.notes-doc .notes-code-chrome-mount:empty {
+  height: 36px;
+}
 .notes-doc .notes-code-static-header {
   padding: 0 14px;
   font-family: var(--font-sans);

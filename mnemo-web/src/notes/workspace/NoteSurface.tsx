@@ -102,7 +102,7 @@ export function NoteSurface({
     [noteId],
   );
 
-  const portals = useMemo(() => createPortalRegistry(), []);
+  const portals = useMemo(() => createPortalRegistry({ lazyRoot: () => scrollRef.current }), []);
   const viewServices = { ...services, portals };
 
   const { ref, saveState, view, save, status } = useNoteSession({
