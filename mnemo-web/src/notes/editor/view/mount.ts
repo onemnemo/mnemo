@@ -17,6 +17,11 @@ const DEFAULT_CHUNK_THRESHOLD = 2000;
 const DEFAULT_FIRST_CHUNK_SIZE = 40;
 const DEFAULT_CHUNK_SIZE = 250;
 
+// Shells are cheap to build, so a windowed note starts later and appends in larger steps.
+const WINDOWED_CHUNK_THRESHOLD = 300;
+const WINDOWED_FIRST_CHUNK_SIZE = 120;
+const WINDOWED_CHUNK_SIZE = 800;
+
 // The first append waits for the first paint and later ones yield to input between slices.
 function defaultSchedule(run: () => void, first: boolean): void {
   if (first && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(run, 0));
@@ -66,9 +71,9 @@ export function mountEditor(options: MountEditorOptions): MountedEditor {
   const children: PMNode[] = [];
   options.state.doc.forEach((child) => children.push(child));
 
-  const threshold = options.chunkThreshold ?? DEFAULT_CHUNK_THRESHOLD;
+  const threshold = options.chunkThreshold ?? (windowing ? WINDOWED_CHUNK_THRESHOLD : DEFAULT_CHUNK_THRESHOLD);
   const chunking = children.length > threshold;
-  const firstChunkSize = options.firstChunkSize ?? DEFAULT_FIRST_CHUNK_SIZE;
+  const firstChunkSize = options.firstChunkSize ?? (windowing ? WINDOWED_FIRST_CHUNK_SIZE : DEFAULT_FIRST_CHUNK_SIZE);
 
   const initialState = chunking
     ? EditorState.create({
@@ -127,7 +132,7 @@ export function mountEditor(options: MountEditorOptions): MountedEditor {
   }
 
   if (chunking) {
-    const chunkSize = options.chunkSize ?? DEFAULT_CHUNK_SIZE;
+    const chunkSize = options.chunkSize ?? (windowing ? WINDOWED_CHUNK_SIZE : DEFAULT_CHUNK_SIZE);
     const schedule = options.schedule ?? defaultSchedule;
     for (let i = firstChunkSize; i < children.length; i += chunkSize) {
       pending.push(children.slice(i, i + chunkSize));
