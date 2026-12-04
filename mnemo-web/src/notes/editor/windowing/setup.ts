@@ -3,13 +3,15 @@ import type { BlockRegistry } from '../registry/build';
 import { heightEstimator, NOTE_CONTENT_WIDTH } from '../view/reserved-height';
 import { initialRange } from './controller';
 import { WindowingContext } from './context';
+import { documentEdgeKeymap } from './edge-keys';
 import { windowingPlugin } from './live-plugin';
 
 export function createWindowingContext(registry: BlockRegistry): WindowingContext {
   return new WindowingContext(heightEstimator(registry, NOTE_CONTENT_WIDTH));
 }
 
+// Ahead of the editor keymaps so the document edge keys are answered before the native motion.
 export function windowingPlugins(ctx: WindowingContext): Plugin[] {
   const height = typeof window === 'undefined' ? 900 : window.innerHeight;
-  return [windowingPlugin(ctx, initialRange(height))];
+  return [windowingPlugin(ctx, initialRange(height)), documentEdgeKeymap()];
 }

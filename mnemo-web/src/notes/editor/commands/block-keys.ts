@@ -8,6 +8,8 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { asOwnUndoStep } from '../history';
 import { liveChordAction } from './live-chord';
 import { deepestBlockAt } from '../pipeline/block-locate';
+import { ensureRealized } from '../pipeline/ensure-realized';
+import { windowingOf } from '../windowing/live-plugin';
 import type { BlockRegistry } from '../registry/build';
 import { duplicateBlockRun, locateBlock, moveBlockRun, type BlockLocation } from '../chrome/block-commands';
 import { orderedSids, selectableEntries, sidsWithin } from '../../selection/block-selection';
@@ -123,6 +125,8 @@ export function markedRun(state: EditorState, registry: BlockRegistry, selected:
 }
 
 function reveal(view: EditorView, pos: number): void {
+  // A block that is a shell is made live and scrolled to first, and a nested one is then found inside it.
+  if (windowingOf(view)) ensureRealized(view, pos, { scroll: true });
   const dom = view.nodeDOM(pos);
   if (dom instanceof HTMLElement) dom.scrollIntoView?.({ block: 'nearest' });
 }

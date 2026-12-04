@@ -4,6 +4,7 @@ import type { RefObject } from 'react';
 import type { EditorView } from 'prosemirror-view';
 
 import type { BlockRegistry } from '../editor/registry/build';
+import { SHELL_ATTRIBUTE } from '../editor/windowing/shell-views';
 import { getBlockSelection, subscribeBlockSelection } from './block-selection-plugin';
 import { coveredBlockRanges } from './delete-selected';
 import { firstRowTouching, lastRowTouching, marqueeRows } from './marquee-hit';
@@ -59,6 +60,11 @@ function measureBands(
     if (!row.sids.some((sid) => selected.has(sid))) continue;
     // A partly covered row follows the delete plan so the highlight matches Backspace.
     const end = rows[index + 1]?.pos ?? view.state.doc.content.size;
+    // A shell has no content to size a partial band from, so the whole row stands in until the block is live.
+    if (root.children[index].hasAttribute(SHELL_ATTRIBUTE)) {
+      entries.push({ rect: toRect(root.children[index]), row: index });
+      continue;
+    }
     for (const range of coveredWithin(row.pos, end)) {
       const el = view.nodeDOM(range.from);
       if (el instanceof HTMLElement) entries.push({ rect: toRect(el), row: index });

@@ -5,6 +5,7 @@ import { TextSelection } from 'prosemirror-state';
 
 import type { RefObject } from 'react';
 import type { BlockRegistry } from '../editor/registry/build';
+import { SHELL_ATTRIBUTE } from '../editor/windowing/shell-views';
 import { type BlockSelection, sameBlockSelection } from './block-selection';
 import { clearBlockSelection, getBlockSelection, setBlockSelection } from './block-selection-plugin';
 import {
@@ -113,6 +114,11 @@ export function BlockSelectionOverlay({
         const row = rows[index];
         if (!row.cellChildren) {
           if (rectsIntersect(vBand, rectOf(index))) add(row.sids);
+          continue;
+        }
+        // A shell has no cells to test, so the band takes the whole row it crosses.
+        if (root.children[index].hasAttribute(SHELL_ATTRIBUTE)) {
+          if (rectsIntersect(vBand, rectOf(index))) for (const child of row.cellChildren) add(child.sids);
           continue;
         }
         for (const child of row.cellChildren) {
