@@ -6,6 +6,9 @@ import type { EditorHandle } from '../../authority/handle';
 import type { BlockRegistry } from '../registry/build';
 import type { EditorServices } from '../registry/types';
 import { createViewHandle } from './handle';
+import { attachWindowing } from '../windowing/controller';
+import { liveStateOf } from '../windowing/live-plugin';
+import { wrapForWindowing } from '../windowing/shell-views';
 import { resolveServices, toNodeViews } from './nodeviews';
 import { hideFromReactSelection } from './react-selection';
 import { installTopLevelUpdate } from './top-level-update';
@@ -56,7 +59,9 @@ export interface MountedEditor {
 
 export function mountEditor(options: MountEditorOptions): MountedEditor {
   const services = resolveServices(options.services);
-  const nodeViews = toNodeViews(options.registry, services, { reserveHeights: options.reserveHeights });
+  const windowing = liveStateOf(options.state)?.ctx ?? null;
+  const plainViews = toNodeViews(options.registry, services, { reserveHeights: options.reserveHeights });
+  const nodeViews = windowing ? wrapForWindowing(plainViews, options.registry, windowing) : plainViews;
 
   const children: PMNode[] = [];
   options.state.doc.forEach((child) => children.push(child));
@@ -83,6 +88,7 @@ export function mountEditor(options: MountEditorOptions): MountedEditor {
   });
   installTopLevelUpdate(view);
   hideFromReactSelection(view.dom);
+  const windowed = windowing ? attachWindowing(view, windowing) : null;
   const viewHandle = createViewHandle(view);
 
   let destroyed = false;
@@ -149,6 +155,7 @@ export function mountEditor(options: MountEditorOptions): MountedEditor {
     destroy(): void {
       if (destroyed) return;
       destroyed = true;
+      windowed?.destroy();
       view.dom.removeEventListener('focus', onFirstTouch, true);
       view.dom.removeEventListener('pointerdown', onFirstTouch, true);
       view.dom.removeEventListener('keydown', onFirstTouch, true);

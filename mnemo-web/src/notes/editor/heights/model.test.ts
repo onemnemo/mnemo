@@ -124,3 +124,24 @@ describe('HeightModel', () => {
     expect(model.takeDirty().sids).toEqual([]);
   });
 });
+
+describe('HeightModel change log', () => {
+  it('lists the indices changed since the last call, once', () => {
+    const nodes = nodesOf(5);
+    const model = modelFor(nodes);
+    model.takeChanged();
+    const edited = [...nodes];
+    edited[3] = nodesOf(1, 'Heading2')[0];
+    model.setNodes(edited);
+    expect(model.takeChanged()).toEqual([3]);
+    expect(model.takeChanged()).toEqual([]);
+  });
+
+  it('answers the height of a node without knowing where it is', () => {
+    const nodes = nodesOf(3);
+    const model = modelFor(nodes);
+    expect(model.heightOfNode(nodes[1])).toBe(30);
+    model.record(1, 44.5);
+    expect(model.heightOfNode(nodes[1])).toBe(44.5);
+  });
+});

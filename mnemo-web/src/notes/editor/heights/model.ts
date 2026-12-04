@@ -30,6 +30,7 @@ export class HeightModel {
   private estimates = new WeakMap<PMNode, number>();
   private readonly margins = new Map<string, Margins>();
   private readonly dirtyRows = new Map<string, HeightRow>();
+  private changedIndices = new Set<number>();
   private estimate: (node: PMNode) => number;
 
   constructor(options: HeightModelOptions) {
@@ -108,8 +109,33 @@ export class HeightModel {
     return this.byNode.get(node);
   }
 
+  // What a block of this node is expected to measure, without a position in the document.
+  heightOfNode(node: PMNode): number {
+    const stored = this.stored(node);
+    if (stored !== undefined) return stored;
+    let estimated = this.estimates.get(node);
+    if (estimated === undefined) {
+      estimated = this.estimate(node);
+      this.estimates.set(node, estimated);
+    }
+    return estimated;
+  }
+
+  // The indices whose node changed since the last call. Document order is shared with the caller, which drains it on every change.
+  takeChanged(): number[] {
+    const taken = [...this.changedIndices].sort((a, b) => a - b);
+    this.changedIndices = new Set();
+    return taken;
+  }
+
   // Returns the indices whose node changed.
   setNodes(next: readonly PMNode[]): number[] {
+    const changed = this.diffNodes(next);
+    for (const i of changed) this.changedIndices.add(i);
+    return changed;
+  }
+
+  private diffNodes(next: readonly PMNode[]): number[] {
     const previous = this.nodes;
     let head = 0;
     const shared = Math.min(previous.length, next.length);
