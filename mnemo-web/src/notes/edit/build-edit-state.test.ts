@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { TextSelection, type EditorState } from 'prosemirror-state';
-import type { DecorationSet } from 'prosemirror-view';
+import { TextSelection } from 'prosemirror-state';
+import { listNumberKey } from '../editor/pipeline/list-numbers';
 
 import { buildNoteEditState, editorPlugins } from './build-edit-state';
 import { editorSchema } from '../editor/schema';
@@ -92,21 +92,14 @@ describe('editorPlugins wiring', () => {
     expect(allBold).toBe(true);
   });
 
-  it('wires the numbered-list decoration so ordered items get numbers', () => {
+  it('wires the numbered-list plugin so ordered items get numbers', () => {
     const result = buildNoteEditState([
       block('NumberedList', [span('a')]),
       block('NumberedList', [span('b')]),
     ]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    const state = result.state;
-    const decorated = state.plugins
-      .filter((p) => p.props && (p.props as { decorations?: unknown }).decorations)
-      .map((p) =>
-        (p.props as unknown as { decorations(s: EditorState): DecorationSet | undefined }).decorations(state),
-      )
-      .filter((set): set is DecorationSet => set != null && set.find().length > 0);
-    expect(decorated[0].find()).toHaveLength(2);
+    expect(listNumberKey.getState(result.state)?.labels.size).toBe(2);
   });
 
   it('wires the markdown input trigger so "# " converts a paragraph to a heading', () => {

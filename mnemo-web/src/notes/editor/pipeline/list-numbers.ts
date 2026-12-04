@@ -1,12 +1,14 @@
-import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
-import { Decoration, DecorationSet } from 'prosemirror-view';
+import { Plugin, PluginKey } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
 import { isListItem } from '../blocks/shared';
 import { listStartOf, storedListStart } from '../blocks/list-start';
 import { onlyEditsText } from './text-only-steps';
+import { createLabelSheet, type ItemLabel } from './list-label-sheet';
 
 export interface ListNumbering {
-  readonly decorations: DecorationSet;
+  /** Label by block sid. A block with no sid yet has none. */
+  readonly labels: ReadonlyMap<string, ItemLabel>;
   readonly anyStart: boolean;
 }
 
@@ -42,7 +44,7 @@ function romanLabel(index: number): string {
   return out;
 }
 
-// The stylesheet appends the period.
+// The label sheet appends the period.
 export function listLabel(index: number, depth: number): string {
   switch (depth % 3) {
     case 1:
@@ -110,51 +112,61 @@ export function forEachNumbered(doc: PMNode, visit: NumberedVisitor): void {
   walk(doc, 0, 0, fresh());
 }
 
-export function listNumberDecorations(doc: PMNode): Decoration[] {
-  return collect(doc).decorations;
-}
-
-function collect(doc: PMNode): { decorations: Decoration[]; anyStart: boolean } {
-  const items: { from: number; to: number; label: string; run: number }[] = [];
+/** Every numbered item in order. A letter label keeps the default width, as it only appears nested and can grow leftward. */
+export function listItemLabels(doc: PMNode): ItemLabel[] {
+  const items: { sid: string; text: string; run: number }[] = [];
   const widest = new Map<number, number>();
-  let anyStart = false;
-  forEachNumbered(doc, (node, pos, _index, number, depth, run) => {
-    if (!anyStart && storedListStart(node.attrs.meta) !== null) anyStart = true;
-    const label = listLabel(number, depth);
-    items.push({ from: pos, to: pos + node.nodeSize, label, run });
-    if (depth % 3 === 0) widest.set(run, Math.max(widest.get(run) ?? 0, label.length));
+  forEachNumbered(doc, (node, _pos, _index, number, depth, run) => {
+    const text = listLabel(number, depth);
+    const sid: unknown = node.attrs.sid;
+    items.push({ sid: typeof sid === 'string' ? sid : '', text, run });
+    if (depth % 3 === 0) widest.set(run, Math.max(widest.get(run) ?? 0, text.length));
   });
   // Digits share one width, so a decimal run is sized by its widest label and the text of 9 and 10 lines up.
-  // Letter labels vary in width and only appear nested, where growing leftward stays inside the block.
-  const decorations = items.map(({ from, to, label, run }) => {
-    const chars = widest.get(run);
-    return Decoration.node(from, to, chars === undefined
-      ? { 'data-list-number': label }
-      : { 'data-list-number': label, style: `--list-label-chars: ${String(chars)}` });
-  });
-  return { decorations, anyStart };
+  return items.map(({ sid, text, run }) => ({ sid, text, chars: widest.get(run) ?? 1 }));
+}
+
+export function listNumberLabels(doc: PMNode): string[] {
+  return listItemLabels(doc).map((item) => item.text);
 }
 
 function numberingOf(doc: PMNode): ListNumbering {
-  const { decorations, anyStart } = collect(doc);
-  return { decorations: DecorationSet.create(doc, decorations), anyStart };
+  const labels = new Map<string, ItemLabel>();
+  for (const item of listItemLabels(doc)) if (item.sid !== '') labels.set(item.sid, item);
+  let anyStart = false;
+  forEachNumbered(doc, (node) => {
+    if (!anyStart && storedListStart(node.attrs.meta) !== null) anyStart = true;
+  });
+  return { labels, anyStart };
 }
 
+let scopes = 0;
+
+// Labels live in a sheet of their own so a keystroke never touches the document's decorations.
 export function numberedListPlugin(): Plugin<ListNumbering> {
+  const scope = String(++scopes);
   return new Plugin<ListNumbering>({
     key: listNumberKey,
     state: {
       init: (_config, state) => numberingOf(state.doc),
       apply(tr, old, _oldState, newState) {
-        if (!tr.docChanged) return old;
-        if (onlyEditsText([tr])) return { decorations: old.decorations.map(tr.mapping, tr.doc), anyStart: old.anyStart };
+        if (!tr.docChanged || onlyEditsText([tr])) return old;
         return numberingOf(newState.doc);
       },
     },
     props: {
-      decorations(this: Plugin<ListNumbering>, state: EditorState) {
-        return this.getState(state)?.decorations;
-      },
+      attributes: { 'data-list-scope': scope },
+    },
+    view(view: EditorView) {
+      const sheet = createLabelSheet(view.dom.ownerDocument, scope);
+      sheet.sync(listNumberKey.getState(view.state)?.labels ?? new Map());
+      return {
+        update(next, prev) {
+          const now = listNumberKey.getState(next.state);
+          if (now && now !== listNumberKey.getState(prev)) sheet.sync(now.labels);
+        },
+        destroy: () => sheet.destroy(),
+      };
     },
   });
 }

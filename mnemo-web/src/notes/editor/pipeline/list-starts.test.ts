@@ -40,12 +40,8 @@ describe('a list that starts past one', () => {
   it('paints the same numbers in the read view', () => {
     const read = buildNoteReadState(eightNineTen());
     if (!read.ok) throw new Error('fixture did not build');
-    const painted = listNumberKey.getState(read.state)!.decorations.find();
-    expect(painted.map((d) => (d as unknown as { type: { attrs: Record<string, string> } }).type.attrs['data-list-number'])).toEqual([
-      '8',
-      '9',
-      '10',
-    ]);
+    // The plugin's own state, so the test fails if the read view stops mounting it.
+    expect([...(listNumberKey.getState(read.state)?.labels.values() ?? [])].map((item) => item.text)).toEqual(['8', '9', '10']);
   });
 
   it('shows an old note whose items all store a number from 1, also once reordered', () => {
@@ -261,15 +257,13 @@ describe('two runs meeting', () => {
 });
 
 describe('typing in a long numbered note', () => {
-  it('appends nothing and maps the numbers rather than rebuilding them', () => {
+  it('appends nothing and keeps the numbering state rather than rebuilding it', () => {
     const before = caretIn(mount(eightNineTen()).state, 'nine', 4);
     const tr = before.tr.insertText('!');
     const { state, transactions } = before.applyTransaction(tr);
     expect(transactions).toHaveLength(1);
     expect(labels(state)).toEqual(['8', '9', '10']);
-    expect(listNumberKey.getState(state)!.decorations.find().map((d) => d.from)).toEqual(
-      listNumberKey.getState(before)!.decorations.find().map((d) => tr.mapping.map(d.from)),
-    );
+    expect(listNumberKey.getState(state)).toBe(listNumberKey.getState(before));
   });
 });
 

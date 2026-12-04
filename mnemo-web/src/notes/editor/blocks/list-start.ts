@@ -25,3 +25,8 @@ export function withListStart(meta: unknown, start: number | null): Record<strin
   else next[LIST_START_KEY] = start;
   return next;
 }
+
+/** The class the label sheet styles. */
+export function listItemClass(sid: string): string {
+  return `nl-${sid}`;
+}
