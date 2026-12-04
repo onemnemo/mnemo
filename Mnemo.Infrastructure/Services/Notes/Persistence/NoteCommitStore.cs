@@ -61,6 +61,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
                 cmd.CommandText =
                     "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;" +
                     "CREATE TABLE IF NOT EXISTS Storage (Key TEXT PRIMARY KEY, Value TEXT);" +
+                    HeightsCreateSql +
                     LibrarySchema.CreateSql;
                 await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -294,6 +295,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
             await DeleteValueAsync(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
             await DeleteValueAsync(conn, tx, CommitKey(noteId), ct).ConfigureAwait(false);
+            await DeleteHeightsAsync(conn, tx, [noteId], ct).ConfigureAwait(false);
             if (removed)
                 await WriteValueAsync(conn, tx, IndexKey, index, ct).ConfigureAwait(false);
 

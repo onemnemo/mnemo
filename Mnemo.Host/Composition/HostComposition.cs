@@ -138,6 +138,7 @@ public static class HostComposition
         services.AddSingleton<NoteCommitStore>();
         services.AddSingleton<INoteCommitStore>(sp => sp.GetRequiredService<NoteCommitStore>());
         services.AddSingleton<INoteTrashStore>(sp => sp.GetRequiredService<NoteCommitStore>());
+        services.AddSingleton<INoteBlockHeightStore>(sp => sp.GetRequiredService<NoteCommitStore>());
         services.AddSingleton<INoteSummaryStore>(sp => sp.GetRequiredService<NoteCommitStore>());
         services.AddSingleton<INoteSearchSource>(sp => sp.GetRequiredService<NoteCommitStore>());
         services.AddSingleton<INoteSidMigrator, NoteSidMigrator>();

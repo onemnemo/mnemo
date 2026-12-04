@@ -270,6 +270,8 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             await DeleteValueAsync(conn, tx, CommitKey(noteId), ct).ConfigureAwait(false);
         }
 
+        await DeleteHeightsAsync(conn, tx, noteIds, ct).ConfigureAwait(false);
+
         if (changed)
             await WriteValueAsync(conn, tx, IndexKey, index, ct).ConfigureAwait(false);
     }

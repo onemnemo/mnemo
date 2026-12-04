@@ -114,3 +114,13 @@ public sealed record NoteFolderDto(string Id, string Name, string? ParentId, int
         => new(model.FolderId, model.Name, model.ParentId, model.Order);
 }
 
+
+/// <summary>Parallel arrays keep a 4,000 block note to a few tens of kilobytes.</summary>
+public sealed record NoteBlockHeightsDto(IReadOnlyList<string> Sids, IReadOnlyList<long> Hashes, IReadOnlyList<double> Heights);
+
+public sealed record PutNoteBlockHeightsDto(
+    int Profile,
+    int Width,
+    IReadOnlyList<string>? Sids,
+    IReadOnlyList<long>? Hashes,
+    IReadOnlyList<double>? Heights);

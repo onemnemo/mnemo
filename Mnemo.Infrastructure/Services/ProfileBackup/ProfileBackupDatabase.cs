@@ -95,6 +95,14 @@ internal static class ProfileBackupDatabase
             await inbox.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        // Heights belong to this machine's engine and window, so a restore starts them over.
+        if (await SqliteCommands.TableExistsAsync(connection, "NoteBlockHeights", cancellationToken).ConfigureAwait(false))
+        {
+            await using var heights = connection.CreateCommand();
+            heights.CommandText = "DELETE FROM NoteBlockHeights";
+            await heights.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         await using (var vacuum = connection.CreateCommand())
         {
             vacuum.CommandText = "VACUUM;";

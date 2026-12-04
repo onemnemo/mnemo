@@ -178,6 +178,8 @@ public static class NoteEndpoints
                 _ => Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'.")),
             };
         }).RequireNotesMigrated().WithMetadata(new RequestSizeLimitAttribute(MaxContentBytes));
+
+        endpoints.MapNoteHeights();
     }
 
     // Walks up the parent chain so a move cannot form a ring that no root walk reaches.

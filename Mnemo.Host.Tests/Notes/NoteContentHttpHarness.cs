@@ -44,6 +44,7 @@ internal sealed class NoteContentHttpHarness : IAsyncDisposable
         builder.Services.AddSingleton<INoteService>(Notes);
         builder.Services.AddSingleton<INoteFolderService>(folders);
         builder.Services.AddSingleton<INoteCommitStore>(Store);
+        builder.Services.AddSingleton<INoteBlockHeightStore>(Store);
         builder.Services.AddSingleton<INoteSidMigrator>(Migrator);
         builder.Services.AddSingleton<ITrashService>(new UnreachableTrashService());
 
