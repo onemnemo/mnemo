@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createEditorSchema } from '../schema';
 import { createDocumentMapper } from '../mapper/document';
 import { defaultTextStyle, type Block, type InlineSpan } from '../../model/types';
@@ -194,6 +194,49 @@ describe('documentPositionOf', () => {
     const endOfFirst = documentPositionOf(projection, 5);
     expect(endOfFirst).not.toBeNull();
     expect(doc.resolve(endOfFirst as number).parent.textContent).toBe('alpha');
+  });
+
+  it('matches a walk from the first block for every offset, with empty and nested blocks', () => {
+    const doc = docOf([
+      blockOf({ spans: [text('alpha')] }),
+      blockOf(),
+      blockOf({
+        type: 'TwoColumn',
+        payload: { kind: 'twoColumn', splitRatio: 0.5 },
+        children: [
+          blockOf({ type: 'ColumnGroup', children: [blockOf({ spans: [text('left')] })] }),
+          blockOf({ type: 'ColumnGroup', children: [blockOf()] }),
+        ],
+      }),
+      blockOf({ type: 'Quote', spans: [text('beta')] }),
+    ]);
+    const projection = projectDocument(doc, registry);
+    const walk = (offset: number): number | null => {
+      let start = 0;
+      for (const block of projection.blocks) {
+        const length = block.module.project.plainText(block.node).length;
+        if (offset <= start + length) return block.pos + block.module.project.positionOf(block.node, offset - start);
+        start += length + 1;
+      }
+      return null;
+    };
+
+    for (let offset = 0; offset <= projection.text.length + 1; offset += 1) {
+      expect(documentPositionOf(projection, offset), `offset ${String(offset)}`).toBe(walk(offset));
+    }
+  });
+
+  it('does not project any block text again to resolve an offset', () => {
+    const blocks = Array.from({ length: 50 }, (_, i) => blockOf({ spans: [text(`line ${String(i)}`)] }));
+    const projection = projectDocument(docOf(blocks), registry);
+    const module = projection.blocks[0].module;
+    const spy = vi.spyOn(module.project, 'plainText');
+    try {
+      for (let offset = 0; offset < projection.text.length; offset += 7) documentPositionOf(projection, offset);
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('returns null past the end rather than clamping into the last block', () => {

@@ -78,6 +78,8 @@ export interface DocumentProjection {
   readonly text: string;
   readonly segments: readonly DocumentSegment[];
   readonly blocks: readonly BlockEntry[];
+  // Where each block's text ends, before its newline, so the next block starts one past it.
+  readonly blockEnds: readonly number[];
 }
 
 const documentProjectionCache = new WeakMap<PMNode, DocumentProjection>();
@@ -89,6 +91,7 @@ export function projectDocument(doc: PMNode, registry: BlockRegistry): DocumentP
   const blocks = walkBlocks(doc, registry);
   const segments: DocumentSegment[] = [];
   const parts: string[] = [];
+  const blockEnds: number[] = [];
   let docOffset = 0;
 
   for (const block of blocks) {
@@ -102,6 +105,7 @@ export function projectDocument(doc: PMNode, registry: BlockRegistry): DocumentP
       });
     }
     parts.push(text);
+    blockEnds.push(docOffset + text.length);
     // Every block adds a separator even the last so offsets never depend on later blocks.
     docOffset += text.length + 1;
   }
@@ -110,6 +114,7 @@ export function projectDocument(doc: PMNode, registry: BlockRegistry): DocumentP
     text: parts.length > 0 ? `${parts.join('\n')}\n` : '',
     segments,
     blocks,
+    blockEnds,
   };
   documentProjectionCache.set(doc, projection);
   return projection;
@@ -117,14 +122,17 @@ export function projectDocument(doc: PMNode, registry: BlockRegistry): DocumentP
 
 // An inline atom projects its LaTeX source yet occupies one position so offsets do not map by addition.
 export function documentPositionOf(projection: DocumentProjection, offset: number): number | null {
-  let docOffset = 0;
-  for (const block of projection.blocks) {
-    const text = block.module.project.plainText(block.node);
-    // Uses less than or equal so an offset at a block end resolves to that block.
-    if (offset <= docOffset + text.length) {
-      return block.pos + block.module.project.positionOf(block.node, offset - docOffset);
-    }
-    docOffset += text.length + 1;
+  const { blocks, blockEnds } = projection;
+  // The first block whose end is at or past the offset, so an offset at a block end resolves to that block.
+  let lo = 0;
+  let hi = blockEnds.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (blockEnds[mid] < offset) lo = mid + 1;
+    else hi = mid;
   }
-  return null;
+  if (lo === blocks.length) return null;
+  const block = blocks[lo];
+  const start = lo === 0 ? 0 : blockEnds[lo - 1] + 1;
+  return block.pos + block.module.project.positionOf(block.node, offset - start);
 }

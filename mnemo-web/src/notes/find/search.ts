@@ -117,7 +117,11 @@ export function searchDocument(
         if (from === null || to === null) continue;
         // A match touching an inline atom has no editable text so it is dropped.
         if (from >= to) continue;
-        if (doc.textBetween(from, to) !== exactText) continue;
+        // Reading from the block avoids a scan of the top-level blocks for every match.
+        const block = blockByPos.get(segment.blockPos);
+        const inside = block !== undefined && from > block.pos && to < block.pos + block.node.nodeSize;
+        const found = inside ? block.node.textBetween(from - block.pos - 1, to - block.pos - 1) : doc.textBetween(from, to);
+        if (found !== exactText) continue;
         matches.push({
           sid: segment.sid,
           kind: segment.kind,

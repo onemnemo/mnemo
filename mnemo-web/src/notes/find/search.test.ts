@@ -48,6 +48,25 @@ function sd(doc: PMNode, query: string, options: FindOptions): FindMatch[] {
 }
 
 describe('searchDocument', () => {
+  it('gives every text match a range that holds its text, in nested blocks and next to atoms', () => {
+    const doc = docOf([
+      blockOf({ spans: [text('one ab two')] }),
+      blockOf({
+        type: 'TwoColumn',
+        payload: { kind: 'twoColumn', splitRatio: 0.5 },
+        children: [
+          blockOf({ type: 'ColumnGroup', children: [blockOf({ spans: [text('ab left ab')] })] }),
+          blockOf({ type: 'ColumnGroup', children: [blockOf({ spans: [text('x'), equation('y'), text('ab')] })] }),
+        ],
+      }),
+      blockOf({ type: 'Quote', spans: [text('AB end')] }),
+    ]);
+
+    const matches = sd(doc, 'ab', INSENSITIVE).filter((m) => m.backing === 'text');
+    expect(matches).toHaveLength(5);
+    for (const match of matches) expect(doc.textBetween(match.from, match.to)).toBe(match.exactText);
+  });
+
   it('finds prose matches, each carrying its block sid and exact text', () => {
     const doc = docOf([
       blockOf({ sid: 'aaaaa', spans: [text('the quick brown fox')] }),

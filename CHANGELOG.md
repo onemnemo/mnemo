@@ -24,6 +24,7 @@ release takes in the sections of its own betas and release candidates.
 
 - **Notes.** Opening a note again while its last save was still running, or after a failed read, could show older text and later save it over the newer text. The note now waits for its latest text.
 - **Notes.** Turning a line that held an equation or fraction into a code block lost the equation after the note was reopened. The code block now keeps it as text.
+- **Notes.** Typing in find no longer freezes a long note. A one-letter search in a 4,000-block note blocked the editor for about 20 seconds and now takes about 1.3 seconds.
 
 ## 0.9.1
 
