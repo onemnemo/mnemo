@@ -127,6 +127,19 @@ describe('attachHeightCache with windowing', () => {
     cache.destroy();
   });
 
+  it('leaves the measuring pass until the scrollbar thumb is let go', async () => {
+    const { editor, registry, ctx } = mountNote(120);
+    api.fetchHeights.mockResolvedValue({ sids: [], hashes: [], heights: [] });
+    ctx.setDragging(true);
+    const cache = attachHeightCache({ view: editor.view, noteId: 'n1', registry, expectedBlocks: 120, windowing: ctx });
+    announceWidth(720);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(cache.stats().exact).toBe(0);
+    ctx.setDragging(false);
+    await vi.waitFor(() => expect(cache.stats().exact).toBe(120));
+    cache.destroy();
+  });
+
   it('keeps rows measured under the windowed layout apart from the other layout', async () => {
     const { editor, registry, ctx } = mountNote(10);
     api.fetchHeights.mockResolvedValue({ sids: [], hashes: [], heights: [] });

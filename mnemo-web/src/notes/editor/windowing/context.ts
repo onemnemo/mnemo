@@ -31,11 +31,29 @@ export class WindowingContext {
   actions: WindowingActions | null = null;
   /** How many blocks the window edges move by. Tests use 1 so a small note still has shells. */
   windowStep: number | undefined;
+  private held = false;
+  private readonly dragEnds = new Set<() => void>();
   private synced: PMNode | null = null;
   private readonly pins = new Map<string, { reasons: Set<string>; index: number }>();
 
   constructor(estimate: (node: PMNode) => number) {
     this.model = new HeightModel({ estimate });
+  }
+
+  /** True while the scrollbar thumb is held. Work that changes heights waits for it to end. */
+  get dragging(): boolean {
+    return this.held;
+  }
+
+  setDragging(on: boolean): void {
+    if (this.held === on) return;
+    this.held = on;
+    if (!on) for (const listener of [...this.dragEnds]) listener();
+  }
+
+  onDragEnd(listener: () => void): () => void {
+    this.dragEnds.add(listener);
+    return () => this.dragEnds.delete(listener);
   }
 
   // Keeps the model on the document the state holds, so every lookup in the same update agrees.

@@ -2,6 +2,7 @@ import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { resolveRenderEngine } from '@/lib/engine';
 import type { RealizeOptions, WindowingContext } from './context';
+import { attachThumbDrag, type ThumbDrag } from './drag';
 import { flushDomObserver } from './dom-observer';
 import { windowIndices, type LiveRange, type SidHint } from './live-set';
 import { liveStateOf, liveTransaction, type LiveMeta } from './live-plugin';
@@ -25,11 +26,15 @@ export interface WindowingController {
 export function attachWindowing(view: EditorView, ctx: WindowingContext): WindowingController {
   const root = view.dom;
   const scroller = scrollParentOf(root);
+  const previousOverflowAnchor = scroller ? scroller.style.overflowAnchor : '';
   const manualAnchor = resolveRenderEngine() === 'webkit';
   let destroyed = false;
   let deferred = false;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let pendingHolds: SidHint[] = [];
+  let drag: ThumbDrag | null = null;
+  let lastTop = scroller ? scroller.scrollTop : 0;
+  let heading = 1;
   let anchor: { index: number; sid: string; top: number } | null = null;
 
   function viewportHeight(): number {
@@ -37,12 +42,16 @@ export function attachWindowing(view: EditorView, ctx: WindowingContext): Window
   }
 
   // The visible span of the editor in the editor's own coordinates, widened by the overscan.
+  // While the thumb is held only the side the scroll is heading to is widened, so the blocks behind do not change height during the drag.
   function viewportRange(): LiveRange {
     const height = viewportHeight();
     const top = scroller ? scroller.getBoundingClientRect().top : 0;
     const editorTop = root.getBoundingClientRect().top;
     const visibleTop = top - editorTop;
     const reach = height * OVERSCAN_VIEWPORTS;
+    if (ctx.dragging) {
+      return { top: visibleTop - (heading < 0 ? reach : 0), bottom: visibleTop + height + (heading > 0 ? reach : 0) };
+    }
     return { top: visibleTop - reach, bottom: visibleTop + height + reach };
   }
 
@@ -60,7 +69,7 @@ export function attachWindowing(view: EditorView, ctx: WindowingContext): Window
   }
 
   function captureAnchor(): void {
-    if (!manualAnchor || !scroller) return;
+    if (!manualAnchor || !scroller || ctx.dragging) return;
     const offset = scroller.getBoundingClientRect().top - root.getBoundingClientRect().top;
     if (ctx.model.count === 0 || offset < 0) {
       anchor = null;
@@ -73,7 +82,7 @@ export function attachWindowing(view: EditorView, ctx: WindowingContext): Window
 
   // Engines without native scroll anchoring need the scroll position moved by hand when the blocks above the viewport change height. The block is found again by position since a swap replaces its element.
   function correctAnchor(): void {
-    if (!manualAnchor || !scroller || !anchor) return;
+    if (!manualAnchor || !scroller || !anchor || ctx.dragging) return;
     const element = root.children[anchor.index];
     if (!element || String(view.state.doc.maybeChild(anchor.index)?.attrs.sid ?? '') !== anchor.sid) return;
     const delta = element.getBoundingClientRect().top - anchor.top;
@@ -108,6 +117,23 @@ export function attachWindowing(view: EditorView, ctx: WindowingContext): Window
   }
 
   function onScroll(): void {
+    const top = scroller ? scroller.scrollTop : 0;
+    if (top !== lastTop) heading = top > lastTop ? 1 : -1;
+    lastTop = top;
+    // A drag may start here, so the refresh already widens the window the way the drag needs.
+    drag?.noteScroll();
+    refresh();
+  }
+
+  function onDragStart(): void {
+    ctx.setDragging(true);
+    if (scroller) scroller.style.overflowAnchor = 'none';
+  }
+
+  function onDragEnd(): void {
+    ctx.setDragging(false);
+    if (scroller) scroller.style.overflowAnchor = manualAnchor ? 'none' : previousOverflowAnchor;
+    // The blocks above get their overscan back and the height work that waited can run.
     refresh();
   }
 
@@ -199,13 +225,13 @@ export function attachWindowing(view: EditorView, ctx: WindowingContext): Window
     event.preventDefault();
   }
 
-  const previousOverflowAnchor = scroller ? scroller.style.overflowAnchor : '';
   const sizeObserver = scroller ? new ResizeObserver(() => refresh()) : null;
   if (scroller) {
     // Scroll anchoring would move the position a second time, on top of the correction made by hand.
     if (manualAnchor) scroller.style.overflowAnchor = 'none';
     scroller.addEventListener('scroll', onScroll, { passive: true });
     sizeObserver?.observe(scroller);
+    drag = attachThumbDrag({ scroller, editor: root, onStart: onDragStart, onEnd: onDragEnd });
   }
   root.addEventListener('pointerover', onPointerOver, true);
   root.addEventListener('pointermove', onPointerOver, true);
@@ -243,7 +269,9 @@ export function attachWindowing(view: EditorView, ctx: WindowingContext): Window
       destroyed = true;
       clearTimeout(retry);
       scroller?.removeEventListener('scroll', onScroll);
-      if (manualAnchor && scroller) scroller.style.overflowAnchor = previousOverflowAnchor;
+      drag?.destroy();
+      ctx.setDragging(false);
+      if (scroller) scroller.style.overflowAnchor = previousOverflowAnchor;
       sizeObserver?.disconnect();
       root.removeEventListener('pointerover', onPointerOver, true);
       root.removeEventListener('pointermove', onPointerOver, true);

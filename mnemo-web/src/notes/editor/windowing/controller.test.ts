@@ -41,6 +41,7 @@ function mount(count: number): Fixture {
   Object.defineProperty(scroller, 'scrollTop', { configurable: true, get: () => scrollTop, set: (v: number) => (scrollTop = v) });
   scroller.getBoundingClientRect = () => new DOMRect(0, 0, 800, VIEWPORT);
   const mounted = mountEditor({ mount: host, state: built.state, registry: built.registry, reserveHeights: true, chunkThreshold: 100000 });
+  open.push(mounted);
   // The editor starts 100px below the top of the scroll content.
   mounted.view.dom.getBoundingClientRect = () => new DOMRect(0, 100 - scrollTop, 700, count * PITCH);
   return {
@@ -55,14 +56,37 @@ function mount(count: number): Fixture {
   };
 }
 
+// Blocks laid out from the model, except that a live block is 20px taller than its shell.
+function layOut(f: Fixture): void {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    if (this === f.scroller) return new DOMRect(0, 0, 800, VIEWPORT);
+    const editorTop = 100 - f.scroller.scrollTop;
+    if (this === f.view.dom) return new DOMRect(0, editorTop, 700, 0);
+    const index = Array.prototype.indexOf.call(f.view.dom.children, this);
+    if (index < 0) return new DOMRect();
+    let top = editorTop;
+    for (let i = 0; i < index; i += 1) top += blockHeight(f.view.dom.children[i]);
+    return new DOMRect(0, top, 700, blockHeight(this));
+  });
+}
+const blockHeight = (el: Element) => (el.hasAttribute('data-shell') ? PITCH : PITCH + 20);
+
 const isShell = (f: Fixture, i: number) => f.view.dom.children[i].hasAttribute('data-shell');
+
+let clock = 0;
 
 beforeEach(() => {
   engine.name = 'chromium';
+  // Half a second passes between reads, so two scripted jumps never look like one drag.
+  clock = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => (clock += 500));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 });
 
+const open: ReturnType<typeof mountEditor>[] = [];
+
 afterEach(() => {
+  for (const editor of open.splice(0)) editor.destroy();
   document.body.replaceChildren();
   vi.unstubAllGlobals();
 });
@@ -191,21 +215,79 @@ describe('windowing controller', () => {
     });
   });
 
-  describe('on an engine without native scroll anchoring', () => {
-    // Blocks laid out from the model, except that a live block is 20px taller than its shell.
-    function layOut(f: Fixture): void {
-      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-        if (this === f.scroller) return new DOMRect(0, 0, 800, VIEWPORT);
-        const editorTop = 100 - f.scroller.scrollTop;
-        if (this === f.view.dom) return new DOMRect(0, editorTop, 700, 0);
-        const index = Array.prototype.indexOf.call(f.view.dom.children, this);
-        if (index < 0) return new DOMRect();
-        let top = editorTop;
-        for (let i = 0; i < index; i += 1) top += blockHeight(f.view.dom.children[i]);
-        return new DOMRect(0, top, 700, blockHeight(this));
-      });
+  describe('while the scrollbar thumb is held', () => {
+    function grab(f: Fixture): void {
+      Object.defineProperty(f.scroller, 'offsetWidth', { configurable: true, value: 810 });
+      Object.defineProperty(f.scroller, 'clientWidth', { configurable: true, value: 800 });
+      f.scroller.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 805, button: 0 }));
     }
-    const blockHeight = (el: Element) => (el.hasAttribute('data-shell') ? PITCH : PITCH + 20);
+    const release = () => window.dispatchEvent(new Event('pointerup'));
+
+    it('widens the window only on the side the scroll is heading to, and restores it at the end', () => {
+      const f = mount(400);
+      grab(f);
+      expect(f.ctx.dragging).toBe(true);
+      f.scrollTo(200 * PITCH + 100);
+      const centre = f.ctx.model.indexAt(200 * PITCH);
+      expect(isShell(f, centre)).toBe(false);
+      expect(isShell(f, f.ctx.model.indexAt(200 * PITCH + 100 + VIEWPORT) + 2)).toBe(false);
+      // Behind the viewport the blocks stay shells until the drag ends.
+      expect(isShell(f, centre - 25)).toBe(true);
+      release();
+      expect(f.ctx.dragging).toBe(false);
+      expect(isShell(f, centre - 25)).toBe(false);
+    });
+
+    it('turns scroll anchoring off for the drag and gives it back after', () => {
+      const f = mount(400);
+      grab(f);
+      expect(f.scroller.style.overflowAnchor).toBe('none');
+      release();
+      expect(f.scroller.style.overflowAnchor).toBe('');
+    });
+
+    it('holds the total height with a spacer until the drag ends', () => {
+      const f = mount(400);
+      grab(f);
+      const beside = f.view.dom.parentElement!;
+      expect(beside.children.length).toBe(2);
+      expect(beside.children[1].hasAttribute('data-windowing')).toBe(false);
+      release();
+      expect(beside.children.length).toBe(1);
+    });
+
+    it('does not move the position by hand on an engine without native anchoring', () => {
+      engine.name = 'webkit';
+      const f = mount(400);
+      layOut(f);
+      f.scrollTo(300 * PITCH);
+      grab(f);
+      // Heading up, the blocks above the viewport are made live and 20px taller.
+      f.scrollTo(150 * PITCH);
+      expect(isShell(f, f.ctx.model.indexAt(150 * PITCH - 100 - VIEWPORT / 2))).toBe(false);
+      expect(f.scroller.scrollTop).toBe(150 * PITCH);
+      release();
+    });
+
+    it('ends a drag that is torn down and gives anchoring back', () => {
+      const f = mount(400);
+      grab(f);
+      expect(f.scroller.style.overflowAnchor).toBe('none');
+      f.destroy();
+      expect(f.ctx.dragging).toBe(false);
+      expect(f.scroller.style.overflowAnchor).toBe('');
+    });
+
+    it('keeps anchoring off after the drag on an engine that anchors by hand', () => {
+      engine.name = 'webkit';
+      const f = mount(400);
+      grab(f);
+      release();
+      expect(f.scroller.style.overflowAnchor).toBe('none');
+    });
+  });
+
+  describe('on an engine without native scroll anchoring', () => {
 
     it('corrects the scroll position when blocks above the viewport change height in a swap', () => {
       engine.name = 'webkit';

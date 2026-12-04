@@ -94,6 +94,9 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let retries = 0;
   let fillWaiters: (() => void)[] = [];
+  const stopDragWatch = windowing?.onDragEnd(() => {
+    if (started && !destroyed) scheduleFill();
+  });
 
   // ProseMirror treats an attribute change it did not make as an edit unless its observer is paused.
   function paused(run: () => void): void {
@@ -389,6 +392,8 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
       scheduleFill();
       return;
     }
+    // Swapping blocks would change heights under a held scrollbar thumb. The end of the drag starts the pass again.
+    if (windowing?.dragging) return;
 
     const batch = windowing ? WINDOWED_FILL_BATCH : FILL_BATCH;
     const todo: number[] = [];
@@ -506,6 +511,7 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
       clearTimeout(flushTimer);
       clearTimeout(widthTimer);
       clearTimeout(editTimer);
+      stopDragWatch?.();
       blockObserver.disconnect();
       widthObserver.disconnect();
       structure.disconnect();
