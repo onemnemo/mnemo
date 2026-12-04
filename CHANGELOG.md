@@ -16,6 +16,10 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+## 0.9.2
+
+Mnemo 0.9.2 fixes find freezing a long note, an equation lost when its line became a code block, and a reopened note that could show older text. Going back to a note you just had open is also faster. Nothing in your data changes, so a profile opened in 0.9.2 still opens in 0.9.1.
+
 ### Changed
 
 - **Notes.** Going back to a note you opened a moment ago and didn't change no longer sets it up again from the start. The block handles and selection overlays appear just after the text.
