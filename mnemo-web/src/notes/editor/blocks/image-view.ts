@@ -25,6 +25,7 @@ import { resizeImageWidth, steppedImageWidth, type ResizeSide } from './image-re
 import { lineText } from './shared';
 import { trackDrag } from '../floating/drag-gesture';
 import { editorText } from '../editor-text';
+import { blockLocal, blockPin } from '../windowing/view-state';
 
 const ROOT = 'notes-image';
 
@@ -129,11 +130,17 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
   /** Drops a fault answer that arrives after the path changed. */
   let loadToken = 0;
   let chrome: PortalNodeView | null = null;
-  /** Presentation only and not stored so a reloaded note starts with empty captions hidden. */
-  let captionOpen = false;
+  /** Presentation only and not stored so a reloaded note starts with empty captions hidden. Kept by block so a rebuilt view shows the same. */
+  const local = blockLocal(view, String(args.node.attrs.sid ?? ''), 'image', () => ({ captionOpen: false }));
   let captionHadCaret = false;
   let captionSid = '';
   let releaseCaption: (() => void) | null = null;
+  const pin = blockPin(view, 'image');
+
+  /** An upload, a failed upload and a resize in progress live in this view, so the block stays live while one is active. */
+  function syncPin(): void {
+    pin.sync(String(currentNode.attrs.sid ?? ''), uploading || uploadFailed || stopResize !== null);
+  }
 
   /** Uses the live position because the node captured at build goes stale. */
   function liveNode(): { pos: number; node: PMNode } | null {
@@ -158,16 +165,16 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
 
   /** An edit reaches the document before this view. The live node is therefore read. */
   function captionVisible(): boolean {
-    return captionOpen || lineText(liveNode()?.node ?? currentNode).length > 0;
+    return local.captionOpen || lineText(liveNode()?.node ?? currentNode).length > 0;
   }
 
   /** A caption with text always shows since content is never hidden. */
   function syncCaption(pos: number, node: PMNode): void {
     const caret = caretInside(pos, node);
     const hasText = lineText(node).length > 0;
-    if (captionOpen && captionHadCaret && !caret && !hasText) captionOpen = false;
+    if (local.captionOpen && captionHadCaret && !caret && !hasText) local.captionOpen = false;
     captionHadCaret = caret;
-    dom.setAttribute('data-caption', captionOpen || hasText ? 'shown' : 'hidden');
+    dom.setAttribute('data-caption', local.captionOpen || hasText ? 'shown' : 'hidden');
     syncCaptionAdd();
   }
 
@@ -202,10 +209,10 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
 
   function toggleCaption(): void {
     if (captionVisible()) {
-      captionOpen = false;
+      local.captionOpen = false;
       clearCaption();
     } else {
-      captionOpen = true;
+      local.captionOpen = true;
       // Focus moves a frame later so the menu has closed and handed focus back first.
       requestAnimationFrame(focusCaption);
     }
@@ -459,6 +466,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     const finishResize = () => {
       stopResize = null;
       media.classList.remove('is-resizing');
+      syncPin();
     };
     const stopDrag = trackDrag({
       move: onMove,
@@ -483,6 +491,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       finishResize();
     };
     media.classList.add('is-resizing');
+    syncPin();
     if (readoutText) readoutText.textContent = percent(startWidth, column);
     readoutEl?.classList.remove('is-snapped');
   }
@@ -528,6 +537,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       chrome?.destroy();
       chrome = null;
     }
+    syncPin();
   }
 
   function drawMedia(): void {
@@ -630,6 +640,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     dom.setAttribute('data-align', imageAlignOf(node));
     syncColumnSpan(node);
     syncCaptionReveal(node);
+    syncPin();
     const pos = args.getPos();
     if (pos !== undefined) syncCaption(pos, node);
   }
@@ -675,6 +686,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       destroyed = true;
       stopResize?.();
       releaseCaption?.();
+      pin.release();
       chrome?.destroy();
       chrome = null;
     },

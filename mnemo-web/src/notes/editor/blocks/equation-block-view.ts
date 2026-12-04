@@ -7,6 +7,7 @@ import { mountEquationEditor, type EquationEditorHandle } from '../atoms/equatio
 import { useI18nStore } from '@/i18n/store';
 import { createTranslate } from '@/i18n/translate';
 import { editorText } from '../editor-text';
+import { blockPin } from '../windowing/view-state';
 
 const ROOT = 'notes-equation-block';
 
@@ -32,6 +33,18 @@ export function equationBlockView(
   let rendered: string | null = null;
   let editor: EquationEditorHandle | null = null;
   let focusScope: TransientFocusScope | null = null;
+  let sid = String(args.node.attrs.sid ?? '');
+  const pin = blockPin(view, 'equation');
+
+  // The open flyout and its live preview live in this view, so the block stays live while it is open.
+  function syncPin(): void {
+    pin.sync(sid, editor !== null);
+  }
+
+  function clearEditor(): void {
+    editor = null;
+    syncPin();
+  }
 
   function draw(latex: string): void {
     rendered = latex;
@@ -67,7 +80,7 @@ export function equationBlockView(
 
   function closeEditor(): void {
     editor?.destroy();
-    editor = null;
+    clearEditor();
   }
 
   function openEditor(): void {
@@ -89,26 +102,27 @@ export function equationBlockView(
         draw(latex);
       },
       onCommit(latex) {
-        editor = null;
+        clearEditor();
         commit(latex);
         focusScope?.release();
         focusScope = null;
         view.focus();
       },
       onCancel() {
-        editor = null;
+        clearEditor();
         draw(latexOf(nodeAtPos() ?? args.node));
         focusScope?.restore();
         focusScope = null;
       },
       onArrowEscape(_direction, latex) {
-        editor = null;
+        clearEditor();
         commit(latex);
         focusScope?.release();
         focusScope = null;
         view.focus();
       },
     });
+    syncPin();
     editor.focus();
   }
 
@@ -127,6 +141,8 @@ export function equationBlockView(
     dom,
     update(node: PMNode): boolean {
       if (node.type !== args.node.type) return false;
+      sid = String(node.attrs.sid ?? '');
+      syncPin();
       const latex = latexOf(node);
       // Unchanged source is not redrawn because a rebuild on every transaction is wasteful.
       if (latex !== rendered) draw(latex);
@@ -141,6 +157,7 @@ export function equationBlockView(
       dom.removeEventListener('keydown', onKeyDown);
       closeEditor();
       focusScope = null;
+      pin.release();
     },
   };
 }
