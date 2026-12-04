@@ -30,16 +30,19 @@ export function heightEstimator(registry: BlockRegistry, availableWidth: number)
   return estimate;
 }
 
+const reserved = new WeakMap<HTMLElement, number>();
+
+// The one writer of contain-intrinsic-size, so the estimate and the measured height cannot disagree about what is in the DOM.
 // The plain length is written first so an engine that rejects the auto form keeps it.
-export function writeReservedHeight(dom: HTMLElement, height: number, written: number): number {
-  if (height === written) return written;
+export function writeReservedHeight(dom: HTMLElement, height: number): void {
+  if ((reserved.get(dom) ?? 0) === height) return;
   if (height > 0) {
     dom.style.setProperty('contain-intrinsic-size', `${String(height)}px`);
     dom.style.setProperty('contain-intrinsic-size', `auto ${String(height)}px`);
   } else {
     dom.style.removeProperty('contain-intrinsic-size');
   }
-  return height;
+  reserved.set(dom, height);
 }
 
 function namedInContent(registry: BlockRegistry): Set<string> {
@@ -86,12 +89,12 @@ export function createHeightReserver(
   function track(view: EditorView, node: PMNode, dom: HTMLElement): ReservedHeight | null {
     if (!isTopLevel(view, node)) return null;
     let current = node;
-    let written = writeReservedHeight(dom, estimate(node), 0);
+    writeReservedHeight(dom, estimate(node));
     return {
       update(next) {
         if (next === current) return;
         current = next;
-        written = writeReservedHeight(dom, estimate(next), written);
+        writeReservedHeight(dom, estimate(next));
       },
     };
   }

@@ -474,6 +474,13 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             defaultValue: false,
           },
           {
+            kind: "toggle",
+            key: "Notes.HeightCache",
+            titleText: "Note height cache",
+            descriptionText: "Keep measured block heights for each note on this device and use them to reserve space while scrolling.",
+            defaultValue: false,
+          },
+          {
             kind: "action",
             id: "preview-whats-new",
             titleText: "Preview what's new",

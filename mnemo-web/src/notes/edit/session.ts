@@ -28,6 +28,8 @@ import {
 } from '../authority/authority';
 import type { BlockRegistry } from '../editor/registry/build';
 import type { EditorServices } from '../editor/registry/types';
+import { attachHeightCache, type HeightCache } from '../editor/heights/controller';
+import { heightCacheEnabled } from '../editor/heights/profile';
 import { mountEditor } from '../editor/view/mount';
 import { focusNoteOnOpen } from '../editor/view/open-focus';
 import { startAutosave, type AutosaveOptions } from '../save/autosave';
@@ -90,11 +92,26 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
     },
   });
 
+  let heights: HeightCache | null = null;
+  if (heightCacheEnabled()) {
+    heights = attachHeightCache({
+      view: mounted.view,
+      noteId: options.noteId,
+      registry: options.registry,
+      expectedBlocks: options.state.doc.childCount,
+    });
+  }
+  const unsubscribeHeights = heights ? authority.subscribe(() => heights.docChanged()) : null;
+
   const autosave = startAutosave({
     authority,
     persist: options.persist,
     enabled: () => getSettingValue('Editor.AutoSave', true),
     ...options.autosave,
+    onResult: (result) => {
+      if (result.status === 'saved') heights?.noteSaved();
+      options.autosave?.onResult?.(result);
+    },
   });
 
   let closing: Promise<SaveResult> | null = null;
@@ -135,6 +152,9 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
         clearTimeout(focusTimer);
         // Keep the scheduler alive until the closing flush completes.
         const saved = autosave.flush();
+        unsubscribeHeights?.();
+        void heights?.flush();
+        heights?.destroy();
         // The editor leaves the DOM now, not when the network answers. Teardown
         // that waits leaves a live view behind across a note switch, and
         // StrictMode's remount turns that into two views on one mount point.
