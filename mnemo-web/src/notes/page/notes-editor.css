@@ -46,6 +46,26 @@
   margin-bottom: 0;
 }
 
+/* One layout regime when windowing is on, for measuring and for drawing, so a stored height is the height a block has on screen. Layout containment keeps child margins from collapsing through the block. */
+.notes-doc .ProseMirror[data-windowing] > * {
+  content-visibility: visible;
+  contain-intrinsic-size: none;
+  contain: layout style;
+}
+/* A shell stands in for a block that is not live. The lines show only when the compositor paints one before it is made live. */
+.notes-doc .ProseMirror[data-windowing] > [data-shell] {
+  box-sizing: border-box;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 8px,
+    color-mix(in oklch, var(--ink-3) 12%, transparent) 8px,
+    color-mix(in oklch, var(--ink-3) 12%, transparent) 18px,
+    transparent 18px,
+    transparent 26.4px
+  );
+}
+
 .notes-doc [data-line] {
   min-height: 1.5em;
   white-space: pre-wrap;

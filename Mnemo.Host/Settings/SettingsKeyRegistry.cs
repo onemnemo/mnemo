@@ -51,6 +51,7 @@ public static class SettingsKeyRegistry
 
         new("Notes.TagColours", SettingValueKind.Text),
         new("Notes.HeightCache", SettingValueKind.Boolean),
+        new("Notes.Windowing", SettingValueKind.Text),
 
         // Proofing.Language stays exposed because a downgrade to an older build still reads it.
         new("Proofing.Enabled", SettingValueKind.Boolean),
